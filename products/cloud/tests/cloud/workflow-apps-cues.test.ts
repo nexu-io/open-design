@@ -39,7 +39,7 @@ describe('Shared dialogue and direction parsing', () => {
   it('passes named joint lines to the director once without suggesting a cast', async () => {
     const source = ['队长、摄影师、队员，三人一起挥手：我们赢了！', ...dialogue, '备注：队员穿蓝色运动服。'].join('\n');
     const { commerce, payload } = await checkPlan(source);
-    assert.equal(commerce.templateId, 'commerce-dialogue');
+    assert.equal(commerce.templateId, 'commerce-dialogue/feed');
     assert.equal(commerce.timeline.turns, 5);
     assert.equal(payload.scenes[0].lines[0].id, '1.1');
     assert.equal(payload.scenes[0].lines[0].text, '我们赢了！');

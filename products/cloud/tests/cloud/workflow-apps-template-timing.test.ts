@@ -5,8 +5,9 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { commerceSampleScript, commerceSchedule, templateTimeline } from '../../shared/drama-ad-template.ts';
+import { replayCommerceTimeline } from '../../src/services/workflow-app-drama-legacy-timeline.ts';
 import sample from '../../shared/drama-ad-example.json' with { type: 'json' };
-import { verifyDramaSourceTimeline } from '../../src/services/workflow-app-drama-director.ts';
+import { dialogueFromBeatLines, verifyDramaSourceTimeline } from '../../src/services/workflow-app-drama-director.ts';
 import reference from './fixtures/commerce-dialogue-authored.json' with { type: 'json' };
 
 // The second turn starts at exactly 6.625 seconds, a round-to-even case.
@@ -22,6 +23,68 @@ const unicode = [
   '画外甲：' + '甲'.repeat(26),
   '旁白：' + '乙，乙。'.repeat(6) + '”',
 ].join('\n');
+
+const pouchScript = [
+  '顾客：你这伞套还真能把水兜住呀？',
+  '店员：您看，收伞后往里一放，拉上就行。',
+  '顾客：湿伞放包里，也不会弄湿文件吗？',
+  '店员：对，里面能吸水，外面还能防水。',
+  '顾客：两个，车里也放一个。',
+].join('\n');
+
+describe('Feed ad pacing', () => {
+  it('keeps both sides of the former one-character timing cliff on the same speech clock', () => {
+    const longer = pouchScript.replace('两个', '拿两个');
+    assert.equal(replayCommerceTimeline(pouchScript), undefined);
+    const old = replayCommerceTimeline(longer)!;
+    assert.equal(old.shots.reduce((sum, s) => sum + s.durationSec, 0), 45);
+    const saved = old.shots.map((shot, i) => ({ ...shot, index: i + 1, dialogue: dialogueFromBeatLines(shot.lines) }));
+    verifyDramaSourceTimeline(longer, 6, saved, 'smart', 'commerce-dialogue');
+    assert.throws(() => verifyDramaSourceTimeline(longer, 6, saved, 'smart', 'commerce-dialogue/feed'));
+    for (const script of [pouchScript, longer]) {
+      const base = commerceSchedule(script)!;
+      const short = commerceSchedule(script, 6, 'smart', undefined, 5)!;
+      assert.deepEqual(base.timeline.shots.map(s => s.durationSec), [7, 6]);
+      assert.deepEqual(short.timeline.shots.map(s => s.durationSec), [4, 4, 5]);
+      for (const { templateId, timeline, maxClipSec } of [base, short]) {
+        const words = timeline.shots.flatMap(s => s.lines.map(l => l.text)).join('');
+        assert.equal(words, script.split('\n').map(line => line.split('：')[1]).join(''));
+        const beats = timeline.shots.map((s, i) => ({ ...s, index: i + 1, dialogue: dialogueFromBeatLines(s.lines) }));
+        verifyDramaSourceTimeline(script, 6, beats, 'smart', templateId, maxClipSec);
+      }
+    }
+  });
+
+  it('keeps the user target ahead of the author total and inferred pace', () => {
+    const script = '总时长：35秒\n' + pouchScript;
+    const authored = commerceSchedule(script)!;
+    assert.equal(authored.timeline.timingMode, 'original');
+    assert.equal(authored.timeline.shots.reduce((sum, s) => sum + s.durationSec, 0), 35);
+    const override = commerceSchedule(script, 6, 'smart', undefined, undefined, [8, 8])!;
+    assert.deepEqual(override.timeline.shots.map(s => s.durationSec), [8, 8]);
+    assert.equal(override.templateId, 'commerce-dialogue/locked');
+    assert.equal(override.timeline.timingMode, 'smart');
+    assert.deepEqual(templateTimeline('画面：商品转动。\n（灯亮。）'), undefined);
+    assert.deepEqual(templateTimeline('A: Can I see it?\nB: Sure!'), undefined);
+    assert.deepEqual(templateTimeline(pouchScript + '\nThe clerk nods.'), undefined);
+  });
+
+  it('honors the full delivery capacity and never silently compresses a long script into a short tier', () => {
+    const seconds = (script: string, cap?: number) => {
+      const plan = commerceSchedule(script, 6, 'smart', undefined, cap)!.timeline;
+      assert.equal(plan.warnings.length, 0);
+      return plan.shots.reduce((sum, s) => sum + s.durationSec, 0);
+    };
+    const speech = '旁白：' + '这里有一个随身携带的小物件。'.repeat(30);
+    const runtime = seconds(speech);
+    assert.ok(runtime > 60 && runtime < 120);
+    assert.equal(seconds(speech, 5), runtime);
+    assert.ok(templateTimeline(speech, 5)!.shots.some(s => s.durationSec > 5));
+    const action = '（展示物品）\n';
+    assert.ok(seconds(action.repeat(10) + speech) <= runtime + 1);
+    assert.deepEqual(templateTimeline(speech + speech)!.warnings, ['overflow', 'dense']);
+  });
+});
 
 describe('commerce dialogue offline estimate', () => {
   it('retains the original six-shot reference and its spoken price pronunciations as test data', () => {
@@ -46,17 +109,17 @@ describe('commerce dialogue offline estimate', () => {
 
   it('uses the same dialogue timing for the example, a reformatted copy and an adaptation', () => {
     const copy = commerceSampleScript.split('\n').map(line => '  ' + line + '  ').join('\r\n\r\n');
-    const plan = templateTimeline(commerceSampleScript);
+    const plan = commerceSchedule(commerceSampleScript)?.timeline;
     assert.ok(plan);
-    assert.deepEqual(templateTimeline(copy), plan);
+    assert.deepEqual(commerceSchedule(copy)?.timeline, plan);
     assert.deepEqual(commerceSchedule(commerceSampleScript, 6, 'smart', '改编')?.timeline, plan);
     assert.deepEqual(plan.roles, ['女孩', '外星人']);
     assert.equal(plan.turns, 14);
-    assert.deepEqual(plan.shots.map(s => s.durationSec), [8, 9, 10, 9, 9, 8]);
+    assert.deepEqual(plan.shots.map(s => s.durationSec), [8, 10, 9, 9, 10]);
     assert.equal(plan.shots.flatMap(s => s.lines.map(l => l.text)).join(''),
       commerceSampleScript.split('\n').map(line => line.split('：')[1]).join(''));
     const edited = commerceSampleScript.replace('！', '。');
-    assert.deepEqual(templateTimeline(edited)?.shots.map(s => s.durationSec), [8, 9, 10, 9, 9, 8]);
+    assert.deepEqual(commerceSchedule(edited)?.timeline.shots.map(s => s.durationSec), [8, 10, 9, 9, 10]);
   });
 
   it('validates the historic cut only for persisted v1 jobs and rejects changed dialogue or timings', () => {
@@ -81,15 +144,15 @@ describe('commerce dialogue offline estimate', () => {
     assert.throws(() => verifyDramaSourceTimeline(source, 6, shots, 'smart', legacy), /mismatch/);
   });
 
-  it('rounds exact ties to even and gives the first equally dense scene the extra second', () => {
-    const plan = templateTimeline(tie);
+  it('replays legacy rounding of exact ties to even and gives the first equally dense scene the extra second', () => {
+    const plan = replayCommerceTimeline(tie);
     assert.ok(plan);
     assert.deepEqual(plan.shots.map(s => s.durationSec), [8, 10, 9, 9, 9]);
     assert.equal(plan.shots[0].lines[1].startSec, 6.62);
   });
 
-  it('tracks actors, offscreen turns, trailing escapes and supplementary code points', () => {
-    const plan = templateTimeline(unicode);
+  it('replays legacy actors, offscreen turns, trailing escapes and supplementary code points', () => {
+    const plan = replayCommerceTimeline(unicode);
     assert.ok(plan);
     assert.equal(plan.turns, 4);
     assert.deepEqual(plan.roles, ['甲', '乙']);
@@ -100,21 +163,21 @@ describe('commerce dialogue offline estimate', () => {
     assert.ok(lines.every(l => !l.text.includes('\\')));
   });
 
-  it('leaves original timings, unsupported structures, languages and density to the regular planner', () => {
+  it('recognizes only the legacy planner support range for historical verification', () => {
     for (const header of ['(1) 9s', '第2段：8秒', '预估时长：55秒', '（9秒）', '【总时长：55秒】', '说明']) {
-      assert.equal(templateTimeline(header + '\n' + commerceSampleScript), undefined, header);
+      assert.equal(replayCommerceTimeline(header + '\n' + commerceSampleScript), undefined, header);
     }
     for (const script of [
       '甲：短。', '甲：' + '好'.repeat(72), '甲：' + '好'.repeat(312), '甲：' + '好。'.repeat(230),
       '甲：' + 'hello!'.repeat(20), '甲：' + '日本語です。'.repeat(15),
-    ]) assert.equal(templateTimeline(script), undefined);
+    ]) assert.equal(replayCommerceTimeline(script), undefined);
   });
 
-  it('locks explicit timings or shorter Chinese scripts while keeping other languages and prose on the old path', () => {
-    assert.equal(commerceSchedule(commerceSampleScript)?.templateId, 'commerce-dialogue');
-    assert.equal(commerceSchedule(commerceSampleScript, 6, 'smart', '改编')?.templateId, 'commerce-dialogue');
+  it('locks explicit timings and uses the same feed schedule for short and long Chinese scripts', () => {
+    assert.equal(commerceSchedule(commerceSampleScript)?.templateId, 'commerce-dialogue/feed');
+    assert.equal(commerceSchedule(commerceSampleScript, 6, 'smart', '改编')?.templateId, 'commerce-dialogue/feed');
     const short = commerceSampleScript.split('\n')[0];
-    assert.equal(commerceSchedule(short)?.templateId, 'commerce-dialogue/locked');
+    assert.equal(commerceSchedule(short)?.templateId, 'commerce-dialogue/feed');
     const timed = '(1) 8s\n' + short + '\n(2) 10s\n' + short;
     const schedule = commerceSchedule(timed);
     assert.equal(schedule?.templateId, 'commerce-dialogue/locked');
@@ -133,7 +196,7 @@ describe('commerce dialogue offline estimate', () => {
       [tie, 'f6c5d01fd6734395987268cdc85bf6b2199e063a928485215864db2bdf84824b'],
       [unicode, 'ef2fd5bd0846549ad6bbb87cbea992177218b3f4d985d130228f148829f60749'],
     ]) {
-      const plan = templateTimeline(script);
+      const plan = replayCommerceTimeline(script);
       assert.ok(plan);
       const snapshot = plan.shots.map(s => [s.durationSec,
         s.lines.map(l => [l.startSec, l.speaker, l.text, Boolean(l.offscreen)])]);

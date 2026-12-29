@@ -152,3 +152,9 @@
   justify-content: center;
   gap: var(--od-space-8);
 }
+
+@container stage (max-width: 440px) {
+  .od-wa-stage .od-wa-task {
+    padding-inline: var(--od-space-12);
+  }
+}

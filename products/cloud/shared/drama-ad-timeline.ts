@@ -1,5 +1,5 @@
 import { pauseSeconds, speechUnits, type SpeechUnit as Unit } from './drama-ad-speech.ts';
-import { fitRequestedDialogue } from './drama-ad-duration-fit.ts';
+import { fitRequestedDialogue, MAX_DRAMA_CLIPS } from './drama-ad-duration-fit.ts';
 import {
   dialogueSubject, dramaCastMembers, dramaLineBreak, isDramaDirection, isWrappedNote, splitDialogueRow, unwrapDialogueRow,
 } from './drama-ad-cues.ts';
@@ -8,7 +8,7 @@ import {
 type Line = { speaker: string; text: string; startSec: number; offscreen?: true };
 type Shot = { durationSec: number; lines: Line[]; sectionIndex?: number };
 export type DramaTimingMode = 'smart' | 'original';
-export type DramaTimelineMode = DramaTimingMode | 'smart-v1' | 'legacy';
+export type DramaTimelineMode = DramaTimingMode | 'smart-v1' | 'legacy' | 'feed';
 
 export type DramaScriptPlan = {
   timingMode: DramaTimingMode;
@@ -218,8 +218,9 @@ function planNaturalShots(
   limit: number,
   brisk: boolean,
   clipCap = 10,
+  visual = false,
 ): Shot[] {
-  const effectiveLimit = clipCap < 10 ? Math.min(12, Math.max(limit, Math.ceil((limit * 10) / clipCap))) : limit;
+  const effectiveLimit = clipCap < 10 ? Math.min(MAX_DRAMA_CLIPS, Math.max(limit, Math.ceil((limit * 10) / clipCap))) : limit;
   const structured = sections.find(section => section.units.length)?.units[0] === units[0] &&
     sections.every(section => section.units.length || section.visual);
   if (structured) {
@@ -232,7 +233,7 @@ function planNaturalShots(
   } else if (sections.length && !plan.warnings.includes('timing')) {
     plan.warnings.push('timing');
   }
-  const seconds = suggestedSeconds({ seconds: 0, units }, true, brisk, clipCap);
+  const seconds = suggestedSeconds({ seconds: 0, units, visual }, true, brisk, clipCap);
   if (seconds > effectiveLimit * clipCap) {
     if (!plan.warnings.includes('overflow')) plan.warnings.push('overflow');
     plan.warnings.push('dense');
@@ -259,9 +260,16 @@ export function planDramaScript(
   const sections: Section[] = [];
   const units: Unit[] = [];
   let unparsed = false;
+  // Untimed directions share one brief staging allowance, even for many notes.
+  let visual = false;
   let totalHint: number | undefined;
+  // Keep accepting a single quoted block or escaped line breaks from imported documents.
+  if (mode === 'feed') {
+    script = script.trim();
+    if (script.startsWith('“') && script.endsWith('”') && !script.slice(1, -1).includes('”')) script = script.slice(1, -1);
+  }
   for (const raw of script.split(current ? dramaLineBreak : /\r\n?|\n/u)) {
-    const line = unwrapDialogueRow(raw.trim());
+    const line = unwrapDialogueRow(mode === 'feed' ? raw.trim().replace(/\\$/u, '').trimEnd() : raw.trim());
     if (!line) continue;
     const total = current && TOTAL.exec(line);
     if (total) {
@@ -285,6 +293,7 @@ export function planDramaScript(
     const section = sections.at(-1);
     if (current ? isWrappedNote(line) : /^[（(][^（）()]*[）)]$/u.test(line)) {
       if (section) section.visual = true;
+      else if (mode === 'feed') visual = true;
       continue;
     }
     // Keep the original delimiter and cue length for persisted v1 timings.
@@ -292,6 +301,7 @@ export function planDramaScript(
     const row = current ? splitDialogueRow(line) : legacy && { cue: legacy[1], text: legacy[2] };
     if (row && isDramaDirection(row.cue)) {
       if (section) section.visual = true;
+      else if (mode === 'feed') visual = true;
       continue;
     }
     const turn = row && dialogueTurn(row.cue, row.text, plan.turns, mode);
@@ -363,7 +373,7 @@ export function planDramaScript(
       // Sections reference these same units. Preserve their boundaries when possible.
       for (const unit of units) unit.seconds = unit.adSeconds;
     }
-    plan.shots = planNaturalShots(plan, units, sections, limit, current, clipCap);
+    plan.shots = planNaturalShots(plan, units, sections, limit, current, clipCap, visual);
     return plan;
   }
   // Retain the original scheduling and token weights for persisted plans.

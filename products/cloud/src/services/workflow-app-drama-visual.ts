@@ -1,6 +1,6 @@
 import { MAX_GENERATION_PROMPT_LENGTH } from '../../shared/asset-limits.ts';
 import { isUuid } from '../../shared/project-validation.ts';
-import { DRAMA_VISUAL_LIMITS, type DramaReviewReference, type WorkflowAppRunInput } from '../../shared/workflow-apps.ts';
+import { DRAMA_VISUAL_LIMITS, type DramaImageEditMode, type DramaReviewReference, type WorkflowAppRunInput } from '../../shared/workflow-apps.ts';
 import { CloudError } from '../contracts/errors.ts';
 import { detectDramaScriptLanguage, loadDramaAdDirectorSkill } from './workflow-app-drama-director.ts';
 
@@ -50,7 +50,7 @@ export function dramaPlannerVisuals(input: { visualRequirements?: string; visual
     artDirection: {
       requirements,
       referenceCount: input.visualReferenceCount ?? 0,
-      scope: 'Apply only to appearance, wardrobe, lighting, setting and visual continuity. Numbered photos are supplied to the image generator in upload order. Do not guess their contents or repeat photo numbers in camera prompts. Preserve the script, cast, speaker assignments, spoken words, timing and product reveal. Never turn these notes into dialogue, captions or on-screen text.',
+      scope: 'Use the requested medium, appearance, wardrobe, lighting and setting ahead of default art direction. Keep static descriptions in the image briefs. In video, identify subjects by their names and approved images. Numbered photos are supplied to the image generator in upload order. Do not guess their contents or repeat photo numbers in camera prompts. Preserve the script, cast, speaker assignments, spoken words, timing and product reveal. Never turn these notes into dialogue, captions or on-screen text.',
     },
   };
 }
@@ -67,7 +67,7 @@ export function dramaImageReferences(
 
 export function dramaImagePrompt(
   basePrompt: string, input: VisualInput, target: ImageTarget, feedback?: string,
-  previous?: DramaReviewReference, editReferenceCount = 0,
+  previous?: DramaReviewReference, mode?: DramaImageEditMode,
 ): string {
   const requirements = input.visualRequirements?.trim();
   const changes = feedback?.trim();
@@ -75,17 +75,17 @@ export function dramaImagePrompt(
   if (!requirements && !photos.length && !changes && !previous) return basePrompt;
   const language = detectDramaScriptLanguage([requirements, changes, basePrompt].join(' '));
   const labels = loadDramaAdDirectorSkill().meta[language === 'zh' ? 'zh' : 'en'].imageDirection;
-  const firstEdit = photos.length - editReferenceCount;
   const direction = [
-    basePrompt,
-    labels[target],
-    ...photos.map((_, i) => (i < firstEdit ? labels.reference : labels.editReference)
-      .replace('{index}', String(i + 1)).replace('{source}', String(i < firstEdit ? i + 1 : i - firstEdit + 1))),
-    target === 'turnaround' && input.productReference && labels.product.replace('{index}', String(photos.length + 1)),
     previous && labels.previous.replace('{index}', String(dramaImageReferences(input, target, previous).length)),
-    requirements && labels.requirements + '\n' + JSON.stringify(requirements),
-    changes && labels.feedback + '\n' + JSON.stringify(changes),
-    (changes || previous) && labels.preserve,
+    mode === 'reference' && labels.fromReference,
+    changes && (previous ? labels.feedback : labels.requirements) + '\n' + JSON.stringify(changes),
+    previous && labels.preserve,
+    labels[target],
+    ...photos.map((_, i) => (previous ? labels.editReference : labels.reference)
+      .replace('{index}', String(i + 1)).replace('{source}', String(i + 1))),
+    target === 'turnaround' && input.productReference && labels.product.replace('{index}', String(photos.length + 1)),
+    !previous && requirements && labels.requirements + '\n' + JSON.stringify(requirements),
+    !previous && basePrompt,
     labels.guard,
   ].filter(Boolean).join('\n');
   if (direction.length > MAX_GENERATION_PROMPT_LENGTH) {

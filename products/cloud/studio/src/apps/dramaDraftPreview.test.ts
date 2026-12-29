@@ -82,6 +82,21 @@ it('adapts untimed drafts to a 5s tier/model duration cap and formats concurrenc
   expect(mediaStageLabel('queued', 'video', identity)).toBe('Queued in cloud...');
 });
 
+it('submits the full quote even when an untimed feed script needs no model adaptation', () => {
+  const input = {
+    id: 'long', title: 'Long', selected: true, script: '旁白：' + '这里有一个随身携带的小物件。'.repeat(30),
+  };
+  const base = analyzeDraft(input, 6);
+  const [preview] = analyzeDraftsForVideoModel([input], [base], long, 6);
+  expect(preview).toBe(base);
+  expect(preview.plan.shots.length).toBeGreaterThan(6);
+  expect(draftRunItem(preview, input.title, long.modelId).adaptedDurationsSec)
+    .toEqual(preview.plan.shots.map(s => s.durationSec));
+  const [limited] = analyzeDraftsForVideoModel([input], [base], short, 6);
+  expect(limited.sec).toBe(preview.sec);
+  expect(incompatibleDramaClip(short, limited.plan.shots)).toBeGreaterThan(5);
+});
+
 it('quotes the preview for generic scripts even when the tier initially needs no adaptation', () => {
   const script = 'Sam: This is the first reminder to check the details before you place the order.\n'.repeat(5);
   const input = { id: 'english', title: 'Generic', script, selected: true };

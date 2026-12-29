@@ -55,12 +55,11 @@ export async function advanceDramaShots(
   options: {
     readonly target: ReturnType<typeof resolveDramaAdVideoTarget>;
     readonly currentPlan: WorkflowAppDramaPlan;
-    readonly turnaroundFeedback?: string;
     readonly aspectRatio: string;
     readonly nowIso: string;
   },
 ): Promise<void> {
-  const { target, currentPlan, turnaroundFeedback, aspectRatio, nowIso } = options;
+  const { target, currentPlan, aspectRatio, nowIso } = options;
   const { matchedVideoModel, resolvedVideoModelId, turnaroundRef, resolvedRatio, enableAudioToggle } = target;
   const product = run.input.productReference;
   const hasProductReference = Boolean(product);
@@ -99,7 +98,7 @@ export async function advanceDramaShots(
       aspectRatio,
       shot: fittedLines ? { ...shot, durationSec: duration.effectiveSec, lines: fittedLines } : shot,
       script: run.input.script,
-      feedback: turnaroundFeedback,
+      images: state, feedback: state.turnaround?.feedback,
       hasProductReference,
       sceneReferenceIndex: scene ? references.length : undefined,
     });

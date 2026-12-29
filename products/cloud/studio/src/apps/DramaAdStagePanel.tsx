@@ -40,6 +40,7 @@ interface DramaAdStagePanelProps {
   readonly activeSlug: string;
   readonly selectedRun: WorkflowAppRunRecord | null;
   readonly selectedRunPreset: DramaAdModelPreset | undefined;
+  readonly runImageModel?: Model;
   readonly selectedRunCastUsd: number | undefined;
   readonly rerollPreset: DramaAdModelPreset | undefined;
   readonly selectedVideoModel: Model | undefined;
@@ -55,7 +56,6 @@ interface DramaAdStagePanelProps {
   readonly onOpenLightbox: (url: string | null) => void;
   readonly onOpenClone: () => void;
   readonly onOpenExport: () => void;
-  readonly onCloseStage: () => void;
   readonly onConfirmRun: (run: WorkflowAppRunRecord) => void | Promise<void>;
   readonly onEditImage?: EditImage;
   readonly onCopyRun?: (run: WorkflowAppRunRecord) => void;
@@ -74,6 +74,7 @@ export function DramaAdStagePanel({
   activeSlug,
   selectedRun,
   selectedRunPreset,
+  runImageModel,
   selectedRunCastUsd,
   rerollPreset,
   selectedVideoModel,
@@ -89,7 +90,6 @@ export function DramaAdStagePanel({
   onOpenLightbox,
   onOpenClone,
   onOpenExport,
-  onCloseStage,
   onConfirmRun, onEditImage, onCopyRun,
   onRerollCast,
   onRerollShot,
@@ -278,7 +278,7 @@ export function DramaAdStagePanel({
     selectedRun.state.scene || selectedRun.input.generateScene || (onEditImage && !selectedRun.state.turnaround?.confirmedAt) ? (
       <DramaImageReview key={JSON.stringify([selectedRun.runId, selectedRun.status, selectedRun.state.turnaround?.version,
         selectedRun.state.scene?.version, selectedRunCastUsd, selectedRunPreset])}
-        run={selectedRun} unitUsd={selectedRunCastUsd} preset={selectedRunPreset}
+        run={selectedRun} unitUsd={selectedRunCastUsd} preset={selectedRunPreset} imageModel={runImageModel}
         onEdit={onEditImage} onConfirm={onConfirmRun} preview={onOpenLightbox}>
         {details}
       </DramaImageReview>
@@ -505,7 +505,7 @@ export function DramaAdStagePanel({
       )}
       {selectedRun?.status === 'succeeded' ? (
         <DramaDelivery key={selectedRun.runId} run={selectedRun} videoModel={runVideoModelLabel(selectedRun)}
-          mode={deliverMode} selectMode={onDeliverModeChange} onClose={onCloseStage}
+          mode={deliverMode} selectMode={onDeliverModeChange}
           onCopy={onCopyRun} onClone={onOpenClone} onExport={onOpenExport} onZoom={onOpenLightbox}
           onStitch={selectedRunAllShotsReady ? () => onRetryStitch(selectedRun) : undefined}
           retryWarning={retryWarning} canReroll={shot => canReroll(selectedRun, shot)}
@@ -528,15 +528,7 @@ export function DramaAdStagePanel({
               </Button>
             )}
             {selectedRun?.input.script && onCopyRun && <Button type="button" variant="ghost" size="sm"
-              onClick={() => onCopyRun(selectedRun)}>{t('Copy to editor')}</Button>}
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              aria-label={t('Close')}
-              icon={<RemixIcon name="close-line" size={16} />}
-              onClick={onCloseStage}
-            />
+              onClick={() => onCopyRun(selectedRun)}>{t('Copy task')}</Button>}
           </div>
         </div>
 

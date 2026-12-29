@@ -54,7 +54,7 @@ export async function dramaScene(
     const parameters = sceneImageParameters(model, aspectRatio, references.length > 0);
     await validateDramaImageReferences(deps, actor, model, references);
     const base = [
-      'Create one cinematic empty location reference for a narrative film in ' + aspectRatio + ' framing.',
+      'Create one empty location reference in the requested style and ' + aspectRatio + ' framing.',
       'Show one coherent set in a wide establishing view. Establish door orientation, interior and exterior, stable landmarks, light direction and working space for actors. Respect physically plausible placement and the intended art style.',
       'Use the location description as the priority. If only a script is supplied, infer its primary recurring set. Treat dialogue as context only. No actors, merchandise, titles, overlays, panels or contact sheets.',
       description.trim() ? 'Location description\n' + description.trim() : script.trim() ? 'Script\n' + script.trim() : '',

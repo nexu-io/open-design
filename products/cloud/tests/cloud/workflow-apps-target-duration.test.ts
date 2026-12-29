@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { it } from 'node:test';
+import { commerceSchedule } from '../../shared/drama-ad-template.ts';
 import { dramaDurationTarget } from '../../shared/drama-ad-target.ts';
 import { planDramaScript } from '../../shared/drama-ad-timeline.ts';
 import type { Model } from '../../shared/gateway.ts';
 import type { WorkflowAppRunRecord } from '../../shared/workflow-apps.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
 import { createWorkflowAppRoutes } from '../../src/routes/workflow-apps.ts';
-import { commercePlanner } from '../../src/services/workflow-app-drama-template.ts';
+import { commercePlanner, confirmTemplateEstimate } from '../../src/services/workflow-app-drama-template.ts';
 import { normalizeParsedDramaPlan } from '../../src/services/workflow-app-llm.ts';
 import { WorkflowAppRunner } from '../../src/services/workflow-app-runner.ts';
 import { DEFAULT_DRAMA_AD_CONFIG } from '../../src/services/workflow-app-runner-helpers.ts';
@@ -121,6 +122,28 @@ it('rejects the whole batch before planning if a custom runtime, speed or quote 
     assert.equal((await post([item, { ...item, ...changes }])).status, 400);
   }
   assert.deepEqual(await read(), []);
+  assert.equal(settings.plans, 0);
+  assert.deepEqual(settings.jobs, []);
+});
+
+it('requires an exact quote before expanding a feed ad beyond the former clip budget', async () => {
+  const { post, settings, read } = fixture();
+  settings.model = long;
+  const order = { script: '旁白：' + '这里有一个随身携带的小物件。'.repeat(30), videoModel: long.id };
+  const schedule = commerceSchedule(order.script)!;
+  const quote = schedule.timeline.shots.map(s => s.durationSec);
+  assert.ok(quote.length > DEFAULT_DRAMA_AD_CONFIG.shotCount);
+  const config = { ...DEFAULT_DRAMA_AD_CONFIG, videoModel: long.modelId };
+  const blocked = await post([{ title: 'One', script: '店主：请进来看看。' }, order]);
+  assert.equal(blocked.status, 400);
+  assert.match(await blocked.text(), /estimate changed/i);
+  assert.deepEqual(await read(), []);
+  // Jobs already queued by an old client also reach this guard before Pilot.
+  assert.throws(() => confirmTemplateEstimate(schedule, [long], config), /estimate changed/i);
+  assert.throws(() => confirmTemplateEstimate(schedule, [long], config, quote.slice(1)), /estimate changed/i);
+  assert.equal(confirmTemplateEstimate(schedule, [long], config, quote), schedule);
+  assert.equal((await post([{ ...order, adaptedDurationsSec: quote }])).status, 201);
+  assert.deepEqual((await read())[0].input.adaptedDurationsSec, quote);
   assert.equal(settings.plans, 0);
   assert.deepEqual(settings.jobs, []);
 });

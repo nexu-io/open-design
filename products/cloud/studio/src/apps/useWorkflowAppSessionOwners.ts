@@ -15,17 +15,15 @@ interface SessionOwnerOptions {
   bootstrap: WorkflowAppBootstrapInfo | null;
   account: CloudAccountSummary | null;
   drafts: readonly DraftScriptItem[];
-  stageOpen: boolean;
-  queueOpen: boolean;
+  hasRuns: boolean;
   schemaFormDirty: boolean;
 }
 
 export function useWorkflowAppSessionOwners({
-  bootstrap, account, drafts, stageOpen, queueOpen, schemaFormDirty,
+  bootstrap, account, drafts, hasRuns, schemaFormDirty,
 }: SessionOwnerOptions) {
   const dramaDraftOwnerRef = useRef<WorkflowAppSessionOwner | null>(null);
   const schemaFormOwnerRef = useRef<WorkflowAppSessionOwner | null>(null);
-  const stageSessionOwnerRef = useRef<WorkflowAppSessionOwner | null>(null);
   const queueSessionOwnerRef = useRef<WorkflowAppSessionOwner | null>(null);
 
   const liveSessionOwner = useMemo<WorkflowAppSessionOwner | undefined>(() => {
@@ -38,9 +36,7 @@ export function useWorkflowAppSessionOwners({
     return undefined;
   }, [bootstrap?.userId, bootstrap?.workspaceId, account]);
 
-  // Bind expected session owner to the identity that authored active drafts or opened the current
-  // stage/queue drawer so cross-tab account/workspace refreshes never silently rebind old drafts
-  // to the new account.
+  // Keep authored drafts and visible runs bound to their original session across account changes.
   const hasAuthoredDramaDraft = useMemo(
     () =>
       drafts.some((draft) => draft.title.trim().length > 0 || draft.script.trim().length > 0 ||
@@ -60,13 +56,7 @@ export function useWorkflowAppSessionOwners({
     schemaFormOwnerRef.current = liveSessionOwner;
   }
 
-  if (!stageOpen) {
-    stageSessionOwnerRef.current = null;
-  } else if (!stageSessionOwnerRef.current && liveSessionOwner) {
-    stageSessionOwnerRef.current = liveSessionOwner;
-  }
-
-  if (!queueOpen) {
+  if (!hasRuns) {
     queueSessionOwnerRef.current = null;
   } else if (!queueSessionOwnerRef.current && liveSessionOwner) {
     queueSessionOwnerRef.current = liveSessionOwner;
@@ -76,8 +66,7 @@ export function useWorkflowAppSessionOwners({
     schemaFormOwnerRef,
     dramaDraftSessionOwner: dramaDraftOwnerRef.current ?? liveSessionOwner,
     schemaFormSessionOwner: schemaFormOwnerRef.current ?? liveSessionOwner,
-    runActionSessionOwner: stageSessionOwnerRef.current ?? queueSessionOwnerRef.current ?? liveSessionOwner,
-    queueActionSessionOwner: queueSessionOwnerRef.current ?? liveSessionOwner,
+    runActionSessionOwner: queueSessionOwnerRef.current ?? liveSessionOwner,
   };
 }
 

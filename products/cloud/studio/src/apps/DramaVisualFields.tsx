@@ -12,7 +12,7 @@ import { readDramaPhoto } from './uploadDramaReference';
 
 export type PhotoUpdate = (update: (photos: readonly DraftProductPhoto[]) => readonly DraftProductPhoto[]) => void;
 
-export function VisualReferences({ photos, update, disabled, preview, label, value, onChange, placeholder, maxChars, onSignIn, pinnedScene, onRemoveScene }: {
+export function VisualReferences({ photos, update, disabled, preview, label, value, onChange, placeholder, maxChars, onSignIn, pinnedScene, onRemoveScene, allowReferences = true }: {
   photos: readonly DraftProductPhoto[];
   update: PhotoUpdate;
   disabled: boolean;
@@ -22,6 +22,7 @@ export function VisualReferences({ photos, update, disabled, preview, label, val
   onChange: (value: string) => void;
   placeholder: string;
   maxChars: number;
+  allowReferences?: boolean;
   onSignIn?: () => void;
   pinnedScene?: DraftProductPhoto;
   onRemoveScene?: () => void;
@@ -30,7 +31,7 @@ export function VisualReferences({ photos, update, disabled, preview, label, val
   const input = useRef<HTMLInputElement>(null);
   const [overflow, setOverflow] = useState(false);
   const add = (files: File[]) => {
-    if (!files.length || disabled) return;
+    if (!files.length || disabled || !allowReferences) return;
     if (onSignIn) return onSignIn();
     if (files.length + photos.length > DRAMA_VISUAL_LIMITS.maxReferences) return setOverflow(true);
     setOverflow(false);
@@ -58,7 +59,7 @@ export function VisualReferences({ photos, update, disabled, preview, label, val
         <textarea className="od-wa-textarea-sm" rows={3} maxLength={maxChars} value={value}
           disabled={disabled} placeholder={placeholder} onChange={event => onChange(event.target.value)} />
       </label>
-      <div className="od-wa-ref-list">
+      {allowReferences && <div className="od-wa-ref-list">
         {photos.map((photo, i) => {
           const name = t('Image {n}', { n: i + 1 });
           return (
@@ -99,7 +100,7 @@ export function VisualReferences({ photos, update, disabled, preview, label, val
           }} />
         <Button type="button" variant="ghost" size="sm" disabled={disabled || photos.length >= DRAMA_VISUAL_LIMITS.maxReferences}
           icon={<RemixIcon name="add-line" size={14} />} onClick={() => input.current?.click()}>{t('Add reference images')}</Button>
-      </div>
+      </div>}
       {overflow && <span role="alert">{t('Add up to {n} references.', { n: DRAMA_VISUAL_LIMITS.maxReferences })}</span>}
       {photos.some(p => p.status === 'invalid' || p.status === 'failed') &&
         <span className="od-wa-script-warning" role="alert">{t('Choose one JPG, PNG or WebP image up to 10 MB.')}</span>}

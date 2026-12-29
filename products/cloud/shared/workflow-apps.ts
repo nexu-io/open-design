@@ -270,7 +270,7 @@ export interface WorkflowAppDramaPlan {
   readonly voiceReadings?: readonly (readonly DramaVoiceReading[] | null)[];
   /** Server-side snapshot for replaying an approved smart timeline after catalog changes. */
   readonly durationChoicesSec?: readonly number[];
-  readonly templateId?: 'commerce-dialogue/yam-v1' | 'commerce-dialogue' | 'commerce-dialogue/locked';
+  readonly templateId?: 'commerce-dialogue/yam-v1' | 'commerce-dialogue' | 'commerce-dialogue/locked' | 'commerce-dialogue/feed';
   readonly title: string;
   readonly visualStyle: string;
   readonly continuityNote?: string;
@@ -302,7 +302,16 @@ export interface WorkflowAppRunStepRecord {
   readonly error?: string;
 }
 
-export interface WorkflowAppTurnaroundVersion {
+export type DramaImageEditMode = 'adjust' | 'regenerate' | 'reference';
+
+interface DramaImageDirection {
+  /** A full redraw brief survives incremental edits. Restore it with the selected asset. */
+  readonly redrawRequirements?: string;
+  /** Only standalone visual instructions can be reused outside the photo order. */
+  readonly videoDirection?: string;
+}
+
+export interface WorkflowAppTurnaroundVersion extends DramaImageDirection {
   readonly version: number;
   readonly prompt: string;
   readonly note?: string;
@@ -319,12 +328,14 @@ export type DramaReviewImageEdit = {
   readonly target: 'turnaround' | 'scene';
   readonly version: number;
 } & (
-  | { readonly action: 'regenerate'; readonly confirmed: true; readonly feedback?: string; readonly references?: readonly DramaReviewReference[] }
+  | { readonly action: 'regenerate'; readonly confirmed: true; readonly mode?: DramaImageEditMode; readonly feedback?: string; readonly references?: readonly DramaReviewReference[] }
   | { readonly action: 'replace'; readonly replacement: DramaReviewReference }
   | { readonly action: 'restore'; readonly restoreVersion: number }
 );
 
-export interface WorkflowAppTurnaroundState {
+export interface WorkflowAppTurnaroundState extends DramaImageDirection {
+  readonly editMode?: DramaImageEditMode;
+  readonly editBase?: DramaReviewReference;
   /** Additional inputs bound only to the requested revision of this image. */
   readonly editReferences?: readonly DramaReviewReference[];
   readonly version: number;

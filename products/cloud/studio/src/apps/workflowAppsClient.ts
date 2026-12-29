@@ -219,7 +219,8 @@ export async function approveWorkflowAppRunsBatch(
 export async function rerollWorkflowAppCast(
   slug: string,
   runId: string,
-  adjustPrompt?: string,
+  adjustPrompt: string,
+  version: number | undefined,
   sessionOwner?: WorkflowAppSessionOwner,
 ): Promise<WorkflowAppRunRecord> {
   const data = await requestJson<{ run: WorkflowAppRunRecord }>(
@@ -227,7 +228,7 @@ export async function rerollWorkflowAppCast(
     {
       method: 'POST',
       headers: sessionOwnerHeaders(sessionOwner),
-      body: JSON.stringify(adjustPrompt?.trim() ? { adjustPrompt: adjustPrompt.trim() } : {}),
+      body: JSON.stringify({ adjustPrompt: adjustPrompt.trim() || undefined, version, confirmed: true }),
     },
   );
   return data.run;

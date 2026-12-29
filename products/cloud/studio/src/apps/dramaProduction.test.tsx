@@ -110,8 +110,8 @@ function example(): WorkflowAppRunRecord {
     createdAt: now, updatedAt: now, createdAtMs: 0, updatedAtMs: 0, errorMessage: null, creditsCharged: 0,
     state: {
       steps: [], traces: [], outputs: {},
-      turnaround: { version: 1, prompt: 'cast', status: 'succeeded', url: '/cast.png' },
-      scene: { version: 3, prompt: 'room', status: 'succeeded', url: '/room.png' },
+      turnaround: { version: 1, prompt: 'cast', status: 'succeeded', assetId: 'cast', versionId: 'c1', url: '/cast.png' },
+      scene: { version: 3, prompt: 'room', status: 'succeeded', assetId: 'room', versionId: 'r3', url: '/room.png' },
       shots: [{ index: 1, slot: 'shot_01', version: 1, durationSec: 5, label: 'Clip 01', status: 'pending',
         visualPrompt: 'Shop', dialogue: 'Hello' }],
     },
@@ -127,14 +127,20 @@ function checkbox(label: string) {
   return control!;
 }
 
+it('keeps the queue and task beside intake with a single localized copy action', async () => {
+  await start(true, [example()], 'zh-CN');
+  expect(container.querySelector('.od-wa-topbar')!.textContent).not.toMatch(/生产队列|继续写脚本/);
+  expect(container.querySelector('#od-wa-queue')?.getAttribute('aria-label')).toBe('生产队列');
+  expect(container.querySelector('.od-wa-intake textarea')).not.toBeNull();
+  const taskHeader = container.querySelector('.od-wa-stage .od-wa-pane-head')!;
+  expect(button('复制任务', taskHeader).disabled).toBe(false);
+  expect(taskHeader.textContent).not.toContain('复制到编辑区');
+  expect(container.textContent).not.toMatch(/24h\s*(?:云端)?(?:生产|排产)?队列|排产队列/);
+});
+
 it('groups the two reference inputs before framing and timing and removes redundant intake controls', async () => {
   await start(true, [], 'zh-CN');
   const intake = container.querySelector('.od-wa-intake')!;
-  const queueToggle = button('生产队列');
-  if (queueToggle.getAttribute('aria-expanded') === 'false') await act(async () => queueToggle.click());
-  expect(queueToggle.getAttribute('aria-controls')).toBe('od-wa-queue');
-  expect(container.querySelector('#od-wa-queue')?.getAttribute('aria-label')).toBe('生产队列');
-  expect(container.textContent).not.toMatch(/24h\s*(?:云端)?(?:生产|排产)?队列|排产队列/);
   expect(button('添加参考图', intake).closest('.od-wa-visual')).not.toBeNull();
   expect(button('上传商品参考图', intake).closest('.od-wa-product-photo')).not.toBeNull();
   const fields = ['.od-wa-visual', '.od-wa-product-photo', '.od-wa-frame', '.od-wa-duration'];
@@ -297,8 +303,7 @@ it('never sends production-only options to a server that predates image review',
 
 async function openReview(run = example()) {
   const requests = await start(true, [run]);
-  if (!container.querySelector('.od-wa-q-list')) await act(async () => button('Production Queue').click());
-  await act(async () => button('Afternoon shift').click());
+  await act(async () => button(run.title, container.querySelector('#od-wa-queue')!).click());
   return requests;
 }
 
@@ -316,8 +321,7 @@ it('shows planning, review, clip progress and delivery as a run advances without
   const runs: WorkflowAppRunRecord[] = [{ ...review, status: 'queued', currentStep: 'plan',
     state: { steps: [], traces: [], outputs: {} } }];
   const requests = await start(true, runs);
-  if (!container.querySelector('.od-wa-q-list')) await act(async () => button('Production Queue').click());
-  await act(async () => button(review.title).click());
+  await act(async () => button(review.title, container.querySelector('#od-wa-queue')!).click());
   const refresh = () => act(async () => container.querySelector<HTMLButtonElement>('#od-wa-queue button[aria-label="Refresh"]')!.click());
   expect(container.querySelector('.od-wa-stage .od-wa-render-button')).toBeNull();
   runs[0] = review;
@@ -360,23 +364,19 @@ it('charges only after confirming a targeted scene adjustment', async () => {
   const requests = await openReview();
   const scene = container.querySelector('.od-wa-review-image[aria-label="Scene image"]')!;
   await act(async () => button('Adjust or regenerate', scene).click());
+  expect(button('Adjust current', dialog()).getAttribute('aria-selected')).toBe('true');
+  expect(button('Confirm and generate', dialog()).disabled).toBe(true);
+  await typeScript('   ', dialog().querySelector('textarea')!);
+  expect(button('Confirm and generate', dialog()).disabled).toBe(true);
   await typeScript('Keep the people unchanged. Move the counter.', dialog().querySelector('textarea')!);
   expect(requests).toEqual([]);
-  await act(async () => button('Confirm and generate', dialog()).click());
+  const confirm = button('Confirm and generate', dialog());
+  await act(async () => { confirm.click(); confirm.click(); });
   expect(requests).toEqual([{ url: runsPath + '/pair/review-image', target: 'scene', action: 'regenerate',
-    confirmed: true, version: 3, references: [], feedback: 'Keep the people unchanged. Move the counter.' }]);
+    mode: 'adjust', confirmed: true, version: 3, references: [], feedback: 'Keep the people unchanged. Move the counter.' }]);
 });
 
-it('allows free replacement of a failed scene without reordering the cast or submitting video', async () => {
-  const run = example();
-  const requests = await openReview({ ...run, status: 'failed', currentStep: 'turnaround', mode: 'auto',
-    state: { ...run.state, scene: { version: 3, status: 'failed', prompt: 'room' } } });
-  expect(container.querySelectorAll('.od-wa-review-tools')).toHaveLength(1);
-  const scene = container.querySelector('.od-wa-review-image[aria-label="Scene image"]')!;
-  await act(async () => button('Replace image', scene).click());
-  expect(dialog().textContent).toContain('No generation charge');
-  const confirm = button('Replace image', dialog());
-  expect(confirm.disabled).toBe(true);
+async function uploadReviewPhoto() {
   vi.spyOn(assets, 'uploadLibraryAsset').mockResolvedValue({
     id: 'replacement', name: 'set', modality: 'image', currentVersionId: 'r7', createdAt: 0, updatedAt: 0,
     versions: [{ id: 'r7', createdAt: 0, source: 'upload', filename: 'set.jpg', mimeType: 'image/jpeg',
@@ -389,23 +389,104 @@ it('allows free replacement of a failed scene without reordering the cast or sub
     input.files = files.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
+}
+
+it('uses only the references and instructions visible in the selected mode', async () => {
+  const requests = await openReview();
+  const select = (label: string) => act(async () => button(label, dialog()).click());
+  await act(async () => button('Adjust or regenerate').click());
+  await typeScript('Change the jacket.', dialog().querySelector('textarea')!);
+  await select('From references');
+  const confirm = () => button('Confirm and generate', dialog());
+  expect(confirm().disabled).toBe(true);
+  await typeScript('Use the style of image 1.', dialog().querySelector('textarea')!);
+  expect(confirm().disabled).toBe(true);
+  await uploadReviewPhoto();
+  expect(confirm().disabled).toBe(false);
+  await select('Regenerate image');
+  expect(dialog().querySelector('input[type="file"]')).toBeNull();
+  expect(dialog().querySelector('textarea')!.value).toBe('');
+  expect(confirm().disabled).toBe(false);
+  await select('Adjust current');
+  expect(dialog().querySelector('textarea')!.value).toBe('Change the jacket.');
+  expect(dialog().querySelector('img')).toBeNull();
+  await select('From references');
+  expect(requests).toEqual([]);
+  await select('Confirm and generate');
+  expect(requests).toEqual([{ url: runsPath + '/pair/review-image', target: 'turnaround', action: 'regenerate',
+    mode: 'reference', confirmed: true, version: 1, feedback: 'Use the style of image 1.',
+    references: [{ assetId: 'replacement', versionId: 'r7' }] }]);
+});
+
+it('requires explicit regeneration on a failed image and never attempts to adjust a missing source', async () => {
+  const run = example();
+  const requests = await openReview({ ...run, status: 'failed', currentStep: 'turnaround', mode: 'auto',
+    state: { ...run.state, scene: { version: 3, status: 'failed', prompt: 'room' } } });
+  await act(async () => button('Adjust or regenerate').click());
+  expect(button('Regenerate image', dialog()).getAttribute('aria-selected')).toBe('true');
+  await act(async () => button('Adjust current', dialog()).click());
+  expect(button('Adjust current', dialog()).getAttribute('aria-selected')).toBe('false');
+  expect(dialog().textContent).toContain('No current image to adjust.');
+  await typeScript('Ink wash', dialog().querySelector('textarea')!);
+  expect(requests).toEqual([]);
+  await act(async () => button('Confirm and generate', dialog()).click());
+  expect(requests).toEqual([{ url: runsPath + '/pair/review-image', target: 'scene', action: 'regenerate',
+    mode: 'regenerate', confirmed: true, version: 3, feedback: 'Ink wash', references: [] }]);
+});
+
+it('blocks unsupported reference counts before charging and checks only the active mode', async () => {
+  const run = example();
+  const requests = await openReview({ ...run, input: { ...run.input,
+    productReference: { assetId: 'product', versionId: 'v1' },
+    visualReferences: ['a', 'b', 'c'].map(assetId => ({ assetId, versionId: 'v1' })),
+  } });
+  await act(async () => button('Adjust or regenerate').click());
+  await typeScript('Change the coat.', dialog().querySelector('textarea')!);
+  expect(button('Confirm and generate', dialog()).disabled).toBe(false);
+  await act(async () => button('Regenerate image', dialog()).click());
+  expect(dialog().querySelector('[role="alert"]')?.textContent).toContain('cannot use these references');
+  expect(button('Confirm and generate', dialog()).disabled).toBe(true);
+  expect(requests).toEqual([]);
+});
+
+it('allows free replacement of a failed scene without reordering the cast or submitting video', async () => {
+  const run = example();
+  const requests = await openReview({ ...run, status: 'failed', currentStep: 'turnaround', mode: 'auto',
+    state: { ...run.state, scene: { version: 3, status: 'failed', prompt: 'room' } } });
+  expect(container.querySelectorAll('.od-wa-review-tools')).toHaveLength(1);
+  const scene = container.querySelector('.od-wa-review-image[aria-label="Scene image"]')!;
+  await act(async () => button('Replace image', scene).click());
+  expect(dialog().textContent).toContain('No generation charge');
+  const confirm = button('Replace image', dialog());
+  expect(confirm.disabled).toBe(true);
+  await uploadReviewPhoto();
   expect(requests).toEqual([]);
   await act(async () => confirm.click());
   expect(requests).toEqual([{ url: runsPath + '/pair/review-image', target: 'scene', action: 'replace',
     version: 3, replacement: { assetId: 'replacement', versionId: 'r7' } }]);
 });
 
-it('copies a task into the editor without placing another order or overwriting the current script', async () => {
+it('copies a task into an independent draft without hiding the queue or changing the reviewed task', async () => {
   const run = example();
   const requests = await openReview({ ...run, input: { ...run.input, sceneReference: undefined,
     visualRequirements: 'Soft window light', targetDurationSec: 5, aspectRatio: '16:9' } });
   await typeScript('Keep my draft');
-  await act(async () => button('Copy to editor').click());
+  const stage = container.querySelector('.od-wa-stage')!;
+  expect(stage.querySelector('.od-wa-pane-head button[aria-label="Close"]')).toBeNull();
+  await act(async () => button('Copy task', stage).click());
+  expect(container.querySelector('#od-wa-queue .od-wa-q-card-active .od-wa-q-title')?.textContent).toBe(run.title);
+  expectReviewStage();
   const script = () => container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Script Intake"]')!.value;
   expect(script()).toBe(sample);
   expect(container.querySelector<HTMLTextAreaElement>('.od-wa-visual textarea')!.value).toBe('Soft window light');
   expect(button('Landscape 16:9').getAttribute('aria-selected')).toBe('true');
-  await act(async () => button('Script 1').click());
+  await typeScript('Edit the copy');
+  await act(async () => button('Script and generation settings', container.querySelector('.od-wa-stage')!).click());
+  expect(container.querySelector('.od-wa-stage .od-wa-delivery-info p')?.textContent).toBe(sample);
+  const intake = container.querySelector('.od-wa-intake')!;
+  await act(async () => button('Script 1', intake).click());
   expect(script()).toBe('Keep my draft');
+  await act(async () => button('Afternoon shift copy', intake).click());
+  expect(script()).toBe('Edit the copy');
   expect(requests).toEqual([]);
 });

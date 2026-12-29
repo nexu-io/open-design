@@ -74,7 +74,8 @@ export function saveReviewImage(
   const url = workflowAssetContentPath(assetId, versionId);
   const versions = [
     ...(image.versions ?? []).filter(v => v.version !== version),
-    { version, prompt, note: feedback, mediaJobId, assetId, versionId, url, createdAt },
+    { version, prompt, note: feedback, mediaJobId, assetId, versionId, url, createdAt,
+      redrawRequirements: image.redrawRequirements, videoDirection: image.videoDirection },
   ];
   const label = (target === 'turnaround' ? 'Turnaround' : 'Scene') + ' V' + version;
   return {
@@ -115,6 +116,20 @@ export function updateReviewImage(run: WorkflowAppRunRecord, edit: DramaReviewIm
   const versions = current.versions ?? [];
   if (edit.action === 'regenerate') {
     if (!edit.confirmed) conflict('Confirm the image charge before requesting another version.');
+    const feedback = edit.feedback?.trim();
+    const references = edit.references ?? [];
+    const mode = edit.mode ?? (current.status === 'succeeded' && (feedback || references.length)
+      ? 'adjust' : references.length ? 'reference' : 'regenerate');
+    // Pin the exact displayed version before clearing the output. History can be incomplete
+    // or end with a different successful revision after a failed order.
+    const editBase = mode === 'adjust' && current.status === 'succeeded' && current.assetId && current.versionId
+      ? { assetId: current.assetId, versionId: current.versionId } : undefined;
+    if (mode === 'adjust' && !editBase) conflict('The original image is unavailable. Select a new generation instead.');
+    const redrawRequirements = mode === 'regenerate' && feedback ? feedback : current.redrawRequirements;
+    const instructions = mode === 'regenerate' ? redrawRequirements : feedback;
+    // Photo indices are local to each order. Only carry standalone notes to the video.
+    const usesPhotos = references.length || (mode === 'regenerate' && run.input.visualReferences?.length);
+    const videoDirection = edit.mode && !usesPhotos ? instructions : undefined;
     const outputs = { ...run.state.outputs };
     delete outputs[edit.target];
     const steps = upsertStep(run.state.steps, 'turnaround', {
@@ -123,7 +138,8 @@ export function updateReviewImage(run: WorkflowAppRunRecord, edit: DramaReviewIm
     const state: WorkflowAppRunState = {
       ...run.state,
       [edit.target]: {
-        version, versions, prompt: '', status: 'pending', feedback: edit.feedback, editReferences: edit.references ?? [],
+        version, versions, prompt: '', status: 'pending', feedback: instructions, editReferences: references,
+        editMode: mode, editBase, redrawRequirements, videoDirection,
       },
       outputs,
       steps: upsertStep(steps, 'confirm_turnaround', { status: 'pending', finishedAt: undefined }),
@@ -135,7 +151,8 @@ export function updateReviewImage(run: WorkflowAppRunRecord, edit: DramaReviewIm
   const restored = edit.action === 'restore' ? versions.find(v => v.version === edit.restoreVersion) : undefined;
   const state = saveReviewImage(run.state, edit.target, {
     ...replacement, version, versions, status: 'succeeded', prompt: restored?.prompt ?? '',
-    feedback: restored?.note, editReferences: [],
+    feedback: restored?.note, editReferences: [], redrawRequirements: restored?.redrawRequirements,
+    videoDirection: restored?.videoDirection,
   }, now, mimeType);
   const ready = state.turnaround?.status === 'succeeded' && (!state.scene || state.scene.status === 'succeeded');
   const steps = upsertStep(state.steps, 'turnaround', {

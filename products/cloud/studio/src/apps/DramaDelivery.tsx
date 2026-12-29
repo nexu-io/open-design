@@ -15,7 +15,6 @@ interface DeliveryProps {
   videoModel: string;
   mode: DramaAdDeliverMode;
   selectMode: (mode: DramaAdDeliverMode) => void;
-  onClose: () => void;
   onCopy?: (run: Run) => void;
   onClone: () => void;
   onExport: () => void;
@@ -104,7 +103,7 @@ export function DramaSettings({ run, videoModel, onZoom }: Pick<DeliveryProps, '
   );
 }
 
-export function DramaDelivery({ run, mode, selectMode, videoModel, onClose, onCopy, onClone, onExport,
+export function DramaDelivery({ run, mode, selectMode, videoModel, onCopy, onClone, onExport,
   onZoom, onStitch, retryWarning, canReroll, onReroll }: DeliveryProps) {
   const { t } = useI18n();
   const player = useRef<HTMLVideoElement>(null);
@@ -132,10 +131,8 @@ export function DramaDelivery({ run, mode, selectMode, videoModel, onClose, onCo
       </div>
       <div className="od-wa-head-actions">
         {run.input.script && onCopy && <Button type="button" variant="ghost" size="sm"
-          onClick={() => onCopy(run)}>{t('Copy to editor')}</Button>}
+          onClick={() => onCopy(run)}>{t('Copy task')}</Button>}
         <Button type="button" variant="ghost" size="sm" onClick={onClone}>{t('Clone variants')}</Button>
-        <Button type="button" variant="ghost" size="sm" aria-label={t('Close')}
-          icon={<RemixIcon name="close-line" size={16} />} onClick={onClose} />
       </div>
     </div>
     <div className="od-wa-stage-body od-wa-delivery">

@@ -306,7 +306,7 @@ export function buildRerollTurnaroundState(
         ]
       : [...existingVersions];
 
-  const note = adjustPrompt?.trim() || prev?.feedback;
+  const note = adjustPrompt?.trim();
   return {
     ...existing.state,
     steps: existing.state.steps.map((step) => {
@@ -396,7 +396,7 @@ export function buildRerollShotState(
     try {
       compileDramaAdVideoPrompt({
         plan, shot: { ...target, ...edited, promptEdited: true }, script: existing.input.script,
-        feedback: turnaround.feedback, hasProductReference: Boolean(existing.input.productReference),
+        images: existing.state, feedback: turnaround.feedback, hasProductReference: Boolean(existing.input.productReference),
         aspectRatio: existing.input.aspectRatio,
         sceneReferenceIndex: existing.input.sceneReference ? (existing.input.productReference && !plan.templateId ? 3 : 2) : undefined,
       });

@@ -5,7 +5,7 @@ type Shot = DramaScriptPlan['shots'][number];
 type Line = Shot['lines'][number];
 type Cut = { end: number; duration: number };
 type Path = { cost: number; cuts: Cut[] };
-const MAX_CLIPS = 12;
+export const MAX_DRAMA_CLIPS = 12;
 export const MAX_DRAMA_SPEED = 1.15;
 
 // Rejoin continuations across the old cuts before tokenizing. A previous
@@ -171,7 +171,7 @@ export function fitRequestedDialogue(
 /** Reflow untimed dialogue before quoting. Keep the nearest runtime, then
  * minimize paid clips and optimize turn boundaries at the original pace. */
 export function fitDramaTimeline(plan: DramaScriptPlan, durations: readonly number[]): DramaScriptPlan | undefined {
-  if (!plan.shots.length || plan.shots.length > MAX_CLIPS) return undefined;
+  if (!plan.shots.length || plan.shots.length > MAX_DRAMA_CLIPS) return undefined;
   if (plan.shots.every(shot => durations.includes(shot.durationSec))) return plan;
   if (plan.timingMode !== 'smart' || plan.canUseOriginal || plan.requestedSec !== undefined || plan.requestedSections ||
       plan.warnings.length || plan.shots.some(s => !s.lines.length || s.sectionIndex !== undefined)) return undefined;
@@ -179,7 +179,7 @@ export function fitDramaTimeline(plan: DramaScriptPlan, durations: readonly numb
   if (!choices.length) return undefined;
   const source = dialogue(plan);
   const target = plan.shots.reduce((sum, shot) => sum + shot.durationSec, 0);
-  const capacity = Math.min(target + 2, MAX_CLIPS * choices.at(-1)!) * MAX_DRAMA_SPEED;
+  const capacity = Math.min(target + 2, MAX_DRAMA_CLIPS * choices.at(-1)!) * MAX_DRAMA_SPEED;
   // Each word costs at least one syllable at the shared ad speaking rate.
   if (source.length > capacity * 5.6) return undefined;
   const names = new Set([...plan.roles, ...source.map(line => line.speaker)]);
@@ -196,7 +196,7 @@ export function fitDramaTimeline(plan: DramaScriptPlan, durations: readonly numb
   }
   // A sparse duration grid can leave holes even between the min and max.
   const totals = [new Set([0])];
-  for (let count = 1; count <= MAX_CLIPS && count <= units.length; count++) {
+  for (let count = 1; count <= MAX_DRAMA_CLIPS && count <= units.length; count++) {
     const sums = new Set<number>();
     for (const prev of totals[count - 1]) for (const duration of choices) sums.add(prev + duration);
     totals.push(sums);

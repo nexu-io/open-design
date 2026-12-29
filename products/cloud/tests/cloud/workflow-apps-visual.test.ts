@@ -160,13 +160,14 @@ describe('Visual requirements and ordered input photos', () => {
     assert.deepEqual(jobs.find(job => job !== scene)!.references, [actorPhoto, setting, product]);
 
     const adjust = () => submit({
-      action: 'regenerate', confirmed: true, target: 'scene', version: 1,
+      action: 'regenerate', mode: 'adjust', confirmed: true, target: 'scene', version: 1,
       feedback: '把门换成附图1中的造型', references: [revision],
     }, '/drama-ad/runs/' + id + '/review-image');
+    settings.models = [{ ...image, maxInputImages: 1 }, movie];
     assert.equal((await adjust()).status, 400);
     assert.equal((await store.getRun(settings.auth, 'drama-ad', id))!.status, 'awaiting_confirmation');
     assert.equal(media.submittedRequestIds.length, 2);
-    settings.models = [{ ...image, maxInputImages: 4 }, movie];
+    settings.models = [{ ...image, maxInputImages: 2 }, movie];
     settings.missing = revision.versionId;
     assert.equal((await adjust()).status, 404);
     settings.missing = '';
@@ -174,9 +175,10 @@ describe('Visual requirements and ordered input photos', () => {
     await runner.tickOnce();
     assert.equal(media.submittedRequestIds.length, 3);
     const last = [...media.jobsById.values()].at(-1)!;
-    assert.deepEqual(last.references, [actorPhoto, setting, revision, { assetId: scene.assetId, versionId: scene.versionId }]);
-    assert.match(last.prompt, /图3 = 本次微调中的参考图1/);
-    assert.match(last.prompt, /图4是待微调的原图/);
+    assert.deepEqual(last.references, [revision, { assetId: scene.assetId, versionId: scene.versionId }]);
+    assert.match(last.prompt, /图1 = 本次微调中的参考图1/);
+    assert.match(last.prompt, /图2是待微调的原图/);
+    assert.doesNotMatch(last.prompt, /木门要在窗户左边|Scene context/);
     assert.match(last.prompt, /把门换成附图1中的造型/);
   });
 
@@ -202,19 +204,20 @@ describe('Visual requirements and ordered input photos', () => {
   });
 
   it('separates image edits from original direction and checks the whole edited order including its source', async () => {
-    const input = { ...item, productReference: product, visualReferences: [...item.visualReferences, revision] };
+    const input = { ...item, productReference: product, visualReferences: [revision] };
     const refs = dramaImageReferences(input, 'turnaround', prior);
-    assert.deepEqual(refs, [actorPhoto, setting, revision, product, prior]);
-    assert.deepEqual(dramaImageReferences(input, 'scene', prior), [actorPhoto, setting, revision, prior]);
-    const prompt = dramaImagePrompt('保持服装', input, 'turnaround', '按新图换帽子', prior, 1);
-    assert.match(prompt, /图3 = 本次微调中的参考图1/);
-    assert.match(prompt, /图4为商品/);
-    assert.match(prompt, /图5是待微调的原图/);
+    assert.deepEqual(refs, [revision, product, prior]);
+    assert.deepEqual(dramaImageReferences(input, 'scene', prior), [revision, prior]);
+    const prompt = dramaImagePrompt('保持服装', input, 'turnaround', '按新图换帽子', prior, 'adjust');
+    assert.match(prompt, /图1 = 本次微调中的参考图1/);
+    assert.match(prompt, /图2为商品/);
+    assert.match(prompt, /图3是待微调的原图/);
+    assert.doesNotMatch(prompt, /保持服装|木门要在窗户左边/);
     assert.match(prompt, /换帽子.*\n.*保留原图/);
     const deps = { resolveProducts: async () => refs.map(r => ({ ...r, ...metadata })) };
-    await assert.rejects(validateDramaImageReferences(deps, makeAuth(), { ...image, maxInputImages: 4 }, refs),
+    await assert.rejects(validateDramaImageReferences(deps, makeAuth(), { ...image, maxInputImages: 2 }, refs),
       /supports all the selected references/);
-    await validateDramaImageReferences(deps, makeAuth(), { ...image, maxInputImages: 5 }, refs);
+    await validateDramaImageReferences(deps, makeAuth(), { ...image, maxInputImages: 3 }, refs);
   });
 
   it('passes art direction to the template without modifying the original source, timings or dialogue', async () => {

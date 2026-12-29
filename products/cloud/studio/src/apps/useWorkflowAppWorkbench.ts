@@ -87,9 +87,6 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
 
   const [queueScope, setQueueScope] = useState<WorkflowAppQueueScope>('team');
   const [queueFilter, setQueueFilter] = useState<DramaAdQueueFilter>('all');
-  const [queueOpen, setQueueOpen] = useState(false);
-  const [stageOpen, setStageOpen] = useState(false);
-  const queueButtonRef = useRef<HTMLButtonElement>(null);
   const pendingRunIds = useRef(new Set<string>());
   // Polling the queue must not invalidate an in-flight bootstrap or app list.
   const appsVersion = useRef(0);
@@ -119,9 +116,8 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
     schemaFormSessionOwner,
     schemaFormOwnerRef,
     runActionSessionOwner,
-    queueActionSessionOwner,
   } = useWorkflowAppSessionOwners({
-    bootstrap, account, drafts: draftInputs, stageOpen, queueOpen, schemaFormDirty: schemaFormDirtyRef.current,
+    bootstrap, account, drafts: draftInputs, hasRuns: runs.length > 0, schemaFormDirty: schemaFormDirtyRef.current,
   });
 
   const setFormTitle: typeof setFormTitleState = useCallback((next) => {
@@ -143,10 +139,6 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
   useEffect(() => {
     if (!production) return;
     setQueueScope('mine');
-    if (window.matchMedia?.('(min-width: 1280px)').matches) {
-      setQueueOpen(true);
-      setStageOpen(true);
-    }
   }, [production]);
   const baseDrafts = useMemo(
     () => draftInputs.map((draft) => analyzeDraft(draft, maxShots)),
@@ -330,13 +322,10 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
     setViewingCastVersion(null);
     setCastAdjustNote('');
     setDeliverMode('final');
-    setStageOpen(true);
   }, []);
 
   useEffect(() => {
     pendingRunIds.current.clear();
-    setQueueOpen(false);
-    setStageOpen(false);
   }, [activeSlug]);
 
   useEffect(() => {
@@ -352,14 +341,14 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
     }
     const next = ready.find((run) => run.runId === selectedRunId) ?? ready[0];
     if (!next) return;
-    if (exportModalOpen || cloneModalOpen || (stageOpen && selectedRunId !== next.runId) || (production && !stageOpen)) {
+    if (exportModalOpen || cloneModalOpen || selectedRunId !== next.runId) {
       showToast(`${next.title} · ${t('Completed')}`, 'info');
       return;
     }
     showRun(next);
   }, [
-    activeApp.uiMode, bootstrap?.userId, runs, selectedRunId, stageOpen,
-    showRun, showToast, t, exportModalOpen, cloneModalOpen, production,
+    activeApp.uiMode, bootstrap?.userId, runs, selectedRunId,
+    showRun, showToast, t, exportModalOpen, cloneModalOpen,
   ]);
 
   const applyRunChanges = (changes: WorkflowAppRunRecord[], mode: 'insert' | 'update' = 'update') => {
@@ -377,7 +366,7 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
   const baseSelectedClips = useMemo(() => baseSelectedDrafts.flatMap((draft) => draft.plan.shots), [baseSelectedDrafts]);
   // Reopening a run after refresh may leave the editor empty. Keep the
   // default retry model compatible with its saved timeline in that case.
-  const modelClips = stageOpen && !baseSelectedDrafts.length && selectedRun?.state.plan?.sourceTimeline
+  const modelClips = !baseSelectedDrafts.length && selectedRun?.state.plan?.sourceTimeline
     ? selectedRun.state.shots ?? baseSelectedClips : baseSelectedClips;
   const selectedRatios = useMemo(() => {
     if (!baseSelectedDrafts.length) {
@@ -386,7 +375,7 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
     }
     return [...new Set(baseSelectedDrafts.map(draft => draft.aspectRatio ?? '9:16'))];
   }, [baseSelectedDrafts, draftInputs, activeDraftId]);
-  const runRatio = stageOpen && selectedRun ? selectedRun.input.aspectRatio ?? '9:16' : undefined;
+  const runRatio = selectedRun ? selectedRun.input.aspectRatio ?? '9:16' : undefined;
   const modelRatios = useMemo(() => runRatio && !baseSelectedDrafts.length ? [runRatio] : selectedRatios,
     [runRatio, baseSelectedDrafts.length, selectedRatios]);
   const models = useDramaAdModels(account?.state === 'signed-in', bootstrap?.modelPresets, modelClips, modelRatios, runRatio);
@@ -471,7 +460,7 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
     const epoch = getPrivateAccountLeaveEpoch();
     try {
       const updated = await changeDramaRun(run.runId, change,
-        'title' in change ? queueActionSessionOwner : runActionSessionOwner);
+        runActionSessionOwner);
       if (epoch !== getPrivateAccountLeaveEpoch()) return false;
       applyRunChanges([updated]);
       return true;
@@ -492,8 +481,6 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
       models.setSelectedImageModelId(models.pickerImageModels.find(m => m.modelId === run.input.imageModel)?.id ?? null);
       models.setSelectedVideoModelId(run.input.videoModel ?? null);
       setRunMode('confirm_turnaround');
-      setStageOpen(false);
-      setQueueOpen(false);
     } catch (error) { reportActionError(error); }
   };
 
@@ -533,7 +520,6 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
       }, dramaDraftSessionOwner);
       if (epoch !== getPrivateAccountLeaveEpoch()) return;
       applyRunChanges(res.runs, 'insert');
-      setQueueOpen(true);
       if (production && res.runs.length === selectedDrafts.length) {
         // Retire only the exact draft objects accepted by this request. Keep unsent edits.
         setTitleOffset(count => count + res.runs.length);
@@ -543,8 +529,8 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
           d.scenePhoto || d.visualPhotos?.length || d.visualRequirements || d.sceneJob)), next]);
         setActiveDraftId(next.id);
         setQueueFilter('all');
-        if (res.runs[0] && (!stageOpen || !selectedRunId)) showRun(res.runs[0]);
-      } else if (!stageOpen) setSelectedRunId(res.runs[0]?.runId ?? null);
+      }
+      if (res.runs[0] && !selectedRunId) showRun(res.runs[0]);
       notify(
         t('Added {count} script(s) to the production queue ({batchId}). Safe to close this page.', {
           count: res.runs.length,
@@ -606,7 +592,7 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
         const pair = reviewVersions(run, production);
         return pair && ids.includes(run.runId) ? [[run.runId, pair]] : [];
       }));
-      const res = await approveWorkflowAppRunsBatch(activeSlug, ids, queueActionSessionOwner,
+      const res = await approveWorkflowAppRunsBatch(activeSlug, ids, runActionSessionOwner,
         Object.keys(versions).length ? versions : undefined);
       if (res.approvedCount > 0) {
         applyRunChanges(res.runs);
@@ -619,7 +605,7 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
 
   const handleRerollCast = async (run: WorkflowAppRunRecord) => {
     try {
-      const updated = await rerollWorkflowAppCast(activeSlug, run.runId, castAdjustNote, runActionSessionOwner);
+      const updated = await rerollWorkflowAppCast(activeSlug, run.runId, castAdjustNote, run.state.turnaround?.version, runActionSessionOwner);
       setViewingCastVersion(null);
       applyRunChanges([updated]);
       notify(
@@ -647,8 +633,7 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
         runActionSessionOwner,
       );
       applyRunChanges(res.runs, 'insert');
-      setSelectedRunId(res.runs[0]?.runId ?? null);
-      setStageOpen(false);
+      if (res.runs[0]) showRun(res.runs[0]);
       setCloneModalOpen(false);
       notify(t('Added {count} cloned variant(s) with locked dialogue to the production queue.', { count: res.runs.length }));
     } catch (error) {
@@ -716,11 +701,6 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
     queueFilter,
     setQueueFilter,
     queueCounts,
-    queueOpen,
-    setQueueOpen,
-    stageOpen,
-    setStageOpen,
-    queueButtonRef,
     activeRunCount,
     todayCompletedCount,
     concurrencyLimit: bootstrap?.concurrencyLimit ?? 3,

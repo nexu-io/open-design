@@ -295,8 +295,9 @@ export async function advanceDramaAdRun(
       if (!(await ctx.store.renewRunLease(run.workspaceId, run.runId, ctx.workerId, ctx.leaseMs))) {
         return;
       }
+      const revising = [state.turnaround, state.scene].some(image => image?.status === 'pending' && image.editReferences);
       liveModels = hasReferences
-        ? await preflightDramaProducts(ctx, actor, app, [run.input], false, Boolean(state.plan.templateId))
+        ? await preflightDramaProducts(ctx, actor, app, [run.input], revising, Boolean(state.plan.templateId))
         : await loadLiveModels(ctx, actor);
       checkDramaLandscape(app, [run.input], liveModels);
       if (state.plan.templateId) checkTemplateModel(liveModels, cfg, state.shots ?? []);
@@ -395,7 +396,6 @@ export async function advanceDramaAdRun(
     return advanceDramaShots(ctx, run, actor, {
       target,
       currentPlan: state.plan,
-      turnaroundFeedback: state.turnaround.feedback,
       aspectRatio: cfg.aspectRatio,
       nowIso,
     });

@@ -179,7 +179,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const run = makeSampleRun({ status: 'cancelled', currentStep: 'cancelled' });
     const saved = { ...run, input: { ...run.input, modelPresetId: 'magi2' } };
     await renderWorkbench([saved], undefined, locale);
-    await act(async () => button(translate(locale, 'Production Queue')).click());
     const card = button(run.title, container.querySelector('#od-wa-queue')!);
     expect(card.querySelector('.od-wa-tag')?.textContent).toBe(status);
     expect(card.querySelector('.od-wa-q-meta')?.textContent).toBe([status, clips, model].join(' · '));
@@ -208,15 +207,13 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     await renderWorkbench([run], url => url === `${dramaRunsPath}/${run.runId}/cancel`
       ? Response.json({ code: 'VERSION_CONFLICT', error: 'Run abc is already cancelled' }, { status: 409 })
       : undefined, 'zh-CN');
-    await act(async () => button('生产队列').click());
-    await act(async () => button(run.title).click());
     expect(container.querySelector('.od-wa-stage .od-wa-tabs-list')).toBeNull();
     await act(async () => button('取消任务').click());
     expect(document.body.textContent).toContain('任务已变更，请刷新队列查看最新状态。');
     expect(document.body.textContent).not.toContain('already cancelled');
   });
 
-  it('starts with one blank script and keeps the queue and review closed until requested', async () => {
+  it('shows all three panels from the empty state through submission and review', async () => {
     const { requests } = await renderWorkbench();
     const intake = container.querySelector('section[aria-label="Script Intake"]')!;
     const editor = intake.querySelector('textarea')!;
@@ -225,9 +222,15 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     expect(intake.textContent).not.toContain('4 samples');
     expect(editor.value).toBe('');
     expect(submit.disabled).toBe(true);
-    expect(button('Production Queue').getAttribute('aria-expanded')).toBe('false');
-    expect(queue()).toBeNull();
-    expect(stage()).toBeNull();
+    const panels = container.querySelectorAll<HTMLElement>('main.od-wa-workbench > section');
+    expect(panels).toHaveLength(3);
+    expect(panels[0]).toBe(intake);
+    expect(panels[1]).toBe(queue());
+    expect(panels[2]).toBe(stage());
+    expect(queue()!.querySelector('.od-wa-q-card')).toBeNull();
+    expect(stage()?.textContent).toContain('Add scripts to the production queue');
+    expect(container.querySelector('.od-wa-topbar')?.textContent).not.toMatch(/Production Queue|Continue writing/);
+    expect(stage()?.querySelector('button[aria-label="Close"]')).toBeNull();
 
     const dialogue = 'Girl: Test\nAlien: Ready';
     await enterDialogue(editor, dialogue);
@@ -236,20 +239,36 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     await act(async () => submit.click());
     const request = requests.mock.calls.find(([url, init]) => url === dramaRunsPath && init?.method === 'POST');
     expect(JSON.parse(String(request?.[1]?.body)).items).toMatchObject([{ script: dialogue }]);
-    expect(button('Production Queue').getAttribute('aria-expanded')).toBe('true');
     expect(queue()?.textContent).toContain('Approve all');
-    expect(stage()).toBeNull();
-
-    await act(async () => button('Production Queue').click());
-    expect(queue()).toBeNull();
-    expect(container.querySelector<HTMLTextAreaElement>('section[aria-label="Script Intake"] textarea')?.value).toBe(dialogue);
-
-    await act(async () => button('Production Queue').click());
-    await act(async () => button('Alien & Crispy Yam Chips', queue()!).click());
+    expect(queue()?.querySelector('.od-wa-q-card-active')?.textContent).toContain('Alien & Crispy Yam Chips');
     expect(stage()?.textContent).toContain('Alien & Crispy Yam Chips');
+    expect(stage()?.querySelector('button[aria-label="Close"]')).toBeNull();
+    expect(editor.value).toBe(dialogue);
+    const nextScript = 'Girl: Writing the next script';
+    await enterDialogue(editor, nextScript);
     requests.mockClear();
     await act(async () => button('Confirm & render', stage()!).click());
     expectOwnedPost(requests, confirmPath);
+    expect(intake.querySelector('textarea')?.value).toBe(nextScript);
+    expect(queue()?.querySelector('.od-wa-q-card-active')?.textContent).toContain('Alien & Crispy Yam Chips');
+    expect(stage()?.querySelector('.od-wa-shots-grid')).not.toBeNull();
+    for (const panel of panels) expect(panel.isConnected).toBe(true);
+  });
+
+  it('adds a submission to the queue without replacing the video being reviewed', async () => {
+    const history = withFinalVideo(makeSampleRun({ runId: 'earlier', title: 'Earlier result' }));
+    await renderWorkbench([history]);
+    const player = stage()!.querySelector('video')!;
+    expect(player.getAttribute('src')).toBe(workflowAssetContentPath(history.runId, 'final'));
+    const editor = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Script Intake"]')!;
+    await enterDialogue(editor, 'Girl: Test\nAlien: Ready');
+    await act(async () => button('Generate turnarounds & queue').click());
+    expect(queue()!.querySelectorAll('.od-wa-q-card')).toHaveLength(2);
+    expect(queue()!.querySelector('.od-wa-q-card-active')?.textContent).toContain(history.title);
+    expect(stage()!.querySelector('video')).toBe(player);
+    await act(async () => button('Alien & Crispy Yam Chips', queue()!).click());
+    expect(stage()?.querySelector('.od-wa-render-button')).not.toBeNull();
+    expect(editor.value).toBe('Girl: Test\nAlien: Ready');
   });
 
   it('defaults to valid script timing even with dense dialogue and sends an explicit opt-out', async () => {
@@ -314,7 +333,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     expect(items[1]).toMatchObject({ script: '旅客：再见。', timingMode: 'smart' });
   });
 
-  it('estimates eligible untimed Chinese dialogue with the template minimum of five scenes and 45 seconds', async () => {
+  it('estimates untimed Chinese dialogue from speech rather than forcing a minimum ad length', async () => {
     await renderWorkbench();
     const intake = container.querySelector('section[aria-label="Script Intake"]')!;
     const dialogue = [31, 31, 38, 37, 18, 17].map((length, i) =>
@@ -322,7 +341,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     );
     await enterDialogue(intake.querySelector('textarea')!, dialogue.join('\n'));
     const summary = intake.querySelector('.od-wa-editor-foot')!;
-    expect(summary.textContent).toContain('≈ Clips: 5 · 45s');
+    expect(summary.textContent).toContain('≈ Clips: 4 · 33s');
     expect(summary.textContent).not.toContain('Use original timing');
   });
 
@@ -395,9 +414,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const run = makeSampleRun();
     const saved = { ...run, input: { ...run.input, videoModel: 'magi-2' } };
     await renderWorkbench([saved]);
-    await act(async () => button('Production Queue').click());
     expect(queue()?.textContent).toContain('Clips: 2 · 13s');
-    await act(async () => button(saved.title, queue()!).click());
     expect(button('Confirm & render', stage()!).textContent).toContain('Clips: 2 · 13s · Est. $0.22');
     await act(async () => button('Shots', stage()!).click());
     expect(stage()?.textContent).toContain('Clips: 2 · 13s');
@@ -480,7 +497,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
   it('reserves the action directly below the sheet when a manually opened run reaches review', async () => {
     const queued = makeSampleRun({ status: 'queued', currentStep: 'plan' });
     const { server, requests } = await renderWorkbench([queued]);
-    await act(async () => button('Production Queue').click());
     await act(async () => button(queued.title, queue()!).click());
     expect(stage()?.querySelector('.od-wa-render-button')).toBeNull();
     server.runs = [makeSampleRun()];
@@ -506,8 +522,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const characters = [{ name: '小雨', appearance: '短发', wardrobe: '蓝色外套' }];
     const plan = { title: queued.title, visualStyle: 'Film', characters, beats: [], srt: '' };
     const { server } = await renderWorkbench([queued, previous]);
-    await act(async () => button('Production Queue').click());
-    await act(async () => button(queued.title, queue()!).click());
     server.runs = [makeSampleRun({ state: { ...queued.state, plan } }), previous];
     await act(async () => queue()!.querySelector<HTMLButtonElement>('button[aria-label="Refresh"]')!.click());
     expect(button('Confirm & render', stage()!).textContent).toContain('Clips: 2 · 13s');
@@ -516,13 +530,13 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     expect(stage()?.textContent).not.toMatch(/Cast:|小雨/);
   });
 
-  it('opens the final video once for a newly completed personal run while the queue stays closed', async () => {
+  it('keeps the selected result and script in place while other jobs finish or the queue refreshes', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     const mine = makeSampleRun({ status: 'running', currentStep: 'shots' });
-    const teammate = { ...mine, runId: 'team', userId: 'user-2' };
+    const teammate = { ...mine, runId: 'team', userId: 'user-2', title: 'Team result' };
     const noVideo = { ...mine, runId: 'no-video' };
-    const history = withFinalVideo({ ...mine, runId: 'history' });
+    const history = withFinalVideo({ ...mine, runId: 'history', title: 'Earlier result' });
     const { server, requests } = await renderWorkbench([history, teammate, noVideo, mine]);
     const poll = async () => {
       requests.mockClear();
@@ -530,23 +544,30 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       expect(requests).toHaveBeenCalledWith(expect.stringContaining(`${dramaRunsPath}?`), expect.anything());
       expect(requests).not.toHaveBeenCalledWith(workflowAppsApiPath('/drama-ad/bootstrap'), expect.anything());
     };
-    expect(queue()).toBeNull();
-    expect(stage()).toBeNull();
+    const editor = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Script Intake"]')!;
+    const draft = 'Host: Keep this draft while other runs finish.';
+    await enterDialogue(editor, draft);
+    const currentVideo = () => stage()?.querySelector('video')?.getAttribute('src');
+    const historyUrl = workflowAssetContentPath(history.runId, 'final');
+    expect(currentVideo()).toBe(historyUrl);
 
     server.runs = [history, withFinalVideo(teammate), { ...noVideo, status: 'succeeded' }, mine];
     await poll();
-    expect(stage()).toBeNull();
+    expect(currentVideo()).toBe(historyUrl);
 
-    server.runs = [history, withFinalVideo(teammate), withFinalVideo(mine)];
+    server.runs = [withFinalVideo(mine), history, withFinalVideo(teammate)];
     await poll();
-    expect(queue()).toBeNull();
-    expect(stage()?.querySelector('video')?.getAttribute('src')).toBe(workflowAssetContentPath(mine.runId, 'final'));
+    expect(currentVideo()).toBe(historyUrl);
+    expect(queue()?.querySelector('.od-wa-q-card-active')?.textContent).toContain(history.title);
+    await act(async () => button(mine.title, queue()!).click());
+    expect(currentVideo()).toBe(workflowAssetContentPath(mine.runId, 'final'));
+    expect(stage()?.querySelector('button[aria-label="Close"]')).toBeNull();
+    expect(editor.value).toBe(draft);
 
-    await act(async () => stage()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click());
-    expect(stage()).toBeNull();
-    await act(async () => button('Production Queue').click());
+    await act(async () => button(history.title, queue()!).click());
     await act(async () => queue()!.querySelector<HTMLButtonElement>('button[aria-label="Refresh"]')!.click());
-    expect(stage()).toBeNull();
+    expect(currentVideo()).toBe(historyUrl);
+    expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Script Intake"]')?.value).toBe(draft);
   });
 
   it.each([
@@ -645,7 +666,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
   it('lets the intake grow above the estimate and opens both model menus outside the photo draft scroller', async () => {
     vi.spyOn(assetClient, 'uploadLibraryAsset').mockResolvedValue(productAsset());
     await renderWorkbench([], (url) => videoCatalog(url, true));
-    await act(async () => button('Production Queue').click());
     await chooseFile(new File(['脚本1：早餐铺\n店主：开门了。\n脚本2：花店\n店主：花到了。'], 'shops.txt'), 'input[accept*=".docx"]');
     await chooseFile(new File(['image'], 'product_pouch.png', { type: 'image/png' }));
     applyWorkbenchStyles();
@@ -654,8 +674,8 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     expect(scroll.querySelector('.od-wa-product-thumb')).toBeTruthy();
     expect(scroll.nextElementSibling).toBe(intake.querySelector('.od-wa-pane-foot'));
     expect(getComputedStyle(intake).height).not.toContain('640px');
-    expect(getComputedStyle(intake).maxHeight).toContain('100%');
-    expect(getComputedStyle(scroll).flexBasis).toBe('auto');
+    expect(getComputedStyle(intake).minHeight).toBe('0');
+    expect(getComputedStyle(scroll).minHeight).toBe('0');
     expect(getComputedStyle(scroll).overflowY).toBe('auto');
 
     const triggers = scroll.querySelectorAll<HTMLButtonElement>('button[aria-label="Generation model"]');
@@ -785,18 +805,18 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     expect(container.textContent).not.toContain('Adjusted for');
     await selectVideo('Magi 2');
     expect(preview.textContent).toContain('Estimated dialogue turns: 5');
-    expect(container.textContent).toContain('Adjusted for Magi 2 · Clips: 5 · 45s → Clips: 9 · 45s');
+    expect(container.textContent).toContain('Adjusted for Magi 2 · Clips: 2 · 18s → Clips: 4 · 18s');
     const submit = button('Generate turnarounds & queue');
     await act(async () => submit.click());
     const dialog = () => document.querySelector('[role="dialog"]')!;
-    expect(dialog().textContent).toContain('Est. video: $0.99 · Total: $1.03');
+    expect(dialog().textContent).toContain('Est. video: $0.44 · Total: $0.48');
     await act(async () => button('Cancel', dialog()).click());
     expect(requests.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
     await act(async () => submit.click());
     await act(async () => button('Generate turnarounds & queue', dialog()).click());
     const post = expectOwnedPost(requests, dramaRunsPath);
     expect(JSON.parse(String(post?.body)).items).toMatchObject([{
-      script, timingMode: 'smart', videoModel: 'magi-2', adaptedDurationsSec: Array(9).fill(5),
+      script, timingMode: 'smart', videoModel: 'magi-2', adaptedDurationsSec: [4, 5, 4, 5],
     }]);
   });
 
@@ -865,8 +885,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const base = makeSampleRun();
     const run = { ...base, input: { ...base.input, modelPresetId: 'seedance25_flash', videoModel: 'opendesign:' + flashModel } };
     await renderWorkbench([run], url => flashCatalog(url, quoted));
-    await act(async () => button('Production Queue').click());
-    await act(async () => button(run.title, queue()!).click());
     expect(button('Confirm & render', stage()!).textContent).toContain(quoted ? 'Est. $0.18' : 'Estimate unavailable');
     expect(stage()?.textContent).toContain('Refine & Reroll TurnaroundEst. $0.04');
   });
@@ -947,7 +965,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
   it('lets the user cancel a cast reroll without submitting a paid request', async () => {
     const run = makeSampleRun();
     const { requests } = await renderWorkbench([run], url => flashCatalog(url, true));
-    await act(async () => button('Production Queue').click());
     await act(async () => button(run.title, queue()!).click());
     await act(async () => button('Reroll', stage()!).click());
     expect(chargeDialog().textContent).toContain('Est. $0.04');
@@ -970,7 +987,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       },
     };
     const { requests } = await renderWorkbench([run], videoCatalog);
-    await act(async () => button('Production Queue').click());
     await act(async () => button(run.title, queue()!).click());
     expect(stage()?.querySelector('.od-wa-cinema-card')).not.toBeNull();
     await act(async () => button('Reroll', stage()!).click());
@@ -985,7 +1001,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const path = `${dramaRunsPath}/${run.runId}/shots/2/reroll`;
     const { requests } = await renderWorkbench([run], url =>
       url === path ? Response.json({ run: { ...run, status: 'queued' } }) : videoCatalog(url));
-    await act(async () => button('Production Queue').click());
     await act(async () => button(run.title, queue()!).click());
     expect(stage()?.querySelector('.od-wa-shots-grid')).not.toBeNull();
     const retry = button('Retry · Billed again', stage()!);
@@ -1004,7 +1019,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const path = `${dramaRunsPath}/${run.runId}/shots/2/reroll`;
     const { requests } = await renderWorkbench([run], (url) =>
       url === path ? Response.json({ run: { ...run, status: 'queued' } }) : videoCatalog(url));
-    await act(async () => button('Production Queue').click());
     await act(async () => button(run.title, queue()!).click());
     expect(button('Continue with Seedance 2.6 (1)', stage()!).disabled).toBe(false);
     await selectVideo('Magi 2');
@@ -1035,7 +1049,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       },
     };
     const { requests } = await renderWorkbench([run], videoCatalog);
-    await act(async () => button('Production Queue').click());
     await act(async () => button(run.title, queue()!).click());
     await selectVideo('Magi 2');
     const panel = stage()!;
@@ -1067,7 +1080,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const path = `${dramaRunsPath}/${run.runId}/shots/2/reroll`;
     const { requests } = await renderWorkbench([run], (url) =>
       url === path ? Response.json({ run: { ...run, status: 'queued' } }) : videoCatalog(url));
-    await act(async () => button('Production Queue').click());
     await act(async () => button(run.title, queue()!).click());
     await selectVideo('Seedance 2.6');
     expect(button('Retry all failed (4)', stage()!).textContent).toContain('Est. $0.28');
@@ -1105,7 +1117,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       ] },
     };
     const { requests } = await renderWorkbench([run], videoCatalog);
-    await act(async () => button('Production Queue').click());
     await act(async () => button(run.title, queue()!).click());
     await selectVideo('Magi 2');
     expect(stage()?.textContent).not.toContain('Split and retry');
@@ -1118,7 +1129,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const path = `${dramaRunsPath}/${run.runId}/recover-clips`;
     const { requests } = await renderWorkbench([run], (url) =>
       url === path ? Response.json({ run: { ...run, status: 'queued' } }) : videoCatalog(url));
-    await act(async () => button('Production Queue').click());
     await act(async () => button(run.title, queue()!).click());
     await selectVideo('Magi 2');
     expect(stage()?.textContent).not.toContain('Continue with');
@@ -1141,7 +1151,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       ] },
     };
     const { requests } = await renderWorkbench([run], videoCatalog);
-    await act(async () => button('Production Queue').click());
     await act(async () => button(run.title, queue()!).click());
     expect(queue()?.textContent).toContain('Awaiting confirmation');
     expect(stage()?.querySelector('.od-wa-shots-progress')).not.toBeNull();
@@ -1166,7 +1175,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       ] },
     };
     await renderWorkbench([run], videoCatalog);
-    await act(async () => button('Production Queue').click());
     await act(async () => button(run.title, queue()!).click());
     expect(queue()?.textContent).toContain('Awaiting confirmation');
     expect(stage()?.textContent).toContain('Awaiting confirmation (1)');
@@ -1187,7 +1195,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       ] },
     };
     const { requests } = await renderWorkbench([run], videoCatalog);
-    await act(async () => button('Production Queue').click());
     await act(async () => button(run.title, queue()!).click());
     expect(stage()?.textContent).toContain('Checking the original job without resubmitting');
     expect(stage()?.textContent).toContain('Not submitted');
@@ -1209,7 +1216,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       const path = `${dramaRunsPath}/${run.runId}/${paid ? 'shots/2/reroll' : 'recover-clips'}`;
       const { requests } = await renderWorkbench([run], (url) =>
         url === path ? Response.json({ run: { ...run, status: 'queued' } }) : videoCatalog(url));
-      await act(async () => button('Production Queue').click());
       await act(async () => button(run.title, queue()!).click());
       await selectVideo('Seedance 2.6');
       const recover = button('Check and recover original jobs', stage()!);
@@ -1279,7 +1285,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     });
     await renderWorkbench([runningRun]);
 
-    await act(async () => button('Production Queue').click());
     await act(async () => button('Alien & Crispy Yam Chips', queue()!).click());
     expect(stage()?.querySelector('.od-wa-shots-grid')).not.toBeNull();
 
@@ -1361,7 +1366,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     expect(requests).toHaveBeenCalledWith(bootstrapPath, expect.anything());
     expect(requests).toHaveBeenCalledWith(expect.stringContaining(`${dramaRunsPath}?`), expect.anything());
     expect(container.querySelector('.od-wa-slot-pill')?.textContent).toContain('0/4');
-    await act(async () => button('Production Queue').click());
     expect(queue()?.textContent).toContain('Alien & Crispy Yam Chips');
   });
 
@@ -1377,7 +1381,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       return url === target ? stale : unauthorized();
     });
     expect(container.querySelector('.od-wa-notice-auth')).toBeTruthy();
-    await act(async () => button('Production Queue').click());
     signedIn = true;
     await act(async () => { dispatchPrivateAccountChanged(false); });
     expect(queue()?.textContent).toContain(run.title);
@@ -1399,7 +1402,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       return videoCatalog(url);
     });
 
-    await act(async () => button('Production Queue').click());
     const emptyText = queue()?.textContent ?? '';
     expect(emptyText).toContain('Add or import scripts in Script Intake, then send them to the production queue.');
     expect(emptyText).not.toContain('on the left');
@@ -1434,7 +1436,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     expect(requests.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
     expect(document.body.textContent).toContain('Could not verify the account and workspace. Please try again.');
     expect(editor.value).toBe(script);
-    expect(queue()).toBeNull();
+    expect(queue()!.querySelector('.od-wa-q-card')).toBeNull();
   });
 
   const accountConflict = {
@@ -1462,7 +1464,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
 
       expectOwnedPost(requests, dramaRunsPath);
       expect(editor.value).toBe(dialogue);
-      expect(queue()).toBeNull();
+      expect(queue()!.querySelector('.od-wa-q-card')).toBeNull();
       expect(document.body.textContent).toContain(message);
     },
   );
@@ -1492,7 +1494,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       const path = `${dramaRunsPath}/${run.runId}/shots/2/reroll`;
       const { requests, server } = await renderWorkbench([run], url =>
         url === path ? Response.json({ code, current, error }, { status: 409 }) : videoCatalog(url));
-      await act(async () => button('Production Queue').click());
       await act(async () => button(run.title, queue()!).click());
       await act(async () => button('Retry · Billed again', stage()!).click());
       expect(chargeDialog().textContent).toContain('Check clips 02 · Seedance 2.6 × 1');
@@ -1516,7 +1517,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const { code, error, current, message } = accountConflict;
     const { requests, server } = await renderWorkbench([run], url =>
       url === path ? Response.json({ code, current, error }, { status: 409 }) : videoCatalog(url, true));
-    await act(async () => button('Production Queue').click());
     await act(async () => button(run.title, queue()!).click());
     await act(async () => button('Reroll', stage()!).click());
     server.userId = current.user;
@@ -1537,7 +1537,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const { code, error, current, message } = workspaceConflict;
     const { requests, server } = await renderWorkbench([run], url =>
       url === path ? Response.json({ code, current, error }, { status: 409 }) : undefined);
-    await act(async () => button('Production Queue').click());
     await act(async () => button(run.title, queue()!).click());
     server.workspaceId = current.workspace;
     await act(async () => dispatchPrivateAccountChanged(false, true));

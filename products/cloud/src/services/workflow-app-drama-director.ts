@@ -3,6 +3,7 @@ import { dramaLineBreak, isDramaDirection, splitDialogueRow } from '../../shared
 import { speechUnits } from '../../shared/drama-ad-speech.ts';
 import { fitDramaTimeline } from '../../shared/drama-ad-duration-fit.ts';
 import { commerceSampleScript, commerceSchedule, templateTimeline } from '../../shared/drama-ad-template.ts';
+import { replayCommerceTimeline } from './workflow-app-drama-legacy-timeline.ts';
 import legacyCommerce from '../../shared/drama-ad-example.json' with { type: 'json' };
 import { maxDramaClipSeconds, supportsDramaReference } from '../../shared/drama-ad-video-options.ts';
 export { snapVideoDurationToModel } from '../../shared/drama-ad-video-options.ts';
@@ -14,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import {
   type WorkflowAppDramaPlan,
   type WorkflowAppPlanLine,
+  type WorkflowAppRunState,
   type WorkflowAppShotState,
 } from '../../shared/workflow-apps.ts';
 import type { Model } from '../../shared/gateway.ts';
@@ -30,7 +32,7 @@ export type DramaScriptLanguage = 'zh' | 'en' | 'other';
 
 type ImageDirection = Readonly<Record<
   'turnaround' | 'scene' | 'reference' | 'editReference' | 'product' | 'previous' |
-  'requirements' | 'feedback' | 'preserve' | 'guard', string
+  'requirements' | 'feedback' | 'preserve' | 'guard' | 'fromReference' | 'approvedCast' | 'approvedScene' | 'approvedOnly', string
 >>;
 
 interface ZhVideoMeta {
@@ -268,6 +270,24 @@ function formatStartSec(startSec: number): string {
   return Number(clamped.toFixed(2)).toString();
 }
 
+type RenderImages = Pick<WorkflowAppRunState, 'turnaround' | 'scene'>;
+
+function approvedVisuals(m: ZhVideoMeta | EnVideoMeta, images?: RenderImages, sceneIndex?: number) {
+  const { approvedCast, approvedScene, approvedOnly } = m.imageDirection;
+  const { turnaround, scene } = images ?? {};
+  const context: string[] = [];
+  if (turnaround?.status === 'succeeded' && turnaround.version > 1) {
+    context.push(approvedCast);
+    if (turnaround.videoDirection) context.push(JSON.stringify(turnaround.videoDirection));
+  }
+  if (sceneIndex && scene?.status === 'succeeded' && scene.version > 1) {
+    context.push(approvedScene.replace('{index}', String(sceneIndex)));
+    if (scene.videoDirection) context.push(JSON.stringify(scene.videoDirection));
+  }
+  if (context.length) context.push(approvedOnly);
+  return context;
+}
+
 /**
  * Compiles a director-grade per-shot video prompt combining:
  * 1. Language-matched video guide (lip-sync, spoken language, anti-reference-sheet-leak, SFX, no BGM/subtitles),
@@ -280,6 +300,7 @@ export function compileDramaAdVideoPrompt(input: {
   readonly shot: Pick<WorkflowAppShotState, 'camera' | 'dialogue' | 'visualPrompt' | 'durationSec' | 'lines' | 'promptEdited'> & { readonly index?: number };
   readonly script?: string;
   readonly feedback?: string;
+  readonly images?: RenderImages;
   readonly aspectRatio?: string;
   readonly hasProductReference?: boolean;
   readonly sceneReferenceIndex?: number;
@@ -290,7 +311,11 @@ export function compileDramaAdVideoPrompt(input: {
     const guide = input.plan.beats.find(beat => beat.index === input.shot.index)?.deliveryGuide;
     const scene = input.sceneReferenceIndex && loadDramaAdDirectorSkill().meta.zh.sceneReference
       .replace('{index}', String(input.sceneReferenceIndex));
-    const prompt = [input.shot.visualPrompt, guide, scene].filter(Boolean).join('\n');
+    const meta = loadDramaAdDirectorSkill().meta.zh;
+    const prompt = [input.shot.visualPrompt, guide, scene,
+      ...approvedVisuals(meta, input.images, input.sceneReferenceIndex),
+      input.feedback?.trim() && meta.refinementLabel + input.feedback.trim(),
+    ].filter(Boolean).join('\n');
     if (prompt.length > MAX_GENERATION_PROMPT_LENGTH) {
       throw new Error('Shot prompt exceeds the model limit. Shorten the script or visual notes before generating.');
     }
@@ -351,6 +376,7 @@ export function compileDramaAdVideoPrompt(input: {
   if (input.hasProductReference) parts.push(m.productReference);
   if (input.sceneReferenceIndex) parts.push(m.sceneReference.replace('{index}', String(input.sceneReferenceIndex)));
   if (input.hasProductReference || input.plan.productProp?.trim()) parts.push(m.propContinuity);
+  parts.push(...approvedVisuals(m, input.images, input.sceneReferenceIndex));
   if (hasDialogue) {
     if (input.plan.timingMode === 'original') parts.push(m.originalTiming);
     else if (input.plan.timingVersion === 2) parts.push(m.smartTiming);
@@ -621,7 +647,8 @@ export function verifyDramaSourceTimeline(
       }
       script = replaySpeakerChanges(script, savedBeats);
     }
-    const original = templateId === 'commerce-dialogue' ? templateTimeline(script)
+    const original = templateId === 'commerce-dialogue' ? replayCommerceTimeline(script)
+      : templateId === 'commerce-dialogue/feed' ? templateTimeline(script, maxClipSec)
       : planDramaScript(script, maxShots, mode, maxClipSec, targetDurationsSec);
     const timeline = Array.isArray(savedDurations) && original ? fitDramaTimeline(original, savedDurations) : original;
     sources = timeline ? withDirectorVoices(timeline, voiceReadings).shots : [];

@@ -1,15 +1,18 @@
 import { Button } from 'open-design-ui/button';
 import { Modal } from 'open-design-ui/modal';
+import { Tab, TabPanel, Tabs, TabsList } from 'open-design-ui/tabs';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { supportsDramaProductReference } from '../../../shared/drama-ad-video';
+import { modelReferenceLimit, type Model } from '../../../shared/gateway';
 import {
-  DRAMA_VISUAL_LIMITS, estimateDramaVideoUsd, type DramaAdModelPreset, type DramaReviewImageEdit,
+  DRAMA_VISUAL_LIMITS, estimateDramaVideoUsd, type DramaAdModelPreset, type DramaImageEditMode, type DramaReviewImageEdit,
   type WorkflowAppRunRecord, type WorkflowAppTurnaroundVersion,
 } from '../../../shared/workflow-apps';
 import { useI18n } from '../i18n/I18n';
 import { Select } from '../components/ui/Select';
 import { clipSummary, dramaJobError, fmtUsd, type DraftProductPhoto } from './dramaAdHelpers';
 import { TurnaroundImage, useImageReview } from './TurnaroundImage';
-import { VisualReferences } from './DramaVisualFields';
+import { VisualReferences, type PhotoUpdate } from './DramaVisualFields';
 import { readDramaPhoto } from './uploadDramaReference';
 
 export type EditImage = (run: WorkflowAppRunRecord, edit: DramaReviewImageEdit) => Promise<boolean>;
@@ -17,6 +20,7 @@ type Target = DramaReviewImageEdit['target'];
 interface ReviewProps {
   run: WorkflowAppRunRecord;
   unitUsd?: number;
+  imageModel?: Model;
   preset?: DramaAdModelPreset;
   onEdit?: EditImage;
   children?: ReactNode;
@@ -71,27 +75,40 @@ function ImageCard({ run, target, historical, onView, disabled, editable, onRequ
 
 type Dialog = { target: Target; mode: DramaReviewImageEdit['action'] } | { mode: 'video' };
 
-export function DramaImageReview({ run, unitUsd, preset, onEdit, onConfirm, preview, children }: ReviewProps) {
+type ImageDraft = { feedback?: string; photos?: readonly DraftProductPhoto[] };
+
+// Switching modes must not send an invisible instruction or upload from another tab.
+function useImageDrafts(mode: DramaImageEditMode | 'replace') {
+  const [drafts, setDrafts] = useState<Partial<Record<typeof mode, ImageDraft>>>({});
+  const active = useRef(drafts);
+  active.current = drafts;
+  const abort = () => Object.values(active.current).forEach(draft => draft.photos?.forEach(photo => {
+    if (photo.status === 'uploading') photo.controller.abort();
+  }));
+  useEffect(() => () => abort(), []);
+  const update: PhotoUpdate = change => setDrafts(prev => ({
+    ...prev, [mode]: { ...prev[mode], photos: change(prev[mode]?.photos ?? []) },
+  }));
+  return {
+    photos: drafts[mode]?.photos ?? [],
+    feedback: drafts[mode]?.feedback ?? '',
+    setFeedback: (feedback: string) => setDrafts(prev => ({ ...prev, [mode]: { ...prev[mode], feedback } })),
+    update, abort, reset: () => { abort(); setDrafts({}); },
+  };
+}
+
+export function DramaImageReview({ run, unitUsd, preset, imageModel, onEdit, onConfirm, preview, children }: ReviewProps) {
   const { t } = useI18n();
   const { blocked, setInspectingHistory } = useImageReview();
   const [history, setHistory] = useState<Partial<Record<Target, number>>>({});
   const [dialog, setDialog] = useState<Dialog>();
-  const [photos, setPhotos] = useState<readonly DraftProductPhoto[]>([]);
-  const [feedback, setFeedback] = useState('');
+  const [method, setMethod] = useState<DramaImageEditMode>('adjust');
+  const { photos, feedback, update, setFeedback, abort, reset } = useImageDrafts(dialog?.mode === 'replace' ? 'replace' : method);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
-  const active = useRef(photos);
-  active.current = photos;
-  const abort = () => active.current.forEach(photo => {
-    if (photo.status === 'uploading') photo.controller.abort();
-  });
-  useEffect(() => () => abort(), []);
   const close = () => {
-    if (submitting.current) return;
-    abort();
+    reset();
     setDialog(undefined);
-    setFeedback('');
-    setPhotos([]);
   };
   const targets: Target[] = run.state.scene || run.input.generateScene ? ['turnaround', 'scene'] : ['turnaround'];
   const approval = run.status === 'awaiting_confirmation';
@@ -111,11 +128,24 @@ export function DramaImageReview({ run, unitUsd, preset, onEdit, onConfirm, prev
     return !!onEdit && !!image && !image.confirmedAt && (approval && image.status === 'succeeded' ||
       run.status === 'failed' && run.currentStep === 'turnaround' && image.status === 'failed');
   };
-  const ready = photos.flatMap(photo => photo.status === 'ready' ? [photo.reference] : []);
+  const currentAvailable = (target: Target) => {
+    const image = run.state[target];
+    return image?.status === 'succeeded' && !!image.assetId && !!image.versionId;
+  };
+  const uploaded = photos.filter(photo => photo.status === 'ready');
+  const ready = uploaded.map(photo => photo.reference);
   const duplicates = new Set(ready.map(p => JSON.stringify([p.assetId, p.versionId]))).size < ready.length;
+  const editing = dialog?.mode === 'regenerate';
+  const adjustable = editing && currentAvailable(dialog.target);
+  const productCount = editing && dialog.target === 'turnaround' && run.input.productReference ? 1 : 0;
+  const referenceCount = productCount + (method === 'regenerate' ? run.input.visualReferences?.length ?? 0
+    : method === 'adjust' ? 1 + ready.length : Math.max(1, ready.length));
+  const unsupported = editing && imageModel && (referenceCount > modelReferenceLimit(imageModel) ||
+    uploaded.some(photo => !supportsDramaProductReference(imageModel, photo)));
+  const complete = method === 'adjust' ? adjustable && !!feedback.trim() : method !== 'reference' || ready.length > 0;
   const valid = dialog && !busy && (dialog.mode === 'video' ? canConfirm : canEdit(dialog.target) &&
     (dialog.mode === 'restore' ? !!past(dialog.target) : dialog.mode === 'replace' ? ready.length === 1 :
-      ready.length === photos.length && !duplicates));
+      complete && ready.length === photos.length && !duplicates && !unsupported));
   const confirm = async () => {
     if (!dialog || !valid || submitting.current) return;
     submitting.current = true;
@@ -132,8 +162,8 @@ export function DramaImageReview({ run, unitUsd, preset, onEdit, onConfirm, prev
       const edit: DramaReviewImageEdit = mode === 'replace'
         ? { target, version, action: mode, replacement: ready[0] }
         : mode === 'restore' ? { target, version, action: mode, restoreVersion: history[target]! }
-        : { target, version, action: mode, confirmed: true, feedback: feedback.trim() || undefined, references: ready };
-      if (await onEdit(run, edit)) setDialog(undefined);
+        : { target, version, action: mode, mode: method, confirmed: true, feedback: feedback.trim() || undefined, references: ready };
+      if (await onEdit(run, edit)) close();
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -143,9 +173,9 @@ export function DramaImageReview({ run, unitUsd, preset, onEdit, onConfirm, prev
     if (!file || busy) return;
     abort();
     const controller = new AbortController();
-    setPhotos([{ status: 'uploading', controller }]);
+    update(() => [{ status: 'uploading', controller }]);
     const photo = await readDramaPhoto(file, controller.signal);
-    if (!controller.signal.aborted) setPhotos([photo]);
+    if (!controller.signal.aborted) update(() => [photo]);
   };
   const charge = dialog?.mode === 'regenerate' || dialog?.mode === 'video';
   const action = charge ? t('Confirm and generate') :
@@ -157,7 +187,10 @@ export function DramaImageReview({ run, unitUsd, preset, onEdit, onConfirm, prev
         {targets.map(target => <ImageCard key={target} target={target} run={run} preview={preview}
           disabled={busy} editable={canEdit(target)} historical={past(target)}
           onView={version => setHistory(prev => ({ ...prev, [target]: version === run.state[target]?.version ? undefined : version }))}
-          onRequest={mode => setDialog({ mode, target })} />)}
+          onRequest={mode => {
+            setMethod(currentAvailable(target) ? 'adjust' : 'regenerate');
+            setDialog({ mode, target });
+          }} />)}
       </div>
       {run.status === 'failed' && run.errorMessage && <div role="alert">{dramaJobError(run.errorMessage, t)}</div>}
       {children}
@@ -170,7 +203,7 @@ export function DramaImageReview({ run, unitUsd, preset, onEdit, onConfirm, prev
       </div>}
       {dialog && <Modal open title={charge ? t('Confirm generation charges') : action}
         labels={{ close: t('Close'), cancel: t('Cancel'), confirm: action }}
-        onOpenChange={open => { if (!open) close(); }}
+        onOpenChange={open => { if (!open && !submitting.current) close(); }}
         footer={<>
           <Button type="button" variant="outline" disabled={busy} onClick={close}>{t('Cancel')}</Button>
           <Button type="button" variant="primary" disabled={!valid} onClick={() => void confirm()}>{action}</Button>
@@ -178,10 +211,26 @@ export function DramaImageReview({ run, unitUsd, preset, onEdit, onConfirm, prev
         <strong>{run.title}</strong>
         <div>{dialog.mode === 'video' ? summary : [dialog.target === 'scene' ? t('Scene image') : t('Character turnaround'),
           dialog.mode === 'regenerate' ? [run.input.imageModel, price(unitUsd)].filter(Boolean).join(' · ') : t('No generation charge')].join(' · ')}</div>
-        {dialog.mode === 'regenerate' && <VisualReferences
-          label={t('Adjustments')} placeholder={t('Describe what to change and what to keep. Leave blank to regenerate.')}
-          maxChars={DRAMA_VISUAL_LIMITS.maxRequirementChars} disabled={busy} value={feedback} onChange={setFeedback}
-          update={setPhotos} photos={photos} preview={preview} />}
+        {editing && <Tabs value={method} variant="capsule" size="sm" scrollable onValueChange={value => {
+          if (!busy && (value === 'adjust' || value === 'regenerate' || value === 'reference')) setMethod(value);
+        }}>
+          <TabsList aria-label={t('Adjust or regenerate')}>
+            <Tab value="adjust" disabled={busy || !adjustable}>{t('Adjust current')}</Tab>
+            <Tab value="regenerate" disabled={busy}>{t('Regenerate image')}</Tab>
+            <Tab value="reference" disabled={busy}>{t('From references')}</Tab>
+          </TabsList>
+          <TabPanel key={method} value={method}>
+            {!adjustable && <div role="status">{t('No current image to adjust.')}</div>}
+            <VisualReferences allowReferences={method !== 'regenerate'}
+              label={method === 'adjust' ? t('Adjustments') : t('Visual requirements')}
+              placeholder={method === 'adjust' ? t('Describe what to change. Keep the rest of the current image.')
+                : method === 'regenerate' ? t('Start without the current image. Leave blank to reuse your last full brief.')
+                  : t('Upload new references and specify the subject or style to use from each.')}
+              maxChars={DRAMA_VISUAL_LIMITS.maxRequirementChars} disabled={busy} value={feedback} onChange={setFeedback}
+              update={update} photos={photos} preview={preview} />
+            {unsupported && <div role="alert">{t('This image model cannot use these references. Remove some or choose another mode.')}</div>}
+          </TabPanel>
+        </Tabs>}
         {duplicates && <div role="alert">{t('Remove duplicate references.')}</div>}
         {dialog.mode === 'replace' && <div className="od-wa-review-upload">
           <input type="file" disabled={busy} accept="image/jpeg,image/png,image/webp" aria-label={t('Replace image')}

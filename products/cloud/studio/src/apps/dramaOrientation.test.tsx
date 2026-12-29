@@ -168,8 +168,7 @@ it('keeps the approved ratio when reopening a run and blocks retries on an incom
   const requests = await start([portrait, landscape], [run]);
   // A draft can have a different frame from a previously completed ad.
   await typeScript();
-  await act(async () => button('Production Queue').click());
-  await act(async () => button('Landscape run').click());
+  await act(async () => button('Landscape run', container.querySelector('#od-wa-queue')!).click());
   const stage = container.querySelector('.od-wa-stage')!;
   expect(stage.getAttribute('data-ratio')).toBe('16:9');
   expect(stage.querySelector('video')?.getAttribute('src')).toBe('/wide.mp4');

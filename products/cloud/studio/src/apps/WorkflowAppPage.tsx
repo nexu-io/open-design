@@ -36,27 +36,6 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
         </div>
 
         <div className="od-wa-topbar-right">
-          {wb.activeApp.uiMode === 'drama_ad_workbench' && (
-            <Button
-              ref={wb.queueButtonRef}
-              variant="ghost"
-              size="sm"
-              type="button"
-              className="od-wa-queue-toggle"
-              aria-expanded={wb.queueOpen}
-              aria-controls={wb.queueOpen ? 'od-wa-queue' : undefined}
-              icon={<RemixIcon name="stack-line" size={15} />}
-              onClick={() => wb.setQueueOpen((open) => !open)}
-            >
-              {t('Production Queue')}
-              {wb.queueCounts.review > 0 ? (
-                <span className="od-wa-tag od-wa-tag-review">{t('Pending')} {wb.queueCounts.review}</span>
-              ) : wb.queueCounts.running > 0 && (
-                <span className="od-wa-mono">{wb.queueCounts.running}</span>
-              )}
-              <RemixIcon name={wb.queueOpen ? 'arrow-down-s-line' : 'arrow-right-s-line'} size={14} />
-            </Button>
-          )}
           <Tooltip label={t('Workspace concurrency & model USD pricing')} side="bottom">
             <Button
               variant="plain"
@@ -71,8 +50,6 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
               </span>
             </Button>
           </Tooltip>
-          {wb.production && (wb.stageOpen || wb.queueOpen) && <Button size="sm" type="button" variant="secondary"
-            onClick={() => { wb.setStageOpen(false); wb.setQueueOpen(false); }}>{t('Continue writing')}</Button>}
           <Tooltip label={t('Copy share link')} side="bottom">
             <Button
               variant="ghost"
@@ -101,63 +78,62 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
 
       {wb.activeApp.uiMode === 'drama_ad_workbench' ? (
         <TurnaroundReview runs={wb.runs} ownerId={wb.production ? wb.ownerId : undefined}>
-        <main className="od-wa-workbench" data-queue={wb.queueOpen} data-stage={wb.stageOpen}>
-          <DramaAdIntakePanel
-            production={wb.production}
-            sceneCount={wb.sceneCount}
-            titleOffset={wb.titleOffset}
-            onVisualPhotosChange={wb.updateVisualPhotos}
-            onSignIn={wb.authRequired ? () => wb.triggerSignIn('studio_generate') : undefined}
-            drafts={wb.drafts}
-            activeDraft={wb.activeDraft}
-            selectedDraftCount={wb.selectedDraftCount}
-            batchWarning={wb.batchWarning}
-            runMode={wb.runMode}
-            modelPresetId={wb.modelPresetId}
-            modelSelectOptions={wb.modelSelectOptions}
-            pickerImageModels={wb.pickerImageModels}
-            pickerVideoModels={wb.pickerVideoModels}
-            liveImageModels={wb.liveImageModels}
-            liveVideoModels={wb.liveVideoModels}
-            selectedImageModel={wb.selectedImageModel}
-            selectedVideoModel={wb.selectedVideoModel}
-            previewCatalogNeeded={wb.previewCatalogNeeded}
-            catalogProviders={wb.catalogProviders}
-            unifiedCloudOnly={wb.unifiedCloudOnly}
-            accountPrompt={wb.accountPrompt}
-            account={wb.account}
-            modelProvidersEnabled={wb.modelProvidersEnabled}
-            liveEstimate={wb.liveEstimate}
-            castEstimateUsd={wb.castEstimateUsd}
-            submitting={wb.submitting}
-            onAddBlankDraft={wb.addBlankDraft}
-            onSelectDraft={wb.setActiveDraftId}
-            onToggleDraftSelected={(id, selected) =>
-              wb.setDrafts((prev) => prev.map((item) => (item.id === id ? { ...item, selected } : item)))
-            }
-            onUpdateActiveDraft={wb.updateActiveDraft}
-            onRemoveActiveDraft={wb.removeActiveDraft}
-            onFilesSelected={(files) => void wb.handleFilesSelected(files)}
-            scene={wb.scene}
-            onSceneUpload={files => void wb.handleProductPhoto(files, 'scenePhoto')}
-            onProductPhotoChange={(files) => void wb.handleProductPhoto(files)}
-            onPreviewProductPhoto={wb.setLightboxUrl}
-            onRunModeChange={wb.setRunMode}
-            onChooseImageModel={wb.setSelectedImageModelId}
-            onChooseVideoModel={wb.setSelectedVideoModelId}
-            onChooseModelPreset={wb.setModelPresetId}
-            onLockedModelClick={wb.openLockedModelGate}
-            onOpenModelSettings={wb.chrome?.openModelSettings}
-            onConfigureProvider={
-              wb.chrome?.openProviderSettings
-                ? (providerId) => wb.chrome?.openProviderSettings?.(providerId)
-                : undefined
-            }
-            onOpenPricing={() => wb.setPricingModalOpen(true)}
-            onSubmitBatch={() => void wb.handleSubmitDramaBatch()}
-          />
+          <main className="od-wa-workbench">
+            <DramaAdIntakePanel
+              production={wb.production}
+              sceneCount={wb.sceneCount}
+              titleOffset={wb.titleOffset}
+              onVisualPhotosChange={wb.updateVisualPhotos}
+              onSignIn={wb.authRequired ? () => wb.triggerSignIn('studio_generate') : undefined}
+              drafts={wb.drafts}
+              activeDraft={wb.activeDraft}
+              selectedDraftCount={wb.selectedDraftCount}
+              batchWarning={wb.batchWarning}
+              runMode={wb.runMode}
+              modelPresetId={wb.modelPresetId}
+              modelSelectOptions={wb.modelSelectOptions}
+              pickerImageModels={wb.pickerImageModels}
+              pickerVideoModels={wb.pickerVideoModels}
+              liveImageModels={wb.liveImageModels}
+              liveVideoModels={wb.liveVideoModels}
+              selectedImageModel={wb.selectedImageModel}
+              selectedVideoModel={wb.selectedVideoModel}
+              previewCatalogNeeded={wb.previewCatalogNeeded}
+              catalogProviders={wb.catalogProviders}
+              unifiedCloudOnly={wb.unifiedCloudOnly}
+              accountPrompt={wb.accountPrompt}
+              account={wb.account}
+              modelProvidersEnabled={wb.modelProvidersEnabled}
+              liveEstimate={wb.liveEstimate}
+              castEstimateUsd={wb.castEstimateUsd}
+              submitting={wb.submitting}
+              onAddBlankDraft={wb.addBlankDraft}
+              onSelectDraft={wb.setActiveDraftId}
+              onToggleDraftSelected={(id, selected) =>
+                wb.setDrafts((prev) => prev.map((item) => (item.id === id ? { ...item, selected } : item)))
+              }
+              onUpdateActiveDraft={wb.updateActiveDraft}
+              onRemoveActiveDraft={wb.removeActiveDraft}
+              onFilesSelected={(files) => void wb.handleFilesSelected(files)}
+              scene={wb.scene}
+              onSceneUpload={files => void wb.handleProductPhoto(files, 'scenePhoto')}
+              onProductPhotoChange={(files) => void wb.handleProductPhoto(files)}
+              onPreviewProductPhoto={wb.setLightboxUrl}
+              onRunModeChange={wb.setRunMode}
+              onChooseImageModel={wb.setSelectedImageModelId}
+              onChooseVideoModel={wb.setSelectedVideoModelId}
+              onChooseModelPreset={wb.setModelPresetId}
+              onLockedModelClick={wb.openLockedModelGate}
+              onOpenModelSettings={wb.chrome?.openModelSettings}
+              onConfigureProvider={
+                wb.chrome?.openProviderSettings
+                  ? (providerId) => wb.chrome?.openProviderSettings?.(providerId)
+                  : undefined
+              }
+              onOpenPricing={() => wb.setPricingModalOpen(true)}
+              onSubmitBatch={() => void wb.handleSubmitDramaBatch()}
+            />
 
-          {wb.queueOpen && (
             <DramaAdQueuePanel
               production={wb.production}
               runs={wb.runs}
@@ -178,15 +154,14 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
               onSelectRun={wb.showRun}
               onOpenExport={() => wb.setExportModalOpen(true)}
             />
-          )}
 
-          {wb.stageOpen && (
             <DramaAdStagePanel
               onEditImage={wb.production && wb.ownerId && wb.selectedRun?.userId === wb.ownerId ? wb.handleTaskChange : undefined}
               onCopyRun={wb.production && wb.ownerId && wb.selectedRun?.userId === wb.ownerId ? wb.copyRun : undefined}
               activeSlug={wb.activeSlug}
               selectedRun={wb.selectedRun}
               selectedRunPreset={wb.selectedRunPreset}
+              runImageModel={wb.liveImageModels.find(model => model.modelId === wb.selectedRun?.input.imageModel)}
               selectedRunCastUsd={wb.selectedRunCastUsd}
               rerollPreset={wb.rerollPreset}
               modelCheckWarning={wb.modelCheckWarning}
@@ -202,10 +177,6 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
               onOpenLightbox={wb.setLightboxUrl}
               onOpenClone={() => { wb.setCloneScenes([]); wb.setClonePersonas([]); wb.setCloneModalOpen(true); }}
               onOpenExport={() => wb.setExportModalOpen(true)}
-              onCloseStage={() => {
-                wb.setStageOpen(false);
-                window.requestAnimationFrame(() => wb.queueButtonRef.current?.focus());
-              }}
               onConfirmRun={wb.handleConfirmRun}
               onRerollCast={(run) => void wb.handleRerollCast(run)}
               onRerollShot={wb.handleRerollShot}
@@ -215,8 +186,7 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
               onRecoverClips={(run) => void wb.handleRecoverClips(run)}
               onCancelRun={(run) => void wb.handleCancelRun(run)}
             />
-          )}
-        </main>
+          </main>
         </TurnaroundReview>
       ) : (
         <SchemaWorkflowAppMain

@@ -1,3 +1,5 @@
+import { templateTimeline } from '../../shared/drama-ad-template.ts';
+import { checkUnquotedFeed } from './workflow-app-drama-template.ts';
 import { dramaScene } from './workflow-app-drama-scene.ts';
 import { checkedTargetDurations } from './workflow-app-drama-target.ts';
 import { randomUUID } from 'node:crypto';
@@ -128,6 +130,18 @@ export class WorkflowAppRunner {
       actor, request);
   }
 
+  // Only a new plan can incur extra clips. Reviews and retries already own
+  // an approved storyboard and must never be re-quoted against a new planner.
+  async preflightSubmission(actor: AuthContext, app: WorkflowAppDefinition, items: readonly WorkflowAppRunInput[]) {
+    if (app.orchestratorKind === 'drama_ad' && this.llm.commerceDirector) {
+      for (const input of items) {
+        if (input.adaptedDurationsSec || input.timingMode === 'original') continue;
+        checkUnquotedFeed(dramaAdConfig(app, input), templateTimeline(input.script || input.title));
+      }
+    }
+    return this.preflightProducts(actor, app, items);
+  }
+
   async preflightProducts(
     actor: AuthContext,
     app: WorkflowAppDefinition,
@@ -154,7 +168,9 @@ export class WorkflowAppRunner {
       return resolved(reference).mimeType;
     }
     const { state } = updateReviewImage(run, edit, new Date().toISOString());
-    const models = await preflightDramaProducts(deps, actor, app, [run.input], false, Boolean(state.plan?.templateId));
+    // prepareDramaImage validates the actual inputs for this revision, which can
+    // be much smaller than the original sheet's reference list.
+    const models = await preflightDramaProducts(deps, actor, app, [run.input], true, Boolean(state.plan?.templateId));
     await prepareDramaImage(
       deps, actor, { ...run, state }, dramaAdConfig(app, run.input),
       models.length ? models : await this.listModels?.(actor) ?? [], edit.target,

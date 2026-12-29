@@ -270,7 +270,7 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
         throw new CloudError('INVALID_ARGUMENT', `items[${i}].timingMode: ${reason}`, { status: 400 });
       }
     });
-    await deps.runner.preflightProducts(auth, found, items);
+    await deps.runner.preflightSubmission(auth, found, items);
     const batchId = `batch_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
     const actorSnapshot = buildActorSnapshotFromAuth(auth);
 
@@ -345,22 +345,33 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
     return c.json({ run: updated }, 200);
   });
 
-  app.post('/drama-ad/runs/:runId/review-image', bodyLimit({ maxSize: 64 * 1024, onError: payloadTooLargeResponse }), async c => {
-    const auth = authorize(c, writeBillable);
-    const edit = parseReviewEdit(await readOptionalJsonBody(c));
+  async function reviewImage(
+    c: Context, auth: AuthContext, runId: string, body: Record<string, unknown>, legacyNote?: string,
+  ) {
     const owner = workspaceOwner(auth);
-    const runId = c.req.param('runId');
     const run = await deps.store.getRun(owner, 'drama-ad', runId);
     const found = await deps.store.getApp('drama-ad', auth.workspaceId);
     if (!run || found?.orchestratorKind !== 'drama_ad') {
       throw new CloudError('NOT_FOUND', 'Workflow run not found', { status: 404 });
     }
+    // The older UI confirms a single cast reroll in its charge dialog. Treat a
+    // supplied change as an edit of this exact revision, including its asset checks.
+    if (legacyNote !== undefined && (run.state.scene || run.input.generateScene)) {
+      throw new CloudError('VERSION_CONFLICT', 'Use versioned image review for this run.', { status: 409 });
+    }
+    const edit = parseReviewEdit(legacyNote !== undefined ? {
+      action: 'regenerate', target: 'turnaround', version: body.version,
+      mode: legacyNote ? 'adjust' : 'regenerate', feedback: legacyNote, confirmed: body.confirmed,
+    } : body);
     const mime = await deps.runner.preflightReviewImage(auth, found, run, edit);
     const updated = await deps.store.reviewImage(owner, 'drama-ad', runId, edit, mime);
     if (!updated) throw new CloudError('NOT_FOUND', 'Workflow run not found', { status: 404 });
     if (updated.status === 'running') deps.runner.nudge();
     return c.json({ run: updated }, 200);
-  });
+  }
+
+  app.post('/drama-ad/runs/:runId/review-image', bodyLimit({ maxSize: 64 * 1024, onError: payloadTooLargeResponse }), async c =>
+    reviewImage(c, authorize(c, writeBillable), c.req.param('runId'), await readOptionalJsonBody(c)));
 
   app.post('/:slug/runs/:runId/reroll-cast', bodyLimit({ maxSize: 64 * 1024, onError: payloadTooLargeResponse }), async (c) => {
     const auth = authorize(c, writeBillable);
@@ -371,6 +382,9 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
         : typeof body.feedback === 'string'
           ? body.feedback
           : undefined;
+    if (c.req.param('slug') === 'drama-ad' && (adjustPrompt?.trim() || body.version !== undefined)) {
+      return reviewImage(c, auth, c.req.param('runId'), body, adjustPrompt?.trim() ?? '');
+    }
     await checkRunProduct(auth, c.req.param('slug'), c.req.param('runId'), false);
     const updated = await deps.store.rerollTurnaround(
       workspaceOwner(auth),
@@ -495,7 +509,7 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
           ? (body.mode as WorkflowAppRunMode)
           : 'auto';
 
-      await deps.runner.preflightProducts(auth, found, [source.input]);
+      await deps.runner.preflightSubmission(auth, found, [source.input]);
       const batchId = `clone_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
       const actorSnapshot = buildActorSnapshotFromAuth(auth);
       const variantParams = Array.from({ length: count }, (_, idx) => {

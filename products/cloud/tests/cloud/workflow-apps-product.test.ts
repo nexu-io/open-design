@@ -521,7 +521,7 @@ describe('Original commerce-dialogue template in the Studio runner', () => {
     '客人：果然很清香，那我就给家人带两份吧。', '店主：好，我帮你装好。',
   ].join('\n');
   const shortModel = { ...video, nativeOptions: { durations: [5, 4], ratios: ['9:16'] } };
-  const adapted = { ...script, script: dialogue, timingMode: 'smart', adaptedDurationsSec: Array(9).fill(5) };
+  const adapted = { ...script, script: dialogue, timingMode: 'smart', adaptedDurationsSec: [5, 5, 5, 5] };
 
   it('checks clip estimates against the resolved timing mode when clients omit it', async () => {
     const { post, store, settings } = setup();
@@ -568,7 +568,7 @@ describe('Original commerce-dialogue template in the Studio runner', () => {
     for (let i = 0; i < 12; i++) await runner.tickOnce();
     const saved = (await read(id))!;
     assert.equal(saved.status, 'succeeded', saved.errorMessage ?? undefined);
-    assert.equal(jobs.filter(j => j.modality === 'video').length, 9);
+    assert.equal(jobs.filter(j => j.modality === 'video').length, adapted.adaptedDurationsSec.length);
     assert.deepEqual(saved.state.shots?.map(s => s.durationSec), adapted.adaptedDurationsSec);
   });
 
@@ -657,7 +657,7 @@ describe('Original commerce-dialogue template in the Studio runner', () => {
 
   it('directs the example through one normal planner request and uses the returned cast and camera directions', async () => {
     const source = originalSample.replace(/\n+/g, '\n');
-    const durations = [8, 9, 10, 9, 9, 8];
+    const durations = [8, 10, 9, 9, 10];
     const shots = durations.map((_, i) => ({ name: `镜头${i + 1}`, camera: `第${i + 1}镜，露台上的动作近景。` }));
     let plans = 0;
     const { post, runner, read, jobs } = setup(false, {
@@ -666,7 +666,7 @@ describe('Original commerce-dialogue template in the Studio runner', () => {
         plans++;
         assert.equal(input.script, source);
         assert.equal(input.hasProductReference, true);
-        assert.equal(input.commerce?.templateId, 'commerce-dialogue');
+        assert.equal(input.commerce?.templateId, 'commerce-dialogue/feed');
         const planner = (await commercePlanner(input))!;
         const payload = JSON.parse(planner.text);
         assert.equal(payload.source, source);
@@ -686,7 +686,7 @@ describe('Original commerce-dialogue template in the Studio runner', () => {
     assert.equal(run.status, 'succeeded', run.errorMessage ?? undefined);
     assert.equal(plans, 1);
     const plan = run.state.plan!;
-    assert.equal(plan.templateId, 'commerce-dialogue');
+    assert.equal(plan.templateId, 'commerce-dialogue/feed');
     assert.deepEqual(plan.beats.map(b => b.durationSec), durations);
     assert.equal(plan.beats.flatMap(b => b.lines!).map(l => l.text).join(''),
       source.split('\n').map(turn => turn.split('：')[1]).join(''));

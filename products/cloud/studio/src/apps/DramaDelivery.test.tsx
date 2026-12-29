@@ -52,7 +52,7 @@ const runPath = workflowAppsApiPath('/drama-ad/runs/' + completed.runId);
 
 async function render(run = completed) {
   const actions = {
-    onClose: vi.fn(), onCopy: vi.fn(), onClone: vi.fn(), onExport: vi.fn(),
+    onCopy: vi.fn(), onClone: vi.fn(), onExport: vi.fn(),
     onZoom: vi.fn(), onStitch: vi.fn(), onReroll: vi.fn(),
   };
   function Viewer() {
@@ -143,7 +143,8 @@ it('links original assets and shows approved images and script settings without 
   expect(actions.onZoom).toHaveBeenLastCalledWith(workflowAssetContentPath('look', 'r2'));
   await act(async () => button('Product photo').click());
   expect(actions.onZoom).toHaveBeenLastCalledWith(workflowAssetContentPath('item', 'p1'));
-  await act(async () => button('Copy to editor').click());
+  expect(container.querySelector('.od-wa-pane-head button[aria-label="Close"]')).toBeNull();
+  await act(async () => button('Copy task').click());
   expect(actions.onCopy).toHaveBeenCalledExactlyOnceWith(completed);
 });
 

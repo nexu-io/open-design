@@ -5,7 +5,7 @@ import type { AuthContext } from '../../src/contracts/auth.ts';
 import type { StoragePort } from '../../src/contracts/storage.ts';
 import type { MediaJobPort } from '../../src/routes/models.ts';
 import { createWorkflowAppRoutes } from '../../src/routes/workflow-apps.ts';
-import { WorkflowAppRunner } from '../../src/services/workflow-app-runner.ts';
+import { WorkflowAppRunner, type WorkflowAppRunnerDeps } from '../../src/services/workflow-app-runner.ts';
 import { createMemoryWorkflowAppsStore } from '../../src/services/workflow-apps-store.ts';
 
 export function makeAuth(overrides: Partial<AuthContext> = {}): AuthContext {
@@ -142,7 +142,8 @@ export function mountTestApp(options: {
   authByHeader?: Record<string, AuthContext>;
   defaultAuth: AuthContext;
   pollsBeforeComplete?: number;
-  listModels?: () => Promise<[]>;
+  listModels?: WorkflowAppRunnerDeps['listModels'];
+  resolveProducts?: WorkflowAppRunnerDeps['resolveProducts'];
   concurrencyLimit?: number;
   readAssetBytes?: (input: { assetId: string; versionId: string }) => Promise<Buffer | null>;
 }) {
@@ -157,6 +158,7 @@ export function mountTestApp(options: {
     store,
     mediaJobs: media.port,
     listModels: options.listModels,
+    resolveProducts: options.resolveProducts,
     storage: memStorage.storage,
     readAssetBytes,
     concurrencyLimit,

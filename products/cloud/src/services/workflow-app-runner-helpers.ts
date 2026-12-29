@@ -71,7 +71,7 @@ export function buildDramaAdTurnaroundPrompt(input: {
   // The film and the cast sheet have independent canvases.
   const style = plan.visualStyle.replace(/(?:(?:竖屏|横屏|vertical|landscape)\s*)?(?:9[:：]16|16[:：]9)(?:\s*(?:vertical|landscape))?/gi, '').trim();
   const fallback = input.hasProductReference
-    ? '3:2 studio reference sheet on a clean neutral backdrop.'
+    ? '3:2 reference sheet on a simple backdrop in the requested medium.'
     : input.config.turnaroundPromptPrefix;
   const parts = [plan.turnaroundPrompt?.trim() || fallback, style];
   if (plan.characters.length) {
@@ -101,7 +101,7 @@ export function buildDramaAdTurnaroundPrompt(input: {
     );
   }
   parts.push(
-    'One landscape 3:2 sheet on a seamless light gray studio background. No grid lines, borders or titles.',
+    'One landscape 3:2 sheet with an unobtrusive background in the requested style. No grid lines, borders or titles.',
     input.hasProductReference
       ? 'Keep the original printing on the product. No text outside it, no speech bubbles, captions or watermarks.'
       : TURNAROUND_NO_TEXT_GUARDRAIL,

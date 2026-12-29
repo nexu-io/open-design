@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import type { Model } from '../../shared/gateway.ts';
 import type { WorkflowAppRunRecord } from '../../shared/workflow-apps.ts';
 import { createWorkflowAppRoutes } from '../../src/routes/workflow-apps.ts';
-import { compileDramaAdPlanFallback, WorkflowAppRunner } from '../../src/services/workflow-app-runner.ts';
+import { commercePlanner } from '../../src/services/workflow-app-drama-template.ts';
+import { compileDramaAdPlanFallback, WorkflowAppRunner, type WorkflowAppLlmPort } from '../../src/services/workflow-app-runner.ts';
 import { createMemoryWorkflowAppsStore } from '../../src/services/workflow-apps-store.ts';
 import { createFakeMediaJobs, makeAuth } from './workflow-apps-fixtures.ts';
 
@@ -23,7 +24,7 @@ const item = {
   imageModel: image.id, videoModel: video.id, generateScene: true,
 };
 
-function setup(polls = 0) {
+function setup(polls = 0, llm?: WorkflowAppLlmPort) {
   const owner = makeAuth();
   const settings = { actor: owner, models: [image, video], denied: '' };
   const store = createMemoryWorkflowAppsStore();
@@ -36,7 +37,7 @@ function setup(polls = 0) {
         ...ref, modality: 'image', mimeType: 'image/jpeg', sizeBytes: 512,
       }));
     },
-    llm: { async planDramaAd(input) { return compileDramaAdPlanFallback(input); } },
+    llm: llm ?? { async planDramaAd(input) { return compileDramaAdPlanFallback(input); } },
     readAssetBytes: async () => Buffer.from('clip'),
     stitcher: {
       async stitchDramaAd() {
@@ -74,7 +75,9 @@ test('generate, edit only the cast, replace and restore the set, then render the
   assert.deepEqual(jobs().map(j => j.references), [[original], [original]]);
   assert.equal((await action('confirm', {})).status, 409);
   assert.equal((await action('reroll-cast', {})).status, 409);
-  const request = { target: 'turnaround', version: 1, action: 'regenerate', feedback: 'Only the clerk wears glasses.' };
+  const glasses = photo();
+  const request = { target: 'turnaround', version: 1, action: 'regenerate', mode: 'adjust',
+    feedback: 'Only the clerk wears glasses from reference 1.', references: [glasses] };
   assert.equal((await edit(request)).status, 400);
   settings.models = [{ ...image, maxInputImages: 1 }, video];
   assert.equal((await edit({ ...request, confirmed: true })).status, 400);
@@ -87,7 +90,7 @@ test('generate, edit only the cast, replace and restore the set, then render the
   assert.equal(after.state.turnaround?.version, 2);
   assert.deepEqual(after.state.scene, initial.state.scene);
   assert.deepEqual(jobs()[2].references, [
-    original, { assetId: initial.state.turnaround?.assetId, versionId: initial.state.turnaround?.versionId },
+    glasses, { assetId: initial.state.turnaround?.assetId, versionId: initial.state.turnaround?.versionId },
   ]);
   assert.match(jobs()[2].prompt, /Only the clerk wears glasses/);
   const replacement = photo();
@@ -163,6 +166,7 @@ test('one failed order never discards, duplicates or bills the successful siblin
   assert.equal(await runner.tickOnce(), false);
   const retry = { action: 'regenerate', version: 1, confirmed: true };
   assert.equal((await edit({ ...retry, target: 'turnaround' })).status, 409);
+  assert.equal((await edit({ ...retry, target: 'scene', mode: 'adjust', feedback: 'Change the sign' })).status, 409);
   assert.equal((await edit({ ...retry, target: 'scene' })).status, 200);
   await runner.tickOnce();
   const result = await read();
@@ -286,4 +290,147 @@ test('a transient poll failure reuses the scene receipt and never submits the ca
   assert.equal(result.state.scene?.mediaJobId, sceneJob);
   assert.equal(result.state.spentUsd, 0.08);
   assert.equal(media.submittedRequestIds.length, 2);
+});
+
+test('requires explicit intent and a charge confirmation before a review order, including a legacy adjustment', async () => {
+  const { start, jobs } = setup();
+  const { edit, read, action } = await start({ generateScene: false });
+  const order = { action: 'regenerate', confirmed: true, target: 'turnaround', version: 1 };
+  for (const invalid of [
+    { mode: 'adjust', feedback: '  ' }, { mode: 'reference' }, { mode: 'reference', references: [] },
+    { mode: 'regenerate', references: [photo()] }, { mode: 'unknown' }, { mode: 'adjust', feedback: 'glasses', confirmed: false },
+  ]) assert.equal((await edit({ ...order, ...invalid })).status, 400);
+  assert.equal((await action('reroll-cast', { version: 1, adjustPrompt: 'glasses' })).status, 400);
+  assert.equal((await action('reroll-cast', { version: 2, adjustPrompt: 'glasses', confirmed: true })).status, 409);
+  assert.equal((await read()).status, 'awaiting_confirmation');
+  assert.equal(jobs().length, 1);
+});
+
+test('scopes cast and scene instructions to the selected revisions through replacement, restoration and approval', async () => {
+  const { start, jobs, runner } = setup();
+  const { read, edit, action } = await start({ visualRequirements: 'White studio, blue coat, bright daylight.' });
+  const request = { action: 'regenerate', confirmed: true, mode: 'adjust', version: 1 };
+  const cast = 'Use ink wash and a green coat.';
+  const location = 'Use a dusk sky over the garden.';
+  const first = (await read()).state.turnaround!;
+  assert.equal((await edit({ ...request, target: 'turnaround', feedback: cast })).status, 200);
+  await runner.tickOnce();
+  assert.deepEqual(jobs()[2].references, [{ assetId: first.assetId, versionId: first.versionId }]);
+  assert.ok(jobs()[2].prompt.includes(cast));
+  assert.doesNotMatch(jobs()[2].prompt, /White studio|blue coat|daylight|Which book/);
+  assert.equal((await edit({ target: 'turnaround', action: 'replace', replacement: photo(), version: 2 })).status, 200);
+  assert.equal((await read()).state.turnaround!.videoDirection, undefined);
+  assert.equal((await edit({ target: 'turnaround', action: 'restore', restoreVersion: 2, version: 3 })).status, 200);
+  assert.equal((await edit({ ...request, target: 'scene', feedback: location })).status, 200);
+  await runner.tickOnce();
+  assert.doesNotMatch(jobs()[3].prompt, /daylight|blue coat|green coat|Which book/);
+  assert.equal((await action('confirm', { reviewVersions: { turnaround: 4, scene: 2 } })).status, 200);
+  await runner.tickOnce();
+  const run = await read();
+  assert.equal(run.state.turnaround?.videoDirection, cast);
+  assert.equal(run.state.scene?.videoDirection, location);
+  assert.equal(jobs().length, 6);
+  for (const clip of jobs().slice(4)) {
+    assert.match(clip.prompt, /Video image 1.*\n.*green coat/);
+    assert.match(clip.prompt, /Video image 2.*\n.*dusk sky/);
+    assert.deepEqual(clip.references, [jobs()[2], jobs()[3]].map(({ assetId, versionId }) =>
+      ({ assetId, versionId, role: 'reference' })));
+  }
+  assert.doesNotMatch(run.state.plan!.srt, /ink wash|dusk sky/);
+});
+
+test('redraws reuse only a full brief and reference generation ignores old art, preserving the product slot', async () => {
+  const { start, jobs, runner, settings } = setup();
+  settings.models = [image, { ...video, maxInputImages: 3 }];
+  const product = photo();
+  const initialArt = photo();
+  const { edit, read, action } = await start({
+    productReference: product, visualReferences: [initialArt], visualRequirements: 'Rubber suit and photorealism.',
+  });
+  const order = { action: 'regenerate', confirmed: true, mode: 'regenerate', target: 'turnaround' };
+  const brief = 'Line drawing with a wool coat.';
+  assert.equal((await edit({ ...order, version: 1, feedback: brief })).status, 200);
+  await runner.tickOnce();
+  assert.deepEqual(jobs()[2].references, [initialArt, product]);
+  assert.ok(jobs()[2].prompt.includes(brief));
+  assert.doesNotMatch(jobs()[2].prompt, /Rubber suit|photorealism/);
+  assert.equal((await edit({ ...order, version: 2, mode: 'adjust', feedback: 'Add a scarf' })).status, 200);
+  await runner.tickOnce();
+  assert.deepEqual(jobs()[3].references, [product, { assetId: jobs()[2].assetId, versionId: jobs()[2].versionId }]);
+  assert.equal((await edit({ ...order, version: 3 })).status, 200);
+  await runner.tickOnce();
+  assert.equal(jobs()[4].prompt, jobs()[2].prompt);
+  const images = [photo(), photo()];
+  const feedback = '人物参考图1，画风参考图2。';
+  assert.equal((await edit({ ...order, version: 4, mode: 'reference', references: images, feedback })).status, 200);
+  await runner.tickOnce();
+  assert.deepEqual(jobs()[5].references, [...images, product]);
+  assert.ok(jobs()[5].prompt.includes(feedback));
+  assert.doesNotMatch(jobs()[5].prompt, /wool coat|Rubber suit|scarf|待微调/);
+  assert.equal((await action('confirm', { reviewVersions: { turnaround: 5, scene: 1 } })).status, 200);
+  await runner.tickOnce();
+  assert.equal((await read()).state.turnaround?.videoDirection, undefined);
+  assert.equal(jobs().length, 8);
+  for (const clip of jobs().slice(6)) {
+    assert.doesNotMatch(clip.prompt, /人物参考图1|画风参考图2|wool coat|scarf/);
+    assert.match(clip.prompt, /Video image 1 is the final approved design/);
+    assert.deepEqual(clip.references[1], { ...product, role: 'reference' });
+    assert.match(clip.prompt, /Image 3 is the fixed location/);
+  }
+});
+
+test('the Chinese template keeps final art and timing through a single clip revision without a second planner call', async () => {
+  let plans = 0;
+  const { start, runner, jobs } = setup(0, {
+    commerceDirector: true,
+    async planDramaAd(input) {
+      plans++;
+      const planner = (await commercePlanner(input))!;
+      assert.doesNotMatch(planner.instructions, /影棚实拍/);
+      assert.match(planner.instructions, /artDirection/);
+      assert.match(planner.instructions, /动作.*口播|切镜接动作/);
+      return planner.complete({
+        title: '一封信', visualStyle: '工笔画', characters: ['小蒋'], cast: '工笔画，红色上衣。',
+        continuity: '小蒋，明亮的女中音。', shots: [
+          { name: '进门', camera: '小蒋进门。' }, { name: '递信', camera: '小蒋把信递出去。' },
+        ],
+      }, planner.model);
+    },
+  });
+  const { read, edit, action } = await start({ script: '(1) 4s\n小蒋：有人在家吗？\n(2) 4s\n小蒋：您的信到了。' });
+  assert.equal((await read()).status, 'awaiting_confirmation');
+  assert.match(jobs()[1].prompt, /工笔画/);
+  const request = { version: 1, mode: 'adjust', action: 'regenerate', confirmed: true };
+  assert.equal((await edit({ ...request, target: 'turnaround', feedback: '水墨画风，青色上衣。' })).status, 200);
+  await runner.tickOnce();
+  assert.doesNotMatch(jobs()[2].prompt, /红色上衣|工笔画/);
+  assert.equal((await edit({ ...request, target: 'scene', feedback: '改成院门，门朝内开。' })).status, 200);
+  await runner.tickOnce();
+  assert.equal((await action('confirm', { reviewVersions: { turnaround: 2, scene: 2 } })).status, 200);
+  for (let i = 0; i < 3; i++) await runner.tickOnce();
+  const before = await read();
+  assert.equal(before.status, 'succeeded', before.errorMessage ?? undefined);
+  const clip = before.state.shots![1];
+  const changed = { slot: clip.slot, version: clip.version, turnaroundVersion: 2, prompt: '特写，手把信递出去。' };
+  assert.equal((await action('shots/2/reroll', { videoModel: video.id, shotEdit: changed })).status, 200);
+  await runner.tickOnce();
+  assert.equal(plans, 1);
+  assert.equal(jobs().length, 7);
+  for (const order of jobs().slice(4)) {
+    assert.match(order.prompt, /视频图1.*\n.*水墨画风，青色上衣/);
+    assert.match(order.prompt, /视频图2.*\n.*改成院门/);
+    assert.match(order.prompt, /明亮的女中音/);
+    assert.doesNotMatch(order.prompt, /红色上衣|工笔画|无声反应填补/);
+    assert.deepEqual(order.references, jobs().slice(2, 4).map(({ assetId, versionId }) =>
+      ({ assetId, versionId, role: 'reference' })));
+  }
+  assert.ok(jobs()[6].prompt.includes(changed.prompt));
+  assert.equal(jobs()[6].prompt.split('您的信到了。').length, 2);
+  const plan = before.state.plan!;
+  const [first, second] = plan.beats;
+  assert.deepEqual((await read()).state.plan, {
+    ...plan, beats: [first, {
+      ...second, camera: changed.prompt, visualPrompt: second.visualPrompt.replace(second.camera, changed.prompt),
+    }],
+  });
 });

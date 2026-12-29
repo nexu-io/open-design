@@ -298,7 +298,7 @@ function buildDramaPlannerPrompts(input: WorkflowAppLlmPlanInput) {
     'Analyze the following script and return ONLY one valid JSON object matching the schema below (no markdown fences, no extra prose).',
     langDirective,
     'Use the entire original script to resolve the cast. Distinguish the speaker from locations, action, listeners and offscreen sounds. Apply production notes to the scene and wardrobe, never as dialogue.',
-    ...(targets ? ['The user selected a fixed runtime. Use exactly the ordered shot durations in targetDurationsSec, overriding time hints in the script. Keep every spoken line verbatim. Use spare time for action and reactions without slowing speech.'] : []),
+    ...(targets ? ['The user selected a fixed runtime. Use exactly the ordered shot durations in targetDurationsSec, overriding time hints in the script. Keep every spoken line verbatim. Let gestures overlap speech, keep intentional pauses, and avoid unrequested silent padding.'] : []),
     timingDirection,
     '',
     'Input metadata JSON:',
@@ -334,9 +334,9 @@ function buildDramaPlannerPrompts(input: WorkflowAppLlmPlanInput) {
     JSON.stringify(
       {
         title: 'Short catchy title in the script language',
-        visualStyle: 'Visual medium, art style & lighting strictly faithful to the script genre',
+        visualStyle: 'Visual medium, art style and lighting from user artDirection, then the script',
         continuityNote:
-          'Shared continuity bible reused verbatim on EVERY video shot (in the script language): map each character to Reference Image 1 (explicitly note multi-angle views are the same single character, not clones), include only stable facts about setting, axis, light and voice profiles. Keep product names, appearance, ownership and reveals out of this field. Describe them only in shots where they are visible. Use location sound without background music.',
+          'Shared continuity bible reused verbatim on EVERY video shot (in the script language): map each character to Reference Image 1 (explicitly note multi-angle views are the same single character, not clones), leave static appearance and wardrobe to the approved sheet. Include only stable facts about axis and voice profiles. Describe the prevailing set and light only if there is no fixed location image. Keep product names, appearance, ownership and reveals out of this field. Describe them only in shots where they are visible. Use location sound without background music.',
         productProp: 'List ALL key physical items actually shown in any shot including the last shot, separated by semicolons. Give color and shape. For real goods include the package front and contents. For services never invent packaging. Use an empty string when none appear.',
         lockedKeywords: ['Exact brand names, promo phrases, or prices from the script'],
         characters: [
@@ -347,13 +347,13 @@ function buildDramaPlannerPrompts(input: WorkflowAppLlmPlanInput) {
           },
         ],
         turnaroundPrompt:
-          'One rich visual prompt (in the script language) for a single seamless 3:2 studio/neutral-backdrop character turnaround reference sheet depicting EVERY main on-screen character in full-body front, strict 90-degree side, and back views grouped cleanly with identical outfit & shoes, with each productProp item separately displayed in a lower band without showing later reveals in poses. Keep wardrobe and objects faithful to the script. Strictly NO grid lines, NO borders, NO titles, NO character-name text labels, NO speech bubbles, NO watermarks.',
+          'One rich visual prompt (in the script language) for a single 3:2 character turnaround reference sheet in the requested medium on a simple background depicting EVERY main on-screen character in full-body front, strict 90-degree side, and back views grouped cleanly with identical outfit & shoes, with each productProp item separately displayed in a lower band without showing later reveals in poses. Use requested visual changes first, then script details. Strictly NO grid lines, NO borders, NO titles, NO character-name text labels, NO speech bubbles, NO watermarks.',
         beats: [
           {
             index: 1,
             ...(locked ? {} : { durationSec: targets?.[0] ?? 7 }),
             camera:
-              '2-4 timed actionable camera beats inside this shot duration (e.g. 0-2s ... 2-5s ... 5-7s ...) with action within 0.5s, shot-reverse-shot eyelines, expressive close-up reactions, causal prop/product macro when relevant, and concrete Foley SFX cues. Do NOT repeat dialogue text verbatim here; never show the turnaround reference sheet or on-screen text.',
+              'Timed action within this clip. Start within 0.5s, overlap movement with speech and cut on action without padding. Keep fixed appearance on the approved sheet. Use shot-reverse-shot eyelines, expressive close-up reactions, causal prop/product macro when relevant, and concrete Foley SFX cues. Do NOT repeat dialogue text verbatim here; never show the turnaround reference sheet or on-screen text.',
             action: 'Concise beat action summary',
             ...(locked ? {
               voices: [{ id: '1.1', speaker: 'Canonical speaker or group from the full script', delivery: 'on' }],
