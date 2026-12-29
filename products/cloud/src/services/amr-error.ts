@@ -36,14 +36,14 @@ export function signupRestrictionError(status: number, body: Record<string, unkn
   return new GatewayError(SIGNUP_RESTRICTED, message, options);
 }
 
-export function readErrorDetails(body: Record<string, unknown>, headerRetryAfterMs?: number) {
+export function readErrorDetails(body: Record<string, unknown>, headerRetryAfterMs?: number, preserveVideoParameters = false) {
   const error = body.error && typeof body.error === 'object' && !Array.isArray(body.error)
     ? body.error as Record<string, unknown>
     : undefined;
   const rawCode = [error?.code, error?.error_code, body.error_code, body.code, body.error].find(
     (code): code is string => typeof code === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(code),
   );
-  const invalidParams = readInvalidAmrVideoParams(body, error);
+  const invalidParams = readInvalidAmrVideoParams(body, error, preserveVideoParameters ? 'diagnostic' : 'adaptation');
   const status = error?.status ?? body.status;
   const retryAfterMs = headerRetryAfterMs ?? readBodyRetryAfterMs(body, error);
   return {
@@ -55,14 +55,21 @@ export function readErrorDetails(body: Record<string, unknown>, headerRetryAfter
   };
 }
 
-export function httpGatewayError(status: number, body: Record<string, unknown> = {}, headerRetryAfterMs?: number): GatewayError {
+export function httpGatewayError(
+  status: number, body: Record<string, unknown> = {}, headerRetryAfterMs?: number, preserveVideoParameters = false,
+): GatewayError {
   const restriction = signupRestrictionError(status, body);
   if (restriction) return restriction;
-  const details = readErrorDetails(body, headerRetryAfterMs);
+  const details = readErrorDetails(body, headerRetryAfterMs, preserveVideoParameters);
   const error = classifyGatewayError({
     ...details,
     status,
     retryable: details.retryable ?? (status === 408 || status === 429 || status >= 500),
   });
+  if (preserveVideoParameters && status === 400 && error.code === 'invalid_request') {
+    const fields = details.invalidParams?.join(', ');
+    const message = fields ? `The selected video model rejected these parameters: ${fields}. Review the settings before resubmitting.` : error.message;
+    return new GatewayError(error.code, message, { ...error, status, retryable: false, invalidParams: details.invalidParams });
+  }
   return new GatewayError(error.code, error.message, { ...error, status, ...(details.invalidParams ? { invalidParams: details.invalidParams } : {}) });
 }

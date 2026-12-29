@@ -26,6 +26,7 @@ import { htmlFileVersions } from '../../src/services/event-file-versions.ts';
 import { WorkRoundsService } from '../../src/services/work-rounds-service.ts';
 import { WorkspaceService } from '../../src/services/workspace-service.ts';
 import type { StudioEventBusPort, StudioQueuesPort } from '../../src/studio/context.ts';
+import { registerArchiveImportCases } from './archive-import-cases.ts';
 import { fileContentVersion, formatFileVersion, sha256Hex } from '../../src/studio/etag.ts';
 import { computeProjectRevision } from '../../shared/project-validation.ts';
 
@@ -932,7 +933,7 @@ class InMemoryEventBus implements StudioEventBusPort {
   }
 }
 
-function createHarness(options: { historyCoalesceWindowMs?: number; now?: () => Date } = {}) {
+export function createHarness(options: { historyCoalesceWindowMs?: number; now?: () => Date } = {}) {
   const pgClient = new InMemoryPgClient();
   const db = drizzle({ client: pgClient as never, schema }) as unknown as Database;
   const storage = new InMemoryStorage(pgClient.trace);
@@ -1030,10 +1031,6 @@ function createHarness(options: { historyCoalesceWindowMs?: number; now?: () => 
     archives,
   };
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 describe('Cloud Optimistic Locking, Idempotency & CAS Refcounts', () => {
   it('uploads S3 blobs BEFORE PG tx, computes canonical revision, warms HotTextCache, and publishes event with writeToken', async () => {
@@ -1445,6 +1442,8 @@ describe('Cloud Optimistic Locking, Idempotency & CAS Refcounts', () => {
     );
     assert.equal(await h.workRounds.get(h.authB, projA.projectId, roundA.id), null);
   });
+
+  registerArchiveImportCases(createHarness);
 
   it('supports PG asset-names allocations, work-rounds lifecycle, and pure in-memory ZIP archive export/import round-trip', async () => {
     const h = createHarness();

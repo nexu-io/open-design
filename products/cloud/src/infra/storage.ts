@@ -573,7 +573,7 @@ export class StorageService implements StoragePort {
     });
   }
 
-  async getObjectStreamIfExists(key: string, range?: string): Promise<ObjectStreamResult | null> {
+  async getObjectStreamIfExists(key: string, range?: string, signal?: AbortSignal): Promise<ObjectStreamResult | null> {
     const address = revisionAddress(key);
     if (address) {
       try {
@@ -591,6 +591,7 @@ export class StorageService implements StoragePort {
             Key: key,
             ...(range ? { Range: range } : {}),
           }),
+          { abortSignal: signal },
         );
         if (!response.Body) {
           throw new CloudError('STORAGE_ERROR', `Empty S3 stream body for ${key}`, { status: 502 });

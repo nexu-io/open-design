@@ -2,6 +2,7 @@ import type * as SentryTypes from '@sentry/react';
 import { AUTH_REQUEST, authSurfaceMounted, canShowAuthForm, protectAuthFetch } from './auth-privacy.ts';
 import { cleanBrowserEnvelope, cleanRequestUrls, excludedSpan } from './browser-urls.ts';
 import { createPageBundleFilter, PAGE_BUNDLE } from './page-bundles.ts';
+import { renderCrashTags } from './render-crash.ts';
 import type { ErrorInfo } from 'react';
 import { sentryPlugin, type SentryBrowserSdkLike as LensSentrySdkLike } from '@powerformer/lens/plugins/sentry';
 import {
@@ -55,6 +56,7 @@ export interface SentryBrowserSdkLike {
 }
 
 export interface InitBrowserObservabilityOptions {
+  readonly publicBase?: { readonly assetPrefix: string; readonly pagePrefix: string } | null;
   readonly config?: BrowserObservabilityConfig | null;
   readonly sdk?: SentryBrowserSdkLike;
   readonly loader?: () => Promise<SentryBrowserSdkLike>;
@@ -117,6 +119,7 @@ type QueuedOperation =
   | { readonly kind: 'breadcrumb'; readonly breadcrumb: ObservabilityBreadcrumbInput };
 
 let activeSdk: SentryBrowserSdkLike | null = null;
+let studioBase: InitBrowserObservabilityOptions['publicBase'];
 let renderCrashClient: ReturnType<typeof SentryTypes.init>;
 let activeMonitorReset: (() => void) | null = null;
 let activeConfig: BrowserObservabilityConfig | null = null;
@@ -820,6 +823,7 @@ export function initBrowserObservability(
   options: InitBrowserObservabilityOptions = {},
 ): boolean {
   if (enabled) return true;
+  studioBase = options.publicBase;
 
   const config =
     options.config !== undefined ? options.config : readBrowserObservabilityConfig();
@@ -918,16 +922,6 @@ const STUDIO_MODULE_PATH_RE =
   /^(?:(?:\/studio|\/studio-assets\/game\/[\w.-]+)?\/(editor-assets)\/|(?:\/studio)?\/(opentv-app\/assets)\/)([\w.-]+-[\w-]{8}\.js)$/;
 const DEBUG_ID_STACK_ASSET_RE =
   /(?:https?:\/\/[^/\s)]+)?(?:(?:\/studio|\/studio-assets\/game\/[\w.-]+)?\/(editor-assets)\/|(?:\/studio)?\/(opentv-app\/assets)\/)([\w.-]+\.js)/;
-const ALLOWED_RENDER_ERROR_NAMES = new Set([
-  'Error',
-  'TypeError',
-  'ReferenceError',
-  'RangeError',
-  'SyntaxError',
-  'URIError',
-  'ChunkLoadError',
-  'DOMException',
-]);
 const BOUNDARY_SURFACE_RE = /^[a-z0-9][a-z0-9:_-]{0,63}$/i;
 const COMPONENT_STACK_NAME_RE = /^\s*(?:at|in)\s+([A-Z][A-Za-z0-9_$]{0,63})(?:\s|$|\()/;
 const REACT_MINIFIED_ERROR_RE = /\bMinified React error #(\d{1,4})\b/;
@@ -1075,17 +1069,6 @@ function collectStudioDebugMetaImages(
   return images.length > 0 ? images : undefined;
 }
 
-function extractSafeRenderErrorName(error: unknown): string {
-  try {
-    if (error instanceof Error && typeof error.name === 'string' && ALLOWED_RENDER_ERROR_NAMES.has(error.name)) {
-      return error.name;
-    }
-  } catch {
-    // Ignore hostile error getters.
-  }
-  return 'Error';
-}
-
 function extractReactMinifiedErrorCode(error: unknown): string | undefined {
   try {
     if (error instanceof Error && typeof error.message === 'string') {
@@ -1147,10 +1130,15 @@ export function captureStudioRenderCrash(
   if (!enabled || !activeConfig) return site;
   try {
     const surface = sanitizeBoundarySurface(meta?.surface);
-    const errorName = extractSafeRenderErrorName(error);
+    const crash = renderCrashTags(error, studioBase?.pagePrefix);
+    const errorName = crash.error_name === 'unknown' ? 'Error' : crash.error_name;
     const reactErrorCode = extractReactMinifiedErrorCode(error);
     const rawPathname = meta?.routeTemplate ?? (typeof window !== 'undefined' ? window.location?.pathname : undefined);
-    const routeTemplate = normalizeObservabilityRoute(rawPathname, { surface });
+    // Preserve mounted route transactions and explicit boundary metadata.
+    // Unscoped section failures use the generic route allowlist.
+    const routeTemplate = meta?.routeTemplate || surface || (boundary === 'RouteErrorBoundary' && !studioBase?.pagePrefix)
+      ? normalizeObservabilityRoute(rawPathname, { surface })
+      : crash.route_template;
     const domain =
       meta?.domain ??
       resolveProductDomain({
@@ -1186,7 +1174,8 @@ export function captureStudioRenderCrash(
         app_surface: 'studio-web',
         error_boundary: boundary,
         product_domain: domain,
-        error_name: errorName,
+        error_name: crash.error_name,
+        error_category: crash.error_category,
         ...(surface ? { boundary_surface: surface } : {}),
         ...(routeTemplate ? { route_template: routeTemplate } : {}),
         ...(typeof meta?.keepAlive === 'boolean' ? { keep_alive: meta.keepAlive ? 'true' : 'false' } : {}),
@@ -1371,6 +1360,7 @@ export function resetBrowserObservabilityForTests(): void {
   removeEarlyBootListeners = null;
   activeSdk = null;
   renderCrashClient = undefined;
+  studioBase = undefined;
   activeConfig = null;
   enabled = false;
   loadPromise = null;

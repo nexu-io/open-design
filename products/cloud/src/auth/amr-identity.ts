@@ -1,8 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  normalizeDesktopHandoffPlanTier,
-  type DesktopHandoffPlanTier,
-} from '../../shared/desktop-auth-handoff.ts';
+import { normalizeDesktopHandoffPlanTier, type DesktopHandoffPlanTier } from '../../shared/desktop-auth-handoff.ts';
 import {
   resolveEffectiveWriteAccess,
   type AmrWorkspaceRole,
@@ -14,6 +11,7 @@ import {
 import { CloudError } from '../contracts/errors.ts';
 import type { AppConfig } from '../infra/config.ts';
 import { createLogger, type Logger } from '../infra/logger.ts';
+import { startIdentityTiming } from './amr-identity-timing.ts';
 import {
   intersectScopesWithRole,
   roleAllowedScopes,
@@ -47,6 +45,8 @@ export interface AmrOneTapAttribution {
   readonly utmCampaign?: string;
   readonly utmContent?: string;
   readonly utmTerm?: string;
+  readonly shareId?: string;
+  readonly channel?: string;
   readonly landingPath?: string;
   readonly odEntry?: Record<string, unknown>;
   readonly surface?: string;
@@ -124,6 +124,7 @@ export function isAmrOneTapError(error: unknown): error is AmrOneTapError {
   return error instanceof AmrOneTapError;
 }
 
+type IdentityLogger = Pick<Logger, 'warn'> & Partial<Pick<Logger, 'info'>>;
 type LookupFailureReason = 'timeout' | 'transport' | 'upstream_http' | 'invalid_response' | 'missing_workspace';
 
 export interface AmrWorkspaceSnapshot {
@@ -192,7 +193,7 @@ export interface AmrIdentityClientOptions {
   /** Optional short backoff (ms) before one bounded retry on transient handoff-ticket 503/network errors. */
   transientRetryDelayMs?: number;
   fetcher?: typeof fetch;
-  logger?: Pick<Logger, 'warn'>;
+  logger?: IdentityLogger;
 }
 
 export function amrIdentityClientFromAppConfig(
@@ -206,7 +207,7 @@ export function amrIdentityClientFromAppConfig(
     | 'AMR_IDENTITY_CACHE_TTL_SEC'
   >,
   cache?: AuthKeyValueCache,
-  logger?: Pick<Logger, 'warn'>,
+  logger?: IdentityLogger,
   fetcher?: typeof fetch,
 ): AmrIdentityClient | undefined {
   const token = config.OPENDESIGN_INTERNAL_API_TOKEN ?? config.OPENDESIGN_S2S_API_KEY;
@@ -241,7 +242,7 @@ export class AmrIdentityClient {
   private readonly timeoutMs: number;
   private readonly transientRetryDelayMs: number;
   private readonly fetcher: typeof fetch;
-  private readonly logger: Pick<Logger, 'warn'>;
+  private readonly logger: IdentityLogger;
 
   constructor(options: AmrIdentityClientOptions) {
     this.apiUrl = options.apiUrl.replace(/\/$/, '');
@@ -305,9 +306,10 @@ export class AmrIdentityClient {
     }
 
     const signal = AbortSignal.timeout(this.timeoutMs);
+    const timing = startIdentityTiming(this.fetcher, signal, this.logger);
     let response: Response;
     try {
-      response = await this.fetcher(url.toString(), {
+      response = await timing.fetch(url.toString(), {
         method: 'GET',
         ...(options.strictGame && { redirect: 'error' }),
         headers: {
@@ -329,7 +331,7 @@ export class AmrIdentityClient {
       throw this.unavailable(
         'upstream_http',
         `OpenDesign account identity lookup failed with HTTP ${response.status}.`,
-        { upstreamStatus: response.status },
+        timing.finish({ failed: true }),
       );
     }
 
@@ -337,9 +339,10 @@ export class AmrIdentityClient {
 
     if (options.strictGame && (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '') ||
         !rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody))) {
-      throw this.unavailable('invalid_response', 'Invalid Game identity response.', { upstreamStatus: response.status });
+      throw this.unavailable('invalid_response', 'Invalid Game identity response.', timing.finish({ failed: true }));
     }
     if (response.status === 404) {
+      timing.finish();
       const errCode = typeof rawBody?.error === 'string' ? rawBody.error : '';
       if (errCode === 'workspace_not_found') {
         return {
@@ -357,23 +360,26 @@ export class AmrIdentityClient {
       throw this.unavailable(
         !response.ok ? 'upstream_http' : signal.aborted ? 'timeout' : 'invalid_response',
         `Unexpected identity service response HTTP ${response.status}.`,
-        { upstreamStatus: response.status },
+        timing.finish({ failed: true }),
       );
     }
 
     if (options.strictGame) {
       if (rawBody.active === false || rawBody.accessRevokedAt != null ||
           (typeof rawBody.status === 'string' && rawBody.status && rawBody.status !== 'active')) {
+        timing.finish();
         return { kind: 'inactive', status: 'inactive' };
       }
       const ws = rawBody.workspace as Record<string, unknown> | undefined;
       if (rawBody.active !== true || rawBody.status !== 'active' ||
           typeof rawBody.authUserId !== 'string' || typeof rawBody.appUserId !== 'string' ||
           typeof ws?.role !== 'string' || typeof ws.workspaceMemberId !== 'string' || typeof ws.workspaceId !== 'string') {
+        timing.finish({ failed: true });
         throw this.unavailable('invalid_response', 'Invalid Game identity response.', {});
       }
     }
     if (rawBody.active !== true) {
+      timing.finish();
       return {
         kind: 'inactive',
         status: typeof rawBody.status === 'string' ? rawBody.status : 'inactive',
@@ -382,24 +388,28 @@ export class AmrIdentityClient {
 
     const ws = rawBody.workspace as AmrWorkspaceSnapshot | null | undefined;
     if (!ws || typeof ws.workspaceId !== 'string' || typeof ws.workspaceMemberId !== 'string') {
-      throw this.unavailable('missing_workspace', 'AMR identity response missing workspace context.', {
-        upstreamStatus: response.status,
-      });
+      throw this.unavailable('missing_workspace', 'AMR identity response missing workspace context.', timing.finish({ failed: true }));
     }
-
-    const data: AmrIdentityLookupResponse = {
-      active: true,
-      status: String(rawBody.status ?? 'active'),
-      authUserId: String(rawBody.authUserId ?? authUserId),
-      appUserId: String(rawBody.appUserId ?? ''),
-      email: typeof rawBody.email === 'string' ? rawBody.email : null,
-      name: typeof rawBody.name === 'string' ? rawBody.name : null,
-      image: typeof rawBody.image === 'string' ? rawBody.image : null,
-      workspace: ws,
-      workspaces: Array.isArray(rawBody.workspaces)
-        ? (rawBody.workspaces as AmrWorkspaceDirectoryEntry[])
-        : undefined,
-    };
+    let data: AmrIdentityLookupResponse;
+    try {
+      data = {
+        active: true,
+        status: String(rawBody.status ?? 'active'),
+        authUserId: String(rawBody.authUserId ?? authUserId),
+        appUserId: String(rawBody.appUserId ?? ''),
+        email: typeof rawBody.email === 'string' ? rawBody.email : null,
+        name: typeof rawBody.name === 'string' ? rawBody.name : null,
+        image: typeof rawBody.image === 'string' ? rawBody.image : null,
+        workspace: ws,
+        workspaces: Array.isArray(rawBody.workspaces)
+          ? (rawBody.workspaces as AmrWorkspaceDirectoryEntry[])
+          : undefined,
+      };
+    } catch (error) {
+      timing.finish({ failed: true });
+      throw error;
+    }
+    timing.finish();
 
     if (this.cache && !options.strictGame) {
       await this.cache.set(cacheKey, JSON.stringify(data), this.cacheTtlSec);

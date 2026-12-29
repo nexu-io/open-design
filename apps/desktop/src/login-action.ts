@@ -13,7 +13,7 @@ export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: Abor
   }
   function foreground(): void {
     if (!useSystemBrowser || cancel.aborted || win.isDestroyed()) return;
-    revealEditor(win);
+    revealEditor(win, "login");
     if (process.platform === "darwin") app.focus({ steal: true });
   }
   async function retry(message: string, signal: AbortSignal): Promise<boolean> {

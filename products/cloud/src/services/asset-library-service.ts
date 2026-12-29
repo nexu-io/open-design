@@ -216,6 +216,7 @@ export interface AssetUpdatePatch {
 }
 
 export interface AssetFileMetadata {
+  downloadTitle?: string;
   assetId: string;
   versionId: string;
   filename: string;
@@ -2346,6 +2347,8 @@ export class AssetLibraryService {
         versionId: assetVersions.id,
         assetId: assetVersions.assetId,
         filename: assetVersions.filename,
+        source: assetVersions.source,
+        assetName: assets.name,
         mimeType: assetVersions.mimeType,
         sizeBytes: assetVersions.sizeBytes,
         sha256: assetVersions.sha256,
@@ -2412,6 +2415,7 @@ export class AssetLibraryService {
       assetId: row.assetId,
       versionId: row.versionId,
       filename: row.filename,
+      ...(row.source === 'generated' && row.mimeType.startsWith('image/') ? { downloadTitle: row.assetName } : {}),
       mimeType: row.mimeType,
       sizeBytes: Number(row.sizeBytes),
       sha256: row.sha256,

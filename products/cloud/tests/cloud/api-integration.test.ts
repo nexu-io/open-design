@@ -1,5 +1,7 @@
 import { projectSessionRequest, verifyProjectSessionSwitch } from './session-recovery-api-cases.ts';
+import { verifyMediaDiscovery } from './media-quote-api-cases.ts';
 import { registerMediaQueue100ApiCases } from './media-queue-100-api-cases.ts';
+import { assertStudioFeatureMeta } from './studio-feature-meta.ts';
 import { registerMergedPreviewOriginCases } from './merged-preview-origin-cases.ts';
 import { registerPrismReadinessCases } from './prism-readiness-api-cases.ts';
 import { connectMcp, registerAccountApiCases } from './signup-grant-api-cases.ts';
@@ -117,8 +119,8 @@ class ApiTestPgClient {
       'session_messages',
       'projects',
       'project_grants',
-      'community_follows',
-      'community_marks',
+      'community_follows', 'community_marks',
+      'html_community_submissions', 'html_community_stats',
       'game_web_publications',
       'wechat_credentials',
       'wechat_publish_states',
@@ -1336,7 +1338,20 @@ describe('Cloud read ownership', () => {
     });
 
     await t.test('render downloads and progress streams authorize the project or job', async () => {
+      async function checkStream(pathname: string) {
+        for (const method of ['GET', 'HEAD']) {
+          const own = await b.get(pathname, method);
+          assert.equal(own.status, 200, pathname);
+          assert.match(own.headers.get('content-disposition') ?? '', /^attachment;/, pathname);
+          assert.equal(own.headers.get('location'), null, pathname);
+          if (method === 'GET') assert.ok((await own.arrayBuffer()).byteLength > 0, pathname);
+          const foreign = await a.get(pathname, method);
+          assert.equal(foreign.status, 404, pathname);
+          assert.equal(foreign.headers.get('location'), null, pathname);
+        }
+      }
       for (const route of ['/api/render', '/motion-api/render', '/motion-api/exports']) {
+        await checkStream(`${route}/${b.jobId}/download?delivery=stream`);
         for (const action of ['view', 'download']) {
           const pathname = `${route}/${b.jobId}/${action}`;
           const own = await b.get(pathname);
@@ -1355,6 +1370,8 @@ describe('Cloud read ownership', () => {
       for (const prefix of ['/api', '/motion-api']) {
         const renderFile = `/renders/file/${b.renderName}`;
         const pathname = `${prefix}/projects/${b.project.projectId}${renderFile}`;
+        assert.equal((await b.get(`${pathname}?download=1`)).status, 302, pathname);
+        await checkStream(`${pathname}?download=1&delivery=stream`);
         assert.equal((await b.get(pathname)).status, 302, pathname);
         assert.equal((await a.get(pathname)).status, 404, pathname);
         const mismatched = await a.get(`${prefix}/projects/${a.project.projectId}${renderFile}`);
@@ -2828,10 +2845,8 @@ describe('Cloud API Entrypoint — Auth Isolation & First-Access Welcome Bootstr
     assert.deepEqual(listed.map((tool: { name: string }) => tool.name).sort(), names.toSorted());
     const invoke = async (name: string, action: string, args: Record<string, unknown> = {}) =>
       (await (await rpc('tools/call', { name, arguments: { action, ...args } })).json()).result;
-    assert.deepEqual((await invoke('openmotion_assets_use', 'jobs')).structuredContent.jobs, []);
-    assert.equal((await invoke('openmotion_assets_use', 'web_publish')).isError, true);
+    await verifyMediaDiscovery(listed, invoke);
     assert.equal((await invoke('openmotion_get_project', 'get')).isError, true);
-
     const models = await invoke('openmotion_media_use', 'models');
     const createdJobIds: string[] = [];
     for (const [modality, model] of [
@@ -3841,11 +3856,7 @@ describe('Cloud API Entrypoint — Static Assets, Read-Only GSAP & API 404 vs SP
       assert.match(zhHtml, /<meta property="og:locale" content="zh_CN" \/>/);
       assert.match(zhHtml, /<meta property="og:description" content="AI 游戏与视频创作工作室/);
       assert.match(spaHtml, /<link rel="preconnect" href="https:\/\/r\.open-design\.ai" crossorigin>/);
-      assert.doesNotMatch(spaHtml, /cloud-features|data-game-shell/);
-      const withGames = createApiFixture({ config: { APP_DATA_DIR: '/tmp/workspace-data', APP_GAME_SHELL_ENABLED: 'true' } });
-      const withGamesHtml = await (await withGames.app.request('/editor/client-route')).text();
-      assert.match(withGamesHtml, /<meta name="cloud-features" content="gameStudio">/);
-      assert.match(withGamesHtml, /<meta name="openmotion-runtime" [^>]*data-game-shell="1">/);
+      await assertStudioFeatureMeta(spaHtml, createApiFixture);
       const withTv = createApiFixture({ config: {
         APP_DATA_DIR: '/tmp/workspace-data',
         APP_GAME_SHELL_ENABLED: 'true',

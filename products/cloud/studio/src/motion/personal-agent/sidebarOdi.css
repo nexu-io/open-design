@@ -5,6 +5,7 @@
 .om-app-sidebar-odi-icon {
   width: 18px;
   height: 18px;
+  contain: strict;
 }
 
 .om-app-sidebar-odi-status {

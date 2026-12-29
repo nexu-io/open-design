@@ -1,5 +1,8 @@
+import { observeStartupVisibility } from './utils/initialPageLoad';
 import { RUNTIME_CONFIG_GLOBAL_KEY } from '../../packages/observability/config';
 import { mountOpenDesignLoading } from '../../packages/design-system/loading';
+
+observeStartupVisibility(document);
 
 // The head is complete here, before the main module and its imports evaluate.
 for (const key of ['__OM_IP_COUNTRY__', '__OM_SOURCE_PRODUCT__', RUNTIME_CONFIG_GLOBAL_KEY]) {
