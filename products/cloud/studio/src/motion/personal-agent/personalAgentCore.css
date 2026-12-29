@@ -993,12 +993,12 @@
   cursor: default;
 }
 
-:root[data-motion-ui][data-motion-studio] .om-pa-action-btn[data-tone='primary'] {
+:root[data-motion-ui][data-motion-studio] :is(.om-pa-action-btn, .om-pa-link-chip)[data-tone='primary'] {
   background: var(--motion-action);
   color: var(--motion-on-action);
 }
 
-:root[data-motion-ui][data-motion-studio] .om-pa-action-btn[data-tone='primary']:hover:not(:disabled) {
+:root[data-motion-ui][data-motion-studio] :is(.om-pa-action-btn, .om-pa-link-chip)[data-tone='primary']:hover:not(:disabled) {
   background: var(--motion-action-hover);
   color: var(--motion-on-action);
 }
@@ -1076,6 +1076,17 @@
   pointer-events: none;
   box-sizing: border-box;
   z-index: 12;
+}
+
+/* Reserve the actual dock height for billing feedback, including replies and multiline drafts. */
+.om-pa-stream-scroll[data-billing-notice] {
+  padding-bottom: var(--motion-space-24);
+  scroll-padding-bottom: var(--motion-space-24);
+}
+
+.om-pa-stream-scroll[data-billing-notice] + .om-pa-dock {
+  position: relative;
+  flex-shrink: 0;
 }
 
 /* Keep the Odi dock clear of the bottom-right floating Help button on desktop viewports. */

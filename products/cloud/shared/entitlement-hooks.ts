@@ -38,6 +38,7 @@ export const ENTITLEMENT_HOOK_IDS = [
   'user_menu_ultra_topup',
   'community_signin',
   'game_remix_signin',
+  'odi_signin',
   // Not a paywall: attributes sign-ins synced in the background from an existing OpenDesign session.
   'silent_sync',
 ] as const;
