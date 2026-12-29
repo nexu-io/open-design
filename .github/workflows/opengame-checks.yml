@@ -38,13 +38,14 @@ jobs:
         with:
           node-version-file: products/cloud/.node-version
           package-manager-cache: false
-      - name: Check templates, storage and the game SDK baseline
+      - &cloud-base
+        name: Resolve cloud comparison base
         run: |
           # Without a base, new templates and files over 1 MiB go unchecked.
           BASE_SHA=$(git rev-parse HEAD^1)
           # During the directory move, compare against the original product
           # at its new path so unchanged large files and templates stay unchanged.
-          if ! git cat-file -e "$BASE_SHA:products/cloud"; then
+          if ! git cat-file -e "$BASE_SHA:products/cloud" 2>/dev/null; then
             BASE_SHA=$(
               set -e
               export GIT_INDEX_FILE="$RUNNER_TEMP/cloud-base.index"
@@ -53,8 +54,9 @@ jobs:
               git -c user.name=CI -c user.email=ci@example.invalid commit-tree "$tree" -m "Align cloud baseline"
             )
           fi
-          export BASE_SHA
           echo "BASE_SHA=$BASE_SHA" >> "$GITHUB_ENV"
+      - name: Check templates, storage and the game SDK baseline
+        run: |
           node scripts/game-template-publication.ts --check-edits
           node scripts/check-game-template-sdk.ts
           node --experimental-strip-types scripts/check-skills-v2.ts
@@ -106,12 +108,13 @@ jobs:
           npm run test:opentv:cloud
           ./services/opentv-api/node_modules/.bin/tsc -p packages/opentv-studio/web/tsconfig.json --noEmit
           node --experimental-strip-types --test packages/opentv-studio/tests/super-agent-handoff.test.ts packages/opentv-studio/tests/cloud-features-multicanvas.test.ts
+      - *cloud-base
       - name: Lint icons and changed UI files
         run: |
           npm --prefix packages/opentv-studio ci --no-fund --no-audit --ignore-scripts
           npm --prefix packages/opentv-studio run lint:icons
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            npm --prefix packages/opentv-studio run lint:ui -- --base "$(git rev-parse HEAD^1)" --head HEAD --github-annotations
+            npm --prefix packages/opentv-studio run lint:ui -- --base "$BASE_SHA" --head HEAD --github-annotations
           fi
 
   migrations:
