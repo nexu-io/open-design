@@ -36,6 +36,7 @@ import {
   QueueService,
   extractTraceCarrier,
   hasWaitingUserRenderWork,
+  uploadDelivery,
   validateBlobGcPayload,
   validateMediaGeneratePayload,
   validateMediaIngestPayload,
@@ -347,6 +348,9 @@ export async function startMediaWorker(deps: MediaWorkerDeps): Promise<Worker[]>
           runWithBullMqJobDuration(queue, async () => {
             const name = job.name as MediaIngestJobName;
             const validated = validateMediaIngestPayload(name, job.data);
+            if (name === 'upload_commit' && !uploadDelivery(validated)) {
+              throw new Error('Missing BullMQ upload delivery');
+            }
             return processMediaIngestJob(
               {
                 db,

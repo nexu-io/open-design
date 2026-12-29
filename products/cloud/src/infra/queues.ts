@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Queue, QueueEvents, type Job, type JobsOptions } from 'bullmq';
+import { DelayedError, Queue, QueueEvents, type Job, type JobsOptions } from 'bullmq';
 import type { Redis } from 'ioredis';
 import {
   DEFAULT_BLOB_GC_GRACE_SECONDS,
@@ -92,11 +92,51 @@ export function attachTraceCarrier<T extends Record<string, unknown>>(
   return { ...payload, [TRACE_CARRIER_FIELD]: carrier };
 }
 
+// BullMQ assigns a new data object to each delivery, even for the same job ID.
+// Keep ownership local to that object and its validated copy, outside the wire payload.
+const uploadDeliveries = new WeakMap<object, {
+  assertLock: () => Promise<void>;
+  claimToken?: string;
+}>();
+
+export function uploadDelivery(payload: object) {
+  return uploadDeliveries.get(payload);
+}
+
+export function trackUploadDelivery(job: Job, duration: number | undefined) {
+  if (job.name !== 'upload_commit' || !job.data || typeof job.data !== 'object') return;
+  const { token } = job;
+  uploadDeliveries.set(job.data, {
+    async assertLock() {
+      // DelayedError tells BullMQ to leave the job alone. Only stalled recovery
+      // or the current owner may move it if we cannot prove ownership.
+      const lost = new DelayedError('Upload lock lost');
+      if (!token || !duration) throw lost;
+      // Bound the Redis wait while holding PG row locks.
+      let timer: NodeJS.Timeout | undefined;
+      try {
+        const extended = await Promise.race([
+          job.extendLock(token, duration).catch(() => 0),
+          new Promise<number>(resolve => { timer = setTimeout(resolve, Math.min(2_000, duration / 2), 0); }),
+        ]);
+        if (extended !== 1) throw lost;
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+  });
+}
+
 export function validateMediaIngestPayload<K extends MediaIngestJobName>(
   name: K,
   payload: unknown,
 ): MediaIngestPayloadMap[K] {
-  return mediaIngestJobSchemas[name].parse(extractTraceCarrier(payload).payload) as MediaIngestPayloadMap[K];
+  const parsed = mediaIngestJobSchemas[name].parse(extractTraceCarrier(payload).payload) as MediaIngestPayloadMap[K];
+  if (name === 'upload_commit' && payload && typeof payload === 'object') {
+    const delivery = uploadDeliveries.get(payload);
+    if (delivery) uploadDeliveries.set(parsed, delivery);
+  }
+  return parsed;
 }
 
 export function validateMediaGeneratePayload<K extends MediaGenerateJobName>(

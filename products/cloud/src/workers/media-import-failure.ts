@@ -1,5 +1,6 @@
 import { TerminalMediaJobError } from './media-job-failure.ts';
 import { cleanupTerminalUpload } from './upload-cleanup.ts';
+import { DelayedError } from 'bullmq';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { isTransientNetworkError } from '../../gateway/network.ts';
 import { isCloudError } from '../contracts/errors.ts';
@@ -8,6 +9,7 @@ import type { MediaIngestPayloadMap } from '../contracts/jobs.ts';
 import { asUpdate } from '../db/helpers.ts';
 import { uploadTickets } from '../db/schema/blobs-assets.ts';
 import { jobs } from '../db/schema/jobs.ts';
+import { uploadDelivery } from '../infra/queues.ts';
 import { jobChannel, projectChannel } from '../infra/redis.ts';
 import type { MediaIngestDeps } from './media-ingest.ts';
 
@@ -89,16 +91,22 @@ export function activeUploadJob(
 export async function failMediaImport(
   deps: FailureDeps, payload: ImportPayload, error: unknown, downloading = false,
 ): Promise<Record<string, unknown>> {
+  if (error instanceof DelayedError) throw error;
   const kind = classifyImportFailure(error, downloading);
   const retry = kind === 'transient' && deps.isFinalAttempt === false;
   const cause = error instanceof Error ? error : new Error('uploadId' in payload ? 'Upload commit failed' : 'URL import failed');
-  const settled = await settleMediaImportFailure(deps, payload, cause, retry);
+  const delivery = uploadDelivery(payload);
+  // A worker cannot atomically check Redis and commit a failure in PG. Let
+  // BullMQ accept the terminal transition first, then settle from failed.
+  await delivery?.assertLock();
+  const defer = delivery && !retry;
+  const settled = !defer && await settleMediaImportFailure(deps, payload, cause, retry);
   if (!settled && 'uploadId' in payload) {
     const [ticket] = await deps.db.select().from(uploadTickets).where(and(
       eq(uploadTickets.id, payload.uploadId), eq(uploadTickets.workspaceId, payload.workspaceId),
     )).limit(1);
     if (ticket?.state === 'committed' && ticket.resultPayload) return ticket.resultPayload;
-    throw error;
+    if (!defer) throw error;
   }
   if (kind === 'transient') throw error;
   throw new TerminalMediaJobError(cause.message, error, kind === 'rejected');
@@ -125,6 +133,7 @@ export async function settleMediaImportFailure(
       .set(asUpdate(uploadTickets, { state: 'failed', error: message, updatedAt: now }))
       .where(and(eq(uploadTickets.id, payload.uploadId), eq(uploadTickets.workspaceId, payload.workspaceId)))
       .returning() : [];
+    if (retry) await uploadDelivery(payload)?.assertLock();
     return { failedTicket };
   });
   if (!outcome) return false;

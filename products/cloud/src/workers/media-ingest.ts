@@ -80,6 +80,7 @@ import type { Logger } from '../infra/logger.ts';
 import {
   buildPreviewProxyJobId,
   buildWaveformPeaksJobId,
+  uploadDelivery,
   type QueueService,
 } from '../infra/queues.ts';
 import { jobChannel, projectChannel, type RedisEventBus } from '../infra/redis.ts';
@@ -1146,6 +1147,7 @@ async function promoteFileToLibraryOrProject(
     expectedModality?: AssetModality;
     uploadId?: string;
     claimToken?: string;
+    assertUploadLock?: () => Promise<void>;
     licenseBuffer?: Buffer | null;
     licenseFilename?: string | null;
     sourceSha256?: string;
@@ -1781,6 +1783,7 @@ async function promoteFileToLibraryOrProject(
         await tx.update(uploadTickets)
           .set(asUpdate(uploadTickets, { state: 'committed', resultPayload, updatedAt: now }))
           .where(and(eq(uploadTickets.id, params.uploadId), eq(uploadTickets.workspaceId, params.workspaceId)));
+        await params.assertUploadLock?.();
       }
 
       return {
@@ -1900,6 +1903,7 @@ export async function handleUploadCommitJob(
   deps: MediaIngestDeps,
   payload: MediaIngestPayloadMap['upload_commit'],
 ): Promise<Record<string, unknown>> {
+  const delivery = uploadDelivery(payload);
   const claimToken = randomUUID();
   const workDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-ingest-${payload.jobId}-${claimToken}`);
   const stagingKey = uploadStagingKey(payload.workspaceId, payload.uploadId);
@@ -1928,17 +1932,30 @@ export async function handleUploadCommitJob(
     licenseKey = ticket.licenseS3StagingKey ?? null;
     licenseFilename = ticket.licenseFilename ?? null;
 
-    const now = new Date();
-    const claimed = await deps.db.update(jobs).set(asUpdate(jobs, {
-      state: 'running', stage: 'probing', progress: 20, workerId: deps.workerId,
-      claimToken, startedAt: now, updatedAt: now,
-    })).where(activeUploadJob(payload, undefined));
-    if (claimed.rowCount === 0) throw new CloudError('INVALID_ARGUMENT', 'Upload is no longer active', { status: 400 });
-    await deps.db.update(uploadTickets)
-      .set(asUpdate(uploadTickets, { state: 'processing', updatedAt: now }))
-      .where(and(eq(uploadTickets.id, ticket.id), eq(uploadTickets.workspaceId, payload.workspaceId),
-        eq(uploadTickets.state, 'uploaded'),
-        sql`EXISTS (SELECT 1 FROM jobs WHERE id = ${payload.jobId} AND claim_token = ${claimToken} AND state = 'running')`));
+    const claim = async (tx: DbExecutor) => {
+      const now = new Date();
+      const claimed = await tx.update(jobs).set(asUpdate(jobs, {
+        state: 'running', stage: 'probing', progress: 20, workerId: deps.workerId,
+        claimToken, startedAt: now, updatedAt: now,
+      })).where(activeUploadJob(payload, undefined));
+      if (claimed.rowCount === 0) throw new CloudError('INVALID_ARGUMENT', 'Upload is no longer active', { status: 400 });
+      await tx.update(uploadTickets)
+        .set(asUpdate(uploadTickets, { state: 'processing', updatedAt: now }))
+        .where(and(eq(uploadTickets.id, ticket.id), eq(uploadTickets.workspaceId, payload.workspaceId),
+          eq(uploadTickets.state, 'uploaded'),
+          sql`EXISTS (SELECT 1 FROM jobs WHERE id = ${payload.jobId} AND claim_token = ${claimToken} AND state = 'running')`));
+    };
+    if (delivery) {
+      await delivery.assertLock();
+      await deps.db.transaction(async tx => {
+        await claim(tx);
+        // A row lock wait may outlive our lease. Roll back both writes if it did.
+        await delivery.assertLock();
+      });
+      delivery.claimToken = claimToken;
+    } else {
+      await claim(deps.db);
+    }
 
     const stagedFilePath = path.join(workDir, 'staged.bin');
     const maxBytes = Math.min(Number(ticket.maxBytes), MAX_ASSET_BYTES);
@@ -1946,6 +1963,7 @@ export async function handleUploadCommitJob(
 
     // A read can outlive the worker lock. Avoid repeating Shelf writes or
     // progress events if a newer delivery has already taken over.
+    await delivery?.assertLock();
     const owner = await deps.db.update(jobs).set(asUpdate(jobs, { progress: 45, updatedAt: new Date() }))
       .where(activeUploadJob(payload, claimToken));
     if (owner.rowCount === 0) throw new Error('Upload claim superseded');
@@ -2009,6 +2027,7 @@ export async function handleUploadCommitJob(
       expectedModality: payload.expectedModality ?? ticket.expectedModality ?? undefined,
       uploadId: ticket.id,
       claimToken,
+      assertUploadLock: delivery?.assertLock,
       licenseBuffer,
       licenseFilename,
       sourceSha256: streamed.sha256,
