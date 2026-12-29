@@ -165,13 +165,16 @@ export function McpConnectionPage({
   const heading = useRef<HTMLHeadingElement>(null);
   const { account } = useAccountSummary({ eager: !inSettings });
   const signedOut = account?.state === 'signed-out';
+  const rawSpendableBalance = account?.walletBalanceUsd ?? account?.balance;
   const parsedBalance =
-    account?.balance != null ? Number(String(account.balance).replace(/[^0-9.-]/g, '')) : Number.NaN;
-  const zeroBalance = Number.isFinite(parsedBalance) && parsedBalance <= 0;
+    rawSpendableBalance != null ? Number(String(rawSpendableBalance).replace(/[^0-9.-]/g, '')) : Number.NaN;
+  const zeroBalance =
+    account?.hasWalletBalance === false ||
+    (Number.isFinite(parsedBalance) && parsedBalance <= 0);
   const { isTeamNonOwner } = resolveWorkspaceBillingNotice(account);
   const workspaceReadOnly = account?.activeWorkspace?.effectiveWriteAccess === 'read_only';
   const showBilling = cloudWeb && !isDesktopApp() && account?.state === 'signed-in' &&
-    !isTeamNonOwner && !workspaceReadOnly &&
+    !account.billingUnavailable && !isTeamNonOwner && !workspaceReadOnly &&
     (zeroBalance || account.mediaEntitlement === 'not-included');
   const isYearlyPaid = account?.billingInterval === 'year' && account?.mediaEntitlement !== 'not-included';
   const baseNextPlan = nextMcpSubscription(account?.plan, account?.mediaEntitlement);

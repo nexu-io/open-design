@@ -37,6 +37,7 @@ import {
 } from '../services/mcp-billing.ts';
 import {
   gatewayCallContextFromAuth,
+  isWalletBalanceDepleted,
   type GatewayBillingSummary,
   type PlatformModelGateway,
 } from '../services/model-gateway.ts';
@@ -176,40 +177,53 @@ export class McpBillingHandler {
   ): McpBillingToolResponse {
     const locale = normalizeMcpBillingLocale(typeof argsObj.locale === 'string' ? argsObj.locale : undefined);
     const modality = normalizeModalitySegment(typeof argsObj.modality === 'string' ? argsObj.modality : 'all');
+    const billingUnavailable = Boolean(billing?.unavailable);
+    const rawBalance =
+      billing?.walletBalanceUsd !== null && billing?.walletBalanceUsd !== undefined
+        ? billing.walletBalanceUsd
+        : billing?.balanceUsd;
     const parsedBalance =
-      billing?.balanceUsd !== null && billing?.balanceUsd !== undefined
-        ? Number(billing.balanceUsd)
+      !billingUnavailable && rawBalance !== null && rawBalance !== undefined
+        ? Number(rawBalance)
         : NaN;
     const balanceUsd = Number.isFinite(parsedBalance) ? Math.max(0, Number(parsedBalance.toFixed(4))) : null;
     const estimatedCostUsd = estimateTaskCostUsd(modality);
     const shortfallUsd =
-      balanceUsd !== null ? Math.max(0, Number((estimatedCostUsd - balanceUsd).toFixed(4))) : null;
+      !billingUnavailable && balanceUsd !== null
+        ? Math.max(0, Number((estimatedCostUsd - balanceUsd).toFixed(4)))
+        : null;
     const mediaEntitlement = billing?.mediaEntitlement ?? 'unknown';
     const billingManagementBlocked = resolveMcpBillingManagementBlock(auth);
+    const walletDepleted = isWalletBalanceDepleted(billing);
     const needsTopup =
-      mediaEntitlement === 'not-included' ||
-      billing?.hasBalance === false ||
-      (balanceUsd !== null && balanceUsd < estimatedCostUsd);
+      !billingUnavailable && (
+        mediaEntitlement === 'not-included' ||
+        walletDepleted ||
+        (balanceUsd !== null && balanceUsd < estimatedCostUsd)
+      );
     const isYearlyPaid = billing?.billingInterval === 'year' && mediaEntitlement !== 'not-included';
     const baseNextPlan = resolveNextUpgradePlan(billing?.plan ?? 'unknown', undefined, mediaEntitlement);
     const nextPlan = isYearlyPaid ? null : baseNextPlan;
     const canUsePayAsYouGoTopup = mediaEntitlement !== 'not-included';
     const recommendation = MCP_PLAN_OPTIONS.find((option) => option.plan === nextPlan);
 
-    const nextStep = billingManagementBlocked === 'team_non_owner'
-      ? 'This is a Team workspace and only the workspace owner can upgrade or top up. Inform the user to ask their Team workspace owner.'
-      : billingManagementBlocked === 'workspace_locked'
-        ? 'This workspace is currently locked or read-only. Inform the user to contact their workspace administrator.'
-        : needsTopup
-          ? `Reply in the user's current conversation language using USD. If the user wants to proceed with ${recommendation ? `upgrading to ${recommendation.label}` : `a $${DEFAULT_MCP_TOPUP_AMOUNT_USD} pay-as-you-go top-up`}, call create_topup_checkout with matching locale and omit kind.`
-          : 'Account is ready for generation.';
+    const nextStep = billingUnavailable
+      ? 'Billing summary is temporarily unavailable. Ask the user to retry shortly rather than assuming the account is ready or out of balance.'
+      : billingManagementBlocked === 'team_non_owner'
+        ? 'This is a Team workspace and only the workspace owner can upgrade or top up. Inform the user to ask their Team workspace owner.'
+        : billingManagementBlocked === 'workspace_locked'
+          ? 'This workspace is currently locked or read-only. Inform the user to contact their workspace administrator.'
+          : needsTopup
+            ? `Reply in the user's current conversation language using USD. If the user wants to proceed with ${recommendation ? `upgrading to ${recommendation.label}` : `a $${DEFAULT_MCP_TOPUP_AMOUNT_USD} pay-as-you-go top-up`}, call create_topup_checkout with matching locale and omit kind.`
+            : 'Account is ready for generation.';
 
     const responseObj = {
       plan: billing?.plan ?? 'unknown',
       ...(billing?.billingInterval ? { billingInterval: billing.billingInterval } : {}),
       mediaEntitlement,
-      hasBalance: billing?.hasBalance ?? null,
+      hasBalance: billingUnavailable ? null : (billing?.hasWalletBalance ?? billing?.hasBalance ?? null),
       balanceUsd,
+      ...(billingUnavailable ? { billingUnavailable: true } : {}),
       estimatedTaskCost: {
         modality,
         costUsd: estimatedCostUsd,
@@ -217,8 +231,8 @@ export class McpBillingHandler {
       },
       needsTopupOrUpgrade: needsTopup,
       ...(billingManagementBlocked ? { billingManagementBlocked } : {}),
-      plans: MCP_PLAN_OPTIONS.map((option) => ({ ...option, recommended: option.plan === nextPlan })),
-      topupPacks: canUsePayAsYouGoTopup
+      plans: MCP_PLAN_OPTIONS.map((option) => ({ ...option, recommended: !billingUnavailable && option.plan === nextPlan })),
+      topupPacks: !billingUnavailable && canUsePayAsYouGoTopup
         ? MCP_TOPUP_PACKS.map((pack) => ({
             ...pack,
             recommended: !nextPlan && pack.amountUsd === DEFAULT_MCP_TOPUP_AMOUNT_USD,
@@ -227,24 +241,28 @@ export class McpBillingHandler {
       nextStep,
     };
 
-    const [title, balance, cost, plans, recharge, unavailable, teamNotice, lockedNotice] = {
+    const [title, balance, cost, plans, recharge, unavailable, unavailableNotice, teamNotice, lockedNotice] = {
       zh: [
         '余额与套餐', '当前余额', '预计消耗', '订阅套餐', '按量充值', '暂不可用',
+        '计费服务暂时不可用，请稍后重试。',
         '当前为团队工作空间，仅所有者（Owner）可升级套餐或充值余额。',
         '当前工作空间处于锁定/只读状态，请联系管理员恢复。',
       ],
       ja: [
         '残高とプラン', '残高', '想定費用', '月額プラン', '従量課金のチャージ', '取得できません',
+        '課金情報を一時的に取得できません。しばらくしてから再度お試しください。',
         'チームワークスペースの課金操作はオーナーのみ可能です。',
         'このワークスペースはロックされています。管理者へご連絡ください。',
       ],
       ko: [
         '잔액 및 요금제', '잔액', '예상 비용', '구독 요금제', '종량제 충전', '확인 불가',
+        '결제 정보를 일시적으로 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.',
         '팀 워크스페이스의 결제 관리는 소유자(Owner)만 가능합니다.',
         '현재 워크스페이스가 잠겨 있습니다. 관리자에게 문의해 주세요.',
       ],
       en: [
         'Balance & Pricing', 'Balance', 'Est. cost', 'Subscriptions', 'Pay-as-you-go top-up', 'Unavailable',
+        'Billing summary is temporarily unavailable. Please retry shortly.',
         'Only the Team workspace owner can upgrade the plan or top up balance.',
         'This workspace is currently locked or read-only. Contact your workspace administrator.',
       ],
@@ -254,17 +272,19 @@ export class McpBillingHandler {
       `**OpenDesign — ${title}**`,
       `- **${balance}**: ${balanceUsd !== null ? `$${balanceUsd.toFixed(2)}` : unavailable} (${responseObj.plan} · ${responseObj.mediaEntitlement})`,
       `- **${cost}** (${modality}): ~$${estimatedCostUsd.toFixed(2)}`,
-      ...(billingManagementBlocked
-        ? [`- ${billingManagementBlocked === 'team_non_owner' ? teamNotice : lockedNotice}`]
-        : recommendation
-          ? [
-              `- **${plans}: ${recommendation.label}**`,
-              `- ${MCP_PLAN_OPTIONS.filter((option) => option !== recommendation).map((option) => option.label).join(' · ')}`,
-              ...(canUsePayAsYouGoTopup ? [`_${recharge}: $${DEFAULT_MCP_TOPUP_AMOUNT_USD}_`] : []),
-            ]
-          : canUsePayAsYouGoTopup
-            ? [`- **${recharge}: $${DEFAULT_MCP_TOPUP_AMOUNT_USD}**`]
-            : []),
+      ...(billingUnavailable
+        ? [`- ${unavailableNotice}`]
+        : billingManagementBlocked
+          ? [`- ${billingManagementBlocked === 'team_non_owner' ? teamNotice : lockedNotice}`]
+          : recommendation
+            ? [
+                `- **${plans}: ${recommendation.label}**`,
+                `- ${MCP_PLAN_OPTIONS.filter((option) => option !== recommendation).map((option) => option.label).join(' · ')}`,
+                ...(canUsePayAsYouGoTopup ? [`_${recharge}: $${DEFAULT_MCP_TOPUP_AMOUNT_USD}_`] : []),
+              ]
+            : canUsePayAsYouGoTopup
+              ? [`- **${recharge}: $${DEFAULT_MCP_TOPUP_AMOUNT_USD}**`]
+              : []),
     ].join('\n');
 
     return {
@@ -284,7 +304,8 @@ export class McpBillingHandler {
       auth.entry !== 'mcp' ||
       auth.authMethod === 'pilot_turn' ||
       !billing ||
-      (billing.mediaEntitlement !== 'not-included' && billing.hasBalance !== false)
+      billing.unavailable ||
+      (billing.mediaEntitlement !== 'not-included' && !isWalletBalanceDepleted(billing))
     ) {
       return statusResult;
     }

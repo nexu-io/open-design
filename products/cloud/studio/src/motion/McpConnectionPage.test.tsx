@@ -475,6 +475,52 @@ describe('hosted OpenDesign MCP onboarding', () => {
     }
   });
 
+  it('shows the /mcp-setup strip when spendable walletBalanceUsd is depleted even if grant balance is non-zero', async () => {
+    Object.assign(accountState, {
+      state: 'signed-in',
+      plan: 'plus',
+      balance: '5.00',
+      walletBalanceUsd: '0.00',
+      hasWalletBalance: false,
+      mediaEntitlement: 'included',
+      billingUnavailable: false,
+    });
+    try {
+      await mount();
+      expect(document.querySelector('[data-testid="mcp-setup-topup-strip"]')).not.toBeNull();
+    } finally {
+      Object.assign(accountState, {
+        state: 'signed-out',
+        plan: '',
+        balance: '',
+        walletBalanceUsd: undefined,
+        hasWalletBalance: undefined,
+        mediaEntitlement: undefined,
+        billingUnavailable: undefined,
+      });
+    }
+  });
+
+  it('hides the /mcp-setup strip when billing summary is unavailable', async () => {
+    Object.assign(accountState, {
+      state: 'signed-in',
+      plan: 'unknown',
+      balance: '0.00',
+      billingUnavailable: true,
+    });
+    try {
+      await mount();
+      expect(document.querySelector('[data-testid="mcp-setup-topup-strip"]')).toBeNull();
+    } finally {
+      Object.assign(accountState, {
+        state: 'signed-out',
+        plan: '',
+        balance: '',
+        billingUnavailable: undefined,
+      });
+    }
+  });
+
   it.each(languages)('names OpenDesign in supported product descriptions in $locale', async ({ locale }) => {
     await mount(locale);
     for (const id of ['claude', 'deepseek', 'cursor']) {

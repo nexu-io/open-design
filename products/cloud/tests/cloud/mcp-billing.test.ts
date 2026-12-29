@@ -797,3 +797,45 @@ test('non-hosted MCP server gates billing tools behind assets:read scope', async
   assert.equal(names.has('get_balance_and_plans'), false);
   assert.equal(names.has('create_topup_checkout'), false);
 });
+
+test('get_balance_and_plans and inspect respect walletBalanceUsd and surface unavailable billing instead of false ready', async () => {
+  const auth = makeMcpAuth();
+
+  // 1. Depleted wallet with active signup-grant total balance still flags needsTopupOrUpgrade & enriches inspect
+  const grantOnlyDispatcher = new McpToolDispatcher(TEST_CONFIG, {
+    gateway: makeGatewayStub({
+      plan: 'plus',
+      mediaEntitlement: 'included',
+      hasBalance: true,
+      balanceUsd: '5.00',
+      hasWalletBalance: false,
+      walletBalanceUsd: '0.00',
+    }),
+  });
+  const balGrant = await grantOnlyDispatcher.dispatch('get_balance_and_plans', { modality: 'video' }, { auth, supportsMcpAppsUi: false });
+  const scGrant = balGrant.structuredContent as Record<string, unknown>;
+  assert.equal(scGrant.balanceUsd, 0);
+  assert.equal(scGrant.needsTopupOrUpgrade, true);
+  assert.equal(scGrant.hasBalance, false);
+
+  const inspectGrant = await grantOnlyDispatcher.dispatch('openmotion_media_use', { action: 'inspect' }, { auth, supportsMcpAppsUi: false });
+  assert.ok((inspectGrant.structuredContent as Record<string, unknown>).billing);
+
+  // 2. Unavailable billing summary never falsely claims "Account is ready for generation." or fabricates shortfall
+  const unavailableDispatcher = new McpToolDispatcher(TEST_CONFIG, {
+    gateway: makeGatewayStub({
+      plan: 'unknown',
+      mediaEntitlement: 'unknown',
+      unavailable: true,
+    }),
+  });
+  const balUnavailable = await unavailableDispatcher.dispatch('get_balance_and_plans', { locale: 'en' }, { auth, supportsMcpAppsUi: false });
+  const scUnavailable = balUnavailable.structuredContent as Record<string, unknown>;
+  assert.equal(scUnavailable.billingUnavailable, true);
+  assert.equal(scUnavailable.needsTopupOrUpgrade, false);
+  assert.doesNotMatch(String(scUnavailable.nextStep), /ready for generation/i);
+  assert.match(firstTextContent(balUnavailable), /temporarily unavailable/i);
+
+  const inspectUnavailable = await unavailableDispatcher.dispatch('openmotion_media_use', { action: 'inspect' }, { auth, supportsMcpAppsUi: false });
+  assert.equal((inspectUnavailable.structuredContent as Record<string, unknown>).billing, undefined);
+});

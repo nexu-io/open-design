@@ -22,7 +22,10 @@ import {
 import type { AuthKeyValueCache } from '../auth/store.ts';
 import type { AuthContext } from '../contracts/auth.ts';
 import type { AppConfig } from '../infra/config.ts';
-import type { GatewayBillingSummary } from './model-gateway.ts';
+import {
+  isWalletBalanceDepleted,
+  type GatewayBillingSummary,
+} from './model-gateway.ts';
 
 // ---------------------------------------------------------------------------
 // Constants & Pricing Catalog
@@ -622,16 +625,22 @@ function prepareMcpBillingContext(input: BuildMcpBillingGuidanceInput) {
   const modality = normalizeModalitySegment(input.modality);
   const currentPlan = input.billing?.plan ?? 'unknown';
   const mediaEntitlement = input.billing?.mediaEntitlement ?? 'unknown';
+  const billingUnavailable = Boolean(input.billing?.unavailable);
   const billingManagementBlocked = resolveMcpBillingManagementBlock(input.auth);
+  const rawBalance =
+    input.billing?.walletBalanceUsd !== null && input.billing?.walletBalanceUsd !== undefined
+      ? input.billing.walletBalanceUsd
+      : input.billing?.balanceUsd;
   const parsedBalance =
-    input.billing?.balanceUsd !== null && input.billing?.balanceUsd !== undefined
-      ? Number(input.billing.balanceUsd)
+    !billingUnavailable && rawBalance !== null && rawBalance !== undefined
+      ? Number(rawBalance)
       : NaN;
   const currentBalanceUsd = Number.isFinite(parsedBalance) ? Math.max(0, Number(parsedBalance.toFixed(4))) : null;
 
   const estimatedCostUsd = estimateTaskCostUsd(modality, input.estimatedCostUsd);
-  const shortfallUsd =
-    currentBalanceUsd !== null
+  const shortfallUsd = billingUnavailable
+    ? null
+    : currentBalanceUsd !== null
       ? Math.max(0, Number((estimatedCostUsd - currentBalanceUsd).toFixed(4)))
       : estimatedCostUsd;
 
