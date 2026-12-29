@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Model } from '../../../shared/gateway';
-import { resolveGenerationParameters, validateGenerationOptions } from '../../../shared/generation-options';
+import { publishedImageProfiles, resolveGenerationParameters, validateGenerationOptions } from '../../../shared/generation-options';
 import { readValidTvWorkspaceId } from '../../../shared/tv-studio-host';
 import { estimateImageCost, type ImageEstimateInput } from '../api/imageEstimate';
 import { useI18n } from '../i18n/I18n';
@@ -16,11 +16,26 @@ function estimateInput(model: Model, draft: ParameterDraft, batchCount: number):
     const parsed = requestParameters(draft, model, false, studioDefaultValues(model));
     const params = resolveGenerationParameters(model, parsed);
     validateGenerationOptions(model, params);
-    if (Object.keys(params).some(key => !['output', 'aspect_ratio', 'resolution', 'size'].includes(key))) return;
+    if (Object.keys(params).some(key => !['output', 'aspect_ratio', 'resolution', 'size', 'quality'].includes(key))) return;
+    // AMR estimates inherit the catalog quality. Studio can select a different default.
+    const quality = model.nativeOptions?.quality;
+    if (params.quality !== undefined && (!quality || typeof quality !== 'object'
+      || !('default' in quality) || quality.default !== params.quality)) return;
     const output = params.output && typeof params.output === 'object'
       ? params.output as Record<string, unknown> : params;
-    const resolution = output.resolution ?? params.size;
-    const aspectRatio = output.aspect_ratio;
+    const profiles = publishedImageProfiles(model);
+    const profile = typeof params.size === 'string' ? profiles?.legacyAliases?.[params.size] : profiles?.default;
+    let resolution = output.resolution ?? params.size;
+    let aspectRatio = output.aspect_ratio;
+    if (profile && output.resolution === undefined) {
+      resolution = profile.resolution;
+      aspectRatio = profile.aspect_ratio;
+    } else if (resolution === undefined && !model.nativeOptions?.profiles) {
+      // Link normalizes omitted flat image sizes to 1K before pricing and generation.
+      // Never substitute the first picker choice if it differs from that wire default.
+      const size = model.generationOptions?.fields.find(field => field.key === 'size');
+      if (size?.default === '1K' || model.modelId.startsWith('gpt-image-2.6-')) resolution = '1K';
+    }
     if (typeof resolution !== 'string' || !resolution.trim()) return;
     // A pixel size cannot be mapped to a TV output profile without guessing its ratio.
     if (params.size !== undefined && !/^\d+(?:\.\d+)?k$/i.test(resolution)) return;

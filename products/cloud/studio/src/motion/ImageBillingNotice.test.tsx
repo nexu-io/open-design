@@ -112,3 +112,80 @@ it('does not estimate unsupported parameters, edits, missing accounts or deploym
   expect(request).not.toHaveBeenCalled();
   expect(container.textContent).toBe(neutral);
 });
+
+function liveImage(modelId: string, nativeOptions?: Model['nativeOptions']): Model {
+  const image = { ...model, id: 'opendesign:' + modelId, modelId, nativeOptions };
+  return { ...image, generationOptions: generationOptions(image) };
+}
+
+const emptyDraft = { advanced: '{}', values: {} };
+
+it.each(['seedream-5.0-flash', 'seedream-5.5'])('quotes the omitted size for %s and respects explicit sizes', async modelId => {
+  const image = liveImage(modelId);
+  request.mockImplementation(async () => Response.json(paid));
+  await render({ model: image, draft: emptyDraft });
+  await advance();
+  expect(request).toHaveBeenCalledOnce();
+  expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toEqual({
+    model: modelId, nodeType: 'image', resolution: '1K', batchCount: 2,
+  });
+  expect(container.textContent).toContain('$0.125');
+  await render({ model: image, draft: { ...emptyDraft, values: { size: '2K' } } });
+  await advance();
+  expect(JSON.parse(String(request.mock.calls[1]![1]?.body)).resolution).toBe('2K');
+});
+
+it('uses the generation profile default even when the first size differs', async () => {
+  const profile = { aspect_ratio: '1:1', resolution: '1.5K' };
+  const image = liveImage('seedream-5.0-flash', {
+    sizes: ['1K', '1.5K'], profiles: { generations: { profiles: [profile], default: profile } },
+  });
+  request.mockResolvedValue(Response.json(paid));
+  await render({ model: image, draft: emptyDraft });
+  await advance();
+  expect(request).toHaveBeenCalledOnce();
+  expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toEqual({
+    model: image.modelId, nodeType: 'image', resolution: '1.5K', aspectRatio: '1:1', batchCount: 2,
+  });
+});
+
+it.each(['gpt-image-2.6-flare', 'gpt-image-2.6-sunburst'])('keeps the notice when %s submits non-default quality', async modelId => {
+  await render({ model: liveImage(modelId, { quality: { values: ['low', 'medium'], default: 'low' } }), draft: emptyDraft });
+  await advance();
+  expect(request).not.toHaveBeenCalled();
+  expect(container.textContent).toBe(neutral);
+});
+
+it('quotes a fixed model when Studio submits the published default quality', async () => {
+  const image = liveImage('gpt-image-2.6-sunburst', { quality: { values: ['medium', 'high'], default: 'medium' } });
+  request.mockResolvedValue(Response.json(paid));
+  await render({ model: image, draft: emptyDraft });
+  await advance();
+  expect(request).toHaveBeenCalledOnce();
+  expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toEqual({
+    model: image.modelId, nodeType: 'image', resolution: '1K', batchCount: 2,
+  });
+});
+
+it.each(['nano-banana-3', 'nano-banana-3-pro', 'nano-banana-3-lite'])('preserves the default output pair for %s', async modelId => {
+  const image = liveImage(modelId, model.nativeOptions);
+  request.mockResolvedValue(Response.json(paid));
+  await render({ model: image, draft: emptyDraft });
+  await advance();
+  expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toEqual({
+    model: modelId, nodeType: 'image', resolution: '1K', aspectRatio: '1:1', batchCount: 2,
+  });
+});
+
+it('uses the published legacy size alias including its ratio', async () => {
+  const profile = { aspect_ratio: '1:1', resolution: '2K' };
+  const image = liveImage('seedream-5.5', { profiles: { generations: {
+    profiles: [profile], default: profile, legacyAliases: { '2K': profile },
+  } } });
+  request.mockResolvedValue(Response.json(paid));
+  await render({ model: image, draft: { ...emptyDraft, values: { size: '2K' } } });
+  await advance();
+  expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toEqual({
+    model: image.modelId, nodeType: 'image', resolution: '2K', aspectRatio: '1:1', batchCount: 2,
+  });
+});
