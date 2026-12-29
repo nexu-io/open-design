@@ -63,7 +63,7 @@ function stripSqlComments(sqlText: string): string {
 
 describe('Database migrations contract', () => {
   it('matches community tables across the schema, migration and live contract', async () => {
-    const communityMigrations = ['0040_html_community.sql', '0041_html_community_deployments.sql'];
+    const communityMigrations = ['0041_html_community.sql', '0042_html_community_deployments.sql'];
     const sql = stripSqlComments((await Promise.all(communityMigrations.map(file => readFile(path.join(MIGRATIONS_DIR, file), 'utf8')))).join('\n'));
     const created = [...sql.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?"(html_community_\w+)"/gi)].map(match => match[1]).sort();
     const expected = Object.values(communitySchema).map(table => getTableName(table)).sort();

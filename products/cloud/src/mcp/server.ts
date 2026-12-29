@@ -2,7 +2,7 @@ import { htmlPublishTool, htmlWorkflow } from '../../shared/html-community-mcp.t
 import { isHtmlCommunityPublishCall } from './html-community-tools.ts';
 import { publicToolName } from '../../shared/public-names.mjs';
 import { publishApprovalMcpResult, publishApprovalRetry } from '../../shared/mcp-publish-approval.ts';
-import { externalMediaTools } from '../../shared/external-media-mcp.ts';
+import { externalBillingTools, externalMediaTools } from '../../shared/external-media-mcp.ts';
 import { externalGameTools } from '../../shared/external-game-mcp.ts';
 import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts'; const [externalSocialCatalogTool] = externalCatalogTools;
 import { assetUseTool } from '../../shared/cloud-asset-tools.ts';
@@ -135,6 +135,7 @@ function discoverExternalTools(auth: AuthContext, htmlAgent: boolean) {
   return [
     ...mediaToolDefinitions.filter(tool => assetsRead
       || (tool.name === assetUseTool.name && hasScope(auth, 'media:generate'))),
+    ...(assetsRead ? externalBillingTools : []),
     ...externalGameTools.filter(tool => canDiscoverExternalGameTool(auth, tool.name)),
     ...(canDiscoverExternalSocialCatalogTool(auth) ? [externalSocialCatalogTool] : []),
     ...(htmlAgent && (hasScope(auth, 'projects:read') || hasScope(auth, 'projects:write')) ? [htmlPublishTool] : []),
@@ -172,7 +173,12 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
   const pilotTurn = options.auth.authMethod === 'pilot_turn' ? options.auth.pilotTurn : undefined;
   const tools = options.hostedOpenGame
     ? discoverExternalTools(options.auth, htmlAgent)
-    : pilotTurn ? pilotTurnTools(registry.tools, options.dispatcher.supportsHtmlCommunity) : registry.tools;
+    : pilotTurn
+      ? pilotTurnTools(registry.tools, options.dispatcher.supportsHtmlCommunity)
+      : [
+          ...registry.tools,
+          ...(hasScope(options.auth, 'assets:read') ? externalBillingTools : []),
+        ];
   const envLine = `Connected cloud server origin: ${options.publicOrigin.replace(/\/+$/, '')} (workspace: ${options.auth.workspaceId}, auth: ${options.auth.authMode}).`;
   const instructions = (pilotTurn
     ? [
@@ -241,6 +247,7 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
       }
     }
     const gameTool = options.hostedOpenGame && externalGameTools.find(tool => tool.name === request.params.name);
+    const billingTool = options.hostedOpenGame && externalBillingTools.find(tool => tool.name === request.params.name);
     if (options.hostedOpenGame) {
       const hostedToolName = request.params.name;
       const validatedTool = mediaToolDefinitions.find(entry => entry.name === hostedToolName)
@@ -258,6 +265,17 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
             failure_code: 'invalid_input', ...(rejectedField ? { rejected_field: rejectedField } : {}),
             error_message: sanitizeLogErrorMessage(error), duration_ms: Math.round(durationSec * 1000),
             ...(options.sessionState?.sessionId ? { session_id: options.sessionState.sessionId } : {}),
+          });
+          return formatErrorResult(error);
+        }
+      } else if (billingTool) {
+        try {
+          validateInput(billingTool.inputSchema, request.params.arguments ?? {});
+        } catch (error) {
+          recordMcpToolCall({
+            tool: name,
+            outcome: 'error',
+            durationSeconds: elapsedSecondsSince(startedNs),
           });
           return formatErrorResult(error);
         }

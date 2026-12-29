@@ -1,3 +1,4 @@
+import { detectKnownMcpClientSegment } from '../services/mcp-billing.ts';
 import {
   DEFAULT_PAT_SCOPES,
   hasMinRole,
@@ -139,6 +140,12 @@ export async function createPat(
     scopes: requestedScopes,
     expiresAt,
   });
+  const knownClient = detectKnownMcpClientSegment(name);
+  if (knownClient) {
+    await store.recordFirstMcpClient?.(auth.userId, knownClient).catch(() => {
+      // fail-open: first-touch MCP client attribution is best-effort and must not block PAT issuance
+    });
+  }
 
   return {
     id: row.id,

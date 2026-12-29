@@ -197,7 +197,7 @@ export function createAppRouteObjects(shellElement: ReactNode): RouteObject[] {
             [base + '/app', 'game'],
             [base + '/play/:slug', 'game'],
             [base + '/app?/explore', 'explore'],
-            [base + '/app?/editor/:projectId', 'editor'],
+            [base + '/app?/editor/:slug', 'game'],
           ] as const).map(([path, id]) => ({
             ...leaf(path, id, <LegacyQueryRedirect />),
             caseSensitive: true,

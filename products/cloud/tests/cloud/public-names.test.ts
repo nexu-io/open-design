@@ -90,7 +90,14 @@ function makeMcpHarness() {
 test('default MCP discovery publishes only OpenMotion tool and resource names', async () => {
   const { rpc } = makeMcpHarness();
   const list = await rpc({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
-  assert.ok(list.result.tools.every((tool: any) => tool.name.startsWith('openmotion_')));
+  assert.ok(
+    list.result.tools.every(
+      (tool: any) =>
+        tool.name.startsWith('openmotion_') ||
+        tool.name === 'get_balance_and_plans' ||
+        tool.name === 'create_topup_checkout',
+    ),
+  );
 
   const resources = await rpc({ jsonrpc: '2.0', id: 2, method: 'resources/list' });
   assert.ok(

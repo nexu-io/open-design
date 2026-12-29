@@ -5110,8 +5110,7 @@ export function SuperAgentWorkspace({
           if (onOpenGameStudio) {
             onOpenGameStudio(projectId);
           } else {
-            void gameApi.catalog().then(res => {
-              const found = res.games?.find(item => item.id === projectId);
+            void gameApi.lookup(projectId).then(found => {
               if (found) void handlePlayGame(found);
             }).catch(() => {});
           }

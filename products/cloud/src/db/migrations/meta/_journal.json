@@ -286,14 +286,21 @@
       "idx": 40,
       "version": "7",
       "when": 1799049600000,
-      "tag": "0040_html_community",
+      "tag": "0040_user_first_mcp_client",
       "breakpoints": true
     },
     {
       "idx": 41,
       "version": "7",
       "when": 1799136000000,
-      "tag": "0041_html_community_deployments",
+      "tag": "0041_html_community",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1799222400000,
+      "tag": "0042_html_community_deployments",
       "breakpoints": true
     }
   ]
