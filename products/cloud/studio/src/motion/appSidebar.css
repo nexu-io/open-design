@@ -66,6 +66,14 @@
 }
 
 .om-app-sidebar {
+  --om-sidebar-row-hover-bg: light-dark(
+    color-mix(in srgb, var(--motion-text) 5%, transparent),
+    color-mix(in srgb, var(--motion-neutral-n0) 5.5%, transparent)
+  );
+  --om-sidebar-row-active-bg: light-dark(
+    color-mix(in srgb, var(--motion-text) 8%, transparent),
+    color-mix(in srgb, var(--motion-neutral-n0) 9.5%, transparent)
+  );
   display: flex;
   flex-direction: column;
   flex: none;
@@ -378,12 +386,12 @@ button.om-app-brand {
 }
 
 :root[data-motion-ui][data-motion-studio] .om-app-sidebar-item:hover {
-  background: light-dark(color-mix(in srgb, var(--motion-text) 6%, transparent), var(--motion-hover));
+  background: var(--om-sidebar-row-hover-bg);
   color: var(--motion-strong);
 }
 
 :root[data-motion-ui][data-motion-studio] .om-app-sidebar-item[data-active='true'] {
-  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), var(--motion-chrome-active));
+  background: var(--om-sidebar-row-active-bg);
   color: var(--motion-strong);
   font-weight: var(--motion-weight-medium);
 }
@@ -399,6 +407,23 @@ button.om-app-brand {
 
 :root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'] .om-app-sidebar-item {
   padding-block: var(--workspace-sidebar-item-gap);
+  color: var(--motion-muted);
+  background: transparent;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'] .om-app-sidebar-item:hover {
+  background: transparent;
+  color: var(--motion-strong);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'] .om-app-sidebar-item[data-active='true'] {
+  background: var(--om-sidebar-row-active-bg);
+  color: var(--motion-strong);
+  font-weight: var(--motion-weight-medium);
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'] .om-app-sidebar-item .om-app-sidebar-item-icon {
+  color: inherit;
 }
 
 :root[data-motion-ui][data-motion-studio] .om-app-sidebar-item:focus-visible,
@@ -409,42 +434,15 @@ button.om-app-brand {
 
 :root[data-motion-ui][data-motion-studio] .om-app-sidebar-new-task {
   font-weight: var(--motion-weight-medium);
-  background: color-mix(in srgb, var(--motion-text) 5%, transparent);
-}
-
-.om-app-sidebar-hover-icon {
-  position: relative;
-}
-
-.om-app-sidebar-hover-icon > [data-variant='line'],
-.om-app-sidebar-hover-icon > [data-variant='fill'] {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.om-app-sidebar-hover-icon > [data-variant='line'] {
-  opacity: 1;
-}
-
-.om-app-sidebar-hover-icon > [data-variant='fill'] {
-  opacity: 0;
-}
-
-.om-app-sidebar-hover-icon[data-filled='true'],
-.om-app-sidebar-new-task:hover .om-app-sidebar-hover-icon,
-.om-app-sidebar[data-workspace-only='true'] .om-app-sidebar-item:hover .om-app-sidebar-hover-icon {
-  & > [data-variant='line'] { opacity: 0; }
-  & > [data-variant='fill'] { opacity: 1; }
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
 }
 
 :root[data-motion-ui][data-motion-studio] .om-app-sidebar-new-task:hover {
-  background: light-dark(color-mix(in srgb, var(--motion-text) 9%, transparent), var(--motion-hover));
+  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), color-mix(in srgb, var(--motion-neutral-n0) 8%, transparent));
 }
 
 :root[data-motion-ui][data-motion-studio] .om-app-sidebar-new-task[data-active='true'] {
-  background: light-dark(color-mix(in srgb, var(--motion-text) 11%, transparent), var(--motion-chrome-active));
+  background: var(--om-sidebar-row-active-bg);
 }
 
 .om-app-sidebar-item-icon {
@@ -486,10 +484,22 @@ button.om-app-brand {
   height: var(--motion-space-20);
   padding-inline: var(--motion-space-6) var(--motion-space-8);
   border: 0;
-  color: var(--motion-warning);
-  background: var(--motion-warning-soft);
+  color: var(--motion-selected);
+  background: light-dark(
+    color-mix(in srgb, var(--motion-selected) 12%, transparent),
+    color-mix(in srgb, var(--motion-selected) 15%, transparent)
+  );
   font-weight: var(--motion-weight-medium);
   line-height: 1;
+  transition: color var(--motion-duration-fast) var(--motion-ease-out),
+    background-color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-app-sidebar-item:is(:hover, [data-active='true']) .om-badge.om-app-sidebar-model {
+  background: light-dark(
+    color-mix(in srgb, var(--motion-selected) 15%, transparent),
+    color-mix(in srgb, var(--motion-selected) 20%, transparent)
+  );
 }
 
 /* Long translations take priority over the decorative mark. */
@@ -715,7 +725,7 @@ button.om-app-brand {
 }
 
 :root[data-motion-ui][data-motion-studio] .om-app-sidebar-account-btn:hover {
-  background: light-dark(color-mix(in srgb, var(--motion-text) 6%, transparent), var(--motion-hover));
+  background: var(--om-sidebar-row-hover-bg);
 }
 
 .om-app-sidebar-account-copy {
@@ -1246,23 +1256,36 @@ button.om-app-brand {
 }
 
 :root[data-motion-ui][data-motion-studio] .om-app-sidebar .om-sa-chat-row:is(:hover, :has(> .om-sa-chat-more[data-popup-open])) {
-  background: light-dark(color-mix(in srgb, var(--motion-text) 6%, transparent), var(--motion-hover));
+  background: var(--om-sidebar-row-hover-bg);
 }
 
 :root[data-motion-ui][data-motion-studio] .om-app-sidebar .om-sa-chat-row[data-active] {
-  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), var(--motion-chrome-active));
+  background: var(--om-sidebar-row-active-bg);
 }
 
-:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'] :is(.om-app-sidebar-item, .om-sa-chat-row) {
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'] .om-app-sidebar-item {
+  border-radius: var(--motion-radius-xl);
+  background-color: transparent;
+
+  &:not([data-active='true']):hover {
+    background-color: transparent;
+  }
+
+  &[data-active='true'] {
+    background-color: var(--om-sidebar-row-active-bg);
+  }
+}
+
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'] .om-sa-chat-row {
   border-radius: var(--motion-radius-xl);
   background-color: transparent;
 
   &:not([data-active='true']):is(:hover, :has(> .om-sa-chat-more[data-popup-open])) {
-    background-color: var(--motion-hover);
+    background-color: var(--om-sidebar-row-hover-bg);
   }
 
   &[data-active='true'] {
-    background-color: light-dark(var(--motion-hover), var(--motion-chrome-active));
+    background-color: var(--om-sidebar-row-active-bg);
   }
 }
 

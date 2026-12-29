@@ -7283,11 +7283,6 @@ button.om-sa-stream-title:hover:not(:disabled) {
 
 .om-sa-showcase-empty {
   grid-column: 1 / -1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--motion-space-8);
-  padding: var(--motion-space-24);
 }
 
 /* Gallery card with balanced inset padding so hover/selected surfaces frame media and caption evenly */
