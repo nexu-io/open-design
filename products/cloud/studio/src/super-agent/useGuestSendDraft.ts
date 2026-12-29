@@ -62,6 +62,14 @@ function publicAttachments(items?: readonly SuperAgentResourceAttachment[]) {
   for (const item of items) {
     if (typeof item?.id !== 'string' || !item.id || typeof item.title !== 'string') continue;
     const { id, kind, title, scenario } = item;
+    if (kind === 'social-template') {
+      // The restored card and upload chip need these public catalog fields.
+      const { subtitle, thumbnailUrl, previewUrl, uploadLabel, submitHint } = item;
+      const display = Object.entries({ subtitle, thumbnailUrl, previewUrl, uploadLabel, submitHint })
+        .filter(([, value]) => typeof value === 'string');
+      result.push({ id, kind, title, ...Object.fromEntries(display) });
+      continue;
+    }
     const catalogKit = kind === 'brand-kit' && /^catalog:.+/.test(id);
     if (!catalogKit && !['skill', 'design-skill', 'design-template', 'motion-template'].includes(kind)) continue;
     const design = kind === 'design-template' || kind === 'design-skill';
