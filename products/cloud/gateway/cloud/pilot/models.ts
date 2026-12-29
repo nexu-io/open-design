@@ -111,7 +111,7 @@ export async function pilotPickerDirectory(
   audience: 'guest' | 'signed-in',
 ): Promise<AgentRuntimeDirectory> {
   if (models === null || (audience === 'signed-in' && !pilotPreviewModels.length)) {
-    return cloudRuntimeDirectory(models, publicOrigin);
+    return cloudRuntimeDirectory(models, publicOrigin, audience);
   }
   const plans = new Map(pilotPreviewModels.map(({ provider, id, minPlan }) => [`${provider}/${id}`, minPlan]));
   const granted = new Set(audience === 'guest' ? [] : models.map(model => model.value));
@@ -134,7 +134,7 @@ export async function pilotPickerDirectory(
       visible = visible.map(model => model === fallback ? { ...model, isDefault: true } : model);
     }
   }
-  const directory = cloudRuntimeDirectory(visible, publicOrigin);
+  const directory = cloudRuntimeDirectory(visible, publicOrigin, audience);
   const agent = directory.runtimes[0]?.agents[0];
   if (agent && previews.length) agent.previewModels = previews;
   return directory;
@@ -145,8 +145,13 @@ export async function pilotPickerDirectory(
  * Local machines, bridges and user-configured services are not listed (their code stays for local builds).
  * `models === null` means the list could not be obtained; Pilot is then reported offline.
  */
-export function cloudRuntimeDirectory(models: CloudModel[] | null, publicOrigin: string): AgentRuntimeDirectory {
-  const online = Boolean(models?.length);
+export function cloudRuntimeDirectory(
+  models: CloudModel[] | null,
+  publicOrigin: string,
+  audience?: 'guest' | 'signed-in',
+): AgentRuntimeDirectory {
+  const emptyModelGrant = audience === 'signed-in' && models?.length === 0;
+  const online = emptyModelGrant || Boolean(models?.length);
   return {
     deploymentMode: 'cloud',
     publicOrigin,
@@ -156,6 +161,7 @@ export function cloudRuntimeDirectory(models: CloudModel[] | null, publicOrigin:
       kind: 'remote-service',
       name: 'Cloud',
       status: online ? 'online' : 'offline',
+      ...(emptyModelGrant ? { emptyModelGrant: true as const } : {}),
       ...(online ? {} : { error: 'Cloud models are temporarily unavailable' }),
       agents: [{
         id: PILOT_AGENT_ID,
@@ -172,7 +178,7 @@ export function cloudRuntimeDirectory(models: CloudModel[] | null, publicOrigin:
           ...(model.isDefault ? { default: true } : {}),
         })),
       }],
-      runnableAgentIds: online ? [PILOT_AGENT_ID] : [],
+      runnableAgentIds: models?.length ? [PILOT_AGENT_ID] : [],
     }],
     tokens: [],
     defaultRuntimeId: PILOT_RUNTIME_ID,
@@ -371,7 +377,11 @@ export async function listGrantedCloudModels(client: PilotClient, signal?: Abort
     const response = await observePilotRequest('list_models', () =>
       client.listModels(signal ? AbortSignal.any([signal, deadline]) : deadline),
     );
-    return normalizeModelList(response.models);
+    const models = normalizeModelList(response.models);
+    if (!Array.isArray(response.models) || (response.models.length > 0 && models.length === 0)) {
+      throw new Error('Invalid Pilot model catalog');
+    }
+    return models;
   } catch {
     throw new CloudTurnError(503, 'CLOUD_MODELS_UNAVAILABLE', 'Cloud models are temporarily unavailable. Try again in a moment.');
   }
@@ -417,6 +427,16 @@ export type CloudTurnChat = {
 };
 export type CloudTurnInput = { runtimeId?: unknown; model?: unknown };
 
+function requireTurnModels(models: CloudModel[] | null): CloudModel[] {
+  if (!models) {
+    throw new CloudTurnError(503, 'CLOUD_MODELS_UNAVAILABLE', 'Cloud models are temporarily unavailable. Try again in a moment.');
+  }
+  if (!models.length) {
+    throw new CloudTurnError(400, 'MODEL_UNAVAILABLE', 'No cloud models on your current plan.');
+  }
+  return models;
+}
+
 /**
  * Decides which cloud model a turn uses (OPEND-5964, OPEND-6402).
  *
@@ -450,18 +470,12 @@ export async function resolveCloudTurnModel(
     if (target === (sessionModel ?? chat.model)) {
       return target;
     }
-    const models = await loadModels();
-    if (!models?.length) {
-      throw new CloudTurnError(503, 'CLOUD_MODELS_UNAVAILABLE', 'Cloud models are temporarily unavailable. Try again in a moment.');
-    }
+    const models = requireTurnModels(await loadModels());
     const model = models.find(item => item.value === target);
     if (model) return model.value;
     throw new CloudTurnError(400, 'MODEL_UNAVAILABLE', 'This model is no longer available. Choose another model.');
   }
-  const models = await loadModels();
-  if (!models?.length) {
-    throw new CloudTurnError(503, 'CLOUD_MODELS_UNAVAILABLE', 'Cloud models are temporarily unavailable. Try again in a moment.');
-  }
+  const models = requireTurnModels(await loadModels());
   const wanted = requested || chat.model || 'default';
   const model = wanted === 'default' ? models.find(item => item.isDefault) : models.find(item => item.value === wanted);
   if (model) return model.value;

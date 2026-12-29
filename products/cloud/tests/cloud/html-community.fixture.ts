@@ -87,6 +87,7 @@ export async function createHarness(options?: {
     createHtmlCommunityRoutes({
       service,
       authenticate,
+      publicUrl: (_request, path) => appOrigin + path,
       gateway: options?.billing ? { getBillingSummary: async () => ({ ...options.billing!, mediaEntitlement: 'unknown' as const }) } : {},
       authStore: {
         findUserById: async (id) => (users.get(id) as never) ?? null,

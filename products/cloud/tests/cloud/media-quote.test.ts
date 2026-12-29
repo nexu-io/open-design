@@ -59,10 +59,76 @@ test('exact pricing uses the authenticated workspace gateway, strips user input 
   assert.deepEqual(requests[3], { model: 'mock-speech-1', mode: 'exact', input_characters: 2 });
 });
 
-test('rejects incomplete, stale, mismatched, approximate, zero, unsafe and unscoped prices without guessing', async () => {
+// Captured from AMR d45a60c465's Link estimator and API route with the
+// bundled catalog, a test workspace and a normalized expiry. Deployment
+// prices can differ. The last two rows use observed hosted MCP amounts.
+const square = { aspect_ratio: '1:1', resolution: '1K' };
+const low = { ...square, quality: 'low' };
+for (const [modelId, parameters, credits, exact] of [
+  ['gpt-image-2', low, 60, true],
+  ['nano-banana-2', square, 670, true],
+  ['nano-banana-2-lite', square, 340, true],
+  ['seedream-5.0', { ...square, resolution: '2K' }, 350, true],
+  ['seedream-5.0-flash', square, 180, true],
+  ['seedream-5.0-pro', square, 450, true],
+  ['seedream-5.5', square, 200, true],
+  ['wan-2.7', { duration: 2, resolution: '720p', ratio: '16:9' }, 5000, false],
+  ['magi-2', { duration: 4, resolution: '1080p', ratio: '16:9' }, 3200, false],
+  ['byteplus-tts-2', { voice: 'v' }, 3, false],
+  ['gpt-image-2', { ...low, n: 1 }, 91, true],
+  ['gpt-image-2.6-sunburst', low, 88, false],
+] as const) {
+  test(`AMR pricing preserves the reported precision for ${modelId} at ${credits} credits`, async () => {
+    const id = 'voice' in parameters ? 'mock-speech-1' : 'duration' in parameters ? 'mock-video-1' : 'mock-image-1';
+    const data = input(id, parameters, '0123456789');
+    const model = { ...data.model, id: 'opendesign:' + modelId, modelId };
+    if ('aspect_ratio' in parameters) {
+      const profile = { aspect_ratio: parameters.aspect_ratio, resolution: parameters.resolution };
+      model.nativeOptions = { profiles: { generations: { profiles: [profile, { ...profile, aspect_ratio: '16:9' }], default: profile } } };
+    }
+    const price = {
+      model: modelId, credits, exact, is_estimate: true, waiver_applied: false,
+      workspace_id: ctx.externalWorkspaceId, quote_expires_at: '2099-01-01T00:00:00Z',
+    };
+    const result = await quoteMediaGeneration({ estimateMedia: async () => price }, ctx, { ...data, model });
+    assert.equal(result.exact, exact);
+    assert.equal(result.expiresAt, price.quote_expires_at);
+    if (result.exact) {
+      assert.equal(result.totalUsd, credits / 10_000);
+      assert.equal('estimatedUsd' in result, false);
+      assert.equal('warning' in result, false);
+    } else {
+      assert.equal(result.estimatedUsd, credits / 10_000);
+      assert.equal('totalUsd' in result, false);
+      assert.match(result.warning, /actual provider usage/);
+    }
+  });
+}
+
+// No usable price in these catalog responses. A rejected estimate must
+// never be converted to an exact total or a zero-cost estimate.
+for (const [modelId, parameters, status, error] of [
+  ['gpt-image-2.6-flare', low, 422, 'price_estimate_unavailable'],
+  ['gpt-image-2.6-sunburst', low, 422, 'price_estimate_unavailable'],
+  ['nano-banana-3', square, 500, 'model_unpriced'],
+] as const) {
+  test('AMR pricing propagates unavailable pricing for ' + modelId, async () => {
+    const model = { ...image.model, id: 'opendesign:' + modelId, modelId };
+    const gateway = new OpenDesignModelGateway({
+      apiUrl: origin, linkUrl: origin, fetcher: async () => Response.json({ error }, { status }),
+    });
+    await assert.rejects(quoteMediaGeneration(gateway, ctx, { ...image, model, parameters }),
+      (e: unknown) => e instanceof CloudError && e.details?.legacyCode === 'quote_unavailable' && e.details.upstreamStatus === status);
+  });
+}
+
+test('rejects incomplete, stale, mismatched, ambiguous, zero, unsafe and unscoped prices without guessing', async () => {
   const unavailable = (error: unknown) => error instanceof CloudError && error.details?.legacyCode === 'quote_unavailable';
   for (const raw of [
-    { ...quote, is_estimate: true },
+    { ...quote, is_estimate: true, range: true },
+    { ...quote, is_estimate: true, min_credits: 122, max_credits: 123 },
+    { ...quote, exact: false, is_estimate: true, min_credits: 123, max_credits: 124 },
+    { ...quote, is_estimate: 'true' },
     {}, { credits: 55 }, { ...quote, exact: false }, { ...quote, range: true }, { ...quote, workspace_id: 'other' },
     { ...quote, model: 'other' }, { ...quote, quote_expires_at: '2020-01-01T00:00:00Z' }, { ...quote, quote_expires_at: 'bad' },
     ...[0, -1, 1.5, '12', null, Number.MAX_SAFE_INTEGER + 1].map(credits => ({ ...quote, credits })),

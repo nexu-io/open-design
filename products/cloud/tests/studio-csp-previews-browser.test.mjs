@@ -19,7 +19,13 @@ const deck = new URL('../library/design/templates/html-ppt-zhangzara-soft-editor
 
 const studioBuild = {
   bundle: true, write: false, jsx: 'automatic', format: 'esm', loader: { '.css': 'empty', '.module.css': 'empty', '.svg': 'dataurl' },
-  plugins: [{ name: 'english-only', setup(builder) {
+  plugins: [{ name: 'vite-asset-urls', setup(builder) {
+    // Vite turns ?url imports into URLs. esbuild cannot, and these pages never load the target.
+    builder.onResolve({ filter: /\?url$/ }, ({ path }) => ({ path, namespace: 'asset-url' }));
+    builder.onLoad({ filter: /.*/, namespace: 'asset-url' }, ({ path }) => ({
+      contents: `export default ${JSON.stringify(path)};`,
+    }));
+  } }, { name: 'english-only', setup(builder) {
     builder.onResolve({ filter: /^virtual:openmotion-i18n/ }, ({ path }) => ({ path, namespace: 'english' }));
     builder.onLoad({ filter: /.*/, namespace: 'english' }, () => ({
       contents: 'export const knownMessageDeltas = [], legacyZhReverse = {}; export default {};',

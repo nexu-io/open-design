@@ -1,3 +1,4 @@
+import { registerImageUploadCases } from './mcp-image-upload-api-cases.ts';
 import { projectSessionRequest, verifyProjectSessionSwitch } from './session-recovery-api-cases.ts';
 import { verifyMediaDiscovery } from './media-quote-api-cases.ts';
 import { registerMediaQueue100ApiCases } from './media-queue-100-api-cases.ts';
@@ -745,6 +746,7 @@ it('returns an uncacheable 413 for oversized user feedback without an unhandled 
   assert.ok(!lines.some(line => JSON.parse(line).msg === 'Unhandled API error'));
 });
 
+registerImageUploadCases(createApiFixture);
 const gameProduct = 'opengame';
 registerAccountApiCases(createApiFixture, SILENT_LOGGER, gameProduct);
 registerVelaWorkbenchCases(createApiFixture, gameProduct);
@@ -2801,7 +2803,7 @@ describe('Cloud API Entrypoint — Auth Isolation & First-Access Welcome Bootstr
       assert.ok((await response.text()).includes(config.APP_PUBLIC_ORIGIN + '/mcp'));
     }
     const resource = await (await app.request('/.well-known/oauth-protected-resource/mcp')).json();
-    assert.deepEqual(resource.scopes_supported, ['mcp:tools', 'assets:read', 'media:generate', 'projects:read', 'projects:write']);
+    assert.deepEqual(resource.scopes_supported, ['mcp:tools', 'assets:read', 'media:generate', 'projects:read', 'projects:write', 'assets:write']);
     assert.equal((await app.request('/mcp', { method: 'POST' })).status, 401);
     const redirectUri = 'http://127.0.0.1:43877/callback';
     const registration = await app.request('/oauth/register', {
@@ -2818,6 +2820,8 @@ describe('Cloud API Entrypoint — Auth Isolation & First-Access Welcome Bootstr
     const consent = await app.request('/oauth/authorize?' + authorization, { headers: { Cookie: cookie } });
     const consentPage = await consent.text();
     assert.match(consentPage, /创建和修改我的游戏/);
+    assert.match(consentPage, /上传图片到此工作区的素材库/);
+    assert.match(consentPage, /assets:write · PNG, JPEG, WebP, GIF · ≤ 16 MiB/);
     assert.match(consentPage, /停止分享/);
     const consentToken = /name="consent_token" value="([^"]+)"/.exec(consentPage)?.[1];
     assert.ok(consentToken);

@@ -1,3 +1,4 @@
+import { imageUploadConsent } from './image-upload-consent.ts';
 import {
   DEFAULT_PAT_SCOPES,
   type AuthContext,
@@ -166,7 +167,7 @@ export function buildOAuth21Config(
     resourceUrl,
     resourceMetadataUrl,
     product: config.APP_PRODUCT,
-    supportedScopes: config.APP_PRODUCT === 'opengame' ? ['mcp:tools', 'assets:read', 'media:generate', 'projects:read', 'projects:write'] : [...DEFAULT_PAT_SCOPES],
+    supportedScopes: config.APP_PRODUCT === 'opengame' ? ['mcp:tools', 'assets:read', 'media:generate', 'projects:read', 'projects:write', 'assets:write'] : [...DEFAULT_PAT_SCOPES],
     verifiedHttpsHosts: parseAllowedHttpsHosts(config.OAUTH_DCR_ALLOWED_HTTPS_HOSTS),
     blockedHttpsHosts: parseHttpsHostList(config.OAUTH_DCR_BLOCKED_HTTPS_HOSTS),
     dcrRateLimitPerMin: config.OAUTH_DCR_RATE_LIMIT_PER_MIN ?? 30,
@@ -796,11 +797,12 @@ interface ConsentPermissionGroup {
   detail: string;
 }
 
-function summarizeConsentScopes(scopes: readonly string[], productName: 'OpenDesign' | 'OpenGame' | 'OpenMotion'): ConsentPermissionGroup[] {
+function summarizeConsentScopes(scopes: readonly string[], productName: 'OpenDesign' | 'OpenGame' | 'OpenMotion', language?: string): ConsentPermissionGroup[] {
   const remaining = new Set(scopes);
   const groups: ConsentPermissionGroup[] = [];
 
   if (productName === 'OpenDesign' || productName === 'OpenGame') {
+    if (remaining.delete('assets:write')) groups.push(imageUploadConsent(language));
     if (remaining.delete('projects:read')) groups.push({ title: '读取我的游戏与设计项目', detail: '查看游戏与设计项目源码、分享状态和已分享的版本' });
     if (remaining.delete('projects:write')) groups.push({ title: '创建和修改我的游戏与设计项目', detail: '保存游戏与设计项目，创建任何人可打开的链接，或停止分享和恢复分享' });
     if (remaining.delete('mcp:tools')) groups.push({ title: '通过 MCP 连接 OpenDesign', detail: '在当前 Agent 中调用云端创作工具' });
@@ -848,6 +850,7 @@ const MCP_CLIENT_GLYPH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="curre
 const CHECK_ICON_SVG = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>`;
 
 export function renderOAuthConsentHtml(input: {
+  language?: string;
   productName?: 'OpenDesign' | 'OpenGame' | 'OpenMotion';
   clientName: string;
   redirectUri?: string;
@@ -872,7 +875,7 @@ export function renderOAuthConsentHtml(input: {
     .join('\n');
 
   const productName = input.productName ?? 'OpenMotion';
-  const permissionItems = summarizeConsentScopes(input.scopes, productName)
+  const permissionItems = summarizeConsentScopes(input.scopes, productName, input.language)
     .map(
       (item) => `<li class="perm-item">
           <span class="perm-check">${CHECK_ICON_SVG}</span>

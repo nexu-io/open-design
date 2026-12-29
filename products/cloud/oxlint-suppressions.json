@@ -3154,6 +3154,11 @@
       "count": 7
     }
   },
+  "shared/builtin-providers.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
   "shared/capability-hub.ts": {
     "od/no-cjk-literal": {
       "count": 10
@@ -3562,13 +3567,10 @@
       "count": 11
     },
     "od/no-product-literal": {
-      "count": 3
+      "count": 2
     },
     "od/no-product-token": {
-      "count": 86
-    },
-    "od/no-swallowed-catch": {
-      "count": 1
+      "count": 69
     }
   },
   "shared/kernel-mode.ts": {
@@ -3795,11 +3797,6 @@
       "count": 4
     },
     "od/no-product-token": {
-      "count": 1
-    }
-  },
-  "shared/provider-registry.ts": {
-    "od/no-api-path-literal": {
       "count": 1
     }
   },
@@ -4472,7 +4469,7 @@
       "count": 2
     },
     "od/no-product-token": {
-      "count": 44
+      "count": 42
     },
     "unicorn/no-useless-spread": {
       "count": 3
@@ -6708,9 +6705,6 @@
     },
     "od/no-product-token": {
       "count": 1
-    },
-    "od/no-swallowed-catch": {
-      "count": 1
     }
   },
   "studio/src/motion/AccountSettings.silentSignIn.test.ts": {
@@ -6723,23 +6717,25 @@
       "count": 4
     },
     "od/no-raw-storage": {
-      "count": 15
+      "count": 14
     },
     "od/no-window-bus": {
-      "count": 20
+      "count": 19
     }
   },
   "studio/src/motion/AccountSettings.tsx": {
-    "od/no-product-token": {
-      "count": 1
-    },
     "od/no-swallowed-catch": {
       "count": 1
     },
     "od/no-window-bus": {
-      "count": 6
+      "count": 1
     },
     "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/AccountSettingsPanel.tsx": {
+    "od/no-product-token": {
       "count": 1
     }
   },
@@ -8090,7 +8086,7 @@
       "count": 1
     },
     "od/no-swallowed-catch": {
-      "count": 4
+      "count": 3
     },
     "od/no-window-bus": {
       "count": 3
@@ -8662,7 +8658,7 @@
       "count": 2
     },
     "react-hooks/exhaustive-deps": {
-      "count": 9
+      "count": 8
     },
     "unicorn/no-useless-spread": {
       "count": 1
@@ -8726,7 +8722,7 @@
   },
   "studio/src/motion/game/gameCatalogRuntime.ts": {
     "od/no-api-path-literal": {
-      "count": 5
+      "count": 2
     },
     "od/no-swallowed-catch": {
       "count": 6
@@ -10878,7 +10874,7 @@
   },
   "studio/src/super-agent/ComposerPromptEditor.tsx": {
     "od/no-product-token": {
-      "count": 2
+      "count": 1
     }
   },
   "studio/src/super-agent/ComposerSubmenu.tsx": {
@@ -10900,7 +10896,7 @@
       "count": 16
     },
     "od/no-swallowed-catch": {
-      "count": 14
+      "count": 11
     },
     "react-hooks/exhaustive-deps": {
       "count": 5
@@ -10927,7 +10923,7 @@
       "count": 1
     },
     "od/no-raw-storage": {
-      "count": 21
+      "count": 17
     }
   },
   "studio/src/super-agent/DesignModuleDeck.tsx": {
@@ -11248,7 +11244,7 @@
       "count": 19
     },
     "od/no-swallowed-catch": {
-      "count": 25
+      "count": 23
     },
     "react-hooks/exhaustive-deps": {
       "count": 7
@@ -12627,15 +12623,12 @@
   },
   "studio/vite.config.ts": {
     "od/no-process-env": {
-      "count": 3
+      "count": 2
     },
     "od/no-product-token": {
       "count": 19
     },
     "od/no-swallowed-catch": {
-      "count": 1
-    },
-    "unicorn/no-useless-spread": {
       "count": 1
     }
   },

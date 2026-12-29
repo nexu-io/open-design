@@ -1,6 +1,7 @@
 import { imageToolReferenceRanges } from '../../shared/capability-registry.ts';
 import { compactModelParameterSummary, imageToolModel } from '../../shared/generation-options.ts';
 import { validateMediaQuote } from './media-quote-schema.ts';
+import { imageUploadActions } from '../../shared/mcp-image-upload.ts';
 import { requireToolScopes } from './tool-scopes.ts';
 import { dispatchExternalSocialCatalogTool, type SocialCatalogMcpPort } from './social-template-catalog.ts';
 import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts'; const [externalSocialCatalogTool] = externalCatalogTools;
@@ -29,6 +30,7 @@ import {
 } from './billing-handler.ts';
 import { classifyMcpBillingErrorCode } from '../services/mcp-billing.ts';
 import { requireExternalGameAccess, type ExternalGameProjectTool } from '../services/external-game-projects.ts';
+import { supportsHostedMediaMcp } from '../../shared/integration.ts';
 import { assetUseTool } from '../../shared/cloud-asset-tools.ts';
 import { cloudPhase1Tools } from '../../shared/cloud-phase1-tools.ts';
 import { queryHostedCommunityFeed } from '../services/game-community.ts';
@@ -170,6 +172,7 @@ export interface McpDomainPorts extends AccountPlanSource {
     listSkills(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
     getSkill(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
   } & SocialCatalogMcpPort);
+  imageUpload?: (auth: AuthContext, args: Record<string, unknown>) => Promise<Record<string, unknown>>;
   assets?: {
     handleAssetsUse(
       auth: AuthContext,
@@ -441,7 +444,7 @@ export class McpToolDispatcher {
       const rawClient = resolveAuthClientAppRaw(ctx.auth, explicitClientName);
       const normalizedClient = caller === 'external_client' ? normalizeClientApp(rawClient) : undefined;
       const webPublishInput =
-        (name === 'openmotion_assets_use' || name === 'openmotion_assets') &&
+        (name === assetUseTool.name || name === 'openmotion_assets') &&
         argsObj.action === 'web_publish' &&
         argsObj.webPublish &&
         typeof argsObj.webPublish === 'object' &&
@@ -467,7 +470,7 @@ export class McpToolDispatcher {
         (pilotTurn && isPilotGameTool(name, argsObj.studio)) ||
         Boolean(ctx.externalGame && ctx.externalGame.definition.name === name && studioArg !== 'design' && studioArg !== 'tv') ||
         name.startsWith('openmotion_game_') ||
-        ((name === 'openmotion_assets_use' || name === 'openmotion_assets') &&
+        ((name === assetUseTool.name || name === 'openmotion_assets') &&
           (argsObj.action === 'search_game_props' ||
             argsObj.action === 'import_game_prop' ||
             webPublishInput?.targetKind === 'game'));
@@ -1018,6 +1021,14 @@ export class McpToolDispatcher {
         requireToolScopes(ctx.auth, ['projects:read']);
         throw featureDeferredP2('openmotion_manage_project.comments');
       }
+      if (name === assetUseTool.name && ctx.auth.entry === 'mcp' && !pilotTurn
+          && this.ports.imageUpload && imageUploadActions.includes(String(argsObj.action))) {
+        accepted = true;
+        const result = await this.ports.imageUpload(ctx.auth, argsObj);
+        emitToolFinished('success', { replayed: result.replayed === true });
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      }
+
       if (isAssetsUseTool && argsObj.action === 'brand_kit') {
         const brandKit = (argsObj.brandKit ?? {}) as Record<string, unknown>;
         const operation = String(brandKit.operation ?? brandKit.command ?? '');
@@ -1054,7 +1065,7 @@ export class McpToolDispatcher {
       }
 
       const estimate = isMediaUseTool && argsObj.action === 'estimate' && ctx.auth.entry === 'mcp'
-        && this.config.APP_PRODUCT === 'opengame' && ctx.auth.authMethod !== 'pilot_turn';
+        && supportsHostedMediaMcp(this.config.APP_PRODUCT) && ctx.auth.authMethod !== 'pilot_turn';
       if (estimate) validateMediaQuote(argsObj);
       else validateInput(definition.inputSchema, argsObj);
       accepted = true;

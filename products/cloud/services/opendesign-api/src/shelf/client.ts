@@ -290,16 +290,18 @@ export class ShelfClient {
     return { projectId, revision: receipt.revision };
   }
 
-  async commit({ projectId, requestId, baseRevision, puts = [], wirePuts = [], deletes = [] }: {
+  async commit({ projectId, requestId, baseRevision, puts = [], wirePuts = [], deletes = [], beforePost }: {
     projectId: string; requestId: string; baseRevision: string; puts?: readonly ShelfFile[];
-    wirePuts?: readonly WireFile[]; deletes?: readonly string[];
+    wirePuts?: readonly WireFile[]; deletes?: readonly string[]; beforePost?: () => void;
   }): Promise<ShelfWriteResult> {
     identifier(requestId);
-    const response = await this.request('/projects/' + identifier(projectId) + '/commits', {
-      method: 'POST',
-      body: JSON.stringify({
-        baseRevision: revision(baseRevision), deletes: deletes.map(path), puts: await this.prepare(puts, wirePuts),
-      }),
+    const route = '/projects/' + identifier(projectId) + '/commits';
+    const body = JSON.stringify({
+      baseRevision: revision(baseRevision), deletes: deletes.map(path), puts: await this.prepare(puts, wirePuts),
+    });
+    beforePost?.();
+    const response = await this.request(route, {
+      method: 'POST', body,
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': requestId },
     });
     const result = await response.json() as { projectId?: string; revision?: unknown };
@@ -307,11 +309,11 @@ export class ShelfClient {
     return { projectId: result.projectId ?? projectId, revision: result.revision };
   }
 
-  async listFiles(input: Project & { prefix?: string; recursive?: boolean; cursor?: string; limit?: number }):
+  async listFiles(input: Project & { prefix?: string; recursive?: boolean; cursor?: string; limit?: number; signal?: AbortSignal }):
     Promise<{ files: ManifestFileEntry[]; revision: string; nextCursor?: string }> {
     const { prefix, recursive, cursor, limit } = input;
     if (prefix !== undefined) path(prefix);
-    const response = await this.request(endpoint(input, '/files', { prefix, recursive, cursor, limit }));
+    const response = await this.request(endpoint(input, '/files', { prefix, recursive, cursor, limit }), { signal: input.signal ?? null });
     const body = await response.json() as {
       revision?: unknown; nextCursor?: unknown; files?: unknown[]; entries?: Array<Record<string, unknown>>;
     };

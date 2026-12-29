@@ -1,3 +1,5 @@
+import { CLOUD_API_PREFIX, LEGACY_API_PREFIX } from '../../shared/api-paths.ts';
+import { serveStudioManifest } from './flow-capabilities.ts';
 import { installStudioShell, stripBridgeDeclarations } from './studio-shell.ts';
 import { STATIC_MIME_TYPES } from './static-mime-types.ts';
 import { healthPaths } from '../../gateway/health-paths.ts';
@@ -17,7 +19,7 @@ import { sanitizeTelemetryIdentifier } from '../services/media-job-telemetry.ts'
 import { createPageRollout } from './legacy-page-rollout.ts';
 import { registerLegacyPageRedirects } from './legacy-redirect-routes.ts';
 import { buildCompressedStaticResponse, encodeHtmlResponsePayload } from './static-compression.ts';
-import { cloudDesignStudioEnabled, externalOpenDesignConfigured, externalOpenTvConfigured, isolatedPreviewOrigin, normalizeHostForOrigin, resolveApiCorsAllowedOrigins, resolveIncomingRequestHost } from './api-origins.ts';
+import { cloudDesignStudioEnabled, computeEnabledCloudFeatures, externalOpenDesignConfigured, isolatedPreviewOrigin, normalizeHostForOrigin, resolveApiCorsAllowedOrigins, resolveIncomingRequestHost } from './api-origins.ts';
 import { runCloudScenario, registerScenarioBundleRoutes } from './cloud-scenarios.ts';
 import { createCloudLibraryBridge, createDelegatedScenarioStores, type CloudLibraryBridge } from '../services/cloud-scenario-bridge.ts';
 import { resolveCloudBridgePilotSession } from './channels-odi-wiring.ts';
@@ -62,6 +64,7 @@ import {
   PROJECT_AGENT_ACTIVE_RENAME_MESSAGE,
 } from '../studio/agent-turn-lock.ts';
 import { isPhase1MotionWriteTool, phase1MotionWriteProjectId } from '../../shared/phase1-motion-write-tools.ts';
+import { createImageUpload, imageUploadPath } from '../mcp/image-upload.ts';
 import { readMcpProjectFile, type ProjectFileQuery } from '../mcp/project-file-read.ts';
 import {
   createCloudTracking,
@@ -116,6 +119,7 @@ import {
   buildCloudIntegrationInfo,
   externalAgentUnavailable,
   hostedOpenGameTools,
+  supportsHostedMediaMcp,
   integrationConfig,
   integrationHost,
 } from '../../shared/integration.ts';
@@ -3635,6 +3639,8 @@ export function createApiApp(deps: CreateApiAppDeps): {
         })
       : undefined;
 
+  const imageUpload = supportsHostedMediaMcp(config.APP_PRODUCT)
+    ? createImageUpload({ db, storage, assets, origin: config.APP_PUBLIC_ORIGIN }) : undefined;
   const mcpDispatcher = new McpToolDispatcher(
     config,
     { ...createMcpDomainPorts({
@@ -3661,7 +3667,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
         ? async (owner) => (await loadCloudBridge(config, authStore, authCache, db)).designProjectsFor?.(owner) ?? null
         : undefined,
       mediaJobs,
-    }), gamePublication: publication, motionPublication, designPublication, htmlCommunity: htmlCommunityEnabled ? htmlCommunityService : undefined, htmlAgent, wechatPublish, publishApprovals, balanceCircuitRedis, mcpRecovery,
+    }), imageUpload: imageUpload?.call, gamePublication: publication, motionPublication, designPublication, htmlCommunity: htmlCommunityEnabled ? htmlCommunityService : undefined, htmlAgent, wechatPublish, publishApprovals, balanceCircuitRedis, mcpRecovery,
     ...(pilotTvPort ? { pilotTv: pilotTvPort } : {}),
     // The cloud Pilot Agent's game tools run in the bridge against the Shelf revision Pilot committed (OPEND-6188).
     ...(isCloudBridgeEnabled(config)
@@ -3766,7 +3772,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
 
   const externalDesignHandler = externalOpenDesignClient
     ? createExternalDesignTool({
-        client: externalOpenDesignClient,
+        client: externalOpenDesignClient, assets,
         publication: designPublication,
         appOrigin: appOriginUrl.origin,
       })
@@ -4048,7 +4054,9 @@ export function createApiApp(deps: CreateApiAppDeps): {
     const safeSessionId = rawMcpSessionId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawMcpSessionId) ? rawMcpSessionId : undefined;
     logger.info('HTTP request completed', {
       product: normalizeProductLabel(config.APP_PRODUCT),
-      method: c.req.method, path: routePath(c), route, status, durationMs, duration_ms: durationMs,
+      method: c.req.method,
+      ...(path === imageUploadPath ? { route: 'mcp_image_upload' } : { path: routePath(c), route }),
+      status, durationMs, duration_ms: durationMs,
       ...(synthetic ? { is_synthetic: true } : {}),
       ...(isMcpTraffic && auth ? { caller_source: resolveMcpCallerSource(auth) } : {}),
       ...(safeSessionId ? { session_id: safeSessionId } : {}),
@@ -4109,7 +4117,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     app.route('/share/game', publicPreviewRoutes('game', publication, appOriginUrl.origin, { ...sharePreviewTrackingOptions, analyticsEndpoint: gameRuntimeAnalytics?.relayUrl }));
   }
 
-  if (htmlCommunityService.reviewerPreview && previewHostIsolationEnabled) {
+  if (htmlCommunityService.isolatedPreview && previewHostIsolationEnabled) {
     app.route(reviewPath, reviewerPreviewRoutes(htmlCommunityService, config.TRUST_PROXY_HOPS));
   }
 
@@ -4508,11 +4516,10 @@ export function createApiApp(deps: CreateApiAppDeps): {
       report.ok ? 200 : 503,
     );
   });
+  app.on('GET', [LEGACY_API_PREFIX, CLOUD_API_PREFIX].map(prefix => `${prefix}/capabilities`),
+    () => serveStudioManifest(runtimeRoot));
 
-  // -------------------------------------------------------------------------
-  // 1b. Cutover Handoff Endpoint & Legacy Route Compatibility
-  // -------------------------------------------------------------------------
-
+  // Cutover handoff and legacy route compatibility.
   app.use('*', async (c, next) => {
     c.header(CUTOVER_GENERATION_HEADER, cloudGeneration);
     await next();
@@ -5507,7 +5514,8 @@ export function createApiApp(deps: CreateApiAppDeps): {
     }),
   );
   app.route('/', createSessionsRouter({ workspace, catalog, exports: exportsService, cloudTracking, workUsableMilestones }));
-  app.route('/', createArchivesRouter({ archives, cloudTracking, workUsableMilestones }));
+  app.route('/', createArchivesRouter({ archives, cloudTracking, workUsableMilestones, logger, lens }));
+  if (imageUpload) app.put(imageUploadPath, c => imageUpload.put(c.req.raw));
   mountAssetRoutes(app, { auth: authWithWelcome, assetService: assets });
   mountStudioProductRoutes(app, { config, authenticate: authWithWelcome, db });
   const workflowAppsRuntime = mountWorkflowAppsApi(app, { config, authenticate: authWithWelcome, db, assets, mediaJobs, listModels: (auth) => gateway.listMediaModels(gatewayCallContextFromAuth(auth)), storage, logger, startBackgroundLoop: Boolean(deps.startWorkflowAppRunner) });
@@ -6441,12 +6449,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
           : []),
       ].join('');
       // Features this server turns on beyond the compiled cloud defaults (shared/cloud-features.ts).
-      const enabledCloudFeatures = [
-        'gameStudio',
-        ...(designStudioEnabled ? ['designStudio'] : []),
-        ...(externalOpenDesignConfigured(config) ? ['opendesignCloud'] : []),
-        ...(externalOpenTvConfigured(config) ? ['opentvCloud'] : []),
-      ].join(',');
+      const enabledCloudFeatures = computeEnabledCloudFeatures(config, { designStudioEnabled });
       const cloudFeaturesMeta = cloudBridgeEnabled
         ? `<meta name="cloud-features" content="${enabledCloudFeatures}">` : '';
       const htmlSeoMeta = htmlCommunityEnabled && config.HTML_COMMUNITY_SEO_LLM_ENABLED

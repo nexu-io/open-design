@@ -10,9 +10,11 @@ import { PREVIEW_BRIDGE_ASSET } from '../../src/studio/engine/preview-bridge.ts'
 import { MERGED_SITE_ORIGIN_HEADER } from '../../src/infra/merged-site.ts';
 import { HTML_DEMO_FRAME_ORIGINS } from '../../shared/html-community-frames.ts';
 import { buildProjectApiPath } from '../../studio/src/utils/projectRouting.ts';
+import { registerArchiveOpenCases } from './archive-open-cases.ts';
 import type { createApiFixture } from './api-integration.test.ts';
 
 export function registerMergedPreviewOriginCases(fixture: typeof createApiFixture) {
+  registerArchiveOpenCases(fixture);
   it('serves the paste relay only on an enabled isolated preview host without changing Studio CSP', async t => {
     const runtimeRoot = await mkdtemp(join(tmpdir(), 'paste-preview-'));
     t.after(() => rm(runtimeRoot, { recursive: true, force: true }));

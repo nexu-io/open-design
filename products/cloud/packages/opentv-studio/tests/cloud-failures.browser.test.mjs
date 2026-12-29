@@ -344,7 +344,7 @@ async function routedFixture(t) {
       tsconfig: src + '../tsconfig.json', bundle: true, write: false, format: 'esm',
       define: { 'import.meta.env': '{}', 'process.env.NODE_ENV': '"production"' },
       logOverride: { 'ignored-bare-import': 'silent' },
-      loader: { '.css': 'text', '.svg': 'empty', '.png': 'empty' },
+      loader: { '.css': 'text', '.module.css': 'empty', '.svg': 'empty', '.png': 'empty' },
     });
     routeScript = bundle.outputFiles[0].text;
   }
