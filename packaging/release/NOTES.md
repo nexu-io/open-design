@@ -7,13 +7,17 @@
 - **Mac** — OpenDesign → Desktop Options → Share crash and stability reports
 - **Windows** — File → Desktop Options → Share crash and stability reports
 
-If you opt in, OpenDesign sends reports to Sentry. Reports include the app version, release channel, operating system, processor architecture, timestamps, random IDs, error counts and crash categories. App errors can include up to eight locations in OpenDesign’s own code, with package file names, function names, line and column numbers and build IDs.
+OpenDesign saves your choice in the desktop app’s settings on this computer. Switching OpenDesign accounts won’t change it or prompt you again.
 
-OpenDesign also reports the results of update downloads and upgrades. Starting with your next launch, it reports whether the app opened successfully and how each session ended.
+If you opt in, OpenDesign sends reports to Sentry. Reports include the app version, release channel, operating system, processor architecture, error counts and crash categories. They use actual dates and times for events and session starts. Random IDs can link reports from the same session. App errors can include up to eight locations in OpenDesign’s own code, with package file names, function names, line and column numbers and build IDs.
 
-Desktop reports exclude text you type, file contents, local file paths and account details. Sentry can see your IP address. To stop sharing, uncheck **Share crash and stability reports** in the same menu. Reports already sent can’t be recalled.
+Update reports include the target version and the results of downloads and upgrades. Starting with your next launch, OpenDesign tries to report whether the app opened successfully and how the session ended. Launch reports identify the launch as a cold start. Some reports may never be sent if you’re offline, a reporting limit is reached or the reports expire.
 
-**Web diagnostics are separate.** Web pages inside OpenDesign may still send diagnostics to Sentry, including your account ID and IP address. The desktop reporting setting doesn’t control these diagnostics.
+Desktop reports exclude text you type, file contents, local file paths and account details. Sentry can see your IP address.
+
+**To stop sharing**, uncheck **Share crash and stability reports** in the same menu. If OpenDesign can’t confirm it saved your choice, select **Retry turning off stability reports** there. Otherwise, reporting may resume after a restart. Reports already sent can’t be recalled.
+
+**Web diagnostics are separate.** Web pages inside OpenDesign may still send diagnostics to Sentry, including your account ID. Sentry can also see the source IP address of each request. The desktop setting doesn’t control web diagnostics.
 
 ## Install or update
 
