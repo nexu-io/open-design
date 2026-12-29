@@ -162,21 +162,12 @@
   height: var(--motion-space-16);
   padding: 0 var(--motion-space-5);
   border-radius: var(--motion-radius-full);
-  background: color-mix(in srgb, color-mix(in srgb, var(--motion-game-hero-red) 64%, var(--motion-warning)) 20%, transparent);
-  color: color-mix(in srgb, var(--motion-game-hero-red) 64%, var(--motion-warning));
+  background: var(--motion-accent-soft);
+  color: var(--motion-accent);
   font-size: 9.5px;
   font-weight: var(--motion-weight-bold);
   letter-spacing: 0.04em;
   line-height: 1;
-}
-[data-theme='paper'] :is(.om-home-topnav-link, .om-app-sidebar-item)[data-badge]::after {
-  background: color-mix(in srgb, color-mix(in srgb, var(--motion-danger) 62%, var(--motion-warning)) 14%, transparent);
-  color: color-mix(in srgb, var(--motion-danger) 68%, var(--motion-warning));
-}
-:is(.om-home-topnav-link, .om-app-sidebar-item)[data-badge='NEW']::after,
-[data-theme='paper'] :is(.om-home-topnav-link, .om-app-sidebar-item)[data-badge='NEW']::after {
-  background: var(--motion-accent-soft);
-  color: var(--motion-accent);
 }
 [data-motion-studio] [data-coming-soon] .om-studio-heading-icon { color: var(--motion-muted); }
 [data-motion-studio] .om-nav-more-studios .om-nav-item[aria-current="page"]:not(:hover) { color: var(--motion-strong); background: transparent; }
