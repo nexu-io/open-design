@@ -1216,7 +1216,7 @@
   flex-direction: column;
   gap: var(--motion-space-8);
   width: 100%;
-  max-width: var(--om-pa-composer-max-width);
+  max-width: var(--om-pa-onboarding-max-width);
   padding: var(--motion-space-12);
   border: 0;
   border-radius: var(--motion-radius-xl);

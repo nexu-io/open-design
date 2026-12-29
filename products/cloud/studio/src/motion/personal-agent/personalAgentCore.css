@@ -13,7 +13,8 @@
 }
 
 .om-pa-stage {
-  --om-pa-composer-max-width: 620px;
+  --om-pa-onboarding-max-width: 620px;
+  --om-pa-conversation-max-width: 700px;
   position: relative;
   container-type: size;
   display: flex;
@@ -449,7 +450,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  max-width: min(84%, 700px);
+  max-width: min(84%, var(--om-pa-conversation-max-width));
 }
 
 .om-pa-msg-bubble-wrap[data-role='user'] {
@@ -1284,9 +1285,13 @@
 .om-pa-composer-anchor {
   position: relative;
   width: 100%;
-  max-width: var(--om-pa-composer-max-width);
+  max-width: var(--om-pa-conversation-max-width);
   margin: 0 auto;
   pointer-events: auto;
+}
+
+.om-pa-composer-anchor[data-empty='true'] {
+  max-width: var(--om-pa-onboarding-max-width);
 }
 
 @container (max-height: 360px) {

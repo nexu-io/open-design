@@ -267,6 +267,17 @@ describe('Studio UI layout regressions', () => {
     expect(odiCss).not.toMatch(/\.om-pa-topbar\s*\+\s*\.om-pa-error-bar\s*\{[^}]*margin-top:\s*112px/);
   });
 
+  it('shares the Odi composer width cap with the onboarding card or the assistant bubble by thread state', () => {
+    const core = readStudioCss('./personal-agent/personalAgentCore.css');
+    const extras = readStudioCss('./personal-agent/personalAgentExtras.css');
+    expect(core).toContain('--om-pa-onboarding-max-width: 620px;');
+    expect(core).toContain('--om-pa-conversation-max-width: 700px;');
+    expect(core).toMatch(/\.om-pa-composer-anchor\s*\{[^}]*max-width: var\(--om-pa-conversation-max-width\)/);
+    expect(core).toMatch(/\.om-pa-composer-anchor\[data-empty='true'\]\s*\{[^}]*max-width: var\(--om-pa-onboarding-max-width\)/);
+    expect(core).toMatch(/\.om-pa-msg-bubble-wrap\s*\{[^}]*var\(--om-pa-conversation-max-width\)/);
+    expect(extras).toMatch(/\.om-pa-im-card\s*\{[^}]*var\(--om-pa-onboarding-max-width\)/);
+  });
+
   it('keeps Motion Studio PromptInput surface, 24px radius, 16px inner padding, and expanded dock aligned with ODUI 0.4.1', () => {
     const composerCss = readStudioCss('../super-agent/composerInput.css');
     const promptRule = composerCss.match(/\.om-sa-motion-prompt\[data-slot='prompt-input'\]\s*\{([^}]*)\}/);
