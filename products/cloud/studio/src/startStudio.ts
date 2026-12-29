@@ -8,7 +8,7 @@ import { studioPathname } from './utils/publicBase';
 import { parseLocalizedModelHubPath } from '../../shared/localized-model-hub';
 import { readInitialLocaleChoice } from './i18n/initialLocale';
 import { importLocaleChunk } from './i18n/importLocaleChunk';
-import { afterLegacyHandoff, attemptChunkReload, bindVitePreloadErrorReload, isChunkLoadError, warmModule } from './utils/chunkLoadRecovery';
+import { RELOAD_GRACE_MS, afterLegacyHandoff, attemptChunkReload, bindVitePreloadErrorReload, isChunkLoadError, isStylesheetFailure, warmModule } from './utils/chunkLoadRecovery';
 import { showStartupFailure } from './utils/startupFailure';
 import { initialLandingPage } from './router/initialExplore';
 import { loadExplorePage, loadSuperAgentPage } from './router/pageImports';
@@ -20,8 +20,8 @@ captureLandingAttribution();
 const uninstallTrackingContextFetch = installTrackingContextFetch();
 import.meta.hot?.dispose(uninstallTrackingContextFetch);
 
-let reloadInitiated = false;
-const unbindPreloadErrorReload = bindVitePreloadErrorReload(window, undefined, () => { reloadInitiated = true; });
+let reloadInitiated: 'script' | 'stylesheet' | undefined;
+const unbindPreloadErrorReload = bindVitePreloadErrorReload(window, undefined, kind => { reloadInitiated = kind; });
 import.meta.hot?.dispose(unbindPreloadErrorReload);
 
 // Discover the shell, selected dictionary and confirmed landing route together.
@@ -37,12 +37,14 @@ void import('./main').catch(error => {
   // example a native dynamic import failure), attempt a single bounded chunk
   // reload before exposing manual recovery (OPEND-6657).
   setTimeout(() => afterLegacyHandoff(() => {
-    if (reloadInitiated) return;
-    if (isChunkLoadError(error) && attemptChunkReload()) {
-      reloadInitiated = true;
+    const kind = isStylesheetFailure(error) ? 'stylesheet' : 'script';
+    if (reloadInitiated === kind || (isChunkLoadError(error) && attemptChunkReload(undefined, undefined, kind))) {
+      if (kind === 'stylesheet') return;
+      // A beforeunload prompt can leave this same document alive.
+      setTimeout(() => showStartupFailure(initialShell, locale), RELOAD_GRACE_MS);
       return;
     }
-    showStartupFailure(initialShell, locale);
+    showStartupFailure(initialShell, locale, undefined, kind === 'script');
     console.error('[Studio] Startup failed:', error);
   }), 0);
 });

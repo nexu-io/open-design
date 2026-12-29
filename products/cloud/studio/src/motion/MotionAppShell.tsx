@@ -1,4 +1,5 @@
-import { lazy, useEffect, type ReactNode } from 'react';
+import { lazyWithChunkReload } from '../utils/chunkReload';
+import { useEffect, type ReactNode } from 'react';
 import { StudioErrorBoundary } from '../components/StudioErrorBoundary';
 import { I18nProvider, type Locale } from '../i18n/I18n';
 import { readStudioUiPreferences } from '../utils/studioUiPreferences';
@@ -21,7 +22,7 @@ const loadMotionEditorHost = () => {
     });
   return editorHostPreload;
 };
-const LazyMotionEditorHost = lazy(loadMotionEditorHost);
+const LazyMotionEditorHost = lazyWithChunkReload(loadMotionEditorHost, { viteOnly: true });
 
 const shellHost: StudioHost = {
   feedback: false,

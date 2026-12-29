@@ -119,6 +119,16 @@ function collectStaticImportGraph(entryFile: string): {
 }
 
 describe("Studio entry shell dependency boundary", () => {
+  it.each([
+    ["components/StudioLeftPanels.tsx", "SourceEditor"],
+    ["scenario/AdsHeroComposer.tsx", "LazyStudioLauncherModelPicker"],
+    ["motion/MotionAppShell.tsx", "LazyMotionEditorHost"],
+  ])("keeps %s on the shared Vite recovery path", (file, view) => {
+    const source = readFileSync(path.resolve(studioSrcDir, file), "utf8");
+    expect(source).toContain(`const ${view} = lazyWithChunkReload(`);
+    expect(source).toContain("viteOnly: true");
+  });
+
   it("keeps early Explore discovery independent of React, the page and the routing catalog", () => {
     const graph = collectStaticImportGraph(path.resolve(studioSrcDir, "startStudio.ts"));
     for (const file of ["main.tsx", "motion/ExploreStudios.tsx", "router/lazyPages.ts", "../../shared/studio-catalog.ts"]) {
