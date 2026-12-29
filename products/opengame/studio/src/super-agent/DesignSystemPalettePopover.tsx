@@ -1,6 +1,6 @@
 import { apiPath } from '../../../shared/public-base';
 import { Button } from 'open-design-ui/button';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CloudDesignSystemsModal } from '../../../packages/opendesign-studio/src/components/cloud/CloudCatalogGallery';
 import { DesignSystemPreviewPane } from '../../../packages/opendesign-studio/src/components/cloud/CloudDesignSystemPopover';
 import { isDesignSystemsFresh, peekCachedDesignSystems } from '../../../packages/opendesign-studio/src/providers/design-cloud-cache';
@@ -146,6 +146,10 @@ export function DesignSystemPalettePopover({
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [galleryInitialId, setGalleryInitialId] = useState<string | undefined>(undefined);
+  const [workspace, setWorkspace] = useState<Element>();
+  const captureWorkspace = useCallback((trigger: HTMLButtonElement | null) => {
+    setWorkspace(trigger?.closest('.motion-workspace') ?? undefined);
+  }, []);
 
   useEffect(() => {
     if (!open || systems.length > 0) return;
@@ -240,11 +244,14 @@ export function DesignSystemPalettePopover({
       onOpenChange={next => { onOpenChange(next); if (!next) setHoveredId(null); }}
       side="top"
       align="start"
+      collisionBoundary={workspace}
+      collisionAvoidance={{ align: 'shift', fallbackAxisSide: 'none' }}
       initialFocus={false}
       aria-label={isZh ? '选择设计体系' : 'Choose design system'}
       className={`om-sa-mode-popover ${styles.popover}`}
       trigger={
         <Button
+          ref={captureWorkspace}
           variant="plain"
           type="button"
           className="om-sa-composer-top-pill"

@@ -1211,7 +1211,7 @@ export function GameFeedStage({
           data-fullscreen={isFullscreen || undefined}
           onWheel={handleWheelSwitch}
         >
-      <div ref={viewportRef} className="om-gf-viewport">
+      <div ref={viewportRef} className="om-gf-viewport" data-nudge-space={!nudgeDismissed && !isFullscreen || undefined}>
         {isFullscreen && (
           <Button
             variant="plain"

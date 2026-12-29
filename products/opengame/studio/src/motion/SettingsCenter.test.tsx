@@ -284,8 +284,7 @@ it('omits the About version badge instead of showing Version unavailable when ev
   }
 });
 
-it('displays the bootstrap cloud app version immediately on About (OPEND-6661)', async () => {
-  setCachedCloudDisklessMode(true);
+function addWebBuildConfig() {
   const cfgScript = document.createElement('script');
   cfgScript.type = 'application/json';
   cfgScript.id = 'openmotion-tracking-config';
@@ -300,6 +299,47 @@ it('displays the bootstrap cloud app version immediately on About (OPEND-6661)',
     appCommit: 'abc1234',
   });
   document.head.appendChild(cfgScript);
+  return cfgScript;
+}
+
+it.each(['1.0.0-beta.4', undefined])('separates desktop version %s from the Web Studio build (OPEND-9710)', async shellVersion => {
+  setCachedCloudDisklessMode(true);
+  const cfgScript = addWebBuildConfig();
+  window.__OPENMOTION_HOST__ = {
+    info: async () => {
+      if (!shellVersion) throw new Error('Host info unavailable');
+      return {
+        hostKind: 'desktop', shellVersion, contractVersion: '1.0.0', platform: 'darwin',
+        arch: 'arm64', releaseChannel: 'test', isPackaged: true,
+      };
+    },
+    capabilities: async () => [],
+    invoke: vi.fn(),
+    subscribe: () => () => {},
+  };
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ version: '0.0.1' }));
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(
+      <I18nProvider initialLocale="zh-CN">
+        <SettingsCenter section="about" onSection={() => {}} openConnections={() => {}} />
+      </I18nProvider>,
+    ));
+    const versions = [...container.querySelectorAll('.om-about-identity .om-badge')].map(badge => badge.textContent);
+    expect(versions).toEqual(shellVersion
+      ? ['桌面客户端版本 1.0.0-beta.4', 'Web Studio 构建版本 0.0.1 (abc1234)']
+      : ['Web Studio 构建版本 0.0.1 (abc1234)']);
+  } finally {
+    act(() => root.unmount());
+    cfgScript.remove();
+    delete window.__OPENMOTION_HOST__;
+  }
+});
+
+it('displays the bootstrap cloud app version immediately on About (OPEND-6661)', async () => {
+  setCachedCloudDisklessMode(true);
+  const cfgScript = addWebBuildConfig();
 
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;

@@ -99,7 +99,15 @@
   font-size: 13px;
   font-weight: 500;
 }
-.editor:fullscreen {
+.editor[data-browser-fullscreen]:not(:fullscreen) {
+  position: fixed;
+  /* Leave the desktop title bar strip draggable and its window buttons reachable. */
+  inset: var(--om-desktop-safe-top, 0px) 0 0;
+  /* Above the shell's floating Help button (120), below dialogs. */
+  z-index: 121;
+  height: auto;
+}
+.editor[data-browser-fullscreen], .editor:fullscreen {
   width: 100%;
   height: 100%;
   background: var(--paper);

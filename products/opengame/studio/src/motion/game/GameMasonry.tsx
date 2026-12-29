@@ -63,6 +63,7 @@ export const GameMasonry = memo(function GameMasonry({
   games,
   render,
   active = true,
+  pending = false,
   trialPlayer,
   onPreloadGameFeed,
   minColumn = 260,
@@ -77,6 +78,8 @@ export const GameMasonry = memo(function GameMasonry({
   games: readonly GameCard[];
   render: (game: GameCard, coverAspectRatio: number, preview: ReactNode) => ReactNode;
   active?: boolean;
+  /** Keeps earlier cards visible but not usable while their replacements load. */
+  pending?: boolean;
   trialPlayer?: TrialPlayer;
   onPreloadGameFeed?: () => void;
   minColumn?: number;
@@ -675,7 +678,9 @@ export const GameMasonry = memo(function GameMasonry({
   return (
     <div
       ref={box}
-      className={className}
+      className={pending ? `${className} opacity-50` : className}
+      aria-busy={pending || undefined}
+      inert={pending}
       data-virtualized={isVirtualized ? 'true' : undefined}
       onFocusCapture={handleFocusCapture}
       onBlurCapture={handleBlurCapture}

@@ -217,6 +217,27 @@ test('image picks balance both community collections and remix the original temp
   }
 });
 
+test('Chinese featured image picks keep the original IDs and hand off the localized community prompt', async () => {
+  await act(async () => root.render(
+    <I18nProvider key="zh-CN" initialLocale="zh-CN">
+      <HomeTemplateGallery active onOpenGame={onOpenGame} onOpenProject={onOpenProject} onNavigate={onNavigate} />
+    </I18nProvider>,
+  ));
+  const { default: prompts } = await import('../motion/model-hubs/nano-banana-3/prompts.zh-CN.json');
+  const cards = group('image').querySelectorAll<HTMLButtonElement>('.om-home-template-card');
+  const picks = [...cards].filter(card => card.querySelector('.om-hub-showcase-model-tag')?.textContent === 'Nano Banana 3');
+  expect(picks).toHaveLength(4);
+  for (const card of picks) {
+    const poster = card.querySelector('img')!.getAttribute('src');
+    const { id } = nanoCatalog.aestheticTemplates.find(item => item.imageUrl === poster)!;
+    const prompt = prompts[id as keyof typeof prompts];
+    await act(async () => card.click());
+    expect(onNavigate.mock.lastCall?.[1]).toMatchObject({
+      prompt, guideExample: { prompt, poster }, source: { templateId: id, initialPrompt: prompt, promptEdited: false },
+    });
+  }
+});
+
 test('featured videos load a lightweight clip on demand and fall back to the original on error', async () => {
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});

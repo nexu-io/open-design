@@ -1235,6 +1235,15 @@ export function SuperAgentWorkspace({
     () => openTabIds.some(id => viewerArtifacts.find(item => item.id === id)?.kind === 'game-project'),
     [openTabIds, viewerArtifacts],
   );
+  // Studio landings share a mounted workspace and have no chat ID to trigger the chat reset.
+  const previousMode = useRef(requestedMode);
+  useLayoutEffect(() => {
+    if (!active) return;
+    const leftGame = previousMode.current === 'game' && requestedMode !== 'game';
+    previousMode.current = requestedMode;
+    if (leftGame && !chatId && !activeChat && hasOpenGameTab) resetViewerState([]);
+  }, [active, requestedMode, chatId, activeChat, hasOpenGameTab, resetViewerState]);
+
   // Follow the active artifact kind so non-game deliverable/studio artifacts (images, videos, designs, TV canvas)
   // never inherit Game Studio feed/topbar chrome from stale requestedMode or background game tabs (OPEND-8471),
   // while preserving GameStudioTopbar for web/catalog tabs opened via Game Studio's built-in browser switcher.
@@ -4017,7 +4026,9 @@ export function SuperAgentWorkspace({
     pickingTrial.current = true;
     try {
       ArtifactBrowserPane.preload?.();
+      const scope = composerScopeRef.current.key;
       const next = await pickSurpriseGame(playingGameId);
+      if (scope !== composerScopeRef.current.key) return;
       if (!next) {
         showToast(t('No community games to play right now'), 'info', 'feedback');
         return;

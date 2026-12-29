@@ -1024,10 +1024,10 @@ export function renderOAuthConsentHtml(input: {
     }
     .bridge-tile-client svg { width: 22px; height: 22px; }
     .bridge-tile-od {
-      background: var(--motion-brand);
-      color: var(--motion-on-brand);
+      background: var(--motion-strong);
+      color: var(--motion-bg);
       padding: var(--motion-space-8);
-      box-shadow: var(--motion-mcp-hero-od-shadow);
+      box-shadow: var(--motion-shadow-md);
     }
     .bridge-tile-od svg { width: 100%; height: 100%; display: block; }
     .bridge-link {

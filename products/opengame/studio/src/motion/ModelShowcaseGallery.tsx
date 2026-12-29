@@ -8,6 +8,7 @@ import { useDialogBehavior } from '../components/ui/useDialogBehavior';
 import { useToast } from '../hooks/useToast';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useI18n } from '../i18n/I18n';
+import { useNanoPrompts } from './model-hubs/useNanoPrompts';
 import type { HubShowcaseCase } from './modelHubs';
 import { newTrackingId } from './pageTracking';
 import { useTemplateImpressions } from './useTemplateImpressions';
@@ -213,13 +214,18 @@ export function ModelShowcaseGallery({
     && typeof window.matchMedia === 'function'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   ));
+  const { prompts, withPrompt, waitingForPrompt } = useNanoPrompts(
+    locale, active ? `${galleryKey}:${selectedTag}` : null,
+    emptyKind === 'image' && cases.some(item => item.sourceHubId === 'nano-banana-3'),
+  );
+  const detailOpen = activeCaseId !== null && !waitingForPrompt(activeCaseId);
   const [lightboxPrompt, setLightboxPrompt] = useState('');
   const localToast = useToast();
   const showToast = onToast ?? ((message: string, tone: 'info' | 'error') => localToast.showToast(message, tone, 'feedback'));
   const dialogRef = useRef<HTMLDivElement>(null);
   const lightboxIframeRef = useRef<HTMLIFrameElement>(null);
   const [iframeDismissToken] = useState(() => newTrackingId());
-  useDialogBehavior({ open: Boolean(activeCaseId), containerRef: dialogRef, onClose: () => setActiveCaseId(null) });
+  useDialogBehavior({ open: detailOpen, containerRef: dialogRef, onClose: () => setActiveCaseId(null) });
   useEffect(() => {
     if (!activeCaseId) return;
     const onMessage = (event: MessageEvent) => {
@@ -255,10 +261,10 @@ export function ModelShowcaseGallery({
     return () => pref.removeEventListener('change', onChange);
   }, []);
 
-  const activeCasePrompt = activeCaseId ? cases.find(item => item.id === activeCaseId)?.prompt : undefined;
+  const activeCasePrompt = activeCaseId ? prompts?.[activeCaseId] || cases.find(item => item.id === activeCaseId)?.prompt : undefined;
   const lastSeededPromptRef = useRef<{ id: string; translated: string } | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!activeCaseId || activeCasePrompt === undefined) {
       lastSeededPromptRef.current = null;
       return;
@@ -330,7 +336,7 @@ export function ModelShowcaseGallery({
   const filteredCases: ShowcaseCaseEntry[] = cases.filter(item => {
     if (selectedTag !== 'all' && item.tag !== selectedTag) return false;
     if (!normalizedQuery) return true;
-    return [item.title, t(item.title), item.tag, categoryLabels.get(item.tag) ?? item.tag, item.prompt, t(item.prompt), item.sourceModelLabel ?? '']
+    return [item.title, t(item.title), item.tag, categoryLabels.get(item.tag) ?? item.tag, item.prompt, prompts?.[item.id] || t(item.prompt), item.sourceModelLabel ?? '']
       .some(field => field.toLowerCase().includes(normalizedQuery));
   });
 
@@ -362,16 +368,21 @@ export function ModelShowcaseGallery({
   };
 
   const openDetail = (item: ShowcaseCaseEntry, position: number) => {
-    onOpenDetail?.(item, position, selectedTag);
-    setActiveCaseId(item.id);
+    withPrompt(item.id, item.prompt, () => {
+      onOpenDetail?.(item, position, selectedTag);
+      setActiveCaseId(item.id);
+    });
   };
 
   const triggerRemix = (item: ShowcaseCaseEntry, area: 'card' | 'detail', position: number, promptOverride?: string) => {
-    const defaultPrompt = t(item.prompt).trim();
-    const prompt = (promptOverride ?? defaultPrompt).trim();
-    const promptEdited = promptOverride !== undefined && prompt !== defaultPrompt;
-    setActiveCaseId(null);
-    onRemix(item, prompt, { area, position, promptEdited });
+    withPrompt(item.id, item.prompt, original => {
+      const defaultPrompt = t(original).trim();
+      const prompt = (promptOverride ?? defaultPrompt).trim();
+      setActiveCaseId(null);
+      onRemix(original === item.prompt ? item : { ...item, prompt: original }, prompt, {
+        area, position, promptEdited: prompt !== defaultPrompt,
+      });
+    });
   };
 
   return (
@@ -530,7 +541,7 @@ export function ModelShowcaseGallery({
         )}
       </section>
 
-      {activeCaseId && (() => {
+      {detailOpen && (() => {
         const currentIndex = filteredCases.findIndex(entry => entry.id === activeCaseId);
         const activeCase = currentIndex >= 0 ? filteredCases[currentIndex] : cases.find(entry => entry.id === activeCaseId);
         if (!activeCase) return null;

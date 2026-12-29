@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LibraryAsset } from '../../../shared/asset-library';
 import type { GenerationJob, Model } from '../../../shared/gateway';
+import { defaultCapabilities } from '../../../shared/capability-registry';
 import { generationOptions } from '../../../shared/generation-options';
 import { findMediaStudio } from '../../../shared/studio-catalog';
 import { I18nProvider, translate } from '../i18n/I18n';
@@ -1156,6 +1157,15 @@ describe('SoundStudioWorkspace', () => {
       model: customByokSpeech.id,
       parameters: {},
     }));
+  });
+
+  it('translates every speech control label and option in each locale', () => {
+    const labels = defaultCapabilities.find(item => item.id === 'speech')!.input.controls!
+      .flatMap(control => [control.label, ...control.choices.map(choice => choice.label)]);
+    expect(labels).toContain('Delivery emotion');
+    for (const [locale, entries] of Object.entries(soundStudioUi)) {
+      for (const label of labels) expect(entries, `${locale}: ${label}`).toHaveProperty([label]);
+    }
   });
 
   it('keeps Sound Studio translations complete across all supported locales without invalid terminology', () => {

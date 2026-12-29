@@ -1,5 +1,4 @@
 import { CategoryStrip } from '../motion/CategoryStrip';
-import { stageFilterBar } from '../utils/stageFilterBar';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Tab, TabPanel, Tabs, TabsList } from 'open-design-ui/tabs';
@@ -14,6 +13,7 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { HomeDesignCards } from '../design/scenes/HomeDesignShelf';
 import { useNearViewport } from '../hooks/useNearViewport';
 import { useI18n } from '../i18n/I18n';
+import { useNanoPrompts } from '../motion/model-hubs/useNanoPrompts';
 import { isChineseLocale } from '../../../shared/studio-locale';
 import type { AssetDraft } from '../motion/AssetComposer';
 import { AssetHoverVideo } from '../motion/AssetHoverVideo';
@@ -234,8 +234,9 @@ function trackGalleryTemplateClick(category: Category, templateId: string | unde
   );
 }
 
-function PromptCard({ active, item, kind, position, onNavigate }: {
+function PromptCard({ active, item, kind, position, onNavigate, withPrompt }: {
   active: boolean; item: MediaTemplate; kind: 'image' | 'video'; position: number; onNavigate: GalleryProps['onNavigate'];
+  withPrompt: ReturnType<typeof useNanoPrompts>['withPrompt'];
 }) {
   const { t } = useI18n();
   const [failed, setFailed] = useState(false);
@@ -306,14 +307,13 @@ function PromptCard({ active, item, kind, position, onNavigate }: {
     const modelId = model && !model.startsWith('hub:') ? model : undefined;
     const scene = kind === 'image' ? options?.imageScene ?? 'text-to-image'
       : cinema?.scene ?? item.videoScene ?? (item.referenceImage ? 'image-to-video' : 'text-to-video');
-    const prompt = t(item.prompt);
-    onNavigate({ ...mediaEditorDestination(scene, modelId), workspaceRail: true }, {
+    withPrompt(item.id, t(item.prompt), prompt => onNavigate({ ...mediaEditorDestination(scene, modelId), workspaceRail: true }, {
       modality: kind, prompt, preferredModel: community ? `hub:${community.hubId}` : modelId, references: [],
       source: community && { hubId: community.hubId, templateId: item.id, initialPrompt: prompt, promptEdited: false },
       shotPreferences: community ? { aspect: aspectRatioLabel(community.aspectRatio), duration: community.durationSec }
         : cinema && { aspect: cinema.aspect, duration: cinema.duration },
       guideExample: { title, prompt, poster: item.referenceImage?.url ?? item.poster, posterAspect: community?.aspectRatio, clip: video },
-    });
+    }));
   };
   const showVideo = Boolean(active && playing && video && !reducedMotion && pageVisible && near);
   return (
@@ -393,6 +393,7 @@ type Group = {
 function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: GalleryProps,
   enabled: boolean, filter: Filter, query: string, limit: number) {
   const { t, locale } = useI18n();
+  const { withPrompt } = useNanoPrompts(locale, active ? filter : null);
   const cloud = useCloudDisklessMode();
   const gamesEnabled = useCloudFeatureEnabled('gameStudio');
   const designEnabled = useCloudFeatureEnabled('designStudio');
@@ -532,7 +533,7 @@ function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: Ga
       return {
         count: list.length,
         grid: <div className="om-home-template-grid">
-          {list.slice(0, size).map((item, index) => <PromptCard key={item.id} active={active} item={item} kind={id} position={index + 1} onNavigate={onNavigate} />)}
+          {list.slice(0, size).map((item, index) => <PromptCard key={item.id} active={active} item={item} kind={id} position={index + 1} onNavigate={onNavigate} withPrompt={withPrompt} />)}
         </div>,
       };
     }
@@ -564,9 +565,6 @@ export function HomeTemplateGallery(props: GalleryProps) {
   const { t } = useI18n();
   const titleId = useId();
   const [section, setSection] = useState<HTMLElement | null>(null);
-  const [heading, setHeading] = useState<HTMLDivElement | null>(null);
-  // scrollIntoView rounds fractional offsets. A sliver of the heading must not unpin the next tab.
-  const headingVisible = useNearViewport(heading, active, { rootSelector: '.om-sa-messages', rootMargin: '-1px 0px 0px' });
   const [filter, setFilter] = useState<Filter>('recommended');
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(batch);
@@ -589,8 +587,7 @@ export function HomeTemplateGallery(props: GalleryProps) {
   const choose = (next: Filter) => {
     setLimit(batch);
     setFilter(next);
-    // While pinned, reset the results without scrolling the heading back above the tabs.
-    (headingVisible ? section : tabs.current)?.scrollIntoView?.({ block: 'start' });
+    section?.scrollIntoView?.({ block: 'start' });
     requestAnimationFrame(() => {
       tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     });
@@ -639,12 +636,6 @@ export function HomeTemplateGallery(props: GalleryProps) {
 
   return (
     <section ref={setSection} className="om-sa-home-templates" aria-labelledby={titleId}>
-      <div className="om-home-template-heading" ref={setHeading}>
-        <h3 id={titleId}>{t('Discover templates')}</h3>
-        <SearchInput className="om-home-template-search" aria-label={t('Search templates')} placeholder={t('Search templates')}
-          value={search} onChange={event => { searchStartedAtRef.current = Date.now(); setSearch(event.target.value); setLimit(batch); }}
-          onKeyDown={event => { if (event.key === 'Escape') setSearch(''); }} />
-      </div>
       <Tabs ref={tabs} variant="rounded" className="gap-0" value={selected} onValueChange={next => {
         const nextFilter = next as Filter;
         if (nextFilter !== selected) {
@@ -660,7 +651,13 @@ export function HomeTemplateGallery(props: GalleryProps) {
         }
         choose(nextFilter);
       }}>
-        <div ref={stageFilterBar} className="om-home-template-toolbar" data-stuck={!headingVisible || undefined}>
+        <div className="om-home-template-toolbar">
+          <div className="om-home-template-heading">
+            <h3 id={titleId}>{t('Discover templates')}</h3>
+            <SearchInput className="om-home-template-search" aria-label={t('Search templates')} placeholder={t('Search templates')}
+              value={search} onChange={event => { searchStartedAtRef.current = Date.now(); setSearch(event.target.value); setLimit(batch); }}
+              onKeyDown={event => { if (event.key === 'Escape') setSearch(''); }} />
+          </div>
           <CategoryStrip label="Template filters" selection={selected} plainArrows>
             <TabsList className="om-home-template-tabs" aria-labelledby={titleId} activateOnFocus>
               <Tab value="recommended" data-tab-id="recommended">{t('Recommended')}</Tab>

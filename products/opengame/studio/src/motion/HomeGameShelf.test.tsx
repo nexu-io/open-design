@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, type RefObject } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameCard } from '../../../shared/game-contract';
@@ -12,6 +12,7 @@ import {
   sortHomeGames,
 } from './HomeGameShelf';
 import { gameApi } from './game/gameCatalog';
+import type { ExploreViewState } from './exploreViewState';
 
 function makeGame(overrides: Partial<GameCard> & { id: string; title: string }): GameCard {
   return {
@@ -271,5 +272,79 @@ describe('HomeGameShelf component', () => {
     });
     expect(cue.style.translate).toBe('72px 82px');
     expect(cue.hasAttribute('data-following')).toBe(true);
+  });
+
+  it('persists selected genre in viewStateRef across unmount and remount, falling back to All if absent', async () => {
+    const games = [
+      makeGame({
+        id: 'shooter-1',
+        title: 'Neon Starfighter',
+        genre: 'shooter',
+        genreId: 'shooter',
+        tagIds: ['genre-shooter'],
+      }),
+      makeGame({
+        id: 'sim-1',
+        title: 'Cafe Tycoon',
+        genre: 'casual',
+        genreId: 'simulation',
+        tagIds: ['genre-simulation'],
+      }),
+    ];
+    const catalogSpy = vi.spyOn(gameApi, 'catalog').mockResolvedValue({ games, available: true });
+    const viewStateRef: RefObject<ExploreViewState> = { current: {} };
+
+    await act(async () => {
+      root.render(
+        <I18nProvider locale="en">
+          <HomeGameShelf viewStateRef={viewStateRef} onOpenGame={vi.fn()} onOpenAll={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+    await act(async () => { await Promise.resolve(); });
+
+    const shooterPill = [...container.querySelectorAll<HTMLButtonElement>('.om-filter-pill')]
+      .find(pill => pill.textContent === 'Shooter')!;
+    expect(shooterPill).toBeTruthy();
+    await act(async () => shooterPill.click());
+    expect(viewStateRef.current.gameCategory).toBe('shooter');
+    expect(shooterPill.getAttribute('aria-pressed')).toBe('true');
+
+    await act(async () => root.unmount());
+    root = createRoot(container);
+
+    await act(async () => {
+      root.render(
+        <I18nProvider locale="en">
+          <HomeGameShelf viewStateRef={viewStateRef} onOpenGame={vi.fn()} onOpenAll={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+    await act(async () => { await Promise.resolve(); });
+
+    const restoredPill = [...container.querySelectorAll<HTMLButtonElement>('.om-filter-pill')]
+      .find(pill => pill.textContent === 'Shooter')!;
+    expect(restoredPill.getAttribute('aria-pressed')).toBe('true');
+    const restoredTitles = [...container.querySelectorAll('.om-home-game-card .om-gallery-card-caption strong')]
+      .map(node => node.textContent);
+    expect(restoredTitles).toContain('Neon Starfighter');
+    expect(restoredTitles).not.toContain('Cafe Tycoon');
+
+    // If a saved genre is absent from the newly loaded catalog, fall back to All cleanly.
+    viewStateRef.current.gameCategory = 'nonexistent-genre';
+    catalogSpy.mockResolvedValue({ games: [games[1]], available: true });
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <I18nProvider locale="en">
+          <HomeGameShelf viewStateRef={viewStateRef} onOpenGame={vi.fn()} onOpenAll={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+    await act(async () => { await Promise.resolve(); });
+
+    const allPill = container.querySelector<HTMLButtonElement>('.om-filter-pill')!;
+    expect(allPill.getAttribute('aria-pressed')).toBe('true');
   });
 });

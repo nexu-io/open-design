@@ -35,7 +35,7 @@ import { openDesignLocalizedUrl } from './navigationUrls';
 import { SettingsSurfaceBoundary } from './SettingsSurfaceBoundary';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useToast } from '../hooks/useToast';
-import { getDesktopBridge, isDesktopApp, useDesktopUpdateState } from '../utils/platformHost';
+import { getDesktopBridge, getDesktopHostBridge, isDesktopApp, loadHostRuntimeInfo, useDesktopUpdateState } from '../utils/platformHost';
 import { useAutoMultimodalGeneration, useFollowUpBehavior } from '../utils/superAgentPreferences';
 import type { SuperAgentFollowUpMode } from '../../../shared/super-agent';
 
@@ -246,12 +246,19 @@ function readBootstrapAppVersion(): string | undefined {
   return commit && !/^0+$/.test(commit) ? `${base} (${commit})` : base;
 }
 
+async function readDesktopVersion() {
+  const host = getDesktopHostBridge();
+  const version = host && (await loadHostRuntimeInfo(host))?.shellVersion?.trim();
+  return version || (await getDesktopBridge()?.getAppInfo())?.appVersion?.trim();
+}
+
 function ResourceSettings({ about, openConnections }: { about: boolean; openConnections?: () => void }) {
   const { t, locale } = useI18n();
   const desktopApp = isDesktopApp();
   const cloud = useCloudDisklessMode();
   const updater = useDesktopUpdateState();
   const communityLinks = locale === 'zh-CN' ? [feishu, discord] : [discord, feishu];
+  const [desktopVersion, setDesktopVersion] = useState<string>();
   const [version, setVersion] = useState<string | undefined>(() => readBootstrapAppVersion());
   const [versionLoaded, setVersionLoaded] = useState<boolean>(() => Boolean(readBootstrapAppVersion()));
   useEffect(() => {
@@ -259,8 +266,8 @@ function ResourceSettings({ about, openConnections }: { about: boolean; openConn
     const tasks: Promise<unknown>[] = [];
     if (desktopApp) {
       tasks.push(
-        Promise.resolve(getDesktopBridge()?.getAppInfo())
-          .then(info => { if (active && info?.appVersion) setVersion(info.appVersion); })
+        readDesktopVersion()
+          .then(value => { if (active) setDesktopVersion(value); })
           .catch(() => {}),
       );
     }
@@ -322,7 +329,11 @@ function ResourceSettings({ about, openConnections }: { about: boolean; openConn
             <p className="om-muted">{t('An editable workspace for AI video and motion.')}</p>
           </>
         )}
-        {version ? <span className="om-badge">{`${t('Version')} ${version}`}</span> : !cloud && versionLoaded ? <span className="om-badge">{t('Version unavailable')}</span> : null}
+        {desktopVersion && <span className="om-badge">{t('Desktop version {version}', { version: desktopVersion })}</span>}
+        {version && (cloud || !desktopVersion) && <span className="om-badge">
+          {desktopApp ? t('Web Studio build {version}', { version }) : `${t('Version')} ${version}`}
+        </span>}
+        {!desktopVersion && !version && !cloud && versionLoaded && <span className="om-badge">{t('Version unavailable')}</span>}
       </section>
     )}
     {about && desktopApp && (

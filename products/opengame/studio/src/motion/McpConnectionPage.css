@@ -47,6 +47,8 @@
   inset: 0 auto auto 0;
   width: var(--active-tab-width);
   height: var(--active-tab-height);
+  /* ODUI also sets translate. Keep the MCP transform transition as the sole offset. */
+  translate: none;
   transform: translate(var(--active-tab-left), var(--active-tab-top));
   pointer-events: none;
 }

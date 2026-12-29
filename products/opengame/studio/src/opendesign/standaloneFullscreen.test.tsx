@@ -27,8 +27,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Standalone CloudFileViewer native browser fullscreen', () => {
-  it('renders browser fullscreen toggle on standalone Design page and syncs fullscreenchange', async () => {
+describe('CloudFileViewer fullscreen', () => {
+  async function renderViewer() {
     const client = createDesignCloudClient('ws_1', undefined, 'mem_1');
     const project = {
       projectId: 'p_fs_standalone',
@@ -115,6 +115,50 @@ describe('Standalone CloudFileViewer native browser fullscreen', () => {
     expect(fsBtn!.getAttribute('aria-pressed')).toBe('false');
 
     const section = container.querySelector('section')!;
+    return { section, button: fsBtn! };
+  }
+
+  it.each(['denied', 'unavailable'] as const)('fills the window when native fullscreen is %s and exits by button or Escape', async reason => {
+    const { section, button } = await renderViewer();
+    Object.defineProperty(section, 'requestFullscreen', {
+      value: reason === 'denied' ? vi.fn().mockRejectedValue(new Error('Permission denied')) : undefined,
+    });
+
+    await act(async () => button.click());
+    expect(section.hasAttribute('data-browser-fullscreen')).toBe(true);
+    expect(button.getAttribute('aria-label')).toBe('退出全屏');
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    await act(async () => button.click());
+    expect(section.hasAttribute('data-browser-fullscreen')).toBe(false);
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+
+    await act(async () => button.click());
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+    expect(section.hasAttribute('data-browser-fullscreen')).toBe(false);
+    expect(button.getAttribute('aria-label')).toBe('全屏');
+  });
+
+  it('accepts Escape only from the active sandboxed preview while expanded in the window', async () => {
+    const { section, button } = await renderViewer();
+    section.requestFullscreen = vi.fn().mockRejectedValue(new Error('Permission denied'));
+    const frame = section.appendChild(document.createElement('iframe'));
+    frame.dataset.previewMode = 'interactive';
+    const escape = async (source: Window, origin: string) => {
+      await act(async () => {
+        window.dispatchEvent(new MessageEvent('message', { source, origin, data: { type: 'od:preview-escape' } }));
+      });
+    };
+
+    await act(async () => button.click());
+    await escape(window, 'null');
+    await escape(frame.contentWindow!, 'https://example.org');
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    await escape(frame.contentWindow!, 'null');
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('renders browser fullscreen toggle on standalone Design page and syncs fullscreenchange', async () => {
+    const { section, button: fsBtn } = await renderViewer();
     let currentFullscreenEl: Element | null = null;
     const origFsEl = Object.getOwnPropertyDescriptor(document, 'fullscreenElement');
     const origExitFs = document.exitFullscreen;

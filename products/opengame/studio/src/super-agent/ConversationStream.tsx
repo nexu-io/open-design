@@ -3434,6 +3434,7 @@ export function ConversationStream({
         onScroll={() => {
           const el = listRef.current;
           if (!el) return;
+          if (isHomeComposer && modelMenuOpen) setModelMenuOpen(false);
           followRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
         }}
       >

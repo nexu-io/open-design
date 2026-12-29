@@ -13,6 +13,7 @@ import { Input } from 'open-design-ui/input';
 import { memo, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { TemplateIdentity } from '../motion/TemplateGalleryCard';
 import type { GalleryTemplate } from '../../../shared/catalog';
+import { motionTemplatePrompt } from './motionTemplatePrompt';
 import { designScenarios, isDesignScenario, type DesignScenarioId } from '../../../shared/design-project';
 import { galleryGenreId, galleryGenres } from '../../../shared/game-gallery';
 import { gameTagLabel } from '../../../shared/game-tags';
@@ -714,7 +715,7 @@ function motionTemplatePromptCard(tpl: GalleryTemplate): ShowcaseResource {
     hoverVideoUrl: tpl.previewUrl,
     motionTemplate: tpl,
     tags: tpl.tags,
-    prompt: [tpl.description?.trim(), tpl.styleDescription?.trim()].filter(Boolean).join('\n\n') || tpl.title,
+    prompt: motionTemplatePrompt(tpl) || tpl.title,
   };
 }
 
@@ -1879,8 +1880,8 @@ export function ModeResourceShowcase({
     onApplyTemplate();
   }
   const visibleGames = useMemo(
-    () => (showGameCards ? (pagedGames ? filteredGames : filteredGames.slice(0, visibleCount)) : null),
-    [showGameCards, pagedGames, filteredGames, visibleCount],
+    () => (showGameCards ? (pagedGames ? gallery.previousGames ?? filteredGames : filteredGames.slice(0, visibleCount)) : null),
+    [showGameCards, pagedGames, gallery.previousGames, filteredGames, visibleCount],
   );
   const gameCatalogById = useMemo(
     () => new Map(gameCatalog.map(item => [item.id, item])),
@@ -2430,9 +2431,6 @@ export function ModeResourceShowcase({
                     }, { studio: routeCtx.studio });
                   }
                   setActiveFilter(id);
-                  if (mode.id === 'game' && id !== 'all') {
-                    requestAnimationFrame(() => scrollToShowcase('templates'));
-                  }
                   if (mode.id === 'design') {
                     if (modeOptions?.designFormat === 'image') {
                       if (
@@ -2667,7 +2665,8 @@ export function ModeResourceShowcase({
             <GameMasonry
               onPreloadGameFeed={onPreloadGameFeed}
               games={visibleGames}
-              active={active}
+              active={active && !gallery.previousGames}
+              pending={Boolean(gallery.previousGames)}
               minColumn={220}
               gap={8}
               fixedAspectRatio={16 / 10}

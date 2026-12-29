@@ -1,5 +1,5 @@
 import { Button } from 'open-design-ui/button';
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import type { GameCard } from '../../../shared/game-contract';
 import { gameBadge, gameTag, gameTagLabel } from '../../../shared/game-tags';
 import { isHomepageEligibleGame } from '../../../shared/template-display-policy';
@@ -10,6 +10,7 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { Tab, TabPanel, Tabs, TabsList } from '../components/ui/Tabs';
 import { AssetHoverVideo } from './AssetHoverVideo';
 import { ExploreShelf } from './ExploreShelf';
+import { useExploreViewField, type ExploreViewState } from './exploreViewState';
 import { TemplateUsageBadge } from './TemplateUsageBadge';
 import { recordTemplateUsage } from './templateUsageCount';
 import {
@@ -611,16 +612,17 @@ export function HomeGameCard({
  * Game templates on home, in the same shelf as Motion templates: title + "All templates",
  * fine-grained genre chips, and a four-column 4:3 grid with the embedded left-side 2x2 game leaderboard.
  */
-export function HomeGameShelf({ active = true, leaderboardConfig, onOpenGame, onOpenAll }: {
+export function HomeGameShelf({ active = true, leaderboardConfig, viewStateRef, onOpenGame, onOpenAll }: {
   active?: boolean;
   /** `undefined` = Prism not loaded (keep default); `null` or `enabled === false` = hide leaderboard card. */
   leaderboardConfig?: ExploreGameLeaderboardConfig | null;
+  viewStateRef?: RefObject<ExploreViewState>;
   onOpenGame: (id: string) => void;
   onOpenAll: () => void;
 }) {
   const { t, locale, formatNumber } = useI18n();
   const [catalog, setCatalog] = useState<GameCard[] | null>(null);
-  const [category, setCategory] = useState<HomeGameCategoryId>('all');
+  const [category, setCategory] = useExploreViewField(viewStateRef, 'gameCategory', 'all');
   const limit = PAGE;
   useEffect(() => {
     let active = true;
@@ -662,14 +664,18 @@ export function HomeGameShelf({ active = true, leaderboardConfig, onOpenGame, on
     () => buildHomeGameCategories(games, locale, t),
     [games, locale, t],
   );
+  const effectiveCategory: HomeGameCategoryId =
+    catalog && category !== 'all' && !categories.some(([id]) => id === category)
+      ? 'all'
+      : category;
   const matches = useMemo(() => {
-    if (category === 'all') return games;
-    return games.filter(game => resolveGameGenreId(game) === category);
-  }, [games, category]);
+    if (effectiveCategory === 'all') return games;
+    return games.filter(game => resolveGameGenreId(game) === effectiveCategory);
+  }, [games, effectiveCategory]);
   const leaderboardEnabled = leaderboardConfig === undefined
     ? true
     : Boolean(leaderboardConfig && leaderboardConfig.enabled !== false);
-  const showLeaderboard = category === 'all' && leaderboardEnabled;
+  const showLeaderboard = effectiveCategory === 'all' && leaderboardEnabled;
   useEffect(() => {
     if (!active || !catalog || games.length === 0) return;
     trackV2ElementViewed(
@@ -678,7 +684,7 @@ export function HomeGameShelf({ active = true, leaderboardConfig, onOpenGame, on
     );
   }, [active, catalog, games.length]);
 
-  return <ExploreShelf<HomeGameCategoryId> title="Game templates" categoriesLabel="Game genres" categories={categories} selected={category}
+  return <ExploreShelf<HomeGameCategoryId> title="Game templates" categoriesLabel="Game genres" categories={categories} selected={effectiveCategory}
     renderCategory={value => value === 'all' && catalog ? <>{t('All')}<span className="om-filter-pill-count" aria-hidden="true">{formatNumber(games.length)}</span></> : undefined}
     onCategory={next => {
       setCategory(next);

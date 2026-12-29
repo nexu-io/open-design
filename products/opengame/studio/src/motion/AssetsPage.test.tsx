@@ -1253,6 +1253,7 @@ it('renders justified equal-height Generations flows for both Image and Video wi
   await act(async () => { container.querySelector<HTMLButtonElement>('.om-gen-open')!.click(); });
   const lightbox = container.querySelector('[role="dialog"].om-gen-lightbox')!;
   expect(lightbox).not.toBeNull();
+  expect(lightbox.matches('dialog[open]')).toBe(true);
   expect(lightbox.textContent).toContain('Zoom 100%');
   await act(async () => { lightbox.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click(); });
   expect(container.querySelector('.om-gen-lightbox')).toBeNull();

@@ -898,6 +898,10 @@ function injectPreviewStyleAndSingleCsp(
     const styleTag = `<style ${STATIC_PREVIEW_STYLE_ATTR}="1">${STATIC_PREVIEW_FALLBACK_CSS}</style>`;
     patchedBody = neutralizeStaticPreviewScripts(injectBeforeClose(sanitized, styleTag));
   } else {
+    // Keyboard events in the opaque preview cannot bubble to the editor.
+    headPrefix += `<script>addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !event.isComposing) parent.postMessage({ type: 'od:preview-escape' }, '*');
+    });</script>`;
     if (options?.dataFiles?.size) {
       headPrefix += buildInlinedDataFetchShimScript(options.dataFiles, options.entryPath);
     }

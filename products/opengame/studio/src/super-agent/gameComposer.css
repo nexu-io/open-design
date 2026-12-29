@@ -663,3 +663,7 @@
     display: none;
   }
 }
+
+@container sa-stream (max-width: 820px) {
+  .om-sa-showcase-bar:has(.om-sa-game-bar-controls) { padding-block: var(--motion-space-8); }
+}

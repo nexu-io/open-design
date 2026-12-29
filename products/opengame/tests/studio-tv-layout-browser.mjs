@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { createStoryFromTemplate } from '../packages/opentv-shared/interactive-templates.ts';
 import { LEGACY_STORAGE_NAMESPACE } from '../shared/product-identity.ts';
 
 const studio = new URL('../studio/build/', import.meta.url);
@@ -81,5 +82,47 @@ test('TV switcher and Help stay clear of the signed-in host controls', async t =
       await frame.locator('.otv-modal-title').waitFor();
       assert.deepEqual(errors, []);
     });
+  }
+});
+
+test('interactive story controls remain separate in the embedded editor', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ locale: 'zh-CN' });
+  const project = { id: 'qa', name: '午夜末班车', activeCanvasId: 'canvas', canvases: [{ id: 'canvas', name: 'Canvas' }] };
+  const canvas = { id: 'canvas', projectId: project.id, nodes: [], edges: [], groups: [], viewport: { x: 0, y: 0, zoom: 1 } };
+  const story = createStoryFromTemplate('midnight-station', { projectId: project.id, storyId: 'story', sourceCanvasId: canvas.id });
+  await page.route('**/*', route => {
+    const { origin: site, pathname } = new URL(route.request().url());
+    if (site !== origin) return route.fulfill({ status: 204 });
+    if (pathname === '/host') return route.fulfill({ contentType: 'text/html', body: `
+      <iframe width="800" height="760" src="/opentv-app/projects/qa/interactive/canvas?embed=studio&pane=1&locale=zh-CN&workspaceId=workspace&story=story"></iframe>` });
+    if (pathname.startsWith('/opentv-app/projects/')) return route.fulfill({ path: fileURLToPath(new URL('index.html', tv)) });
+    if (pathname.endsWith('/qa/interactive')) return route.fulfill({ json: { stories: [story] } });
+    if (pathname.endsWith('/qa/interactive/story')) return route.fulfill({ json: { story } });
+    if (pathname.startsWith('/api/opentv/projects')) {
+      return route.fulfill({ json: { projects: [project], project, canvases: [canvas], canvas, assets: [], templates: [] } });
+    }
+    return loadStudio(route);
+  });
+  await page.goto(origin + '/host');
+  const frame = page.frameLocator('iframe');
+  await frame.getByTestId('studio-validation').waitFor();
+  for (const width of [800, 960, 380]) {
+    await page.locator('iframe').evaluate((el, width) => el.setAttribute('width', String(width)), width);
+    const bar = frame.locator('.otv-ig-topbar');
+    const buttons = await bar.locator('button').evaluateAll(nodes => nodes.map(button => {
+      const { left, top, right, bottom } = button.getBoundingClientRect();
+      return { left, top, right, bottom, clipped: button.scrollWidth > button.clientWidth + 1 };
+    }));
+    for (const [index, a] of buttons.entries()) {
+      assert.ok(!a.clipped && a.left >= 0 && a.right <= width, `Toolbar button clipped at ${width}px`);
+      for (const b of buttons.slice(index + 1)) {
+        assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top,
+          `Toolbar buttons overlap at ${width}px`);
+      }
+    }
+    await frame.getByTestId('studio-mode-play').click({ trial: true });
+    await frame.getByTestId('studio-batch-produce').click({ trial: true });
   }
 });

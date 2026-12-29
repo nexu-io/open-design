@@ -33,7 +33,7 @@ export interface DesignRecordStore {
   remove(id: string): Promise<void>;
   versions(id: string): Promise<DesignVersionLog>;
   /** Records a version and makes it the current one. */
-  addVersion(id: string, version: DesignVersion): Promise<string | void>;
+  addVersion(id: string, version: DesignVersion, pilotTurnKey?: string): Promise<string | void>;
   setCurrentVersion(id: string, versionId: string): Promise<void>;
   /** The project's review comments; empty when it has none. */
   comments(id: string): Promise<DesignComment[]>;

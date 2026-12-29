@@ -1,13 +1,25 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import type { SkillCategory } from './skillCatalog';
+import type { DesignScenarioId } from '../../../shared/design-project';
 import type { ExploreTemplateFilter } from './ExploreTemplates';
+import type { GalleryFilters } from './GalleryFilters';
+import type { SkillCategory } from './skillCatalog';
+import type { Sort } from './templateLibraryTracking';
 import type { TemplateCollection } from './workspacePageRouting';
 
 const MAX_SAVED_SCROLL_KEYS = 8;
 
-export type ExploreViewState = {
+type ExploreFilterState = {
   templateFilter?: ExploreTemplateFilter;
   skillFilter?: SkillCategory | 'all';
+  gameCategory?: string;
+  motionCollection?: TemplateCollection | null;
+  motionQuery?: string;
+  motionFilters?: GalleryFilters;
+  motionSort?: Sort;
+  designScenario?: DesignScenarioId | 'all';
+};
+
+export type ExploreViewState = ExploreFilterState & {
   scrollTopByKey?: Map<string, number>;
 };
 
@@ -42,33 +54,36 @@ export function focusReturnTarget(target: ReturnFocusTarget | null): void {
   element?.focus({ preventScroll: true });
 }
 
+export function useExploreViewField<K extends keyof ExploreFilterState>(
+  viewStateRef: RefObject<ExploreViewState> | undefined,
+  key: K,
+  defaultValue: Exclude<ExploreFilterState[K], undefined>,
+  override?: Exclude<ExploreFilterState[K], undefined> | null,
+) {
+  type Value = Exclude<ExploreFilterState[K], undefined>;
+  const [value, setValueState] = useState<Value>(() => {
+    if (override != null) return override;
+    const saved = viewStateRef?.current[key];
+    return (saved === undefined ? defaultValue : saved) as Value;
+  });
+
+  const setValue = useCallback((next: Value) => {
+    if (viewStateRef) viewStateRef.current[key] = next;
+    setValueState(next);
+  }, [viewStateRef, key]);
+
+  return [value, setValue] as const;
+}
+
 export function useExploreTemplateFilter(
   viewStateRef: RefObject<ExploreViewState> | undefined,
   initialTemplateCollection?: TemplateCollection | null,
 ) {
-  const [templateFilter, setTemplateFilterState] = useState<ExploreTemplateFilter>(
-    () => initialTemplateCollection ?? viewStateRef?.current.templateFilter ?? 'all',
-  );
-
-  const setTemplateFilter = useCallback((next: ExploreTemplateFilter) => {
-    if (viewStateRef) viewStateRef.current.templateFilter = next;
-    setTemplateFilterState(next);
-  }, [viewStateRef]);
-
-  return [templateFilter, setTemplateFilter] as const;
+  return useExploreViewField(viewStateRef, 'templateFilter', 'all', initialTemplateCollection);
 }
 
 export function useExploreSkillFilter(viewStateRef: RefObject<ExploreViewState> | undefined) {
-  const [skillFilter, setSkillFilterState] = useState<SkillCategory | 'all'>(
-    () => viewStateRef?.current.skillFilter ?? 'all',
-  );
-
-  const setSkillFilter = useCallback((next: SkillCategory | 'all') => {
-    if (viewStateRef) viewStateRef.current.skillFilter = next;
-    setSkillFilterState(next);
-  }, [viewStateRef]);
-
-  return [skillFilter, setSkillFilter] as const;
+  return useExploreViewField(viewStateRef, 'skillFilter', 'all');
 }
 
 export function useExploreScrollRestore(

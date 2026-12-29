@@ -386,6 +386,15 @@ describe('hosted OpenDesign MCP onboarding', () => {
   });
   afterEach(() => setCachedCloudDisklessMode(null));
 
+  it.each(languages)('names OpenDesign in supported product descriptions in $locale', async ({ locale }) => {
+    await mount(locale);
+    for (const id of ['claude', 'deepseek', 'cursor']) {
+      const description = document.querySelector<HTMLElement>(`[data-client-id="${id}"] .om-plugins-mcp-card-desc`);
+      expect(description?.textContent, id).toContain('OpenDesign');
+      expect(description?.title, id).toBe(description?.textContent);
+    }
+  });
+
   it.each(['', '/studio', '/studio/_api/site'])('keeps the advertised MCP endpoint and OpenDesign heading with prefix "%s"', async prefix => {
     const publicOrigin = 'https://design.example.test';
     if (prefix) {

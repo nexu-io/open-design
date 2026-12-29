@@ -63,7 +63,7 @@ export function checkRepositoryStorage(cwd: string, base?: string, options: { fi
   if (gitBytes > checkoutWarningBytes)
     warnings.push(`Ordinary Git checkout exceeds 128 MiB (${(gitBytes / 1024 / 1024).toFixed(2)} MiB); review growth and prefer public storage for optional media`);
   if (base && !options.finalTreeOnly) {
-    const objects = git(cwd, ['rev-list', '--objects', 'HEAD', '--not', base]).toString().trim().split('\n').filter(Boolean);
+    const objects = git(cwd, ['rev-list', '--objects', 'HEAD', '--not', base, '--', '.']).toString().trim().split('\n').filter(Boolean);
     if (objects.length) {
       const metadata = git(cwd, ['cat-file', '--batch-check=%(objectname) %(objecttype) %(objectsize)'], objects.map(line => line.split(' ')[0]).join('\n') + '\n').toString().trim().split('\n');
       for (const line of metadata) {

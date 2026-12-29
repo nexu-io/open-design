@@ -1,5 +1,7 @@
 {
   "zh-CN": {
+    "Desktop version {version}": "桌面客户端版本 {version}",
+    "Web Studio build {version}": "Web Studio 构建版本 {version}",
     "Go back": "返回",
     "Account": "账户",
     "Account menu": "账户菜单",
@@ -565,6 +567,8 @@
     "Sign in, then upgrade to Plus to generate 3D assets, game art, SFX, voiceovers, and video right in OpenGame. No API keys to set up.": "登录后升级到 Plus，即可在 OpenGame 中直接生成 3D 资产、游戏原画、音效、配音与视频，无需配置 API 密钥。"
   },
   "ja": {
+    "Desktop version {version}": "デスクトップ版 {version}",
+    "Web Studio build {version}": "Web Studio ビルド {version}",
     "About OpenDesign": "OpenDesign について",
     "Go back": "戻る",
     "Local Agents": "ローカル Agent",
@@ -1130,6 +1134,8 @@
     "OpenDesign sign-in requires the Vela connector. Run npm install -g @powerformer/vela-cli@0.1.10 in a terminal, then sign in again.": "OpenDesign へのサインインには Vela コネクターが必要です。ターミナルで npm install -g @powerformer/vela-cli@0.1.10 を実行してから、再度サインインしてください。"
   },
   "ko": {
+    "Desktop version {version}": "데스크톱 버전 {version}",
+    "Web Studio build {version}": "Web Studio 빌드 {version}",
     "About OpenDesign": "OpenDesign 정보",
     "Go back": "뒤로",
     "What's new": "새로운 소식",
@@ -1360,6 +1366,8 @@
     "Sign in, then upgrade to Plus to generate 3D assets, game art, SFX, voiceovers, and video right in OpenGame. No API keys to set up.": "로그인 후 Plus로 업그레이드하면 OpenGame에서 3D 에셋, 게임 원화, 효과음, 내레이션, 영상을 바로 생성할 수 있습니다. API 키 설정이 필요 없습니다."
   },
   "de": {
+    "Desktop version {version}": "Desktop-Version {version}",
+    "Web Studio build {version}": "Web Studio-Build {version}",
     "About OpenDesign": "Über OpenDesign",
     "Go back": "Zurück",
     "What's new": "Neuigkeiten",
@@ -1590,6 +1598,8 @@
     "Sign in, then upgrade to Plus to generate 3D assets, game art, SFX, voiceovers, and video right in OpenGame. No API keys to set up.": "Melde dich an und upgrade auf Plus, um 3D-Assets, Game-Art, SFX, Voiceover und Videos direkt in OpenGame zu generieren. Keine API-Schlüssel nötig."
   },
   "fr": {
+    "Desktop version {version}": "Version de bureau {version}",
+    "Web Studio build {version}": "Build de Web Studio {version}",
     "About OpenDesign": "À propos d’OpenDesign",
     "Go back": "Retour",
     "What's new": "Nouveautés",
@@ -1820,6 +1830,8 @@
     "Sign in, then upgrade to Plus to generate 3D assets, game art, SFX, voiceovers, and video right in OpenGame. No API keys to set up.": "Connectez-vous puis passez à Plus pour générer des assets 3D, visuels de jeu, effets sonores, voix off et vidéos directement dans OpenGame. Aucune clé API à configurer."
   },
   "ru": {
+    "Desktop version {version}": "Версия приложения {version}",
+    "Web Studio build {version}": "Сборка Web Studio {version}",
     "About OpenDesign": "Об OpenDesign",
     "Go back": "Назад",
     "What's new": "Что нового",
@@ -2050,6 +2062,8 @@
     "Sign in, then upgrade to Plus to generate 3D assets, game art, SFX, voiceovers, and video right in OpenGame. No API keys to set up.": "Войдите и перейдите на Plus, чтобы генерировать 3D-ассеты, игровой арт, звуки, озвучку и видео прямо в OpenGame. Настройка API-ключей не требуется."
   },
   "es": {
+    "Desktop version {version}": "Versión de escritorio {version}",
+    "Web Studio build {version}": "Compilación de Web Studio {version}",
     "About OpenDesign": "Acerca de OpenDesign",
     "Go back": "Volver",
     "What's new": "Novedades",
@@ -2280,6 +2294,8 @@
     "Sign in, then upgrade to Plus to generate 3D assets, game art, SFX, voiceovers, and video right in OpenGame. No API keys to set up.": "Inicia sesión y actualiza a Plus para generar recursos 3D, arte de juegos, efectos de sonido, locuciones y video directamente en OpenGame. Sin configurar claves API."
   },
   "pt-BR": {
+    "Desktop version {version}": "Versão para desktop {version}",
+    "Web Studio build {version}": "Compilação do Web Studio {version}",
     "About OpenDesign": "Sobre o OpenDesign",
     "Go back": "Voltar",
     "What's new": "Novidades",
@@ -2510,6 +2526,8 @@
     "Sign in, then upgrade to Plus to generate 3D assets, game art, SFX, voiceovers, and video right in OpenGame. No API keys to set up.": "Entre e faça upgrade para o Plus para gerar assets 3D, arte de jogos, efeitos sonoros, narrações e vídeos diretamente no OpenGame. Sem precisar configurar chaves de API."
   },
   "it": {
+    "Desktop version {version}": "Versione desktop {version}",
+    "Web Studio build {version}": "Build di Web Studio {version}",
     "About OpenDesign": "Informazioni su OpenDesign",
     "Go back": "Indietro",
     "What's new": "Novità",
@@ -2740,6 +2758,8 @@
     "Sign in, then upgrade to Plus to generate 3D assets, game art, SFX, voiceovers, and video right in OpenGame. No API keys to set up.": "Accedi e passa a Plus per generare asset 3D, arte di gioco, SFX, voiceover e video direttamente in OpenGame. Nessuna chiave API da configurare."
   },
   "tr": {
+    "Desktop version {version}": "Masaüstü sürümü {version}",
+    "Web Studio build {version}": "Web Studio derlemesi {version}",
     "About OpenDesign": "OpenDesign hakkında",
     "Go back": "Geri",
     "What's new": "Yenilikler",

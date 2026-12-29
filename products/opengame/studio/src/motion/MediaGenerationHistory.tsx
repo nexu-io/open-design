@@ -175,6 +175,13 @@ function formatDimensions(width?: number, height?: number) {
   return width && height ? `${width} × ${height}` : undefined;
 }
 
+// The gallery lives inside a layout containment boundary below the stage toolbar.
+function showGenerationPreview(dialog: HTMLDialogElement | null) {
+  if (!dialog) return;
+  dialog.showModal();
+  return () => dialog.close();
+}
+
 function GenerationLightbox({
   assets,
   activeId,
@@ -219,8 +226,7 @@ function GenerationLightbox({
     if (!asset) return;
     const onKey = (event: KeyboardEvent) => {
       if (isEditableTarget(event.target)) return;
-      if (event.key === 'Escape') { event.preventDefault(); onClose(); }
-      else if (event.key === 'ArrowLeft' && index > 0) { event.preventDefault(); onSelectId(assets[index - 1].id); }
+      if (event.key === 'ArrowLeft' && index > 0) { event.preventDefault(); onSelectId(assets[index - 1].id); }
       else if (event.key === 'ArrowRight' && index >= 0 && index < assets.length - 1) { event.preventDefault(); onSelectId(assets[index + 1].id); }
       else if ((event.key === 'd' || event.key === 'D') && !event.metaKey && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
@@ -229,7 +235,7 @@ function GenerationLightbox({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [asset, index, assets, onSelectId, onClose]);
+  }, [asset, index, assets, onSelectId]);
 
   if (!asset || !version) return null;
   const src = assetMediaUrl(asset.id, version.id);
@@ -241,8 +247,10 @@ function GenerationLightbox({
   const orderedVersions = [...asset.versions].reverse();
 
   return (
-    <div
+    <dialog
+      ref={showGenerationPreview}
       className="om-gen-lightbox"
+      onCancel={event => { event.preventDefault(); onClose(); }}
       role="dialog"
       aria-modal="true"
       aria-label={asset.name}
@@ -363,7 +371,7 @@ function GenerationLightbox({
           </div>
         </footer>
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -963,7 +971,7 @@ export function MediaGenerationHistory({
       data-count={isFew ? 'few' : undefined}
       aria-label={t('Generations')}
     >
-      {lightboxAssetId && (
+      {active && lightboxAssetId && (
         <GenerationLightbox
           assets={orderedAssets}
           activeId={lightboxAssetId}

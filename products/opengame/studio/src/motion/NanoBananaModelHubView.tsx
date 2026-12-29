@@ -13,31 +13,11 @@ import { findMediaStudio } from '../../../shared/studio-catalog';
 import { sceneDestination, studioDestination, type StudioDestination } from './creativeStudios';
 import type { AssetDraft } from './AssetComposer';
 import type { ModelHub } from './modelHubs';
-import catalogData from './model-hubs/nano-banana-3/catalog.json';
+import { useNanoPrompts } from './model-hubs/useNanoPrompts';
+import catalog from './model-hubs/nano-banana-3/catalog.json';
 import { RiArrowLeftLine, RiArrowLeftSLine, RiArrowRightLine, RiArrowRightSLine, RiArrowRightUpLine, RiCloseLine, RiFileCopyLine, RiImageLine, RiSearchLine, RiSparklingLine } from 'open-design-ui/icons';
 
-interface CategoryDef {
-  id: string;
-  en: string;
-}
-
-interface AestheticTemplate {
-  id: string;
-  category: string;
-  aspectRatio: number;
-  titleZh: string;
-  titleEn: string;
-  subtitleZh: string;
-  subtitleEn: string;
-  imageUrl: string;
-  prompt: string;
-}
-
-const catalog = catalogData as {
-  aestheticCategories: CategoryDef[];
-  aestheticTemplates: AestheticTemplate[];
-  colorTextSwatches: string[];
-};
+type AestheticTemplate = typeof catalog.aestheticTemplates[number];
 
 const design = findMediaStudio('design')!;
 const defaultImageDestination = studioDestination(design, 'text-to-image');
@@ -145,7 +125,8 @@ export function NanoBananaModelHubView({
   const [aestheticLimit, setAestheticLimit] = useState(INITIAL_AESTHETIC_VISIBLE);
 
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [lightboxPrompt, setLightboxPrompt] = useState('');
+  const { prompts, withPrompt } = useNanoPrompts(locale, `${aestheticCat}:${aestheticQuery}`, true);
+  const [edit, setEdit] = useState<{ id: string; text: string }>();
 
   const toast = useToast();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -153,7 +134,7 @@ export function NanoBananaModelHubView({
   const [masonryCount, setMasonryCount] = useState(() => columnsForWidth(typeof window !== 'undefined' ? window.innerWidth : 1280));
 
   useDialogBehavior({
-    open: Boolean(activeId),
+    open: Boolean(activeId && prompts),
     containerRef: dialogRef,
     onClose: () => setActiveId(null),
   });
@@ -191,9 +172,10 @@ export function NanoBananaModelHubView({
         || item.subtitleZh.toLowerCase().includes(q)
         || item.subtitleEn.toLowerCase().includes(q)
         || item.prompt.toLowerCase().includes(q)
+        || prompts?.[item.id]?.toLowerCase().includes(q)
       );
     });
-  }, [aestheticCat, aestheticQuery]);
+  }, [aestheticCat, aestheticQuery, prompts]);
 
   const visibleAesthetics = useMemo(
     () => filteredAesthetics.slice(0, aestheticLimit),
@@ -208,11 +190,9 @@ export function NanoBananaModelHubView({
   const activeIndex = activeId ? visibleAesthetics.findIndex(item => item.id === activeId) : -1;
   const activeItem = activeIndex >= 0 ? visibleAesthetics[activeIndex] : null;
 
-  useEffect(() => {
-    if (activeItem) {
-      setLightboxPrompt(activeItem.prompt);
-    }
-  }, [activeItem]);
+  const originalPrompt = activeItem && (prompts?.[activeItem.id] || activeItem.prompt);
+  const lightboxPrompt = edit && edit.id === activeId ? edit.text : originalPrompt ?? '';
+  useEffect(() => setEdit(undefined), [activeId]);
 
   useEffect(() => {
     if (!activeId || visibleAesthetics.length <= 1) return;
@@ -241,11 +221,11 @@ export function NanoBananaModelHubView({
     }
   };
 
-  const launchRemix = (item: AestheticTemplate, promptOverride?: string) => {
+  const launchRemix = (item: AestheticTemplate, text: string) => {
     const destination = pinDestinationModel && preferredModelId
       ? sceneDestination(defaultImageDestination.scene, defaultImageDestination, preferredModelId)
       : defaultImageDestination;
-    const prompt = (promptOverride ?? item.prompt).trim();
+    const prompt = text.trim();
     const title = templateTitle(item);
     const draft: AssetDraft = {
       modality: 'image',
@@ -663,7 +643,7 @@ export function NanoBananaModelHubView({
                               variant="plain"
                               className="om-hub-showcase-open"
                               aria-label={title}
-                              onClick={() => setActiveId(item.id)}
+                              onClick={() => withPrompt(item.id, item.prompt, () => setActiveId(item.id))}
                             >
                               <img src={item.imageUrl} alt={title} loading="lazy" referrerPolicy="no-referrer" />
                               <span
@@ -680,7 +660,7 @@ export function NanoBananaModelHubView({
                                 type="button"
                                 variant="plain"
                                 className="om-hub-showcase-cta"
-                                onClick={() => launchRemix(item)}
+                                onClick={() => withPrompt(item.id, item.prompt, prompt => launchRemix(item, prompt))}
                               >
                                 <span>{t('Remix this')}</span>
                                 <RiArrowRightUpLine size={13} />
@@ -713,7 +693,7 @@ export function NanoBananaModelHubView({
         </section>
       </div>
 
-      {activeItem && createPortal(
+      {activeItem && prompts && createPortal(
         <div
           ref={dialogRef}
           tabIndex={-1}
@@ -822,7 +802,7 @@ export function NanoBananaModelHubView({
                       className="om-hub-lightbox-prompt"
                       aria-label={t('Prompt')}
                       value={lightboxPrompt}
-                      onChange={event => setLightboxPrompt(event.target.value)}
+                      onChange={event => setEdit({ id: activeItem.id, text: event.target.value })}
                       rows={6}
                     />
                   </div>

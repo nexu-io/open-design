@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { act, createRef } from 'react';
+import { act, createRef, type RefObject } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { GalleryTemplate } from '../../../shared/catalog';
 import { I18nProvider } from '../i18n/I18n';
 import { MotionTemplateShelf } from './MotionTemplateShelf';
+import type { ExploreViewState } from './exploreViewState';
 import { send } from './reporting';
 
 const template = (id: string, brand?: string, uses = ['Product launch']) =>
@@ -164,4 +165,37 @@ test('Motion templates load the next batch when the shelf end scrolls into view,
   await scrollToEnd();
   expect(cards()).toBe(40);
   expect(host.querySelector('.om-shelf-sentinel')).toBeNull();
+});
+
+test('MotionTemplateShelf restores collection and search query from viewStateRef across remount', async () => {
+  const viewStateRef: RefObject<ExploreViewState> = { current: {} };
+  await act(async () => root.render(
+    <I18nProvider initialLocale="en">
+      <MotionTemplateShelf root={createRef()} active maxItems={8} viewStateRef={viewStateRef} />
+    </I18nProvider>,
+  ));
+
+  const topBrandsPill = [...host.querySelectorAll<HTMLButtonElement>('.om-filter-pill')]
+    .find(pill => pill.getAttribute('aria-label') === 'TOP 100 brands')!;
+  await act(async () => topBrandsPill.click());
+  const input = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Acme');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(viewStateRef.current.motionCollection).toBe('top-100-brands');
+  expect(viewStateRef.current.motionQuery).toBe('Acme');
+
+  await act(async () => root.unmount());
+  root = createRoot(host);
+  await act(async () => root.render(
+    <I18nProvider initialLocale="en">
+      <MotionTemplateShelf root={createRef()} active maxItems={8} viewStateRef={viewStateRef} />
+    </I18nProvider>,
+  ));
+
+  const restoredPill = [...host.querySelectorAll<HTMLButtonElement>('.om-filter-pill')]
+    .find(pill => pill.getAttribute('aria-label') === 'TOP 100 brands')!;
+  expect(restoredPill.getAttribute('aria-pressed')).toBe('true');
+  expect(host.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('Acme');
 });
