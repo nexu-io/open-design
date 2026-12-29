@@ -152,12 +152,29 @@ describe('merged-host Studio documents', () => {
 
   it('serves matching Studio language and title before hydration', async () => {
     const app = createMergedSiteTestApp(runtimeRoot, ENABLED);
+    const expectedTitles: Record<string, Record<string, string>> = {
+      '/': {
+        en: 'OpenDesign — AI Creative Suite',
+        'zh-CN': 'OpenDesign — AI 创意套件',
+        ja: 'OpenDesign — AI 創作スイート',
+      },
+      '/game/': {
+        en: 'Game Studio — Build &amp; Remix Playable AI Games | OpenGame',
+        'zh-CN': '游戏工作室 — AI 创建与改编可玩小游戏 | OpenGame',
+        ja: 'ゲームスタジオ — 遊べる AI ゲームを制作・リミックス | OpenGame',
+      },
+      '/motion/': {
+        en: 'Motion Studio — AI Video &amp; Motion Graphics | OpenMotion',
+        'zh-CN': '动效视频工作室 — AI 动效与可编辑视频 | OpenMotion',
+        ja: 'モーションスタジオ — AI 動画・モーショングラフィックス | OpenMotion',
+      },
+    };
     for (const path of ['/', '/game/', '/motion/']) {
-      for (const [header, locale, title] of [
-        ['en-US', 'en', 'AI Game &amp; Video Studio'],
-        ['zh-Hans', 'zh-CN', 'AI 游戏与视频创作工作室'],
-        ['en;q=0.3, ja-JP;q=0.9', 'ja', 'AI ゲーム＆動画スタジオ'],
-        ['xx, ja;q=0', 'en', 'AI Game &amp; Video Studio'],
+      for (const [header, locale] of [
+        ['en-US', 'en'],
+        ['zh-Hans', 'zh-CN'],
+        ['en;q=0.3, ja-JP;q=0.9', 'ja'],
+        ['xx, ja;q=0', 'en'],
       ]) {
         const response = await captureResponse(app, { name: path, path }, {
           [MERGED_SITE_ORIGIN_HEADER]: MERGED_ORIGIN, 'accept-language': header,
@@ -165,11 +182,11 @@ describe('merged-host Studio documents', () => {
         assert.equal(response.status, 200);
         assert.match(response.headers.vary, /Accept-Language/i);
         assert.ok(response.body.includes(`<html lang="${locale}"`), path);
-        assert.ok(response.body.includes(`<title>OpenDesign — ${title}</title>`), path);
+        assert.ok(response.body.includes(`<title>${expectedTitles[path][locale]}</title>`), path);
       }
     }
     const localized = await app.request('/ja/models/nano-banana-3', { headers: { 'accept-language': 'en' } });
-    assert.match(await localized.text(), /<title>OpenDesign — AI ゲーム＆動画スタジオ<\/title>/);
+    assert.match(await localized.text(), /<title>OpenDesign — AI 創作スイート<\/title>/);
   });
 
   it('injects AMR sign-out runtime config only for enabled trusted passthrough pages', async () => {

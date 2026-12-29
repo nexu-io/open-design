@@ -1,0 +1,458 @@
+{
+  "/agent": {
+    "en": [
+      "AI Agent Workspace — OpenDesign",
+      "Describe your idea once and let OpenDesign AI Agent build web interfaces, motion videos, playable games, and marketing assets in the cloud.",
+      "OpenDesign AI agent, AI creative agent, prompt to app, prompt to video, prompt to game"
+    ],
+    "zh-CN": [
+      "AI 智能体工作区 — OpenDesign",
+      "一句话描述创意，让 OpenDesign AI 智能体在云端一站式生成网页界面、可编辑动效视频、可玩小游戏与营销素材。",
+      "OpenDesign AI 智能体, AI 创意助手, 一句话生成网页, AI 生成视频, AI 生成游戏"
+    ],
+    "ja": [
+      "AI エージェントワークスペース — OpenDesign",
+      "アイデアを一度伝えるだけで、OpenDesign の AI エージェントが Web UI、編集可能な動画、遊べるゲーム、マーケティング素材をクラウド上で制作します。",
+      "OpenDesign AI エージェント, AI クリエイティブ, プロンプトから動画, プロンプトからゲーム"
+    ],
+    "ko": [
+      "AI 에이전트 워크스페이스 — OpenDesign",
+      "아이디어를 한 번만 설명하면 OpenDesign AI 에이전트가 클라우드에서 웹 UI, 편집 가능한 모션 영상, 플레이 가능한 게임과 마케팅 에셋을 제작합니다.",
+      "OpenDesign AI 에이전트, AI 크리에이티브 에이전트, 프롬프트 영상 생성, 프롬프트 게임 제작"
+    ],
+    "de": [
+      "KI-Agent-Workspace — OpenDesign",
+      "Beschreibe deine Idee einmal und lass den OpenDesign KI-Agenten Web-Oberflächen, editierbare Motion-Videos, spielbare Games und Marketing-Assets erstellen.",
+      "OpenDesign KI-Agent, AI Creative Agent, Prompt zu Video, Prompt zu Spiel"
+    ],
+    "fr": [
+      "Espace Agent IA — OpenDesign",
+      "Décrivez votre idée une seule fois et laissez l’agent IA OpenDesign créer interfaces web, vidéos animées, jeux jouables et visuels marketing dans le cloud.",
+      "Agent IA OpenDesign, agent créatif IA, prompt vers vidéo, prompt vers jeu"
+    ],
+    "ru": [
+      "Рабочее пространство ИИ-агента — OpenDesign",
+      "Опишите идею один раз — ИИ-агент OpenDesign создаст веб-интерфейсы, редактируемые видео, браузерные игры и маркетинговые материалы в облаке.",
+      "ИИ-агент OpenDesign, креативный ИИ-агент, промпт в видео, промпт в игру"
+    ],
+    "es": [
+      "Espacio de Agente IA — OpenDesign",
+      "Describe tu idea una vez y deja que el agente IA de OpenDesign cree interfaces web, vídeos editables, juegos jugables y piezas de marketing en la nube.",
+      "Agente IA OpenDesign, agente creativo IA, prompt a vídeo, prompt a juego"
+    ],
+    "pt-BR": [
+      "Espaço de Agente de IA — OpenDesign",
+      "Descreva sua ideia uma vez e deixe o agente de IA do OpenDesign criar interfaces web, vídeos editáveis, jogos jogáveis e peças de marketing na nuvem.",
+      "Agente de IA OpenDesign, agente criativo IA, prompt para vídeo, prompt para jogo"
+    ],
+    "it": [
+      "Workspace Agente IA — OpenDesign",
+      "Descrivi la tua idea una volta e lascia che l’agente IA di OpenDesign crei interfacce web, video modificabili, giochi giocabili e asset marketing nel cloud.",
+      "Agente IA OpenDesign, agente creativo IA, prompt in video, prompt in gioco"
+    ],
+    "tr": [
+      "Yapay Zekâ Ajanı Çalışma Alanı — OpenDesign",
+      "Fikrinizi bir kez anlatın; OpenDesign yapay zekâ ajanı bulutta web arayüzleri, düzenlenebilir videolar, oynanabilir oyunlar ve pazarlama varlıkları üretsin.",
+      "OpenDesign AI ajanı, yapay zekâ yaratıcı ajan, metinden video, metinden oyun"
+    ]
+  },
+  "/explore": {
+    "en": [
+      "Explore Templates & Creations — OpenDesign",
+      "Browse community templates, playable games, motion presets, and design starting points you can remix directly in OpenDesign.",
+      "OpenDesign templates, AI templates, remix templates, motion presets, game templates"
+    ],
+    "zh-CN": [
+      "探索模板与精选作品 — OpenDesign",
+      "浏览社区设计模板、可玩小游戏、动效预设与创意案例，在 OpenDesign 中一键 Remix 二次创作。",
+      "OpenDesign 模板, AI 创意模板, 一键 Remix, 动效模板, 小游戏模板"
+    ],
+    "ja": [
+      "テンプレートと作品を探索 — OpenDesign",
+      "コミュニティのテンプレート、遊べるゲーム、モーションプリセット、デザインの出発点を閲覧し、OpenDesign でそのままリミックスできます。",
+      "OpenDesign テンプレート, AI テンプレート, リミックス, 動画プリセット, ゲームテンプレート"
+    ],
+    "ko": [
+      "템플릿 및 작품 탐색 — OpenDesign",
+      "커뮤니티 템플릿, 플레이 가능한 게임, 모션 프리셋, 디자인 스타터를 둘러보고 OpenDesign에서 바로 리믹스하세요.",
+      "OpenDesign 템플릿, AI 템플릿, 템플릿 리믹스, 모션 프리셋, 게임 템플릿"
+    ],
+    "de": [
+      "Vorlagen & Kreationen entdecken — OpenDesign",
+      "Entdecke Community-Vorlagen, spielbare Games, Motion-Presets und Design-Starter zum direkten Remixen in OpenDesign.",
+      "OpenDesign Vorlagen, KI-Vorlagen, Templates remixen, Motion-Presets, Spielvorlagen"
+    ],
+    "fr": [
+      "Explorer les modèles et créations — OpenDesign",
+      "Parcourez les modèles de la communauté, jeux jouables, préréglages motion et bases de design à remixer directement dans OpenDesign.",
+      "Modèles OpenDesign, templates IA, remix de modèles, presets motion, modèles de jeux"
+    ],
+    "ru": [
+      "Шаблоны и работы сообщества — OpenDesign",
+      "Просматривайте шаблоны сообщества, браузерные игры, пресеты анимации и дизайн-заготовки с мгновенным ремиксом в OpenDesign.",
+      "Шаблоны OpenDesign, ИИ-шаблоны, ремикс шаблонов, пресеты видео, шаблоны игр"
+    ],
+    "es": [
+      "Explorar plantillas y creaciones — OpenDesign",
+      "Explora plantillas de la comunidad, juegos jugables, presets de movimiento y bases de diseño listas para remezclar en OpenDesign.",
+      "Plantillas OpenDesign, plantillas IA, remezclar plantillas, presets motion, plantillas de juegos"
+    ],
+    "pt-BR": [
+      "Explorar templates e criações — OpenDesign",
+      "Explore templates da comunidade, jogos jogáveis, presets de movimento e pontos de partida de design para remixar direto no OpenDesign.",
+      "Templates OpenDesign, templates IA, remixar templates, presets de vídeo, templates de jogos"
+    ],
+    "it": [
+      "Esplora template e creazioni — OpenDesign",
+      "Sfoglia template della community, giochi giocabili, preset motion e basi di design da remixare subito in OpenDesign.",
+      "Template OpenDesign, template IA, remix template, preset motion, template giochi"
+    ],
+    "tr": [
+      "Şablonları ve Eserleri Keşfet — OpenDesign",
+      "Topluluk şablonlarına, oynanabilir oyunlara, hareket ön ayarlarına ve tasarım başlangıçlarına göz atıp OpenDesign içinde hemen remix yapın.",
+      "OpenDesign şablonları, AI şablonları, şablon remix, video ön ayarları, oyun şablonları"
+    ]
+  },
+  "/design": {
+    "en": [
+      "Design Studio — AI UI, Web & Brand Workspace | OpenDesign",
+      "Generate brand-consistent websites, product UI, slides, and posters in OpenDesign with live editing and design systems.",
+      "OpenDesign, AI UI design, AI web design, brand design workspace, design systems"
+    ],
+    "zh-CN": [
+      "设计工作室 — AI 界面、网页与品牌设计 | OpenDesign",
+      "在 OpenDesign 中结合设计系统生成品牌一致的网页、产品 UI、演示文稿与海报，并支持实时在线编辑。",
+      "OpenDesign, AI UI 设计, AI 网页设计, 品牌设计工作台, 设计系统"
+    ],
+    "ja": [
+      "デザインスタジオ — AI UI・Web・ブランド制作 | OpenDesign",
+      "デザインシステムを活用し、ブランドに一貫した Web サイト、UI、スライド、ポスターを OpenDesign で生成・リアルタイム編集できます。",
+      "OpenDesign, AI UI デザイン, AI Web デザイン, ブランドデザイン, デザインシステム"
+    ],
+    "ko": [
+      "디자인 스튜디오 — AI UI·웹·브랜드 디자인 | OpenDesign",
+      "디자인 시스템을 기반으로 브랜드 일관성을 갖춘 웹사이트, 제품 UI, 슬라이드, 포스터를 OpenDesign에서 생성하고 실시간 편집하세요.",
+      "OpenDesign, AI UI 디자인, AI 웹 디자인, 브랜드 디자인, 디자인 시스템"
+    ],
+    "de": [
+      "Design Studio — KI-UI-, Web- & Markendesign | OpenDesign",
+      "Erstelle markenkonsistente Websites, Produkt-UIs, Präsentationen und Poster in OpenDesign mit Live-Bearbeitung und Design-Systemen.",
+      "OpenDesign, KI-UI-Design, KI-Webdesign, Markendesign, Design-Systeme"
+    ],
+    "fr": [
+      "Design Studio — UI, Web et identité de marque IA | OpenDesign",
+      "Générez des sites web, interfaces produit, présentations et affiches cohérents avec votre marque grâce aux design systems d’OpenDesign.",
+      "OpenDesign, design UI IA, design web IA, identité de marque, design systems"
+    ],
+    "ru": [
+      "Дизайн-студия — ИИ-интерфейсы, веб и бренд | OpenDesign",
+      "Создавайте сайты, продуктовые интерфейсы, презентации и постеры в едином стиле бренда с дизайн-системами и онлайн-редактированием в OpenDesign.",
+      "OpenDesign, ИИ UI-дизайн, веб-дизайн ИИ, дизайн-системы, бренд-дизайн"
+    ],
+    "es": [
+      "Design Studio — UI, Web y Marca con IA | OpenDesign",
+      "Genera sitios web, interfaces de producto, presentaciones y pósteres coherentes con tu marca mediante sistemas de diseño en OpenDesign.",
+      "OpenDesign, diseño UI IA, diseño web IA, diseño de marca, sistemas de diseño"
+    ],
+    "pt-BR": [
+      "Design Studio — UI, Web e Marca com IA | OpenDesign",
+      "Crie sites, interfaces de produto, apresentações e pôsteres alinhados à sua marca com sistemas de design e edição ao vivo no OpenDesign.",
+      "OpenDesign, design de UI com IA, web design IA, design de marca, design systems"
+    ],
+    "it": [
+      "Design Studio — UI, Web e Brand con IA | OpenDesign",
+      "Genera siti web, interfacce prodotto, presentazioni e poster coerenti con il tuo brand grazie ai design system e all’editing live di OpenDesign.",
+      "OpenDesign, design UI IA, web design IA, brand design, design system"
+    ],
+    "tr": [
+      "Tasarım Stüdyosu — AI UI, Web ve Marka Tasarımı | OpenDesign",
+      "OpenDesign tasarım sistemleri ve canlı düzenleme ile markanızla uyumlu web siteleri, ürün arayüzleri, slaytlar ve afişler oluşturun.",
+      "OpenDesign, AI UI tasarımı, AI web tasarımı, marka tasarımı, tasarım sistemleri"
+    ]
+  },
+  "/motion": {
+    "en": [
+      "Motion Studio — AI Video & Motion Graphics | OpenMotion",
+      "Turn prompts, references, and templates into editable motion graphics and promo videos on a live timeline in OpenMotion.",
+      "OpenMotion, AI motion graphics, editable AI video, online motion editor, promo video maker"
+    ],
+    "zh-CN": [
+      "动效视频工作室 — AI 动效与可编辑视频 | OpenMotion",
+      "在 OpenMotion 中将提示词、参考视频与模板转化为可编辑时间轴动效与宣传视频，随时精修并导出。",
+      "OpenMotion, AI 动效视频, 可编辑 AI 视频, 在线动效编辑器, 宣传视频制作"
+    ],
+    "ja": [
+      "モーションスタジオ — AI 動画・モーショングラフィックス | OpenMotion",
+      "プロンプトや参考動画、テンプレートから編集可能なモーショングラフィックスやプロモ動画を OpenMotion のタイムライン上で制作できます。",
+      "OpenMotion, AI モーショングラフィックス, 編集可能な AI 動画, 動画エディタ"
+    ],
+    "ko": [
+      "모션 스튜디오 — AI 영상 및 모션 그래픽 | OpenMotion",
+      "프롬프트, 레퍼런스 영상, 템플릿을 OpenMotion 라이브 타임라인에서 편집 가능한 모션 그래픽과 홍보 영상으로 완성하세요.",
+      "OpenMotion, AI 모션 그래픽, 편집 가능한 AI 영상, 온라인 모션 에디터"
+    ],
+    "de": [
+      "Motion Studio — KI-Videos & Motion Graphics | OpenMotion",
+      "Verwandle Prompts, Referenzen und Vorlagen auf einer Live-Timeline in OpenMotion in editierbare Motion Graphics und Promo-Videos.",
+      "OpenMotion, KI Motion Graphics, editierbare KI-Videos, Online Motion Editor"
+    ],
+    "fr": [
+      "Motion Studio — Vidéo IA et Motion Design | OpenMotion",
+      "Transformez prompts, références et modèles en vidéos animées et motion design éditables sur une timeline en direct dans OpenMotion.",
+      "OpenMotion, motion design IA, vidéo IA éditable, éditeur motion en ligne"
+    ],
+    "ru": [
+      "Моушн-студия — ИИ-видео и моушн-графика | OpenMotion",
+      "Превращайте промпты, референсы и шаблоны в редактируемую моушн-графику и промо-видео на живом таймлайне в OpenMotion.",
+      "OpenMotion, ИИ моушн-графика, редактируемое ИИ-видео, онлайн видеоредактор"
+    ],
+    "es": [
+      "Motion Studio — Vídeo IA y Motion Graphics | OpenMotion",
+      "Convierte prompts, referencias y plantillas en motion graphics y vídeos promocionales editables en una línea de tiempo en OpenMotion.",
+      "OpenMotion, motion graphics IA, vídeo IA editable, editor de movimiento online"
+    ],
+    "pt-BR": [
+      "Motion Studio — Vídeo IA e Motion Graphics | OpenMotion",
+      "Transforme prompts, referências e templates em motion graphics e vídeos promocionais editáveis em linha do tempo ao vivo no OpenMotion.",
+      "OpenMotion, motion graphics IA, vídeo IA editável, editor motion online"
+    ],
+    "it": [
+      "Motion Studio — Video IA e Motion Graphics | OpenMotion",
+      "Trasforma prompt, riferimenti e template in motion graphics e video promozionali modificabili su timeline live con OpenMotion.",
+      "OpenMotion, motion graphics IA, video IA modificabile, editor motion online"
+    ],
+    "tr": [
+      "Motion Studio — AI Video ve Hareketli Grafikler | OpenMotion",
+      "OpenMotion canlı zaman çizelgesinde istemleri, referansları ve şablonları düzenlenebilir hareketli grafiklere ve tanıtım videolarına dönüştürün.",
+      "OpenMotion, AI hareketli grafik, düzenlenebilir AI video, çevrimiçi video düzenleyici"
+    ]
+  },
+  "/game": {
+    "en": [
+      "Game Studio — Build & Remix Playable AI Games | OpenGame",
+      "Create, test, and remix playable browser games and interactive ads from prompts or templates in OpenGame.",
+      "OpenGame, AI game maker, playable game creator, remix browser games, interactive ads"
+    ],
+    "zh-CN": [
+      "游戏工作室 — AI 创建与改编可玩小游戏 | OpenGame",
+      "在 OpenGame 中用提示词或模板快速创建、试玩并改编可运行的网页小游戏与试玩广告。",
+      "OpenGame, AI 做游戏, 可玩网页游戏, 游戏模板改编, 试玩广告制作"
+    ],
+    "ja": [
+      "ゲームスタジオ — 遊べる AI ゲームを制作・リミックス | OpenGame",
+      "プロンプトやテンプレートから遊べるブラウザゲームやプレイアブル広告を OpenGame で制作・テスト・リミックスできます。",
+      "OpenGame, AI ゲーム制作, ブラウザゲーム, ゲームリミックス, プレイアブル広告"
+    ],
+    "ko": [
+      "게임 스튜디오 — 플레이 가능한 AI 게임 제작·리믹스 | OpenGame",
+      "프롬프트나 템플릿으로 플레이 가능한 브라우저 게임과 인터랙티브 광고를 OpenGame에서 제작하고 바로 테스트·리믹스하세요.",
+      "OpenGame, AI 게임 제작, 브라우저 게임, 게임 템플릿 리믹스, 플레이어블 광고"
+    ],
+    "de": [
+      "Game Studio — Spielbare KI-Games erstellen & remixen | OpenGame",
+      "Erstelle, teste und remixe spielbare Browsergames und interaktive Playable Ads aus Prompts oder Vorlagen in OpenGame.",
+      "OpenGame, KI-Spiele erstellen, Browsergame-Generator, Spielvorlagen remixen"
+    ],
+    "fr": [
+      "Game Studio — Créez et remixez des jeux IA jouables | OpenGame",
+      "Créez, testez et remixez des jeux navigateur jouables et des publicités interactives à partir de prompts ou de modèles dans OpenGame.",
+      "OpenGame, créateur de jeux IA, jeux navigateur, remix de jeux, playable ads"
+    ],
+    "ru": [
+      "Игровая студия — Создавайте и ремиксите ИИ-игры | OpenGame",
+      "Создавайте, тестируйте и ремиксите браузерные игры и интерактивную рекламу по промптам или шаблонам в OpenGame.",
+      "OpenGame, создание ИИ-игр, браузерные игры, ремикс игр, playable ads"
+    ],
+    "es": [
+      "Game Studio — Crea y remezcla juegos IA jugables | OpenGame",
+      "Crea, prueba y remezcla juegos de navegador jugables y anuncios interactivos desde prompts o plantillas en OpenGame.",
+      "OpenGame, creador de juegos IA, juegos de navegador, remezclar juegos, playable ads"
+    ],
+    "pt-BR": [
+      "Game Studio — Crie e remixe jogos de IA jogáveis | OpenGame",
+      "Crie, teste e remixe jogos de navegador jogáveis e anúncios interativos a partir de prompts ou templates no OpenGame.",
+      "OpenGame, criador de jogos IA, jogos de navegador, remixar jogos, playable ads"
+    ],
+    "it": [
+      "Game Studio — Crea e remixa giochi IA giocabili | OpenGame",
+      "Crea, testa e remixa giochi browser giocabili e annunci interattivi partendo da prompt o template con OpenGame.",
+      "OpenGame, creatore giochi IA, giochi browser, remix giochi, playable ads"
+    ],
+    "tr": [
+      "Oyun Stüdyosu — Oynanabilir AI Oyunlar Üret ve Remixle | OpenGame",
+      "OpenGame ile istemlerden veya şablonlardan oynanabilir tarayıcı oyunları ve etkileşimli reklamlar oluşturun, test edin ve remixleyin.",
+      "OpenGame, AI oyun yapıcı, tarayıcı oyunu üretici, oyun şablonu remix"
+    ]
+  },
+  "/short-drama": {
+    "en": [
+      "Short Drama & Motion Comic Studio | OpenTV",
+      "Produce AI short dramas, motion comics, and multi-shot vertical episodes with character consistency and node workflows in OpenTV.",
+      "OpenTV, AI short drama studio, AI motion comic, vertical drama generator, AI filmmaking"
+    ],
+    "zh-CN": [
+      "短剧与漫剧创作工作室 | OpenTV",
+      "在 OpenTV 中使用节点画布与角色一致性工作流，高效制作 AI 短剧、漫剧与多分镜竖屏剧集。",
+      "OpenTV, AI 短剧制作, AI 漫剧工作室, 竖屏短剧生成, 分镜工作流"
+    ],
+    "ja": [
+      "ショートドラマ＆モーションコミックスタジオ | OpenTV",
+      "キャラクターの一貫性とノードワークフローを活用し、OpenTV で AI ショートドラマやモーションコミック、縦型エピソードを制作できます。",
+      "OpenTV, AI ショートドラマ, モーションコミック, 縦型ドラマ制作, AI 映像制作"
+    ],
+    "ko": [
+      "숏폼 드라마 & 모션 코믹 스튜디오 | OpenTV",
+      "캐릭터 일관성과 노드 워크플로로 OpenTV에서 AI 숏폼 드라마, 모션 코믹, 멀티 샷 세로 에피소드를 제작하세요.",
+      "OpenTV, AI 숏폼 드라마, 모션 코믹, 세로 드라마 제작, AI 영상 워크플로"
+    ],
+    "de": [
+      "Short-Drama- & Motion-Comic-Studio | OpenTV",
+      "Produziere KI-Kurzdramen, Motion Comics und vertikale Multi-Shot-Episoden mit konsistenten Figuren und Node-Workflows in OpenTV.",
+      "OpenTV, KI-Kurzdrama, Motion Comic Studio, vertikale Episoden, KI-Filmproduktion"
+    ],
+    "fr": [
+      "Studio Short Drama & Motion Comic | OpenTV",
+      "Produisez des dramas courts IA, motion comics et épisodes verticaux multi-plans avec cohérence des personnages dans OpenTV.",
+      "OpenTV, studio short drama IA, motion comic IA, épisodes verticaux, création vidéo IA"
+    ],
+    "ru": [
+      "Студия коротких драм и моушн-комиксов | OpenTV",
+      "Создавайте ИИ-короткометражные драмы, моушн-комиксы и вертикальные серии с сохранением персонажей и нодовыми сценариями в OpenTV.",
+      "OpenTV, ИИ короткие драмы, моушн-комиксы, вертикальные сериалы, ИИ-видео"
+    ],
+    "es": [
+      "Estudio de Dramas Cortos y Motion Comics | OpenTV",
+      "Produce dramas cortos con IA, motion comics y episodios verticales multiplano con coherencia de personajes y flujos por nodos en OpenTV.",
+      "OpenTV, dramas cortos IA, motion comic IA, episodios verticales, cine IA"
+    ],
+    "pt-BR": [
+      "Estúdio de Dramas Curtos e Motion Comics | OpenTV",
+      "Produza dramas curtos com IA, motion comics e episódios verticais multiplano com consistência de personagens e fluxos em nós no OpenTV.",
+      "OpenTV, dramas curtos IA, motion comic IA, episódios verticais, produção audiovisual IA"
+    ],
+    "it": [
+      "Studio Short Drama e Motion Comic | OpenTV",
+      "Produci short drama IA, motion comic ed episodi verticali multi-scena con coerenza dei personaggi e workflow a nodi in OpenTV.",
+      "OpenTV, short drama IA, motion comic IA, episodi verticali, video IA"
+    ],
+    "tr": [
+      "Kısa Drama ve Hareketli Çizgi Roman Stüdyosu | OpenTV",
+      "OpenTV ile karakter tutarlılığı ve düğüm iş akışlarıyla yapay zekâ kısa dramaları, hareketli çizgi romanlar ve dikey bölümler üretin.",
+      "OpenTV, AI kısa drama, hareketli çizgi roman, dikey dizi üretici, AI film yapımı"
+    ]
+  },
+  "/cinema": {
+    "en": [
+      "Cinema Studio — AI Film & Cinematic Video | OpenMotion",
+      "Direct cinematic shots, storyboards, and film-style sequences with camera control and multi-model generation in OpenMotion.",
+      "OpenMotion, AI cinema studio, cinematic AI video, AI film generator, storyboard to video"
+    ],
+    "zh-CN": [
+      "电影镜头工作室 — AI 电影级视频创作 | OpenMotion",
+      "在 OpenMotion 中通过导演运镜控制与多模型生成，制作电影级镜头、分镜与影视短片序列。",
+      "OpenMotion, AI 电影工作室, 电影级 AI 视频, AI 影视生成, 分镜转视频"
+    ],
+    "ja": [
+      "シネマスタジオ — AI 映画・シネマティック動画 | OpenMotion",
+      "カメラ制御とマルチモデル生成で、シネマティックなショットやストーリーボード映像を OpenMotion で演出・制作できます。",
+      "OpenMotion, AI シネマスタジオ, シネマティック動画, AI 映画制作, ストーリーボード動画"
+    ],
+    "ko": [
+      "시네마 스튜디오 — AI 영화 및 시네마틱 영상 | OpenMotion",
+      "카메라 제어와 멀티 모델 생성으로 OpenMotion에서 영화 같은 샷, 스토리보드, 시네마틱 시퀀스를 연출하세요.",
+      "OpenMotion, AI 시네마 스튜디오, 시네마틱 AI 영상, AI 영화 제작, 스토리보드 영상"
+    ],
+    "de": [
+      "Cinema Studio — KI-Film & Kino-Sequenzen | OpenMotion",
+      "Inszeniere filmreife Einstellungen, Storyboards und Kino-Sequenzen mit Kamerasteuerung und Multi-Modell-Generierung in OpenMotion.",
+      "OpenMotion, KI Cinema Studio, filmische KI-Videos, Storyboard zu Video"
+    ],
+    "fr": [
+      "Cinema Studio — Film IA et vidéo cinématographique | OpenMotion",
+      "Réalisez des plans cinématographiques, storyboards et séquences filmiques avec contrôle caméra et génération multi-modèles dans OpenMotion.",
+      "OpenMotion, studio cinéma IA, vidéo cinématographique IA, storyboard vers vidéo"
+    ],
+    "ru": [
+      "Киностудия — ИИ-кино и кинематографичное видео | OpenMotion",
+      "Режиссируйте кинематографичные кадры, раскадровки и видеосцены с управлением камерой и мультимодельной генерацией в OpenMotion.",
+      "OpenMotion, ИИ киностудия, кинематографичное видео, раскадровка в видео"
+    ],
+    "es": [
+      "Cinema Studio — Cine y vídeo cinematográfico IA | OpenMotion",
+      "Dirige planos cinematográficos, storyboards y secuencias de cine con control de cámara y generación multimodelo en OpenMotion.",
+      "OpenMotion, estudio de cine IA, vídeo cinematográfico IA, storyboard a vídeo"
+    ],
+    "pt-BR": [
+      "Cinema Studio — Cinema e vídeo cinematográfico IA | OpenMotion",
+      "Dirija planos cinematográficos, storyboards e sequências de filme com controle de câmera e geração multimodelo no OpenMotion.",
+      "OpenMotion, estúdio de cinema IA, vídeo cinematográfico IA, storyboard para vídeo"
+    ],
+    "it": [
+      "Cinema Studio — Film e video cinematografici IA | OpenMotion",
+      "Dirigi inquadrature cinematografiche, storyboard e sequenze filmiche con controllo camera e generazione multimodello in OpenMotion.",
+      "OpenMotion, cinema studio IA, video cinematografico IA, storyboard in video"
+    ],
+    "tr": [
+      "Sinema Stüdyosu — AI Film ve Sinematik Video | OpenMotion",
+      "OpenMotion ile kamera kontrolü ve çoklu model üretimi kullanarak sinematik çekimler, storyboard ve film sekansları yönetin.",
+      "OpenMotion, AI sinema stüdyosu, sinematik AI video, storyboarddan video"
+    ]
+  },
+  "/sound": {
+    "en": [
+      "Sound Studio — AI Audio, Music & Sound Design | OpenDesign",
+      "Compose background music, voiceovers, and custom sound effects for videos and games directly inside OpenDesign.",
+      "OpenDesign, AI sound studio, AI audio workspace, video sound design, AI music and voice"
+    ],
+    "zh-CN": [
+      "音频工作室 — AI 配乐、配音与音效设计 | OpenDesign",
+      "在 OpenDesign 中一站式创作视频与游戏所需的背景音乐、多语种配音与定制音效。",
+      "OpenDesign, AI 音频工作室, 视频配乐, AI 配音, 音效生成"
+    ],
+    "ja": [
+      "サウンドスタジオ — AI 音楽・ナレーション・効果音 | OpenDesign",
+      "動画やゲーム向けの BGM、ナレーション、カスタム効果音を OpenDesign 内でまとめて制作できます。",
+      "OpenDesign, AI サウンドスタジオ, AI 音楽生成, ナレーション, 効果音制作"
+    ],
+    "ko": [
+      "사운드 스튜디오 — AI 음악·보이스오버·사운드 디자인 | OpenDesign",
+      "영상과 게임에 필요한 배경음악, 다국어 내레이션, 맞춤형 효과음을 OpenDesign 안에서 한 번에 제작하세요.",
+      "OpenDesign, AI 사운드 스튜디오, AI 음악, 보이스오버, 효과음 생성"
+    ],
+    "de": [
+      "Sound Studio — KI-Audio, Musik & Sounddesign | OpenDesign",
+      "Komponiere Hintergrundmusik, Voiceovers und individuelle Soundeffekte für Videos und Spiele direkt in OpenDesign.",
+      "OpenDesign, KI Sound Studio, KI-Audio, Video-Sounddesign, KI-Musik"
+    ],
+    "fr": [
+      "Sound Studio — Audio, musique et design sonore IA | OpenDesign",
+      "Composez musiques de fond, voix off et effets sonores sur mesure pour vos vidéos et jeux directement dans OpenDesign.",
+      "OpenDesign, studio audio IA, design sonore vidéo, musique IA, voix off IA"
+    ],
+    "ru": [
+      "Аудиостудия — ИИ-музыка, озвучка и саунд-дизайн | OpenDesign",
+      "Создавайте фоновую музыку, озвучку и звуковые эффекты для видео и игр прямо в OpenDesign.",
+      "OpenDesign, ИИ аудиостудия, саунд-дизайн, ИИ-музыка, озвучка видео"
+    ],
+    "es": [
+      "Sound Studio — Audio, música y diseño sonoro IA | OpenDesign",
+      "Compón música de fondo, locuciones y efectos de sonido a medida para vídeos y juegos directamente en OpenDesign.",
+      "OpenDesign, estudio de sonido IA, diseño sonoro, música IA, locución IA"
+    ],
+    "pt-BR": [
+      "Sound Studio — Áudio, música e design de som IA | OpenDesign",
+      "Componha trilhas sonoras, narrações e efeitos sonoros personalizados para vídeos e jogos diretamente no OpenDesign.",
+      "OpenDesign, estúdio de som IA, design de som, música IA, narração IA"
+    ],
+    "it": [
+      "Sound Studio — Audio, musica e sound design IA | OpenDesign",
+      "Componi musiche di sottofondo, voiceover ed effetti sonori personalizzati per video e giochi direttamente in OpenDesign.",
+      "OpenDesign, studio audio IA, sound design video, musica IA, voiceover IA"
+    ],
+    "tr": [
+      "Ses Stüdyosu — AI Müzik, Seslendirme ve Ses Tasarımı | OpenDesign",
+      "Videolar ve oyunlar için arka plan müziği, seslendirme ve özel ses efektlerini doğrudan OpenDesign içinde üretin.",
+      "OpenDesign, AI ses stüdyosu, ses tasarımı, AI müzik, AI seslendirme"
+    ]
+  }
+}

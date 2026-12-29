@@ -10,5 +10,5 @@ export function localizeStudioDocument(html: string, pathname: string, origin: s
     ?? matchStudioLocale(
       parseAccept(acceptLanguage ?? '').filter(({ q }) => q > 0).map(({ type }) => type),
     );
-  return injectCloudPageMetadata(injectLocalizedModelHubSeo(html, pathname, origin), locale);
+  return injectCloudPageMetadata(injectLocalizedModelHubSeo(html, pathname, origin), locale, pathname);
 }
