@@ -136,7 +136,7 @@ test('ScenarioRuns.exportBundle emits contract-valid 2.0 export_finished across 
     assert.equal(exports[0].event.outcome, 'success');
     assert.deepEqual(validateV2Event(toCanonicalV2ExportRecord(exports[0].actor, exports[0].event)), { ok: true, errors: [] });
 
-    // 2. Motion full-chain workflow -> studio=motion, workType=motion, hasManualEdit=false (2.0 required)
+    // 2. Motion full-chain & Gemini animation workflows -> studio=motion, workType=motion, hasManualEdit=false (2.0 required)
     const motionRun = await runs.create({
       requestId: 'req-scenario-export-create-motion',
       scenarioId: 'motion-full-chain',
@@ -151,6 +151,21 @@ test('ScenarioRuns.exportBundle emits contract-valid 2.0 export_finished across 
     assert.equal(exports[1].event.workType, 'motion');
     assert.equal(exports[1].event.hasManualEdit, false);
     assert.deepEqual(validateV2Event(toCanonicalV2ExportRecord(exports[1].actor, exports[1].event)), { ok: true, errors: [] });
+
+    const geminiRun = await runs.create({
+      requestId: 'req-scenario-export-create-gemini',
+      scenarioId: 'gemini-4-neon',
+      title: 'Interactive Code Animation Kit',
+      brief: {},
+    });
+    await runWithCloudTrackingActor(actor, dir, () =>
+      runs.exportBundle({ requestId: 'req-scenario-export-ok-gemini', runId: geminiRun.run.id }, createStubHost()),
+    );
+    assert.equal(exports.length, 3);
+    assert.equal(exports[2].event.studio, 'motion');
+    assert.equal(exports[2].event.workType, 'motion');
+    assert.equal(exports[2].event.hasManualEdit, false);
+    assert.deepEqual(validateV2Event(toCanonicalV2ExportRecord(exports[2].actor, exports[2].event)), { ok: true, errors: [] });
 
     // 3. Failure path emits outcome=failure + validation error fields
     await assert.rejects(
@@ -168,15 +183,15 @@ test('ScenarioRuns.exportBundle emits contract-valid 2.0 export_finished across 
       /STEP_NOT_FOUND|Unknown step|INVALID_ARGUMENT/i,
     );
 
-    assert.equal(exports.length, 3);
-    assert.equal(exports[2].event.studio, 'motion');
-    assert.equal(exports[2].event.workType, 'other');
-    assert.equal(exports[2].event.format, 'source_zip');
-    assert.equal(exports[2].event.outcome, 'failure');
-    assert.equal(exports[2].event.failureStage, 'validation');
-    assert.equal(exports[2].event.failureCode, 'invalid_project');
-    assert.equal(exports[2].event.failureCategory, 'user');
-    assert.deepEqual(validateV2Event(toCanonicalV2ExportRecord(exports[2].actor, exports[2].event)), { ok: true, errors: [] });
+    assert.equal(exports.length, 4);
+    assert.equal(exports[3].event.studio, 'motion');
+    assert.equal(exports[3].event.workType, 'other');
+    assert.equal(exports[3].event.format, 'source_zip');
+    assert.equal(exports[3].event.outcome, 'failure');
+    assert.equal(exports[3].event.failureStage, 'validation');
+    assert.equal(exports[3].event.failureCode, 'invalid_project');
+    assert.equal(exports[3].event.failureCategory, 'user');
+    assert.deepEqual(validateV2Event(toCanonicalV2ExportRecord(exports[3].actor, exports[3].event)), { ok: true, errors: [] });
   } finally {
     installCloudTrackingBridgeHooks(null);
     clearCloudTrackingActorCacheForTests();

@@ -162,7 +162,7 @@ export function registerWorkspaceHeaderCases(getFixture: () => HeaderFixture) {
     expect(view).toHaveBeenCalledTimes(1);
     const props = view.mock.calls[0]![0];
     expect(props).toMatchObject({ area: 'workspace_rail', element, position });
-    if (path === '/short-drama') expect(props).toMatchObject({ page: 'studio', scene: 'video' });
+    if (path === '/short-drama') expect(props).toMatchObject({ page: 'studio', scene: 'short_drama' });
     const key = element === 'nav_studio' ? `${element}_${position}_${target}` : `${element}_${position}`;
     expect(view.mock.calls[0]![1]).toMatchObject({ viewKey: key });
     clicked.mockClear();

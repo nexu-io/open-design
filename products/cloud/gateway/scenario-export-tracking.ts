@@ -14,7 +14,9 @@ function resolveScenarioExportV2Attribution(scenarioId: string): {
   hasManualEdit?: boolean;
 } {
   if (scenarioId === 'design-full-chain') return { studio: 'design', workType: 'design' };
-  if (scenarioId === 'motion-full-chain') return { studio: 'motion', workType: 'motion', hasManualEdit: false };
+  if (scenarioId === 'motion-full-chain' || scenarioId === 'gemini-4-neon') {
+    return { studio: 'motion', workType: 'motion', hasManualEdit: false };
+  }
   return { studio: 'motion', workType: 'other' };
 }
 

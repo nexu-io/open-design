@@ -622,7 +622,7 @@ export function resolveV2PageArrival(
       return {
         arrivalKey: 'studio:tv',
         page: 'studio',
-        scene: 'video',
+        scene: 'short_drama',
         studio: 'motion',
         workType: 'motion',
       };

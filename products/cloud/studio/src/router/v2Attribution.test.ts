@@ -92,6 +92,19 @@ describe('Tracking v2 product attribution for route arrivals', () => {
       studio: 'motion',
       workType: 'motion',
     });
+
+    const canonicalTvArrival = resolveV2PageArrival(readWorkspacePage('', '', '/studios/tv'), {
+      templatesPage: false,
+      standaloneMcp: false,
+      pathname: '/studios/tv',
+    });
+    expect(canonicalTvArrival).toEqual({
+      arrivalKey: 'studio:tv',
+      page: 'studio',
+      scene: 'short_drama',
+      studio: 'motion',
+      workType: 'motion',
+    });
   });
 
   it('preserves explicit Design Studio sub-scene attribution while keeping bare /studios/design default', () => {
