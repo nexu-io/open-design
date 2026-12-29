@@ -23,6 +23,7 @@ export type BetaRun = {
   branch: string;
   conclusion: string | null;
   headSha: string;
+  id: number;
   path: string;
   status: string;
   url: string;
@@ -30,6 +31,7 @@ export type BetaRun = {
 export type BetaJob = { conclusion: string | null; name: string; url: string };
 export type BetaManifest = { platforms: string[]; version: string };
 export type BetaAsset = { name: string; url: string };
+export type BetaRelease = { assets: readonly BetaAsset[]; body: string; draft: boolean };
 
 /** `published`: public and verified. `unverified`: public, but a later check did not pass. */
 export type BetaOutcome = "cancelled" | "failed" | "published" | "unverified";
@@ -43,9 +45,22 @@ export function parseBetaManifest(source: string): BetaManifest {
   return { platforms: platforms.filter((name) => typeof name === "string"), version: value.version };
 }
 
-export function resolveBetaOutcome(run: BetaRun, jobs: readonly BetaJob[]): BetaOutcome {
-  const isPublic = jobs.some((job) => job.name === "publish" && job.conclusion === "success");
-  if (isPublic) return run.conclusion === "success" ? "published" : "unverified";
+/**
+ * `publish` makes the release public before its last checks, so the job can fail or be cancelled
+ * with installers already downloadable. The release itself says so: its notes name the commit
+ * and run that built it, which also tells it apart from an earlier run of the same version.
+ */
+function isPublicReleaseOf(run: BetaRun, release: BetaRelease | null): boolean {
+  if (release === null || release.draft) return false;
+  const identity = ` · ${run.headSha} · run ${run.id}`;
+  return release.body.split("\n").some((line) => line.trimEnd().endsWith(identity));
+}
+
+export function resolveBetaOutcome(
+  run: BetaRun, jobs: readonly BetaJob[], release: BetaRelease | null,
+): BetaOutcome {
+  const publishPassed = jobs.some((job) => job.name === "publish" && job.conclusion === "success");
+  if (publishPassed || isPublicReleaseOf(run, release)) return run.conclusion === "success" ? "published" : "unverified";
   return run.conclusion === "cancelled" ? "cancelled" : "failed";
 }
 
@@ -68,14 +83,15 @@ function link(label: string, url: string): string {
 }
 
 export function buildBetaCard(input: {
-  assets: readonly BetaAsset[];
   jobs: readonly BetaJob[];
   /** Null when the packaged commit has no usable manifest, which fails the run at `draft`. */
   manifest: BetaManifest | null;
+  /** The public release for the manifest's version, whichever run published it. */
+  release: BetaRelease | null;
   run: BetaRun;
 }): FeishuCard {
-  const { assets, jobs, manifest, run } = input;
-  const outcome = resolveBetaOutcome(run, jobs);
+  const { jobs, manifest, release, run } = input;
+  const outcome = resolveBetaOutcome(run, jobs, release);
   const targets = TARGETS.filter(({ group }) => manifest?.platforms.includes(group));
   const lines = [
     SUMMARIES[outcome],
@@ -88,7 +104,7 @@ export function buildBetaCard(input: {
   if (manifest !== null && (outcome === "published" || outcome === "unverified")) {
     const downloads = targets.map(({ extension, label, target }) => {
       const name = `OpenDesign-${manifest.version}-${target}${extension}`;
-      const asset = assets.find((candidate) => candidate.name === name);
+      const asset = release?.assets.find((candidate) => candidate.name === name);
       return asset ? link(label, asset.url) : `${label}（没有找到安装包）`;
     });
     lines.push(`**下载**：${downloads.join(" · ")}`);
@@ -141,14 +157,26 @@ function readBetaManifest(source: string | null): BetaManifest | null {
   }
 }
 
+function readBetaRelease(source: string | null): BetaRelease | null {
+  if (source === null) return null;
+  const raw = JSON.parse(source) as {
+    assets: { browser_download_url: string; name: string }[]; body: string | null; draft: boolean;
+  };
+  return {
+    assets: raw.assets.map((asset) => ({ name: asset.name, url: asset.browser_download_url })),
+    body: raw.body ?? "",
+    draft: raw.draft,
+  };
+}
+
 async function loadBetaCard(runId: string): Promise<FeishuCard> {
   const raw = JSON.parse((await github(`actions/runs/${runId}`))!) as {
-    conclusion: string | null; head_branch: string; head_sha: string; html_url: string; path: string;
+    conclusion: string | null; head_branch: string; head_sha: string; html_url: string; id: number; path: string;
     run_attempt: number; status: string;
   };
   const run: BetaRun = {
     attempt: raw.run_attempt, branch: raw.head_branch, conclusion: raw.conclusion, headSha: raw.head_sha,
-    path: raw.path, status: raw.status, url: raw.html_url,
+    id: raw.id, path: raw.path, status: raw.status, url: raw.html_url,
   };
   assertBetaRun(run);
 
@@ -159,14 +187,10 @@ async function loadBetaCard(runId: string): Promise<FeishuCard> {
   const jobs = (JSON.parse(jobList!) as { jobs: { conclusion: string | null; html_url: string; name: string }[] })
     .jobs.map((job) => ({ conclusion: job.conclusion, name: job.name, url: job.html_url }));
   const manifest = readBetaManifest(manifestSource);
-  const release = manifest === null
+  const releaseSource = manifest === null
     ? null
     : await github(`releases/tags/desktop-next-v${manifest.version}`, { allowMissing: true });
-  const assets = release === null
-    ? []
-    : (JSON.parse(release) as { assets: { browser_download_url: string; name: string }[] })
-      .assets.map((asset) => ({ name: asset.name, url: asset.browser_download_url }));
-  return buildBetaCard({ assets, jobs, manifest, run });
+  return buildBetaCard({ jobs, manifest, release: readBetaRelease(releaseSource), run });
 }
 
 async function main(): Promise<void> {
