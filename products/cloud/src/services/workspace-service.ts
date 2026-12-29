@@ -48,6 +48,7 @@ import {
   type CreativeSession,
   type SessionDetail,
 } from '../../shared/session.ts';
+import { bundledGsap, PROJECT_GSAP_PATH } from './project-gsap.ts';
 import { getMimeType, sha256Hex } from '../studio/etag.ts';
 import { prepareFullBaseline } from './text-patch-boundaries.ts';
 import {
@@ -193,14 +194,9 @@ export function buildBlankProjectFiles(title: string, namingLanguage?: string | 
     null,
     2,
   ) + '\n';
-  const motionProjectJson = JSON.stringify(
-    {
-      title,
-      ...(namingLanguage ? { namingLanguage } : {}),
-    },
-    null,
-    2,
-  ) + '\n';
+  const gsap = bundledGsap();
+  const metadata = { title, ...(namingLanguage ? { namingLanguage } : {}) };
+  const motionProjectJson = JSON.stringify(metadata, null, 2) + '\n';
   const motionAssetsJson = JSON.stringify({ assets: [] }, null, 2) + '\n';
 
   return [
@@ -208,6 +204,7 @@ export function buildBlankProjectFiles(title: string, namingLanguage?: string | 
     { path: 'hyperframes.json', content: hyperframesJson, mimeType: 'application/json; charset=utf-8' },
     { path: 'motion-project.json', content: motionProjectJson, mimeType: 'application/json; charset=utf-8' },
     { path: 'motion-assets.json', content: motionAssetsJson, mimeType: 'application/json; charset=utf-8' },
+    ...(gsap === undefined ? [] : [{ path: PROJECT_GSAP_PATH, content: gsap }]),
   ];
 }
 
@@ -428,10 +425,7 @@ export class WorkspaceService {
   async createProject(ctx: AuthContext, input: CreateProjectInput = {}): Promise<CreatedProjectResult> {
     assertValidUuid(ctx.workspaceId, 'workspaceId');
     const title = safeTitle(input.title, 'Untitled Project');
-    const initialFiles =
-      input.initialFiles && input.initialFiles.length > 0
-        ? [...input.initialFiles]
-        : buildBlankProjectFiles(title, input.namingLanguage);
+    const initialFiles = input.initialFiles?.length ? input.initialFiles : buildBlankProjectFiles(title, input.namingLanguage);
 
     interface PreparedInitFile {
       path: string;
@@ -502,7 +496,9 @@ export class WorkspaceService {
           title,
           templateId: input.templateId ?? null,
           sessionId: input.sessionId ?? null,
-          files: prepared.map((f) => ({ path: f.path, sha256: f.sha256, sizeBytes: f.sizeBytes })),
+          // Existing blank-project receipts predate the server-supplied library.
+          files: prepared.filter(f => input.initialFiles?.length || f.path !== PROJECT_GSAP_PATH)
+            .map((f) => ({ path: f.path, sha256: f.sha256, sizeBytes: f.sizeBytes })),
         })
       : null;
 

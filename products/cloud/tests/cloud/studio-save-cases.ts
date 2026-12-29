@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { buildProjectApiPath } from '../../studio/src/utils/projectRouting.ts';
+import { registerProjectGsapCases } from './project-gsap-cases.ts';
 import type { createStudioTestEnv } from './studio-diskless.test.ts';
 
 export function registerStudioSaveCases(createEnv: typeof createStudioTestEnv) {
+  registerProjectGsapCases(createEnv);
+
   for (const [scenario, loseReply] of [
     ['ODSM-112 saves exactly one V2 on the first request after idle', false],
     ['ODSM-113 reads back V2 after a lost acknowledgement and replays the same receipt', true],

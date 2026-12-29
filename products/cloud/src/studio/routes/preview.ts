@@ -30,8 +30,10 @@ import { PREVIEW_BRIDGE_SCRIPT, PREVIEW_BRIDGE_VERSION } from '../engine/preview
 import { createPreviewBridgeAssets } from './preview-bridge-assets.ts';
 import { PreviewBuildBusy, PreviewDocumentCache } from '../engine/preview-document-cache.ts';
 import { previewSceneFragment } from '../engine/preview-scene-fragment.ts';
+import { isCloudError } from '../../contracts/errors.ts';
 import { assertTenantScopedKey } from '../../infra/storage.ts';
 import { singleByteRange } from '../../infra/byte-range.ts';
+import { bundledGsap, needsProjectGsap, PROJECT_GSAP_PATH } from '../../services/project-gsap.ts';
 import { normalizeSafeProjectPath, resolveBlobStorageKey } from '../../services/project-files-service.ts';
 
 /**
@@ -367,6 +369,22 @@ export function createStudioPreviewRoutes(deps: DisklessStudioDeps): Hono<{ Vari
 
     const file = await deps.files.getFile(auth, projectId, safePath);
     if (!file) {
+      const url = new URL(c.req.url);
+      if (safePath === PROJECT_GSAP_PATH && !url.search && url.pathname.endsWith(marker + PROJECT_GSAP_PATH)) {
+        const files = await deps.files.listFiles(auth, projectId, { allowTrashed: false }).catch(error => {
+          if (isCloudError(error) && error.code === 'PROJECT_TRASHED') return [];
+          throw error;
+        });
+        const missing = await needsProjectGsap(files, entry =>
+          deps.files.readTextBlob(auth.workspaceId, entry.blobScope, entry.sha256));
+        const content = missing ? bundledGsap() : undefined;
+        if (content !== undefined) {
+          c.header('Content-Type', 'application/javascript; charset=utf-8');
+          c.header('Content-Length', String(Buffer.byteLength(content)));
+          c.header('Cache-Control', 'private, no-store');
+          return c.req.method === 'HEAD' ? c.body(null, 200) : c.body(content, 200);
+        }
+      }
       return c.req.method === 'HEAD'
         ? c.body(null, 404)
         : c.json({ error: 'Preview asset not found', path: safePath }, 404);
