@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject
 import { useI18n } from '../i18n/I18n';
 import { GalleryIntro } from './GalleryIntro';
 import { brandKitContributionUrl } from './templateContribution';
+import { EmptyState } from '../components/ui/EmptyState';
 import { Skeleton } from '../components/ui/Skeleton';
 import { brandCatalogFile, type BrandCatalog, type BrandCatalogEntry } from '../../../shared/brand-catalog';
 import type { GalleryTemplate } from '../../../shared/catalog';
@@ -103,8 +104,22 @@ export const BrandCatalogGallery = memo(function BrandCatalogGallery({ onImport,
         {catalog && rendered.map(entry => <TemplateGalleryCard key={entry.id} template={cards.get(entry.id)!} resourceKind="brand-kit" coverUrl={brandCatalogFile(entry.id, 'cover')} animatedPreview={brandCatalogFile(entry.id, 'showcase')} active={priority === entry.id && playback.has(entry.id)} onPriority={setCardPriority} onSelect={selectCard} />)}
       </div>
       {catalog && rendered.length < visible.length && <div ref={loadMore} className="om-gallery-load-more" aria-hidden="true" />}
-      {error && <div className="om-empty" role="alert"><h2 className="om-subtitle">{t('Could not load the official collection')}</h2><Button size="sm" variant="ghost" className="om-button h-auto" onClick={() => setRevision(value => value + 1)}>{t('Retry')}</Button></div>}
-      {catalog && !error && !visible.length && <div className="om-empty"><p className="om-muted">{t('No matching brand kits')}</p><Button size="sm" variant="ghost" className="om-button h-auto" onClick={reset}>{t('Clear filters')}</Button></div>}
+      {error && (
+        <EmptyState
+          icon="error-warning-line"
+          tone="error"
+          titleAs="h2"
+          title={t('Could not load the official collection')}
+          actions={[{ label: t('Retry'), icon: 'refresh-line', onClick: () => setRevision(value => value + 1) }]}
+        />
+      )}
+      {catalog && !error && !visible.length && (
+        <EmptyState
+          icon="search-line"
+          title={t('No matching brand kits')}
+          actions={[{ label: t('Clear filters'), onClick: reset }]}
+        />
+      )}
     </div>
   </>;
 });

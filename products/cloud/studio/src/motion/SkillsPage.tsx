@@ -5,10 +5,13 @@ import { CategoryStrip } from './CategoryStrip';
 import { SkillSubmissionLink } from './SkillSubmissionLink';
 import type { TechniqueStudio } from '../../../shared/studio-catalog';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useUnsentContent } from './unsentContent';
+import { hasSkillBriefContent } from './studioDraftContent';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { useToast } from '../hooks/useToast';
 import { copyTextWithMethod } from '../utils/clipboard';
+import { EmptyState } from '../components/ui/EmptyState';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { studioSkillDefaults, localizedSkillPrompt, skillShotPrompt, aspectRatios, durations, motionSkills, skillCategories, skillShortcut, type MotionSkill, type SkillCategory, type SkillParameters } from './skillCatalog';
 import type { AssetDraft } from './AssetComposer';
@@ -132,6 +135,7 @@ export function SkillsPage({ skillId, onSkillChange, routeCategory, onCategoryCh
   }, [manualCopy, commandOpen]);
   const catalog = useMemo(() => studio ? studio.techniques.flatMap(id => motionSkills.filter(skill => skill.id === id)) : motionSkills, [studio]);
   const selected = catalog.find(skill => skill.id === skillId) ?? null;
+  useUnsentContent(() => selected !== null && hasSkillBriefContent(parameters));
   const sourceRepository = githubRepositoryOf(selected?.repository);
   const sharedCoverRepository = sourceRepository !== null && sourceRepository === githubRepositoryOf(selected?.cover?.source);
   const matching = (group: SkillCategory | null, text: string) => {
@@ -180,7 +184,7 @@ export function SkillsPage({ skillId, onSkillChange, routeCategory, onCategoryCh
     if (selectedOption && !next.explicitOptions?.includes(selectedOption)) {
       next = { ...next, explicitOptions: [...(next.explicitOptions ?? []), selectedOption] };
     }
-    if (studio && selected) briefs?.set(selected.id, next);
+    if (selected) briefs?.set(selected.id, next);
     setParameters(next);
   };
   // One page view per visit; one detail view per opened Skill; one search result per settled query (500 ms after typing stops).
@@ -293,7 +297,16 @@ export function SkillsPage({ skillId, onSkillChange, routeCategory, onCategoryCh
         <div className="om-gallery-masonry om-skills-grid">
           {cards.map((skill, index) => <SkillCard key={skill.id} skill={skill} name={displayName(skill)} useWhen={t(skill.useWhen)} selected={skill.id === skillId} onSelect={() => open(skill, index + (featureInHero ? 2 : 1))} />)}
         </div>
-        {!visible.length && <div className="om-empty"><RiSearchLine size={28} className="motion-icon" /><p>{t('No matching skills.')}</p><Button size="sm" variant="ghost" className="om-button h-auto" onClick={() => { setQuery(''); setCategory(null); tracking.reportSkillFiltersCleared(); }}>{t('Clear filters')}</Button></div>}
+        {!visible.length && (
+          <EmptyState
+            icon="search-line"
+            title={t('No matching skills.')}
+            actions={[{
+              label: t('Clear filters'),
+              onClick: () => { setQuery(''); setCategory(null); tracking.reportSkillFiltersCleared(); },
+            }]}
+          />
+        )}
       </main>
     </div>}
     <Collapsible.Panel render={<aside />} className="om-skill-detail om-surface-divider om-detail-reveal" data-instant={instantDetail}
