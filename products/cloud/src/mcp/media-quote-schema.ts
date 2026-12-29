@@ -13,15 +13,27 @@ const quote = {
   },
 };
 
-export function withQuoteAction(schema: { properties: { action: { enum: string[] } } }) {
-  const discovery = {
-    ...schema,
-    properties: { ...schema.properties, action: { enum: schema.properties.action.enum.filter(action => action !== 'estimate') } },
-  };
+// Publish constraints once at the top level. Each branch only needs its
+// action, required fields and allowlist, keeping hosted tools/list under 28 KB.
+function actionBranch(properties: object, actions: string[], required: string[]) {
   return {
-    ...schema,
-    properties: { ...quote.properties, ...schema.properties },
-    oneOf: [discovery, quote],
+    type: 'object', additionalProperties: false, required,
+    properties: { ...Object.fromEntries(Object.keys(properties).map(key => [key, {}])), action: { enum: actions } },
+  };
+}
+
+export function withQuoteAction(schema: { properties: { action: { enum: string[] } } }) {
+  const discovery = schema.properties.action.enum.filter(action => action !== 'estimate');
+  // Generation already advertises the long field descriptions on the assets tool.
+  const constraints = Object.fromEntries(Object.entries<Record<string, unknown>>(quote.properties)
+    .map(([key, { description: _description, ...rules }]) => [key, rules]));
+  return {
+    type: 'object', additionalProperties: false, required: ['action'],
+    properties: { ...constraints, ...schema.properties },
+    oneOf: [
+      actionBranch(schema.properties, discovery, ['action']),
+      actionBranch(quote.properties, quote.properties.action.enum, quote.required),
+    ],
   };
 }
 
