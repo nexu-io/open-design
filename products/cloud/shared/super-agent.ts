@@ -2833,7 +2833,7 @@ const NON_MUTATING_STUDIO_ACTIONS = new Set([
  * Running, failed, read-only, and non-project-mutating tool calls always return `undefined`.
  */
 export function resolveProjectMutationIntentFromTool(
-  ev: Pick<SuperAgentToolEvent, 'tool' | 'category' | 'domain' | 'operation' | 'readOnly' | 'status'>,
+  ev: Pick<SuperAgentToolEvent, 'tool' | 'category' | 'domain' | 'operation' | 'readOnly' | 'status' | 'files' | 'outputPreview'>,
   args?: Record<string, unknown>,
 ): SuperAgentIntent | undefined {
   if (ev.status === 'running' || ev.status === 'failed') return undefined;
@@ -2871,7 +2871,33 @@ export function resolveProjectMutationIntentFromTool(
     if (clean === 'opendesign_project_write') {
       if (NON_MUTATING_PROJECT_WRITE_ACTIONS.has(baseOp)) return undefined;
     } else if (clean === 'opendesign_file_write' || clean === 'opendesign_image_import') {
-      if (clean === 'opendesign_image_import' && args && Array.isArray(args.items) && args.items.length === 0) return undefined;
+      if (clean === 'opendesign_image_import') {
+        const items = args && Array.isArray(args.items) ? args.items : undefined;
+        if (items && (
+          items.length === 0
+          || items.every(it => it && typeof it === 'object' && (it as Record<string, unknown>).project === '_outputs')
+        )) {
+          return undefined;
+        }
+        if (Array.isArray(ev.files) && ev.files.length === 0) return undefined;
+        if (typeof ev.outputPreview === 'string' && ev.outputPreview.trim().startsWith('{')) {
+          try {
+            const parsed = JSON.parse(ev.outputPreview) as {
+              succeeded_count?: unknown;
+              results?: Array<{ status?: unknown; project?: unknown }>;
+            };
+            if (parsed.succeeded_count === 0) return undefined;
+            if (Array.isArray(parsed.results)) {
+              const hasProjectWrite = parsed.results.some(
+                r => r && r.status === 'ok' && r.project !== '_outputs',
+              );
+              if (!hasProjectWrite) return undefined;
+            }
+          } catch {
+            // truncated preview string — fall through to normal classification
+          }
+        }
+      }
     } else if (clean === 'opendesign_studio_action') {
       if (NON_MUTATING_STUDIO_ACTIONS.has(baseOp)) return undefined;
       if (

@@ -234,5 +234,64 @@ describe('OpenDesign Cloud Internet Image Search & Import Semantics, Events & Tr
     assert.ok(noOutputsFinished && noOutputsFinished.type === 'tool.finished');
     assert.equal(noOutputsFinished.fileOp?.path, 'assets/stock/loose-photo.png');
     assert.equal(noOutputsFinished.fileOp?.previewUrl, undefined);
+
+    // Missing or blank project fields never fall back to an unrelated mounted gameId.
+    const blankProjectEvents: EmittedEvent[] = [];
+    const blankProjectTranslator = createPilotEventTranslator(
+      async ev => {
+        blankProjectEvents.push(ev);
+      },
+      'turn-blank-project-7028',
+      undefined,
+      { gameId: 'proj_game_only' },
+    );
+    await blankProjectTranslator.apply({
+      kind: 'settled',
+      event: {
+        seq: 1,
+        type: 'tool',
+        callId: 'call_blank_project_1',
+        name: 'opendesign_image_import',
+        outcome: 'ok',
+        text: JSON.stringify({
+          ok: true,
+          results: [{ slot_id: 'unknown-proj', status: 'ok', path: 'assets/stock/photo.jpg', project: '' }],
+        }),
+      } as never,
+    });
+    const blankFinished = blankProjectEvents.find(e => e.type === 'tool.finished');
+    assert.ok(blankFinished && blankFinished.type === 'tool.finished');
+    assert.equal(blankFinished.fileOp?.previewUrl, undefined);
+  });
+
+  it('skips project mutation intent when opendesign_image_import has zero succeeded project writes or targets only _outputs', () => {
+    assert.equal(
+      resolveProjectMutationIntentFromTool(
+        {
+          tool: 'opendesign_image_import',
+          status: 'completed',
+          readOnly: false,
+          outputPreview: JSON.stringify({ ok: false, succeeded_count: 0, results: [{ status: 'failed' }] }),
+        },
+        { items: [{ slot_id: 'a', candidate_token: 'pc1.tok' }] },
+      ),
+      undefined,
+    );
+    assert.equal(
+      resolveProjectMutationIntentFromTool(
+        {
+          tool: 'opendesign_image_import',
+          status: 'completed',
+          readOnly: false,
+          outputPreview: JSON.stringify({
+            ok: true,
+            succeeded_count: 1,
+            results: [{ status: 'ok', path: 'assets/stock/loose.jpg', project: '_outputs' }],
+          }),
+        },
+        { items: [{ slot_id: 'a', candidate_token: 'pc1.tok', project: '_outputs' }] },
+      ),
+      undefined,
+    );
   });
 });

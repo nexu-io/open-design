@@ -41,8 +41,6 @@ export function extractImportedStockFileOperations(
       previewUrl = outputsFileUrl ? outputsFileUrl(item.path) : undefined;
     } else if (projectSlot && isMountableProjectId(projectSlot)) {
       previewUrl = gameId && projectSlot === gameId ? buildGamePlayUrl(gameId, item.path) : undefined;
-    } else if (!projectSlot && gameId) {
-      previewUrl = buildGamePlayUrl(gameId, item.path);
     }
     const sizeBytes = typeof item.bytes === 'number' && Number.isFinite(item.bytes) && item.bytes >= 0
       ? item.bytes
