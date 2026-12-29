@@ -2469,11 +2469,13 @@ export class AssetLibraryService {
     const body = await this.openFileBodyFromMetadata(ctx, metadata, { moveToShelf: false });
     let bytes: Buffer;
     try {
-      bytes = await collectChunksBounded(body, maxBytes);
+      // An overrun of a pinned version is a storage mismatch. Only the saved
+      // metadata can establish that the requested asset exceeds the caller's limit.
+      bytes = await collectChunksBounded(body, metadata.sizeBytes);
     } catch (error) {
       if (isCloudError(error)) throw error;
       if (error instanceof AssetByteLimitExceeded) {
-        throw new CloudError('ASSET_TOO_LARGE', 'Asset exceeds the bridge limit.', { status: 413, applied: false });
+        throw new CloudError('SERVICE_UNAVAILABLE', 'Asset bytes exceed the saved version size.', { status: 503, applied: false });
       }
       throw new CloudError('SERVICE_UNAVAILABLE', 'Asset stream interrupted.', { status: 503, applied: false, cause: error });
     }
