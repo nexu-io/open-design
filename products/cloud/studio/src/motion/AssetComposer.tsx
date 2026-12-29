@@ -219,9 +219,10 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     ? 'expired' : nb3Provider?.signupGrantState;
   const giftDoesNotCoverLite = grantState === 'active' && nb3Provider?.signupGrantCoversLite === false;
   const refreshGift = grantState === 'none' || grantState === 'expired' || grantState === 'exhausted';
+  const uncertainGrant = grantState === 'unknown'
+    && !(hasFreeWalletMediaAccess(nb3Provider) && selected && scopedImageAccess(selected, gateway?.status.providers ?? []));
   const uncertainFunding = selected?.provider === 'opendesign' && selected.modality === 'image'
-    && (account?.billingUnavailable || nb3Provider?.mediaEntitlement === 'unknown'
-      || (grantState === 'unknown' && !(hasFreeWalletMediaAccess(nb3Provider) && scopedImageAccess(selected, gateway?.status.providers ?? []))));
+    && (account?.billingUnavailable || nb3Provider?.mediaEntitlement === 'unknown' || uncertainGrant);
   const nb3LiteCatalogUnavailable = nb3Blocked && grantState === 'unknown'
     && (modelId ?? preferred?.id) !== `opendesign:${NB3_FLAGSHIP_MODEL}`;
   const nb3GrantMessage = nb3Blocked && !nb3FlagshipLocked
@@ -1046,7 +1047,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     && !grantOnly && !currentGrantModel && !exhaustedGrant && !accountNotIncluded
     && <ImageBillingNotice account={account} model={selected} draft={parameters} batchCount={showStudioBatch ? batchCount : 1}
       canEstimate={active && cloudWeb && selected.provider === 'opendesign' && selected.source === 'live'
-        && !uncertainFunding && scene?.id === 'text-to-image' && !submittedReferences.length && !draft.target} />;
+        && !uncertainGrant && scene?.id === 'text-to-image' && !submittedReferences.length && !draft.target} />;
   const generateAction = guestGrantSignup && hostedGuest
     ? { disabled: busy || uploadingReferences, onClick: () => {
         studio?.remember(draft, { persist: true });

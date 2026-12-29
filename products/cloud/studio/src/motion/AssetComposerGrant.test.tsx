@@ -537,6 +537,64 @@ it.each(['free', 'go', 'pro'] as const)('keeps the Seedance 2.6 ratio for one re
   }
 });
 
+it.each([
+  ['none', '8K', 0.3402],
+  ['none', '4K', 0],
+  ['unknown', '8K', undefined],
+] as const)('handles Ultra image estimates with grant state %s at %s', async (signupGrantState, resolution, costUsd) => {
+  const { resetAccountSummaryCacheForTest } = await import('./AccountSettings');
+  const { setCachedCloudDisklessMode } = await import('../utils/cloudRuntime');
+  const { setCloudFeatureOverridesForTest } = await import('../utils/cloudFeatures');
+  const { generationOptions } = await import('../../../shared/generation-options');
+  const image: Model = {
+    ...model, id: 'opendesign:nano-banana-3', provider: 'opendesign', modelId: 'nano-banana-3', label: 'Nano Banana 3', source: 'live',
+    nativeOptions: { profiles: { generations: {
+      profiles: [{ aspect_ratio: '1:1', resolution: '4K' }, { aspect_ratio: '1:1', resolution: '8K' }],
+      default: { aspect_ratio: '1:1', resolution: '4K' },
+    } } },
+  };
+  const billing = { plan: 'ultra_400', mediaEntitlement: 'unknown' as const };
+  const provider = { ...unifiedCloudProvider, ...billing, signupGrantState, entitledModelIds: [image.id] };
+  const destination = studioDestination(findMediaStudio('design')!, 'text-to-image');
+  setCachedCloudDisklessMode(true);
+  setCloudFeatureOverridesForTest({ opentvCloud: true });
+  resetAccountSummaryCacheForTest();
+  gatewayRequest.mockResolvedValue({ authenticated: true, user: { id: 'ultra-user' }, activeWorkspace: { id: 'workspace' }, billing });
+  vi.useFakeTimers();
+  const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ exact: true, waived: costUsd === 0, batchCount: 1, costUsd }));
+  translate.mockImplementation((text, values) => text.replace('{amount}', String(values?.amount)));
+  try {
+    await act(async () => root.render(<AssetComposer {...props} draft={{
+      modality: 'image', model: image.id, prompt: 'A blue cat', references: [], parameters: { aspect_ratio: '1:1', resolution },
+    }} studio={{
+      destination, remember: vi.fn(), chooseModel: vi.fn(), catalog: {
+        catalog: {
+          mode: 'opendesign', models: [{ ...image, generationOptions: generationOptions(image) }],
+          status: { routes: { image: image.id }, providers: [provider], capabilities: [], agents: [] },
+        },
+        failed: false, retry: vi.fn(),
+      },
+    }} />));
+    await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+    const notice = container.querySelector('.om-image-billing-notice');
+    if (signupGrantState === 'unknown') {
+      expect(request).not.toHaveBeenCalled();
+      expect(notice?.textContent).toBe('Resolutions outside your plan are billed per use.');
+    } else {
+      expect(request).toHaveBeenCalledWith('/api/opentv/models/estimate', expect.anything());
+      expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toMatchObject({ model: image.modelId, resolution });
+      expect(notice?.textContent).toContain(costUsd ? '$0.3402' : 'No extra charge for this generation.');
+    }
+  } finally {
+    translate.mockReset();
+    request.mockRestore();
+    vi.useRealTimers();
+    resetAccountSummaryCacheForTest();
+    setCloudFeatureOverridesForTest(null);
+    setCachedCloudDisklessMode(null);
+  }
+});
+
 it.each(['ineligible', 'exhausted', 'expired'] as const)('unlocks /create/text-to-image for Free workspace with spendable wallet balance ($1.70) when signup grant is %s (OPEND-8625)', async (grantStatus) => {
   const { resetAccountSummaryCacheForTest } = await import('./AccountSettings');
   const { setCachedCloudDisklessMode } = await import('../utils/cloudRuntime');
