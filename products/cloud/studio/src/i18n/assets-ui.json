@@ -1,6 +1,8 @@
 {
   "zh-CN": {
     "Outside your plan. Pay as you go, about {amount} total.": "超出套餐，按量收费，合计约 {amount}",
+    "Pay as you go. Estimated total: {amount}.": "按量收费，预估合计 {amount}。",
+    "Video settings outside your plan are billed per use.": "若所选视频设置超出套餐范围，将按量收费。",
     "No extra charge for this generation.": "本次生成无需额外付费",
     "Resolutions outside your plan are billed per use.": "若所选分辨率超出套餐范围，将按量收费。",
     "Asset removed": "已移除",
@@ -685,6 +687,8 @@
   },
   "ja": {
     "Outside your plan. Pay as you go, about {amount} total.": "プラン対象外のため従量課金となります。合計約 {amount}",
+    "Pay as you go. Estimated total: {amount}.": "従量課金です。合計見込み額は {amount} です。",
+    "Video settings outside your plan are billed per use.": "プラン対象外の動画設定には従量課金が適用されます。",
     "No extra charge for this generation.": "今回の生成に追加料金はかかりません。",
     "Resolutions outside your plan are billed per use.": "プラン対象外の解像度は従量課金となります。",
     "Your creative tasks will appear here.": "作成したタスクがここに表示されます。",
@@ -1371,6 +1375,8 @@
   },
   "ko": {
     "Outside your plan. Pay as you go, about {amount} total.": "요금제 범위를 초과해 사용량에 따라 총 약 {amount}가 청구됩니다.",
+    "Pay as you go. Estimated total: {amount}.": "사용량에 따라 청구됩니다. 예상 합계: {amount}.",
+    "Video settings outside your plan are billed per use.": "요금제에 포함되지 않은 동영상 설정은 사용량에 따라 청구됩니다.",
     "No extra charge for this generation.": "이번 생성에는 추가 요금이 없습니다.",
     "Resolutions outside your plan are billed per use.": "요금제에 포함되지 않은 해상도는 사용량에 따라 요금이 부과됩니다.",
     "Your creative tasks will appear here.": "생성한 작업이 여기에 표시됩니다.",
@@ -1722,6 +1728,8 @@
   },
   "de": {
     "Outside your plan. Pay as you go, about {amount} total.": "Außerhalb deines Tarifs. Nutzungsabhängige Kosten von insgesamt ca. {amount}.",
+    "Pay as you go. Estimated total: {amount}.": "Nutzungsabhängige Abrechnung. Geschätzte Gesamtkosten: {amount}.",
+    "Video settings outside your plan are billed per use.": "Videoeinstellungen außerhalb deines Tarifs werden pro Nutzung abgerechnet.",
     "No extra charge for this generation.": "Für diese Generierung fallen keine zusätzlichen Kosten an.",
     "Resolutions outside your plan are billed per use.": "Auflösungen außerhalb deines Tarifs werden nach Verbrauch abgerechnet.",
     "Your creative tasks will appear here.": "Deine kreativen Aufgaben erscheinen hier.",
@@ -2073,6 +2081,8 @@
   },
   "fr": {
     "Outside your plan. Pay as you go, about {amount} total.": "Hors forfait. Facturation à l’usage, environ {amount} au total.",
+    "Pay as you go. Estimated total: {amount}.": "Facturation à l’usage. Total estimé : {amount}.",
+    "Video settings outside your plan are billed per use.": "Les paramètres vidéo hors forfait sont facturés à l’usage.",
     "No extra charge for this generation.": "Aucun supplément pour cette génération.",
     "Resolutions outside your plan are billed per use.": "Les résolutions hors forfait sont facturées à l’usage.",
     "Your creative tasks will appear here.": "Vos tâches de création apparaîtront ici.",
@@ -2424,6 +2434,8 @@
   },
   "ru": {
     "Outside your plan. Pay as you go, about {amount} total.": "Сверх тарифа. Оплата по факту использования, всего около {amount}.",
+    "Pay as you go. Estimated total: {amount}.": "Оплата по факту использования. Примерная сумма: {amount}.",
+    "Video settings outside your plan are billed per use.": "Настройки видео вне тарифа оплачиваются за каждое использование.",
     "No extra charge for this generation.": "За эту генерацию доплата не требуется.",
     "Resolutions outside your plan are billed per use.": "Разрешения вне тарифа оплачиваются по факту использования.",
     "Your creative tasks will appear here.": "Здесь появятся ваши творческие задачи.",
@@ -2775,6 +2787,8 @@
   },
   "es": {
     "Outside your plan. Pay as you go, about {amount} total.": "Fuera de tu plan. Pago por uso, unos {amount} en total.",
+    "Pay as you go. Estimated total: {amount}.": "Pago por uso. Total estimado: {amount}.",
+    "Video settings outside your plan are billed per use.": "Los ajustes de vídeo fuera de tu plan se cobran por uso.",
     "No extra charge for this generation.": "Esta generación no tiene coste adicional.",
     "Resolutions outside your plan are billed per use.": "Las resoluciones fuera de tu plan se cobran por uso.",
     "Your creative tasks will appear here.": "Aquí aparecerán tus tareas creativas.",
@@ -3126,6 +3140,8 @@
   },
   "pt-BR": {
     "Outside your plan. Pay as you go, about {amount} total.": "Fora do plano. Cobrança por uso, cerca de {amount} no total.",
+    "Pay as you go. Estimated total: {amount}.": "Pagamento por uso. Total estimado: {amount}.",
+    "Video settings outside your plan are billed per use.": "As configurações de vídeo fora do seu plano são cobradas por uso.",
     "No extra charge for this generation.": "Esta geração não tem custo adicional.",
     "Resolutions outside your plan are billed per use.": "Resoluções fora do plano são cobradas por uso.",
     "Your creative tasks will appear here.": "Suas tarefas criativas aparecerão aqui.",
@@ -3489,6 +3505,8 @@
   },
   "it": {
     "Outside your plan. Pay as you go, about {amount} total.": "Fuori piano. Pagamento a consumo, circa {amount} in totale.",
+    "Pay as you go. Estimated total: {amount}.": "Pagamento a consumo. Totale stimato: {amount}.",
+    "Video settings outside your plan are billed per use.": "Le impostazioni video non incluse nel piano vengono addebitate a consumo.",
     "No extra charge for this generation.": "Nessun costo aggiuntivo per questa generazione.",
     "Resolutions outside your plan are billed per use.": "Le risoluzioni non incluse nel piano sono fatturate a consumo.",
     "Your creative tasks will appear here.": "Qui vedrai le tue attività creative.",
@@ -3840,6 +3858,8 @@
   },
   "tr": {
     "Outside your plan. Pay as you go, about {amount} total.": "Plan kapsamı dışında. Kullanıma göre toplam yaklaşık {amount} alınır.",
+    "Pay as you go. Estimated total: {amount}.": "Kullandıkça öde. Tahmini toplam: {amount}.",
+    "Video settings outside your plan are billed per use.": "Planınız dışındaki video ayarları kullanım başına ücretlendirilir.",
     "No extra charge for this generation.": "Bu üretim için ek ücret alınmaz.",
     "Resolutions outside your plan are billed per use.": "Plan dışındaki çözünürlükler kullanıma göre ücretlendirilir.",
     "Your creative tasks will appear here.": "Yaratıcı görevleriniz burada görünecek.",

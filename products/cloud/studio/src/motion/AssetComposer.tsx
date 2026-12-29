@@ -1,4 +1,4 @@
-import { ImageBillingNotice } from './ImageBillingNotice';
+import { MediaBillingNotice } from './MediaBillingNotice';
 import { studioDefaultValues } from './generationDefaults';
 import { applySubmittedDraft, useComposerGrant } from './useComposerGrant';
 import { useComposerUploads } from './useComposerUploads';
@@ -1042,13 +1042,16 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       </div>
     </div>
   );
-  const imageBillingNotice = imageWorkspace && selected?.modality === 'image' && !hostedGuest
+  const billingNotice = ((imageWorkspace && selected?.modality === 'image') || (videoWorkspace && selected?.modality === 'video'))
+    && !hostedGuest
     && (selected.provider === 'account' || (cloudWeb && unifiedCloudOnly && selected.provider === 'opendesign'))
     && !grantOnly && !currentGrantModel && !exhaustedGrant && !accountNotIncluded
-    && <ImageBillingNotice account={account} model={selected} draft={parameters} batchCount={showStudioBatch ? batchCount : 1}
+    && <MediaBillingNotice account={account} model={selected} draft={parameters} batchCount={showStudioBatch ? batchCount : 1}
+      references={submittedReferences}
       canEstimate={active && cloudWeb && selected.provider === 'opendesign' && selected.source === 'live'
         && (!uncertainGrant || (nb3Provider?.mediaEntitlement === 'unknown' && Boolean(nb3Provider.plan?.trim())))
-        && scene?.id === 'text-to-image' && !submittedReferences.length && !draft.target} />;
+        && !draft.target && ((scene?.id === 'text-to-image' && !submittedReferences.length)
+          || scene?.id === 'text-to-video' || scene?.id === 'image-to-video')} />;
   const generateAction = guestGrantSignup && hostedGuest
     ? { disabled: busy || uploadingReferences, onClick: () => {
         studio?.remember(draft, { persist: true });
@@ -1554,7 +1557,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
               {generate}
             </div>
           </div>
-          {imageBillingNotice}
+          {billingNotice}
         </div>
       </div>
     </aside>;
@@ -1592,7 +1595,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
               {inputImageRatio && <p className="om-muted" role="status">{t('Aspect ratio follows the first frame.')} {t('Fixed ratio choices are unavailable while a first frame is attached. Remove it to restore your text-to-video ratio.')}</p>}
             </div>
           </div>
-          <div className="om-media-submit om-video-sidebar-submit">{generate}</div>
+          <div className="om-media-submit om-video-sidebar-submit">{generate}{billingNotice}</div>
         </>
       ) : (
         <div ref={directScrollRef} className="om-asset-direct-scroll">
@@ -1616,7 +1619,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
               {!hostedGuest && setup}
               {modelNotice}
             </div>
-            <div className="om-media-submit">{generate}{imageBillingNotice}</div>
+            <div className="om-media-submit">{generate}{billingNotice}</div>
           </>}
         </div>
       )}

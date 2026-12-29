@@ -1146,3 +1146,65 @@ it.each(['text-only', 'reference-only', 'one-reference'] as const)('guards %s si
     setCachedCloudDisklessMode(false);
   }
 });
+
+it('shows the workspace video estimate below Generate for a team member before submission', async () => {
+  const { resetAccountSummaryCacheForTest } = await import('./AccountSettings');
+  const { setCachedCloudDisklessMode } = await import('../utils/cloudRuntime');
+  const { setCloudFeatureOverridesForTest } = await import('../utils/cloudFeatures');
+  const { generationOptions } = await import('../../../shared/generation-options');
+  const video: Model = {
+    id: 'opendesign:sample-video', provider: 'opendesign', modelId: 'sample-video', label: 'Sample video',
+    source: 'live', modality: 'video', mode: 'text-to-video',
+    nativeOptions: { durations: [5, 10], resolutions: ['720p', '1080p'], ratios: ['16:9'] },
+  };
+  const billing = { plan: 'pro', mediaEntitlement: 'included' as const, hasBalance: true };
+  setCachedCloudDisklessMode(true);
+  setCloudFeatureOverridesForTest({ opentvCloud: true });
+  resetAccountSummaryCacheForTest();
+  gatewayRequest.mockResolvedValue({ authenticated: true, user: { id: 'member' }, activeWorkspace: { id: 'workspace', role: 'member' }, billing });
+  vi.useFakeTimers();
+  const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ exact: false, waived: false, batchCount: 1, costUsd: 0.25 }));
+  translate.mockImplementation((text, values) => text.replace('{amount}', String(values?.amount)));
+  try {
+    await act(async () => root.render(<AssetComposer {...props} draft={{
+      modality: 'video', model: video.id, prompt: 'A sunset', references: [],
+    }} studio={{
+      destination: studioDestination(findMediaStudio('cinema')!, 'text-to-video'), remember: vi.fn(), chooseModel: vi.fn(),
+      catalog: {
+        catalog: {
+          mode: 'opendesign', models: [{ ...video, generationOptions: generationOptions(video) }],
+          status: { routes: { video: video.id }, providers: [{ ...unifiedCloudProvider, ...billing }], capabilities: [], agents: [] },
+        },
+        failed: false, retry: vi.fn(),
+      },
+    }} />));
+    expect(container.querySelector('.om-video-param-strip')?.textContent).toContain('5s');
+    await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+    expect(request).toHaveBeenCalledWith('/api/opentv/models/estimate', expect.anything());
+    expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toEqual({
+      nodeType: 'video', model: video.modelId, durationSec: 5, resolution: '720p', aspectRatio: '16:9', inputImages: 0, batchCount: 1,
+    });
+    expect(container.querySelector('.om-video-sidebar-submit [role="status"]')?.textContent).toContain('Estimated total: $0.25');
+
+    request.mockResolvedValueOnce(Response.json({ exact: true, waived: true, batchCount: 2, costUsd: 0 }));
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-video-param-strip')!.click());
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('.om-video-settings-popover .om-option-pill')]
+      .find(button => button.textContent === '10s')!.click());
+    expect(container.textContent).not.toContain('$0.25');
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Resolution"] [role="option"]')]
+      .find(button => button.textContent?.trim() === '1080p')!.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-video-batch-stepper [aria-label="Next"]')!.click());
+    await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(request.mock.calls[1]![1]?.body))).toMatchObject({ durationSec: 10, resolution: '1080p', batchCount: 2 });
+    expect(container.querySelector('.om-video-sidebar-submit [role="status"]')?.textContent).toBe('No extra charge for this generation.');
+    expect(generate).not.toHaveBeenCalled();
+  } finally {
+    translate.mockReset();
+    request.mockRestore();
+    vi.useRealTimers();
+    resetAccountSummaryCacheForTest();
+    setCloudFeatureOverridesForTest(null);
+    setCachedCloudDisklessMode(null);
+  }
+});
