@@ -47,14 +47,20 @@ export function useSubscriptionOpener(onClick: (action: SubscriptionAction, attr
     const cancelCheckoutReturn = markCheckoutReturn(attribution);
     const openHostedUrl = async () => {
       const resolvedAccount = accountRef.current ?? getHostedSubscriptionAccount();
-      const urlOptions = {
-        ...(resolvedAccount?.state === 'signed-in' ? { requireAuth: true as const } : {}),
-        ...(clickOptions?.billing ? { billing: clickOptions.billing } : {}),
-      };
+      const billing = clickOptions?.billing;
+      const isUpgradeToPlus = element === 'view_plans' && billing !== 'recharge';
+      const billingCycle = isUpgradeToPlus
+        ? (resolvedAccount?.billingInterval === 'month' ? 'monthly' : 'yearly')
+        : undefined;
       const url = buildCloudSubscriptionUrl(
         attribution,
         resolvedAccount,
-        Object.keys(urlOptions).length > 0 ? urlOptions : undefined,
+        {
+          requireAuth: true,
+          loginForGuest: true,
+          ...(billing ? { billing } : {}),
+          ...(isUpgradeToPlus ? { recommendedPlan: 'plus', billingCycle } : {}),
+        },
       );
       if (isDesktopApp()) {
         await openExternalUrl(url);
