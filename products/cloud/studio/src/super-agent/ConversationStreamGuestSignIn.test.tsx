@@ -21,6 +21,7 @@ import { ConversationStream, type AgentSelection } from './ConversationStream';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { completeRedirect, prepareRedirect, signedIn as loginScope, startRedirect } from '../../tests/guestLoginTestHarness';
+import { consumeGuestDraft } from '../utils/guestDraftStore';
 import { safeLocalStorage } from '../utils/safeStorage';
 
 const cloudState = vi.hoisted(() => ({ guest: true }));
@@ -1217,4 +1218,20 @@ it('does not replace a sign-in draft when the page unloads', async () => {
   writeStorage('session', DRAFT_KEY, pending);
   leavePage();
   expect(readStorage('session', DRAFT_KEY)).toBe(pending);
+});
+
+it.each([
+  ['/agent', null], ['/studios/game', 'game'], ['/agent?mode=motion', 'motion'],
+] as const)('keeps the still-mounted %s composer out of Design on pagehide', async (path, mode) => {
+  history.replaceState(null, '', path);
+  try {
+    render('Main composer only', undefined, { mode });
+    await flush();
+    history.replaceState(null, '', '/design');
+    hidePage();
+    expect(consumeGuestDraft('design')).toBeNull();
+    expect(JSON.parse(readStorage('session', DRAFT_KEY)!)).toMatchObject({ text: 'Main composer only', composer: 'agent' });
+  } finally {
+    history.replaceState(null, '', '/');
+  }
 });

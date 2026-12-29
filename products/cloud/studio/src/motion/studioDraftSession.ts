@@ -71,7 +71,11 @@ export function guestDraftForLogin(key: string, revision: string | null) {
   if (!raw) return;
   const draft = JSON.parse(raw);
   if (typeof draft?.text !== 'string' || (key ? draft.idempotencyKey !== key : draft.autoSend)) return;
-  return { raw, text: draft.text as string, returnTo: draft.returnTo as string | undefined };
+  return {
+    raw, text: draft.text as string,
+    returnTo: draft.returnTo as string | undefined,
+    composer: draft.composer as string | undefined,
+  };
 }
 
 function discardSession(storage: Storage) {
