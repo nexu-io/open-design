@@ -331,18 +331,18 @@ export class AmrIdentityClient {
       throw this.unavailable(
         'upstream_http',
         `OpenDesign account identity lookup failed with HTTP ${response.status}.`,
-        timing.finish(),
+        timing.finish({ failed: true }),
       );
     }
 
     const rawBody = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-    timing.finish();
 
     if (options.strictGame && (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '') ||
         !rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody))) {
-      throw this.unavailable('invalid_response', 'Invalid Game identity response.', { upstreamStatus: response.status });
+      throw this.unavailable('invalid_response', 'Invalid Game identity response.', timing.finish({ failed: true }));
     }
     if (response.status === 404) {
+      timing.finish();
       const errCode = typeof rawBody?.error === 'string' ? rawBody.error : '';
       if (errCode === 'workspace_not_found') {
         return {
@@ -360,23 +360,26 @@ export class AmrIdentityClient {
       throw this.unavailable(
         !response.ok ? 'upstream_http' : signal.aborted ? 'timeout' : 'invalid_response',
         `Unexpected identity service response HTTP ${response.status}.`,
-        { upstreamStatus: response.status },
+        timing.finish({ failed: true }),
       );
     }
 
     if (options.strictGame) {
       if (rawBody.active === false || rawBody.accessRevokedAt != null ||
           (typeof rawBody.status === 'string' && rawBody.status && rawBody.status !== 'active')) {
+        timing.finish();
         return { kind: 'inactive', status: 'inactive' };
       }
       const ws = rawBody.workspace as Record<string, unknown> | undefined;
       if (rawBody.active !== true || rawBody.status !== 'active' ||
           typeof rawBody.authUserId !== 'string' || typeof rawBody.appUserId !== 'string' ||
           typeof ws?.role !== 'string' || typeof ws.workspaceMemberId !== 'string' || typeof ws.workspaceId !== 'string') {
+        timing.finish({ failed: true });
         throw this.unavailable('invalid_response', 'Invalid Game identity response.', {});
       }
     }
     if (rawBody.active !== true) {
+      timing.finish();
       return {
         kind: 'inactive',
         status: typeof rawBody.status === 'string' ? rawBody.status : 'inactive',
@@ -385,10 +388,9 @@ export class AmrIdentityClient {
 
     const ws = rawBody.workspace as AmrWorkspaceSnapshot | null | undefined;
     if (!ws || typeof ws.workspaceId !== 'string' || typeof ws.workspaceMemberId !== 'string') {
-      throw this.unavailable('missing_workspace', 'AMR identity response missing workspace context.', {
-        upstreamStatus: response.status,
-      });
+      throw this.unavailable('missing_workspace', 'AMR identity response missing workspace context.', timing.finish({ failed: true }));
     }
+    timing.finish();
 
     const data: AmrIdentityLookupResponse = {
       active: true,

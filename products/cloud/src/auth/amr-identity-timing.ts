@@ -3,6 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { subscribe } from 'node:diagnostics_channel';
 import type { Logger } from '../infra/logger.ts';
 
+// Keep every slow lookup visible well before the five-second timeout.
+const SLOW_IDENTITY_MS = 1000;
+// Retain a latency baseline without logging every routine success.
+const FAST_SUCCESS_SAMPLE_RATE = 0.01;
+
 type DispatchTiming = { createdAt: number; queueAndConnectMs?: number; reusedConnection?: boolean };
 const active = new AsyncLocalStorage<DispatchTiming>();
 const pending = new WeakMap<object, DispatchTiming>();
@@ -26,19 +31,29 @@ subscribe('undici:client:sendHeaders', message => {
   if (typeof socket?.bytesWritten === 'number') timing.reusedConnection = socket.bytesWritten > 0;
 });
 
-export function startIdentityTiming(fetcher: typeof fetch, signal: AbortSignal, logger: Partial<Pick<Logger, 'info'>>) {
+export function startIdentityTiming(
+  fetcher: typeof fetch,
+  signal: AbortSignal,
+  logger: Partial<Pick<Logger, 'info'>>,
+  random: () => number = Math.random,
+) {
   const start = performance.now();
   const dispatch: DispatchTiming = { createdAt: start };
   let responseHeadersMs: number | undefined;
   let upstreamStatus: number | undefined;
-  const finish = () => {
+  const finish = ({ failed = false } = {}) => {
+    const totalMs = performance.now() - start;
+    const sampled = !failed && !signal.aborted && upstreamStatus !== undefined &&
+      upstreamStatus >= 200 && upstreamStatus < 300 && totalMs < SLOW_IDENTITY_MS;
+    if (sampled && random() >= FAST_SUCCESS_SAMPLE_RATE) return { upstreamStatus };
     logger.info?.('AMR identity request timing', {
       lookupId: randomUUID(),
       queueAndConnectMs: dispatch.queueAndConnectMs,
       reusedConnection: dispatch.reusedConnection,
       // Fetch resolves after headers are available, an upper bound on time to first byte.
       responseHeadersMs,
-      totalMs: performance.now() - start,
+      totalMs,
+      sampled,
       outcome: signal.aborted ? 'timeout' : upstreamStatus === undefined ? 'transport' : 'http',
       upstreamStatus,
     });

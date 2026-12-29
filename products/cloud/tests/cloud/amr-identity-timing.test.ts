@@ -4,9 +4,69 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import test from 'node:test';
 import { AmrIdentityClient } from '../../src/auth/amr-identity.ts';
+import { startIdentityTiming } from '../../src/auth/amr-identity-timing.ts';
 import { createLogger } from '../../src/infra/logger.ts';
 
+async function recordTiming(status: number, random: () => number, controller = new AbortController()) {
+  const events: Record<string, unknown>[] = [];
+  const timing = startIdentityTiming(async () => new Response(null, { status }), controller.signal, {
+    info: (_, fields) => events.push(fields ?? {}),
+  }, random);
+  await timing.fetch('https://identity.example.test', {});
+  return { events, finish: timing.finish };
+}
+
+test('fast successes outside the one percent sample skip logging and retain the status', async () => {
+  const { events, finish } = await recordTiming(200, () => 0.01);
+  assert.deepEqual(finish(), { upstreamStatus: 200 });
+  assert.equal(events.length, 0);
+});
+
+test('fast successes in the one percent sample are marked as sampled', async () => {
+  const { events, finish } = await recordTiming(201, () => 0.009);
+  finish();
+  assert.equal(events.length, 1);
+  assert.equal(events[0].sampled, true);
+});
+
+test('successes at one second are always logged including time after headers', async t => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const { events, finish } = await recordTiming(200, () => 0.99);
+  now = 1000;
+  finish();
+  assert.equal(events[0].totalMs, 1000);
+  assert.equal(events[0].sampled, false);
+});
+
+test('non-2xx responses and timeouts after successful headers are always logged', async () => {
+  const redirect = await recordTiming(302, () => 0.99);
+  redirect.finish();
+  assert.equal(redirect.events[0].sampled, false);
+
+  const controller = new AbortController();
+  const timeout = await recordTiming(200, () => 0.99, controller);
+  controller.abort();
+  timeout.finish();
+  assert.equal(timeout.events[0].outcome, 'timeout');
+  assert.equal(timeout.events[0].sampled, false);
+});
+
+test('invalid identity responses with HTTP 200 are always logged', async t => {
+  t.mock.method(Math, 'random', () => 0.99);
+  const lines: string[] = [];
+  const client = new AmrIdentityClient({
+    apiUrl: 'https://identity.example.test', internalToken: randomUUID(),
+    logger: createLogger({ sink: (_, line) => lines.push(line) }),
+    fetcher: async () => Response.json({ active: true }),
+  });
+  await assert.rejects(client.lookupIdentity('private-subject'), { status: 503 });
+  const row = lines.map(line => JSON.parse(line)).find(entry => entry.msg === 'AMR identity request timing');
+  assert.equal(row.sampled, false);
+});
+
 test('AMR timing follows the actual connection and never records request or response data', async t => {
+  t.mock.method(Math, 'random', () => 0);
   const lines: string[] = [];
   const logger = createLogger({
     contextProvider: () => ({ request_id: 'request-correlation' }),
@@ -53,6 +113,7 @@ test('AMR timing follows the actual connection and never records request or resp
   assert.equal(events.length, 5);
   assert.equal(new Set(events.map(row => row.lookupId)).size, 5);
   for (const row of events) {
+    assert.equal(row.sampled, row.upstreamStatus === 200 && row.totalMs < 1000);
     assert.equal(row.request_id, 'request-correlation');
     assert.ok(row.lookupId);
     assert.ok(row.totalMs >= 0);
@@ -74,7 +135,8 @@ test('AMR timing follows the actual connection and never records request or resp
   assert.equal(timeout.responseHeadersMs, undefined);
 });
 
-test('transport failures omit unavailable phases and private error details', async () => {
+test('transport failures omit unavailable phases and private error details', async t => {
+  t.mock.method(Math, 'random', () => 0.99);
   const lines: string[] = [];
   const client = new AmrIdentityClient({
     apiUrl: 'https://identity.example.test', internalToken: randomUUID(),
@@ -85,6 +147,7 @@ test('transport failures omit unavailable phases and private error details', asy
   assert.doesNotMatch(lines.join(''), /private|identity\.example/);
   const row = lines.map(line => JSON.parse(line)).find(entry => entry.outcome === 'transport');
   assert.ok(row.lookupId);
+  assert.equal(row.sampled, false);
   assert.equal(row.queueAndConnectMs, undefined);
   assert.equal(row.reusedConnection, undefined);
   assert.equal(row.responseHeadersMs, undefined);
