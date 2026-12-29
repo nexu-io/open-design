@@ -166,6 +166,24 @@ describe('useScenarioRun', () => {
     expect(container.textContent).toBe(switched ? '1/0' : '3/0');
   });
 
+  it('loads a saved run again after a visit to a blank draft', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse({ run: makeRun() }));
+    let latest!: UseScenarioRunResult;
+    const stable = { t: (msg: string) => msg, onRunCreated: vi.fn(), onToast: vi.fn() };
+    function Harness({ runId }: { runId: string | null }) {
+      latest = useScenarioRun({ scenarioId: 'black-friday', runId, active: true, locale: 'en', resumeLatest: false, ...stable });
+      return null;
+    }
+    const open = (runId: string | null) => act(async () => { root.render(<Harness runId={runId} />); });
+    await open(RUN_ID_1);
+    expect(latest.run?.id).toBe(RUN_ID_1);
+    await open(null);
+    expect(latest.run).toBeNull();
+    await open(RUN_ID_1);
+    expect(latest).toMatchObject({ run: { id: RUN_ID_1 }, loading: false });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('surfaces a newly failed media job once without repeating the toast on refresh', async () => {
     let responseRun = makeRun();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse({ run: responseRun }));

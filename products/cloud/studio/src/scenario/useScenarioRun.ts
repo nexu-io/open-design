@@ -243,6 +243,7 @@ export function useScenarioRun({
   // Initial load & runId changes.
   useEffect(() => {
     if (!runId && !resumeLatest) {
+      loadedRef.current = null;
       applyRun(null, false);
       setError(null);
       setLoading(false);
