@@ -53,7 +53,7 @@ describe('Year-End commercialization v2 payloads use registered dictionary value
     account_menu: ['explore', 'studio', 'home', 'settings'],
     media_picker_footer: ['studio'],
     media_picker_locked: ['studio'],
-    agent_picker_bar: ['chat'],
+    agent_picker_bar: ['home', 'chat', 'studio'],
     resolution_hint: ['studio'],
     build_wait_strip: ['studio'],
   };
