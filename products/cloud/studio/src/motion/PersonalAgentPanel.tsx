@@ -14,6 +14,7 @@ import {
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useToast } from '../hooks/useToast';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
+import { useOdiActivitySync } from './personal-agent/useOdiActivitySync';
 import { useI18n } from '../i18n/I18n';
 import { readCloudAuthGate, useCloudAuthGate, useSequencedLoadAbort } from './channels/cloudAuthGate';
 import { gatewayRequest, type CloudApiError } from './gatewayClient';
@@ -180,7 +181,6 @@ function PersonalAgentContent({
       },
     );
   }, []);
-  const previousState = useRef<PersonalAgentStateSnapshot | null>(null);
   const skipNextAutoScrollRef = useRef(false);
   const previewHistoryIds = useRef<Set<string> | null>(null);
 
@@ -196,19 +196,7 @@ function PersonalAgentContent({
     return () => window.clearTimeout(timer);
   }, [reaction]);
 
-  // A poll may finish a background task long after the turn that started it.
-  // React only to observed transitions, never to history on load or refresh.
-  useEffect(() => {
-    const previous = previousState.current;
-    previousState.current = state;
-    if (!state || !previous || state.profile.paused || previous.profile.paused) return;
-    const pending = new Set(previous.activities
-      .filter((a) => a.status === 'in_progress' || a.status === 'waiting')
-      .map((a) => a.id));
-    const settled = state.activities.filter((a) => pending.has(a.id));
-    if (settled.some((a) => a.status === 'failed')) setReaction({ mood: 'concerned' });
-    else if (settled.some((a) => a.status === 'completed')) setReaction({ mood: 'happy' });
-  }, [state]);
+  useOdiActivitySync(state, authRequired, setReaction);
 
   useEffect(() => {
     if (authRequired) {
