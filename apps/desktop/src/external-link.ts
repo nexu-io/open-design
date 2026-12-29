@@ -1,3 +1,4 @@
+import { accessOrigin, cloud } from "./cloud.js";
 import { BlockList, isIP } from "node:net";
 import { studioRole } from "./project-route.js";
 import { paymentUrl } from "./payment.js";
@@ -39,7 +40,7 @@ function publicHost(host: string): boolean {
 // Chromium resolves dot segments before sending navigation events. Check
 // the original href attribute too when a main-frame anchor is available.
 function safeWebsitePath(raw: string): boolean {
-  const path = raw.replace(/^(?:https:)?\/\/[^/?#]*/i, "").split(/[?#]/, 1)[0]!;
+  const path = raw.replace(/^(?:https?:)?\/\/[^/?#]*/i, "").split(/[?#]/, 1)[0]!;
   return !/%2f|%5c|\\|\/\/|(?:\.|%2e){2}/i.test(path);
 }
 
@@ -59,9 +60,11 @@ export function browserTarget(raw: string): BrowserTarget | undefined {
   // Never send a rejected sign-in or billing handoff through the ordinary path.
   const billing = paymentUrl(raw);
   if (billing) return { url: billing, billing: true };
-  if (raw.length > 2048 || !/^https:\/\//i.test(raw) || /[\\\x00-\x20\x7f]/.test(raw) || /^https:\/\/[^/?#]*@/i.test(raw)) return;
+  if (raw.length > 2048 || /[\\\x00-\x20\x7f]/.test(raw) || /^https?:\/\/[^/?#]*@/i.test(raw)) return;
   const url = URL.parse(raw);
-  if (!url || url.username || url.password || url.href.length > 2048 || !publicHost(url.hostname)) return;
+  if (!url || url.username || url.password || url.href.length > 2048) return;
+  if (url.hostname === new URL(accessOrigin).hostname || /\/auth\/upgrade-handoff\/?$/i.test(url.pathname)) return;
+  if (cloud !== "local" && (!/^https:\/\//i.test(raw) || !publicHost(url.hostname))) return;
   if (studioRole(raw) === "preview" && safeWebsitePath(raw)) {
     // The browser signs in independently. Only the file selector may cross.
     const file = url.pathname.endsWith("/raw") && url.searchParams.get("path");
@@ -70,6 +73,8 @@ export function browserTarget(raw: string): BrowserTarget | undefined {
     if (file) url.searchParams.set("path", file);
     return { url: url.href, billing: false };
   }
+  // Only sanitized project previews can leave a non-production editor.
+  if (cloud !== "production") return;
   if (url.hostname === "apps.open-design.ai" || (url.hostname === "open-design.ai" && !publicWebsitePage(raw, url))) return;
   return { url: url.href, billing: false };
 }

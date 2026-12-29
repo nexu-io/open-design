@@ -1,3 +1,4 @@
+import { cloudTitle } from "./cloud.js";
 import { ensureEditorVisible } from "./editor-visibility.js";
 import hints from "./i18n/recovery.json" with { type: "json" };
 import copy from "./update-messages.json" with { type: "json" };
@@ -278,7 +279,7 @@ export async function checkForUpdate(
     if (prepared.start) {
       const current = restartContext(runtime);
       const title = win.getTitle();
-      const updating = messages.startup[zh ? "zh" : "en"].updating;
+      const updating = cloudTitle(zh, messages.startup[zh ? "zh" : "en"].updating);
       win.setTitle(updating);
       phase = "update.prepare";
       try { assertReady = await prepared.start(); }

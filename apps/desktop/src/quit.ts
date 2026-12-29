@@ -1,3 +1,4 @@
+import cloudCopy from "./i18n/cloud.json" with { type: "json" };
 import { attachEditorHide } from "./editor-visibility.js";
 import projectText from "./project-text.json" with { type: "json" };
 import { useChinese } from "./native-options.js";
@@ -57,10 +58,11 @@ export function stopChild(child: UtilityProcess, graceMs: number, expedite?: Abo
 }
 
 const updateRequests = new WeakMap<BrowserWindow, QuitForUpdate>();
-const restartRequests = new WeakMap<BrowserWindow, () => void>();
+type RestartCommit = () => void;
+const restartRequests = new WeakMap<BrowserWindow, (commit?: RestartCommit) => void>();
 
-export function requestRestart(win: BrowserWindow): void {
-  if (!win.isDestroyed() && win.isEnabled()) restartRequests.get(win)?.();
+export function requestRestart(win: BrowserWindow, commit?: RestartCommit): void {
+  if (!win.isDestroyed() && win.isEnabled()) restartRequests.get(win)?.(commit);
 }
 
 export function confirmDownloads(win: BrowserWindow, downloads: Downloads & { saveCount?: number }, switching = false, local = false): boolean {
@@ -121,7 +123,9 @@ export function attachQuit(
   // One window can own only one post-quit action. Late responses from
   // another dialog must not replace an in-flight or ordinary close.
   let intent: "restart" | { install(): Promise<void>; finish(installed: boolean): void } | undefined;
+  let commitRestart: RestartCommit | undefined;
   function clearIntent(): void {
+    commitRestart = undefined;
     if (intent && intent !== "restart") intent.finish(false);
     intent = undefined;
   }
@@ -135,9 +139,10 @@ export function attachQuit(
   function canRequest(): boolean {
     return !updateLocked(runtime) && !group?.closingOne && !group?.switching && !closing && !intent && !win.isDestroyed() && getState().quit.phase === "Idle";
   }
-  restartRequests.set(win, () => {
+  restartRequests.set(win, commit => {
     if (!canRequest()) return;
-    if (!primary()) return requestRestart(windows()[0]!);
+    if (!primary()) return requestRestart(windows()[0]!, commit);
+    commitRestart = commit;
     intent = "restart";
     try { app.quit(); } catch { resume(); }
   });
@@ -319,6 +324,7 @@ export function attachQuit(
     runtime.appScope.dispose("shell_shutdown");
     const terminated = getState().quit.phase === "Terminated";
     let installFailure: { error: unknown } | undefined;
+    const commit = commitRestart;
     const restart = intent === "restart" && !install && interactive && !discard;
     if (ok && terminated && !fast && install && typeof intent === "object") {
       const update = intent;
@@ -349,7 +355,16 @@ export function attachQuit(
     else if (fast) app.exit(0);
     else {
       if (installFailure) await reportInstallFailure(installFailure.error);
-      else if (restart) app.relaunch(app.isPackaged ? { args: [] } : {});
+      else if (restart) {
+        try {
+          // Never persist a switch on veto, interrupted flush or system shutdown.
+          commit?.();
+          app.relaunch(app.isPackaged ? { args: [] } : {});
+        } catch {
+          const text = zh ? cloudCopy.zh : cloudCopy.en;
+          dialog.showErrorBox(text.restartFailed, text.reopen);
+        }
+      }
       app.quit();
     }
   }

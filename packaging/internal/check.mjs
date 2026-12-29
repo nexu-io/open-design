@@ -1,15 +1,15 @@
 import { isNative } from './inventory.mjs';
 import { checkText } from './contents.mjs';
-import { scan } from './public-scan.mjs';
+import { scan, teamScan } from './public-scan.mjs';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // The downloaded runtime is allowlisted by its archive digest. Everything
 // added to it (including installer scripts) must be free of native binaries.
-export function checkAddition(path) {
+export function checkAddition(path, teamFile) {
   const stat = lstatSync(path);
   if (stat.isDirectory()) {
-    for (const name of readdirSync(path)) checkAddition(join(path, name));
+    for (const name of readdirSync(path)) checkAddition(join(path, name), teamFile);
     return;
   }
   if (!stat.isFile()) throw Error('Unexpected link or special file: ' + path);
@@ -21,5 +21,5 @@ export function checkAddition(path) {
     throw Error('Private diagnostics in package');
   }
   if (isNative(bytes)) throw Error('Unexpected native binary: ' + path);
-  checkText(bytes, scan);
+  checkText(bytes, path === teamFile ? teamScan(bytes) : scan);
 }

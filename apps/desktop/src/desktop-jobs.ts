@@ -1,3 +1,4 @@
+import { cloud } from "./cloud.js";
 import { app, net, Notification, powerMonitor, type BrowserWindow, type Session } from "electron";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -67,7 +68,7 @@ interface Jobs {
 }
 
 export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource | null = bundledReportSource): Jobs | undefined {
-  if (!source || runtime.getState().boot.safeModeActive) return;
+  if (cloud !== "production" || !source || runtime.getState().boot.safeModeActive) return;
   const pinned = source.builtInDefaults.reportDocuments?.filter(doc => JOB_REPORT_DOCUMENTS.includes(doc));
   if (!pinned?.length) return;
   const live = new Map<string, JobEvidence>();

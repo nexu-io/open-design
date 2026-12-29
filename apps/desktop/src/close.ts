@@ -1,3 +1,5 @@
+import cloudCopy from "./i18n/cloud.json" with { type: "json" };
+import { accessPage } from "./cloud.js";
 import { fireAndLog } from "@open-design/desktop-adapters";
 import projectText from "./project-text.json" with { type: "json" };
 import { unchangedEditor, windowCloseAction, type KernelEffect } from "@open-design/desktop-core";
@@ -165,17 +167,23 @@ function decide(win: BrowserWindow, answer: Answer, closing?: Snapshot | "hide")
   const force = answer === "unresponsive";
   if (win.isDestroyed()) return "cancel";
   if (!force && answer !== "ask") return answer;
-  const text = useChinese() ? projectText.zh : projectText.en;
+  const language = useChinese() ? "zh" : "en";
+  const text = projectText[language];
   try {
     if (force && !closing) {
       fireAndLog(dialog.showMessageBox(win, { message: text.unresponsive }), "leave_unresponsive");
       return "cancel";
     }
     const hide = closing === "hide";
+    // Access deliberately has no editor preload. Keep the same explicit
+    // consent and document checks without calling a login page unresponsive.
+    const access = force && accessPage(win.webContents.getURL());
     const choice = dialog.showMessageBoxSync(win, {
       type: "none", defaultId: 0, cancelId: 0,
-      message: hide ? text.hide : force ? text.force : text.leave,
-      buttons: hide ? text.hideButtons : force ? text.forceButtons : text.leaveButtons,
+      message: access ? cloudCopy[language].leaveAccess
+        : hide ? text.hide : force ? text.force : text.leave,
+      buttons: access ? cloudCopy[language].leaveButtons
+        : hide ? text.hideButtons : force ? text.forceButtons : text.leaveButtons,
     });
     if (choice !== 1) return "cancel";
     if (closing && closing !== "hide" && (force || closing.retry)) closing.forced = true;

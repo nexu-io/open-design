@@ -1,4 +1,5 @@
 import { displayName, internalName, appId } from '../../apps/desktop/src/next-identity.ts';
+import { teamBuild } from './cloud-build.mjs';
 import { installer } from './installer.mjs';
 import { archivePath } from './output.mjs';
 import assert from 'node:assert/strict';
@@ -21,7 +22,8 @@ const hashes = {
   'darwin-x64': '8512dde2f9325be40c5a73de25cdf6294b54f2a4b76f4d46f99665a66764c196',
   'win32-x64': 'e677d1fa5545792c55f8c9a2afddcdf185e53391f8756df00caa6541315f5649',
 };
-if (target !== process.argv[2] || !hashes[target]) throw Error('Unexpected runner architecture');
+const team = teamBuild(target, process.argv[2]);
+if (!hashes[target]) throw Error('Unexpected runner architecture');
 const src = import.meta.dirname;
 const out = resolve(process.env.OD_INTERNAL_OUT);
 const stage = join(out, 'installer');
@@ -57,12 +59,12 @@ const app = join(resources, 'app');
 mkdirSync(app);
 const { GITHUB_REF, OD_BETA_DESKTOP_SENTRY_DSN, OD_TEST_DESKTOP_SENTRY_DSN } = process.env;
 const reporting = reportingInput({ GITHUB_REF, OD_BETA_DESKTOP_SENTRY_DSN, OD_TEST_DESKTOP_SENTRY_DSN });
-stageShell(resolve('.'), app, version, reporting.dsn, reporting.channel);
+stageShell(resolve('.'), app, version, reporting.dsn, reporting.channel, team);
 copyFileSync(join(src, 'internal.mjs'), join(app, 'internal.mjs'));
 const script = mac ? 'Install.command' : 'Install.ps1';
 writeFileSync(join(stage, script), installer(script), { mode: 0o755 });
 if (!mac) writeFileSync(join(stage, 'Install.cmd'), installer('Install.cmd'));
-checkAddition(app);
+checkAddition(app, team ? join(app, 'dist/cloud-build.js') : undefined);
 for (const file of mac ? ['Install.command'] : ['Install.cmd', 'Install.ps1']) checkAddition(join(stage, file));
 if (mac) signBundle(join(root, '..'));
 assert.deepEqual(inventory(payload, true), allowedNative);

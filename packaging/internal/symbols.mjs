@@ -25,7 +25,7 @@ export function indexScripts(root, app, output) {
     for (const rel of readdirSync(join(app, prefix), { recursive: true }).sort()) {
       if (!rel.endsWith('.js')) continue;
       const script = prefix + '/' + rel.split(sep).join('/');
-      if (script === catalog || script === adapter + 'build-destination.js') continue;
+      if (script === 'dist/cloud-build.js' || script === catalog || script === adapter + 'build-destination.js') continue;
       if (!/^[a-zA-Z0-9_@./-]+$/.test(script)) throw Error('Unexpected script name');
       const file = join(root, owner, 'dist', rel);
       const source = join(root, owner, 'src', rel.slice(0, -3) + '.ts');

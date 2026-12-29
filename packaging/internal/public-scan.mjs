@@ -1,3 +1,4 @@
+import { teamModule } from './cloud-build.mjs';
 import { checkText, rejectArchive } from './contents.mjs';
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
@@ -14,19 +15,36 @@ const rules = {
   account: /\b(?:test|qa|demo|smoke|sandbox)[\w.+-]{0,60}@[\w.-]+\.[a-z]{2,}|\btest[_-]?(?:user|account|login)\b["']?\s*[:=]\s*["'][^"']+/i,
 };
 
+// A local-only team installer has one additional required build input.
+// Pin both the file and its full bytes, including all URLs. Logs, other
+// files and every public artifact always use the ordinary public scanner.
+export function teamScan(bytes) {
+  if (!bytes.equals(Buffer.from(teamModule))) throw Error('Unexpected private cloud module');
+  return (text, addresses) => inspect(text, addresses, text === teamModule);
+}
+
 export function scan(text, addresses) {
+  inspect(text, addresses, false);
+}
+
+function inspect(text, addresses, team) {
   for (const [kind, pattern] of Object.entries(rules)) {
     if ((kind === 'address' || kind === 'unquoted') && addresses) {
       for (const match of text.matchAll(new RegExp(pattern.source, 'gi'))) addresses.update(kind + ':' + match[0] + '\n');
       continue;
     }
-    if (pattern.test(text)) throw Error('Public output blocked: ' + kind);
+    if (kind === 'domain' && team) {
+      const matches = [...text.matchAll(new RegExp(pattern.source, 'ig'))];
+      if (matches.length !== 1 || !text.includes('"https://apps-test.powerformer.net/studio/"')) {
+        throw Error('Unexpected private host');
+      }
+    } else if (pattern.test(text)) throw Error('Public output blocked: ' + kind);
   }
 }
 
 // Chromium embeds RFC ranges and JS password assignments. Compare their ordered
 // matches only in the same digest-pinned upstream executable, never app files.
-export function scanTree(root, baseline = {}, path = root) {
+export function scanTree(root, baseline = {}, path = root, teamFile) {
   const stat = lstatSync(path);
   scan(relative(root, path));
   if (stat.isSymbolicLink()) {
@@ -35,23 +53,24 @@ export function scanTree(root, baseline = {}, path = root) {
     return; // Framework symlinks point at files visited in the same tree.
   }
   if (stat.isDirectory()) {
-    for (const name of readdirSync(path)) scanTree(root, baseline, join(path, name));
+    for (const name of readdirSync(path)) scanTree(root, baseline, join(path, name), teamFile);
     return;
   }
   if (!stat.isFile()) throw Error('Unexpected file type');
   const name = relative(root, path);
   const addresses = Object.hasOwn(baseline, name) ? createHash('sha256') : undefined;
   const bytes = readFileSync(path);
+  const check = path === teamFile ? teamScan(bytes) : scan;
   rejectArchive(bytes, path);
   if (!addresses && /\.(?:[cm]?js|json|txt|log|cmd|ps1|command|html|css)$/i.test(path) && !bytes.includes(0)) {
-    checkText(bytes, scan);
+    checkText(bytes, check);
   }
   for (let i = 0; i < bytes.length; i += 1024 * 1024) {
     const part = bytes.subarray(i, i + 1024 * 1024 + 1024);
-    scan(part.toString('latin1'), addresses);
+    check(part.toString('latin1'), addresses);
     if (part.includes(0)) {
-      scan(part.toString('utf16le'), addresses);
-      scan(part.toString('utf16le', 1), addresses);
+      check(part.toString('utf16le'), addresses);
+      check(part.toString('utf16le', 1), addresses);
     }
   }
   if (addresses) {

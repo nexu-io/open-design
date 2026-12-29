@@ -1,3 +1,4 @@
+import { accessOrigin, accessPage, accessReturn, loginRoute, markCloudWindow, studioBases } from "./cloud.js";
 import { studioFailure, type StudioCause } from "@open-design/desktop-core";
 import hints from "./i18n/recovery.json" with { type: "json" };
 import { attachStudioRecovery, retryTarget, clearStudioRecovery } from "./studio-recovery.js";
@@ -175,12 +176,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     checkpoint();
     load(page);
   }
-  function isLogin(raw: string): boolean {
-    const url = URL.parse(raw);
-    return !!url && !url.username && !url.password && url.origin === new URL(studio).origin &&
-      /^\/studio\/auth\/login\/?$/.test(url.pathname);
-  }
-  attachProfileScript(view, "./payment-preload.cjs", [studio + "*", "https://apps.open-design.ai/*"]);
+  attachProfileScript(view, "./payment-preload.cjs", studioBases().map(base => base + "*"));
   // window.open reaches the host synchronously between the two isolated
   // world callbacks. Never compare wall clocks from different processes.
   let documentId = 0;
@@ -230,6 +226,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     }
     await openInBrowser(view, raw, zh);
   }
+  const canLogin = (raw: string) => loginRoute(raw) && !accessPage(view.getURL());
   view.on("will-navigate", e => {
     const target = e.url === studio && retryTarget(view);
     if (target) {
@@ -254,17 +251,24 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
       });
       return;
     }
+    if (e.isMainFrame && accessPage(view.getURL()) && (accessPage(e.url) || accessReturn(e.url))) return;
     if (!isStudioSite(e.url)) e.preventDefault();
-    if (isLogin(e.url)) login();
+    if (canLogin(e.url)) login();
     else if (e.isMainFrame && e.initiator === view.mainFrame) void openClicked(e.url);
   });
+  function blockAccessFrame(e: Electron.Event<{ isMainFrame: boolean; url: string }>): void {
+    if (!e.isMainFrame && URL.parse(e.url)?.origin === accessOrigin) e.preventDefault();
+  }
+  view.on("will-frame-navigate", blockAccessFrame);
   view.on("will-redirect", e => {
-    if (!e.isMainFrame || isStudioSite(e.url)) return;
+    if (!e.isMainFrame) return blockAccessFrame(e);
+    if (isStudioSite(e.url) || accessPage(e.url) ||
+        (accessPage(view.getURL()) && accessReturn(e.url))) return;
     e.preventDefault();
-    if (isLogin(e.url)) login();
+    if (canLogin(e.url)) login();
   });
   view.setWindowOpenHandler(({ url, postBody, referrer }) => {
-    if (isLogin(url)) login();
+    if (canLogin(url)) login();
     else if (!postBody) void openClicked(url, referrer.url);
     return { action: "deny" };
   });
@@ -326,6 +330,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
           sandbox: true, contextIsolation: true, nodeIntegration: false,
         },
       });
+      markCloudWindow(panel, zh);
       offline = panel;
       panel.once("closed", () => { offline = undefined; });
       panel.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
