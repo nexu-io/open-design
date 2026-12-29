@@ -1340,7 +1340,20 @@ describe('Cloud read ownership', () => {
     });
 
     await t.test('render downloads and progress streams authorize the project or job', async () => {
+      async function checkStream(pathname: string) {
+        for (const method of ['GET', 'HEAD']) {
+          const own = await b.get(pathname, method);
+          assert.equal(own.status, 200, pathname);
+          assert.match(own.headers.get('content-disposition') ?? '', /^attachment;/, pathname);
+          assert.equal(own.headers.get('location'), null, pathname);
+          if (method === 'GET') assert.ok((await own.arrayBuffer()).byteLength > 0, pathname);
+          const foreign = await a.get(pathname, method);
+          assert.equal(foreign.status, 404, pathname);
+          assert.equal(foreign.headers.get('location'), null, pathname);
+        }
+      }
       for (const route of ['/api/render', '/motion-api/render', '/motion-api/exports']) {
+        await checkStream(`${route}/${b.jobId}/download?delivery=stream`);
         for (const action of ['view', 'download']) {
           const pathname = `${route}/${b.jobId}/${action}`;
           const own = await b.get(pathname);
@@ -1359,6 +1372,8 @@ describe('Cloud read ownership', () => {
       for (const prefix of ['/api', '/motion-api']) {
         const renderFile = `/renders/file/${b.renderName}`;
         const pathname = `${prefix}/projects/${b.project.projectId}${renderFile}`;
+        assert.equal((await b.get(`${pathname}?download=1`)).status, 302, pathname);
+        await checkStream(`${pathname}?download=1&delivery=stream`);
         assert.equal((await b.get(pathname)).status, 302, pathname);
         assert.equal((await a.get(pathname)).status, 404, pathname);
         const mismatched = await a.get(`${prefix}/projects/${a.project.projectId}${renderFile}`);

@@ -596,7 +596,7 @@ export async function probeMediaFile(
   // do not falsely trigger multi-frame stream errors (OPEND-8531), while corrupt images still fail.
   const streamIndex = Number(primary.index ?? 0);
   const singleFrameImageInputArgs =
-    imageMatch && /_pipe$/.test(formatName) && (primaryCodec === 'png' || primaryCodec === 'mjpeg' || primaryCodec === 'webp')
+    imageMatch && formatName.endsWith('_pipe') && (primaryCodec === 'png' || primaryCodec === 'mjpeg' || primaryCodec === 'webp')
       ? ['-f', 'image2', '-c:v', primaryCodec]
       : [];
   await runMediaDecoder(
@@ -3978,6 +3978,7 @@ export async function handleLibraryMoveJob(
       deps.logger.info('Skipping Shelf library move after Shelf per-file size limit rejection', { versionId: row.id, bytes });
       return { status: 'skipped' };
     }
+    if (isLibraryLimit(error)) throw new TerminalMediaJobError(error.message, error, true);
     throw error;
   }
 }

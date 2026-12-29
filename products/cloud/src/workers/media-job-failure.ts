@@ -25,9 +25,11 @@ export class TerminalMediaJobError extends UnrecoverableError {
   }
 }
 
-export function isLibraryLimit(error: unknown): error is CloudError & { code: 'LIBRARY_STORAGE_LIMIT' | 'LIBRARY_QUOTA_EXCEEDED' } {
-  return isCloudError(error) && error.status === 413 && !error.retryable
-    && (error.code === 'LIBRARY_STORAGE_LIMIT' || error.code === 'LIBRARY_QUOTA_EXCEEDED');
+export function isLibraryLimit(error: unknown): error is (CloudError | GatewayError) & { status: 413 } {
+  if (!isCloudError(error) && !(error instanceof GatewayError)) return false;
+  if (error.status !== 413 || error.retryable || (error instanceof GatewayError && error.outcomeUnknown)) return false;
+  const code = error.code.toUpperCase();
+  return code === 'LIBRARY_STORAGE_LIMIT' || code === 'LIBRARY_QUOTA_EXCEEDED';
 }
 
 // A status-only 402 gets the same default message as an explicit refusal.
