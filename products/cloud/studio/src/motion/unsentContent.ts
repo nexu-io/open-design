@@ -1,4 +1,5 @@
 import { createContext, useContext, useInsertionEffect } from 'react';
+import type { ConversationDraft } from '../super-agent/ConversationStream';
 import type { AttachedTarget } from './personal-agent/personalAgentHelpers';
 
 // The route can unmount before the account menu is opened. Keep only the
@@ -6,6 +7,7 @@ import type { AttachedTarget } from './personal-agent/personalAgentHelpers';
 export type OdiDraft = { text: string; target: AttachedTarget | null };
 export type RouteBriefs = {
   epoch: number;
+  conversations?: Map<string, ConversationDraft>;
   explore?: string;
   odi?: OdiDraft;
   odiSend?: symbol;

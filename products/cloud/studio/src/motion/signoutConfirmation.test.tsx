@@ -9,6 +9,7 @@ import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { claimHostedPopup } from '../utils/hostedPopup';
 import { navigateWorkspaceHistory } from '../utils/workspaceHistory';
 import { isDesktopApp } from '../utils/platformHost';
+import { PILOT_RUNTIME_ID } from '../../../shared/agent-runtimes';
 import { findScenario } from '../../../shared/scenarios';
 import { STUDIO_DRAFT_OWNER_KEY } from '../../../shared/draft-carry';
 import { PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
@@ -353,6 +354,130 @@ async function expectSignout(settings: boolean, guarded: boolean) {
   expect(Boolean(dialog())).toBe(guarded);
   expect(logout).toHaveBeenCalledTimes(guarded ? 0 : 1);
 }
+
+async function openConversation(path: string = editors[2][0]) {
+  await act(async () => navigateWorkspaceHistory(path));
+  return waitFor(() => host.querySelector<HTMLElement>('.om-super-agent-host:not([hidden]) .om-sa-composer-editor'), 'active composer');
+}
+
+const departures = [false, true].flatMap(desktop =>
+  ['/assets', '/explore', '/create/text-to-image', '/settings'].map(path => ({ desktop, path })));
+it.each(departures)('returns to the conversation draft from $path (desktop=$desktop)', async ({ desktop, path }) => {
+  await type(await mount(editors[2], desktop));
+  if (path === '/settings') {
+    await entry(true);
+    await click(await find('.om-settings-heading button', 'Go back'));
+  } else {
+    await act(async () => navigateWorkspaceHistory(path));
+    expect(location.pathname).toBe(path);
+    expect(host.querySelector('.om-super-agent-host:not([hidden])')).toBeNull();
+    await act(async () => history.back());
+  }
+  await waitFor(() => location.pathname === editors[2][0], 'conversation route');
+  const editor = await waitFor(() => host.querySelector('.om-super-agent-host:not([hidden]) .om-sa-composer-editor'), 'active composer');
+  expect(editor.textContent).toBe('Work in progress');
+});
+
+it('guards a conversation draft from the library after the composer unmounts', async () => {
+  await type(await mount(editors[2]));
+  await openConversation('/agent');
+  await act(async () => navigateWorkspaceHistory('/assets'));
+  expect(host.querySelector('.om-sa-composer-editor')).toBeNull();
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Cancel'));
+  expect((await openConversation()).textContent).toBe('Work in progress');
+});
+
+it('keeps conversation drafts and the new chat separate, including uploaded mentions', async () => {
+  const other = { ...chat, id: '33333333-3333-4333-8333-333333333333', title: 'Other' };
+  const otherPath = '/agent/' + other.id;
+  const fetcher = vi.fn(async (input: string, init?: RequestInit) => String(input).endsWith('/chats/' + other.id)
+    ? Response.json({ conversation: other }) : api(input, init));
+  mockDraftUpload(fetcher);
+  vi.stubGlobal('fetch', fetcher);
+  await type(await mount(editors[1]), 'New idea');
+  const first = await openConversation();
+  expect(first.textContent).toBe('');
+  await type(first);
+  await uploadDraftAttachment(host);
+  await waitFor(() => first.querySelector('.om-sa-inline-mention'), 'uploaded file');
+  const second = await openConversation(otherPath);
+  expect(second.textContent).toBe('');
+  await type(second, 'Second edit');
+  expect((await openConversation('/agent')).textContent).toBe('New idea');
+  const restored = await openConversation();
+  expect(restored.textContent).toContain('Work in progress');
+  expect(restored.querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+  expect((await openConversation(otherPath)).textContent).toBe('Second edit');
+});
+
+it.each(['logout', 'user', 'workspace'])('retires a parked conversation draft on %s change', async change => {
+  await type(await mount(editors[2]));
+  await act(async () => navigateWorkspaceHistory('/assets'));
+  await act(async () => {
+    setPrivateSwrIdentity(change === 'logout' ? null : {
+      userId: change === 'user' ? 'other' : 'ada', workspaceId: change === 'workspace' ? 'other' : 'ws',
+    });
+    setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  });
+  expect((await openConversation()).textContent).toBe('');
+  await expectSignout(false, false);
+});
+
+it('restores conversation draft choices and clears the submitted message on return', async () => {
+  const agent = { id: 'pilot', label: 'Pilot', installed: true, auth: 'signed-in', models: [{ id: 'cloud-model', label: 'Cloud model', default: true }] };
+  const choiceCard = {
+    id: 'style', title: 'Choose a style', groups: [{
+      id: 'palette', label: 'Palette', selectionMode: 'single', defaultOptionIds: ['red'],
+      options: [{ id: 'red', label: 'Red' }, { id: 'blue', label: 'Blue' }],
+    }],
+  };
+  const project = { ...chat, id: '44444444-4444-4444-8444-444444444444', runtimeId: PILOT_RUNTIME_ID, model: 'cloud-model',
+    messages: [...chat.messages, { id: 'two', role: 'assistant', text: 'Pick', status: 'completed', createdAt: 1002, choiceCard }] };
+  const turn = vi.fn();
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const path = new URL(input, location.origin).pathname;
+    if (path.endsWith('/settings/agents')) return Response.json({ agents: [agent] });
+    if (path.endsWith('/agent-runtimes')) return Response.json({
+      deploymentMode: 'cloud', defaultRuntimeId: PILOT_RUNTIME_ID, localDirectAvailable: false,
+      runtimes: [{ id: PILOT_RUNTIME_ID, kind: 'remote-service', name: 'Cloud', status: 'online', agents: [agent], runnableAgentIds: ['pilot'] }],
+    });
+    if (path.endsWith('/chats/' + project.id + '/turn')) {
+      turn(JSON.parse(String(init?.body)));
+      project.messages.push({ ...chat.messages[0], id: 'three', text: 'Work in progress', createdAt: 1003 });
+      project.updatedAt++;
+      return Response.json({ conversation: project });
+    }
+    if (path.endsWith('/chats/' + project.id)) return Response.json({ conversation: project });
+    return api(input, init);
+  });
+  const path = '/agent/' + project.id;
+  const choice = () => host.querySelector<HTMLElement>('[data-choice-option-id="blue"]');
+  await mount([path, '.om-sa-composer-editor']);
+  await click(await waitFor(choice, 'blue'));
+  expect(choice()?.getAttribute('aria-checked')).toBe('true');
+  await act(async () => navigateWorkspaceHistory('/assets'));
+  await openConversation(path);
+  expect((await waitFor(choice, 'retained choice')).getAttribute('aria-checked')).toBe('true');
+  await openConversation('/agent');
+  await act(async () => navigateWorkspaceHistory('/assets'));
+  await expectSignout(true, true);
+  await click(await find('.om-dialog button', 'Cancel'));
+  await click(await find('.om-settings-heading button', 'Go back'));
+  const restored = await openConversation(path);
+  expect((await waitFor(choice, 'restored choice')).getAttribute('aria-checked')).toBe('true');
+  await type(restored);
+  await act(async () => navigateWorkspaceHistory('/assets'));
+  expect((await openConversation(path)).textContent).toBe('Work in progress');
+  await click(await waitFor(() => host.querySelector<HTMLElement>('.om-sa-send-btn:not(:disabled)'), 'send'));
+  expect(turn).toHaveBeenCalledWith(expect.objectContaining({
+    text: expect.stringContaining('Work in progress'),
+    choiceCardResponse: expect.objectContaining({ selections: { palette: ['blue'] } }),
+  }));
+  await act(async () => navigateWorkspaceHistory('/assets'));
+  expect((await openConversation(path)).textContent).toBe('');
+  await expectSignout(false, false);
+});
 
 async function openLibraryComposer(desktop = false) {
   // Cloud opens the local editor when restoring a library draft.

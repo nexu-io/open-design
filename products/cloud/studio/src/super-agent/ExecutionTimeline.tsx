@@ -2470,6 +2470,7 @@ export function ExecutionTimeline({
   fallbackCloudModel,
   onRecoverTurn,
   onSubmitChoiceCard,
+  initialChoiceCardDraft,
   onChoiceCardDraftChange,
   agentRecovery,
   onSignInAgent, onSwitchAgent, onRetryTurn, onResendTurn, renderTurnFooter,
@@ -2510,6 +2511,7 @@ export function ExecutionTimeline({
   fallbackCloudModel?: FallbackCloudModel;
   onRecoverTurn?: (mode: TurnRecoveryMode, modelId?: string) => void;
   onSubmitChoiceCard?: (submission: SuperAgentChoiceCardSubmit) => Promise<boolean> | boolean;
+  initialChoiceCardDraft?: SuperAgentChoiceCardDraft;
   onChoiceCardDraftChange?: (draft: SuperAgentChoiceCardDraft | null) => void;
   /** Recovery details for a turn that failed because the local Agent is not signed in (errorCode AUTH_ERROR). */
   agentRecovery?: SuperAgentAuthRecovery;
@@ -2906,7 +2908,9 @@ export function ExecutionTimeline({
                           )}
                           {msg.choiceCard && (
                             <ChoiceCard
+                              key={chat.id + ':' + msg.choiceCard.id}
                               card={msg.choiceCard}
+                              initialSelections={isLastTurn && initialChoiceCardDraft?.card.id === msg.choiceCard.id ? initialChoiceCardDraft.selections : undefined}
                               isLatestTurn={isLastTurn}
                               disabled={busy || sending || Boolean(chat.approvals?.length)}
                               onSubmit={onSubmitChoiceCard}

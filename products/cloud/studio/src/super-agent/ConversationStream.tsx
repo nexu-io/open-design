@@ -3,6 +3,7 @@ import { useReportKeepAliveState } from '../hooks/useReportKeepAliveState';
 import { SuspenseMountSignal } from './SuspenseMountSignal';
 import { Input } from 'open-design-ui/input';
 import { applyFullDraftSeed, applyPreservedDraftSeed, buildSocialTemplateHiddenDirective, findSocialTemplateAttachment, getSocialUploadChipLabel, pickerAuthSuccessHandler, removeSocialTemplatesFromRef, SocialTemplateUploadChip, stageGuestFilesForSignIn, usePendingGuestUploads } from './socialTemplateComposer';
+import { RouteBriefsContext, type RouteBriefs } from '../motion/unsentContent';
 import { SessionActions } from '../contexts/SessionActions';
 import { buildResendTurnOptions, resolveFallbackCloudModel, type TurnRecoveryMode } from './pilotFallbackModel';
 import { ComposerAttachmentChip } from './ComposerAttachmentChip';
@@ -218,6 +219,8 @@ type ComposerDraft = ComposerSnapshot & {
   starter: string | MotionGallerySelection | null;
   example: ComposerExample | null;
 };
+
+export type ConversationDraft = ComposerDraft & { choice?: SuperAgentChoiceCardDraft };
 
 // A generated brief can come entirely from default options. Only count composer content.
 function hasUnsentDraft(draft: ComposerDraft): boolean {
@@ -526,9 +529,7 @@ export function ConversationStream({
   const lastNoteGameRef = useRef(new Map<string, string>());
   /** Latest active unresolved Choice Card draft so typing in the bottom composer preserves dirty selections. */
   const activeChoiceCardDraftRef = useRef<SuperAgentChoiceCardDraft | null>(null);
-  useEffect(() => {
-    activeChoiceCardDraftRef.current = null;
-  }, [chat?.id]);
+  const [restoredChoice, setRestoredChoice] = useState<{ chatId: string; draft: SuperAgentChoiceCardDraft }>();
   useEffect(() => {
     const tracked = activeChoiceCardDraftRef.current;
     if (!tracked) return;
@@ -1226,7 +1227,15 @@ export function ConversationStream({
     firstSend: typeof firstSendRef.current;
   }>());
   const resolvedDraftAccountUserId = resolveDraftAccountUserId(draftOwner, draftAccountUserId);
-  const previousDraft = useRef({ draftStudio, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments });
+  // The routed ID changes before the next chat loads. The hidden workspace can
+  // still show the old timeline, or be evicted entirely while another page is open.
+  const localBriefs = useRef<RouteBriefs>({ epoch: 0 });
+  const briefs = useContext(RouteBriefsContext) ?? localBriefs.current;
+  const chatId = activeUploadChatId;
+  const previousDraft = useRef({
+    briefs, chatId, draftStudio, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, attachments,
+    effectiveScopeKey: chatId && briefs.conversations?.has(chatId) ? null : effectiveScopeKey,
+  });
   type HomeStarter = {
     mode: SuperAgentCreationModeId;
     designModule?: SuperAgentDesignModuleId | null;
@@ -1262,29 +1271,38 @@ export function ConversationStream({
   // previous commit, since a new handoff can supply its own resources with the route.
   useLayoutEffect(() => {
     const previous = previousDraft.current;
-    previousDraft.current = { draftStudio, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments };
-    if (previous.effectiveScopeKey === effectiveScopeKey && previous.draftOwner === draftOwner) return;
+    previousDraft.current = { briefs, chatId, draftStudio, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments };
+    const readContent = () => composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
+    const retired = previous.draftOwner !== draftOwner || previous.briefs !== briefs;
+    if (!retired && previous.effectiveScopeKey === effectiveScopeKey) return;
     const drafts = studioDrafts.current;
     const starter = pendingStarter.current;
     pendingStarter.current = null;
-    if (previous.draftOwner !== draftOwner) {
+    if (retired) {
       handleDraftOwnerTransition({
         previousUserId: previous.draftAccountUserId,
         nextUserId: resolvedDraftAccountUserId,
         previousOwner: previous.draftOwner,
         attachmentCount: previous.attachments.length,
         readManualText: () => {
-          const content = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
+          const content = readContent();
           return exampleDraftRef.current && hasUntouchedExample(content, exampleDraftRef.current) ? '' : content.text.trim();
         },
       });
       drafts.clear();
-    } else if (previous.draftStudio === draftStudio) {
+      previous.briefs.conversations?.clear();
+    } else if (previous.chatId && previous.chatId !== chatId) {
+      const draft = captureComposerDraft(readContent(), previous.attachments);
+      const choice = activeChoiceCardDraftRef.current;
+      if (hasUnsentDraft(draft) || choice?.isDirty) {
+        briefs.conversations ??= new Map();
+        briefs.conversations.set(previous.chatId, { ...draft, choice: choice?.isDirty ? choice : undefined });
+      }
+    } else if (previous.draftStudio === draftStudio && !chatId) {
       return;
     } else if (previous.draftStudio) {
-      const content = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
       drafts.set(previous.draftStudio, {
-        ...captureComposerDraft(content, previous.attachments),
+        ...captureComposerDraft(readContent(), previous.attachments),
         sampleKey: autoSampleKeyRef.current,
         request: pendingDraftRequestIdRef.current,
         firstSend: firstSendRef.current,
@@ -1292,6 +1310,11 @@ export function ConversationStream({
     }
     const saved = draftStudio ? drafts.get(draftStudio) : undefined;
     if (draftStudio) drafts.delete(draftStudio);
+    const conversation = chatId ? briefs.conversations?.get(chatId) : undefined;
+    if (chatId) briefs.conversations?.delete(chatId);
+    // A retained card may already display these selections and never publish another change.
+    activeChoiceCardDraftRef.current = conversation?.choice ?? null;
+    setRestoredChoice(chatId && conversation?.choice ? { chatId, draft: conversation.choice } : undefined);
     pendingGameBrief.current = null;
     pendingDraftRequestIdRef.current = null;
     firstSendRef.current = null;
@@ -1299,13 +1322,13 @@ export function ConversationStream({
     selectedRemix.current = null;
     setMentionMenuOpen(false);
     dismissRemixGlow();
-    // A fresh handoff is authoritative, and an existing conversation owns its own editor within the same owner.
-    if ((!draftStudio && previous.draftOwner === draftOwner) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
+    // A fresh handoff is authoritative.
+    if ((!draftStudio && !conversation && !retired) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
     restoredStudioRef.current = true;
     pendingDraftRequestIdRef.current = saved?.request ?? null;
     firstSendRef.current = saved?.firstSend ?? null;
     autoSampleKeyRef.current = saved?.sampleKey ?? null;
-    applyComposerDraft(saved ?? {
+    applyComposerDraft(conversation ?? saved ?? {
       text: '', segments: [], mentions: [], attachments: [],
       modeId: initialResolvedMode.modeId,
       modeOptions: initialModeOptions(),
@@ -3731,6 +3754,7 @@ export function ConversationStream({
                   throw error;
                 }
               }}
+              initialChoiceCardDraft={restoredChoice?.chatId === displayChat.id ? restoredChoice.draft : undefined}
               onChoiceCardDraftChange={draft => {
                 activeChoiceCardDraftRef.current = draft;
               }}

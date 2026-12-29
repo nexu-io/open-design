@@ -35,6 +35,7 @@ export interface ChoiceCardProps {
   isLatestTurn: boolean;
   disabled?: boolean;
   onSubmit?: (submission: SuperAgentChoiceCardSubmit) => Promise<boolean> | boolean;
+  initialSelections?: SuperAgentChoiceCardDraft['selections'];
   onDraftChange?: (draft: SuperAgentChoiceCardDraft | null) => void;
 }
 
@@ -58,6 +59,7 @@ export function ChoiceCard({
   isLatestTurn,
   disabled = false,
   onSubmit,
+  initialSelections,
   onDraftChange,
 }: ChoiceCardProps) {
   const { t } = useI18n();
@@ -65,7 +67,7 @@ export function ChoiceCard({
     () => resolveChoiceCardDefaultSelections(card),
     [card],
   );
-  const [selections, setSelections] = useState<Record<string, string[]>>(defaultSelections);
+  const [selections, setSelections] = useState<Record<string, string[]>>(initialSelections ?? defaultSelections);
   const [submitting, setSubmitting] = useState(false);
   const [localSubmitted, setLocalSubmitted] = useState<SuperAgentChoiceCardSubmission | null>(null);
   const submittingRef = useRef(false);
@@ -74,11 +76,11 @@ export function ChoiceCard({
   onDraftChangeRef.current = onDraftChange;
 
   useEffect(() => {
-    setSelections(resolveChoiceCardDefaultSelections(card));
+    setSelections(initialSelections ?? resolveChoiceCardDefaultSelections(card));
     setSubmitting(false);
     setLocalSubmitted(null);
     submittingRef.current = false;
-  }, [card.id]);
+  }, [card.id, initialSelections]);
 
   const resolvedSubmission = card.submitted ?? localSubmitted;
   const isDirty = !selectionsMatchDefaults(card, selections, defaultSelections);
