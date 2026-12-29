@@ -8,6 +8,15 @@ import {
   type RoutePreloadManifest,
 } from '../../src/entrypoints/route-preloads.ts';
 
+test('Game editor bookmarks preload the requested game even with stale page selectors', () => {
+  for (const path of ['/game/editor/p1', '/studios/game/editor/p1', '/studios/game/app/editor/p1']) {
+    for (const selector of ['scene=text-to-video', 'templates=1']) {
+      assert.equal(routePreloadKeyForPath(path, new URLSearchParams(selector + '&game=old')), 'game');
+    }
+  }
+  assert.equal(routePreloadKeyForPath('/game/play/p1', new URLSearchParams('scene=text-to-video')), null);
+});
+
 test('the root preloads Create unless an explicit destination takes precedence', () => {
   assert.equal(routePreloadKeyForPath('/'), 'agent');
   assert.equal(routePreloadKeyForPath('/agent'), 'agent');
@@ -47,15 +56,16 @@ test('routePreloadKeyForPath covers canonical and alias Explore, Design, and Gam
   assert.equal(routePreloadKeyForPath('/studios/motion', new URLSearchParams('template=promo')), 'agent');
   assert.equal(routePreloadKeyForPath('/studios/motion', new URLSearchParams('templates=1')), null);
 
-  // Game Studio routes (canonical + legacy alias, excluding explore/editor/project aliases)
+  // Game Studio routes (canonical + legacy alias, excluding explore/project aliases)
   assert.equal(routePreloadKeyForPath('/game'), 'game');
   assert.equal(routePreloadKeyForPath('/game/'), 'game');
   assert.equal(routePreloadKeyForPath('/game/play/game-123'), 'game');
   assert.equal(routePreloadKeyForPath('/game/explore'), 'explore');
   assert.equal(routePreloadKeyForPath('/game/app/explore'), 'explore');
   assert.equal(routePreloadKeyForPath('/studios/game/explore'), 'explore');
-  assert.equal(routePreloadKeyForPath('/game/editor/game-123'), null);
-  assert.equal(routePreloadKeyForPath('/studios/game/editor/game-123'), null);
+  assert.equal(routePreloadKeyForPath('/game/editor/game-123'), 'game');
+  assert.equal(routePreloadKeyForPath('/studios/game/editor/game-123'), 'game');
+  assert.equal(routePreloadKeyForPath('/game/app/editor/game-123'), 'game');
   assert.equal(routePreloadKeyForPath('/game/projects'), null);
   assert.equal(routePreloadKeyForPath('/game/projects/game-123'), null);
   assert.equal(routePreloadKeyForPath('/studios/game'), 'game');

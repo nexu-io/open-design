@@ -97,7 +97,11 @@ test('one registry governs discovery and rejects hidden calls before domain hand
   const sid = initialized.sessionId ?? undefined;
   const list = await post({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, sid);
   assert.equal(cloudProfile.tools.length, 23);
-  assert.deepEqual(list.json.result.tools.map((tool: any) => tool.name), cloudProfile.tools);
+  assert.deepEqual(list.json.result.tools.map((tool: any) => tool.name), [
+    ...cloudProfile.tools,
+    'get_balance_and_plans',
+    'create_topup_checkout',
+  ]);
   const community = await post({
     jsonrpc: '2.0', id: 8, method: 'tools/call',
     params: { name: 'openmotion_game_community', arguments: { limit: 1 } },

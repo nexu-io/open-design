@@ -127,11 +127,12 @@ export const DRAFT_CARRY_COLLECTOR_SOURCE = `function collectOgCarry(win, option
     }
     return value;
   }
-  function json(raw) {
+  function json(raw, guest) {
     if (raw === null) return null;
     try {
       var parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      if (guest) delete parsed.autoSend;
       return JSON.stringify(strip(parsed));
     } catch (e) { return null; }
   }
@@ -154,15 +155,18 @@ export const DRAFT_CARRY_COLLECTOR_SOURCE = `function collectOgCarry(win, option
     delete drafts[key];
     dropped.push(key);
   }
-  add(${JSON.stringify(CARRY_PRIVATE_SCOPE_KEY)}, text(read('localStorage', ${JSON.stringify(CARRY_PRIVATE_SCOPE_KEY)})));
-  add(${JSON.stringify(CARRY_PENDING_DRAFT_KEY)}, json(read('sessionStorage', ${JSON.stringify(CARRY_PENDING_DRAFT_KEY)})));
-  add(${JSON.stringify(CARRY_GUEST_SEND_DRAFT_KEY)}, json(read('sessionStorage', ${JSON.stringify(CARRY_GUEST_SEND_DRAFT_KEY)})));
   // The session may have missed an account change while the tab was away.
-  var scope = drafts[${JSON.stringify(CARRY_PRIVATE_SCOPE_KEY)}] || null;
+  var scope = text(read('localStorage', ${JSON.stringify(CARRY_PRIVATE_SCOPE_KEY)}));
+  add(${JSON.stringify(CARRY_PRIVATE_SCOPE_KEY)}, scope);
   var revision = read('localStorage', ${JSON.stringify(STUDIO_LOGOUT_REVISION)});
   var owner = read('sessionStorage', ${JSON.stringify(STUDIO_DRAFT_OWNER_KEY)});
-  var matchesAccount = !scope || !opts.expectedScope || scope === opts.expectedScope;
-  if (matchesAccount && owner === JSON.stringify([scope, scope, revision])) {
+  var matchesAccount = !scope || (drafts[${JSON.stringify(CARRY_PRIVATE_SCOPE_KEY)}] && (!opts.expectedScope || scope === opts.expectedScope));
+  var bound = owner === JSON.stringify([scope, scope, revision]);
+  if (matchesAccount && (bound || (!owner && !opts.expectedScope))) {
+    add(${JSON.stringify(CARRY_PENDING_DRAFT_KEY)}, json(read('sessionStorage', ${JSON.stringify(CARRY_PENDING_DRAFT_KEY)})));
+    add(${JSON.stringify(CARRY_GUEST_SEND_DRAFT_KEY)}, json(read('sessionStorage', ${JSON.stringify(CARRY_GUEST_SEND_DRAFT_KEY)}), true));
+  }
+  if (matchesAccount && bound) {
     add(${JSON.stringify(CARRY_STUDIO_DRAFTS_KEY)}, json(read('sessionStorage', ${JSON.stringify(CARRY_STUDIO_DRAFTS_KEY)})));
   }
   add(${JSON.stringify(CARRY_HOME_DRAFT_KEY)}, text(read('localStorage', ${JSON.stringify(CARRY_HOME_DRAFT_KEY)})));
