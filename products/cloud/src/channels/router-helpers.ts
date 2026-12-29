@@ -1,6 +1,7 @@
 import { assetMediaUrl } from '../../shared/asset-library.ts';
 import type { ChannelSessionRecord, ChannelSimulateResult } from '../../shared/channels.ts';
 import { DEFAULT_PERSONAL_AGENT_NAME } from '../../shared/personal-agent.ts';
+import type { PublicBase } from '../../shared/public-base.ts';
 import type { CloudTrackingHandle, V2ServerActorContext } from '../cloud-tracking.ts';
 import type { SafeDownloadOptions } from './attachment-downloader.ts';
 import {
@@ -18,6 +19,7 @@ import {
   formatChannelTemplate,
 } from './i18n.ts';
 import { isChinesePrompt } from './interaction.ts';
+import { rewriteOutboundChannelMessageForMergedSite } from './merged-site-urls.ts';
 import {
   absoluteUrl,
   buildArtifactLinkIndex,
@@ -67,6 +69,8 @@ export type ChannelRouterDeps = {
   dnsLookup?: SafeDownloadOptions['dnsLookup'];
   publicOrigin: string;
   previewOrigin?: string;
+  /** Optional merged-site public base used to rewrite outbound channel links to the merged host. */
+  mergedSiteBase?: PublicBase | null;
   logger?: ChannelLogger;
   fetchImpl?: typeof fetch;
   cloudTracking?: Pick<CloudTrackingHandle, 'trackTurnFinished'>;
@@ -191,6 +195,7 @@ export function formatArtifactsLinks(
   publicOrigin: string,
   previewOrigin?: string,
   isZh = false,
+  mergedSiteBase?: PublicBase | null,
 ): OutboundLinkItem[] {
   const copy = channelMessages(isZh);
   const artifacts = deduplicateMotionExportArtifacts(result.artifacts);
@@ -257,6 +262,7 @@ export function formatArtifactsLinks(
   return buildOpenDesignCtaLinks(publicOrigin, isZh, numberedLinks, {
     includeCloud: artifacts.length === 0,
     maxButtons: artifacts.length === 0 ? 3 : 4,
+    mergedSiteBase,
   });
 }
 
@@ -319,7 +325,8 @@ export async function emitChannelReplies(
 ): Promise<ChannelSimulateResult['replies']> {
   const { store, logger } = deps;
   const out: ChannelSimulateResult['replies'] = [];
-  for (const msg of messages) {
+  for (const rawMsg of messages) {
+    const msg = rewriteOutboundChannelMessageForMergedSite(rawMsg, deps.mergedSiteBase, deps.publicOrigin);
     out.push({
       ...(msg.title ? { title: msg.title } : {}),
       text: msg.text,
@@ -365,11 +372,13 @@ export async function formatDirectTurnResult(
   result: ChannelSuperAgentTurnResult,
   dryRun: boolean,
 ): Promise<OutboundChannelMessage> {
-  const { publicOrigin, previewOrigin } = deps;
+  const { publicOrigin, previewOrigin, mergedSiteBase } = deps;
   const baseMeta = event.contextMeta;
   const isZh = isChinesePrompt(event.text) || isChinesePrompt(result.assistantText);
   const copy = channelMessages(isZh);
   const taskLinkUrl = `${publicOrigin.replace(/\/+$/, '')}/agent/${encodeURIComponent(result.chatId)}`;
+  const finalize = (msg: OutboundChannelMessage): OutboundChannelMessage =>
+    rewriteOutboundChannelMessageForMergedSite(msg, mergedSiteBase, publicOrigin);
 
   if (result.state === 'waiting' && result.approvals.length > 0) {
     const approval = result.approvals[0]!;
@@ -377,7 +386,7 @@ export async function formatDirectTurnResult(
       ? formatChannelTemplate(copy.turnApprovalCredit, { credits: approval.estimatedCredits })
       : '';
     const bodyTemplate = approval.target ? copy.turnApprovalBodyWithTarget : copy.turnApprovalBodyNoTarget;
-    return {
+    return finalize({
       chatId: event.chatId,
       threadId: event.threadId,
       replyToMessageId: event.messageId,
@@ -397,11 +406,11 @@ export async function formatDirectTurnResult(
       ],
       links: [{ label: copy.linkViewTask, url: taskLinkUrl }],
       contextMeta: baseMeta,
-    };
+    });
   }
 
   if (result.state === 'waiting') {
-    return {
+    return finalize({
       chatId: event.chatId,
       threadId: event.threadId,
       replyToMessageId: event.messageId,
@@ -412,11 +421,11 @@ export async function formatDirectTurnResult(
       footer: copy.turnWaitingFooter,
       links: [{ label: copy.linkViewTask, url: taskLinkUrl }],
       contextMeta: baseMeta,
-    };
+    });
   }
 
   if (result.state === 'running') {
-    return {
+    return finalize({
       chatId: event.chatId,
       threadId: event.threadId,
       replyToMessageId: event.messageId,
@@ -427,11 +436,11 @@ export async function formatDirectTurnResult(
       footer: copy.turnRunningFooter,
       links: [{ label: copy.linkViewTask, url: taskLinkUrl }],
       contextMeta: baseMeta,
-    };
+    });
   }
 
   if (result.state === 'failed') {
-    return {
+    return finalize({
       chatId: event.chatId,
       threadId: event.threadId,
       replyToMessageId: event.messageId,
@@ -442,11 +451,11 @@ export async function formatDirectTurnResult(
       footer: copy.turnFailedFooter,
       links: [{ label: copy.linkViewTask, url: taskLinkUrl }],
       contextMeta: baseMeta,
-    };
+    });
   }
 
   if (result.state === 'cancelled') {
-    return {
+    return finalize({
       chatId: event.chatId,
       threadId: event.threadId,
       replyToMessageId: event.messageId,
@@ -456,11 +465,11 @@ export async function formatDirectTurnResult(
       text: copy.turnCancelledText,
       links: [{ label: copy.linkViewTask, url: taskLinkUrl }],
       contextMeta: baseMeta,
-    };
+    });
   }
 
   const dedupedArtifacts = deduplicateMotionExportArtifacts(result.artifacts);
-  const links = formatArtifactsLinks({ ...result, artifacts: dedupedArtifacts }, publicOrigin, previewOrigin, isZh);
+  const links = formatArtifactsLinks({ ...result, artifacts: dedupedArtifacts }, publicOrigin, previewOrigin, isZh, mergedSiteBase);
   const media = dryRun ? [] : await resolveMediaForReply(deps, owner, result.chatId, dedupedArtifacts);
   const text = result.assistantText.trim() || copy.turnDoneDefaultText;
   const hasArtifacts = dedupedArtifacts.length > 0;
@@ -468,7 +477,7 @@ export async function formatDirectTurnResult(
     (a) => (a.kind === 'game-project' || a.kind === 'design-project' || a.kind === 'motion-project') && Boolean(a.projectId),
   );
   const countTemplate = dedupedArtifacts.length === 1 ? copy.outputsReadyOne : copy.outputsReadyMany;
-  return {
+  return finalize({
     chatId: event.chatId,
     threadId: event.threadId,
     replyToMessageId: event.messageId,
@@ -481,11 +490,11 @@ export async function formatDirectTurnResult(
     ...(hasDeployableProject ? { footer: copy.deployHintFooter } : {}),
     text,
     links,
-    brandPortals: buildOpenDesignStudioPortals(publicOrigin, isZh),
+    brandPortals: buildOpenDesignStudioPortals(publicOrigin, isZh, mergedSiteBase),
     ...(media.length > 0 ? { media } : {}),
     ...(hasDeployableProject ? { actions: [{ id: result.chatId, sessionId: result.chatId, label: copy.btnPublishLive, kind: 'deploy' }] } : {}),
     contextMeta: baseMeta,
-  };
+  });
 }
 
 export async function buildPersonalAgentOutboundMessage(params: {
@@ -604,7 +613,11 @@ export async function buildPersonalAgentOutboundMessage(params: {
     ? ensureOdiLink(baseLinks.slice(0, 2), 3)
     : (isRichCardPlatform && (isIntroOrHelp || baseLinks.length === 0)) || isIntroOrHelp
       ? ensureOdiLink(
-          buildOpenDesignCtaLinks(publicOrigin, isZh, primaryWithOdi, { includeCloud: true, maxButtons: 4 }),
+          buildOpenDesignCtaLinks(publicOrigin, isZh, primaryWithOdi, {
+            includeCloud: true,
+            maxButtons: 4,
+            mergedSiteBase: deps.mergedSiteBase,
+          }),
           4,
         )
       : ensureOdiLink(baseLinks, 4);
@@ -618,9 +631,9 @@ export async function buildPersonalAgentOutboundMessage(params: {
   const portals = taskContext
     ? undefined
     : isIntroOrHelp || mergedArtifacts.length > 0
-      ? buildOpenDesignStudioPortals(publicOrigin, isZh)
+      ? buildOpenDesignStudioPortals(publicOrigin, isZh, deps.mergedSiteBase)
       : isRichCardPlatform
-        ? buildOpenDesignMinimalPortals(isZh)
+        ? buildOpenDesignMinimalPortals(isZh, deps.mergedSiteBase)
         : undefined;
   const statusLabel = isWorkerFailed
     ? copy.statusAttention
@@ -642,7 +655,7 @@ export async function buildPersonalAgentOutboundMessage(params: {
         : mergedArtifacts.length > 0
           ? 'done'
           : 'info';
-  return {
+  return rewriteOutboundChannelMessageForMergedSite({
     chatId: event.chatId,
     threadId: event.threadId,
     replyToMessageId: event.messageId,
@@ -655,7 +668,7 @@ export async function buildPersonalAgentOutboundMessage(params: {
     ...(media.length > 0 ? { media } : {}),
     ...(actions.length > 0 ? { actions } : {}),
     contextMeta: event.contextMeta,
-  };
+  }, deps.mergedSiteBase, publicOrigin);
 }
 
 const GROUP_LATEST_SESSION_SUFFIX = ':__latest__';

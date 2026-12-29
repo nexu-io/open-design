@@ -333,7 +333,7 @@ it('restricts legacy logout to the configured origin and matching Studio account
     APP_MERGED_SITE_PASSTHROUGH: 'true', APP_MERGED_SITE_AMR_SIGNOUT: 'true',
     OPENDESIGN_API_URL: 'https://vela-api.example.test',
   }, store);
-  const html = await (await app.request('/motion', { headers: { host: new URL(PUBLIC_ORIGIN).host } })).text();
+  const html = await (await app.request('/studios/motion', { headers: { host: new URL(PUBLIC_ORIGIN).host } })).text();
   const path = '/studio/auth/logout';
   assert.ok(html.includes(`data-merged-studio-logout="${MERGED_ORIGIN}${path}"`));
   const headers = { host, 'x-od-public-origin': MERGED_ORIGIN, origin: PUBLIC_ORIGIN };

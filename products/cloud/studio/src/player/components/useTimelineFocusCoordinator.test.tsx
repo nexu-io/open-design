@@ -177,6 +177,51 @@ describe("useTimelineFocusCoordinator", () => {
     expect(document.activeElement?.getAttribute("data-timeline-focus-id")).toBe(nextRowId);
   });
 
+  it("reveals a late clip without taking focus from a control the user moved to", async () => {
+    const trigger = document.createElement("button");
+    const menu = document.createElement("div");
+    menu.tabIndex = -1;
+    document.body.append(trigger, menu);
+    trigger.focus();
+    usePlayerStore.getState().requestTimelineFocus(clipId);
+    await act(async () => root.render(<Harness />));
+    menu.focus();
+
+    await act(async () => root.render(<Harness mountedId={clipId} />));
+    expect((host.firstElementChild as HTMLDivElement).scrollLeft).toBe(1_944);
+    expect(document.activeElement).toBe(menu);
+
+    // The request is settled: later renders must not take focus either.
+    menu.blur();
+    await act(async () => root.render(<Harness logicalRows={[...rows]} mountedId={clipId} />));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("leaves focus on another timeline control the user moved to", async () => {
+    await act(async () => root.render(<Harness mountedId={rowId} />));
+    usePlayerStore.getState().requestTimelineFocus(clipId);
+    await act(async () => root.render(<Harness logicalRows={[...rows]} mountedId={rowId} />));
+    const other = host.querySelector<HTMLElement>("[data-timeline-focus-id]")!;
+    other.focus();
+    const target = document.createElement("button");
+    target.dataset.timelineFocusId = clipId;
+    other.parentElement!.append(target);
+
+    await act(async () => root.render(<Harness logicalRows={[...rows]} mountedId={rowId} />));
+    expect(document.activeElement).toBe(other);
+  });
+
+  it("focuses a late clip when the user stayed on the control that requested it", async () => {
+    const trigger = document.createElement("button");
+    document.body.append(trigger);
+    trigger.focus();
+    usePlayerStore.getState().requestTimelineFocus(clipId);
+    await act(async () => root.render(<Harness />));
+
+    await act(async () => root.render(<Harness mountedId={clipId} />));
+    expect(document.activeElement?.getAttribute("data-timeline-focus-id")).toBe(clipId);
+  });
+
   it("keeps a request alive across a few renders where its target hasn't landed yet", async () => {
     // A request issued the same tick as its own element's creation (a fresh
     // drop) can race logicalRows by a render or two; it must not be dropped

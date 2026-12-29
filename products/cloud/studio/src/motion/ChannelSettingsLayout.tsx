@@ -41,7 +41,7 @@ export function ChannelSettingsLayout({
   if (view === 'personal-agent') {
     return (
       <div className="om-channels-page" data-view="personal-agent">
-        <PersonalAgentPanel channels={channels} onOpenChannels={() => openChannelsModal()} onConnectPlatform={(platform) => openChannelsModal(platform)} />
+        <PersonalAgentPanel channels={channels} channelsReady={!authRequired} onOpenChannels={() => openChannelsModal()} onConnectPlatform={(platform) => openChannelsModal(platform)} />
         {channelsModalOpen && (
           <div className="om-channels-modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) closeChannelsModal(); }}>
             <div ref={channelsModalRef} role="dialog" aria-modal="true" aria-label={t('Channels')} tabIndex={-1} className="om-channels-modal">

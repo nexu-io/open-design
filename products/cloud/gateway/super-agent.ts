@@ -241,7 +241,7 @@ import {
   pilotClient,
 } from './cloud/pilot/client.ts';
 import { tvDisplayOutput } from './cloud/pilot/tv-policy.ts';
-import { pilotGameAssetPlayUrl, type PilotMediaJobUpdate } from './cloud/pilot/events.ts';
+import { pilotGameAssetPlayUrl, sanitizeControlledToolOutput, type PilotMediaJobUpdate } from './cloud/pilot/events.ts';
 import { publishTurnAttachment, type PilotGame } from './cloud/pilot/input.ts';
 import {
   CloudTurnError,
@@ -1553,7 +1553,7 @@ function sanitizePromptSegments(raw: unknown): SuperAgentPromptSegment[] | undef
     'folder',
     'chat',
     'brand-kit',
-    'motion-template',
+    'motion-template', 'social-template',
     'design-template',
     'skill',
     'design-skill',
@@ -4182,6 +4182,8 @@ export class SuperAgentConversations {
     interactionTrack?: SuperAgentInteractionTrack;
     /** Whether the calling client can render an interactive Choice Card on Turn 1. */
     supportsChoiceCard?: boolean;
+    /** Originating public share link ID (`share_id`) persisted for v2 `work_created.ref_share_id`. */
+    refShareId?: string;
     /** Creating again with the same request ID returns the conversation it created (OPEND-6092). */
     requestId?: string;
   } = {}): Promise<SuperAgentChat> {
@@ -4287,6 +4289,9 @@ export class SuperAgentConversations {
       ? requestedDir.slice(0, 1024)
       : undefined;
     const externalHandoff = sanitizeExternalHandoff(input.externalHandoff);
+    const refShareId = typeof input.refShareId === 'string'
+      ? sanitizeV2EntityId(input.refShareId.trim() || undefined)
+      : undefined;
     const normalizedIntent = normalizeSuperAgentIntent(input.intent);
     const lockedDirectAtCreate = Boolean(
       externalHandoff
@@ -4328,6 +4333,7 @@ export class SuperAgentConversations {
       artifacts: [],
       approvals: [],
       ...(externalHandoff ? { externalHandoff } : {}),
+      ...(refShareId ? { refShareId } : {}),
       ...(evalSkillsVersion || evalMode
         ? {
             remote: {
@@ -6684,7 +6690,7 @@ export class SuperAgentConversations {
         else if (rawKind === 'folder' || rawKind === 'directory') v2AttachmentKindSet.add('folder');
         else if (rawKind === 'runtime-errors' || rawKind === 'console-errors') v2AttachmentKindSet.add('runtime_errors');
         else if (rawKind === 'game-project' || rawKind === 'motion-project' || rawKind === 'design-project') v2AttachmentKindSet.add('work_project');
-        else if (rawKind === 'asset' || rawKind === 'library-asset' || rawKind === 'skill' || rawKind === 'motion-template') v2AttachmentKindSet.add('asset');
+        else if (rawKind === 'asset' || rawKind === 'library-asset' || rawKind === 'skill' || rawKind === 'motion-template' || rawKind === 'social-template') v2AttachmentKindSet.add('asset');
         else v2AttachmentKindSet.add('file');
       }
       active.v2AttachmentCount = v2Attachments.length;
@@ -8673,7 +8679,7 @@ export class SuperAgentConversations {
       // Motion Skills and templates come from the catalog the cloud bridge binds; design entries from the design catalog.
       catalogEntry: async (kind: CatalogKind, id: string) => {
         if (kind === 'skill') return pilotCatalog()?.skill(id);
-        if (kind === 'motion-template') return pilotCatalog()?.template(id);
+        if (kind === 'motion-template' || kind === 'social-template') return kind === 'social-template' ? (pilotCatalog()?.socialTemplate?.(id) ?? null) : pilotCatalog()?.template(id);
         const design = designCatalog();
         const entry = kind === 'design-template' ? design.template(id) : kind === 'design-skill' ? design.skill(id) : design.system(id);
         if (!entry) return null;
@@ -9891,7 +9897,7 @@ export class SuperAgentConversations {
           inputPreview: hasToolArgs
             ? previewJson(toolArgs, 1800)
             : prevEvent?.inputPreview ?? previewJson(toolArgs, 1800),
-          outputPreview: previewJson(ev.output, 2400),
+          outputPreview: previewJson(sanitizeControlledToolOutput(ev.output, ev.tool), 2400),
           validationPassed: validated,
           ...(artifact ? { artifactId: artifact.id } : prevEvent?.artifactId ? { artifactId: prevEvent.artifactId } : {}),
           ...(actionCard ? { actionCard } : {}),

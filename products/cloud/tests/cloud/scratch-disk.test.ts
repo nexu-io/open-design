@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { chmod, mkdir, mkdtemp, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
+import fs, { chmod, mkdir, mkdtemp, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
@@ -10,6 +11,7 @@ import { metricsRegistry, renderPrometheusMetrics } from '../../src/observabilit
 import {
   allocatedBytes,
   createScratchDiskMonitor,
+  FontCacheBudget,
   FONT_CACHE_DATA_DIR_MAX_BYTES,
   FONT_CACHE_TMP_MAX_BYTES,
   measureDirUsage,
@@ -134,6 +136,61 @@ describe('scratch disk guard', () => {
     const text = await renderPrometheusMetrics();
     assert.equal(sampleValue(text, 'opengame_tmp_bytes', 'font_cache'), cache.bytes);
     assert.equal(sampleValue(text, 'opengame_tmp_files', 'tmp'), 0);
+  });
+
+  it('preserves new and recreated family uses recorded after the directory listing', async t => {
+    const dir = path.join(root, 'fonts');
+    const fresh = path.join(dir, 'fresh');
+    const rebuilt = path.join(dir, 'rebuilt');
+    const missing = path.join(dir, 'missing');
+    const cache = new FontCacheBudget(dir, MiB, () => 100);
+    await mkdir(rebuilt, { recursive: true });
+    cache.recordUse([rebuilt, missing]);
+    cache.endBatch();
+    await rm(rebuilt, { recursive: true });
+
+    // Pause after readdir has taken its snapshot, before pruning stale counts.
+    const statEntry = fs.lstat;
+    const rootStat = t.mock.method(fs, 'lstat', async (file: string) => {
+      assert.equal(file, dir);
+      await mkdir(fresh);
+      await mkdir(rebuilt);
+      cache.recordUse([fresh, rebuilt]);
+      cache.endBatch();
+      return statEntry(file);
+    }, { times: 1 });
+    syncBuiltinESMExports();
+    try {
+      await cache.prune();
+    } finally {
+      rootStat.mock.restore();
+      syncBuiltinESMExports();
+    }
+    assert.equal(rootStat.mock.callCount(), 1);
+    assert.equal(cache['uses'].get('fresh')?.uses, 1);
+    assert.equal(cache['uses'].get('rebuilt')?.uses, 2);
+    assert.equal(cache['uses'].has('missing'), false);
+
+    await rm(fresh, { recursive: true });
+    await rm(rebuilt, { recursive: true });
+    await cache.prune();
+    assert.equal(cache['uses'].size, 0);
+  });
+
+  it('retains family counts on a failed directory read until absence is confirmed', async () => {
+    const dir = path.join(root, 'fonts');
+    const cache = new FontCacheBudget(dir, MiB);
+    cache.recordUse([path.join(dir, 'cached')]);
+    cache.endBatch();
+    await writeFile(dir, 'not a directory');
+    const errors = { count: 0 };
+    await cache.prune({ errors });
+    assert.equal(errors.count, 1);
+    assert.equal(cache['uses'].get('cached')?.uses, 1);
+    await rm(dir);
+    await mkdir(dir);
+    await cache.prune();
+    assert.equal(cache['uses'].size, 0);
   });
 
   it('keeps families used repeatedly when one-off previews scan through the cache', async () => {

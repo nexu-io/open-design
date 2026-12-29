@@ -1994,5 +1994,10 @@
   "Interactive 3D WebGL Hero Canvas": "交互式 3D WebGL 首屏画布",
   "Loading interactive 3D WebGL hero template…": "正在加载交互式 3D WebGL 首屏模板…",
   "Your **Interactive 3D WebGL Canvas** is live on the right—move your pointer across the stage to test the real-time shader response, then tune colors and motion for your brand.": "右侧已为你实时渲染**交互式 3D WebGL 首屏画布**——移动鼠标即可体验着色器联动，随时微调配色与动效。",
-  "Customize this interactive 3D WebGL scene with my brand colors, headline, and motion feel.": "基于这份交互式 3D WebGL 场景，调整为我的品牌配色、主标题与动效节奏。"
+  "Customize this interactive 3D WebGL scene with my brand colors, headline, and motion feel.": "基于这份交互式 3D WebGL 场景，调整为我的品牌配色、主标题与动效节奏。",
+  "Viral on Social": "社媒爆款",
+  "Social template": "社媒模板",
+  "Creative notes (optional)": "创意备注（可选）",
+  "Leave blank to follow the template, or describe your twist": "留空即可复刻，也可以写下你想改的场景或动作",
+  "Create a video using the “{title}” template.": "使用「{title}」模板生成同款短片。"
 }

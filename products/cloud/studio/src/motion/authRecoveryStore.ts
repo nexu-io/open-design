@@ -1,20 +1,21 @@
-import { GUEST_STUDIO_AUTOSUBMIT_KEY, STUDIO_DRAFTS_STORAGE_KEY, revokeStudioIntent, studioSessionStorage } from './studioDraftSession';
-import { localizedModelHubRedirect, parseLocalizedModelHubPath } from '../../../shared/localized-model-hub';
+import { GUEST_STUDIO_AUTOSUBMIT_KEY, PENDING_DRAFT_TTL_MS, STUDIO_DRAFTS_STORAGE_KEY, revokeStudioIntent, studioSessionStorage } from './studioDraftSession';
+import { matchesAuthReturnPath } from './authReturnPath';
+export { matchesAuthReturnPath };
 import { claimGuestAction, revokeGuestAction, takeGuestLoginReturn } from './guestAction';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
-import { studioPathname, studioHref } from '../utils/publicBase';
+import { studioPathname } from '../utils/publicBase';
 
 if (typeof window !== 'undefined') takeGuestLoginReturn();
 
 export const AUTH_PENDING_DRAFT_KEY = 'openmotion.auth.pending-draft.v1';
 export const AUTH_RETURN_EXPECTATION_KEY = 'opendesign.auth.return-expectation.v1';
+export const ODI_LOGIN_INTENT_KEY = 'om:odi-login-intent';
 export const SA_GUEST_SEND_DRAFT_KEY = 'om:sa-guest-send-draft';
 export const HOME_DRAFT_STORAGE_KEY = 'motion.home.draft.v1';
-export { STUDIO_DRAFTS_STORAGE_KEY };
+export { PENDING_DRAFT_TTL_MS, STUDIO_DRAFTS_STORAGE_KEY };
 export const HAD_AUTH_SESSION_KEY = 'openmotion.auth.had-session.v1';
 export const AUTH_RECOVERY_EVENT = 'motion:auth-recovery';
 export const AUTH_PENDING_DRAFT_CHANGED_EVENT = 'motion:auth-pending-draft-changed';
-export const PENDING_DRAFT_TTL_MS = 30 * 60_000;
 
 function notifyAuthPendingDraftChanged(): void {
   if (typeof window === 'undefined') return;
@@ -167,6 +168,9 @@ export function savePersistedStudioDraft(key: string, draft: unknown): void {
         prompt: typeof record.prompt === 'string' ? record.prompt : '',
         references: Array.isArray(record.references) ? record.references : [],
       };
+      if (typeof record.submittedContentKey === 'number') serializable.submittedContentKey = record.submittedContentKey;
+      if (typeof record.chosenModel === 'string') serializable.chosenModel = record.chosenModel;
+      if (Array.isArray(record.chosenParameterKeys)) serializable.chosenParameterKeys = record.chosenParameterKeys;
       if (record.capabilityOptions !== undefined) serializable.capabilityOptions = record.capabilityOptions;
       if (record.relight !== undefined) serializable.relight = record.relight;
       if (record.videoChoices !== undefined) serializable.videoChoices = record.videoChoices;
@@ -397,6 +401,19 @@ export function consumeAuthCancelledFromUrl(): boolean {
   if (typeof window === 'undefined') return false;
   const url = new URL(window.location.href);
   if (url.searchParams.get('auth_cancelled') !== '1') return false;
+  // Odi may mount after the global auth handler has cleaned the URL.
+  const storage = safeSessionStorage();
+  try {
+    const raw = storage?.getItem(ODI_LOGIN_INTENT_KEY);
+    if (raw && storage) {
+      // Replace atomically so a quota failure leaves the original draft recoverable.
+      storage.setItem(ODI_LOGIN_INTENT_KEY, JSON.stringify({ ...JSON.parse(raw), cancelled: true }));
+    }
+  } catch {
+    // Leave the cancellation visible if storage cannot be safely disarmed.
+    cancelAuthPendingIntent();
+    return true;
+  }
   url.searchParams.delete('auth_cancelled');
   const nextHref = `${url.pathname}${url.search}${url.hash}`;
   try {
@@ -455,25 +472,6 @@ export function currentReturnToPath(): string {
   if (typeof window === 'undefined') return '/';
   const target = `${studioPathname()}${window.location.search}${window.location.hash}`;
   return target.startsWith('/') ? target : '/';
-}
-
-/** A sign-in draft belongs to the page that originally requested authentication. */
-export function matchesAuthReturnPath(returnTo: string): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    const origin = window.location.origin;
-    const expected = new URL(returnTo, origin);
-    const actual = new URL(studioHref());
-    if (expected.origin !== origin) return false;
-    for (const url of [expected, actual]) url.searchParams.delete('auth_cancelled');
-    const localized = parseLocalizedModelHubPath(actual.pathname);
-    // Old NB3 sign-in returns keep the exact intent after the pathname-only redirect.
-    const samePath = expected.pathname === actual.pathname || (localized !== null
-      && localizedModelHubRedirect(expected.pathname, '', '', localized.locale) === actual.pathname);
-    return samePath && expected.search === actual.search && expected.hash === actual.hash;
-  } catch {
-    return false;
-  }
 }
 
 export function saveAuthPendingDraft(

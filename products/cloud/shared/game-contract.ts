@@ -143,6 +143,8 @@ export type GameBrief = {
 };
 
 export type GameCard = {
+  /** Confirms that an active publication lookup read the bundle, even if it has no remix. */
+  playDetails?: true;
   remix?: GameRemixSpec;
   /** Saved settings of this owned copy. Image paths are relative to its playable entry. */
   remixState?: GameRemixState;

@@ -1,10 +1,10 @@
+import type { IntegrationInfo } from './integration.ts';
 import {
   agentConnectionGuideUrl,
   isCloudIntegration,
   isStreamableHttpTransport,
-  type IntegrationInfo,
   type PartialIntegrationHint,
-} from './integration.ts';
+} from './integration-info.ts';
 
 export type ProjectAgentInfo = Pick<IntegrationInfo, 'previewUrl' | 'dataDirectory'> & PartialIntegrationHint;
 

@@ -1,15 +1,13 @@
 import { imageToolReferenceRanges } from '../../shared/capability-registry.ts';
 import { compactModelParameterSummary, imageToolModel } from '../../shared/generation-options.ts';
 import { requireToolScopes } from './tool-scopes.ts';
+import { dispatchExternalSocialCatalogTool, type SocialCatalogMcpPort } from './social-template-catalog.ts';
+import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts'; const [externalSocialCatalogTool] = externalCatalogTools;
 import { balanceStopResult, isBalanceRefusal, isFailedBalanceJob } from './media-balance-result.ts';
 import { pilotGameToolError } from './tool-errors.ts';
 import { clearMediaBalanceCircuit, type MediaBalanceCircuitRedis } from '../services/media-balance-circuit.ts';
 import type { McpRecoveryReporter } from '../services/mcp-recovery-reporter.ts';
-import {
-  classifyMcpToolError,
-  resolveMcpToolTimeoutMs,
-  runWithMcpToolTimeout,
-} from './tool-timeout.ts';
+import { classifyMcpToolError, resolveMcpToolTimeoutMs, runWithMcpToolTimeout } from './tool-timeout.ts';
 import { activeSignupGrant, SIGNUP_GRANT_LOW_BALANCE_USD, signupGrantImageModel, signupGrantUpgradeUrl } from '../../shared/signup-grant.ts';
 import type { GenerationJob } from '../../shared/gateway.ts';
 import { publishApprovalMcpResult } from '../../shared/mcp-publish-approval.ts';
@@ -22,6 +20,13 @@ import { readFile } from 'node:fs/promises';
 import { assetReadToolResult, type AssetReadResult } from '../../shared/asset-library.ts';
 import { inlineVideoUri } from '../../shared/inline-video.ts';
 import type { externalGameTools } from '../../shared/external-game-mcp.ts';
+import {
+  McpBillingHandler,
+  billingAction,
+  billingTitle,
+  type McpBillingCache,
+} from './billing-handler.ts';
+import { classifyMcpBillingErrorCode } from '../services/mcp-billing.ts';
 import { requireExternalGameAccess, type ExternalGameProjectTool } from '../services/external-game-projects.ts';
 import { assetUseTool } from '../../shared/cloud-asset-tools.ts';
 import { cloudPhase1Tools } from '../../shared/cloud-phase1-tools.ts';
@@ -154,12 +159,12 @@ export interface McpDomainPorts {
     exportRequest(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
     exportCancel(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
   };
-  catalog?: {
+  catalog?: ({
     listTemplates(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
     getTemplate(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
     listSkills(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
     getSkill(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
-  };
+  } & SocialCatalogMcpPort);
   assets?: {
     handleAssetsUse(
       auth: AuthContext,
@@ -398,18 +403,30 @@ export class McpToolDispatcher {
   private readonly cloudTracking?: CloudTrackingHandle;
   private readonly logger?: Logger;
   private readonly toolTimeoutMs?: number;
+  private readonly billingHandler: McpBillingHandler;
   private readonly phase1ByName: Map<string, ReturnType<typeof cloudPhase1Tools>[number]>;
 
   constructor(
     config: AppConfig,
     ports: McpDomainPorts,
-    options?: { readonly cloudTracking?: CloudTrackingHandle; readonly logger?: Logger; readonly toolTimeoutMs?: number },
+    options?: {
+      readonly cloudTracking?: CloudTrackingHandle;
+      readonly logger?: Logger;
+      readonly toolTimeoutMs?: number;
+      readonly authCache?: McpBillingCache;
+    },
   ) {
     this.config = config;
     this.ports = ports;
     this.cloudTracking = options?.cloudTracking;
     this.logger = options?.logger;
     this.toolTimeoutMs = options?.toolTimeoutMs;
+    this.billingHandler = new McpBillingHandler({
+      config,
+      gateway: ports.gateway,
+      cloudTracking: options?.cloudTracking,
+      authCache: options?.authCache,
+    });
     this.phase1ByName = new Map(cloudPhase1Tools(config.APP_PUBLIC_ORIGIN, Boolean(ports.wechatPublish), Boolean(ports.customizeGame)).map(tool => [tool.name, tool]));
   }
 
@@ -431,7 +448,7 @@ export class McpToolDispatcher {
     let accepted = false;
     const externalTool = ctx.externalGame?.definition;
     const definition = pilotTurn ? pilotTurnToolsByName.get(name)
-      : externalTool?.name === name ? externalTool : this.phase1ByName.get(name);
+      : externalTool?.name === name ? externalTool : name === externalSocialCatalogTool.name ? externalSocialCatalogTool : this.phase1ByName.get(name);
     // Studio's manual phase-one bridge checks project locks against the original arguments.
     const agentCall = pilotTurn || ctx.auth.entry === 'mcp' || ctx.externalGame;
     const argumentCategory = !agentCall && ctx.auth.entry === 'web' ? 'user' : 'product';
@@ -586,14 +603,29 @@ export class McpToolDispatcher {
       argsObj.modality === 'image' || argsObj.modality === 'video' || argsObj.modality === 'audio'
         ? argsObj.modality
         : undefined;
-    const stopMediaBatch = (result?: Record<string, unknown>, error?: unknown): McpToolCallResponse => {
+    const stopMediaBatch = async (result?: Record<string, unknown>, error?: unknown): Promise<McpToolCallResponse> => {
       // A successful status lookup can still report a terminal funding refusal.
       emitToolFinished('failure', { failureCode: 'insufficient_balance', failureCategory: 'user', metricOutcome: 'ok' });
-      return balanceStopResult(result, error, {
+      const stopped = balanceStopResult(result, error, {
         modality: requestedModality,
         host: ctx.clientName ?? ctx.clientInfo?.name,
         consoleUrl: this.config.OPENDESIGN_CONSOLE_URL,
       });
+      if (!this.ports.gateway?.getBillingSummary) return stopped;
+      const job = result?.job as { id?: string; jobId?: string; modality?: string } | undefined;
+      const guidance = await this.billingHandler.buildAndTrackGuidance(ctx, 'insufficient_balance', {
+        modality: job?.modality ?? requestedModality ?? 'all', studioId: 'assets', jobId: job?.id ?? job?.jobId,
+      }).catch(() => null);
+      if (!guidance) return stopped;
+      const structuredContent = { ...stopped.structuredContent, billing: guidance, ...billingAction(guidance) };
+      return {
+        ...stopped,
+        content: [
+          { type: 'text', text: guidance.cardText },
+          { type: 'text', text: JSON.stringify(structuredContent) },
+        ],
+        structuredContent,
+      };
     };
     const execute = async (): Promise<McpToolCallResponse> => {
       // Cloud Pilot turns run strictly against the unified OpenDesign Kernel v2 surface (`opendesign_*`):
@@ -924,10 +956,12 @@ export class McpToolDispatcher {
           traceId: callTraceId(),
           ...(expectedRevision ? { expectedRevision } : {}),
         });
-        emitToolFinished('success', {
-          replayed: result.replayed === true,
-          workId: typeof result.projectId === 'string' ? result.projectId : undefined,
-        });
+        emitToolFinished('success', { replayed: result.replayed === true, workId: typeof result.projectId === 'string' ? result.projectId : undefined });
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      }
+      if (name === externalSocialCatalogTool.name) {
+        const result = publicToolResult(await dispatchExternalSocialCatalogTool(ctx.auth, this.ports.catalog, argsObj, () => { accepted = true; })) as Record<string, unknown>;
+        emitToolFinished('success');
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
       }
 
@@ -1003,6 +1037,21 @@ export class McpToolDispatcher {
           structuredContent: presentation,
           _meta: { ui: { resourceUri: inlineVideoUri } },
         };
+      }
+
+      // 2b. External MCP in-chat billing tools (excluded from internal Pilot turns).
+      if (name === 'get_balance_and_plans' || name === 'create_topup_checkout') {
+        if (pilotTurn) {
+          throw new CloudError('NOT_FOUND', `MCP_TOOL_NOT_EXPOSED: ${rawToolName}`, {
+            status: 404,
+            applied: false,
+          });
+        }
+        return this.billingHandler.handleBillingTool(name, argsObj, ctx, {
+          validateInput,
+          markAccepted: () => { accepted = true; },
+          emitSuccess: () => emitToolFinished('success'),
+        });
       }
 
       // 3. Domain tools.
@@ -1098,13 +1147,21 @@ export class McpToolDispatcher {
       if (externalMediaCall && isFailedBalanceJob(normalized.job)) {
         return stopMediaBatch(normalized);
       }
+      const enriched = await this.billingHandler.maybeEnrichToolResult(name, argsObj, ctx, normalized);
       emitToolFinished('success', {
         replayed,
         workId: typeof result.projectId === 'string' ? result.projectId : undefined,
       });
+      const billingCardText =
+        typeof (enriched.billing as { cardText?: unknown } | undefined)?.cardText === 'string'
+          ? (enriched.billing as { cardText: string }).cardText
+          : null;
       return {
-        content: [{ type: 'text', text: JSON.stringify(normalized) }],
-        structuredContent: normalized,
+        content: [
+          { type: 'text' as const, text: JSON.stringify(enriched) },
+          ...(billingCardText ? [{ type: 'text' as const, text: billingCardText }] : []),
+        ],
+        structuredContent: enriched,
       };
     };
 
@@ -1124,6 +1181,36 @@ export class McpToolDispatcher {
       emitToolFinished('failure', { error });
       if (inputSchema && error instanceof ToolInputError && !accepted) {
         return formatErrorResult(argumentHint(name, argsObj, error));
+      }
+      if (!pilotTurn && ctx.auth.entry === 'mcp' && error instanceof GatewayError
+        && !error.outcomeUnknown && !error.retryable && (error.status ?? 402) < 500) {
+        const billingReason = classifyMcpBillingErrorCode(error.code) ?? (error.status === 402 ? 'insufficient_balance' : null);
+        if (billingReason) {
+          const guidance = await this.billingHandler.buildAndTrackGuidance(ctx, billingReason, {
+            modality: typeof argsObj.modality === 'string' ? argsObj.modality : 'all',
+            studioId: typeof argsObj.studio === 'string' ? argsObj.studio : 'assets',
+          });
+          const payload = {
+            error: {
+              code: error.code,
+              status: error.status ?? 402,
+              message: billingTitle(guidance),
+              retryable: false,
+              outcomeUnknown: error.outcomeUnknown,
+              applied: false,
+            },
+            billing: guidance,
+            ...billingAction(guidance),
+          };
+          return {
+            isError: true,
+            content: [
+              { type: 'text', text: guidance.cardText },
+              { type: 'text', text: JSON.stringify(payload) },
+            ],
+            structuredContent: payload,
+          };
+        }
       }
       if (
         isCloudError(error) &&
@@ -1460,10 +1547,11 @@ export class McpToolDispatcher {
             ...(billing.signupGrant !== undefined ? { signupGrant: billing.signupGrant } : {}),
           }
         : null;
-      return {
+      const statusResult = {
         ...buildGatewayStatus(models, defaults, safeBilling),
         references: { opendesign: 'openmotion://workflow/media/opendesign' },
       };
+      return this.billingHandler.enrichInspectResult(auth, args, billing, statusResult, hostContext);
     }
 
     if (action === 'reference') {

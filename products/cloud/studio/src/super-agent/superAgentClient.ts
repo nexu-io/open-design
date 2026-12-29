@@ -31,6 +31,7 @@ import { isClientCacheEnabled } from '../utils/clientCacheMode';
 import { isCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { getCachedCloudDisklessMode, isKnownCloudGuest, subscribeCloudDisklessMode } from '../utils/cloudRuntime';
 import { getPrivateCacheEpoch, getPrivateSwrIdentity, subscribePrivateCacheInvalidation } from '../motion/swrCache';
+import { readV2ShareReferral } from '../motion/trackingV2';
 import {
   ANNOTATION_PNG_MAX_BYTES,
   compressAnnotationPngDataUrl,
@@ -398,6 +399,8 @@ export async function createSuperAgentChat(body: {
   permissionMode?: SuperAgentPermissionMode;
   interactionTrack?: SuperAgentInteractionTrack;
   supportsChoiceCard?: boolean;
+  /** Originating public share link ID (`share_id`) carried into Super Agent `work_created.ref_share_id`. */
+  refShareId?: string;
   /** Creating again with the same ID returns the same conversation. */
   requestId?: string;
   /**
@@ -407,9 +410,13 @@ export async function createSuperAgentChat(body: {
   turn?: SuperAgentTurnInput;
 } = {}) {
   invalidateChatListCache();
+  const resolvedRefShareId = body.refShareId ?? readV2ShareReferral().refShareId;
+  const payload = resolvedRefShareId && body.refShareId === undefined
+    ? { ...body, refShareId: resolvedRefShareId }
+    : body;
   let res: { conversation: SuperAgentChat; turnStarted?: boolean };
   try {
-    res = await saRequest<{ conversation: SuperAgentChat; turnStarted?: boolean }>('/chats', 'POST', body);
+    res = await saRequest<{ conversation: SuperAgentChat; turnStarted?: boolean }>('/chats', 'POST', payload);
   } catch (error) {
     // Another tab may have listed the conversation before the server removed it.
     invalidateChatListCache();

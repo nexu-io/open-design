@@ -1,8 +1,8 @@
 import { WorkspaceSidebar } from './WorkspaceSidebar';
 import { captureReturnFocusTarget, focusReturnTarget, type ReturnFocusTarget } from './exploreViewState';
 import { RouteLoadingFallback } from '../router/RouteViewportSettings';
-import { beginGuestAction, verifyGuestLoginReturn } from './guestAction';
-import { useGuestLoginReturn, useStudioDraftBoundary } from './useStudioDraftBoundary';
+import { beginGuestAction } from './guestAction';
+import { useGuestLoginReturn, useGuestLoginStatus, useStudioDraftBoundary } from './useStudioDraftBoundary';
 import { preloadWorkspaceSurface } from './workspacePreload';
 import { motionLaneEnabled } from '../utils/motionLane';
 import { useGenerationBalanceRefresh } from './generationBalance';
@@ -30,7 +30,7 @@ import type { EntitlementHookId } from '../../../shared/entitlement-hooks';
 import type { McpClient } from './mcpClients';
 import { creativeStudios, type CreativeStudio, type TechniqueStudio } from '../../../shared/studio-catalog';
 import type { Modality } from '../../../shared/gateway';
-import { hasStudioHome, mediaEditorDestination, scenesForStudio, studioDestination, studioDraftKey, type StudioDestination } from './studioDestinations';
+import { mediaEditorDestination, scenesForStudio, studioDestination, studioDraftKey, type StudioDestination } from './studioDestinations';
 import { findMediaShowcaseHubTarget } from './mediaHubTargets';
 import type { AssetDraft } from './AssetComposer';
 import type { SkillParameters } from './skillCatalog';
@@ -64,7 +64,7 @@ import { AppCollapsedTopBar, AppSidebar, DesktopWindowControls, type AppNavigati
 import { HOME_COMMUNITY_PATH } from './homeRoutes';
 import { MediaTabsHost } from './MediaTabsHost';
 import { SessionActionsContext } from '../contexts/SessionActions';
-import { PricingEntry } from './PricingEntry';
+import { SessionHeaderActions } from './SessionHeaderActions';
 import { HelpMenu, StageTopRightBar } from './AppsCornerEntries';
 import { AgentTasksProvider } from '../super-agent/AgentTasksContext';
 import type { WorkspaceSearchProps } from './WorkspaceSearch';
@@ -80,7 +80,7 @@ import { reportSignInClick, type McpEntry } from './pageTracking';
 import { WorkspaceProjectsButton } from './WorkspaceProjectsButton';
 import { resolveCollapsedPageTitle, resolveWorkspaceActivePage } from './workspaceFrameTitles';
 import { changesWorkspaceDestination, isLegacyWorkspaceHref, isUnsettledModelHubHref, readWorkspacePage, resolveAgentModeRoutePatch, shouldDeferSuperAgentHandoffAnnounce, unresolvedCreateSceneId, workspacePageHref, type DesignSceneTarget, type SettingsSection, type StudioRouteFlags, type SuperAgentRouteMode, type WorkspacePage, type WorkspacePagePatch } from './workspacePageRouting';
-import { deriveSuperAgentReturnSource, resolveChooseStudioCanonicalPatch, resolveOpenDesignScenePatch, resolveSuperAgentReturnPatch } from './workspaceFrameRouting';
+import { deriveSuperAgentReturnSource, resolveChooseStudioCanonicalPatch, resolveOpenDesignScenePatch, resolveScenarioHubPatch, resolveSuperAgentReturnPatch } from './workspaceFrameRouting';
 import { peekCachedGateway } from './gatewayClient';
 import { useCheckoutReturnRefresh } from './entitlementAttribution';
 import { studioHref } from '../utils/publicBase';
@@ -96,9 +96,10 @@ import { isWorkspacePageOpen, resolveNavTrackingPage, resolveRouteArrival, resol
 import { V2RouteContext, type V2RouteContextValue } from '../router/V2RouteContext';
 import { RouteViewport } from '../router/RouteViewport';
 import { OverlayLayer } from '../router/OverlayLayer';
+import { SignoutConfirmation } from './SignoutConfirmation';
 import { EntitlementModalHost } from './EntitlementModalHost';
 import { SourceUpdateNotice } from './SourceUpdateNotice';
-import { hasEntitlementModalListeners, openEntitlementModal, useCloudWebMode } from './entitlementModalBus';
+import { hasEntitlementModalListeners, openEntitlementModal, requiresInvitationRedirect, useCloudWebMode } from './entitlementModalBus';
 import { StudioRouterProvider } from '../router/createAppRouter';
 import { useWorkspaceBlocker } from '../router/useWorkspaceBlocker';
 import { LazyDesktopUpdatePrompt, LazyMobileEditorDesktopGuide } from '../router/lazyPages';
@@ -180,6 +181,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const editorRoute = !settings && !pageOpen;
   const lastExplore = useRef({ community: page.community, medium: page.medium });
   if (page.explore) lastExplore.current = { community: page.community, medium: page.medium };
+  // Keep the hidden composer in its conversation scope while Settings has no chat ID.
   const lastAgentChat = useRef<string | null>(page.superAgentChat);
   if (page.superAgent) lastAgentChat.current = page.superAgentChat ?? null;
   const agentRouteSnapshot = useRef({ page, templatesPage, gameStudioEnabled, designStudioEnabled, opendesignCloudEnabled, opentvCloudEnabled });
@@ -467,6 +469,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   }, [showProjectNavigation, editorActive, openSettings, toggleSidebar]);
   const cloudWeb = useCloudWebMode();
   const [mediaTabsHost, setMediaTabsHost] = useState<HTMLDivElement | null>(null);
+  const [gameTriggerHost, setGameTriggerHost] = useState<HTMLSpanElement | null>(null);
   const [sidebarTriggerHost, setSidebarTriggerHost] = useState<HTMLSpanElement | null>(null);
   const [oneTapSettled, setOneTapSettled] = useState(false);
   const [campaignModalOpen, setCampaignModalOpen] = useState(isMagi2ModalOpen);
@@ -476,11 +479,10 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     return () => window.removeEventListener(MAGI2_MODAL_OPEN_EVENT, update);
   }, []);
   const [sourceUpdateAnchor, setSourceUpdateAnchor] = useState<HTMLElement | null>(null);
-  const checkingLogin = useGuestLoginReturn();
-  const { account: hostedAccount, error: accountError, refresh: refreshHostedAccount } = useAccountSummary({ eager: checkingLogin });
-  useEffect(() => {
-    if (checkingLogin && (hostedAccount || accountError)) void verifyGuestLoginReturn(accountError ? null : hostedAccount);
-  }, [checkingLogin, hostedAccount, accountError]);
+  const loginStatus = useGuestLoginStatus();
+  const summary = useAccountSummary({ eager: Boolean(loginStatus) });
+  const { account: hostedAccount, refresh: refreshHostedAccount } = summary;
+  const checkingLogin = useGuestLoginReturn(loginStatus, summary);
   useGenerationBalanceRefresh(cloudWeb && hostedAccount?.state === 'signed-in', refreshHostedAccount);
   const guestMode = cloudWeb && Boolean(workspace.authRequired);
   useEffect(() => {
@@ -516,7 +518,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     };
     const persistDraft = () => saveAuthPendingDraft({ ...pendingRedirectDraft, idempotencyKey: intent.idempotencyKey, returnTo, autoResume: true });
     if (cloudWeb && !isDesktopApp() && hasEntitlementModalListeners()) {
-      const manual = hostedPopupApi && (intent.action === 'open_editor' || intent.action === 'use_template');
+      const manual = hostedPopupApi && (intent.action === 'open_editor' || intent.action === 'use_template') && !requiresInvitationRedirect();
       const offerOpening = async () => {
         if (!matchesAuthReturnPath(returnTo)) return;
         const epoch = getPrivateStorageEpoch();
@@ -552,20 +554,10 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     if (draft.action === 'game_reaction' || draft.action === 'game_favorite') {
       const GAME_INTERACTION_RESUME_TTL_MS = 5 * 60_000;
       if (Date.now() - draft.savedAt > GAME_INTERACTION_RESUME_TTL_MS) return true;
-      // Only auto-replay if the user is still on the originating route (guards against
-      // abandoned Back-button/Desktop redirects firing later on another page or account).
-      if (typeof window !== 'undefined') {
-        try {
-          const expected = new URL(draft.returnTo, window.location.origin);
-          expected.searchParams.delete('auth_cancelled');
-          const current = new URL(studioHref());
-          current.searchParams.delete('auth_cancelled');
-          if (expected.pathname !== current.pathname || expected.search !== current.search) {
-            return true;
-          }
-        } catch {
-          return true;
-        }
+      // Only auto-replay if the user is still on the originating route (including canonical
+      // redirect equivalents such as `/agent?mode=game&game=x` -> `/studios/game?game=x`).
+      if (typeof window !== 'undefined' && !matchesAuthReturnPath(draft.returnTo, { ignoreHash: true })) {
+        return true;
       }
       if (!draft.gameId) return true;
       if (draft.action === 'game_reaction' && draft.reactionValue === undefined) return true;
@@ -819,6 +811,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     startGuestSignIn,
     setSourceUpdateAnchor,
     setSidebarTriggerHost,
+    setGameTriggerHost,
     saveState: effectiveSaveState,
     registerEditor,
     beforeViewChange,
@@ -865,7 +858,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     chromeSettingsOpen,
   ]);
   const openSkill = (skill: string, mode?: 'sidebar-search') => {
-    const specialty = creativeStudios.find((entry): entry is TechniqueStudio => entry.surface === 'techniques' && (openAdsEnabled || entry.id !== 'ads') && (gameStudioEnabled || entry.id !== 'game') && (opentvCloudEnabled || entry.id !== 'tv') && entry.techniques.some(id => id === skill));
+    const specialty = openAdsEnabled ? creativeStudios.find((entry): entry is TechniqueStudio => entry.id === 'ads' && entry.surface === 'techniques' && entry.techniques.some(id => id === skill)) : undefined;
     navigatePage({ ...(specialty ? { specialty } : { skills: true }), skill, templates: false, ...lastExplore.current }, false, mode);
   };
   const selectAssetRoute = useCallback((assetId: string | null, assetVersion: string | null) => {
@@ -894,9 +887,8 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     const canonical = resolveChooseStudioCanonicalPatch(entry, kind, studioRouteFlags, lastExplore.current);
     if (canonical.handled || entry.surface === 'editor') { if (canonical.patch) navigatePage(canonical.patch, false, mode); return; }
     if (entry.surface === 'techniques') navigatePage({ specialty: entry, skill: null, templates: false, ...lastExplore.current }, false, mode);
-    else if (entry.id === 'cinema' && !kind) navigatePage({ cinemaLanding: true, templates: false, ...lastExplore.current }, false, mode);
-    else if (!kind && hasStudioHome(entry)) openStudio({ ...studioDestination(entry, page.studio?.studio.id === entry.id ? page.studio.scene.id : null), home: true }, undefined, mode);
-    else if (kind === 'audio') {
+    else if (entry.id === 'cinema' && !kind) openStudio(mediaEditorDestination('text-to-video'), undefined, mode);
+    else if (entry.id === 'sound' || kind === 'audio') {
       const keepCurrent = page.studio?.studio.id === entry.id && page.studio.scene.modality === 'audio';
       const target = {
         ...studioDestination(entry, keepCurrent ? page.studio!.scene.id : scenesForStudio(entry).find(scene => scene.modality === 'audio')?.id, keepCurrent ? page.studio!.model : null),
@@ -938,8 +930,8 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     openStandaloneModelHub(modelHub);
   };
   const openScenarioHub = useCallback((fromPage = false) => {
-    navigatePage({ scenarioHub: true, scenarioCategory: null, templates: false, ...lastExplore.current }, false, fromPage ? 'from-page' : undefined);
-  }, [navigatePage]);
+    navigatePage(resolveScenarioHubPatch(openAdsEnabled, lastExplore.current), false, fromPage ? 'from-page' : undefined);
+  }, [navigatePage, openAdsEnabled]);
   const openScenario = useCallback((scenario: ScenarioId, runId?: string, fromPage = false, scenarioEntry?: WorkspacePage['scenarioEntry']) => {
     navigatePage({ scenario, scenarioEntry, scenarioRun: runId ?? null, scenarioStep: null, templates: false, ...lastExplore.current }, false, fromPage ? 'from-page' : undefined);
   }, [navigatePage]);
@@ -1244,7 +1236,8 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const showTopHeader = showMobileNavigation || showCollapsedWorkspaceBar;
   const communityHeader = navPage.workspaceRail && routerLocation.pathname.replace(/\/$/, '') === HOME_COMMUNITY_PATH;
   const mediaTabs = (isMediaToolPage || communityHeader) && !showHomeTopNav ? <div data-media-tabs ref={setMediaTabsHost} /> : null;
-  const sessionHeader = !hostChrome && navSuperAgentActive && Boolean(navPage.superAgentChat);
+  const gamePreviewHeader = !hostChrome && !navSettings && !navTemplatesPage && navPage.specialty?.id === 'game' && Boolean(navPage.gameId);
+  const sessionHeader = gamePreviewHeader || (!hostChrome && navSuperAgentActive && Boolean(navPage.superAgentChat));
   const bfBannerVisible = !hostChrome && bfBannerShown;
   const desktopApp = isDesktopApp();
   useEffect(() => {
@@ -1305,7 +1298,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       navigatePage({ settings: 'mcp', templates: false }, false, 'sidebar-search');
     },
     onOpenScenario: workflowsEnabled ? scenario => navigatePage({ scenario, templates: false, ...lastExplore.current }, false, 'sidebar-search') : undefined,
-    onOpenScenarioHub: workflowsEnabled ? () => navigatePage({ scenarioHub: true, templates: false, ...lastExplore.current }, false, 'sidebar-search') : () => openPage('inspiration'),
+    onOpenScenarioHub: workflowsEnabled ? () => navigatePage(resolveScenarioHubPatch(openAdsEnabled, lastExplore.current), false, 'sidebar-search') : () => openPage('inspiration'),
     onOpenDesignScene: designScene => openDesignScene(designScene, 'sidebar-search'),
   };
   const appNavProps: AppNavigationProps = {
@@ -1365,15 +1358,13 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   return <AgentTasksProvider activeChatId={page.superAgent ? page.superAgentChat : null}>
     <V2RouteContext.Provider value={v2RouteContextValue}>
     <WorkspaceChromeContext.Provider value={value}>
+    <SignoutConfirmation>
     {cloudWeb && <WorkspaceGoogleOneTap
-      bfBannerVisible={bfBannerVisible}
-      hostChrome={hostChrome}
+      bfBannerVisible={bfBannerVisible} hostChrome={hostChrome}
       stayOnPage={() => Boolean(editorActive || page.motion || page.shortDrama || page.gameId || page.superAgent || page.studio || page.designScene || page.designProject || page.specialty || page.cinemaLanding || page.scenario || page.scenarioHub || page.workflowApps || (page.explore && hasPreservedUnsavedDraft(null, readAuthPendingDraft())))}
       onPromptSettled={setOneTapSettled}
-      showToast={navigationToast.showToast}
-      dismissToast={navigationToast.dismissToast}
+      showToast={navigationToast.showToast} dismissToast={navigationToast.dismissToast}
     />}
-
     <StudioToastViewport {...navigationToast} />
     <StudioConnectionToast reconnecting={reconnecting} />
     {isDesktopApp() && <Suspense fallback={null}><LazyDesktopUpdatePrompt /></Suspense>}
@@ -1450,7 +1441,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
                   {...appNavProps}
                   mediaTabs={mediaTabs}
                   underTopNav={showHomeTopNav}
-                  triggerHost={(showCollapsedWorkspaceBar || sessionHeader) && navSuperAgentActive ? sidebarTriggerHost : null}
+                  triggerHost={gamePreviewHeader ? gameTriggerHost ?? sidebarTriggerHost : (showCollapsedWorkspaceBar || sessionHeader) && navSuperAgentActive ? sidebarTriggerHost : null}
                   sidebarCollapsed={!appSidebarOpen || narrow}
                   onExpand={() => narrow ? setAppSidebarDrawerOpen(true) : updateAppSidebarOpen(true)}
                   pageTitle={collapsedPageTitle}
@@ -1497,14 +1488,11 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         </div>
       )}
       <SessionActionsContext.Provider value={sessionHeader ? (
-        <div className="om-session-actions">
-          <PricingEntry trackingPage={navTrackingPage} layout="header" />
-          <ApplicationAccountMenu sessionLinks settings={settings} openSettings={openSettings} trackingPage={navTrackingPage} />
-        </div>
+        <SessionHeaderActions settings={settings} openSettings={openSettings} trackingPage={navTrackingPage} onOpenMcp={gamePreviewHeader ? () => openPage('mcp') : undefined} />
       ) : null}>
       <MediaTabsHost.Provider value={mediaTabsHost}>
       {checkingLogin ? <RouteLoadingFallback /> : <RouteViewport
-        page={page}
+        page={settings && lastAgentChat.current ? { ...page, superAgentChat: lastAgentChat.current } : page}
         routeTransitionPending={routeTransitionPending}
         projectId={projectId}
         source={source}
@@ -1578,6 +1566,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         </Suspense>
       </OptionalModalErrorBoundary>
     )}
+  </SignoutConfirmation>
   </WorkspaceChromeContext.Provider>
   </V2RouteContext.Provider>
   </AgentTasksProvider>;

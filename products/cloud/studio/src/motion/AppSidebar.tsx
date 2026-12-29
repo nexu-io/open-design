@@ -65,11 +65,12 @@ import {
   WORKSPACE_STUDIO_ICONS,
 } from './sidebarCatalogOrder';
 import { FlyoutErrorBoundary, FlyoutReadyFocus } from './sidebarFlyoutGuards';
-import { useSidebarHoverPill } from './useSidebarHoverPill';
+import { SidebarAnimatedIcon } from './SidebarAnimatedIcon';
+import { useSidebarActivePill } from './useSidebarActivePill';
 import './appSidebar.css';
 import './sidebarFlyout.css';
 import './appSidebarMotion.css';
-import { RiArrowDownSLine, RiArrowRightSLine, RiArrowRightUpLine, RiBox3Line, RiCheckboxBlankLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiEyeOffLine, RiGamepadLine, RiMore2Line, RiPokerDiamondsFill, RiPokerDiamondsLine, RiSideBarLine, RiStackLine, RiSubtractLine } from 'open-design-ui/icons';
+import { RiArrowDownSLine, RiArrowRightSLine, RiArrowRightUpLine, RiCheckboxBlankLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiEyeOffLine, RiGamepadLine, RiMore2Line, RiPokerDiamondsFill, RiPokerDiamondsLine, RiSideBarLine, RiStackLine, RiSubtractLine } from 'open-design-ui/icons';
 
 type SidebarFlyoutId = 'agent' | 'image' | 'video' | 'audio' | 'studios' | 'mcp';
 
@@ -554,9 +555,8 @@ export function DesktopWindowControls({ floating = false }: { floating?: boolean
 
 function SidebarHoverIcon({ name, filled = false }: { name: string; filled?: boolean }) {
   return (
-    <span className="om-app-sidebar-item-icon om-app-sidebar-hover-icon" data-filled={filled || undefined} aria-hidden="true">
-      <RemixIcon name={name} size={16} data-variant="line" />
-      <RemixIcon name={name} size={16} weight="fill" data-variant="fill" />
+    <span className="om-app-sidebar-item-icon" data-filled={filled || undefined} aria-hidden="true">
+      <SidebarAnimatedIcon name={name} size={18} />
     </span>
   );
 }
@@ -782,7 +782,7 @@ export function AppSidebar({
     setFadeBottom(prev => (prev === hasMore ? prev : hasMore));
   }, []);
 
-  const hoverPill = useSidebarHoverPill({
+  const activePill = useSidebarActivePill({
     sidebarRef,
     scrollRef,
     visible,
@@ -791,14 +791,14 @@ export function AppSidebar({
   const handleScroll = useCallback(() => {
     syncScrollFade();
     closeFlyoutNow();
-    hoverPill.syncOnScroll();
+    activePill.syncOnScroll();
     setScrolling(true);
     if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
     scrollTimerRef.current = window.setTimeout(() => {
       scrollTimerRef.current = null;
       setScrolling(false);
     }, 750);
-  }, [syncScrollFade, closeFlyoutNow, hoverPill]);
+  }, [syncScrollFade, closeFlyoutNow, activePill]);
 
   useEffect(() => {
     syncScrollFade();
@@ -867,7 +867,6 @@ export function AppSidebar({
   };
 
   const mediaStudios = creativeStudios.filter((studio): studio is MediaStudio => studio.surface === 'media');
-  const threeDStudio = creativeStudios.find(studio => studio.id === '3d');
   const orderedStudios = SIDEBAR_STUDIO_ORDER
     .filter(id => (gamesEnabled || id !== 'game') && (openAdsEnabled || id !== 'ads') && (designEnabled || id !== 'design') && (opentvCloudEnabled || id !== 'tv'))
     .map(id => creativeStudios.find(studio => studio.id === id))
@@ -967,7 +966,6 @@ export function AppSidebar({
   const routeCtx = useV2RouteContext({ page: mapCreativePageToV2Page(trackingPage) });
   const navView = useNavigationViews(routeCtx, 'workspace_rail', visible);
   // Reserve distinct impression positions after the existing studios, even when the drawer list is folded.
-  const threeDPosition = orderedStudios.length + 1;
   const workspaceStudioEntries = buildWorkspaceStudioEntries(
     workspacePrimaryStudios,
     Boolean(onOpenShortDrama) && !workspacePrimaryStudios.some(studio => studio.id === 'tv'),
@@ -975,7 +973,7 @@ export function AppSidebar({
   const shortDramaWorkspacePosition = workspaceStudioEntries.findIndex(entry => entry.kind === 'short-drama') + 1;
   const shortDramaPosition = workspaceOnly
     ? (shortDramaWorkspacePosition || workspacePrimaryStudios.length + 1)
-    : threeDPosition + (threeDStudio ? 1 : 0);
+    : orderedStudios.length + 1;
   const shortDramaEntry = onOpenShortDrama && (
     <Button
       key="short-drama"
@@ -1217,14 +1215,9 @@ export function AppSidebar({
       className="om-app-sidebar"
       data-workspace-only={workspaceOnly || undefined}
       aria-label={t('Application navigation')}
-      onPointerMove={hoverPill.handlePointerMove}
-      onPointerLeave={() => {
-        hoverPill.handlePointerLeave();
-        scheduleCloseFlyout();
-      }}
-      onClick={hoverPill.handleClick}
+      onPointerLeave={() => scheduleCloseFlyout()}
     >
-      <div ref={hoverPill.pillRef} className="om-app-sidebar-hover-pill" aria-hidden="true" />
+      <div ref={activePill.pillRef} className="om-app-sidebar-active-pill" aria-hidden="true" />
       <div className={workspaceOnly ? "om-app-sidebar-head om-app-sidebar-head-workspace" : "om-app-sidebar-head"} onPointerEnter={() => scheduleCloseFlyout(70)}>
         <Button variant="plain" type="button" className="om-app-brand" ref={navView('brand_logo')} onClick={onBrandClick} aria-label={`OpenDesign · ${t('Create', undefined, 'sidebar')}`}>
           <BrandLogo variant="editor" compact={!workspaceOnly} />
@@ -1524,20 +1517,6 @@ export function AppSidebar({
                 </div>
               );
             })}
-
-            {threeDStudio && (
-              <Button
-                variant="plain"
-                type="button"
-                className="om-app-sidebar-item"
-                {...studioItemProps(threeDStudio, threeDPosition, isStudioActive(threeDStudio))}
-              >
-                <span className="om-app-sidebar-item-icon" aria-hidden="true">
-                  <RiBox3Line size={16} />
-                </span>
-                <span className="om-app-sidebar-item-label">3D</span>
-              </Button>
-            )}
           </div>
 
           <div className="om-app-sidebar-section" role="group" aria-label={t('Workspace')}>

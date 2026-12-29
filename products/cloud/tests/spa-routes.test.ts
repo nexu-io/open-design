@@ -327,15 +327,61 @@ test('NB3 HTML advertises canonical and reciprocal language alternates without c
   assert.equal(injectLocalizedModelHubSeo(html, '/model-hub/happywan', origin), html);
 });
 
-test('Game bookmarks preserve editor identity and leave service routes and unrelated paths untouched', () => {
+test('Game editor bookmarks discard competing destinations and preserve unrelated query fields', () => {
+  const discarded = [
+    'page=agent&game=old&id=stale',
+    'scene=text-to-video',
+    'templates=1',
+    'template=abc',
+    'chat=other',
+    'templates=1&template=abc&%74emplate=other&scene=text-to-video',
+  ];
+  const retained = [
+    'templatePublicationId=release',
+    'view=templates&tab=community&home=1',
+    'project=x&session=s&openArtifact=1',
+    'embed=1&sidebar=0&conversation=0&hostChrome=1',
+    'superAgent=1&saBridge=example&projectList=collapsed',
+    'mode=game&prompt=hello',
+    'info=news&earnings=sample&community=real',
+    'skill=x&collection=x&industry=x&creator=x&medium=video',
+    'model=x&designProject=x&cinemaTemplate=x&hub=x',
+    'scenario=x&category=x&run=x&step=x&entry=workspace',
+    'asset=x&version=x&kit=x&section=x&provider=x&skillCategory=x',
+    'host=x&setup=manual&example=x',
+    'type=motion&slug=x',
+    'remix=x&ratio=1&aspect=1&duration=5',
+    'auth_cancelled=1&billingReturn=1',
+    'previewGate=plan&remixSignedOut=1&remixPlan=free',
+    'preview=yearend&bf_modal_preview=1&bf_modal_variant=x&od_bf_seen=1',
+    'tracking_context=x&entry_from=x&od_ref_share=x&ref=x',
+    'utm_source=x&utm_medium=x&utm_campaign=x&utm_content=x&utm_term=x',
+    'od_origin=x&od_entry_id=x&od_entry_source=x&od_entry_at=x&od_campaign_id=x&od_placement_id=x&od_conversion_source=x',
+    'lang=ja&mobile=1&via=a%20b&tag=a&tag=b',
+  ];
+  for (const path of ['/game/editor/p1', '/studios/game/app/editor/p1/']) {
+    for (const fields of [...discarded, ...retained]) {
+      const keep = retained.includes(fields) ? fields + '&' : '';
+      assert.equal(gameBookmarkRedirect(path, '?' + fields, '#clip'), '/studios/game?' + keep + 'game=p1#clip', fields);
+      const page = new URLSearchParams(spaPathnameToSearch(path, '?' + fields));
+      assert.deepEqual([...page], [...new URLSearchParams(keep + 'game=p1&page=game')], fields);
+    }
+  }
+});
+
+test('Game editor bookmarks open Game Studio and leave service routes and unrelated paths untouched', () => {
   for (const prefix of ['/game', '/studios/game']) {
     for (const suffix of ['/app/editor/p1', '/editor/p1/']) {
       const path = prefix + suffix;
       assert.equal(isSpaRoutePath(path), true);
-      assert.equal(isEditorSpaPath(path), true);
-      assert.equal(isStandaloneSpaPath(path), false);
-      assert.equal(editorProjectIdFromPath(path), 'p1');
-      assert.equal(gameBookmarkRedirect(path, '?project=stale&embed=1', '#project/p1'), '/editor/p1?embed=1#project/p1');
+      assert.equal(isEditorSpaPath(path), false);
+      assert.equal(isStandaloneSpaPath(path), true);
+      assert.equal(editorProjectIdFromPath(path), null);
+      assert.equal(gameBookmarkRedirect(path, '?game=old&id=other&project=x&tag=a&tag=b', '#tab'),
+        '/studios/game?project=x&tag=a&tag=b&game=p1#tab');
+      const query = new URLSearchParams(spaPathnameToSearch(path, '?game=old'));
+      assert.equal(query.get('page'), 'game');
+      assert.equal(query.get('game'), 'p1');
     }
     for (const suffix of ['/app/unknown', '/app//explore', '/app/editor', '/app/editor/a%2Fb', '/play/a%5Cb', '/play/fail.js']) {
       assert.equal(gameBookmarkRedirect(prefix + suffix, ''), null);
@@ -407,4 +453,209 @@ test('merged studio path round-trips TV studio home and nested project routes', 
   assert.equal(internalStudioPath('/tv/projects/p1/canvas/c1?mode=edit#sec'), '/studios/tv/projects/p1/canvas/c1?mode=edit#sec');
   assert.equal(internalStudioPath(mergedStudioPath('/studios/tv')), '/studios/tv');
   assert.equal(internalStudioPath(mergedStudioPath('/studios/tv/projects/p1/canvas/c1?x=1')), '/studios/tv/projects/p1/canvas/c1?x=1');
+});
+
+test('shared legacy redirect engine enforces Tier A permanent deprecations, Tier B guarded redirects, and strict exemptions', async () => {
+  const {
+    CANONICAL_SOUND_TAB_IDS,
+    canonicalizeAuthReturnUrl,
+    isDeprecatedMergedStudioPath,
+    isDeprecatedMergedStudioSegment,
+    isStudioDesignHtmlScenarioPath,
+    resolveLegacyRedirect,
+  } = await import('../shared/legacy-redirects.ts');
+
+  const cloudEnabled = {
+    cloudDiskless: true,
+    designStudioEnabled: true,
+    opendesignCloudEnabled: true,
+    gameStudioEnabled: true,
+    opentvCloudEnabled: true,
+    motionLane: false,
+    gameShellEnabled: false,
+  } as const;
+
+  // Tier A — permanent deprecations
+  for (const [pathname, search, expectedTarget] of [
+    ['/studios/marketing', '?utm=1', '/studios/ads?utm=1'],
+    ['/studios/marketing/', '?skill=openmotion-flat-lay-product&utm=1', '/studios/ads?skill=openmotion-flat-lay-product&utm=1'],
+    ['/studios/marketing', '?skill=openmotion-growth-teardown&utm=1', '/skills/openmotion-growth-teardown?utm=1'],
+    ['/studios/3d', '?utm=1', '/explore/3d-motion?utm=1'],
+    ['/studios/3d/', '?skill=three-js&utm=1', '/skills/three-js?utm=1'],
+    ['/studios/shorts', '?utm=1', '/studios/motion?utm=1'],
+    ['/studios/shorts', '?skill=openmotion-caption-styling', '/skills/openmotion-caption-styling'],
+    ['/studios/explainer', '?utm=1', '/studios/motion?utm=1'],
+    ['/studios/explainer', '?skill=openmotion-clay-explainer', '/skills/openmotion-clay-explainer'],
+    ['/cinema', '?model=v1', '/create/text-to-video?model=v1'],
+    ['/studios/cinema/', '?tab=community', '/create/text-to-video?tab=community'],
+    ['/cinema/image-to-video', '?cinemaTemplate=t1', '/create/image-to-video?cinemaTemplate=t1'],
+    ['/cinema/camera-control', '', '/create/video-camera-control'],
+    ['/studios/cinema/video-native-audio', '?model=m1', '/create/text-to-video?model=m1'],
+    ['/cinema/unknown-video-scene', '?utm=1', '/create/text-to-video?utm=1'],
+    ['/scenarios', '?category=campaign', '/studios/ads?category=campaign'],
+    ['/scenarios/', '', '/studios/ads'],
+    ['/sound', '', '/audio'],
+    ['/sound', '?home=1&model=suno', '/audio?home=1&model=suno'],
+    ['/studios/sound/', '?home=1', '/audio?home=1'],
+    ['/sound/unknown-tab', '?utm=1', '/audio?utm=1'],
+    ['/studios/sound/sfx', '?home=1&utm=1', '/audio/sfx?utm=1'],
+    ['/models/hub/seedance-2-5', '?utm=1', '/model-hub/seedance-2-5?utm=1'],
+    ['/design/projects', '?utm=1', '/assets?utm=1'],
+    ['/studios/design/projects/', '', '/assets'],
+    ['/design/projects', '?designProject=proj-42&utm=1', '/design/projects/proj-42?utm=1'],
+    ['/studios/design/projects', '?designProject=proj-42', '/design/projects/proj-42'],
+    ['/design/image-edit', '?model=img1', '/create/image-edit?model=img1'],
+    ['/studios/design/relight', '', '/create/relight'],
+    ['/studios/3d/text-to-video', '', '/create/text-to-video'],
+    ['/studios/game/image-to-video', '?utm=1', '/create/image-to-video?utm=1'],
+    ['/studios/tv/text-to-video', '', '/create/text-to-video'],
+    ['/studios/ads/text-to-image', '', '/create/text-to-image'],
+  ] as const) {
+    const match = resolveLegacyRedirect(pathname, search, '', cloudEnabled);
+    assert.equal(match?.tier, 'permanent', `${pathname}${search}`);
+    assert.equal(match?.target, expectedTarget, `${pathname}${search}`);
+  }
+
+  for (const tab of CANONICAL_SOUND_TAB_IDS) {
+    assert.equal(resolveLegacyRedirect(`/sound/${tab}`, '', '', cloudEnabled)?.target, `/audio/${tab}`);
+    assert.equal(resolveLegacyRedirect(`/studios/sound/${tab}`, '', '', cloudEnabled)?.target, `/audio/${tab}`);
+  }
+
+  // Zero-collision exemptions (must NEVER match redirect rules)
+  for (const [pathname, search] of [
+    ['/scenarios/black-friday', '?run=11111111-1111-4111-8111-111111111111'],
+    ['/scenarios/motion-full-chain', ''],
+    ['/design/projects/proj-42', ''],
+    ['/studios/design/projects/proj-42', ''],
+    ['/studios/tv/projects/p1/canvas/c1', ''],
+    ['/studios/tv/projects/p1/interactive', '?story=s1&mode=play'],
+    ['/studios/game/play/lantern', ''],
+    ['/studios/game/editor/g1', ''],
+    ['/studios/game/app', ''],
+    ['/studios/game/explore', ''],
+    ['/studios/design', ''],
+    ['/studios/motion', ''],
+    ['/studios/ads', ''],
+    ['/studios/tv', ''],
+    ['/studios/game', ''],
+    ['/agent', ''],
+    ['/agent/chat-123', '?mode=game'],
+    ['/agent', '?mode=game&chat=chat-123'],
+    ['/agent', '?mode=game&chat=&chat=chat-123'],
+    ['/agent', '?mode=game&prompt=build+tetris'],
+    ['/agent', '?mode=game&prompt=&prompt=build+tetris'],
+    ['/agent', '?mode=research'],
+    ['/agent', '?mode=coding'],
+    ['/agent', '?mode=design&scene=image'],
+    ['/cinema/a/b', ''],
+  ] as const) {
+    assert.equal(resolveLegacyRedirect(pathname, search, '', cloudEnabled), null, `must stay exempt: ${pathname}${search}`);
+  }
+
+  // Tier B — temporary guarded redirects
+  for (const [pathname, search, expectedTarget] of [
+    ['/design', '?utm=1', '/studios/design?utm=1'],
+    ['/design/prototype', '?utm=1', '/studios/design?utm=1'],
+    ['/design/website', '?utm=1', '/studios/design?utm=1'],
+    ['/design/deck', '?utm=1', '/studios/design?utm=1&scene=deck'],
+    ['/design/slides', '?utm=1', '/studios/design?utm=1&scene=deck'],
+    ['/studios/design/prototype', '?utm=1', '/studios/design?utm=1'],
+    ['/studios/design/deck', '?utm=1', '/studios/design?utm=1&scene=deck'],
+    ['/studios/design/slides', '?utm=1', '/studios/design?utm=1&scene=deck'],
+    ['/motion', '?template=promo&utm=1', '/studios/motion?template=promo&utm=1'],
+    ['/agent', '?mode=design&utm=1', '/studios/design?utm=1'],
+    ['/agent', '?mode=design&scene=prototype&utm=1', '/studios/design?utm=1'],
+    ['/agent', '?mode=design&scene=slides&utm=1', '/studios/design?utm=1&scene=deck'],
+    ['/agent', '?mode=motion&template=promo', '/studios/motion?template=promo'],
+    ['/agent', '?mode=game&game=g1&view=templates', '/studios/game?game=g1&view=templates'],
+    ['/agent', '?mode=tv&utm=1', '/studios/tv?utm=1'],
+  ] as const) {
+    const match = resolveLegacyRedirect(pathname, search, '', cloudEnabled);
+    assert.equal(match?.tier, 'temporary', `${pathname}${search}`);
+    assert.equal(match?.target, expectedTarget, `${pathname}${search}`);
+  }
+
+  // Tier B feature-flag / shell / lane exemptions
+  assert.equal(resolveLegacyRedirect('/design', '', '', { ...cloudEnabled, designStudioEnabled: false }), null);
+  assert.equal(resolveLegacyRedirect('/design/deck', '', '', { ...cloudEnabled, opendesignCloudEnabled: false }), null);
+  assert.equal(resolveLegacyRedirect('/studios/design/deck', '', '', { ...cloudEnabled, opendesignCloudEnabled: false }), null);
+  assert.equal(resolveLegacyRedirect('/studios/design/prototype', '', '', { ...cloudEnabled, designStudioEnabled: false }), null);
+  assert.equal(resolveLegacyRedirect('/agent', '?mode=design', '', { ...cloudEnabled, opendesignCloudEnabled: false }), null);
+  assert.equal(resolveLegacyRedirect('/motion', '', '', { ...cloudEnabled, motionLane: true }), null);
+  assert.equal(resolveLegacyRedirect('/agent', '?mode=motion', '', { ...cloudEnabled, motionLane: true }), null);
+  assert.equal(resolveLegacyRedirect('/agent', '?mode=game', '', { ...cloudEnabled, gameStudioEnabled: false }), null);
+  assert.equal(resolveLegacyRedirect('/agent', '?mode=game', '', { ...cloudEnabled, gameShellEnabled: true }), null);
+  assert.equal(resolveLegacyRedirect('/agent', '?mode=tv', '', { ...cloudEnabled, opentvCloudEnabled: false }), null);
+
+  // Merged-site pre-Hono bypass guard (only unconditional Tier A paths; reject arbitrary depth & double slashes)
+  for (const deprecated of [
+    '/studios/3d',
+    '/studios/shorts',
+    '/studios/explainer',
+    '/studios/marketing',
+    '/studios/cinema',
+    '/studios/cinema/unknown',
+    '/studios/sound',
+    '/studios/sound/unknown',
+    '/studios/game/text-to-video',
+    '/studios/design/projects',
+    '/studios/design/image-edit',
+  ]) {
+    assert.equal(isDeprecatedMergedStudioPath(deprecated), true, deprecated);
+  }
+  for (const nonBypass of [
+    '/studios/game',
+    '/studios/motion',
+    '/studios/design',
+    '/studios/design/deck',
+    '/studios/design/prototype',
+    '/studios/tv',
+    '/studios/ads',
+    '/studios/tv/projects/p1/canvas/c1',
+    '/studios/design/projects/p1',
+    '/studios/game/play/g1',
+    '/studios/3d/unknown',
+    '/studios/shorts/a/b',
+    '/studios/cinema/a/b',
+    '/studios/sound/a/b',
+    '/studios/marketing/foo',
+    '/studios//3d',
+  ]) {
+    assert.equal(isDeprecatedMergedStudioPath(nonBypass), false, nonBypass);
+  }
+  for (const deprecatedSeg of ['3d', 'shorts', 'explainer', 'marketing', 'cinema', 'sound']) {
+    assert.equal(isDeprecatedMergedStudioSegment(deprecatedSeg), true, deprecatedSeg);
+  }
+  for (const activeSeg of ['game', 'motion', 'design', 'tv', 'ads']) {
+    assert.equal(isDeprecatedMergedStudioSegment(activeSeg), false, activeSeg);
+  }
+
+  // Prefixed merged-site `/studios/design/<htmlScenario>` allowlist guard
+  for (const htmlDesignPath of ['/studios/design/deck', '/studios/design/prototype', '/studios/design/slides', '/studios/design/deck/']) {
+    assert.equal(isStudioDesignHtmlScenarioPath(htmlDesignPath), true, htmlDesignPath);
+  }
+  for (const nonHtmlDesignPath of [
+    '/studios/design',
+    '/studios/design/unknown',
+    '/studios/design/projects',
+    '/studios/design/text-to-image',
+    '/studios/design/projects/p1',
+    '/studios//design/deck',
+    '/design/deck',
+  ]) {
+    assert.equal(isStudioDesignHtmlScenarioPath(nonHtmlDesignPath), false, nonHtmlDesignPath);
+  }
+
+  // Auth return canonicalization preserves resource IDs, gates opentvCloud, & sorts query params
+  const norm = (href: string, opentvCloudEnabled = false) =>
+    canonicalizeAuthReturnUrl(new URL(href, 'https://app.example.test'), { opentvCloudEnabled });
+  assert.deepEqual(norm('/agent?b=2&mode=game&game=g1&a=1&auth_cancelled=1'), norm('/studios/game?a=1&game=g1&b=2'));
+  assert.deepEqual(norm('/design/slides?utm=1'), norm('/studios/design?scene=deck&utm=1'));
+  assert.deepEqual(norm('/design/prototype'), norm('/studios/design?scene=website'));
+  assert.deepEqual(norm('/short-drama?utm=1', true), norm('/studios/tv?utm=1', true));
+  assert.deepEqual(norm('/agent?mode=tv&utm=1', true), norm('/studios/tv?utm=1', true));
+  assert.notDeepEqual(norm('/short-drama', false), norm('/studios/tv', false));
+  assert.notDeepEqual(norm('/agent?mode=tv', false), norm('/studios/tv', false));
+  assert.notDeepEqual(norm('/agent?mode=game&chat=&chat=c1'), norm('/studios/game?chat=&chat=c1'));
+  assert.notDeepEqual(norm('/design/projects/a'), norm('/design/projects/b'));
 });

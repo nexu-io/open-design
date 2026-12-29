@@ -81,6 +81,7 @@ function groupReactions(reactions: readonly PersonalAgentMessageReaction[] | und
 export type PersonalAgentMessageBubbleProps = {
   msg: PersonalAgentMessage;
   assistantName: string;
+  showAvatar: boolean;
   groupedPrev: boolean;
   groupedNext: boolean;
   highlighted: boolean;
@@ -107,6 +108,7 @@ export type PersonalAgentMessageBubbleProps = {
 export function PersonalAgentMessageBubble({
   msg,
   assistantName,
+  showAvatar,
   groupedPrev,
   groupedNext,
   highlighted,
@@ -177,7 +179,7 @@ export function PersonalAgentMessageBubble({
       <div className="om-pa-msg-stage" data-role={msg.role}>
         {!isUser && (
           <span className="om-pa-msg-avatar-slot" aria-hidden="true">
-            {!groupedPrev && <OdiMiniIcon size={24} />}
+            {showAvatar && <OdiMiniIcon size={24} />}
           </span>
         )}
         <div className="om-pa-msg-bubble-wrap" data-role={msg.role}>

@@ -68,7 +68,7 @@ it('keeps unconfirmed guests local, preserves other cookies and uses the returne
   const cookie = issued.split(';')[0];
   const repeat = await c.request('/agent', { headers: { ...viaC, cookie } });
   assert.equal(repeat.headers.has('set-cookie'), false);
-  assert.equal((await b.request('/motion', { headers: { ...nav, cookie } })).status, repeat.status);
+  assert.equal((await b.request('/studios/motion', { headers: { ...nav, cookie } })).status, repeat.status);
   assert.equal((await b.request('/agent', { headers: nav })).status, 200);
   await switchTo(100);
   assert.equal((await b.request('/agent', { headers: nav })).status, 302);
@@ -169,6 +169,51 @@ it('redirects /short-drama directly to /studio/tv/ during rollout when OpenTV Cl
   assert.equal(res.headers.get('location'), site + '/studio/tv/?utm_source=rollout');
   assert.match(res.headers.get('cache-control') ?? '', /no-store/);
   assert.equal(res.headers.has('set-cookie'), false);
+});
+
+it('uses 302 no-store on rollout-eligible deprecated aliases during holdout and single-hop canonical targets at 100%', async () => {
+  const { b, c, switchTo } = replicas();
+  const cases = [
+    ['/studios/3d?utm_source=rollout', '/explore/3d-motion?utm_source=rollout', '/studio/explore/3d-motion?utm_source=rollout'],
+    ['/studios/shorts?utm_source=rollout', '/studios/motion?utm_source=rollout', '/studio/motion/?utm_source=rollout'],
+    ['/studios/marketing?utm_source=rollout', '/studios/ads?utm_source=rollout', '/studio/ads/?utm_source=rollout'],
+    ['/cinema?utm_source=rollout', '/create/text-to-video?utm_source=rollout', '/studio/create/text-to-video?utm_source=rollout'],
+    ['/sound/sfx?utm_source=rollout', '/audio/sfx?utm_source=rollout', '/studio/audio/sfx?utm_source=rollout'],
+    ['/scenarios?utm_source=rollout', '/studios/ads?utm_source=rollout', '/studio/ads/?utm_source=rollout'],
+    ['/design/projects?utm_source=rollout', '/assets?utm_source=rollout', '/studio/assets?utm_source=rollout'],
+  ] as const;
+
+  // Holdout (0%): rollout-eligible requests emit 302 (never cached 301) to the local canonical path without setting guest cookies.
+  await switchTo(0);
+  for (const [source, localTarget] of cases) {
+    const hold = await b.request(source, { headers: nav });
+    assert.equal(hold.status, 302, `hold ${source}`);
+    assert.equal(hold.headers.get('location'), localTarget, `hold ${source}`);
+    assert.match(hold.headers.get('cache-control') ?? '', /no-store/, `hold ${source}`);
+    assert.equal(hold.headers.has('set-cookie'), false, `hold ${source}`);
+  }
+
+  // Full rollout (100%): single-hop 302 directly to the canonical merged-site URL; landing returns 200 with 0 extra redirects.
+  await switchTo(100);
+  for (const [source, , mergedTarget] of cases) {
+    const rolled = await b.request(source, { headers: nav });
+    assert.equal(rolled.status, 302, `rollout ${source}`);
+    assert.equal(rolled.headers.get('location'), site + mergedTarget, `rollout ${source}`);
+    assert.match(rolled.headers.get('cache-control') ?? '', /no-store/, `rollout ${source}`);
+    const landed = await c.request(mergedTarget, { headers: gateway });
+    assert.equal(landed.status, 200, `landed ${mergedTarget}`);
+    assert.equal(landed.headers.has('location'), false, `no double-redirect ${mergedTarget}`);
+  }
+
+  // Non-eligible requests (explicit port): Tier A emits true 301 while Tier B stays 302 no-store.
+  const directPort = { ...nav, host: apps + ':443' };
+  const perm = await c.request('/studios/3d', { headers: directPort });
+  assert.equal(perm.status, 301);
+  assert.equal(perm.headers.get('location'), '/explore/3d-motion');
+  const temp = await c.request('/motion', { headers: directPort });
+  assert.equal(temp.status, 302);
+  assert.equal(temp.headers.get('cache-control'), 'no-store');
+  assert.equal(temp.headers.get('location'), '/studios/motion');
 });
 
 it('keeps the original response for explicit ports and credential query names even at 100%', async () => {

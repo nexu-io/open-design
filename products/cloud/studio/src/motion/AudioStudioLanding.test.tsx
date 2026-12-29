@@ -123,7 +123,7 @@ it.each([
   const template = sceneExamples.music.find(example => example.title === title)!;
   if (tab === 'music') musicRoute = alternateMusic;
   savePersistedStudioDraft(`sound/${tab}`, { modality: 'audio', references: [], prompt: 'Previous draft' });
-  await openPage('/sound');
+  await openPage('/audio?home=1');
   const article = [...host.querySelectorAll('article')].find(card => card.querySelector('strong')?.textContent === title)!;
   await act(async () => [...article.querySelectorAll('button')].find(button => button.textContent === 'Use prompt')!.click());
   await act(() => vi.dynamicImportSettled());

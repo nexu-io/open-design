@@ -25,13 +25,10 @@ type PersonalAgentHeaderProps = {
   alertItems: AlertItem[];
   pendingApprovalTotal: number;
   error: string | null;
-  onAvatarActivate: () => void;
   onToggleDrawer: () => void;
   onManageChannels: () => void;
   onAlertsOpenChange: (open: boolean) => void;
   onRefresh: () => void;
-  authRequired?: boolean;
-  onSignIn?: () => void;
 };
 
 export function PersonalAgentHeader({
@@ -49,13 +46,10 @@ export function PersonalAgentHeader({
   alertItems,
   pendingApprovalTotal,
   error,
-  onAvatarActivate,
   onToggleDrawer,
   onManageChannels,
   onAlertsOpenChange,
   onRefresh,
-  authRequired = false,
-  onSignIn,
 }: PersonalAgentHeaderProps) {
   const { t } = useI18n();
 
@@ -67,7 +61,6 @@ export function PersonalAgentHeader({
             <PersonalAgentAvatar
               name={displayName}
               expression={avatarExpression}
-              onActivate={onAvatarActivate}
             />
             <div className="om-pa-identity-info">
               <span className="om-pa-state-dot" data-state={statusDot} aria-hidden="true" />
@@ -179,20 +172,6 @@ export function PersonalAgentHeader({
           <HelpMenu inline />
         </div>
       </header>
-
-      {authRequired && (
-        <div className="om-pa-error-bar" role="alert">
-          <span className="om-pa-error-copy">
-            <RemixIcon name="lock-line" size={15} />
-            <span>{t('Sign in to use your Personal Agent.')}</span>
-          </span>
-          {onSignIn && (
-            <Button variant="plain" type="button" className="om-pa-action-btn" onClick={onSignIn}>
-              {t('Sign in')}
-            </Button>
-          )}
-        </div>
-      )}
 
       {error && (
         <div className="om-pa-error-bar" role="alert">

@@ -149,9 +149,9 @@ it('round-trips studio scenes and provider-qualified models while preserving the
     expect(parsed.studio?.scene.id).toBe(backing);
     expect(parsed.studio?.mediaTab).toBeUndefined();
     const roundTrip = workspacePageHref('http://localhost/?page=explore', { studio: parsed.studio, soundTab: tab });
-    expect(roundTrip).toBe(`/sound/${tab}`);
+    expect(roundTrip).toBe(`/audio/${tab}`);
     const soundUrl = new URL(roundTrip, 'http://localhost');
-    expect(readWorkspacePage(soundUrl.search, soundUrl.hash, soundUrl.pathname)).toMatchObject({ soundTab: tab, studio: { studio: { id: 'sound' }, scene: { id: backing } } });
+    expect(readWorkspacePage(soundUrl.search, soundUrl.hash, soundUrl.pathname)).toMatchObject({ soundTab: tab, studio: { studio: { id: 'sound' }, scene: { id: backing }, mediaTab: true } });
 
     const audioParsed = readWorkspacePage(`?page=audio&scene=${tab}`);
     expect(isWorkspaceSettingsPage(`?page=audio&scene=${tab}`)).toBe(true);
@@ -169,7 +169,8 @@ it('round-trips studio scenes and provider-qualified models while preserving the
   expect(workspacePageHref('http://localhost/?page=explore', { studio: audioMusic.studio })).toBe('/audio/music');
   const soundHome = readWorkspacePage('?page=sound&home=1');
   expect(soundHome.studio).toMatchObject({ studio: { id: 'sound' }, scene: { id: 'music' }, home: true });
-  expect(workspacePageHref('http://localhost/?page=explore', { studio: soundHome.studio })).toBe('/sound');
+  expect(workspacePageHref('http://localhost/?page=explore', { studio: soundHome.studio })).toBe('/audio?home=1');
+  expect(readWorkspacePage('?home=1', '', '/audio').studio).toMatchObject({ studio: { id: 'sound' }, scene: { id: 'music' }, home: true });
   expect(readWorkspacePage('', '', '/sound').studio).toMatchObject({ studio: { id: 'sound' }, scene: { id: 'music' }, home: true });
 });
 
@@ -180,7 +181,8 @@ it('round-trips every registered studio scene and resolves models in the current
       const target = readWorkspacePage('?page=' + studio.id + '&scene=' + scene).studio!;
       expect([target.studio.id, target.scene.id]).toEqual([studio.id, scene]);
       const url = new URL(workspacePageHref('http://localhost/?page=explore', { studio: target }), 'http://localhost');
-      expect(readWorkspacePage(url.search, url.hash, url.pathname).studio).toEqual(target);
+      const expected = studio.id === 'sound' ? { ...target, mediaTab: true } : target;
+      expect(readWorkspacePage(url.search, url.hash, url.pathname).studio).toEqual(expected);
       registered.add(scene);
     }
   }

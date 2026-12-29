@@ -3006,7 +3006,7 @@ export class GameProjects {
   }
   async get(id: string, pin?: string, playDetails = false): Promise<GameCard> {
     await this.ensureStorage();
-    if (pin === undefined && this.prismEnvironment && runtimeEnv.deploymentMode() === 'cloud') {
+    if (pin === undefined && !playDetails && this.prismEnvironment && runtimeEnv.deploymentMode() === 'cloud') {
       if (await this.games.read(idPart(id))) return this.cardWithViewer(await this.locateCard(id, true));
       const release = await this.templateRelease();
       if (release?.cards) {
@@ -3031,15 +3031,15 @@ export class GameProjects {
       const card = summary ?? await this.withPublication(id, pin, dir => readGalleryCard(dir, id, 'template', pin));
       return withViewer(card, await jsonFile<Record<string, Viewer>>(path.join(this.root, '.state.json'), {}));
     }
-    return this.cardWithViewer(await this.locateCard(id));
+    return this.cardWithViewer(await this.locateCard(id), playDetails);
   }
-  private async cardWithViewer(location: GameLocation): Promise<GameCard> {
+  private async cardWithViewer(location: GameLocation, playDetails = false): Promise<GameCard> {
     let card: GameCard;
     if (location.source === 'mine') {
       card = await galleryCard(await this.storedGame(location.resolvedId), location.dir, location.resolvedId, 'mine', undefined,
         stored => this.verifiedShelfProjectId(location.resolvedId, stored));
     } else if (location.templatePublicationId && this.prismEnvironment && isPrismGameObjectStoreEnabled()) {
-      const cloudCard = await getCloudPrismGameCard(this.prismEnvironment, location.resolvedId, location.templatePublicationId, false);
+      const cloudCard = await getCloudPrismGameCard(this.prismEnvironment, location.resolvedId, location.templatePublicationId, playDetails);
       if (!cloudCard) throw new GameError('Game not found', 404, 'GAME_NOT_FOUND', false);
       card = cloudCard;
     } else {
@@ -3048,7 +3048,7 @@ export class GameProjects {
     const state = await jsonFile<Record<string, Viewer>>(path.join(this.root, '.state.json'), {});
     const trailer = await this.readTrailer(location.resolvedId);
     const shareStats = location.source === 'mine' ? await readCachedWebPublishShareStats(path.dirname(this.root), 'game', location.resolvedId) : undefined;
-    return { ...withViewer(card, state), ...(trailer ? { trailer } : {}), ...(shareStats ? { shareStats } : {}) };
+    return { ...withViewer(card, state), ...(playDetails ? { playDetails: true } : {}), ...(trailer ? { trailer } : {}), ...(shareStats ? { shareStats } : {}) };
   }
   async mechanicTemplateId(id: string): Promise<string | null> {
     const card = await this.locateCard(id).catch(error => {
@@ -3175,7 +3175,9 @@ export class GameProjects {
   private emitWorkCreated(id: string, rawRefShareId: unknown, now: string) {
     const bridge = getCloudTrackingBridge(this.root);
     if (!bridge) return;
-    const refShareId = typeof rawRefShareId === 'string' ? sanitizeV2EntityId(rawRefShareId) : undefined;
+    const refShareId = sanitizeV2EntityId(
+      typeof rawRefShareId === 'string' ? rawRefShareId : bridge.actor.refShareId,
+    );
     void Promise.resolve(bridge.hooks.onWorkCreated(bridge.actor, {
       workId: id,
       workType: 'game',
@@ -3611,11 +3613,14 @@ export class GameProjects {
       });
       const bridge = getCloudTrackingBridge(this.root);
       if (bridge) {
+        const importRefShareId = sanitizeV2EntityId(bridge.actor.refShareId);
         void Promise.resolve(bridge.hooks.onWorkCreated(bridge.actor, {
           workId: id,
           workType: 'game',
           studio: 'game',
           createMode: 'import',
+          ...(importRefShareId ? { refShareId: importRefShareId } : {}),
+          ...(bridge.actor.chatId ? { chatId: bridge.actor.chatId } : {}),
           caller: bridge.actor.caller ?? 'user',
           ...(bridge.actor.clientApp ? { clientApp: bridge.actor.clientApp } : {}),
           createdAt: new Date(now),
@@ -4090,13 +4095,14 @@ export class GameProjects {
     const bridge = getCloudTrackingBridge(this.root);
     if (bridge && committed?.game?.id) {
       const isUserRemix = location?.source === 'mine';
+      const effectiveRefShareId = refShareId ?? sanitizeV2EntityId(bridge.actor.refShareId);
       void Promise.resolve(bridge.hooks.onWorkCreated(bridge.actor, {
         workId: committed.game.id,
         workType: 'game',
         studio: 'game',
         createMode: isUserRemix ? 'remix' : 'template',
         ...(isUserRemix ? { sourceWorkId: id } : { templateId: id }),
-        ...(refShareId ? { refShareId } : {}),
+        ...(effectiveRefShareId ? { refShareId: effectiveRefShareId } : {}),
         ...(bridge.actor.chatId ? { chatId: bridge.actor.chatId } : {}),
         caller: bridge.actor.caller ?? 'user',
         ...(bridge.actor.clientApp ? { clientApp: bridge.actor.clientApp } : {}),

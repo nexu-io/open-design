@@ -1,5 +1,8 @@
+import { OdiGuestLoginModal } from './personal-agent/OdiGuestLoginModal';
+import { type DrawerIntent, type GuestSettings, useOdiGuestLogin } from './personal-agent/useOdiGuestLogin';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { recordPerformanceMetric } from '../../../packages/observability/browser';
+import { odiClipDuration } from '../../../packages/design-system/react/OdiAvatar';
 import type { ChannelPlatform, ChannelSummary } from '../../../shared/channels';
 import {
   DEFAULT_PERSONAL_AGENT_NAME,
@@ -7,25 +10,21 @@ import {
   type PersonalAgentMessageReplyRef,
   type PersonalAgentStateSnapshot,
 } from '../../../shared/personal-agent';
-import { generateRandomUuid } from '../../../tracking/v2/contract.ts';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useToast } from '../hooks/useToast';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { useI18n } from '../i18n/I18n';
-import { isDesktopApp, startDesktopBrowserLogin } from '../utils/platformHost';
-import { publicUrl } from '../utils/publicBase';
-import { buildLoginUrl } from './accountLogin';
 import { readCloudAuthGate, useCloudAuthGate, useSequencedLoadAbort } from './channels/cloudAuthGate';
-import { currentReturnToPath } from './authRecoveryStore';
 import { gatewayRequest, type CloudApiError } from './gatewayClient';
 import { isOdSilentSignInPending } from './odSilentSignIn';
-import { trackV2ElementClicked, trackV2ElementViewedWithEntryId } from './trackingV2';
+import { trackV2ElementClicked } from './trackingV2';
 import {
   getPrivateSwrIdentity,
   isPrivateAccountSignOutDispatch,
   subscribePrivateAccountChanged,
   subscribePrivateSwrIdentity,
 } from './swrCache';
+import { OdiMaterialProvider } from './personal-agent/OdiMaterial';
 import { PersonalAgentChatStream } from './personal-agent/PersonalAgentChatStream';
 import { PersonalAgentDock } from './personal-agent/PersonalAgentDock';
 import { PersonalAgentDrawer, type DrawerTab } from './personal-agent/PersonalAgentDrawer';
@@ -50,14 +49,20 @@ export type PersonalAgentPanelProps = {
   onOpenChannels?: () => void;
   onConnectPlatform?: (platform: ChannelPlatform) => void;
   onSignIn?: () => void;
+  channelsReady?: boolean;
 };
 
-export function PersonalAgentPanel({
+export function PersonalAgentPanel(props: PersonalAgentPanelProps = {}) {
+  return <OdiMaterialProvider><PersonalAgentContent {...props} /></OdiMaterialProvider>;
+}
+
+function PersonalAgentContent({
   channels = [],
   onOpenChannels,
   onConnectPlatform,
   onSignIn,
-}: PersonalAgentPanelProps = {}) {
+  channelsReady = true,
+}: PersonalAgentPanelProps) {
   const { t, locale } = useI18n();
   const odiRequest = useCallback(
     <T,>(
@@ -120,6 +125,8 @@ export function PersonalAgentPanel({
   const [savedMsgId, setSavedMsgId] = useState<string | null>(null);
   const [busySessionId, setBusySessionId] = useState<string | null>(null);
 
+  const [drawerDraft, setDrawerDraft] = useState<DrawerIntent | null>(null);
+  const [savingSettings, setSavingSettings] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('activity');
 
@@ -139,7 +146,6 @@ export function PersonalAgentPanel({
   const lastAccountIdentityRef = useRef<string | null>(getPrivateSwrIdentity());
   const authRequiredRef = useRef(authRequired);
   authRequiredRef.current = authRequired;
-  const signInEntryIdRef = useRef<string | undefined>(undefined);
   const mountStartedAtRef = useRef<number>(typeof performance !== 'undefined' ? performance.now() : 0);
   const firstRenderReportedRef = useRef(false);
   const reportFirstRenderOnce = useCallback((outcome: 'ok' | 'error', isGuest: boolean) => {
@@ -160,21 +166,7 @@ export function PersonalAgentPanel({
   }, []);
   const previousState = useRef<PersonalAgentStateSnapshot | null>(null);
   const skipNextAutoScrollRef = useRef(false);
-
-  useEffect(() => {
-    if (!authRequired) return;
-    const { entryId } = trackV2ElementViewedWithEntryId(
-      {
-        page: 'chat',
-        scene: 'odi',
-        area: 'odi_chat',
-        element: 'sign_in',
-        hook_id: 'odi_signin',
-      },
-      { studio: 'odi', workType: 'none', viewKey: 'odi_signin' },
-    );
-    if (entryId) signInEntryIdRef.current = entryId;
-  }, [authRequired]);
+  const previewHistoryIds = useRef<Set<string> | null>(null);
 
   useEffect(() => {
     if (!typing) return;
@@ -184,7 +176,7 @@ export function PersonalAgentPanel({
 
   useEffect(() => {
     if (!reaction) return;
-    const timer = window.setTimeout(() => setReaction(null), 1500);
+    const timer = window.setTimeout(() => setReaction(null), odiClipDuration(reaction.mood));
     return () => window.clearTimeout(timer);
   }, [reaction]);
 
@@ -227,6 +219,15 @@ export function PersonalAgentPanel({
     _options?: { forceRefresh?: boolean; touchedChatId?: string },
   ) => {
     const normalized = normalizeSnapshot(raw, tRef.current);
+    // Preview the real onboarding screen without deleting history. Keep new turns visible across polls.
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === 'odi-first-visit') {
+      previewHistoryIds.current ??= new Set(normalized.messages.map(message => message.id));
+      const prior = previewHistoryIds.current;
+      normalized.messages = normalized.messages.filter(message => !prior.has(message.id));
+      if (normalized.contextStatus?.hasMoreOlderMessages) {
+        normalized.contextStatus = { ...normalized.contextStatus, hasMoreOlderMessages: false };
+      }
+    }
     setState(normalized);
     return normalized;
   }, []);
@@ -355,12 +356,15 @@ export function PersonalAgentPanel({
       setPendingUserText(null);
       setPendingReplyTo(null);
       setPendingBaselineCount(0);
+      previewHistoryIds.current = null;
       setArchivedPrefix([]);
       setArchivedHasMore(null);
       setReplyTarget(null);
       setAttachedTarget(null);
       setError(null);
       setDrawerOpen(false);
+      setDrawerDraft(null);
+      setSavingSettings(false);
       setAlertsOpen(false);
       setScheduleComposerOpen(false);
       setBusySessionId(null);
@@ -419,38 +423,6 @@ export function PersonalAgentPanel({
     el.scrollTop = el.scrollHeight;
   }, [state?.messages?.length, pendingUserText, sending]);
 
-  const handleSignIn = useCallback(() => {
-    const entryId = signInEntryIdRef.current ?? generateRandomUuid();
-    signInEntryIdRef.current = entryId;
-    trackV2ElementClicked(
-      {
-        page: 'chat',
-        scene: 'odi',
-        area: 'odi_chat',
-        element: 'sign_in',
-        hook_id: 'odi_signin',
-        entry_id: entryId,
-      },
-      { studio: 'odi', workType: 'none' },
-    );
-    if (onSignIn) {
-      onSignIn();
-      return;
-    }
-    if (typeof window === 'undefined') return;
-    const returnTo = currentReturnToPath();
-    const loginUrl = buildLoginUrl(returnTo, {
-      hookId: 'odi_signin',
-      entryId,
-      studio: 'odi',
-    });
-    if (isDesktopApp()) {
-      void startDesktopBrowserLogin({ loginUrl, returnTo });
-      return;
-    }
-    window.location.assign(publicUrl(loginUrl));
-  }, [onSignIn]);
-
   const openDrawerTo = (tab: DrawerTab) => {
     if (authRequired) {
       handleSignIn();
@@ -460,9 +432,9 @@ export function PersonalAgentPanel({
     setDrawerOpen(true);
   };
 
-  const openPlatformFromArea = (platform: ChannelPlatform, area: 'odi_chat' | 'odi_drawer') => {
-    if (authRequired) {
-      handleSignIn();
+  const openChannelsFromArea = (area: 'odi_chat' | 'odi_drawer', platform?: ChannelPlatform) => {
+    if (authRequired || cloudGuestBlocked) {
+      handleSignIn(platform ?? 'channels');
       return;
     }
     trackV2ElementClicked(
@@ -471,34 +443,15 @@ export function PersonalAgentPanel({
         scene: 'odi',
         area,
         element: 'odi_open_channels',
-        option_value: platform,
+        option_value: platform ?? 'channels',
       },
       { studio: 'odi', workType: 'none' },
     );
-    if (onConnectPlatform) onConnectPlatform(platform);
+    if (platform && onConnectPlatform) onConnectPlatform(platform);
     else onOpenChannels?.();
   };
 
-  const openChannelsFromArea = (area: 'odi_chat' | 'odi_drawer') => {
-    if (authRequired) {
-      handleSignIn();
-      return;
-    }
-    trackV2ElementClicked(
-      {
-        page: 'chat',
-        scene: 'odi',
-        area,
-        element: 'odi_open_channels',
-        option_value: 'channels',
-      },
-      { studio: 'odi', workType: 'none' },
-    );
-    onOpenChannels?.();
-  };
-
-  const handlePickPlatform = (platform: ChannelPlatform) => openPlatformFromArea(platform, 'odi_chat');
-
+  const handlePickPlatform = (platform: ChannelPlatform) => openChannelsFromArea('odi_chat', platform);
   const handleManageChannels = () => openChannelsFromArea('odi_chat');
 
   const actions = usePersonalAgentActions({
@@ -548,13 +501,62 @@ export function PersonalAgentPanel({
     handleManageChannels,
   });
 
-  const handleGatedSend = useCallback(async (overrideText?: string) => {
-    if (authRequired) {
-      handleSignIn();
+  const guestDrawer = authRequired || cloudGuestBlocked;
+  const restoreDrawer = (intent: DrawerIntent) => {
+    setDrawerDraft(intent);
+    setDrawerTab(intent.tab);
+    setScheduleComposerOpen(false);
+    setDrawerOpen(true);
+  };
+
+  const resumeDrawer = async (intent: DrawerIntent) => {
+    if (!intent.input) {
+      openDrawerTo(intent.tab);
       return;
     }
+    const epoch = accountEpochRef.current;
+    setSavingSettings(true);
+    try {
+      const next = await odiRequest<PersonalAgentStateSnapshot>('personal-agent/profile', 'PATCH', intent.input);
+      if (epoch !== accountEpochRef.current) return;
+      setNameDraft(applySnapshot(next).profile.name);
+      setDrawerDraft(null);
+      setScheduleComposerOpen(false);
+      setDrawerTab(intent.tab);
+      setDrawerOpen(true);
+      toast.showToast(t('Settings saved'), 'info');
+    } catch (err) {
+      if (epoch !== accountEpochRef.current) return;
+      restoreDrawer(intent);
+      toast.showToast(err instanceof Error ? err.message : t('Session action failed.'), 'error');
+    } finally {
+      if (epoch === accountEpochRef.current) setSavingSettings(false);
+    }
+  };
+
+  const { signIn: handleSignIn, cancel: cancelGuestAction, prompt, dismiss, confirm } = useOdiGuestLogin({
+    resumeDrawer,
+    restoreDrawer,
+    draft: composerText,
+    restore: setComposerText,
+    onSignIn,
+    ready: !authRequired && !cloudGuestBlocked && !cloudAuthHydrating && !loading && Boolean(state),
+    guest: cloudGuestBlocked && !cloudAuthHydrating,
+    channelsReady,
+    send: () => void actions.handleSend(),
+    connect: handlePickPlatform,
+    manage: handleManageChannels,
+  });
+
+  const handleGatedSend = async (overrideText?: string) => {
+    if (authRequired || cloudGuestBlocked) {
+      if (!overrideText && composerText.trim()) handleSignIn('send');
+      else handleSignIn();
+      return;
+    }
+    if (cloudAuthHydrating || !state) return;
     await actions.handleSend(overrideText);
-  }, [authRequired, handleSignIn, actions]);
+  };
 
   const { activeTrigger, paletteResult, openTriggerButton } = usePersonalAgentPalette({
     composerText,
@@ -633,7 +635,7 @@ export function PersonalAgentPanel({
   const isEmptyChannelOnboarding = isEmptyThread && enabledChannels.length === 0;
 
   const { mood, text: statusText, dot } = resolveAgentPresence({
-    authRequired,
+    authRequired: authRequired && Boolean(state),
     error,
     isPaused,
     loading,
@@ -649,13 +651,17 @@ export function PersonalAgentPanel({
   const avatarExpression = mood !== 'idle' ? mood : reaction?.mood
     ?? (composerFocused ? (typing ? 'typing' : 'listening') : 'idle');
 
-  const handleAvatarActivate = () => {
-    composerRef.current?.focus();
-    if (mood === 'idle' && reaction?.mood !== 'concerned') setReaction({ mood: 'happy' });
+  const closeDrawer = () => {
+    setDrawerOpen(false);
+    setDrawerDraft(null);
+    setScheduleComposerOpen(false);
   };
 
   return (
     <div className="om-pa-canvas">
+      {guestDrawer && prompt && (
+        <OdiGuestLoginModal action={prompt.action} confirm={confirm} dismiss={dismiss} />
+      )}
       <div className="om-pa-stage">
         <PersonalAgentHeader
           displayName={displayName}
@@ -672,14 +678,8 @@ export function PersonalAgentPanel({
           alertItems={alertItems}
           pendingApprovalTotal={pendingApprovalTotal}
           error={error}
-          onAvatarActivate={handleAvatarActivate}
-          authRequired={authRequired}
-          onSignIn={handleSignIn}
           onToggleDrawer={() => {
-            if (authRequired) {
-              handleSignIn();
-              return;
-            }
+            if (authRequired || cloudGuestBlocked) setDrawerTab('customize');
             setDrawerOpen((prev) => !prev);
           }}
           onManageChannels={handleManageChannels}
@@ -702,7 +702,6 @@ export function PersonalAgentPanel({
           avatarExpression={avatarExpression}
           statusText={statusText}
           statusDot={dot}
-          onAvatarActivate={handleAvatarActivate}
           highlightedMsgId={highlightedMsgId}
           copiedMsgId={copiedMsgId}
           savedMsgId={savedMsgId}
@@ -730,7 +729,6 @@ export function PersonalAgentPanel({
             composerRef={composerRef}
             authRequired={authRequired}
             authPending={!authRequired && (cloudAuthHydrating || (loading && !state))}
-            onSignIn={handleSignIn}
             isEmpty={isEmptyThread}
             composerFocused={composerFocused}
             showChannelBanner={false}
@@ -750,6 +748,7 @@ export function PersonalAgentPanel({
             onClearAttached={() => setAttachedTarget(null)}
             composerText={composerText}
             onComposerChange={(nextText, cursor) => {
+              cancelGuestAction();
               setComposerText(nextText);
               setCursorPos(cursor);
               setPaletteDismissed(false);
@@ -775,17 +774,24 @@ export function PersonalAgentPanel({
         <div
           className="om-pa-drawer-backdrop"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setDrawerOpen(false);
+            if (e.target === e.currentTarget) closeDrawer();
           }}
         >
           <PersonalAgentDrawer
+            key={guestDrawer ? 'guest' : drawerDraft ? 'retry' : 'account'}
+            drawerDraft={drawerDraft}
+            savingSettings={savingSettings}
+            onGuestView={guestDrawer ? tab => handleSignIn({ tab }) : undefined}
+            onSaveSettings={guestDrawer || drawerDraft?.tab === 'customize'
+              ? (input: GuestSettings) => (guestDrawer ? handleSignIn : resumeDrawer)({ tab: 'customize', input })
+              : undefined}
             displayName={displayName}
             isPaused={isPaused}
             proactivePushEnabled={!isPaused && state?.profile.proactivePushEnabled !== false}
             showProactiveUpdates={showProactiveUpdatesToggle}
             drawerTab={drawerTab}
             onChangeTab={setDrawerTab}
-            onClose={() => setDrawerOpen(false)}
+            onClose={closeDrawer}
             state={state}
             connectedPlatforms={connectedPlatforms}
             busySessionId={busySessionId}
@@ -800,7 +806,7 @@ export function PersonalAgentPanel({
             onOpenChat={(chatId) => navigateInternal(`/agent/${encodeURIComponent(chatId)}`)}
             onAddMemory={actions.handleAddMemory}
             onDeleteMemory={actions.handleDeleteMemory}
-            onPickPlatform={(platform) => openPlatformFromArea(platform, 'odi_drawer')}
+            onPickPlatform={(platform) => openChannelsFromArea('odi_drawer', platform)}
             onManageChannels={() => openChannelsFromArea('odi_drawer')}
             onCopyLink={actions.handleCopyLink}
             onOpenInternal={navigateInternal}

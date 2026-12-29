@@ -253,7 +253,8 @@ it('uses the composer model picker on the Game Studio landing and keeps a way to
   expect(picker.getAttribute('aria-label')).toContain('GPT-5');
   const actions = container!.querySelectorAll('.om-sa-composer-send button');
   expect(actions[0]).toBe(picker);
-  expect(actions[1].classList.contains('om-sa-settings-trigger')).toBe(true);
+  expect(container!.querySelector('.om-sa-settings-trigger')).toBeNull();
+  expect(actions[1].classList.contains('om-sa-send-btn')).toBe(true);
   expect(container!.querySelector('.om-sa-composer-tools .om-sa-model-trigger')).toBeNull();
   expect(container!.querySelector('.om-sa-game-footer-controls')).toBeTruthy();
 
