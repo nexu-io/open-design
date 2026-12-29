@@ -146,6 +146,7 @@ for (const action of ["close", "quit", "switch"]) it(action + " asks about edits
     return prompts.length === 1 ? 1 : options.cancelId;
   };
   if (action === "switch") {
+    win.webContents.isLoadingMainFrame = () => false;
     f.events.once("open", () => f.events.emit("waiting"));
     await f.attempt("B", "waiting");
   } else {
@@ -1089,7 +1090,66 @@ it("suggests documents, home, then a bare filename when Downloads is unavailable
   assert.equal(notices.length, 1);
 });
 
-for (const outcome of ["reload", "failure", "cancel", "abort"]) {
+function mockNavigationClock(t: TestContext) {
+  // Node's native AbortSignal.timeout uses internal timers outside the mock clock.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.method(AbortSignal, "timeout", ms => {
+    const timer = new AbortController();
+    setTimeout(() => timer.abort(), ms);
+    return timer.signal;
+  });
+}
+
+it("lets the user decline fresh sign-in consent before locking a loading editor", budget, async t => {
+  const { lockForLeave } = await import("../dist/close.js");
+  const { first } = await pair(t);
+  const prompts: string[] = [];
+  dialog.showMessageBoxSync = (_, options) => {
+    prompts.push(options.message);
+    return Number(prompts.length === 1);
+  };
+  assert.equal(await lockForLeave(first), undefined);
+  assert.equal(first.isEnabled(), true);
+  assert.deepEqual(prompts, [projectText.en.signInLeave, projectText.en.signInLeave]);
+});
+
+for (const outcome of ["cancel", "discard", "unresponsive"]) {
+  it("requires fresh consent for edits while Settings waits 16 seconds: " + outcome, budget, async t => {
+    const { first } = await pair(t);
+    const view = first.webContents;
+    const from = view.getURL();
+    BrowserWindow.getFocusedWindow = () => first;
+    const notices: string[] = [];
+    dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
+    let revision = 0, prompts = 0;
+    view.isLoadingMainFrame = () => revision === 0;
+    view.executeJavaScriptInIsolatedWorld = async (_, [{ code }]) => {
+      if (code.includes("editRevision")) return outcome === "unresponsive" ? undefined : revision;
+      if (code.includes("watchLeave")) return new Promise(() => {});
+      return revision > 0;
+    };
+    const load = view.loadURL.bind(view);
+    view.loadURL = async url => {
+      let allowed = false;
+      view.emit("will-prevent-unload", { preventDefault() { allowed = true; } });
+      if (allowed) await load(url);
+    };
+    mockNavigationClock(t);
+    dialog.showMessageBoxSync = () => {
+      t.mock.timers.tick(16000);
+      if (++prompts > 1) return Number(outcome === "discard");
+      revision++;
+      return 1;
+    };
+    attachMenuNavigation(first, false, () => true)("settings");
+    await tick();
+    assert.equal(view.getURL(), outcome === "discard" ? studio + "settings/general" : from);
+    assert.equal(prompts, outcome === "unresponsive" ? 1 : 2);
+    assert.deepEqual(notices, outcome === "unresponsive" ? [projectText.en.unresponsive] : []);
+  });
+}
+
+for (const outcome of ["reload", "failure", "cancel", "abort", "close", "unresponsive", "timeout"]) {
   it("handles same-account sign-in after 16 seconds of deliberation: " + outcome, budget, async t => {
     const { navigateEditor } = await import("../dist/close.js");
     const { first } = await pair(t);
@@ -1098,31 +1158,34 @@ for (const outcome of ["reload", "failure", "cancel", "abort"]) {
     app.getLocale = () => "en";
     const notices: string[] = [];
     dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
-    // Node's native AbortSignal.timeout uses internal timers outside the mock clock.
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    t.mock.method(AbortSignal, "timeout", ms => {
-      const timer = new AbortController();
-      setTimeout(() => timer.abort(), ms);
-      return timer.signal;
-    });
+    mockNavigationClock(t);
     const external = new AbortController();
     let prompts = 0, reloads = 0;
+    const execute = view.executeJavaScriptInIsolatedWorld;
+    view.executeJavaScriptInIsolatedWorld = async (world, scripts) => {
+      if (outcome === "unresponsive" && prompts && scripts[0].code.includes("editRevision")) throw Error("unavailable");
+      return execute(world, scripts);
+    };
     dialog.showMessageBoxSync = () => {
-      prompts++;
+      if (++prompts > 1) return 0;
       t.mock.timers.tick(16000);
       return Number(outcome !== "cancel");
     };
     view.reload = () => {
       reloads++;
-      if (outcome === "abort") external.abort();
+      if (outcome === "close") first.emit("close", { preventDefault() {} });
+      else if (outcome === "timeout") t.mock.timers.tick(15000);
+      else if (outcome === "abort") external.abort();
       else view.emit(outcome === "failure" ? "did-stop-loading" : "did-navigate", {}, view.getURL());
     };
     const loaded = await navigateEditor(first, () => true, () => view.reload(), { signal: external.signal, reason: "signIn" });
     await tick();
-    assert.equal(prompts, 1);
-    assert.equal(reloads, Number(outcome !== "cancel"));
+    assert.equal(prompts, outcome === "close" ? 2 : 1);
+    assert.equal(first.isDestroyed(), false);
+    assert.equal(reloads, Number(outcome !== "cancel" && outcome !== "unresponsive"));
     assert.equal(loaded, outcome === "reload");
-    assert.deepEqual(notices, outcome === "failure" ? [projectText.en.signInCancelled] : []);
+    assert.deepEqual(notices, outcome === "unresponsive" ? [projectText.en.unresponsive] :
+      outcome === "failure" || outcome === "timeout" ? [projectText.en.signInCancelled] : []);
   });
 }
 
@@ -1364,28 +1427,32 @@ for (const account of ["A", "B"]) it("after manual expiry-page reload restores t
   assert.equal(f.window().webContents.getURL(), account === "A" ? studio + "project/p_1-2" : studio);
 });
 
-for (const changedAt of [2, 3]) it("reports invalidated sign-in consent at revision read " + changedAt, budget, async t => {
-  const f = await setup(t);
-  const win = f.window();
-  const view = win.webContents;
-  await view.loadURL(studio);
-  cleanDocument(view, true);
-  let reads = 0;
-  const execute = view.executeJavaScriptInIsolatedWorld;
-  view.executeJavaScriptInIsolatedWorld = async (world, scripts) =>
-    scripts[0].code.includes("editRevision") ? Number(++reads >= changedAt) : execute(world, scripts);
-  const notices: string[] = [];
-  dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
-  dialog.showMessageBoxSync = (_, options) => {
-    f.events.emit("confirmed", options);
-    return 1;
-  };
-  const prompt = await f.attempt("A", "confirmed");
-  await tick();
-  assert.equal(win.isEnabled(), true);
-  assert.deepEqual(f.snapshot(), ["SignedOut", null, null]);
-  assert.equal(notices.length, 1);
-  assert.match(notices[0], /sign-in.*try again/i);
-  assert.match(prompt.message, /may.*unsent/i);
-  assert.equal(prompt.defaultId, 0);
-});
+for (const failure of ["changed", "unresponsive"]) for (const changedAt of [2, 3]) {
+  it("reports one sign-in notice for " + failure + " revision at read " + changedAt, budget, async t => {
+    const f = await setup(t);
+    const win = f.window();
+    const view = win.webContents;
+    await view.loadURL(studio);
+    cleanDocument(view, true);
+    let reads = 0;
+    const execute = view.executeJavaScriptInIsolatedWorld;
+    view.executeJavaScriptInIsolatedWorld = async (world, scripts) => {
+      if (!scripts[0].code.includes("editRevision")) return execute(world, scripts);
+      if (++reads < changedAt) return 0;
+      return failure === "changed" ? 1 : undefined;
+    };
+    const notices: string[] = [];
+    dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
+    dialog.showMessageBoxSync = (_, options) => {
+      f.events.emit("confirmed", options);
+      return 1;
+    };
+    const prompt = await f.attempt("A", "confirmed");
+    await tick();
+    assert.equal(win.isEnabled(), true);
+    assert.deepEqual(f.snapshot(), ["SignedOut", null, null]);
+    assert.deepEqual(notices, [failure === "changed" ? projectText.en.signInCancelled : projectText.en.unresponsive]);
+    assert.match(prompt.message, /may.*unsent/i);
+    assert.equal(prompt.defaultId, 0);
+  });
+}

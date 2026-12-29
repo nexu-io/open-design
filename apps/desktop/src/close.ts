@@ -70,6 +70,7 @@ type Answer = Decision | "ask" | "unresponsive";
 type Snapshot = {
   win: BrowserWindow;
   revision?: number | null;
+  unresponsive?: boolean;
   forced: boolean;
   retry: boolean;
   capture(includeDraft?: boolean): Promise<void>;
@@ -137,7 +138,9 @@ export function editorSnapshot(win: BrowserWindow, allowRecovery = false): Snaps
       } catch (error) {
         if (!win.isDestroyed() && recovered()) return this.current();
         if (closing === "probe" || !includeDraft) throw error;
-        return sameDocument() && decide(win, "unresponsive", closing ? this : undefined) === "discard" && this.current();
+        if (!sameDocument()) return false;
+        this.unresponsive = true;
+        return decide(win, "unresponsive", closing ? this : undefined) === "discard" && this.current();
       }
     },
   };
@@ -147,13 +150,40 @@ export async function allValid(snapshots: Snapshot[], includeDraft = true, closi
 }
 export type Permission = { snapshot: Snapshot; decision: "discard" | "allow" };
 
+// A loading document can acquire edits before its first revision is readable.
+// Bind discard consent to that revision before locking or navigating the editor.
+async function confirmLoadedEditor(snapshot: Snapshot, signal?: AbortSignal, reason?: "signIn"): Promise<boolean> {
+  const { win } = snapshot;
+  if (!win.webContents.getURL() || win.webContents.isCrashed()) return true;
+  const cancelled = Promise.withResolvers<void>();
+  const cancel = () => cancelled.resolve();
+  signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    await Promise.race([snapshot.capture(), cancelled.promise]);
+    if (signal?.aborted) return false;
+    if (!snapshot.current()) {
+      if (reason) notifyLeaveCancelled(win, reason);
+      return false;
+    }
+    return decide(win, "ask", reason) === "discard";
+  } catch {
+    if (!signal?.aborted) decide(win, "unresponsive");
+    return false;
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+  }
+}
+
 export async function lockForLeave(win: BrowserWindow, signal?: AbortSignal, closing = false): Promise<Permission | undefined> {
   const snapshot = editorSnapshot(win, closing);
   const decision = decide(win, await probeLeave(win, now() + 5000, signal, false, snapshot, closing), closing ? snapshot : "signIn");
   if (decision === "cancel" || signal?.aborted || win.isDestroyed()) return;
+  if (!closing && decision === "discard" && snapshot.revision === undefined) {
+    if (!await confirmLoadedEditor(snapshot, signal, "signIn") || signal?.aborted || win.isDestroyed()) return;
+  }
   if (!closing || decision === "discard") lockEditor(win);
   if (closing || await snapshot.valid()) return { snapshot, decision };
-  if (!signal?.aborted) notifyLeaveCancelled(win, "signIn");
+  if (!signal?.aborted && !snapshot.unresponsive) notifyLeaveCancelled(win, "signIn");
 }
 
 export async function confirmLeave(
@@ -470,26 +500,24 @@ export async function navigateEditor(
   }
   // An account handoff already holds the editor lock. A cancelled quit must
   // let its local interim document finish loading.
-  const owner = approved ? () => {} : cancel;
+  const owner = approved ? () => {} : () => controller.abort("cancelLeave");
   moving.set(win, owner);
   win.once("closed", cancel);
+  let snapshot: Snapshot | undefined;
   try {
-    const snapshot = approved?.snapshot ?? editorSnapshot(win);
+    snapshot = approved?.snapshot ?? editorSnapshot(win);
     if (snapshot.win !== win) return false;
     const answer = approved?.decision ?? await probeLeave(win, now() + 5000, until, false, snapshot);
     const decision = decide(win, answer, reason);
     if (decision === "cancel") return false;
-    signInApproved = reason === "signIn" && decision === "discard";
     if (until.aborted || win.isDestroyed()) return false;
+    if (decision === "discard" && snapshot.revision === undefined) {
+      if (!await confirmLoadedEditor(snapshot, until, reason) || until.aborted || win.isDestroyed()) return false;
+    }
+    signInApproved = reason === "signIn" && decision === "discard";
     // The probe has its own deadline. Start the navigation budget after the native prompt.
     until = AbortSignal.any([until, AbortSignal.timeout(15000)]);
     until.addEventListener("abort", abort, { once: true });
-    // Duplicate routing can start at did-navigate, before the new document
-    // accepts script execution. Arm its observer before starting another load.
-    if (snapshot.revision === undefined && from && !view.isCrashed()) {
-      await Promise.race([snapshot.capture(), settled.promise]);
-      if (until.aborted || win.isDestroyed()) return false;
-    }
     const before = snapshot.revision;
     if (before != null) {
       watching = true;
@@ -516,7 +544,9 @@ export async function navigateEditor(
     return false;
   } finally {
     moving.delete(win);
-    if (signInApproved && !completed && !signal?.aborted) notifyLeaveCancelled(win, "signIn");
+    if (signInApproved && !completed && until.reason !== "cancelLeave" && !signal?.aborted && !snapshot?.unresponsive) {
+      notifyLeaveCancelled(win, "signIn");
+    }
     until.removeEventListener("abort", abort);
     win.off("closed", cancel);
     view.off("will-prevent-unload", allow);

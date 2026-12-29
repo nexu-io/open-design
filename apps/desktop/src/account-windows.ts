@@ -176,7 +176,11 @@ export async function openAccountWindows(
         decisions.set(editor, decision);
       }
       const returning = group.suspendedAccount === candidate.accountId;
-      if (!await allValid([...decisions.values()].map(entry => entry.snapshot))) return interrupted();
+      const snapshots = [...decisions.values()].map(entry => entry.snapshot);
+      if (!await allValid(snapshots)) {
+        if (!snapshots.some(snapshot => snapshot.unresponsive)) interrupted();
+        return;
+      }
       if (signal.aborted || !idle() || win.isDestroyed()) return interrupted();
       if (!returning && !confirmDownloads(win, downloads, true)) return;
       if (signal.aborted || !idle() || win.isDestroyed()) return interrupted();
