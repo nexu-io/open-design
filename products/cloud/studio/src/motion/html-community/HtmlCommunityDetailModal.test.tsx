@@ -266,6 +266,7 @@ describe('HtmlCommunityDetailModal', () => {
   });
 
   it('supports up/down & random feed switching, Alt+Arrow shortcuts, wheel cooldown, and aside toggle', async () => {
+    const opened: string[] = [];
     function Harness() {
       const [activeId, setActiveId] = useState<string | null>(SAMPLE_ITEMS[0]!.slug);
       return (
@@ -273,7 +274,7 @@ describe('HtmlCommunityDetailModal', () => {
           <HtmlCommunityDetailModal
             itemId={activeId}
             poolItems={SAMPLE_ITEMS}
-            onSelectItem={setActiveId}
+            onSelectItem={id => { opened.push(id); setActiveId(id); }}
             onClose={() => setActiveId(null)}
             onRemix={() => {}}
             onItemUpdated={() => {}}
@@ -310,6 +311,7 @@ describe('HtmlCommunityDetailModal', () => {
     });
     const afterNext = getTitle();
     expect(afterNext).not.toBe('Orbital Synth');
+    expect(opened).toEqual([SAMPLE_ITEMS.find(item => item.title === afterNext)!.slug]);
     expect(prevBtn().disabled).toBe(false);
     expect(document.body.querySelector('.om-html-detail-aside')).toBeNull();
 

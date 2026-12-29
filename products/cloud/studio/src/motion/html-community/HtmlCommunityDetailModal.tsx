@@ -168,9 +168,11 @@ export function HtmlCommunityDetailModal({
   }, [fallbackFeedPool, poolItems]);
 
   const handleNavigate = useCallback((nextId: string) => {
-    if (onSelectItem) onSelectItem(nextId);
+    // Keep the public slug in the address, like the card links.
+    const next = effectivePool.find(entry => entry.id === nextId) ?? relatedItems.find(entry => entry.id === nextId);
+    if (onSelectItem) onSelectItem(next?.slug || nextId);
     else setInternalId(nextId);
-  }, [onSelectItem]);
+  }, [effectivePool, onSelectItem, relatedItems]);
 
   const poolItem = useMemo(
     () => (activeId ? effectivePool.find(entry => entry.id === activeId || entry.slug === activeId) ?? null : null),
