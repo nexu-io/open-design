@@ -2,6 +2,7 @@ import { lazy, Suspense, type ChangeEvent, type ClipboardEvent, type DragEvent, 
 import { Button } from 'open-design-ui/button';
 import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem } from '../components/ui/Menu';
+import { useUnsentContent } from '../motion/unsentContent';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { loadStudioLauncherModelPicker } from '../router/pageImports';
@@ -100,6 +101,7 @@ export function AdsHeroComposer({
   onSubmit,
 }: AdsHeroComposerProps) {
   const { t } = useI18n();
+  useUnsentContent(() => Boolean(heroUrl.trim() || heroPhoto || heroStyleTemplate));
 
   return (
     <div className="om-sume-composer om-sume-composer--kit">
