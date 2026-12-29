@@ -123,11 +123,15 @@ describe('ExecutionTimeline motion exports', () => {
 
 describe.each(['conversation', 'history'])('%s download', surface => {
   it.each([
-    ...browserUAs.map(({ client, ua }) => ({ client, ua, desktop: false, prefix: '' })),
-    { client: 'Electron', ua: electronUA, desktop: true, prefix: '' },
-    { client: 'legacy', ua: '', desktop: true, prefix: '' },
-    { client: 'legacy', ua: '', desktop: true, prefix: '/studio/_api/site' },
-  ])('selects export delivery for $client with API prefix "$prefix"', async ({ desktop, prefix, ua }) => {
+    ...browserUAs.map(({ client, ua }) => ({ client, ua, desktop: false, prefix: '', disposition: '', filename: '' })),
+    { client: 'Electron', ua: electronUA, desktop: true, prefix: '',
+      disposition: `attachment; filename="fallback.gif"; filename*=UTF-8''${encodeURIComponent('影片.gif')}`, filename: '影片.gif' },
+    { client: 'legacy', ua: '', desktop: true, prefix: '', disposition: '', filename: 'Film.mp4' },
+    { client: 'legacy', ua: '', desktop: true, prefix: '/studio/_api/site',
+      disposition: 'attachment; filename="stored.webm"', filename: 'stored.webm' },
+    { client: 'Electron', ua: electronUA, desktop: true, prefix: '',
+      disposition: "attachment; filename=clip.mov; filename*=UTF-8''%ZZ", filename: 'clip.mov' },
+  ])('selects export delivery for $client with API prefix "$prefix" and filename "$filename"', async ({ desktop, prefix, ua, disposition, filename }) => {
     const { resetPublicBaseCache } = await import('../../../shared/public-base');
     const meta = document.createElement('meta');
     meta.name = 'od-public-base';
@@ -163,11 +167,11 @@ describe.each(['conversation', 'history'])('%s download', surface => {
       const url = prefix + '/motion-api/exports/one/download?delivery=stream';
       expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'HEAD' }));
       expect(notify).toHaveBeenCalledWith(expect.stringMatching(/download failed/i), 'error');
-      fetch.mockResolvedValue(new Response(null));
+      fetch.mockResolvedValue(new Response(null, { headers: { 'Content-Disposition': disposition } }));
       const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
       await act(async () => { host.querySelector('a[download]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
       expect(click.mock.instances[0].getAttribute('href')).toBe(url);
-      expect(click.mock.instances[0].download).toBe(surface === 'history' ? 'Film V1.mp4' : 'Film.mp4');
+      expect(click.mock.instances[0].download).toBe(surface === 'history' ? 'Film V1.mp4' : filename);
     } finally {
       act(() => root.unmount());
       host.remove();
