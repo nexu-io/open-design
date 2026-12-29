@@ -112,12 +112,12 @@ async function scanRoot(
   }
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
-    // The folder name is the on-disk identity for the pet — the
-    // `/api/codex-pets/:id/spritesheet` route resolves directly against
-    // it, so we use the sanitised folder name as the public id even
-    // when the manifest declares a different `id`. Mirroring the two
-    // would let a manifest typo (or a pet whose sanitised id differs
-    // from the folder name) silently 404 the download route.
+    // The folder name is the on-disk identity for the pet, so the
+    // sanitised folder name is the public id even when the manifest
+    // declares a different `id`. The `/api/codex-pets/:id/spritesheet`
+    // route finds the folder by applying the same `sanitizeId` to every
+    // folder name (see `petDirsForId`). An id taken from the manifest
+    // would 404 there.
     const safeFolderId = sanitizeId(entry.name);
     if (!safeFolderId) continue;
     if (seenIds.has(safeFolderId)) continue;

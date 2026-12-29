@@ -67,7 +67,10 @@ describe('codex pet spritesheet lookup', () => {
   });
 
   it('returns null for unknown and path-escaping ids', async () => {
-    writePet(root, 'outside', 'spritesheet.webp');
+    const userRoot = path.join(root, 'codex', 'pets');
+    writePet(userRoot, 'plain-pet', 'spritesheet.webp');
+    // Where `../outside` lands when it is joined to the pets root.
+    writePet(path.dirname(userRoot), 'outside', 'spritesheet.webp');
     expect(await readCodexPetSpritesheet('missing', { bundledRoot })).toBeNull();
     expect(await readCodexPetSpritesheet('../outside', { bundledRoot })).toBeNull();
   });
