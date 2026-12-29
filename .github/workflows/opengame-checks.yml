@@ -40,6 +40,9 @@ jobs:
           package-manager-cache: false
       - name: Check templates, storage and the game SDK baseline
         run: |
+          # Without a base, new templates and files over 1 MiB go unchecked.
+          BASE_SHA=$(git rev-parse HEAD^1)
+          export BASE_SHA
           node scripts/game-template-publication.ts --check-edits
           node scripts/check-game-template-sdk.ts
           node --experimental-strip-types scripts/check-skills-v2.ts
@@ -51,6 +54,17 @@ jobs:
           node --test tests/template-library.test.ts tests/game-template-sdk.test.ts tests/ci-scope.test.mjs tests/internal-sdk-policy.test.mjs tests/opentv-architecture-boundary.test.ts tests/daily-policy.test.mjs
           node --test tests/publish-template-catalog.test.mjs tests/publish-source-update.test.mjs
           node --test --test-skip-pattern="^the scanner opens the nested application" tests/release-scan.test.mjs
+      - name: Check changed READMEs and the SDK docs site
+        run: |
+          changed() { git diff --relative --name-only --no-renames HEAD^1 HEAD -- "$@"; }
+          docs=$(changed README.md README.zh-CN.md README.REVERSE-ENGINEERING.md docs/README.md docs/README.zh-CN.md docs/README.ja.md | jq -Rsc 'split("\n") | map(select(. != ""))')
+          if [ "$docs" != '[]' ]; then CHANGED_DOCS=$docs node .github/scripts/ci-scope.mjs --check-docs; fi
+          site=$(changed docs-site packages/opengame-sdk shared/game-sdk studio/src/super-agent/gamePublish)
+          if [ -n "$site" ]; then
+            npm --prefix docs-site ci --no-audit --no-fund
+            npm --prefix docs-site run check:drift
+            npm --prefix docs-site run build
+          fi
       - name: Scan tracked source for secrets
         run: |
           node .github/scripts/motion-scan.mjs install "$RUNNER_TEMP/scanner"
