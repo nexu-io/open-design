@@ -112,6 +112,7 @@ async function startLocal(runtime: DesktopShellRuntime, port: LocalPort, input: 
   electron.powerMonitor.on("suspend", suspend);
   const changed = (_: unknown, cookie: Electron.Cookie) => { if (cookie.name === "om_session") stop(); };
   profile.cookies.on("changed", changed);
+  cloud.revoked?.addEventListener("abort", stop, { once: true });
   const timer = setInterval(() => {
     const { session, boot } = runtime.getState();
     if (session.phase !== "Active" || session.activeAccountId !== account || session.hydrationId !== hydration ||
@@ -130,7 +131,7 @@ async function startLocal(runtime: DesktopShellRuntime, port: LocalPort, input: 
     const grant = await cloud.create(input, port.device);
     item.id = grant.turnId;
     if (signal.aborted) {
-      await cloud.finish("stopped", AbortSignal.timeout(1200));
+      if (!cloud.revoked?.aborted) await cloud.finish("stopped", AbortSignal.timeout(1200));
       return denied();
     }
     const turn = item.turn = new LocalTurn(driver, cwd, input, cloud, grant, event => {
@@ -151,6 +152,7 @@ async function startLocal(runtime: DesktopShellRuntime, port: LocalPort, input: 
       catch { console.warn("Could not release sleep blocker"); }
     }
     profile.cookies.off("changed", changed);
+    cloud.revoked?.removeEventListener("abort", stop);
     detach();
     active.delete(runtime);
   });

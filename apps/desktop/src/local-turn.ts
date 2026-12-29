@@ -31,7 +31,8 @@ export class LocalTurn {
     this.stopped = true;
     this.controller.abort();
     this.execution?.stop();
-    this.events.expedite();
+    if (this.cloud.revoked?.aborted) this.events.discard();
+    else this.events.expedite();
   }
 
   private renew(expiry: number): void {
@@ -118,21 +119,23 @@ export class LocalTurn {
       clearTimeout(timeout);
       clearTimeout(this.lease);
       this.controller.abort();
-      if (this.interrupted) { status = "failed"; error = "INTERRUPTED"; }
-      else if (this.stopped) status = "stopped";
-      try {
-        this.events.add(status === "completed" ? { type: "turn.completed" } :
-          { type: "turn.failed", error: status === "stopped" ? "Stopped" : error });
-      } catch { status = "failed"; }
-      const saved = await this.events.close(this.stopped ? 350 : 3000);
-      if (!saved && status === "completed") status = "failed";
-      if (this.stopped && !this.interrupted && !saved) status = "stopped";
-      const budget = this.stopped ? 700 : 1800;
-      const finish = () => this.cloud.finish(status, AbortSignal.timeout(budget), localFilesChanged, error);
-      const cursor = await finish().catch(finish);
-      if (status === "completed" && cursor !== undefined) {
-        try { persist?.(cursor); } catch { console.warn("Local resume state unavailable"); }
-      }
+    }
+    if (this.cloud.revoked?.aborted) return;
+    if (this.interrupted) { status = "failed"; error = "INTERRUPTED"; }
+    else if (this.stopped) status = "stopped";
+    try {
+      this.events.add(status === "completed" ? { type: "turn.completed" } :
+        { type: "turn.failed", error: status === "stopped" ? "Stopped" : error });
+    } catch { status = "failed"; }
+    const saved = await this.events.close(this.stopped ? 350 : 3000);
+    if (this.cloud.revoked?.aborted) return;
+    if (!saved && status === "completed") status = "failed";
+    if (this.stopped && !this.interrupted && !saved) status = "stopped";
+    const budget = this.stopped ? 700 : 1800;
+    const finish = () => this.cloud.finish(status, AbortSignal.timeout(budget), localFilesChanged, error);
+    const cursor = await finish().catch(finish);
+    if (status === "completed" && cursor !== undefined) {
+      try { persist?.(cursor); } catch { console.warn("Local resume state unavailable"); }
     }
   }
 }
