@@ -1,5 +1,6 @@
 import { Button } from 'open-design-ui/button';
 import { useState, type ReactNode } from 'react';
+import { cloudAudioRecovery } from '../../../shared/external-media-mcp';
 import { hostedOpenGameTools } from '../../../shared/integration';
 import { useI18n } from '../i18n/I18n';
 import { RiArrowDownSLine, RiFileCopyLine } from 'open-design-ui/icons';
@@ -60,6 +61,7 @@ export function McpHostedGameFaq({ tools, onOpen }: { tools: Set<string>; onOpen
             <summary onClick={event => { if (!event.currentTarget.closest('details')?.open) onOpen(1); }}>{t('What can my Agent do here?')}<RiArrowDownSLine size={18} aria-hidden="true" /></summary>
             <p className="om-mcp-faq-ans">{t('Your Agent can list, create, and edit design projects and playable games in your workspace. Ask for a preview to open your project in OpenDesign Studio and review the current save on the right. If your Agent cannot open a browser, it gives you a clickable Studio link. Saving and previewing are private.')}</p>
             <p className="om-mcp-faq-ans">{t('Your Agent can find image, video, and audio models, generate media, and check or retrieve saved results in Assets.')}</p>
+            <p className="om-mcp-faq-ans">{t(cloudAudioRecovery)}</p>
           </details>
           <details className="om-mcp-faq-acc" onToggle={event => { if (event.currentTarget.open) onOpen(2); }}>
             <summary>{t('What if my Agent cannot connect?')}<RiArrowDownSLine size={18} aria-hidden="true" /></summary>
