@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   DEFAULT_SUPER_AGENT_PREFERENCES,
   type SuperAgentFollowUpMode,
-  type SuperAgentPermissionMode,
 } from '../../../shared/super-agent';
 import { getSuperAgentPreferences, updateSuperAgentPreferences } from '../super-agent/superAgentClient';
 import { isKnownCloudGuest } from './cloudRuntime';
@@ -11,21 +10,8 @@ import { readStudioUiPreferences, writeStudioUiPreferences } from './studioUiPre
 const FOLLOW_UP_EVENT = 'motion:super-agent-follow-up-change';
 const AUTO_MULTIMODAL_EVENT = 'motion:super-agent-auto-multimodal-change';
 const DEFAULT_FOLLOW_UP_BEHAVIOR: SuperAgentFollowUpMode = 'queue';
-const DEFAULT_PERMISSION_MODE: SuperAgentPermissionMode = 'auto';
 const DEFAULT_AUTO_MULTIMODAL_GENERATION = DEFAULT_SUPER_AGENT_PREFERENCES.autoMultimodalGeneration;
 let autoMultimodalMutationVersion = 0;
-
-/** Reads the persisted default approval mode (`auto` by default, or `on-request`). */
-export function savedPermissionMode(): SuperAgentPermissionMode {
-  const value = readStudioUiPreferences().superAgentPermissionMode;
-  return value === 'on-request' ? 'on-request' : DEFAULT_PERMISSION_MODE;
-}
-
-/** Updates the persisted default approval mode for new Super Agent conversations. */
-export function savePermissionMode(mode: SuperAgentPermissionMode): void {
-  const normalized: SuperAgentPermissionMode = mode === 'on-request' ? 'on-request' : 'auto';
-  writeStudioUiPreferences({ superAgentPermissionMode: normalized });
-}
 
 /** Reads the cached default for automatic multimodal generation (`true` by default). */
 export function savedAutoMultimodalGeneration(): boolean {
