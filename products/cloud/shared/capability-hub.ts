@@ -259,6 +259,7 @@ export type SuperAgentMotionHandoffOptions = {
 };
 
 export type SuperAgentHandoffPayload = {
+  submission?: import('./chat-submission.ts').ChatSubmission;
   prompt: string;
   /** Optional Skill/workflow execution context passed to the Agent behind the scenes without cluttering the user's visible message. */
   hiddenInstructions?: string;

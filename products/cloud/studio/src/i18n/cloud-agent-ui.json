@@ -1,5 +1,8 @@
 {
   "zh-CN": {
+    "Your workspace changed. Refresh the page and send again.": "工作空间已更换。请刷新页面后再次发送。",
+    "Your workspace changed. Nothing was sent. Check your workspace before sending again.": "工作区已切换，消息未发送。请确认当前工作区后再发送。",
+    "Account changed. Nothing was sent. Switch back to the original account to retry.": "账号已切换，消息未发送。请切回原账号后重试。",
     "Cloud models": "云端模型",
     "Loading cloud models…": "正在加载云端模型…",
     "Cloud models are temporarily unavailable.": "云端模型暂时不可用。",
@@ -32,6 +35,9 @@
     "Delivery failed: no playable or previewable project card was created this turn. Ask the Agent to create a new project and deliver again.": "交付失败：本轮未生成可试玩或可预览的项目卡片。请让 Agent 创建新项目后重新交付。"
   },
   "ja": {
+    "Your workspace changed. Refresh the page and send again.": "ワークスペースが変更されました。ページを更新してから再送信してください。",
+    "Your workspace changed. Nothing was sent. Check your workspace before sending again.": "ワークスペースが変更されました。メッセージは送信されていません。再送信する前にワークスペースを確認してください。",
+    "Account changed. Nothing was sent. Switch back to the original account to retry.": "アカウントが変わったため、送信されませんでした。元のアカウントに戻してから再試行してください。",
     "Cloud models": "クラウドモデル",
     "Loading cloud models…": "クラウドモデルを読み込み中…",
     "Cloud models are temporarily unavailable.": "クラウドモデルは一時的に利用できません。",
@@ -64,6 +70,9 @@
     "Delivery failed: no playable or previewable project card was created this turn. Ask the Agent to create a new project and deliver again.": "納品に失敗しました：このターンではプレイ可能またはプレビュー可能なプロジェクトカードが作成されませんでした。Agent に新しいプロジェクトを作成して再納品するよう依頼してください。"
   },
   "ko": {
+    "Your workspace changed. Refresh the page and send again.": "워크스페이스가 변경되었습니다. 페이지를 새로 고친 후 다시 보내세요.",
+    "Your workspace changed. Nothing was sent. Check your workspace before sending again.": "워크스페이스가 변경되어 메시지가 전송되지 않았습니다. 다시 보내기 전에 워크스페이스를 확인하세요.",
+    "Account changed. Nothing was sent. Switch back to the original account to retry.": "계정이 변경되어 전송되지 않았습니다. 원래 계정으로 전환한 후 다시 시도하세요.",
     "Cloud models": "클라우드 모델",
     "Loading cloud models…": "클라우드 모델 불러오는 중…",
     "Cloud models are temporarily unavailable.": "클라우드 모델을 일시적으로 사용할 수 없습니다.",
@@ -96,6 +105,9 @@
     "Delivery failed: no playable or previewable project card was created this turn. Ask the Agent to create a new project and deliver again.": "전달 실패: 이번 턴에 플레이하거나 미리 볼 수 있는 프로젝트 카드가 생성되지 않았습니다. Agent에게 새 프로젝트를 만들고 다시 전달하도록 요청하세요."
   },
   "de": {
+    "Your workspace changed. Refresh the page and send again.": "Der Arbeitsbereich hat sich geändert. Lade die Seite neu und sende die Nachricht erneut.",
+    "Your workspace changed. Nothing was sent. Check your workspace before sending again.": "Dein Arbeitsbereich hat sich geändert. Es wurde nichts gesendet. Prüfe vor dem erneuten Senden deinen Arbeitsbereich.",
+    "Account changed. Nothing was sent. Switch back to the original account to retry.": "Das Konto hat sich geändert. Es wurde nichts gesendet. Wechsle zurück zum ursprünglichen Konto und versuche es erneut.",
     "Cloud models": "Cloud-Modelle",
     "Loading cloud models…": "Cloud-Modelle werden geladen…",
     "Cloud models are temporarily unavailable.": "Cloud-Modelle sind vorübergehend nicht verfügbar.",
@@ -128,6 +140,9 @@
     "Delivery failed: no playable or previewable project card was created this turn. Ask the Agent to create a new project and deliver again.": "Auslieferung fehlgeschlagen: In diesem Durchgang wurde keine spielbare oder anzeigbare Projektkarte erstellt. Bitte den Agent, ein neues Projekt zu erstellen und erneut auszuliefern."
   },
   "fr": {
+    "Your workspace changed. Refresh the page and send again.": "Votre espace de travail a changé. Actualisez la page et renvoyez le message.",
+    "Your workspace changed. Nothing was sent. Check your workspace before sending again.": "Votre espace de travail a changé. Aucun message n’a été envoyé. Vérifiez votre espace de travail avant de réessayer.",
+    "Account changed. Nothing was sent. Switch back to the original account to retry.": "Le compte a changé. Rien n’a été envoyé. Revenez au compte initial pour réessayer.",
     "Cloud models": "Modèles cloud",
     "Loading cloud models…": "Chargement des modèles cloud…",
     "Cloud models are temporarily unavailable.": "Les modèles cloud sont temporairement indisponibles.",
@@ -160,6 +175,9 @@
     "Delivery failed: no playable or previewable project card was created this turn. Ask the Agent to create a new project and deliver again.": "Échec de la livraison : aucune carte de projet jouable ou prévisualisable n’a été créée lors de ce tour. Demandez à l’Agent de créer un nouveau projet et de livrer à nouveau."
   },
   "ru": {
+    "Your workspace changed. Refresh the page and send again.": "Рабочее пространство изменилось. Обновите страницу и отправьте сообщение ещё раз.",
+    "Your workspace changed. Nothing was sent. Check your workspace before sending again.": "Рабочее пространство изменилось. Сообщение не отправлено. Перед повторной отправкой проверьте рабочее пространство.",
+    "Account changed. Nothing was sent. Switch back to the original account to retry.": "Аккаунт изменился. Сообщение не отправлено. Вернитесь в исходный аккаунт и повторите попытку.",
     "Cloud models": "Облачные модели",
     "Loading cloud models…": "Загрузка облачных моделей…",
     "Cloud models are temporarily unavailable.": "Облачные модели временно недоступны.",
@@ -192,6 +210,9 @@
     "Delivery failed: no playable or previewable project card was created this turn. Ask the Agent to create a new project and deliver again.": "Ошибка доставки: в этом ходе не была создана карточка проекта для игры или предпросмотра. Попросите Agent создать новый проект и выполнить доставку снова."
   },
   "es": {
+    "Your workspace changed. Refresh the page and send again.": "El espacio de trabajo ha cambiado. Actualiza la página y vuelve a enviar el mensaje.",
+    "Your workspace changed. Nothing was sent. Check your workspace before sending again.": "Tu espacio de trabajo ha cambiado. No se ha enviado nada. Comprueba el espacio de trabajo antes de volver a enviar el mensaje.",
+    "Account changed. Nothing was sent. Switch back to the original account to retry.": "La cuenta ha cambiado. No se ha enviado nada. Vuelve a la cuenta original para intentarlo de nuevo.",
     "Cloud models": "Modelos en la nube",
     "Loading cloud models…": "Cargando modelos en la nube…",
     "Cloud models are temporarily unavailable.": "Los modelos en la nube no están disponibles temporalmente.",
@@ -224,6 +245,9 @@
     "Delivery failed: no playable or previewable project card was created this turn. Ask the Agent to create a new project and deliver again.": "Error en la entrega: en este turno no se creó ninguna tarjeta de proyecto jugable ni previsualizable. Pide al Agent que cree un nuevo proyecto y vuelva a entregarlo."
   },
   "pt-BR": {
+    "Your workspace changed. Refresh the page and send again.": "O espaço de trabalho mudou. Atualize a página e envie novamente.",
+    "Your workspace changed. Nothing was sent. Check your workspace before sending again.": "Seu espaço de trabalho mudou. Nada foi enviado. Confira o espaço de trabalho antes de enviar novamente.",
+    "Account changed. Nothing was sent. Switch back to the original account to retry.": "A conta mudou. Nada foi enviado. Volte à conta original para tentar novamente.",
     "Cloud models": "Modelos na nuvem",
     "Loading cloud models…": "Carregando modelos na nuvem…",
     "Cloud models are temporarily unavailable.": "Os modelos na nuvem estão temporariamente indisponíveis.",
@@ -256,6 +280,9 @@
     "Delivery failed: no playable or previewable project card was created this turn. Ask the Agent to create a new project and deliver again.": "Falha na entrega: nenhum cartão de projeto jogável ou visualizável foi criado neste turno. Peça ao Agent para criar um novo projeto e entregar novamente."
   },
   "it": {
+    "Your workspace changed. Refresh the page and send again.": "Lo spazio di lavoro è cambiato. Aggiorna la pagina e invia di nuovo.",
+    "Your workspace changed. Nothing was sent. Check your workspace before sending again.": "Lo spazio di lavoro è cambiato. Nessun messaggio è stato inviato. Controlla lo spazio di lavoro prima di riprovare.",
+    "Account changed. Nothing was sent. Switch back to the original account to retry.": "L’account è cambiato. Non è stato inviato nulla. Torna all’account originale per riprovare.",
     "Cloud models": "Modelli cloud",
     "Loading cloud models…": "Caricamento dei modelli cloud…",
     "Cloud models are temporarily unavailable.": "I modelli cloud sono temporaneamente non disponibili.",
@@ -288,6 +315,9 @@
     "Delivery failed: no playable or previewable project card was created this turn. Ask the Agent to create a new project and deliver again.": "Consegna non riuscita: in questo turno non è stata creata alcuna scheda di progetto giocabile o visualizzabile. Chiedi all’Agent di creare un nuovo progetto e consegnare di nuovo."
   },
   "tr": {
+    "Your workspace changed. Refresh the page and send again.": "Çalışma alanınız değişti. Sayfayı yenileyip tekrar gönderin.",
+    "Your workspace changed. Nothing was sent. Check your workspace before sending again.": "Çalışma alanınız değişti. Hiçbir şey gönderilmedi. Tekrar göndermeden önce çalışma alanınızı kontrol edin.",
+    "Account changed. Nothing was sent. Switch back to the original account to retry.": "Hesap değişti. Hiçbir şey gönderilmedi. Tekrar denemek için önceki hesaba dönün.",
     "Cloud models": "Bulut modelleri",
     "Loading cloud models…": "Bulut modelleri yükleniyor…",
     "Cloud models are temporarily unavailable.": "Bulut modelleri geçici olarak kullanılamıyor.",

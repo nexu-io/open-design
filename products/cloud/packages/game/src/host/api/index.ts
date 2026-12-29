@@ -68,7 +68,7 @@ export function createGameApi({ sdk, account, signal, origin, standalone, openSt
           response = await shellFetch(download.url, { ...download.init, signal: scope });
         } else if (path === '/super-agent/uploads' && method === 'POST') {
           if (!(init?.body instanceof Blob)) throw new Error('Expected a Game attachment file');
-          response = await writes.track(uploadChatFile(send, target, init.body, new Headers(init.headers), scope), scope);
+          response = await writes.track(uploadChatFile(send, target, init.body, new Headers(init.headers ?? request?.headers), scope), scope);
         } else {
           const mapped = request ? new Request(target, request) : target;
           const sent = send(mapped, { ...init, mode: 'same-origin', signal: scope });

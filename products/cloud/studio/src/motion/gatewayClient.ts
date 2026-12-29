@@ -1,3 +1,5 @@
+import { chatHeaders, type ChatSubmission } from '../../../shared/chat-submission';
+import { captureChatSubmission } from './chatOwner';
 import { trackingContextForRequest } from '../utils/trackingContextFetch';
 import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from './swrCache';
 import { getCachedCloudDisklessMode } from '../utils/cloudRuntime';
@@ -64,14 +66,19 @@ export async function gatewayRequest<T>(
   path: string,
   method = 'GET',
   body?: unknown,
-  options?: { rejectRedirects?: boolean; suppressAuthRecovery?: boolean; timeoutMs?: number; signal?: AbortSignal },
+  options?: { submission?: ChatSubmission; rejectRedirects?: boolean; suppressAuthRecovery?: boolean; timeoutMs?: number; signal?: AbortSignal },
 ): Promise<T> {
   const upperMethod = method.toUpperCase();
   const isRead = upperMethod === 'GET' || upperMethod === 'HEAD';
   if (!isRead) invalidateGatewayCache();
   const endpoint = apiUrl(path);
   const trackingContext = trackingContextForRequest(endpoint);
-  const headers: Record<string, string> = {};
+  const odiTurn = upperMethod === 'POST' && /^personal-agent\/(?:turns|sessions\/[^/]+\/action)(?:\?|$)/.test(path);
+  const submission = options?.submission ?? (odiTurn ? captureChatSubmission() : undefined);
+  const headers = submission ? await chatHeaders(submission) : {};
+  if (submission?.canDispatch?.(submission) === false) {
+    throw Object.assign(new Error('The active workspace changed.'), { code: 'DRAFT_OWNER_MISMATCH' });
+  }
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (trackingContext) headers['X-Tracking-Context'] = trackingContext;
   const timeoutMs = options?.timeoutMs ?? (isRead ? DEFAULT_READ_TIMEOUT_MS : 0);

@@ -9,7 +9,10 @@ import { findScenario } from '../../../shared/scenarios';
 import { I18nProvider } from '../i18n/I18n';
 import { clearIntegrationInfoCache } from '../motion/useIntegrationInfo';
 import { WorkspaceChromeContext, type WorkspaceChrome } from '../motion/WorkspaceChromeContext';
+import { safeLocalStorage } from '../utils/safeStorage';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { chatHydration, hydrationCases } from '../motion/chatHydrationTestHarness';
+import { readAgentTask } from './useScenarioAgentTask';
 import { clearAdsStudioSeed } from './adsStudioSeed';
 import { ScenarioWorkspace } from './ScenarioWorkspace';
 import { clearScenarioListCache } from './scenarioClient';
@@ -61,6 +64,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  safeLocalStorage()?.removeItem('om-studio-agent-task:' + RUN_ID);
   clearScenarioListCache();
   clearAdsStudioSeed();
   clearIntegrationInfoCache();
@@ -172,9 +176,14 @@ describe('ScenarioWorkspace cloud Agent handoff guard', () => {
     expect(skipBtn2?.disabled).toBe(true);
   });
 
-  it('launches Cloud Super Agent directly from a URL-only run without querying local settings/agents', async () => {
+  it('launches Cloud Super Agent directly from a URL-only run without querying local settings/agents', () => launchFromUrl());
+
+  it.each(hydrationCases)('launches a URL workflow during $stage hydration ($change)', launchFromUrl);
+
+  async function launchFromUrl(testCase?: typeof hydrationCases[number]) {
     const run = makeRun({ pageUrl: 'https://brand.example.com/p/serum', productSource: 'link-only' });
     setCachedCloudDisklessMode(true);
+    const hydration = testCase && chatHydration(testCase);
     const cloudIntegration = buildCloudIntegrationInfo({
       publicOrigin: 'https://app.example.com',
       version: '1.0.0',
@@ -189,16 +198,20 @@ describe('ScenarioWorkspace cloud Agent handoff guard', () => {
       if (url.includes('/integration')) {
         return jsonResponse(cloudIntegration);
       }
+      if (url.startsWith(apiUrl('account/summary'))) {
+        return hydration ? hydration.read() : jsonResponse({ authenticated: true, user: { id: 'first' }, activeWorkspace: { id: 'shared' } });
+      }
       if (url.includes('settings/agents')) {
         queriedLocalAgents = true;
         return jsonResponse({ agents: [], default: null });
       }
       if (url.endsWith('/super-agent/chats') && init?.method === 'POST') {
         chatCreatePayloads.push(JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>);
-        return jsonResponse({
+        const success = () => jsonResponse({
           turnStarted: true,
           conversation: { id: 'cloud-chat-1', state: 'running', messages: [] },
         });
+        return hydration ? hydration.post(init, success) : success();
       }
       if (url.includes('/super-agent/chats/cloud-chat-1')) {
         return jsonResponse({ conversation: { id: 'cloud-chat-1', state: 'running', messages: [] } });
@@ -252,6 +265,7 @@ describe('ScenarioWorkspace cloud Agent handoff guard', () => {
       await new Promise(resolve => setTimeout(resolve, 40));
     });
 
+    await hydration?.finish();
     expect(queriedLocalAgents).toBe(false);
     expect(chatCreatePayloads).toHaveLength(1);
     const turn = chatCreatePayloads[0].turn as { text?: string; attachments?: Array<Record<string, unknown>> };
@@ -261,5 +275,11 @@ describe('ScenarioWorkspace cloud Agent handoff guard', () => {
         expect.objectContaining({ kind: 'workflow', id: 'black-friday', runId: RUN_ID }),
       ]),
     );
-  });
+    expect(readAgentTask(run.id)?.chatId).toBe(!testCase || testCase.change === 'same' ? 'cloud-chat-1' : undefined);
+    expect(document.body.textContent).not.toContain('The active workspace changed.');
+    if (hydration?.rejected) {
+      expect(launchBtn?.disabled).toBe(false);
+      expect(container.innerHTML).toContain(run.brief.pageUrl);
+    }
+  }
 });

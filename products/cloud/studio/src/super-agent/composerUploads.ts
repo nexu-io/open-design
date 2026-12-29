@@ -1,4 +1,6 @@
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
+import { captureChatSubmission } from '../motion/chatOwner';
+import type { ChatSubmission } from '../../../shared/chat-submission';
 import type { Translate } from '../i18n/I18n';
 import { uploadSuperAgentFile } from './superAgentClient';
 
@@ -11,7 +13,7 @@ type MinimalFsEntry = {
 };
 
 /** A file to upload with its path inside the picked or dropped folder (its name when it was not in one). */
-type PendingUpload = { file: File; path: string };
+type PendingUpload = { file: File; path: string; submission?: ChatSubmission };
 type UploadBatchItemStatus = 'uploaded' | 'failed' | 'skipped';
 export type UploadBatchItem = {
   key: string;
@@ -26,9 +28,9 @@ export const MAX_TURN_ATTACHMENTS = 30;
 /** How many dropped entries are looked at to count what did not fit. */
 const MAX_DROP_SCAN = 2000;
 
-function pendingUploads(input: File[] | FileList): PendingUpload[] {
+function pendingUploads(input: File[] | FileList, submission = captureChatSubmission()): PendingUpload[] {
   return Array.from(input).map(file => ({
-    file,
+    file, submission,
     path: (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name,
   }));
 }
@@ -39,6 +41,7 @@ function pendingUploads(input: File[] | FileList): PendingUpload[] {
  */
 export async function collectDroppedFiles(dataTransfer: DataTransfer | null): Promise<{ uploads: PendingUpload[]; skippedNames: string[] }> {
   if (!dataTransfer) return { uploads: [], skippedNames: [] };
+  const submission = captureChatSubmission();
   const items = dataTransfer.items ? Array.from(dataTransfer.items) : [];
   const entryGetters = items
     .map(item => (typeof (item as unknown as { webkitGetAsEntry?: () => MinimalFsEntry | null }).webkitGetAsEntry === 'function'
@@ -61,7 +64,7 @@ export async function collectDroppedFiles(dataTransfer: DataTransfer | null): Pr
         const file = await new Promise<File | null>(resolve => {
           entry.file!(f => resolve(f), () => resolve(null));
         });
-        if (file) collected.push({ file, path: prefix ? `${prefix}/${file.name}` : file.name });
+        if (file) collected.push({ file, submission, path: prefix ? `${prefix}/${file.name}` : file.name });
         return;
       }
       if (entry.isDirectory && typeof entry.createReader === 'function') {
@@ -80,7 +83,7 @@ export async function collectDroppedFiles(dataTransfer: DataTransfer | null): Pr
     if (collected.length > 0 || skippedNames.length > 0) return { uploads: collected, skippedNames };
   }
 
-  const files = dataTransfer.files ? pendingUploads(dataTransfer.files) : [];
+  const files = dataTransfer.files ? pendingUploads(dataTransfer.files, submission) : [];
   const overflow = files.slice(MAX_TURN_ATTACHMENTS);
   return {
     uploads: files.slice(0, MAX_TURN_ATTACHMENTS),
@@ -90,7 +93,7 @@ export async function collectDroppedFiles(dataTransfer: DataTransfer | null): Pr
 
 type BatchEntry = { upload: PendingUpload; key?: string };
 export type UploadRequest =
-  | { files: File[] | FileList | null; dropped?: Awaited<ReturnType<typeof collectDroppedFiles>> }
+  | { files: File[] | FileList | null; submission?: ChatSubmission; dropped?: Awaited<ReturnType<typeof collectDroppedFiles>> }
   | { retry: UploadBatchItem[]; targetKey?: string };
 
 export function selectUploads(request: UploadRequest): BatchEntry[] {
@@ -101,7 +104,7 @@ export function selectUploads(request: UploadRequest): BatchEntry[] {
         : [],
     );
   }
-  const files = request.dropped?.uploads ?? (request.files ? pendingUploads(request.files) : []);
+  const files = request.dropped?.uploads ?? (request.files ? pendingUploads(request.files, request.submission) : []);
   return files.map(upload => ({ upload }));
 }
 
@@ -121,7 +124,7 @@ export async function uploadBatch(entries: BatchEntry[], options: {
     if (signal.aborted) break;
     const { file, path } = upload;
     try {
-      const attachment = await uploadSuperAgentFile(file, path, { chatId, signal });
+      const attachment = await uploadSuperAgentFile(file, path, { chatId, signal, submission: upload.submission });
       if (attachment.kind === 'asset') uploadedMedia = true;
       if (signal.aborted) break;
       added.push(attachment);

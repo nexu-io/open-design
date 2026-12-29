@@ -69,6 +69,14 @@ export async function accountGatewayRequest(path: string, method = 'GET', body?:
   const account = gameAccount();
   method = method.toUpperCase();
   const [name, query] = path.split('?');
+  if (name === 'account/summary' && method === 'GET') {
+    // Verify a rejected draft without publishing a new binding or renewing a stale session.
+    const host = getGameHost();
+    const result = await host.session.getAccount({ refresh: true });
+    if (!isCurrentGameHost(host) || !result.ok || result.data.state !== 'signed-in') return { authenticated: false };
+    const { user, workspace } = result.data;
+    return { authenticated: true, user: { id: user?.id }, activeWorkspace: { id: workspace?.id } };
+  }
   if (name === 'settings/account' && method === 'GET') {
     return account.refresh(new URLSearchParams(query).get('refresh') === 'true');
   }

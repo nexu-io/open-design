@@ -1,3 +1,4 @@
+import { captureChatSubmission } from '../motion/chatOwner';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from 'open-design-ui/button';
@@ -137,7 +138,7 @@ export function AdsTemplateRecreateDialog({
     }
     setProductPhoto({ previewUrl, name: displayName, uploading: true, uploaded: null, error: null, file });
     try {
-      const asset = await uploadLibraryAsset(file);
+      const asset = await uploadLibraryAsset(file, { submission: captureChatSubmission() });
       const uploaded = {
         reference: { type: 'asset' as const, assetId: asset.id, versionId: asset.currentVersionId },
         name: asset.name || displayName,

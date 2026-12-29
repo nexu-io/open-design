@@ -1,3 +1,4 @@
+import { captureChatSubmission } from './chatOwner';
 import { useExternalAgentSetupAvailable } from '../utils/cloudFeatures';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
@@ -103,7 +104,7 @@ export function TemplateSearchRecovery(props: RequestCallbacks & (SearchRecovery
     setImporting(true);
     setManual(null);
     try {
-      const asset = await uploadLibraryAsset(file, { modality: 'video' });
+      const asset = await uploadLibraryAsset(file, { submission: captureChatSubmission(), modality: 'video' });
       setLocalVideo({ assetId: asset.id, versionId: asset.currentVersionId, name: file.name });
       tracking.reportReferenceImport('success', importContext, entry);
     } catch (error) {

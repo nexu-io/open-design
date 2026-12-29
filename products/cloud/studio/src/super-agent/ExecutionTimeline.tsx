@@ -42,6 +42,8 @@ import { isMaxPlanTier, isProPlanTier, isUltraPlanTier } from '../motion/yearEnd
 import { yearEndFields } from '../motion/yearEndTracking';
 import { readDirectGameBrief } from '../motion/game/gameSuperAgent';
 import { AccountHandoffCard } from './AccountHandoffCard';
+import { useGateContinuation } from './useGateContinuation';
+export { resetGateActionRecovered } from './useGateContinuation';
 import { BalanceGateActionCard, type ResolvedGateStudio } from './BalanceGateActionCard';
 import { PilotFailureCard } from './PilotFailureCard';
 import {
@@ -2641,6 +2643,14 @@ export function ExecutionTimeline({
       }
     }
   };
+  // Sending normally folds the last turn. Keep the initiating card mounted until
+  // its continuation settles so a delayed conflict can return to that same card.
+  const [resumingCard, setResumingCard] = useState<string | null>(null);
+  const resumeCard: AccountHandoffResume | undefined = onResumeAfterAccount && (async (card, account) => {
+    setResumingCard(account.key);
+    try { await onResumeAfterAccount(card, account); }
+    finally { setResumingCard(current => current === account.key ? null : current); }
+  });
   const isChatActive = busy || sending;
   const cloud = useCloudDisklessMode();
   const opentvCloudEnabled = useCloudFeatureEnabled('opentvCloud');
@@ -2944,7 +2954,7 @@ export function ExecutionTimeline({
                     </div>
                   )}
 
-                  {isLastTurn && lastTurnActionCards.length > 0 && (!isActiveTurn || turn.assistantItems.length > 0) && (
+                  {isLastTurn && lastTurnActionCards.length > 0 && (!isActiveTurn || turn.assistantItems.length > 0 || resumingCard?.startsWith(`${chat.id}:${turn.id}:`)) && (
                     <div className="om-sa-action-cards">
                       {lastTurnActionCards.map(card => (
                         <TurnActionCard
@@ -2953,7 +2963,7 @@ export function ExecutionTimeline({
                           handoffKey={`${chat.id}:${turn.id}:${card.id}`}
                           studioId={resolvedChatStudio}
                           onTrigger={onTriggerActionCard}
-                          onResume={onResumeAfterAccount}
+                          onResume={resumeCard}
                           onOpenSettings={onOpenActionCardSettings}
                         />
                       ))}
@@ -3632,11 +3642,6 @@ function TurnTimeoutCard({
   );
 }
 
-// Keys of monetization gate cards that already recovered and triggered auto-resume (survives remounts).
-const recoveredGateKeys = new Set<string>();
-/** Test-only: clear recovered gate action card state. */
-export function resetGateActionRecovered() { recoveredGateKeys.clear(); }
-
 export function GateActionCard({
   card,
   modelQuota,
@@ -3681,11 +3686,7 @@ export function GateActionCard({
     });
   const hidden = !useGameBillingAvailable() && isBillingActionCard(card);
   const gateKey = handoffKey ?? card.id;
-  const [recovered, setRecovered] = useState(() => recoveredGateKeys.has(gateKey));
-
-  useEffect(() => {
-    setRecovered(recoveredGateKeys.has(gateKey));
-  }, [gateKey]);
+  const { recovered, begin, retry, onRecovered: handleRecovered } = useGateContinuation(card, gateKey, onResume);
 
   useEffect(() => {
     if (hidden || !hookId || reportedRef.current || recovered || routeCtx.suppressed) return;
@@ -3720,14 +3721,6 @@ export function GateActionCard({
     normalizedPlan && (isUltraPlanTier(normalizedPlan) || ['team', 'enterprise'].includes(normalizedPlan)),
   );
 
-  const handleRecovered = onResume
-    ? async () => {
-        await onResume(card, { key: gateKey });
-        recoveredGateKeys.add(gateKey);
-        setRecovered(true);
-      }
-    : undefined;
-
   if (recovered) {
     const recoveredTitle = t(
       isTopUp
@@ -3751,6 +3744,8 @@ export function GateActionCard({
   }
 
   function handleTrigger() {
+    if (retry) return retry();
+    begin();
     if (hookId) {
       const isSignIn = card.kind === 'sign_in' || card.kind === 'web_publish_sign_in';
       reportEntitlementGateClick(
@@ -3925,7 +3920,7 @@ export function GateActionCard({
         resolvedStudio={resolvedStudio}
         account={account}
         onRotateEntryId={() => setEntryId(newCampaignEntryId())}
-        onRecovered={handleRecovered}
+        onRecovered={handleRecovered} onBegin={begin} retry={retry}
       />
     );
   }
@@ -3995,7 +3990,7 @@ export function GateActionCard({
             >
               {t('View running tasks')}
             </Button>
-            {!isTopConcurrencyPlan && !billingNotice.isTeamNonOwner && (
+            {(retry || !isTopConcurrencyPlan) && !billingNotice.isTeamNonOwner && (
               <Button
                 variant="plain"
                 type="button"
@@ -4004,7 +3999,7 @@ export function GateActionCard({
                 aria-describedby={descriptionId}
                 onClick={handleTrigger}
               >
-                <span>{ctaLabel}</span>
+                <span>{retry ? t('Retry') : ctaLabel}</span>
               </Button>
             )}
           </div>
@@ -4148,7 +4143,7 @@ export function GateActionCard({
                 aria-describedby={descriptionId}
                 onClick={handleTrigger}
               >
-                <span>{tierCta}</span>
+                <span>{retry ? t('Retry') : tierCta}</span>
               </Button>
             )}
           </div>
@@ -4216,7 +4211,7 @@ export function GateActionCard({
                 aria-describedby={descriptionId}
                 onClick={handleTrigger}
               >
-                <span>{t('Check balance')}</span>
+                <span>{retry ? t('Retry') : t('Check balance')}</span>
               </Button>
             ) : (
               <Button
@@ -4227,7 +4222,7 @@ export function GateActionCard({
                 aria-describedby={descriptionId}
                 onClick={handleTrigger}
               >
-                <span>{t(meta.cta)}</span>
+                <span>{retry ? t('Retry') : t(meta.cta)}</span>
               </Button>
             )}
           </div>
@@ -4258,7 +4253,7 @@ export function GateActionCard({
             aria-describedby={descriptionId}
             onClick={handleTrigger}
           >
-            <span>{t(meta.cta)}</span>
+            <span>{retry ? t('Retry') : t(meta.cta)}</span>
           </Button>
         </div>
       )}

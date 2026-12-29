@@ -1,3 +1,4 @@
+import { captureChatSubmission, generationSubmission } from './chatOwner';
 import { studioDefaultValues } from './generationDefaults';
 import { applySubmittedDraft, useComposerGrant } from './useComposerGrant';
 import { useComposerUploads } from './useComposerUploads';
@@ -514,7 +515,8 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       const requestIds = Array.from({ length: runCount }, () => crypto.randomUUID());
       if (!autoRetry && draft.modality === 'video') reportSeedanceRequests(requestIds, selected.modelId, sourceContext, v2Page, v2Scene, v2StudioCtx);
       if (!autoRetry && coveredByGrant && !submittedReferences.length) trackFreeGenerateClick(selected.modelId);
-      const createJob = (requestId: string) => assetRequest<{ job: GenerationJob }>({ ...baseRequest, requestId });
+      const submission = captureChatSubmission();
+      const createJob = (requestId: string) => assetRequest<{ job: GenerationJob }>({ ...baseRequest, requestId, ...(submission ? { [generationSubmission]: submission } : {}) });
       if (runCount <= 1) {
         const result = await createJob(requestIds[0]);
         trackNb3GiftJob(result.job.id, jobScope);

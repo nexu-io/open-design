@@ -1,4 +1,6 @@
 import { extractPrivateScopeUserId, purgeRecoveredWorkspaceDraftForOwner } from '../../../shared/workspace-switch-guard';
+import { parseWorkspaceRetry, workspaceRetryKey } from '../../../shared/chat-submission';
+import { safeSessionStorage } from '../utils/safeStorage';
 import { clearPrivateAccountStorage, PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
 
 export type SwrCacheScope = 'public' | 'private';
@@ -76,6 +78,18 @@ export function isCurrentPrivateStorageEpoch(epoch: number): boolean {
   }
 }
 
+function retireWorkspaceRetry(scope: string | null, user?: string) {
+  try {
+    const storage = safeSessionStorage();
+    const raw = storage?.getItem(workspaceRetryKey);
+    if (!raw) return;
+    const saved = parseWorkspaceRetry(raw);
+    if (!saved || !(user ? user === saved.user : scope?.startsWith(saved.user + ':'))) storage?.removeItem(workspaceRetryKey);
+  } catch {
+    // fail-open: Restricted session storage cannot supply a draft.
+  }
+}
+
 /** Invalidates both resident and pending account-scoped caches before views refresh. */
 function invalidatePrivateAccountCaches(
   remote = false,
@@ -91,6 +105,7 @@ function invalidatePrivateAccountCaches(
     clearSwrScope('private');
   }
   if (storageBoundary) {
+    if (remote || !getPrivateSwrIdentity()) retireWorkspaceRetry(getPrivateSwrIdentity());
     const revision = logoutRevision();
     const missedLogout = revision !== null && observedLogout !== undefined && observedLogout !== revision;
     if (!remote) {
@@ -238,6 +253,7 @@ export function setPrivateSwrIdentity(identity: PrivateIdentity): boolean {
   // Purge any recovered draft not owned by the verified target user even if the persisted
   // scope already matched (e.g. cold reload as guest or different account with stale sessionStorage).
   purgeRecoveredWorkspaceDraftForOwner(nextUser);
+  retireWorkspaceRetry(nextScope, userPart);
   if (currentScope === nextScope) {
     return false;
   }

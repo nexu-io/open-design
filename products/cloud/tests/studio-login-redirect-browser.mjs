@@ -247,7 +247,7 @@ for (const [routePath, theme, otherLogin] of [
           if (pathname === '/auth/session') return json({ authenticated: signedIn });
           if (pathname.includes('/template-catalog')) return json({ items: [], total: 0, next: null, catalogVersion: 'test' });
           if (req.method === 'POST' && /\/(?:games|super-agent\/chats)(?:\/.*)?$/.test(pathname)) {
-            writes.push(pathname);
+            writes.push([req.headers['x-studio-draft-state'], req.headers['x-studio-draft-user-id'], req.headers['x-studio-draft-workspace-id']]);
             return json({ error: 'Unexpected generation request' }, 409);
           }
           if (pathname.endsWith('/games') || pathname.includes('/games/')) return json({ games: [], items: [], counts: {}, total: 0, nextOffset: null });
@@ -420,6 +420,7 @@ for (const [routePath, theme, otherLogin] of [
         assert.equal(fullNavigations, 4, 'start, identity provider, callback and Studio');
         assert.ok(mainNavigations - fullNavigations <= 1, 'no additional navigation except initial router history bookkeeping');
         assert.equal(writes.length, 1, 'explicit Sign in to send auto-submits once after sign-in return');
+        assert.deepEqual(writes[0], ['owned', 'test-user', 'test-workspace']);
         await page.reload();
         await input.waitFor({ state: 'visible' });
         await page.waitForTimeout(500);

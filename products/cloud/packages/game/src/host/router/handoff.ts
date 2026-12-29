@@ -1,11 +1,15 @@
+import { gameAccount } from "../account/index.ts";
+import { getPrivateAccountLeaveEpoch, getPrivateSwrIdentity } from "../storage/swrCache.ts";
 import { useSyncExternalStore } from "react";
 import type { SuperAgentHandoffPayload } from "../../../../../shared/capability-hub";
-import { getGameHost } from "../binding.ts";
+import { getGameHost, isCurrentGameHost } from "../binding.ts";
 import type { BoundGameHost } from "../types.ts";
 
 export type PendingSuperAgentHandoffEntry = {
   id: string;
   queuedAt: number;
+  ownerEpoch: number;
+  initialIdentity: string | null;
   payload: SuperAgentHandoffPayload;
 };
 
@@ -22,7 +26,34 @@ function notifySnapshot(state: Slot) {
 }
 
 function createEntry(state: Slot, payload: SuperAgentHandoffPayload): PendingSuperAgentHandoffEntry {
-  return { id: `handoff-${++state.seq}`, queuedAt: Date.now(), payload };
+  const host = getGameHost();
+  const account = gameAccount();
+  const ownerEpoch = getPrivateAccountLeaveEpoch();
+  const initialIdentity = account.owner?.() ? getPrivateSwrIdentity() : null;
+  const submission = payload.submission ?? (payload.autoSend ? account.captureChatSubmission() : undefined);
+  if (submission && !submission.canDispatch) {
+    payload = {
+      ...payload,
+      submission: {
+        ...submission,
+        canDispatch: draft => isCurrentGameHost(host) && !!draft.binding.owner && account.ownsChatSubmission(draft),
+      },
+    };
+  }
+  return { id: `handoff-${++state.seq}`, queuedAt: Date.now(), ownerEpoch, initialIdentity, payload };
+}
+
+export function ownsHandoff(
+  { ownerEpoch, initialIdentity, payload }: Pick<PendingSuperAgentHandoffEntry, "ownerEpoch" | "initialIdentity" | "payload">,
+) {
+  if (ownerEpoch !== getPrivateAccountLeaveEpoch()) return false;
+  const { submission } = payload;
+  // The first sign-in binds the click in place. Only a bound click can dispatch a request.
+  if (submission?.session) {
+    const current = submission.binding.owner ? submission.canDispatch?.(submission) : gameAccount().ownsChatSubmission(submission);
+    if (!current) return false;
+  }
+  return !initialIdentity || initialIdentity === getPrivateSwrIdentity();
 }
 
 function isEntry(
@@ -37,7 +68,7 @@ function slot() {
   if (existing) return existing;
   const state: Slot = { pending: null, seq: 0, listeners: new Set(), snapshotListeners: new Set() };
   const unsubscribe = host.account.subscribe(() => {
-    if (!state.pending) return;
+    if (!state.pending || (state.pending.payload.submission?.session && ownsHandoff(state.pending))) return;
     state.pending = null;
     notifySnapshot(state);
   });
@@ -63,7 +94,9 @@ export function queueSuperAgentHandoff(
   options?: { announce?: boolean },
 ) {
   const state = slot();
-  state.pending = createEntry(state, payload);
+  const entry = createEntry(state, payload);
+  if (!ownsHandoff(entry)) return;
+  state.pending = entry;
   notifySnapshot(state);
   if (options?.announce === false) return;
   const listeners = Array.from(state.listeners);
@@ -75,13 +108,15 @@ export function holdSuperAgentHandoff(
 ) {
   const state = slot();
   if (state.pending) return;
-  state.pending = isEntry(payloadOrEntry) ? payloadOrEntry : createEntry(state, payloadOrEntry);
+  const entry = isEntry(payloadOrEntry) ? payloadOrEntry : createEntry(state, payloadOrEntry);
+  if (!ownsHandoff(entry)) return;
+  state.pending = entry;
   notifySnapshot(state);
 }
 
 export function consumeSuperAgentHandoffEntry(): PendingSuperAgentHandoffEntry | null {
   const state = slot();
-  const entry = state.pending;
+  const entry = getPendingHandoffSnapshot();
   state.pending = null;
   if (entry) notifySnapshot(state);
   return entry;
@@ -104,7 +139,8 @@ function subscribeHandoffSnapshot(listener: () => void) {
 }
 
 function getPendingHandoffSnapshot(): PendingSuperAgentHandoffEntry | null {
-  return slot().pending;
+  const { pending } = slot();
+  return pending && ownsHandoff(pending) ? pending : null;
 }
 
 export function usePendingSuperAgentHandoff(): PendingSuperAgentHandoffEntry | null {

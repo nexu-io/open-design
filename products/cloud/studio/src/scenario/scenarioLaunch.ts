@@ -1,5 +1,6 @@
 import type { PoolItem, ScenarioRun } from '../../../shared/scenario-runs';
-import type { ScenarioBriefField, ScenarioDefinition, ScenarioId } from '../../../shared/scenarios';
+import { scenarioConcisePrompt, type ScenarioBriefField, type ScenarioDefinition, type ScenarioId, type ScenarioPromptIntegration } from '../../../shared/scenarios';
+import { buildSuperAgentHandoff, type SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import { needsProductDraft } from './studioBriefState';
 import { parseQuickProductUrl } from './studioShowcaseData';
 
@@ -49,13 +50,17 @@ export function resolvePendingUrlBeforeLaunch(params: {
   }) ? 'applied' : 'blocked';
 }
 
-export function buildScenarioHandoffPromptAndTitle(params: {
+export function buildScenarioAgentHandoff(params: {
   scenario: ScenarioDefinition;
-  run: ScenarioRun | null;
+  run: ScenarioRun;
   idea?: string;
   t: TranslateFn;
-}): { prompt: string; title: string } {
-  const { scenario, run, idea, t } = params;
+  locale: string;
+  integration?: ScenarioPromptIntegration | null;
+  sourceStudio: SuperAgentHandoffPayload['sourceStudio'];
+  submission?: SuperAgentHandoffPayload['submission'];
+}) {
+  const { scenario, run, idea, t, locale, integration, sourceStudio, submission } = params;
   const visible = (idea ?? '').trim();
   const pageUrl = typeof run?.brief?.pageUrl === 'string' ? run.brief.pageUrl.trim() : '';
   const productName = typeof run?.brief?.productName === 'string' ? run.brief.productName.trim() : '';
@@ -82,7 +87,12 @@ export function buildScenarioHandoffPromptAndTitle(params: {
     }
   }
   const title = (productName || brandName || urlHost || visible.split('\n')[0]?.trim() || t(scenario.title)).slice(0, 60);
-  return { prompt, title };
+  const hiddenInstructions = scenarioConcisePrompt(scenario, run, { locale, integration });
+  const handoff = buildSuperAgentHandoff({
+    kind: 'workflow', id: scenario.id, title: t(scenario.title), subtitle: t(scenario.subtitle),
+    category: scenario.category, runId: run.id,
+  }, { prompt, hiddenInstructions, locale, autoSend: true, newChat: true });
+  return { title, payload: { ...handoff, sourceStudio, submission } };
 }
 
 export function hasScenarioLaunchInput(params: {

@@ -1,3 +1,4 @@
+import { captureChatSubmission } from './chatOwner';
 import { addPrefill, asPrefilled, recordSubmission, useAssetDraftContent } from './studioDraftContent';
 import { useHubModelMatch } from './useHubModelMatch';
 import { notifyGenerationCompletions } from './generationBalance';
@@ -508,10 +509,11 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
     let attempted = 0;
     try {
+      const submission = captureChatSubmission();
       for (const file of files) {
         if (!mountedRef.current || (shouldContinue && !shouldContinue())) break;
         attempted++;
-        try { const asset = await uploadLibraryAsset(file, { assetId: targetId, parentVersionId }); summary.uploaded++; if (mountedRef.current && request === selectionRequest.current) onImported?.(asset); if (newVersion && mountedRef.current && request === selectionRequest.current && selectedAsset.current?.id === targetId) open(asset); }
+        try { const asset = await uploadLibraryAsset(file, { submission, assetId: targetId, parentVersionId }); summary.uploaded++; if (mountedRef.current && request === selectionRequest.current) onImported?.(asset); if (newVersion && mountedRef.current && request === selectionRequest.current && selectedAsset.current?.id === targetId) open(asset); }
         catch (error) {
           if (error instanceof AssetUploadError && error.outcome === 'rejected') {
             summary.failed++; if (error.reason) summary.reasons.add(error.reason);
@@ -852,6 +854,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       && draftContextRef.current.draftKey === uploadDraftKey
       && draftContextRef.current.taskEpoch === uploadEpoch
       && draftContextRef.current.sceneId === uploadSceneId;
+    const submission = captureChatSubmission();
     const attachedInBatch = new Set<string>();
     const currentEffectiveCount = () => {
       const ctx = draftContextRef.current;
@@ -895,7 +898,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
         }
         attempted++;
         try {
-          const asset = await uploadLibraryAsset(ready);
+          const asset = await uploadLibraryAsset(ready, { submission });
           summary.uploaded++;
           if (!mountedRef.current || request !== selectionRequest.current || !shouldContinue()) continue;
           if (asset.modality !== 'image') { onError(t('Choose an image file.')); continue; }
@@ -952,8 +955,9 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     if (!targetVersion || asset.modality !== 'video') return;
     setExtendingVideoId(asset.id);
     try {
+      const submission = captureChatSubmission();
       const frameFile = await captureVideoLastFrame(assetMediaUrl(asset.id, targetVersion.id), asset.name);
-      const uploaded = await uploadLibraryAsset(frameFile);
+      const uploaded = await uploadLibraryAsset(frameFile, { submission });
       if (!mountedRef.current) return;
       refresh();
       const firstFrameItem = {

@@ -258,3 +258,19 @@ test('leave withholds confirmation for a running turn and only reports genuine s
   await flushForLeave(host, flush, false, notify);
   assert.equal(notify.mock.callCount(), 1);
 });
+
+test('keeps draft headers inherited from a Request when replacing the upload body', async t => {
+  const { api } = mount(t, async (_url, init) => {
+    const headers = new Headers(init.headers);
+    assert.equal(headers.get('x-studio-draft-state'), 'user-only');
+    assert.equal(headers.get('x-studio-draft-user-id'), 'first');
+    assert.equal(headers.has('x-studio-draft-workspace-id'), false);
+    assert.equal(headers.has('x-unrelated'), false);
+    return new Response(null, { status: 409 });
+  });
+  const request = new Request('https://game.invalid/cloud-api/super-agent/uploads', {
+    method: 'POST',
+    headers: { 'X-Studio-Draft-State': 'user-only', 'X-Studio-Draft-User-Id': 'first', 'X-Unrelated': 'ignore' },
+  });
+  assert.equal((await api.request(request, { body: new Blob(['second']) })).status, 409);
+});

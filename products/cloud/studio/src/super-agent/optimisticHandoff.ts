@@ -1,3 +1,7 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getPrivateSwrIdentity } from '../motion/swrCache';
+import { accountMismatch, holdRejectedDraft, workspaceHandoffTarget } from './rejectedChatDraft';
+import { resourceAttachmentKey } from '../../../shared/resourceAttachmentKey';
 import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import { canAlignTvPrompt } from '../../../shared/super-agent-choice-card';
 import { PILOT_RUNTIME_ID } from '../../../shared/agent-runtimes';
@@ -16,6 +20,7 @@ import type {
 } from '../../../shared/super-agent';
 import {
   isOptimisticAutoSendHandoff,
+  ownsHandoff,
   type PendingSuperAgentHandoffEntry,
 } from '../motion/superAgentHandoff';
 import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
@@ -32,16 +37,17 @@ export type SuperAgentPendingSubmission = {
   startedAt: number;
 };
 
-export type QueuedAutoSendHandoff = {
+type QueuedAutoSendHandoff = Omit<PendingSuperAgentHandoffEntry, 'id'> & {
   id: number;
   submissionId: string;
-  queuedAt: number;
   scopeKey: number;
   inFlight: boolean;
-  payload: SuperAgentHandoffPayload;
 };
 
 export type SuperAgentDraftSeed = {
+  restoreOnly?: boolean;
+  attachments?: SuperAgentResourceAttachment[];
+  submission?: SuperAgentHandoffPayload['submission'];
   id: number;
   text: string;
   preserveExistingText?: boolean;
@@ -55,6 +61,14 @@ export type SuperAgentDraftSeed = {
   motionOptions?: SuperAgentHandoffPayload['motionOptions'];
 };
 
+export function mergeHandoffAttachments(payload: SuperAgentHandoffPayload, attachments: SuperAgentResourceAttachment[]) {
+  const next = payload.newChat === false ? [...attachments] : [];
+  for (const item of payload.attachments ?? []) {
+    if (!next.some(existing => resourceAttachmentKey(existing) === resourceAttachmentKey(item))) next.push(item);
+  }
+  return next.slice(0, 30);
+}
+
 export function buildHandoffDraftSeed(
   id: number,
   payload: SuperAgentHandoffPayload,
@@ -64,6 +78,7 @@ export function buildHandoffDraftSeed(
     id,
     text: payload.prompt,
     ...(payload.preserveExistingText ? { preserveExistingText: true } : {}),
+    submission: payload.submission,
     ...(payload.requestId ? { requestId: payload.requestId } : {}),
     ...(includeGameBrief && payload.gameBriefRequestId ? { gameBriefRequestId: payload.gameBriefRequestId } : {}),
     ...(payload.hiddenInstructions ? { hiddenInstructions: payload.hiddenInstructions } : {}),
@@ -145,7 +160,48 @@ function handoffToPendingSubmission(entry: {
   };
 }
 
-export function resolveExternalPendingSubmission(params: {
+export function recoverRejectedHandoff(route: string, entry: QueuedAutoSendHandoff, error: unknown) {
+  const { payload, ownerEpoch } = entry;
+  const target = workspaceHandoffTarget(error, payload.submission, ownerEpoch);
+  if (!target && !accountMismatch(error) && ownsHandoff(entry)) return;
+  const draft = { ...buildHandoffDraftSeed(0, payload), attachments: payload.attachments };
+  const verified = holdRejectedDraft(route, draft, target);
+  return verified ? { ...draft, submission: verified } : 'held';
+}
+
+export function useAutoSendQueue(composerRoute: number, returnRoute: string) {
+  const [pendingAutoSends, setPendingAutoSends] = useState<QueuedAutoSendHandoff[]>([]);
+  const holdHandoff = useCallback((payload: SuperAgentHandoffPayload) => {
+    holdRejectedDraft(returnRoute, { ...buildHandoffDraftSeed(0, payload), attachments: payload.attachments });
+  }, [returnRoute]);
+  // Hide on the first render after a switch. Only failed requests belong in recovery once dispatched.
+  const owned = pendingAutoSends.every(ownsHandoff) ? pendingAutoSends : pendingAutoSends.filter(ownsHandoff);
+  useEffect(() => {
+    const expired = pendingAutoSends.filter(entry => !entry.inFlight && (
+      !owned.includes(entry) || (!entry.payload.existingChatId && entry.scopeKey !== composerRoute)
+    ));
+    if (!expired.length) return;
+    for (const entry of expired) {
+      if (!owned.includes(entry) && entry.scopeKey === composerRoute) holdHandoff(entry.payload);
+    }
+    setPendingAutoSends(current => current.filter(entry => !expired.includes(entry)));
+  }, [composerRoute, pendingAutoSends, owned, holdHandoff]);
+
+  // Resolve before either dispatch or offline fallback. A superseded queue item cannot reappear.
+  const next = owned.find(entry => !entry.inFlight);
+  const submission = next?.payload.submission;
+  const initial = submission?.canDispatch && submission.initial;
+  useEffect(() => {
+    if (!next || !initial || !submission) return;
+    void initial.then(owner => {
+      const payload = { ...next.payload, submission: { ...submission, binding: { owner }, initial: undefined, unconfirmed: !owner } };
+      setPendingAutoSends(current => current.map(entry => entry === next ? { ...entry, payload } : entry));
+    });
+  }, [next, initial, submission]);
+  return { pendingAutoSends: owned, pendingAutoSend: initial ? undefined : next, setPendingAutoSends, holdHandoff };
+}
+
+export function useExternalPendingSubmission(params: {
   active: boolean;
   cloudGuest: boolean;
   chatId: string | null;
@@ -154,31 +210,37 @@ export function resolveExternalPendingSubmission(params: {
   pendingExternalHandoff: PendingSuperAgentHandoffEntry | null;
 }): SuperAgentPendingSubmission | null {
   const { active, cloudGuest, chatId, composerScopeKey, pendingAutoSends, pendingExternalHandoff } = params;
-  if (!active || cloudGuest) return null;
+  const identity = getPrivateSwrIdentity();
+  return useMemo(() => {
+    if (!active || cloudGuest) return null;
 
-  const queued = pendingAutoSends.find(
-    entry =>
-      !entry.payload.existingChatId
-      && entry.scopeKey === composerScopeKey
-      && (!chatId || entry.payload.newChat === false),
-  );
-  if (queued) {
-    return handoffToPendingSubmission({
-      id: queued.submissionId,
-      queuedAt: queued.queuedAt,
-      payload: queued.payload,
-    });
-  }
+    const queued = pendingAutoSends.find(
+      entry =>
+        !entry.payload.existingChatId
+        && entry.scopeKey === composerScopeKey
+        && (!chatId || entry.payload.newChat === false),
+    );
+    // A new page identity cannot see the click until its independent read agrees.
+    const entry = queued ?? pendingExternalHandoff;
+    if (entry?.payload.submission?.initial && entry.initialIdentity !== identity) return null;
+    if (queued) {
+      return handoffToPendingSubmission({
+        id: queued.submissionId,
+        queuedAt: queued.queuedAt,
+        payload: queued.payload,
+      });
+    }
 
-  if (
-    pendingExternalHandoff
-    && isOptimisticAutoSendHandoff(pendingExternalHandoff.payload)
-    && (!chatId || pendingExternalHandoff.payload.newChat === false)
-  ) {
-    return handoffToPendingSubmission(pendingExternalHandoff);
-  }
+    if (
+      pendingExternalHandoff
+      && isOptimisticAutoSendHandoff(pendingExternalHandoff.payload)
+      && (!chatId || pendingExternalHandoff.payload.newChat === false)
+    ) {
+      return handoffToPendingSubmission(pendingExternalHandoff);
+    }
 
-  return null;
+    return null;
+  }, [active, cloudGuest, identity, chatId, composerScopeKey, pendingAutoSends, pendingExternalHandoff]);
 }
 
 export function buildOptimisticDisplayChat(params: {

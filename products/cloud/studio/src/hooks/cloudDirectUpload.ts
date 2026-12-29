@@ -88,6 +88,7 @@ export type ProbeMultipartResumeResult =
 export async function probeMultipartResumeSession(
   uploadId: string,
   signal?: AbortSignal,
+  ownerHeaders?: Record<string, string>,
 ): Promise<ProbeMultipartResumeResult> {
   if (signal?.aborted) return { status: "aborted" };
   try {
@@ -95,7 +96,7 @@ export async function probeMultipartResumeSession(
       `/motion-api/assets/uploads/${encodeURIComponent(uploadId)}/parts`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { ...ownerHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({}),
         signal,
       },
@@ -214,10 +215,10 @@ export interface JsonResponse<T> {
   data: T;
 }
 
-async function postUploadJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<JsonResponse<T>> {
+async function postUploadJson<T>(path: string, body: unknown, signal?: AbortSignal, ownerHeaders?: Record<string, string>): Promise<JsonResponse<T>> {
   const res = await studioApiFetch(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { ...ownerHeaders, "Content-Type": "application/json" },
     body: JSON.stringify(body),
     signal,
   });
@@ -229,8 +230,9 @@ async function postUploadJson<T>(path: string, body: unknown, signal?: AbortSign
 export function requestUploadTicket(
   body: Record<string, unknown>,
   signal?: AbortSignal,
+  ownerHeaders?: Record<string, string>,
 ): Promise<JsonResponse<PresignedTicketPayload>> {
-  return postUploadJson<PresignedTicketPayload>("/motion-api/assets/uploads/tickets", body, signal);
+  return postUploadJson<PresignedTicketPayload>("/motion-api/assets/uploads/tickets", body, signal, ownerHeaders);
 }
 
 /** Confirm an uploaded ticket (idempotent; repeating it reports the current ticket state). Transport errors propagate. */
@@ -238,11 +240,13 @@ export function confirmUploadTicket(
   uploadId: string,
   body: Record<string, unknown>,
   signal?: AbortSignal,
+  ownerHeaders?: Record<string, string>,
 ): Promise<JsonResponse<ConfirmUploadPayload>> {
   return postUploadJson<ConfirmUploadPayload>(
     `/motion-api/assets/uploads/${encodeURIComponent(uploadId)}/confirm`,
     body,
     signal,
+    ownerHeaders,
   );
 }
 
@@ -364,6 +368,7 @@ export async function uploadSingleToTicket(params: {
 }
 
 export async function uploadMultipartPartsResumable(params: {
+  ownerHeaders?: Record<string, string>;
   uploadId: string;
   file: File;
   partSize: number;
@@ -372,7 +377,7 @@ export async function uploadMultipartPartsResumable(params: {
   onProgress?: (update: CloudFileUploadProgress) => void;
   signal?: AbortSignal;
 }): Promise<{ ok: true; parts: Array<{ partNumber: number; etag: string }>; resumed: boolean } | ({ ok: false } & DirectUploadFailure)> {
-  const { uploadId, file, partSize, totalParts, onProgress, signal } = params;
+  const { ownerHeaders, uploadId, file, partSize, totalParts, onProgress, signal } = params;
   const completedParts = new Map<number, { etag: string; size: number }>();
   const inFlightBytes = new Map<number, number>();
   let resumed = false;
@@ -388,7 +393,7 @@ export async function uploadMultipartPartsResumable(params: {
   const fetchBatch = async (partNumbers?: number[]): Promise<MultipartPartsPayload> => {
     const res = await studioApiFetch(`/motion-api/assets/uploads/${encodeURIComponent(uploadId)}/parts`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { ...ownerHeaders, "Content-Type": "application/json" },
       body: JSON.stringify(partNumbers ? { partNumbers } : {}),
       signal,
     });
@@ -559,7 +564,7 @@ export async function uploadMultipartPartsResumable(params: {
       `/motion-api/assets/uploads/${encodeURIComponent(uploadId)}/complete-multipart`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { ...ownerHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({ parts: orderedParts }),
         signal,
       },
@@ -596,6 +601,7 @@ export type UploadConfirmPollOutcome =
  * or `deadline` (epoch ms) passes. Transport errors propagate to the caller.
  */
 export async function pollUploadConfirmation(params: {
+  ownerHeaders?: Record<string, string>;
   uploadId: string;
   body: Record<string, unknown>;
   deadline: number;
@@ -610,7 +616,7 @@ export async function pollUploadConfirmation(params: {
     await new Promise<void>((resolve) => window.setTimeout(resolve, delayMs));
     delayMs = Math.min(2000, Math.round(delayMs * 1.4));
 
-    const poll = await confirmUploadTicket(uploadId, body, signal);
+    const poll = await confirmUploadTicket(uploadId, body, signal, params.ownerHeaders);
     if (!poll.ok) {
       return { state: "error", status: poll.status, data: poll.data };
     }

@@ -25,7 +25,11 @@ function mounted(t, basePath = "/studios/game") {
   const navigate = t.mock.fn(async () => {});
   const chrome = { navigate: t.mock.fn(async () => ({ ok: true, data: null })) };
   const notifyBuild = t.mock.fn(async () => true);
-  const account = { subscribe: t.mock.fn(() => t.mock.fn()) };
+  const account = {
+    subscribe: t.mock.fn(() => t.mock.fn()),
+    read: () => ({ state: "signed-in", user: { id: "first" } }),
+    captureChatSubmission: t.mock.fn(() => ({ binding: { owner: { user: "first" } } })),
+  };
   const host = { root, portalRoot, basePath, signal: controller.signal, chrome, account, notifyBuild };
   host.route = createGameRoute({ ...host, navigate });
   const off = bindGameHost(host);
@@ -110,10 +114,15 @@ test("handoffs are consumed once and expire on account change or remount", (t) =
   assert.equal(next.mock.callCount(), 1);
   const staged = consumeSuperAgentHandoffEntry();
   assert.ok(staged);
+  assert.equal(staged.payload.submission?.binding.owner.user, "first");
+  assert.equal(account.captureChatSubmission.mock.callCount(), 1);
   assert.equal(isOptimisticAutoSendHandoff(staged.payload), true);
   holdSuperAgentHandoff(staged);
   const restored = consumeSuperAgentHandoffEntry();
   assert.equal(restored?.id, staged.id);
+  queueSuperAgentHandoff(restored.payload);
+  assert.equal(consumeSuperAgentHandoff().submission, staged.payload.submission);
+  assert.equal(account.captureChatSubmission.mock.callCount(), 1);
   assert.equal(restored?.queuedAt, staged.queuedAt);
   holdSuperAgentHandoff(payload);
   account.subscribe.mock.calls[0].arguments[0]();

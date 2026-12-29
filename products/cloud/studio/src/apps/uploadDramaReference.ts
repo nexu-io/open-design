@@ -1,3 +1,4 @@
+import { captureChatSubmission } from '../motion/chatOwner';
 import type { Dispatch, SetStateAction } from 'react';
 import { assetVersion } from '../../../shared/asset-library';
 import { inferUploadMimeType } from '../hooks/cloudDirectUpload';
@@ -29,7 +30,7 @@ export async function uploadDramaReference(
     setDrafts((prev) => prev.map((d) => d[key] === photo ? { ...d, [key]: result } : d));
   };
   try {
-    const asset = await uploadLibraryAsset(file, {
+    const asset = await uploadLibraryAsset(file, { submission: captureChatSubmission(),
       signal: photo.controller.signal,
       stageFallback: stageDramaProductPhoto,
     });

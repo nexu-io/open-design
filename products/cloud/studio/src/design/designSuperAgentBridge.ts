@@ -1,3 +1,4 @@
+import type { ChatSubmission } from '../../../shared/chat-submission';
 import type { BrowserPickedElement, BrowserRect } from '../../../shared/browser';
 import { designRoutes, type DesignComment, type DesignProjectDetail } from '../../../shared/design-project';
 import type { ReviewAnnotation } from '../../../shared/review-comments';
@@ -158,7 +159,9 @@ export async function buildDesignSelectionAttachment({
   comment,
   commentId,
   captureBase,
+  submission,
 }: {
+  submission?: ChatSubmission;
   project: DesignProjectDetail;
   artifactId?: string;
   chatId?: string | null;
@@ -180,7 +183,7 @@ export async function buildDesignSelectionAttachment({
     ? await tryUploadSuperAgentAnnotationScreenshot(chatId, async signal => {
       const base = await captureBase(signal);
       return signal.aborted ? null : compositeDesignAnnotationPng(base, draft, viewport);
-    })
+    }, undefined, submission)
     : null;
   const screenshotUrl = uploaded?.screenshotUrl;
   const screenshotPath = uploaded?.screenshotPath;
@@ -256,6 +259,7 @@ async function readDesignCommentSnapshot(projectId: string, commentId: string) {
 }
 
 export async function designCommentToAttachment(params: {
+  submission?: ChatSubmission;
   project: DesignProjectDetail;
   comment: DesignComment;
   artifactId?: string;
@@ -267,6 +271,7 @@ export async function designCommentToAttachment(params: {
   // The cloud renders no comment snapshots (OPEND-6489); the attachment carries the page link and the anchor.
   const snapshot = params.chatId && !params.project.previewBase ? await readDesignCommentSnapshot(params.project.id, params.comment.id) : null;
   return buildDesignSelectionAttachment({
+    submission: params.submission,
     project: params.project,
     artifactId: params.artifactId,
     chatId: params.chatId,

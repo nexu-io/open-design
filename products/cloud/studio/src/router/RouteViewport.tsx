@@ -1,3 +1,4 @@
+import { captureChatSubmission } from '../motion/chatOwner';
 import type { ExploreCampaign } from '../motion/campaignAttribution';
 import { Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { DeferredHomeTemplateGallery } from './DeferredHomeTemplateGallery';
@@ -895,6 +896,7 @@ export function RouteViewport({
                 return { ok: false, error: msg };
               }
 
+              const submission = captureChatSubmission();
               const uploadController = new AbortController();
               let timedOut = false;
               const uploadTimeoutId = window.setTimeout(() => {
@@ -914,7 +916,7 @@ export function RouteViewport({
                 for (const file of files) {
                   if (interrupted()) return interruption();
                   try {
-                    uploadedAttachments.push(await uploadSuperAgentFile(file, undefined, { signal: uploadController.signal }));
+                    uploadedAttachments.push(await uploadSuperAgentFile(file, undefined, { signal: uploadController.signal, submission }));
                   } catch (error) {
                     if (interrupted()) return interruption();
                     const detail = error instanceof Error && error.message ? error.message : t('Upload failed');
@@ -960,6 +962,7 @@ export function RouteViewport({
                   : Boolean(prompt || files.length > 0);
                 if (interrupted()) return interruption();
                 queueSuperAgentHandoff({
+                  submission,
                   prompt: turn.prompt,
                   title,
                   mode: 'tv',

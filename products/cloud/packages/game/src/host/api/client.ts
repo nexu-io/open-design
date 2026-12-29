@@ -55,7 +55,7 @@ export async function motionApi<T>(path: string, init: RequestInit & Pick<Option
 export async function gatewayRequest<T>(path: string, method = 'GET', body?: unknown, options: Options = {}): Promise<T> {
   options.signal?.throwIfAborted();
   const relative = path.replace(/^\//, '');
-  if (/^settings\/account(?:[/?]|$)/.test(relative)) {
+  if (relative === 'account/summary' || /^settings\/account(?:[/?]|$)/.test(relative)) {
     return await accountGatewayRequest(relative, method, body) as T;
   }
   const timeout = options.timeoutMs ?? (/^(GET|HEAD)$/i.test(method) ? DEFAULT_READ_TIMEOUT_MS : 0);

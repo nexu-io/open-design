@@ -10,7 +10,7 @@ import { communityFeed, defaultCommunityFilters } from '../../../../shared/game-
 import ts from 'typescript';
 import type { Plugin } from 'vite';
 import {
-  languages, I18N_EXTENSION_SOURCES, I18N_NAMESPACES, LEGACY_ZH_EXTRA_SOURCE_KEYS,
+  languages, CHAT_CONFLICT_KEYS, I18N_EXTENSION_SOURCES, I18N_NAMESPACES, LEGACY_ZH_EXTRA_SOURCE_KEYS,
   LEGACY_ZH_REVERSE_FILES, NON_ENGLISH_LOCALES, type I18nNamespace, type Message, type NonEnglishLocale,
 } from '../../../../studio/src/i18n/manifest.ts';
 
@@ -106,6 +106,7 @@ function reverseLabels(zh: Dictionary) {
 }
 
 const startup = [
+  ...CHAT_CONFLICT_KEYS,
   'Game Studio', 'Page not found', 'Games', 'Game', 'New game', 'New task', 'Tasks', 'Explore',
   'Describe the game you want to make', 'All games', 'Templates', 'Community', 'Leaderboards',
   'Play', 'Preview', 'Code', 'Publish', 'Remix', 'Share', 'Sign in', 'Settings', 'Search', 'Send',
