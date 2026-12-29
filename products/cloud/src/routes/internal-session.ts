@@ -412,6 +412,8 @@ export function createInternalSessionRoutes(deps: InternalSessionRoutesDeps): Ho
         const response: OpenGameSessionResolveResponse = {
           authenticated: true,
           mode,
+          authMethod: 'pat',
+          scopes: auth.scopes ? [...auth.scopes] : [],
           sessionId,
           credentialRevision: `${sessionId}:${canonicalAppUserId}`,
           user: {
@@ -577,6 +579,8 @@ export function createInternalSessionRoutes(deps: InternalSessionRoutesDeps): Ho
       const response: OpenGameSessionResolveResponse = {
         authenticated: true,
         mode,
+        authMethod: mode === 'dev' ? 'dev' : 'session',
+        scopes: auth.scopes ? [...auth.scopes] : ['*'],
         sessionId,
         credentialRevision: `${sessionId}:${canonicalAppUserId}`,
         user: {

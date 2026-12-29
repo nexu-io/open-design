@@ -14,7 +14,7 @@ import { sanitizeTelemetryIdentifier } from '../services/media-job-telemetry.ts'
 import { createPageRollout } from './legacy-page-rollout.ts';
 import { registerLegacyPageRedirects } from './legacy-redirect-routes.ts';
 import { buildCompressedStaticResponse, encodeHtmlResponsePayload } from './static-compression.ts';
-import { cloudDesignStudioEnabled, externalOpenDesignConfigured, externalOpenTvConfigured, isolatedPreviewOrigin, normalizeHostForOrigin, resolveApiCorsAllowedOrigins, resolveIncomingRequestHost } from './api-origins.ts';
+import { cloudDesignStudioEnabled, computeEnabledCloudFeatures, externalOpenDesignConfigured, isolatedPreviewOrigin, normalizeHostForOrigin, resolveApiCorsAllowedOrigins, resolveIncomingRequestHost } from './api-origins.ts';
 import { runCloudScenario, registerScenarioBundleRoutes } from './cloud-scenarios.ts';
 import { createCloudLibraryBridge, createDelegatedScenarioStores, type CloudLibraryBridge } from '../services/cloud-scenario-bridge.ts';
 import { resolveCloudBridgePilotSession } from './channels-odi-wiring.ts';
@@ -6469,12 +6469,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
           : []),
       ].join('');
       // Features this server turns on beyond the compiled cloud defaults (shared/cloud-features.ts).
-      const enabledCloudFeatures = [
-        'gameStudio',
-        ...(designStudioEnabled ? ['designStudio'] : []),
-        ...(externalOpenDesignConfigured(config) ? ['opendesignCloud'] : []),
-        ...(externalOpenTvConfigured(config) ? ['opentvCloud'] : []),
-      ].join(',');
+      const enabledCloudFeatures = computeEnabledCloudFeatures(config, { designStudioEnabled });
       const cloudFeaturesMeta = cloudBridgeEnabled
         ? `<meta name="cloud-features" content="${enabledCloudFeatures}">` : '';
       const htmlSeoMeta = htmlCommunityEnabled && config.HTML_COMMUNITY_SEO_LLM_ENABLED
