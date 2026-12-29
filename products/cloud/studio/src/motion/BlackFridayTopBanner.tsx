@@ -342,7 +342,7 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
               tracking={activeCmsNotice.tracking}
               fallbackAttributedUrl={pricingHref}
               countdownText={countdownText}
-              extraCss=":host{display:inline-flex;align-items:center;max-width:100%;}span,b,strong{word-break:keep-all;overflow-wrap:break-word;}"
+              extraCss=":host{display:inline-flex;align-items:center;max-width:100%;text-wrap:balance;}span,b,strong{word-break:keep-all;overflow-wrap:break-word;}"
               onLinkClick={trackShadowLinkClick}
             />
           ) : (
