@@ -1222,6 +1222,7 @@ export function ConversationStream({
     const starter = pendingStarter.current;
     pendingStarter.current = null;
     if (previous.draftOwner !== draftOwner) {
+      resetSelection({ discardPending: true });
       handleDraftOwnerTransition({
         previousUserId: previous.draftAccountUserId,
         nextUserId: resolvedDraftAccountUserId,
@@ -1407,6 +1408,7 @@ export function ConversationStream({
   const awaitingCloudIdentity = getCachedCloudDisklessMode() && !cloudGuest && !getPrivateSwrIdentity();
   const buildGuestDraftSnapshot = (options?: { autoSend?: boolean; idempotencyKey?: string }) => buildGuestSendDraftSnapshot({
     text, attachments, exampleText: exampleDraftRef.current?.text, gameTemplate, templateAttachment: findSocialTemplateAttachment(attachments), projectStarterId: projectStarter?.id,
+    hasLocalMotionFiles: localMotionFiles.length > 0,
     motionGallery, motionSelection: motionTabs ? motionSelection : undefined, modeId: activeMode?.id ?? null, modeOptions,
     appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl, ...options,
   });
@@ -2068,7 +2070,7 @@ export function ConversationStream({
   };
 
   const restoreComposerDraft = (snapshot: ComposerDraft & { scopeKey: string; editingQueuedId?: string | null }) => {
-    if (!mountedRef.current || effectiveScopeKeyRef.current !== snapshot.scopeKey) {
+    if (!mountedRef.current || effectiveScopeKeyRef.current !== snapshot.scopeKey || previousDraft.current.draftOwner !== draftOwner) {
       return;
     }
     const currentSnap = composerRef.current?.getSnapshot();
@@ -2081,6 +2083,7 @@ export function ConversationStream({
     if (snapshot.editingQueuedId !== undefined) {
       setEditingQueuedId(snapshot.editingQueuedId);
     }
+    if (motionTabs) restoreSelection(motionSelection);
     applyComposerDraft(snapshot);
   };
 

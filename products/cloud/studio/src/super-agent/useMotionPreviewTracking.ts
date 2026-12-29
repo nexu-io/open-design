@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { isMotionMedia } from './MotionMediaPicker';
 import { resourceKey } from './ResourcePickerDialog';
@@ -8,12 +8,15 @@ import type { MotionScene } from './motionStarterCards';
 
 export function useMotionSelection(enabled: boolean, inMotionStudio: boolean) {
   const [motionSelection, setMotionSelection] = useState(() => newMotionSelection());
-  const redirectSelection = useRef<MotionSelection | null>(null);
+  const pendingSelection = useRef<MotionSelection | null>(null);
+  // A delayed rejection calls the restore function from before the composer cleared its mode.
+  const inMotionRef = useRef(inMotionStudio);
+  useLayoutEffect(() => { inMotionRef.current = inMotionStudio; }, [inMotionStudio]);
   const motionTracking = useMemo(() => motionComposerTracking(motionSelection, enabled), [motionSelection, enabled]);
-  const resetSelection = useCallback(() => {
-    // A redirect may restore the draft one render before its requested mode becomes active.
-    const restored = inMotionStudio ? redirectSelection.current : null;
-    redirectSelection.current = null;
+  const resetSelection = useCallback((options?: { discardPending?: boolean }) => {
+    // A restored draft can arrive one render before Motion becomes active.
+    const restored = inMotionStudio && !options?.discardPending ? pendingSelection.current : null;
+    pendingSelection.current = null;
     setMotionSelection(restored ?? newMotionSelection());
   }, [inMotionStudio]);
   return {
@@ -22,7 +25,7 @@ export function useMotionSelection(enabled: boolean, inMotionStudio: boolean) {
     restoreSelection(saved?: MotionSelection) {
       const restored = restoreMotionSelection(saved);
       if (!restored) return;
-      if (!inMotionStudio) redirectSelection.current = restored;
+      pendingSelection.current = inMotionRef.current ? null : restored;
       setMotionSelection(restored);
     },
     selectScene(scene: MotionScene | undefined) {

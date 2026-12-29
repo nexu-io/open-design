@@ -51,6 +51,7 @@ export interface GuestSendDraftBuildInput {
   projectStarterId?: string;
   motionGallery?: MotionGallerySelection | null;
   motionSelection?: MotionSelection;
+  hasLocalMotionFiles?: boolean;
   modeId: SuperAgentCreationModeId | null;
   modeOptions: ModeComposerOptions;
   appliedMoneyDefaultPortrait: boolean;
@@ -89,6 +90,12 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
     const field = key.split('.')[0] as keyof ModeComposerOptions;
     return JSON.stringify(modeOptions[field]) !== JSON.stringify(DEFAULT_MODE_COMPOSER_OPTIONS[field]);
   });
+  const hasContent = Boolean(
+    input.text.trim() || input.gameTemplate || templateAttachment || input.projectStarterId || input.cloneUrl || attachments.length,
+  );
+  // Local files stay in memory. After a redirect the selection alone cannot be sent.
+  const selectionOnly = !hasContent && input.hasLocalMotionFiles && input.motionSelection && input.motionSelection.category !== 'none';
+  const keepOptions = hasOptions || (!selectionOnly && (input.modeId || input.gameTemplate || input.instantHandoffRestore));
   const draft: GuestSendDraft = {
     text: input.text,
     example: input.example ?? (Boolean(input.text.trim()) && input.exampleText === input.text),
@@ -102,16 +109,14 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
     motionGallery: input.motionGallery ?? undefined,
     ...(input.motionSelection ? { motionSelection: input.motionSelection } : {}),
     modeId: input.modeId,
-    ...(input.modeId || input.gameTemplate || input.instantHandoffRestore || hasOptions ? { modeOptions } : {}),
+    ...(keepOptions ? { modeOptions } : {}),
     ...(input.appliedMoneyDefaultPortrait ? { appliedMoneyDefaultPortrait: true } : {}),
     returnTo: currentReturnToPath(),
     savedAt: Date.now(),
-    ...(input.autoSend ? { autoSend: true } : {}),
+    ...(input.autoSend && !selectionOnly ? { autoSend: true } : {}),
     ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
   };
-  const hasSavedDraft = Boolean(
-    draft.text.trim() || draft.gameTemplate || draft.templateAttachment || draft.projectStarterId || input.cloneUrl || attachments.length || hasOptions,
-  );
+  const hasSavedDraft = Boolean(hasContent || hasOptions || selectionOnly);
   return { draft, hasSavedDraft, serializedDraft: JSON.stringify(draft) };
 }
 
@@ -219,7 +224,8 @@ export function useGuestSendDraftLifecycle(params: {
         const existingRaw = readStorage('session', GUEST_SEND_DRAFT_KEY);
         if (existingRaw) {
           const existing = JSON.parse(existingRaw) as Partial<GuestSendDraft> | null;
-          if (existing?.autoSend === true) return;
+          // Keep the matching sign-in key even when only the Motion selection can be restored.
+          if (existing?.autoSend === true || (pending && existing?.idempotencyKey === pending)) return;
         }
         const { hasSavedDraft, serializedDraft } = getPageHideSnapshotRef.current();
         saveGuestSendDraft(hasSavedDraft, serializedDraft);
@@ -229,7 +235,7 @@ export function useGuestSendDraftLifecycle(params: {
     };
     window.addEventListener('pagehide', onPageHide);
     return () => window.removeEventListener('pagehide', onPageHide);
-  }, [active, cloudGuest]);
+  }, [active, cloudGuest, pending]);
 
   // One-shot idempotent auto-send after a guest signs in from an explicit Send click.
   useEffect(() => {

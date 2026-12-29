@@ -19,7 +19,7 @@ import { ConversationStream, type AgentSelection } from './ConversationStream';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { setPrivateSwrIdentity } from '../motion/swrCache';
-import { completeRedirect, startRedirect } from '../../tests/guestLoginTestHarness';
+import { completeRedirect, prepareRedirect, startRedirect } from '../../tests/guestLoginTestHarness';
 import { safeLocalStorage } from '../utils/safeStorage';
 import { typeInComposer } from './motionComposer.test-utils';
 
@@ -75,7 +75,7 @@ const template = (id: string, title: string): GameCard => ({
 function render(
   promptText?: string,
   gameTemplate?: GameCard,
-  overrides?: { attachments?: SuperAgentResourceAttachment[]; suppressed?: boolean; runtimes?: AgentRuntimeInfo[]; selection?: AgentSelection; key?: number; mode?: 'game' | 'image' | 'motion' | null },
+  overrides?: { draftOwner?: string; attachments?: SuperAgentResourceAttachment[]; suppressed?: boolean; runtimes?: AgentRuntimeInfo[]; selection?: AgentSelection; key?: number; mode?: 'game' | 'image' | 'motion' | null },
 ) {
   const id = seedId++;
   const onSend = vi.fn(async () => true);
@@ -92,6 +92,7 @@ function render(
           key={overrides?.key ?? id}
           active
           chat={null}
+          draftOwner={overrides?.draftOwner}
           requestedMode={overrides?.mode === undefined ? 'game' : overrides.mode}
           requestedDesignModule={null}
           loading={false}
@@ -934,6 +935,117 @@ it.each([
   } finally {
     unsubscribe();
   }
+});
+
+const motionOptions = { mode: 'motion' as const, runtimes: [readyRuntime], draftOwner: 'cloud:1' };
+const launchTab = () => container!.querySelectorAll<HTMLButtonElement>('.om-sa-motion-tab')[1];
+
+async function selectLaunch(events: ReturnType<typeof captureGuestEvents>) {
+  await flush();
+  await act(async () => launchTab().click());
+  const traceId = (await events()).find(p => p.properties.element === 'scene_select')?.trace_id;
+  expect(traceId).toBeTruthy();
+  return traceId;
+}
+
+it.each([false, true])('keeps the Motion selection on retry after a delayed rejection (guest recovery: %s)', async guest => {
+  const events = captureGuestEvents();
+  const prompt = 'Animate the product.';
+  cloudState.guest = guest;
+  let stream = render(prompt, undefined, motionOptions);
+  const traceId = await selectLaunch(events);
+  if (guest) {
+    await submitGuestPrompt('button');
+    cloudState.guest = false;
+    stream = render(undefined, undefined, motionOptions);
+    await flush();
+  }
+  const pending = Promise.withResolvers<boolean>();
+  stream.onSend.mockReturnValueOnce(pending.promise);
+  await submitGuestPrompt('button');
+  expect(stream.onSend).toHaveBeenCalledOnce();
+  expect(editor().textContent).toBe('');
+  await act(async () => pending.resolve(false));
+  expect(editor().textContent).toBe(prompt);
+  await submitGuestPrompt('button');
+  expect(stream.onSend).toHaveBeenCalledTimes(2);
+  const submits = (await events()).filter(p => p.properties.element === 'motion_submit');
+  expect(submits.map(p => [p.properties.option_value, p.trace_id])).toEqual([['launch', traceId], ['launch', traceId]]);
+  expect(submits[1].event_id).not.toBe(submits[0].event_id);
+});
+
+it('starts a fresh Motion selection when switching accounts in the same composer', async () => {
+  cloudState.guest = false;
+  const events = captureGuestEvents();
+  render('First account', undefined, { ...motionOptions, key: 1 });
+  const traceId = await selectLaunch(events);
+  const { onSend } = render(undefined, undefined, { ...motionOptions, key: 1, draftOwner: 'cloud:2' });
+  await flush();
+  expect(editor().textContent).toBe('');
+  await typeInComposer(editor(), 'Second account');
+  await submitGuestPrompt('button');
+  expect(onSend).toHaveBeenCalledOnce();
+  const submit = (await events()).find(p => p.properties.element === 'motion_submit');
+  expect(submit?.trace_id).toBeTruthy();
+  expect(submit?.trace_id).not.toBe(traceId);
+  expect(submit?.properties.option_value).toBe('none');
+});
+
+it.each(['owner', 'text'])('ignores a delayed Motion rejection after the draft %s changes', async change => {
+  captureGuestEvents();
+  cloudState.guest = false;
+  const { onSend } = render('First account', undefined, { ...motionOptions, key: 1 });
+  await flush();
+  await act(async () => launchTab().click());
+  const pending = Promise.withResolvers<boolean>();
+  onSend.mockReturnValueOnce(pending.promise);
+  await submitGuestPrompt('button');
+  expect(onSend).toHaveBeenCalledOnce();
+  if (change === 'owner') render(undefined, undefined, { ...motionOptions, key: 1, draftOwner: 'cloud:2' });
+  else await typeInComposer(editor(), 'New draft');
+  await act(async () => pending.resolve(false));
+  expect(editor().textContent).toBe(change === 'owner' ? '' : 'New draft');
+  expect(container!.querySelector('.om-sa-motion-tab[aria-pressed="true"]')).toBeNull();
+});
+
+it('restores only the Motion selection after a local image redirect without sending an empty prompt', async () => {
+  const events = captureGuestEvents();
+  const requests: EntitlementModalRequest[] = [];
+  onTestFinished(subscribeEntitlementModal(request => requests.push(request)));
+  render(undefined, undefined, { mode: 'motion' });
+  const traceId = await selectLaunch(events);
+  const input = container!.querySelector<HTMLInputElement>('.om-sa-motion-media input')!;
+  Object.defineProperty(input, 'files', { value: [new File(['image'], 'private.png', { type: 'image/png' })] });
+  await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(container!.querySelector('.om-sa-motion-media-thumb')).toBeTruthy();
+  await submitGuestPrompt('button');
+  requests[0].onBeforeAuthRedirect?.();
+  prepareRedirect(requests[0].entryId!);
+  hidePage();
+  const raw = readStorage('session', DRAFT_KEY);
+  expect(raw).toBeTruthy();
+  expect(raw).not.toContain('private.png');
+  const saved = JSON.parse(raw!);
+  expect(saved.motionSelection).toEqual({ category: 'launch', traceId });
+  expect(saved.idempotencyKey).toBe(requests[0].entryId);
+  expect(saved.attachments).toBeUndefined();
+  expect(saved.modeOptions).toBeUndefined();
+  expect(saved.autoSend).not.toBe(true);
+  act(() => root!.render(null));
+  await completeRedirect();
+  cloudState.guest = false;
+  const { onSend } = render(undefined, undefined, motionOptions);
+  await flush();
+  expect(launchTab().getAttribute('aria-pressed')).toBe('true');
+  expect(container!.querySelector('.om-sa-motion-media-thumb')).toBeNull();
+  expect(onSend).not.toHaveBeenCalled();
+  await typeInComposer(editor(), 'Animate a new photo.');
+  expect(onSend).not.toHaveBeenCalled();
+  await submitGuestPrompt('button');
+  expect(onSend).toHaveBeenCalledOnce();
+  expect((await events()).filter(p => p.properties.element === 'motion_submit')).toMatchObject([
+    { trace_id: traceId, properties: { option_value: 'launch' } },
+  ]);
 });
 
 it('opens media sign-in in place and immediately persists the template model so refresh or redirect keeps it', async () => {
