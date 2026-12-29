@@ -293,3 +293,17 @@ it.each(['sign out', 'other user', 'other workspace', 'missed logout'])('retires
   expect(Object.values(readPersistedStudioDrafts()).some(draft => draft.prompt === 'Private image')).toBe(false);
   expect(document.querySelector('.om-dialog')).toBeNull();
 });
+
+it('keeps a custom workflow subject while signing out through Settings', async () => {
+  await mount('/apps/christmas-avatar');
+  const selector = '#od-wa-field-subject';
+  const field = await find(selector) as HTMLTextAreaElement;
+  const sample = field.value;
+  await type(field, 'Unsent character');
+  await cancel(await request(true));
+  await click(await find('.om-settings-heading button', 'Go back'));
+  expect((await find(selector) as HTMLTextAreaElement).value).toBe('Unsent character');
+  await type(await find(selector), sample);
+  await request(true);
+  expect(logout).toHaveBeenCalledTimes(1);
+});

@@ -1,8 +1,9 @@
+import { useContext, useEffect } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import type { WorkflowAppDefinition, WorkflowAppRunRecord } from '../../../shared/workflow-apps';
 import { Select } from '../components/ui/Select';
-import { useUnsentContent } from '../motion/unsentContent';
+import { RouteBriefsContext, useUnsentContent } from '../motion/unsentContent';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { getRunStatusLabel, statusTagClass } from './dramaAdHelpers';
@@ -34,15 +35,35 @@ export function SchemaWorkflowAppMain({
   onRefresh,
 }: SchemaWorkflowAppMainProps) {
   const { t } = useI18n();
-  useUnsentContent(() => {
-    const { fields, sampleInput } = activeApp.config;
-    const title = formTitle.trim();
-    if (title && title !== (sampleInput?.title ?? activeApp.name).trim()) return true;
+  const workflows = useContext(RouteBriefsContext)?.workflows;
+  const draft = workflows?.get(activeSlug);
+  const { fields, sampleInput } = activeApp.config;
+  const initialTitle = sampleInput?.title ?? activeApp.name;
+  function hasEdits(title: string, values: Readonly<Record<string, string>>) {
+    if (title.trim() && title.trim() !== initialTitle.trim()) return true;
     return fields?.some(field => {
-      const value = formValues[field.key]?.trim();
+      const value = values[field.key]?.trim();
       return field.type !== 'select' && value && value !== (sampleInput?.values?.[field.key] ?? field.defaultValue ?? '').trim();
     }) ?? false;
-  });
+  }
+  useUnsentContent(() => hasEdits(formTitle, formValues));
+  function remember(title: string, values: Readonly<Record<string, string>>) {
+    if (hasEdits(title, values)) workflows?.set(activeSlug, { title, values });
+    else workflows?.delete(activeSlug);
+  }
+  function updateValue(key: string, value: string) {
+    remember(formTitle, { ...formValues, [key]: value });
+    onFormValueChange(key, value);
+  }
+  // Wait for the workbench to install the app's defaults before restoring edits.
+  useEffect(() => {
+    if (!draft || formTitle !== initialTitle || activeApp.slug !== activeSlug) return;
+    if (draft.title !== formTitle) onFormTitleChange(draft.title);
+    for (const { key } of fields ?? []) {
+      const value = draft.values[key];
+      if (value !== undefined && value !== formValues[key]) onFormValueChange(key, value);
+    }
+  }, [draft, initialTitle, activeApp.slug, activeSlug, fields, formTitle, formValues, onFormTitleChange, onFormValueChange]);
 
   return (
     <main className="od-wa-generic-main">
@@ -71,7 +92,7 @@ export function SchemaWorkflowAppMain({
               className="od-wa-input-text"
               inputClassName="px-0"
               value={formTitle}
-              onChange={(e) => onFormTitleChange(e.target.value)}
+              onChange={(e) => { remember(e.target.value, formValues); onFormTitleChange(e.target.value); }}
               placeholder={t(activeApp.name)}
             />
           </div>
@@ -89,7 +110,7 @@ export function SchemaWorkflowAppMain({
                     value: opt.value,
                     label: t(opt.label),
                   }))}
-                  onCommit={(next) => onFormValueChange(field.key, next)}
+                  onCommit={(next) => updateValue(field.key, next)}
                 />
               ) : field.type === 'textarea' ? (
                 <textarea
@@ -97,7 +118,7 @@ export function SchemaWorkflowAppMain({
                   className="od-wa-textarea-sm"
                   value={formValues[field.key] ?? ''}
                   placeholder={field.placeholder ? t(field.placeholder) : undefined}
-                  onChange={(e) => onFormValueChange(field.key, e.target.value)}
+                  onChange={(e) => updateValue(field.key, e.target.value)}
                 />
               ) : (
                 <Input
@@ -108,7 +129,7 @@ export function SchemaWorkflowAppMain({
                   inputClassName="px-0"
                   value={formValues[field.key] ?? ''}
                   placeholder={field.placeholder ? t(field.placeholder) : undefined}
-                  onChange={(e) => onFormValueChange(field.key, e.target.value)}
+                  onChange={(e) => updateValue(field.key, e.target.value)}
                 />
               )}
             </div>

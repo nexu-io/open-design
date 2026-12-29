@@ -128,8 +128,8 @@ type WorkspaceFrameProps = {
 };
 
 function WorkspaceBriefs({ epoch, children }: { epoch: number; children: ReactNode }) {
-  const briefs = useMemo<RouteBriefs>(() => ({ epoch }), [epoch]);
-  useUnsentContent(() => Boolean(briefs.explore?.trim() || briefs.odi));
+  const briefs = useMemo<RouteBriefs>(() => ({ epoch, workflows: new Map() }), [epoch]);
+  useUnsentContent(() => Boolean(briefs.explore?.trim() || briefs.odi || briefs.workflows.size));
   return <RouteBriefsContext.Provider value={briefs}>{children}</RouteBriefsContext.Provider>;
 }
 

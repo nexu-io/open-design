@@ -4,6 +4,7 @@ import type { AttachedTarget } from './personal-agent/personalAgentHelpers';
 // The route can unmount before the account menu is opened. Keep only the
 // unsent fields, scoped to the same workspace lifetime as the media drafts.
 export type RouteBriefs = {
+  workflows: Map<string, { title: string; values: Readonly<Record<string, string>> }>;
   epoch: number;
   explore?: string;
   odi?: { text: string; target: AttachedTarget | null };
