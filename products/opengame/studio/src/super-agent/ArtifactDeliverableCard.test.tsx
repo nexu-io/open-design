@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { designRoutes } from '../../../shared/design-project';
 import { PUBLIC_BASE_META_NAME, resetPublicBaseCache } from '../../../shared/public-base';
 import type { SuperAgentArtifact } from '../../../shared/super-agent';
+import * as clipboard from '../utils/clipboard';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import * as designCloudClientModule from '../../../packages/opendesign-studio/src/providers/design-cloud-client';
@@ -1236,6 +1237,37 @@ describe('ArtifactDeliverableCard', () => {
     expect(container.querySelector('.om-sa-deliverable-btn[data-primary]')?.textContent).toContain('Download');
     act(() => root.unmount());
     container.remove();
+  });
+
+  it.each([
+    [true, 'Share link copied', 'info'],
+    [false, 'Could not copy to clipboard', 'error'],
+  ] as const)('reports exactly one cloud share result after copying (success: %s)', async (success, message, tone) => {
+    setCachedCloudDisklessMode(true);
+    setCloudFeatureOverridesForTest({ opendesignCloud: true });
+    vi.spyOn(designCloudClientModule, 'resolveDesignCloudRuntime').mockResolvedValue({
+      workspaceId: 'ws-1', workspaceMemberId: 'mem-1',
+    });
+    vi.spyOn(designCloudClientModule, 'createDesignCloudClient').mockReturnValue({
+      getPublication: async () => ({ status: 'active', url: '/share/example' }),
+    } as unknown as ReturnType<typeof designCloudClientModule.createDesignCloudClient>);
+    vi.spyOn(window, 'location', 'get').mockReturnValue(new URL('https://studio.example.test/') as unknown as Location);
+    const copy = vi.spyOn(clipboard, 'copyTextToClipboard').mockResolvedValue(success);
+    const onNotify = vi.fn();
+    const { container, root } = renderCard({
+      id: 'design:example', kind: 'design-project', title: 'Example', scenario: 'webgl',
+      projectId: 'example', entry: 'index.html', createdAt: 1, updatedAt: 2,
+    }, { onNotify, onCopyText: () => onNotify('Copied to clipboard', 'info') });
+    try {
+      await flush();
+      const share = [...container.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Share');
+      await act(async () => share!.click());
+      await flush();
+      expect(onNotify.mock.calls).toEqual([[message, tone]]);
+      expect(copy).toHaveBeenCalledExactlyOnceWith('https://studio.example.test/share/example');
+    } finally {
+      act(() => root.unmount());
+    }
   });
 
   it('aligns OpenDesign Cloud card export menu with top-right CloudExportMenu (HTML, ZIP, PNG, JPG, PDF, Print/Vector PDF, PPTX)', async () => {

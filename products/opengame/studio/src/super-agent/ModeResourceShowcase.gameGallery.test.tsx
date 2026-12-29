@@ -94,8 +94,15 @@ it('retains loaded and failed game covers while appending a delayed hosted page'
     expect(onPlayGame).toHaveBeenCalledWith(expect.objectContaining({ id: games[1].id }));
     const puzzle = [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(tab => tab.textContent === 'Réflexion2');
     expect(puzzle).toBeTruthy();
+    const track = puzzle!.closest<HTMLElement>('.om-chip-rail-track')!;
+    track.scrollLeft = 180;
     await act(async () => puzzle!.click());
+    expect(cardFor(games[0].id)).toBe(first);
+    expect(first.closest('[aria-busy="true"][inert]')).toBeTruthy();
+    expect(host.querySelector('.om-sa-showcase-skeleton')).toBeNull();
     await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(cardFor(games[0].id).closest('[inert]')).toBeNull();
+    expect(host.querySelector('.om-chip-rail-track')?.scrollLeft).toBe(180);
     const requests = vi.mocked(fetch).mock.calls.map(([url]) => new URL(String(url), location.origin));
     expect(requests.some(url => url.searchParams.get('category') === 'genre:puzzle'
       && url.searchParams.get('locale') === 'fr' && url.searchParams.get('offset') === '0')).toBe(true);

@@ -121,6 +121,8 @@ interface CanvasPinLayout {
   label: string;
 }
 
+export type ScreenshotCapture = () => Promise<{ dataUrl: string; viewport: { width: number; height: number } } | null>;
+
 interface Props extends CloudEditorProps {
   path: string;
   manifest: DesignManifestFile[];
@@ -142,9 +144,7 @@ interface Props extends CloudEditorProps {
   onBrokenAnchorsChange?: (brokenIds: Set<string>) => void;
   viewport?: CloudViewportPreset;
   zoom?: CloudZoomPreset;
-  registerScreenshotCapture?: (
-    fn: (() => Promise<{ dataUrl: string; viewport: { width: number; height: number } } | null>) | null,
-  ) => void;
+  registerScreenshotCapture?: (fn: ScreenshotCapture | null) => void;
   capturePreview?: (
     iframe: HTMLIFrameElement | null,
     highlight?: { box?: CloudCommentBox; marks?: CloudCommentPenMark[]; scroll?: { x: number; y: number } },
@@ -189,7 +189,7 @@ export function CloudDocument(props: Props) {
     controller, state, cloud, path, manifest, versionId, historical, source, inspect,
     staticPreview = false, annotate = false, focusedCommentId = null, locateRequest = null, speakerNotes,
     onPinClick, onDismissComment, onBrokenAnchorsChange, capturePreview = captureCloudPreviewPng,
-    viewport = 'desktop', zoom = 100, registerScreenshotCapture,
+    viewport = 'desktop', zoom = 100,
     comments, onReload, agentBusy = false,
   } = props;
   const { t, locale } = useI18n();
@@ -1058,12 +1058,6 @@ export function CloudDocument(props: Props) {
     }
   }, [preview, source, viewport, capturePreview, slideCount, activeSlideIndex]);
 
-  useEffect(() => {
-    if (!registerScreenshotCapture) return;
-    registerScreenshotCapture(captureCurrentScreenshot);
-    return () => registerScreenshotCapture(null);
-  }, [registerScreenshotCapture, captureCurrentScreenshot]);
-
   if (binary) {
     const url = controller.buildFileUrl(path, { versionId });
     return (
@@ -1249,7 +1243,7 @@ export function CloudDocument(props: Props) {
               </div>
             )}
             <CloudPreview
-              ref={previewRef} {...props}
+              ref={previewRef} {...props} captureCurrentScreenshot={captureCurrentScreenshot}
               interactivePreview={interactivePreview} slideCount={slideCount}
               onStepSlide={showStaticSlideNav ? stepStaticSlide : undefined}
               visualEdit={visualEditing} canInlineEdit={visualEditing && writable && !saving && !agentBusy}
@@ -1467,6 +1461,7 @@ const commentCursor = `url("data:image/svg+xml,${encodeURIComponent(
 )}") 0 25, pointer`;
 
 interface CloudPreviewProps extends Props {
+  captureCurrentScreenshot: ScreenshotCapture;
   interactivePreview: boolean;
   slideCount: number;
   onStepSlide?: (delta: number) => void;
@@ -1513,7 +1508,7 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     interactivePreview, visualEdit, canInlineEdit = false, markup, cloud, reloadSeq, fileComments, stagedAssets,
     getStagedAsset, controller, manifest, versionId, path, inspect, speakerNotes, slideCount, onStepSlide,
     selectedSelector, selectedElementId, restoreScrollY, onSyncPreviewMarkup, onShortcut, onModeEscape,
-    onPinsLayout, onInlineText, onFocusPanelText, onSelect,
+    onPinsLayout, onInlineText, onFocusPanelText, onSelect, registerScreenshotCapture, captureCurrentScreenshot,
   },
   ref,
 ) {
@@ -1954,6 +1949,17 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
   }
   const effectiveSrcDoc = lastReadyRef.current?.scope === previewScope ? lastReadyRef.current.srcDoc : undefined;
 
+  // Asset reads can keep the previous frame visible. Only expose capture for the loaded document.
+  const [frameLoaded, setFrameLoaded] = useState(false);
+  useLayoutEffect(() => {
+    setFrameLoaded(false);
+  }, [effectiveSrcDoc, interactivePreview, reloadSeq]);
+  useLayoutEffect(() => {
+    if (!registerScreenshotCapture || !frameLoaded || waitingForAssets) return;
+    registerScreenshotCapture(captureCurrentScreenshot);
+    return () => registerScreenshotCapture(null);
+  }, [registerScreenshotCapture, frameLoaded, waitingForAssets, captureCurrentScreenshot]);
+
   // A new frame can report its initial page before load or while the restore command is in flight.
   const restoringSlide = useRef(false);
   useLayoutEffect(() => {
@@ -2013,8 +2019,11 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
       sandbox={interactivePreview ? 'allow-scripts' : 'allow-same-origin'}
       referrerPolicy="no-referrer"
       srcDoc={effectiveSrcDoc}
+      onErrorCapture={() => setFrameLoaded(false)}
       onLoad={event => {
+        if (event.currentTarget !== iframeRef.current) return;
         if (interactivePreview) {
+          setFrameLoaded(true);
           if (slideCountRef.current > 1 && activeSlideIndexRef.current > 0) {
             try {
               event.currentTarget.contentWindow?.postMessage({
@@ -2031,6 +2040,7 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
         const iframe = event.currentTarget;
         const doc = iframe.contentDocument;
         if (!doc || doc.URL !== 'about:srcdoc') return;
+        setFrameLoaded(true);
         inlineEditRef.current?.stop();
         inlineEditRef.current = null;
         cleanupListenersRef.current?.();

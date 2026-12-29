@@ -59,6 +59,14 @@ async function openPage(path: string, locale: Locale = 'en') {
 }
 
 it.each([
+  ['en', 'OpenDesign welcome soundtrack'],
+  ['zh-CN', 'OpenDesign 欢迎片配乐'],
+] as const)('uses the current brand for the featured music sample in %s', async (locale, title) => {
+  await openPage('/audio/music', locale);
+  expect(host.querySelector('.om-sound-row-title')?.textContent).toBe(title);
+});
+
+it.each([
   ['Notification chime', 'sfx', false], ['Success sound', 'sfx', false],
   ['Minimal product score', 'music', false], ['Minimal product score', 'music', true],
 ] as const)('opens the %s template in the %s composer with its full prompt (hosted=%s)', async (title, tab, hosted) => {

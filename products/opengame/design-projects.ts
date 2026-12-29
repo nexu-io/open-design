@@ -1805,7 +1805,7 @@ export class DesignProjects {
     return html ?? null;
   }
 
-  private async appendVersion(stored: StoredProject, snapshot: DesignSnapshot, opts: { versionId?: string; source: DesignVersion['source']; summary?: string | null; prompt?: string | null; entry?: string }): Promise<DesignVersion> {
+  private async appendVersion(stored: StoredProject, snapshot: DesignSnapshot, opts: { versionId?: string; pilotTurnKey?: string; source: DesignVersion['source']; summary?: string | null; prompt?: string | null; entry?: string }): Promise<DesignVersion> {
     const retained = await this.files.retain(stored, snapshot);
     const log = await this.records.versions(stored.id);
     const number = (log.versions.at(-1)?.number ?? 0) + 1;
@@ -1823,11 +1823,10 @@ export class DesignProjects {
       ...retained,
     };
     // The remote store may have already created a version for this Shelf revision.
-    const savedId = await this.records.addVersion(stored.id, version);
+    const savedId = await this.records.addVersion(stored.id, version, opts.pilotTurnKey);
     return savedId ? { ...version, id: savedId } : version;
   }
 
-  /** Records a new project with its first files and first version. */
   /**
    * Adds a project whose ID derives from its request, so a retry after a failure part-way resumes it: the files are
    * stored once (Shelf creates one project per request ID) and the record and first version are written once.
@@ -1905,10 +1904,7 @@ export class DesignProjects {
     };
   }
 
-  /**
-   * Records the files an Agent committed to the project's files directly, from a mounted cloud session (OPEND-6489),
-   * as an Agent version; `version` is null when the latest version already has these files.
-   */
+  /** Record a mounted Agent edit (OPEND-6489). An already recorded revision returns a null version. */
   async recordAgentChange(
     id: string,
     origin = '',
@@ -1917,11 +1913,10 @@ export class DesignProjects {
     return this.lock(async () => {
       const stored = await this.stored(id, { trashed: false });
       const snapshot = await this.files.snapshot(stored, { agentHead: true });
-      // Presentation and completion may run on separate replicas. Only reuse a save
-      // for this exact chat, Pilot request, project and revision.
-      const versionId = tracking?.chatId && tracking.pilotRequestId
-        ? uuidForRequest('og-design:pilot', JSON.stringify([stored.id, tracking.chatId, tracking.pilotRequestId, snapshot.revision]))
-        : undefined;
+      // Presentation and completion share a turn across replicas, but only reuse a save at the same revision.
+      const turn = tracking?.chatId?.trim() && tracking.pilotRequestId?.trim()
+        ? [stored.id, tracking.chatId, tracking.pilotRequestId] : undefined;
+      const versionId = turn && uuidForRequest('og-design:pilot', JSON.stringify([...turn, snapshot.revision]));
       const { versions, currentVersionId } = await this.records.versions(stored.id);
       const latest = versions.at(-1);
       if (latest && versionRevision(latest) === snapshot.revision) {
@@ -1934,7 +1929,9 @@ export class DesignProjects {
       stored.entry = this.resolveEntryPath(stored.entry, snapshot.files.map(f => f.path)) ?? stored.entry;
       stored.updatedAt = Date.now();
       await this.records.save(stored);
-      const version = await this.appendVersion(stored, snapshot, { versionId, source: 'agent', summary: 'Agent edit', entry: stored.entry });
+      const version = await this.appendVersion(stored, snapshot, {
+        versionId, pilotTurnKey: turn && sha256(JSON.stringify(turn)), source: 'agent', summary: 'Agent edit', entry: stored.entry,
+      });
       const project = await this.hydrate(stored, origin, snapshot);
       // Recording an Agent version for a README, screenshot or new scratch file does not change the design.
       // On blank projects even an edited stylesheet is insufficient while the starter entry is still intact.

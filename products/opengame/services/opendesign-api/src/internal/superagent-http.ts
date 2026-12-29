@@ -968,21 +968,19 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
               await tx.query(
                 `INSERT INTO design_project_versions
                   (version_id, project_id, shelf_revision, source, label, summary, prompt,
-                   restored_from_version_id, created_by_app_user_id, created_by_member_id, files_manifest)
-                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)
+                   restored_from_version_id, created_by_app_user_id, created_by_member_id, files_manifest, request_id)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12)
                  ON CONFLICT (version_id) DO NOTHING`,
                 [
-                  ver.id,
-                  projectId,
-                  shelfRevision,
-                  dbSource,
+                  ver.id, projectId, shelfRevision, dbSource,
                   ver.label?.trim() || '',
                   ver.summary?.trim() || '',
                   ver.prompt ?? null,
-                  restoredFromId,
-                  actor.appUserId,
-                  actor.memberId,
+                  restoredFromId, actor.appUserId, actor.memberId,
                   JSON.stringify(filesManifest),
+                  // Keep request IDs unique per save, including multiple revisions in one Pilot turn.
+                  dbSource === 'agent' && payload.pilotTurnKey && /^[a-f0-9]{64}$/.test(payload.pilotTurnKey)
+                    ? `pilot-turn:${payload.pilotTurnKey}:${ver.id}` : null,
                 ],
               );
               activeVersionId = ver.id;

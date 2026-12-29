@@ -210,6 +210,9 @@
   align-self: end;
   margin-block-end: var(--motion-space-12);
 }
+.om-explore-skills-preview .om-explore-grid-teaser + .om-explore-grid-action {
+  grid-row: 2;
+}
 [data-motion-studio] .om-explore-grid-tail > .om-explore-grid-action:hover {
   color: var(--motion-overlay-ink);
   background: color-mix(in srgb, var(--motion-neutral-n11) 68%, transparent);

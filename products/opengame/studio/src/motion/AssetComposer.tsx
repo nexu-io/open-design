@@ -1003,6 +1003,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     suppressCampaign={mediaWorkspace}
     renderImagePicker={isDock && studio ? settings => renderModelPicker({
       ...settings,
+      anchor: dockCardRef,
       automatic: resolvedModels.automatic,
       autoSelected: !modelId,
       preview: studio.guestPreview,

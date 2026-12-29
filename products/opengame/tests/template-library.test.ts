@@ -11,9 +11,9 @@ import { lfsPointer } from '../shared/repository-template-catalog.ts';
 import { checkTemplateLibrary, git, scope } from '../scripts/check-template-library.ts';
 import { catalogRoot, cmsUrl, digest, exportCatalog, importCatalog, refreshManifest, safePath, unzip, validateRecord } from '../scripts/template-library.ts';
 
-function fixture(t: { after: (fn: () => void) => void }, imageSize = 5) {
-  const root = mkdtempSync(path.join(tmpdir(), 'openmotion-templates-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+function fixture(t: { after: (fn: () => void) => void }, imageSize = 5, prefix = '') {
+  const repo = mkdtempSync(path.join(tmpdir(), 'openmotion-templates-')), root = path.join(repo, prefix);
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
   const catalog = path.join(root, scope); const id = 'motion-demo'; const directory = path.join(catalog, id);
   mkdirSync(path.join(directory, 'source/assets'), { recursive: true });
   const image = imageSize === 5 ? Buffer.from([255, 216, 255, 0, 42]) : Buffer.alloc(imageSize, 42);
@@ -27,7 +27,7 @@ function fixture(t: { after: (fn: () => void) => void }, imageSize = 5) {
   writeFileSync(path.join(catalog, 'catalog.json'), JSON.stringify(manifest)); json('template.json', record); json('source/manifest.json', sourceManifest);
   for (const [name, data] of Object.entries(contents)) writeFileSync(path.join(directory, 'source', name), data);
   writeFileSync(path.join(directory, 'TEMPLATE.md'), '# Instructions');
-  git(['-c', 'init.templateDir=', 'init', '-b', 'main', root], root);
+  git(['-c', 'init.templateDir=', 'init', '-b', 'main', repo], repo);
   git(['config', 'user.name', 'Template test'], root); git(['config', 'user.email', 'test@example.invalid'], root); git(['config', 'core.hooksPath', '/dev/null'], root);
   const stage = () => git(['-c', 'filter.lfs.process=', '-c', 'filter.lfs.clean=cat', '-c', 'filter.lfs.required=false', 'add', '.'], root);
   return { root, catalog, id, directory, archive, image, record, sourceManifest, json, stage };
@@ -262,8 +262,8 @@ test('verified remote renditions replace large original files, preserve provenan
   record.remoteAssets[0].sha256 = 'a'.repeat(64); f.json('template.json', record); f.stage();
   assert.match(checkTemplateLibrary(f.root).join('\n'), /identity mismatch/);
 });
-test('adding then deleting large blobs and videos cannot hide new Git history growth', t => {
-  const f = fixture(t); f.stage(); git(['commit', '-qm', 'Initial template'], f.root);
+for (const prefix of ['', 'products/opengame']) test(`adding then deleting large blobs and videos cannot hide new Git history growth${prefix && ' in a subdirectory'}`, t => {
+  const f = fixture(t, 5, prefix); f.stage(); git(['commit', '-qm', 'Initial template'], f.root);
   const base = git(['rev-parse', 'HEAD'], f.root).toString().trim();
   writeFileSync(path.join(f.directory, 'large.json'), 'x'.repeat(1024 * 1024 + 1));
   writeFileSync(path.join(f.directory, 'source/assets/large.jpg'), Buffer.alloc(100001));

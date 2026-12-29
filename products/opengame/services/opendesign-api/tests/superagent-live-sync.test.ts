@@ -183,10 +183,12 @@ test('OPEND-7989: Contract 2 snapshot/read/versions sync direct Pilot Shelf edit
   assert.equal(Buffer.from(String(readHist1.json.contentBase64), 'base64').toString('utf8'), '<h1>Starter</h1>');
 
   // SuperAgent records v2 via Contract 2 projects/versions/add.
+  const pilotTurnKey = 'a'.repeat(64);
   const v2Id = randomUUID();
   const addV2 = await callInternal('projects/versions/add', {
     actor: ACTOR,
     projectId,
+    pilotTurnKey,
     version: {
       id: v2Id,
       number: 2,
@@ -230,6 +232,7 @@ test('OPEND-7989: Contract 2 snapshot/read/versions sync direct Pilot Shelf edit
   const addV3 = await callInternal('projects/versions/add', {
     actor: ACTOR,
     projectId,
+    pilotTurnKey,
     version: {
       id: v3Id,
       number: 3,
@@ -265,8 +268,11 @@ test('OPEND-7989: Contract 2 snapshot/read/versions sync direct Pilot Shelf edit
   // Version history lists v3, v2, v1 and historical v2 remains readable.
   const versions = await req('GET', `/api/design/projects/${projectId}/versions?workspaceId=${ACTOR.workspaceId}`);
   assert.equal(versions.status, 200);
-  const versionRows = (versions.json as unknown as Array<{ version_id: string; shelf_revision: string }>);
+  const versionRows = (versions.json as unknown as Array<{ version_id: string; shelf_revision: string; request_id: string | null }>);
   assert.deepEqual(versionRows.map(v => v.shelf_revision), ['3', '2', '1']);
+  assert.deepEqual(versionRows.slice(0, 2).map(v => v.request_id), [
+    `pilot-turn:${pilotTurnKey}:${v3Id}`, `pilot-turn:${pilotTurnKey}:${v2Id}`,
+  ]);
 
   const v2Html = await req(
     'GET',

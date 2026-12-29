@@ -752,7 +752,7 @@ const BASE_ARCHIVE_TARGETS: Array<{ spec: string; matches: (file: string) => boo
   { spec: ':(glob)packages/**/*.css', matches: file => file.startsWith('packages/') && file.endsWith('.css') },
 ];
 
-const git = (args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+const git = (args: string[], cwd: string) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 export function archivePathspecs(revision: string, cwd?: string) {
   const files = execFileSync('git', ['ls-tree', '-r', '--name-only', revision, '--', 'studio/src', 'web', 'mcp-ui', 'packages'], {
     cwd,
@@ -763,13 +763,13 @@ export function archivePathspecs(revision: string, cwd?: string) {
   return BASE_ARCHIVE_TARGETS.filter(target => files.some(target.matches)).map(target => target.spec);
 }
 
-async function baseSites(revision: string) {
+async function baseSites(root: string, revision: string) {
   const dir = mkdtempSync(path.join(tmpdir(), 'openmotion-ui-base-'));
   try {
     const archive = path.join(dir, 'source.tar');
-    const specs = archivePathspecs(revision);
+    const specs = archivePathspecs(revision, root);
     if (specs.length > 0) {
-      execFileSync('git', ['archive', '--format=tar', '-o', archive, revision, '--', ...specs]);
+      execFileSync('git', ['archive', '--format=tar', '-o', archive, revision, '--', ...specs], { cwd: root });
       execFileSync('tar', ['-xf', archive, '-C', dir]);
     }
     return await scan(dir);
@@ -787,13 +787,14 @@ function surfaceDetail(sites: Site[], surface: SurfaceName) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { base: { type: 'string' }, out: { type: 'string', default: 'dist/ui-metrics' } } });
+  const { values } = parseArgs({ options: { base: { type: 'string' }, out: { type: 'string' } } });
   const root = path.resolve(import.meta.dirname, '..');
-  const revision = git(['rev-parse', 'HEAD']);
-  const base = values.base && git(['rev-parse', '--verify', '--end-of-options', values.base + '^{commit}']);
+  const out = values.out ?? path.join(root, 'dist/ui-metrics');
+  const revision = git(['rev-parse', 'HEAD'], root);
+  const base = values.base && git(['rev-parse', '--verify', '--end-of-options', values.base + '^{commit}'], root);
   const sites = await scan(root);
   const totals = summarize(sites);
-  const before = base ? await baseSites(base) : undefined;
+  const before = base ? await baseSites(root, base) : undefined;
   const delta = before && { added: difference(sites, before), removed: difference(before, sites) };
   const baseline = before && summarize(before);
   const report = { scope, revision, source: 'working tree', base, totals, baseline, delta, sites };
@@ -854,9 +855,9 @@ async function main() {
     md.push('## ' + label + ' (' + findings.length + ')', '', ...findings.slice(0, 12).map(site => '- ' + site.file + ':' + site.line + ' — ' + site.status + ' · ' + site.value.replace(/\s+/g, ' ')), '');
   }
   md.push('Full locations, including unknowns and changes to adopted controls, are in report.json.');
-  mkdirSync(values.out!, { recursive: true });
-  writeFileSync(path.join(values.out!, 'report.json'), JSON.stringify(report, null, 2) + '\n');
-  writeFileSync(path.join(values.out!, 'report.md'), md.join('\n') + '\n');
+  mkdirSync(out, { recursive: true });
+  writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2) + '\n');
+  writeFileSync(path.join(out, 'report.md'), md.join('\n') + '\n');
   console.log(md.join('\n'));
 }
 if (import.meta.main) await main();

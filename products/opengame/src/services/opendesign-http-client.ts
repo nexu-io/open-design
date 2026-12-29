@@ -483,12 +483,11 @@ export class OpenDesignHttpClient {
         };
       },
 
-      addVersion: async (id, version) => {
+      addVersion: async (id, version, pilotTurnKey) => {
         const result = await this.post<InternalDesignAddVersionRequest, { ok: true; versionId: string }>('projects/versions/add', {
-          actor: await actorOf(),
-          projectId: id,
-          version: versionToDto(version),
+          actor: await actorOf(), projectId: id, version: versionToDto(version),
           ...(version.source === 'agent' && { requireCurrent: true }),
+          ...(pilotTurnKey && { pilotTurnKey }),
         });
         return result.versionId;
       },

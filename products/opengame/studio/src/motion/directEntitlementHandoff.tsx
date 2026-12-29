@@ -252,7 +252,8 @@ export function startDirectGuestSignIn(params: DirectGuestSignInParams): DirectG
           return;
         }
         // A close/focus probe can see an unrelated tab's first session.
-        const autoResume = pendingRedirectDraft?.action === 'create_brief' || pendingRedirectDraft?.action === 'remix_game' || hookId === 'studio_generate';
+        const autoResume = pendingRedirectDraft?.action === 'create_brief' || pendingRedirectDraft?.action === 'remix_game'
+          || pendingRedirectDraft?.action === 'use_template' || hookId === 'studio_generate';
         const confirmed = ownsIntent && isCurrent() && !(autoResume && outcome.verifiedViaSession);
         announceSession(confirmed);
         if (confirmed) {

@@ -70,6 +70,12 @@
   background: var(--motion-inset);
 }
 
+/* Reserve the carousel row before its delayed reveal so the game never shifts during play. */
+.om-gf-viewport[data-nudge-space] {
+  box-sizing: border-box;
+  padding-block-end: calc(var(--motion-control) + var(--motion-space-12));
+}
+
 .om-gf-viewport:fullscreen {
   width: 100vw;
   height: 100dvh;
@@ -939,9 +945,11 @@
 /* Extensible bottom-right System Nudge Carousel (Like / GitHub Star / future promos) */
 .om-gf-nudge-carousel {
   position: absolute;
-  right: 12px;
-  bottom: 12px;
+  right: var(--motion-space-12);
+  bottom: var(--motion-space-12);
   z-index: 12;
+  box-sizing: border-box;
+  height: var(--motion-control);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1748,11 +1756,6 @@
     bottom: auto;
     left: auto;
     transform: none;
-  }
-
-  .om-gf-nudge-carousel {
-    bottom: 12px;
-    right: 12px;
   }
 
   .om-gf-info-card {

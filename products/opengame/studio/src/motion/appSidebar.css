@@ -841,8 +841,9 @@ button.om-app-brand {
 .om-app-stage-body .om-super-agent-host:not([hidden]) .om-super-agent:not([data-viewer-open]) .om-sa-stream[data-mode] .om-sa-messages:has(.om-sa-mode-showcase) {
   padding-block-start: calc(var(--stage-inset, 0px) + var(--sa-messages-pad-y));
 }
+/* Keep Create's scroll viewport below the floating controls, including its sticky search and tabs. */
 .om-super-agent-host:not([hidden]) .om-sa-messages:has(.om-sa-home) {
-  padding-block-start: var(--stage-inset, 0px);
+  margin-block-start: var(--stage-inset, 0px);
 }
 
 /* Blend the full-width top header seamlessly into the first screen (transparent at scroll 0),
@@ -857,7 +858,6 @@ button.om-app-brand {
     .om-game-scroll,
     .om-mcp-page:not([data-in-settings])
   ):not([hidden], [hidden] *),
-  .om-super-agent-host:not([hidden]) .om-sa-messages:has(.om-sa-home),
   .om-app-stage-body:has(> :is(.om-stage-top-right-bar, .om-app-collapsed-bar:not([data-under-top-nav]))) .om-super-agent-host:not([hidden]) .om-super-agent:not([data-viewer-open]) .om-sa-stream[data-mode] .om-sa-messages:has(.om-sa-mode-showcase) {
     scroll-timeline: --stage-scroll;
   }

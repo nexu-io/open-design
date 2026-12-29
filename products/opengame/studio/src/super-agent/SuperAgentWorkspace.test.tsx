@@ -1434,13 +1434,13 @@ it('follows the selected Motion scene without overriding manual template browsin
   await checkSceneFilters(container, draft);
 });
 
-it('replaces the Motion template chip and prompt together while preserving the user draft', async () => {
+it.each([undefined, ' Animate paper cutouts. '])('replaces the Motion template chip and prompt together while preserving the user draft with style %j', async styleDescription => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
     if (isTemplateCatalogRequest(input)) {
       return Response.json({ next: null, items: [
         { id: 'product', kind: 'prism', title: 'Product reveal', uses: ['Product launch'], description: 'Reveal the product.', styleDescription: 'Use soft light.', tags: [] },
-        { id: 'paper', title: 'Paper collage', description: 'Animate paper cutouts.', tags: [] },
+        { id: 'paper', title: 'Paper collage', description: 'Animate paper cutouts.', styleDescription, tags: [] },
       ] });
     }
     return originalFetch(input, init);

@@ -390,6 +390,39 @@ describe('EntitlementModalHost checkout-return telemetry', () => {
     }
   });
 
+  it.each(['callback', 'close probe'])('only runs a Motion template in Agent after its own popup callback (%s)', async outcome => {
+    const popup = { closed: false, close: vi.fn(), focus: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+    const runTemplate = vi.fn();
+    setPrivateSwrIdentity(null);
+    mocks.gatewayRequest.mockReset().mockResolvedValue({
+      authenticated: true, user: { id: 'popup-user' }, activeWorkspace: { id: 'ws-1' }, billing: { plan: 'free' },
+    });
+    root = createRoot(document.body.appendChild(document.createElement('div')));
+    try {
+      act(() => root!.render(<EntitlementModalHost />));
+      act(() => openEntitlementModal({
+        mode: 'guest', hookId: 'template_use', preferPopup: true, returnTo: currentReturnToPath(),
+        pendingRedirectDraft: { action: 'use_template', templateId: 'motion-example' },
+        onAuthSuccess: runTemplate,
+      }));
+      const attemptId = new URL(String(open.mock.calls[0]?.[0]), location.origin).searchParams.get('popup_id');
+      expect(attemptId).toBeTruthy();
+      await act(async () => {
+        if (outcome === 'close probe') popup.closed = true;
+        else fireWindowEvent(new MessageEvent('message', {
+          origin: location.origin, data: { type: AUTH_POPUP_MESSAGE_TYPE, attemptId, status: 'success', ts: Date.now() },
+        }));
+        await vi.waitFor(() => expect(mocks.gatewayRequest).toHaveBeenCalled(), { timeout: 2_000 });
+      });
+      expect(isEntitlementModalOpen()).toBe(false);
+      expect(runTemplate).toHaveBeenCalledTimes(outcome === 'callback' ? 1 : 0);
+    } finally {
+      setPrivateSwrIdentity(null);
+      open.mockRestore();
+    }
+  });
+
   it('synchronously flushes .motion-loading and OpenDesignLoadingMark before window.location.assign and closes on bfcache pageshow', () => {
     let overlayReadyDuringAssign = false;
     const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {

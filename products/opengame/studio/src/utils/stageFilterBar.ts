@@ -5,6 +5,8 @@ export function stageFilterBar(bar: HTMLElement | null) {
   if (!bar || !scroller || !stage) return;
 
   const syncPinned = () => {
+    // Split views stick to their own scroll pane and keep the container's wrapping layout.
+    if (!bar.hasAttribute('data-stage-filters')) return;
     const distance = bar.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
     bar.toggleAttribute('data-stage-pinned', scroller.scrollTop > 0 && Math.abs(distance) < 1);
   };
@@ -13,6 +15,7 @@ export function stageFilterBar(bar: HTMLElement | null) {
     const actions = header?.querySelector('.om-app-collapsed-bar-right') ?? header?.querySelector(':scope > :not([data-media-tabs])');
     if (!header || !actions || scroller.closest('[data-viewer-open]')) {
       bar.removeAttribute('data-stage-filters');
+      bar.removeAttribute('data-stage-pinned');
       return;
     }
     const bounds = bar.getBoundingClientRect();

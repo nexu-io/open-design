@@ -12,6 +12,7 @@ import { copyBrandInstruction, downloadMotionGuide } from './brandStoryActions';
 import { groupBrandSeries, rankDiscoverySeries, type BrandSeries } from './brandStoryData';
 import storyStyles from './BrandStories.module.css';
 import { ExploreShelf } from './ExploreShelf';
+import { useExploreViewField, type ExploreViewState } from './exploreViewState';
 import { formatGalleryFacetValue, GalleryFilterPopover, GallerySearchField, GallerySortMenu, matchesGalleryFilters, toggleGalleryFilter, type GalleryFilters } from './GalleryFilters';
 import { reportCreativeClick, type CreativeArea, type CreativePage } from './exploreTracking';
 import { optionId, send } from './reporting';
@@ -20,7 +21,7 @@ import { sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
 import { collectionFacet, industryCollection, templateCollectionFacets, templatesInCollection, type TemplateCollection } from './templateCollections';
 import { facetValues, templateFacets, type Facet } from './templateDiscovery';
 import { TemplateSearchRecovery } from './TemplateSearchRecovery';
-import { asSort, reportRecoveryAction, type Sort } from './templateLibraryTracking';
+import { asSort, reportRecoveryAction } from './templateLibraryTracking';
 import { normalizedTemplateQuery, prepareTemplateSearchIndex, scoreTemplateSearchMap, sortGalleryTemplates, templateSortOptions } from './templateSearch';
 import { useTemplateSearchContext } from './useTemplateSearchContext';
 import { motionApi } from './useWorkspace';
@@ -36,24 +37,25 @@ import '../../../packages/design-system/studio/media-detail.css';
 import { RiAddLine, RiArrowRightLine, RiCloseLine } from 'open-design-ui/icons';
 
 const emptyCatalog: GalleryTemplate[] = [];
+const emptyGalleryFilters: GalleryFilters = {};
 
 const batchSize = 16;
 const topBrandsLimit = 100;
 
 /** `maxItems` caps the shelf (home preview): no scroll loading, a "View all" button opens the library instead. */
 /** `tracking` says where the shelf sits: Motion Studio by default, the Explore home when it passes its own. */
-export function MotionTemplateShelf({ root, active, maxItems, onOpenSkill, tracking = { page: 'creative_studio', area: 'studio_bar' } }: {
-  root: RefObject<HTMLElement | null>; active: boolean; maxItems?: number; onOpenSkill?: (id: string, trigger: HTMLButtonElement) => void; tracking?: { page: CreativePage; area: CreativeArea };
+export function MotionTemplateShelf({ root, active, maxItems, viewStateRef, onOpenSkill, tracking = { page: 'creative_studio', area: 'studio_bar' } }: {
+  root: RefObject<HTMLElement | null>; active: boolean; maxItems?: number; viewStateRef?: RefObject<ExploreViewState>; onOpenSkill?: (id: string, trigger: HTMLButtonElement) => void; tracking?: { page: CreativePage; area: CreativeArea };
 }) {
   const { locale, t, formatNumber } = useI18n();
   const { openLibrary, workspace, switchingDisabled, guestMode, startGuestSignIn } = useWorkspaceChrome();
-  const [collection, setCollection] = useState<TemplateCollection | null>(null);
-  const [query, setQuery] = useState('');
-  const [filters, setFilters] = useState<GalleryFilters>({});
+  const [collection, setCollection] = useExploreViewField(viewStateRef, 'motionCollection', null);
+  const [query, setQuery] = useExploreViewField(viewStateRef, 'motionQuery', '');
+  const [filters, setFilters] = useExploreViewField(viewStateRef, 'motionFilters', emptyGalleryFilters);
   const [draft, setDraft] = useState<GalleryFilters | null>(null);
   const [filterTab, setFilterTab] = useState('');
   const [facetQuery, setFacetQuery] = useState('');
-  const [sort, setSort] = useState<Sort>('recommended');
+  const [sort, setSort] = useExploreViewField(viewStateRef, 'motionSort', 'recommended');
   const [limit, setLimit] = useState(batchSize);
   const [expanded, setExpanded] = useState(false);
   const [compareWithout, setCompareWithout] = useState('');

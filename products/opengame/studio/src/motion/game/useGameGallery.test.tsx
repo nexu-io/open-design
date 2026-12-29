@@ -55,6 +55,73 @@ afterEach(async () => {
 describe('Game Studio gallery ownership', () => {
   afterEach(() => { setPrivateSwrIdentity(null); });
 
+  it.each([
+    { userId: 'other', workspaceId: 'a' },
+    { userId: 'user', workspaceId: 'b' },
+  ])('drops cached and pending categories on a switch to $userId/$workspaceId', async identity => {
+    vi.useFakeTimers();
+    setPrivateSwrIdentity({ userId: 'user', workspaceId: 'a' });
+    const late = Promise.withResolvers<Response>();
+    globalThis.fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json(sampleGalleryPage('private')))
+      .mockReturnValueOnce(late.promise)
+      .mockResolvedValueOnce(Response.json(sampleGalleryPage('new')));
+    let gallery: ReturnType<typeof useGameGallery>;
+    function Probe({ category }: { category: string }) {
+      gallery = useGameGallery(true, category, '', 'relevance', 'en');
+      return null;
+    }
+    root = createRoot(document.createElement('div'));
+    const render = (category: string) => act(async () => root!.render(<Probe category={category} />));
+    await render('mine');
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    await render('all');
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(gallery!.previousGames?.[0].id).toBe('private');
+    expect(gallery!).toMatchObject({ pending: true, settled: false, page: { games: [] } });
+    await act(async () => { setPrivateSwrIdentity(identity); });
+    await render('mine');
+    await act(async () => late.resolve(Response.json(sampleGalleryPage('late'))));
+    expect(gallery!).toMatchObject({ previousGames: null, page: { games: [] }, counts: {}, pending: true });
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(gallery!.page.games[0].id).toBe('new');
+  });
+
+  it('restores a category cursor and discards previous results on failure or a new search', async () => {
+    vi.useFakeTimers();
+    globalThis.fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({ ...sampleGalleryPage('one'), nextOffset: 1 }))
+      .mockResolvedValueOnce(Response.json(sampleGalleryPage('racing')))
+      .mockResolvedValueOnce(Response.json(sampleGalleryPage('two')))
+      .mockResolvedValueOnce(Response.json({ games: null }));
+    let gallery: ReturnType<typeof useGameGallery>;
+    function Probe({ category, query }: { category: string; query: string }) {
+      gallery = useGameGallery(true, category, query, 'relevance', 'en');
+      return null;
+    }
+    root = createRoot(document.createElement('div'));
+    const render = (category: string, query = '') => act(async () => root!.render(<Probe category={category} query={query} />));
+    const tick = () => act(async () => vi.advanceTimersByTimeAsync(1));
+    await render('all');
+    await tick();
+    await render('genre:racing');
+    await tick();
+    await render('all');
+    await tick();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(gallery!).toMatchObject({ previousGames: null, pending: false, page: { nextOffset: 1 } });
+    await act(async () => gallery.fetchPage());
+    expect(gallery!.page.games.map(game => game.id)).toEqual(['one', 'two']);
+    await render('genre:story');
+    expect(gallery!.previousGames).toHaveLength(2);
+    await tick();
+    expect(gallery!).toMatchObject({ previousGames: null, error: true, page: { games: [] } });
+    await render('all');
+    expect(gallery!.page.games[0].id).toBe('one');
+    await render('all', 'drift');
+    expect(gallery!).toMatchObject({ previousGames: null, pending: true, page: { games: [] } });
+  });
+
   it.each(['anonymous', 'first binding', 'workspace switch'])('loads the first page during %s', async transition => {
     vi.useFakeTimers();
     setPrivateSwrIdentity(transition === 'workspace switch' ? { userId: 'user', workspaceId: 'a' } : null);

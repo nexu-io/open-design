@@ -788,10 +788,8 @@ describe('OPEND-7989 source edit, externalRevision sync, reload, and version his
     return { projectId, workspaceId, versions, pushVersion, mockFetch };
   }
 
-  it('keeps preview, reload, reopen, and version history aligned across manual source edits and agent externalRevision updates', async () => {
-    const backend = createCloudBackendMock();
-    vi.stubGlobal('fetch', backend.mockFetch);
-
+  function createWorkspace(backend: ReturnType<typeof createCloudBackendMock>) {
+    const refreshSession = async () => {};
     const container = document.createElement('div');
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -826,7 +824,7 @@ describe('OPEND-7989 source edit, externalRevision sync, reload, and version his
                   externalReloadKey={externalReloadKey}
                   select={async () => {}}
                   logout={async () => {}}
-                  refreshSession={async () => {}}
+                  refreshSession={refreshSession}
                 />
               </OpenDesignToolbarProvider>
             </OpenDesignRouterProvider>
@@ -836,6 +834,127 @@ describe('OPEND-7989 source edit, externalRevision sync, reload, and version his
       await flushUi();
       await flushUi();
     };
+
+    return { container, renderWorkspace };
+  }
+
+  it('OPEND-9723 gates screenshots on the latest preview through overlapping reloads and a failed read', async () => {
+    const backend = createCloudBackendMock();
+    const reads: Array<(response: Response) => void> = [];
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/file?')) {
+        return new Promise<Response>(resolve => reads.push(resolve));
+      }
+      return backend.mockFetch(input, init);
+    });
+    const { container, renderWorkspace } = createWorkspace(backend);
+    const camera = () => container.querySelector<HTMLButtonElement>('[data-testid="cloud-preview-screenshot"]')!;
+    const finishRead = async (text: string, status = 200) => {
+      await act(async () => reads.shift()!(new Response(text, { status })));
+      await flushUi();
+    };
+
+    await renderWorkspace('1:100', 0);
+    expect(camera().disabled).toBe(true);
+    await finishRead('<h1>Ready</h1>');
+    expect(camera().disabled).toBe(false);
+    const oldFrame = container.querySelector('iframe')!;
+
+    await renderWorkspace('1:100', 1);
+    expect(camera().disabled).toBe(true);
+    await renderWorkspace('1:100', 2);
+    await finishRead('<h1>Superseded</h1>');
+    await act(async () => { oldFrame.dispatchEvent(new Event('load')); });
+    expect(camera().disabled).toBe(true);
+    expect(container.querySelector('iframe')).toBeNull();
+    await finishRead('Unavailable', 503);
+    expect(camera().disabled).toBe(true);
+    const retry = Array.from(container.querySelectorAll('button')).find(btn => btn.textContent === 'Retry');
+    await act(async () => retry!.click());
+    expect(camera().disabled).toBe(true);
+    await finishRead('<h1>Recovered</h1>');
+    const frame = container.querySelector('iframe')!;
+    expect(frame.srcdoc).toContain('Recovered');
+    expect(camera().disabled).toBe(false);
+    await act(async () => { frame.dispatchEvent(new Event('error')); });
+    expect(camera().disabled).toBe(true);
+    await act(async () => { frame.dispatchEvent(new Event('load')); });
+    expect(camera().disabled).toBe(false);
+  });
+
+  it('OPEND-9587 opens the historical document instead of the first asset and reports missing entries', async () => {
+    const backend = createCloudBackendMock();
+    const [entry, css] = backend.versions[0]!.files_manifest;
+    backend.versions[0]!.files_manifest = [css!];
+    const previous = backend.pushVersion('agent', '<h1>Previous document</h1>');
+    previous.files_manifest = [css!, { ...entry!, path: 'old/page.html' }];
+    backend.pushVersion('agent', '<h1>Unavailable</h1>');
+    backend.pushVersion('agent', '<h1>Current document</h1>');
+    const reads: string[] = [];
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname.endsWith('/file')) {
+        const versionId = url.searchParams.get('versionId');
+        reads.push(versionId + ':' + url.searchParams.get('filePath'));
+        if (versionId === 'ver_3') return Promise.resolve(new Response('404 Not Found', { status: 404 }));
+      }
+      return backend.mockFetch(input, init);
+    });
+    const { container, renderWorkspace } = createWorkspace(backend);
+    await renderWorkspace('4:400', 0);
+    const selectVersion = async (number: number) => {
+      await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Version history"]')!.click());
+      await flushUi();
+      const row = document.querySelector<HTMLElement>(`[role="menuitem"][aria-label^="Version ${number}"]`)!;
+      await act(async () => row.click());
+      await flushUi();
+    };
+
+    await selectVersion(2);
+    expect(reads.at(-1)).toBe('ver_2:old/page.html');
+    expect(container.querySelector('iframe')?.srcdoc).toContain('Previous document');
+    await selectVersion(1);
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Could not load this version preview.');
+    expect(reads).toEqual(['ver_4:index.html', 'ver_2:old/page.html']);
+    await selectVersion(3);
+    expect(reads.at(-1)).toBe('ver_3:index.html');
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Could not load this version preview.');
+    expect(container.textContent).not.toContain('404 Not Found');
+    await selectVersion(4);
+    expect(container.querySelector('iframe')?.srcdoc).toContain('Current document');
+  });
+
+  it('OPEND-9587 keeps explicit file selections local to the version being viewed', async () => {
+    const backend = createCloudBackendMock();
+    for (const version of [backend.versions[0]!, backend.pushVersion('agent', '<h1>Current</h1>')]) {
+      version.files_manifest.push({ ...version.files_manifest[0]!, path: 'secondary.html' });
+    }
+    vi.stubGlobal('fetch', backend.mockFetch);
+    const { container, renderWorkspace } = createWorkspace(backend);
+    await renderWorkspace('2:200', 0);
+    const file = (name: string) => container.querySelector<HTMLButtonElement>(`aside button[title="${name}"]`)!;
+    await act(async () => file('secondary.html').click());
+    expect(file('secondary.html').getAttribute('aria-current')).toBe('page');
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Version history"]')!.click());
+    await flushUi();
+    await act(async () => document.querySelector<HTMLElement>('[role="menuitem"][aria-label^="Version 1"]')!.click());
+    await flushUi();
+    expect(file('index.html').getAttribute('aria-current')).toBe('page');
+    await act(async () => file('secondary.html').click());
+    expect(file('secondary.html').getAttribute('aria-current')).toBe('page');
+    await act(async () => file('index.html').click());
+    const current = Array.from(container.querySelectorAll('button')).find(btn => btn.textContent === 'Current');
+    await act(async () => current!.click());
+    expect(file('secondary.html').getAttribute('aria-current')).toBe('page');
+  });
+
+  it('keeps preview, reload, reopen, and version history aligned across manual source edits and agent externalRevision updates', async () => {
+    const backend = createCloudBackendMock();
+    vi.stubGlobal('fetch', backend.mockFetch);
+
+    const { container, renderWorkspace } = createWorkspace(backend);
 
     // Initial render shows v1 in preview iframe.
     await renderWorkspace('1:100', 0);
@@ -900,11 +1019,14 @@ describe('OPEND-7989 source edit, externalRevision sync, reload, and version his
     await flushUi();
     expect(historyBtn.getAttribute('aria-expanded')).toBe('false');
     expect(container.querySelector('iframe')?.getAttribute('srcdoc')).toContain('Edited H1 Manual');
+    const camera = () => container.querySelector<HTMLButtonElement>('[data-testid="cloud-preview-screenshot"]')!;
+    expect(camera().disabled).toBe(true);
     const current = Array.from(container.querySelectorAll('button')).find(btn => btn.textContent === 'Current');
     await act(async () => current!.click());
     await flushUi();
     await flushUi();
     expect(container.querySelector('iframe')?.getAttribute('srcdoc')).toContain('Agent H1 Update');
+    expect(camera().disabled).toBe(false);
     expect(backend.versions).toHaveLength(3);
   });
 });

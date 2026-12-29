@@ -1,12 +1,23 @@
 .popover:global(.om-sa-mode-popover) {
+  display: flex;
+  flex-direction: column;
   width: min(580px, calc(100vw - 24px));
+  max-width: var(--available-width, 100vw);
+  max-height: var(--available-height, 80dvh);
   overflow: hidden;
+}
+
+/* The workspace can extend behind the desktop title bar. */
+.popover[data-side='top'] {
+  --palette-clearance: max(0px, var(--om-desktop-safe-top, 0px) - var(--om-workspace-top, 0px));
+  max-height: calc(var(--available-height, 80dvh) - var(--palette-clearance));
 }
 
 .shell {
   display: flex;
   flex-direction: column;
-  max-height: min(424px, var(--available-height, 80dvh), 80dvh);
+  min-height: 0;
+  max-height: min(424px, 80dvh);
   container-type: inline-size;
 }
 
@@ -131,6 +142,9 @@
 }
 
 .previewFoot {
+  position: sticky;
+  bottom: 0;
+  background: var(--motion-floating-surface);
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--motion-space-8);

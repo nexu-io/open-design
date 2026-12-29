@@ -4,10 +4,10 @@
 // - Explicit template remixes still pre-scaffold (built-in Game templates even when signed out;
 //   external Game, Design, and Motion templates gated on engineReadyForScaffold).
 // - Failed external Game template sends clean up the draft and suppress game_create_result.
-import { isTemplateCatalogRequest } from './motionComposer.test-utils';
+import { isTemplateCatalogRequest, typeInComposer } from './motionComposer.test-utils';
 import { registerMotionMediaTests } from './motionMedia.test-utils';
 import { act, useState } from 'react';
-import { $getRoot, getNearestEditorFromDOMNode } from 'lexical';
+import { $getRoot, getNearestEditorFromDOMNode, UNDO_COMMAND } from 'lexical';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameCard } from '../../../shared/game-contract';
@@ -21,6 +21,7 @@ import * as gameCatalogRuntime from '../motion/game/gameCatalogRuntime';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { canPreScaffoldForEngine, ConversationStream, isExplicitNoCreateAdvisoryPrompt } from './ConversationStream';
 import type { SuperAgentCreationModeId } from './ModeComposerControls';
+import { getStudioRandomInspirations } from './studioPromptStarters';
 
 const trackedEvents: { event: string; properties: Record<string, unknown> }[] = [];
 vi.mock('../motion/tracking', () => ({
@@ -202,6 +203,43 @@ function renderHome(promptText?: string, onSendResult = true) {
     attachments: [{ id: 'logo', kind: 'file', title: 'logo.png' }],
   });
 }
+
+it.each(['untouched', 'edited', 'undone'] as const)('shuffles only the untouched part of a Tab-filled home draft (%s)', async state => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
+  const { sends } = renderHome();
+  await flush();
+  const editor = container!.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  const shuffle = container!.querySelector<HTMLButtonElement>('.om-sa-inspire-btn')!;
+  const placeholder = container!.querySelector('.om-sa-example-text')!.textContent!;
+  const lines = () => Array.from(editor.querySelectorAll('p'), p => p.textContent);
+  await act(async () => {
+    editor.focus();
+    editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+  });
+  expect(lines()).toEqual([placeholder]);
+
+  if (state !== 'untouched') {
+    await typeInComposer(editor, ' My edit.');
+    expect(lines()).toEqual([placeholder + ' My edit.']);
+    if (state === 'undone') {
+      await act(async () => { getNearestEditorFromDOMNode(editor)!.dispatchCommand(UNDO_COMMAND, undefined); });
+      expect(lines()).toEqual([placeholder]);
+    }
+  }
+
+  const manual = state === 'untouched' ? [] : lines();
+  const pool = getStudioRandomInspirations('default', 'en');
+  let previous = placeholder;
+  for (let click = 0; click < 2; click++) {
+    await act(async () => shuffle.click());
+    const picked = lines().at(-1)!;
+    expect(pool).toContain(picked);
+    expect(picked).not.toBe(previous);
+    expect(lines()).toEqual([...manual, picked]);
+    previous = picked;
+  }
+  expect(sends).toHaveLength(0);
+});
 
 async function pickHomeCard(label: string) {
   const cards = [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')];

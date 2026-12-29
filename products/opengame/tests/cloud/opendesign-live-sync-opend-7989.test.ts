@@ -53,6 +53,7 @@ function createMockContract2Fetcher() {
   >();
   const shelfHead = new Map<string, { revision: number; revisions: Map<string, Map<string, FakeRemoteFile>> }>();
   const receipts = new Map<string, { inputHash: string; result: unknown }>();
+  const pilotTurnKeys: Array<string | undefined> = [];
   let snapshotCalls = 0;
 
   function makeFile(filePath: string, content: Buffer): FakeRemoteFile {
@@ -192,7 +193,10 @@ function createMockContract2Fetcher() {
         const proj = projects.get(String(body.projectId));
         assert.ok(proj);
         const ver = body.version as FakeRemoteVersion;
-        if (ver.source === 'agent') assert.equal(body.requireCurrent, true);
+        if (ver.source === 'agent') {
+          assert.equal(body.requireCurrent, true);
+          pilotTurnKeys.push(body.pilotTurnKey);
+        }
         if (!proj.versions.some(v => v.revision === ver.revision)) {
           proj.versions.push(ver);
         }
@@ -209,6 +213,7 @@ function createMockContract2Fetcher() {
 
   return {
     fetcher,
+    pilotTurnKeys,
     directShelfCommit,
     getProject: (id: string) => projects.get(id),
     getSnapshotCalls: () => snapshotCalls,
@@ -329,4 +334,16 @@ test('OPEND-7989: OpenDesignHttpClient + DesignProjects + getDesign(syncAgentCha
   assert.equal(unrelated.savedVersionId, undefined);
   const rawLatest = await designs.readRawFile(created.id, 'index.html');
   assert.ok(rawLatest.body.toString('utf8').includes('Edited H1 Heading'));
+
+  // OPEND-9587: separate saves at presentation and completion share only the turn key.
+  for (const identity of [turn, { ...turn, pilotRequestId: 'next' }, { ...turn, chatId: 'other-chat' }]) {
+    mock.directShelfCommit(shelfProjectId, [{ path: 'index.html', text: JSON.stringify(identity) }]);
+    await designs.recordAgentChange(created.id, '', identity);
+  }
+  const [unknown, present, end, next, other] = mock.pilotTurnKeys;
+  assert.equal(unknown, undefined);
+  assert.match(present!, /^[a-f0-9]{64}$/);
+  assert.equal(end, present);
+  assert.equal(new Set([present, next, other]).size, 3);
+  assert.equal(new Set(mock.getProject(created.id)?.versions.map(v => v.id)).size, 6);
 });

@@ -24,6 +24,7 @@ export const SESSION_ID = '20000000-0000-4000-8000-000000000002';
 export const MERGED_SITE_BASE_ENV: Readonly<Record<string, string>> = {
   NODE_ENV: 'test',
   WORKER_ROLE: 'api',
+  APP_PRODUCT: 'opengame',
   APP_PUBLIC_ORIGIN: PUBLIC_ORIGIN,
   AUTH_MODE: 'oidc',
   OIDC_ISSUER: 'https://idp.example.test/oauth',

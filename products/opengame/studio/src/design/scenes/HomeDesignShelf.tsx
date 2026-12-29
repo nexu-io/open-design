@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button } from 'open-design-ui/button';
 import { designBriefPrompt, findDesignScenario, type DesignScenarioId, type DesignTemplateSummary } from '../../../../shared/design-project';
 import { StudioToastViewport } from '../../components/StudioToastViewport';
@@ -8,6 +8,7 @@ import { useI18n } from '../../i18n/I18n';
 import { currentReturnToPath } from '../../motion/authRecoveryStore';
 import { isCloudWebMode, openEntitlementModal, type EntitlementGateReason } from '../../motion/entitlementModalBus';
 import { ExploreShelf } from '../../motion/ExploreShelf';
+import { useExploreViewField, type ExploreViewState } from '../../motion/exploreViewState';
 import { TemplateUsageBadge } from '../../motion/TemplateUsageBadge';
 import { recordTemplateUsage } from '../../motion/templateUsageCount';
 import { reportCreativeClick } from '../../motion/exploreTracking';
@@ -32,14 +33,15 @@ const SCENARIOS: readonly DesignScenarioId[] = ['prototype', 'mobile-app', 'deck
  * Design templates on home, in the same shelf as the game and Motion templates: scenario chips, a live preview
  * card per template, the template detail on click ("Use" creates a Design project from it).
  */
-export function HomeDesignShelf({ active, onSelectDesignScene, onOpenProject }: {
+export function HomeDesignShelf({ active, viewStateRef, onSelectDesignScene, onOpenProject }: {
   active: boolean;
+  viewStateRef?: RefObject<ExploreViewState>;
   onSelectDesignScene: (scene: DesignTabId) => void;
   onOpenProject: (projectId: string) => void;
 }) {
   const { t } = useI18n();
   const accountEpoch = useCloudAccountEpoch();
-  const [scenario, setScenario] = useState<DesignScenarioId | 'all'>('all');
+  const [scenario, setScenario] = useExploreViewField(viewStateRef, 'designScenario', 'all');
   const [templates, setTemplates] = useState<DesignTemplateSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const sectionRef = useRef<HTMLElement | null>(null);

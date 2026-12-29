@@ -4,6 +4,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
 import { MotionStudioPage } from './MotionStudioPage';
+import { consumeSuperAgentHandoff } from './superAgentHandoff';
+import { setPrivateSwrIdentity } from './swrCache';
 import { TemplateLibraryDialog } from './TemplateLibraryDialog';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { preloadEntitlementPromoModal } from './EntitlementModalHost';
@@ -12,6 +14,7 @@ import { WorkspaceFrame } from './WorkspaceFrame';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from './entitlementModalBus';
 import { WorkspaceChromeContext, type WorkspaceChrome } from './WorkspaceChromeContext';
 import {
+  cancelAuthPendingIntent,
   clearAuthPendingDraft,
   consumeAuthCancelledFromUrl,
   readAuthPendingDraft,
@@ -67,6 +70,43 @@ afterEach(() => {
 });
 
 describe('Guest creation entry points (OPEND-5648)', () => {
+  it.each(['verified', 'no account', 'cancelled', 'another tab'])('guards the Motion scene handoff after login (%s)', async outcome => {
+    const requests: EntitlementModalRequest[] = [];
+    const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
+    const onOpenAgent = vi.fn();
+    const chrome = { guestMode: true, workspace: { projects: [] } } as unknown as WorkspaceChrome;
+    try {
+      setPrivateSwrIdentity(null);
+      consumeSuperAgentHandoff();
+      await act(async () => root.render(
+        <I18nProvider initialLocale="en">
+          <WorkspaceChromeContext.Provider value={chrome}>
+            <MotionStudioPage active={false} editorDisabled={false} onOpenEditor={vi.fn()} onOpenAgent={onOpenAgent} />
+          </WorkspaceChromeContext.Provider>
+        </I18nProvider>,
+      ));
+      await act(async () => host.querySelector<HTMLButtonElement>('.om-motion-scene')!.click());
+      expect(requests).toHaveLength(1);
+      const request = requests[0]!;
+      await act(async () => {
+        if (outcome === 'cancelled') cancelAuthPendingIntent();
+        if (outcome !== 'no account') setPrivateSwrIdentity({ userId: 'scene-user', workspaceId: 'scene-workspace' });
+        if (outcome === 'another tab') return;
+        await request.onAuthSuccess?.();
+        await request.onAuthSuccess?.();
+      });
+      const opened = outcome === 'verified' || outcome === 'no account';
+      expect(onOpenAgent).toHaveBeenCalledTimes(opened ? 1 : 0);
+      const handoff = consumeSuperAgentHandoff();
+      if (opened) expect(handoff).toMatchObject({ mode: 'motion', autoSend: outcome === 'verified' });
+      else expect(handoff).toBeNull();
+    } finally {
+      unsubscribe();
+      cancelAuthPendingIntent();
+      setPrivateSwrIdentity(null);
+    }
+  });
+
   it('keeps Open Motion Editor and New project enabled for guests and routes clicks into login intent', async () => {
     const startGuestSignIn = vi.fn();
     const onOpenEditor = vi.fn(() => startGuestSignIn({ action: 'open_editor' }));

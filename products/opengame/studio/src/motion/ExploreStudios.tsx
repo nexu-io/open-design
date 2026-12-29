@@ -1,6 +1,5 @@
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
-import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { Button } from 'open-design-ui/button';
 import { HorizontalRail } from './HorizontalRail';
 import { collectionFacet, industryCollection } from './templateCollections';
@@ -426,7 +425,7 @@ const ExploreSkillsShelf = memo(function ExploreSkillsShelf({ home, onSkill, vie
         setSkillFilter(next);
       }}
       extraAction={<SkillSubmissionLink explore />}>
-      <ExploreGridPreview sectionLabel="Skills" onViewAll={trigger => {
+      <ExploreGridPreview className="om-explore-skills-preview" sectionLabel="Skills" onViewAll={trigger => {
         trackV2ElementClicked(
           {
             page: 'explore',
@@ -762,18 +761,18 @@ function ExploreStudiosView({ pathname, ...props }: ExploreProps & { pathname: s
         <ExploreFableGames bannerConfig={fableBannerConfig} onOpenGame={id => openGame(id)} onOpenCollection={props.onModelHub} />
       </SectionErrorBoundary>}
       {gamesEnabled && <SectionErrorBoundary section="explore-home-game-shelf" resetKey={locale}>
-        <HomeGameShelf active={props.active} leaderboardConfig={leaderboardConfig} onOpenGame={id => openGame(id)} onOpenAll={() => openGame(undefined, 'templates')} />
+        <HomeGameShelf active={props.active} leaderboardConfig={leaderboardConfig} viewStateRef={props.viewStateRef} onOpenGame={id => openGame(id)} onOpenAll={() => openGame(undefined, 'templates')} />
       </SectionErrorBoundary>}
       {showSeedanceBanner && <SectionErrorBoundary section="explore-seedance-banner">
         <ExploreSeedanceBanner bannerConfig={seedanceBannerConfig} onNavigate={props.onNavigate} onOpenCollection={props.onModelHub} />
       </SectionErrorBoundary>}
       <SectionErrorBoundary section="explore-motion-template-shelf" resetKey={locale}>
-        <MotionTemplateShelf root={homeTemplatesRoot} active={props.active} maxItems={8} onOpenSkill={props.onSkill} tracking={{ page: 'explore', area: 'explore_feed' }} />
+        <MotionTemplateShelf root={homeTemplatesRoot} active={props.active} maxItems={8} viewStateRef={props.viewStateRef} onOpenSkill={props.onSkill} tracking={{ page: 'explore', area: 'explore_feed' }} />
       </SectionErrorBoundary>
       {props.onSelectDesignScene && props.onOpenDesignProject && (
         <Suspense fallback={null}>
           <SectionErrorBoundary section="explore-home-design-shelf" resetKey={locale}>
-            <HomeDesignShelf active={props.active} onSelectDesignScene={props.onSelectDesignScene} onOpenProject={props.onOpenDesignProject} />
+            <HomeDesignShelf active={props.active} viewStateRef={props.viewStateRef} onSelectDesignScene={props.onSelectDesignScene} onOpenProject={props.onOpenDesignProject} />
           </SectionErrorBoundary>
         </Suspense>
       )}

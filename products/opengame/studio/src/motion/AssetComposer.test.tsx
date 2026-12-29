@@ -2815,6 +2815,10 @@ it('switches models and their supported parameters in one image popover, retaini
   const settingsTrigger = await openImageSettings();
   expect(imageOptions('Resolution')).toHaveLength(0);
   const dialog = document.querySelector('.om-sa-creation-settings')!;
+  const panes = dialog.querySelectorAll(':scope > .om-sa-mode-menu');
+  expect(panes).toHaveLength(2);
+  expect(panes[0].querySelector('[role="listbox"]')).not.toBeNull();
+  expect(panes[1].querySelector('[aria-label="Output count"]')).not.toBeNull();
   const option = (name: string) => [...dialog.querySelectorAll<HTMLButtonElement>('[role="option"]')]
     .find(node => node.querySelector('strong')?.textContent === name)!;
   expect(settingsTrigger.textContent).toContain('GPT Image 2.6 Flare');

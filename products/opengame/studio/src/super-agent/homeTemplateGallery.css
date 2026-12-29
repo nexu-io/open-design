@@ -1,8 +1,7 @@
 /* Outer .om-sa-home:has(.om-sa-home-templates) and .om-sa-home-templates geometry live in creationHome.css so the lazy slot paints with zero CLS. */
 
 .om-home-template-heading,
-.om-home-template-group-heading,
-.om-home-template-toolbar {
+.om-home-template-group-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -33,17 +32,9 @@
 .om-home-template-toolbar {
   position: sticky;
   top: 0;
-  justify-content: flex-start;
   z-index: 2;
   padding-block: var(--motion-space-8);
-}
-
-/* Match the canvas at the scroll edge. Nothing is painted behind the inline tabs. */
-.om-home-template-toolbar[data-stuck] {
   background: var(--motion-bg);
-}
-.om-sa-stream:has(.om-sa-stream-head-left:not(:empty)) .om-home-template-toolbar[data-stuck] {
-  padding-inline-start: var(--motion-space-44);
 }
 
 .om-home-template-tabs {

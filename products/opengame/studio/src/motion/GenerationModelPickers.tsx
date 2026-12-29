@@ -488,7 +488,7 @@ export function CreationModelPicker({ runnableModels, signupOffer, models, provi
   const renderModelListBody = () => (
     <div>
       <div className="om-sa-model-col">
-        {providerModels.length > 0 && <ModelPickerSearch value={query} onChange={setQuery} />}
+        {providerModels.length > 0 && <ModelPickerSearch ariaLabel={t('Search models')} value={query} onChange={setQuery} />}
         <div className="om-sa-model-list om-picker-list" role="listbox" aria-label={t('Generation model')}>
           {visibleModels.length === 0 && <p className="om-muted om-picker-empty">{t('No matching models')}</p>}
           {visibleModels.map(model => {
@@ -568,7 +568,6 @@ export function CreationModelPicker({ runnableModels, signupOffer, models, provi
       </span>
       <span className="om-picker-trigger-label">{label(selected)}</span>{accountBadge}
     </> : <span className="om-picker-trigger-label" data-placeholder>{t('Choose model')}</span>, accountLabel, 'model')}>
-    {providerModels.length > 6 && search(t('Search models…'), t('Search models'))}
     {renderModelListBody()}
   </Popover>;
 
@@ -622,7 +621,6 @@ export function CreationModelPicker({ runnableModels, signupOffer, models, provi
           <Popover side="right" align="start" open={open === 'model'} onOpenChange={openChange('model')}
             aria-label={t('Generation model')} tooltip={selected ? label(selected) : undefined} className={popupClass} renderPanel={menuPanel}
             trigger={heroModelTrigger}>
-            {providerModels.length > 6 && search(t('Search models…'), t('Search models'))}
             {renderModelListBody()}
           </Popover>
           {!hideProvider && currentProvider && heroProviderTrigger && (

@@ -296,7 +296,7 @@
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   grid-template-rows: minmax(0, 1fr);
   width: min(40rem, calc(100vw - var(--motion-space-24)));
-  height: min(23rem, var(--available-height, 68dvh), 68dvh);
+  height: min(440px, var(--available-height, 68dvh), 68dvh);
 }
 
 .om-sa-creation-settings > .om-sa-mode-menu {
@@ -310,7 +310,7 @@
 }
 
 .om-sa-creation-settings .om-picker-search {
-  grid-column: 1 / -1;
+  flex: none;
 }
 
 :is(.om-sa-creation-settings, .om-sa-motion-settings) .om-sa-mode-menu-head {
@@ -324,10 +324,16 @@
   color: var(--motion-strong);
 }
 
+.om-sa-creation-settings .om-sa-model-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .om-sa-creation-settings .om-sa-mode-model-list {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
   max-height: none;
-  overflow: visible;
+  overflow-y: auto;
 }
 
 /* In the light theme the inset and hover surfaces coincide. Give the current
@@ -432,8 +438,11 @@
     padding: 0;
   }
 
-  .om-sa-creation-settings .om-sa-mode-model-list {
+  .om-sa-creation-settings .om-sa-model-col {
     grid-column: 1 / -1;
+  }
+
+  .om-sa-creation-settings .om-sa-mode-model-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-rows: max-content;

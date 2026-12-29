@@ -209,6 +209,8 @@ export interface InternalDesignAddVersionRequest {
   actor: SuperAgentDesignActor;
   projectId: string;
   version: InternalDesignVersionDto;
+  /** SHA-256 of the project, chat and Pilot input identity shared by saves in one turn. */
+  pilotTurnKey?: string;
   /** Reject a late save instead of recording a historical version. */
   requireCurrent?: boolean;
 }

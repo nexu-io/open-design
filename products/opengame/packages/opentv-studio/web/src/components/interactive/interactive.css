@@ -19,8 +19,8 @@
 }
 
 .otv-ig-topbar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--od-space-12);
   min-height: 48px;
@@ -41,6 +41,12 @@
 
 .otv-ig-topbar-left [role='separator'] {
   height: var(--od-space-16);
+}
+
+.otv-ig-topbar-left,
+.otv-ig-topbar-right {
+  flex: auto;
+  flex-wrap: wrap;
 }
 
 .otv-ig-topbar-center {
@@ -1265,9 +1271,6 @@
 
 @container ig-studio (max-width: 760px) {
   .otv-ig-topbar {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
     gap: var(--od-space-6);
   }
 }

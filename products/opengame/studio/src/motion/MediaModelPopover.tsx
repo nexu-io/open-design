@@ -1,6 +1,6 @@
 import { Button } from 'open-design-ui/button';
 import { RiAddLine, RiArrowDownSLine, RiArrowRightUpLine, RiMovieLine, RiSettings3Line, RiSparklingFill } from 'open-design-ui/icons';
-import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { useMemo, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import type { Modality, Model, ProviderState } from '../../../shared/gateway';
 import { cn } from '../components/ui/cn';
 import { Popover } from '../components/ui/Popover';
@@ -13,6 +13,7 @@ export interface ImageSettings {
   summary: string;
   panel: ReactNode;
   advancedCount?: number;
+  anchor?: RefObject<HTMLElement | null>;
 }
 
 export interface ImageDockSettings extends ImageSettings {
@@ -129,6 +130,8 @@ export function MediaModelPopover({
         if (!next) setSearch('');
         onOpenChange(next);
       }}
+      anchor={imageSettings?.anchor}
+      collisionAvoidance={imageSettings?.anchor ? { side: 'none', align: 'shift' } : undefined}
       side={side}
       align={align}
       initialFocus={false}
@@ -139,7 +142,7 @@ export function MediaModelPopover({
         : cn('om-sa-mode-popover om-sa-mode-model-popover om-sa-model-popover', parameterStyle && 'om-parameter-popover')}
       trigger={trigger ?? defaultTrigger}
     >
-      <div>
+      <div className={imageSettings ? 'om-sa-mode-menu' : undefined}>
         <div className="om-sa-model-col">
           {dock?.search ?? <ModelPickerSearch value={search} onChange={setSearch} />}
 

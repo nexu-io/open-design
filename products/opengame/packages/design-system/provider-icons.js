@@ -258,10 +258,12 @@ export const providerIcons = Object.freeze({
     "file": "providers/codex-mark.svg"
   },
   "opendesign": {
-    "file": "providers/opendesign.svg"
+    "file": "providers/opendesign.svg",
+    "monochrome": true
   },
   "account": {
-    "file": "providers/opendesign.svg"
+    "file": "providers/opendesign.svg",
+    "monochrome": true
   },
   "kimi": {"file": "providers/kimi-color.svg"},
   "cursor-agent": {"file": "providers/cursor.svg", "monochrome": true},

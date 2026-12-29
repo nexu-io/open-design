@@ -21,6 +21,21 @@ function readable(name: string | null | undefined, row: DesignVersionRecord) {
   return value !== row.created_by_member_id && value !== row.created_by_app_user_id ? value : undefined;
 }
 
+// The versions endpoint returns descending Shelf revisions. Filter only the menu so
+// specific version IDs still resolve to the original snapshots for reads and restores.
+function visibleVersions(history: DesignVersionRecord[], versionId?: string) {
+  const seen = new Set<string>();
+  return history.filter(row => {
+    if (row.source !== 'agent' || !row.request_id) return true;
+    const match = /^pilot-turn:([a-f0-9]{64}):(.+)$/.exec(row.request_id);
+    if (!match || match[2] !== row.version_id) return true;
+    const turn = match[1]!;
+    if (seen.has(turn)) return row.version_id === versionId;
+    seen.add(turn);
+    return true;
+  });
+}
+
 export function CloudVersionList({
   controller, headRevision, versionId, disabled, memberId, authors, onSelect,
 }: CloudVersionListProps) {
@@ -79,7 +94,7 @@ export function CloudVersionList({
 
   return (
     <>
-      {history.map(row => {
+      {visibleVersions(history, versionId).map(row => {
         const member = row.created_by_member_id;
         const self = Boolean(member && member === memberId);
         const name =

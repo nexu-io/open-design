@@ -2648,22 +2648,21 @@ it('surfaces Game Studio on home through the top bar, the deduplicated game shel
   expect(Number(count)).toBe(new Set([...listedCommunityGames, upstreamGame].map(game => game.id)).size);
   expect(gameShelf().querySelector('.sr-only[role=status]')?.textContent).toBe(`${count} games`);
   expect(genres.length).toBeGreaterThan(1);
+  const pickedGenreLabel = genres[1].getAttribute('aria-label')!;
+  await act(async () => genres[1].click()); expect(genres[1].getAttribute('aria-pressed')).toBe('true');
   const gameTemplate = gameShelf().querySelector<HTMLButtonElement>('.om-gallery-cover')!;
-  expect(gameTemplate.querySelector('img')?.getAttribute('src')).toBeTruthy();
-  expect(gameTemplate.querySelector('.om-gallery-card-caption strong')?.textContent).toBeTruthy();
+  expect(gameTemplate.querySelector('img')?.getAttribute('src')).toBeTruthy(); expect(gameTemplate.querySelector('.om-gallery-card-caption strong')?.textContent).toBeTruthy();
   await act(async () => gameTemplate.click());
-  expect(page().specialty?.id).toBe('game');
-  expect(page().gameId).toBeTruthy();
+  expect(page().specialty?.id).toBe('game'); expect(page().gameId).toBeTruthy(); expect(container.querySelector('.om-explore-host')).toBeNull();
   await traverse(-1);
 
-  await waitForMount(() => gameShelf()?.querySelector('header button'), 'game shelf header');
+  await waitForMount(() => gameShelf()?.querySelector('.om-gallery-cover'), 'restored game cards');
+  expect([...gameShelf().querySelectorAll<HTMLButtonElement>('.om-filter-pill')].find(node => node.getAttribute('aria-label') === pickedGenreLabel)?.getAttribute('aria-pressed')).toBe('true');
   const allGames = [...gameShelf().querySelectorAll<HTMLButtonElement>('header button')].find(node => node.textContent?.includes('All templates'))!;
   await act(async () => allGames.click());
+  expect(page().gameId).toBeUndefined(); expect(page().gameTemplates).toBe(true);
   expect(page().specialty?.id).toBe('game');
-  expect(page().gameId).toBeUndefined();
-  expect(page().gameTemplates).toBe(true);
-  expect(location.pathname).toBe('/studios/game');
-  expect(new URLSearchParams(location.search).get('view')).toBe('templates');
+  expect(location.pathname).toBe('/studios/game'); expect(new URLSearchParams(location.search).get('view')).toBe('templates');
   await traverse(-1);
 
   // Rotate from the general hint to the game hint before opening an unsent draft.

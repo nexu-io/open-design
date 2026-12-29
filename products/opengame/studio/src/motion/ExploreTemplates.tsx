@@ -6,6 +6,7 @@ import { aiTechnologyIndustry, purposeOrder } from './templateDiscoveryTaxonomy'
 import { useCoveredTemplates, validTemplatePage } from './useCoveredTemplates';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import type { GalleryTemplate, TemplatePage } from '../../../shared/catalog';
+import { motionTemplatePrompt } from '../super-agent/motionTemplatePrompt';
 import { useI18n } from '../i18n/I18n';
 import { retryOnTimeout, runWithRequestTimeout } from './requestTimeout';
 import { TemplateGalleryCard } from './TemplateGalleryCard';
@@ -142,7 +143,7 @@ export const TemplatePromptAction = memo(function TemplatePromptAction({
   item: GalleryTemplate;
   onTry: (prompt: string, item: GalleryTemplate) => void;
 }) {
-  const prompt = [item.description?.trim(), item.styleDescription?.trim()].filter(Boolean).join('\n\n');
+  const prompt = motionTemplatePrompt(item);
   if (!prompt) return null;
   return <Button variant="plain" className="om-nav-item om-feed-prompt-action" onClick={() => onTry(prompt, item)}>
     <ExploreActionLabel label="Use this prompt" />
