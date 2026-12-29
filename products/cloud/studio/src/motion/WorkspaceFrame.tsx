@@ -282,8 +282,8 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       navigatePage({ soundTab: null }, true);
       return;
     }
-    if (redirectKind === 'explore') {
-      navigatePage({ explore: true, templates: false, ...lastExplore.current }, true);
+    if (redirectKind === 'home') {
+      navigatePage({ superAgent: true, superAgentChat: null, superAgentMode: null, settings: null, assets: false, skills: false, templates: false, template: null }, true);
     }
   }, [routerLocation.pathname, routerLocation.search, routerLocation.hash, routeCapabilities, pendingCreateSceneUnsettled, redirectKind, redirectSettingsSection, page.studio?.studio.id, page.soundTab, soundEffectsEnabled, navigatePage]);
   const presentation = workspacePresentation(location.search);
@@ -423,8 +423,12 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   }, [navigatePage]);
   const applicationRef = useRef<HTMLDivElement>(null);
   const openHome = useCallback(() => {
-    navigatePage({ explore: true, community: null, medium: null, templates: false });
+    navigatePage({ superAgent: true, superAgentChat: null, superAgentMode: null, settings: null, assets: false, skills: false, templates: false, template: null });
+    startRouteTransition(() => setAgentHomeVisit(visit => visit + 1));
     requestAnimationFrame(() => applicationRef.current?.querySelector<HTMLButtonElement>('.om-app-sidebar-slot:not([data-collapsed="true"]) .om-app-brand, .om-app-collapsed-bar .om-app-brand, .om-app-collapsed-bar button')?.focus());
+  }, [navigatePage]);
+  const openExplore = useCallback(() => {
+    navigatePage({ explore: true, community: null, medium: null, templates: false });
   }, [navigatePage]);
   const closeSettings = () => {
     const settingsSource = workspaceSettingsSource();
@@ -820,7 +824,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     openModelSettings,
     openProviderSettings,
     openAccountSettings, openSubscriptionSettings, openFreeImageStudio,
-    openHome, openAssets, openAsset,
+    openHome, openExplore, openAssets, openAsset,
     openInSuperAgent,
     openSuperAgentChat,
     preloadSurface: preloadWorkspaceSurface,
@@ -845,7 +849,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     openModelSettings,
     openProviderSettings,
     openAccountSettings, openSubscriptionSettings, openFreeImageStudio,
-    openHome, openAssets, openAsset,
+    openHome, openExplore, openAssets, openAsset,
     openInSuperAgent,
     openSuperAgentChat,
     chromeAssetsOpen,
@@ -1066,7 +1070,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     navigatePage({ settings: 'mcp', templates: false, mcpExample: example ?? null, ...(client && { client, setup: 'agent' }), ...(keepWorkspaceRail && { workspaceRail: true }) }, false, fromPage ? 'from-page' : undefined);
   };
   const openPage = (target: 'explore' | 'inspiration' | 'mcp' | 'plugins' | 'agent', client?: McpClient, example?: string) => {
-    if (target === 'explore') { openHome(); return; }
+    if (target === 'explore') { openExplore(); return; }
     if (target === 'inspiration') {
       navigatePage({ explore: true, workspaceRail: true, community: null, medium: null, templates: false });
       return;
@@ -1101,7 +1105,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     else if (action === 'open-help') openSettings('help');
     else if (action === 'open-agent-runtimes') openSettings('local');
     else if (action === 'open-mcp-connect') openMcp();
-    else if (action === 'new-project') navigatePage({ explore: true, templates: false });
+    else if (action === 'new-project') openHome();
     else if (action === 'check-updates') {
       void getDesktopHostBridge()?.invoke(HOST_CAPABILITIES.UPDATER, 'checkForUpdates');
       openSettings('about');

@@ -37,7 +37,7 @@ export function AssetsGuestEmptyState({
 } = {}) {
   const { t } = useI18n();
   const chrome = useOptionalWorkspaceChrome();
-  const handleExplore = onExplore ?? chrome?.openHome;
+  const handleExplore = onExplore ?? chrome?.openExplore;
   const routeCtx = useV2RouteContext({ page: 'home' });
   const entryIdRef = useRef<string>(newCampaignEntryId());
 

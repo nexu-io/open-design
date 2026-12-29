@@ -54,7 +54,7 @@ export function MobileEditorDesktopGuide({
           {t('Edit on desktop')}
         </h1>
         <p className="om-mobile-editor-guide-copy">
-          {t('The OpenMotion editor works best on a desktop browser. Copy this link to open it on your computer, or return to Explore.')}
+          {t('The OpenMotion editor works best on a desktop browser. Copy this link to open it on your computer, or return to home.')}
         </p>
         <div className="om-mobile-editor-guide-url" title={href}>
           <RiLink size={14} className="om-mobile-editor-guide-url-icon" />
@@ -78,7 +78,7 @@ export function MobileEditorDesktopGuide({
             className="om-mobile-editor-guide-action"
             onClick={onExplore}
           >
-            {t('Back to Explore')}
+            {t('Back to home')}
           </Button>
         </div>
       </div>

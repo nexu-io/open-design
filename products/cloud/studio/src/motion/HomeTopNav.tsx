@@ -285,7 +285,22 @@ export function HomeTopNav({
   </>);
   return (
     <header className="om-home-topnav" aria-label={t('Home navigation')}>
-      <Button variant="plain" type="button" className="om-nav-item om-home-topnav-brand" aria-label={`${brand.editorName} (Beta)`} onClick={() => { click('nav_explore', 'explore'); onOpenPage('explore'); }}>
+      <Button
+        variant="plain"
+        type="button"
+        className="om-nav-item om-home-topnav-brand"
+        aria-label={`${brand.editorName} (Beta)`}
+        onClick={() => {
+          if (!routeCtx.suppressed) trackV2ElementClicked({
+            page: routeCtx.page,
+            ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
+            area: 'header',
+            element: 'brand_logo',
+            nav_target: 'home',
+          });
+          onNewTask();
+        }}
+      >
         <BrandLogo variant="editor" compact />
         <BetaBadge />
       </Button>

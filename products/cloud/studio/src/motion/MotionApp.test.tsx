@@ -555,9 +555,9 @@ it.each([
 
     const buttons = [...container.querySelectorAll<HTMLButtonElement>('.om-not-found-actions button')];
     expect(buttons).toHaveLength(1);
-    expect(buttons[0].textContent).toContain('Back to Explore');
+    expect(buttons[0].textContent).toContain('Back to home');
     await act(async () => buttons[0].click());
-    expect(location.pathname).toBe('/explore');
+    expect(location.pathname).toBe('/agent');
   } finally {
     act(() => root.unmount());
     container.remove();
@@ -566,7 +566,7 @@ it.each([
   }
 });
 
-it('renders /404 directly with only the Back to Explore action and without loading a project', async () => {
+it('renders /404 directly with only the Back to home action and without loading a project', async () => {
   const fetcher = vi.fn(async (url: string) => {
     if (url.endsWith('/projects')) return Response.json({ activeId: id, projects: [{ id, title: 'Sample' }] });
     return Response.json({ projectId: id, revision: 'r1' });
@@ -619,10 +619,10 @@ it('shows the desktop guide on narrow mobile viewports when opening an editor ro
     const buttons = [...container.querySelectorAll<HTMLButtonElement>('.om-mobile-editor-guide-actions button')];
     expect(buttons).toHaveLength(2);
     expect(buttons[0].textContent).toContain('Copy link');
-    expect(buttons[1].textContent).toContain('Back to Explore');
+    expect(buttons[1].textContent).toContain('Back to home');
 
     await act(async () => buttons[1].click());
-    expect(location.pathname).toBe('/explore');
+    expect(location.pathname).toBe('/agent');
   } finally {
     act(() => root.unmount());
     container.remove();

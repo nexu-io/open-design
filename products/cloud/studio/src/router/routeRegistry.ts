@@ -53,7 +53,7 @@ export interface WorkspaceRouteRedirectFlags {
 
 export type WorkspaceRouteRedirectTarget =
   | { readonly kind: 'settings'; readonly section: SettingsSection }
-  | { readonly kind: 'explore' }
+  | { readonly kind: 'home' }
   | { readonly kind: 'pending' };
 
 /**
@@ -85,7 +85,7 @@ export function resolveWorkspaceRouteRedirect(
     || ((page.specialty?.id === 'ads' || page.studio?.studio.id === 'ads') && !openAdsEnabled)
     || ((page.specialty?.id === 'game' || page.studio?.studio.id === 'game' || page.modelHub === 'fable-5-2') && !flags.gameStudioEnabled)
   ) {
-    return { kind: 'explore' };
+    return { kind: 'home' };
   }
   return null;
 }

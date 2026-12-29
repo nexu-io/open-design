@@ -178,7 +178,7 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); container.remove(); setCachedCloudDisklessMode(null); setCloudFeatureOverridesForTest(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); history.replaceState(null, '', '/'); });
 
-it.each(['/settings/account', '/settings/account?utm_source=campaign'])('returns home from a direct account entry at %s', async url => {
+it.each(['/settings/account', '/settings/account?utm_source=campaign'])('returns to /agent from a direct account entry at %s', async url => {
   history.replaceState(null, '', url);
   await mount();
 
@@ -186,8 +186,18 @@ it.each(['/settings/account', '/settings/account?utm_source=campaign'])('returns
   expect(home?.textContent).toBe('Back to home');
   await act(async () => home!.click());
 
-  expect(location.pathname).toBe('/explore');
-  expect(page().settings).toBeNull();
+  expect(location.pathname).toBe('/agent');
+  expect(page()).toMatchObject({ superAgent: true, settings: null });
+});
+
+it('returns to /agent when clicking Settings Back without an in-app source page', async () => {
+  history.replaceState(null, '', '/settings/subscription');
+  await mount();
+
+  await leaveSettings();
+
+  expect(location.pathname).toBe('/agent');
+  expect(page()).toMatchObject({ superAgent: true, settings: null });
 });
 
 it('cold-loads whitelisted semantic SPA path URLs directly into the requested surface', async () => {
@@ -599,8 +609,9 @@ it('keeps Assets and editor drafts mounted across page history and restores the 
   await click('New Brand Kit');
   expect(page().brandKit).toBe('new');
   await click('All brand kits'); await click('Close Brand Kit');
-  // Closing lands on home, whose top bar has no Library entry; the studio's app sidebar still has it.
-  expect(page().explore).toBe(true);
+  // Closing lands on default home (/agent).
+  expect(page().superAgent).toBe(true);
+  expect(location.pathname).toBe('/agent');
   await waitForMount(() => button('Motion Studio'), 'Motion Studio');
   await click('Motion Studio'); await click('Library');
   expect(page()).toMatchObject({ assets: true, settings: null, brandKit: null });
@@ -1852,7 +1863,8 @@ it('keeps the settings sidebar mounted across MCP, agent and provider sections',
   await mount(1);
   expect(container.querySelector('.om-settings-main a[download]')?.getAttribute('href')).toBe('/connect/config?host=claude');
   await leaveSettings();
-  expect(page()).toMatchObject({ explore: true, settings: null });
+  expect(page()).toMatchObject({ superAgent: true, explore: false, settings: null });
+  expect(location.pathname).toBe('/agent');
   await traverse(-1);
   expect(location.href).toBe(setupUrl);
   await openMcp();
@@ -2359,10 +2371,11 @@ it('does not restore the Skills trigger when navigating home via the wordmark', 
   expect(page().skills).toBe(true);
 
   const restoreFocus = vi.spyOn(skills, 'focus');
-  // The Skills page shows the top bar, whose wordmark goes back to the Explore home.
+  // The Skills page shows the top bar, whose wordmark goes back to default home (/agent).
   const wordmark = container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!;
   await act(async () => wordmark.click());
-  expect(page()).toMatchObject({ explore: true, superAgent: false, skills: false });
+  expect(page()).toMatchObject({ superAgent: true, explore: false, skills: false });
+  expect(location.pathname).toBe('/agent');
   expect(restoreFocus).not.toHaveBeenCalled();
 });
 

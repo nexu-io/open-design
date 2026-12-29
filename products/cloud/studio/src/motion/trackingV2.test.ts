@@ -2627,7 +2627,7 @@ describe('OpenDesign Tracking v2 — OPEND-6953 Track 2 regressions (R1, R2, R5,
     };
     const brandKitPage = readWorkspacePage('', '', '/brand-kit');
     expect(resolveWorkspaceRouteRedirect(brandKitPage, { ...enabledFlags, brandKitEnabled: false })).toEqual({
-      kind: 'explore',
+      kind: 'home',
     });
     expect(resolveWorkspaceRouteRedirect(brandKitPage, enabledFlags)).toBeNull();
     expect(
@@ -2712,7 +2712,7 @@ describe('OpenDesign Tracking v2 — OPEND-6953 Track 2 regressions (R1, R2, R5,
     });
   }, 15_000);
 
-  it('R5c: WorkspaceFrame skips disabled /brand-kit ghost arrival while preserving external referrer on redirect to /explore', async () => {
+  it('R5c: WorkspaceFrame skips disabled /brand-kit ghost arrival while preserving external referrer on redirect to /agent', async () => {
     const { events } = stubTrackingFetch();
     await withDocumentReferrer('https://t.co/launch-post', async () => {
       await loadExplorePage();
@@ -2724,7 +2724,7 @@ describe('OpenDesign Tracking v2 — OPEND-6953 Track 2 regressions (R1, R2, R5,
       await flushTrackingV2();
       const pageViews = events.filter(e => e.event_name === 'page_viewed');
       expect(pageViews).toHaveLength(1);
-      expect(pageViews[0]!.properties).toMatchObject({ page: 'explore', scene: 'gallery', referrer_kind: 'x' });
+      expect(pageViews[0]!.properties).toMatchObject({ page: 'home', scene: 'composer', referrer_kind: 'x' });
       expect(pageViews.some(pv => pv.properties.page === 'settings')).toBe(false);
     });
   }, 15_000);

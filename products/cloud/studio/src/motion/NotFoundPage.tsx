@@ -15,7 +15,7 @@ export function NotFoundPage({ onExplore }: { onExplore: () => void }) {
         </p>
         <div className="om-not-found-actions">
           <Button variant="primary" size="md" className="om-not-found-action" onClick={onExplore}>
-            {t('Back to Explore')}
+            {t('Back to home')}
             <span className="om-not-found-arrow" aria-hidden="true">→</span>
           </Button>
         </div>

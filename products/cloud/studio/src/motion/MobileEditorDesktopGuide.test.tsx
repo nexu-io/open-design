@@ -47,7 +47,7 @@ describe('MobileEditorDesktopGuide', () => {
       const buttons = [...container.querySelectorAll<HTMLButtonElement>('.om-mobile-editor-guide-actions button')];
       expect(buttons).toHaveLength(2);
       expect(buttons[0].textContent).toContain('Copy link');
-      expect(buttons[1].textContent).toContain('Back to Explore');
+      expect(buttons[1].textContent).toContain('Back to home');
 
       await act(async () => {
         buttons[0].click();
