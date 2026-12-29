@@ -1,3 +1,4 @@
+import { exportDownloadResponse } from '../../services/export-download.ts';
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -973,8 +974,15 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
     return c.json({ ok: true, deleted: true });
   });
 
+  const download = (request: Request, artifact: NonNullable<ReturnType<typeof resolveRenderArtifactMeta>>) =>
+    exportDownloadResponse(request, deps.storage, {
+      ...artifact,
+      mimeType: artifact.contentType,
+      etag: artifact.sha256 ? formatVersionFromSha256(artifact.sha256) : undefined,
+    });
+
   // GET & HEAD /api/render/:jobId/:action{view|download}
-  // Hono v4 dispatches HEAD via GET; answer HEAD DIRECTLY from PG metadata — NEVER 302 to GET-signed S3 URL!
+  // Hono v4 dispatches HEAD via GET; by default, answer HEAD directly from PG metadata — NEVER 302 to GET-signed S3 URL!
   app.get('/api/render/:jobId/:action{view|download}', async (c) => {
     const auth = await getAuthContext(c, deps, { scope: 'projects:read' });
     const jobId = c.req.param('jobId');
@@ -992,6 +1000,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
 
     const action = c.req.param('action');
 
+    if (action === 'download' && c.req.query('delivery') === 'stream') return download(c.req.raw, artifact);
     if (c.req.method === 'HEAD') {
       c.header('Content-Type', artifact.contentType);
       c.header('Content-Length', String(artifact.sizeBytes));
@@ -1068,6 +1077,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
 
     const isDownload = c.req.query('download') === '1' || c.req.query('download') === 'true';
 
+    if (isDownload && c.req.query('delivery') === 'stream') return download(c.req.raw, artifact);
     if (c.req.method === 'HEAD') {
       c.header('Content-Type', artifact.contentType);
       c.header('Content-Length', String(artifact.sizeBytes));
