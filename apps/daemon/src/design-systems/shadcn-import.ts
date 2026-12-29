@@ -136,6 +136,12 @@ type ResolvedShadcnItem = {
   rawBaseUrl?: string;
 };
 
+class RegistryDocumentNotFoundError extends LocalDesignSystemImportError {
+  constructor(readonly url: string, message: string) {
+    super('BAD_REQUEST', message);
+  }
+}
+
 export async function importShadcnDesignSystemProject(
   reference: string,
   tmpRoot: string,
@@ -373,7 +379,10 @@ async function resolveShadcnItem(
   }
 
   const refs = parsed.ref ? [parsed.ref] : [...DEFAULT_GITHUB_REFS];
-  let lastError: unknown;
+  // A 404 for the registry itself only means the repository doesn't use that
+  // branch, so any other failure explains the problem better and wins.
+  let notFoundError: unknown;
+  let registryError: unknown;
   for (const ref of refs) {
     // Encode per path segment so a valid slashed ref (e.g. "feature/foo")
     // survives instead of becoming "feature%2Ffoo".
@@ -383,11 +392,15 @@ async function resolveShadcnItem(
     try {
       match = await locateItemInRegistry(registryUrl, parsed.item, fetchImpl, new Set(), 0);
     } catch (err) {
-      lastError = err;
+      if (err instanceof RegistryDocumentNotFoundError && err.url === registryUrl) {
+        notFoundError = err;
+      } else {
+        registryError ??= err;
+      }
       continue;
     }
     if (!match) {
-      lastError = badReference(
+      registryError ??= badReference(
         `registry for ${parsed.owner}/${parsed.repo} has no item named "${parsed.item}"`,
       );
       continue;
@@ -399,10 +412,11 @@ async function resolveShadcnItem(
       homepage: match.homepage ?? `https://github.com/${parsed.owner}/${parsed.repo}`,
     };
   }
-  if (lastError instanceof LocalDesignSystemImportError) throw lastError;
+  const error = registryError ?? notFoundError;
+  if (error instanceof LocalDesignSystemImportError) throw error;
   throw new LocalDesignSystemImportError(
     'BAD_REQUEST',
-    `could not load registry.json for ${parsed.owner}/${parsed.repo}: ${formatError(lastError)}`,
+    `could not load registry.json for ${parsed.owner}/${parsed.repo}: ${formatError(error)}`,
   );
 }
 
@@ -509,10 +523,10 @@ async function fetchText(url: string, fetchImpl: ShadcnFetch): Promise<string> {
       throw new LocalDesignSystemImportError('BAD_REQUEST', `could not fetch ${url}: ${formatError(err)}`);
     }
     if (!response.ok) {
-      throw new LocalDesignSystemImportError(
-        'BAD_REQUEST',
-        `could not fetch ${url}: HTTP ${response.status} ${response.statusText}`.trimEnd(),
-      );
+      const message = `could not fetch ${url}: HTTP ${response.status} ${response.statusText}`.trimEnd();
+      throw response.status === 404
+        ? new RegistryDocumentNotFoundError(url, message)
+        : new LocalDesignSystemImportError('BAD_REQUEST', message);
     }
     // Reject before reading when the server already advertises an over-cap body.
     const declaredLength = Number(response.headers?.get('content-length') ?? '');

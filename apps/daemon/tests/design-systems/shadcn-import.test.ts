@@ -246,6 +246,33 @@ describe('importShadcnDesignSystemProject', () => {
     });
   });
 
+  it('reports a missing item instead of the 404 from the other default branch', async () => {
+    for (const branch of ['main', 'master']) {
+      const registryUrl = `https://raw.githubusercontent.com/acme/kit/${branch}/registry.json`;
+      await expect(
+        importShadcnDesignSystemProject('acme/kit/buton', tmpRoot, userDesignSystemsRoot, {
+          fetchImpl: fetchStub({ [registryUrl]: { items: [{ name: 'button' }] } }),
+        }),
+      ).rejects.toThrow('registry for acme/kit has no item named "buton"');
+    }
+  });
+
+  it('reports a broken registry on main instead of the 404 from master', async () => {
+    const mainUrl = 'https://raw.githubusercontent.com/acme/kit/main/registry.json';
+    const includedUrl = 'https://raw.githubusercontent.com/acme/kit/main/ui/registry.json';
+    const importWith = (routes: Record<string, unknown>) =>
+      importShadcnDesignSystemProject('acme/kit/button', tmpRoot, userDesignSystemsRoot, {
+        fetchImpl: fetchStub(routes),
+      });
+
+    await expect(importWith({ [mainUrl]: '{ not json' })).rejects.toThrow(
+      `registry document at ${mainUrl} is not valid JSON`,
+    );
+    await expect(importWith({ [mainUrl]: { include: ['ui/registry.json'] } })).rejects.toThrow(
+      `could not fetch ${includedUrl}: HTTP 404`,
+    );
+  });
+
   it('honors a display-name override', async () => {
     const url = 'https://example.com/r/named.json';
     const item = { name: 'raw-name', type: 'registry:theme', cssVars: { light: { primary: '200 80% 50%' } } };
