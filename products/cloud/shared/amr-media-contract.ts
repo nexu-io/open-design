@@ -193,10 +193,12 @@ function amrRequiresFrameRoleForRatio(modelId: string): boolean {
   return modelId === 'doubao-seedance-2-6-261215';
 }
 
-export type GenerationImageInput = boolean | readonly { role?: string }[];
+// Resolved library references carry modality. The composer and adapter mark clips with isVideo.
+export type GenerationImageInput = boolean | readonly { role?: string; modality?: string; isVideo?: boolean }[];
 
 export function hasGenerationImage(input: GenerationImageInput): boolean {
-  return typeof input === 'boolean' ? input : input.length > 0;
+  // The gateway resolves parameters before the library validates each reference.
+  return typeof input === 'boolean' ? input : input.some(ref => isRecord(ref) && !ref.isVideo && ref.modality !== 'video');
 }
 
 /** Keep pinned roles separate from parameters.images, which contains provider asset IDs. */
@@ -221,8 +223,9 @@ export function usesInputImageRatio(
   const images = { ...model.defaults, ...parameters }.images;
   const isFrame = (image: unknown) => isRecord(image) && (image.role === 'first_frame' || image.role === 'last_frame');
   if (Array.isArray(images) && images.some(isFrame)) return true;
+  if (!hasGenerationImage(input)) return false;
   if (openDesignAllowlisted && !amrRequiresFrameRoleForRatio(model.modelId) && explicitAdaptiveFlag === undefined) {
-    return hasGenerationImage(input);
+    return true;
   }
   if (typeof input === 'boolean') {
     const hasExplicitNonFrameImages = Array.isArray(images)

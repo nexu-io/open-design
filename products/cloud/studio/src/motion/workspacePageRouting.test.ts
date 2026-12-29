@@ -16,6 +16,17 @@ import {
   type StudioRouteFlags,
 } from './workspacePageRouting';
 
+it('only keeps a media thread fragment when staying in the same creation session', () => {
+  const source = 'http://localhost/agent#media-example';
+  expect(workspacePageHref(source, {})).toBe('/agent#media-example');
+  expect(workspacePageHref(source, { superAgent: true, superAgentChat: 'chat-1' })).toBe('/agent/chat-1');
+  expect(workspacePageHref(source, { superAgent: true, superAgentChat: null })).toBe('/agent');
+  expect(workspacePageHref(source, { explore: true, workspaceRail: true })).toBe('/explore?entry=workspace');
+  expect(workspacePageHref(source, { superAgentMode: 'motion' })).toBe('/studios/motion');
+  expect(workspacePageHref('http://localhost/explore#media-example', {})).toBe('/explore');
+  expect(workspacePageHref('http://localhost/agent#project/film', { explore: true })).toBe('/explore#project/film');
+});
+
 it.each(settingsSections)('round-trips the %s destination without changing editor or host context', settings => {
   const source = 'http://localhost/editor/project?session=project&embed=1&tracking_context=11111111-1111-1111-1111-111111111111#project/project?v=1&t=12&tab=design&rc=0';
   const next = new URL(workspacePageHref(source, { settings }), source);

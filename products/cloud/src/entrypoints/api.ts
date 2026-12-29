@@ -1,4 +1,5 @@
 import { STATIC_MIME_TYPES } from './static-mime-types.ts';
+import { videoReferenceLimits } from '../../shared/video-reference.ts';
 import { healthPaths } from '../../gateway/health-paths.ts';
 import { accountPaths, modelPaths, phaseOneCallPath } from '../../gateway/account-paths.ts';
 import {
@@ -1398,23 +1399,29 @@ function createCloudMediaJobsPort(deps: {
       return cachedCatalogModels;
     };
 
-    if (modality === 'video' && resolvedRefs.some(ref => ref.role)) {
+    if (modality === 'video' && resolvedRefs.some(ref => ref.role || ref.modality === 'video')) {
       const frames = resolvedRefs[0].role === 'first_frame' &&
         (resolvedRefs.length === 1 || (resolvedRefs.length === 2 && resolvedRefs[1].role === 'last_frame'));
       if (!frames && !resolvedRefs.every(ref => ref.role === 'reference')) {
-        throw new CloudError('INVALID_ARGUMENT', 'Use a first frame with an optional end frame, or reference images only.', {
+        throw new CloudError('INVALID_ARGUMENT', 'Use a first frame with an optional end frame, or reference media.', {
           status: 400, applied: false,
         });
       }
-      if (parameters.images !== undefined || resolvedRefs.some(ref => ref.modality !== 'image')) {
-        throw new CloudError('INVALID_ARGUMENT', 'Use pinned images only and omit parameters.images.', {
+      if (parameters.images !== undefined || resolvedRefs.some(ref => ref.modality !== 'image' && (frames || ref.modality !== 'video'))) {
+        throw new CloudError('INVALID_ARGUMENT', 'Use pinned reference media and omit parameters.images.', {
           status: 400, applied: false,
         });
       }
       const models = await loadCatalogModels(true);
       const model = models.find(m => m.modality === 'video' && m.modelId === modelId);
       const video = model && modelCapabilities(model).video;
-      if (!video || resolvedRefs.length > video.maxReferences || (frames && resolvedRefs.length === 2 && !video.lastFrame)) {
+      const clips = resolvedRefs.filter(ref => ref.modality === 'video');
+      const limits = videoReferenceLimits(model);
+      if (clips.length && (parameters.videos !== undefined || clips.length > limits.count || resolvedRefs.length > limits.total
+        || clips.some(ref => !limits.types.includes(ref.mimeType) || ref.sizeBytes > limits.maxBytes))) {
+        throw new CloudError('INVALID_ARGUMENT', 'Unsupported video reference format, size or count.', { status: 400, applied: false });
+      }
+      if (!video || resolvedRefs.length - clips.length > video.maxReferences || (frames && resolvedRefs.length === 2 && !video.lastFrame)) {
         throw new CloudError('INVALID_ARGUMENT', 'The selected video model does not support these image inputs.', {
           status: 400, applied: false,
         });

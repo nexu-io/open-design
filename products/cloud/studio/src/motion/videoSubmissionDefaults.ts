@@ -201,7 +201,7 @@ export async function buildRetryAssetRequest(
 ): Promise<Record<string, unknown>> {
   const accountEpoch = getEpoch();
   assertRetryEpoch(accountEpoch, getEpoch, signal?.aborted);
-  const references = job.library?.references ?? [];
+  const references = job.library?.references ?? job.imageReferences?.map(({ assetId, versionId, role }) => ({ assetId, versionId, role })) ?? [];
   const hasFirstFrameInput = references.some(ref => ref.role === 'first_frame' || ref.role === 'last_frame')
     || (references.length === 1 && !references[0]?.role);
   const parameters = await resolveRetryVideoParameters({

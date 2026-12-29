@@ -349,6 +349,7 @@ type MentionMenuProps = {
   open: boolean;
   source: ComposerMentionMenuSource;
   hideBrandKit?: boolean;
+  hasUploadTile?: boolean;
   anchorRef: React.RefObject<HTMLElement | null>;
   query: string;
   category?: MentionMenuCategory;
@@ -417,6 +418,7 @@ const MentionPanel = forwardRef<ComposerMentionMenuHandle, MentionMenuProps & {
     open,
     source,
     hideBrandKit = false,
+    hasUploadTile = false,
     anchorRef,
     query: searchQuery,
     category: requestedCategory = 'all',
@@ -595,8 +597,10 @@ const MentionPanel = forwardRef<ComposerMentionMenuHandle, MentionMenuProps & {
     if (!open) return [];
     if (isDesignMenu) {
       const entries: MenuActionEntry[] = [
-        { entryType: 'action', id: 'upload-files', label: t('Local upload'), icon: 'file-add-line' },
-        { entryType: 'action', id: 'asset', label: t('From asset library'), icon: 'image-line' },
+        ...(hasUploadTile ? [] : [
+          { entryType: 'action', id: 'upload-files', label: t('Local upload'), icon: 'file-add-line' },
+          { entryType: 'action', id: 'asset', label: t('From asset library'), icon: 'image-line' },
+        ] as const),
         ...(!hideBrandKit ? [{ entryType: 'action', id: 'brand-kit', label: t('Brand Kit'), icon: 'palette-line' } as const] : []),
         { entryType: 'action', id: 'projects', label: t('Reference other projects'), icon: 'folder-line' },
         { entryType: 'action', id: 'skills', label: t('Skills & Workflows'), icon: 'sparkling-line' },
@@ -852,7 +856,7 @@ const MentionPanel = forwardRef<ComposerMentionMenuHandle, MentionMenuProps & {
     }
 
     return built;
-  }, [open, source, isDesignMenu, hideBrandKit, isAttachmentMenu, category, queryLower, terms, activeArtifacts, workspaceFiles, conversations, currentChatId, catalog, onRunCommand, t]);
+  }, [open, source, isDesignMenu, hideBrandKit, hasUploadTile, isAttachmentMenu, category, queryLower, terms, activeArtifacts, workspaceFiles, conversations, currentChatId, catalog, onRunCommand, t]);
 
   const flatEntries = useMemo(
     () => sections.flatMap(sec => sec.entries),

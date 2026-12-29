@@ -328,6 +328,32 @@ const gptImage2ProfiledModel: Model = (() => {
   return { ...base, generationOptions: generationOptions(base) };
 })();
 
+it('shows a single duration directly while keeping multiple additional settings under More', async () => {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const render = async (modelId: string) => {
+    const model: Model = {
+      id: 'opendesign:' + modelId, modelId, provider: 'opendesign', label: modelId,
+      modality: 'audio', mode: 'text-to-audio', source: 'live',
+    };
+    await act(async () => root.render(<GenerationParameters layout="image-dock" model={model}
+      draft={emptyParameters} onChange={vi.fn()} batchCount={1} onBatchCountChange={vi.fn()}
+      renderImagePicker={settings => settings.panel} />));
+  };
+  try {
+    await render('elevenlabs-music-v2');
+    expect(container.querySelector('[aria-label="Output count"]')).not.toBeNull();
+    expect(container.querySelector('#generation-music_length_ms')).not.toBeNull();
+    expect(container.querySelector('.om-image-settings-more')).toBeNull();
+    await render('elevenlabs-sound-v3');
+    expect(container.querySelector('.om-image-settings-more #generation-duration_seconds')).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
+
 it('edits ratio, compatible resolution and count in the same image settings panel', async () => {
   const container = document.createElement('div');
   document.body.append(container);

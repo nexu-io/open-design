@@ -289,6 +289,13 @@ test('OpenDesign Cloud and account video models derive options from published ca
     const flashFields = generationOptions(seedanceFlash)!.fields;
     assert.equal(flashFields.find(f => f.key === 'generate_audio')!.default, true);
     assert.equal(usesInputImageRatio(seedanceFlash, true), true);
+    for (const model of [seedance, seedanceFlash, wan]) {
+      for (const clip of [{ role: 'reference', modality: 'video' }, { role: 'reference', isVideo: true }]) {
+        assert.equal(usesInputImageRatio(model, [clip]), false);
+        assert.equal(resolveGenerationParameters(model, { ratio: '9:16' }, [clip]).ratio, '9:16');
+        assert.equal(usesInputImageRatio(model, [clip, { role: 'first_frame' }]), true);
+      }
+    }
 
     const wanFields = generationOptions(wan)!.fields;
     assert.deepEqual(wanFields.map(f => f.key), ['ratio', 'resolution', 'duration']);

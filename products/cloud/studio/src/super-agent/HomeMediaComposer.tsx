@@ -1,0 +1,131 @@
+import type { GenerationJob } from '../../../shared/gateway';
+import type { MediaTool } from '../composer/mediaThreads';
+import { asFramePair } from '../motion/homeMediaDraft';
+import { Button } from 'open-design-ui/button';
+import { type RefObject, useMemo, useRef, useState } from 'react';
+import { Menu, MenuGroup, MenuItem } from '../components/ui/Menu';
+import { useI18n } from '../i18n/I18n';
+import { RemixIcon } from '../icons/RemixIcons';
+import type { AssetDraft } from '../motion/AssetComposer';
+import { AssetsPage } from '../motion/AssetsPage';
+import { clearGuestStudioAutoSubmit, clearPersistedStudioDraft, readPersistedStudioDrafts, savePersistedStudioDraft } from '../motion/authRecoveryStore';
+import { mediaEditorDestination, scenesForStudio, supportsScene, type StudioScene } from '../motion/creativeStudios';
+import { guestMediaCatalog } from '../motion/guestMediaCatalog';
+import { resolveSoundTabs, type SoundTabId } from '../motion/soundTabs';
+import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
+import { useMediaCatalog } from '../motion/useMediaCatalog';
+import { useOptionalWorkspaceChrome } from '../motion/WorkspaceChromeContext';
+import { CreationTypeMenu, type CreationType } from './CreationTypeMenu';
+import '../motion/assets.css';
+import './homeMediaComposer.css';
+
+export default function HomeMediaComposer({ kind, scrollRef, active, guest, returnKey, onChange, onJobs, tool, seed, threadId }: {
+  threadId?: string;
+  tool?: MediaTool;
+  seed?: AssetDraft;
+  onJobs?: (jobs: GenerationJob[], tool: MediaTool) => void;
+  kind: Exclude<CreationType, 'agent'>;
+  scrollRef: RefObject<HTMLDivElement | null>;
+  active: boolean;
+  guest: boolean;
+  returnKey?: string | null;
+  onChange: (type: CreationType) => void;
+}) {
+  const { t } = useI18n();
+  const guestPreview = Boolean(useOptionalWorkspaceChrome()?.guestMode || guest);
+  const live = useMediaCatalog(active && !guestPreview, true);
+  const catalog = guestPreview ? { ...live, failed: false, settled: true, catalog: guestMediaCatalog } : live;
+  const prefix = threadId ? `media-${threadId}/${kind}/` : `home-${kind}/`;
+  const returningTool = returnKey?.startsWith(prefix) ? returnKey.slice(prefix.length) : undefined;
+  const [sceneId, setScene] = useState<StudioScene['id']>(() => {
+    const fallback = tool?.scene ?? (kind === 'music' ? 'music' : kind === 'video' ? 'text-to-video' : 'text-to-image');
+    if (!returningTool || kind === 'music') return fallback;
+    return scenesForStudio(mediaEditorDestination(fallback).studio)
+      .find(item => item.id !== 'image-edit' && item.id === returningTool)?.id ?? fallback;
+  });
+  const soundEffectsEnabled = useCloudFeatureEnabled('soundEffects');
+  const audioTools = kind === 'music' ? resolveSoundTabs(catalog.catalog?.capabilities)
+    .filter(tab => tab.status === 'live' && (soundEffectsEnabled || tab.id !== 'sfx')) : [];
+  const [soundTab, setSoundTab] = useState<SoundTabId>(() => audioTools.find(tab => tab.id === returningTool)?.id ?? tool?.sound ?? 'music');
+  const audioTool = audioTools.find(tab => tab.id === soundTab) ?? audioTools.at(0);
+  // Each mode shares prompt and sources across tools, keeping model settings per tool.
+  const toolId = audioTool?.id ?? sceneId;
+  const editorScene = audioTool?.backingScene ?? sceneId;
+  const [models, setModels] = useState<Record<string, string | null>>({});
+  const drafts = useRef(new Map<string, AssetDraft>());
+  const draftKey = prefix + toolId;
+  const content = useRef<Pick<AssetDraft, 'prompt' | 'references'> | undefined>(undefined);
+  const initialDraft = useMemo(() => {
+    const saved = drafts.current.get(draftKey) ?? (threadId
+      ? (tool?.sound ?? tool?.scene) === toolId ? seed : undefined
+      : readPersistedStudioDrafts<AssetDraft>()[draftKey]);
+    const shared = content.current ?? saved;
+    if (!shared) return;
+    return {
+      ...saved, modality: kind === 'music' ? 'audio' as const : kind, prompt: shared.prompt,
+      references: editorScene === 'image-to-video' ? asFramePair(shared.references) : shared.references,
+    };
+  }, [draftKey, threadId, tool, toolId, seed, kind, editorScene]);
+  const submitted = useRef(false);
+  const receiveJobs = (jobs: GenerationJob[]) => {
+    if (!threadId) {
+      submitted.current = true;
+      for (const key of drafts.current.keys()) {
+        clearPersistedStudioDraft(key);
+        clearGuestStudioAutoSubmit(key);
+      }
+    }
+    onJobs?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
+  };
+  const model = models[toolId] === undefined ? initialDraft?.model ?? null : models[toolId];
+  const destination = useMemo(() => mediaEditorDestination(editorScene, model), [editorScene, model]);
+  const isDefault = (item: StudioScene) => item.id === 'text-to-image' || item.id === 'text-to-video';
+  const label = (item: StudioScene) => {
+    if (isDefault(item)) return t('All-in-one');
+    if (item.id === 'image-to-video') return t('First & end frames');
+    return t(item.label);
+  };
+  const featureIcon = (item: StudioScene) => isDefault(item) ? 'sparkling-line' : item.icon;
+  const menuTitle = audioTool ? t('Audio') : kind === 'video' ? t('Video tools') : t('Image tools');
+  const selectFeature = (item: StudioScene) => {
+    const selected = catalog.catalog?.models.find(entry => entry.id === model);
+    if (kind === 'video' && selected && models[item.id] === undefined && supportsScene(selected, item)) {
+      setModels(current => ({ ...current, [item.id]: selected.id }));
+    }
+    setScene(item.id);
+  };
+  const tools = audioTool
+    ? audioTools.map(tab => ({ id: tab.id, label: t(tab.label), icon: tab.icon, select: () => setSoundTab(tab.id) }))
+    : scenesForStudio(destination.studio).filter(item => item.id !== 'image-edit').map(item => ({
+        id: item.id, label: label(item), icon: featureIcon(item), select: () => selectFeature(item),
+      }));
+  const feature = (
+    <Menu modal={false} align="start" side="bottom" className="om-creation-mode-menu" aria-label={menuTitle}
+      trigger={<Button variant="plain" type="button" className="om-creation-mode-trigger">
+        <RemixIcon name={audioTool?.icon ?? featureIcon(destination.scene)} size={16} />
+        {audioTool ? t(audioTool.label) : label(destination.scene)}
+        <RemixIcon name="arrow-down-s-line" size={14} />
+      </Button>}>
+      <MenuGroup>
+        {tools.map(item => (
+          <MenuItem key={item.id} data-creation-option={item.id} data-selected={item.id === toolId || undefined}
+            icon={<RemixIcon name={item.icon} size={16} />} onClick={item.select}>
+            <span className="om-creation-mode-choice">{item.label}{item.id === toolId && <RemixIcon name="check-line" size={17} />}</span>
+          </MenuItem>
+        ))}
+      </MenuGroup>
+    </Menu>
+  );
+  return <AssetsPage active={active} studio={{
+    destination, catalog, guestPreview, soundTab: audioTool?.id, draftKey, initialDraft,
+    remember: draft => {
+      if (drafts.current.get(draftKey) === draft) return;
+      content.current = { prompt: draft.prompt, references: draft.references };
+      drafts.current.set(draftKey, draft);
+      if (threadId || submitted.current) return;
+      savePersistedStudioDraft(draftKey, draft);
+    },
+    chooseModel: next => setModels(prev => prev[toolId] === next ? prev : { ...prev, [toolId]: next }),
+    homeMediaControls: { onJobs: onJobs && receiveJobs, scrollRef, mode: active ? <CreationTypeMenu value={kind} onChange={onChange} /> : null, feature },
+  }} />;
+}

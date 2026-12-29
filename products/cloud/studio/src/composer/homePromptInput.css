@@ -1,0 +1,70 @@
+.om-home-prompt > div > textarea,
+.om-home-prompt > div > div > .ml-auto {
+  display: none;
+}
+
+.om-home-prompt[data-slot='prompt-input'] :is(.om-sa-composer, .om-image-dock-card) {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.om-home-prompt :is(.om-sa-composer, .om-dock-body) {
+  gap: var(--motion-space-10);
+}
+
+.om-sa-dock-slot[data-home-prompt]:not([data-position='inline']) .om-sa-dock-frame {
+  border: 0;
+  background: transparent;
+  border-radius: var(--r4);
+}
+
+.om-sa-dock-slot[data-home-prompt][data-position='compact'] .om-sa-dock-frame {
+  width: min(480px, calc(100% - var(--motion-space-32)));
+  height: auto;
+  border-radius: var(--motion-radius-full);
+}
+
+.om-sa-dock-slot[data-home-prompt] .om-sa-dock-frame::before {
+  display: none;
+}
+
+.om-home-compact {
+  position: relative;
+  min-width: 0;
+}
+
+.om-sa-home .om-sa-dock-slot[data-home-prompt] {
+  width: 100%;
+  max-width: var(--sa-composer-max-width);
+  margin-inline: auto;
+}
+
+.om-sa-composer-tools .om-creation-mode-trigger {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 32px;
+  gap: var(--motion-space-5);
+  padding: 0 calc(var(--motion-space-5) + var(--motion-space-4));
+  font-size: var(--motion-text-md);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--motion-strong);
+  background: transparent;
+  border-radius: var(--motion-radius-step-9);
+  border: none;
+  cursor: pointer;
+}
+:root[data-motion-ui] .om-sa-composer-tools button.om-creation-mode-trigger:is(:hover, [aria-expanded=true]):not(:disabled) {
+  background: var(--motion-hover);
+  color: var(--motion-strong);
+}
+.om-creation-mode-trigger[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.om-creation-mode-menu { width: 196px; padding: var(--motion-space-6); border-radius: var(--motion-radius-step-14); }
+.om-creation-mode-menu [data-creation-option] { height: 37px; border-radius: var(--motion-radius-editor-control); font-size: var(--motion-text-md); }
+:root[data-motion-ui] .om-creation-mode-menu [data-creation-option][data-selected] { background: var(--motion-hover); }
+.om-creation-mode-choice { display: flex; justify-content: space-between; align-items: center; }

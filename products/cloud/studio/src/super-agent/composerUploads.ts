@@ -117,6 +117,7 @@ export async function uploadBatch(entries: BatchEntry[], options: {
   const uploaded: UploadBatchItem[] = [];
   const failed: UploadBatchItem[] = [];
   let uploadedMedia = false;
+  let authMessage: string | undefined;
   for (const [index, { upload, key }] of entries.entries()) {
     if (signal.aborted) break;
     const { file, path } = upload;
@@ -129,11 +130,20 @@ export async function uploadBatch(entries: BatchEntry[], options: {
       options.insert(attachment);
     } catch (error) {
       if (signal.aborted) break;
+      if (error instanceof Error && 'status' in error && error.status === 401) {
+        // Keep unattempted files available for retry without repeating a rejected request.
+        authMessage = t('Your session has expired. Sign in again to continue.');
+        for (const [offset, pending] of entries.slice(index).entries()) {
+          failed.push({ key: pending.key ?? `${id}-fail-${index + offset}-${pending.upload.path}`,
+            name: pending.upload.path, status: 'failed', reason: authMessage, upload: pending.upload });
+        }
+        break;
+      }
       const reason = t(error instanceof Error && error.message ? error.message : 'Could not upload file');
       failed.push({ key: key ?? `${id}-fail-${index}-${path}`, name: path, status: 'failed', reason, upload });
     }
   }
-  return { added, uploaded, failed, uploadedMedia };
+  return { added, uploaded, failed, uploadedMedia, authMessage };
 }
 
 export function updateUploadReport(previous: UploadBatchItem[], results: UploadBatchItem[]) {

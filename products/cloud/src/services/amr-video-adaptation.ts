@@ -134,7 +134,7 @@ export async function buildAmrVideoSubmitPayload(params: {
   readonly hydrateVideoModel: (modelId: string) => Promise<Model | undefined>;
 }): Promise<Record<string, unknown>> {
   const { input, resolved, modelForValidation, hydrateVideoModel } = params;
-  const rawVideoImages = input.inputs.map((entry) => ({
+  const rawVideoImages = input.inputs.filter(entry => !entry.isVideo).map((entry) => ({
     asset_id: entry.remoteAssetId,
     role: (entry.role ?? (input.inputs.length === 1 ? 'first_frame' : 'reference')) as AmrVideoImageRole,
   }));
@@ -228,6 +228,7 @@ export function adaptAmrVideoPayloadFromRejection(
     stripKey('generate_audio');
   }
 
+  if (Array.isArray(payload.videos) && payload.videos.length && !next.videos) return null;
   return changed ? next : null;
 }
 

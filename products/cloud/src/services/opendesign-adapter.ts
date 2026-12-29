@@ -637,12 +637,15 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
             source: 'live',
           });
 
+    const clips = input.modality === 'video' ? input.inputs.filter(entry => entry.isVideo) : [];
     const hasInputs = input.inputs.length > 0;
     let resolved: Record<string, unknown>;
     try {
       resolved = resolveGenerationParameters(
         modelForValidation,
-        normalizeImageParameters(modelForValidation, input.parameters, hasInputs),
+        clips.length
+          ? { ...input.parameters, videos: clips.map(entry => ({ asset_id: entry.remoteAssetId })) }
+          : normalizeImageParameters(modelForValidation, input.parameters, hasInputs),
         input.inputs,
       );
       validateGenerationOptions(modelForValidation, resolved, hasInputs);

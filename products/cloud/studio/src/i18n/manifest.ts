@@ -141,6 +141,8 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Auto (Recommended)',
   'Uses {model}',
   'Image model',
+  'Image model (home composer)',
+  'Video model',
   'Supports image reference & edit',
   'Smart',
   'Parameter settings',

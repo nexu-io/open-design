@@ -919,7 +919,9 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
             parameters: spec.parameters,
             ...(spec.requireSignupGrant ? { requireSignupGrant: true } : {}),
             ...(spec.preserveVideoParameters ? { preserveVideoParameters: true } : {}),
-            inputs: uploadedInputs,
+            inputs: spec.modality === 'video' ? uploadedInputs.map((item, index) =>
+              spec.references[index]?.mimeType.startsWith('video/') ? { ...item, isVideo: true } : item,
+            ) : uploadedInputs,
           }).catch((error: unknown) => {
             submitRefused = error instanceof GatewayError && !error.outcomeUnknown;
             throw error;

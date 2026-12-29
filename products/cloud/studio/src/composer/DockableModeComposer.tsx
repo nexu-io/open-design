@@ -1,3 +1,4 @@
+import { PromptInput } from 'open-design-ui/prompt-input';
 import { Button } from 'open-design-ui/button';
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, Ref, RefObject } from 'react';
@@ -13,6 +14,8 @@ export interface DockableComposerHandle {
 export function DockableModeComposer({
   ref,
   scrollRef,
+  home,
+  children,
   mountEditor,
   focusEditor,
   preview,
@@ -22,13 +25,15 @@ export function DockableModeComposer({
   onDismissRemixGlow,
   onComposerFocusCapture,
 }: {
-  ref: Ref<DockableComposerHandle>;
+  home?: boolean;
+  children?: ReactNode;
+  ref?: Ref<DockableComposerHandle>;
   scrollRef: RefObject<HTMLDivElement | null>;
-  mountEditor: (node: HTMLDivElement | null) => void;
+  mountEditor?: (node: HTMLDivElement | null) => void;
   focusEditor: () => void;
   templateRevision: number;
   preview: string;
-  action: ReactNode;
+  action?: ReactNode;
   remixGlow?: boolean;
   onDismissRemixGlow?: () => void;
   onComposerFocusCapture?: () => void;
@@ -39,6 +44,8 @@ export function DockableModeComposer({
   const frameRef = useRef<HTMLDivElement>(null);
   const resizeFrom = useRef<DOMRect | null>(null);
   const summaryRef = useRef<HTMLButtonElement>(null);
+  const compactRef = useRef<HTMLDivElement>(null);
+  const summaryButton = useCallback(() => compactRef.current?.querySelector('button') ?? summaryRef.current, []);
   const restoreFocus = useRef(false);
   const [position, setPosition] = useState<ComposerPosition>('inline');
 
@@ -62,7 +69,9 @@ export function DockableModeComposer({
     ], { duration: 460, easing: 'cubic-bezier(0.24, 0.64, 0.24, 1)' });
     return () => {
       // Reversing an in-flight resize rejects its finished promise.
-      void animation.finished.catch(() => {});
+      void animation.finished.catch(error => {
+        if (error?.name !== 'AbortError') console.warn('Composer resize failed', error);
+      });
       animation.cancel();
     };
   }, [position]);
@@ -85,7 +94,7 @@ export function DockableModeComposer({
         restoreFocus.current = slot.contains(document.activeElement);
         setPosition('compact');
       } else if (!aboveViewport && slot.dataset.position !== 'inline') {
-        restoreFocus.current = document.activeElement === summaryRef.current;
+        restoreFocus.current = document.activeElement === summaryButton();
         setPosition('inline');
       } else if (aboveViewport && scrolled && slot.dataset.position === 'expanded') {
         restoreFocus.current = slot.contains(document.activeElement);
@@ -102,16 +111,16 @@ export function DockableModeComposer({
       observer?.disconnect();
       scroll.removeEventListener('scroll', syncPosition);
     };
-  }, [scrollRef, resizeDock]);
+  }, [scrollRef, resizeDock, summaryButton]);
 
   useLayoutEffect(() => {
     if (position === 'expanded' || (position === 'inline' && restoreFocus.current)) {
       focusEditor();
     } else if (position === 'compact' && restoreFocus.current) {
-      summaryRef.current?.focus({ preventScroll: true });
+      summaryButton()?.focus({ preventScroll: true });
     }
     restoreFocus.current = false;
-  }, [position, focusEditor]);
+  }, [position, focusEditor, summaryButton]);
 
   useImperativeHandle(ref, () => ({
     focus() {
@@ -153,7 +162,7 @@ export function DockableModeComposer({
   }, [collapse, position]);
 
   return (
-    <div className="om-sa-dock-slot" ref={slotRef} data-position={position}>
+    <div className="om-sa-dock-slot" ref={slotRef} data-position={position} data-home-prompt={home || undefined}>
       <div
         className="om-sa-dock-frame"
         ref={frameRef}
@@ -164,13 +173,21 @@ export function DockableModeComposer({
         onKeyDownCapture={remixGlow ? onDismissRemixGlow : undefined}
         onFocusCapture={remixGlow ? onComposerFocusCapture : undefined}
       >
-        <div id={editorId} className="om-sa-dock-editor" inert={position === 'compact'} ref={mountEditor} />
-        <Button variant="plain" type="button" className="om-sa-dock-summary" ref={summaryRef} inert={position !== 'compact'}
+        <div id={editorId} className="om-sa-dock-editor" inert={position === 'compact'} ref={mountEditor}>{children}</div>
+        {home ? position === 'compact' && (
+          <div className="om-home-compact" ref={compactRef} onClickCapture={event => {
+            // Expand the mounted editor instead of opening a second plain-text draft.
+            event.stopPropagation();
+            resizeDock('expanded');
+          }}>
+            <PromptInput mode="compact" placeholder={preview} />
+          </div>
+        ) : <Button variant="plain" type="button" className="om-sa-dock-summary" ref={summaryRef} inert={position !== 'compact'}
           aria-label={t('Expand') + ' · ' + t('Message Super Agent')} aria-expanded={false} aria-controls={editorId}
           onClick={() => resizeDock('expanded')}>
           <span>{preview}</span>
-        </Button>
-        {position === 'compact' && action}
+        </Button>}
+        {!home && position === 'compact' && action}
         {templateRevision > 0 && <span key={templateRevision} className="om-sa-template-sweep" aria-hidden="true" />}
         {remixGlow && <span className="om-sa-remix-glow" data-testid="composer-remix-glow" aria-hidden="true" />}
         {position === 'expanded' && (

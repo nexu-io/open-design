@@ -23,22 +23,15 @@ import { peekCachedGateway } from './gatewayCache';
 import { YearEndExposure, interactionMethod, reportYearEndClick, reportYearEndClickV2, reportYearEndView, reportYearEndViewV2, yearEndExposureKey, yearEndFields } from './yearEndTracking';
 import { RiAddLine, RiArrowDownSLine, RiArrowRightSLine, RiCheckLine, RiEqualizerLine, RiLockLine, RiRefreshLine, RiRulerLine, RiStackLine, RiTimeLine, RiVolumeMuteLine, RiVolumeUpLine } from 'open-design-ui/icons';
 
+import { DurationControl } from './DurationControl';
+export { DurationControl, durationTicks } from './DurationControl';
+
 export type ParameterDraft = { values: Record<string, unknown>; advanced: string };
 export const emptyParameters: ParameterDraft = { values: {}, advanced: '{}' };
 
+export const isDurationField = (field: GenerationOption) =>
+  field.key === 'duration' || field.key === 'duration_seconds' || field.key === 'music_length_ms';
 export const durationUnitsPerSecond = (field: GenerationOption) => field.key === 'music_length_ms' ? 1000 : 1;
-
-export function durationTicks(min: number, max: number): number[] {
-  if (max <= min) return [min];
-  const step = max - min > 30 ? 10 : 5;
-  const ticks = [min];
-  for (let t = Math.ceil((min + 1) / step) * step; t < max; t += step) {
-    if (t - min >= 3 && max - t >= 5) ticks.push(t);
-  }
-  ticks.push(max);
-  if (ticks.length > 5 && step === 5) ticks.splice(ticks.length - 2, 1);
-  return ticks;
-}
 
 /** Map shot preferences to choices the current provider actually publishes. */
 export function shotParameters(model: Model, preferences?: { aspect?: string; duration?: number }): ParameterDraft {
@@ -137,115 +130,12 @@ export function parameterInputImageRatio(model: Model, draft: ParameterDraft, in
   return modelReferenceLimit(model) > 0 && usesInputImageRatio(model, input, parameters);
 }
 
-export function DurationControl({
-  field,
-  currentValue,
-  inputId,
-  inlineLabel,
-  showInput = true,
-  boxed = false,
-  onCommit,
-}: {
-  field: GenerationOption;
-  currentValue: number | undefined;
-  inputId?: string;
-  inlineLabel?: ReactNode;
-  showInput?: boolean;
-  boxed?: boolean;
-  onCommit: (next: number | undefined) => void;
-}) {
-  const { t, locale } = useI18n();
-  const generatedId = useId();
-  const [preview, setPreview] = useState<number | null>(null);
-  const seconds = new Intl.NumberFormat(locale ?? 'en', { style: 'unit', unit: 'second', unitDisplay: 'narrow' });
-
-  if (field.kind === 'choice') {
-    return (
-      <div className="om-option-pills om-parameter-choices" role="group" aria-label={t(field.label)}>
-        {field.choices?.map(option => (
-          <Button
-            variant="plain"
-            key={String(option.value)}
-            className="om-option-pill"
-            aria-pressed={currentValue === option.value}
-            onClick={() => onCommit(Number(option.value))}
-          >
-            {typeof option.value === 'number' && option.value > 0 ? seconds.format(option.value) : t(option.value === -1 ? 'Auto' : option.label)}
-          </Button>
-        ))}
-      </div>
-    );
-  }
-
-  const min = field.min ?? 1;
-  const max = field.max ?? 30;
-  const step = field.step ?? 1;
-  const displayValue = preview ?? currentValue;
-  const sliderValue = displayValue ?? (typeof field.default === 'number' ? field.default : min);
-  const ticks = durationTicks(min, max);
-
-  return (
-    <div className="om-duration-control">
-      <div className="om-creation-row om-duration-header">
-        {inlineLabel ?? <span className="om-duration-readout">{displayValue !== undefined ? seconds.format(displayValue) : t('Auto')}</span>}
-        {showInput && <InputNumber
-          size="small"
-          controls={false}
-          className="om-duration-input"
-          id={inputId ?? generatedId}
-          aria-label={t(field.label)}
-          min={min}
-          max={max}
-          step={step}
-          placeholder={t('Auto')}
-          value={typeof displayValue === 'number' && Number.isFinite(displayValue) ? displayValue : null}
-          onValueChange={next => {
-            setPreview(null);
-            onCommit(next === null ? undefined : next);
-          }}
-        />}
-      </div>
-      <div className="om-duration-track">
-        <Slider
-          label={t(field.label)}
-          min={min}
-          max={max}
-          step={step}
-          value={sliderValue}
-          onPreview={setPreview}
-          onCommit={next => {
-            setPreview(null);
-            onCommit(next);
-          }}
-        />
-      </div>
-      <div className="om-duration-ticks">
-        {ticks.map(tick => (
-          <Button
-            variant="plain"
-            key={tick}
-            className="om-duration-tick"
-            data-active={displayValue === tick || undefined}
-            style={{ left: max > min ? `${((tick - min) / (max - min)) * 100}%` : '0%' }}
-            onClick={() => {
-              setPreview(null);
-              onCommit(tick);
-            }}
-          >
-            <span className="om-duration-tick-dot" aria-hidden="true" />
-            <span>{tick}</span>
-          </Button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** Pixel-aligned aspect-ratio glyph inside a uniform square box. */
 /** `hidden` fields are set by the feature itself, so they are not offered as choices. */
-export function GenerationParameters({ modelLocked, isLockedParameter, onLockedParameterClick, model, draft, defaultValues, references, hasInputImage = Boolean(references?.length), hidden = [], appearance = 'standard', layout = 'default', popupClassName, batchCount, onBatchCountChange, isLockedResolution, onLockedResolutionClick, renderImagePicker, suppressCampaign = false, onChange }: {
+export function GenerationParameters({ modelLocked, isLockedParameter, onLockedParameterClick, model, draft, defaultValues, references, hasInputImage = Boolean(references?.length), hidden = [], appearance = 'standard', layout = 'default', compact = false, popupClassName, batchCount, onBatchCountChange, isLockedResolution, onLockedResolutionClick, renderImagePicker, parametersTitle, suppressCampaign = false, onChange }: {
   model: Model; draft: ParameterDraft; defaultValues?: Record<string, unknown>; references?: readonly { role?: string }[]; hasInputImage?: boolean; hidden?: readonly string[];
   appearance?: 'standard' | 'boxed'; layout?: 'default' | 'video-strip' | 'image-dock'; popupClassName?: string;
+  compact?: boolean;
   batchCount?: number;
   onBatchCountChange?: (next: number) => void;
   modelLocked?: boolean;
@@ -253,6 +143,7 @@ export function GenerationParameters({ modelLocked, isLockedParameter, onLockedP
   onLockedParameterClick?: () => void;
   isLockedResolution?: (value: string) => boolean;
   onLockedResolutionClick?: (value: string, label: string, entryId?: string) => void;
+  parametersTitle?: string;
   renderImagePicker?: (settings: ImageDockSettings) => ReactNode;
   suppressCampaign?: boolean;
   onChange: (draft: ParameterDraft) => void;
@@ -309,14 +200,23 @@ export function GenerationParameters({ modelLocked, isLockedParameter, onLockedP
     const current = value(field);
     return choices.filter(c => allowedResolutions.includes(String(c.value)) || c.value === current);
   };
+  const choiceLabel = (field: GenerationOption, raw: string) => {
+    const translated = t(field.key === 'resolution' ? formatResolutionLabel(raw) : raw);
+    if (field.key !== 'voice' || translated !== raw) return translated;
+    // Provider labels combine the voice's name with a translatable description.
+    const separator = raw.indexOf(' · ');
+    return separator < 0 ? raw : raw.slice(0, separator + 3) + t(raw.slice(separator + 3));
+  };
   const label = (field: GenerationOption) => {
     const v = value(field), option = field.choices?.find(c => c.value === v);
     if (v === undefined) return t('Auto');
     if (typeof v === 'object') return t('Custom');
     if (typeof v === 'boolean') return t(v ? 'On' : 'Off');
-    if ((field.key === 'duration' || field.key === 'music_length_ms') && typeof v === 'number' && v > 0) return `${v / durationUnitsPerSecond(field)}s`;
-    const rawLabel = option?.label ?? String(v);
-    return t(isResolutionParameterField(field) ? formatResolutionLabel(rawLabel) : rawLabel);
+    if (isDurationField(field) && typeof v === 'number' && v > 0) {
+      const seconds = v / durationUnitsPerSecond(field);
+      return model.modality === 'audio' ? t('{value}s', { value: seconds }) : `${seconds}s`;
+    }
+    return choiceLabel(field, option?.label ?? String(v));
   };
   const reset = () => {
     if (modelLocked) return onLockedParameterClick?.();
@@ -370,7 +270,7 @@ export function GenerationParameters({ modelLocked, isLockedParameter, onLockedP
   const dockQualityField = isImageDock ? fields.find(f => f.key === 'quality') : undefined;
   const dockBackgroundField = isImageDock ? fields.find(f => f.key === 'background') : undefined;
   const dockLockedTransparent = isImageDock && !dockBackgroundField && hidden.includes('background');
-  const dockHandledKeys = new Set([dockRatioField?.key, dockResolutionField?.key, dockQualityField?.key, dockBackgroundField?.key, count?.key].filter(Boolean));
+  const dockHandledKeys = new Set([dockRatioField?.key, dockResolutionField?.key, dockQualityField?.key, dockBackgroundField?.key, durationField?.key, audioField?.key, count?.key].filter(Boolean));
   const dockExtraFields = isImageDock ? fields.filter(f => !dockHandledKeys.has(f.key)) : [];
   const compactSummary = hasQuickCards && remainingFields.length === 0 && !inputImageRatio;
   const popoverFields = isVideoStrip ? fields.filter(field => field !== count && field !== audioField) : isImageDock ? dockExtraFields : compactSummary ? [] : fields;
@@ -524,7 +424,7 @@ export function GenerationParameters({ modelLocked, isLockedParameter, onLockedP
       <>
         <Select appearance={appearance} label={t(field.label)} value={current} popupClassName={popupClassName} onCommit={next => set(field, choices.find(choice => String(choice.value) === next)?.value)}
           options={[...autoOption, ...choices.map(choice => {
-            const baseLabel = t(field.key === 'resolution' ? formatResolutionLabel(choice.label) : choice.label);
+            const baseLabel = choiceLabel(field, choice.label);
             const locked = lockedChoice(field, choice.value);
             return {
               value: String(choice.value),
@@ -614,7 +514,7 @@ export function GenerationParameters({ modelLocked, isLockedParameter, onLockedP
     return <div className="om-generation-field" key={field.key}>
       {!inlineDuration && <div className="om-creation-row">{heading}</div>}
       {field.key === 'duration' && (field.kind === 'number' || (field.kind === 'choice' && (isVideoStrip || (field.choices?.length ?? 0) <= 6)))
-        ? <DurationControl field={field} boxed={boxed} inlineLabel={inlineDuration ? heading : undefined}
+        ? <DurationControl field={field} inlineLabel={inlineDuration ? heading : undefined}
             currentValue={typeof value(field) === 'number' ? value(field) as number : undefined}
             inputId={`generation-${field.key}`} onCommit={v => set(field, v)} />
         : <>
@@ -631,7 +531,7 @@ export function GenerationParameters({ modelLocked, isLockedParameter, onLockedP
     </div>;
   };
   const settingsFields = <>
-    {inputImageRatio && <p className="om-muted">{t('Aspect ratio follows the first frame.')}</p>}
+    {!isImageDock && inputImageRatio && <p className="om-muted">{t('Aspect ratio follows the first frame.')}</p>}
     {activeOptions?.delivery === 'prompt' && <p className="om-muted">{t('Creative preferences sent to Codex. The Agent chooses the final output settings.')}</p>}
     {popoverFields.length > 0 && <div className="om-generation-fields">{popoverFields.map(renderSettingsField)}</div>}
   </>;
@@ -702,14 +602,16 @@ export function GenerationParameters({ modelLocked, isLockedParameter, onLockedP
   }
 
   if (isImageDock) {
+    const onlyDuration = dockExtraFields.length === 1 && isDurationField(dockExtraFields[0]);
     const hasDockBatch = Boolean(count || onBatchCountChange);
     const countMin = count?.min ?? 1;
     const countMax = count?.max ?? 4;
     const countVal = count ? Number(value(count) ?? countMin) : Math.max(countMin, Math.min(countMax, batchCount ?? 1));
     const ratioLabel = dockRatioField && label(dockRatioField);
     const resolutionLabel = dockResolutionField && label(dockResolutionField);
-    const qualityLabel = dockQualityField && label(dockQualityField);
-    const countLabel = hasDockBatch ? `x${countVal}` : undefined;
+    const compactImage = compact && model.modality === 'image';
+    const qualityLabel = !compactImage && dockQualityField && label(dockQualityField);
+    const countLabel = hasDockBatch || compactImage ? `x${countVal}` : undefined;
     const open = openPopover === 'image-settings';
     const onOpenChange = popoverOpenChange('image-settings');
     const renderSection = (title: string, content: ReactNode, field?: GenerationOption) => (
@@ -724,12 +626,12 @@ export function GenerationParameters({ modelLocked, isLockedParameter, onLockedP
         {content}
       </div>
     );
-    const hasControls = fields.length > 0 || dockLockedTransparent || hasDockBatch || showSettingsPopover;
+    const hasControls = fields.length > 0 || alwaysOnAudio || inputImageRatio || dockLockedTransparent || hasDockBatch || showSettingsPopover;
     const changed = fields.some(field => Object.hasOwn(draft.values, field.key)) || (hasDockBatch && countVal !== countMin);
     const panel = (
       <div key={model.id} className={combined ? 'om-sa-mode-menu' : 'contents'}>
         {combined && <div className="om-sa-mode-menu-head">
-          <span className="om-sa-popover-label">{t('Parameters')}</span>
+          <span className="om-sa-popover-label">{parametersTitle ?? t('Parameters')}</span>
           {changed && <Button type="button" variant="plain" className="om-sa-param-clear-btn" onClick={() => {
             if (modelLocked) return onLockedParameterClick?.();
             onChange(emptyParameters);
@@ -737,8 +639,25 @@ export function GenerationParameters({ modelLocked, isLockedParameter, onLockedP
           }}>{t('Reset to defaults')}</Button>}
         </div>}
         {!hasControls && <span className="om-muted">{t('Default parameters')}</span>}
+        {inputImageRatio && <p className="om-muted">{t('Aspect ratio follows the first frame.')}</p>}
         {dockRatioField && renderSection(t('Aspect ratio'), renderRatioTiles(dockRatioField), dockRatioField)}
         {dockResolutionField && renderSection(t('Resolution'), renderChoicePills(dockResolutionField), dockResolutionField)}
+        {durationField && renderSection(t('Duration'), (
+          <DurationControl field={durationField}
+            currentValue={typeof value(durationField) === 'number' ? value(durationField) as number : undefined}
+            onCommit={next => set(durationField, next)} />
+        ), durationField)}
+        {audioField && renderSection(t('Generate audio'), (
+          <div className={pillGroupClass} role="group" aria-label={t('Generate audio')}>
+            {[true, false].map(enabled => (
+              <Button key={String(enabled)} type="button" variant="ghost" size="sm" className={pillClass}
+                aria-pressed={Boolean(value(audioField)) === enabled} onClick={() => set(audioField, enabled)}>
+                {t(enabled ? 'On' : 'Off')}
+              </Button>
+            ))}
+          </div>
+        ), audioField)}
+        {alwaysOnAudio && renderSection(t('Generate audio'), <span className="text-(--od-muted)">{t('On')}</span>)}
         {dockQualityField && renderSection(t('Quality'), renderChoicePills(dockQualityField), dockQualityField)}
         {dockBackgroundField && renderSection(t('Background'), renderChoicePills(dockBackgroundField))}
         {dockLockedTransparent && renderSection(t('Background'), <span className="om-muted">{t('Transparent')}</span>)}
@@ -755,7 +674,7 @@ export function GenerationParameters({ modelLocked, isLockedParameter, onLockedP
                 }}>{n}{modelLocked && <RiLockLine size={12} />}</Button>;
             })}
           </div>)}
-        {showSettingsPopover && <details className="om-image-settings-more">
+        {onlyDuration ? settingsFields : showSettingsPopover && <details className="om-image-settings-more">
           <summary>{t('More')}<SelectArrow /></summary>
           {settingsFields}
           {!combined && <Button variant="plain" className="om-nav-item" onClick={reset}>{t('Reset')}</Button>}
@@ -763,11 +682,11 @@ export function GenerationParameters({ modelLocked, isLockedParameter, onLockedP
       </div>
     );
     if (renderImagePicker) {
-      const summary = [ratioLabel, resolutionLabel, qualityLabel,
+      const summary = [ratioLabel, resolutionLabel, durationField && label(durationField), qualityLabel,
         dockBackgroundField && value(dockBackgroundField) === 'transparent' && t('Transparent'),
-        (countVal > 1 || (!ratioLabel && !resolutionLabel && !qualityLabel)) && countLabel,
-      ].filter(Boolean).join(' · ');
-      return renderImagePicker({ summary, panel, open, onOpenChange });
+        (compactImage || countVal > 1 || (!ratioLabel && !resolutionLabel && !qualityLabel && !durationField)) && countLabel,
+      ].filter((part): part is string => Boolean(part));
+      return renderImagePicker({ compact, summary, panel, open, onOpenChange });
     }
     const labels = [ratioLabel, resolutionLabel, qualityLabel, countLabel].filter(Boolean);
     return <div className="om-dock-params">
@@ -786,7 +705,7 @@ export function GenerationParameters({ modelLocked, isLockedParameter, onLockedP
     {hasQuickCards && (
       <div className="om-param-cards">
         {durationField && quickPicker(durationField, 'Duration', 'om-duration-popover',
-          <DurationControl field={durationField} boxed={boxed} currentValue={typeof value(durationField) === 'number' ? value(durationField) as number : undefined}
+          <DurationControl field={durationField} currentValue={typeof value(durationField) === 'number' ? value(durationField) as number : undefined}
             onCommit={v => set(durationField, v)} />)}
         {/* Single-field quick pickers auto-close on selection; multi-field Generation settings keeps its popover open. */}
         {resolutionField && quickPicker(resolutionField, 'Resolution', 'om-choice-popover', renderChoicePills(resolutionField, true))}

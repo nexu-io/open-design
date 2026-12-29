@@ -1,0 +1,279 @@
+// @vitest-environment happy-dom
+import { act, useLayoutEffect } from 'react';
+import { readStorage, writeStorage } from '../gameHostBoundary/storage';
+import { createRoot } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { GenerationJob } from '../../../shared/gateway';
+import { assetRequest } from '../motion/assetClient';
+import { mediaAgentInstructions, mediaThreadSummary, useMediaThreads, navigateMedia, type MediaTool } from '../composer/mediaThreads';
+import MediaConversation, { mediaColumns } from './MediaConversation';
+
+vi.mock('../i18n/I18n', () => ({ useI18n: () => ({ locale: 'zh', t: (text: string) => text }) }));
+vi.mock('../motion/AccountSettings', () => ({ useAccountSummary: () => ({ account: { state: 'signed-in', userId: 'test' } }) }));
+vi.mock('../motion/assetClient', () => ({ assetRequest: vi.fn() }));
+vi.mock('./HomeMediaComposer', () => ({
+  default: ({ kind, seed, onChange, active }: React.ComponentProps<typeof import('./HomeMediaComposer').default>) => (
+    <div data-editor={active ? kind : undefined}>
+      <textarea defaultValue={seed?.prompt ?? ''} />
+      <button onClick={() => onChange(kind === 'image' ? 'video' : 'image')}>Switch</button>
+      <button data-agent onClick={() => onChange('agent')}>Agent</button>
+    </div>
+  ),
+}));
+
+const host = document.createElement('div');
+let root: ReturnType<typeof createRoot>;
+let media: ReturnType<typeof useMediaThreads>;
+function View() {
+  const current = useMediaThreads(false);
+  useLayoutEffect(() => { media = current; });
+  return current.active && <MediaConversation media={current} thread={current.active} active renderAgent={change => <button data-back onClick={() => change('image')}>Back</button>} />;
+}
+const tool: MediaTool = { kind: 'image', scene: 'text-to-image' };
+function job(id: string, state: GenerationJob['state'] = 'running') {
+  return { id, prompt: '提示词' + id, state, modality: 'image', model: { label: 'Model' }, updatedAt: state === 'queued' ? 0 : state === 'running' ? 1 : 2,
+    parameters: { aspect_ratio: '16:9' }, libraryAssets: state === 'completed' ? [{ assetId: id, versionId: id }] : [] } as GenerationJob;
+}
+
+beforeEach(() => {
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  navigateMedia();
+  writeStorage('local', 'od.media.threads.v1/test/', null);
+  vi.clearAllMocks();
+});
+
+it('fits landscape pairs and up to four square or portrait results', () => {
+  expect([1,2,3,4].map(n => mediaColumns(16 / 9, n))).toEqual([1,2,2,2]);
+  expect([1,2,3,4,5].map(n => mediaColumns(0.8, n))).toEqual([1,2,3,4,4]);
+  expect(mediaColumns(1,4)).toBe(4);
+});
+
+it('previews the selected result in place and keeps the download action separate', async () => {
+  await act(async () => root.render(<View />));
+  await act(async () => media.append(undefined, [job('preview-a', 'completed'), job('preview-b', 'completed')], tool));
+  const url = window.location.href;
+  const image = host.querySelectorAll<HTMLImageElement>('.mc-result img')[1];
+  const trigger = image.closest('button')!;
+  expect(host.querySelector('.mc-result [target="_blank"]')).toBeNull();
+  expect(trigger.querySelector('a[download]')).toBeNull();
+  await act(async () => trigger.click());
+  const preview = document.querySelector('[role="dialog"]')!;
+  expect(preview.querySelector('img')?.src).toBe(image.src);
+  expect(preview.querySelector<HTMLAnchorElement>('a[download]')?.href).toBe(image.src);
+  await act(async () => preview.querySelector<HTMLButtonElement>('[aria-label="Close preview"]')!.click());
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(window.location.href).toBe(url);
+});
+
+it('groups a batch, updates independent jobs, switches audio from queued to playable, and reopens the thread', async () => {
+  await act(async () => root.render(<View />));
+  await act(async () => media.append(undefined, [job('a', 'queued'), job('b')], tool));
+  expect(host.querySelectorAll('article')).toHaveLength(1);
+  expect(host.querySelectorAll('.om-sa-chat-status[data-state="running"]')).toHaveLength(2);
+  expect(host.textContent).toContain('Queued');
+  expect(host.textContent).toContain('Generating');
+  expect(host.querySelectorAll('.mc-wait button')).toHaveLength(2);
+  vi.mocked(assetRequest).mockResolvedValueOnce({ job: { ...job('b'), state: 'cancelling' } });
+  await act(async () => host.querySelectorAll<HTMLButtonElement>('.mc-wait button')[1]!.click());
+  expect(assetRequest).toHaveBeenCalledWith({ action: 'cancel', jobId: 'b' });
+  expect(host.querySelectorAll('.mc-wait button')).toHaveLength(1);
+  expect(host.textContent).toContain('Cancelling');
+  expect(host.querySelector('progress,[role="progressbar"]')).toBeNull();
+  expect(host.textContent).not.toContain('%');
+  expect(readStorage('local', 'od.media.threads.v1/test/')).not.toContain('提示词');
+  vi.mocked(assetRequest).mockResolvedValueOnce({ jobs: [job('a', 'completed'), job('b', 'failed')] });
+  await act(async () => media.refresh());
+  const image = host.querySelector('img')!;
+  const download = host.querySelector<HTMLAnchorElement>('.mc-result > a.mc-download[download]')!;
+  expect(download.href).toBe(image.src);
+  expect(download.getAttribute('aria-label')).toBe('Download image');
+  expect(host.textContent).not.toContain('用作参考');
+  expect(host.querySelector('.mc-result .mc-tools')).toBeNull();
+  expect(host.textContent).toContain('Generation failed');
+  await act(async () => host.querySelector<HTMLButtonElement>('article > .mc-tools button')!.click());
+  expect(host.querySelector('textarea')?.value).toBe('提示词a');
+  const audio = { ...job('c','queued'), modality: 'audio' as const };
+  await act(async () => media.append('a', [audio], { ...tool, kind: 'music', sound: 'speech' }));
+  expect(host.textContent).toContain('Queued');
+  expect(host.querySelectorAll('article')).toHaveLength(2);
+  await act(async () => media.merge([{ ...job('c','completed'), modality: 'audio' }]));
+  expect(host.querySelector<HTMLAnchorElement>('.mc-result > .mc-download[aria-label="Download audio"]')!.href)
+    .toBe(host.querySelector('audio')!.src);
+  expect(host.querySelector('.mc-skeleton')).toBeNull();
+  await act(async () => navigateMedia());
+  expect(host.querySelector('article')).toBeNull();
+  await act(async () => navigateMedia('a'));
+  expect(host.querySelectorAll('article')).toHaveLength(2);
+  const video = { ...job('d','queued'), modality: 'video' as const };
+  await act(async () => media.append('a', [video], { kind: 'video', scene: 'text-to-video' }));
+  expect(host.textContent).toContain('Queued');
+  vi.mocked(assetRequest).mockResolvedValueOnce({ job: { ...video, state: 'cancelled' } });
+  await act(async () => host.querySelector<HTMLButtonElement>('.mc-wait button')!.click());
+  expect(assetRequest).toHaveBeenCalledWith({ action: 'cancel', jobId: 'd' });
+  expect(host.textContent).toContain('Cancelled');
+  expect(host.querySelector('.mc-wait button')).toBeNull();
+  await act(async () => media.append('a', [{ ...job('e','completed'), modality: 'video' }], { kind: 'video', scene: 'text-to-video' }));
+  expect(host.querySelector<HTMLAnchorElement>('.mc-result > .mc-download[aria-label="Download video"]')!.href)
+    .toBe(host.querySelector('video')!.src);
+  expect(host.querySelectorAll('.mc-result > a[download]')).toHaveLength(3);
+  expect(host.querySelector('.mc-result .mc-tools')).toBeNull();
+});
+
+it('edits the title like an Agent chat and keeps the first cover after pinning and adding a video', async () => {
+  await act(async () => root.render(<View />));
+  await act(async () => media.append(undefined, [job('cover', 'completed')], tool));
+  const header = () => host.querySelector<HTMLButtonElement>('header .om-sa-stream-title')!;
+  expect(header().textContent).toBe('提示词cover');
+  expect(header().querySelector('.om-sa-stream-title-icon')?.getAttribute('data-tone')).toBe('image');
+  const edit = async (value: string) => {
+    await act(async () => header().click());
+    const input = host.querySelector<HTMLInputElement>('.om-sa-head-rename input')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    return input;
+  };
+  const cancelled = await edit('不要保存');
+  await act(async () => { cancelled.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+  expect(header().textContent).toBe('提示词cover');
+  const edited = await edit('  测试会话  ');
+  await act(async () => { edited.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  expect(header().textContent).toBe('测试会话');
+  await act(async () => media.togglePin('cover', true));
+  await act(async () => media.append('cover', [{ ...job('movie'), modality: 'video' }], { kind: 'video', scene: 'text-to-video' }));
+  const summary = mediaThreadSummary(media.active!, media.jobs, 'Generations');
+  expect(summary).toMatchObject({ title: '测试会话', pinned: true, intent: 'image', busy: true });
+  expect(summary.firstJob?.libraryAssets?.[0]?.assetId).toBe('cover');
+  const stored = readStorage('local', 'od.media.threads.v1/test/')!;
+  expect(JSON.parse(stored)[0]).toMatchObject({ pinned: true, title: '测试会话' });
+  expect(stored).not.toContain('提示词');
+  await act(async () => media.togglePin('cover', false));
+  await act(async () => media.rename('cover', '来自侧栏'));
+  expect(media.active?.pinned).toBe(false);
+  expect(header().textContent).toBe('来自侧栏');
+});
+
+it('removes only the selected local conversation, without deleting assets or reviving late results', async () => {
+  await act(async () => root.render(<View />));
+  await act(async () => media.append(undefined, [job('older', 'completed')], tool));
+  await act(async () => media.append(undefined, [job('current', 'completed')], tool));
+  await act(async () => media.remove('older'));
+  expect(media.active?.id).toBe('current');
+  expect(media.jobs.has('older')).toBe(false);
+  await act(async () => media.remove('current'));
+  expect(location.hash).toBe('');
+  expect(media.active).toBeUndefined();
+  expect(host.querySelector('article')).toBeNull();
+  await act(async () => media.append('current', [job('late')], tool));
+  expect(media.threads).toHaveLength(0);
+  expect(media.jobs.size).toBe(0);
+  expect(assetRequest).not.toHaveBeenCalled();
+});
+
+it('keeps the summary short for a batch and shows output metadata without counts or billing', async () => {
+  await act(async () => root.render(<View />));
+  const imageJob = { ...job('a', 'completed'), createdAt: new Date(2026, 11, 28, 11, 7).getTime(),
+    parameters: { aspect_ratio: '16:9', resolution: '2K', quality: 'low', background: 'transparent', n: 2 } };
+  await act(async () => media.append(undefined, [imageJob, job('b', 'completed')], tool));
+  const specs = () => Array.from(host.querySelectorAll('.mc-spec'), node => node.textContent);
+  expect(specs()).toEqual(['Model', '16:9', '2K']);
+  const img = host.querySelector('.mc-result img')!;
+  Object.defineProperties(img, { naturalWidth: { value: 1920 }, naturalHeight: { value: 1080 } });
+  await act(async () => { img.dispatchEvent(new Event('load')); });
+  await act(async () => host.querySelector<HTMLButtonElement>('.mc-details-trigger')!.click());
+  const values = Array.from(document.querySelectorAll('.mc-details-panel dd'), node => node.textContent);
+  expect(values).toEqual(['1920 × 1080', 'Transparent', 'low', '2026-12-28 11:07']);
+});
+
+it('displays the duration only once and keeps audio options out of the summary', async () => {
+  await act(async () => root.render(<View />));
+  const audio = { ...job('audio', 'completed'), modality: 'audio' as const,
+    parameters: { duration_seconds: 3, loop: false, prompt_influence: 0.3 } };
+  await act(async () => media.append(undefined, [audio], { kind: 'music', scene: 'music', sound: 'sfx' }));
+  const video = { ...job('video', 'completed'), modality: 'video' as const,
+    parameters: { ratio: '9:16', resolution: '720p', duration: '5s', generate_audio: true } };
+  await act(async () => media.append('audio', [video], { kind: 'video', scene: 'text-to-video' }));
+  expect(Array.from(host.querySelectorAll('article'), article =>
+    Array.from(article.querySelectorAll('.mc-spec'), node => node.textContent)))
+    .toEqual([['Model', '3s'], ['Model', '9:16', '720p', '5s']]);
+});
+
+it('restores per-mode drafts and only replaces the target draft when re-editing', async () => {
+  await act(async () => root.render(<View />));
+  await act(async () => media.append(undefined, [job('saved', 'completed')], tool));
+  const input = () => host.querySelector<HTMLTextAreaElement>('[data-editor] textarea')!;
+  const toggle = () => act(async () => host.querySelector<HTMLButtonElement>('[data-editor] button')!.click());
+  input().value = 'image draft';
+  await toggle();
+  expect(input().value).toBe('');
+  input().value = 'video draft';
+  await toggle();
+  expect(input().value).toBe('image draft');
+  await toggle();
+  expect(input().value).toBe('video draft');
+  await act(async () => host.querySelector<HTMLButtonElement>('article > .mc-tools button')!.click());
+  expect(input().value).toBe('提示词saved');
+  await toggle();
+  expect(input().value).toBe('video draft');
+});
+
+it('opens a workspace media destination with skeletons until the history arrives', async () => {
+  const { writeWorkspaceHistory } = await import('../utils/workspaceHistory');
+  const turns = ['history-a', 'history-b'].map(id => ({ ...tool, ids: [id] }));
+  writeStorage('local', 'od.media.threads.v1/test/', JSON.stringify([{ id: 'history', turns }]));
+  history.replaceState(null, '', '/agent/chat-1');
+  await act(async () => root.render(<View />));
+  await act(async () => writeWorkspaceHistory('/agent#media-history'));
+  expect(media.active?.id).toBe('history');
+  expect(host.querySelectorAll('article[aria-busy=true]')).toHaveLength(2);
+  expect(host.querySelectorAll('.mc-placeholder-grid > div')).toHaveLength(8);
+  expect(host.textContent).not.toContain('Loading task');
+  await act(async () => media.merge([job('history-a'), job('history-b', 'queued')]));
+  expect(host.querySelector('.mc-placeholder')).toBeNull();
+  expect(host.querySelectorAll('.mc-wait button')).toHaveLength(2);
+  await act(async () => writeWorkspaceHistory('/agent/chat-1'));
+  expect(media.active).toBeUndefined();
+});
+
+it('stacks ordered frame thumbnails in the same strip as other references', async () => {
+  await act(async () => root.render(<View />));
+  const clip: GenerationJob = { ...job('frames'), modality: 'video', imageReferences: [
+    { assetId: 'first', versionId: '1', role: 'first_frame' },
+    { assetId: 'last', versionId: '2', role: 'last_frame' },
+  ] };
+  await act(async () => media.append(undefined, [clip], { kind: 'video', scene: 'image-to-video' }));
+  expect(host.querySelector('.mc-refs')?.getAttribute('data-stack')).toBe('2');
+  expect(Array.from(host.querySelectorAll('.mc-ref'), el => el.getAttribute('aria-label'))).toEqual(['First frame', 'End frame']);
+  expect(host.querySelectorAll('.mc-ref img')).toHaveLength(2);
+});
+
+it('switches to Agent and back without leaving the thread or losing the media draft', async () => {
+  await act(async () => root.render(<View />));
+  await act(async () => media.append(undefined, [job('switch-agent', 'completed')], tool));
+  const url = location.href;
+  const card = host.querySelector('article');
+  host.querySelector('textarea')!.value = 'draft';
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-agent]')!.click());
+  expect(location.href).toBe(url);
+  expect(host.querySelector('article')).toBe(card);
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-back]')!.click());
+  expect(host.querySelector('[data-editor="image"] textarea')).toHaveProperty('value', 'draft');
+  expect(assetRequest).not.toHaveBeenCalled();
+});
+
+it('limits Agent history to loaded jobs from the selected thread and preserves instructions', () => {
+  const thread = { id: 'one', turns: [{ ...tool, ids: ['one', 'two'] }] };
+  const jobs = new Map(['one', 'two', 'other'].map(id => [id, job(id, 'completed')]));
+  const context = mediaAgentInstructions(thread, jobs, 'base')!;
+  expect(context).toContain('base');
+  expect(context).toContain('提示词one');
+  expect(context).toContain('"assetId":"two"');
+  expect(context).not.toContain('other');
+  expect(mediaAgentInstructions(thread, jobs, 'x'.repeat(19999))).toHaveLength(19999);
+});

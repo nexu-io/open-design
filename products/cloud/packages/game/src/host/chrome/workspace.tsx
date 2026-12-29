@@ -34,3 +34,12 @@ export function WorkspaceBack({ fallback, inline = false, onBack }: {
 export function CreationHome({ composer }: { composer: ReactNode }) {
   return composer;
 }
+
+// The Game host shares the Agent composer but has no Studio media history.
+export function useMediaThreads() {
+  return { active: undefined };
+}
+
+export function mediaAgentInstructions(_thread: unknown, _jobs: unknown, base?: string) {
+  return base;
+}

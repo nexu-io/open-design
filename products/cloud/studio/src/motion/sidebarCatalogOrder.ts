@@ -24,8 +24,6 @@ export const SIDEBAR_STUDIO_LABELS: Partial<Record<string, string>> = {
   game: 'Game Studio',
 };
 
-export const WORKSPACE_SIDEBAR_MEDIA_ORDER: readonly Modality[] = ['video', 'image', 'audio'];
-
 export const SIDEBAR_MODALITY_ICONS: Record<Modality, string> = {
   image: 'image-line',
   video: 'film-line',
