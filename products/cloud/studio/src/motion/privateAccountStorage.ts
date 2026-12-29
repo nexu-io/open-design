@@ -52,8 +52,8 @@ export function clearPrivateAccountStorage(storage: Storage, leavingAccount: boo
     }
   }
   for (const key of keysToRemove) storage.removeItem(key);
-  // A returning tab may have missed the entire sign-out and sign-in sequence.
   if (!leavingAccount) return;
-  storage.setItem(STUDIO_LOGOUT_REVISION, crypto.randomUUID());
   clearTvDrafts(storage);
+  // A returning tab may have missed the entire sign-out and sign-in sequence.
+  storage.setItem(STUDIO_LOGOUT_REVISION, crypto.randomUUID());
 }
