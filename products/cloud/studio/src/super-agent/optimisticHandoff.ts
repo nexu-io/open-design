@@ -41,7 +41,41 @@ export type QueuedAutoSendHandoff = {
   payload: SuperAgentHandoffPayload;
 };
 
-export type SuperAgentDraftSeed = {
+// Only in-memory homepage entries carry a commit check. Never serialize it with a turn.
+export const landingCommit = Symbol('landing prefill');
+export const silentLandingRestore = Symbol('silent landing restore');
+export const landingRequest = Symbol('prepare landing request');
+type LandingActions = {
+  prepareLanding: (prompt: string, attachments: SuperAgentResourceAttachment[]) => string | false;
+  consumeLanding: () => boolean;
+};
+export type DraftRequest = { text: string; requestId: string } & Partial<LandingActions>;
+
+export function draftAttachments(
+  request: DraftRequest | null, files: SuperAgentResourceAttachment[], limit: number,
+  t: import('../i18n/I18n').Translate, onError: (message: string) => void,
+) {
+  if (request?.prepareLanding && files.length > limit) {
+    onError(t('Limit of {max} files reached', { max: limit }));
+    return null;
+  }
+  return files.slice(0, limit);
+}
+
+export function prepareDraftTurn(
+  request: DraftRequest | null, text: string, files: SuperAgentResourceAttachment[], gameId?: string,
+) {
+  return request?.prepareLanding?.(text, files) ?? gameId ??
+    (request?.text.trim() === text.trim() ? request.requestId : undefined);
+}
+
+export type LandingEntry = SuperAgentHandoffPayload & {
+  [landingCommit]?: (occupied: boolean) => boolean;
+  [landingRequest]?: LandingActions;
+};
+
+export type SuperAgentDraftSeed = Partial<LandingActions> & {
+  landing?: { accept: (occupied: boolean) => boolean; attachments: SuperAgentResourceAttachment[] };
   id: number;
   text: string;
   preserveExistingText?: boolean;
@@ -57,16 +91,20 @@ export type SuperAgentDraftSeed = {
 
 export function buildHandoffDraftSeed(
   id: number,
-  payload: SuperAgentHandoffPayload,
+  payload: LandingEntry,
   includeGameBrief = false,
 ): SuperAgentDraftSeed {
   return {
     id,
     text: payload.prompt,
     ...(payload.preserveExistingText ? { preserveExistingText: true } : {}),
+    ...payload[landingRequest],
+    ...(payload[landingCommit] ? { landing: { accept: payload[landingCommit], attachments: payload.attachments ?? [] } } : {}),
     ...(payload.requestId ? { requestId: payload.requestId } : {}),
     ...(includeGameBrief && payload.gameBriefRequestId ? { gameBriefRequestId: payload.gameBriefRequestId } : {}),
-    ...(payload.hiddenInstructions ? { hiddenInstructions: payload.hiddenInstructions } : {}),
+    // An auto-send may fall back to an editable draft. Only its structured options follow edits.
+    ...(payload.hiddenInstructions && !(landingCommit in payload || silentLandingRestore in payload)
+      ? { hiddenInstructions: payload.hiddenInstructions } : {}),
     ...(payload.contextTags?.length ? { contextTags: payload.contextTags } : {}),
     ...(payload.motionOptions ? { motionOptions: payload.motionOptions } : {}),
     mode: payload.mode,
@@ -132,7 +170,9 @@ function handoffToPendingSubmission(entry: {
   id: string;
   queuedAt: number;
   payload: SuperAgentHandoffPayload;
-}): SuperAgentPendingSubmission {
+}): SuperAgentPendingSubmission | null {
+  // The homepage queue can still reject a different account or workspace.
+  if (landingCommit in entry.payload) return null;
   const { payload } = entry;
   return {
     id: entry.id,

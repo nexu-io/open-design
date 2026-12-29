@@ -2,6 +2,8 @@ import { useReportKeepAliveState } from '../hooks/useReportKeepAliveState';
 import { DraftRecoveryContext } from '../../../packages/opendesign-studio/src/components/cloud/draftRecovery';
 import { Checkbox } from 'open-design-ui/checkbox';
 import { useDesignDraftRecovery } from '../opendesign/useDesignDraftRecovery';
+import { clampSuperAgentViewerWidth, MIN_CENTER_WIDTH, MIN_VIEWER_WIDTH, splitWidth, stackedArtifactViewerHeight } from './superAgentViewerSizing';
+export { clampSuperAgentViewerWidth, stackedArtifactViewerHeight } from './superAgentViewerSizing';
 import { artifactKindFromContentType } from './artifactContentType';
 import { mergeSocialHandoffAttachments } from './socialTemplateComposer';
 import { SessionActionsInViewer } from '../contexts/SessionActions';
@@ -82,7 +84,7 @@ import {
 } from '../motion/superAgentHandoff';
 import {
   buildAutoSendTurnPayload,
-  buildHandoffDraftSeed,
+  buildHandoffDraftSeed, landingCommit, silentLandingRestore, type LandingEntry,
   resolveExternalPendingSubmission,
   type QueuedAutoSendHandoff,
   type SuperAgentDraftSeed,
@@ -454,16 +456,10 @@ const ArtifactBrowserPane = preloadableLazyWithChunkReload(() =>
 
 export const preloadArtifactBrowserPane = ArtifactBrowserPane.preload;
 
-const MIN_CENTER_WIDTH = 400;
 const DEFAULT_VIEWER_RATIO = 0.65;
 const VIEWER_RATIO_KEY = 'motion.super-agent.viewer-ratio.v1';
-const MIN_VIEWER_WIDTH = 320;
-const RESIZER_SIZE = 1;
 const COMPACT_THREE_PANE_WIDTH = 1180;
 const COMPACT_STAGE_THREE_PANE_WIDTH = 1440;
-const MIN_STACKED_CHAT_HEIGHT = 220;
-const MIN_STACKED_VIEWER_HEIGHT = 160;
-const STACKED_MOTION_EDITOR_HEIGHT = 480;
 
 function readViewerRatio(): number {
   try {
@@ -481,26 +477,6 @@ function saveViewerRatio(ratio: number) {
   } catch {
     // fail-open: the active workspace still retains the ratio when storage is blocked.
   }
-}
-
-function splitWidth(totalWidth: number, sidebarWidth: number) {
-  return Math.max(0, Math.floor(totalWidth - sidebarWidth - RESIZER_SIZE));
-}
-
-export function clampSuperAgentViewerWidth(desiredWidth: number, totalWidth: number, sidebarWidth: number): number {
-  const available = splitWidth(totalWidth, sidebarWidth);
-  const maxViewer = available - MIN_CENTER_WIDTH;
-  return Math.max(MIN_VIEWER_WIDTH, Math.min(maxViewer, Math.round(desiredWidth)));
-}
-
-export function stackedArtifactViewerHeight(totalHeight: number, preferredHeight: number | null, motionEditor = false) {
-  const available = Math.max(0, totalHeight - RESIZER_SIZE);
-  // On short screens, let both panes share the available height.
-  const min = Math.min(MIN_STACKED_VIEWER_HEIGHT, Math.floor(available * 0.35));
-  const max = available - Math.min(MIN_STACKED_CHAT_HEIGHT, Math.floor(available * 0.58));
-  const defaultHeight = Math.max(available * 0.52, motionEditor ? STACKED_MOTION_EDITOR_HEIGHT : 0);
-  const value = Math.max(min, Math.min(max, Math.round(preferredHeight ?? defaultHeight)));
-  return { min, max, value };
 }
 
 function resourceToArtifactPatch(
@@ -2112,7 +2088,9 @@ export function SuperAgentWorkspace({
       }
       return;
     }
-    const mergedAttachments = mergeSocialHandoffAttachments(attachments, payload.attachments, payload.newChat === false, resourceKey).slice(0, 30);
+    const merged = mergeSocialHandoffAttachments(attachments, payload.attachments, payload.newChat === false, resourceKey);
+    // Let the user choose which recovered files to remove if they exceed the limit.
+    const mergedAttachments = silentLandingRestore in payload ? merged : merged.slice(0, 30);
 
     const mountOptimisticTvArtifact = (artifact?: Partial<SuperAgentArtifact>) => {
       if (!isTvStudioArtifact(artifact)) return false;
@@ -2161,7 +2139,7 @@ export function SuperAgentWorkspace({
       return;
     }
 
-    setAttachments(mergedAttachments);
+    if (!(payload as LandingEntry)[landingCommit]) setAttachments(mergedAttachments);
     if (payload.newChat !== false && !payload.initialArtifact) {
       cancelPendingVisualPreviewProbe();
       latestSnapshot.current = null;
@@ -2191,7 +2169,7 @@ export function SuperAgentWorkspace({
         if (isTvHandoff) setOpeningTvCompanion(false);
       });
     }
-
+    if (landingCommit in payload || silentLandingRestore in payload) return;
     if (!payload.gameBriefRequestId && (payload.prompt.trim() || payload.mode || mergedAttachments.length > 0 || payload.initialArtifact)) {
       showToast(t('Loaded into Super Agent'), 'info', 'feedback');
     }
@@ -2497,6 +2475,8 @@ export function SuperAgentWorkspace({
         // A new conversation and its first message go in one request, so a failed send leaves no empty one.
         const created = await createChat({ ...init, ...(meta?.requestId ? { requestId: meta.requestId } : {}), turn: turnPayload });
         meta?.onTargetChat?.(created.id);
+        if (meta?.requestId) await landing?.finish(meta.requestId);
+        else if (!meta?.keepDraftAttachments && draftSeed?.requestId) landing?.clear(draftSeed.requestId);
       }
       if (!meta?.keepDraftAttachments && scopeStillOwned()) setAttachments([]);
       return true;
@@ -4612,11 +4592,12 @@ export function SuperAgentWorkspace({
   const handoffRuntime = availableRuntimes.find(runtime => runtime.id === handoffRuntimeId);
   const markHandoffModelPicked = useCallback(() => { userPickedEngineRef.current = true; }, []);
   const routeLandingChat = useCallback<typeof onChatIdChange>((...args) => onChatIdChangeRef.current(...args), []);
-  useLandingHomeHandoff({
+  const landing = useLandingHomeHandoff({
     active: active && !handoffDeferred, agents: handoffRuntime?.agents ?? (isCloudOnly ? [] : agents),
     agentsLoaded: handoffRuntimeId ? runtimesDir !== null : agentDir !== null,
     chatId, cloudAccountEpoch, cloudGuest, selection, routedChatIdRef, setSelection, onChatIdChange: routeLandingChat,
     markModelPicked: markHandoffModelPicked, applyPendingHandoff,
+    resetLandingEditor: () => { setAttachments([]); setDraftSeed({ id: ++handoffSeqRef.current, text: '' }); },
     onNotice: message => showToast(t(message), 'error', 'feedback'),
     onExpired: () => showToast(t('This prompt expired. Return to the homepage and try again.'), 'error', 'feedback'),
   });
@@ -4739,16 +4720,24 @@ export function SuperAgentWorkspace({
     }
     const handoffAttachments = payload.attachments ?? [];
     const verify = landingSubmissionGuard(payload);
-    if (!existingChatId && !agentStatus.ready && verify) {
-      setPendingAutoSends(current => current.filter(entry => entry.id !== pendingAutoSend.id));
-      void verify().then(ok => {
-        if (ok && composerScopeRef.current.key === pendingAutoSend.scopeKey) { setAttachments(handoffAttachments); setDraftSeed(buildHandoffDraftSeed(pendingAutoSend.id, payload)); }
-      });
-      return;
+    if (verify && !existingChatId) {
+      const guestBlocked = cloud && (cloudGuest || isKnownCloudGuest());
+      if (guestBlocked || !agentStatus.ready) {
+        setPendingAutoSends(current => current.filter(entry => entry.id !== pendingAutoSend.id));
+        if (!guestBlocked) {
+          void verify(true).then(ok => {
+            if (ok && composerScopeRef.current.key === pendingAutoSend.scopeKey) {
+              setDraftSeed(buildHandoffDraftSeed(pendingAutoSend.id, payload));
+            }
+          });
+        }
+        return;
+      }
     }
-    if (!existingChatId && applySuperAgentHandoffFallback({
-      cloud, guest: cloudGuest, agentReady: agentStatus.ready, id: pendingAutoSend.id, payload, attachments: handoffAttachments,
-      intent: modeChatIntent(payload.mode), publishArtifactId,
+
+    if (!verify && !existingChatId && applySuperAgentHandoffFallback({
+      cloud, guest: cloudGuest, agentReady: agentStatus.ready, id: pendingAutoSend.id, payload,
+      attachments: handoffAttachments, intent: modeChatIntent(payload.mode), publishArtifactId,
       onClearPending: () => setPendingAutoSends(current => current.filter(entry => entry.id !== pendingAutoSend.id)),
       setAttachments, setDraftSeed, createChat, bindPublishChat: bindGamePublishChatIfUnbound,
       onLoadedDraft: () => showToast(t('Loaded into Super Agent'), 'info', 'feedback'),
@@ -4757,6 +4746,7 @@ export function SuperAgentWorkspace({
     setPendingAutoSends(current => current.map(entry => (entry.id === pendingAutoSend.id ? { ...entry, inFlight: true } : entry)));
     void (async () => {
       beginSending();
+      let outcome: ((status: 'sent' | 'failed' | 'unknown') => void) | undefined;
       const handoffScopeKey = composerScopeRef.current.key;
       const scopeStillOwned = () => composerScopeRef.current.key === handoffScopeKey;
       try {
@@ -4764,11 +4754,13 @@ export function SuperAgentWorkspace({
         const intent = modeChatIntent(payload.mode);
         const reuse = activeChat && (existingChatId || (payload.newChat === false && !payload.initialArtifact)) ? activeChat : null;
         const effectiveHandoffPermissionMode = tightenHandoffPermissionMode(effectivePermissionMode, payload.permissionMode);
+        // The accepted model may have changed during verification, before React renders the new selection.
+        const landingModel = verify?.model();
         const { requestId, handoffTrack, handoffSupportsChoiceCard, turn } = buildAutoSendTurnPayload({
-          payload, handoffAttachments, reuse, existingChatId, selection, turnModel, permissionMode: effectiveHandoffPermissionMode,
+          payload, handoffAttachments, reuse, existingChatId, selection, turnModel: landingModel ?? turnModel, permissionMode: effectiveHandoffPermissionMode,
         });
 
-        if (!existingChatId && scopeStillOwned()) {
+        if (!verify && !existingChatId && scopeStillOwned()) {
           setAttachments([]);
           setDraftSeed({ id: ++handoffSeqRef.current, text: '' });
         }
@@ -4777,7 +4769,7 @@ export function SuperAgentWorkspace({
           bindWorkflowRunAgentTask(handoffAttachments, result.conversation.id, result.conversation.state);
           if (scopeStillOwned() && (!existingChatId || routedChatIdRef.current === reuse.id)) applyChatSnapshot(result.conversation, false);
         } else {
-          // A new conversation and its first message go in one request, so a failed send leaves no empty one.
+          outcome = verify?.sending();
           const conversation = await createChat({
             ...(intent ? { intent } : {}), ...(payload.title ? { title: payload.title } : {}),
             ...(payload.initialArtifact ? { initialArtifact: payload.initialArtifact } : {}),
@@ -4787,10 +4779,13 @@ export function SuperAgentWorkspace({
             ...(payload.agentSelection ? { selectionOverride: payload.agentSelection } : {}),
             turn,
           });
+          outcome?.('sent');
+          if (verify && payload.requestId) await landing?.finish(payload.requestId);
           bindWorkflowRunAgentTask(handoffAttachments, conversation.id, conversation.state);
           if (publishArtifactId) bindGamePublishChatIfUnbound(publishArtifactId, conversation.id);
         }
       } catch (error) {
+        outcome?.(error instanceof Error && 'status' in error ? 'failed' : 'unknown');
         if (!scopeStillOwned()) return;
         const activeRunning = conversations.filter(item => item.state === 'running').length;
         const wfId = handoffAttachments.find(item => item.kind === 'workflow')?.id;
@@ -4799,7 +4794,10 @@ export function SuperAgentWorkspace({
           provider: selection.runtimeId === PILOT_RUNTIME_ID ? 'opendesign' : undefined, pageName: 'creative_studio',
           ...(handoffStudioId ? { studioId: handoffStudioId } : {}), ...(activeRunning > 0 ? { activeCount: activeRunning } : {}),
         });
-        if (!existingChatId) { setAttachments(handoffAttachments); setDraftSeed(buildHandoffDraftSeed(++handoffSeqRef.current, payload)); }
+        if (!existingChatId) {
+          if (!verify) setAttachments(handoffAttachments);
+          setDraftSeed(buildHandoffDraftSeed(++handoffSeqRef.current, payload));
+        }
         if (!gateHandled) showToast(error instanceof Error ? t(error.message) : t('Could not start Super Agent'));
       } finally {
         setPendingAutoSends(current => current.filter(entry => entry.id !== pendingAutoSend.id));
@@ -4807,7 +4805,7 @@ export function SuperAgentWorkspace({
       }
     })();
   }, [
-    active, chatId, cloud, cloudGuest, loadFailed, pendingAutoSend, sending, agentsLoaded, agentDir, agents,
+    active, chatId, cloud, cloudGuest, loadFailed, pendingAutoSend, sending, agentsLoaded, agentDir, agents, landing,
     runtimesDir, runtimesError, agentStatus.ready, activeChat, conversations, launchHostAgent,
     availableRuntimes, selection.runtimeId, selection.engine, selection.model, selection.reasoning,
     turnModel, effectivePermissionMode, applyChatSnapshot, createChat, showToast, t,
@@ -5168,6 +5166,7 @@ export function SuperAgentWorkspace({
             composerScopeKey={composerScopeKey}
             draftStudio={studio} draftOwner={draftOwner}
             draftAccountUserId={chatOwner === 'local' ? 'local' : (!cloudGuest && activeTvAccount?.state === 'signed-in' && activeTvAccount.userId?.trim()) || null}
+            onLandingEditor={landing?.onEditor}
             homeVisit={homeVisit}
             conversations={conversations}
             activeArtifacts={viewerArtifacts}

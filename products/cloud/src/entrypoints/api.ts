@@ -1,3 +1,4 @@
+import { landingEvents } from './landing-events.ts';
 import { healthPaths } from '../../gateway/health-paths.ts';
 import { accountPaths, modelPaths, phaseOneCallPath } from '../../gateway/account-paths.ts';
 import {
@@ -952,6 +953,7 @@ export interface CreateApiAppDeps extends ChannelsOdiApiDeps {
   readonly rateLimiter?: RateLimiter;
   readonly authStore?: AuthStore;
   readonly starsCache?: StarsCache;
+  readonly landingEventsRedis?: Pick<Redis, 'set'>;
   readonly chatTickets?: Pick<Redis, 'set' | 'getdel'>;
   readonly gameReplayStore?: Redis;
   readonly balanceCircuitRedis?: MediaBalanceCircuitRedis & Partial<McpRecoveryRedis>;
@@ -4523,11 +4525,9 @@ export function createApiApp(deps: CreateApiAppDeps): {
       report.ok ? 200 : 503,
     );
   });
+  app.route('/', landingEvents(runtimeRoot, requestRateLimiter, config.TRUST_PROXY_HOPS, deps.landingEventsRedis));
 
-  // -------------------------------------------------------------------------
-  // 1b. Cutover Handoff Endpoint & Legacy Route Compatibility
-  // -------------------------------------------------------------------------
-
+  // Cutover handoff and legacy route compatibility.
   app.use('*', async (c, next) => {
     c.header(CUTOVER_GENERATION_HEADER, cloudGeneration);
     await next();
@@ -6702,9 +6702,8 @@ export async function startApiServer(options: StartApiServerOptions = {}): Promi
     presence,
     starsCache: redisStarsCache(redisCache, operation => logger.warn('GitHub stars cache unavailable', { operation })),
     chatTickets: redisCmd,
-    storage,
-    queues,
-    eventBus,
+    landingEventsRedis: redisCmd,
+    storage, queues, eventBus,
     hotTextCache,
     catalogFilmstripBakeState,
     rateLimiter,

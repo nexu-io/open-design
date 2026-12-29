@@ -12,7 +12,8 @@ import { gameStorageConfig } from "./src/host/storage/keys.ts";
 import { gameTrackingConfig } from "./src/host/tracking/index.ts";
 import { hostErr, hostOk, storageKey, productApiPrefix, productBasePath, validateManifest } from "@opendesignai/contracts";
 import { assertContract, checkProduct, createFakeHost, formatReport, requestFakeLeave } from "@opendesignai/contracts/testing";
-import { PropertySymbol, Window } from "happy-dom";
+import { PropertySymbol } from "happy-dom";
+import { checkDirectMount, gameWindow } from "./fixtures/direct-mount.mjs";
 import postcss from "postcss";
 import { createHash } from "node:crypto";
 import { act, createElement, StrictMode } from "react";
@@ -27,6 +28,7 @@ const entry = pkg.name + manifest.od.app.mount.expose.slice(1);
 const release = await serveRelease();
 after(() => release.close());
 checkAvailability({ browser, entry, manifest });
+checkDirectMount(entry, release);
 
 function builtStyle(name) {
   const expose = pkg.exports["./App"];
@@ -50,20 +52,7 @@ function temporaryDirectory(t) {
 }
 
 function browser(t, path = productBasePath(manifest.name), origin = release.origin) {
-  const window = new Window({ url: origin + path });
-  Object.assign(globalThis, { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true });
-  const keys = ["MutationObserver", "ResizeObserver", "IntersectionObserver", "HTMLElement", "HTMLInputElement",
-    "Element", "Node", "location", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia"];
-  const added = keys.filter((key) => !(key in globalThis));
-  for (const key of added) globalThis[key] = window[key];
-  t.after(async () => {
-    await window.close();
-    for (const key of added) delete globalThis[key];
-    delete globalThis.window;
-    delete globalThis.document;
-    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
-  });
-  return window;
+  return gameWindow(t, path, origin);
 }
 
 function buildFixture(probe, options = {}) {
@@ -303,7 +292,7 @@ test("opening the full workspace after a cold mount reuses the same window textI
       for (let i = 0; i < 50 && element.querySelector("[data-game-home]"); i++) {
         await act(async () => { await delay(20); });
       }
-      assert.equal(element.querySelector("[data-game-home]"), null);
+      assert.equal(element.querySelector("[data-game-home]") === null, true);
       assert.ok(element.querySelector(".om-sa-composer [contenteditable=true]"));
       assert.deepEqual(listeners(), [first]);
     } finally {

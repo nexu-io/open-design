@@ -4,12 +4,15 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { checkDirectMount } from "./fixtures/direct-mount.mjs";
 import { checkArtwork } from "./fixtures/media.mjs";
 import { checkHosted } from "./check-hosted.mjs";
 import { sharedRange } from "./build/hosted.ts";
 import { npmEntry } from "./build/install-hosted.mjs";
 import media from "./media.lock.json" with { type: "json" };
 import manifest from "./open-design.json" with { type: "json" };
+
+checkDirectMount(new URL("./out/hosted/dist/App.js", import.meta.url));
 
 const dist = join(import.meta.dirname, "out/hosted/dist");
 test("the browser entry resolves without a CSS loader and keeps the npm declaration separate", async () => {

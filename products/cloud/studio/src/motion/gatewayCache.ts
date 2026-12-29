@@ -32,7 +32,7 @@ export function getGatewayAuthScope(): SessionAuthScope | null {
 }
 
 function readSessionEntry(): StoredGatewayEntry | null {
-  if (typeof window === 'undefined' || !window.sessionStorage) return null;
+  if (typeof window === 'undefined') return null;
   try {
     const raw = window.sessionStorage.getItem(GATEWAY_SESSION_STORAGE_KEY);
     if (!raw) return null;
@@ -72,7 +72,7 @@ function readSessionEntry(): StoredGatewayEntry | null {
 }
 
 function writeSessionEntry(entry: StoredGatewayEntry): void {
-  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  if (typeof window === 'undefined') return;
   try {
     window.sessionStorage.setItem(GATEWAY_SESSION_STORAGE_KEY, JSON.stringify({
       value: entry.value,
@@ -86,7 +86,7 @@ function writeSessionEntry(entry: StoredGatewayEntry): void {
 }
 
 function clearSessionEntry(): void {
-  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  if (typeof window === 'undefined') return;
   try {
     window.sessionStorage.removeItem(GATEWAY_SESSION_STORAGE_KEY);
   } catch {

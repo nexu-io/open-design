@@ -1,6 +1,8 @@
+import { isSfxModel } from '../../../shared/audio-kind';
+import { landingRollout } from '../../../shared/landing-flow';
 import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import { openDesignModels } from '../../../shared/opendesign-models';
-import type { SuperAgentContextTag, SuperAgentResourceAttachment } from '../../../shared/super-agent';
+import type { SuperAgentContextTag } from '../../../shared/super-agent';
 import { safeSessionStorage } from '../utils/safeStorage';
 
 const LANDING_HOME_HANDOFF_DB = 'opendesign.home-studio-handoff.v1';
@@ -8,6 +10,7 @@ const LANDING_HOME_HANDOFF_STORE = 'drafts';
 export const LANDING_HOME_HANDOFF_POINTER_KEY = 'opendesign.home-studio-handoff-id';
 const LANDING_HOME_TAB_ID_KEY = 'opendesign.home-studio-tab-id';
 const LANDING_HOME_HANDOFF_TTL_MS = 15 * 60 * 1000;
+const WORKSPACE_UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export const LANDING_HOME_QUERY_PARAMS = [
   'home_handoff',
@@ -56,32 +59,32 @@ const MEDIA_PARAM_LABELS: ReadonlyArray<readonly [string, string]> = [
 
 type LandingHandoffOwnerKind = 'authenticated' | 'guest' | 'unknown';
 
-interface StoredHandoffFile {
-  name: string;
-  type?: string;
-  lastModified?: number;
-  blob: Blob;
-}
-
 export type HostedAccountIdentity = { appUserId: string; workspaceId: string; userId?: string };
 
 export function sameHostedAccountIdentity(a: HostedAccountIdentity | null, b: HostedAccountIdentity | null) {
-  return a?.appUserId === b?.appUserId && a?.workspaceId === b?.workspaceId;
+  return a?.appUserId === b?.appUserId && a?.workspaceId === b?.workspaceId &&
+    (!a?.userId || !b?.userId || a.userId === b.userId);
 }
 
 // A missing workspace can be filled in later. Never replace a known user or workspace.
 export function conflictsWithLandingOwner(bound: HostedAccountIdentity, current: HostedAccountIdentity) {
-  return bound.appUserId !== current.appUserId ||
+  return bound.appUserId !== current.appUserId || Boolean(bound.userId && current.userId && bound.userId !== current.userId) ||
     Boolean(bound.workspaceId && current.workspaceId && bound.workspaceId !== current.workspaceId);
 }
 
 interface LandingHomeHandoffRecord {
+  processingUploads?: unknown[];
+  hasAttachments?: boolean;
+  fileCount?: number;
+  attachmentCount?: number;
   processingOwner?: HostedAccountIdentity;
   guestIdentityUncertain?: boolean;
+  manualOnly?: boolean;
   id: string;
   createdAt: number;
   ownerKind?: 'authenticated' | 'guest' | 'unknown';
   ownerAccountId?: string | null;
+  ownerWorkspaceId?: unknown;
   rollout?: { autoSend?: unknown } | null;
   processingTabId?: string;
   processingAt?: number;
@@ -90,7 +93,7 @@ interface LandingHomeHandoffRecord {
   mode?: SuperAgentHandoffPayload['mode'];
   model?: string;
   media?: Record<string, string>;
-  files?: StoredHandoffFile[];
+  files?: unknown[];
 }
 
 export interface ConsumedLandingHomeHandoff {
@@ -98,21 +101,23 @@ export interface ConsumedLandingHomeHandoff {
   createdAt?: number;
   ownerKind: LandingHandoffOwnerKind;
   ownerAccountId: string | null;
+  ownerWorkspaceId?: string;
+  hasAttachments?: boolean;
   rolloutAutoSend: boolean;
   prompt: string;
   studio?: string;
   mode?: SuperAgentHandoffPayload['mode'];
   model?: string;
   media: Record<string, string>;
-  files: File[];
 }
 
-type HandoffAccountMatch = 'match' | 'mismatch' | 'pending' | 'unverified';
+type HandoffAccountMatch = 'match' | 'mismatch' | 'pending';
 
 type ClaimLandingHomeHandoffResult =
   | { status: 'missing' }
   | { status: 'expired' }
-  | { status: 'unavailable' }
+  | { status: 'unavailable'; writeFailed?: boolean }
+  | { status: 'unverified-guest' }
   | { status: 'mismatch' }
   | { status: 'bound' }
   | { status: 'claimed-by-other' }
@@ -138,17 +143,15 @@ export function isKnownLandingMediaModel(
   model: string | undefined,
   mode?: SuperAgentHandoffPayload['mode'],
 ): boolean {
-  const canonical = normalizeLandingCloudModelId(model);
-  if (!canonical) return false;
-  const wanted = canonical.toLowerCase();
-  const matched = openDesignModels.find(
-    entry => entry.modelId.toLowerCase() === wanted || entry.label.toLowerCase() === wanted,
-  );
-  if (!matched) return false;
-  if (mode === 'image') return matched.modality === 'image';
-  if (mode === 'audio') return matched.modality === 'audio';
-  if (mode === 'media') return matched.modality === 'video' || matched.modality === 'image' || matched.modality === 'audio';
-  return true;
+  return Boolean(landingMediaModel(normalizeLandingCloudModelId(model), mode));
+}
+
+function landingMediaModel(canonical: string | null | undefined, mode?: SuperAgentHandoffPayload['mode']) {
+  const wanted = canonical?.toLowerCase();
+  if (!wanted) return;
+  return openDesignModels.find(entry =>
+    (entry.modelId.toLowerCase() === wanted || entry.label.toLowerCase() === wanted) &&
+    (mode !== 'image' && mode !== 'audio' || entry.modality === mode));
 }
 
 function readPointerId(): string | null {
@@ -173,7 +176,7 @@ function readPointerId(): string | null {
   }
 }
 
-export function getOrCreateLandingTabId(): string {
+export function getOrCreateLandingTabId(): string | null {
   const storage = safeSessionStorage();
   if (storage) {
     try {
@@ -183,12 +186,12 @@ export function getOrCreateLandingTabId(): string {
         ? crypto.randomUUID()
         : `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
       storage.setItem(LANDING_HOME_TAB_ID_KEY, created);
-      return created;
+      return storage.getItem(LANDING_HOME_TAB_ID_KEY) === created ? created : null;
     } catch (error) {
       console.warn('[landingHomeHandoff] failed to persist tab id', error);
     }
   }
-  return `tab-${Date.now().toString(36)}`;
+  return null;
 }
 
 /**
@@ -239,14 +242,14 @@ export function peekLandingHomeHandoffId(search: string): string | null {
  * - Explicit `guest`: allowed (`'match'`).
  * - Explicit `authenticated`: waits (`'pending'`) until `currentAppUserId` is loaded,
  *   then requires exact equality with `ownerAccountId` (otherwise `'mismatch'`).
- * - Missing/unrecognized `ownerKind`: `'unverified'` (prefill only, never auto-send).
+ * - Missing/unrecognized `ownerKind`: also require an exact account match for manual prefill.
  */
 export function evaluateHandoffAccountMatch(
   handoff: Pick<ConsumedLandingHomeHandoff, 'ownerKind' | 'ownerAccountId'>,
   currentAppUserId: string | null | undefined,
 ): HandoffAccountMatch {
   if (handoff.ownerKind === 'guest') return 'match';
-  if (handoff.ownerKind === 'unknown') return 'unverified';
+  if (!handoff.ownerAccountId) return 'mismatch';
   const normalizedCurrent = typeof currentAppUserId === 'string' && currentAppUserId.trim()
     ? currentAppUserId.trim()
     : null;
@@ -291,25 +294,10 @@ function normalizeMedia(raw: unknown): Record<string, string> {
   return result;
 }
 
-function reviveFiles(stored: unknown): File[] {
-  if (!Array.isArray(stored)) return [];
-  const files: File[] = [];
-  for (const entry of stored) {
-    if (!entry || typeof entry !== 'object') continue;
-    const rec = entry as Partial<StoredHandoffFile>;
-    if (!rec.blob || typeof rec.name !== 'string' || !rec.name) continue;
-    try {
-      if (typeof File !== 'undefined') {
-        files.push(new File([rec.blob], rec.name, {
-          type: typeof rec.type === 'string' ? rec.type : rec.blob.type,
-          lastModified: typeof rec.lastModified === 'number' ? rec.lastModified : Date.now(),
-        }));
-      }
-    } catch (error) {
-      console.warn('[landingHomeHandoff] skipped unreadable attachment blob', error);
-    }
-  }
-  return files;
+// IndexedDB returns the whole record. Inspect presence only, never individual files or blobs.
+function hasAttachments(record: LandingHomeHandoffRecord) {
+  return record.hasAttachments === true || Number(record.fileCount) > 0 || Number(record.attachmentCount) > 0 ||
+    [record.files, record.processingUploads].some(list => list != null && (!Array.isArray(list) || list.length > 0));
 }
 
 function normalizeOwnerKind(raw: unknown): LandingHandoffOwnerKind {
@@ -319,18 +307,15 @@ function normalizeOwnerKind(raw: unknown): LandingHandoffOwnerKind {
 }
 
 export function isRolloutAutoSendEnabled(rollout: unknown): boolean {
-  if (!rollout || typeof rollout !== 'object' || Array.isArray(rollout)) return false;
-  const { flowId, variant, operationRef, reason, revision, autoSend } = rollout as Record<string, unknown>;
-  return autoSend === true && flowId === 'landing-prompt-to-studio' && variant === 'new' &&
-    typeof operationRef === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operationRef) &&
-    (reason === 'included' || reason === 'full' || reason === 'bucket') &&
-    typeof revision === 'string' && /^\d{1,40}$/.test(revision);
+  return landingRollout(rollout)?.autoSend === true;
 }
 
 function toConsumedRecord(record: LandingHomeHandoffRecord): ConsumedLandingHomeHandoff | null {
   const prompt = typeof record.prompt === 'string' ? record.prompt : '';
-  const files = reviveFiles(record.files);
-  if (!prompt.trim() && files.length === 0) return null;
+  const ownerWorkspaceId = typeof record.ownerWorkspaceId === 'string' && WORKSPACE_UUID.test(record.ownerWorkspaceId)
+    ? record.ownerWorkspaceId : undefined;
+  const attached = hasAttachments(record);
+  if (!prompt.trim() && !attached) return null;
   const mode = typeof record.mode === 'string' && VALID_MODES.has(record.mode as NonNullable<SuperAgentHandoffPayload['mode']>)
     ? record.mode as NonNullable<SuperAgentHandoffPayload['mode']>
     : undefined;
@@ -342,13 +327,14 @@ function toConsumedRecord(record: LandingHomeHandoffRecord): ConsumedLandingHome
     ownerAccountId: typeof record.ownerAccountId === 'string' && record.ownerAccountId.trim()
       ? record.ownerAccountId.trim()
       : null,
+    ownerWorkspaceId,
+    hasAttachments: attached,
     rolloutAutoSend: isRolloutAutoSendEnabled(record.rollout),
     prompt,
     ...(typeof record.studio === 'string' && record.studio.trim() ? { studio: record.studio.trim() } : {}),
     ...(mode ? { mode } : {}),
     ...(canonicalModel ? { model: canonicalModel } : {}),
     media: normalizeMedia(record.media),
-    files,
   };
 }
 
@@ -356,7 +342,7 @@ function toConsumedRecord(record: LandingHomeHandoffRecord): ConsumedLandingHome
  * Peeks a landing handoff record without claiming or deleting it (used to verify
  * account ownership before acquiring the cross-tab processing lock).
  */
-export async function readLandingHomeHandoff(id: string): Promise<ConsumedLandingHomeHandoff | null | 'unavailable' | 'expired'> {
+export async function readLandingHomeHandoff(id: string, observe?: (rollout: unknown, processingTabId?: string) => void): Promise<ConsumedLandingHomeHandoff | null | 'unavailable' | 'expired'> {
   const trimmedId = id.trim();
   if (!trimmedId) return null;
   const db = await openHandoffDb();
@@ -378,6 +364,7 @@ export async function readLandingHomeHandoff(id: string): Promise<ConsumedLandin
     }
   });
   if (!record || record === 'unavailable') return record;
+  observe?.(record.rollout, record.processingTabId);
   if (isHandoffExpired(record.createdAt)) {
     await deleteLandingHomeHandoff(trimmedId);
     return 'expired';
@@ -385,17 +372,24 @@ export async function readLandingHomeHandoff(id: string): Promise<ConsumedLandin
   return toConsumedRecord(record);
 }
 
+export function landingOwnerAccess(record: ConsumedLandingHomeHandoff, owner: HostedAccountIdentity | null) {
+  if (owner && evaluateHandoffAccountMatch(record, owner.appUserId) === 'mismatch') return 'mismatch';
+  if (record.ownerWorkspaceId !== undefined && owner?.workspaceId && record.ownerWorkspaceId !== owner.workspaceId) return 'mismatch';
+  return record.ownerKind === 'authenticated' && owner?.appUserId && owner.workspaceId &&
+    record.ownerAccountId === owner.appUserId && record.ownerWorkspaceId === owner.workspaceId ? 'auto' : 'manual';
+}
+
 /**
  * Atomically claims a handoff record in a single `readwrite` IndexedDB transaction:
- * - First tab to claim marks `processingTabId = tabId` and gets `canAutoSend: true`.
+ * - Only the first claim by a matching authenticated owner may allow automatic submission.
  * - A second tab opening the same link sees `processingTabId !== tabId` and gets
  *   `claimed-by-other` so only one tab ever sends.
- * - The same tab refreshing mid-upload sees `processingTabId === tabId` and gets
+ * - The same tab refreshing after a claim sees `processingTabId === tabId` and gets
  *   `canAutoSend: false` (prefill only, no duplicate send).
  */
 export async function claimLandingHomeHandoff(
   id: string,
-  tabId: string,
+  tabId: string | null,
   owner: HostedAccountIdentity | null,
   bindOnly = false,
   uncertainIdentity = false,
@@ -409,6 +403,8 @@ export async function claimLandingHomeHandoff(
     try {
       const tx = db.transaction(LANDING_HOME_HANDOFF_STORE, 'readwrite');
       const store = tx.objectStore(LANDING_HOME_HANDOFF_STORE);
+      let writing = false;
+      const put = (value: LandingHomeHandoffRecord) => { writing = true; store.put(value); };
       const getReq = store.get(trimmedId);
       getReq.onsuccess = () => {
         const raw = (getReq.result as LandingHomeHandoffRecord | undefined) ?? null;
@@ -423,7 +419,6 @@ export async function claimLandingHomeHandoff(
         }
         const parsed = toConsumedRecord(raw);
         if (!parsed) {
-          store.delete(trimmedId);
           outcome = { status: 'missing' };
           return;
         }
@@ -435,15 +430,15 @@ export async function claimLandingHomeHandoff(
         // claim must remain bound even after reload or a failed verification.
         if (raw.guestIdentityUncertain && !raw.processingOwner) {
           // No user was identifiable at first login. Later credentials cannot prove continuity.
+          outcome = { status: 'unverified-guest' };
+          return;
+        }
+        if ((raw.processingOwner || parsed.ownerWorkspaceId !== undefined) && !owner) {
           outcome = { status: 'unavailable' };
           return;
         }
-        if (raw.processingOwner && !owner) {
-          outcome = { status: 'unavailable' };
-          return;
-        }
-        if ((raw.processingOwner && owner && conflictsWithLandingOwner(raw.processingOwner, owner)) ||
-            (owner && evaluateHandoffAccountMatch(parsed, owner.appUserId) === 'mismatch')) {
+        const access = landingOwnerAccess(parsed, owner);
+        if (access === 'mismatch' || (raw.processingOwner && owner && conflictsWithLandingOwner(raw.processingOwner, owner))) {
           outcome = { status: 'mismatch' };
           return;
         }
@@ -454,7 +449,7 @@ export async function claimLandingHomeHandoff(
             const guestIdentityUncertain = parsed.ownerKind === 'guest' && (uncertainIdentity || Boolean(owner && !owner.workspaceId));
             const processingOwner = raw.processingOwner?.workspaceId ? raw.processingOwner : owner ?? raw.processingOwner;
             if (guestIdentityUncertain || processingOwner !== raw.processingOwner) {
-              store.put({
+              put({
                 ...raw,
                 ...(processingOwner ? { processingOwner } : {}),
                 ...(guestIdentityUncertain ? { guestIdentityUncertain } : {}),
@@ -471,22 +466,22 @@ export async function claimLandingHomeHandoff(
               outcome = { status: 'unavailable' };
               return;
             }
-            store.put({ ...raw, processingOwner: owner });
+            put({ ...raw, processingOwner: owner });
           }
           outcome = { status: 'claimed', record: parsed, canAutoSend: false };
           return;
         }
-        store.put({
+        put({
           ...raw,
           ...(owner ? { processingOwner: owner } : {}),
-          processingTabId: tabId,
-          processingAt: Date.now(),
+          // A tab without persistent credentials can bind the owner but cannot own an exclusive lock.
+          ...(tabId ? { processingTabId: tabId, processingAt: Date.now() } : { manualOnly: true }),
         });
-        outcome = { status: 'claimed', record: parsed, canAutoSend: !raw.guestIdentityUncertain };
+        const canAutoSend = !parsed.hasAttachments && access === 'auto' && Boolean(tabId) && !raw.manualOnly && !raw.guestIdentityUncertain;
+        outcome = { status: 'claimed', record: parsed, canAutoSend };
       };
       tx.oncomplete = () => { closeDbQuietly(db); resolve(outcome); };
-      tx.onerror = () => { closeDbQuietly(db); resolve({ status: 'unavailable' }); };
-      tx.onabort = () => { closeDbQuietly(db); resolve({ status: 'unavailable' }); };
+      tx.onerror = tx.onabort = () => { closeDbQuietly(db); resolve({ status: 'unavailable', writeFailed: writing }); };
     } catch {
       closeDbQuietly(db);
       resolve({ status: 'unavailable' });
@@ -517,46 +512,57 @@ export async function deleteLandingHomeHandoff(id: string): Promise<void> {
 
 export function buildLandingHomeHandoffPayload(
   handoff: ConsumedLandingHomeHandoff,
-  attachments: SuperAgentResourceAttachment[],
   options?: { autoSend?: boolean },
 ): SuperAgentHandoffPayload {
   const contextTags: SuperAgentContextTag[] = [];
   const instructionLines: string[] = [];
 
   const canonicalModel = normalizeLandingCloudModelId(handoff.model);
-  if (canonicalModel) {
+  const mediaModel = landingMediaModel(canonicalModel, handoff.mode);
+  const modality = mediaModel?.modality ?? (handoff.mode === 'image' || handoff.mode === 'audio' ? handoff.mode
+    : handoff.studio === 'image' || handoff.studio === 'audio' ? handoff.studio : 'video');
+  if (canonicalModel && mediaModel) {
     contextTags.push({
       kind: 'param',
       label: canonicalModel,
       source: 'explicit',
-      optionKey: 'model',
+      optionKey: `${modality}ModelId`,
     });
     instructionLines.push(`Preferred model selected on landing page: ${canonicalModel}`);
   }
   for (const [key, label] of MEDIA_PARAM_LABELS) {
-    const value = handoff.media[key];
+    let value = handoff.media[key];
     if (!value) continue;
+    let field = key === 'ratio' && modality === 'image' ? 'aspect_ratio'
+      : key === 'sampleRate' ? 'sample_rate' : key === 'format' && modality === 'image' ? 'output_format' : key;
+    if (key === 'duration' && mediaModel?.modality === 'audio') {
+      if (isSfxModel(mediaModel)) field = 'duration_seconds';
+      else if (mediaModel.modelId === 'elevenlabs-music-v2') field = 'music_length_ms';
+      // Option keys use the model's wire units. Composer context labels always display seconds.
+      const duration = /^(\d+(?:\.\d+)?)\s*(ms|s)?$/i.exec(value);
+      if (duration) value = `${Number(duration[1]) / (duration[2]?.toLowerCase() === 'ms' ? 1000 : 1)}s`;
+    }
     contextTags.push({
       kind: 'param',
       label: value,
       source: 'explicit',
-      optionKey: key,
+      optionKey: `${modality}Params.${field}`,
     });
     instructionLines.push(`${label}: ${value}`);
   }
 
-  const hiddenInstructions = instructionLines.length > 0
+  const autoSend = !handoff.hasAttachments && options?.autoSend === true && handoff.rolloutAutoSend === true;
+  const hiddenInstructions = autoSend && instructionLines.length > 0
     ? `[Landing Home Composer Parameters]\n${instructionLines.join('\n')}`
     : undefined;
 
   return {
     prompt: handoff.prompt,
     ...(handoff.mode ? { mode: handoff.mode } : {}),
-    ...(attachments.length > 0 ? { attachments } : {}),
     ...(contextTags.length > 0 ? { contextTags } : {}),
     ...(hiddenInstructions ? { hiddenInstructions } : {}),
     newChat: true,
-    autoSend: options?.autoSend === true && handoff.rolloutAutoSend === true,
+    autoSend,
     requestId: handoff.id,
   };
 }

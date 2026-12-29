@@ -11,9 +11,29 @@ import {
   isRolloutAutoSendEnabled,
   peekLandingHomeHandoffId,
 } from './landingHomeHandoff';
+import { mergeSeededOptionTags } from './mergeSeededOptionTags';
 import { withoutSuperAgentPromptLink } from './superAgentPromptLink';
 
 describe('landingHomeHandoff', () => {
+  it('landing regression: keeps a chat model out of free-text instructions', () => {
+    const payload = buildLandingHomeHandoffPayload({
+      id: 'chat', ownerKind: 'authenticated', ownerAccountId: 'a', rolloutAutoSend: false,
+      mode: 'game', model: 'gpt-6.3-astra', prompt: 'Cyberpunk', media: {},
+    });
+    expect(payload.hiddenInstructions).toBeUndefined();
+    expect(payload.contextTags).toBeUndefined();
+  });
+
+  it('landing regression: replaces an edited image ratio', () => {
+    const payload = buildLandingHomeHandoffPayload({
+      id: 'image', ownerKind: 'authenticated', ownerAccountId: 'a', rolloutAutoSend: false,
+      mode: 'image', prompt: 'Coffee', media: { ratio: '16:9' },
+    });
+    const ratio = { kind: 'param', label: '1:1', source: 'explicit', optionKey: 'imageParams.aspect_ratio' } as const;
+    expect(mergeSeededOptionTags(payload.contextTags, [ratio], new Set([ratio.optionKey]), false)).toEqual([ratio]);
+    expect(payload.hiddenInstructions ?? '').not.toContain('16:9');
+  });
+
   afterEach(() => {
     clearLandingHomeHandoffPointer();
   });
@@ -42,7 +62,7 @@ describe('landingHomeHandoff', () => {
     expect(peekLandingHomeHandoffId('')).toBeNull();
   });
 
-  it('builds an autoSend SuperAgentHandoffPayload carrying model, media parameters, and uploaded attachments', () => {
+  it('builds an autoSend SuperAgentHandoffPayload carrying model, media parameters and no attachments', () => {
     const payload = buildLandingHomeHandoffPayload(
       {
         id: 'handoff-uuid-1',
@@ -54,15 +74,7 @@ describe('landingHomeHandoff', () => {
         mode: 'media',
         model: 'seedance-2-5',
         media: { ratio: '16:9', duration: '10s', resolution: '1080p' },
-        files: [],
       },
-      [
-        {
-          id: 'upload-1',
-          kind: 'file',
-          title: 'gift-card.png',
-        },
-      ],
       { autoSend: true },
     );
 
@@ -71,13 +83,12 @@ describe('landingHomeHandoff', () => {
     expect(payload.requestId).toBe('handoff-uuid-1');
     expect(payload.prompt).toBe('给我生成一个圣诞节礼物卡片');
     expect(payload.mode).toBe('media');
-    expect(payload.attachments).toHaveLength(1);
-    expect(payload.attachments?.[0]?.title).toBe('gift-card.png');
+    expect(payload.attachments).toBeUndefined();
     expect(payload.contextTags?.map(tag => `${tag.optionKey}:${tag.label}`)).toEqual([
-      'model:doubao-seedance-2-5-260628',
-      'ratio:16:9',
-      'duration:10s',
-      'resolution:1080p',
+      'videoModelId:doubao-seedance-2-5-260628',
+      'videoParams.ratio:16:9',
+      'videoParams.duration:10s',
+      'videoParams.resolution:1080p',
     ]);
     expect(payload.hiddenInstructions).toContain('Preferred model selected on landing page: doubao-seedance-2-5-260628');
     expect(payload.hiddenInstructions).toContain('Aspect ratio: 16:9');
@@ -85,7 +96,7 @@ describe('landingHomeHandoff', () => {
     expect(payload.hiddenInstructions).toContain('Resolution: 1080p');
   });
 
-  it('matches accounts strictly by appUserId, rejects missing ownerKind as unverified, and restricts guest auto-send to the originating tab', () => {
+  it('matches accounts strictly by appUserId, rejects missing owner identity, and restricts guest prefill to the originating tab', () => {
     // Studio user.id ('studio-u1') differs from appUserId ('app-u1'); matching uses appUserId.
     expect(
       evaluateHandoffAccountMatch({ ownerKind: 'authenticated', ownerAccountId: 'app-u1' }, 'app-u1'),
@@ -99,7 +110,7 @@ describe('landingHomeHandoff', () => {
     // Missing/unknown ownerKind is never treated as guest.
     expect(
       evaluateHandoffAccountMatch({ ownerKind: 'unknown', ownerAccountId: null }, 'app-u1'),
-    ).toBe('unverified');
+    ).toBe('mismatch');
     expect(
       evaluateHandoffAccountMatch({ ownerKind: 'guest', ownerAccountId: null }, 'app-u2'),
     ).toBe('match');
@@ -140,14 +151,13 @@ describe('landingHomeHandoff', () => {
       rolloutAutoSend: true,
       prompt: '测试开关',
       media: {},
-      files: [],
     };
     // Omitting options.autoSend defaults to false
-    expect(buildLandingHomeHandoffPayload(base, []).autoSend).toBe(false);
+    expect(buildLandingHomeHandoffPayload(base).autoSend).toBe(false);
     // Even if options.autoSend=true, rolloutAutoSend=false forces autoSend=false
-    expect(buildLandingHomeHandoffPayload({ ...base, rolloutAutoSend: false }, [], { autoSend: true }).autoSend).toBe(false);
+    expect(buildLandingHomeHandoffPayload({ ...base, rolloutAutoSend: false }, { autoSend: true }).autoSend).toBe(false);
     // Only both true allows autoSend=true
-    expect(buildLandingHomeHandoffPayload(base, [], { autoSend: true }).autoSend).toBe(true);
+    expect(buildLandingHomeHandoffPayload(base, { autoSend: true }).autoSend).toBe(true);
   });
 
   it('matches media models against the media catalog, blocks window.open opener clones, and preserves newer draft pointers on stale delete', () => {
@@ -168,7 +178,7 @@ describe('landingHomeHandoff', () => {
     clearLandingHomeHandoffPointer('newer-draft-2');
     expect(peekLandingHomeHandoffId('')).toBeNull();
 
-    // window.open with a live opener clones sessionStorage and must not authorize guest auto-send.
+    // window.open with a live opener clones sessionStorage and must not authorize guest prefill.
     safeSessionStorage()?.setItem(
       LANDING_HOME_HANDOFF_POINTER_KEY,
       JSON.stringify({ id: 'guest-opener-1', createdAt: Date.now() }),
@@ -190,4 +200,22 @@ describe('landingHomeHandoff', () => {
     );
     expect(cleaned).toBe('/studio/agent?utm_source=kol');
   });
+});
+
+it.each([
+  ['elevenlabs-sound-v3', 'duration_seconds', '5s', '5s'],
+  ['elevenlabs-sound-effects-v3', 'duration_seconds', '0.5s', '0.5s'],
+  ['elevenlabs-music-v2', 'music_length_ms', '5s', '5s'],
+  ['elevenlabs-music-v2', 'music_length_ms', '5000ms', '5s'],
+])('replaces the landing duration for %s using the composer key %s (%s)', (model, field, duration, label) => {
+  const payload = buildLandingHomeHandoffPayload({
+    id: 'sound', ownerKind: 'authenticated', ownerAccountId: 'a', rolloutAutoSend: false,
+    mode: 'audio', model, prompt: 'test', media: { duration },
+  });
+  const optionKey = `audioParams.${field}`;
+  expect(payload.contextTags).toContainEqual({ kind: 'param', label, source: 'explicit', optionKey });
+  const tag = { kind: 'param', label: '10s', source: 'explicit', optionKey } as const;
+  const tags = mergeSeededOptionTags(payload.contextTags, [tag], new Set([optionKey]), false);
+  expect(tags?.filter(item => item.optionKey !== 'audioModelId')).toEqual([tag]);
+  expect(payload.hiddenInstructions).toBeUndefined();
 });
