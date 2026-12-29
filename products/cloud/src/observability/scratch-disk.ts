@@ -185,8 +185,8 @@ export async function measureDirUsage(
 }
 
 interface FamilyUse {
-  lastUsedMs: number;
-  uses: number;
+  readonly lastUsedMs: number;
+  readonly uses: number;
 }
 
 interface CacheEntry {
@@ -241,13 +241,9 @@ export class FontCacheBudget {
     for (const dir of dirs) {
       const name = path.relative(this.root, dir);
       if (!name || name.startsWith('..') || path.isAbsolute(name) || name.includes(path.sep)) continue;
-      const entry = this.uses.get(name);
-      if (entry) {
-        entry.uses += 1;
-        entry.lastUsedMs = at;
-      } else {
-        this.uses.set(name, { uses: 1, lastUsedMs: at });
-      }
+      // A new object distinguishes uses even when two previews finish in the same millisecond.
+      const uses = (this.uses.get(name)?.uses ?? 0) + 1;
+      this.uses.set(name, { uses, lastUsedMs: at });
       this.pending.add(name);
     }
   }
@@ -269,6 +265,7 @@ export class FontCacheBudget {
    */
   async prune(options: PruneOptions = {}): Promise<FontCachePruneResult> {
     const maxEntries = options.maxEntries ?? DEFAULT_MAX_SCAN_ENTRIES;
+    const usesAtStart = new Map(this.uses);
     let names: string[];
     try {
       names = await readdir(this.root);
@@ -293,7 +290,10 @@ export class FontCacheBudget {
       total += usage.bytes;
     }
     const present = new Set(names);
-    for (const name of this.uses.keys()) if (!present.has(name)) this.uses.delete(name);
+    // The listing cannot establish absence for a family recorded while the scan was in flight.
+    for (const [name, entry] of usesAtStart) {
+      if (!present.has(name) && this.uses.get(name) === entry) this.uses.delete(name);
+    }
 
     // Decide after the scan, so a preview that started during it counts as in flight. When no preview
     // is in flight, hold the eviction window: previews that start now wait until removal finishes.
