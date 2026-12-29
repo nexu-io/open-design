@@ -872,6 +872,7 @@ test('curated HTML frames use exact reviewed origins and creator pages filter pu
   const headers = buildStudioDocumentSecurityHeaders({ enforce: true, htmlCommunityEnabled: true });
   const frames = headers['Content-Security-Policy'].split('; ').find(rule => rule.startsWith('frame-src '))!.split(' ');
   assert.ok(frames.includes('https://excalidraw.com'));
+  assert.ok(!buildStudioDocumentSecurityHeaders({ enforce: true })['Content-Security-Policy'].includes('https://excalidraw.com'));
   assert.ok(!frames.includes('https://canvas-gauges.com'));
   assert.ok(!frames.includes('https:') && !frames.includes('*'));
   const h = await createHarness();
