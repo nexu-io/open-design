@@ -25,8 +25,8 @@
 .motion-media-surface .om-design-search-wrap input.om-design-search-input {
   width: 100%;
   min-width: 240px;
-  padding-inline-start: 32px;
-  padding-inline-end: 30px;
+  padding-inline-start: var(--od-space-32);
+  padding-inline-end: var(--od-space-32);
 }
 
 .om-design-search-input::-webkit-search-cancel-button,
@@ -75,9 +75,10 @@
   --studio-menu-min-width: 184px;
 }
 
-.om-design-popover-option {
+.om-design-filter-popover .om-design-popover-option,
+button.om-design-popover-option {
   width: 100%;
-  justify-content: space-between !important;
+  justify-content: space-between;
 }
 
 .om-design-empty-state {
