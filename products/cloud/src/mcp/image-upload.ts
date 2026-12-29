@@ -90,6 +90,8 @@ async function readFileBody(request: Request, length: number) {
 
 // Reserve a full 16 MiB slot per request through the storage write: at most 64 MiB
 // of raw body buffers per API process, even across different router instances.
+// A local 429 protects that memory before PostgreSQL claims the shared ticket.
+// It does not enforce a user or workspace rate limit across replicas.
 let activeUploads = 0;
 const uploadSlots = 4;
 
