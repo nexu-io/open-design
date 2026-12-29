@@ -30,7 +30,9 @@ export function designPreviewRunner(studios: string[], head: boolean): Response 
       document.close();
     };
     // Keep the runner identifier out of project routers and slide anchors.
-    history.replaceState(null, '', location.href.split('#')[0]);
+    // Loading the project matters more than a clean address in a browser that
+    // rejects history changes in an opaque origin.
+    try { history.replaceState(null, '', location.href.split('#')[0]); } catch {}
     port.postMessage(id);
   }
   addEventListener('message', connect);

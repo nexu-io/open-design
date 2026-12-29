@@ -9,6 +9,8 @@ import { buildStudioDocumentSecurityHeaders } from '../src/entrypoints/api.ts';
 import { designPreviewBase } from '../src/auth/design-preview-token.ts';
 import { preparePreviewFonts } from '../src/studio/engine/preview-font-budget.ts';
 import { HTML_PASTE_PREVIEW_BYTES, HTML_PASTE_PREVIEW_PATH } from '../shared/html-paste-preview.ts';
+import { DESIGN_RUNNER_PATH } from '../shared/design-preview-runner.ts';
+import { designPreviewRunner } from '../src/routes/design-preview-runner.ts';
 import { htmlPastePreview } from '../src/routes/html-community/paste-preview.ts';
 import { motionGuidePreview } from '../src/routes/motion-guide-preview.ts';
 
@@ -343,5 +345,86 @@ test('paste relay rejects wrong senders, pre-handshake messages, replays and ove
       return { before, after: frame.srcdoc.slice(0, 20) };
     }, { studio: app, challenge: replies[1].challenge, limit: HTML_PASTE_PREVIEW_BYTES, oversized });
     assert.deepEqual(rendered, { before: '', after: oversized ? '' : 'first' });
+  }
+});
+
+test('design runner loads, isolates and restarts a project under the enforced Studio CSP', { timeout: 45000 }, async t => {
+  const { outputFiles } = await build({
+    ...studioBuild,
+    stdin: { loader: 'tsx', resolveDir: process.cwd(), contents: `
+      import { useRef } from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { useDesignPreviewRunner } from './packages/opendesign-studio/src/components/cloud/useDesignPreviewRunner';
+      window.loads = 0; window.restarts = 0;
+      function Preview({ html }) {
+        const frame = useRef(null);
+        const { runner, failed } = useDesignPreviewRunner(frame, html, 0, () => window.loads++, () => window.restarts++);
+        return failed ? <p>Failed</p> : <iframe key={runner.id} ref={frame} src={runner.src} sandbox="allow-scripts" />;
+      }
+      const root = createRoot(document.body);
+      window.show = html => root.render(<Preview html={html} />);
+    ` },
+  });
+  const project = `<p id="state">Not run</p><a href="#end">End</a><button onclick="location.reload()">Retry</button>
+    <div style="height:3000px"></div><p id="end">End</p><script>
+      const state = document.querySelector('#state');
+      state.dataset.hash = location.hash;
+      fetch('https://outside.example.test/blocked').then(() => 'Leaked', () => 'Blocked').then(text => { state.textContent = text; });
+    </script>`;
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  for (const history of ['allowed', 'rejected']) {
+    await t.test(`history changes ${history}`, async () => {
+      const page = await browser.newPage();
+      page.setDefaultTimeout(8000);
+      const unexpected = [];
+      const violations = [];
+      page.on('console', message => {
+        if (/Content Security Policy/i.test(message.text())) violations.push(message.text());
+      });
+      await page.route('**/*', async route => {
+        const url = new URL(route.request().url());
+        if (url.href === app + '/') return route.fulfill({
+          headers: buildStudioDocumentSecurityHeaders({ appOrigin: app, previewOrigin: preview, enforce: true }),
+          contentType: 'text/html', body: `<!doctype html><meta name="openmotion-preview-origin" content="${preview}"><body><script type="module" src="/studio.js"></script>`,
+        });
+        if (url.href === app + '/studio.js') return route.fulfill({ contentType: 'text/javascript', body: outputFiles[0].text });
+        if (url.origin + url.pathname === preview + DESIGN_RUNNER_PATH) {
+          const runner = designPreviewRunner([app], false);
+          return route.fulfill({ headers: Object.fromEntries(runner.headers), body: await runner.text() });
+        }
+        unexpected.push(url.href);
+        return route.abort();
+      });
+      if (history === 'rejected') await page.addInitScript(() => {
+        if (window !== top) History.prototype.replaceState = () => { throw new DOMException('Rejected', 'SecurityError'); };
+      });
+      await page.goto(app);
+      await page.waitForFunction(() => window.show);
+      await page.evaluate(html => window.show(html), project);
+      const content = page.frameLocator('iframe');
+      const state = content.locator('#state');
+      await content.getByText('Blocked').waitFor();
+      await page.waitForFunction(() => window.loads === 1);
+      assert.equal(await state.evaluate(() => self.origin), 'null');
+      assert.deepEqual(unexpected, []);
+      // The project's own request is the only thing the policy stops.
+      assert.ok(violations.length > 0 && violations.every(text => text.includes('outside.example.test')), violations.join('\n'));
+      if (history === 'rejected') return;
+
+      assert.equal(await state.getAttribute('data-hash'), '');
+      await content.getByRole('link', { name: 'End' }).click();
+      await state.evaluate(() => new Promise(resolve => {
+        const check = () => scrollY > 1000 ? resolve() : requestAnimationFrame(check);
+        check();
+      }));
+      const before = await page.locator('iframe').getAttribute('src');
+      await content.getByRole('button', { name: 'Retry' }).click();
+      await page.waitForFunction(() => window.loads === 2);
+      await content.getByText('Blocked').waitFor();
+      assert.equal(await page.evaluate(() => window.restarts), 1);
+      assert.notEqual(await page.locator('iframe').getAttribute('src'), before);
+      assert.deepEqual(unexpected, []);
+    });
   }
 });

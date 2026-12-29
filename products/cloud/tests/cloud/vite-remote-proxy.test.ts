@@ -9,6 +9,7 @@ import {
   devProxyOriginHeaders,
   buildOpenDesignApiProxyEntries,
   extractCloudShellTags,
+  markRemotePreviewOrigin,
   expiredDevSessionCookies,
   isLocalStudioRequest,
   hasCloudSessionCookie,
@@ -140,6 +141,12 @@ test('extractCloudShellTags pulls only allow-listed cloud meta and boot scripts'
   assert.ok(tags.some(t => t.includes('window.__OM_IP_COUNTRY__="US"')));
   assert.equal(tags.some(t => t.includes('untrusted')), false);
   assert.equal(tags.some(t => t.includes('description')), false);
+
+  const marked = markRemotePreviewOrigin(tags);
+  assert.deepEqual(marked.filter(tag => !tags.includes(tag)), [
+    '<meta data-remote-dev name="openmotion-preview-origin" content="https://preview.example.com">',
+  ]);
+  assert.equal(marked.length, tags.length);
 
   const signedIn = applyRemoteAuthState(tags, true);
   assert.ok(signedIn.some(t => t.includes('name="openmotion-auth" content="session"')));
