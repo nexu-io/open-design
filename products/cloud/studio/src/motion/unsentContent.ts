@@ -3,10 +3,13 @@ import type { AttachedTarget } from './personal-agent/personalAgentHelpers';
 
 // The route can unmount before the account menu is opened. Keep only the
 // unsent fields, scoped to the same workspace lifetime as the media drafts.
+export type OdiDraft = { text: string; target: AttachedTarget | null };
 export type RouteBriefs = {
   epoch: number;
   explore?: string;
-  odi?: { text: string; target: AttachedTarget | null };
+  odi?: OdiDraft;
+  odiSend?: symbol;
+  restoreOdi?: (draft: OdiDraft) => void;
 };
 export const RouteBriefsContext = createContext<RouteBriefs | null>(null);
 

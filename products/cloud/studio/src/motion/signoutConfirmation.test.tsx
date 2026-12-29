@@ -11,7 +11,7 @@ import { navigateWorkspaceHistory } from '../utils/workspaceHistory';
 import { isDesktopApp } from '../utils/platformHost';
 import { STUDIO_DRAFT_OWNER_KEY } from '../../../shared/draft-carry';
 import { STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
-import { ODI_LOGIN_INTENT_KEY, readPersistedStudioDrafts, savePersistedStudioDraft, STUDIO_DRAFTS_STORAGE_KEY } from './authRecoveryStore';
+import { armGuestStudioAutoSubmit, hasPendingGuestStudioAutoSubmit, ODI_LOGIN_INTENT_KEY, readPersistedStudioDrafts, savePersistedStudioDraft, STUDIO_DRAFTS_STORAGE_KEY } from './authRecoveryStore';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { $getRoot, getNearestEditorFromDOMNode } from 'lexical';
 import { getHostedAccountState, markHostedAccountSignedOut, resetAccountSummaryCacheForTest, syncHostedAccountAfterSignIn } from './AccountSettings';
@@ -55,7 +55,8 @@ const editors = [
   ['/audio/music', '.om-sound-prompt-block textarea'],
 ] as const;
 let root: Root, host: HTMLDivElement, pending: AbortController;
-const logout = vi.fn(() => Response.json({ ok: true }));
+const logout = vi.fn((): Response | Promise<Response> => Response.json({ ok: true }));
+const sendTurn = vi.fn((): Response | Promise<Response> => Response.json({ state: makeSnapshot() }));
 const ada = { authenticated: true, user: { id: 'ada', name: 'Ada' }, activeWorkspace: { id: 'ws' } };
 let account = ada;
 const models = ['image', 'video', 'audio'].map(modality => ({
@@ -80,6 +81,7 @@ const api = vi.fn(async (input: string, init?: RequestInit) => {
   if (pathname.endsWith('/account/summary') || pathname === '/auth/session') return Response.json(account);
   if (pathname === '/auth/logout' && init?.method === 'POST') return logout();
   if (pathname.endsWith('/settings/account')) return Response.json({ state: 'signed-in', userId: account.user.id, authMode: 'oidc', name: account.user.name });
+  if (pathname.endsWith('/personal-agent/turns') && init?.method === 'POST') return sendTurn();
   if (pathname.endsWith('/personal-agent')) return Response.json(makeSnapshot());
   if (pathname.endsWith('/models/status')) return Response.json({ providers: [{ id: 'opendesign', available: true }], routes: {} });
   if (pathname.endsWith('/models/catalog')) return Response.json({ models: [...models,
@@ -135,6 +137,8 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   jobs.mockReset();
+  logout.mockReset();
+  sendTurn.mockReset();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   setCloudAuthHint(null);
@@ -347,11 +351,11 @@ async function expectSignout(settings: boolean, guarded: boolean) {
   expect(logout).toHaveBeenCalledTimes(guarded ? 0 : 1);
 }
 
-async function openLibraryComposer() {
+async function openLibraryComposer(desktop = false) {
   // Cloud opens the local editor when restoring a library draft.
   setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
   savePersistedStudioDraft('assets/create', { modality: 'image', prompt: '', references: [], batchCount: 2 });
-  await mount(['/assets', '.om-creation-prompt textarea']);
+  return mount(['/assets', '.om-creation-prompt textarea'], desktop);
 }
 
 it.each([false, true])('guards library text (settings=%s)', async settings => {
@@ -1005,4 +1009,138 @@ it('rejects an Ads brief from a previous logout revision before account hydratio
   safeLocalStorage()!.setItem(STUDIO_LOGOUT_REVISION, 'another-login');
   expect(consumeAdsHeroGuestDraft()).toBeNull();
   expect(storedText()).toEqual([]);
+});
+
+it.each([false, true])('removes hidden library input when signing out from Odi (desktop=%s)', async desktop => {
+  await type(await openLibraryComposer(desktop));
+  await act(async () => navigateWorkspaceHistory('/odi'));
+  await element('.om-channels-page textarea');
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Sign out'));
+  expect(getHostedAccountState()).toBe('signed-out');
+  expect.soft(shownText(), 'guest DOM').toBe(false);
+  expect.soft(storedText()).toEqual([]);
+  await signInAsGrace();
+  expect.soft(shownText(), 'next account DOM').toBe(false);
+  expect.soft(storedText()).toEqual([]);
+});
+
+it('retires an unclaimed guest submit on final signed-in MotionApp unmount', async () => {
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  await mount(editors[0]);
+  expect(getHostedAccountState()).toBe('signed-in');
+  armGuestStudioAutoSubmit('assets/create', models[0].id);
+  expect(hasPendingGuestStudioAutoSubmit('assets/create')).toBe(true);
+  await act(async () => root.unmount());
+  expect(hasPendingGuestStudioAutoSubmit('assets/create')).toBe(false);
+});
+
+it.each(['Grace', 'Ada'])('isolates a hung sign-out from a new login as %s', async name => {
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  await mount(editors[0]);
+  const first = Promise.withResolvers<Response>();
+  const second = Promise.withResolvers<Response>();
+  logout.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  await expectSignout(false, false);
+  if (name === 'Grace') await signInAsGrace();
+  else await act(async () => { expect(await syncHostedAccountAfterSignIn()).toMatchObject({ userId: 'ada' }); });
+  await click((await entry(false)).action);
+  expect.soft(logout).toHaveBeenCalledTimes(2);
+  await act(async () => first.resolve(Response.json({ ok: true })));
+  expect.soft(getHostedAccountState()).toBe('signed-in');
+  expect.soft(location.replace).not.toHaveBeenCalled();
+  await click(await element('.om-account-trigger'));
+  const item = await find('.om-account-menu [role="menuitem"]', 'Signing out…');
+  await click(item);
+  expect(logout).toHaveBeenCalledTimes(2);
+  await act(async () => second.resolve(Response.json({ ok: true })));
+  expect(getHostedAccountState()).toBe('signed-out');
+});
+
+it('reports a hung local sign-out through account settings and allows retry', async () => {
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  await mount(editors[0]);
+  const first = Promise.withResolvers<Response>();
+  logout.mockReturnValueOnce(first.promise);
+  const { action } = await entry(false);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  await click(action);
+  expect(logout).toHaveBeenCalledOnce();
+  await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+  vi.useRealTimers();
+  expect(getHostedAccountState()).toBe('signed-in');
+  expect.soft(api.mock.calls.find(([url]) => url === '/auth/logout')?.[1]?.signal?.aborted).toBe(true);
+  const retry = await find('.om-account-summary button', 'Sign out');
+  await click(retry);
+  expect(logout).toHaveBeenCalledTimes(2);
+  expect(getHostedAccountState()).toBe('signed-out');
+  await signInAsGrace();
+  await act(async () => first.resolve(Response.json({ ok: true })));
+  expect(getHostedAccountState()).toBe('signed-in');
+});
+
+const odiEditor = ['/odi', '.om-channels-page textarea'] as const;
+const mention = '@Launch Campaign Poster';
+async function sendMention() {
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  await mount(odiEditor);
+  await click(await element('[aria-label="Mention @ target"]'));
+  await click(await find('.om-pa-slash-cmd', mention));
+  expect((await element('.om-pa-attached-label')).textContent).toBe(mention);
+  const turn = Promise.withResolvers<Response>();
+  sendTurn.mockReturnValueOnce(turn.promise);
+  await click(await element('.om-pa-send-circle'));
+  expect(sendTurn).toHaveBeenCalledOnce();
+  expect(api.mock.calls.some(([, init]) => String(init?.body).includes('"activeWorkerChatId":"chat_active_1"'))).toBe(true);
+  return turn;
+}
+
+it('does not restore a sent Odi mention after navigating away during the request', async () => {
+  const turn = await sendMention();
+  await act(async () => navigateWorkspaceHistory('/explore'));
+  await element(editors[0][1]);
+  expect(host.querySelector(odiEditor[1])).toBeNull();
+  await act(async () => turn.resolve(Response.json({ state: makeSnapshot() })));
+  await act(async () => navigateWorkspaceHistory('/odi'));
+  expect(valueOf(await element(odiEditor[1]))).toBe('');
+  expect.soft(host.querySelector('.om-pa-attached-label')).toBeNull();
+  await expectSignout(false, false);
+});
+
+it.each(['unchanged', 'edited', 'switched'])('restores a failed Odi mention only for the original empty draft (%s)', async state => {
+  const turn = await sendMention();
+  expect.soft(host.querySelector('.om-pa-attached-label')).toBeNull();
+  if (state === 'edited') await type(await element(odiEditor[1]));
+  if (state === 'switched') await signInAsGrace();
+  await act(async () => turn.resolve(Response.json({}, { status: 500 })));
+  expect(valueOf(await element(odiEditor[1])).trim()).toBe(state === 'unchanged' ? mention : state === 'edited' ? 'Work in progress' : '');
+  expect(host.querySelector('.om-pa-attached-label')?.textContent).toBe(state === 'unchanged' ? mention : undefined);
+});
+
+it.each([false, true])('retains a failed Odi mention across navigation (return before failure=%s)', async early => {
+  const turn = await sendMention();
+  await act(async () => navigateWorkspaceHistory('/explore'));
+  await element(editors[0][1]);
+  if (early) await act(async () => navigateWorkspaceHistory('/odi'));
+  await act(async () => turn.resolve(Response.json({}, { status: 500 })));
+  if (!early) await act(async () => navigateWorkspaceHistory('/odi'));
+  expect(valueOf(await element(odiEditor[1])).trim()).toBe(mention);
+  expect((await element('.om-pa-attached-label')).textContent).toBe(mention);
+  await expectSignout(false, true);
+});
+
+it('aborts a superseded Settings sign-out without reporting an error to the next account', async () => {
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  await mount(editors[0]);
+  const first = Promise.withResolvers<Response>();
+  logout.mockReturnValueOnce(first.promise);
+  await expectSignout(true, false);
+  const signal = api.mock.calls.find(([url]) => url === '/auth/logout')?.[1]?.signal;
+  await signInAsGrace();
+  expect.soft(signal?.aborted).toBe(true);
+  await act(async () => first.resolve(Response.json({}, { status: 500 })));
+  expect(document.body.textContent).not.toContain('Could not sign out');
+  await click(await find('.om-account-summary button', 'Sign out'));
+  expect(logout).toHaveBeenCalledTimes(2);
+  expect(getHostedAccountState()).toBe('signed-out');
 });

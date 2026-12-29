@@ -1039,7 +1039,7 @@ export function RouteViewport({
       )}
 
       {standaloneMcp && !templatesPage && <SettingsSurfaceBoundary surface="mcp">{mcpPage}</SettingsSurfaceBoundary>}
-      {page.odi && !templatesPage && !visibleSettings && <OdiRouteSurface key={assetLibraryEpoch} openSettings={openSettings} navigatePage={navigatePage} />}
+      {page.odi && !templatesPage && !visibleSettings && <OdiRouteSurface openSettings={openSettings} navigatePage={navigatePage} />}
 
       <RouteViewportSettings
         visibleSettings={visibleSettings}

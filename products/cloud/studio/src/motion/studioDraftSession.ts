@@ -14,10 +14,11 @@ export const ODI_LOGIN_INTENT_KEY = 'om:odi-login-intent';
 export const GUEST_STUDIO_AUTOSUBMIT_KEY = 'om:guest-studio-autosubmit';
 export const PENDING_DRAFT_TTL_MS = 30 * 60_000;
 const listeners = new Set<() => void>();
+const storeCleanups = new Set<() => void>();
 
 /** For stores that outlive React. They register themselves, so this module does not load them. */
 export function onStudioDraftsRetired(listener: () => void) {
-  listeners.add(listener);
+  storeCleanups.add(listener);
 }
 
 export function subscribeStudioDraftReset(listener: () => void, onDeparture: () => void) {
@@ -115,6 +116,7 @@ export function retireStudioDrafts() {
       }
     }
   } finally {
+    for (const cleanup of storeCleanups) cleanup();
     for (const listener of listeners) listener();
   }
 }

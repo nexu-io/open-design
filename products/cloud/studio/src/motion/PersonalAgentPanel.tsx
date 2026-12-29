@@ -1,6 +1,6 @@
 import { OdiGuestLoginModal } from './personal-agent/OdiGuestLoginModal';
 import { type DrawerIntent, type GuestSettings, useOdiGuestLogin } from './personal-agent/useOdiGuestLogin';
-import { RouteBriefsContext, useUnsentContent } from './unsentContent';
+import { RouteBriefsContext, useUnsentContent, type RouteBriefs } from './unsentContent';
 import { useCallback, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
 import { recordPerformanceMetric } from '../../../packages/observability/browser';
 import type { ChannelPlatform, ChannelSummary } from '../../../shared/channels';
@@ -102,15 +102,26 @@ export function PersonalAgentPanel({
   const [state, setState] = useState<PersonalAgentStateSnapshot | null>(null);
 
   const [nameDraft, setNameDraft] = useState(DEFAULT_PERSONAL_AGENT_NAME);
-  const briefs = useContext(RouteBriefsContext);
-  const [composerText, setComposerText] = useState(briefs?.odi?.text ?? '');
+  const localBriefs = useRef<RouteBriefs>({ epoch: 0 });
+  const briefs = useContext(RouteBriefsContext) ?? localBriefs.current;
+  const [composerText, setComposerText] = useState(briefs.odi?.text ?? '');
   const [cursorPos, setCursorPos] = useState(0);
   const [paletteDismissed, setPaletteDismissed] = useState(false);
   const [paletteIndex, setPaletteIndex] = useState(0);
-  const [attachedTarget, setAttachedTarget] = useState<AttachedTarget | null>(briefs?.odi?.target ?? null);
+  const [attachedTarget, setAttachedTarget] = useState<AttachedTarget | null>(briefs.odi?.target ?? null);
   useLayoutEffect(() => {
-    if (briefs) briefs.odi = composerText.trim() || attachedTarget ? { text: composerText, target: attachedTarget } : undefined;
+    briefs.odi = composerText.trim() || attachedTarget ? { text: composerText, target: attachedTarget } : undefined;
+    if (composerText || attachedTarget) briefs.odiSend = undefined;
   }, [briefs, composerText, attachedTarget]);
+  // A failed turn can arrive while Odi is away or after a new panel has mounted.
+  useLayoutEffect(() => {
+    briefs.restoreOdi = draft => {
+      setComposerText(draft.text);
+      setCursorPos(draft.text.length);
+      setAttachedTarget(draft.target);
+    };
+    return () => { briefs.restoreOdi = undefined; };
+  }, [briefs]);
   useUnsentContent(() => Boolean(composerText.trim() || attachedTarget));
   const [composerFocused, setComposerFocused] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -461,6 +472,7 @@ export function PersonalAgentPanel({
     setPaletteDismissed,
     attachedTarget,
     setAttachedTarget,
+    briefs,
     replyTarget,
     setReplyTarget,
     sending,

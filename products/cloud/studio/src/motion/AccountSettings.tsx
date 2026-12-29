@@ -544,7 +544,7 @@ export function markHostedAccountSignedOut(): void {
  * while the fresh summary request is in flight.
  */
 export function syncHostedActiveWorkspace(activeWorkspace: CloudWorkspaceSummary): void {
-  hostedAccountChange++;
+  advanceHostedAccount();
   invalidateCloudAccountSummary();
   invalidateCloudBillingSummary();
   if (!hostedAccountSummary || hostedAccountSummary.state !== 'signed-in') return;
@@ -620,13 +620,13 @@ subscribeRemoteAccountChange(change => {
 type SignoutOptions = { skipProviderRefresh?: boolean; account?: CloudAccountSummary | null };
 export function signOutHostedAccount(options?: SignoutOptions) {
   cancelHostedPopup();
-  return shareHostedSignout(() => performHostedSignout(options));
+  return shareHostedSignout(signal => performHostedSignout(signal, options));
 }
-async function performHostedSignout(options?: SignoutOptions): Promise<CloudAccountSummary> {
-  const account = options?.account ?? hostedAccountSummary, merged = mergedSignoutEnabled();
+async function performHostedSignout(signal: AbortSignal, options?: SignoutOptions): Promise<CloudAccountSummary> {
+  const account = options?.account ?? hostedAccountSummary;
   let change = hostedAccountChange;
-  const current = () => !merged || change === hostedAccountChange;
-  const { owner, pending, outcome, remaining, mode } = await requestStudioLogout(account, hostedAccountSummary?.appUserId, current);
+  const current = () => change === hostedAccountChange;
+  const { owner, pending, outcome, remaining, mode } = await requestStudioLogout(account, hostedAccountSummary?.appUserId, current, signal);
   if (!current() || outcome === 'superseded') return hostedAccountSummary ?? account ?? DEFAULT_CLOUD_GUEST_ACCOUNT;
   if (outcome === 'conflict') {
     finishLaneLogout(pending);
@@ -968,12 +968,13 @@ export function useAccountSignIn(area: GuideArea, showToast: ShowToast, provider
         ...(attribution.gameId ? { gameId: attribution.gameId } : {}) }, 'agent_media_sign_in');
     }
     if (!cardAttribution) trackAction(name === 'login' ? 'sign_in' : name === 'logout' ? 'sign_out' : 'cancel_sign_in', true, attribution, false, options?.v2Area);
-    const shared = name === 'logout' && mergedSignoutEnabled();
+    const merged = name === 'logout' && mergedSignoutEnabled();
+    const shared = merged || (name === 'logout' && getCachedCloudDisklessMode());
     if (!shared) setBusy(true);
     try {
       if (shared || (name === 'logout' && await resolvePendingCloudDisklessMode())) {
         await signOutHostedAccount({ skipProviderRefresh: inGenerator, account: state.account }).catch(() =>
-          showToast(shared ? t('Sign-out failed. Please try again.') : t('Could not sign out'), 'error'));
+          showToast(merged ? t('Sign-out failed. Please try again.') : t('Could not sign out'), 'error'));
         return;
       }
       const updated = attribution ? await startAccountLogin(attribution)

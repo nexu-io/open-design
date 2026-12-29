@@ -12,17 +12,12 @@ export function SignoutConfirmation({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [registry] = useState(() => {
     const checks = new Set<() => boolean>();
-    let signingOut = false;
     return {
       checks,
       request(trigger: HTMLElement | null, signOut: () => void | Promise<void>, closeMenu?: () => void) {
-        if (pending.current || signingOut) return;
-        const run = async () => {
-          signingOut = true;
-          try { await signOut(); } finally { signingOut = false; }
-        };
-        if (![...checks].some(check => check())) return void run();
-        pending.current = run;
+        if (pending.current) return;
+        if (![...checks].some(check => check())) return void signOut();
+        pending.current = signOut;
         returnFocus.current = trigger;
         closeMenu?.();
         setOpen(true);
