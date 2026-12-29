@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react';
+import type { GameCard } from '../../../shared/game-contract';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { NearScreenIntersectionObserver } from '../hooks/intersectionObserverTestUtils';
@@ -10,11 +11,11 @@ import { buildGptImageShowcaseCases } from '../motion/model-hubs/curatedCases';
 import { HAPPYWAN_TEMPLATE_ENTRIES } from '../motion/model-hubs/happywanCases';
 import nanoCatalog from '../motion/model-hubs/nano-banana-3/catalog.json';
 import { mediaEditorDestination } from '../motion/studioDestinations';
-import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
-import { bundledGames, coverUrl, gameApi } from '../motion/game/gameCatalog';
-import { clearFeaturedGameCacheForTest, featuredGameIds, HomeTemplateGallery, selectRecommendedGames } from './HomeTemplateGallery';
 import type { SocialTemplateCard } from '../../../shared/social-templates';
 import { consumeSuperAgentHandoff } from '../motion/superAgentHandoff';
+import * as runtime from '../motion/game/gameCatalogRuntime';
+import { setCachedCloudDisklessMode, setCloudAuthHint, useCloudDisklessMode } from '../utils/cloudRuntime';
+import { bundledFeaturedById, clearFeaturedGameCacheForTest, featuredGameIds, HomeTemplateGallery, selectRecommendedGames } from './HomeTemplateGallery';
 
 const catalog = Array.from({ length: 12 }, (_, i) => ({
   id: 'motion-' + i, title: 'Film ' + i, tags: [], description: '', previewUrl: '/film-' + i + '.mp4',
@@ -37,7 +38,7 @@ vi.mock('../motion/game/useGameGallery', () => ({
   useGameGallery: (_enabled: boolean, _category: string, query: string) => ({ page: { games: query ? [] : [game] } }),
 }));
 vi.mock('../utils/cloudRuntime', async importOriginal => ({
-  ...await importOriginal<typeof import('../utils/cloudRuntime')>(), useCloudDisklessMode: () => true,
+  ...await importOriginal<typeof import('../utils/cloudRuntime')>(), useCloudDisklessMode: vi.fn(() => true),
 }));
 vi.mock('../utils/cloudFeatures', () => ({ useCloudFeatureEnabled: () => true }));
 vi.mock('../motion/useIntegrationInfo', () => ({ useIntegrationInfo: () => ({ info: null }) }));
@@ -90,6 +91,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  vi.mocked(useCloudDisklessMode).mockReturnValue(true);
   vi.clearAllMocks();
 });
 
@@ -319,6 +321,110 @@ test('game recommendations use the eight spotlight covers while the Game tab bro
   expect(onOpenGame).toHaveBeenCalledWith('race');
 });
 
+function localCatalog() {
+  vi.mocked(useCloudDisklessMode).mockReturnValue(false);
+  return {
+    bundle: vi.spyOn(runtime, 'loadBundledGames'),
+    service: vi.spyOn(runtime.gameApi, 'catalog'),
+  };
+}
+
+const race = { ...game, status: 'published' } as GameCard;
+const gameSkeleton = '[data-category="game"] .om-home-template-skeleton';
+const gameRetry = '[data-category="game"] .om-home-template-more';
+
+test('local Game waits for the bundle when the service has no catalog override', async () => {
+  const { bundle, service } = localCatalog();
+  const pending = Promise.withResolvers<GameCard[]>();
+  bundle.mockReturnValue(pending.promise);
+  service.mockResolvedValue({ games: [] });
+  await click('[data-tab-id="game"]');
+  expect(host.querySelectorAll(gameSkeleton)).toHaveLength(8);
+  expect(host.textContent).not.toContain('No matching templates');
+  await act(async () => pending.resolve([race]));
+  expect(group('game').textContent).toContain('Race');
+  expect(host.querySelector(gameSkeleton)).toBeNull();
+});
+
+test.each(['bundle', 'service'])('local Game waits for the remaining source after %s fails', async failed => {
+  const { bundle, service } = localCatalog();
+  const pending = Promise.withResolvers<GameCard[]>();
+  bundle.mockImplementation(async () => {
+    if (failed === 'bundle') throw new Error('offline');
+    return pending.promise;
+  });
+  service.mockImplementation(async () => {
+    if (failed === 'service') throw new Error('offline');
+    return { games: await pending.promise };
+  });
+  await click('[data-tab-id="game"]');
+  expect(host.querySelector(gameSkeleton)).not.toBeNull();
+  expect(host.querySelector(gameRetry)).toBeNull();
+  await act(async () => pending.resolve([race]));
+  expect(group('game').textContent).toContain('Race');
+  expect(host.querySelector(gameRetry)).toBeNull();
+});
+
+test('an authoritative empty catalog wins over a late bundle', async () => {
+  const { bundle, service } = localCatalog();
+  const pending = Promise.withResolvers<GameCard[]>();
+  bundle.mockReturnValue(pending.promise);
+  service.mockResolvedValue({ games: [], templateSource: 'prism' });
+  await click('[data-tab-id="game"]');
+  expect(host.querySelector(gameSkeleton)).toBeNull();
+  await act(async () => pending.resolve([race]));
+  expect(host.querySelector('[data-category="game"] [aria-label="Race"]')).toBeNull();
+  expect(host.querySelector(gameRetry)).toBeNull();
+});
+
+test.each([true, false])('preserves the last Prism catalog during a delayed Game tab refresh (empty: %s)', async empty => {
+  const { bundle, service } = localCatalog();
+  const pending = Promise.withResolvers<GameCard[]>();
+  const previous = empty ? [] : [{ ...race, id: 'remote', title: 'Remote game' }];
+  bundle.mockResolvedValue([race]);
+  service.mockResolvedValueOnce({ games: previous, templateSource: 'prism' })
+    .mockImplementationOnce(async () => ({ games: await pending.promise, templateSource: 'prism' }));
+  await click('[data-tab-id="game"]');
+  await click('[data-tab-id="image"]');
+  await click('[data-tab-id="game"]');
+  expect(service).toHaveBeenCalledTimes(2);
+  expect(host.querySelector('[data-category="game"] [aria-label="Race"]')).toBeNull();
+  expect(host.textContent?.includes('Remote game')).toBe(!empty);
+  await act(async () => pending.resolve([race]));
+  expect(group('game').textContent).toContain('Race');
+  expect(host.textContent).not.toContain('Remote game');
+});
+
+test('local Game retries both unavailable sources in place', async () => {
+  const { bundle, service } = localCatalog();
+  bundle.mockRejectedValueOnce(new Error('offline')).mockResolvedValue([race]);
+  service.mockRejectedValue(new Error('unavailable'));
+  await click('[data-tab-id="game"]');
+  expect(host.querySelector(gameRetry)?.textContent).toBe('Try again');
+  expect(host.textContent).not.toContain('No matching templates');
+  await click(gameRetry);
+  expect(bundle).toHaveBeenCalledTimes(2);
+  expect(service).toHaveBeenCalledTimes(2);
+  expect(group('game').textContent).toContain('Race');
+  expect(host.querySelector(gameRetry)).toBeNull();
+});
+
+test('Recommended search shows a skeleton until the local catalog can rule out matches', async () => {
+  const { bundle, service } = localCatalog();
+  const pending = Promise.withResolvers<GameCard[]>();
+  bundle.mockReturnValue(pending.promise);
+  service.mockRejectedValue(new Error('offline'));
+  const input = host.querySelector<HTMLInputElement>('input')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'missing-game-name');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(host.querySelector(gameSkeleton)).not.toBeNull();
+  expect(host.textContent).not.toContain('No matching templates');
+  await act(async () => pending.resolve([race]));
+  expect(host.textContent).toContain('No matching templates');
+});
+
 test('search narrows recommendations and Escape restores the groups', async () => {
   const input = host.querySelector<HTMLInputElement>('input')!;
   await act(async () => {
@@ -520,32 +626,32 @@ test('zero-result search hides failed Motion retry shelf and offers Clear search
   expect(input.value).toBe('');
 });
 
-test('hydrates missing featured games via cloudCard when cloud builds prune bundledGames', async () => {
-  const originalBundled = [...bundledGames];
+test('hydrates missing featured games via cloudCard when cloud builds prune manifests', async () => {
   const bundledId = featuredGameIds[0];
-  const bundledFeatured = originalBundled.find(item => item.id === bundledId)!;
-  bundledGames.splice(0, bundledGames.length, bundledFeatured);
-  const cloudCardSpy = vi.spyOn(gameApi, 'cloudCard').mockImplementation(async (id: string) => {
-    const match = originalBundled.find(item => item.id === id)!;
-    return { ...match, cover: `https://r.open-design.ai/files/${id}.webp` };
-  });
+  const originalBundled = new Map(bundledFeaturedById);
+  const bundle = vi.spyOn(runtime, 'loadBundledGames');
+  const cloudCardSpy = vi.spyOn(runtime.gameApi, 'cloudCard').mockImplementation(async (id: string) => ({
+    ...race, id, cover: `https://r.open-design.ai/files/${id}.webp`,
+  }));
   try {
+    for (const id of featuredGameIds.slice(1)) bundledFeaturedById.delete(id);
     await act(async () => root.render(null));
     await act(async () => root.render(
       <I18nProvider initialLocale="en">
         <HomeTemplateGallery active onOpenGame={onOpenGame} onOpenProject={onOpenProject} onNavigate={onNavigate} />
       </I18nProvider>,
     ));
+    expect(bundle).not.toHaveBeenCalled();
     expect(cloudCardSpy).toHaveBeenCalledTimes(featuredGameIds.length - 1);
     const covers = [...group('game').querySelectorAll<HTMLImageElement>('.om-home-game-cover')];
     expect(covers).toHaveLength(featuredGameIds.length);
     expect(covers.map(img => img.getAttribute('src'))).toEqual(
       featuredGameIds.map(id => (id === bundledId
-        ? coverUrl({ id: bundledId, cover: 'cover.webp' })
+        ? runtime.coverUrl({ id: bundledId, cover: 'cover.webp' })
         : `https://r.open-design.ai/files/${id}.webp`)),
     );
   } finally {
-    bundledGames.splice(0, bundledGames.length, ...originalBundled);
+    for (const [id, card] of originalBundled) bundledFeaturedById.set(id, card);
   }
 });
 

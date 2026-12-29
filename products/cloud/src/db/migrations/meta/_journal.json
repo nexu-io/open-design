@@ -281,6 +281,13 @@
       "when": 1798963200000,
       "tag": "0039_channels_bot_unique_key",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1799049600000,
+      "tag": "0040_user_first_mcp_client",
+      "breakpoints": true
     }
   ]
 }

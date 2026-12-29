@@ -297,7 +297,7 @@ describe('Streamable HTTP /mcp Multi-Replica Sessions, 23 Tools, Security & 10 M
       'opendesign_file_write', 'opendesign_studio_action', 'opendesign_verify', 'opendesign_present'] as const;
     const listed = (await rpc('tools/list', {})).tools;
     assert.deepEqual(listed.map((tool: { name: string }) => tool.name), [
-      'openmotion_media_use', 'openmotion_assets_use', projects, create, files, write, studioAction, verify, present, 'opendesign_catalog',
+      'openmotion_media_use', 'openmotion_assets_use', 'get_balance_and_plans', 'create_topup_checkout', projects, create, files, write, studioAction, verify, present, 'opendesign_catalog',
     ]);
     assert.equal(listed.find((tool: { name: string }) => tool.name === 'openmotion_media_use')?.annotations.readOnlyHint, true);
     const assetsTool = listed.find((tool: { name: string }) => tool.name === 'openmotion_assets_use');
@@ -310,7 +310,7 @@ describe('Streamable HTTP /mcp Multi-Replica Sessions, 23 Tools, Security & 10 M
     assert.deepEqual(await namesFor({ ...auth, scopes: ['mcp:tools', 'projects:read'] }), [projects, files, studioAction, verify, present, 'opendesign_catalog']);
     assert.deepEqual(await namesFor({ ...auth, scopes: ['mcp:tools', 'projects:write'] }), [create, write, studioAction, present]);
     assert.deepEqual(await namesFor({ ...auth, scopes: ['mcp:tools', 'media:generate'] }), ['openmotion_assets_use']);
-    assert.deepEqual(await namesFor({ ...auth, role: 'viewer' }), ['openmotion_media_use', 'openmotion_assets_use', projects, files, studioAction, verify, present, 'opendesign_catalog']);
+    assert.deepEqual(await namesFor({ ...auth, role: 'viewer' }), ['openmotion_media_use', 'openmotion_assets_use', 'get_balance_and_plans', 'create_topup_checkout', projects, files, studioAction, verify, present, 'opendesign_catalog']);
     assert.deepEqual(await namesFor({ ...auth, scopes: ['projects:read'] }), []);
 
     const list = { studio: 'game', action: 'list' };
@@ -695,7 +695,7 @@ describe('Streamable HTTP /mcp Multi-Replica Sessions, 23 Tools, Security & 10 M
     // Negotiated MCP Apps UI extension preserved across replicas:
     assert.ok(toolNames.includes('openmotion_show_video'));
 
-    // 3. Non-App client without UI extension sees strictly 23 domain tools (no openmotion_show_video)
+    // 3. Non-App client without UI extension sees strictly 23 domain tools + 2 external billing tools (no openmotion_show_video)
     const plainInit = await rpcPost(
       replicaA,
       {
@@ -721,7 +721,9 @@ describe('Streamable HTTP /mcp Multi-Replica Sessions, 23 Tools, Security & 10 M
     assert.equal(plainList.status, 200);
     const plainNames = ((await plainList.json()) as { result: { tools: Array<{ name: string }> } })
       .result.tools.map((t) => t.name);
-    assert.equal(plainNames.length, 23);
+    assert.equal(plainNames.length, 25);
+    assert.ok(plainNames.includes('get_balance_and_plans'));
+    assert.ok(plainNames.includes('create_topup_checkout'));
     assert.equal(plainNames.includes('openmotion_show_video'), false);
 
     // 4. Cross-tenant Mcp-Session-Id replay returns 404 (owner-bound isolation!)

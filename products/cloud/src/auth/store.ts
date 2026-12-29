@@ -97,6 +97,8 @@ export interface UserRecord {
   displayName: string;
   avatarUrl: string | null;
   planTier: string | null;
+  firstMcpClient?: string | null;
+  firstMcpConnectedAt?: Date | null;
 }
 
 export interface WorkspaceRecord {
@@ -237,6 +239,7 @@ export interface AuthStore {
   findUsersByAppUserId(appUserId: string, options: { limit: 2 }): Promise<UserRecord[]>;
   findUsersByAppUserIds?(ids: readonly string[]): Promise<UserRecord[]>;
   findUserByOidcSub(oidcSub: string): Promise<UserRecord | null>;
+  recordFirstMcpClient?(userId: string, clientName: string, connectedAt?: Date): Promise<void>;
   upsertOidcUserAndWorkspace(input: {
     oidcSub: string;
     email?: string | null;
@@ -470,6 +473,15 @@ export class InMemoryAuthStore implements AuthStore {
     return [...this.users.values()].filter(
       user => wanted.has(user.id) || (user.appUserId ? wanted.has(user.appUserId) : false),
     );
+  }
+
+  async recordFirstMcpClient(userId: string, clientName: string, connectedAt = new Date()): Promise<void> {
+    const user = this.users.get(userId);
+    if (!user || user.firstMcpClient) return;
+    const cleaned = clientName.trim().slice(0, 64);
+    if (!cleaned) return;
+    user.firstMcpClient = cleaned;
+    user.firstMcpConnectedAt = connectedAt;
   }
 
   async findUserByOidcSub(oidcSub: string): Promise<UserRecord | null> {
@@ -1174,6 +1186,21 @@ export function createPgAuthStore(db: Database): AuthStore {
         ? or(inArray(users.appUserId, uniqueIds), inArray(users.id, uuidIds))
         : inArray(users.appUserId, uniqueIds);
       return db.select().from(users).where(condition);
+    },
+
+    async recordFirstMcpClient(userId, clientName, connectedAt = new Date()) {
+      const cleaned = clientName.trim().slice(0, 64);
+      if (!cleaned) return;
+      await db
+        .update(users)
+        .set(
+          asUpdate(users, {
+            firstMcpClient: cleaned,
+            firstMcpConnectedAt: connectedAt,
+            updatedAt: new Date(),
+          }),
+        )
+        .where(and(eq(users.id, userId), isNull(users.firstMcpClient)));
     },
 
     async findUserByOidcSub(oidcSub) {

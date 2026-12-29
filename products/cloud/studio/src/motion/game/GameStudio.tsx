@@ -21,7 +21,7 @@ import { gameSharePlayCounts, normalizeWebPublishStats } from '../../components/
 import { useToast } from '../../hooks/useToast';
 import { useI18n } from '../../i18n/I18n';
 import { trailerStepLabel } from './trailerStepLabel';
-import { useVisibilityPolling } from '../../hooks/useVisibilityPolling';
+import { useStudioGameCatalog } from './useStudioGameCatalog';
 import { useCloudFeatureEnabled } from '../../utils/cloudFeatures';
 import { useCloudDisklessMode } from '../../utils/cloudRuntime';
 import { useDeferredIframeSource } from '../../utils/useDeferredIframeSource';
@@ -507,7 +507,7 @@ export function GameStudio({
   const statuses = useRef(new Map<string, GameCard['status']>());
   const loaded = useRef(false), openRef = useRef(openId);
   openRef.current = openId;
-  const load = () => gameApi.catalog().then(catalog => {
+  useStudioGameCatalog(isCloudMode ? locale : undefined, deferred, catalog => {
     // A draft that appears without this page creating it was started by an Agent from its own chat (openmotion_game_create).
     // Jump to it when nothing else is open; otherwise point to the side list without interrupting the game being played.
     if (loaded.current) {
@@ -529,7 +529,7 @@ export function GameStudio({
     }
     setGames(catalog.games); setOffline(false);
     hydrateCloudInteractions([...communityGames, ...catalog.games]);
-  }).catch((error: unknown) => {
+  }, error => {
     setGames(current => current.some(game => game.source === 'mine') ? current : cloud ? [] : bundledGames);
     if (isDeferredP2Error(error)) {
       setDeferred(true);
@@ -539,9 +539,6 @@ export function GameStudio({
     }
     hydrateCloudInteractions([...communityGames, ...bundledGames]);
   });
-  useEffect(() => { void load(); }, []);
-  // Poll every 4 s while the page is visible, so drafts an Agent starts from its chat show up and open on their own.
-  useVisibilityPolling(() => load(), { intervalMs: 4000, immediate: false, enabled: !deferred });
   useEffect(() => {
     const sentinel = filtersSentinel.current;
     const scroller = root.current;
