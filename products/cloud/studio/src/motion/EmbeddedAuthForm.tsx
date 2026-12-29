@@ -6,7 +6,7 @@ import { AuthProviderIcon } from '../../../packages/design-system/react/AuthProv
 import { authCaptureAttributes } from '../../../packages/observability/auth-privacy';
 import { EmbeddedTurnstile } from './EmbeddedTurnstile';
 import { useI18n } from '../i18n/I18n';
-import { RiEyeLine, RiEyeOffLine, RiLoginBoxLine } from 'open-design-ui/icons';
+import { RiEyeLine, RiEyeOffLine, RiLoginCircleLine } from 'open-design-ui/icons';
 
 export type AuthProvider = 'email' | 'google' | 'github' | 'apple';
 export type AuthProviders = { providers: AuthProvider[]; forgotPasswordUrl?: string; turnstile: { enabled: boolean; siteKey?: string } };
@@ -206,9 +206,8 @@ export function EmbeddedAuthForm(props: EmbeddedAuthFormProps) {
   return <div className="om-auth-surface" {...authCaptureAttributes}>
     <header className="om-auth-heading">
       <h1>{t('Welcome to OpenDesign')}</h1>
-      <p>{t('Turn your ideas into designs.')}</p>
     </header>
-    <p className="om-auth-notice">{props.hostedRecoveryNotice ?? t("After signing in you'll return to the page you came from.")}</p>
+    {props.hostedRecoveryNotice && <p className="om-auth-notice">{props.hostedRecoveryNotice}</p>}
     {!props.expired && (initial || paused) && social.length > 0 && <>
       <div className="om-auth-providers">
         {social.includes('google') && props.renderGoogle}
@@ -216,7 +215,7 @@ export function EmbeddedAuthForm(props: EmbeddedAuthFormProps) {
           <Button size="sm" type="button" key={provider} variant="secondary" className="om-auth-control om-auth-provider"
             data-auth-provider={provider} aria-description={english ? 'This opens hosted sign-in.' : t('Opens provider page')} disabled={busy}
             onClick={() => void props.onProvider(provider)}>
-            <AuthProviderIcon provider={provider} /><span>{t('Continue with')} {providerNames[provider]}</span>
+            <AuthProviderIcon provider={provider} /><span>{t('Continue with {provider}', { provider: providerNames[provider] })}</span>
           </Button>)}
       </div>
       {emailEnabled && <div className="om-auth-divider">{t('or')}</div>}
@@ -224,12 +223,13 @@ export function EmbeddedAuthForm(props: EmbeddedAuthFormProps) {
     {!emailEnabled && alert}
     {emailEnabled && <form method={direct ? 'post' : undefined} onSubmit={onSubmit}>
       {initial ? <>
-        {!props.expired && <div className="om-auth-offer">{english
-          ? <>Sign up with your work email for <strong>2× free credits.</strong></>
-          : t('Sign up with your work email for 2× free credits.')}</div>}
+        {!props.expired && <div className="om-auth-offer">
+          {t('Sign up with your work email for **2× free credits.**').split('**').map((part, index) =>
+            index % 2 ? <strong key={index}>{part}</strong> : part)}
+        </div>}
         <Input className="om-auth-control" type="email" name="email"
           aria-invalid={errorCode === 'EMAIL_DOMAIN_BLOCKED'} autoComplete="email" required maxLength={254}
-          aria-label={t(english ? 'Email address' : 'Email')} placeholder={t(props.compact || !english ? 'Enter your email address' : 'Enter your email address (work email recommended)')}
+          aria-label={t(english ? 'Email address' : 'Email')} placeholder={t(props.compact ? 'Enter your email address' : 'Enter your email address (work email recommended)')}
           value={email} onChange={event => { setErrorCode(''); setEmail(event.target.value); }} disabled={locked} />
       </> : <div className="om-auth-account"><span>{email}</span>
         <Button size="sm" type="button" variant="ghost" disabled={busy || unconfirmed} onClick={() => props.onRestart()}>{t('Change')}</Button>
@@ -272,7 +272,7 @@ export function EmbeddedAuthForm(props: EmbeddedAuthFormProps) {
       </Button>}
       {!restartOnly && <Button size="sm" className="om-auth-control" type="submit" variant="primary" loading={busy}
         disabled={paused ? busy : locked || ((!verifying && !profile) && missingToken)}>
-        {!busy && <RiLoginBoxLine size={16} />}{t(retry ? 'Retry' : action)}
+        {!busy && <RiLoginCircleLine aria-hidden="true" size={16} />}{t(retry ? 'Retry' : action)}
         {retrySeconds > 0 && ` (${retrySeconds})`}
       </Button>}
     </form>}

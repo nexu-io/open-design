@@ -8,7 +8,6 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import path from 'node:path';
 import test from 'node:test';
-import { showcaseImages } from '../studio/src/motion/signInShowcaseImages.ts';
 import { chromium } from 'playwright';
 import { PILOT_RUNTIME_ID } from '../shared/agent-runtimes.ts';
 import { studioScriptHashes } from '../src/entrypoints/studio-script-hashes.ts';
@@ -66,8 +65,7 @@ test('Embedded email sign-in and registration preserve the document and auto-sen
       const slow = method === 'password';
       const saveData = method === 'apple';
       const requests = [];
-      const firstPage = Promise.withResolvers();
-      const nextPage = Promise.withResolvers();
+      const posters = Promise.withResolvers();
       const protectedEmail = method === 'turnstile-password' || method === 'turnstile-register';
       const registration = method === 'register' || method === 'turnstile-register';
       const seenChallenges = new Set();
@@ -169,10 +167,8 @@ test('Embedded email sign-in and registration preserve the document and auto-sen
         await context.route('https://releases.open-design.ai/open-game/media/sha256/*', async route => {
           const url = route.request().url();
           requests.push(url);
-          if (!slow || url.endsWith('.mp4')) return route.fulfill({ status: 404 });
-          // Hold each page independently to simulate a connection slower than the carousel.
-          if (showcaseImages.games.some(image => image.url === url)) await firstPage.promise;
-          else await nextPage.promise;
+          if (!slow || !url.endsWith('.webp')) return route.fulfill({ status: 404 });
+          await posters.promise;
           await route.fulfill({ path: fileURLToPath(new URL('editor-assets/epm-card-media.webp', build)), contentType: 'image/webp' });
         });
         if (protectedEmail) {
@@ -245,66 +241,55 @@ test('Embedded email sign-in and registration preserve the document and auto-sen
         const showcase = modal.locator('.om-embedded-auth-showcase');
         assert.equal(await showcase.count(), wide ? 1 : 0, 'showcase only mounts on wide screens');
         assert.equal(await modal.locator('.om-auth-heading h1').textContent(), 'Welcome to OpenDesign');
-        assert.equal(await modal.locator('.om-auth-heading p').textContent(), 'Turn your ideas into designs.');
-        assert.equal(await modal.getByText("After signing in you'll return to the page you came from.").count(), method === 'turnstile-missing' ? 0 : 1, 'hosted recovery replaces the return notice');
+        assert.equal(await modal.locator('.om-auth-heading p').count(), 0);
+        assert.equal(await modal.getByText("After signing in you'll return to the page you came from.").count(), 0, 'no return banner');
         const closeButton = modal.getByRole('button', { name: 'Close', exact: true });
         const closeBox = await closeButton.boundingBox();
-        assert.ok(closeBox && Math.abs(closeBox.x + closeBox.width - (geometry.x + geometry.width / (wide ? 2 : 1))) < 32 && closeBox.y <= geometry.y + 40, 'close button sits in the top-right corner of the form pane');
+        assert.ok(closeBox && Math.abs(closeBox.x + closeBox.width - (geometry.x + geometry.width)) < 32 && closeBox.y <= geometry.y + 40, 'close button sits in the top-right corner of the entire dialog');
         assert.equal(await closeButton.evaluate(node => getComputedStyle(node).transitionDuration), '0s', 'close feedback respects reduced motion');
         if (!wide || saveData) assert.equal(requests.length, 0, 'no showcase requests on narrow or data-saving connections');
         if (wide) {
-          await showcase.getByRole('heading', { name: 'Sign in to build games' }).waitFor();
-          if (!slow && !saveData) {
-            await showcase.locator('.om-auth-stage').waitFor({ state: 'detached' });
-            assert.ok(requests.length > 0, '404s exercise the fallback');
-          }
-          assert.equal(await showcase.locator('button[aria-pressed]').count(), 0, 'fallback has no carousel controls');
+          await showcase.getByRole('heading', { name: 'OpenDesign' }).waitFor();
           const art = await showcase.boundingBox();
           const formBox = await modal.locator('.om-embedded-auth-form-pane').boundingBox();
           assert.ok(art.width > 400 && art.height > 500, 'showcase reserves a full-height pane');
-          assert.ok(art && formBox && art.x === formBox.x + formBox.width, 'showcase directly follows the form on the right');
-          await page.waitForFunction(() => {
-            const imgs = [...document.querySelectorAll('.om-auth-art img')];
-            return imgs.length === 9 && imgs.every(img => img.complete && img.naturalWidth > 0);
-          });
-          assert.ok(await showcase.locator('video').evaluateAll(videos => videos.length === 0), 'showcase uses still posters in reduced motion');
+          assert.ok(Math.abs(art.x + art.width - formBox.x) < 1, 'showcase sits immediately left of the form');
+          assert.equal(await showcase.locator('button, [data-slide], .om-auth-slide').count(), 0, 'single collage without carousel');
+          assert.equal(await showcase.locator('.om-auth-tile').count(), 8);
+          assert.equal(await showcase.locator('.om-auth-tile span').count(), 7);
+          const fallback = showcase.locator('.om-auth-tile img:first-child');
+          await fallback.evaluateAll(images => Promise.all(images.map(image => image.decode())));
+          assert.equal(await fallback.count(), 8, 'each tile has local artwork while posters load or fail');
+          await page.waitForFunction(() => document.querySelectorAll('.om-auth-models img[src^="/design-system/"]').length === 22);
+          const models = showcase.locator('.om-auth-models img');
+          await models.evaluateAll(images => Promise.all(images.map(image => image.decode())));
+          assert.equal(await models.count(), 22, 'both model strips retain local marks on CDN failure');
           if (slow) {
-            await showcase.evaluate(pane => {
-              window.__incompleteFrames = 0;
-              const sample = () => {
-                if (!pane.isConnected) return;
-                const art = pane.querySelector('.om-auth-slide[data-active="true"]') ?? pane.querySelector('.om-auth-art');
-                const images = [...art.querySelectorAll('img')];
-                if (!images.length || images.some(img => !img.complete || !img.naturalWidth)) window.__incompleteFrames++;
-                window.__frame = requestAnimationFrame(sample);
-              };
-              sample();
-            });
-            firstPage.resolve();
-            await showcase.locator('[data-slide="games"]').waitFor();
-            assert.ok(requests.every(url => url.endsWith('.webp')), 'lookahead never requests video');
-            const creative = showcase.getByRole('button', { name: 'create it all' });
-            await creative.focus();
-            await creative.press('Enter');
-            await page.waitForTimeout(150);
-            assert.equal(await showcase.locator('[data-slide]').getAttribute('data-slide'), 'games');
-            nextPage.resolve();
-            await showcase.locator('[data-slide="creative"]').waitFor();
-            assert.equal(await showcase.locator('video').count(), 0, 'reduced motion keeps posters');
+            posters.resolve();
+            await showcase.locator('img[src^="https:"]').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+            await page.waitForFunction(() => document.querySelectorAll('.om-auth-tile img').length === 8);
+            assert.equal(await showcase.locator('.om-auth-tile img[src^="https:"]:visible').count(), 8);
+            assert.equal(await showcase.locator('video').count(), 0, 'reduced motion keeps still posters');
             await page.emulateMedia({ reducedMotion: 'no-preference' });
-            await showcase.locator('video[src]').first().waitFor({ state: 'attached' });
-            assert.ok(await showcase.locator('video[src]').evaluateAll(items => items.length === 3 &&
-              items.every(video => video.muted && video.playsInline && video.loop)));
-            await creative.evaluate(node => node.blur());
-            await showcase.locator('[data-slide="models"]').waitFor({ timeout: 10000 });
+            await closeButton.hover();
+            await closeButton.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
+            assert.equal(await closeButton.evaluate(node => {
+              const css = getComputedStyle(node);
+              return css.backgroundColor !== 'rgba(0, 0, 0, 0)' && parseFloat(css.borderRadius) >= node.clientWidth / 2;
+            }), true, 'close gets a round hover surface');
+            await page.mouse.down();
+            await closeButton.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
+            assert.equal(await closeButton.evaluate(node => new DOMMatrix(getComputedStyle(node).transform).a), 0.95);
+            await page.mouse.move(0, 0);
+            await page.mouse.up();
+            await page.waitForFunction(() => document.querySelectorAll('.om-auth-tile video').length === 3);
+            assert.ok(await showcase.locator('video').evaluateAll(items => items.every(video => video.muted && video.playsInline && video.loop)));
             await page.emulateMedia({ reducedMotion: 'reduce' });
             await showcase.locator('video').first().waitFor({ state: 'detached' });
-            assert.equal(await page.evaluate(() => {
-              cancelAnimationFrame(window.__frame);
-              return window.__incompleteFrames;
-            }), 0, 'no frame displays a partial image set');
-            assert.deepEqual(await showcase.boundingBox(), art, 'decoding never resizes the pane');
+          } else {
+            await showcase.locator('img[src^="https:"]').first().waitFor({ state: 'detached' });
           }
+          assert.deepEqual(await showcase.boundingBox(), art, 'decoding never resizes the pane');
         }
         const overflow = await modal.evaluate(node => {
           const pane = node.querySelector('.om-embedded-auth-form-pane');

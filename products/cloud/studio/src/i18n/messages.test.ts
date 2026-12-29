@@ -32,7 +32,7 @@ describe('editor language resources', () => {
       'Verification code', 'Enter the verification code sent to your email.', 'Resend code',
       'Hide password', 'Show password', 'Start again', 'Set password', 'Create account',
       'Continue on OpenDesign', 'By continuing, you agree to the', 'Terms of Service', 'Privacy Policy',
-      'Close', 'Welcome to OpenDesign', 'Turn your ideas into designs.', 'Connecting…',
+      'Close', 'Welcome to OpenDesign', 'Connecting…',
       'Sign-in failed. Please try again or choose another sign-in method.',
       'Email sign-in continues on OpenDesign.', 'Google may open an account selection or provider window.',
     ];
