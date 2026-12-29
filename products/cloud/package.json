@@ -157,7 +157,7 @@
     "@lezer/javascript": "1.5.6",
     "@mcp-b/global": "5.0.1",
     "@modelcontextprotocol/ext-apps": "2.0.4",
-    "@opendesignai/harness": "0.9.1-alpha.0",
+    "@opendesignai/harness": "0.9.1-alpha.1",
     "@phosphor-icons/react": "2.1.10",
     "@sentry/react": "11.16.0",
     "@tailwindcss/vite": "4.3.3",
