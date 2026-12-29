@@ -1,3 +1,4 @@
+import { GameError } from './game-error.ts';
 import { ToolInputError } from './tool-input-error.ts';
 import moreCommunityGamesJson from './community-more-games.json' with { type: 'json' };
 import communityBriefsJson from './community-game-briefs.json' with { type: 'json' };
@@ -271,3 +272,21 @@ export function gameTemplateEvidenceView<T extends GameCard>(card: T, referenceP
 
 /** Embeddable market cards ordered by the original community post's view count. */
 export const communityGames: GameCard[] = listCommunityShowcaseCards({ embeddableOnly: true });
+
+/** Only gallery reads can fall back to a community card. Project operations must still fail on a miss. */
+export async function getGalleryCard(
+  service: { get(id: string, pin?: string, playDetails?: boolean): Promise<GameCard> },
+  id: string,
+  pin: string | undefined,
+  playDetails: boolean,
+): Promise<GameCard> {
+  try {
+    return await service.get(id, pin, playDetails);
+  } catch (error) {
+    if (pin === undefined && error instanceof GameError && error.code === 'GAME_NOT_FOUND') {
+      const community = communityGames.find(game => game.id === id);
+      if (community) return community;
+    }
+    throw error;
+  }
+}
