@@ -2,13 +2,16 @@ import { parseTrackingUuid, resolveTrackingPage, type BrowserTracertConfig } fro
 
 // Build only from closed page names. Never copy unknown segments, basenames,
 // query strings, fragments, document titles or local origins into telemetry.
-function trackingRoute(path?: string): string {
-  const page = resolveTrackingPage(path);
+export function trackingRoute(path?: string): string {
+  const cleaned = typeof path === 'string' ? path.split(/[?#]/, 1)[0].trim().replace(/\/+$/, '') : '';
+  const stripped = cleaned.replace(/^(?:\/[a-z0-9_-]+)?\/opentv-app(?=\/|$)/i, '') || '/';
+  if (stripped === '/') return '/';
+  const page = resolveTrackingPage(stripped);
   if (page === 'home') return '/';
   if (page === 'settings') return '/settings/:section';
   if (page === 'mcp') return '/mcp-hub';
   if (page === 'canvas' || page === 'storyboard' ||
-      (page === 'interactive' && /\/projects\/[^/]+\/interactive(?:[/?#]|$)/i.test(path ?? ''))) {
+      (page === 'interactive' && /\/projects\/[^/]+\/interactive(?:[/?#]|$)/i.test(stripped))) {
     return `/projects/:id/${page}/:cid`;
   }
   return `/${page}`;
@@ -20,6 +23,7 @@ export function pageFields(
   locale: string,
   spmA: string | number,
   raw: Record<string, unknown>,
+  eventName?: string,
 ) {
   const properties: Record<string, string> = {};
   const route = trackingRoute(pathname);
@@ -27,6 +31,9 @@ export function pageFields(
   if (raw.spm_b !== undefined) {
     properties.spm_b = route;
     properties.spm = `${spmA}.${route}`;
+  }
+  if (eventName === 'renderer_memory_sample') {
+    properties.route_template = route;
   }
   for (const key of ['from_path', 'to_path']) {
     if (typeof raw[key] === 'string') properties[key] = trackingRoute(raw[key]);

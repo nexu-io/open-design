@@ -26,6 +26,10 @@ import {
   waitForBrowserObservabilityReady,
   type SentryBrowserSdkLike,
 } from '@openmotion/observability/browser';
+import {
+  installBrowserMemoryMonitor,
+  resetBrowserMemoryMonitorForTests,
+} from '@openmotion/observability/memory';
 import { browserRequest } from './diagnosticRequests';
 import { readWorkspacePage } from './workspacePageRouting';
 import { resolveWorkspaceRouteDomain, workspaceRouteRegistry } from '../router/routeRegistry';
@@ -71,6 +75,7 @@ describe('@openmotion/observability/browser', () => {
 
   afterEach(() => {
     resetBrowserObservabilityForTests();
+    resetBrowserMemoryMonitorForTests();
     delete (window as unknown as Record<string, unknown>)[RUNTIME_CONFIG_GLOBAL_KEY];
   });
 
@@ -1185,6 +1190,118 @@ describe('@openmotion/observability/browser', () => {
       if (prevDebugIds === undefined) delete (globalThis as { _sentryDebugIds?: Record<string, string> })._sentryDebugIds;
       else (globalThis as { _sentryDebugIds?: Record<string, string> })._sentryDebugIds = prevDebugIds;
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('attaches contexts.browser_memory in beforeSend without emitting extra Sentry events', () => {
+    const { sdk, getOptions } = createFakeSdk();
+    const stopMonitor = installBrowserMemoryMonitor({
+      surface: 'studio_shell',
+      getProductDomain: () => 'tv',
+      getRouteTemplate: () => '/studios/tv',
+      sampleRate: 0,
+      initialDelayMs: 0,
+      win: { self: window, top: window, location: { search: '' } },
+      doc: {
+        hidden: false,
+        getElementsByTagName: (tag: string) =>
+          tag === '*'
+            ? { length: 612 }
+            : tag === 'video'
+              ? [{ currentSrc: 'blob:https://apps.open-design.ai/v1', readyState: 4 }]
+              : tag === 'canvas'
+                ? { length: 2 }
+                : { length: 0 },
+      },
+      nav: { webdriver: false, doNotTrack: null, globalPrivacyControl: false },
+      perf: {
+        memory: {
+          usedJSHeapSize: 320 * 1024 * 1024,
+          totalJSHeapSize: 400 * 1024 * 1024,
+          jsHeapSizeLimit: 2048 * 1024 * 1024,
+        },
+      },
+      now: () => 1_700_000_000_000,
+    });
+    try {
+      expect(
+        initBrowserObservability({
+          sdk,
+          config: { dsn: TEST_DSN, environment: 'production', tracesSampleRate: 0, errorSampleRate: 1 },
+        }),
+      ).toBe(true);
+
+      const beforeSend = getOptions()!.beforeSend as (
+        ev: Record<string, unknown>,
+        hint?: Record<string, unknown>,
+      ) => Record<string, unknown> | null;
+      const result = beforeSend({
+        exception: { values: [{ type: 'Error', value: 'Canvas WebGL context lost' }] },
+        contexts: { existing: { ok: true } },
+      });
+
+      expect(result).not.toBeNull();
+      expect((result?.contexts as Record<string, unknown>)?.existing).toEqual({ ok: true });
+      expect((result?.contexts as Record<string, unknown>)?.browser_memory).toMatchObject({
+        memory_api: 'chromium_performance_memory',
+        used_js_heap_mb: 320,
+        dom_nodes: 612,
+        media_elements: 1,
+        active_media_elements: 1,
+        canvas_elements: 2,
+        product_domain: 'tv',
+        surface: 'studio_shell',
+        route_template: '/studios/tv',
+        session_age_min: 0,
+      });
+      // Passive context attachment must never invoke captureException or emit additional events.
+      expect(sdk.captureException).not.toHaveBeenCalled();
+      expect(sdk.metrics.distribution).not.toHaveBeenCalled();
+
+      // Fatal render crashes (captureStudioRenderCrash) also retain contexts.browser_memory
+      // even when the underlying beforeSend returns a shallow copy (matching Lens behavior).
+      resetBrowserObservabilityForTests();
+      const sentCrashEvents: Array<Record<string, unknown>> = [];
+      const crashSdk = createFakeSdk().sdk;
+      vi.mocked(crashSdk.init).mockImplementationOnce((opts) => {
+        const beforeSendFn = opts.beforeSend as (
+          ev: Record<string, unknown>,
+          hint?: Record<string, unknown>,
+        ) => Record<string, unknown> | null;
+        return {
+          getOptions: () => ({
+            sampleRate: 1,
+            beforeSend: (ev: Record<string, unknown>, hint?: Record<string, unknown>) => {
+              const res = beforeSendFn({ ...ev }, hint);
+              return res ? { ...res } : null;
+            },
+          }),
+          sendEvent: (ev: Record<string, unknown>) => {
+            sentCrashEvents.push(ev);
+          },
+          on: vi.fn(),
+        } as unknown as ReturnType<typeof crashSdk.init>;
+      });
+      expect(
+        initBrowserObservability({
+          sdk: crashSdk,
+          config: { dsn: TEST_DSN, environment: 'production', tracesSampleRate: 0, errorSampleRate: 1 },
+        }),
+      ).toBe(true);
+      captureStudioRenderCrash(new Error('Fatal render OOM'), 'RouteErrorBoundary');
+      return new Promise<void>((resolve) => {
+        setTimeout(() => {
+          expect(sentCrashEvents).toHaveLength(1);
+          expect((sentCrashEvents[0]?.contexts as Record<string, unknown>)?.browser_memory).toMatchObject({
+            used_js_heap_mb: 320,
+            product_domain: 'tv',
+            surface: 'studio_shell',
+          });
+          resolve();
+        }, 0);
+      });
+    } finally {
+      stopMonitor();
     }
   });
 });

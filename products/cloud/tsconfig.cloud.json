@@ -28,6 +28,8 @@
     "shared/tracking-runtime-config.ts",
     "tracking/v2/**/*.ts",
     "packages/observability/config.ts",
+    "packages/observability/memory-contract.ts",
+    "packages/observability/memory.ts",
     "packages/observability/sanitize.ts",
     "packages/observability/index.ts",
     "tests/cloud/**/*.ts"

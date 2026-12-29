@@ -1,6 +1,7 @@
 import type * as SentryTypes from '@sentry/react';
 import { AUTH_REQUEST, authSurfaceMounted, canShowAuthForm, protectAuthFetch } from './auth-privacy.ts';
 import { cleanBrowserEnvelope, cleanRequestUrls, excludedSpan } from './browser-urls.ts';
+import { attachBrowserMemoryContext, attachBrowserMemoryContextToResult } from './memory.ts';
 import { createPageBundleFilter, PAGE_BUNDLE } from './page-bundles.ts';
 import type { ErrorInfo } from 'react';
 import { sentryPlugin, type SentryBrowserSdkLike as LensSentrySdkLike } from '@powerformer/lens/plugins/sentry';
@@ -720,7 +721,9 @@ function initializeSdkInstance(
             } catch {
               // Domain enrichment must never disrupt event delivery.
             }
-            return initOptions.beforeSend ? initOptions.beforeSend(event, hint) : event;
+            return attachBrowserMemoryContextToResult(
+              initOptions.beforeSend ? initOptions.beforeSend(event, hint) : event,
+            );
           },
           beforeSendTransaction(event, hint) {
             if (AUTH_REQUEST.test(event.request?.url ?? '') || AUTH_REQUEST.test(event.transaction ?? '')) return null;
@@ -864,18 +867,9 @@ export function initBrowserObservability(
   return true;
 }
 
-export function isBrowserObservabilityEnabled(): boolean {
-  return enabled;
-}
-
-export function getActiveBrowserObservabilityConfig(): BrowserObservabilityConfig | null {
-  return activeConfig;
-}
-
-export async function waitForBrowserObservabilityReady(): Promise<boolean> {
-  if (!loadPromise) return activeSdk !== null;
-  return loadPromise;
-}
+export function isBrowserObservabilityEnabled(): boolean { return enabled; }
+export function getActiveBrowserObservabilityConfig(): BrowserObservabilityConfig | null { return activeConfig; }
+export async function waitForBrowserObservabilityReady(): Promise<boolean> { return loadPromise ? loadPromise : activeSdk !== null; }
 
 export function captureBrowserException(
   error: unknown,
@@ -1130,7 +1124,12 @@ async function sendRenderCrash(event: SentryTypes.ErrorEvent): Promise<void> {
     // Apply Lens consent and quota once (bypassing non-fatal error sampling), then send only
     // the prepared event without scope attachments, session updates or consecutive deduplication.
     const allowed = await options.beforeSend?.(event, { __bypassErrorSampleRate: true } as never);
-    if (allowed && client === renderCrashClient) client.sendEvent(event);
+    if (allowed && client === renderCrashClient) {
+      // Lens beforeSend returns a shallow copy; attach zero-PII browser_memory directly to `event`
+      // without copying Lens scope/session tags back onto the privacy-isolated crash payload.
+      attachBrowserMemoryContext(event);
+      client.sendEvent(event);
+    }
   } catch {
     // Reporting must never interrupt recovery or trigger another exception.
   }
