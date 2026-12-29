@@ -7,7 +7,7 @@ import { updateAccountSwitch, type AccountSwitchAction } from '../../shared/acco
 import { redirectWithAccountSwitch, renderAuthPopupCallbackResponse, serializeScriptJson, studioLoginScript } from './browser-handoff.ts';
 import { isPublicPricingTargetPath, normalizePricingTicket } from './pricing-ticket.ts';
 import { canonicalPricingHref, LOCALIZED_PRICING_PREFIXES } from '../../shared/pricing-locales.ts';
-import { LANDING_ATTRIBUTION_KEYS, sanitizeLandingAttributionValue } from '../../tracking/landing-attribution.ts';
+import { LANDING_ATTRIBUTION_KEYS, readLoginInvitation, sanitizeLandingAttributionValue } from '../../tracking/landing-attribution.ts';
 import { createHmac, randomUUID } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
@@ -600,7 +600,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     const silent = prompt === 'none' && !switchAccount && !popup && !parseDesktopStartReturnTo(returnTo);
 
     // Build Tracking v2 login handoff parameters forwarded to AMR (AMR owns `signin_finished`).
-    const v2Handoff: Record<string, string> = { surface: 'cloud_web' };
+    const v2Handoff: Record<string, string> = { surface: 'cloud_web', ...(!dntSuppressed && readLoginInvitation(new URL(c.req.url).searchParams)) };
     if (deviceId) v2Handoff.device_id = deviceId;
     if (hookId && entryId) {
       v2Handoff.hook_id = hookId;
@@ -613,7 +613,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     const rawWorkType = c.req.query('work_type') ?? c.req.header(V2_HEADER_NAMES.workType);
     if (rawWorkType) v2Handoff.work_type = normalizeWorkType(rawWorkType);
     if (!dntSuppressed) {
-      for (const key of ['od_ref_share', 'od_ref_work', 'ref'] as const) {
+      for (const key of ['od_ref_share', 'od_ref_work'] as const) {
         const val = sanitizeV2EntityId(c.req.query(key));
         if (val) v2Handoff[key] = val;
       }
@@ -1547,9 +1547,9 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           mutableBase.odDeviceIdConsent = effectiveDeviceIdConsent;
         }
       }
-      const referralCode = dntSuppressed
-        ? undefined
-        : sanitizeV2EntityId(typeof rawBody.referralCode === 'string' ? rawBody.referralCode : undefined);
+      const { ref: referralCode, ...invitationTags } = (dntSuppressed ? undefined : readLoginInvitation({
+        referral_code: rawBody.referralCode, shareId: rawBody.shareId, channel: rawBody.channel,
+      })) ?? {};
       const v2DeviceId = deviceIdSuppressed
         ? undefined
         : (baseAttribution?.deviceId ??
@@ -1596,7 +1596,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           parseJsonCookieRecord(cookies[V2_COOKIE_NAMES.lastTouch]));
 
       const enrichedAttribution: AmrOneTapAttribution = {
-        ...(baseAttribution ?? {}),
+        ...(baseAttribution ?? {}), ...invitationTags,
         ...(v2DeviceId ? { deviceId: v2DeviceId } : {}),
         ...(effectiveDeviceIdConsent !== undefined ? { odDeviceIdConsent: effectiveDeviceIdConsent } : {}),
         ...(explicitV2HookId ? { hookId: explicitV2HookId } : {}),
