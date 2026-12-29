@@ -25,6 +25,14 @@ type State = {
   lastActive: number;
 };
 const connections = new WeakMap<Pick<GameHost["tracking"], "flush">, State>();
+const activationListeners = new Set<() => void>();
+
+export function onTrackingV2Activated(listener: () => void): () => void {
+  activationListeners.add(listener);
+  return () => {
+    activationListeners.delete(listener);
+  };
+}
 
 export function createGameTracking(
   ctx: Pick<MountContext, "bridge">, signal: AbortSignal, options: { available?: boolean; readAttribution?: ReadAttribution } = {},
@@ -34,6 +42,7 @@ export function createGameTracking(
   if (options.available === false) return tracker;
   const disconnect = tracker.connect(ctx);
   connections.set(tracker, { tracking: tracker, readAttribution: options.readAttribution, seen: new Map(), owner: null, lastActive: Date.now() });
+  for (const listener of activationListeners) listener();
   signal.addEventListener("abort", () => {
     connections.delete(tracker);
     disconnect();

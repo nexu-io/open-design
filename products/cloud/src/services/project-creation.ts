@@ -118,11 +118,77 @@ function emitMotionWorkCreated(
     {
       work_id: result.projectId,
       create_mode: effectiveCreateMode,
-      ...(effectiveCreateMode === 'template' && templateId ? { template_id: templateId } : {}),
+      ...((effectiveCreateMode === 'template' || effectiveCreateMode === 'remix') && templateId
+        ? { template_id: templateId }
+        : {}),
       ...(effectiveCreateMode === 'remix' && sourceWorkId ? { source_work_id: sourceWorkId } : {}),
       ...(refShareId ? { ref_share_id: refShareId } : {}),
       ...(result.sessionId ? { chat_id: result.sessionId } : {}),
       caller,
+      ...(clientApp ? { client_app: clientApp } : {}),
+    },
+  );
+}
+
+export function emitMotionDuplicateWorkCreated(
+  deps: Pick<ProjectCreationDeps, 'cloudTracking' | 'workUsableMilestones'>,
+  auth: AuthContext,
+  input: {
+    readonly projectId: string;
+    readonly sessionId?: string | null;
+    readonly sourceWorkId?: string | null;
+    readonly templateId?: string | null;
+    readonly refShareId?: string | null;
+    readonly requestId?: string | null;
+    readonly caller: V2Caller;
+    readonly surface: 'cloud_web' | 'external_mcp';
+    readonly clientName?: string;
+  },
+): void {
+  const clientApp =
+    input.caller === 'external_client'
+      ? normalizeClientApp(resolveAuthClientAppRaw(auth, input.clientName)).clientApp
+      : undefined;
+  const accountId = auth.appUserId ?? auth.userId;
+  const sourceWorkId = sanitizeV2EntityId(input.sourceWorkId ?? undefined);
+  const templateId = sanitizeV2EntityId(input.templateId ?? undefined);
+  const refShareId = sanitizeV2EntityId(input.refShareId ?? undefined);
+  const createMode: V2CreateMode = sourceWorkId ? 'remix' : 'blank';
+
+  void deps.workUsableMilestones
+    ?.recordWorkCreated({
+      workId: input.projectId,
+      workType: 'motion',
+      studio: 'motion',
+      authorAccountId: accountId,
+      workspaceId: auth.externalWorkspaceId ?? null,
+      createMode,
+      ...(templateId ? { templateId } : {}),
+      sourceWorkId: sourceWorkId ?? null,
+    })
+    .catch(() => {
+      // fail-open: work usable milestone tracking is best-effort telemetry
+    });
+
+  deps.cloudTracking?.trackWorkCreated(
+    {
+      accountId,
+      workspaceId: auth.externalWorkspaceId ?? null,
+      workspaceType: auth.workspaceType ?? 'personal',
+      email: auth.email ?? null,
+      studio: 'motion',
+      workType: 'motion',
+      surface: input.surface,
+      traceId: sanitizeV2EntityId(input.requestId ?? undefined) ?? input.projectId,
+    },
+    {
+      work_id: input.projectId,
+      create_mode: createMode,
+      ...(createMode === 'remix' && templateId ? { template_id: templateId } : {}),
+      ...(createMode === 'remix' && sourceWorkId ? { source_work_id: sourceWorkId } : {}),
+      ...(refShareId ? { ref_share_id: refShareId } : {}),
+      ...(input.sessionId ? { chat_id: input.sessionId } : {}),
+      caller: input.caller,
       ...(clientApp ? { client_app: clientApp } : {}),
     },
   );

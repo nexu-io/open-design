@@ -10,6 +10,7 @@ import {
   reportCommandPaletteSelect,
   reportCommandPaletteTopic,
 } from './pageTracking';
+import { reportCardShown, reportRelatedCardShown } from './templateLibraryTracking';
 import { resetMotionTrackingForTests } from './tracking';
 import { resetMotionTrackingIdentity, syncMotionTrackingIdentity } from './trackingIdentity';
 import {
@@ -203,6 +204,67 @@ describe('Tracking v2 Create home flush, route attribution, and Command Palette 
       ),
     ).toMatchObject({
       properties: { page: 'studio', area: 'command_palette', element: 'open_palette', option_value: 'pointer' },
+    });
+  });
+
+  it('emits v2 card-level element_viewed with template_id and position for catalog and related template cards (deduped per visit)', async () => {
+    const events: Array<{ event_name: string; studio: string; work_type: string; properties: Record<string, unknown> }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { events?: typeof events };
+        events.push(...(body.events ?? []));
+        return new Response(JSON.stringify({ ok: true }), { status: 202 });
+      }),
+    );
+    configureTrackingV2(v2RuntimeConfig(), { endpoint: '/tracking-test' });
+    syncMotionTrackingIdentity({ signedIn: true, accountId: 'acct-tpl-1' });
+
+    const template = {
+      id: 'kinetic-type-intro',
+      title: 'Kinetic Intro',
+      description: '',
+      tags: [],
+      previewUrl: '/preview.mp4',
+    };
+    const sourceTemplate = {
+      id: 'product-launch-hero',
+      title: 'Product Launch Hero',
+      description: '',
+      tags: [],
+      previewUrl: '/source.mp4',
+    };
+
+    reportCardShown(template, 3, { sort: 'recommended', filterCount: 0 });
+    reportCardShown(template, 3, { sort: 'recommended', filterCount: 0 }); // deduped within same visit
+    reportRelatedCardShown(template, 2, sourceTemplate, undefined);
+    reportRelatedCardShown(template, 2, sourceTemplate, undefined); // deduped within same visit
+
+    await flushTrackingV2();
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({
+      event_name: 'element_viewed',
+      studio: 'motion',
+      work_type: 'motion',
+      properties: {
+        page: 'explore',
+        area: 'template_library',
+        element: 'card',
+        template_id: 'kinetic-type-intro',
+        position: 3,
+      },
+    });
+    expect(events[1]).toMatchObject({
+      event_name: 'element_viewed',
+      studio: 'motion',
+      work_type: 'motion',
+      properties: {
+        page: 'template_detail',
+        area: 'template_library',
+        element: 'card',
+        template_id: 'kinetic-type-intro',
+        position: 2,
+      },
     });
   });
 });

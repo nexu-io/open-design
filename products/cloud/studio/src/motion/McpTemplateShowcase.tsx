@@ -82,12 +82,18 @@ export function McpTemplateShowcase({ enabled, brandKitEnabled, initialCategory,
 
   async function copyPrompt(card: McpGalleryCard) {
     const workId = sanitizeV2EntityId(card.templateId ?? card.skillId ?? card.brandKitId ?? card.id);
+    const templateId = card.templateId
+      ? sanitizeV2EntityId(card.templateId)
+      : card.kind === 'template'
+        ? sanitizeV2EntityId(card.id)
+        : undefined;
     trackV2ElementClicked({
       page: routeCtx.page,
       ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
       area: 'mcp_connect',
       element: 'copy_instruction',
       ...(workId ? { work_id: workId } : {}),
+      ...(templateId ? { template_id: templateId } : {}),
       option_value: sanitizeSnakeEnum(card.kind) ?? 'template',
     }, { studio: routeCtx.studio, workType: routeCtx.workType });
     const attempt = ++latestCopy.current;
@@ -139,12 +145,18 @@ export function McpTemplateShowcase({ enabled, brandKitEnabled, initialCategory,
               <Button variant="plain" className="om-mcp-demo-cover" aria-label={t('Preview {title}', { title: content(card).title })}
                 onClick={() => {
                   const workId = sanitizeV2EntityId(card.templateId ?? card.skillId ?? card.brandKitId ?? card.id);
+                  const templateId = card.templateId
+                    ? sanitizeV2EntityId(card.templateId)
+                    : card.kind === 'template'
+                      ? sanitizeV2EntityId(card.id)
+                      : undefined;
                   trackV2ElementClicked({
                     page: routeCtx.page,
                     ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
                     area: 'mcp_connect',
                     element: 'open_template',
                     ...(workId ? { work_id: workId } : {}),
+                    ...(templateId ? { template_id: templateId } : {}),
                     option_value: sanitizeSnakeEnum(card.kind) ?? 'template',
                   }, { studio: routeCtx.studio, workType: routeCtx.workType });
                   setPreview(card);

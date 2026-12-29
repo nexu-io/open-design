@@ -1,4 +1,4 @@
-import { sanitizeV2EntityId } from '../../../../tracking/v2/contract.ts';
+import { V2_UUID_RE, sanitizeV2EntityId } from '../../../../tracking/v2/contract.ts';
 import {
   rememberActiveTemplateAttribution,
   syncTemplateAttributionForProject,
@@ -10,9 +10,21 @@ export function safeGameAttributionId(gameId?: string | null): string | undefine
   return gameId && VALID_GAME_ID_RE.test(gameId) ? gameId : undefined;
 }
 
-export function attributedGameIdFor(game: { id: string; source?: string; remixOf?: string | null }): string | undefined {
-  const raw = game.source === 'mine' ? (game.remixOf ?? undefined) : game.id;
-  return safeGameAttributionId(raw);
+function safeTemplateAttributionId(candidate?: string | null): string | undefined {
+  const safe = safeGameAttributionId(candidate);
+  return safe && !V2_UUID_RE.test(safe) ? safe : undefined;
+}
+
+export function attributedGameIdFor(game: {
+  id: string;
+  source?: string;
+  remixOf?: string | null;
+  rootTemplateId?: string | null;
+}): string | undefined {
+  if (game.source === 'mine') {
+    return safeTemplateAttributionId(game.rootTemplateId ?? game.remixOf);
+  }
+  return safeGameAttributionId(game.id);
 }
 
 export function syncOpenedGameAttribution(
@@ -22,8 +34,9 @@ export function syncOpenedGameAttribution(
 ): void {
   if (!openedId) return;
   if (openedSource === 'mine') {
+    const templateId = safeTemplateAttributionId(openedRemixOf);
     syncTemplateAttributionForProject(
-      openedRemixOf ? { templateId: openedRemixOf, gameId: openedId, hookOrigin: 'game_detail' } : null,
+      templateId ? { templateId, gameId: openedId, hookOrigin: 'game_detail' } : null,
     );
     return;
   }

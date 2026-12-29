@@ -38,6 +38,7 @@ function SocialCard({
       type="button"
       className="om-home-template-card om-hub-showcase-card"
       data-social-template-id={item.id}
+      data-template-id={item.id}
       aria-label={`${ctaLabel} · ${item.title}`}
       {...interactionProps}
       onClick={() => {

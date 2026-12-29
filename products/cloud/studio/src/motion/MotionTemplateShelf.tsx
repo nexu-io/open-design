@@ -16,8 +16,9 @@ import { useExploreViewField, type ExploreViewState } from './exploreViewState';
 import { formatGalleryFacetValue, GalleryFilterPopover, GallerySearchField, GallerySortMenu, matchesGalleryFilters, toggleGalleryFilter, type GalleryFilters } from './GalleryFilters';
 import { reportCreativeClick, type CreativeArea, type CreativePage } from './exploreTracking';
 import { optionId, send } from './reporting';
-import { trackV2ElementClicked } from './trackingV2';
-import { sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
+import { trackV2ElementClicked, trackV2ElementViewed } from './trackingV2';
+import { sanitizeSnakeEnum, sanitizeV2EntityId } from '../../../tracking/v2/contract.ts';
+import { useTemplateImpressions } from './useTemplateImpressions';
 import { collectionFacet, industryCollection, templateCollectionFacets, templatesInCollection, type TemplateCollection } from './templateCollections';
 import { facetValues, templateFacets, type Facet } from './templateDiscovery';
 import { TemplateSearchRecovery } from './TemplateSearchRecovery';
@@ -77,6 +78,7 @@ export function MotionTemplateShelf({ root, active, maxItems, viewStateRef, onOp
   });
   const integration = useRef<IntegrationInfo | null>(null);
   const controls = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const { toasts, showToast, dismissToast } = useToast();
   const notify = (message: string, kind: 'info' | 'error') => showToast(t(message), kind, kind === 'error' ? 'feedback' : undefined);
   useEffect(() => {
@@ -122,10 +124,34 @@ export function MotionTemplateShelf({ root, active, maxItems, viewStateRef, onOp
   const hasInlineQueryState = Boolean(keyword || conditions.length > 0 || sort !== 'recommended' || compareWithout);
   const visibleLimit = maxItems != null && !expanded ? maxItems : limit;
   const visible = topBrands ? [] : matches.slice(0, visibleLimit);
-  const playing = useTemplatePlayback(root, visible.map(item => item.id).join('|'), active && !story, true, priority, true);
+  const visibleIdsKey = visible.map(item => item.id).join('|');
+  const playing = useTemplatePlayback(root, visibleIdsKey, active && !story, true, priority, true);
   const hasMore = (maxItems == null || expanded) && limit < resultSize;
   const capped = maxItems != null && !expanded && maxItems < resultSize;
   const resultsKey = JSON.stringify([collection, deferredKeyword, filters, sort]);
+  const v2Page = tracking.page === 'explore' ? 'explore' as const : 'studio' as const;
+  useTemplateImpressions(
+    gridRef,
+    visibleIdsKey,
+    active && !story && !topBrands && visible.length > 0,
+    resultsKey,
+    (id) => {
+      const index = visible.findIndex(item => item.id === id);
+      const cleanId = index >= 0 ? sanitizeV2EntityId(id) : undefined;
+      if (!cleanId) return true;
+      const status = trackV2ElementViewed(
+        {
+          page: v2Page,
+          area: tracking.area,
+          element: 'card',
+          template_id: cleanId,
+          position: index + 1,
+        },
+        { studio: 'motion', workType: 'motion' },
+      );
+      return status !== 'full';
+    },
+  );
   const context = useTemplateSearchContext(active, catalog != null && keyword === deferredKeyword, resultsKey, Boolean(keyword || filterCount));
   const listContext = () => ({ sort, filterCount, ...context.read() });
   const recoveryActivity = () => { context.activity(); return listContext(); };
@@ -149,7 +175,6 @@ export function MotionTemplateShelf({ root, active, maxItems, viewStateRef, onOp
     setCompareWithout('');
     resetBatch();
   }
-  const v2Page = tracking.page === 'explore' ? 'explore' as const : 'studio' as const;
   function selectCollection(next: TemplateCollection | null, group: 'uses' | 'editable' | 'brand') {
     if (next === collection && !conditions.length && !compareWithout) return;
     setCollection(next);
@@ -245,7 +270,7 @@ export function MotionTemplateShelf({ root, active, maxItems, viewStateRef, onOp
     {topBrands ? <div className={storyStyles.brandGrid}>
       {series.slice(0, visibleLimit).map(group => <BrandSeriesCard key={group.name} series={group}
         onOpen={(series, trigger) => setStory({ series, trigger })} />)}
-    </div> : <div className="om-studio-template-grid">
+    </div> : <div ref={gridRef} className="om-studio-template-grid">
       {/* The home preview shows templates only; starting a blank project belongs to the Motion studio. */}
       {!maxItems && <article className="om-gallery-card" data-new-project="true">
         <div className="om-gallery-card-media">

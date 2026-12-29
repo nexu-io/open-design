@@ -2108,7 +2108,7 @@ export class DesignProjects {
           workType: designScenarioToV2WorkType(stored.scenario), workSubCategory: designScenarioToV2WorkSubCategory(stored.scenario),
           studio: 'design',
           createMode: 'remix',
-          sourceWorkId: source.id,
+          sourceWorkId: source.id, ...(source.templateId ? { templateId: source.templateId } : {}),
           ...(bridge.actor.chatId ? { chatId: bridge.actor.chatId } : {}),
           caller: bridge.actor.caller ?? 'user',
           ...(bridge.actor.clientApp ? { clientApp: bridge.actor.clientApp } : {}),

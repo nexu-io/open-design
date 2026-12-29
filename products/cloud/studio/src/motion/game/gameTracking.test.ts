@@ -4,6 +4,7 @@ import type { GameCard } from '../../../../shared/game-contract';
 import { buildBrowserTrackingRuntimeConfig } from '../../../../shared/tracking-runtime-config';
 import { validProperties } from '../../../../tracking/core.ts';
 import { studioEvents } from '../../../../tracking/events.ts';
+import { attributedGameIdFor } from './gameAttribution';
 import { configureTrackingV2, flushTrackingV2, resetTrackingV2ForTests, syncV2ActivePageContext } from '../trackingV2';
 
 const sent: { event: string; properties: Record<string, unknown> }[] = [];
@@ -189,12 +190,12 @@ describe('Game Studio tracking v2', () => {
 
     expect(await flushTrackingV2()).toBe('accepted');
     expect(properties('element_viewed')).toEqual([
-      { page: 'studio', area: 'template_detail', element: 'detail', work_id: game.id },
+      { page: 'studio', area: 'template_detail', element: 'detail', work_id: game.id, template_id: game.id },
       { page: 'studio', area: 'template_detail', element: 'detail' },
-      { page: 'studio', area: 'game_handoff', element: 'handoff', work_id: game.id },
+      { page: 'studio', area: 'game_handoff', element: 'handoff', work_id: game.id, template_id: game.id },
     ]);
     expect(properties('element_clicked')).toEqual(['clipboard_written', 'manual_fallback_shown', 'manual_fallback_shown'].map(option_value => ({
-      page: 'studio', area: 'game_handoff', element: 'copy_instruction', work_id: game.id, option_value,
+      page: 'studio', area: 'game_handoff', element: 'copy_instruction', work_id: game.id, template_id: game.id, option_value,
     })));
     expect(of('ui_click')).toHaveLength(0);
     for (const event of events) expect(event).toMatchObject(context);
@@ -216,13 +217,13 @@ describe('Game Studio tracking v2', () => {
 
     expect(await flushTrackingV2()).toBe('accepted');
     expect(properties('element_viewed')).toEqual(['remix_panel', 'remix_ready', 'level_clear'].map(element => ({
-      page: 'studio', area: 'game_remix', element, work_id: game.id,
+      page: 'studio', area: 'game_remix', element, work_id: game.id, template_id: game.id,
     })));
     expect(properties('element_clicked')).toEqual([
       ...elements.map((element, index) => ({
-        page: 'studio', area: 'game_remix', element, work_id: game.id, option_value: 'catalog_option_1', position: index + 1,
+        page: 'studio', area: 'game_remix', element, work_id: game.id, template_id: game.id, option_value: 'catalog_option_1', position: index + 1,
       })),
-      { page: 'studio', area: 'game_remix', element: 'skin_option', work_id: game.id },
+      { page: 'studio', area: 'game_remix', element: 'skin_option', work_id: game.id, template_id: game.id },
     ]);
     expect(events.every(event => event.event_name === 'element_viewed' || event.event_name === 'element_clicked')).toBe(true);
   });
@@ -253,15 +254,15 @@ describe('Game Studio tracking v2', () => {
       ['trend_board', 'trend_board'], ['game_news', 'game_news'],
     ]);
     expect(properties('element_clicked')).toMatchObject([
-      { area: 'game_leaderboard', element: 'open', option_value: 'hot', position: 3, work_id: game.id },
-      { area: 'game_leaderboard', element: 'remix', option_value: 'social', position: 4, work_id: game.id },
-      { area: 'trend_board', element: 'open', option_value: 'trend_board', position: 2, work_id: game.id },
-      { area: 'trend_board', element: 'remix', option_value: 'trend_board', position: 6, work_id: game.id },
+      { area: 'game_leaderboard', element: 'open', option_value: 'hot', position: 3, work_id: game.id, template_id: game.id },
+      { area: 'game_leaderboard', element: 'remix', option_value: 'social', position: 4, work_id: game.id, template_id: game.id },
+      { area: 'trend_board', element: 'open', option_value: 'trend_board', position: 2, work_id: game.id, template_id: game.id },
+      { area: 'trend_board', element: 'remix', option_value: 'trend_board', position: 6, work_id: game.id, template_id: game.id },
       { area: 'game_leaderboard', element: 'filter', option_value: 'social', position: 2 },
       { area: 'game_leaderboard', element: 'filter', option_value: 'north_america' },
       { area: 'game_leaderboard', element: 'create', option_value: 'stone_gacha', position: 1 },
       { area: 'trend_board', element: 'create', option_value: 'brick_breaker', position: 5 },
-      { area: 'game_news', element: 'open_news_source', option_value: 'reported', position: 1, work_id: game.id },
+      { area: 'game_news', element: 'open_news_source', option_value: 'reported', position: 1, work_id: game.id, template_id: game.id },
     ]);
     expect(JSON.stringify(events)).not.toContain('named-person');
   });
@@ -291,10 +292,69 @@ describe('Game Studio tracking v2', () => {
 
     expect(await flushTrackingV2()).toBe('accepted');
     expect(properties('element_clicked')).toEqual([
-      ...clicks.map(([, , area, element]) => ({ page: 'studio', area, element, option_value: 'top_earning', position: 2, work_id: game.id })),
-      { page: 'studio', area: 'game_gallery', element: 'open', option_value: 'top_games', work_id: game.id },
-      { page: 'studio', area: 'game_gallery', element: 'open', option_value: 'game_hub', work_id: game.id },
+      ...clicks.map(([, , area, element]) => ({ page: 'studio', area, element, option_value: 'top_earning', position: 2, work_id: game.id, template_id: game.id })),
+      { page: 'studio', area: 'game_gallery', element: 'open', option_value: 'top_games', work_id: game.id, template_id: game.id },
+      { page: 'studio', area: 'game_gallery', element: 'open', option_value: 'game_hub', work_id: game.id, template_id: game.id },
     ]);
+  });
+
+  it('populates template_id for catalog/community games and template-derived remixes, never for blank or UUID-parent user games', async () => {
+    const templateGame = card({ id: 'plants-vs-zombies', source: 'template' });
+    const communityGame = card({
+      id: 'community-hit-1',
+      source: 'community',
+      external: { postUrl: 'https://x.com/a/1', author: 'creator', model: 'm', embeddable: true },
+    } as Partial<GameCard>);
+    const remixedFromTemplate = card({
+      id: '11111111-2222-4333-8444-555555555555',
+      source: 'mine',
+      remixOf: 'plants-vs-zombies',
+    });
+    const remixedFromUserWork = card({
+      id: '22222222-3333-4444-8555-666666666666',
+      source: 'mine',
+      remixOf: '11111111-2222-4333-8444-555555555555',
+    });
+    const blankMine = card({
+      id: '33333333-4444-4555-8666-777777777777',
+      source: 'mine',
+      remixOf: null,
+    });
+    const mineWithExternalMeta = card({
+      id: '44444444-5555-4666-8777-888888888888',
+      source: 'mine',
+      remixOf: null,
+      external: { url: 'https://example.com/g', postUrl: 'https://x.com/a/2', author: 'me', model: 'm', embeddable: true },
+    });
+    const nestedRemixWithPersistedRoot = card({
+      id: '55555555-6666-4777-8888-999999999999',
+      source: 'mine',
+      remixOf: '11111111-2222-4333-8444-555555555555',
+      rootTemplateId: 'plants-vs-zombies',
+    });
+
+    tracking.reportGameClick('game_market', 'open_game', templateGame, { position: 1 });
+    tracking.reportGameClick('game_market', 'open_game', communityGame, { position: 2 });
+    tracking.reportGameClick('game_detail', 'remix_game', remixedFromTemplate);
+    tracking.reportGameClick('game_detail', 'remix_game', remixedFromUserWork);
+    tracking.reportGameClick('game_detail', 'remix_game', blankMine);
+    tracking.reportGameClick('game_detail', 'remix_game', mineWithExternalMeta);
+    tracking.reportGameClick('game_detail', 'remix_game', nestedRemixWithPersistedRoot);
+
+    expect(await flushTrackingV2()).toBe('accepted');
+    expect(properties('element_clicked')).toEqual([
+      { page: 'studio', area: 'game_gallery', element: 'open', work_id: 'plants-vs-zombies', template_id: 'plants-vs-zombies', position: 1 },
+      { page: 'studio', area: 'game_gallery', element: 'open', work_id: 'community-hit-1', template_id: 'community-hit-1', position: 2 },
+      { page: 'studio', area: 'game_detail', element: 'remix', work_id: remixedFromTemplate.id, template_id: 'plants-vs-zombies' },
+      { page: 'studio', area: 'game_detail', element: 'remix', work_id: remixedFromUserWork.id },
+      { page: 'studio', area: 'game_detail', element: 'remix', work_id: blankMine.id },
+      { page: 'studio', area: 'game_detail', element: 'remix', work_id: mineWithExternalMeta.id },
+      { page: 'studio', area: 'game_detail', element: 'remix', work_id: nestedRemixWithPersistedRoot.id, template_id: 'plants-vs-zombies' },
+    ]);
+    expect(attributedGameIdFor(templateGame)).toBe('plants-vs-zombies');
+    expect(attributedGameIdFor(remixedFromTemplate)).toBe('plants-vs-zombies');
+    expect(attributedGameIdFor(remixedFromUserWork)).toBeUndefined();
+    expect(attributedGameIdFor(nestedRemixWithPersistedRoot)).toBe('plants-vs-zombies');
   });
 
   it('bridges preview refresh, collection banner, assets clicks, and all community helpers in v2', async () => {
@@ -328,7 +388,7 @@ describe('Game Studio tracking v2', () => {
       { page: 'explore', scene: 'community', area: 'game_community', element: 'community_post' },
     ]);
     expect(properties('element_clicked')).toEqual([
-      { page: 'studio', area: 'game_detail', element: 'preview_refresh', work_id: 'game-v2-1', option_value: 'preview_auto_refresh' },
+      { page: 'studio', area: 'game_detail', element: 'preview_refresh', work_id: 'game-v2-1', template_id: 'game-v2-1', option_value: 'preview_auto_refresh' },
       { page: 'studio', area: 'game_detail', element: 'preview_refresh', work_id: 'game-v2-2', option_value: 'preview_manual_refresh' },
       { page: 'studio', area: 'game_detail', element: 'preview_refresh', option_value: 'preview_manual_refresh' },
       { page: 'home', scene: 'my_works', area: 'assets_library', element: 'open', work_id: 'game-v2-1' },
@@ -343,7 +403,7 @@ describe('Game Studio tracking v2', () => {
       { page: 'explore', scene: 'community', area: 'game_community', element: 'like', option_value: 'like_add', position: 4 },
       { page: 'explore', scene: 'community', area: 'game_community', element: 'community_post', option_value: 'earnings', position: 5 },
       { page: 'explore', scene: 'community', area: 'game_community', element: 'react_post', option_value: 'fire_on' },
-      { page: 'explore', scene: 'community', area: 'game_community', element: 'open', work_id: 'game-v2-1', option_value: 'earnings', position: 6 },
+      { page: 'explore', scene: 'community', area: 'game_community', element: 'open', work_id: 'game-v2-1', template_id: 'game-v2-1', option_value: 'earnings', position: 6 },
     ]);
     const communityEvents = events.filter(event => event.properties.area === 'game_community');
     expect(communityEvents).toHaveLength(11);

@@ -114,6 +114,7 @@ import { compareGameCatalogOrder, formatGameBriefPrompt, GAME_TRAILER_CLIPS, gam
 import { playableFilesDigest } from './gateway/cloud/pilot/delivery.ts';
 import { RuntimeEnv, runtimeEnv } from './shared/runtime-env.ts';
 import { dataDirKey } from './shared/cloud-data-dir.ts';
+import { buildGameRemixWorkCreatedEvent, resolveGameRootTemplateId } from './shared/game-template-lineage.ts';
 import { GAME_RECEIPT_CONFLICT, GAME_SAVE_CONFLICT, type GameReceiptRecord, type GameStore, type StoredGameRecord } from './src/contracts/game-store.ts';
 import type { GameMediaStore, GameTrailerStore, StoredGameTrailer } from './src/contracts/game-media.ts';
 import { sanitizeExternalMcpOrigin, type ExternalMcpOrigin } from './shared/external-mcp-origin.ts';
@@ -3058,7 +3059,7 @@ export class GameProjects {
     if (!card) return null;
     if (card.source === 'template') return card.resolvedId;
     const stored = await this.storedGame(card.resolvedId);
-    return stored.remixOf ?? null;
+    return stored.rootTemplateId ?? stored.remixOf ?? null;
   }
   async gallery(params: URLSearchParams) {
     if (!this.prismEnvironment || (runtimeEnv.deploymentMode() === 'local' && !await this.templateRelease())) {
@@ -4096,18 +4097,13 @@ export class GameProjects {
     if (bridge && committed?.game?.id) {
       const isUserRemix = location?.source === 'mine';
       const effectiveRefShareId = refShareId ?? sanitizeV2EntityId(bridge.actor.refShareId);
-      void Promise.resolve(bridge.hooks.onWorkCreated(bridge.actor, {
-        workId: committed.game.id,
-        workType: 'game',
-        studio: 'game',
-        createMode: isUserRemix ? 'remix' : 'template',
-        ...(isUserRemix ? { sourceWorkId: id } : { templateId: id }),
-        ...(effectiveRefShareId ? { refShareId: effectiveRefShareId } : {}),
-        ...(bridge.actor.chatId ? { chatId: bridge.actor.chatId } : {}),
-        caller: bridge.actor.caller ?? 'user',
-        ...(bridge.actor.clientApp ? { clientApp: bridge.actor.clientApp } : {}),
-        createdAt: committed.game.createdAt ? new Date(committed.game.createdAt) : new Date(),
-      })).catch(() => {});
+      const fallbackTemplateId = isUserRemix && !options.cleanScaffold && !committed.game.rootTemplateId && location?.resolvedId
+        ? await resolveGameRootTemplateId(location.resolvedId, { locateCard: cid => this.locateCard(cid).catch(err => (err instanceof GameError && err.code === 'GAME_NOT_FOUND' ? null : Promise.reject(err))), readStored: cid => this.storedGame(cid), isCommunityGameId: cid => communityGames.some(g => g.id === cid) }).catch(() => { /* fail-open: best-effort telemetry */ return null; })
+        : null;
+      void Promise.resolve(bridge.hooks.onWorkCreated(bridge.actor, buildGameRemixWorkCreatedEvent({
+        actor: bridge.actor, game: committed.game, sourceId: location?.resolvedId ?? id, isUserRemix, cleanScaffold: Boolean(options.cleanScaffold),
+        inheritedTemplateId: committed.game.rootTemplateId ?? fallbackTemplateId, refShareId: effectiveRefShareId,
+      }))).catch(() => {});
     }
     return committed;
   }
@@ -4265,7 +4261,8 @@ export class GameProjects {
     const inheritedAds = !overrides.cleanScaffold && !playableAd
       ? (readGameAdsManifest(originalMeta) ?? readGameAdsManifest(original) ?? undefined)
       : undefined;
-    const game: StoredGame = { ...original, genre, style, setting, orientation, playableAd, ...(inheritedAds ? { ads: inheritedAds } : {}), titleCustomized: undefined, tags: undefined, kit: scaffoldKit, ...(starterKits?.length ? { starterKits } : {}), editableKind, cover: keepOriginalCover ? (originalMeta.cover ?? null) : null, ...(rawPrompt ? { rawPrompt } : {}), ...(readyBuiltInTemplate ? { pristineTemplateCopy: true } : {}), id: newId, title: readyBuiltInTemplate ? original.title : `${original.title.slice(0,72)} remix`, source: 'mine' as const, status: promoteToReady ? ('ready' as const) : ('draft' as const), plays: 0, likes: 0, dislikes: 0, reaction: 0 as const, favorite: false, remixOf: sourceId, createdAt: now, updatedAt: now };
+    const inheritedRootTemplateId = overrides.cleanScaffold ? undefined : (location?.source === 'mine' ? (originalMeta.rootTemplateId ?? await resolveGameRootTemplateId(sourceId, { locateCard: cid => this.locateCard(cid).catch(err => (err instanceof GameError && err.code === 'GAME_NOT_FOUND' ? null : Promise.reject(err))), readStored: cid => this.storedGame(cid), isCommunityGameId: cid => communityGames.some(g => g.id === cid) }).catch(() => { /* fail-open: best-effort telemetry */ return null; }) ?? undefined) : sourceId);
+    const game: StoredGame = { ...original, genre, style, setting, orientation, playableAd, ...(inheritedAds ? { ads: inheritedAds } : {}), ...(inheritedRootTemplateId ? { rootTemplateId: inheritedRootTemplateId } : {}), titleCustomized: undefined, tags: undefined, kit: scaffoldKit, ...(starterKits?.length ? { starterKits } : {}), editableKind, cover: keepOriginalCover ? (originalMeta.cover ?? null) : null, ...(rawPrompt ? { rawPrompt } : {}), ...(readyBuiltInTemplate ? { pristineTemplateCopy: true } : {}), id: newId, title: readyBuiltInTemplate ? original.title : `${original.title.slice(0,72)} remix`, source: 'mine' as const, status: promoteToReady ? ('ready' as const) : ('draft' as const), plays: 0, likes: 0, dislikes: 0, reaction: 0 as const, favorite: false, remixOf: sourceId, createdAt: now, updatedAt: now };
     if (!starterKits?.length) delete game.starterKits;
     if (!inheritedAds) delete game.ads;
     delete game.mcpOrigin;
@@ -4281,7 +4278,7 @@ export class GameProjects {
     delete game.selfTestVerification;
     delete game.localSelfTestGate;
     if (overrides.cleanScaffold) {
-      game.remixOf = null;
+      game.remixOf = null; delete game.rootTemplateId;
       delete game.templateBrief;
       delete game.remixState;
     }

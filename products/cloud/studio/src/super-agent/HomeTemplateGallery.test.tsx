@@ -140,7 +140,7 @@ test('Motion previews stop when a focused card leaves the message scroller', asy
   vi.stubGlobal('IntersectionObserver', class {
     constructor(private callback: IntersectionObserverCallback, private options: IntersectionObserverInit) {}
     observe(target: Element) {
-      if (target.getAttribute('data-template-id') !== 'motion-0') return;
+      if (target.getAttribute('data-template-id') !== 'motion-0' || !Array.isArray(this.options.threshold)) return;
       playbackRoot = this.options.root;
       visibility = visible => this.callback([{
         target, isIntersecting: visible, intersectionRatio: visible ? 1 : 0,

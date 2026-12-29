@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { onTrackingV2Activated } from './trackingV2';
 
 function isScrollableElement(element: HTMLElement): boolean {
   const style = element.ownerDocument.defaultView?.getComputedStyle(element);
@@ -21,6 +22,44 @@ function resolveImpressionObserverRoot(container: HTMLElement, scope: Element): 
   return null;
 }
 
+type ScopeModalWatcher = {
+  readonly listeners: Set<() => void>;
+  readonly observer: MutationObserver;
+  scheduled: boolean;
+};
+const scopeModalWatchers = new WeakMap<Element, ScopeModalWatcher>();
+
+function subscribeScopeModalChanges(scope: Element, listener: () => void): () => void {
+  if (typeof MutationObserver === 'undefined') return () => {};
+  let watcher = scopeModalWatchers.get(scope);
+  if (!watcher) {
+    const listeners = new Set<() => void>();
+    const entry: ScopeModalWatcher = {
+      listeners,
+      scheduled: false,
+      observer: new MutationObserver(() => {
+        if (entry.scheduled) return;
+        entry.scheduled = true;
+        queueMicrotask(() => {
+          entry.scheduled = false;
+          for (const cb of entry.listeners) cb();
+        });
+      }),
+    };
+    entry.observer.observe(scope, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'role', 'aria-modal'] });
+    watcher = entry;
+    scopeModalWatchers.set(scope, watcher);
+  }
+  watcher.listeners.add(listener);
+  return () => {
+    watcher.listeners.delete(listener);
+    if (watcher.listeners.size === 0) {
+      watcher.observer.disconnect();
+      scopeModalWatchers.delete(scope);
+    }
+  };
+}
+
 /**
  * Calls `onSeen(id)` once a gallery card has stayed at least half visible, in a visible tab, for one unbroken second.
  * One observer per card kind serves the gallery. `resultKey` names the current search, filter and sort combination: when it
@@ -37,7 +76,7 @@ export function useCardImpressions(root: RefObject<HTMLElement | null>, catalogK
     // Standalone cards are clipped by their scrolling ancestors and by the viewport.
     const standalone = container.hasAttribute(attribute);
     const observerRoot = standalone ? null : resolveImpressionObserverRoot(container, scope);
-    const covered = () => standalone && Boolean(scope.querySelector('dialog[open], [role="dialog"][aria-modal="true"]'));
+    const covered = () => [...scope.querySelectorAll('dialog[open]:not([role="region"]), [role="dialog"][aria-modal="true"]')].some(modal => !modal.contains(container));
     let obscured = covered();
     const inView = new Set<string>(), timers = new Map<string, ReturnType<typeof setTimeout>>(), done = new Set<string>();
     const stop = (id: string) => { clearTimeout(timers.get(id)); timers.delete(id); };
@@ -54,19 +93,21 @@ export function useCardImpressions(root: RefObject<HTMLElement | null>, catalogK
     if (standalone) observer.observe(container);
     else container.querySelectorAll(`[${attribute}]`).forEach(element => observer.observe(element));
     const visibility = () => { for (const id of inView) { if (doc.hidden) stop(id); else start(id); } };
-    const modalObserver = standalone ? new MutationObserver(() => {
+    const unsubscribeModal = subscribeScopeModalChanges(scope, () => {
       const next = covered();
       if (next === obscured) return;
       obscured = next;
       for (const id of inView) { stop(id); start(id); }
-    }) : undefined;
-    modalObserver?.observe(scope, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'role', 'aria-modal'] });
+    });
     doc.addEventListener('visibilitychange', visibility);
     restart.current = () => { done.clear(); for (const id of inView) { stop(id); start(id); } };
+    const unsubscribeTracking = onTrackingV2Activated(() => { restart.current(); });
     return () => {
       restart.current = () => {};
+      unsubscribeTracking();
+      unsubscribeModal();
       for (const id of [...timers.keys()]) stop(id);
-      observer.disconnect(); modalObserver?.disconnect(); doc.removeEventListener('visibilitychange', visibility);
+      observer.disconnect(); doc.removeEventListener('visibilitychange', visibility);
     };
   }, [root, catalogKey, enabled, attribute]);
   useEffect(() => { restart.current(); }, [resultKey]);

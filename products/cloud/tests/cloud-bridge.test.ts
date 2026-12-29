@@ -1208,4 +1208,135 @@ describe('cloud bridge multi-replica HTTP & session coordination (OPEND-6159)', 
       await rm(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('preserves templateId lineage on DesignProjects.duplicate and nested GameProjects.remix without polluting blank remixes', async () => {
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'og-bridge-lineage-'));
+    const createdEvents: Array<{ actor: CloudTrackingBridgeActor; event: CloudBridgeWorkCreatedEvent }> = [];
+
+    installCloudTrackingBridgeHooks({
+      onWorkCreated(actor, event) {
+        createdEvents.push({ actor, event });
+      },
+      onWorkUsableReached() {},
+      async onTurnStarted() {
+        return { isWorkUsableBeforeTurn: false };
+      },
+      onTurnFinished() {},
+      onFeedbackSubmitted() {},
+    });
+
+    try {
+      const actor: CloudTrackingBridgeActor = {
+        accountId: 'usr_lineage_1',
+        externalWorkspaceId: 'ws_lineage_1',
+        workspaceType: 'personal',
+        caller: 'user',
+      };
+
+      // 1. DesignProjects: create from template -> duplicate preserves templateId
+      const designs = new DesignProjects(tmpDir);
+      const fromTemplate = await runWithCloudTrackingActor(actor, tmpDir, () =>
+        designs.create({ requestId: 'req-design-tpl-1', templateId: 'dashboard' }),
+      );
+      const duplicatedFromTemplate = await runWithCloudTrackingActor(actor, tmpDir, () =>
+        designs.duplicate(fromTemplate.id, { requestId: 'req-design-tpl-dup-1' }),
+      );
+
+      // 2. GameProjects: remix template -> remix user game -> remix nested user game (preserves root templateId)
+      //    vs remix blank user game (leaves templateId undefined)
+      const gamesDir = path.join(tmpDir, 'games');
+      const templatesDir = path.join(tmpDir, 'templates');
+      const tplDir = path.join(templatesDir, 'ace-archer-3d');
+      await mkdir(tplDir, { recursive: true });
+      await writeFile(
+        path.join(tplDir, 'game.json'),
+        JSON.stringify({
+          id: 'ace-archer-3d',
+          title: 'Ace Archer 3D',
+          description: 'Archery template',
+          genre: 'casual',
+          style: '3d',
+          setting: 'fantasy',
+          orientation: 'landscape',
+          multiplayer: false,
+          maxPlayers: 1,
+          status: 'published',
+          cover: null,
+          source: 'template',
+          controls: 'Click to shoot',
+        }),
+      );
+      await writeFile(path.join(tplDir, 'index.html'), '<!doctype html><html><body><canvas></canvas></body></html>');
+
+      const games = new GameProjects(gamesDir, templatesDir);
+      // Mixed-case template request normalizes to canonical catalog ID across first-gen and descendant remixes.
+      const firstRemix = await runWithCloudTrackingActor(actor, gamesDir, () =>
+        games.remix('ACE-ARCHER-3D', {}),
+      );
+      const secondRemix = await runWithCloudTrackingActor(actor, gamesDir, () =>
+        games.remix(firstRemix.game.id, {}),
+      );
+      // Even after the intermediate ancestor is deleted, persisted rootTemplateId survives on further remixes.
+      await rm(path.join(gamesDir, firstRemix.game.id), { recursive: true, force: true });
+      const thirdRemix = await runWithCloudTrackingActor(actor, gamesDir, () =>
+        games.remix(secondRemix.game.id, {}),
+      );
+      // cleanScaffold directly from a catalog template emits blank/brief with no templateId.
+      const cleanFromTemplate = await runWithCloudTrackingActor(actor, gamesDir, () =>
+        games.remix('ace-archer-3d', { cleanScaffold: true }),
+      );
+      const blankGame = await runWithCloudTrackingActor(actor, gamesDir, () =>
+        games.create({ prompt: 'Blank arcade', genre: null, style: null, setting: null, multiplayer: false }, 'Blank Arcade'),
+      );
+      const blankRemix = await runWithCloudTrackingActor(actor, gamesDir, () =>
+        games.remix(blankGame.game.id, {}),
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, 25));
+
+      const byWorkId = new Map(createdEvents.map((e) => [e.event.workId, e.event]));
+
+      const designDupEvt = byWorkId.get(duplicatedFromTemplate.id);
+      assert.ok(designDupEvt);
+      assert.equal(designDupEvt.createMode, 'remix');
+      assert.equal(designDupEvt.sourceWorkId, fromTemplate.id);
+      assert.equal(designDupEvt.templateId, 'dashboard');
+
+      const gameFirstEvt = byWorkId.get(firstRemix.game.id);
+      assert.ok(gameFirstEvt);
+      assert.equal(gameFirstEvt.createMode, 'template');
+      assert.equal(gameFirstEvt.templateId, 'ace-archer-3d');
+      assert.equal(firstRemix.game.rootTemplateId, 'ace-archer-3d');
+
+      const gameSecondEvt = byWorkId.get(secondRemix.game.id);
+      assert.ok(gameSecondEvt);
+      assert.equal(gameSecondEvt.createMode, 'remix');
+      assert.equal(gameSecondEvt.sourceWorkId, firstRemix.game.id);
+      assert.equal(gameSecondEvt.templateId, 'ace-archer-3d');
+      assert.equal(secondRemix.game.rootTemplateId, 'ace-archer-3d');
+
+      const gameThirdEvt = byWorkId.get(thirdRemix.game.id);
+      assert.ok(gameThirdEvt);
+      assert.equal(gameThirdEvt.createMode, 'remix');
+      assert.equal(gameThirdEvt.sourceWorkId, secondRemix.game.id);
+      assert.equal(gameThirdEvt.templateId, 'ace-archer-3d');
+
+      const cleanEvt = byWorkId.get(cleanFromTemplate.game.id);
+      assert.ok(cleanEvt);
+      assert.equal(cleanEvt.createMode, 'blank');
+      assert.equal(cleanEvt.templateId, undefined);
+      assert.equal(cleanEvt.sourceWorkId, undefined);
+      assert.equal(cleanFromTemplate.game.rootTemplateId, undefined);
+
+      const gameBlankRemixEvt = byWorkId.get(blankRemix.game.id);
+      assert.ok(gameBlankRemixEvt);
+      assert.equal(gameBlankRemixEvt.createMode, 'remix');
+      assert.equal(gameBlankRemixEvt.sourceWorkId, blankGame.game.id);
+      assert.equal(gameBlankRemixEvt.templateId, undefined);
+    } finally {
+      installCloudTrackingBridgeHooks(null);
+      clearCloudTrackingActorCacheForTests();
+      await rm(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

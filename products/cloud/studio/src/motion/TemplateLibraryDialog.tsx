@@ -450,11 +450,11 @@ export function TemplateLibraryDialog(props: Props) {
     const { items, covered } = latest.current;
     if (document.hidden || covered) return false;
     const key = `${resultSetLatest.current}|${id}`, index = items.findIndex(item => item.id === id);
-    if (index < 0 || shownCards.current.has(key)) return true;
-    shownCards.current.add(key);
-    settleLatest.current();
-    tracking.reportCardShown(items[index], index + 1, listContext(), latest.current.blackFriday ? 'black_friday' : 'catalog');
-    return true;
+    if (index < 0) return true;
+    const legacySent = shownCards.current.has(key);
+    if (!legacySent) { shownCards.current.add(key); settleLatest.current(); }
+    const placement = latest.current.blackFriday ? 'black_friday' : 'catalog';
+    return (legacySent ? tracking.reportCardShown(items[index], index + 1, listContext(), placement, { legacy: false }) : tracking.reportCardShown(items[index], index + 1, listContext(), placement)) !== 'full';
   }, [listContext]);
   const referenceSeen = (context = listContext()) => {
     if (document.hidden || !context.resultSetId) return false;

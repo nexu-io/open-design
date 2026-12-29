@@ -5,8 +5,10 @@ import {
 } from "../../../../../tracking/v2/contract.ts";
 import { getGameHost } from "../binding.ts";
 import { gamePage, relativeGamePath } from "../router/routes.ts";
-import { activeTracking, dispatch, type gameEvents } from "./index.ts";
+import { activeTracking, dispatch, onTrackingV2Activated, type gameEvents } from "./index.ts";
 import { isLegacyMirror } from "./routes.ts";
+
+export { onTrackingV2Activated };
 
 type Event = typeof gameEvents.v2[number];
 type Context = { viewKey?: string; traceId?: string; studio?: string; workType?: string };
