@@ -202,6 +202,29 @@ describe('HtmlCommunityPage automatic scroll loading', () => {
     }
   });
 
+  it('links the sidebar avatar and name to the same localized creator as the card, separately from Follow', async () => {
+    const authorId = 'a/b & 林';
+    const feed = makeFeedResponse([makeItem('orbit', 'Orbit', 'games', authorId)], null, 1);
+    feed.suggestedAuthors = [{ authorId, authorName: 'Alice', primaryCategory: 'games', itemCount: 1, totalLikes: 1 }];
+    vi.spyOn(htmlCommunityClient, 'fetchFeed').mockResolvedValue(feed);
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(<I18nProvider initialLocale="zh-CN"><HtmlCommunityPage
+        onRemixItem={() => {}} onOpenProfile={() => {}} onOpenMcp={() => {}} /></I18nProvider>);
+    });
+
+    const row = container.querySelector('.om-html-author-row')!;
+    const link = row.querySelector<HTMLAnchorElement>('a[href]')!;
+    expect(link).not.toBeNull();
+    expect(link.getAttribute('href')).toBe('/zh/html-explore?author=a%2Fb%20%26%20%E6%9E%97');
+    expect(link.getAttribute('href')).toBe(container.querySelector('.om-html-card-author')?.getAttribute('href'));
+    expect(link.querySelector('.om-html-avatar-wrap')).not.toBeNull();
+    expect(link.textContent).toContain('Alice');
+    link.focus();
+    expect(document.activeElement).toBe(link);
+    expect(row.querySelector('.om-html-follow-btn')!.closest('a')).toBeNull();
+  });
+
   it('persists both follow and unfollow for categories, topics and creators across feed reloads', async () => {
     const feed = makeFeedResponse([makeItem('orbit', 'Orbit', 'games', 'alice')], null, 1);
     feed.suggestedAuthors = [{ authorId: 'alice', authorName: 'Alice', primaryCategory: 'games', itemCount: 1, totalLikes: 1 }];

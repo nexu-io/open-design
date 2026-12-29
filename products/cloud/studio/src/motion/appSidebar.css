@@ -985,6 +985,14 @@ button.om-app-brand {
   pointer-events: auto;
 }
 
+/* These independent scrollers have no stage timeline. Keep the header outside their viewport. */
+.om-app-stage-body:has(:is(.om-html-scroll, .om-profile-shell):not([hidden], [hidden] *))
+  > .om-app-collapsed-bar[data-variant='bar']:not([data-under-top-nav='true']) {
+  position: relative;
+  background: var(--design-shell);
+  animation: none;
+}
+
 .om-app-collapsed-bar[data-variant='overlay'] {
   position: absolute;
   top: 0;

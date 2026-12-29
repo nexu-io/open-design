@@ -132,6 +132,31 @@ describe('HtmlCommunityDetailModal', () => {
     });
   });
 
+  it('opens Excalidraw outside the stage with its cover and a localized link', async () => {
+    await ensureLocaleNamespaces('zh-CN', ['core']);
+    const url = 'https://excalidraw.com/';
+    const item: HtmlCommunityItem = {
+      ...SAMPLE_ITEMS[0]!, slug: 'excalidraw-whiteboard', sourceKind: 'open-source',
+      previewUrl: url, shareUrl: url, coverUrl: '/whiteboard.webp',
+    };
+    vi.mocked(htmlCommunityClient.fetchItem).mockResolvedValueOnce({
+      item, comments: [], related: [], viewer: { liked: false, bookmarked: false, reactions: [] },
+    });
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<I18nProvider initialLocale="zh-CN"><HtmlCommunityDetailModal
+        itemId={item.id} poolItems={[item]} onClose={() => {}} onRemix={() => {}}
+        onItemUpdated={() => {}} onSelectTopic={() => {}} /></I18nProvider>);
+    });
+    expect(document.querySelector('.om-html-detail-iframe, .om-html-detail-loader')).toBeNull();
+    expect(document.querySelector('.om-html-detail-external-cover')?.getAttribute('src')).toBe(item.coverUrl);
+    const link = document.querySelector<HTMLAnchorElement>('.om-html-detail-external a');
+    expect(link?.textContent).toBe('在新窗口打开');
+    expect(link?.href).toBe(url);
+    expect(link?.target).toBe('_blank');
+    expect(link?.rel).toBe('noopener noreferrer');
+  });
+
   it('localizes the Chinese FAQ heading and remix action', async () => {
     await ensureLocaleNamespaces('zh-CN', ['core']);
     await act(async () => {
@@ -597,6 +622,41 @@ describe('HtmlCommunityDetailModal', () => {
     expect(document.body.querySelector('.om-html-detail-loader-pill[data-slow="true"] .om-html-detail-loader-action')).not.toBeNull();
     await act(async () => { answer(new Response(null)); await flushMicrotasks(); });
     expect(document.body.querySelector('iframe.om-html-detail-iframe')!.getAttribute('data-ready')).toBe('true');
+  });
+
+  it.each([
+    [new HtmlCommunityApiError('HTML creation not found', 404, 'NOT_FOUND'), '找不到该作品。'],
+    [new HtmlCommunityApiError('HTML creation not found', 503, 'UNAVAILABLE'), '无法加载该作品。'],
+    [new TypeError('Failed to fetch'), '无法加载该作品。'],
+  ] as const)('localizes the failed deep link and removes empty details for %s', async (error, message) => {
+    await ensureLocaleNamespaces('zh-CN', ['core']);
+    vi.mocked(htmlCommunityClient.fetchItem).mockRejectedValueOnce(error);
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<I18nProvider initialLocale="zh-CN"><HtmlCommunityDetailModal openComments
+        itemId="nonexistent-qa-slug-check" poolItems={SAMPLE_ITEMS} onClose={() => {}} onRemix={() => {}}
+        onItemUpdated={() => {}} onSelectTopic={() => {}} /></I18nProvider>);
+    });
+    expect(document.querySelector('.om-html-detail-bar-title')?.textContent).toBe(message);
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(message);
+    expect(document.querySelector('.om-html-detail-loader, .om-html-detail-aside, [data-aside-open]')).toBeNull();
+    expect(document.querySelector('.om-html-detail-title-btn, [data-action="comments"]')).toBeNull();
+    await act(async () => { document.querySelector<HTMLButtonElement>('.om-html-detail-bar-right button')!.click(); });
+    expect(document.querySelector('[role="menu"]')?.textContent).not.toContain('详情与评论');
+  });
+
+  it('does not keep an outdated feed preview after the detail endpoint returns 404', async () => {
+    vi.mocked(htmlCommunityClient.fetchItem).mockRejectedValueOnce(
+      new HtmlCommunityApiError('HTML creation not found', 404, 'NOT_FOUND'),
+    );
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<I18nProvider locale="en"><HtmlCommunityDetailModal openComments
+        itemId="item-1" poolItems={SAMPLE_ITEMS} onClose={() => {}} onRemix={() => {}}
+        onItemUpdated={() => {}} onSelectTopic={() => {}} /></I18nProvider>);
+    });
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('Creation not found.');
+    expect(document.querySelector('.om-html-detail-iframe, .om-html-detail-aside')).toBeNull();
   });
 
   it('shows a graceful recovery error state when fetchItem fails on a broken deep link', async () => {

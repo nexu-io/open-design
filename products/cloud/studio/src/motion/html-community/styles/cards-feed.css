@@ -681,6 +681,11 @@
   min-width: 0;
 }
 
+:root[data-motion-ui][data-motion-studio] .om-html-author-left:focus-visible {
+  outline-offset: -1px;
+  border-radius: var(--motion-radius-sm);
+}
+
 .om-html-author-meta {
   display: inline-flex;
   align-items: center;

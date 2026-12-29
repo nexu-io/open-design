@@ -109,6 +109,10 @@ export function localizedHtmlCommunityPath(locale: HtmlCommunityLocale, slug?: s
   return cleanSlug ? `${base}/${encodeURIComponent(cleanSlug)}` : base;
 }
 
+export function localizedHtmlAuthorPath(locale: HtmlCommunityLocale, authorId: string): string {
+  return `${localizedHtmlCommunityPath(locale)}?author=${encodeURIComponent(authorId)}`;
+}
+
 export function localizedHtmlTagPath(locale: HtmlCommunityLocale, tag: string): string {
   const cleanTag = tag.trim().toLowerCase().replace(/^#+/, '').replace(/\s+/g, '-');
   const base = `${LOCALE_PATH_PREFIX[locale] ?? ''}${HTML_COMMUNITY_CANONICAL_BASE}`;

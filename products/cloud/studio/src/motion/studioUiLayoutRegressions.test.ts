@@ -277,6 +277,16 @@ describe('Studio UI layout regressions', () => {
     expect(controlStatesCss).toContain('.om-sa-design-deck-card');
   });
 
+  it('reserves an opaque collapsed header above HTML Explore and profile scrollers', () => {
+    const css = readStudioCss('./appSidebar.css');
+    const rule = css.match(/\.om-app-stage-body:has\(([^{}]*\.om-html-scroll[^{}]*)\)\s*>\s*\.om-app-collapsed-bar\[data-variant='bar'\][^{]*\{([^}]*)\}/);
+    expect(rule?.[1]).toContain('.om-profile-shell');
+    expect(rule?.[1]).toContain(':not([hidden], [hidden] *)');
+    expect(rule?.[2]).toContain('position: relative;');
+    expect(rule?.[2]).toContain('background: var(--design-shell);');
+    expect(rule?.[2]).toContain('animation: none;');
+  });
+
   it('keeps the full-width stage top bar transparent at y=0 and restores frosted glass on scroll across studios', () => {
     const cornerCss = readStudioCss('./AppsCornerEntries.module.css');
     const barBlock = cornerCss.match(/^\.stageTopRightBar\s*\{([\s\S]*?)\}/m);

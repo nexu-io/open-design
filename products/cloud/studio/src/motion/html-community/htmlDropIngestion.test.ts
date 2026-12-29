@@ -15,6 +15,19 @@ import {
 } from './htmlDropIngestion';
 
 describe('htmlDropIngestion', () => {
+  it.each([
+    'hello world not html', '1 < 2 > 0', '&lt;div&gt;', '<!-- <div> -->', '<!doctype html>',
+    '</p>', '<div', '<unknown>text</unknown>',
+  ])('does not wrap input without an HTML element: %s', raw => {
+    expect(normalizePastedHtmlDocument(raw)).toMatchObject({ kind: 'invalid', wrapped: false, html: '' });
+  });
+
+  it.each(['<div></div>', '<br>', '<x-card></x-card>', '<!doctype html><html><body>Hello</body></html>'])(
+    'accepts markup with a single element or an explicit document wrapper: %s', raw => {
+      expect(normalizePastedHtmlDocument(raw).html).toContain(raw);
+    },
+  );
+
   it('passes through full HTML documents and extracts metadata', () => {
     const raw = '<!doctype html><html><head><title>Solar Clock</title><meta name="description" content="Ambient sundial" /></head><body><h1>Hi</h1></body></html>';
     const result = normalizePastedHtmlDocument(raw);

@@ -1018,6 +1018,10 @@
   .om-html-paste-split {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .om-html-paste-editor {
+    min-height: calc(var(--motion-space-64) + var(--motion-space-32));
+  }
 }
 
 .om-html-card-skeleton:nth-child(3n+2) [data-animated] {
