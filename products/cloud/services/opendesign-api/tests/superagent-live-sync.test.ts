@@ -124,7 +124,7 @@ async function startFixture(t: TestContext) {
       body,
     });
 
-  return { db, shelf, req, callInternal };
+  return { db, shelf, req, callInternal, server };
 }
 
 test('OPEND-7989: Contract 2 snapshot/read/versions sync direct Pilot Shelf edits into preview, reload, and history', async t => {
@@ -577,6 +577,61 @@ test('legacy MCP aborts before committing if the pinned Pilot manifest is unavai
   assert.equal((await callInternal('projects/commit', input)).status, 503);
   assert.equal(commits.mock.callCount(), 0);
   assert.equal((await list({ projectId: shelfId })).revision, '2');
+});
+
+test('legacy MCP shares one pre-write deadline across lock wait and the pinned Pilot read', async t => {
+  const { callInternal, db, input, shelf, shelfId } = await pilotAheadOfSql(t);
+  let elapsed = 0;
+  t.mock.method(performance, 'now', () => elapsed);
+  const transaction = db.withTransaction.bind(db);
+  db.withTransaction = fn => transaction(tx => {
+    elapsed += 8_000;
+    return fn(tx);
+  });
+  const list = shelf.listFiles.bind(shelf);
+  shelf.listFiles = async request => {
+    if (request.revision === '2') elapsed += 8_000;
+    return list(request);
+  };
+  const commits = t.mock.method(shelf, 'commit');
+  const result = await callInternal('projects/commit', input);
+  assert.equal(commits.mock.callCount(), 0);
+  assert.equal(result.status, 503);
+  assert.equal((await list({ projectId: shelfId })).revision, '2');
+});
+
+test('legacy MCP never dispatches a commit after disconnect during the pinned read', async t => {
+  const { callInternal, input, shelf, server, db } = await pilotAheadOfSql(t);
+  let done!: () => void;
+  const ended = new Promise<void>(resolve => { done = resolve; });
+  const transaction = db.withTransaction.bind(db);
+  db.withTransaction = fn => transaction(fn).finally(done);
+  const list = shelf.listFiles.bind(shelf);
+  server.once('request', (_req, res) => {
+    shelf.listFiles = async request => {
+      if (request.revision === '2') res.destroy();
+      return list(request);
+    };
+  });
+  const commits = t.mock.method(shelf, 'commit');
+  await assert.rejects(callInternal('projects/commit', input), { code: 'ECONNRESET' });
+  await ended;
+  assert.equal(commits.mock.callCount(), 0);
+});
+
+test('legacy MCP rechecks the deadline after blob preparation before the Shelf POST', async t => {
+  const { callInternal, input, shelf, shelfId } = await pilotAheadOfSql(t);
+  let elapsed = 0;
+  t.mock.method(performance, 'now', () => elapsed);
+  const upload = shelf.uploadBlob.bind(shelf);
+  shelf.uploadBlob = async blob => {
+    await upload(blob);
+    elapsed += 20_700;
+  };
+  const puts = [{ path: 'a.txt', contentBase64: Buffer.alloc(1024 ** 2 + 1, 'A').toString('base64') }];
+  const result = await callInternal('projects/commit', { ...input, puts });
+  assert.equal((await shelf.listFiles({ projectId: shelfId })).revision, '2');
+  assert.equal(result.status, 503);
 });
 
 test('ordinary project reads, commits and replays work before the MCP receipt migration', async t => {

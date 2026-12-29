@@ -379,6 +379,8 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
     }
 
     const action = path.slice('/api/internal/design/'.length);
+    // The legacy HTTP client allows 20 s. Reserve 5 s for Shelf POST, SQL and the response.
+    const dispatchDeadline = performance.now() + (20_000 - 5_000);
     let shelfCommitted = false;
     try {
       const body = await readJsonBody(req);
@@ -412,8 +414,10 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
           const projectId = typeof payload.projectId === 'string' ? payload.projectId.trim() : '';
           if (!projectId) throw new CloudError('INVALID_ARGUMENT', 'projectId is required');
 
+          // Wait for any active commit's FOR UPDATE before reading its receipt in a fresh statement.
           const { rows } = await deps.db.query<DesignProjectRecord>(
-            'SELECT * FROM design_projects WHERE workspace_id = $1 AND project_id = $2',
+            'SELECT * FROM design_projects WHERE workspace_id = $1 AND project_id = $2' +
+              (payload.commitRequestKeys?.length ? ' FOR SHARE' : ''),
             [actor.workspaceId, projectId],
           );
           const row = rows[0];
@@ -727,7 +731,16 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
           // Shelf can outlive a rolled-back SQL transaction. Never replay another input's orphaned write.
           const shelfRequestId = inputHash ? shelfIdempotencyKey('sa-input', requestId + ':' + inputHash) : requestId;
 
+          const mcpWrite = legacyText || inputHash !== undefined;
+          const remainingMs = () => {
+            const ms = Math.floor(dispatchDeadline - performance.now());
+            if (res.destroyed || req.socket.destroyed || ms <= 0) {
+              throw new CloudError('SERVICE_UNAVAILABLE', 'Design write expired before dispatch');
+            }
+            return ms;
+          };
           const committed = await deps.db.withTransaction(async tx => {
+            if (mcpWrite) await tx.query(`SET LOCAL lock_timeout = '${remainingMs()}ms'`);
             const { rows: [locked] } = await tx.query<DesignProjectRecord>(
               'SELECT * FROM design_projects WHERE project_id = $1 AND workspace_id = $2 AND deleted_at IS NULL FOR UPDATE',
               [projectId, actor.workspaceId],
@@ -739,11 +752,11 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
 
             // Idempotent replay by requestKey wins even if head has moved.
             const { rows: [prior] } = await tx.query<CommitVersion>(
-              `${legacyText || inputHash ? versionsWithInputs : versionsOnly} WHERE v.project_id = $1 AND v.request_id = $2`,
+              `${mcpWrite ? versionsWithInputs : versionsOnly} WHERE v.project_id = $1 AND v.request_id = $2`,
               [projectId, requestId],
             );
             const verify = legacyText
-              ? await prepareLegacyTextCheck(tx, deps.shelf, locked, payload.basis, puts, prior)
+              ? await prepareLegacyTextCheck(tx, deps.shelf, locked, payload.basis, puts, prior, remainingMs)
               : undefined;
             if (prior) {
               verify?.(prior.shelf_revision, prior.files_manifest);
@@ -767,7 +780,9 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
 
             let shelfResult: { projectId: string; revision: string };
             try {
+              if (mcpWrite) remainingMs();
               shelfResult = await deps.shelf.commit({
+                ...(mcpWrite ? { beforePost: remainingMs } : {}),
                 projectId: locked.shelf_project_id,
                 requestId: shelfRequestId,
                 baseRevision: commitBaseRevision,

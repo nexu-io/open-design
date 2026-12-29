@@ -53,6 +53,7 @@ export async function prepareLegacyTextCheck(
   basis: string,
   puts: Array<{ path: string; data: Buffer }>,
   prior: CommitVersion | undefined,
+  remainingMs: () => number,
 ) {
   if (!/^[1-9]\d*$/.test(basis) || prior?.import_path ||
       (prior && BigInt(basis) + 1n !== BigInt(prior.shelf_revision))) {
@@ -62,9 +63,26 @@ export async function prepareLegacyTextCheck(
     'SELECT files_manifest FROM design_project_versions WHERE project_id = $1 AND shelf_revision = $2',
     [project.project_id, basis],
   );
-  const files = base?.files_manifest ?? await manifest(shelf, project.shelf_project_id, basis).catch(() => {
-    throw new CloudError('SERVICE_UNAVAILABLE', 'Cannot verify the base revision');
-  });
+  let files = base?.files_manifest;
+  if (!files) {
+    // Release the project lock on time even if the transport is slow to acknowledge cancellation.
+    const controller = new AbortController();
+    const timeoutMs = remainingMs();
+    let timer: NodeJS.Timeout;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(controller.signal.reason);
+      }, timeoutMs);
+    });
+    try {
+      files = await Promise.race([manifest(shelf, project.shelf_project_id, basis, controller.signal), timeout]);
+    } catch {
+      throw new CloudError('SERVICE_UNAVAILABLE', 'Cannot verify the base revision');
+    } finally {
+      clearTimeout(timer!);
+    }
+  }
   const expected = new Map(files.map(file => [file.path, manifestDigest(file.blobSha256)]));
   for (const put of puts) expected.set(put.path, createHash('sha256').update(put.data).digest('hex'));
   return (revision: string, actual: ManifestFileEntry[]) => {

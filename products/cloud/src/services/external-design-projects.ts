@@ -704,9 +704,13 @@ export function createExternalDesignTool(options: ExternalDesignToolOptions): Ex
           : String(detail.versions.find(v => v.id === rawExpected)?.revision || rawExpected);
         const asset = importing ? await prepareDesignAsset(options.assets, auth, args).catch(async error => {
           // An earlier attempt may have committed in Shelf and lost the SQL transaction.
-          // Only an unchanged live revision rules that out when the source is gone.
+          // Shelf may also finish after the API transaction timed out. Scope the error to this attempt.
           const live = await client.snapshotExternalProjectFiles(auth, projectId).catch(() => null);
           if (!validRevision(live?.revision) || BigInt(live.revision) > BigInt(basis)) throw unconfirmedWrite(error);
+          if (error instanceof CloudError && (error.code === 'ASSET_NOT_FOUND' || error.code === 'ASSET_VERSION_UNAVAILABLE')) {
+            const guidance = 'This attempt wrote nothing. If you tried the same request_id (requestId) before, read the live project files first.';
+            throw new CloudError(error.code, `${error.message} ${guidance}`, { status: error.status, applied: false, cause: error });
+          }
           throw error;
         }) : undefined;
         const puts = asset ? [asset] : files.map(file => ({

@@ -599,6 +599,23 @@ describe('Hosted Design asset imports', () => {
     });
   }
 
+  it('limits a missing asset error to this attempt while an earlier Shelf write can still land', async () => {
+    const { client, source, write } = await setupImport();
+    const commit = client.commitExternalProjectFiles;
+    let finish!: () => ReturnType<typeof commit>;
+    client.commitExternalProjectFiles = async (...args) => {
+      finish = () => commit(...args);
+      throw new CloudError('SERVICE_UNAVAILABLE', 'Timed out', { status: 503 });
+    };
+    await assert.rejects(write(input), { applied: 'unknown' });
+    source.removed = true;
+    await assert.rejects(write(input), {
+      code: 'ASSET_NOT_FOUND', message: /this attempt.*same request_id.*live project files/i,
+    });
+    await finish();
+    assert.equal((await write(input)).versionId, '2');
+  });
+
   it('keeps a missing source definitive when the live revision never advanced', async () => {
     const { source, write } = await setupImport();
     source.removed = true;
