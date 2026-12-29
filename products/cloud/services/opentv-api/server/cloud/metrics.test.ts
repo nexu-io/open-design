@@ -1237,6 +1237,8 @@ test('concurrency limit 429s map to concurrency_limit_exceeded while genuine 429
   for (const code of [
     'video_concurrency_limit_exceeded',
     'VIDEO_CONCURRENCY_LIMIT_EXCEEDED',
+    'media_concurrency_limit_exceeded',
+    'model_concurrency_limit_exceeded',
     'image_concurrency_limit_exceeded',
     'audio_concurrency_limit_exceeded',
     'concurrency_limit_exceeded',

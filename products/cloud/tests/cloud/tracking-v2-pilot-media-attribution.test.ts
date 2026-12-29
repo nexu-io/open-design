@@ -9,6 +9,50 @@ import type { CloudBridgeGenerationFinishedEvent } from '../../shared/cloud-trac
 import { createCloudTracking } from '../../src/cloud-tracking.ts';
 import { validateV2Event } from '../../tracking/v2/contract.ts';
 
+test('Pilot and worker attribute explicit media concurrency quotas to the user and preserve supplier 429s', async () => {
+  const { classifyMediaGenerationFailure } = await import('../../src/workers/media-generate-failure.ts');
+  for (const [code, category] of [
+    ['media_concurrency_limit_exceeded', 'user'],
+    ['video_concurrency_limit_exceeded', 'user'],
+    ['image_concurrency_limit_exceeded', 'user'],
+    ['audio_concurrency_limit_exceeded', 'user'],
+    ['model_concurrency_limit_exceeded', 'user'],
+    ['provider_concurrency_exceeded', 'upstream'],
+    ['provider_concurrency_limit_exceeded', 'upstream'],
+  ] as const) {
+    const [event] = extractPilotMediaGenerationEvents({
+      chatId: 'chat-quota',
+      callId: `call-${code}`,
+      tool: 'opendesign_capability_run',
+      args: { requestId: `req-${code}`, capabilityId: 'text-to-image', model: 'opendesign:seedream-5.0' },
+      output: { ok: false, httpStatus: 429, code: 'rate_limited', upstreamCode: code },
+      ok: false,
+      durationMs: 20,
+      boundProjects: [],
+      activeArtifacts: [],
+    });
+    assert.equal(event?.failureStage, 'upstream', code);
+    assert.equal(event.failureCode, 'rate_limited', code);
+    assert.equal(event.failureCategory, category, code);
+    assert.equal(event.upstreamErrorCode, code);
+    assert.deepEqual(classifyMediaGenerationFailure('rate_limited', 'generating', false, { upstreamCode: code }), {
+      failureStage: 'upstream', failureCode: 'rate_limited', failureCategory: category,
+    }, code);
+  }
+  assert.equal(classifyPilotMediaFailure(null, '[media_error:audio_concurrency_limit_exceeded] HTTP 429').failureCategory, 'user');
+  assert.equal(classifyPilotMediaFailure({ error: { code: 'MEDIA_CONCURRENCY_LIMIT_EXCEEDED', status: 429 } }, '').failureCategory, 'user');
+  assert.equal(classifyPilotMediaFailure({ httpStatus: 429 }, '').failureCategory, 'upstream');
+});
+
+test('Pilot preserves the quota attribution when the TV bridge wraps a model limit', async () => {
+  const { mapInternalTvError } = await import('../../src/mcp/pilot-tv-kernel.ts');
+  const quota = mapInternalTvError(400, { error: 'model_concurrency_limit_exceeded' });
+  assert.equal(quota.code, 'RATE_LIMITED');
+  assert.deepEqual(classifyPilotMediaFailure({ code: quota.code, details: quota.details }, ''), {
+    outcome: 'failure', failureStage: 'upstream', failureCode: 'rate_limited', failureCategory: 'user',
+  });
+});
+
 test('Pilot conversation outputs do not inherit an earlier game card', () => {
   const [event] = extractPilotMediaGenerationEvents({
     chatId: 'chat-1',
