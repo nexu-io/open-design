@@ -21,7 +21,15 @@ export async function reconcileUploadDeliveries(deps: UploadDeliveryDeps, failed
     targetProjectId: uploadTickets.targetProjectId, targetPath: uploadTickets.targetPath,
   }).from(uploadTickets).innerJoin(jobs, and(
     eq(jobs.workspaceId, uploadTickets.workspaceId),
-    eq(jobs.id, sql`(${uploadTickets.resultPayload}->>'jobId')::uuid`),
+    // Older project tickets only have the reverse link. Never guess between live jobs.
+    eq(jobs.id, sql`coalesce((${uploadTickets.resultPayload}->>'jobId')::uuid, (
+      SELECT min(j.id::text)::uuid FROM jobs j
+      WHERE ${uploadTickets.purpose} = 'project_asset' AND j.workspace_id = ${uploadTickets.workspaceId}
+        AND j.project_id = ${uploadTickets.targetProjectId} AND j.kind = 'media_ingest'
+        AND j.state IN ('queued', 'running') AND j.input_payload->>'kind' = 'upload_ticket'
+        AND j.input_payload->>'uploadId' = ${uploadTickets.id}::text
+      HAVING count(*) = 1
+    ))`),
   )).where(and(
     inArray(uploadTickets.state, ['uploaded', 'processing']),
     eq(jobs.kind, 'media_ingest'), inArray(jobs.state, ['queued', 'running']),

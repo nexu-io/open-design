@@ -125,3 +125,31 @@ for (const scenario of ['stale retry', 'stale failure', 'committed replay', 'sta
     assert.ok(storage.objects.has(key));
   });
 }
+
+test('project upload sweep recovers the original job even without a ticket jobId', { skip: !connectionString }, async t => {
+  const { createPgImportAssetsStore } = await import('../../src/mcp/import-assets.ts');
+  await runMigrations({ connectionString });
+  const { db, pool, close } = createDbHandle({ connectionString: connectionString!, max: 1 });
+  t.after(close);
+  await pool.query('CREATE TEMP TABLE upload_tickets (LIKE public.upload_tickets INCLUDING DEFAULTS)');
+  await pool.query('CREATE TEMP TABLE jobs (LIKE public.jobs INCLUDING DEFAULTS)');
+  const storage = new InMemoryStorage(), store = createPgImportAssetsStore(db);
+  const project = randomUUID(), id = randomUUID(), job = randomUUID(), key = uploadStagingKey(WID_A, id);
+  await storage.putObject(key, Buffer.from('image'), 'image/png');
+  await pool.query(`INSERT INTO upload_tickets
+    (id, workspace_id, target_project_id, purpose, filename, max_bytes, s3_staging_key, state, expires_at, result_payload)
+    VALUES ($1, $2, $3, 'project_asset', 'cover.png', 5, $4, 'issued', now(), '{"source":"mcp_upload"}')`, [id, WID_A, project, key]);
+  await store.markUploadTicketProcessing(WID_A, id, job);
+  const result = (await pool.query('SELECT result_payload FROM upload_tickets')).rows[0].result_payload;
+  await pool.query("UPDATE upload_tickets SET result_payload = result_payload - 'jobId', updated_at = now() - interval '1 hour'");
+  await pool.query(`INSERT INTO jobs (id, workspace_id, project_id, kind, state, claim_token, updated_at, input_payload)
+    VALUES ($1, $2, $3, 'media_ingest', 'running', $4, now() - interval '1 hour', $5)`,
+    [job, WID_A, project, randomUUID(), { kind: 'upload_ticket', uploadId: id }]);
+  await sweepExpiredUploads({
+    db, storage, logger: createLogger({ sink() {} }), eventBus: { async publish() { return 1; } },
+    queues: { async uploadDeliveryState(jobId) { assert.equal(jobId, job); return 'failed'; } },
+  }, { batchSize: 10 });
+  assert.equal((await pool.query('SELECT state FROM jobs')).rows[0].state, 'failed');
+  assert.ok(!storage.objects.has(key));
+  assert.deepEqual(result, { source: 'mcp_upload', jobId: job });
+});

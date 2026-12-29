@@ -9,7 +9,7 @@ import type { MediaIngestPayloadMap } from '../contracts/jobs.ts';
 import { asUpdate } from '../db/helpers.ts';
 import { uploadTickets } from '../db/schema/blobs-assets.ts';
 import { jobs } from '../db/schema/jobs.ts';
-import { uploadDelivery } from '../infra/queues.ts';
+import { retryUploadTransaction, uploadDelivery } from '../infra/queues.ts';
 import { jobChannel, projectChannel } from '../infra/redis.ts';
 import type { MediaIngestDeps } from './media-ingest.ts';
 
@@ -121,7 +121,7 @@ export async function settleMediaImportFailure(
     : and(eq(jobs.id, payload.jobId), eq(jobs.workspaceId, payload.workspaceId));
   const message = error.message;
   const errorCode = isCloudError(error) ? error.code : upload ? 'UPLOAD_COMMIT_FAILED' : 'URL_FETCH_FAILED';
-  const outcome = await deps.db.transaction(async tx => {
+  const outcome = await retryUploadTransaction(() => deps.db.transaction(async tx => {
     const updated = await tx.update(jobs).set(asUpdate(jobs, retry ? {
       state: 'queued', stage: 'queued', ...(upload ? { claimToken: null } : {}), updatedAt: now,
     } : {
@@ -133,9 +133,9 @@ export async function settleMediaImportFailure(
       .set(asUpdate(uploadTickets, { state: 'failed', error: message, updatedAt: now }))
       .where(and(eq(uploadTickets.id, payload.uploadId), eq(uploadTickets.workspaceId, payload.workspaceId)))
       .returning() : [];
-    if (retry) await uploadDelivery(payload)?.assertLock();
+    if (retry) await uploadDelivery(payload)?.assertLock(true);
     return { failedTicket };
-  });
+  }));
   if (!outcome) return false;
   if (retry) return true;
   const { failedTicket } = outcome;

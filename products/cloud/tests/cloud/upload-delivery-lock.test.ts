@@ -100,3 +100,20 @@ for (const scenario of ['late claim', 'aborted read', 'last retry', 'lost during
     }
   });
 }
+
+test('a transient lock error retries, a token mismatch stops immediately', async () => {
+  const { trackUploadDelivery, uploadDelivery } = await import('../../src/infra/queues.ts');
+  const data = {};
+  let checks = 0;
+  trackUploadDelivery({
+    name: 'upload_commit', data, token: randomUUID(),
+    async extendLock() {
+      if (++checks === 1) throw new Error('Redis unavailable');
+      return checks === 2 ? 1 : 0;
+    },
+  }, 5_000);
+  const delivery = uploadDelivery(data)!;
+  await delivery.assertLock();
+  await assert.rejects(delivery.assertLock(), /lock lost/);
+  assert.equal(checks, 3);
+});

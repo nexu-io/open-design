@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { createHash } from 'node:crypto';
 import { DelayedError, Queue, QueueEvents, type Job, type JobsOptions } from 'bullmq';
 import type { Redis } from 'ioredis';
@@ -95,7 +96,7 @@ export function attachTraceCarrier<T extends Record<string, unknown>>(
 // BullMQ assigns a new data object to each delivery, even for the same job ID.
 // Keep ownership local to that object and its validated copy, outside the wire payload.
 const uploadDeliveries = new WeakMap<object, {
-  assertLock: () => Promise<void>;
+  assertLock: (inTransaction?: boolean) => Promise<void>;
   claimToken?: string;
 }>();
 
@@ -103,26 +104,62 @@ export function uploadDelivery(payload: object) {
   return uploadDeliveries.get(payload);
 }
 
-export function trackUploadDelivery(job: Job, duration: number | undefined) {
+class UnconfirmedUploadLock extends DelayedError {
+  recheck!: () => Promise<void>;
+}
+
+// The transaction has rolled back before we wait. Replay only its SQL, once,
+// including the final token check. A second uncertainty leaves recovery to BullMQ.
+export async function retryUploadTransaction<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!(error instanceof UnconfirmedUploadLock)) throw error;
+    await error.recheck();
+    return run();
+  }
+}
+
+export function trackUploadDelivery(
+  job: Pick<Job, 'name' | 'data' | 'token' | 'processedOn' | 'extendLock'>, duration: number | undefined,
+) {
   if (job.name !== 'upload_commit' || !job.data || typeof job.data !== 'object') return;
   const { token } = job;
+  let leaseEnd = performance.now() + (duration ?? 0) - Math.max(0, Date.now() - (job.processedOn ?? Date.now()));
   uploadDeliveries.set(job.data, {
-    async assertLock() {
-      // DelayedError tells BullMQ to leave the job alone. Only stalled recovery
-      // or the current owner may move it if we cannot prove ownership.
-      const lost = new DelayedError('Upload lock lost');
-      if (!token || !duration) throw lost;
-      // Bound the Redis wait while holding PG row locks.
-      let timer: NodeJS.Timeout | undefined;
-      try {
-        const extended = await Promise.race([
-          job.extendLock(token, duration).catch(() => 0),
-          new Promise<number>(resolve => { timer = setTimeout(resolve, Math.min(2_000, duration / 2), 0); }),
-        ]);
-        if (extended !== 1) throw lost;
-      } finally {
-        clearTimeout(timer);
-      }
+    async assertLock(inTransaction = false) {
+      if (!token || !duration) throw new DelayedError('Upload lock lost');
+      const probe = async (timeout: number) => {
+        const start = performance.now();
+        let timer: NodeJS.Timeout | undefined;
+        try {
+          const extended = await Promise.race([
+            job.extendLock(token, duration).catch(() => undefined),
+            new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), timeout); }),
+          ]);
+          if (extended === 0) throw new DelayedError('Upload lock lost');
+          if (extended !== 1 || performance.now() - start >= timeout) return false;
+          leaseEnd = start + duration;
+          return true;
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+      if (await probe(Math.min(2_000, duration / 2))) return;
+      // Spend at most half the remaining confirmed lease, counting rollback and
+      // backoff. Ignore background renewals until our own token check succeeds.
+      const deadline = (performance.now() + leaseEnd) / 2;
+      const recheck = async () => {
+        for (const delay of [100, 200]) {
+          if (performance.now() + delay >= deadline) break;
+          await sleep(delay);
+          const remaining = deadline - performance.now();
+          if (remaining > 0 && await probe(Math.min(2_000, remaining))) return;
+        }
+        throw new DelayedError('Upload lock unconfirmed');
+      };
+      if (inTransaction) throw Object.assign(new UnconfirmedUploadLock(), { recheck });
+      await recheck();
     },
   });
 }

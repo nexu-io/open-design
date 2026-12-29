@@ -80,6 +80,7 @@ import type { Logger } from '../infra/logger.ts';
 import {
   buildPreviewProxyJobId,
   buildWaveformPeaksJobId,
+  retryUploadTransaction,
   uploadDelivery,
   type QueueService,
 } from '../infra/queues.ts';
@@ -1348,7 +1349,7 @@ async function promoteFileToLibraryOrProject(
     .digest('hex');
 
   const committed = await retryOnBlobGcConflict(toLibrary && !storedInS3Fallback ? async () => {} : uploadCasBlobs, () =>
-    deps.db.transaction(async (tx) => {
+    retryUploadTransaction(() => deps.db.transaction(async (tx) => {
       const deltas: BlobRefDelta[] = [
         {
           sha256,
@@ -1796,7 +1797,7 @@ async function promoteFileToLibraryOrProject(
         projectVersionNumber: committedProjectVersionNumber,
         resultPayload,
       };
-    }),
+    })),
   ).catch(async (error: unknown) => {
     // fail-open: remove a partially written Shelf object or register uncommitted S3 fallback blobs for GC before propagating.
     if (toLibrary && libraryLocation && libraryVersionId && isCloudError(error) && error.code === 'LIBRARY_QUOTA_EXCEEDED') {
@@ -1947,11 +1948,11 @@ export async function handleUploadCommitJob(
     };
     if (delivery) {
       await delivery.assertLock();
-      await deps.db.transaction(async tx => {
+      await retryUploadTransaction(() => deps.db.transaction(async tx => {
         await claim(tx);
         // A row lock wait may outlive our lease. Roll back both writes if it did.
-        await delivery.assertLock();
-      });
+        await delivery.assertLock(true);
+      }));
       delivery.claimToken = claimToken;
     } else {
       await claim(deps.db);
@@ -2027,7 +2028,7 @@ export async function handleUploadCommitJob(
       expectedModality: payload.expectedModality ?? ticket.expectedModality ?? undefined,
       uploadId: ticket.id,
       claimToken,
-      assertUploadLock: delivery?.assertLock,
+      assertUploadLock: delivery && (() => delivery.assertLock(true)),
       licenseBuffer,
       licenseFilename,
       sourceSha256: streamed.sha256,
