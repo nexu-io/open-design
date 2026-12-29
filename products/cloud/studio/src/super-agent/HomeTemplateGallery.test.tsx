@@ -7,15 +7,25 @@ import { NearScreenIntersectionObserver } from '../hooks/intersectionObserverTes
 import { I18nProvider } from '../i18n/I18n';
 import { designClient } from '../design/designClient';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
-import { buildGptImageShowcaseCases } from '../motion/model-hubs/curatedCases';
+import { buildGptImageShowcaseCases, buildSeedanceShowcaseCases } from '../motion/model-hubs/curatedCases';
 import { HAPPYWAN_TEMPLATE_ENTRIES } from '../motion/model-hubs/happywanCases';
 import nanoCatalog from '../motion/model-hubs/nano-banana-3/catalog.json';
+import { buildSeedance26ShowcaseCases } from '../motion/model-hubs/seedance26Cases';
+import { bundledGames, communityGames } from '../motion/game/gameCatalog';
 import { mediaEditorDestination } from '../motion/studioDestinations';
 import type { SocialTemplateCard } from '../../../shared/social-templates';
 import { consumeSuperAgentHandoff } from '../motion/superAgentHandoff';
 import * as runtime from '../motion/game/gameCatalogRuntime';
 import { setCachedCloudDisklessMode, setCloudAuthHint, useCloudDisklessMode } from '../utils/cloudRuntime';
-import { bundledFeaturedById, clearFeaturedGameCacheForTest, featuredGameIds, HomeTemplateGallery, selectRecommendedGames } from './HomeTemplateGallery';
+import { buildHomeCommunitySpotlights } from './homeCommunityMedia';
+import { selectHomeSpotlightGames } from './homeRecommendedRotation';
+import {
+  bundledSpotlightById,
+  clearSpotlightGameCacheForTest,
+  HomeTemplateGallery,
+  selectRecommendedGames,
+  spotlightOfficialGameIds,
+} from './HomeTemplateGallery';
 
 const catalog = Array.from({ length: 12 }, (_, i) => ({
   id: 'motion-' + i, title: 'Film ' + i, tags: [], description: '', previewUrl: '/film-' + i + '.mp4',
@@ -74,9 +84,13 @@ beforeEach(async () => {
   root = createRoot(host);
   await act(async () => root.render(
     <I18nProvider initialLocale="en">
-      <HomeTemplateGallery active onOpenGame={onOpenGame} onOpenProject={onOpenProject} onNavigate={onNavigate} />
+      <HomeTemplateGallery active rotationSlot={0} onOpenGame={onOpenGame} onOpenProject={onOpenProject} onNavigate={onNavigate} />
     </I18nProvider>,
   ));
+  await vi.waitFor(() => {
+    expect(group('image').querySelectorAll('.om-home-template-card')).toHaveLength(8);
+    expect(group('video').querySelectorAll('.om-home-template-card')).toHaveLength(8);
+  });
 });
 
 afterEach(() => {
@@ -85,7 +99,7 @@ afterEach(() => {
   host.remove();
   socialCatalog = [];
   consumeSuperAgentHandoff();
-  clearFeaturedGameCacheForTest();
+  clearSpotlightGameCacheForTest();
   setCloudAuthHint(null);
   setCachedCloudDisklessMode(null);
   vi.useRealTimers();
@@ -180,11 +194,9 @@ test('recommendations group previews in category order and More removes the two-
   expect(group('motion').querySelectorAll('article')).toHaveLength(8);
 });
 
-test.each([
-  ['image', 'GPT Image 2.0', 'Luminous Translucent Koi Macro Art'],
-  ['video', 'HappyWan', 'Frostfire Titan Dragon Ice-Dive Epic'],
-])('%s templates show the model and remix action without a media type icon in both views', async (kind, model, featured) => {
-  const checkCard = (title: string, expectedModel = model) => {
+test('image and video recommendations show the model and remix action without a media type icon in both views', async () => {
+  const expected = buildHomeCommunitySpotlights(false, 0);
+  const checkCard = (kind: 'image' | 'video', title: string, expectedModel: string) => {
     const card = group(kind).querySelector('button.om-hub-showcase-card')!;
     expect(card.getAttribute('aria-label')).toBe(`Remix · ${title}`);
     expect(card.querySelector('.om-hub-showcase-model-tag')?.textContent).toBe(expectedModel);
@@ -193,16 +205,22 @@ test.each([
     expect(card.querySelector('.om-hub-showcase-cta')?.textContent).toBe('Remix');
     expect(card.querySelector('.om-hub-showcase-cta svg')).toBeNull();
   };
-  checkCard(featured);
-  await click(`[data-tab-id="${kind}"]`);
-  if (kind === 'video') checkCard('Leaf', 'Seedance 2.5');
-  else checkCard(featured);
-  await click(`[data-category="${kind}"] [aria-label="Remix · Leaf"] .om-hub-showcase-cta`);
-  expect(onNavigate).toHaveBeenCalledTimes(1);
-  expect(onNavigate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ modality: kind, prompt: media.prompt }));
+
+  for (const [kind, featured] of [
+    ['image', expected.images[0]!] as const,
+    ['video', expected.videos[0]!] as const,
+  ]) {
+    checkCard(kind, featured.title, featured.subtitle[0]!);
+    await click(`[data-tab-id="${kind}"]`);
+    if (kind === 'video') checkCard(kind, 'Leaf', 'Seedance 2.5');
+    else checkCard(kind, featured.title, featured.subtitle[0]!);
+    await click(`[data-category="${kind}"] [aria-label="Remix · Leaf"] .om-hub-showcase-cta`);
+    expect(onNavigate).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ modality: kind, prompt: media.prompt }));
+    await click('[data-tab-id="recommended"]');
+  }
 });
 
-test('image picks balance both community collections and remix the original template behind each cover', async () => {
+test('image picks dynamically balance both community collections and remix the original template behind each cover', async () => {
   const cards = [...group('image').querySelectorAll<HTMLButtonElement>('.om-home-template-card')];
   const gpt = buildGptImageShowcaseCases(mediaEditorDestination('text-to-image'));
   expect(cards).toHaveLength(8);
@@ -230,9 +248,12 @@ test('image picks balance both community collections and remix the original temp
 test('Chinese featured image picks keep the original IDs and hand off the localized community prompt', async () => {
   await act(async () => root.render(
     <I18nProvider key="zh-CN" initialLocale="zh-CN">
-      <HomeTemplateGallery active onOpenGame={onOpenGame} onOpenProject={onOpenProject} onNavigate={onNavigate} />
+      <HomeTemplateGallery active rotationSlot={0} onOpenGame={onOpenGame} onOpenProject={onOpenProject} onNavigate={onNavigate} />
     </I18nProvider>,
   ));
+  await vi.waitFor(() => {
+    expect(group('image').querySelectorAll('.om-home-template-card')).toHaveLength(8);
+  });
   const { default: prompts } = await import('../motion/model-hubs/nano-banana-3/prompts.zh-CN.json');
   const cards = group('image').querySelectorAll<HTMLButtonElement>('.om-home-template-card');
   const picks = [...cards].filter(card => card.querySelector('.om-hub-showcase-model-tag')?.textContent === 'Nano Banana 3');
@@ -248,37 +269,62 @@ test('Chinese featured image picks keep the original IDs and hand off the locali
   }
 });
 
-test('featured videos load a lightweight clip on demand and fall back to the original on error', async () => {
+test('featured videos play muted hover previews only for compact clips and keep full clips poster-only until clicked', async () => {
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
-  const card = group('video').querySelector<HTMLButtonElement>('.om-home-template-card')!;
-  expect(card.querySelector('video')).toBeNull();
-  await act(async () => card.focus());
-  const preview = card.querySelector('video')!;
-  expect(preview.getAttribute('src')).toBe('/preview-media/home-hw-v107.mp4');
+  const expected = buildHomeCommunitySpotlights(false, 0);
+  const cards = [...group('video').querySelectorAll<HTMLButtonElement>('.om-home-template-card')];
+  const compactIndex = expected.videos.findIndex(item => Boolean(item.previewVideo));
+  const oversizedIndex = expected.videos.findIndex(item => !item.previewVideo);
+  expect(compactIndex).toBeGreaterThanOrEqual(0);
+  expect(oversizedIndex).toBeGreaterThanOrEqual(0);
+
+  const compactCard = cards[compactIndex]!;
+  expect(compactCard.querySelector('video')).toBeNull();
+  await act(async () => compactCard.focus());
+  const preview = compactCard.querySelector('video')!;
+  expect(preview.getAttribute('src')).toBe(expected.videos[compactIndex]!.previewVideo);
   expect(preview.muted).toBe(true);
-  await act(async () => { preview.dispatchEvent(new Event('error')); });
-  expect(card.querySelector('video')?.getAttribute('src')).toBe(HAPPYWAN_TEMPLATE_ENTRIES.find(item => item.id === 'hw-v107')!.video);
-  await act(async () => card.blur());
-  expect(card.querySelector('video')).toBeNull();
+  await act(async () => compactCard.blur());
+  expect(compactCard.querySelector('video')).toBeNull();
+
+  const oversizedCard = cards[oversizedIndex]!;
+  await act(async () => oversizedCard.focus());
+  expect(oversizedCard.querySelector('video')).toBeNull();
+  await act(async () => oversizedCard.blur());
   expect(onNavigate).not.toHaveBeenCalled();
 });
 
-test('HappyWan recommendations remix the original community clips and keep catalog order in the Video tab', async () => {
-  const cards = group('video').querySelectorAll<HTMLButtonElement>('.om-home-template-card');
-  for (const [index, id] of ['hw-v107', 'hw-v097'].entries()) {
-    const entry = HAPPYWAN_TEMPLATE_ENTRIES.find(item => item.id === id)!;
+test('video recommendations dynamically weave Seedance 2.6, HappyWan, and Seedance 2.5 while keeping catalog order in the Video tab', async () => {
+  const videoDest = mediaEditorDestination('text-to-video');
+  const sd26 = buildSeedance26ShowcaseCases(videoDest);
+  const sd25 = buildSeedanceShowcaseCases(videoDest);
+  const cards = [...group('video').querySelectorAll<HTMLButtonElement>('.om-home-template-card')];
+  expect(cards).toHaveLength(8);
+  expect(cards.map(card => card.querySelector('.om-hub-showcase-model-tag')?.textContent)).toEqual([
+    'Seedance 2.6', 'HappyWan', 'Seedance 2.5',
+    'Seedance 2.6', 'HappyWan', 'Seedance 2.5',
+    'Seedance 2.6', 'HappyWan',
+  ]);
+  for (const [index, expectedHub] of [
+    [0, 'seedance-2-6'] as const,
+    [1, 'happywan'] as const,
+    [2, 'seedance-2-5'] as const,
+  ]) {
     const card = cards[index]!;
-    expect(card.querySelector('img')?.getAttribute('src')).toContain(`home-${id}.webp`);
-    expect(card.querySelector('.om-hub-showcase-title')?.textContent).toBe(entry.title);
+    const title = card.querySelector('.om-hub-showcase-title')?.textContent;
+    const pool = expectedHub === 'seedance-2-6' ? sd26 : expectedHub === 'happywan' ? HAPPYWAN_TEMPLATE_ENTRIES : sd25;
+    const entry = pool.find(item => item.title === title)!;
+    expect(entry).toBeDefined();
     await act(async () => card.click());
     expect(onNavigate).toHaveBeenLastCalledWith(
       expect.objectContaining({ workspaceRail: true, landing: true, model: null, scene: expect.objectContaining({ id: 'text-to-video' }) }),
       expect.objectContaining({
-        modality: 'video', preferredModel: 'hub:happywan', prompt: entry.prompt,
-        source: expect.objectContaining({ hubId: 'happywan', templateId: id }),
-        shotPreferences: { aspect: index === 0 ? '9:16' : '16:9', duration: entry.durationSec },
+        modality: 'video',
+        preferredModel: `hub:${expectedHub}`,
+        prompt: entry.prompt,
+        source: expect.objectContaining({ hubId: expectedHub, templateId: entry.id }),
         guideExample: expect.objectContaining({ poster: entry.poster, clip: entry.video, posterAspect: entry.aspectRatio }),
       }),
     );
@@ -288,8 +334,9 @@ test('HappyWan recommendations remix the original community clips and keep catal
 });
 
 test('cards open the corresponding game, Motion preview, Design preview or populated media draft', async () => {
+  const expectedGames = selectHomeSpotlightGames(bundledGames, communityGames, 'en', { rotationSlot: 0 });
   await click('.om-home-game-card button');
-  expect(onOpenGame).toHaveBeenCalledWith('plants-vs-zombies');
+  expect(onOpenGame).toHaveBeenCalledWith(expectedGames[0]!.id);
   await click('[data-template-id="motion-0"] button');
   expect(openLibrary).toHaveBeenCalledWith(expect.any(HTMLButtonElement), catalog[0]);
   for (const kind of ['image', 'video']) {
@@ -309,12 +356,28 @@ test('cards open the corresponding game, Motion preview, Design preview or popul
   expect(onOpenProject).not.toHaveBeenCalled();
 });
 
-test('game recommendations use the eight spotlight covers while the Game tab browses the live catalog', async () => {
+test('game recommendations derive dynamically from landscape & display-policy eligible games and rotate across weeks', async () => {
+  const expectedWeek0 = selectHomeSpotlightGames(bundledGames, communityGames, 'en', { rotationSlot: 0 });
   const covers = [...group('game').querySelectorAll<HTMLImageElement>('.om-home-game-cover')];
-  expect(covers.map(img => img.getAttribute('src'))).toEqual([
-    'plants-vs-zombies', 'boba-tea-adventure', 'assault-duel-combat', 'zuma-marble-blast',
-    'dream-kitchen-chef', 'heroes-tactics-war', 'bear-dash-runner', 'billiards-3d-pro',
-  ].map(id => '/motion-api/games/' + id + '/play/cover.webp'));
+  expect(covers).toHaveLength(8);
+  expect(covers.map(img => img.getAttribute('src'))).toEqual(
+    expectedWeek0.map(item => (item.cover === 'cover.webp' ? runtime.coverUrl({ id: item.id, cover: 'cover.webp' }) : item.cover)),
+  );
+  // Advance rotationSlot by 1 week and verify Game, Image, and Video spotlights all rotate cleanly.
+  const week0Images = [...group('image').querySelectorAll('.om-hub-showcase-title')].map(n => n.textContent);
+  const week0Videos = [...group('video').querySelectorAll('.om-hub-showcase-title')].map(n => n.textContent);
+  await act(async () => root.render(
+    <I18nProvider initialLocale="en">
+      <HomeTemplateGallery active rotationSlot={1} onOpenGame={onOpenGame} onOpenProject={onOpenProject} onNavigate={onNavigate} />
+    </I18nProvider>,
+  ));
+  const week1Games = [...group('game').querySelectorAll<HTMLImageElement>('.om-home-game-cover')].map(img => img.getAttribute('src'));
+  const week1Images = [...group('image').querySelectorAll('.om-hub-showcase-title')].map(n => n.textContent);
+  const week1Videos = [...group('video').querySelectorAll('.om-hub-showcase-title')].map(n => n.textContent);
+  expect(week1Games).not.toEqual(covers.map(img => img.getAttribute('src')));
+  expect(week1Images).not.toEqual(week0Images);
+  expect(week1Videos).not.toEqual(week0Videos);
+
   await click('[data-tab-id="game"]');
   expect(group('game').querySelectorAll('article')).toHaveLength(1);
   await click('.om-home-game-card button');
@@ -448,7 +511,7 @@ test('cloud guest clicking Remix on a Design template opens guest sign-in instea
   try {
     await act(async () => root.render(
       <I18nProvider initialLocale="en">
-        <HomeTemplateGallery active onOpenGame={onOpenGame} onOpenProject={onOpenProject} onNavigate={onNavigate} />
+        <HomeTemplateGallery active rotationSlot={0} onOpenGame={onOpenGame} onOpenProject={onOpenProject} onNavigate={onNavigate} />
       </I18nProvider>,
     ));
     await click('[data-design-template="prototype"] button');
@@ -477,7 +540,9 @@ test('PromptCard debounces rapid mouse sweeps, honors reduced motion, and stops 
 
   // 1. Rapid mouse sweep under 150ms never mounts a video element.
   vi.useFakeTimers();
-  const card = group('video').querySelector<HTMLButtonElement>('.om-home-template-card')!;
+  const compactIndex = buildHomeCommunitySpotlights(false, 0).videos.findIndex(item => Boolean(item.previewVideo));
+  expect(compactIndex).toBeGreaterThanOrEqual(0);
+  const card = group('video').querySelectorAll<HTMLButtonElement>('.om-home-template-card')[compactIndex]!;
   // React 19 maps onPointerEnter/onPointerLeave from bubbling pointerover/pointerout events in jsdom.
   const makeMousePointer = (type: 'pointerover' | 'pointerout') => {
     const ev = new MouseEvent(type, { bubbles: true });
@@ -519,12 +584,42 @@ test('PromptCard debounces rapid mouse sweeps, honors reduced motion, and stops 
   await act(async () => root.render(null));
   await act(async () => root.render(
     <I18nProvider initialLocale="en">
+      <HomeTemplateGallery active rotationSlot={0} onOpenGame={onOpenGame} onOpenProject={onOpenProject} onNavigate={onNavigate} />
+    </I18nProvider>,
+  ));
+  const reducedCard = group('video').querySelectorAll<HTMLButtonElement>('.om-home-template-card')[compactIndex]!;
+  await act(async () => reducedCard.focus());
+  expect(reducedCard.querySelector('video')).toBeNull();
+});
+
+test('live mounted home recommendations advance automatically across Monday 00:00 UTC without remounting', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(Date.UTC(2026, 11, 27, 23, 59, 59));
+  await act(async () => root.render(null));
+  await act(async () => root.render(
+    <I18nProvider initialLocale="en">
       <HomeTemplateGallery active onOpenGame={onOpenGame} onOpenProject={onOpenProject} onNavigate={onNavigate} />
     </I18nProvider>,
   ));
-  const reducedCard = group('video').querySelector<HTMLButtonElement>('.om-home-template-card')!;
-  await act(async () => reducedCard.focus());
-  expect(reducedCard.querySelector('video')).toBeNull();
+  await act(async () => { await Promise.resolve(); });
+
+  const sundayGames = [...group('game').querySelectorAll<HTMLImageElement>('.om-home-game-cover')].map(n => n.getAttribute('src'));
+  const sundayImages = [...group('image').querySelectorAll('.om-hub-showcase-title')].map(n => n.textContent);
+  const sundayVideos = [...group('video').querySelectorAll('.om-hub-showcase-title')].map(n => n.textContent);
+  expect(sundayGames).toHaveLength(8);
+  expect(sundayImages).toHaveLength(8);
+  expect(sundayVideos).toHaveLength(8);
+
+  await act(async () => {
+    vi.advanceTimersByTime(2000);
+  });
+
+  const mondayGames = [...group('game').querySelectorAll<HTMLImageElement>('.om-home-game-cover')].map(n => n.getAttribute('src'));
+  const mondayImages = [...group('image').querySelectorAll('.om-hub-showcase-title')].map(n => n.textContent);
+  const mondayVideos = [...group('video').querySelectorAll('.om-hub-showcase-title')].map(n => n.textContent);
+  expect(mondayGames).not.toEqual(sundayGames);
+  expect(mondayImages).not.toEqual(sundayImages);
+  expect(mondayVideos).not.toEqual(sundayVideos);
 });
 
 test('PromptCard stops playing when a focused video card leaves the message scroller', async () => {
@@ -532,12 +627,14 @@ test('PromptCard stops playing when a focused video card leaves the message scro
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  const compactIndex = buildHomeCommunitySpotlights(false, 0).videos.findIndex(item => Boolean(item.previewVideo));
+  const card = group('video').querySelectorAll<HTMLButtonElement>('.om-home-template-card')[compactIndex]!;
   let visibility!: (visible: boolean) => void;
   let observedRoot: IntersectionObserverInit['root'];
   vi.stubGlobal('IntersectionObserver', class {
     constructor(private callback: IntersectionObserverCallback, private options: IntersectionObserverInit) {}
     observe(target: Element) {
-      if (!target.classList.contains('om-home-template-card')) return;
+      if (target !== card) return;
       observedRoot = this.options.root;
       visibility = visible => this.callback([{
         target, isIntersecting: visible, intersectionRatio: visible ? 1 : 0,
@@ -546,7 +643,6 @@ test('PromptCard stops playing when a focused video card leaves the message scro
     unobserve() {}
     disconnect() {}
   });
-  const card = group('video').querySelector<HTMLButtonElement>('.om-home-template-card')!;
   await act(async () => card.focus());
   expect(observedRoot).toBe(host);
   await act(async () => visibility(true));
@@ -566,8 +662,8 @@ test('selectRecommendedGames backfills 8 cloud games when bundled templates are 
     maxPlayers: 1,
     status: 'published' as const,
     source: 'template' as const,
-    playUrl: `/motion-api/games/${id}/play/index.html`,
-    cover: `/motion-api/games/${id}/play/cover.webp`,
+    playUrl: runtime.gameTrialPath(id),
+    cover: runtime.coverUrl({ id, cover: 'cover.webp' }),
     plays: 0,
     likes: 0,
     dislikes: 0,
@@ -588,11 +684,11 @@ test('selectRecommendedGames backfills 8 cloud games when bundled templates are 
     makeGame('live-6'),
     makeGame('live-7'),
   ];
-  const picks = selectRecommendedGames([], liveGames, true, 8);
+  const picks = selectRecommendedGames([], [], liveGames, true, 'en', 8, 0);
   expect(picks).toHaveLength(8);
   expect(picks.slice(0, 2).map(g => g.id)).toEqual(['plants-vs-zombies', 'billiards-3d-pro']);
   // Even when only 1 bundled game survives, cloud mode still fills all 8 slots without duplicates.
-  const partialPicks = selectRecommendedGames([makeGame('billiards-3d-pro')], liveGames, true, 8);
+  const partialPicks = selectRecommendedGames([makeGame('billiards-3d-pro')], [], liveGames, true, 'en', 8, 0);
   expect(partialPicks).toHaveLength(8);
   expect(new Set(partialPicks.map(g => g.id)).size).toBe(8);
 });
@@ -627,31 +723,36 @@ test('zero-result search hides failed Motion retry shelf and offers Clear search
 });
 
 test('hydrates missing featured games via cloudCard when cloud builds prune manifests', async () => {
-  const bundledId = featuredGameIds[0];
-  const originalBundled = new Map(bundledFeaturedById);
+  const bundledId = spotlightOfficialGameIds[0];
+  const originalBundled = new Map(bundledSpotlightById);
   const bundle = vi.spyOn(runtime, 'loadBundledGames');
   const cloudCardSpy = vi.spyOn(runtime.gameApi, 'cloudCard').mockImplementation(async (id: string) => ({
-    ...race, id, cover: `https://r.open-design.ai/files/${id}.webp`,
+    ...originalBundled.get(id)!,
+    cover: `https://r.open-design.ai/files/${id}.webp`,
+    playUrl: runtime.gameTrialPath(id),
   }));
   try {
-    for (const id of featuredGameIds.slice(1)) bundledFeaturedById.delete(id);
+    for (const id of spotlightOfficialGameIds.slice(1)) bundledSpotlightById.delete(id);
     await act(async () => root.render(null));
     await act(async () => root.render(
       <I18nProvider initialLocale="en">
-        <HomeTemplateGallery active onOpenGame={onOpenGame} onOpenProject={onOpenProject} onNavigate={onNavigate} />
+        <HomeTemplateGallery active rotationSlot={0} onOpenGame={onOpenGame} onOpenProject={onOpenProject} onNavigate={onNavigate} />
       </I18nProvider>,
     ));
     expect(bundle).not.toHaveBeenCalled();
-    expect(cloudCardSpy).toHaveBeenCalledTimes(featuredGameIds.length - 1);
+    expect(cloudCardSpy).toHaveBeenCalledTimes(spotlightOfficialGameIds.length - 1);
+    const expected = selectHomeSpotlightGames(bundledGames, communityGames, 'en', { rotationSlot: 0 });
     const covers = [...group('game').querySelectorAll<HTMLImageElement>('.om-home-game-cover')];
-    expect(covers).toHaveLength(featuredGameIds.length);
+    expect(covers).toHaveLength(expected.length);
     expect(covers.map(img => img.getAttribute('src'))).toEqual(
-      featuredGameIds.map(id => (id === bundledId
-        ? runtime.coverUrl({ id: bundledId, cover: 'cover.webp' })
-        : `https://r.open-design.ai/files/${id}.webp`)),
+      expected.map(item => (item.source === 'community'
+        ? item.cover
+        : item.id === bundledId
+          ? runtime.coverUrl({ id: bundledId, cover: 'cover.webp' })
+          : `https://r.open-design.ai/files/${item.id}.webp`)),
     );
   } finally {
-    for (const [id, card] of originalBundled) bundledFeaturedById.set(id, card);
+    for (const [id, card] of originalBundled) bundledSpotlightById.set(id, card);
   }
 });
 

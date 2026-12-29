@@ -31,9 +31,13 @@ const previewAssets = [...studioPreviews];
 const skillPreviewUrls = Object.fromEntries(
   previewAssets.filter(([name]) => !name.startsWith('hub-')).map(([name, { lock }]) => [name, lock.url]),
 );
+const MAX_HOME_HOVER_PREVIEW_BYTES = 3_500_000;
 const modelHubPreviewUrls = Object.fromEntries(
   previewAssets.filter(([name]) => name.startsWith('hub-')).map(([name, { lock }]) => [name, lock.url]),
 );
+const modelHubCompactVideoKeys = previewAssets
+  .filter(([name, { lock }]) => name.startsWith('hub-') && name.endsWith('.mp4') && lock.bytes <= MAX_HOME_HOVER_PREVIEW_BYTES)
+  .map(([name]) => name);
 const bundledCommunityItemIds = (
   JSON.parse(readFileSync(local('../shared/game-community-feed.json'), 'utf8')) as CommunityFeedItem[]
 )
@@ -400,6 +404,7 @@ export default defineConfig({
     __STUDIO_VERSION__: JSON.stringify('0.9.7'),
     __STUDIO_PREVIEW_URLS__: JSON.stringify(skillPreviewUrls),
     __MODEL_HUB_PREVIEW_URLS__: JSON.stringify(modelHubPreviewUrls),
+    __MODEL_HUB_COMPACT_VIDEO_KEYS__: JSON.stringify(modelHubCompactVideoKeys),
     __HOSTED_GAME_PREVIEW_URLS__: JSON.stringify(hostedGamePreviewUrls),
     __BUNDLED_GAME_IDS__: JSON.stringify(bundledGameIds),
     __GAME_COMMUNITY_ITEM_IDS__: JSON.stringify(bundledCommunityItemIds),

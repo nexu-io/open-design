@@ -26,7 +26,6 @@ import { useWorkspaceChrome } from '../motion/WorkspaceChromeContext';
 import { communityGames, gameApi, genreLabels, isMarketGame, loadBundledGames } from '../motion/game/gameCatalogRuntime';
 import { localizedGameTitle } from '../motion/game/gameSuperAgent';
 import { useGameGallery } from '../motion/game/useGameGallery';
-import { MODEL_HUB_LATEST_MODELS, type ModelHubId } from '../motion/modelHubMeta';
 import { aspectRatioLabel } from '../motion/showcaseAspectRatio';
 import { mediaEditorDestination, type StudioDestination } from '../motion/studioDestinations';
 import { useCoveredTemplates } from '../motion/useCoveredTemplates';
@@ -38,12 +37,11 @@ import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { loadDesignTemplateSummaries } from './composerCatalog';
 import { HomeSocialGrid } from './HomeSocialCard';
-import { HOME_FEATURED_HAPPYWAN_VIDEOS, HOME_FEATURED_IMAGES } from './homeFeaturedMedia';
+import type { HomeCommunityMediaTemplate } from './homeCommunityMedia';
+import { getHomeRotationSlot, msUntilNextHomeRotation, selectHomeSpotlightGames } from './homeRecommendedRotation';
 import { buildCinemaCardsByCategory, buildImageCardsByCategory } from './ModeResourceShowcase';
 import { useCardHoverVideo } from './useCardHoverVideo';
 import { useSocialTemplates } from './useSocialTemplates';
-import eclipsePoster from './art/home-hw-v097.webp';
-import dragonPoster from './art/home-hw-v107.webp';
 import '../motion/sceneDiscovery.css';
 import './homeTemplateGallery.css';
 import { RiArrowRightSLine } from 'open-design-ui/icons';
@@ -65,134 +63,180 @@ type Filter = 'recommended' | Category;
 const extra = new Set<Category>(['document', 'webgl']);
 const batch = 24;
 
-// A fixed two-row landscape (16:9 / 4:3 safe) selection blending top-converting official anchors
-// with fresh, high-craft English key art across distinct genres. Keeps home cards free of cropped
-// portrait covers, low-visual screenshots, and locale-mismatched artwork.
-// Service builds retain only a subset of manifests. Match available picks without importing the offline library.
-const featuredMeta = import.meta.glob(
-  '../../../templates/games/{plants-vs-zombies,boba-tea-adventure,assault-duel-combat,zuma-marble-blast,dream-kitchen-chef,heroes-tactics-war,bear-dash-runner,billiards-3d-pro}/game.json',
+// Top-ranked landscape official templates (16:9 / 4:3 safe) in canonical catalog order.
+// Service builds retain only a subset of manifests. Match available picks without importing
+// the full offline catalog (`gameBundledCatalog.ts`), keeping initial Agent downloads lean (OPEND-8340).
+const spotlightOfficialMeta = import.meta.glob(
+  '../../../templates/games/{plants-vs-zombies,boba-tea-adventure,dream-kitchen-chef,heroes-tactics-war,assault-duel-combat,zuma-marble-blast,billiards-3d-pro,bear-dash-runner,beach-soccer-pro,hoop-dunk-master,monkey-dash-3d,gold-miner}/game.json',
   { eager: true, import: 'default' },
-) as Record<string, Pick<GameCard, 'title' | 'i18n'>>;
-export const featuredGameIds = [
-  'plants-vs-zombies', 'boba-tea-adventure', 'assault-duel-combat', 'zuma-marble-blast',
-  'dream-kitchen-chef', 'heroes-tactics-war', 'bear-dash-runner', 'billiards-3d-pro',
+) as Record<string, Pick<GameCard, 'title' | 'i18n' | 'genre' | 'orientation'>>;
+export const spotlightOfficialGameIds = [
+  'plants-vs-zombies', 'boba-tea-adventure', 'dream-kitchen-chef', 'heroes-tactics-war',
+  'assault-duel-combat', 'zuma-marble-blast', 'billiards-3d-pro', 'bear-dash-runner',
+  'beach-soccer-pro', 'hoop-dunk-master', 'monkey-dash-3d', 'gold-miner',
 ] as const;
 
-type FeaturedGame = Pick<GameCard, 'id' | 'source' | 'cover' | 'title' | 'i18n'>;
-export const bundledFeaturedById = new Map<string, FeaturedGame>();
-for (const id of featuredGameIds) {
-  const meta = featuredMeta[`../../../templates/games/${id}/game.json`];
+export const bundledSpotlightById = new Map<string, GameCard>();
+for (const id of spotlightOfficialGameIds) {
+  const meta = spotlightOfficialMeta[`../../../templates/games/${id}/game.json`];
   if (meta && isListedGameTemplate(id)) {
-    bundledFeaturedById.set(id, { id, title: meta.title, i18n: meta.i18n, source: 'template', cover: 'cover.webp' });
+    bundledSpotlightById.set(id, {
+      id,
+      title: meta.title,
+      i18n: meta.i18n,
+      genre: meta.genre,
+      orientation: meta.orientation ?? 'landscape',
+      source: 'template',
+      cover: 'cover.webp',
+      playUrl: `bundled:${id}`,
+    } as GameCard);
   }
 }
 
-const cloudFeaturedCardCache = new Map<string, GameCard>();
+const cloudSpotlightCardCache = new Map<string, GameCard>();
 
-export function clearFeaturedGameCacheForTest() {
-  cloudFeaturedCardCache.clear();
+export function clearSpotlightGameCacheForTest() {
+  cloudSpotlightCardCache.clear();
 }
 
-function resolveFeaturedGames(cloudCards: ReadonlyMap<string, GameCard>): FeaturedGame[] {
-  return featuredGameIds.flatMap(id => {
-    const game = cloudCards.get(id) ?? bundledFeaturedById.get(id);
-    return game ? [game] : [];
+function resolveSpotlightOfficialGames(cloudCards: ReadonlyMap<string, GameCard>): GameCard[] {
+  return spotlightOfficialGameIds.flatMap(id => {
+    const cloudCard = cloudCards.get(id);
+    if (cloudCard) {
+      return [{
+        ...cloudCard,
+        source: cloudCard.source ?? 'template',
+        orientation: cloudCard.orientation ?? 'landscape',
+      }];
+    }
+    const bundled = bundledSpotlightById.get(id);
+    return bundled ? [bundled] : [];
   });
 }
 
 /**
- * Selects up to `limit` recommended games for the home gallery.
+ * Selects up to `limit` weekly-rotating recommended games for the home gallery.
  * In cloud Docker builds `templates/games/<id>/game.json` is stripped before `vite build`,
- * leaving `bundledFeatured` empty or truncated (OPEND-8529); backfill from the live
- * cloud gallery while prioritizing curated spotlight IDs first.
+ * leaving `officialCandidates` empty or truncated (OPEND-8529); backfill from the live
+ * cloud gallery while preserving curated spotlight ranking and weekly rotation.
  */
 export function selectRecommendedGames(
-  bundledFeatured: readonly FeaturedGame[],
+  officialCandidates: readonly GameCard[],
+  communityCandidates: readonly GameCard[],
   liveGames: readonly GameCard[],
   cloud: boolean,
+  locale: string | null | undefined,
   limit: number,
-): FeaturedGame[] {
-  if (cloud && bundledFeatured.length < limit && liveGames.length > 0) {
-    const liveById = new Map(liveGames.map(item => [item.id, item]));
-    const curatedLive = featuredGameIds.flatMap(fid => {
-      const match = liveById.get(fid);
-      return match ? [match] : [];
+  rotationSlot?: number,
+): GameCard[] {
+  if (cloud && officialCandidates.length < spotlightOfficialGameIds.length && liveGames.length > 0) {
+    const liveOfficial = liveGames.filter(item => item.source !== 'community');
+    const liveCommunity = liveGames.filter(item => item.source === 'community');
+    const officialById = new Map<string, GameCard>();
+    for (const item of liveOfficial) officialById.set(item.id, item);
+    for (const item of officialCandidates) officialById.set(item.id, item);
+
+    const orderedOfficial: GameCard[] = [];
+    const seenOfficial = new Set<string>();
+    for (const id of spotlightOfficialGameIds) {
+      const match = officialById.get(id);
+      if (!match || seenOfficial.has(match.id)) continue;
+      seenOfficial.add(match.id);
+      orderedOfficial.push(match);
+    }
+    for (const item of [...officialCandidates, ...liveOfficial]) {
+      if (seenOfficial.has(item.id)) continue;
+      seenOfficial.add(item.id);
+      orderedOfficial.push(item);
+    }
+
+    const mergedCommunity = dedupeById([...communityCandidates, ...liveCommunity]);
+    const rotated = selectHomeSpotlightGames(orderedOfficial, mergedCommunity, locale, {
+      count: limit,
+      rotationSlot,
     });
-    const seen = new Set(curatedLive.map(item => item.id));
-    const bundledExtra = bundledFeatured.filter(item => !seen.has(item.id));
-    for (const item of bundledExtra) seen.add(item.id);
+    if (rotated.length >= limit) return rotated.slice(0, limit);
+    const seen = new Set(rotated.map(item => item.id));
     const backfill = liveGames.filter(item => !seen.has(item.id));
-    return [...curatedLive, ...bundledExtra, ...backfill].slice(0, limit);
+    return [...rotated, ...backfill].slice(0, limit);
   }
-  return bundledFeatured.slice(0, limit);
+  return selectHomeSpotlightGames(officialCandidates, communityCandidates, locale, {
+    count: limit,
+    rotationSlot,
+  });
 }
 
-type MediaTemplate = ReturnType<typeof buildImageCardsByCategory>[number] & {
-  community?: { hubId: ModelHubId; aspectRatio: number; video?: string; durationSec?: number };
-};
-
-function imageRecommendations(isZh: boolean): MediaTemplate[] {
-  return HOME_FEATURED_IMAGES.map(item => ({
-    id: item.id,
-    posterPosition: item.posterPosition,
-    title: item.title ?? (isZh ? item.titleZh! : item.titleEn!),
-    poster: item.poster,
-    prompt: item.prompt,
-    subtitle: [MODEL_HUB_LATEST_MODELS[item.hubId]],
-    community: { hubId: item.hubId, aspectRatio: item.aspectRatio },
-  }));
-}
-
-// Match each card to the opening frame of its 4:3 preview. Remix uses the original media.
-const featuredPosters = new Map([['hw-v107', dragonPoster], ['hw-v097', eclipsePoster]]);
-
-// Keep each poster with its original preview and remix prompt. The first four
-// or six picks also form the two-row gallery at narrower container widths.
-const featuredVideoIds = [
-  'hw-v107',
-  'sd-lilac-ethereal-fantasy-couture-portrait',
-  'hf-alien-ice-moon-astronaut-giant-eye-below',
-  'sd-crimson-shades-editorial-fashion-film',
-  'hw-v097',
-  'hf-night-market-courier-animal-mask-thieves',
-  'cc-waves-crashing-freezing-into-snow',
-  'sd-4k-pixar-grade-fuzzy-monster-adventure',
-];
-
-// Silent, fast-start copies cropped to the cards' 4:3 viewport. Keep full-size clips for remix.
-// Use literal keys so Rollup folds __STUDIO_PREVIEW_URLS__ down to these 8 URLs instead of inlining all 256.
+// Fast-start 4:3 preview clips retained for cinema templates in the Video tab.
+// Use literal keys so Rollup folds __STUDIO_PREVIEW_URLS__ down to these 6 URLs instead of inlining all 256.
 declare const __STUDIO_PREVIEW_URLS__: Record<string, string>;
-const featuredVideoPreviews = new Map<string, string>([
-  ['hw-v107', import.meta.env.DEV ? '/preview-media/home-hw-v107.mp4' : __STUDIO_PREVIEW_URLS__['home-hw-v107.mp4']],
+const compactCinemaPreviews = new Map<string, string>([
   ['sd-lilac-ethereal-fantasy-couture-portrait', import.meta.env.DEV ? '/preview-media/home-sd-lilac-ethereal-fantasy-couture-portrait.mp4' : __STUDIO_PREVIEW_URLS__['home-sd-lilac-ethereal-fantasy-couture-portrait.mp4']],
   ['hf-alien-ice-moon-astronaut-giant-eye-below', import.meta.env.DEV ? '/preview-media/home-hf-alien-ice-moon-astronaut-giant-eye-below.mp4' : __STUDIO_PREVIEW_URLS__['home-hf-alien-ice-moon-astronaut-giant-eye-below.mp4']],
   ['sd-crimson-shades-editorial-fashion-film', import.meta.env.DEV ? '/preview-media/home-sd-crimson-shades-editorial-fashion-film.mp4' : __STUDIO_PREVIEW_URLS__['home-sd-crimson-shades-editorial-fashion-film.mp4']],
-  ['hw-v097', import.meta.env.DEV ? '/preview-media/home-hw-v097.mp4' : __STUDIO_PREVIEW_URLS__['home-hw-v097.mp4']],
   ['hf-night-market-courier-animal-mask-thieves', import.meta.env.DEV ? '/preview-media/home-hf-night-market-courier-animal-mask-thieves.mp4' : __STUDIO_PREVIEW_URLS__['home-hf-night-market-courier-animal-mask-thieves.mp4']],
   ['cc-waves-crashing-freezing-into-snow', import.meta.env.DEV ? '/preview-media/home-cc-waves-crashing-freezing-into-snow.mp4' : __STUDIO_PREVIEW_URLS__['home-cc-waves-crashing-freezing-into-snow.mp4']],
   ['sd-4k-pixar-grade-fuzzy-monster-adventure', import.meta.env.DEV ? '/preview-media/home-sd-4k-pixar-grade-fuzzy-monster-adventure.mp4' : __STUDIO_PREVIEW_URLS__['home-sd-4k-pixar-grade-fuzzy-monster-adventure.mp4']],
 ]);
 
-function videoRecommendations(videos: MediaTemplate[]) {
-  const picks = featuredVideoIds.flatMap<MediaTemplate>(id => {
-    const entry = HOME_FEATURED_HAPPYWAN_VIDEOS.find(item => item.id === id);
-    if (!entry) return videos.find(item => item.cinemaTemplate?.id === id) ?? [];
-    return {
-      id, title: entry.title, poster: entry.poster, prompt: entry.prompt,
-      subtitle: [MODEL_HUB_LATEST_MODELS.happywan],
-      community: {
-        hubId: 'happywan', aspectRatio: entry.aspectRatio,
-        video: entry.video, durationSec: entry.durationSec,
-      },
+type MediaTemplate = HomeCommunityMediaTemplate;
+type HomeCommunityMediaModule = typeof import('./homeCommunityMedia');
+
+let communityMediaModulePromise: Promise<HomeCommunityMediaModule> | null = null;
+function loadHomeCommunityMediaModule(): Promise<HomeCommunityMediaModule> {
+  if (!communityMediaModulePromise) {
+    communityMediaModulePromise = import('./homeCommunityMedia').catch(error => {
+      communityMediaModulePromise = null;
+      throw error;
+    });
+  }
+  return communityMediaModulePromise;
+}
+
+function dedupeById<T extends { id: string }>(items: readonly T[]): T[] {
+  const out: T[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    out.push(item);
+  }
+  return out;
+}
+
+/**
+ * Keep the live weekly rotation slot synchronized across Monday 00:00 UTC boundaries
+ * while the Create home view remains mounted (e.g. desktop keep-alive tabs).
+ */
+function useWeeklyRotationSlot(active: boolean, override?: number): number {
+  const [liveSlot, setLiveSlot] = useState(() => getHomeRotationSlot());
+
+  useEffect(() => {
+    if (override !== undefined || !active) return;
+    let timerId: number | null = null;
+    const syncAndSchedule = () => {
+      const now = Date.now();
+      setLiveSlot(getHomeRotationSlot(now));
+      if (timerId !== null) window.clearTimeout(timerId);
+      timerId = window.setTimeout(syncAndSchedule, msUntilNextHomeRotation(now));
     };
-  });
-  // Backfill missing picks in catalog order.
-  if (picks.length === featuredVideoIds.length) return picks;
-  return [...picks, ...videos.filter(item => !picks.includes(item))].slice(0, featuredVideoIds.length);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncAndSchedule();
+    };
+    syncAndSchedule();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [active, override]);
+
+  return override ?? liveSlot;
 }
 
 type GalleryProps = {
   active: boolean;
+  /** Optional weekly rotation slot override for deterministic previews and tests. */
+  rotationSlot?: number;
   onOpenGame: (id: string) => void;
   onOpenProject: (id: string) => void;
   onNavigate: (target: StudioDestination, draft: AssetDraft) => void;
@@ -249,10 +293,12 @@ function PromptCard({ active, item, kind, position, onNavigate, withPrompt }: {
   const badge = item.subtitle[0];
   const cinema = item.cinemaTemplate;
   const community = item.community;
-  const video = cinema?.video ?? community?.video;
-  const poster = featuredPosters.get(item.id) ?? item.poster;
-  const preview = featuredVideoPreviews.get(cinema?.id ?? item.id);
-  const { showVideo, stopPlayback, interactionProps } = useCardHoverVideo(active, video, card);
+  const clip = cinema?.video ?? community?.video;
+  const compactCinemaPreview = cinema?.id ? compactCinemaPreviews.get(cinema.id) : undefined;
+  const hoverVideo = item.previewVideo ?? compactCinemaPreview ?? cinema?.video;
+  const hoverFallback = compactCinemaPreview && cinema?.video ? cinema.video : undefined;
+  const poster = item.poster;
+  const { showVideo, stopPlayback, interactionProps } = useCardHoverVideo(active, hoverVideo, card);
 
   const applyPrompt = () => {
     stopPlayback();
@@ -269,7 +315,7 @@ function PromptCard({ active, item, kind, position, onNavigate, withPrompt }: {
       source: community && { hubId: community.hubId, templateId: item.id, initialPrompt: prompt, promptEdited: false },
       shotPreferences: community ? { aspect: aspectRatioLabel(community.aspectRatio), duration: community.durationSec }
         : cinema && { aspect: cinema.aspect, duration: cinema.duration },
-      guideExample: { title, prompt, poster: item.referenceImage?.url ?? item.poster, posterAspect: community?.aspectRatio, clip: video },
+      guideExample: { title, prompt, poster: item.referenceImage?.url ?? item.poster, posterAspect: community?.aspectRatio, clip },
     }));
   };
   return (
@@ -287,8 +333,8 @@ function PromptCard({ active, item, kind, position, onNavigate, withPrompt }: {
         {showVideo && (
           <AssetHoverVideo
             className="om-hub-showcase-video"
-            src={preview ?? video!}
-            fallback={preview && <AssetHoverVideo className="om-hub-showcase-video" src={video!} />}
+            src={hoverVideo!}
+            fallback={hoverFallback ? <AssetHoverVideo className="om-hub-showcase-video" src={hoverFallback} /> : undefined}
           />
         )}
         {badge && <span className="om-hub-showcase-model-tag">{t(badge)}</span>}
@@ -361,32 +407,34 @@ function useLocalGameCatalog(enabled: boolean) {
   };
 }
 
-function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: GalleryProps,
+function useTemplateGroups({ active, rotationSlot, onOpenGame, onOpenProject, onNavigate }: GalleryProps,
   enabled: boolean, filter: Filter, query: string, limit: number) {
   const { t, locale } = useI18n();
   const { withPrompt } = useNanoPrompts(locale, active ? filter : null);
   const cloud = useCloudDisklessMode();
   const gamesEnabled = useCloudFeatureEnabled('gameStudio');
   const designEnabled = useCloudFeatureEnabled('designStudio');
+  const effectiveRotationSlot = useWeeklyRotationSlot(active, rotationSlot);
   const browseGames = filter === 'game' || (filter === 'recommended' && Boolean(query));
   const local = useLocalGameCatalog(enabled && gamesEnabled && !cloud && browseGames);
-  const [cloudFeaturedCards, setCloudFeaturedCards] = useState<ReadonlyMap<string, GameCard>>(
-    () => new Map(cloudFeaturedCardCache),
+  const [cloudSpotlightCards, setCloudSpotlightCards] = useState<ReadonlyMap<string, GameCard>>(
+    () => new Map(cloudSpotlightCardCache),
   );
-  const [cloudFeaturedPending, setCloudFeaturedPending] = useState(false);
-  const [cloudFeaturedSettled, setCloudFeaturedSettled] = useState(false);
-  const attemptedFeaturedIdsRef = useRef<Set<string>>(new Set());
-  const missingFeaturedIds = useMemo(
-    () => featuredGameIds.filter(id => !bundledFeaturedById.has(id) && !cloudFeaturedCards.has(id)),
-    [cloudFeaturedCards],
+  const [cloudSpotlightPending, setCloudSpotlightPending] = useState(false);
+  const [cloudSpotlightSettled, setCloudSpotlightSettled] = useState(false);
+  const attemptedSpotlightIdsRef = useRef<Set<string>>(new Set());
+  const missingSpotlightIds = useMemo(
+    () => spotlightOfficialGameIds.filter(id => !bundledSpotlightById.has(id) && !cloudSpotlightCards.has(id)),
+    [cloudSpotlightCards],
   );
-  const featured = useMemo(
-    () => resolveFeaturedGames(cloudFeaturedCards),
-    [cloudFeaturedCards],
+  const resolvedOfficialGames = useMemo(
+    () => resolveSpotlightOfficialGames(cloudSpotlightCards),
+    [cloudSpotlightCards],
   );
-  // If cloudCard hydration still leaves fewer than 8 featured picks (e.g. a pruned/failing card),
-  // fall back to live cloud games so the 2-row shelf stays populated (OPEND-8529).
-  const loadCloudRecommendedGames = cloud && filter === 'recommended' && !query && cloudFeaturedSettled && featured.length < 8;
+  // If cloudCard hydration still leaves missing official spotlight candidates (e.g. a pruned/failing card),
+  // fall back to live cloud games so the 2-row rotating shelf stays populated (OPEND-8529).
+  const loadCloudRecommendedGames = cloud && filter === 'recommended' && !query && cloudSpotlightSettled
+    && resolvedOfficialGames.length < spotlightOfficialGameIds.length;
   const games = useGameGallery(
     enabled && gamesEnabled && cloud && (browseGames || loadCloudRecommendedGames),
     'all',
@@ -405,16 +453,19 @@ function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: Ga
   const [designs, setDesigns] = useState<DesignTemplateSummary[] | null>(null);
   const [designError, setDesignError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [communityModule, setCommunityModule] = useState<HomeCommunityMediaModule | null>(null);
+  const [communityError, setCommunityError] = useState(false);
+  const [communityAttempt, setCommunityAttempt] = useState(0);
 
   useEffect(() => {
     if (!enabled || !gamesEnabled || !cloud || browseGames) return;
-    const attempted = attemptedFeaturedIdsRef.current;
-    const toFetch = missingFeaturedIds.filter(id => !attempted.has(id));
+    const attempted = attemptedSpotlightIdsRef.current;
+    const toFetch = missingSpotlightIds.filter(id => !attempted.has(id));
     if (!toFetch.length) return;
     const controller = new AbortController();
     let settled = false;
     for (const id of toFetch) attempted.add(id);
-    setCloudFeaturedPending(true);
+    setCloudSpotlightPending(true);
     void Promise.allSettled(
       toFetch.map(id => gameApi.cloudCard(id, controller.signal)),
     ).then(results => {
@@ -423,23 +474,23 @@ function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: Ga
       let changed = false;
       for (const result of results) {
         if (result.status === 'fulfilled' && result.value?.id) {
-          cloudFeaturedCardCache.set(result.value.id, result.value);
+          cloudSpotlightCardCache.set(result.value.id, result.value);
           changed = true;
         }
       }
-      if (changed) setCloudFeaturedCards(new Map(cloudFeaturedCardCache));
-      setCloudFeaturedPending(false);
-      setCloudFeaturedSettled(true);
+      if (changed) setCloudSpotlightCards(new Map(cloudSpotlightCardCache));
+      setCloudSpotlightPending(false);
+      setCloudSpotlightSettled(true);
     });
     return () => {
       controller.abort();
       if (!settled) {
         for (const id of toFetch) {
-          if (!cloudFeaturedCardCache.has(id)) attempted.delete(id);
+          if (!cloudSpotlightCardCache.has(id)) attempted.delete(id);
         }
       }
     };
-  }, [enabled, gamesEnabled, cloud, browseGames, missingFeaturedIds]);
+  }, [enabled, gamesEnabled, cloud, browseGames, missingSpotlightIds]);
 
   useEffect(() => {
     if (!enabled || !designEnabled || designs) return;
@@ -451,15 +502,48 @@ function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: Ga
     return () => { disposed = true; };
   }, [enabled, designEnabled, designs, attempt]);
 
+  useEffect(() => {
+    if (!enabled || communityModule) return;
+    let disposed = false;
+    setCommunityError(false);
+    void loadHomeCommunityMediaModule().then(mod => {
+      if (!disposed) setCommunityModule(mod);
+    }).catch(() => { if (!disposed) setCommunityError(true); });
+    return () => { disposed = true; };
+  }, [enabled, communityModule, communityAttempt]);
+
+  const spotlightGames = useMemo(
+    () => selectRecommendedGames(
+      resolvedOfficialGames,
+      communityGames,
+      games.page.games,
+      cloud,
+      locale,
+      8,
+      effectiveRotationSlot,
+    ),
+    [resolvedOfficialGames, games.page.games, cloud, locale, effectiveRotationSlot],
+  );
+
+  const communitySpotlights = useMemo(
+    () => communityModule?.buildHomeCommunitySpotlights(isChineseLocale(locale), effectiveRotationSlot) ?? null,
+    [communityModule, locale, effectiveRotationSlot],
+  );
+
   const media = useMemo(() => {
     const isZh = isChineseLocale(locale);
-    const video = buildCinemaCardsByCategory('all-media', isZh, 'motion');
+    const baseImage = buildImageCardsByCategory('all-image', isZh);
+    const baseVideo = buildCinemaCardsByCategory('all-media', isZh, 'motion');
+    const featuredImage = communitySpotlights?.images ?? [];
+    const featuredVideo = communitySpotlights?.videos ?? [];
     return {
-      image: [...imageRecommendations(isZh), ...buildImageCardsByCategory('all-image', isZh)],
-      video,
-      featuredVideo: videoRecommendations(video),
+      featuredImage,
+      image: dedupeById<MediaTemplate>([...featuredImage, ...baseImage]),
+      featuredVideo,
+      video: baseVideo,
+      searchableVideo: dedupeById<MediaTemplate>([...featuredVideo, ...baseVideo]),
     };
-  }, [locale]);
+  }, [locale, communitySpotlights]);
 
   const socialTemplates = social.catalog ?? social.firstPage?.items ?? null;
   const socialVisible = Boolean((socialTemplates && socialTemplates.length > 0) || filter === 'social');
@@ -472,8 +556,8 @@ function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: Ga
 
   function group(id: Category): Group {
     if (id === 'game') {
-      const loadingFeatured = !browseGames && cloudFeaturedPending && featured.length < featuredGameIds.length;
-      const list = loadingFeatured ? [] : !browseGames ? selectRecommendedGames(featured, games.page.games, cloud, size) : cloud ? games.page.games
+      const loadingFeatured = !browseGames && cloudSpotlightPending && resolvedOfficialGames.length < spotlightOfficialGameIds.length;
+      const list = loadingFeatured ? [] : !browseGames ? spotlightGames : cloud ? games.page.games
         : (needle ? local.games : applyGameGalleryDisplayPolicy(local.games, locale)).filter(game =>
             matches(localizedGameTitle(game, locale), game.external?.author, t(genreLabels[game.genre])));
       return {
@@ -491,10 +575,18 @@ function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: Ga
       };
     }
     if (id === 'image' || id === 'video') {
-      const list = needle ? media[id].filter(item => matches(t(item.title), ...item.subtitle.map(label => t(label))))
-        : id === 'video' && filter === 'recommended' ? media.featuredVideo : media[id];
+      const needsCommunity = filter === 'recommended' && !needle;
+      const communityPending = (needsCommunity || Boolean(needle)) && !communitySpotlights && !communityError;
+      const source = needle
+        ? (id === 'video' ? media.searchableVideo : media.image)
+        : needsCommunity
+          ? (id === 'image' ? media.featuredImage : media.featuredVideo)
+          : (id === 'image' ? media.image : media.video);
+      const list = needle ? source.filter(item => matches(t(item.title), ...item.subtitle.map(label => t(label)))) : source;
       return {
         count: list.length,
+        pending: communityPending,
+        retry: needsCommunity && communityError ? () => setCommunityAttempt(n => n + 1) : undefined,
         grid: <div ref={prioritizeVisibleCovers} className="om-home-template-grid">
           {list.slice(0, size).map((item, index) => <PromptCard key={item.id} active={active} item={item} kind={id} position={index + 1} onNavigate={onNavigate} withPrompt={withPrompt} />)}
         </div>,
