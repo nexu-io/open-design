@@ -254,8 +254,9 @@ describe('StudioFreeGateCard team non-owner hydration & impression guard', () =>
       // 2. Hydrates as Team non-owner -> stays hidden.
       accountMock.current = {
         state: 'signed-in',
+        appUserId: 'usr_billing',
         plan: 'free',
-        activeWorkspace: { id: 'ws-team', slug: 'acme', name: 'Acme Design Team', role: 'editor', workspaceType: 'team' },
+        activeWorkspace: { externalWorkspaceId: 'ws_billing', id: 'ws-team', slug: 'acme', name: 'Acme Design Team', role: 'editor', workspaceType: 'team' },
       };
       await act(async () => {
         root.render(
@@ -269,8 +270,9 @@ describe('StudioFreeGateCard team non-owner hydration & impression guard', () =>
       // 3. Hydrates as Team owner -> renders normally.
       accountMock.current = {
         state: 'signed-in',
+        appUserId: 'usr_billing',
         plan: 'free',
-        activeWorkspace: { id: 'ws-team', slug: 'acme', name: 'Acme Design Team', role: 'owner', workspaceType: 'team' },
+        activeWorkspace: { externalWorkspaceId: 'ws_billing', id: 'ws-team', slug: 'acme', name: 'Acme Design Team', role: 'owner', workspaceType: 'team' },
       };
       await act(async () => {
         root.render(
@@ -279,7 +281,7 @@ describe('StudioFreeGateCard team non-owner hydration & impression guard', () =>
           </I18nProvider>,
         );
       });
-      expect(container.querySelector('section')).not.toBeNull();
+      expect(container.querySelector('section a[href]')).not.toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -320,9 +322,10 @@ describe('Team non-owner monetization boundaries across MonetizationGateModal, P
     async (role) => {
       accountMock.current = {
         state: 'signed-in',
+        appUserId: 'usr_billing',
         plan: 'free',
         balance: '0.00',
-        activeWorkspace: { id: 'ws-team', slug: 'acme', name: 'Acme Design Team', role, workspaceType: 'team' },
+        activeWorkspace: { externalWorkspaceId: 'ws_billing', id: 'ws-team', slug: 'acme', name: 'Acme Design Team', role, workspaceType: 'team' },
       };
       await act(async () => {
         root.render(
@@ -360,9 +363,10 @@ describe('Team non-owner monetization boundaries across MonetizationGateModal, P
   ])('keeps MonetizationGateModal CTA and localized zh-CN 4 折 badge for %s', async (_label, activeWorkspace) => {
     accountMock.current = {
       state: 'signed-in',
+      appUserId: 'usr_billing',
       plan: 'free',
       balance: '0.00',
-      activeWorkspace,
+      activeWorkspace: { ...activeWorkspace, externalWorkspaceId: 'ws_billing' },
     };
     await act(async () => {
       root.render(
@@ -383,8 +387,9 @@ describe('Team non-owner monetization boundaries across MonetizationGateModal, P
   it('hides topbar PricingEntry for team non-owner while rendering it for team owner and personal free', async () => {
     accountMock.current = {
       state: 'signed-in',
+      appUserId: 'usr_billing',
       plan: 'free',
-      activeWorkspace: { id: 'ws-team', slug: 'acme', name: 'Acme Design Team', role: 'editor', workspaceType: 'team' },
+      activeWorkspace: { externalWorkspaceId: 'ws_billing', id: 'ws-team', slug: 'acme', name: 'Acme Design Team', role: 'editor', workspaceType: 'team' },
     };
     await act(async () => {
       root.render(
@@ -397,8 +402,9 @@ describe('Team non-owner monetization boundaries across MonetizationGateModal, P
 
     accountMock.current = {
       state: 'signed-in',
+      appUserId: 'usr_billing',
       plan: 'free',
-      activeWorkspace: { id: 'ws-personal', slug: 'personal', name: 'Personal', role: 'owner', workspaceType: 'personal' },
+      activeWorkspace: { externalWorkspaceId: 'ws_billing', id: 'ws-personal', slug: 'personal', name: 'Personal', role: 'owner', workspaceType: 'personal' },
     };
     await act(async () => {
       root.render(

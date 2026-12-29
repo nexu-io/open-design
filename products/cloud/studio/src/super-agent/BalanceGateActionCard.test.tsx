@@ -605,13 +605,19 @@ describe('BalanceGateActionCard anchor attribution and paid-tier routing', () =>
     'propagates resolvedRecommendedPlan to Cloud Web handoff ($label)',
     async ({ accountPlan, gate, expectedPlan, expectedCycle }) => {
       setCachedCloudDisklessMode(true);
+      const appUserId = 'usr_test';
+      const activeWorkspace = { id: 'workspace', slug: 'test', name: 'Test', role: 'owner', externalWorkspaceId: 'ws_test' } as const;
       setHostedSubscriptionAccount({
         state: 'signed-in',
+        appUserId,
+        activeWorkspace,
         plan: accountPlan,
         balance: '0.00',
         consoleUrl: 'https://open-design.ai/console',
       });
-      vi.mocked(gatewayClient.gatewayRequest).mockResolvedValue({ state: 'signed-in', plan: accountPlan, balance: '0.00' });
+      vi.mocked(gatewayClient.gatewayRequest).mockResolvedValue({
+        state: 'signed-in', user: { id: 'user', appUserId }, activeWorkspace, plan: accountPlan, balance: '0.00',
+      });
       vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true })));
 
       await render(<MonetizationGateModal />);

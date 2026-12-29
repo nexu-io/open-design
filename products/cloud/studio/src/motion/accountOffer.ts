@@ -1,5 +1,5 @@
 import { appendStudioReturnPage } from './billingReturn';
-import { appendLandingAttribution } from '../../../tracking/browser-attribution';
+import { appendLandingAttribution, appendPricingAttribution } from '../../../tracking/browser-attribution';
 import { attributedEntryId, buildPlacementId, currentProductId } from '../../../shared/product-identity';
 import { toPlacementContext } from '../../../shared/template-attribution';
 import { isDesktopApp } from '../utils/platformHost';
@@ -157,6 +157,7 @@ export function buildCloudSubscriptionUrl(
     loginForGuest?: boolean;
     persistAuthContext?: boolean;
     billing?: 'plan' | 'recharge';
+    campaign?: boolean;
     recommendedPlan?: 'plus' | 'pro' | 'max' | 'ultra';
     billingCycle?: 'monthly' | 'yearly';
     placementId?: string;
@@ -193,7 +194,7 @@ export function buildCloudSubscriptionUrl(
     ...(attribution.templateId ? { template_id: attribution.templateId } : {}),
     ...(attribution.hubId ? { hub_id: attribution.hubId } : {}),
   });
-  appendLandingAttribution(params);
+  appendPricingAttribution(params, options?.campaign);
   appendV2CheckoutParams(params, {
     hookId: attribution.hookId,
     entryId: attribution.entryId,

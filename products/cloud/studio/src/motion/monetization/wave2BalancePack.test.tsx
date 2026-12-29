@@ -323,7 +323,13 @@ describe('Wave 2 standardized 2.0 tracking & end-to-end exposure-to-payment attr
   });
 
   it('D16 E21 preserves exact entry_id, hook_id=plan_tier_gate, od_entry_source, and 5-segment od_placement_id from exposure through MonetizationGateModal to checkout URL', async () => {
-    mocks.account = { state: 'signed-in', plan: 'plus', appUserId: 'u-track-e21', balance: '12.00' };
+    mocks.account = {
+      state: 'signed-in', plan: 'plus', appUserId: 'u-track-e21', balance: '12.00',
+      activeWorkspace: {
+        id: 'local-e21', slug: 'personal', name: 'Personal', role: 'owner',
+        workspaceType: 'personal', externalWorkspaceId: 'ws-track-e21',
+      },
+    };
     const el = mount(
       <GenerationWaitUpsellBar
         job={{ id: 'j-track-1', modality: 'image', state: 'running' }}
@@ -367,10 +373,12 @@ describe('Wave 2 standardized 2.0 tracking & end-to-end exposure-to-payment attr
     unmount();
     const realBus = await vi.importActual<typeof import('./monetizationGateBus')>('./monetizationGateBus');
     mount(<MonetizationGateModal />);
-    act(() => { realBus.openPlanGate(gateArgs); });
+    await act(async () => { realBus.openPlanGate(gateArgs); });
     const modalCta = document.querySelector<HTMLAnchorElement>('[data-testid="plan-gate-dialog"] a[href]')!;
     expect(modalCta).not.toBeNull();
     const checkoutParams = new URL(modalCta.href).searchParams;
+    expect(checkoutParams.get('expectedAppUserId')).toBe('u-track-e21');
+    expect(checkoutParams.get('expectedExternalWorkspaceId')).toBe('ws-track-e21');
     expect(checkoutParams.get('hook_id')).toBe('plan_tier_gate');
     expect(checkoutParams.get('entry_id')).toBe(view.properties.entry_id);
     expect(checkoutParams.get('od_entry_source')).toBe('generation_wait_upsell');

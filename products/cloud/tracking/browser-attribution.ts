@@ -58,6 +58,12 @@ export function appendLandingAttribution(
   }
 }
 
+// A neutral pricing entry keeps the landing context and UTMs, including utm_campaign.
+export function appendPricingAttribution(params: URLSearchParams, campaign?: boolean): void {
+  appendLandingAttribution(params);
+  if (campaign === false) params.delete('od_campaign_id');
+}
+
 export function currentTrackingContext(): string | undefined {
   return captureLandingAttribution().tracking_context;
 }
