@@ -1406,21 +1406,19 @@ export class AssetLibraryService {
         applied: false,
       });
     }
-    if (ticket.state === 'committed') {
-      return { uploadId: ticket.id, aborted: false };
-    }
-
     assertTenantScopedKey(ctx.workspaceId, ticket.s3StagingKey);
+    const [aborted] = await this.db.update(uploadTickets)
+      .set(asUpdate(uploadTickets, { state: 'expired', updatedAt: new Date() }))
+      .where(and(eq(uploadTickets.id, ticket.id), eq(uploadTickets.workspaceId, ctx.workspaceId),
+        eq(uploadTickets.state, 'issued')))
+      .returning({ id: uploadTickets.id });
+    if (!aborted) return { uploadId: ticket.id, aborted: false };
+
     const mp = ticket.resultPayload as { mode?: string; s3UploadId?: string } | null;
     if (mp?.mode === 'multipart' && typeof mp.s3UploadId === 'string' && this.storage.abortMultipartUpload) {
       await this.storage.abortMultipartUpload(ticket.s3StagingKey, mp.s3UploadId).catch(() => {});
     }
     await this.storage.deleteObject(ticket.s3StagingKey).catch(() => {});
-
-    await this.db
-      .update(uploadTickets)
-      .set(asUpdate(uploadTickets, { state: 'expired', updatedAt: new Date() }))
-      .where(and(eq(uploadTickets.id, ticket.id), eq(uploadTickets.workspaceId, ctx.workspaceId)));
 
     return { uploadId: ticket.id, aborted: true };
   }
@@ -1649,6 +1647,7 @@ export class AssetLibraryService {
         jobId: txOutcome.jobId,
         workspaceId: ctx.workspaceId,
         uploadId: txOutcome.ticket.id,
+        ...(txOutcome.ticket.resultPayload?.mcpImage === true ? { mcpImage: true as const } : {}),
         userId: ctx.userId,
         ...(ctx.amrWorkspaceMemberId ? { ownerMemberId: ctx.amrWorkspaceMemberId } : {}),
         purpose: txOutcome.ticket.purpose,

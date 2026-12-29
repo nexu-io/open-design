@@ -1,5 +1,6 @@
+import { inspectUploadImage } from '../services/upload-image-metadata.ts';
 import sharp from 'sharp';
-import { invalidUploadImageMessage, imageUploadLimit, imageUploadTypes } from '../../shared/mcp-image-upload.ts';
+import { invalidUploadImageMessage, imageUploadLimit } from '../../shared/mcp-image-upload.ts';
 import { CloudError } from '../contracts/errors.ts';
 
 /** Decode the staged file on worker-media before any library write, independent of extension and HTTP headers. */
@@ -9,12 +10,9 @@ export async function verifyUploadedImage(
   if (bytes !== Number(ticket.maxBytes) || bytes < 1 || bytes > imageUploadLimit) {
     throw new CloudError('INVALID_ARGUMENT', 'Uploaded image size mismatch.', { status: 413 });
   }
+  await inspectUploadImage(file, ticket.expectedMimeType);
   try {
     const image = sharp(file, { limitInputPixels: 64_000_000, failOn: 'warning', animated: true });
-    const { format } = await image.metadata();
-    if (!imageUploadTypes.includes(`image/${format}`) || ticket.expectedMimeType !== `image/${format}`) {
-      throw new Error('Image type mismatch');
-    }
     // Metadata alone can succeed on a truncated file. Force decoding with bounded output.
     await image.resize({ width: 1, height: 1 }).raw().toBuffer();
   } catch {

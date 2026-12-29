@@ -43,7 +43,7 @@ const exploreTemplateWorkflow = 'Open a template in Explore to inspect its proje
 export const hostedImageUpload = {
   capability: 'upload-image', tools: ['openmotion_assets_use'], title: 'Upload a local image',
   prompt: 'Upload my local cover.png to workspace Assets and return its assetId and versionId.',
-  description: 'Editors can upload PNG, JPEG, WebP or GIF files up to 16 MiB for free. Storage quotas apply. Reauthorize with assets:write if needed. If Codex blocks the network, allow this upload only or use Assets in Studio.',
+  description: 'Editors can upload PNG, JPEG, WebP or GIF files up to 16 MiB for free. Storage quotas apply. Reauthorize with assets:write if needed. If Codex blocks the network, allow this upload only or use Assets in Studio. Use static WebP or GIF with up to 120 frames.',
 };
 
 /** Scenarios compose existing tools; keep atomic tool discovery unique above. */

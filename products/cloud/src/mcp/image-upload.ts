@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt } from 'drizzle-orm';
-import { invalidUploadImageMessage, imageUploadLimit, imageUploadTypes } from '../../shared/mcp-image-upload.ts';
+import { imageUploadLimit, imageUploadTypes } from '../../shared/mcp-image-upload.ts';
 import { isSha256Hex, isUuid, validateStableRequestId } from '../../shared/project-validation.ts';
 import type { AuthContext } from '../contracts/auth.ts';
 import { CloudError } from '../contracts/errors.ts';
@@ -11,6 +11,7 @@ import { uploadTickets as tickets } from '../db/schema/blobs-assets.ts';
 import { idempotencyReceipts as receipts } from '../db/schema/jobs.ts';
 import { uploadStagingKey } from '../infra/storage.ts';
 import type { AssetLibraryService } from '../services/asset-library-service.ts';
+import { inspectUploadImage, imageValidationMessages } from '../services/upload-image-metadata.ts';
 import { validateSafeFilename } from '../services/asset-library-validation.ts';
 import { deterministicUuid } from '../services/shelf-asset-store.ts';
 import { requireToolScopes } from './tool-scopes.ts';
@@ -47,7 +48,7 @@ function progress(ticket: Ticket): Record<string, unknown> {
     return { state: ticket.state === 'uploaded' ? 'queued' : 'processing', uploadId, replayed: true };
   }
   if (ticket.state === 'failed') {
-    if (ticket.error === invalidUploadImageMessage) invalid(ticket.error);
+    if (ticket.error && imageValidationMessages.includes(ticket.error)) invalid(ticket.error);
     invalid('Image upload failed. Check file format, bytes and storage quota, then use a new requestId.');
   }
   if (ticket.state === 'expired' || ticket.expiresAt.getTime() <= Date.now()) {
@@ -62,27 +63,43 @@ async function readFileBody(request: Request, length: number) {
   if (!reader) invalid('Missing upload body.');
   const bytes = Buffer.alloc(length);
   let offset = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value.byteLength > length - offset) {
-      await reader.cancel();
-      invalid('Upload exceeds declared size.', 413);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    void reader.cancel().catch(() => {});
+  }, 60_000);
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (timedOut) throw new CloudError('TIMEOUT', 'Upload timed out. Prepare a new upload.', { status: 408 });
+      if (done) break;
+      if (value.byteLength > length - offset) {
+        void reader.cancel().catch(() => {});
+        invalid('Upload exceeds declared size.', 413);
+      }
+      bytes.set(value, offset);
+      offset += value.byteLength;
     }
-    bytes.set(value, offset);
-    offset += value.byteLength;
+    if (offset !== length) invalid('Upload interrupted or shorter than declared.');
+    return bytes;
+  } finally {
+    clearTimeout(timer);
+    reader.releaseLock();
   }
-  if (offset !== length) invalid('Upload interrupted or shorter than declared.');
-  return bytes;
 }
+
+// Reserve a full 16 MiB slot per request through the storage write: at most 64 MiB
+// of raw body buffers per API process, even across different router instances.
+let activeUploads = 0;
+const uploadSlots = 4;
 
 export function createImageUpload({ db, storage, assets, origin }: Dependencies) {
   // Compare and swap the entire phase, including the credential hash. Racing PUTs, aborts and
   // preparation retries on different replicas can never claim the same grant twice.
-  async function transition(ticket: Ticket, phase: string, extra = {}, state: Ticket['state'] = 'issued') {
+  async function transition(ticket: Ticket, phase: string, extra = {}, state: Ticket['state'] = 'issued', error?: string) {
     const now = new Date();
     const [changed] = await db.update(tickets).set(asUpdate(tickets, {
-      state, updatedAt: now, resultPayload: { source: 'mcp_upload', mcpImage: true, phase, ...extra },
+      state, error, updatedAt: now, resultPayload: { source: 'mcp_upload', mcpImage: true, phase, ...extra },
     })).where(and(
       eq(tickets.id, ticket.id), eq(tickets.workspaceId, ticket.workspaceId), eq(tickets.state, 'issued'),
       eq(tickets.resultPayload, ticket.resultPayload!), gt(tickets.expiresAt, now),
@@ -189,18 +206,28 @@ export function createImageUpload({ db, storage, assets, origin }: Dependencies)
     if (length > imageUploadLimit || request.headers.get('content-length') !== String(length)) invalid('Wrong content length.', 413);
     const type = request.headers.get('content-type');
     if (!type || type !== ticket.expectedMimeType || request.headers.has('content-encoding')) invalid('Wrong content type.', 415);
-    const claimed = await transition(ticket, 'receiving');
+    if (activeUploads >= uploadSlots) {
+      throw new CloudError('RATE_LIMITED', 'Upload busy. Retry this PUT before expiry.', { status: 429, retryable: true });
+    }
+    activeUploads++;
     try {
-      const bytes = await readFileBody(request, length);
-      if (digest(bytes) !== ticket.expectedSha256) invalid('SHA-256 mismatch.');
-      await storage.putObject(ticket.s3StagingKey, bytes, type, length);
-      await transition(claimed, 'ready');
-      return Response.json({ state: 'ready' }, { headers: { 'Cache-Control': 'no-store' } });
-    } catch (error) {
-      await storage.deleteObject(ticket.s3StagingKey).catch(() => {});
-      await transition(claimed, 'failed', {}, 'failed').catch(() => {});
-      if (error instanceof CloudError) throw error;
-      invalid('Upload interrupted. Prepare again with a new requestId.', 409);
+      const claimed = await transition(ticket, 'receiving');
+      try {
+        const bytes = await readFileBody(request, length);
+        if (digest(bytes) !== ticket.expectedSha256) invalid('SHA-256 mismatch.');
+        if (type === 'image/webp' || type === 'image/gif') await inspectUploadImage(bytes, type);
+        await storage.putObject(ticket.s3StagingKey, bytes, type, length);
+        await transition(claimed, 'ready');
+        return Response.json({ state: 'ready' }, { headers: { 'Cache-Control': 'no-store' } });
+      } catch (error) {
+        await storage.deleteObject(ticket.s3StagingKey).catch(() => {});
+        const reason = error instanceof CloudError && imageValidationMessages.includes(error.message) ? error.message : undefined;
+        await transition(claimed, 'failed', {}, 'failed', reason).catch(() => {});
+        if (error instanceof CloudError) throw error;
+        invalid('Upload interrupted. Prepare again with a new requestId.', 409);
+      }
+    } finally {
+      activeUploads--;
     }
   }
   return { call, put };

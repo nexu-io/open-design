@@ -162,3 +162,97 @@ test('worker decodes the actual submitted image and rejects spoofed, malformed o
     await assert.rejects(verifyUploadedImage(file, file.length, { maxBytes: file.length, expectedMimeType: 'image/png' }), /Invalid/);
   }
 });
+
+test('consent explains default team visibility and storage use in every locale', () => {
+  const details = ['en', ...NON_ENGLISH_LOCALES].map(locale => imageUploadConsent(locale).detail);
+  assert.match(details[0], /storage.*visible to the team by default/);
+  assert.match(imageUploadConsent('zh-CN').detail, /存储空间.*默认对团队可见/);
+  assert.equal(new Set(details).size, details.length);
+});
+
+function animation(format: 'gif' | 'webp', frames: number) {
+  const pixels = Buffer.concat(Array.from({ length: frames }, (_, i) => Buffer.alloc(300, i % 2 ? 240 : 10)));
+  return sharp(pixels, { raw: { width: 10, height: 10 * frames, pageHeight: 10, channels: 3 } })
+    [format]({ delay: Array(frames).fill(100) }).toBuffer();
+}
+
+for (const [format, frames, error] of [
+  ['webp', 2, /animated WebP/i], ['gif', 2, null], ['gif', 120, null], ['gif', 121, /120 frames/],
+] as const) {
+  test(`checks ${frames}-frame ${format} before enqueue and on the worker`, async () => {
+    const image = await animation(format, frames);
+    assert.equal((await sharp(image).metadata()).pages, frames);
+    const { call, put, confirm, queued, storage, row } = fixture();
+    const grant = await call(auth, {
+      ...prepare, filename: 'clip.' + format, mimeType: 'image/' + format,
+      sizeBytes: image.length, sha256: createHash('sha256').update(image).digest('hex'),
+    });
+    if (error) {
+      await assert.rejects(put(grant, image), error);
+      await assert.rejects(confirm(), error);
+      await assert.rejects(verifyUploadedImage(image, image.length, row), error);
+      assert.equal(queued.length + storage.objects.size, 0);
+    } else {
+      await put(grant, image);
+      assert.equal((await confirm()).state, 'queued');
+      await verifyUploadedImage(image, image.length, row);
+    }
+  });
+}
+
+test('only verified-image workers can consume MCP commits', async () => {
+  const { call, put, confirm, queued } = fixture();
+  await put(await call(auth, prepare));
+  await confirm();
+  const { QueueService } = await import('../../src/infra/queues.ts');
+  const routes: string[] = [];
+  const sink = (name: string) => ({ add: () => routes.push(name) });
+  const queues = Object.assign(Object.create(QueueService.prototype), {
+    mediaIngest: sink('legacy'), mcpImageIngest: sink('verified'),
+  });
+  await queues.enqueueMediaIngest('upload_commit', queued[0]);
+  await queues.enqueueMediaIngest('upload_commit', { ...queued[0] as object, mcpImage: undefined });
+  assert.deepEqual(routes, ['verified', 'legacy']);
+});
+
+test('a stalled body is cancelled after one minute', async t => {
+  const { call, assets, storage, row } = fixture();
+  const grant = await call(auth, prepare);
+  const upload = createImageUpload({ db: createFakeDb({ selectQueue: [[row]] }), assets, storage, origin });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let cancelled = false;
+  const stream = new ReadableStream({ cancel() { cancelled = true; } });
+  const result = upload.put(new Request(String(grant.uploadUrl), {
+    method: 'PUT', headers: grant.headers as HeadersInit, body: stream, duplex: 'half',
+  } as RequestInit));
+  const rejected = assert.rejects(result, { status: 408 });
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(60_000);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(cancelled, true);
+  await rejected;
+});
+
+test('four in-flight bodies exhaust the process budget until storage finishes', async () => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const pending: Promise<Response>[] = [];
+  try {
+    for (let i = 0; i < 4; i++) {
+      const { call, put, storage } = fixture();
+      const started = Promise.withResolvers<void>();
+      storage.putObject = async () => { started.resolve(); await promise; };
+      pending.push(put(await call(auth, prepare)));
+      await started.promise;
+    }
+    const next = fixture();
+    const grant = await next.call(auth, prepare);
+    await assert.rejects(next.put(grant), { status: 429 });
+    assert.equal(next.row.resultPayload?.phase, 'issued');
+    resolve();
+    await Promise.all(pending);
+    assert.equal((await next.put(grant)).status, 200);
+  } finally {
+    resolve();
+    await Promise.allSettled(pending);
+  }
+});

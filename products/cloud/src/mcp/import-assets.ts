@@ -169,6 +169,7 @@ export interface UploadTicketRecord {
   licenseFilename: string | null;
   licenseMaxBytes: number | null;
   state: UploadTicketState;
+  resultPayload?: Record<string, unknown> | null;
   expiresAt: Date;
 }
 
@@ -1185,6 +1186,9 @@ export class CloudImportAssetsService {
           throw new CloudError('NOT_FOUND', `Upload ticket ${source.ticketId} not found`, {
             status: 404,
           });
+        }
+        if (ticket.resultPayload?.mcpImage === true) {
+          throw new CloudError('FORBIDDEN', 'Confirm this library image with openmotion_assets_use first.', { status: 403 });
         }
         if (ticket.targetProjectId && ticket.targetProjectId !== projectId) {
           throw new CloudError(

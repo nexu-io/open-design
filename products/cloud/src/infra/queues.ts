@@ -21,13 +21,16 @@ import {
 import type { LensSerializedContext } from '@powerformer/lens/node';
 import { createRedisClient } from './redis.ts';
 
+const ingestOptions: JobsOptions = {
+  attempts: 3,
+  backoff: { type: 'exponential', delay: 2_000 },
+  removeOnComplete: { age: 3_600, count: 1_000 },
+  removeOnFail: { age: 86_400, count: 2_000 },
+};
+
 export const QUEUE_DEFAULT_JOB_OPTIONS: Readonly<Record<QueueName, JobsOptions>> = {
-  [QUEUE_NAMES.mediaIngest]: {
-    attempts: 3,
-    backoff: { type: 'exponential', delay: 2_000 },
-    removeOnComplete: { age: 3_600, count: 1_000 },
-    removeOnFail: { age: 86_400, count: 2_000 },
-  },
+  [QUEUE_NAMES.mediaIngest]: ingestOptions,
+  [QUEUE_NAMES.mcpImageIngest]: ingestOptions,
   // Paid upstream model generations MUST NEVER auto-retry silently.
   [QUEUE_NAMES.mediaGenerate]: {
     attempts: 1,
@@ -295,6 +298,7 @@ const MAX_MEDIA_INGEST_WAITERS = 256;
 
 export class QueueService {
   readonly mediaIngest: Queue;
+  readonly mcpImageIngest: Queue;
   readonly mediaGenerate: Queue;
   readonly renderExport: Queue;
   readonly blobGc: Queue;
@@ -311,6 +315,10 @@ export class QueueService {
     this.mediaIngest = new Queue(QUEUE_NAMES.mediaIngest, {
       connection: this.connection,
       defaultJobOptions: QUEUE_DEFAULT_JOB_OPTIONS[QUEUE_NAMES.mediaIngest],
+    });
+    this.mcpImageIngest = new Queue(QUEUE_NAMES.mcpImageIngest, {
+      connection: this.connection,
+      defaultJobOptions: QUEUE_DEFAULT_JOB_OPTIONS[QUEUE_NAMES.mcpImageIngest],
     });
     this.mediaGenerate = new Queue(QUEUE_NAMES.mediaGenerate, {
       connection: this.connection,
@@ -332,6 +340,9 @@ export class QueueService {
     options?: JobsOptions,
   ) {
     const validated = validateMediaIngestPayload(name, payload);
+    // Workers predating image validation must never claim these commits.
+    const queue = name === 'upload_commit' && 'mcpImage' in validated && validated.mcpImage
+      ? this.mcpImageIngest : this.mediaIngest;
     const defaultJobId =
       name === 'sync_prism_game_bundles'
         ? (() => {
@@ -388,7 +399,7 @@ export class QueueService {
     // Clear stale terminal jobs on explicit re-enqueue while keeping active/waiting jobs deduplicated.
     const staleStates = staleRetainedStates(jobId);
     if (jobId && staleStates.length) {
-      const existing = await this.mediaIngest.getJob(jobId).catch(() => undefined);
+      const existing = await queue.getJob(jobId).catch(() => undefined);
       if (existing) {
         const state = await existing.getState().catch(() => null);
         if (state && staleStates.includes(state)) {
@@ -397,7 +408,7 @@ export class QueueService {
       }
     }
     const defaultPriority = defaultMediaIngestPriority(name);
-    return this.mediaIngest.add(name, attachTraceCarrier(validated, this.getTraceCarrier?.()), {
+    return queue.add(name, attachTraceCarrier(validated, this.getTraceCarrier?.()), {
       priority: defaultPriority,
       ...(name === 'library_copy' ? LIBRARY_COPY_JOB_OPTIONS : {}),
       ...(name === 'export_archive' ? EXPORT_ARCHIVE_JOB_OPTIONS : {}),
@@ -588,6 +599,7 @@ export class QueueService {
     await this.mediaIngestEvents?.close().catch(() => {});
     await Promise.allSettled([
       this.mediaIngest.close(),
+      this.mcpImageIngest.close(),
       this.mediaGenerate.close(),
       this.renderExport.close(),
       this.blobGc.close(),

@@ -1967,13 +1967,8 @@ export async function handleUploadCommitJob(
       });
     }
 
-    if (ticket.resultPayload?.mcpImage === true) {
-      try {
-        await verifyUploadedImage(stagedFilePath, streamed.bytes, ticket);
-      } catch (error) {
-        await deps.storage.deleteObject(stagingKey).catch(() => {});
-        throw error;
-      }
+    if (payload.mcpImage || ticket.resultPayload?.mcpImage === true) {
+      await verifyUploadedImage(stagedFilePath, streamed.bytes, ticket);
     }
 
     let licenseBuffer: Buffer | null = null;

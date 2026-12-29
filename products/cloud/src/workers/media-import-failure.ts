@@ -1,5 +1,6 @@
 import { TerminalMediaJobError } from './media-job-failure.ts';
-import { and, eq } from 'drizzle-orm';
+import { cleanupTerminalUpload } from './upload-cleanup.ts';
+import { and, eq, inArray } from 'drizzle-orm';
 import { isTransientNetworkError } from '../../gateway/network.ts';
 import { isCloudError } from '../contracts/errors.ts';
 import type { JobProgressEvent, ProjectEvent } from '../contracts/events.ts';
@@ -59,7 +60,7 @@ function classifyImportFailure(error: unknown, downloading: boolean): ImportFail
 }
 
 export async function failMediaImport(
-  deps: Pick<MediaIngestDeps, 'db' | 'eventBus' | 'isFinalAttempt'>,
+  deps: Pick<MediaIngestDeps, 'db' | 'eventBus' | 'isFinalAttempt' | 'storage' | 'logger'>,
   payload: MediaIngestPayloadMap['upload_commit' | 'url_fetch'],
   error: unknown,
   downloading = false,
@@ -78,14 +79,14 @@ export async function failMediaImport(
   const upload = 'uploadId' in payload;
   const message = error instanceof Error ? error.message : upload ? 'Upload commit failed' : 'URL import failed';
   const errorCode = isCloudError(error) ? error.code : upload ? 'UPLOAD_COMMIT_FAILED' : 'URL_FETCH_FAILED';
-  await Promise.all([
-    ...(upload ? [
-      deps.db
-        .update(uploadTickets)
-        .set(asUpdate(uploadTickets, { state: 'failed', error: message, updatedAt: now }))
-        .where(and(eq(uploadTickets.id, payload.uploadId), eq(uploadTickets.workspaceId, payload.workspaceId))),
-    ] : []),
-    deps.db
+  const failedTicket = await deps.db.transaction(async tx => {
+    const [ticket] = upload ? await tx.update(uploadTickets)
+      .set(asUpdate(uploadTickets, { state: 'failed', error: message, updatedAt: now }))
+      .where(and(
+        eq(uploadTickets.id, payload.uploadId), eq(uploadTickets.workspaceId, payload.workspaceId),
+        inArray(uploadTickets.state, ['uploaded', 'processing']),
+      )).returning() : [];
+    await tx
       .update(jobs)
       .set(
         asUpdate(jobs, {
@@ -98,8 +99,14 @@ export async function failMediaImport(
           updatedAt: now,
         }),
       )
-      .where(jobScope),
-  ]);
+      .where(jobScope);
+    return ticket;
+  });
+  if (failedTicket) {
+    await cleanupTerminalUpload(deps, failedTicket).catch(error => {
+      deps.logger.warn('Staging cleanup deferred to upload sweep', { uploadId: failedTicket.id, error });
+    });
+  }
   // A notification outage must not retry a job whose terminal state is already committed.
   await Promise.allSettled([
     deps.eventBus.publish(jobChannel(payload.jobId), {
