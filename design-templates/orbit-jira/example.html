@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit · Daily Digest · 12 May</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --font-sans: 'Atlassian Sans', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Ubuntu, 'Helvetica Neue', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --type-story: #22a06b; --type-bug: #e2483d; --type-task: #1d7afc; --type-epic: #8270db;
+  --av-1: #5e4db2; --av-2: #206a83; --av-3: #a54800; --av-4: #216e4e; --on-colour: #ffffff;
+}
+
+[data-theme="light"] {
+  --bg: #f7f8f9; --surface: #ffffff; --sunken: #f1f2f4;
+  --fg: #172b4d; --fg-2: #44546f; --fg-3: #626f86; --fg-4: #8590a2;
+  --border: rgba(9,30,66,0.14); --border-soft: rgba(9,30,66,0.08);
+  --hover: rgba(9,30,66,0.04); --selected: #e9f2ff;
+  --accent: #0c66e4; --focus: #388bff;
+  --loz-todo-bg: rgba(9,30,66,0.06); --loz-todo-fg: #44546f;
+  --loz-prog-bg: #e9f2ff; --loz-prog-fg: #0055cc;
+  --loz-done-bg: #dcfff1; --loz-done-fg: #216e4e;
+  --seg-done: #22a06b; --seg-prog: #1d7afc; --seg-todo: #dcdfe4;
+  --prio-high: #c9372c; --prio-medium: #e56910; --prio-low: #1d7afc;
+  --flag: #ae2e24;
+}
+[data-theme="dark"] {
+  --bg: #1d2125; --surface: #22272b; --sunken: #161a1d;
+  --fg: #c7d1db; --fg-2: #b6c2cf; --fg-3: #9fadbc; --fg-4: #738496;
+  --border: rgba(166,197,226,0.16); --border-soft: rgba(166,197,226,0.1);
+  --hover: rgba(166,197,226,0.06); --selected: #1c2b41;
+  --accent: #579dff; --focus: #85b8ff;
+  --loz-todo-bg: rgba(161,189,217,0.08); --loz-todo-fg: #9fadbc;
+  --loz-prog-bg: #1c2b41; --loz-prog-fg: #85b8ff;
+  --loz-done-bg: #1c3329; --loz-done-fg: #7ee2b8;
+  --seg-done: #2abb7f; --seg-prog: #388bff; --seg-todo: #454f59;
+  --prio-high: #f87168; --prio-medium: #fea362; --prio-low: #579dff;
+  --flag: #fd9891;
+}
+
+html { background: var(--bg); }
+body {
+  font-family: var(--font-sans); color: var(--fg);
+  font-size: 14px; line-height: 20px;
+  -webkit-font-smoothing: antialiased; min-height: 100vh;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.page { max-width: 760px; margin: 0 auto; padding: 40px 20px 96px; }
+
+/* Top line: where this page sits, and the theme switch */
+.top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+.crumbs { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--fg-3); }
+.crumbs svg { color: var(--fg-4); }
+.crumbs .sep { color: var(--fg-4); }
+.crumbs .here { color: var(--fg-2); }
+.theme-btn {
+  width: 32px; height: 32px; border-radius: 3px; border: 0;
+  background: transparent; color: var(--fg-3); cursor: pointer;
+  display: grid; place-items: center;
+}
+.theme-btn:hover { background: var(--hover); color: var(--fg); }
+.theme-btn .moon { display: none; }
+[data-theme="dark"] .theme-btn .sun { display: none; }
+[data-theme="dark"] .theme-btn .moon { display: block; }
+
+.greeting { margin-bottom: 20px; }
+.greeting h1 { font-size: 24px; line-height: 28px; font-weight: 653; letter-spacing: -0.01em; }
+.greeting p { margin-top: 4px; font-size: 14px; color: var(--fg-3); }
+
+/* Sprint summary */
+.sprint {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 4px; padding: 16px 16px 14px; margin-bottom: 32px;
+}
+.sprint-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sprint-name { font-size: 16px; line-height: 20px; font-weight: 653; }
+.sprint-dates { margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--fg-3); }
+.sprint-goal { margin-top: 12px; font-size: 14px; color: var(--fg-2); }
+.sprint-goal span { color: var(--fg-3); margin-right: 6px; }
+.bar { display: flex; gap: 2px; height: 8px; margin-top: 14px; border-radius: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; }
+.bar .done { background: var(--seg-done); }
+.bar .prog { background: var(--seg-prog); }
+.bar .todo { background: var(--seg-todo); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; list-style: none; font-size: 12px; line-height: 16px; color: var(--fg-3); }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend i { width: 8px; height: 8px; border-radius: 2px; }
+.legend b { color: var(--fg); font-weight: 653; font-variant-numeric: tabular-nums; }
+
+/* Status lozenge */
+.loz {
+  display: inline-block; flex-shrink: 0; padding: 0 4px; border-radius: 3px;
+  font-size: 11px; line-height: 16px; font-weight: 700;
+  text-transform: uppercase; white-space: nowrap;
+  background: var(--loz-todo-bg); color: var(--loz-todo-fg);
+}
+.loz.prog { background: var(--loz-prog-bg); color: var(--loz-prog-fg); }
+.loz.done { background: var(--loz-done-bg); color: var(--loz-done-fg); }
+
+/* Issue groups */
+.group { margin-bottom: 28px; }
+.group-head { display: flex; align-items: center; gap: 8px; padding: 0 4px 8px; }
+.group-head h2 { font-size: 14px; line-height: 20px; font-weight: 653; }
+.group-head .flag { color: var(--flag); }
+.group-head .count {
+  min-width: 20px; padding: 0 6px; border-radius: 8px; text-align: center;
+  font-size: 12px; line-height: 16px; color: var(--fg-2); background: var(--loz-todo-bg);
+  font-variant-numeric: tabular-nums;
+}
+.group-head .note { margin-left: auto; font-size: 12px; color: var(--fg-3); }
+
+.issues { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+.issue + .issue { border-top: 1px solid var(--border-soft); }
+.row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 12px; min-height: 52px; cursor: pointer;
+}
+.row:hover { background: var(--hover); }
+.issue.open > .row { background: var(--selected); }
+.type { width: 16px; height: 16px; flex-shrink: 0; align-self: flex-start; margin-top: 2px; }
+.main { flex: 1; min-width: 0; }
+.line { display: flex; align-items: baseline; gap: 8px; }
+.key { flex-shrink: 0; font-size: 12px; font-weight: 500; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.summary { font-size: 14px; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.why { font-size: 12px; line-height: 16px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.why strong { color: var(--fg-2); font-weight: 500; }
+.why .arrow { color: var(--fg-4); margin: 0 2px; }
+.prio { width: 16px; height: 16px; flex-shrink: 0; }
+.av {
+  width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+  display: grid; place-items: center;
+  font-size: 11px; font-weight: 653; color: var(--on-colour); background: var(--av-1);
+}
+.av.b { background: var(--av-2); }
+.av.c { background: var(--av-3); }
+.av.d { background: var(--av-4); }
+.av.none { background: var(--loz-todo-bg); color: var(--fg-4); }
+
+/* Opened issue */
+.detail { display: none; padding: 4px 16px 16px 40px; background: var(--surface); }
+.issue.open > .detail { display: block; }
+.detail p { margin-top: 10px; font-size: 14px; color: var(--fg-2); max-width: 62ch; }
+.detail code {
+  font-family: var(--font-mono); font-size: 12px;
+  padding: 1px 4px; border-radius: 3px; background: var(--sunken); color: var(--fg);
+}
+.fields {
+  display: grid; grid-template-columns: 88px 1fr 88px 1fr; gap: 8px 12px;
+  margin-top: 14px; font-size: 12px; line-height: 16px;
+}
+.fields dt { color: var(--fg-3); }
+.fields dd { color: var(--fg); display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fields dd.empty { color: var(--fg-4); }
+.history { margin-top: 16px; }
+.history h3 { font-size: 12px; line-height: 16px; font-weight: 653; color: var(--fg-3); margin-bottom: 6px; }
+.history ol { list-style: none; }
+.history li {
+  display: flex; align-items: baseline; gap: 8px; padding: 5px 0;
+  font-size: 12px; line-height: 16px; color: var(--fg-2);
+  border-top: 1px solid var(--border-soft);
+}
+.history li strong { color: var(--fg); font-weight: 500; }
+.history li time { margin-left: auto; flex-shrink: 0; color: var(--fg-4); font-variant-numeric: tabular-nums; }
+.open-link { display: inline-block; margin-top: 12px; font-size: 12px; font-weight: 500; }
+.open-link[hidden] { display: none; }
+
+/* What was checked, and the stamp */
+.checked { margin-top: 36px; font-size: 12px; line-height: 18px; color: var(--fg-3); max-width: 64ch; }
+.checked strong { color: var(--fg-2); font-weight: 500; }
+.foot {
+  margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-soft);
+  display: flex; justify-content: space-between; gap: 12px;
+  font-size: 12px; color: var(--fg-4);
+}
+
+.keys {
+  position: fixed; right: 16px; bottom: 16px; display: flex; gap: 12px;
+  padding: 6px 10px; border-radius: 4px; font-size: 12px; color: var(--fg-3);
+  background: var(--surface); border: 1px solid var(--border);
+}
+.keys kbd {
+  font-family: var(--font-sans); font-size: 11px; font-weight: 653;
+  padding: 0 4px; margin-right: 3px; border-radius: 3px;
+  background: var(--sunken); color: var(--fg-2); border: 1px solid var(--border-soft);
+}
+
+@media (max-width: 600px) {
+  .page { padding: 24px 12px 80px; }
+  .row .av, .row .prio, .keys { display: none; }
+  .row { align-items: flex-start; }
+  .row > .loz { margin-top: 2px; }
+  .line { display: block; }
+  .key { margin-right: 6px; }
+  .summary, .why { white-space: normal; }
+  .fields { grid-template-columns: 88px 1fr; }
+  .detail { padding-left: 16px; }
+}
+</style>
+</head>
+<body data-site="https://example.atlassian.net">
+
+<!-- Issue-type and priority marks, reused by every row -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="t-story" viewBox="0 0 16 16"><rect width="16" height="16" rx="2.5" fill="var(--type-story)"/><path d="M5.25 4h5.5v8.2L8 10.1l-2.75 2.1z" fill="var(--on-colour)"/></symbol>
+  <symbol id="t-bug" viewBox="0 0 16 16"><rect width="16" height="16" rx="2.5" fill="var(--type-bug)"/><circle cx="8" cy="8" r="3.1" fill="var(--on-colour)"/></symbol>
+  <symbol id="t-task" viewBox="0 0 16 16"><rect width="16" height="16" rx="2.5" fill="var(--type-task)"/><path d="M4.5 8.3l2.3 2.3 4.7-5" fill="none" stroke="var(--on-colour)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="t-epic" viewBox="0 0 16 16"><rect width="16" height="16" rx="2.5" fill="var(--type-epic)"/><path d="M9 3.2L4.9 8.7h2.7l-.6 4.1 4.1-5.5H8.4z" fill="var(--on-colour)"/></symbol>
+  <symbol id="p-highest" viewBox="0 0 16 16"><path d="M3.5 8l4.5-4 4.5 4M3.5 12.5l4.5-4 4.5 4" fill="none" stroke="var(--prio-high)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="p-high" viewBox="0 0 16 16"><path d="M3.5 10.2l4.5-4 4.5 4" fill="none" stroke="var(--prio-high)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="p-medium" viewBox="0 0 16 16"><path d="M3.5 6h9M3.5 10h9" fill="none" stroke="var(--prio-medium)" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="p-low" viewBox="0 0 16 16"><path d="M3.5 5.8l4.5 4 4.5-4" fill="none" stroke="var(--prio-low)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="person" viewBox="0 0 16 16"><circle cx="8" cy="6" r="2.6" fill="currentColor"/><path d="M3 13.2c.6-2.4 2.6-3.7 5-3.7s4.4 1.3 5 3.7z" fill="currentColor"/></symbol>
+</svg>
+
+<div class="page">
+  <div class="top">
+    <div class="crumbs">
+      <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+        <circle cx="9" cy="9" r="7" stroke="currentColor" stroke-width="1.2"/>
+        <circle cx="9" cy="9" r="2" fill="currentColor"/>
+        <ellipse cx="9" cy="9" rx="7" ry="3.5" stroke="currentColor" stroke-width="1" transform="rotate(-30 9 9)"/>
+      </svg>
+      Orbit <span class="sep">/</span> <span class="here">Daily digest</span>
+    </div>
+    <button class="theme-btn" id="themeToggle" type="button" title="Switch theme (T)" aria-label="Switch theme">
+      <svg class="sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg>
+      <svg class="moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M13.2 9.6A5.6 5.6 0 016.4 2.8a5.6 5.6 0 106.8 6.8z"/></svg>
+    </button>
+  </div>
+
+  <div class="greeting">
+    <h1>Good morning</h1>
+    <p>Tuesday 12 May 2026 — what moved in Jira over the last 24 hours.</p>
+  </div>
+
+  <section class="sprint" aria-label="Active sprint">
+    <div class="sprint-head">
+      <div>
+        <div class="sprint-name">PAY Sprint 31</div>
+        <div class="sprint-dates">4 May – 15 May · 3 days left</div>
+      </div>
+      <span class="loz prog">Active</span>
+    </div>
+    <p class="sprint-goal"><span>Sprint goal</span>Refunds v2 ready for the finance pilot.</p>
+    <div class="bar" role="img" aria-label="9 issues done, 5 in progress, 4 to do">
+      <i class="done" style="flex:9"></i><i class="prog" style="flex:5"></i><i class="todo" style="flex:4"></i>
+    </div>
+    <ul class="legend">
+      <li><i style="background:var(--seg-done)"></i>Done <b>9</b></li>
+      <li><i style="background:var(--seg-prog)"></i>In progress <b>5</b></li>
+      <li><i style="background:var(--seg-todo)"></i>To do <b>4</b></li>
+    </ul>
+  </section>
+
+  <section class="group">
+    <div class="group-head">
+      <svg class="flag" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5h8.2l-1.9 3 1.9 3H5.2v5H4z"/></svg>
+      <h2>Needs your attention</h2><span class="count">3</span>
+    </div>
+    <div class="issues">
+
+      <div class="issue open" data-key="PAY-412">
+        <div class="row" role="button" tabindex="0" aria-expanded="true">
+          <svg class="type" role="img" aria-label="Bug"><use href="#t-bug"/></svg>
+          <div class="main">
+            <div class="line"><span class="key">PAY-412</span><span class="summary">Refund webhook retries double-post to the ledger</span></div>
+            <div class="why">Assigned to <strong>you</strong> · no update for 4 days</div>
+          </div>
+          <span class="loz prog">In progress</span>
+          <svg class="prio" role="img" aria-label="Highest priority"><use href="#p-highest"/></svg>
+          <span class="av" title="You">Y</span>
+        </div>
+        <div class="detail">
+          <p>When the provider retries <code>refund.succeeded</code> after a timeout, the handler writes a second ledger entry instead of recognising the event id. Finance found two duplicated refunds in last week's reconciliation.</p>
+          <dl class="fields">
+            <dt>Type</dt><dd>Bug</dd>
+            <dt>Priority</dt><dd><svg class="prio" aria-hidden="true"><use href="#p-highest"/></svg>Highest</dd>
+            <dt>Sprint</dt><dd>PAY Sprint 31</dd>
+            <dt>Parent</dt><dd><svg class="type" style="margin:0" aria-hidden="true"><use href="#t-epic"/></svg>PAY-380 Refunds v2</dd>
+            <dt>Reporter</dt><dd>Priya</dd>
+            <dt>Due</dt><dd class="empty">None</dd>
+          </dl>
+          <div class="history">
+            <h3>History</h3>
+            <ol>
+              <li><span><strong>Priya</strong> changed Priority from High to Highest</span><time>8 May</time></li>
+              <li><span><strong>You</strong> moved this from To do to In progress</span><time>7 May</time></li>
+            </ol>
+          </div>
+          <a class="open-link" hidden target="_blank" rel="noopener noreferrer">Open PAY-412 in Jira</a>
+        </div>
+      </div>
+
+      <div class="issue" data-key="PAY-431">
+        <div class="row" role="button" tabindex="0" aria-expanded="false">
+          <svg class="type" role="img" aria-label="Story"><use href="#t-story"/></svg>
+          <div class="main">
+            <div class="line"><span class="key">PAY-431</span><span class="summary">Show the settlement currency on the payout summary</span></div>
+            <div class="why">Due <strong>tomorrow</strong> · still in review</div>
+          </div>
+          <span class="loz prog">In review</span>
+          <svg class="prio" role="img" aria-label="High priority"><use href="#p-high"/></svg>
+          <span class="av" title="You">Y</span>
+        </div>
+        <div class="detail">
+          <p>Merchants paid out in a currency other than their account default cannot tell which one a payout settled in. Add the currency code beside the total and in the CSV export.</p>
+          <dl class="fields">
+            <dt>Type</dt><dd>Story</dd>
+            <dt>Priority</dt><dd><svg class="prio" aria-hidden="true"><use href="#p-high"/></svg>High</dd>
+            <dt>Sprint</dt><dd>PAY Sprint 31</dd>
+            <dt>Parent</dt><dd><svg class="type" style="margin:0" aria-hidden="true"><use href="#t-epic"/></svg>PAY-352 Multi-currency payouts</dd>
+            <dt>Reporter</dt><dd>Lena</dd>
+            <dt>Due</dt><dd>13 May</dd>
+          </dl>
+          <div class="history">
+            <h3>History</h3>
+            <ol>
+              <li><span><strong>You</strong> moved this from In progress to In review</span><time>6 May</time></li>
+            </ol>
+          </div>
+          <a class="open-link" hidden target="_blank" rel="noopener noreferrer">Open PAY-431 in Jira</a>
+        </div>
+      </div>
+
+      <div class="issue" data-key="PAY-440">
+        <div class="row" role="button" tabindex="0" aria-expanded="false">
+          <svg class="type" role="img" aria-label="Task"><use href="#t-task"/></svg>
+          <div class="main">
+            <div class="line"><span class="key">PAY-440</span><span class="summary">Rotate the sandbox signing keys before the audit</span></div>
+            <div class="why">In the sprint with <strong>no assignee</strong></div>
+          </div>
+          <span class="loz">To do</span>
+          <svg class="prio" role="img" aria-label="High priority"><use href="#p-high"/></svg>
+          <span class="av none" title="Unassigned"><svg width="14" height="14" aria-hidden="true"><use href="#person"/></svg></span>
+        </div>
+        <div class="detail">
+          <p>The sandbox keys were issued before the last key-length change. Rotate them and update the partner onboarding guide so new integrations pick up the new set.</p>
+          <dl class="fields">
+            <dt>Type</dt><dd>Task</dd>
+            <dt>Priority</dt><dd><svg class="prio" aria-hidden="true"><use href="#p-high"/></svg>High</dd>
+            <dt>Sprint</dt><dd>PAY Sprint 31</dd>
+            <dt>Assignee</dt><dd class="empty">Unassigned</dd>
+            <dt>Reporter</dt><dd>Tomás</dd>
+            <dt>Due</dt><dd>15 May</dd>
+          </dl>
+          <div class="history">
+            <h3>History</h3>
+            <ol>
+              <li><span><strong>Tomás</strong> added this to PAY Sprint 31</span><time>5 May</time></li>
+            </ol>
+          </div>
+          <a class="open-link" hidden target="_blank" rel="noopener noreferrer">Open PAY-440 in Jira</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="group">
+    <div class="group-head">
+      <h2>Moved since yesterday</h2><span class="count">3</span>
+      <span class="note">1 done · 1 in review · 1 new</span>
+    </div>
+    <div class="issues">
+
+      <div class="issue" data-key="PAY-398">
+        <div class="row" role="button" tabindex="0" aria-expanded="false">
+          <svg class="type" role="img" aria-label="Story"><use href="#t-story"/></svg>
+          <div class="main">
+            <div class="line"><span class="key">PAY-398</span><span class="summary">Idempotency keys on the capture endpoint</span></div>
+            <div class="why">In review <span class="arrow">→</span> <strong>Done</strong> · yesterday 17:52</div>
+          </div>
+          <span class="loz done">Done</span>
+          <svg class="prio" role="img" aria-label="Medium priority"><use href="#p-medium"/></svg>
+          <span class="av" title="You">Y</span>
+        </div>
+        <div class="detail">
+          <p>Capture requests now accept an <code>Idempotency-Key</code> header and replay the stored response for 24 hours, so a client retry can no longer capture twice.</p>
+          <dl class="fields">
+            <dt>Type</dt><dd>Story</dd>
+            <dt>Priority</dt><dd><svg class="prio" aria-hidden="true"><use href="#p-medium"/></svg>Medium</dd>
+            <dt>Sprint</dt><dd>PAY Sprint 31</dd>
+            <dt>Resolution</dt><dd>Done</dd>
+          </dl>
+          <div class="history">
+            <h3>History</h3>
+            <ol>
+              <li><span><strong>You</strong> moved this from In review to Done</span><time>11 May, 17:52</time></li>
+            </ol>
+          </div>
+          <a class="open-link" hidden target="_blank" rel="noopener noreferrer">Open PAY-398 in Jira</a>
+        </div>
+      </div>
+
+      <div class="issue" data-key="PAY-425">
+        <div class="row" role="button" tabindex="0" aria-expanded="false">
+          <svg class="type" role="img" aria-label="Bug"><use href="#t-bug"/></svg>
+          <div class="main">
+            <div class="line"><span class="key">PAY-425</span><span class="summary">Payout CSV drops the last row when a field ends with a comma</span></div>
+            <div class="why">In progress <span class="arrow">→</span> <strong>In review</strong> · moved by Tomás</div>
+          </div>
+          <span class="loz prog">In review</span>
+          <svg class="prio" role="img" aria-label="Medium priority"><use href="#p-medium"/></svg>
+          <span class="av b" title="Tomás">T</span>
+        </div>
+        <div class="detail">
+          <p>The exporter trimmed a trailing comma and then treated the final record as empty. The fix quotes every field and adds an export test with awkward merchant names.</p>
+          <dl class="fields">
+            <dt>Type</dt><dd>Bug</dd>
+            <dt>Priority</dt><dd><svg class="prio" aria-hidden="true"><use href="#p-medium"/></svg>Medium</dd>
+            <dt>Sprint</dt><dd>PAY Sprint 31</dd>
+            <dt>Assignee</dt><dd>Tomás</dd>
+          </dl>
+          <div class="history">
+            <h3>History</h3>
+            <ol>
+              <li><span><strong>Tomás</strong> moved this from In progress to In review</span><time>11 May, 15:10</time></li>
+            </ol>
+          </div>
+          <a class="open-link" hidden target="_blank" rel="noopener noreferrer">Open PAY-425 in Jira</a>
+        </div>
+      </div>
+
+      <div class="issue" data-key="PAY-446">
+        <div class="row" role="button" tabindex="0" aria-expanded="false">
+          <svg class="type" role="img" aria-label="Task"><use href="#t-task"/></svg>
+          <div class="main">
+            <div class="line"><span class="key">PAY-446</span><span class="summary">Document the new dispute states in the runbook</span></div>
+            <div class="why">Created by <strong>Lena</strong> · added to the sprint</div>
+          </div>
+          <span class="loz">To do</span>
+          <svg class="prio" role="img" aria-label="Low priority"><use href="#p-low"/></svg>
+          <span class="av c" title="Lena">L</span>
+        </div>
+        <div class="detail">
+          <p>Support still works from the old three-state diagram. Add <code>under_review</code> and <code>won_partial</code>, with who to page for each.</p>
+          <dl class="fields">
+            <dt>Type</dt><dd>Task</dd>
+            <dt>Priority</dt><dd><svg class="prio" aria-hidden="true"><use href="#p-low"/></svg>Low</dd>
+            <dt>Sprint</dt><dd>PAY Sprint 31</dd>
+            <dt>Assignee</dt><dd>Lena</dd>
+          </dl>
+          <div class="history">
+            <h3>History</h3>
+            <ol>
+              <li><span><strong>Lena</strong> created this issue</span><time>11 May, 11:34</time></li>
+            </ol>
+          </div>
+          <a class="open-link" hidden target="_blank" rel="noopener noreferrer">Open PAY-446 in Jira</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <p class="checked"><strong>What I checked today.</strong> Your open issues, the active sprint on the Payments board, and everything that changed status since yesterday morning. Nothing new was raised against issues you reported.</p>
+
+  <div class="foot">
+    <span>Open Orbit · generated 06:42</span>
+    <span>Jira only</span>
+  </div>
+</div>
+
+<div class="keys" aria-hidden="true">
+  <span><kbd>↑</kbd><kbd>↓</kbd>move</span>
+  <span><kbd>↵</kbd>open</span>
+  <span><kbd>T</kbd>theme</span>
+</div>
+
+<script>
+(function () {
+  var issues = Array.prototype.slice.call(document.querySelectorAll('.issue'));
+
+  function setOpen(issue, open) {
+    issue.classList.toggle('open', open);
+    issue.querySelector('.row').setAttribute('aria-expanded', String(open));
+  }
+  function toggle(issue) {
+    var wasOpen = issue.classList.contains('open');
+    issues.forEach(function (other) { setOpen(other, false); });
+    if (!wasOpen) setOpen(issue, true);
+  }
+  issues.forEach(function (issue) {
+    issue.querySelector('.row').addEventListener('click', function () { toggle(issue); });
+  });
+
+  // Theme: remembered when storage is available, otherwise just for this view.
+  var root = document.documentElement;
+  function remember(theme) { try { localStorage.setItem('orbit-theme', theme); } catch (_) {} }
+  function recall() { try { return localStorage.getItem('orbit-theme'); } catch (_) { return null; } }
+  function setTheme(theme) { root.setAttribute('data-theme', theme); remember(theme); }
+  var saved = recall();
+  if (saved === 'light' || saved === 'dark') root.setAttribute('data-theme', saved);
+  var themeToggle = document.getElementById('themeToggle');
+  themeToggle.addEventListener('click', function () {
+    setTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 't' || e.key === 'T') { themeToggle.click(); return; }
+    var current = issues.findIndex(function (i) { return i.classList.contains('open'); });
+    if (e.key === 'ArrowDown') { e.preventDefault(); toggle(issues[current < issues.length - 1 ? current + 1 : 0]); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); toggle(issues[current > 0 ? current - 1 : issues.length - 1]); }
+    if (e.key === 'Enter' || e.key === ' ') {
+      var row = e.target.closest ? e.target.closest('.row') : null;
+      if (row) { e.preventDefault(); toggle(row.parentNode); }
+    }
+  });
+
+  // Each opened issue links back to Jira when the site address is known.
+  var site = (document.body.getAttribute('data-site') || '').replace(/\/+$/, '');
+  if (/^https:\/\//.test(site)) {
+    issues.forEach(function (issue) {
+      var link = issue.querySelector('.open-link');
+      var key = issue.getAttribute('data-key');
+      if (!link || !key) return;
+      link.href = site + '/browse/' + encodeURIComponent(key);
+      link.hidden = false;
+    });
+  }
+})();
+</script>
+</body>
+</html>

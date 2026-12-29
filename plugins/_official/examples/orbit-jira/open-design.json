@@ -1,0 +1,110 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "example-orbit-jira",
+  "title": "Orbit Jira",
+  "title_i18n": {
+    "zh-CN": "Orbit Jira",
+    "zh-TW": "Orbit Jira",
+    "ja": "Orbit Jira",
+    "ko": "Orbit Jira",
+    "de": "Orbit Jira",
+    "fr": "Orbit Jira",
+    "ru": "Orbit Jira",
+    "es": "Orbit Jira",
+    "pt-BR": "Orbit Jira",
+    "it": "Orbit Jira",
+    "vi": "Orbit Jira",
+    "pl": "Orbit Jira",
+    "id": "Orbit Jira",
+    "nl": "Orbit Jira",
+    "ar": "Orbit Jira",
+    "tr": "Orbit Jira",
+    "uk": "Orbit Jira",
+    "en": "Orbit Jira"
+  },
+  "version": "0.1.0",
+  "publishedAt": "2026-12-29T04:16:12Z",
+  "description": "Open Orbit briefing skill — selected by the Orbit pipeline when Jira is the user's only connected connector, or when the user explicitly scopes their daily digest to Jira. Pulls the past 24 hours of issue movement, status transitions, assignments, and active-sprint progress from the user's authenticated Jira connection and renders the digest as a Jira-style issue list with a sprint summary. This skill should not be triggered manually — it is invoked by Orbit's daily-digest scheduler against live Jira data.",
+  "description_i18n": {
+    "zh-CN": "当 Jira 是用户唯一连接的数据源，或用户明确将每日摘要范围限定为 Jira 时，由 Orbit 管道自动触发。提取过去 24 小时的事务动态、状态流转、任务分配和当前冲刺进度，并以 Jira 风格的事务列表和冲刺概览呈现。",
+    "zh-TW": "當 Jira 是使用者唯一連接的資料來源，或使用者明確將每日摘要範圍限定為 Jira 時，由 Orbit 管道自動觸發。提取過去 24 小時的議題動態、狀態流轉、任務指派和目前衝刺進度，並以 Jira 風格的議題清單和衝刺概覽呈現。",
+    "en": "Open Orbit briefing skill — selected by the Orbit pipeline when Jira is the user's only connected connector, or when the user explicitly scopes their daily digest to Jira. Pulls the past 24 hours of issue movement, status transitions, assignments, and active-sprint progress from the user's authenticated Jira connection and renders the digest as a Jira-style issue list with a sprint summary. This skill should not be triggered manually — it is invoked by Orbit's daily-digest scheduler against live Jira data."
+  },
+  "license": "MIT",
+  "author": {
+    "name": "OpenDesign",
+    "url": "https://github.com/nexu-io"
+  },
+  "homepage": "https://github.com/nexu-io/open-design/tree/main/plugins/_official/examples/orbit-jira",
+  "tags": [
+    "example",
+    "first-party",
+    "prototype",
+    "orbit",
+    "web",
+    "desktop",
+    "jira-briefing",
+    "jira-digest",
+    "sprint-digest",
+    "jira",
+    "issue"
+  ],
+  "compat": {
+    "agentSkills": [
+      {
+        "path": "./SKILL.md"
+      }
+    ]
+  },
+  "od": {
+    "kind": "scenario",
+    "taskKind": "new-generation",
+    "mode": "prototype",
+    "platform": "desktop",
+    "scenario": "orbit",
+    "surface": "web",
+    "preview": {
+      "type": "html",
+      "entry": "./example.html"
+    },
+    "useCase": {
+      "query": {
+        "en": "Generate today's Open Orbit Jira briefing. Jira is my only connected connector — pull yesterday's issue movement, status transitions, assignments, and active-sprint progress and render them as a Jira-style issue list with a sprint summary.",
+        "zh-CN": "使用这个插件完成以下任务：Generate today's Open Orbit Jira briefing. Jira is my only connected connector — pull yesterday's issue movement, status transitions, assignments, and active-sprint progress and render them as a Jira-style issue list with a sprint summary."
+      },
+      "exampleOutputs": [
+        {
+          "path": "./example.html",
+          "title": "Orbit Jira"
+        }
+      ]
+    },
+    "context": {
+      "skills": [
+        {
+          "path": "./SKILL.md"
+        }
+      ],
+      "assets": [
+        "./example.html",
+        "./references/checklist.md"
+      ]
+    },
+    "pipeline": {
+      "stages": [
+        {
+          "id": "generate",
+          "atoms": [
+            "file-write",
+            "live-artifact"
+          ]
+        }
+      ]
+    },
+    "capabilities": [
+      "prompt:inject",
+      "fs:write"
+    ]
+  }
+}
