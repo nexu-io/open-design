@@ -9,6 +9,7 @@ import { applyFullDraftSeed, applyPreservedDraftSeed, buildSocialTemplateHiddenD
 import { SessionActions } from '../contexts/SessionActions';
 import { buildResendTurnOptions, resolveFallbackCloudModel, type TurnRecoveryMode } from './pilotFallbackModel';
 import { ComposerAttachmentChip } from './ComposerAttachmentChip';
+import { HomeSkillButton } from './HomeSkillButton';
 import { resolveCreationModeEntry, keepLatestDesignTemplate, gameStarterOptions, canPreScaffoldForEngine } from './composerCreation';
 export { resolveCreationModeEntry, canPreScaffoldForEngine } from './composerCreation';
 import { buildMarketingKitExpandPrompt, DIRECT_KEEP_ATTACHMENTS_OPTS } from './marketingKitExpand';
@@ -1795,6 +1796,14 @@ export function ConversationStream({
       setMentionMenuOpen(false);
     }
   }, []);
+
+  function dismissMentionMenu() {
+    if (mentionMenuSourceRef.current === 'at' || mentionMenuSourceRef.current === 'slash') {
+      composerRef.current?.clearTrigger();
+    }
+    setMentionMenuOpen(false);
+    setMentionQuery('');
+  }
 
   const handleSelectMentionItem = useCallback(
     (item: SuperAgentResourceAttachment) => {
@@ -4211,7 +4220,7 @@ export function ConversationStream({
             ref={mentionMenuRef}
             open={mentionMenuOpen && !hasPendingApproval}
             source={mentionMenuSource}
-            hideBrandKit={designIntegratedComposer}
+            toolbarAction={isHomeComposer ? 'skills' : designIntegratedComposer ? 'brand-kit' : undefined}
             anchorRef={anchorsToAttachmentButton(mentionMenuSource) ? attachmentTriggerRef : composerShellRef}
             query={mentionQuery}
             category={mentionCategory}
@@ -4232,34 +4241,12 @@ export function ConversationStream({
               setMentionMenuSource(view);
             }}
             onSelectItem={handleSelectMentionItem}
-            onUploadFiles={() => {
-              if (mentionMenuSourceRef.current === 'at' || mentionMenuSourceRef.current === 'slash') {
-                composerRef.current?.clearTrigger();
-              }
-              setMentionMenuOpen(false);
-              setMentionQuery('');
-              uploadInputRef.current?.click();
-            }}
-            onUploadFolder={() => {
-              if (mentionMenuSourceRef.current === 'at' || mentionMenuSourceRef.current === 'slash') {
-                composerRef.current?.clearTrigger();
-              }
-              setMentionMenuOpen(false);
-              setMentionQuery('');
-              folderInputRef.current?.click();
-            }}
-            onRunCommand={
-              onRunCommand
-                ? command => {
-                    if (mentionMenuSourceRef.current === 'at' || mentionMenuSourceRef.current === 'slash') {
-                      composerRef.current?.clearTrigger();
-                    }
-                    setMentionMenuOpen(false);
-                    setMentionQuery('');
-                    onRunCommand(command);
-                  }
-                : undefined
-            }
+            onUploadFiles={() => { dismissMentionMenu(); uploadInputRef.current?.click(); }}
+            onUploadFolder={() => { dismissMentionMenu(); folderInputRef.current?.click(); }}
+            onRunCommand={onRunCommand ? command => {
+              dismissMentionMenu();
+              onRunCommand(command);
+            } : undefined}
             onClose={(refocus = true) => {
               setMentionMenuOpen(false);
               if (refocus) requestAnimationFrame(() => composerRef.current?.focus());
@@ -4546,6 +4533,17 @@ export function ConversationStream({
                 </Button>
               )}
 
+              {isHomeComposer && (
+                <HomeSkillButton
+                  disabled={uploading || loading || hasPendingApproval}
+                  selected={attachments}
+                  onOpen={() => {
+                    setMentionMenuOpen(false);
+                    setMentionMenuSource('plus');
+                  }}
+                  onSelect={handleSelectMentionItem}
+                />
+              )}
               {!integratedComposer && randomInspiration}
 
               {active && activeMode && !isGameStudioRoute && !gameConversation

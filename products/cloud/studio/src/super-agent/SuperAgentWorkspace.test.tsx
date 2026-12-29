@@ -1023,7 +1023,7 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   expect(menu.querySelector('input')).toBeNull();
   const actions = [...menu.querySelectorAll<HTMLButtonElement>('[role="option"]')];
   expect(actions.map(action => action.textContent)).toEqual([
-    'Local upload', 'From asset library', 'Brand Kit', 'Reference other projects', 'Skills & Workflows', 'Templates',
+    'Local upload', 'From asset library', 'Brand Kit', 'Reference other projects', 'Templates',
   ]);
   await act(async () => actions[3].click());
   const projects = document.querySelector<HTMLElement>('[data-composer-submenu][data-source="projects"]')!;
@@ -1091,6 +1091,21 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   expect(getComposerEditor()).toBe(editor);
   expect(editor.textContent).toBe(draft);
   expect(editor.querySelector('.om-sa-inline-mention')?.textContent).toContain('Neon Arcade');
+});
+
+it('opens the home Skill picker and inserts a selected skill into the Agent draft', async () => {
+  setupDesignStudioMocks();
+  await renderNewConversation(null, vi.fn());
+  const trigger = container.querySelector<HTMLButtonElement>('.om-sa-composer-tools .om-sa-skill-btn')!;
+  expect(trigger.textContent).toBe('Skill');
+  await act(async () => trigger.click());
+  const picker = '[data-composer-submenu][data-source="skills"]';
+  await vi.waitFor(() => expect(document.querySelector(picker)?.textContent).toContain('Editorial Layout Skill'));
+  const option = [...document.querySelectorAll<HTMLElement>(`${picker} [role="option"]`)]
+    .find(item => item.textContent?.includes('Editorial Layout Skill'))!;
+  await act(async () => option.click());
+  expect(document.querySelector(picker)).toBeNull();
+  expect(getComposerEditor(container).querySelector('.om-sa-inline-mention')?.textContent).toContain('Editorial Layout Skill');
 });
 
 it('keeps background task status in one slot and shows a dot only for an unread result', async () => {
@@ -7314,24 +7329,7 @@ it('keeps Skill handoff instructions out of visible user messages and renders hu
     },
   ));
 
-  await act(async () => {
-    root.render(
-      <I18nProvider initialLocale="en">
-        <SuperAgentWorkspace
-          active
-          chatId={null}
-          onChatIdChange={vi.fn()}
-          onOpenDesignProject={vi.fn()}
-          onOpenMotionProject={vi.fn()}
-          onOpenAsset={vi.fn()}
-          onOpenBrandKit={vi.fn()}
-          onOpenAgentSettings={vi.fn()}
-          onOpenMcp={vi.fn()}
-        />
-      </I18nProvider>,
-    );
-  });
-  await flush();
+  await renderNewConversation(null, vi.fn());
   await flush();
 
   // Hidden Skill instructions go to the backend turn payload, never into the visible user bubble

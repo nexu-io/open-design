@@ -23,7 +23,7 @@ export function ComposerSubmenu({
   label: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  parentList: RefObject<HTMLDivElement | null>;
+  parentList?: RefObject<HTMLDivElement | null>;
   selectedKeys: Set<string>;
   onSelect: (item: SuperAgentResourceAttachment) => void;
 }) {
@@ -85,7 +85,7 @@ export function ComposerSubmenu({
 
   function dismiss() {
     onOpenChange(false);
-    parentList.current?.focus({ preventScroll: true });
+    parentList?.current?.focus({ preventScroll: true });
   }
 
   function choose(index: number) {
@@ -103,15 +103,15 @@ export function ComposerSubmenu({
       trigger={trigger}
       open={open}
       onOpenChange={onOpenChange}
-      openOnHover
+      openOnHover={!!parentList}
       modal={false}
-      side="right"
+      side={parentList ? 'right' : 'bottom'}
       align="start"
       sideOffset={10}
-      collisionAvoidance={{ side: isLibrary ? 'flip' : 'shift', align: 'shift', fallbackAxisSide: 'none' }}
+      collisionAvoidance={{ side: !parentList || isLibrary ? 'flip' : 'shift', align: 'shift', fallbackAxisSide: 'none' }}
       aria-label={label}
       initialFocus={search}
-      finalFocus={false}
+      finalFocus={parentList ? false : undefined}
       className="om-sa-mention-menu"
       renderPanel={(
         <div
