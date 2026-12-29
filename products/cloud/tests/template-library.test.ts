@@ -262,7 +262,7 @@ test('verified remote renditions replace large original files, preserve provenan
   record.remoteAssets[0].sha256 = 'a'.repeat(64); f.json('template.json', record); f.stage();
   assert.match(checkTemplateLibrary(f.root).join('\n'), /identity mismatch/);
 });
-for (const prefix of ['', 'products/opengame']) test(`adding then deleting large blobs and videos cannot hide new Git history growth${prefix && ' in a subdirectory'}`, t => {
+for (const prefix of ['', 'products/cloud']) test(`adding then deleting large blobs and videos cannot hide new Git history growth${prefix && ' in a subdirectory'}`, t => {
   const f = fixture(t, 5, prefix); f.stage(); git(['commit', '-qm', 'Initial template'], f.root);
   const base = git(['rev-parse', 'HEAD'], f.root).toString().trim();
   writeFileSync(path.join(f.directory, 'large.json'), 'x'.repeat(1024 * 1024 + 1));

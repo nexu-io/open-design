@@ -144,18 +144,18 @@ test('LFS pointer detection distinguishes pointer stubs from downloaded media by
 
 test('storage checks report the same files when the project is a subdirectory of the repository', t => {
   const { root, write, stage, base } = fixture(t);
-  write('products/opengame/large.txt', 'a'.repeat(1024 * 1024 + 1)); stage();
-  assert.deepEqual(checkRepositoryStorage(path.join(root, 'products/opengame'), base).errors,
+  write('products/cloud/large.txt', 'a'.repeat(1024 * 1024 + 1)); stage();
+  assert.deepEqual(checkRepositoryStorage(path.join(root, 'products/cloud'), base).errors,
     ['large.txt: staged ordinary Git file exceeds 1 MiB; use Git LFS before merging']);
 });
 
 test('history checks ignore other projects in the same repository', t => {
   const { root, write, stage, base } = fixture(t);
-  const project = path.join(root, 'products/opengame');
-  write('products/other/large.txt', 'b'.repeat(1024 * 1024 + 1)); write('products/opengame/small.txt', 'ok'); stage();
+  const project = path.join(root, 'products/cloud');
+  write('products/other/large.txt', 'b'.repeat(1024 * 1024 + 1)); write('products/cloud/small.txt', 'ok'); stage();
   git(root, ['commit', '-qm', 'Add a large file to another project']);
   assert.deepEqual(checkRepositoryStorage(project, base).errors, []);
-  write('products/opengame/large.txt', 'a'.repeat(1024 * 1024 + 1)); stage(); git(root, ['commit', '-qm', 'Add a large file']);
+  write('products/cloud/large.txt', 'a'.repeat(1024 * 1024 + 1)); stage(); git(root, ['commit', '-qm', 'Add a large file']);
   rmSync(path.join(project, 'large.txt')); stage(); git(root, ['commit', '-qm', 'Remove the large file']);
   const { errors } = checkRepositoryStorage(project, base);
   assert.equal(errors.length, 1); assert.match(errors[0], /^History blob .* exceeds 1 MiB, even if later deleted/);

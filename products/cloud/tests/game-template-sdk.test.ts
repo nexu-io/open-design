@@ -130,7 +130,7 @@ test('checkGameTemplateSdk accepts compliant strict SDK templates and rejects mi
   assert(codes.has('TPL_SDK_UNUSED_PLACEMENT'), 'Expected TPL_SDK_UNUSED_PLACEMENT');
 });
 
-for (const prefix of ['', 'products/opengame']) test(`checkGameTemplateSdk enforces playableAd boundary and newly added template ratchet${prefix && ' in a subdirectory'}`, async (t) => {
+for (const prefix of ['', 'products/cloud']) test(`checkGameTemplateSdk enforces playableAd boundary and newly added template ratchet${prefix && ' in a subdirectory'}`, async (t) => {
   const repo = await mkdtemp(path.join(tmpdir(), 'opengame-tpl-sdk-git-'));
   const dir = path.join(repo, prefix);
   t.after(() => rm(repo, { recursive: true, force: true }));
