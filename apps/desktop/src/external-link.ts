@@ -1,4 +1,4 @@
-import { accessOrigin, cloud } from "./cloud.js";
+import { cloud } from "./cloud.js";
 import { BlockList, isIP } from "node:net";
 import { studioRole } from "./project-route.js";
 import { paymentUrl } from "./payment.js";
@@ -63,7 +63,7 @@ export function browserTarget(raw: string): BrowserTarget | undefined {
   if (raw.length > 2048 || /[\\\x00-\x20\x7f]/.test(raw) || /^https?:\/\/[^/?#]*@/i.test(raw)) return;
   const url = URL.parse(raw);
   if (!url || url.username || url.password || url.href.length > 2048) return;
-  if (url.hostname === new URL(accessOrigin).hostname || /\/auth\/upgrade-handoff\/?$/i.test(url.pathname)) return;
+  if (/\/auth\/upgrade-handoff\/?$/i.test(url.pathname)) return;
   if (cloud !== "local" && (!/^https:\/\//i.test(raw) || !publicHost(url.hostname))) return;
   if (studioRole(raw) === "preview" && safeWebsitePath(raw)) {
     // The browser signs in independently. Only the file selector may cross.

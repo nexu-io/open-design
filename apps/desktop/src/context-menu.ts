@@ -1,3 +1,4 @@
+import { localStudioUrl } from "./cloud.js";
 import { app, clipboard, dialog, Menu, type BrowserWindow, type ContextMenuParams, type MenuItemConstructorOptions } from "electron";
 import { displayName } from "./next-identity.js";
 import { browserTarget } from "./external-link.js";
@@ -20,7 +21,7 @@ function linkActions(raw: string, source: string, main: boolean): { copy: string
   const url = URL.parse(raw);
   if (!url || url.username || url.password || !["http:", "https:"].includes(url.protocol)) return;
   const host = url.hostname.replace(/\.+$/, "");
-  const canOpen = main && isStudioSite(source) && url.protocol === "https:";
+  const canOpen = main && isStudioSite(source) && (url.protocol === "https:" || localStudioUrl(raw));
   if (host === new URL(studio).hostname || host === "apps.open-design.ai") {
     // Only ordinary Studio routes can be copied verbatim. Never fall back to
     // the original URL on malformed billing handoffs or authentication links.
@@ -36,7 +37,7 @@ function downloadable(raw: string, source: string, origins: readonly string[]): 
   const url = URL.parse(raw);
   if (!url || url.username || url.password || !isStudioSite(source)) return false;
   const same = url.origin === new URL(source).origin;
-  return (url.protocol === "blob:" && same) || (url.protocol === "https:" && (same || origins.includes(url.origin)));
+  return ((url.protocol === "blob:" || localStudioUrl(raw)) && same) || (url.protocol === "https:" && (same || origins.includes(url.origin)));
 }
 
 export function attachContextMenu(win: BrowserWindow, zh: boolean, origins: readonly string[]): void {

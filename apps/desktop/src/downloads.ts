@@ -1,3 +1,4 @@
+import { localStudioUrl } from "./cloud.js";
 import { retainTransfer } from "./window-downloads.js";
 import type { DesktopShellRuntime } from "./main.js";
 import storageCopy from "./storage-copy.json" with { type: "json" };
@@ -216,7 +217,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[], 
     const owner = feedback.generation;
     downloads.admissions = (downloads.admissions ?? 0) + 1;
     // Chromium owns blob URLs and authenticated same-origin exports, including Save As.
-    if ((target.protocol === "blob:" || target.protocol === "https:") &&
+    if ((target.protocol === "blob:" || target.protocol === "https:" || localStudioUrl(url)) &&
         target.origin === new URL(source.getURL()).origin) {
       refreshFolder();
       item.setSaveDialogOptions({

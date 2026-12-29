@@ -56,7 +56,7 @@ export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: Abor
         switchAccount, () => {
           if (timer) clearTimeout(timer);
           returned.abort();
-        }, cloud === "test" ? win.webContents.session : undefined);
+        });
       await waiting;
       signal.throwIfAborted();
       foreground();

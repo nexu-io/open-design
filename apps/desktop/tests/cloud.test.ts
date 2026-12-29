@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it, type TestContext } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
 import { studioProfiles } from "@open-design/desktop-adapters";
 import { app, cleanDocument, dialog, setup } from "./account-fixture.ts";
-import { accessPage, accessReturn, initializeCloud, loginRoute, readCloud, studio, studioBases } from "../dist/cloud.js";
+import { initializeCloud, loginRoute, readCloud, studio, studioBases } from "../dist/cloud.js";
 import { configureDesktopPaths } from "../dist/startup.js";
 import { browserTarget } from "../dist/external-link.js";
 import { paymentUrl } from "../dist/payment.js";
@@ -19,11 +19,9 @@ const { installStudioPermissions } = await import("../dist/studio.js");
 
 const bases = {
   production: "https://open-design.ai/studio/",
-  test: "https://apps-test.powerformer.net/studio/",
-  staging: "https://apps-staging.open-design.ai/",
+  test: "https://open-design.powerformer.net/studio/",
   local: "http://127.0.0.1:5173/",
 };
-const access = "https://refly-ai.cloudflareaccess.com/cdn-cgi/access/login/apps-test.powerformer.net";
 
 function directory(t: TestContext) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "cloud-")));
@@ -38,7 +36,7 @@ it("resolves a closed set before Chromium startup and reopens each original acco
   const dir = directory(t);
   const guests = new Map();
   const selection = readCloud(dir, false);
-  for (const id of ["production", "test", "staging", "local", "production"] as const) {
+  for (const id of ["production", "test", "local", "production"] as const) {
     selection.save!(id);
     const paths = new Map();
     assert.equal(initializeCloud(dir, false).current, id);
@@ -70,15 +68,13 @@ it("resolves a closed set before Chromium startup and reopens each original acco
     }
     assert.equal(!!browserTarget("https://open-design.ai/pricing"), id === "production");
     assert.equal(!!browserTarget(studio + "api/projects/a/raw?path=index.html"), true);
-    assert.equal(accessPage(access + "?redirect_url=ignored"), id === "test");
-    assert.equal(accessReturn("https://apps-test.powerformer.net/cdn-cgi/access/authorized"), id === "test");
     if (id !== "production") {
       assert.equal(desktopJobs({}, {}), undefined);
       assert.deepEqual(studioBases(), [studio]);
       assert.equal(browserTarget("https://apps.open-design.ai/editor/foo"), undefined);
     }
   }
-  assert.equal(new Set(guests.values()).size, 4);
+  assert.equal(new Set(guests.values()).size, 3);
 });
 
 it("ignores forged preferences, non-loopback hosts, credentials, ports and sibling origins", t => {
@@ -97,22 +93,27 @@ it("ignores forged preferences, non-loopback hosts, credentials, ports and sibli
   }
 });
 
-it("keeps Access outside Studio permissions, preview scripts and projects", t => {
+it("never selects a retired staging preference or grants an unrelated site editor permissions", t => {
   const dir = directory(t);
-  readCloud(dir, false).save!("test");
+  writeFileSync(join(dir, "cloud-environment.json"), JSON.stringify({ data: "staging", writerVersion: 1, minReaderVersion: 1 }));
+  assert.equal(initializeCloud(dir, false).current, "production");
+  assert.equal(studio, bases.production);
+  const selection = readCloud(dir, false);
+  assert.throws(() => selection.save!("staging"));
+  selection.save!("test");
   initializeCloud(dir, false);
   const profile = {
     setPermissionCheckHandler(fn) { this.check = fn; },
     setPermissionRequestHandler(fn) { this.request = fn; },
     registerPreloadScript(options) { this.options = options; },
   };
-  const view = { getURL: () => access, session: profile, isDestroyed: () => false, once() {} };
+  const view = { getURL: () => studio, session: profile, isDestroyed: () => false, once() {} };
   installStudioPermissions(view);
-  attachProfileScript(view, "./unsent-preload.cjs");
-  assert.ok(profile.options.excludeMatches.includes("https://refly-ai.cloudflareaccess.com/*"));
-  for (const url of [access, access + ".evil", access.replace("https:", "http:"), access.replace(".com/", ".com.evil/"),
-    access.replace("//", "//user@"), access.replace(".com/", ".com:444/")]) {
-    assert.equal(accessPage(url), url === access);
+  attachProfileScript(view, "./payment-preload.cjs", studioBases().map(base => base + "*"));
+  assert.deepEqual(profile.options.matches, [bases.test + "*"]);
+  for (const url of [bases.production, "https://apps-staging.open-design.ai/", studio.replace("https:", "http:"),
+    studio.replace(".net/", ".net.evil/"), studio.replace("//", "//user@"), studio.replace(".net/", ".net:444/")]) {
+    assert.equal(loginRoute(url + "auth/login"), false);
     assert.equal(isStudioSite(url), false);
     assert.equal(projectId(url), undefined);
     assert.equal(browserTarget(url), undefined);
@@ -120,6 +121,27 @@ it("keeps Access outside Studio permissions, preview scripts and projects", t =>
     assert.equal(profile.check(view, "clipboard-sanitized-write", new URL(url).origin, details), false);
     profile.request(view, "clipboard-sanitized-write", allowed => assert.equal(allowed, false), details);
   }
+});
+
+it("returns to production even when the preference replacement is interrupted", t => {
+  const dir = directory(t);
+  const path = join(dir, "cloud-environment.json");
+  const lock = join(dir, ".cloud-environment.json.od-lock.sqlite");
+  const old = JSON.stringify({ data: "test", writerVersion: 1, minReaderVersion: 1 });
+  writeFileSync(path, old);
+  const selection = initializeCloud(dir, false);
+  assert.equal(selection.current, "test");
+  // Force the real storage adapter to fail before publishing its replacement.
+  mkdirSync(lock);
+  assert.throws(() => selection.save!("production"));
+  assert.equal(readFileSync(path, "utf8"), old);
+  rmSync(lock, { recursive: true });
+  assert.equal(initializeCloud(dir, false).current, "production");
+  assert.equal(studio, bases.production);
+  readCloud(dir, false).save!("local");
+  assert.equal(initializeCloud(dir, false).current, "local");
+  readCloud(dir, false).save!("production");
+  assert.equal(initializeCloud(dir, false).current, "production");
 });
 
 it("cancels a switch with an unsent editor and saves only on a successful restart", async t => {
@@ -130,6 +152,10 @@ it("cancels a switch with an unsent editor and saves only on a successful restar
   const items = cloudMenu(win, false, selection)[0].submenu;
   assert.equal(items[0].enabled, false);
   assert.equal(items[1].label, "Test");
+  assert.equal(items[2].enabled, false);
+  assert.equal(items[2].click, undefined);
+  assert.equal(items[2].label, "Staging (temporarily unavailable)");
+  assert.equal(cloudMenu(win, true, selection)[0].submenu[2].label, "预发（暂不可用）");
   assert.equal(cloudMenu(win, true, selection)[0].submenu[1].label, "测试");
   assert.deepEqual(cloudMenu(win, true, readCloud(dir, true)), []);
   cleanDocument(win.webContents, true);
@@ -143,7 +169,7 @@ it("cancels a switch with an unsent editor and saves only on a successful restar
   assert.equal(readCloud(dir, false).current, "production");
   assert.equal(win.isDestroyed(), false);
   dialog.showMessageBoxSync = () => { order.push("discard"); return 1; };
-  items[2].click();
+  items[3].click();
   for (let i = 0; i < 10 && order.length < 3; i++) await tick();
-  assert.deepEqual(order, ["cancel", "discard", "staging"]);
+  assert.deepEqual(order, ["cancel", "discard", "local"]);
 });

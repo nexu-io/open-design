@@ -35,7 +35,7 @@ function inspect(text, addresses, team) {
     }
     if (kind === 'domain' && team) {
       const matches = [...text.matchAll(new RegExp(pattern.source, 'ig'))];
-      if (matches.length !== 1 || !text.includes('"https://apps-test.powerformer.net/studio/"')) {
+      if (matches.length !== 1 || !text.includes('"https://open-design.powerformer.net/studio/"')) {
         throw Error('Unexpected private host');
       }
     } else if (pattern.test(text)) throw Error('Public output blocked: ' + kind);

@@ -34,7 +34,7 @@ export function studioRole(raw: string): "editor" | "preview" | undefined {
   if (preview.test(path)) return "preview";
   try {
     path = decodeURIComponent(path).replace(/^\/+/, "/").toLowerCase();
-    if (cloud !== "production" && /^\/(?:pricing|cdn-cgi|(?:[^/]+\/)pricing)(?:\/|$)/.test(path)) return;
+    if (cloud !== "production" && /^\/(?:pricing|(?:[^/]+\/)pricing)(?:\/|$)/.test(path)) return;
     if (!preview.test(path) && !/^\/api\/projects\/[^/]+\/preview\//.test(path) && !/^\/auth(?:\/|$)/.test(path)) return "editor";
   } catch (error) {
     if (!(error instanceof URIError)) throw error;

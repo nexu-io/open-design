@@ -1,4 +1,4 @@
-import { accessOrigin, cloud, studio } from "./cloud.js";
+import { cloud } from "./cloud.js";
 import { previewPatterns } from "./project-route.js";
 import type { Session, WebContents } from "electron";
 import { fileURLToPath } from "node:url";
@@ -12,8 +12,6 @@ export function attachProfileScript(view: WebContents, name: string, matches?: s
   let entry = scripts.get(name);
   if (!entry) {
     const excludeMatches = previewPatterns();
-    excludeMatches.push(accessOrigin + "/*");
-    if (cloud === "test") excludeMatches.push(new URL("/cdn-cgi/*", studio).href);
     // Electron globs include the port. Keep local previews and preload
     // admission pinned to the same exact loopback authority as navigation.
     const filters = cloud === "local"

@@ -20,7 +20,7 @@ const { session } = await import("electron");
 const { verifyLogin } = await import("../dist/login.js");
 hooks.deregister();
 
-for (const id of ["production", "test", "staging", "local"] as const) {
+for (const id of ["production", "test", "local"] as const) {
   it("keeps browser login, exchange and identity verification scoped to " + id, async t => {
     const root = realpathSync(mkdtempSync(join(tmpdir(), "login-cloud-")));
     t.after(() => {
@@ -31,13 +31,6 @@ for (const id of ["production", "test", "staging", "local"] as const) {
     initializeCloud(root, false);
     const requests: string[] = [];
     const writes: string[] = [];
-    const access = {
-      cookies: { async get(filter) {
-        assert.equal(id, "test");
-        assert.deepEqual(filter, { url: studio, name: "CF_Authorization" });
-        return [{ name: filter.name, value: "fixture", secure: true, httpOnly: true }];
-      } },
-    };
     session.fromPartition = () => ({
       cookies: {
         async get() { return [{ name: "om_session", value: "fixture", httpOnly: true, secure: true, path: "/" }]; },
@@ -63,18 +56,22 @@ for (const id of ["production", "test", "staging", "local"] as const) {
       const start = new URL(raw);
       requests.push(start.origin + start.pathname);
       const redirect = new URL(start.searchParams.get("redirect_uri")!);
+      assert.equal(start.searchParams.get("code_challenge_method"), "S256");
+      assert.equal(redirect.protocol, "http:");
+      assert.equal(redirect.hostname, "127.0.0.1");
+      assert.equal(redirect.pathname, "/callback");
       redirect.searchParams.set("state", start.searchParams.get("state")!);
       redirect.searchParams.set("code", "fixture");
       await new Promise<void>((resolve, reject) => {
         get(redirect, { headers: { "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document" } },
-          response => { response.resume(); response.on("end", resolve); }).on("error", reject);
+          response => { assert.equal(response.statusCode, 200); response.resume(); response.on("end", resolve); }).on("error", reject);
       });
-    }, signal, false, undefined, access);
+    }, signal);
     assert.deepEqual(requests, ["auth/desktop/start", "auth/desktop/exchange", "auth/me"].map(path => studio + path));
     await result.commit({ cookies: {
       async set({ name, url }) { assert.equal(url, studio); writes.push(name); },
       async flushStore() {},
     } });
-    assert.deepEqual(writes, id === "test" ? ["CF_Authorization", "CF_Authorization", "om_session"] : ["om_session"]);
+    assert.deepEqual(writes, ["om_session"]);
   });
 }

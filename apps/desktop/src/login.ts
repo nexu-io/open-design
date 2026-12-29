@@ -82,7 +82,7 @@ export interface VerifiedLogin {
 type Launch = ((url: string) => Promise<void>) | { parent: BrowserWindow; zh: boolean };
 
 export async function verifyLogin(
-  base: string, launch: Launch, signal: AbortSignal, switchAccount = false, onReturn?: () => void, accessProfile?: Session,
+  base: string, launch: Launch, signal: AbortSignal, switchAccount = false, onReturn?: () => void,
 ): Promise<VerifiedLogin> {
   signal.throwIfAborted();
   base = new URL(base).href.replace(/\/?$/, "/");
@@ -99,19 +99,6 @@ export async function verifyLogin(
           !new URL(base).pathname.startsWith(cookie.path ?? "/")) throw failed();
       return cookie;
     }
-    // Browser Access cookies are not available to Electron. The Test editor
-    // must finish Access first. Scope its gateway cookie to this exact host.
-    const access = cloud === "test" && accessProfile
-      ? (await accessProfile.cookies.get({ url: base, name: "CF_Authorization" })).find(cookie => cookie.secure && cookie.httpOnly)
-      : undefined;
-    async function authorizeTest(profile: Session): Promise<void> {
-      if (!access) return;
-      await profile.cookies.set({
-        url: base, path: "/", name: access.name, value: access.value, secure: true, httpOnly: true,
-        ...(access.expirationDate && { expirationDate: access.expirationDate }),
-      });
-    }
-    if (access) await authorizeTest(pending);
     let handoff, landed;
     if (browser) {
       const codeVerifier = randomBytes(32).toString("base64url");
@@ -151,7 +138,6 @@ export async function verifyLogin(
     return {
       accountId: actual.user.id,
       async commit(profile) {
-        await authorizeTest(profile);
         await profile.cookies.set({
           url: base, name: cookie.name, value: cookie.value, httpOnly: true,
           secure: !!cookie.secure, sameSite: cookie.sameSite,
