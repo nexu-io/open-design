@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { createPat } from '../../src/auth/pat.ts';
 import { AmrIdentityClient, type AmrWorkspaceDirectoryEntry, type AmrWorkspaceSnapshot } from '../../src/auth/amr-identity.ts';
-import { hasActiveBrowserSessionToken, SESSION_COOKIE_NAME, sessionCacheKey } from '../../src/auth/session.ts';
+import { hasActiveBrowserSessionToken, resolveBrowserSession, SESSION_COOKIE_NAME, sessionCacheKey } from '../../src/auth/session.ts';
 import { InMemoryAuthStore, sha256Hex, type AuthKeyValueCache } from '../../src/auth/store.ts';
 import { parseConfig } from '../../src/infra/config.ts';
 import { createInternalSessionRoutes } from '../../src/routes/internal-session.ts';
@@ -736,4 +738,145 @@ test('OPEND-8359: removing a member while their active browser session is on the
     },
   });
   assert.equal(explicitTeamRes.status, 403);
+});
+
+async function setupScopedLookup() {
+  const store = new InMemoryAuthStore();
+  const current: AmrWorkspaceSnapshot = {
+    workspaceId: 'current', workspaceName: 'Current', workspaceType: 'team', role: 'member',
+    workspaceMemberId: 'member-current', lifecycleState: 'active', effectiveWriteAccess: 'read_only',
+  };
+  const target: AmrWorkspaceSnapshot = {
+    ...current, workspaceId: 'target', workspaceName: 'Target', workspaceMemberId: 'member-target',
+    workspaceType: 'personal', role: 'owner', effectiveWriteAccess: 'writable',
+  };
+  const state: MockAmrUserState = {
+    active: true, status: 'active', authUserId: 'subject', appUserId: 'app', email: 'test@example.test',
+    name: 'Member', defaultWorkspaceId: 'target', workspaces: new Map([['current', current], ['target', target]]),
+  };
+  const seeded = await seedDualWorkspaceUser(store, state, 'current');
+  const { client, requests } = createMockAmrClient(state, createMemoryCache());
+  const resolve = (body: object = { cookie: seeded.cookie, workspaceId: 'target' }, amrIdentity = client) =>
+    postJson(createInternalSessionRoutes({ config: oidcConfig(), db: {} as never, store, amrIdentity }),
+      '/api/internal/session/resolve', body);
+  return { store, seeded, state, current, client, requests, resolve };
+}
+
+test('OPEND-10042: a scoped resolve checks each workspace once and keeps the current read-only snapshot', async () => {
+  const { resolve, requests, state } = await setupScopedLookup();
+  const response = await resolve();
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.deepEqual(requests.map(r => r.workspaceId), ['current', 'target']);
+  const current = body.workspaces.find((ws: AmrWorkspaceSnapshot) => ws.workspaceId === 'current');
+  assert.equal(current.workspaceMemberId, 'member-current');
+  assert.equal(current.effectiveWriteAccess, 'read_only');
+
+  state.active = false;
+  state.status = 'banned';
+  assert.equal((await resolve()).status, 401);
+  assert.deepEqual(requests.map(r => r.workspaceId), ['current', 'target', 'current']);
+});
+
+test('OPEND-10042: a newer directory can drop or downgrade the current membership', async () => {
+  for (const removed of [true, false]) {
+    const { resolve, client, state, current, requests } = await setupScopedLookup();
+    const lookup = client.lookupIdentity.bind(client);
+    client.lookupIdentity = async (id, options) => {
+      if (options?.externalWorkspaceId === 'target') {
+        if (removed) state.workspaces.delete('current');
+        else state.workspaces.set('current', { ...current, lifecycleState: 'locked' });
+      }
+      return lookup(id, options);
+    };
+    const response = await resolve();
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    const membership = body.workspaces.find((ws: AmrWorkspaceSnapshot) => ws.workspaceId === 'current');
+    if (removed) assert.equal(membership, undefined);
+    else assert.equal(membership.lifecycleState, 'locked');
+    assert.equal(requests.length, removed ? 2 : 3);
+  }
+});
+
+test('OPEND-10042: duplicate directory rows share one lookup per resolve, concurrent resolves stay independent', async () => {
+  const { resolve, state, current, requests } = await setupScopedLookup();
+  const other = { ...current, workspaceId: 'other', workspaceMemberId: 'member-other' };
+  state.workspaces.set('other', other);
+  state.workspaces.set('duplicate', other);
+  const responses = await Promise.all([resolve(), resolve()]);
+  for (const response of responses) {
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).workspaces.length, 3);
+  }
+  assert.deepEqual(requests.map(r => r.workspaceId).sort(), ['current', 'current', 'other', 'other', 'target', 'target']);
+});
+
+test('OPEND-10042: a PAT cannot expand access through the AMR directory', async () => {
+  const { store, seeded, resolve, requests } = await setupScopedLookup();
+  const session = await resolveBrowserSession(store, seeded.rawToken, { authMode: 'oidc' });
+  assert.ok(session);
+  const pat = await createPat(store, session.auth, { name: 'Read', scopes: ['projects:read'] });
+  const authorization = 'Bearer ' + pat.token;
+  const response = await resolve({ authorization });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.canSwitchWorkspace, false);
+  assert.equal(body.activeWorkspaceId, 'current');
+  assert.ok(body.workspaces.every((ws: AmrWorkspaceSnapshot) =>
+    ws.workspaceMemberId === 'member-current' && ws.effectiveWriteAccess === 'read_only'));
+  assert.equal((await resolve({ authorization, workspaceId: 'target' })).status, 403);
+  assert.deepEqual(requests.map(r => r.workspaceId), ['current']);
+});
+
+test('OPEND-10042: an identity timeout still fails session resolution with 503 without retry', async () => {
+  const { resolve } = await setupScopedLookup();
+  let calls = 0;
+  const client = new AmrIdentityClient({
+    apiUrl: 'https://identity.example.test', internalToken: AMR_TEST_TOKEN, timeoutMs: 5,
+    logger: { warn() {} },
+    fetcher: async (_, init) => {
+      calls++;
+      await delay(1000, undefined, { signal: init!.signal! });
+      throw new Error('expected timeout');
+    },
+  });
+  const response = await resolve(undefined, client);
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).errorCode, 'auth_unavailable');
+  assert.equal(calls, 1);
+});
+
+test('OPEND-10042: a scoped lookup rejects a different account before reusing membership', async () => {
+  const { resolve, client, state, requests } = await setupScopedLookup();
+  const lookup = client.lookupIdentity.bind(client);
+  client.lookupIdentity = async (id, options) => {
+    if (options?.externalWorkspaceId === 'target') state.appUserId = 'other-account';
+    return lookup(id, options);
+  };
+  assert.equal((await resolve()).status, 403);
+  assert.deepEqual(requests.map(r => r.workspaceId), ['current', 'target']);
+});
+
+test('OPEND-10042: directory checks stay bounded and an inactive sibling lookup denies the session', async () => {
+  const { resolve, client, state, current } = await setupScopedLookup();
+  for (let i = 0; i < 7; i++) {
+    const workspaceId = 'sibling-' + i;
+    state.workspaces.set(workspaceId, { ...current, workspaceId });
+  }
+  const lookup = client.lookupIdentity.bind(client);
+  let inFlight = 0;
+  let peak = 0;
+  client.lookupIdentity = async (id, options) => {
+    if (!options?.externalWorkspaceId?.startsWith('sibling-')) return lookup(id, options);
+    peak = Math.max(peak, ++inFlight);
+    await delay(1);
+    inFlight--;
+    if (options.externalWorkspaceId === 'sibling-3') return { kind: 'inactive', status: 'banned' };
+    return lookup(id, options);
+  };
+  const response = await resolve();
+  assert.equal(peak, 4);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { authenticated: false });
 });

@@ -347,6 +347,32 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
     expect(container.querySelector('.om-html-share-momentum')?.textContent).toContain(feedback);
   });
 
+  it('offers only the author preview after a private upload', async () => {
+    const item = {
+      ...makeDeployedItem(), id: 'sub-private', visibility: 'private' as const, snapshotRevision: 'first', entryPath: 'index.html',
+      preflight: { ok: true, warnings: [], autoScore: 90, checkedAt: 1, fileCount: 1, totalBytes: 9 },
+    };
+    const url = 'https://preview.example.org/html-review/author?state=example';
+    const issue = vi.spyOn(htmlCommunityClient, 'createAuthorPreview').mockResolvedValue({ url });
+    const tab = { opener: window, location: { replace: vi.fn() } };
+    vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    const render = (value: typeof item) => act(async () => root!.render(
+      <I18nProvider initialLocale="en">
+        <HtmlUploadResultPanel item={value} nextVersionNum={null} resultPreview={{ src: null, srcDoc: null }}
+          coverTab="desktop" onSelectCoverTab={() => {}} onFireConfetti={() => {}} />
+      </I18nProvider>,
+    ));
+    root = createRoot(container);
+    await render(item);
+    expect(container.textContent).not.toMatch(/Copy|Share|Scan on your phone/);
+    expect(container.querySelector('a, .om-html-qr-card')).toBeNull();
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-html-link-box button')!.click());
+    expect(issue).toHaveBeenCalledWith(item.id);
+    expect(tab.location.replace).toHaveBeenCalledWith(url);
+    await render({ ...item, snapshotRevision: '' });
+    expect(container.textContent).toContain('Copy link');
+  });
+
   it.each(['public', 'unlisted'] as const)('waits for server approval before showing %s links or previews', async visibility => {
     const item = { ...makeDeployedItem(), visibility, moderationStatus: 'pending' as const };
     vi.spyOn(htmlCommunityClient, 'uploadAndDeploy').mockResolvedValue({

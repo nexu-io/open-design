@@ -1,3 +1,7 @@
+import type { NodeLensClient } from '@powerformer/lens/node';
+import type { Logger } from '../infra/logger.ts';
+import { observeArchiveImport } from '../infra/archive-import-telemetry.ts';
+import { archiveImportTiming } from './archive-import-timing.ts';
 import { randomUUID } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -22,6 +26,8 @@ import { PROJECT_ARCHIVE_LIMITS } from '../../shared/project-archive.ts';
 import type { ProductRouteVariables } from './projects.ts';
 
 export interface ArchivesRouterDeps {
+  readonly logger?: Logger;
+  readonly lens?: NodeLensClient;
   readonly archives: ProjectArchiveService;
   readonly cloudTracking?: CloudTrackingHandle;
   readonly workUsableMilestones?: WorkUsableMilestoneService;
@@ -170,6 +176,7 @@ export function createArchivesRouter(deps: ArchivesRouterDeps): Hono<{ Variables
   // POST /motion-api/project-archives/import — Import a ZIP archive (multipart form or raw ZIP body).
   app.post(
     '/motion-api/project-archives/import',
+    archiveImportTiming(deps),
     bodyLimit({
       maxSize: PROJECT_ARCHIVE_LIMITS.bytes,
       onError: (c) => c.json({ code: 'INVALID_ARGUMENT', error: 'Project archive exceeds 500 MB limit.' }, 413),
@@ -203,11 +210,17 @@ export function createArchivesRouter(deps: ArchivesRouterDeps): Hono<{ Variables
         filename = c.req.query('filename') ?? undefined;
       }
 
+      const progress = c.get('archiveProgress')!;
+      if (!c.req.header('content-length')) progress.bytes = zipBytes.byteLength;
+      progress.phase('hash');
       const result = await deps.archives.importProjects(auth, {
+        onPhase: progress.phase,
         requestId,
         zipBytes,
         filename,
       });
+      progress.files = result.totalFiles;
+      progress.expandedBytes = result.totalBytes;
       if (!result.replayed) {
         const caller: V2Caller =
           auth.authMethod === 'pilot_turn'
@@ -222,17 +235,15 @@ export function createArchivesRouter(deps: ArchivesRouterDeps): Hono<{ Variables
         const accountId = auth.appUserId ?? auth.userId;
         const traceId = sanitizeV2EntityId(requestId);
         for (const importedProject of result.imported) {
-          void deps.workUsableMilestones
-            ?.recordWorkCreated({
-              workId: importedProject.projectId,
-              workType: 'motion',
-              studio: 'motion',
-              authorAccountId: accountId,
-              workspaceId: auth.externalWorkspaceId ?? null,
-              createMode: 'import',
-            })
-            .catch(() => {});
-          deps.cloudTracking?.trackWorkCreated(
+          observeArchiveImport(() => deps.workUsableMilestones?.recordWorkCreated({
+            workId: importedProject.projectId,
+            workType: 'motion',
+            studio: 'motion',
+            authorAccountId: accountId,
+            workspaceId: auth.externalWorkspaceId ?? null,
+            createMode: 'import',
+          }));
+          observeArchiveImport(() => deps.cloudTracking?.trackWorkCreated(
             {
               accountId,
               workspaceId: auth.externalWorkspaceId ?? null,
@@ -250,7 +261,7 @@ export function createArchivesRouter(deps: ArchivesRouterDeps): Hono<{ Variables
               caller,
               ...(clientApp ? { client_app: clientApp } : {}),
             },
-          );
+          ));
         }
       }
       return c.json(result, result.replayed ? 200 : 201);

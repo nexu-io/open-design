@@ -132,6 +132,61 @@ describe('HtmlCommunityDetailModal', () => {
     });
   });
 
+  it('opens private HTML in an isolated tab without embedding the share URL', async () => {
+    const item = {
+      ...SAMPLE_ITEMS[0]!, id: 'sub-private', visibility: 'private' as const, snapshotRevision: 'first', entryPath: 'index.html',
+      preflight: { ok: true, warnings: [], autoScore: 90, checkedAt: 1, fileCount: 1, totalBytes: 9 },
+    };
+    vi.mocked(htmlCommunityClient.fetchItem).mockResolvedValueOnce({
+      item, comments: [], related: [], viewer: { liked: false, bookmarked: false, reactions: [] },
+    });
+    const url = 'https://preview.example.org/html-review#example';
+    const issue = vi.spyOn(htmlCommunityClient, 'createAuthorPreview').mockResolvedValue({ url });
+    const tab = { opener: window, location: { replace: vi.fn() } };
+    vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<I18nProvider initialLocale="en"><HtmlCommunityDetailModal openComments
+        itemId={item.id} poolItems={[item]} onClose={() => {}} onRemix={() => {}}
+        onItemUpdated={() => {}} onSelectTopic={() => {}} /></I18nProvider>);
+    });
+    expect(document.querySelector('.om-html-detail-iframe')).toBeNull();
+    expect(document.querySelector('[aria-label="Copy link"], a[href*="/intent/tweet"]')).toBeNull();
+    expect(issue).not.toHaveBeenCalled();
+    await act(async () => document.querySelector<HTMLButtonElement>('.om-html-detail-external button')!.click());
+    expect(issue).toHaveBeenCalledWith(item.id);
+    expect(tab.opener).toBeNull();
+    expect(tab.location.replace).toHaveBeenCalledWith(url);
+    expect(document.body.innerHTML).not.toContain(url);
+  });
+
+  it('keeps the original address of a private submission without uploaded files', async () => {
+    const url = 'https://works.example.org/garden';
+    const item = { ...SAMPLE_ITEMS[0]!, id: 'sub-link', visibility: 'private' as const, shareUrl: url, previewUrl: url };
+    vi.mocked(htmlCommunityClient.fetchItem).mockResolvedValueOnce({
+      item, comments: [], related: [], viewer: { liked: false, bookmarked: false, reactions: [] },
+    });
+    const issue = vi.spyOn(htmlCommunityClient, 'createAuthorPreview');
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<I18nProvider initialLocale="en"><HtmlCommunityDetailModal openComments
+        itemId={item.id} poolItems={[item]} onClose={() => {}} onRemix={() => {}}
+        onItemUpdated={() => {}} onSelectTopic={() => {}} /></I18nProvider>);
+    });
+    const click = async (label: string) => {
+      const node = [...document.querySelectorAll<HTMLElement>('button,a,[role="menuitem"]')]
+        .find(el => el.textContent?.trim() === label || el.getAttribute('aria-label') === label);
+      expect(node, label).toBeTruthy();
+      await act(async () => node!.click());
+    };
+    await click('More actions');
+    await click('Open tab');
+    expect(issue).not.toHaveBeenCalled();
+    expect(open.mock.calls[0]?.[0]).toBe(url);
+    expect(document.querySelector('[aria-label="Copy link"]')).not.toBeNull();
+  });
+
   it('opens Excalidraw outside the stage with its cover and a localized link', async () => {
     await ensureLocaleNamespaces('zh-CN', ['core']);
     const url = 'https://excalidraw.com/';

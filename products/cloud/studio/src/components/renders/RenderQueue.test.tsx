@@ -43,6 +43,7 @@ function mountRenderQueue(
   jobs: RenderJob[] = [],
   emptyComposition = false,
   isRendering = false,
+  cooldown?: { actionError: string; retryAt: number; onDismissActionError: () => void },
 ) {
   const host = document.createElement("div");
   document.body.append(host);
@@ -50,6 +51,7 @@ function mountRenderQueue(
   act(() => {
     root?.render(
       <StudioHostContext.Provider value={{ mvpEditor }}><RenderQueue
+        {...cooldown}
         jobs={jobs}
         emptyComposition={emptyComposition}
         projectId="demo"
@@ -476,4 +478,18 @@ it("opens hover-styled format help on activation and dismisses with Escape witho
   await settle();
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   expect(start).not.toHaveBeenCalled();
+});
+
+it("shows the local cooldown deadline and a dismissible alert without an unknown job", () => {
+  const retryAt = Date.now() + 90_000;
+  const dismiss = vi.fn();
+  const host = mountRenderQueue(vi.fn(), undefined, true, [], false, false, {
+    actionError: "This version failed repeatedly. Save your changes or retry after {time}.",
+    retryAt, onDismissActionError: dismiss,
+  });
+  const alert = host.querySelector<HTMLElement>('[role="alert"]')!;
+  expect(alert.textContent).toContain("Save your changes");
+  expect(alert.textContent).toContain(new Date(retryAt).toLocaleTimeString());
+  act(() => alert.querySelector<HTMLButtonElement>('[aria-label="Dismiss error"]')!.click());
+  expect(dismiss).toHaveBeenCalledOnce();
 });

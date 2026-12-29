@@ -19,7 +19,13 @@ const deck = new URL('../library/design/templates/html-ppt-zhangzara-soft-editor
 
 const studioBuild = {
   bundle: true, write: false, jsx: 'automatic', format: 'esm', loader: { '.css': 'empty', '.module.css': 'empty', '.svg': 'dataurl' },
-  plugins: [{ name: 'english-only', setup(builder) {
+  plugins: [{ name: 'vite-asset-urls', setup(builder) {
+    // Vite turns ?url imports into URLs. esbuild cannot, and these pages never load the target.
+    builder.onResolve({ filter: /\?url$/ }, ({ path }) => ({ path, namespace: 'asset-url' }));
+    builder.onLoad({ filter: /.*/, namespace: 'asset-url' }, ({ path }) => ({
+      contents: `export default ${JSON.stringify(path)};`,
+    }));
+  } }, { name: 'english-only', setup(builder) {
     builder.onResolve({ filter: /^virtual:openmotion-i18n/ }, ({ path }) => ({ path, namespace: 'english' }));
     builder.onLoad({ filter: /.*/, namespace: 'english' }, () => ({
       contents: 'export const knownMessageDeltas = [], legacyZhReverse = {}; export default {};',
@@ -184,6 +190,7 @@ test('paste preview runs the sample in an opaque frame and stays static without 
   t.after(() => browser.close());
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);
+  let relayGate;
   const unexpected = [];
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
@@ -199,6 +206,7 @@ test('paste preview runs the sample in an opaque frame and stays static without 
     if (url.href === app + '/studio.js') return route.fulfill({ contentType: 'text/javascript', body: outputFiles[0].text });
     if (url.origin === app && url.pathname.endsWith('/workspace-projects')) return route.fulfill({ json: { projects: [] } });
     if (url.href === preview + HTML_PASTE_PREVIEW_PATH && route.request().method() === 'GET') {
+      await relayGate;
       const relay = htmlPastePreview(preview, [app], false);
       return route.fulfill({ headers: Object.fromEntries(relay.headers), body: await relay.text() });
     }
@@ -244,6 +252,34 @@ test('paste preview runs the sample in an opaque frame and stays static without 
         fetch('https://outside.example.test/blocked').catch(() => document.body.textContent = 'Blocked');
       </script>`);
       await content.getByText('Blocked').waitFor();
+
+      await t.test('paste preview renders the latest edit when the previous ready message arrives late', async () => {
+        await page.evaluate(() => addEventListener('message', function hold(event) {
+          if (!event.isTrusted || event.data?.type !== 'html-paste:ready') return;
+          event.stopImmediatePropagation();
+          removeEventListener('message', hold, true);
+          const { data, origin, source } = event;
+          window.heldReady = { data, origin, source };
+        }, true));
+        const editor = page.locator('.om-html-paste-editor');
+        await editor.fill('<main>First edit</main>');
+        await page.waitForFunction(() => Boolean(window.heldReady));
+        // Deliver the stale reply while the next relay document is still loading.
+        let release;
+        relayGate = new Promise(resolve => { release = resolve; });
+        const requested = page.waitForRequest(preview + HTML_PASTE_PREVIEW_PATH);
+        await editor.fill('<main>Latest edit</main>');
+        await requested;
+        await page.evaluate(() => {
+          window.nextLoad = new Promise(resolve => document.addEventListener('load', () => resolve(), { capture: true, once: true }));
+          // A stopped event cannot be dispatched again.
+          dispatchEvent(new MessageEvent('message', window.heldReady));
+        });
+        release();
+        // The outgoing document may briefly show the edit, so check after its replacement loads.
+        await page.evaluate(() => window.nextLoad);
+        await content.getByText('Latest edit').waitFor();
+      });
     } else {
       await content.locator('#btn').evaluate(button => button.click());
       assert.equal(await count.textContent(), 'Clicks: 0');

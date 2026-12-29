@@ -21,6 +21,7 @@ import {
 } from '../../shared/project-validation.ts';
 import { readProjectZip } from '../../shared/project-zip.ts';
 import { buildContentDisposition, getMimeType, sha256Hex } from '../studio/etag.ts';
+import { observeArchiveImport } from '../infra/archive-import-telemetry.ts';
 import { lintProjectInMemory } from '../studio/engine/lint-project.ts';
 import { InMemoryVirtualProject, type VirtualFileRecord } from '../studio/virtual-project-store.ts';
 import {
@@ -33,7 +34,7 @@ import {
 } from './project-files-service.ts';
 import type { InitialProjectFile, WorkspaceService } from './workspace-service.ts';
 
-const ARCHIVE_MANIFEST_NAME = 'openmotion-projects.json';
+export const ARCHIVE_MANIFEST_NAME = 'openmotion-projects.json';
 const ARCHIVE_SCHEMA_VERSION = 1;
 const PENDING_IMPORT_LEASE_MS = 5 * 60 * 1000;
 const PENDING_IMPORT_HEARTBEAT_MS = 60 * 1000;
@@ -75,7 +76,10 @@ export interface ArchiveExportResult {
   readonly replayed: boolean;
 }
 
+export type ArchiveImportPhase = 'receive' | 'hash' | 'lookup' | 'unzip' | 'validate' | 'create' | 'storage';
+
 export interface ArchiveImportInput {
+  readonly onPhase?: (phase: ArchiveImportPhase) => void;
   readonly requestId: string;
   readonly zipBytes: Buffer;
   readonly filename?: string;
@@ -198,13 +202,24 @@ function sanitizeFolderSegment(raw: string, used: Set<string>): string {
   return candidate;
 }
 
-async function validateZipProjectInMemory(projectTitle: string, files: ReadonlyMap<string, Buffer>): Promise<void> {
-  if (!files.has('index.html')) {
-    throw new CloudError('INVALID_ARGUMENT', `Project "${projectTitle}" is missing required index.html.`, {
-      status: 400,
-      applied: false,
-    });
+// Keep diagnostic categories separate from the user-facing error, which may contain a project title.
+export class ArchiveValidationError extends CloudError {
+  readonly reason: 'entry' | 'manifest' | 'projects';
+
+  constructor(reason: ArchiveValidationError['reason'], message: string) {
+    super('INVALID_ARGUMENT', message, { status: 400, applied: false });
+    this.reason = reason;
   }
+}
+
+function requireArchiveEntry(projectTitle: string, files: ReadonlyMap<string, Buffer>): void {
+  if (!files.has('index.html')) {
+    throw new ArchiveValidationError('entry', `Project "${projectTitle}" is missing required index.html.`);
+  }
+}
+
+async function validateZipProjectInMemory(projectTitle: string, files: ReadonlyMap<string, Buffer>): Promise<void> {
+  requireArchiveEntry(projectTitle, files);
   const now = new Date();
   const records: VirtualFileRecord[] = [];
   const textContents = new Map<string, string>();
@@ -253,6 +268,14 @@ export class ProjectArchiveService {
     this.pendingImportLeaseMs = Math.max(10, deps.pendingImportLeaseMs ?? PENDING_IMPORT_LEASE_MS);
     const defaultHeartbeat = Math.max(5, Math.min(PENDING_IMPORT_HEARTBEAT_MS, Math.floor(this.pendingImportLeaseMs / 3)));
     this.pendingImportHeartbeatMs = Math.max(5, deps.pendingImportHeartbeatMs ?? defaultHeartbeat);
+  }
+
+  private findArchiveReceipts(workspaceId: string, scope: string, requestId: string) {
+    return this.db.select().from(idempotencyReceipts).where(and(
+      eq(idempotencyReceipts.workspaceId, workspaceId),
+      eq(idempotencyReceipts.scope, scope),
+      eq(idempotencyReceipts.requestId, requestId),
+    ));
   }
 
   private archiveDownloadUrl(archiveId: string): string {
@@ -371,16 +394,7 @@ export class ProjectArchiveService {
       expectedRevisions: input.expectedRevisions ?? null,
     });
 
-    const existingReceipt = await this.db
-      .select()
-      .from(idempotencyReceipts)
-      .where(
-        and(
-          eq(idempotencyReceipts.workspaceId, ctx.workspaceId),
-          eq(idempotencyReceipts.scope, scope),
-          eq(idempotencyReceipts.requestId, requestId),
-        ),
-      );
+    const existingReceipt = await this.findArchiveReceipts(ctx.workspaceId, scope, requestId);
     if (existingReceipt[0]) {
       if (existingReceipt[0].inputHash.trim() !== inputHash) {
         throw new CloudError('REQUEST_ID_CONFLICT', `requestId "${requestId}" was used for a different export.`, {
@@ -672,16 +686,9 @@ export class ProjectArchiveService {
     const scope = 'archive:import';
     const inputHash = canonicalInputHash({ zipSha, bytes: input.zipBytes.byteLength });
 
-    const existingReceipt = await this.db
-      .select()
-      .from(idempotencyReceipts)
-      .where(
-        and(
-          eq(idempotencyReceipts.workspaceId, ctx.workspaceId),
-          eq(idempotencyReceipts.scope, scope),
-          eq(idempotencyReceipts.requestId, requestId),
-        ),
-      );
+    const phase = (name: ArchiveImportPhase) => observeArchiveImport(() => input.onPhase?.(name));
+    phase('lookup');
+    const existingReceipt = await this.findArchiveReceipts(ctx.workspaceId, scope, requestId);
     if (existingReceipt[0]) {
       if (existingReceipt[0].inputHash.trim() !== inputHash) {
         throw new CloudError('REQUEST_ID_CONFLICT', `requestId "${requestId}" was used for a different import.`, {
@@ -712,6 +719,7 @@ export class ProjectArchiveService {
       }
     }
 
+    phase('unzip');
     let rawFiles: Map<string, Buffer>;
     try {
       rawFiles = readProjectZip(input.zipBytes);
@@ -723,19 +731,13 @@ export class ProjectArchiveService {
       );
     }
 
+    phase('validate');
     const extractedProjects = this.extractProjectsFromZip(rawFiles, input.filename);
     if (extractedProjects.length === 0) {
-      throw new CloudError('INVALID_ARGUMENT', 'Archive does not contain any valid project with index.html.', {
-        status: 400,
-        applied: false,
-      });
+      throw new ArchiveValidationError('entry', 'Archive does not contain any valid project with index.html.');
     }
     if (extractedProjects.length > PROJECT_ARCHIVE_LIMITS.projects) {
-      throw new CloudError(
-        'INVALID_ARGUMENT',
-        `Archive contains more than ${PROJECT_ARCHIVE_LIMITS.projects} projects.`,
-        { status: 400, applied: false },
-      );
+      throw new ArchiveValidationError('projects', `Archive contains more than ${PROJECT_ARCHIVE_LIMITS.projects} projects.`);
     }
 
     // Validate every project before writing anything to S3/PG.
@@ -764,12 +766,13 @@ export class ProjectArchiveService {
         totalFiles++;
         totalBytes += buf.byteLength;
       }
-      await validateZipProjectInMemory(proj.title, proj.files);
+      requireArchiveEntry(proj.title, proj.files);
     }
 
     // Claim the idempotency receipt atomically with a unique lease token before creating any
     // projects so overlapping upload retries cannot create duplicate projects while an active
     // import periodically refreshes its lease, whereas a genuinely quiet/crashed claim can be reclaimed.
+    phase('create');
     const leaseToken = randomUUID();
     const claimed = await this.db
       .insert(idempotencyReceipts)
@@ -908,7 +911,7 @@ export class ProjectArchiveService {
           namingLanguage: proj.namingLanguage,
           initialFiles,
           selectActive: false,
-        });
+        }, input.onPhase);
 
         imported.push({
           projectId: created.projectId,
@@ -1089,16 +1092,10 @@ export class ProjectArchiveService {
       try {
         manifest = JSON.parse(manifestBuf.toString('utf8')) as ArchiveManifest;
       } catch {
-        throw new CloudError('INVALID_ARGUMENT', 'Malformed openmotion-projects.json manifest in archive.', {
-          status: 400,
-          applied: false,
-        });
+        throw new ArchiveValidationError('manifest', 'Malformed openmotion-projects.json manifest in archive.');
       }
       if (!manifest || !Array.isArray(manifest.projects)) {
-        throw new CloudError('INVALID_ARGUMENT', 'openmotion-projects.json missing projects array.', {
-          status: 400,
-          applied: false,
-        });
+        throw new ArchiveValidationError('manifest', 'openmotion-projects.json missing projects array.');
       }
 
       return manifest.projects.map((entry) => {
