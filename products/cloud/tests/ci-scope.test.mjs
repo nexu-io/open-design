@@ -989,7 +989,7 @@ function jobCommands(job) {
 
 test('change detection gives the same result when the project is a subdirectory of the repository', async t => {
   const results = [];
-  for (const prefix of ['', 'products/opengame']) {
+  for (const prefix of ['', 'products/cloud']) {
     const repo = await mkdtemp(path.join(tmpdir(), 'openmotion-ci-prefix-'));
     t.after(() => rm(repo, { recursive: true, force: true }));
     const project = path.join(repo, prefix);

@@ -52,8 +52,8 @@ function scope(change: (write: (file: string) => void, cwd: string) => void, eve
 }
 
 it("skips desktop checks only for a pull request that changes nothing outside products/", () => {
-  assert.equal(scope(write => write("products/opengame/a b/图.ts")), "products_only=true");
-  assert.equal(scope(write => { write("products/opengame/a.ts"); write("README.md"); }), "products_only=false");
+  assert.equal(scope(write => write("products/cloud/a b/图.ts")), "products_only=true");
+  assert.equal(scope(write => { write("products/cloud/a.ts"); write("README.md"); }), "products_only=false");
   for (const file of ["apps/desktop/b.ts", "products", "products-old/a.ts", "apps/products/a.ts"]) {
     assert.equal(scope(write => write(file)), "products_only=false", file);
   }
