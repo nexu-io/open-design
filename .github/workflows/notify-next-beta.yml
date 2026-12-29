@@ -1,0 +1,88 @@
+name: notify-next-beta
+
+# Posts one Feishu card when a formal desktop beta packaging run finishes.
+#
+# `Next desktop beta` lives on the next line and deliberately keeps secrets out of
+# every job except signing. This consumer therefore runs from the default branch:
+# it reads the finished run through the API, treats everything it reads as data,
+# and never checks out or executes the packaged commit. Pull requests and forks
+# cannot reach it, because only pushes to `next-beta-publish` qualify.
+#
+# Dispatch by hand to preview the card of any past run, or to resend one that was
+# missed. A dispatch only writes the card to the run summary unless `send` is on.
+on:
+  workflow_run:
+    workflows: ["Next desktop beta"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run id of a finished `Next desktop beta` run"
+        required: true
+        type: string
+      send:
+        description: "Post the card to the Feishu group instead of only previewing it"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: notify-next-beta-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    name: Post the desktop beta result
+    # Packaging jobs only run on the first attempt, so a rerun has no new result.
+    if: >-
+      ${{
+        github.repository == 'nexu-io/open-design'
+        && (
+          (
+            github.event_name == 'workflow_dispatch'
+            && github.ref_name == github.event.repository.default_branch
+          )
+          || (
+            github.event_name == 'workflow_run'
+            && github.event.workflow_run.event == 'push'
+            && github.event.workflow_run.head_branch == 'next-beta-publish'
+            && github.event.workflow_run.head_repository.full_name == github.repository
+            && github.event.workflow_run.run_attempt == 1
+          )
+        )
+      }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout trusted notifier
+        uses: actions/checkout@v6.0.2
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            tools/release/src/notifications
+          sparse-checkout-cone-mode: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Post the card
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The release app bot, already used for prerelease cards. It must be a member
+          # of the group. If any value is missing, the card is only previewed.
+          FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+          FEISHU_CHAT_ID: ${{ secrets.NEXT_DESKTOP_FEISHU_CHAT_ID }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          SEND: ${{ github.event_name == 'workflow_run' || inputs.send }}
+        run: node --experimental-strip-types .github/scripts/notify-next-beta.ts
