@@ -73,6 +73,7 @@ export const I18N_EXTENSION_SOURCES: readonly I18nExtensionSource[] = [
   { kind: 'multi-locale-json', path: 'studio/src/i18n/auth-recovery-ui.json', namespace: 'core' },
   { kind: 'per-locale-dir', dir: 'studio/src/i18n/mcp-ui', namespace: 'mcp' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/mcp-tools-ui.json', namespace: 'mcp' },
+  { kind: 'multi-locale-json', path: 'studio/src/i18n/mcp-image-upload.json', namespace: 'mcp' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/mcp-migration-ui.json', namespace: 'mcp' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/assets-ui.json', namespace: 'assets' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/workflow-apps-ui.json', namespace: 'assets' },

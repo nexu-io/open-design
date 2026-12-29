@@ -12,7 +12,7 @@ import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { formatMcpAgentPrompt, localizedMcpExample, mcpHeroBeats, mcpShowcaseModules } from './mcpShowcaseData';
 import { mcpGalleryCards } from './mcpGallery';
 import { mcpCapabilities } from './mcpCapabilities';
-import { externalGameTools } from '../../../shared/external-game-mcp';
+import { externalGameTools, hostedDesignImport } from '../../../shared/external-game-mcp';
 import { externalBillingTools, externalMediaTools } from '../../../shared/external-media-mcp';
 import { externalCatalogTools } from '../../../shared/external-social-catalog-mcp';
 import { buildCloudIntegrationInfo, containerIntegration, gameRemixInstruction, manualConnection, setupPrompt, type IntegrationInfo } from '../../../shared/integration';
@@ -374,9 +374,11 @@ describe('hosted OpenDesign MCP onboarding', () => {
   const origin = 'https://game.example.test';
   const examples = [
     ['Build and preview a design', 'Create a clean product launch landing page in Design Studio. Save it and open its private preview. If you can’t open my browser, give me a clickable Studio link.'],
+    [hostedDesignImport.title, hostedDesignImport.prompt],
     ['Build and preview a playable game', 'Make a game where I catch falling stars. Save it and open its private preview in Game Studio. If you can’t open my browser, give me a clickable Studio link.'],
     ['Share a saved project', 'Publish the saved design or game version I selected and give me a public link anyone can view without signing in.'],
     ['Check the price before generating', 'Use openmotion_media_use action=models to pick a video model. With action=estimate, price a 5-second sunset clip at 720p. Show the settings, quantity, USD total and any expiry. Do not generate.'],
+    ['Upload a local image', 'Upload my local cover.png to workspace Assets and return its assetId and versionId.'],
     ['Generate visual assets', 'List image models and use action=estimate for one editorial hero image. Show me the price and wait for my approval before generating and saving it to Assets. If it expires or settings change, quote again and ask again. On quote_unavailable, tell me and stop. Never assume it is free.'],
   ] as const;
 
@@ -574,7 +576,11 @@ describe('hosted OpenDesign MCP onboarding', () => {
     expect(faq?.textContent).toContain('open your project in OpenDesign Studio and review the current save on the right');
     expect(faq?.textContent).toContain('If your Agent cannot open a browser, it gives you a clickable Studio link');
     expect(faq?.textContent).toContain('Saving and previewing are private');
+    expect(faq?.textContent).toContain('assets:write');
+    expect(faq?.textContent).toContain('16 MiB');
+    expect(faq?.textContent).toContain('confirm_upload');
     expect(faq?.textContent).toContain('check or retrieve saved results in Assets');
+    expect(faq?.textContent).toContain(hostedDesignImport.help);
     expect(faq?.textContent).not.toContain('pause the batch');
     expect(faq?.textContent).toContain('anyone with the link can open it without signing in');
     expect(faq?.textContent).toContain('stop sharing to disable the link');
