@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { type HtmlCommunityItem, type HtmlCommunityModerationStatus } from '../../../shared/html-community.ts';
-import { reviewSettings, type ReviewConfig } from './review-card.ts';
+import { previewSettings, reviewSettings, type ReviewConfig } from './review-card.ts';
 import { requireIndependentReviewer, reviewerAccounts } from './reviewer-accounts.ts';
 import { createReviewerPreview } from './reviewer-preview.ts';
 import { createCloudHtmlCatalog } from './curated-catalog.ts';
@@ -25,6 +25,8 @@ import type {
 
 export abstract class HtmlModerationService {
   protected readonly enqueueReview?: typeof queuePendingReview;
+  readonly isolatedPreview: ReturnType<typeof createReviewerPreview>;
+  /** Set only when the Feishu review flow is configured as well. */
   readonly reviewerPreview: ReturnType<typeof createReviewerPreview>;
   protected readonly store: HtmlCommunityStorePort;
   protected readonly publisher: HtmlArtifactPublisherPort;
@@ -48,7 +50,8 @@ export abstract class HtmlModerationService {
     const accounts = reviewerAccounts(options.reviewConfig?.HTML_COMMUNITY_REVIEWER_ACCOUNTS);
     this.cardReviewers = new Map(accounts.flatMap(row => row.openId ? [[row.openId, row.userId] as const] : []));
     const review = options.reviewConfig && reviewSettings(options.reviewConfig, options.reviewLogger);
-    this.reviewerPreview = createReviewerPreview(this.store, review?.preview);
+    this.isolatedPreview = createReviewerPreview(this.store, options.reviewConfig && previewSettings(options.reviewConfig));
+    this.reviewerPreview = review ? this.isolatedPreview : null;
     if (this.reviewerPreview) this.enqueueReview = queuePendingReview;
     this.publisher = options.publisher;
     this.policy = options.policy ?? createHtmlCommunityPolicy();

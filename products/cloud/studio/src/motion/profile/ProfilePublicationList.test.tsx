@@ -8,11 +8,14 @@ import { htmlCommunityClient } from '../html-community/htmlCommunityClient';
 import { I18nProvider } from '../../i18n/I18n';
 import { isLiveCloudPublication, ProfilePublicationList } from './ProfilePublicationList';
 
-function publication(moderationStatus: HtmlCommunityItem['moderationStatus'], submit = vi.fn()) {
+const uploaded = { snapshotRevision: 'first', entryPath: 'index.html', preflight: { ok: true, warnings: [], autoScore: 90, checkedAt: 1, fileCount: 1, totalBytes: 9 } };
+
+function publication(moderationStatus: HtmlCommunityItem['moderationStatus'], submit = vi.fn(), overrides: Partial<HtmlCommunityItem> = {}) {
   const item = {
     id: 'sub-garden', title: 'Garden', category: 'web-apps', deploymentMode: 'cloud',
     visibility: 'private', moderationStatus, moderationReason: 'Review decision', updatedAt: Date.now(),
     shareUrl: 'https://share.example.test/garden', stats: { views: 1, plays: 0, likes: 0 },
+    ...overrides,
   } as HtmlCommunityItem;
   const noop = vi.fn();
   return (
@@ -79,18 +82,28 @@ it('opens a private publication from its card and closes the blank tab on failur
   const issue = vi.spyOn(htmlCommunityClient, 'createAuthorPreview')
     .mockResolvedValueOnce({ url }).mockRejectedValueOnce(new Error('Unavailable'));
   try {
-    await act(async () => root.render(publication('none')));
+    await act(async () => root.render(publication('none', vi.fn(), uploaded)));
+    expect(host.textContent).not.toContain('share.example');
     const card = host.querySelector<HTMLButtonElement>('button.om-profile-card-main')!;
     await act(async () => card.click());
     expect(issue).toHaveBeenCalledWith('sub-garden');
     expect(tab.location.replace).toHaveBeenCalledWith(url);
     await act(async () => card.click());
     expect(tab.close).toHaveBeenCalledOnce();
-    expect(host.querySelector('[role="alert"]')?.textContent).toBe('Private preview unavailable.');
+    expect(document.body.textContent).toContain('Private preview unavailable.');
+    expect(host.querySelector('.om-profile-link-card')!.textContent).not.toContain('Private preview unavailable.');
   } finally {
     await act(async () => root.unmount());
     host.remove();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  }
+});
+
+it('keeps the original link on a private submission without uploaded files', () => {
+  for (const snapshot of [{}, { ...uploaded, preflight: { ...uploaded.preflight, fileCount: 0 } }]) {
+    const host = document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(publication('none', vi.fn(), snapshot));
+    expect(host.querySelector<HTMLAnchorElement>('a.om-profile-card-main')?.href).toBe('https://share.example.test/garden');
   }
 });

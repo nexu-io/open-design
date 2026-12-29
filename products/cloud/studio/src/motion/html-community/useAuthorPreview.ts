@@ -1,20 +1,21 @@
-import { useState } from 'react';
 import type { HtmlCommunityItem } from '../../../../shared/html-community';
+import { useToast } from '../../hooks/useToast';
 import { useI18n } from '../../i18n/I18n';
 import { htmlCommunityClient } from './htmlCommunityClient';
 
 export function useAuthorPreview(item: HtmlCommunityItem | null) {
   const { t } = useI18n();
-  const [failure, setFailure] = useState<{ id: string; blocked: boolean } | null>(null);
-  const privateWork = item?.visibility === 'private' && item.deploymentMode === 'cloud' && item.id.startsWith('sub-');
+  const { toasts, dismissToast, showToast } = useToast();
+  // A submitted link has no uploaded files. It keeps its own address.
+  const uploaded = Boolean(item?.snapshotRevision && item.entryPath && item.preflight?.fileCount);
+  const privateWork = uploaded && item?.visibility === 'private' && item.deploymentMode === 'cloud' && item.id.startsWith('sub-');
 
   async function open() {
     if (!item || !privateWork) return;
-    setFailure(null);
-    // Reserve the tab during the click. Never put a signed URL in markup or clipboard state.
+    // Reserve the tab during the click. Never put the preview URL in markup or clipboard state.
     const tab = window.open('about:blank', '_blank');
     if (!tab) {
-      setFailure({ id: item.id, blocked: true });
+      showToast(t('Allow pop-ups and try again.'), 'error', 'feedback');
       return;
     }
     try {
@@ -23,14 +24,9 @@ export function useAuthorPreview(item: HtmlCommunityItem | null) {
       tab.location.replace(url);
     } catch {
       tab.close();
-      setFailure({ id: item.id, blocked: false });
+      showToast(t('Private preview unavailable.'), 'error', 'feedback');
     }
   }
 
-  return {
-    open: privateWork ? open : null,
-    error: privateWork && failure?.id === item.id
-      ? failure.blocked ? t('Allow pop-ups and try again.') : t('Private preview unavailable.')
-      : null,
-  };
+  return { open: privateWork ? open : null, feedback: { toasts, dismissToast } };
 }

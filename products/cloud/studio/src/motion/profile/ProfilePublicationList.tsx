@@ -1,3 +1,4 @@
+import { StudioToastViewport } from '../../components/StudioToastViewport';
 import { useAuthorPreview } from '../html-community/useAuthorPreview';
 import { htmlItemForDisplay } from '../../../../shared/html-community-url';
 import { Dialog } from '@base-ui/react/dialog';
@@ -196,7 +197,7 @@ function ProfileItemCard({
   const preview = useAuthorPreview(item);
   const isOwned = mode === 'owned';
   const takenDown = item.moderationStatus === 'taken_down';
-  const fullShareUrl = isOwned && !takenDown ? resolveFullShareUrl(item) : '';
+  const fullShareUrl = isOwned && !takenDown && !preview.open ? resolveFullShareUrl(item) : '';
   const qrUrl = isOwned && /^https?:\/\//i.test(fullShareUrl) ? buildQrDataUrl(fullShareUrl) : null;
   const catMeta = CATEGORY_VISUAL_META[item.category];
   const relDate = isOwned ? formatRelativeTime(item.updatedAt, locale) : '';
@@ -237,8 +238,10 @@ function ProfileItemCard({
         )}
         {isOwned && !takenDown && (
           <div className="om-profile-link-url-row">
-            <span className="om-profile-link-icon"><RemixIcon name="link" size={12} /></span>
-            <span className="om-profile-link-url" title={fullShareUrl}>{fullShareUrl}</span>
+            {fullShareUrl && <>
+              <span className="om-profile-link-icon"><RemixIcon name="link" size={12} /></span>
+              <span className="om-profile-link-url" title={fullShareUrl}>{fullShareUrl}</span>
+            </>}
             {relDate && <span className="om-profile-link-date">{relDate}</span>}
           </div>
         )}
@@ -264,7 +267,7 @@ function ProfileItemCard({
         </Button>
       )}
 
-      {preview.error && <span role="alert">{preview.error}</span>}
+      <StudioToastViewport {...preview.feedback} />
       <div className="om-profile-card-footer">
         <div className="om-profile-footer-stats">
           {!isOwned && (

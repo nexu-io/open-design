@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { signSignedTokenEnvelope, verifySignedTokenEnvelope } from '../../auth/signed-token-envelope.ts';
 import { normalizeStrictHttpsCspOrigin } from '../../infra/studio-csp.ts';
 import type { HtmlCommunityStorePort } from './ports.ts';
@@ -11,8 +11,18 @@ export type ReviewConfig = { secret?: string; previewOrigin?: string; appOrigin:
 const format = { prefix: 'om_hr_', keyDomain: 'html-community:review-preview:v1' };
 // Stay under the redacted preview prefix while separating author and reviewer keys.
 const authorFormat = { prefix: 'om_hr_author_', keyDomain: 'html-community:author-preview:v1' };
+const startFormat = { prefix: 'om_hr_start_', keyDomain: 'html-community:author-start:v1' };
 type PreviewTarget = ReviewTarget & { authorId?: string };
 const lifetime = 15 * 60_000;
+
+// An author link only opens in the browser that proved the author's session, never from a copied URL.
+function browserScope(challenge: string) {
+  return 'author:' + challenge;
+}
+
+function challengeFor(verifier: string) {
+  return createHash('sha256').update(verifier).digest('hex');
+}
 
 function validFile(path: string) {
   return path.split('/').every(part => part && !part.startsWith('.') && !/[\\:\x00-\x1f\x7f]/.test(part));
@@ -62,17 +72,36 @@ export function createReviewerPreview(store: HtmlCommunityStorePort, config?: Re
 
   return {
     origin,
-    async createAuthorPreviewUrl(target: ReviewTarget & { authorId: string }) {
+    // The returned URL grants nothing. It asks the browser to confirm the author's session at confirmUrl.
+    async createAuthorPreviewUrl(target: ReviewTarget & { authorId: string }, confirmUrl: string) {
       if (!target.authorId || !await current(target)) return null;
-      return origin.origin + reviewPath + '#' + sign(target, Date.now() + lifetime, 'link');
+      const state = signSignedTokenEnvelope({ confirmUrl, origin: origin.origin, expires: Date.now() + lifetime },
+        secret, startFormat);
+      return origin.origin + reviewPath + '/author?state=' + state;
+    },
+    beginAuthorPreview(state: string | undefined, existing: string | undefined) {
+      const claims = verifySignedTokenEnvelope(state, secret, startFormat);
+      if (!claims || claims.origin !== origin.origin || typeof claims.confirmUrl !== 'string'
+        || typeof claims.expires !== 'number' || claims.expires <= Date.now()) return null;
+      // Reuse the browser's verifier so that several previews can open at once.
+      const verifier = existing && /^[a-f0-9]{64}$/.test(existing) ? existing : randomBytes(32).toString('hex');
+      const url = new URL(claims.confirmUrl);
+      url.searchParams.set('challenge', challengeFor(verifier));
+      return { verifier, url: url.href };
+    },
+    async confirmAuthorPreview(target: ReviewTarget & { authorId: string }, challenge: string) {
+      if (!/^[a-f0-9]{64}$/.test(challenge) || !target.authorId || !await current(target)) return null;
+      return origin.origin + reviewPath + '#' + sign(target, Date.now() + lifetime, browserScope(challenge));
     },
     async createReviewerPreviewUrl({ submissionId, version }: ReviewTarget) {
       const target = { submissionId, version };
       if (!await current(target)) return null;
       return origin.origin + reviewPath + '#' + sign(target, Date.now() + lifetime, 'link');
     },
-    async exchange(token: string | undefined) {
-      const access = await authorize(token, 'link');
+    async exchange(token: string | undefined, verifier?: string) {
+      const author = token?.startsWith(authorFormat.prefix);
+      if (author && !verifier) return null;
+      const access = await authorize(token, author ? browserScope(challengeFor(verifier!)) : 'link');
       if (!access) return null;
       const scope = randomUUID();
       return {

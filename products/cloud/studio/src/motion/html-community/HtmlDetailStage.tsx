@@ -1,3 +1,4 @@
+import { StudioToastViewport } from '../../components/StudioToastViewport';
 import { useAuthorPreview } from './useAuthorPreview';
 import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
@@ -336,7 +337,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
             <MenuItem icon={<RemixIcon name={isStageFullscreen ? 'fullscreen-exit-line' : 'fullscreen-line'} size={14} />} onClick={onToggleFullscreen}>{t(isStageFullscreen ? 'Exit full screen' : 'Full screen')}</MenuItem>
             {(preview.open || openTabHref) && <MenuItem icon={<RemixIcon name="external-link-line" size={14} />} onClick={openInNewTab}>{t('Open tab')}</MenuItem>}
             {canShowDetails && <MenuSeparator />}
-            {canCopyShareUrl && <MenuItem icon={<RemixIcon name={copied ? 'check-line' : 'link'} size={14} />} onClick={onCopyShareUrl}>{t(copied ? 'Copied' : 'Copy link')}</MenuItem>}
+            {canCopyShareUrl && !preview.open && <MenuItem icon={<RemixIcon name={copied ? 'check-line' : 'link'} size={14} />} onClick={onCopyShareUrl}>{t(copied ? 'Copied' : 'Copy link')}</MenuItem>}
             {activeItem && <MenuItem icon={<RemixIcon name={bookmarked ? 'bookmark-fill' : 'bookmark-line'} size={14} />} onClick={onToggleBookmark}>{t(bookmarked ? 'Saved' : 'Save')}</MenuItem>}
             {canShowDetails && <MenuItem icon={<RemixIcon name="information-line" size={14} />} onClick={onToggleAside}>{t('Details & Comments')}</MenuItem>}
           </Menu>
@@ -345,6 +346,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
 
       <div className="om-html-detail-workspace">
         <div ref={stageRef} className="om-html-detail-stage">
+          <StudioToastViewport {...preview.feedback} />
           {isStageFullscreen && (
             <Button type="button" variant="plain" className="om-html-detail-fs-exit" onClick={onToggleFullscreen}>
               <RemixIcon name="fullscreen-exit-line" size={14} />
@@ -383,10 +385,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
                   {coverSrc && brokenCoverSrc !== coverSrc && <img src={coverSrc} alt={localizedTitle} className="om-html-detail-external-cover" onError={() => setBrokenCoverSrc(coverSrc)} />}
                   <RemixIcon name="external-link-line" size={24} />
                   {preview.open ? (
-                    <>
-                      <Button type="button" onClick={openInNewTab}>{t('Open tab')}</Button>
-                      {preview.error && <span role="alert">{preview.error}</span>}
-                    </>
+                    <Button type="button" onClick={openInNewTab}>{t('Open tab')}</Button>
                   ) : <>
                     <span>{t('This external creation opens in a separate tab.')}</span>
                     {openTabHref && <a href={openTabHref} target="_blank" rel="noopener noreferrer" className="om-html-primary-btn">{t(opensWhiteboardExternally(activeItem) ? 'Open in new window' : 'Open external link')}</a>}
