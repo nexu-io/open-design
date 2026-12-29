@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { it } from 'node:test';
+import { OPEN_DESIGN_MEDIA_PATH } from '../../gateway/opendesign.ts';
 import { createLogger } from '../../src/infra/logger.ts';
 import { OpenDesignModelGateway } from '../../src/services/opendesign-adapter.ts';
 import { parseMediaGenerationInput } from '../../src/workers/media-claim-lifecycle.ts';
@@ -85,7 +86,7 @@ export function registerMediaQuoteCases(createFixture: typeof createApiFixture, 
           prices.push(body);
           return Response.json({ credits: 50, exact: true });
         }
-        assert.equal(url, origin + '/api/v1/media/videos/tasks');
+        assert.equal(url, origin + OPEN_DESIGN_MEDIA_PATH + '/videos/tasks');
         submissions.push(body);
         if (rejectedPath && submissions.length === 1) return Response.json({
           error: 'invalid_request', issues: [{ path: rejectedPath, message: 'private provider detail' }],
@@ -156,6 +157,53 @@ export function registerMediaQuoteCases(createFixture: typeof createApiFixture, 
     const result = await actor.quote({ ...video, model: model.id, parameters: { ...video.parameters, generate_audio: false } });
     assert.equal(result.structuredContent.error.code, 'quote_unavailable');
     assert.match(result.structuredContent.error.message, /generate_audio.*model.*support.*user.*confirm.*omit/i);
+    assert.equal(estimateMedia.mock.callCount(), 0);
+    assert.equal(f.pgClient.rows('jobs').length, 0);
+  });
+
+  for (const [name, parameters, ratio, resolution] of [
+    ['partial output', { output: { resolution: '2K' } }, '16:9', '2K'],
+    ['pixel alias', image.parameters, '1:1', '1K'],
+  ] as const) {
+    it(`MCP SDK quote resolves ${name} for pricing without changing generation input`, async t => {
+      const f = fixture();
+      const actor = await connect(f, 'team-a');
+      const models = await f.gateway.listMediaModels({ workspaceId: actor.workspaceId });
+      const model = models.find(m => m.id === image.model)!;
+      const square = { aspect_ratio: '1:1', resolution: '1K' };
+      const wide = { aspect_ratio: '16:9', resolution: '2K' };
+      t.mock.method(f.gateway, 'listMediaModels', async () => [
+        { ...model, nativeOptions: { profiles: { generations: {
+          profiles: [square, wide], default: square, legacyAliases: { '1024x1024': square },
+        } } } },
+      ]);
+      const estimateMedia = t.mock.fn(async (_ctx: GatewayCallContext, _spec: Record<string, unknown>) => ({ exact: true, credits: 125 }));
+      Object.assign(f.gateway, { resolveMediaSdk: async () => true, estimateMedia });
+      const args = { ...image, parameters };
+      const result = await actor.quote(args);
+      assert.equal(result.structuredContent.exact, true, JSON.stringify(result));
+      assert.equal(f.pgClient.rows('jobs').length, 0);
+      assert.equal(estimateMedia.mock.callCount(), 1);
+      const spec = estimateMedia.mock.calls[0].arguments[1];
+      assert.equal(spec.resolution, resolution);
+      assert.equal(spec.size, resolution);
+      assert.equal(spec.ratio, ratio);
+      const generated = await actor.generate(args);
+      assert.ok(!generated.isError, JSON.stringify(generated));
+      const payload = f.pgClient.rows('jobs').at(-1)!.input_payload as Record<string, unknown>;
+      assert.equal(payload.__velaRoute, 'sdk');
+      assert.deepEqual(payload.parameters, parameters);
+    });
+  }
+
+  it('MCP SDK quote rejects unpublished pixel aliases just like generation', async t => {
+    const f = fixture();
+    const actor = await connect(f, 'team-a');
+    const estimateMedia = t.mock.fn();
+    Object.assign(f.gateway, { resolveMediaSdk: async () => true, estimateMedia });
+    for (const call of [actor.quote, actor.generate]) {
+      assert.equal((await call(image)).structuredContent.error.code, 'INVALID_ARGUMENT');
+    }
     assert.equal(estimateMedia.mock.callCount(), 0);
     assert.equal(f.pgClient.rows('jobs').length, 0);
   });
@@ -263,8 +311,9 @@ export function registerMediaQuoteCases(createFixture: typeof createApiFixture, 
     assert.equal(f.pgClient.rows('jobs').length, 0);
   });
 
-  it('MCP quote rejects direct estimates outside hosted OpenGame like any unsupported action', async t => {
-    const f = createFixture({ config: { APP_PRODUCT: 'openmotion', AUTH_MODE: 'oidc' } });
+  it('MCP quote rejects direct estimates on the default product like any unsupported action', async t => {
+    const f = createFixture({ config: { AUTH_MODE: 'oidc' } });
+    assert.notEqual(f.config.APP_PRODUCT, product);
     const actor = await connect(f, 'team-a');
     const estimateMedia = t.mock.fn(async () => ({ exact: true, credits: 50 }));
     Object.assign(f.gateway, { estimateMedia });

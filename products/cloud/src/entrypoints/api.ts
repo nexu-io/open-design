@@ -1462,7 +1462,7 @@ function createCloudMediaJobsPort(deps: {
     const mediaSdkEnabled = canUseGameMediaSdk(deps.unifiedCloud, resolvedProjectAttribution, context?.mediaWorkbench)
       && await deps.gateway.resolveMediaSdk?.(gatewayCallContextFromAuth(auth)) === true;
     parameters = runMediaGenerationPreflight({
-      preserveExplicitParameters: mediaSdkEnabled,
+      sdkMode: mediaSdkEnabled ? (quoting ? 'quote' : 'submit') : undefined,
       modelForValidation, matchedCatalogModel, catalogModels, parameters, prompt, resolvedRefs,
       ...(caller === 'external_client' || caller === 'own_agent' ? { toolRequest: { capabilityId } } : {}),
       requireSignupGrant: grantOnly, signupGrantModelIds,

@@ -431,9 +431,9 @@ describe('OPEND-8056 & OPEND-8135: Image param compat, preflight guidance, cross
   it('normalizes legacy pixels only for a published pair and leaves SDK validation strict', () => {
     const catalog = makeCatalog();
     const flash = catalog.find((model) => model.modelId === 'seedream-5.0-flash')!;
-    const preflight = (size: string, preserveExplicitParameters = false) => runMediaGenerationPreflight({
+    const preflight = (size: string, sdk = false) => runMediaGenerationPreflight({
       modelForValidation: flash, matchedCatalogModel: flash, catalogModels: catalog,
-      parameters: { size }, prompt: 'A flower', resolvedRefs: [], preserveExplicitParameters,
+      parameters: { size }, prompt: 'A flower', resolvedRefs: [], sdkMode: sdk ? 'submit' : undefined,
     });
     assert.deepEqual(preflight('1280x720'), { aspect_ratio: '16:9', resolution: '1K' });
     assert.throws(() => preflight('1280x720', true), /Size 1280x720 is not supported/);

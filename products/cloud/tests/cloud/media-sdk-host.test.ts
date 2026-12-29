@@ -23,7 +23,7 @@ it('keeps explicit profile fields for SDK preparation while enforcing grant rest
     parameters: { aspect_ratio: '1:1' }, prompt: 'A flower', resolvedRefs: [],
   };
   assert.deepEqual(runMediaGenerationPreflight(input), { aspect_ratio: '1:1', resolution: '2K' });
-  const sdk = { ...input, preserveExplicitParameters: true };
+  const sdk = { ...input, sdkMode: 'submit' as const };
   assert.deepEqual(runMediaGenerationPreflight(sdk), { aspect_ratio: '1:1' });
   const alias = { ...sdk, parameters: { size: '1024x1024' } };
   assert.deepEqual(runMediaGenerationPreflight(alias), { size: '1024x1024' });

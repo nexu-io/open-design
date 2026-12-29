@@ -578,7 +578,7 @@ export function runMediaGenerationPreflight(input: {
   readonly resolvedRefs: readonly { role?: string; assetId?: string; modality?: string; sizeBytes?: number }[];
   readonly requireSignupGrant?: boolean;
   readonly signupGrantModelIds?: readonly string[];
-  readonly preserveExplicitParameters?: boolean;
+  readonly sdkMode?: 'quote' | 'submit';
   readonly signup?: { rule: SignupGrantModel; consoleUrl: string };
   readonly tracking?: PreflightTrackingContext;
 }): Record<string, unknown> {
@@ -635,7 +635,7 @@ export function runMediaGenerationPreflight(input: {
     validateReferenceSizesWithGuidance({ resolvedRefs });
     // Resolve pixel aliases before checking grant tiers, but prefer grant defaults over catalog defaults.
     let parameters = normalizeImagePixelSize(
-      modelForValidation, input.parameters, hasInputRefs, !input.preserveExplicitParameters,
+      modelForValidation, input.parameters, hasInputRefs, !input.sdkMode,
     );
     let explicitParameters = input.parameters;
     const nativeParameters = matchedCatalogModel?.nativeOptions?.parameters;
@@ -668,8 +668,8 @@ export function runMediaGenerationPreflight(input: {
       });
     }
     parameters = applyGrantLimits(parameters);
-    // Keep local validation and funding restrictions, but leave defaults to the SDK.
-    const preserveExplicit = input.preserveExplicitParameters && !input.signup;
+    // Pricing needs the validated profile. Only SDK submission defers defaults to the SDK.
+    const preserveExplicit = input.sdkMode === 'submit' && !input.signup;
     const isProfileDependentUnmatchedImage =
       modelForValidation.modality === 'image'
       && !matchedCatalogModel
