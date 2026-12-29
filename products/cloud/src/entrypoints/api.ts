@@ -392,7 +392,7 @@ import {
 } from '../infra/node-lens.ts';
 import { registerGameRequestContextBridge } from '../../gateway/cloud/shelf/request-context.ts';
 import { WindowedRateLimiter, resolveTrustedClientIp, type RateLimitConsumer } from '../infra/request-rate-limit.ts';
-import { cspReportRoutes, STUDIO_CSP_REPORT_PATH } from '../routes/csp-report.ts';
+import { cspReportRoutes, STUDIO_CSP_REPORT_PATH, type CspReportEnv } from '../routes/csp-report.ts';
 import { embeddedAuthConfigured } from '../auth/embedded-auth.ts';
 import { amrSessionSyncFrameOrigin } from '../auth/amr-session-sync.ts';
 import { gameTrailerRecordJobId, QueueService } from '../infra/queues.ts';
@@ -3972,7 +3972,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     return authMiddleware(c, next);
   };
 
-  const app = new Hono<AuthEnv>().use('/auth/*', preventAuthStorage);
+  const app = new Hono<AuthEnv & CspReportEnv>().use('/auth/*', preventAuthStorage);
   installMergedSite(app, config);
   installGameBoundary(app, {
     config: config.gameTestVerifier, redis: deps.gameReplayStore, store: authStore, amr: amrIdentity,
@@ -4060,8 +4060,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       path.startsWith('/motion-api/') ||
       path.startsWith('/cloud-api/') ||
       path.startsWith('/api/') ||
-      path === '/mcp' ||
-      path.startsWith('/mcp/') ||
+      path === '/mcp' || path.startsWith('/mcp/') ||
       path.startsWith('/auth/') ||
       path.startsWith('/oauth/');
     if (!isAuditedRoute || path.startsWith('/api/health')) {
@@ -4071,6 +4070,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     const startedAt = Date.now();
     const synthetic = isTrustedSynthetic(c);
     await next();
+    if (c.get('expectedCspReportOnly') && c.res.status < 500) return;
     const auth = c.get('auth') as AuthContext | undefined;
     if (auth) {
       lens.identify(auth.userId);
