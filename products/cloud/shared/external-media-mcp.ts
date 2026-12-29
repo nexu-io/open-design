@@ -1,3 +1,5 @@
+import { imageUploadActions, imageUploadGuide } from './mcp-image-upload.ts';
+
 export const settledAudioInstruction = 'A failed or cancelled Cloud audio task with audio_outcome_unknown and no pending save is terminal (remoteTerminal=true, retryable=false). Do not resume or poll it again. The resume action returns HTTP 409 and Studio no longer offers “Check original task”.';
 export const cloudAudioRecovery = `${settledAudioInstruction} If savePending is true, use retry_save to save the existing output. Generating again requires approval for a new paid request.`;
 // Hosted tools/list has a 28 KB budget, so the media tool carries only this short form.
@@ -24,12 +26,12 @@ export const externalMediaTools = [
   {
     name: 'openmotion_assets_use',
     description: mediaApprovalGuide + ' Only after approval, use action=generate in workspace Assets with a live model ID from action=models and a stable requestId. For images, pick a published pair within one resolution group. On validation failure, correct once using returned options, then get a new quote and approval before resubmitting. aspect_ratio alone uses default resolution. Supported sizes like 1024x1024 or 1920x1080 normalize automatically. Unsupported ratios or exceeding maxInputImages return legal options and alternative models without cropping or dropping images. Check action=inspect for signup-grant eligible models. Poll status with the original jobId only while active. Use get for metadata, read for the saved file URL. Download from this server with the same bearer token.',
-    actions: ['generate', 'jobs', 'status', 'get', 'read', 'cancel', 'retry_save', 'resume'],
+    actions: ['generate', 'jobs', 'status', 'get', 'read', 'cancel', 'retry_save', 'resume', ...imageUploadActions],
     fields: ['requestId', 'assetId', 'versionId', 'parentVersionId', 'jobId', 'model', 'modality',
       'mode', 'audioKind', 'prompt', 'name', 'parameters', 'references', 'requireSignupGrant', 'offset', 'limit'],
   },
 ].map(tool => tool.actions.includes('generate')
-  ? { ...tool, description: `${tool.description} ${settledAudioToolNote} ${mediaBatchGuidance}` }
+  ? { ...tool, description: `${tool.description} ${settledAudioToolNote} ${mediaBatchGuidance} ${imageUploadGuide}` }
   : tool);
 
 export const signupCreditLimit = 'Signup limits also apply when requireSignupGrant is omitted.';

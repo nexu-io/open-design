@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const QUEUE_NAMES = {
   mediaIngest: 'media-ingest',
+  mcpImageIngest: 'mcp-image-ingest',
   mediaGenerate: 'media-generate',
   renderExport: 'render-export',
   blobGc: 'blob-gc',
@@ -49,6 +50,7 @@ export const uploadCommitPayloadSchema = z.object({
   jobId: uuidSchema,
   workspaceId: uuidSchema,
   uploadId: uuidSchema,
+  mcpImage: z.literal(true).optional(),
   userId: uuidSchema.optional(),
   ownerMemberId: z.string().min(1).max(128).optional(),
   purpose: z.enum(['library_asset', 'project_asset', 'project_archive']),

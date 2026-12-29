@@ -1,3 +1,4 @@
+import { reconcileUploadDeliveries, type UploadDeliveryDeps } from './upload-delivery.ts';
 import type { NodeLensClient } from '@powerformer/lens/node';
 import { DelayedError, type Job, type Worker } from 'bullmq';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -5,15 +6,15 @@ import { sanitizeV2UpstreamErrorCode } from '../../tracking/v2/contract.ts';
 import type { CloudTrackingHandle } from '../cloud-tracking.ts';
 import { isCloudError } from '../contracts/errors.ts';
 import { QUEUE_NAMES } from '../contracts/jobs.ts';
-import type { Database } from '../db/client.ts';
 import { asUpdate } from '../db/helpers.ts';
 import { jobs } from '../db/schema/jobs.ts';
 import type { Logger } from '../infra/logger.ts';
-import { extractTraceCarrier } from '../infra/queues.ts';
-import { jobChannel, type RedisEventBus } from '../infra/redis.ts';
+import { extractTraceCarrier, trackUploadDelivery, uploadDelivery, validateMediaIngestPayload } from '../infra/queues.ts';
+import { jobChannel } from '../infra/redis.ts';
 import { instrumentBullMqWorker } from '../observability/metrics.ts';
 import { finalizeStalledMediaGenerateRow } from '../services/media-job-telemetry.ts';
 import { GatewayError } from '../services/model-gateway.ts';
+import { settleMediaImportFailure } from './media-import-failure.ts';
 import { TerminalMediaJobError } from './media-job-failure.ts';
 
 type FailedJob = Pick<Job, 'id' | 'name'> & { data?: unknown };
@@ -81,6 +82,26 @@ export function runWorkerJobWithLens<T>(
   });
 }
 
+// Loudness-only consumers do not need upload storage or queue reconciliation.
+type MediaFailureDeps = Omit<UploadDeliveryDeps, 'storage' | 'queues'> & {
+  readonly storage?: UploadDeliveryDeps['storage'];
+  readonly queues?: UploadDeliveryDeps['queues'];
+};
+
+function requireUploadDeps(deps: MediaFailureDeps): asserts deps is UploadDeliveryDeps {
+  if (!deps.storage || !deps.queues) throw new Error('Upload failure handling requires storage and queues');
+}
+
+// BullMQ emits active before the processor runs and failed only after the
+// token-checked moveToFailed. A stalled job may never have run the processor.
+async function finalizeUploadFailure(deps: MediaFailureDeps, job: Job, error: Error) {
+  requireUploadDeps(deps);
+  const claimToken = uploadDelivery(job.data)?.claimToken;
+  if (!claimToken) return reconcileUploadDeliveries(deps, job.id);
+  const cause = error instanceof TerminalMediaJobError && error.cause instanceof Error ? error.cause : error;
+  await settleMediaImportFailure({ ...deps, claimToken }, validateMediaIngestPayload('upload_commit', job.data), cause);
+}
+
 const publicLoudnessReasons = new Set(['FFmpeg did not report integrated loudness for this audio stream']);
 
 async function finalizeLoudnessFailure(
@@ -108,38 +129,42 @@ async function finalizeLoudnessFailure(
   });
 }
 
-export function attachMediaWorkerFailureHandlers(params: {
+export function attachMediaWorkerFailureHandlers(params: MediaFailureDeps & {
   readonly workers: readonly Worker[];
-  readonly db: Database;
-  readonly eventBus: RedisEventBus;
   readonly cloudTracking?: CloudTrackingHandle;
-  readonly logger: Logger;
   readonly lens?: NodeLensClient;
 }): Set<Promise<void>> {
   const { workers, db, eventBus, cloudTracking, logger, lens } = params;
+  if (workers.some(worker => worker.name === QUEUE_NAMES.mcpImageIngest)) requireUploadDeps(params);
   const pendingFailures = new Set<Promise<void>>();
   for (const worker of workers) {
     instrumentBullMqWorker(worker.name, worker);
+    const ingest = worker.name === QUEUE_NAMES.mediaIngest || worker.name === QUEUE_NAMES.mcpImageIngest;
+    if (ingest) worker.on('active', job => trackUploadDelivery(job, worker.opts.lockDuration));
     worker.on('failed', (job, error) => {
       if (error instanceof DelayedError) return;
+      const upload = ingest && job?.name === 'upload_commit' && job.id;
       const loudness = worker.name === QUEUE_NAMES.mediaIngest && job?.name === 'loudness_normalize';
-      if (job?.finishedOn && (worker.name === QUEUE_NAMES.mediaGenerate || loudness)) {
+      if (job?.finishedOn && (worker.name === QUEUE_NAMES.mediaGenerate || loudness || upload)) {
         const raw = extractTraceCarrier(job.data).payload as { jobId?: unknown; workspaceId?: unknown } | null;
         const failedJobId = typeof raw?.jobId === 'string' ? raw.jobId : '';
         const failedWorkspaceId = typeof raw?.workspaceId === 'string' ? raw.workspaceId : '';
         const finalize = loudness ? finalizeLoudnessFailure : finalizeStalledMediaGenerateRow;
-        const settlement = finalize({
+        const settlement = (upload ? finalizeUploadFailure(params, job, error) : finalize({
           db,
           eventBus,
           cloudTracking,
           jobId: failedJobId,
           workspaceId: failedWorkspaceId,
           error,
-        }).catch((settleErr) => {
+        })).catch((settleErr) => {
           const message = loudness
             ? 'Failed to finalize terminal BullMQ loudness failure'
-            : 'Failed to finalize terminal BullMQ media-generate failure in PG';
+            : upload
+              ? 'Failed to finalize terminal BullMQ upload failure in PG'
+              : 'Failed to finalize terminal BullMQ media-generate failure in PG';
           logger.error(message, {
+            queue: worker.name,
             bullJobId: job.id,
             error: settleErr,
           });
