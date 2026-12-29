@@ -62,6 +62,7 @@ For restrained frontend page, modal, motion, and bundle performance reviews or b
 When starting local Studio development, debugging against a staging/cloud backend, or guiding product/ops UI edits safely into `cloud/main`, follow [studio-local-dev](.agents/skills/studio-local-dev/SKILL.md).
 When creating, upgrading, or auditing Game Studio template covers (for either `templates/games/<id>/cover.webp` or standalone CMS/CDN uploads), follow [opengame-template-cover](.agents/skills/opengame-template-cover/SKILL.md).
 When creating, compiling, validating, or contributing built-in 3D white-box prop kits under `templates/game-kits/props/` with Forma, follow [opengame-prop-kit](.agents/skills/opengame-prop-kit/SKILL.md).
+When adding, modifying, retiring, or re-theming any Cloud Studio monetization touchpoint (upgrade CTA, paywall, tier lock, balance gate, promo banner, or campaign skin), follow [od-monetization-ui](.agents/skills/od-monetization-ui/SKILL.md) to reuse canonical primitives, enforce tier/Team non-Owner/AMR-routing/2.0-attribution guardrails, and sync campaign skins across Dark and Paper Light themes.
 
 ## Shared design system — required for every Agent
 

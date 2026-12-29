@@ -54,6 +54,13 @@ export function normalizeCspOrigin(raw: string | null | undefined): string | nul
   }
 }
 
+// Only the public HTTPS account service on the OIDC issuer's origin can confirm a new guest.
+export function oneTapGuestProbeMeta(config: Pick<AppConfig, 'OPENDESIGN_API_URL' | 'OIDC_ISSUER'>): string {
+  const origin = normalizeCspOrigin(config.OPENDESIGN_API_URL);
+  return origin?.startsWith('https://') && origin === normalizeCspOrigin(config.OIDC_ISSUER)
+    ? ` data-one-tap-account-origin="${origin}"` : '';
+}
+
 /**
  * Main-document security headers required by Google Identity Services (GIS) One Tap + FedCM
  * and Studio's embedded game/preview frames. Enforces the `identity-credentials-get`

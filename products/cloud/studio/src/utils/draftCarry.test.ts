@@ -11,7 +11,7 @@ import {
 } from '../../../shared/draft-carry';
 import { applyDraftCarry, expectDraftCarry, mergedHostReturnTo, takeCarriedProducts } from './draftCarry';
 import { safeLocalStorage, safeSessionStorage } from './safeStorage';
-import { savePersistedStudioDraft, matchesAuthReturnPath, readAuthPendingDraft, readPersistedStudioDrafts } from '../motion/authRecoveryStore';
+import { currentReturnToPath, savePersistedStudioDraft, matchesAuthReturnPath, readAuthPendingDraft, readPersistedStudioDrafts } from '../motion/authRecoveryStore';
 
 const PENDING = 'openmotion.auth.pending-draft.v1';
 const GUEST = 'om:sa-guest-send-draft';
@@ -125,7 +125,57 @@ afterEach(() => {
   local().clear();
 });
 
+it.each(['', '/studio'])('matches only the Agent landing slash variant under "%s"', prefix => {
+  if (prefix) addMeta();
+  for (const slash of ['', '/']) {
+    land(prefix + '/agent' + slash + '?tab=web#brief');
+    const saved = currentReturnToPath();
+    land(prefix + '/agent' + (slash ? '' : '/') + '?tab=web#brief');
+    expect(matchesAuthReturnPath(saved)).toBe(true);
+    expect(matchesAuthReturnPath(prefix + '/agent' + slash + '?tab=web#brief')).toBe(true);
+    for (const different of ['/agent/chat?tab=web#brief', '/agent/?tab=app#brief', '/agent/?tab=web#other', '/design/?tab=web#brief']) {
+      land(prefix + different);
+      expect(matchesAuthReturnPath(saved)).toBe(false);
+    }
+  }
+});
+
+it.each(['', '/studio'])('matches only the Design landing slash variant under "%s"', prefix => {
+  if (prefix) addMeta();
+  for (const slash of ['', '/']) {
+    land(prefix + '/design' + slash + '?tab=web#brief');
+    const saved = currentReturnToPath();
+    land(prefix + '/design' + (slash ? '' : '/') + '?tab=web#brief');
+    expect(matchesAuthReturnPath(saved)).toBe(true);
+    expect(matchesAuthReturnPath(prefix + '/design' + slash + '?tab=web#brief')).toBe(true);
+    for (const different of ['/motion/?tab=web#brief', '/design/project?tab=web#brief', '/design/?tab=app#brief', '/design/?tab=web#other']) {
+      land(prefix + different);
+      expect(matchesAuthReturnPath(saved)).toBe(false);
+    }
+  }
+});
+
 describe('draft carry collector', () => {
+  it.each(['switch', 'logout', 'mismatched handoff'])('omits the guest composer backup after a source %s', reason => {
+    const host = fillOldHost();
+    if (reason === 'switch') host.localStorage.setItem(SCOPE, 'new:scope');
+    if (reason === 'logout') host.localStorage.setItem('om:studio-logout-revision', 'new');
+    const expectedScope = reason === 'mismatched handoff' ? 'new:scope' : host.localStorage.getItem(SCOPE)!;
+    const payload = decodeDraftCarry(collectDraftCarry(host, { expectedScope }).value)!;
+    expect(payload.drafts[GUEST]).toBeUndefined();
+  });
+
+  it('removes send authority at the source and preserves an oversized original for retry', () => {
+    const host = fillOldHost();
+    const original = JSON.stringify(guestDraft({ autoSend: true }));
+    host.sessionStorage.setItem(GUEST, original);
+    const full = collectDraftCarry(host, { expectedScope: ACCOUNT });
+    expect(JSON.parse(decodeDraftCarry(full.value)!.drafts[GUEST]!)).toEqual(guestDraft());
+    const tight = collectDraftCarry(host, { expectedScope: ACCOUNT, maxBytes: 200 });
+    expect(tight.droppedKeys).toContain(GUEST);
+    expect(host.sessionStorage.getItem(GUEST)).toBe(original);
+  });
+
   it('collects every carried key and nothing else', () => {
     const collection = collectDraftCarry(fillOldHost());
     expect(collection.dropped).toBe(0);
@@ -209,6 +259,20 @@ describe('draft carry collector', () => {
 });
 
 describe('draft carry write-back on the merged host', () => {
+  it('rejects another account’s guest backup and strips autoSend from older clients', () => {
+    addMeta();
+    const value = encode({ v: 1, drafts: { [SCOPE]: ACCOUNT, [GUEST]: JSON.stringify(guestDraft({ autoSend: true })) } });
+    local().setItem(SCOPE, 'new:scope');
+    land('/studio/game/#og_carry=' + value);
+    expect(applyDraftCarry({ now: NOW }).skipped).toContain(GUEST);
+    expect(session().getItem(GUEST)).toBeNull();
+    local().clear();
+    land('/studio/game/#og_carry=' + value);
+    expect(applyDraftCarry({ now: NOW }).written).toContain(GUEST);
+    expect(local().getItem(SCOPE)).toBe(ACCOUNT);
+    expect(JSON.parse(session().getItem(GUEST)!)).toEqual(guestDraft());
+  });
+
   it('discards carry fragments without collecting a marker or changing saved data in passthrough mode', () => {
     addMeta();
     document.head.insertAdjacentHTML('beforeend', '<meta name="od-disable-draft-carry">');

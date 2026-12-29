@@ -68,6 +68,7 @@ export type WorkspaceChrome = {
   navigationCollapsed: boolean;
   projectNavigation?: ReactNode;
   settingsOpen?: boolean;
+  setGameTriggerHost?: (element: HTMLSpanElement | null) => void;
   setSidebarTriggerHost?: (element: HTMLSpanElement | null) => void;
   setSourceUpdateAnchor?: (element: HTMLElement | null) => void;
   registerEditor: (guard: EditorGuard | null) => void;
