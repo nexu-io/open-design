@@ -1,8 +1,8 @@
 #!/bin/sh
 # The shared API/worker layer pins the artifact independently of registry tags.
 set -eu
-version='0.1.0-test.4'
-integrity='sha512-4JmyMN7VhjlESM7bRxI2Miq3lpnzdcObqciipHCFlLDYabkB2AC8nLzkR3BCYqOIea/6qQclFMLcM301WoJe3Q=='
+version='0.1.0'
+integrity='sha512-3G6aFBxYyAYpTLtHwSqnD2wTJUOR4RkBNwQkXHBDF9R/iQb4xlYu07jMccEBZBObd2uUWgyC2r3FVqbWqnnpHQ=='
 registry=${OPENGAME_NPM_REGISTRY:?Missing private npm registry}
 node - <<'JS'
 const value = process.env.OPENGAME_NPM_REGISTRY;
