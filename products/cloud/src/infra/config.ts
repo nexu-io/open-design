@@ -269,6 +269,7 @@ const rawConfigSchema = z.object({
   RENDER_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(1),
   TRAILER_RECORDING_MODE: z.enum(['legacy', 'drain', 'scoped']).optional(),
   TRAILER_BROKER_ORIGIN: optionalNonEmptyString,
+  TRAILER_BROKER_PORT: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(65535)).optional(),
   RENDER_CAPTURE_WORKERS: renderCaptureWorkersEnv.default('auto'),
   BLOB_GC_GRACE_SECONDS: z.coerce.number().int().min(0).default(604_800),
   HISTORY_COALESCE_WINDOW_MS: z.coerce.number().int().min(0).default(4000),

@@ -502,8 +502,36 @@ async function scopedFixture(t: import('node:test').TestContext, loseDispatch = 
   const fetchImpl: typeof fetch = async (url, init) => app.fetch(new Request(url, init));
   const consume = (overrides: { record?: RecordGameTrailerFn; fetchImpl?: typeof fetch } = {}, data = delivery, lease = 'synthetic') =>
     consumeScopedTrailer(data, gameTrailerRecordJobId(data.runId), lease, 'https://api.invalid', { record, fetchImpl, ...overrides });
-  return { gateway, broker, staging, delivery, row, journal, bus, record, objects, prefix, consume, fetchImpl, advance(ms: number) { now += ms; } };
+  return { gateway, broker, staging, delivery, row, journal, bus, record, objects, prefix, consume, fetchImpl, runtime, advance(ms: number) { now += ms; } };
 }
+
+test('the loopback router enforces the original lease, workspace, expiry and replay checks', async t => {
+  const { createApiApp } = await import('../src/entrypoints/api.ts');
+  const { parseConfig } = await import('../src/infra/config.ts');
+  const config = parseConfig({
+    NODE_ENV: 'test', AUTH_MODE: 'dev', MODEL_GATEWAY_MODE: 'mock',
+    DATABASE_URL: 'postgres://127.0.0.1/test', REDIS_URL: 'redis://127.0.0.1',
+    TRAILER_RECORDING_MODE: 'scoped', TRAILER_BROKER_PORT: '12345',
+  });
+  for (const expired of [true, false]) {
+    const f = await scopedFixture(t);
+    const { app, recordingApp } = createApiApp({
+      config, trailerRuntime: f.runtime, db: {} as never, storage: f.staging, queues: {} as never,
+      eventBus: {} as never, runtimeRoot, disableWelcomeBootstrap: true,
+    });
+    assert.ok(recordingApp);
+    const dispatch = (router: typeof app): typeof fetch => async (url, init) => router.fetch(new Request(url, init));
+    const options = { fetchImpl: dispatch(recordingApp) };
+    await assert.rejects(f.consume({ fetchImpl: dispatch(app) }), /rejected/);
+    await assert.rejects(f.consume(options, { ...f.delivery, workspaceId: randomUUID() }), /rejected/);
+    await assert.rejects(f.consume(options, f.delivery, 'expired'), /rejected/);
+    assert.equal(f.row.stage?.phase, 'issued');
+    if (expired) f.advance(100);
+    else assert.equal((await f.consume(options)).clips, 3);
+    await assert.rejects(f.consume(options), /rejected/);
+    assert.equal(f.row.status, expired ? 'recording' : 'composing');
+  }
+});
 
 test('scoped dispatch survives lost enqueue acknowledgement, rejects mismatches and consumes once', async t => {
   const f = await scopedFixture(t, true);
