@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { runMediaGenerationPreflight } from '../../src/services/media-preflight-guidance.ts';
 import { quoteMediaGeneration } from '../../src/services/media-quote.ts';
 import { OpenDesignModelGateway } from '../../src/services/opendesign-adapter.ts';
 import { MockModelGateway } from '../../src/services/mock-model-adapter.ts';
@@ -167,6 +168,22 @@ for (const [id, mode, endpoint, parameters] of [
     assert.deepEqual(prices, []);
   });
 }
+
+test('image edits preserve native and unknown counts and omit an undeclared single output', () => {
+  const preflight = (parameters: Record<string, unknown>, n: number) => {
+    const model = { ...image.model, nativeOptions: { ...image.model.nativeOptions, ...parameters } };
+    return runMediaGenerationPreflight({
+      modelForValidation: model, matchedCatalogModel: model, catalogModels: [model],
+      parameters: { n }, resolvedRefs: [{ modality: 'image' }], prompt: image.prompt,
+    });
+  };
+  assert.ok(!Object.hasOwn(preflight({ parameters: {} }, 1), 'n'));
+  assert.throws(() => preflight({ parameters: {} }, 2), { code: 'INVALID_ARGUMENT' });
+  for (const n of [1, 2]) {
+    assert.equal(preflight({ parameters: { n: { type: 'integer' } } }, n).n, n);
+    assert.equal(preflight({}, n).n, n);
+  }
+});
 
 test('prices only pinned image edits and the flags sent by image generation', async () => {
   const requests: unknown[] = [];

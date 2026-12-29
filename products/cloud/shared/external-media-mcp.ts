@@ -1,6 +1,6 @@
 export const mediaApprovalGuide = 'Before paid generation, call openmotion_media_use action=estimate with the same model, modality, prompt, parameters and pinned references. Show the price, label any estimate and wait for explicit user approval. Requote and ask again if the quote expires or settings change. On quote_unavailable, tell the user the price is unknown, never assume generation is free, and stop.';
 
-const mediaQuoteGuide = mediaApprovalGuide + ' Requires media:generate. Returns totalUsd for exact prices and estimatedUsd only for exact=false. Final charges depend on actual usage. Check expiresAt when supplied. No job, charge or quota reservation.';
+const mediaQuoteGuide = mediaApprovalGuide + ' Requires media:generate. Returns totalUsd for exact prices and estimatedUsd only for exact=false. Final charges depend on actual usage. Short videos may be billed for a minimum duration. Check expiresAt when supplied. No job, charge or quota reservation.';
 
 const mediaUseName = 'openmotion_media_use';
 export const mediaQuotePrompt = `Use ${mediaUseName} action=models to pick a video model. With action=estimate, price a 5-second sunset clip at 720p. Show the settings, quantity, USD total and any expiry. Do not generate.`;

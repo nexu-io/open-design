@@ -160,6 +160,37 @@ export function registerMediaQuoteCases(createFixture: typeof createApiFixture, 
     assert.equal(f.pgClient.rows('jobs').length, 0);
   });
 
+  it('MCP quote and generation agree on image counts when the catalog omits n', async t => {
+    const f = fixture();
+    const actor = await connect(f, 'team-a');
+    const models = await f.gateway.listMediaModels({ workspaceId: actor.workspaceId });
+    const model = models.find(m => m.id === image.model)!;
+    t.mock.method(f.gateway, 'listMediaModels', async () => [
+      { ...model, nativeOptions: { ...model.nativeOptions, parameters: { quality: { values: ['low'] } } } },
+    ]);
+    const estimateMedia = t.mock.fn(async () => ({ exact: true, credits: 125 }));
+    Object.assign(f.gateway, { estimateMedia });
+    const parameters = { aspect_ratio: '1:1', resolution: '1K', quality: 'low' };
+    for (const count of [{}, { n: 1 }]) {
+      const args = { ...image, parameters: { ...parameters, ...count } };
+      const result = await actor.quote(args);
+      assert.equal(result.structuredContent.exact, true, JSON.stringify(result));
+      assert.deepEqual(result.structuredContent.parameters, parameters);
+      const generated = await actor.generate(args);
+      assert.ok(!generated.isError, JSON.stringify(generated));
+      const payload = f.pgClient.rows('jobs').at(-1)!.input_payload as Record<string, unknown>;
+      assert.deepEqual(payload.parameters, parameters);
+    }
+    const batch = { ...image, parameters: { ...parameters, n: 2 } };
+    for (const call of [actor.quote, actor.generate]) {
+      const { error } = (await call(batch)).structuredContent;
+      assert.equal(error.code, 'INVALID_ARGUMENT');
+      assert.match(error.message, /one image.*omit.*n.*new quote/i);
+    }
+    assert.equal(estimateMedia.mock.callCount(), 2);
+    assert.equal(f.pgClient.rows('jobs').length, 2);
+  });
+
   it('MCP quote normalizes the same image, video and audio as generation without jobs, reservations or provider submissions', async t => {
     const f = fixture();
     const actor = await connect(f, 'team-a');
