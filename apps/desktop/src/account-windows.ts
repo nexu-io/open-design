@@ -26,7 +26,7 @@ const localPage = (message: string): string => "data:text/html;charset=utf-8," +
 
 export async function openAccountWindows(
   root: string, runtime: DesktopShellRuntime,
-  createWindow: (profile: Session, login: (switchAccount?: boolean) => void, ready: () => boolean) => { win: BrowserWindow; open: (url?: string) => void },
+  createWindow: (profile: Session, login: (switchAccount?: boolean) => void, ready: () => boolean, opener?: BrowserWindow) => { win: BrowserWindow; open: (url?: string) => void },
 ): Promise<void> {
   let profiles, profile: Session;
   for (;;) {
@@ -84,9 +84,9 @@ export async function openAccountWindows(
   function create(profile: Session, group = {
     editors: new Map() as Editors, owners: new Map<BrowserWindow, string | undefined>(),
     closingOne: false, switching: false, suspendedAccount: null as string | null,
-  }): { win: BrowserWindow; open(url?: string): void } {
+  }, opener?: BrowserWindow): { win: BrowserWindow; open(url?: string): void } {
     const ready = () => !signingIn && !group.closingOne && idle();
-    const { win, open } = createWindow(profile, login, ready);
+    const { win, open } = createWindow(profile, login, ready, opener);
     const editors = group.editors;
     const bar = nativeProgress(win);
     jobs?.attach(win, bar);
@@ -95,7 +95,7 @@ export async function openAccountWindows(
     const detachProjects = attachProjectWindows(win, zh, group.owners, () => ready() && !runtime.getState().boot.safeModeActive &&
       isStudioSite(win.webContents.getURL()) && !group.suspendedAccount &&
       ["Active", "SignedOut"].includes(runtime.getState().session.phase),
-      () => create(profile, group));
+      () => create(profile, group, win));
     win.once("closed", () => {
       detachProjects();
       editors.delete(win);
