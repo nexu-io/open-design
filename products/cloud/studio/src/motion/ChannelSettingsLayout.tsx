@@ -1,4 +1,4 @@
-import type { MutableRefObject, ReactNode } from 'react';
+import { useLayoutEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import type { ChannelPlatform, ChannelSummary } from '../../../shared/channels';
@@ -33,6 +33,29 @@ type Props = {
   openCreateForm: (platform: ChannelPlatform) => boolean;
 };
 
+function ChannelPlatformPanel({ platform, children }: { platform: ChannelPlatform; children: ReactNode }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    const content = contentRef.current;
+    if (!panel || !content || typeof ResizeObserver === 'undefined') return;
+    // Measure the natural content independently of the transitioning panel.
+    const resize = () => { panel.style.height = `${content.offsetHeight}px`; };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [platform]);
+
+  return (
+    <div className="om-channel-platform-panel" ref={panelRef}>
+      <div className="om-channel-platform-content" key={platform} ref={contentRef}>{children}</div>
+    </div>
+  );
+}
+
 export function ChannelSettingsLayout({
   t, view, channels, selectedPlatform, selectedPlatformChannels, channelsModalOpen, channelsModalRef,
   loading, authRequired, loadError, formOpen, activeWorkspaceName, pairingHandoffBanner, toastViewport, renderPlatformTiles, renderSavedCard, editorElement,
@@ -56,8 +79,10 @@ export function ChannelSettingsLayout({
                 {authRequired && <div className="om-card om-settings-row om-channel-auth-card" role="status" data-auth-required="true"><div className="om-channel-feedback-lead"><RemixIcon name="login-box-line" size={16} /><p className="om-muted">{t('Sign in to OpenDesign to view and manage connected channels.')}</p></div><Button variant="ghost" type="button" className="om-button" data-primary onClick={handleSignIn}><span>{t('Sign in with OpenDesign')}</span></Button></div>}
                 {!authRequired && loadError && <div className="om-channel-feedback om-channel-feedback-inline" role="alert" data-tone="error"><div className="om-channel-feedback-lead"><RemixIcon name="error-warning-line" size={15} /><p>{loadError}</p></div><Button variant="ghost" type="button" className="om-button" onClick={loadChannels}>{t('Retry')}</Button></div>}
                 <section className="om-settings-section" aria-label={t('Add channel')}>{renderPlatformTiles('modal')}</section>
-                {editorElement}
-                {!formOpen && selectedPlatformChannels.length > 0 && <div className="om-channel-saved-list">{selectedPlatformChannels.map(renderSavedCard)}<div className="om-channel-add-another-row"><Button variant="ghost" type="button" className="om-button" onClick={() => openCreateForm(selectedPlatform)}><RemixIcon name="add-line" size={14} /><span>{t('Add another')}</span></Button></div></div>}
+                <ChannelPlatformPanel platform={selectedPlatform}>
+                  {editorElement}
+                  {!formOpen && selectedPlatformChannels.length > 0 && <div className="om-channel-saved-list">{selectedPlatformChannels.map(renderSavedCard)}<div className="om-channel-add-another-row"><Button variant="ghost" type="button" className="om-button" onClick={() => openCreateForm(selectedPlatform)}><RemixIcon name="add-line" size={14} /><span>{t('Add another')}</span></Button></div></div>}
+                </ChannelPlatformPanel>
               </div>
             </div>
           </div>

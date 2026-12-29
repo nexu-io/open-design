@@ -1,5 +1,27 @@
 /* Personal Agent — full Dot-style minimalist companion using verified --motion-* tokens only. */
 
+.om-pa-login .om-pa-login-title:focus {
+  outline: none;
+}
+
+.om-pa-login > button[aria-label] {
+  top: var(--motion-space-14);
+  inset-inline-end: var(--motion-space-14);
+  width: var(--motion-control-sm);
+  height: var(--motion-control-sm);
+  color: var(--motion-chrome-icon);
+}
+
+.om-pa-login > button[aria-label] svg {
+  width: var(--motion-space-14);
+  height: var(--motion-space-14);
+}
+
+.om-pa-login > button[aria-label]:focus-visible {
+  outline: 1px solid var(--motion-focus);
+  outline-offset: 1px;
+}
+
 .om-pa-canvas {
   position: relative;
   display: flex;
