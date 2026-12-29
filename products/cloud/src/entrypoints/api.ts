@@ -4,6 +4,7 @@ import {
   admitWorkspaceMediaGeneration,
   cancelWorkspaceMediaJob,
   findWorkspaceMediaRequest,
+  requireMediaRequestId,
   resumeWorkspaceMediaJob,
   retrySaveWorkspaceMediaJob,
 } from './media-job-lifecycle.ts';
@@ -121,7 +122,7 @@ import { modelCapabilities } from '../../shared/model-capabilities.ts';
 import type { Model } from '../../shared/gateway.ts';
 import { buildCapabilityParameters, checkCapabilityGenerateInput, findCapability } from '../../shared/capability-registry.ts';
 import { cloudProjectArchiveDownloadInstructions } from '../../shared/project-archive.ts';
-import { isUuid, validateStableRequestId } from '../../shared/project-validation.ts';
+import { isUuid } from '../../shared/project-validation.ts';
 import { loadCaptionSourceOperations } from '../../shared/transcript-captions.ts';
 import {
   buildCloudBalanceLowGuidance,
@@ -1191,8 +1192,8 @@ function createCloudMediaJobsPort(deps: {
         applied: false,
       });
     }
-    const hasRequestId = typeof input.requestId === 'string' && input.requestId.trim() !== '';
-    const requestId = hasRequestId ? validateStableRequestId(input.requestId) : randomUUID();
+    const hasRequestId = input.requestId !== undefined;
+    const requestId = hasRequestId ? requireMediaRequestId(input.requestId) : randomUUID();
     const findExisting = () => findWorkspaceMediaRequest(deps.db, auth.workspaceId, requestId);
     const throwBalanceLow = (entrySurface: string): never => {
       const guidance = buildCloudBalanceLowGuidance({
@@ -1508,7 +1509,11 @@ function createCloudMediaJobsPort(deps: {
       explicitWorkType: input.workType,
       resolvedProject: resolvedProjectAttribution,
     });
+    // Pin before local normalization. Retries read the stored choice, independent
+    // of later Admin changes and outside the user request hash.
+    const mediaSdkEnabled = await deps.gateway.resolveMediaSdk?.(gatewayCallContextFromAuth(auth)) === true;
     parameters = runMediaGenerationPreflight({
+      preserveExplicitParameters: mediaSdkEnabled,
       modelForValidation, matchedCatalogModel, catalogModels, parameters, prompt, resolvedRefs,
       ...(caller === 'external_client' || caller === 'own_agent' ? { toolRequest: { capabilityId } } : {}),
       requireSignupGrant: grantOnly, signupGrantModelIds,
@@ -1534,6 +1539,7 @@ function createCloudMediaJobsPort(deps: {
       ? settleLibraryQuotaReservation(deps.db, auth.workspaceId, `generation:${jobId}`, 'released')
       : Promise.resolve();
     const inputPayload: Record<string, unknown> = {
+      __velaRoute: mediaSdkEnabled ? 'sdk' : 'legacy',
       ...(grantOnly ? { requireSignupGrant: true } : {}),
       ...videoPolicy,
       modality,

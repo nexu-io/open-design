@@ -578,6 +578,7 @@ export function runMediaGenerationPreflight(input: {
   readonly resolvedRefs: readonly { role?: string; assetId?: string; modality?: string; sizeBytes?: number }[];
   readonly requireSignupGrant?: boolean;
   readonly signupGrantModelIds?: readonly string[];
+  readonly preserveExplicitParameters?: boolean;
   readonly signup?: { rule: SignupGrantModel; consoleUrl: string };
   readonly tracking?: PreflightTrackingContext;
 }): Record<string, unknown> {
@@ -650,6 +651,8 @@ export function runMediaGenerationPreflight(input: {
       });
     }
     parameters = applyGrantLimits(parameters);
+    // Keep local validation and funding restrictions, but leave defaults to the SDK.
+    const preserveExplicit = input.preserveExplicitParameters && !input.signup;
     const isProfileDependentUnmatchedImage =
       modelForValidation.modality === 'image'
       && !matchedCatalogModel
@@ -659,7 +662,7 @@ export function runMediaGenerationPreflight(input: {
       && !/^(?:gpt-image-2\.6-|seedream-5\.(?:0(?:-(?:flash|pro))?|5)$)/.test(modelForValidation.modelId);
     if (isProfileDependentUnmatchedImage) {
       assertOpenDesignMediaRequestParameters(modelForValidation, parameters, prompt);
-      return parameters;
+      return preserveExplicit ? input.parameters : parameters;
     }
     const normalizedParameters = completeImageOutputProfile(modelForValidation, parameters, hasInputRefs);
     validateImageProfileWithGuidance({
@@ -674,7 +677,7 @@ export function runMediaGenerationPreflight(input: {
     applyGrantLimits(resolvedParams);
     validateGenerationOptions(modelForValidation, resolvedParams, hasInputRefs);
     assertOpenDesignMediaRequestParameters(modelForValidation, resolvedParams, prompt);
-    return normalizedParameters;
+    return preserveExplicit ? input.parameters : normalizedParameters;
   } catch (error) {
     emitPreflightFailure(tracking, error);
     if (isCloudError(error)) throw error;

@@ -49,23 +49,24 @@ test('a template video rejection never retries with the sheet as a frame or fewe
   }
 });
 
-test('ordinary video requests retain existing reference adaptation and retry key', async () => {
+test('ordinary video rejections keep the requested reference and never start a second paid submission', async () => {
   const calls: string[] = [];
   const gateway = new OpenDesignModelGateway({
     apiUrl: 'https://amr.example.test',
     linkUrl: 'https://link.example.test',
     fetcher: async (_, init) => {
       calls.push(new Headers(init?.headers).get('Idempotency-Key') ?? '');
-      if (calls.length === 1) return Response.json({
+      const body = JSON.parse(String(init?.body));
+      assert.deepEqual(body.images, [{ asset_id: 'cast-sheet', role: 'reference' }]);
+      for (const [key, value] of Object.entries(job.parameters)) assert.equal(body[key], value);
+      return Response.json({
         error: 'invalid_request', issues: [{ path: ['images'], message: 'Unsupported' }],
       }, { status: 400 });
-      const body = JSON.parse(String(init?.body));
-      assert.deepEqual(body.images, [{ asset_id: 'cast-sheet', role: 'first_frame' }]);
-      assert.equal(body.ratio, undefined);
-      return Response.json({ task_id: 'video-retry' });
     },
   });
-  const result = await gateway.submitTask({ workspaceId: 'ws', idempotencyKey: 'ordinary' }, job);
-  assert.equal(result.remoteTaskId, 'video-retry');
-  assert.deepEqual(calls, ['ordinary', 'ordinary:video-adapt']);
+  await assert.rejects(
+    gateway.submitTask({ workspaceId: 'ws', idempotencyKey: 'ordinary' }, job),
+    { code: 'invalid_request', status: 400, invalidParams: ['images'], retryable: false },
+  );
+  assert.deepEqual(calls, ['ordinary']);
 });

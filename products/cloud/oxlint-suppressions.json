@@ -4747,7 +4747,7 @@
       "count": 1
     },
     "od/no-product-token": {
-      "count": 2
+      "count": 1
     },
     "od/no-swallowed-catch": {
       "count": 5
@@ -12853,7 +12853,7 @@
   },
   "tests/capability-center.test.ts": {
     "od/no-api-path-literal": {
-      "count": 116
+      "count": 115
     },
     "od/no-error-message-match": {
       "count": 1

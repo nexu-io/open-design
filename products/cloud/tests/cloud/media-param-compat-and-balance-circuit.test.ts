@@ -75,7 +75,10 @@ function makeCatalog(): Model[] {
               { aspect_ratio: '9:16', resolution: '2K' }, { aspect_ratio: '3:2', resolution: '2K' },
               { aspect_ratio: '2:3', resolution: '2K' },
             ],
-            legacyAliases: { '1024x1024': { aspect_ratio: '1:1', resolution: '1K' } },
+            legacyAliases: {
+              '1024x1024': { aspect_ratio: '1:1', resolution: '1K' },
+              '1920x1080': { aspect_ratio: '16:9', resolution: '2K' },
+            },
           },
           edits: {
             default: { aspect_ratio: '16:9', resolution: '1K' },
@@ -371,7 +374,7 @@ function createWorkerJobHarness(row: Record<string, unknown>) {
 }
 
 describe('OPEND-8056 & OPEND-8135: Image param compat, preflight guidance, cross-Pod 60s balance circuit & tracking', () => {
-  it('1. converts common pixel sizes (x/×/spaces/approx), guards 0x0, deletes size, separates edits vs generations, and matches adapter wire params', async () => {
+  it('1. converts only catalog aliases (x/×/spaces), guards 0x0, deletes size, separates edits vs generations, and matches adapter wire params', async () => {
     const catalog = makeCatalog();
     const flash = catalog.find((m) => m.modelId === 'seedream-5.0-flash')!;
     const fixed = catalog.find((m) => m.modelId === 'seedream-5.5')!;
@@ -381,12 +384,10 @@ describe('OPEND-8056 & OPEND-8135: Image param compat, preflight guidance, cross
     assert.equal('size' in alias1, false);
 
     assert.equal(normalizeImagePixelSize(flash, { size: '1920x1080' }).aspect_ratio, '16:9');
-    assert.equal(normalizeImagePixelSize(flash, { size: '1080×1920' }).aspect_ratio, '9:16');
-    assert.equal(normalizeImagePixelSize(flash, { size: '1280X720' }).aspect_ratio, '16:9');
-    assert.equal(normalizeImagePixelSize(flash, { size: '1536x1024' }).aspect_ratio, '3:2');
-    assert.equal(normalizeImagePixelSize(flash, { size: '1024x1536' }).aspect_ratio, '2:3');
-    assert.equal(normalizeImagePixelSize(flash, { size: '2048x2048' }).aspect_ratio, '1:1');
-    assert.equal(normalizeImagePixelSize(flash, { size: '1792x1024' }).aspect_ratio, '16:9');
+    for (const size of ['1080×1920', '1280X720', '1536x1024', '1024x1536', '2048x2048', '1792x1024']) {
+      assert.deepEqual(normalizeImagePixelSize(flash, { size }), { size });
+    }
+    assert.deepEqual(normalizeImagePixelSize(flash, { size: '1920x1080' }, true), { size: '1920x1080' });
 
     const zeroSize = normalizeImagePixelSize(flash, { size: '0x0' });
     assert.equal(zeroSize.size, '0x0');

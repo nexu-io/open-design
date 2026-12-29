@@ -1,3 +1,4 @@
+import { ProviderError } from '../../gateway/network.ts';
 import { UnrecoverableError } from 'bullmq';
 import { type CloudError, isCloudError } from '../contracts/errors.ts';
 import { GatewayError, normalizeGatewayErrorCode } from '../services/model-gateway.ts';
@@ -58,8 +59,22 @@ export function generationFailureCode(error: unknown): string {
   return typeof code === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(code) ? code : 'MEDIA_GENERATE_FAILED';
 }
 
+export function generationFailureDetails(error: unknown) {
+  const rawUpstreamCode = error instanceof GatewayError
+    ? error.upstreamCode
+    : error instanceof ProviderError
+      ? error.upstreamCode ?? (typeof error.status === 'number' ? `http_${error.status}` : undefined)
+      : undefined;
+  return {
+    errorCode: generationFailureCode(error),
+    errorMessage: error instanceof Error ? error.message : 'Media generation failed',
+    rawUpstreamCode,
+    ...(error instanceof GatewayError && error.preflight ? { resultJson: { preflight: error.preflight } } : {}),
+  };
+}
+
 export function persistedGenerationRejection(error: unknown, submitRefused: boolean): TerminalMediaJobError | undefined {
-  if (isLibraryLimit(error) || (submitRefused && isBillingRefusal(error))) {
+  if (isLibraryLimit(error) || (submitRefused && (isBillingRefusal(error) || (error instanceof GatewayError && error.preflight)))) {
     return new TerminalMediaJobError(error.message, error, true);
   }
   return undefined;
