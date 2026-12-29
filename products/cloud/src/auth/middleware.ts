@@ -1,5 +1,6 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { cloudMcpPostAuthorizationInstructions } from '../../shared/integration.ts';
+import type { PublicBase } from '../../shared/public-base.ts';
 import {
   hasMinRole,
   hasScope,
@@ -50,6 +51,7 @@ export type AuthEnv = {
     isSynthetic?: boolean;
     previewStudioOrigin?: string;
     previewAssetBase?: string;
+    mergedSiteBase?: PublicBase;
     csrfTokenHash?: string;
     sessionTokenHash?: string;
   };
