@@ -1,4 +1,6 @@
 import { Button } from 'open-design-ui/button';
+import { useState } from 'react';
+import { OdiMark } from '../../../../packages/design-system/react/OdiMark';
 import { DEFAULT_PERSONAL_AGENT_NAME } from '../../../../shared/personal-agent';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
@@ -6,7 +8,6 @@ import { RemixIcon } from '../../icons/RemixIcons';
 import { preloadWorkspacePage } from '../../router/lazyPages';
 import { useV2RouteContext } from '../../router/V2RouteContext';
 import { useIsKnownCloudGuest } from '../../utils/cloudRuntime';
-import { OdiMiniIcon } from '../PersonalAgentAvatar';
 import { trackV2ElementClicked } from '../trackingV2';
 import type { SettingsSection } from '../workspacePageRouting';
 import { usePersonalAgentPresence } from './personalAgentPresence';
@@ -30,6 +31,7 @@ export function SidebarOdiNav({
   scheduleCloseFlyout,
 }: SidebarOdiNavProps) {
   const { t } = useI18n();
+  const [hovered, setHovered] = useState(false);
   const routeCtx = useV2RouteContext();
   const odiPresence = usePersonalAgentPresence();
   const knownCloudGuest = useIsKnownCloudGuest();
@@ -64,13 +66,6 @@ export function SidebarOdiNav({
           : odiUnreadBriefCount > 0
             ? 'updates'
             : 'ready';
-  const odiMiniMood: 'idle' | 'working' | 'waiting' | 'paused' = odiStatus === 'paused'
-    ? 'paused'
-    : odiStatus === 'waiting'
-      ? 'waiting'
-      : odiStatus === 'running'
-        ? 'working'
-        : 'idle';
   const odiTooltipLabel = odiStatus === 'signed_out'
     ? `${odiName} · ${t('Sign in required')}`
     : odiStatus === 'paused'
@@ -105,10 +100,13 @@ export function SidebarOdiNav({
         data-active={odiActive || undefined}
         data-odi-status={odiStatus}
         aria-current={odiActive ? 'page' : undefined}
-        onPointerEnter={() => {
+        onPointerEnter={event => {
+          setHovered(event.pointerType === 'mouse');
           scheduleCloseFlyout(70);
           preloadWorkspacePage('channels');
         }}
+        onPointerLeave={() => setHovered(false)}
+        onPointerCancel={() => setHovered(false)}
         onFocus={() => preloadWorkspacePage('channels')}
         onClick={() => {
           if (!routeCtx.suppressed) {
@@ -131,7 +129,7 @@ export function SidebarOdiNav({
         }}
       >
         <span className="om-app-sidebar-item-icon om-app-sidebar-odi-icon" aria-hidden="true">
-          <OdiMiniIcon size={18} paused={odiPaused} mood={odiMiniMood} />
+          <OdiMark selected={odiActive} playing={hovered} paused={odiPaused} />
         </span>
         <span className="om-app-sidebar-item-label">{odiName}</span>
         {odiStatus !== 'signed_out' && (

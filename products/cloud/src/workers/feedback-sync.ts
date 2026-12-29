@@ -1,3 +1,4 @@
+import { startDeliveryLoop, retryDelay } from './delivery-loop.ts';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from '../db/client.ts';
 import { asUpdate } from '../db/helpers.ts';
@@ -42,7 +43,7 @@ export async function syncNextFeedback(db: Database, send: Send, logger: Logger)
     syncStatus: status, syncedAt: sql`now()`, feishuRecordId: result.recordId, lastSyncError: null,
   } : {
     syncStatus: status, lastSyncError: ambiguous ? 'ambiguous:' + result.error : result.error,
-    nextRetryAt: sql`now() + ${30 * 2 ** Math.min(row.syncAttempts - 1, MAX_ATTEMPTS)} * interval '1 second'`,
+    nextRetryAt: retryDelay(row.syncAttempts),
   })).where(and(
     eq(feedback.id, row.id), eq(feedback.syncStatus, 'syncing'), eq(feedback.syncAttempts, row.syncAttempts),
   ));
@@ -62,23 +63,6 @@ export function startFeedbackSync(config: AppConfig, db: Database, logger: Logge
     }
     return;
   }
-  let stopped = false;
-  let timer: NodeJS.Timeout | undefined;
-  let active: Promise<void>;
-  const tick = async () => {
-    let busy = false;
-    try {
-      busy = await syncNextFeedback(db, send, logger);
-    } catch {
-      // A lost database connection leaves the row eligible for lease recovery.
-      logger.error('Feedback sync database operation failed');
-    }
-    if (!stopped) timer = setTimeout(() => { active = tick(); }, busy ? 500 : 15_000).unref();
-  };
-  active = tick();
-  return async () => {
-    stopped = true;
-    clearTimeout(timer);
-    await active;
-  };
+  return startDeliveryLoop(() => syncNextFeedback(db, send, logger),
+    () => logger.error('Feedback sync database operation failed'));
 }

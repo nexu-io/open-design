@@ -1,0 +1,310 @@
+{
+  "en": {
+    "publish": [
+      "Publish this HTML work?",
+      "Publish"
+    ],
+    "submit": [
+      "Submit this HTML work to Explore?",
+      "Submit"
+    ],
+    "withdraw": [
+      "Withdraw this HTML work from Explore?",
+      "Withdraw"
+    ],
+    "public": "Anyone can view this work. It can appear in Explore after review.",
+    "unlisted": "Anyone with the link can view this work. It won’t be listed in Explore.",
+    "private": "Only you can view this work.",
+    "work": "Work",
+    "version": "Version",
+    "decline": "Decline",
+    "approved": [
+      "Approved",
+      "Return to your agent to retry the request."
+    ],
+    "declined": [
+      "Declined",
+      "Return to your agent to continue."
+    ]
+  },
+  "zh-CN": {
+    "publish": [
+      "发布这份 HTML 作品？",
+      "确认发布"
+    ],
+    "submit": [
+      "将这份 HTML 作品投稿到探索社区？",
+      "确认投稿"
+    ],
+    "withdraw": [
+      "从探索社区撤回这份 HTML 作品？",
+      "确认撤回"
+    ],
+    "public": "所有人都能查看作品。审核通过后，作品可在探索社区展示。",
+    "unlisted": "任何持有链接的人都能查看作品。作品不会在探索社区展示。",
+    "private": "只有你能查看作品。",
+    "work": "作品",
+    "version": "版本",
+    "decline": "拒绝",
+    "approved": [
+      "已确认",
+      "请返回智能体，重新发起同一请求。"
+    ],
+    "declined": [
+      "已拒绝",
+      "请返回智能体继续操作。"
+    ]
+  },
+  "ja": {
+    "publish": [
+      "この HTML 作品を公開しますか？",
+      "公開する"
+    ],
+    "submit": [
+      "この HTML 作品を Explore に投稿しますか？",
+      "投稿する"
+    ],
+    "withdraw": [
+      "Explore への投稿を取り下げますか？",
+      "取り下げる"
+    ],
+    "public": "誰でも作品を閲覧できます。審査に通ると Explore に掲載されることがあります。",
+    "unlisted": "リンクを知っている人は誰でも閲覧できます。Explore には掲載されません。",
+    "private": "この作品を閲覧できるのはあなただけです。",
+    "work": "作品",
+    "version": "バージョン",
+    "decline": "拒否する",
+    "approved": [
+      "承認しました",
+      "エージェントに戻り、同じリクエストを再試行してください。"
+    ],
+    "declined": [
+      "拒否しました",
+      "エージェントに戻って続行してください。"
+    ]
+  },
+  "ko": {
+    "publish": [
+      "이 HTML 작품을 게시할까요?",
+      "게시"
+    ],
+    "submit": [
+      "이 HTML 작품을 Explore에 제출할까요?",
+      "제출"
+    ],
+    "withdraw": [
+      "Explore에서 이 HTML 작품을 철회할까요?",
+      "철회"
+    ],
+    "public": "누구나 작품을 볼 수 있습니다. 심사를 통과하면 Explore에 표시될 수 있습니다.",
+    "unlisted": "링크가 있는 사람은 누구나 작품을 볼 수 있습니다. Explore에는 표시되지 않습니다.",
+    "private": "나만 이 작품을 볼 수 있습니다.",
+    "work": "작품",
+    "version": "버전",
+    "decline": "거절",
+    "approved": [
+      "승인했습니다",
+      "에이전트로 돌아가 같은 요청을 다시 시도하세요."
+    ],
+    "declined": [
+      "거절했습니다",
+      "에이전트로 돌아가 계속하세요."
+    ]
+  },
+  "de": {
+    "publish": [
+      "Dieses HTML-Projekt veröffentlichen?",
+      "Veröffentlichen"
+    ],
+    "submit": [
+      "Dieses HTML-Projekt für Explore einreichen?",
+      "Einreichen"
+    ],
+    "withdraw": [
+      "Dieses HTML-Projekt aus Explore zurückziehen?",
+      "Zurückziehen"
+    ],
+    "public": "Alle können das Projekt ansehen. Nach der Prüfung kann es in Explore erscheinen.",
+    "unlisted": "Alle mit dem Link können das Projekt ansehen. Es wird nicht in Explore angezeigt.",
+    "private": "Nur du kannst das Projekt ansehen.",
+    "work": "Projekt",
+    "version": "Version",
+    "decline": "Ablehnen",
+    "approved": [
+      "Genehmigt",
+      "Kehre zum Agenten zurück und wiederhole die Anfrage."
+    ],
+    "declined": [
+      "Abgelehnt",
+      "Kehre zum Agenten zurück, um fortzufahren."
+    ]
+  },
+  "fr": {
+    "publish": [
+      "Publier cette création HTML ?",
+      "Publier"
+    ],
+    "submit": [
+      "Proposer cette création HTML à Explore ?",
+      "Proposer"
+    ],
+    "withdraw": [
+      "Retirer cette création HTML d’Explore ?",
+      "Retirer"
+    ],
+    "public": "Tout le monde peut voir cette création. Elle pourra apparaître dans Explore après validation.",
+    "unlisted": "Toute personne disposant du lien peut voir cette création. Elle ne figurera pas dans Explore.",
+    "private": "Vous seul pouvez voir cette création.",
+    "work": "Création",
+    "version": "Version",
+    "decline": "Refuser",
+    "approved": [
+      "Demande approuvée",
+      "Revenez à votre agent pour relancer la demande."
+    ],
+    "declined": [
+      "Demande refusée",
+      "Revenez à votre agent pour continuer."
+    ]
+  },
+  "ru": {
+    "publish": [
+      "Опубликовать эту HTML-работу?",
+      "Опубликовать"
+    ],
+    "submit": [
+      "Отправить эту HTML-работу в Explore?",
+      "Отправить"
+    ],
+    "withdraw": [
+      "Отозвать эту HTML-работу из Explore?",
+      "Отозвать"
+    ],
+    "public": "Работу смогут увидеть все. После проверки она может появиться в Explore.",
+    "unlisted": "Работу смогут увидеть все, у кого есть ссылка. В Explore она не появится.",
+    "private": "Работу сможете увидеть только вы.",
+    "work": "Работа",
+    "version": "Версия",
+    "decline": "Отклонить",
+    "approved": [
+      "Запрос одобрен",
+      "Вернитесь к агенту и повторите запрос."
+    ],
+    "declined": [
+      "Запрос отклонён",
+      "Вернитесь к агенту, чтобы продолжить."
+    ]
+  },
+  "es": {
+    "publish": [
+      "¿Publicar este proyecto HTML?",
+      "Publicar"
+    ],
+    "submit": [
+      "¿Enviar este proyecto HTML a Explore?",
+      "Enviar"
+    ],
+    "withdraw": [
+      "¿Retirar este proyecto HTML de Explore?",
+      "Retirar"
+    ],
+    "public": "Cualquiera podrá ver el proyecto. Puede aparecer en Explore tras la revisión.",
+    "unlisted": "Cualquiera que tenga el enlace podrá ver el proyecto. No aparecerá en Explore.",
+    "private": "Solo tú podrás ver el proyecto.",
+    "work": "Proyecto",
+    "version": "Versión",
+    "decline": "Rechazar",
+    "approved": [
+      "Solicitud aprobada",
+      "Vuelve a tu agente para repetir la solicitud."
+    ],
+    "declined": [
+      "Solicitud rechazada",
+      "Vuelve a tu agente para continuar."
+    ]
+  },
+  "pt-BR": {
+    "publish": [
+      "Publicar este projeto HTML?",
+      "Publicar"
+    ],
+    "submit": [
+      "Enviar este projeto HTML para o Explore?",
+      "Enviar"
+    ],
+    "withdraw": [
+      "Retirar este projeto HTML do Explore?",
+      "Retirar"
+    ],
+    "public": "Qualquer pessoa poderá ver o projeto. Ele poderá aparecer no Explore após a análise.",
+    "unlisted": "Qualquer pessoa com o link poderá ver o projeto. Ele não aparecerá no Explore.",
+    "private": "Só você poderá ver o projeto.",
+    "work": "Projeto",
+    "version": "Versão",
+    "decline": "Recusar",
+    "approved": [
+      "Solicitação aprovada",
+      "Volte ao agente para repetir a solicitação."
+    ],
+    "declined": [
+      "Solicitação recusada",
+      "Volte ao agente para continuar."
+    ]
+  },
+  "it": {
+    "publish": [
+      "Pubblicare questo progetto HTML?",
+      "Pubblica"
+    ],
+    "submit": [
+      "Inviare questo progetto HTML a Explore?",
+      "Invia"
+    ],
+    "withdraw": [
+      "Ritirare questo progetto HTML da Explore?",
+      "Ritira"
+    ],
+    "public": "Chiunque potrà vedere il progetto. Dopo la revisione potrà apparire su Explore.",
+    "unlisted": "Chiunque abbia il link potrà vedere il progetto. Non apparirà su Explore.",
+    "private": "Solo tu potrai vedere il progetto.",
+    "work": "Progetto",
+    "version": "Versione",
+    "decline": "Rifiuta",
+    "approved": [
+      "Richiesta approvata",
+      "Torna al tuo agente per ripetere la richiesta."
+    ],
+    "declined": [
+      "Richiesta rifiutata",
+      "Torna al tuo agente per continuare."
+    ]
+  },
+  "tr": {
+    "publish": [
+      "Bu HTML projesi yayımlansın mı?",
+      "Yayımla"
+    ],
+    "submit": [
+      "Bu HTML projesi Explore’a gönderilsin mi?",
+      "Gönder"
+    ],
+    "withdraw": [
+      "Bu HTML projesi Explore’dan geri çekilsin mi?",
+      "Geri çek"
+    ],
+    "public": "Projeyi herkes görebilir. İncelemeden sonra Explore’da gösterilebilir.",
+    "unlisted": "Bağlantıya sahip herkes projeyi görebilir. Proje Explore’da gösterilmez.",
+    "private": "Projeyi yalnızca siz görebilirsiniz.",
+    "work": "Proje",
+    "version": "Sürüm",
+    "decline": "Reddet",
+    "approved": [
+      "İstek onaylandı",
+      "İsteği tekrarlamak için ajanınıza dönün."
+    ],
+    "declined": [
+      "İstek reddedildi",
+      "Devam etmek için ajanınıza dönün."
+    ]
+  }
+}

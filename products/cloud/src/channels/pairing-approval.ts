@@ -6,6 +6,7 @@ import {
 import { generatePairingCode } from './crypto.ts';
 import { channelMessages, formatChannelTemplate } from './i18n.ts';
 import { isChinesePrompt } from './interaction.ts';
+import { rewriteOutboundChannelMessageForMergedSite } from './merged-site-urls.ts';
 import { logChannelStructured } from './observability.ts';
 import { type ChannelRouterDeps, emitChannelReplies, ownerOf } from './router-helpers.ts';
 import {
@@ -197,7 +198,7 @@ async function notifyOwnersOfPairingRequest(params: {
   for (const ownerSenderId of ownerSenderIds) {
     const target = await resolveOwnerDmTarget(deps, channel, ownerSenderId, fetchImpl);
     if (!target) continue;
-    const approvalCard: OutboundChannelMessage = {
+    const approvalCard: OutboundChannelMessage = rewriteOutboundChannelMessageForMergedSite({
       chatId: target.chatId,
       title: copy.pairingOwnerNotifyTitle,
       subtitle: formatChannelSubtitle(channel, isZh),
@@ -225,7 +226,7 @@ async function notifyOwnersOfPairingRequest(params: {
         locale: copy.localeCode,
         ...target.contextMeta,
       },
-    };
+    }, deps.mergedSiteBase, deps.publicOrigin);
     try {
       const sendRes = await adapter.sendMessage(channel, approvalCard, fetchImpl);
       delivered = true;
@@ -481,14 +482,18 @@ export async function handlePairingApprovalInteraction(params: {
 
   const { pairingUrl } = buildChannelsPairingDeepLinks(deps.publicOrigin, latestChannel.id, pairing.code);
   const publishTerminalCard = async (outcome: 'approved' | 'rejected' | 'expired') => {
-    const terminalCard = buildTerminalPairingCard({
-      channel: latestChannel,
-      event,
-      pairing,
-      outcome,
-      isZh,
-      pairingUrl,
-    });
+    const terminalCard = rewriteOutboundChannelMessageForMergedSite(
+      buildTerminalPairingCard({
+        channel: latestChannel,
+        event,
+        pairing,
+        outcome,
+        isZh,
+        pairingUrl,
+      }),
+      deps.mergedSiteBase,
+      deps.publicOrigin,
+    );
     const editableId = resolveEditableCardMessageId(event);
     if (!dryRun && editableId && typeof adapter.updateMessage === 'function') {
       try {

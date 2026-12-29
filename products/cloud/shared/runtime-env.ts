@@ -107,6 +107,7 @@ export const ENV = {
   trackingEnabled: 'APP_TRACKING_ENABLED',
   trackingEnv: 'APP_TRACKING_ENV',
   trackingInstallationId: 'APP_TRACKING_INSTALLATION_ID',
+  testRedisUrl: 'APP_TEST_REDIS_URL',
   trackingTestRunId: 'APP_TRACKING_TEST_RUN_ID',
   cloudTrackingFull: 'APP_CLOUD_TRACKING_FULL',
   posthogHost: 'APP_POSTHOG_HOST',

@@ -1,4 +1,5 @@
 import { normalizeDesignScenario } from '../../shared/design-project.ts';
+import { parseLocalizedHtmlCommunityPath } from '../../shared/localized-html-community.ts';
 import { parseLocalizedModelHubPath } from '../../shared/localized-model-hub.ts';
 import { scenarioDefinitions } from '../../shared/scenarios.ts';
 import { isNotFoundSpaPath, isPricingRedirectPath, spaPathnameToSearch } from '../../shared/spa-routes.ts';
@@ -124,6 +125,7 @@ export function resolvePreloadLocaleNamespaces(
     }
     if (page === '404') return ['core'];
     if (page === 'explore') return ROUTE_LOCALE_NAMESPACES.explore;
+    if (page === 'html' || page === 'profile') return ['core'];
     if (page === 'agent') return ROUTE_LOCALE_NAMESPACES.agent;
     if (page === 'short-drama') return ['core'];
     if (page === 'motion') return ['core', 'assets', 'skills'];
@@ -274,7 +276,9 @@ export function renderRoutePreloadHints(
   // Parallelize initial locale chunk downloads with entry JS so main.tsx does not
   // stall React mount on a serial locale round-trip for non-English users.
   // Match studio/src/main.tsx: localized model-hub URLs force the path locale over Accept-Language.
-  const pathLocale = options?.pathname ? parseLocalizedModelHubPath(options.pathname)?.locale : undefined;
+  const htmlRoute = options?.pathname ? parseLocalizedHtmlCommunityPath(options.pathname) : null;
+  const pathLocale = (options?.pathname ? parseLocalizedModelHubPath(options.pathname)?.locale : undefined)
+    ?? (htmlRoute?.explicitLocalePrefix ? htmlRoute.locale : undefined);
   const locale = pathLocale !== undefined
     ? (pathLocale === 'en' ? null : pathLocale)
     : resolvePreloadLocale(options?.acceptLanguage);
