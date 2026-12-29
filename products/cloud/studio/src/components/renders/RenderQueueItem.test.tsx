@@ -316,7 +316,7 @@ describe('export task recovery', () => {
 });
 
 describe('cloud export delivery', () => {
-  it.each(['', '/studio/_api/site'])('saves bytes through a same-origin blob with API prefix "%s"', async prefix => {
+  it.each(['', '/studio/_api/site'])('checks HEAD and requests a native download with API prefix "%s"', async prefix => {
     const { setCachedCloudDisklessMode } = await import('../../utils/cloudRuntime');
     const { resetPublicBaseCache } = await import('../../../../shared/public-base');
     const meta = document.createElement('meta');
@@ -327,14 +327,16 @@ describe('cloud export delivery', () => {
     resetPublicBaseCache();
     setCachedCloudDisklessMode(true);
     try {
-      const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(null))
-        .mockResolvedValueOnce(new Response('video', { headers: { 'Content-Type': 'video/mp4' } }));
+      const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null));
       const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:local-export');
+      const blob = vi.spyOn(URL, 'createObjectURL');
       render({ filename: '示例.mp4' });
       await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Download 示例.mp4"]')!.click());
-      expect(fetch.mock.calls[1]?.[0]).toBe(prefix + '/api/render/native-1/download?projectId=demo');
-      expect(click.mock.instances[0].getAttribute('href')).toBe('blob:local-export');
+      const url = prefix + '/api/render/native-1/download?projectId=demo';
+      expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'HEAD' }));
+      expect(fetch.mock.calls.every(([, init]) => init?.method === 'HEAD')).toBe(true);
+      expect(blob).not.toHaveBeenCalled();
+      expect(click.mock.instances[0].getAttribute('href')).toBe(url);
       expect(click.mock.instances[0].download).toBe('示例.mp4');
     } finally {
       meta.remove();

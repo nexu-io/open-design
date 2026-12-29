@@ -1494,7 +1494,7 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
     assert.equal(deletions[0].version, DELETED_VERSION);
   });
 
-  it('answers HEAD /preview/* and HEAD /render/:jobId/view DIRECTLY (never 302) while GET binary returns 302 with Cache-Control & Vary', async () => {
+  it('redirects preview GETs only, streams render downloads and cancels upstream on disconnect', async () => {
     const env = createStudioTestEnv();
     const created = await env.workspace.createProject(env.auth, { title: 'Media Preview' });
 
@@ -1548,7 +1548,7 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
       input_payload: { outputName: 'Media_Preview.mp4' },
       result_json: {
         s3Key: renderKey,
-        filename: 'Media_Preview.mp4',
+        filename: '示例.mp4',
         mimeType: 'video/mp4',
         sizeBytes: 987654,
         sha256: renderSha,
@@ -1588,9 +1588,32 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
     assert.equal(retryLocation.searchParams.get('window'), '0');
     assert.notEqual(getRenderFrameRetry.headers.get('location'), getRenderFrame.headers.get('location'));
 
-    const getRenderDownload = await env.studioApp.request(`/api/render/${jobId}/download`);
-    assert.equal(getRenderDownload.status, 302);
-    assert.ok(getRenderDownload.headers.get('location')?.includes('attachment'));
+    const url = `/api/render/${jobId}/download`;
+    for (const method of ['HEAD', 'GET']) {
+      const missing = await env.studioApp.request(url, { method });
+      assert.equal(missing.status, 404);
+      assert.ok(!(await missing.text()).includes(renderKey));
+    }
+    await env.storage.putObject(renderKey, Buffer.alloc(987654), 'video/mp4');
+    const head = await env.studioApp.request(url, { method: 'HEAD' });
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get('content-length'), '987654');
+    assert.equal(head.body, null);
+    const download = await env.studioApp.request(url);
+    assert.equal(download.status, 200);
+    assert.equal(download.headers.get('location'), null);
+    assert.match(download.headers.get('content-disposition')!, /attachment;.*filename\*=UTF-8''%E7%A4%BA%E4%BE%8B.mp4/);
+    assert.equal((await download.arrayBuffer()).byteLength, 987654);
+    const invalid = await env.studioApp.request(url, { headers: { Range: 'bytes=987654-' } });
+    assert.equal(invalid.status, 416);
+    assert.equal(invalid.headers.get('content-range'), 'bytes */987654');
+    const upstream = new Readable({ read() {} });
+    env.storage.getObjectStream = async () => ({ stream: upstream });
+    const controller = new AbortController();
+    const pending = await env.studioApp.request(url, { signal: controller.signal });
+    assert.equal(pending.status, 200);
+    controller.abort();
+    assert.equal(upstream.destroyed, true);
   });
 
   it('persists a GSAP mutation into the scene template that Studio reopens', async () => {
@@ -2320,11 +2343,12 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
     assert.equal(rendersList.renders.find((r) => r.id === failedJobId)?.status, 'failed');
     assert.equal(rendersList.renders.find((r) => r.id === workerJobId)?.bytes, 123456);
 
+    await env.storage.putObject(exportKey(env.auth.workspaceId, workerJobId, 'worker-out.mp4'), Buffer.alloc(123456), 'video/mp4');
     const downloadByFilename = await env.studioApp.request(
       `/api/projects/${created.projectId}/renders/file/worker-out.mp4?download=1`,
     );
-    assert.equal(downloadByFilename.status, 302);
-    assert.ok(downloadByFilename.headers.get('location')?.includes('attachment'));
+    assert.equal(downloadByFilename.status, 200);
+    assert.ok(downloadByFilename.headers.get('content-disposition')?.includes('attachment'));
 
     // 4. HEAD on /thumbnail and /image-thumbnail/* answered directly (200 on hit, 204 on ?cached=1 miss, NEVER 302).
     const imgBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

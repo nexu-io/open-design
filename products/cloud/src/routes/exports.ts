@@ -197,7 +197,7 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
 
   // GET & HEAD /projects/:projectId/renders/file/:filename
   // NOTE: Hono routes HEAD through GET handlers (`c.req.method === 'HEAD'`).
-  // Answer HEAD directly from PG metadata (NEVER redirect HEAD to a GET-signed S3 URL!).
+  // Preview HEAD uses PG metadata. Download HEAD also checks storage.
   if (!exportsOnly) {
     app.get('/projects/:projectId/renders/file/:filename', async (c) => {
     const auth = resolveAuth(c, deps);
@@ -205,6 +205,11 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
     const projectId = requireParam(c, 'projectId');
     const filename = requireParam(c, 'filename');
     const meta = await exportService.getExportFileMetadataByName(auth, projectId, filename);
+    const isDownload =
+      c.req.query('download') !== undefined &&
+      c.req.query('download') !== '0' &&
+      c.req.query('download') !== 'false';
+    if (isDownload) return exportService.downloadExportFile(auth, meta.jobId, c.req.raw);
     if (c.req.method === 'HEAD') {
       return new Response(null, {
         status: 200,
@@ -218,12 +223,7 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
         },
       });
     }
-    const isDownload =
-      c.req.query('download') !== undefined &&
-      c.req.query('download') !== '0' &&
-      c.req.query('download') !== 'false';
     const isFrame =
-      !isDownload &&
       meta.mimeType.startsWith('video/') &&
       c.req.query('frame') !== undefined &&
       c.req.query('frame') !== '0' &&
@@ -394,37 +394,10 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
   if (!exportsOnly) app.delete('/render/:jobId', handleDelete);
 
   // GET & HEAD /exports/:jobId/download & /render/:jobId/download
-  // Answer HEAD directly from PG metadata (NO S3 redirect); GET returns 302 Presigned GET (attachment).
   const handleDownloadFile = async (c: Context) => {
     const auth = resolveAuth(c, deps);
     assertAuthorized(auth, 'projects:read');
-    const jobId = requireParam(c, 'jobId');
-    if (c.req.method === 'HEAD') {
-      const meta = await exportService.getExportFileMetadata(auth, jobId);
-      return new Response(null, {
-        status: 200,
-        headers: {
-          'Content-Type': meta.mimeType,
-          'Content-Length': String(meta.sizeBytes),
-          'Accept-Ranges': 'bytes',
-          ETag: meta.etag,
-          'Cache-Control': 'private, max-age=60',
-          'X-Content-Type-Options': 'nosniff',
-        },
-      });
-    }
-    const presigned = await exportService.presignExportFile(auth, jobId, {
-      disposition: 'attachment',
-    });
-    return new Response(null, {
-      status: 302,
-      headers: {
-        Location: presigned.url,
-        'Cache-Control': 'private, max-age=60',
-        Vary: 'Origin, Cookie',
-        ETag: presigned.metadata.etag,
-      },
-    });
+    return exportService.downloadExportFile(auth, requireParam(c, 'jobId'), c.req.raw);
   };
   app.get('/exports/:jobId/download', handleDownloadFile);
   if (!exportsOnly) app.get('/render/:jobId/download', handleDownloadFile);

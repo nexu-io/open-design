@@ -20,7 +20,6 @@ import { trackV2ElementClicked, trackV2ElementViewed } from "../../motion/tracki
 import { copyTextToClipboard } from "../../utils/clipboard";
 import { normalizeHookId, sanitizeSnakeEnum, sanitizeV2EntityId } from "../../../../tracking/v2/contract.ts";
 import { getCachedCloudDisklessMode } from '../../utils/cloudRuntime';
-import { triggerFetchDownload } from '../../super-agent/gameDownload';
 import { publicUrl } from '../../utils/publicBase';
 import { RiCloseLine, RiDeleteBinLine, RiDownload2Line, RiLoader4Line, RiQuestionLine } from "open-design-ui/icons";
 
@@ -116,7 +115,7 @@ export const RenderQueueItem = memo(function RenderQueueItem({
     };
   }, [fileSrc, job.fileAvailable]);
 
-  const checkFile = useCallback(async (): Promise<CheckedFileAccess> => {
+  const checkFile = useCallback(async (url = fileSrc): Promise<CheckedFileAccess> => {
     if (job.localBlobUrl) {
       setFileAccess('available');
       return 'available';
@@ -129,7 +128,7 @@ export const RenderQueueItem = memo(function RenderQueueItem({
     try {
       // Keep HEAD on the same-origin render route. Following a redirect would
       // replay HEAD against an object URL signed only for GET.
-      const response = await studioApiFetch(fileSrc, {
+      const response = await studioApiFetch(url, {
         method: 'HEAD', redirect: 'manual', cache: 'no-store', signal: controller.signal,
       });
       if (fileRequest.current !== controller) return 'unknown';
@@ -201,28 +200,23 @@ export const RenderQueueItem = memo(function RenderQueueItem({
       { studio: 'motion', workType: 'motion' },
     );
     const finish = beginStudioIo('download_render');
-    const fileStatus = await checkFile();
+    const cloud = !job.localBlobUrl && getCachedCloudDisklessMode();
+    const fileStatus = await checkFile(cloud ? publicUrl(downloadSrc) : fileSrc);
     if (fileStatus !== 'available') {
       finish({ outcome: fileCheckOutcome(fileStatus), file_status: fileStatus });
+      if (cloud) toast.showToast('Download failed. Please try again.', 'error', 'feedback');
       return;
     }
     try {
-      if (!job.localBlobUrl && getCachedCloudDisklessMode()) {
-        setCheckingFile(true);
-        await triggerFetchDownload(publicUrl(downloadSrc), job.filename);
-      } else {
-        const a = document.createElement("a");
-        a.href = publicUrl(downloadSrc);
-        a.download = job.localBlobUrl ? job.filename : "";
-        a.click();
-      }
+      const a = document.createElement("a");
+      a.href = publicUrl(downloadSrc);
+      a.download = job.localBlobUrl || cloud ? job.filename : "";
+      a.click();
       // The browser does not report whether the user saved the file.
       finish({ outcome: 'unknown', file_status: 'available', delivery_status: 'browser_save_requested' });
     } catch {
       finish({ outcome: 'failure', file_status: 'available' });
       toast.showToast('Download failed. Please try again.', 'error', 'feedback');
-    } finally {
-      setCheckingFile(false);
     }
   };
 

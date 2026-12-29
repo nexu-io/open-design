@@ -1,3 +1,4 @@
+import { exportDownloadResponse } from './export-download.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { buildContentDisposition } from '../studio/etag.ts';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
@@ -1193,6 +1194,11 @@ export class ExportService {
       ...file,
       etag: `"sha256:${file.sha256}"`,
     };
+  }
+
+  async downloadExportFile(ctx: AuthContext, jobId: string, request: Request): Promise<Response> {
+    const metadata = await this.getExportFileMetadata(ctx, jobId);
+    return exportDownloadResponse(request, this.storage, metadata);
   }
 
   /** Lookup a completed export artifact by `(projectId, filename)` scoped to `ctx.workspaceId`. */

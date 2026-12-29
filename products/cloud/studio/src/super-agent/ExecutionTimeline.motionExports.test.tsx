@@ -119,7 +119,7 @@ describe('ExecutionTimeline motion exports', () => {
   });
 });
 
-it.each(['', '/studio/_api/site'])('reports a failed export GET with API prefix "%s" instead of navigating to storage', async prefix => {
+it.each(['', '/studio/_api/site'])('reports a failed export HEAD with API prefix "%s" instead of navigating to storage', async prefix => {
   const { resetPublicBaseCache } = await import('../../../shared/public-base');
   const meta = document.createElement('meta');
   meta.name = 'od-public-base';
@@ -141,8 +141,14 @@ it.each(['', '/studio/_api/site'])('reports a failed export GET with API prefix 
     const event = new MouseEvent('click', { bubbles: true, cancelable: true });
     await act(async () => { host.querySelector('a[download]')!.dispatchEvent(event); });
     expect(event.defaultPrevented).toBe(true);
-    expect(fetch.mock.calls.some(([url]) => url === prefix + '/motion-api/exports/one/download')).toBe(true);
+    const url = prefix + '/motion-api/exports/one/download';
+    expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'HEAD' }));
     expect(notify).toHaveBeenCalledWith(expect.stringMatching(/download failed/i), 'error');
+    fetch.mockResolvedValue(new Response(null));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await act(async () => { host.querySelector('a[download]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
+    expect(click.mock.instances[0].getAttribute('href')).toBe(url);
+    expect(click.mock.instances[0].download).toBe('Film.mp4');
   } finally {
     act(() => root.unmount());
     host.remove();

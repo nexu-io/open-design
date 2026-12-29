@@ -1,10 +1,11 @@
 import { apiPath } from '../../../shared/public-base';
 import { formatMotionDeliverableSubtitle, MotionDeliverableCardTitle, resolveDeliverableStageVideoUrl } from './motionExportCardPresentation';
 import { VideoFrameThumbnail } from '../components/ui/VideoFrameThumbnail';
-import { triggerFetchDownload } from './gameDownload';
-export { triggerFetchDownload } from './gameDownload';
+import { downloadGameFile } from './gameDownload';
 import { embeddedEditors } from '../gameHostBoundary/editor';
+import { gamePortalRoot } from '../gameHostBoundary/chrome';
 import { Button } from 'open-design-ui/button';
+import { gameFetch } from '../gameHostBoundary/api';
 import { Slider } from 'open-design-ui/slider';
 import { detectGameAssetPreview } from '../../../shared/game-asset-preview';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -376,6 +377,37 @@ export function appendDownloadParam(rawUrl: string): string {
     if (/[?&]download=/.test(rawUrl)) return rawUrl;
     return rawUrl.includes('?') ? `${rawUrl}&download=1` : `${rawUrl}?download=1`;
   }
+}
+
+export async function triggerFetchDownload(
+  url: string,
+  fallbackFilename: string,
+  init?: RequestInit,
+): Promise<string> {
+  const root = gamePortalRoot();
+  const res = init ? await gameFetch(url, init) : await gameFetch(url);
+  if (!res.ok) {
+    let message = `HTTP ${res.status}`;
+    try {
+      const payload = (await res.json()) as { error?: string };
+      if (payload.error) message = payload.error;
+    } catch {
+      // Non-JSON error body; keep HTTP status.
+    }
+    throw new Error(message);
+  }
+  const blob = await res.blob();
+  const disposition = res.headers.get('content-disposition') ?? '';
+  const utf8Match = disposition.match(/filename\*=UTF-8''([^;\s]+)/i);
+  const plainMatch = disposition.match(/filename="([^"]+)"/i);
+  const filename = utf8Match?.[1]
+    ? decodeURIComponent(utf8Match[1])
+    : plainMatch?.[1] || fallbackFilename;
+  if (!root.isConnected) throw new DOMException('Download cancelled', 'AbortError');
+  const href = URL.createObjectURL(blob);
+  downloadGameFile(href, filename, root);
+  setTimeout(() => URL.revokeObjectURL(href), 1500);
+  return filename;
 }
 
 const DECK_EXPORT_OPTIONS: { format: DesignExportFormat; label: string; icon: string }[] = [
