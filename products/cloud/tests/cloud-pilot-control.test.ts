@@ -85,6 +85,7 @@ type Held = {
   state: 'queued' | 'processing' | 'completed' | 'failed' | 'cancelled';
   reason: string | null;
   finalCursor: string | null;
+  error?: { code: string; message: string; retryable: boolean };
   revisions?: Record<string, string>;
 };
 
@@ -667,7 +668,7 @@ test('pilot failure messages follow Pilot\'s reason', () => {
 test('every message a cloud turn can end with is translated in every language', async () => {
   const translations = JSON.parse(await readFile(new URL('../studio/src/i18n/cloud-agent-ui.json', import.meta.url), 'utf8')) as Record<string, Record<string, string>>;
   const shown = [
-    PILOT_MESSAGES.turnFailed, PILOT_MESSAGES.turnFailedRetry, PILOT_MESSAGES.turnCancelled, PILOT_MESSAGES.turnLost,
+    PILOT_MESSAGES.turnFailed, PILOT_MESSAGES.turnFailedRetry, PILOT_MESSAGES.saveUnconfirmed, PILOT_MESSAGES.turnCancelled, PILOT_MESSAGES.turnLost,
     PILOT_MESSAGES.rateLimited, PILOT_MESSAGES.temporarilyUnavailable, PILOT_MESSAGES.queueTimeout, PILOT_MESSAGES.stepLimit, PILOT_MESSAGES.modelUnavailable,
     PILOT_MESSAGES.unavailable, PILOT_MESSAGES.previousTurnRunning, PILOT_MESSAGES.mediaPolicyChanged,
     PILOT_MESSAGES.quotaExceeded, PILOT_MESSAGES.authFailed, PILOT_MESSAGES.noWorkspaceAccess, PILOT_MESSAGES.modelNotEntitled,
@@ -836,6 +837,24 @@ test('pilot turn: an earlier input Pilot never held does not block the next one'
   await settle();
   pilot.finish(sendId, 'completed');
   assert.deepEqual(await pending, { state: 'idle' });
+});
+
+test('pilot turn: a nested Shelf failure on an earlier input keeps both its warning and attribution', async t => {
+  const earlier = earlierRecord();
+  const { chat, pilot, deps } = turnSetup(chatRecord({ remote: { activeInput: earlier } }));
+  pilot.inputs.set(earlier.requestId, {
+    state: 'failed', reason: 'mount_fenced', finalCursor: null,
+    error: { code: 'shelf_commit_failed', message: 'private diagnostic', retryable: false },
+  });
+  const settled = t.mock.fn();
+  deps.onEarlierInputSettled = settled;
+  const pending = runPilotTurn({ chat }, input, deps);
+  await until(() => pilot.inputs.has(sendId), 'new input accepted');
+  pilot.finish(sendId, 'completed');
+  assert.deepEqual(await pending, { state: 'idle' });
+  assert.deepEqual(settled.mock.calls.map(call => call.arguments), [[{
+    state: 'failed', error: PILOT_MESSAGES.saveUnconfirmed, terminalCode: 'SHELF_COMMIT_FAILED',
+  }]]);
 });
 
 test('pilot turn: settling an earlier input still requires the session binding check before a new send', async () => {
