@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
 import { describe, it } from 'node:test';
 import { createPat, InMemoryAuthCache, InMemoryAuthStore } from '../../src/auth/index.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
@@ -7,7 +8,7 @@ import { createApiApp } from '../../src/entrypoints/api.ts';
 import { parseConfig, type AppConfig } from '../../src/infra/config.ts';
 import { createLogger } from '../../src/infra/logger.ts';
 import { createExportRoutes } from '../../src/routes/exports.ts';
-import type { ExportFileMetadata, ExportService } from '../../src/services/export-service.ts';
+import { type ExportFileMetadata, ExportService } from '../../src/services/export-service.ts';
 
 const WORKSPACE_A = '11111111-1111-4111-8111-111111111111';
 const WORKSPACE_B = '22222222-2222-4222-8222-222222222222';
@@ -86,10 +87,17 @@ function makeFakeExportHandlers() {
     };
   };
 
-  const service = {
-    getExportFileMetadata,
-    presignExportFile,
-  } as unknown as ExportService;
+  const service = new ExportService({
+    db: {} as never,
+    queues: {} as never,
+    eventBus: {} as never,
+    storage: {
+      headObject: async () => ({ contentLength: metadata.sizeBytes }),
+      getObjectStreamIfExists: async () => ({ stream: Readable.from([Buffer.from('video')]), contentLength: 5 }),
+    } as never,
+  });
+  service.getExportFileMetadata = getExportFileMetadata;
+  service.presignExportFile = presignExportFile;
 
   return { service, getExportFileMetadata, presignExportFile, presignCalls, headCalls, metadata };
 }
@@ -141,12 +149,12 @@ describe('Cloud export /file compatibility routes (OPEND-6838)', () => {
       assert.equal(presignCalls.at(-1)?.options.disposition, 'inline');
     }
 
-    // GET /exports/:jobId/file?download=1 / true -> attachment 302
+    // GET /exports/:jobId/file?download=1 / true -> same-origin attachment
     for (const truthy of ['1', 'true']) {
       const res = await app.request(`http://localhost/exports/${JOB_ID}/file?download=${truthy}`);
-      assert.equal(res.status, 302);
-      assert.equal(res.headers.get('location'), `https://s3.example.test/${JOB_ID}/export.mp4?disposition=attachment`);
-      assert.equal(presignCalls.at(-1)?.options.disposition, 'attachment');
+      assert.equal(res.status, 200);
+      assert.match(res.headers.get('content-disposition')!, /^attachment;/);
+      assert.equal(await res.text(), 'video');
     }
 
     // GET /render/:jobId/file -> inline 302
@@ -154,8 +162,9 @@ describe('Cloud export /file compatibility routes (OPEND-6838)', () => {
     assert.equal(renderFileRes.status, 302);
     assert.equal(presignCalls.at(-1)?.options.disposition, 'inline');
 
-    // HEAD /exports/:jobId/file & ?download=1 -> 200 PG metadata, never 302
+    // HEAD /exports/:jobId/file & ?download=1 -> 200 metadata, never 302
     const beforePresignCount = presignCalls.length;
+    const beforeHeadCount = headCalls.length;
     for (const query of ['', '?download=1']) {
       const headRes = await app.request(`http://localhost/exports/${JOB_ID}/file${query}`, { method: 'HEAD' });
       assert.equal(headRes.status, 200);
@@ -164,7 +173,7 @@ describe('Cloud export /file compatibility routes (OPEND-6838)', () => {
       assert.equal(headRes.headers.get('etag'), '"sha256:abc123"');
     }
     assert.equal(presignCalls.length, beforePresignCount, 'HEAD must never presign or redirect to S3');
-    assert.equal(headCalls.length, 2);
+    assert.equal(headCalls.length - beforeHeadCount, 2);
 
     // exportsOnly: true skips /render/* aliases so /api compatibility mount never shadows Diskless Studio routes
     const exportsOnlyApp = createExportRoutes({
@@ -190,11 +199,14 @@ describe('Cloud export /file compatibility routes (OPEND-6838)', () => {
     const patB = await createPat(authStore, AUTH_B, { name: 'owner-b' });
 
     const { getExportFileMetadata, presignExportFile } = makeFakeExportHandlers();
+    const storage = {
+      getObjectStreamIfExists: async () => ({ stream: Readable.from([Buffer.from('video')]), contentLength: 5 }),
+    };
     const { app, services } = createApiApp({
       config: makeConfig({ PAT_AUTH_ENABLED: 'true' }),
       logger: createLogger({ level: 'error' }),
       db: {} as never,
-      storage: {} as never,
+      storage: storage as never,
       queues: {} as never,
       eventBus: {} as never,
       authStore,
@@ -224,8 +236,9 @@ describe('Cloud export /file compatibility routes (OPEND-6838)', () => {
     assert.equal(legacyPlay.headers.get('location'), `https://s3.example.test/${JOB_ID}/export.mp4?disposition=inline`);
 
     const legacyDownload = await app.request(`/api/exports/${JOB_ID}/file?download=1`, { headers: ownerHeaders });
-    assert.equal(legacyDownload.status, 302);
-    assert.equal(legacyDownload.headers.get('location'), `https://s3.example.test/${JOB_ID}/export.mp4?disposition=attachment`);
+    assert.equal(legacyDownload.status, 200);
+    assert.equal(legacyDownload.headers.get('location'), null);
+    assert.equal(await legacyDownload.text(), 'video');
 
     const legacyHead = await app.request(`/api/exports/${JOB_ID}/file`, { method: 'HEAD', headers: ownerHeaders });
     assert.equal(legacyHead.status, 200);
@@ -237,12 +250,23 @@ describe('Cloud export /file compatibility routes (OPEND-6838)', () => {
     assert.equal(motionView.headers.get('location'), `https://s3.example.test/${JOB_ID}/export.mp4?disposition=inline`);
 
     const motionDownload = await app.request(`/motion-api/exports/${JOB_ID}/download`, { headers: ownerHeaders });
-    assert.equal(motionDownload.status, 302);
-    assert.equal(motionDownload.headers.get('location'), `https://s3.example.test/${JOB_ID}/export.mp4?disposition=attachment`);
+    assert.equal(motionDownload.status, 200);
+    assert.equal(motionDownload.headers.get('location'), null);
+    assert.equal(await motionDownload.text(), 'video');
 
     const motionFile = await app.request(`/motion-api/exports/${JOB_ID}/file`, { headers: ownerHeaders });
     assert.equal(motionFile.status, 302);
     assert.equal(motionFile.headers.get('location'), `https://s3.example.test/${JOB_ID}/export.mp4?disposition=inline`);
+
+    assert.equal((await app.request(`/motion-api/exports/${JOB_ID}/download`, { headers: otherTenantHeaders })).status, 404);
+    const open = t.mock.method(storage, 'getObjectStreamIfExists', async () => null);
+    const missing = await app.request(`/motion-api/exports/${JOB_ID}/download`, { headers: ownerHeaders });
+    assert.equal(missing.status, 404);
+    assert.deepEqual(await missing.json(), { error: 'Export file not found' });
+    open.mock.mockImplementation(async () => { throw new Error('https://storage.example/private'); });
+    const failed = await app.request(`/motion-api/exports/${JOB_ID}/download`, { headers: ownerHeaders });
+    assert.equal(failed.status, 502);
+    assert.doesNotMatch(await failed.text(), /storage.example/);
 
     // Cross-tenant isolation -> 404
     const crossTenant = await app.request(`/api/exports/${JOB_ID}/file`, { headers: otherTenantHeaders });

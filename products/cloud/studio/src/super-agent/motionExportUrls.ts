@@ -1,5 +1,8 @@
+import type { MouseEvent } from 'react';
+import { publicUrl } from '../utils/publicBase';
+import { downloadGameFile } from './gameDownload';
 import type { SuperAgentArtifact } from '../../../shared/super-agent';
-import { gameResourceUrl } from '../gameHostBoundary/api';
+import { gameFetch, gameResourceUrl } from '../gameHostBoundary/api';
 
 const EXPORT_JOB_URL_RE = /^\/(?:motion-api|api)\/exports\/([^/?#]+)\/(?:file|view|download)(?:[?#].*)?$/;
 
@@ -50,4 +53,25 @@ export function resolveMotionExportDownloadUrl(
     return gameResourceUrl(`/motion-api/exports/${encodedJobId}/download`);
   }
   return raw ? gameResourceUrl(raw.replace(/^\/api\//, '/motion-api/')) : undefined;
+}
+
+export async function handleMotionExportDownload(
+  event: MouseEvent<HTMLAnchorElement>, cloud: boolean, title: string, onError: () => void,
+): Promise<void> {
+  if (!cloud) return;
+  event.preventDefault();
+  const link = event.currentTarget;
+  if (link.getAttribute('aria-busy') === 'true') return;
+  link.setAttribute('aria-busy', 'true');
+  try {
+    const name = link.download || (/\.(mp4|mov|webm|gif)$/i.test(title) ? title : title + '.mp4');
+    const url = publicUrl(link.getAttribute('href')!);
+    const response = await gameFetch(url, { method: 'HEAD', redirect: 'error', cache: 'no-store' });
+    if (!response.ok) return onError();
+    downloadGameFile(url, name);
+  } catch {
+    onError();
+  } finally {
+    link.removeAttribute('aria-busy');
+  }
 }

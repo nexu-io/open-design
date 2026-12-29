@@ -118,3 +118,43 @@ describe('ExecutionTimeline motion exports', () => {
     expect(groups[1].querySelectorAll('.om-sa-audio-row')).toHaveLength(6);
   });
 });
+
+it.each(['', '/studio/_api/site'])('reports a failed export HEAD with API prefix "%s" instead of navigating to storage', async prefix => {
+  const { resetPublicBaseCache } = await import('../../../shared/public-base');
+  const meta = document.createElement('meta');
+  meta.name = 'od-public-base';
+  meta.content = '/studio';
+  Object.assign(meta.dataset, { origin: location.origin, api: prefix, auth: '/studio/_api/game', assets: '/studio-assets/game' });
+  if (prefix) document.head.append(meta);
+  resetPublicBaseCache();
+  setCachedCloudDisklessMode(true);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const notify = vi.fn();
+  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 503 }));
+  try {
+    act(() => root.render(<I18nProvider initialLocale="en">
+      <ArtifactDeliverableCard artifact={{ id: 'e', kind: 'motion-export', title: 'Film', jobId: 'one', createdAt: 1, updatedAt: 1 }}
+        layout="hero" onNotify={notify} />
+    </I18nProvider>));
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+    await act(async () => { host.querySelector('a[download]')!.dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(true);
+    const url = prefix + '/motion-api/exports/one/download';
+    expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'HEAD' }));
+    expect(notify).toHaveBeenCalledWith(expect.stringMatching(/download failed/i), 'error');
+    fetch.mockResolvedValue(new Response(null));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await act(async () => { host.querySelector('a[download]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
+    expect(click.mock.instances[0].getAttribute('href')).toBe(url);
+    expect(click.mock.instances[0].download).toBe('Film.mp4');
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    meta.remove();
+    resetPublicBaseCache();
+    setCachedCloudDisklessMode(null);
+    vi.restoreAllMocks();
+  }
+});

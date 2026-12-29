@@ -314,3 +314,34 @@ describe('export task recovery', () => {
     expect(host.textContent).not.toContain('missing audio');
   });
 });
+
+describe('cloud export delivery', () => {
+  it.each(['', '/studio/_api/site'])('checks HEAD and requests a native download with API prefix "%s"', async prefix => {
+    const { setCachedCloudDisklessMode } = await import('../../utils/cloudRuntime');
+    const { resetPublicBaseCache } = await import('../../../../shared/public-base');
+    const meta = document.createElement('meta');
+    meta.name = 'od-public-base';
+    meta.content = '/studio';
+    Object.assign(meta.dataset, { origin: location.origin, api: prefix, auth: '/studio/_api/game', assets: '/studio-assets/game' });
+    if (prefix) document.head.append(meta);
+    resetPublicBaseCache();
+    setCachedCloudDisklessMode(true);
+    try {
+      const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null));
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      const blob = vi.spyOn(URL, 'createObjectURL');
+      render({ filename: '示例.mp4' });
+      await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Download 示例.mp4"]')!.click());
+      const url = prefix + '/api/render/native-1/download?projectId=demo';
+      expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'HEAD' }));
+      expect(fetch.mock.calls.every(([, init]) => init?.method === 'HEAD')).toBe(true);
+      expect(blob).not.toHaveBeenCalled();
+      expect(click.mock.instances[0].getAttribute('href')).toBe(url);
+      expect(click.mock.instances[0].download).toBe('示例.mp4');
+    } finally {
+      meta.remove();
+      resetPublicBaseCache();
+      setCachedCloudDisklessMode(null);
+    }
+  });
+});

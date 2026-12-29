@@ -500,7 +500,7 @@ export function DeliverablesTurnGroup({
   const versions = motionExportMetaById ?? computeMotionExportVersionMeta(heroDeliverables);
   const renderHistory = (id: string) => {
     const clips = history.get(id);
-    return clips && <MotionExportHistory clips={clips} versions={versions} onOpen={onOpenArtifactId} />;
+    return clips && <MotionExportHistory onNotify={onNotify} clips={clips} versions={versions} onOpen={onOpenArtifactId} />;
   };
   const paired = new Set(cards.filter(card => card.kind === 'motion-export' && card.projectId).map(card => card.projectId!));
   const motionPair = history.size > 0 || cards.some(card => card.kind === 'motion-project' && card.projectId && paired.has(card.projectId));
