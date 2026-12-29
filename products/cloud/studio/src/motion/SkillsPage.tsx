@@ -5,6 +5,8 @@ import { CategoryStrip } from './CategoryStrip';
 import { SkillSubmissionLink } from './SkillSubmissionLink';
 import type { TechniqueStudio } from '../../../shared/studio-catalog';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useUnsentContent } from './unsentContent';
+import { hasSkillBriefContent } from './studioDraftContent';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { useToast } from '../hooks/useToast';
@@ -131,6 +133,7 @@ export function SkillsPage({ skillId, onSkillChange, routeCategory, onCategoryCh
   }, [manualCopy, commandOpen]);
   const catalog = useMemo(() => studio ? studio.techniques.flatMap(id => motionSkills.filter(skill => skill.id === id)) : motionSkills, [studio]);
   const selected = catalog.find(skill => skill.id === skillId) ?? null;
+  useUnsentContent(() => selected !== null && hasSkillBriefContent(parameters));
   const sourceRepository = githubRepositoryOf(selected?.repository);
   const sharedCoverRepository = sourceRepository !== null && sourceRepository === githubRepositoryOf(selected?.cover?.source);
   const matching = (group: SkillCategory | null, text: string) => {

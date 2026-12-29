@@ -18,6 +18,7 @@ import { readInitialPendingBrief, usePendingBriefAutoResume } from './usePending
 import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
 import { modelHubCardById, modelHubCards, type ModelHubCardMeta } from './modelHubCards';
 import { safePrismMediaUrl, type ExploreFeaturedModelItem, type ExplorePageContent } from './explorePageClient';
+import { useUnsentContent } from './unsentContent';
 import { useRotatingIndex } from './HomePromptBox';
 import { HomeModelGrid } from './HomeModelGrid';
 import { HorizontalRail } from './HorizontalRail';
@@ -53,6 +54,7 @@ function AgentCard({ cloudMode, onSubmit }: { cloudMode: boolean; onSubmit: (han
     onResume: (prompt, key) => { setDraft(''); onSubmit(homeBriefHandoff(prompt, key)); },
   });
   const hint = AGENT_HINTS[useRotatingIndex(AGENT_HINTS.length) % AGENT_HINTS.length];
+  useUnsentContent(() => Boolean(draft.trim()));
   const label = t('Create anything');
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
