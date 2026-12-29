@@ -7,7 +7,7 @@ import { updateAccountSwitch, type AccountSwitchAction } from '../../shared/acco
 import { redirectWithAccountSwitch, renderAuthPopupCallbackResponse, serializeScriptJson, studioLoginScript } from './browser-handoff.ts';
 import { isPublicPricingTargetPath, normalizePricingTicket } from './pricing-ticket.ts';
 import { canonicalPricingHref, LOCALIZED_PRICING_PREFIXES } from '../../shared/pricing-locales.ts';
-import { LANDING_ATTRIBUTION_KEYS, sanitizeLandingAttributionValue } from '../../tracking/landing-attribution.ts';
+import { LANDING_ATTRIBUTION_KEYS, readLoginInvitation, sanitizeLandingAttributionValue } from '../../tracking/landing-attribution.ts';
 import { createHmac, randomUUID } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
@@ -1523,9 +1523,9 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           mutableBase.odDeviceIdConsent = effectiveDeviceIdConsent;
         }
       }
-      const referralCode = dntSuppressed
-        ? undefined
-        : sanitizeV2EntityId(typeof rawBody.referralCode === 'string' ? rawBody.referralCode : undefined);
+      const { ref: referralCode, ...invitationTags } = (dntSuppressed ? undefined : readLoginInvitation({
+        referral_code: rawBody.referralCode, shareId: rawBody.shareId, channel: rawBody.channel,
+      })) ?? {};
       const v2DeviceId = deviceIdSuppressed
         ? undefined
         : (baseAttribution?.deviceId ??
@@ -1560,7 +1560,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           parseJsonCookieRecord(cookies[V2_COOKIE_NAMES.lastTouch]));
 
       const enrichedAttribution: AmrOneTapAttribution = {
-        ...(baseAttribution ?? {}),
+        ...(baseAttribution ?? {}), ...invitationTags,
         ...(v2DeviceId ? { deviceId: v2DeviceId } : {}),
         ...(effectiveDeviceIdConsent !== undefined ? { odDeviceIdConsent: effectiveDeviceIdConsent } : {}),
         ...(explicitV2HookId ? { hookId: explicitV2HookId } : {}),
