@@ -2203,3 +2203,27 @@ void projectFiles;
 void projectVersions;
 void projects;
 void assetVersions;
+
+it('uses the sanitized generated image title only on explicit downloads', async () => {
+  const storage = new MemoryStorage();
+  const bytes = Buffer.from('image bytes');
+  await storage.putObject(workspaceBlobKey(WID_A, SHA_A), bytes, 'image/png');
+  const row = {
+    assetTrashed: false, versionId: VID_A, assetId: AID_A, filename: 'media.png', mimeType: 'image/png',
+    source: 'generated', assetName: "咖啡馆/日落's.png", sizeBytes: bytes.length, sha256: SHA_A, blobMetadata: null,
+  };
+  const { db } = createScriptedDb({ selectQueue: [[row], [row], [row], [{ ...row, source: 'upload' }]] });
+  const assetService = new AssetLibraryService({
+    db, storage, library: new FakeLibraryFileStore(), queues: { enqueueMediaIngest: async () => ({}) as never },
+  });
+  const app = createAssetRoutes({ assetService, getAuth: () => authFor() });
+  const url = `http://localhost/${AID_A}/versions/${VID_A}/file`;
+  for (const method of ['HEAD', 'GET']) {
+    const response = await app.request(url + '?download=1', { method });
+    assert.equal(response.status, 200);
+    assert.ok(response.headers.get('content-disposition')?.endsWith("filename*=UTF-8''" + encodeURIComponent('咖啡馆_日落') + '%27s.png'));
+    if (method === 'GET') assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+  }
+  assert.match((await app.request(url)).headers.get('content-disposition')!, /^inline; filename="media.png"/);
+  assert.match((await app.request(url + '?download=1')).headers.get('content-disposition')!, /^attachment; filename="media.png"/);
+});

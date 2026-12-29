@@ -1078,3 +1078,39 @@ it.each(['text-only', 'reference-only', 'one-reference'] as const)('guards %s si
     setCachedCloudDisklessMode(false);
   }
 });
+
+it.each(['text-to-video', 'video-multi-shot', 'music'] as const)('explains the plan limit in %s when only signup images are funded', async scene => {
+  const { resetAccountSummaryCacheForTest } = await import('./AccountSettings');
+  const { setCachedCloudDisklessMode } = await import('../utils/cloudRuntime');
+  const { mediaEditorDestination } = await import('./creativeStudios');
+  const { SoundComposer } = await import('./SoundComposer');
+  const image: Model = { ...model, provider: 'opendesign', id: 'opendesign:image', source: 'live', imageAccess: 'grant' };
+  const provider: ProviderState = {
+    ...unifiedCloudProvider, plan: 'free', mediaEntitlement: 'not-included', hasBalance: true, hasWalletBalance: false,
+    signupGrantState: 'active', entitledModelIds: [image.id], signupGrantOnlyModelIds: [image.id],
+  };
+  const studio = {
+    destination: scene === 'music' ? studioDestination(findMediaStudio('sound')!, scene) : mediaEditorDestination(scene),
+    remember: vi.fn(), chooseModel: vi.fn(),
+    catalog: { catalog: { mode: 'opendesign' as const, models: [image], status: { routes: {}, providers: [provider], capabilities: [], agents: [] } }, failed: false, retry: vi.fn() },
+  };
+  vi.stubGlobal('__OM_SOURCE_PRODUCT__', 'opengame');
+  setCachedCloudDisklessMode(true);
+  resetAccountSummaryCacheForTest();
+  gatewayRequest.mockResolvedValue({ authenticated: true, user: { id: 'grant-user' }, billing: {
+    plan: 'free', mediaEntitlement: 'not-included', hasWalletBalance: false, signupGrantUsage: { ...hostedSignupOffer, status: 'active', balanceUsd: '0.1', expiresAt: null },
+  } });
+  try {
+    await act(async () => root.render(scene === 'music'
+      ? <SoundComposer {...props} tabId="music" studio={studio} draft={{ modality: 'audio', prompt: '', references: [] }}
+          parameterDrafts={{}} setParameterDrafts={vi.fn()} promptRef={{ current: null }} />
+      : <AssetComposer {...props} studio={studio} draft={{ modality: 'video', prompt: '', references: [] }} />));
+    expect(container.textContent).toContain('Your current plan does not include OpenDesign hosted image, video, or audio generation.');
+    expect(container.querySelector('[data-testid="studio-free-gate"] a[href]')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/Configure a provider|Sync models|No models available/);
+  } finally {
+    vi.unstubAllGlobals();
+    setCachedCloudDisklessMode(null);
+    resetAccountSummaryCacheForTest();
+  }
+});

@@ -37,6 +37,7 @@ export interface StudioFreeGateCardProps {
   gameId?: string;
   testId?: string;
   iconSize?: number;
+  planRestricted?: boolean;
   cloudCheckout?: Pick<EntitlementAttributionContext, 'modality' | 'userPlan'>;
   /** Suppresses `element_viewed` when wrapped by an outer host that already tracks exposure. */
   suppressViewTracking?: boolean;
@@ -56,6 +57,7 @@ export function StudioFreeGateCard({
   studioId,
   modality,
   gameId,
+  planRestricted,
   testId = 'studio-free-gate',
   cloudCheckout,
   suppressViewTracking = false,
@@ -207,7 +209,7 @@ export function StudioFreeGateCard({
           {campaign ? <RiFlashlightFill size={13} /> : <RiFlashlightLine size={13} />}
         </span>
         <p className={styles.copy}>
-          {campaign
+          {planRestricted ? t('Your current plan does not include OpenDesign hosted image, video, or audio generation.') : campaign
             ? t('Unlock AI creation with Plus · 10 flagships unlimited up to 365 days')
             : studioId === 'cinema' && modality === 'video'
               ? t('Upgrade to Plus to unlock hosted image, video & audio generation')
