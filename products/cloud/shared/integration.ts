@@ -1,4 +1,4 @@
-import { externalBillingTools, externalMediaTools, signupCreditLimit, signupCreditPolicy } from './external-media-mcp.ts';
+import { externalBillingTools, externalMediaTools, mediaApprovalGuide, signupCreditLimit, signupCreditPolicy } from './external-media-mcp.ts';
 import { externalGameTools, hostedDesignImport } from './external-game-mcp.ts';
 import { externalCatalogTools } from './external-social-catalog-mcp.ts';
 import { assetManageActions } from './capability-tools.ts';
@@ -368,8 +368,8 @@ export function setupPrompt(
     }
     if (isHostedOpenDesignIntegration(info)) {
       return locale === 'zh-CN'
-        ? `请按 ${guide} 将 ${hostNames[host]} 连接到 ${mcpUrl}，在浏览器完成授权，然后调用 openmotion_media_use 的 models 操作验证连接。等我给出要求后再生成素材。`
-        : `Follow ${guide} to connect ${hostNames[host]} to ${mcpUrl}. Authorize in the browser, then verify with openmotion_media_use action=models. Wait for my request before generating media.`;
+        ? `请按 ${guide} 将 ${hostNames[host]} 连接到 ${mcpUrl}，在浏览器完成授权，然后调用 openmotion_media_use action=models 验证连接。等我提出需求后，先用 action=estimate 询价，告诉我价格，等我同意后再生成。报价过期或规格改变时，重新询价并征得同意。遇到 quote_unavailable 就告诉我并停止，不要当成免费。`
+        : `Follow ${guide} to connect ${hostNames[host]} to ${mcpUrl}. Authorize in the browser, then verify with openmotion_media_use action=models. Wait for my request. ${translate('Use action=estimate first. Show me the price and wait for my approval before generating. If the quote expires or settings change, get a new quote and ask again. On quote_unavailable, tell me and stop. Never assume generation is free.', {})}`;
     }
     if (locale === 'zh-CN') {
       const lines = [
@@ -503,7 +503,7 @@ ${projectEditExample}
 
 - Use \`openmotion_import_assets\` in one of three cloud modes: (1) presigned upload (\`action=prepare_upload\` + \`upload_ticket\`), (2) SSRF-checked public HTTPS \`url\`, or (3) zero-copy workspace \`library_asset\` (\`assetId\` + \`versionId\`). Local host paths (\`sourcePath\`) are unsupported in cloud mode.
 - For cloud Studio motion effects, use \`openmotion_assets_use\` with \`action=list_components\` and a search query, then \`action=install_component\` with the selected name, projectId and a stable requestId. For a single undo step, include the edited hostFile (path, baseVersion, content) referencing the listed compositionFile. Omit hostFile when you only want to install the dependency.
-- For NEW generated media, use \`openmotion_media_use\` (\`inspect\` / \`reference\` / \`models\` / \`schema\`) to discover available OpenDesign Cloud models, then \`openmotion_assets_use generate\` with the full model ID, \`status\` / \`cancel\` / \`resume\` with the original \`jobId\` and a stable \`requestId\`, and \`import_to_project\` for chosen versions. Media generation is provisioned through OpenDesign without BYOK API keys in workspace settings.
+- For NEW generated media, use \`openmotion_media_use\` (\`inspect\` / \`reference\` / \`models\` / \`schema\`) to discover available OpenDesign Cloud models. ${isHostedOpenDesignIntegration(info) ? mediaApprovalGuide + ' Only after approval, use' : 'Then use'} \`openmotion_assets_use generate\` with the full model ID, \`status\` / \`cancel\` / \`resume\` with the original \`jobId\` and a stable \`requestId\`, and \`import_to_project\` for chosen versions. Media generation is provisioned through OpenDesign without BYOK API keys in workspace settings.
 - For eligible Free accounts using signup credit, inspect signupGrantUsage for the model's textToImage and imageToImage modes. Use the default size and quality. For imageToImage, pass only pinned references within maxInputImages. Never drop a required reference or switch to paid editing. ${signupCreditLimit} ${signupCreditPolicy}
 - Explicit guide-example continuation is a separate, user-selected scope from recreating a reference. ${templateGuideContinuationInstruction}
 

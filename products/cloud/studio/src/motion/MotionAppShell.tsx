@@ -1,5 +1,6 @@
+import { lazyWithChunkReload } from '../utils/chunkReload';
 import { htmlCommunityAvailable } from '../utils/htmlCommunityAvailable';
-import { lazy, useEffect, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { WebPublishCommunityAction } from '../components/WebPublishCommunityAction';
 import { SubmitToExploreButton } from './html-community/SubmitToExploreButton';
 import { StudioErrorBoundary } from '../components/StudioErrorBoundary';
@@ -24,7 +25,7 @@ const loadMotionEditorHost = () => {
     });
   return editorHostPreload;
 };
-const LazyMotionEditorHost = lazy(loadMotionEditorHost);
+const LazyMotionEditorHost = lazyWithChunkReload(loadMotionEditorHost, { viteOnly: true });
 
 const shellHost: StudioHost = {
   feedback: false,

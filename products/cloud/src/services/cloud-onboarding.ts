@@ -358,7 +358,9 @@ Project tools (\`opendesign_project_read\`, \`opendesign_project_write\`, \`open
 Design example: ${hostedDesignImport.prompt}
 ${hostedDesignImport.help} Call \`opendesign_file_write\` with \`studio="design"\`, \`action="import_asset"\`, the projectId and expectedVersionId, a stable requestId, and the assetId and versionId from Assets. Use the returned project versionId for the HTML write with a separate requestId.
 
-Media tools: call \`openmotion_media_use\` with \`action=models\` to discover image, video, and audio models. Call \`openmotion_assets_use\` with \`action=generate\` and a stable \`requestId\`, poll \`action=status\` with the returned \`jobId\`, and use \`action=read\` with \`assetId\` and \`versionId\` to download saved assets using the same bearer token. ${externalMediaTools[1].description}
+Media tools: call \`openmotion_media_use\` with \`action=models\` to discover image, video, and audio models. ${externalMediaTools[0].description}
+
+\`openmotion_assets_use\` ${externalMediaTools[1].description}
 `;
   }
   const guidePath = path.join(options.runtimeRoot, 'docs/cloud-install.md');

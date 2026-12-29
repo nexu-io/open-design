@@ -492,3 +492,53 @@ test('signup credit instructions use the hosted grant-only option and cover reco
     }
   }
 });
+
+test('hosted MCP pricing is discoverable and the localized example only requests a quote', async () => {
+  const { hostedMediaQuote } = await import('../studio/src/motion/mcpCapabilities.ts');
+  const { renderCloudInstallGuide } = await import('../src/services/cloud-onboarding.ts');
+  const options = { product: 'opengame', publicOrigin: 'https://game.example.test' } as const;
+  const info = buildCloudIntegrationInfo({ ...options, authMode: 'oidc', version: '1', tools: [] });
+  const install = await renderCloudInstallGuide({ ...options, runtimeRoot: '.' });
+  assert.match(install, /action=estimate/);
+  assert.ok(agentGuide(info, 'codex').includes(hostedMediaQuote.prompt));
+  assert.match(info.tools.find(tool => tool.name === 'openmotion_media_use')!.description, /quote_unavailable/);
+  const locales = JSON.parse(readFileSync(new URL('../studio/src/i18n/mcp-migration-ui.json', import.meta.url), 'utf8'));
+  for (const locale of NON_ENGLISH_LOCALES) {
+    const strings = locales[locale];
+    assert.ok(strings[hostedMediaQuote.title]);
+    assert.match(strings[hostedMediaQuote.prompt], /action=models.*action=estimate/);
+    assert.doesNotMatch(strings[hostedMediaQuote.prompt], /action=generate/);
+    assert.match(strings[hostedMediaQuote.help], /media:generate/);
+  }
+});
+
+test('hosted media instructions require a fresh price and consent before paid generation', async () => {
+  const { renderCloudInstallGuide } = await import('../src/services/cloud-onboarding.ts');
+  const options = { product: 'opengame', publicOrigin: 'https://game.example.test' } as const;
+  const info = buildCloudIntegrationInfo({ ...options, authMode: 'oidc', version: '1', tools: [] });
+  const install = await renderCloudInstallGuide({ ...options, runtimeRoot: '.' });
+  const guide = agentGuide(info, 'codex').split('## Cloud Asset Import')[1];
+  for (const instructions of [
+    ...info.tools.filter(tool => ['openmotion_media_use', 'openmotion_assets_use'].includes(tool.name)).map(tool => tool.description),
+    install, guide,
+  ]) {
+    assert.match(instructions, /action=estimate.*show the price.*wait for.*approval/i);
+    assert.match(instructions, /requote.*expir.*settings change/i);
+    assert.match(instructions, /quote_unavailable.*tell the user.*free.*stop/i);
+  }
+  assert.match(install, /action=models.*action=estimate.*approval.*action=generate/s);
+  assert.match(guide, /models.*action=estimate.*approval.*openmotion_assets_use generate/s);
+});
+
+test('hosted MCP documents its own one-output limit', () => {
+  const text = readFileSync(new URL('../docs/mcp-phase1-tools.md', import.meta.url), 'utf8');
+  assert.match(text, /hosted MCP.*one output.*quote_unavailable/i);
+  assert.doesNotMatch(text, /pricing service supports one output/);
+});
+
+test('hosted setup instructions wait for the brief and price approval', () => {
+  const info = buildCloudIntegrationInfo({ product: 'opengame', publicOrigin: 'https://game.example.test', authMode: 'oidc', version: '1', tools: [] });
+  for (const locale of ['en', 'zh-CN'] as const) {
+    assert.match(setupPrompt(info, 'codex', locale), /action=models.*action=estimate.*quote_unavailable/s);
+  }
+});

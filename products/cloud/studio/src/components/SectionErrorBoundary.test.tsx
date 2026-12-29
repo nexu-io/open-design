@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { act, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as observability from '@openmotion/observability/browser';
 import { I18nProvider } from '../i18n/I18n';
+import { lazyWithChunkReload, preloadableLazyWithChunkReload } from '../utils/chunkReload';
 import { SectionErrorBoundary } from './SectionErrorBoundary';
 
 afterEach(() => {
@@ -58,6 +59,49 @@ it('isolates a crash, reports it once and retries only the failed section', asyn
     expect(host.querySelector('article')).toBeTruthy();
     expect(host.querySelector('textarea')).toBe(draft);
     expect(draft.value).toBe('Edited');
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+it.each([
+  ['lazy', lazyWithChunkReload],
+  ['preloadable', preloadableLazyWithChunkReload],
+] as const)('retries the failed %s importer on manual recovery', async (_, wrap) => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const host = document.createElement('div');
+  const root = createRoot(host, { onCaughtError: vi.fn() });
+  const load = vi.fn(async () => ({ default: () => <article>Recovered</article> }))
+    .mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module'));
+  const Page = wrap(load, { storage: null });
+  try {
+    await act(async () => root.render(
+      <I18nProvider initialLocale="en">
+        <SectionErrorBoundary><Suspense fallback="Loading"><Page /></Suspense></SectionErrorBoundary>
+      </I18nProvider>,
+    ));
+    expect(host.textContent).toContain('Retry');
+    expect(load).toHaveBeenCalledOnce();
+    await act(async () => host.querySelector('button')!.click());
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(host.textContent).toBe('Recovered');
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+it('does not add a native reload to previously unwrapped imports', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const host = document.createElement('div');
+  const root = createRoot(host, { onCaughtError: vi.fn() });
+  const reload = vi.fn();
+  const Page = lazyWithChunkReload(async () => { throw new Error('ChunkLoadError'); }, { viteOnly: true, reload });
+  try {
+    await act(async () => root.render(
+      <SectionErrorBoundary><Suspense fallback="Loading"><Page /></Suspense></SectionErrorBoundary>,
+    ));
+    expect(host.textContent).toContain('Retry');
+    expect(reload).not.toHaveBeenCalled();
   } finally {
     await act(async () => root.unmount());
   }
