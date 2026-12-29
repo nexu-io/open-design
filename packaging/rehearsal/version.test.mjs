@@ -25,6 +25,11 @@ test('both signing matrices package and upload each reserved version separately'
   assert.match(windows, /Start-Sleep .*ToUnixTimeSeconds\(\) % 30[^]*?windows\.mjs sign/);
 });
 
+test('the unsigned Windows CRLF fixture stages the upgrade target explicitly', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/next-internal.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /GITHUB_REF=refs\/heads\/next-beta-rehearsal node packaging\/rehearsal\/version\.mjs 1\.0\.0-beta\.1000\s+node packaging\/internal\/build\.mjs win32-x64/);
+});
+
 test('only an explicit reserved version can relabel a disposable signing checkout', () => {
   using dir = mkdtempDisposableSync(join(tmpdir(), 'od-version-'));
   const cwd = dir.path;
