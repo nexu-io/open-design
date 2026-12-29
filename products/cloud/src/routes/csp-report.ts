@@ -74,7 +74,7 @@ export function cspReportRoutes(options: {
     }
     const contentType = c.req.header('content-type')?.split(';')[0]?.trim().toLowerCase();
     if (contentType !== 'application/csp-report' && contentType !== 'application/reports+json') return c.body(null, 415);
-    const ip = resolveTrustedClientIp(c.req.raw.headers, { trustProxyHops: options.trustProxyHops, fallback: 'local' });
+    const ip = resolveTrustedClientIp(c, options.trustProxyHops);
     if (!await options.limiter.allow('csp-report-requests', ip, { perKeyLimit: 120, globalLimit: 6000 })) return c.body(null, 429);
     // With Content-Length the limiter checks the header and leaves the stream unread.
     let json: unknown = null;

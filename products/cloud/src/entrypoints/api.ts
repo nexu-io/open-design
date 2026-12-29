@@ -4117,7 +4117,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     );
   }
   // Tracking ingestion, public share beacons, and guest game plays share one limiter and one
-  // client-IP resolver so proxy hops, header fallbacks and bucket eviction never drift across surfaces.
+  // client-IP resolver so proxy hops, socket fallbacks and bucket eviction never drift across surfaces.
   const requestRateLimiter = new WindowedRateLimiter({ rateLimiter: deps.rateLimiter });
   const sharePreviewTrackingOptions = {
     cloudTracking,
@@ -4833,12 +4833,8 @@ export function createApiApp(deps: CreateApiAppDeps): {
       c.header('Access-Control-Allow-Origin', originHeader);
       c.header('Vary', 'Origin');
     }
-    const resolveClientIp = (): string =>
-      resolveTrustedClientIp(c.req.raw.headers, {
-        trustProxyHops: config.TRUST_PROXY_HOPS,
-        fallback: 'local',
-      });
-    if (!(await checkTrackingRateLimit(resolveClientIp()))) {
+    const ip = resolveTrustedClientIp(c, config.TRUST_PROXY_HOPS);
+    if (!(await checkTrackingRateLimit(ip))) {
       return c.json({ error: 'Too many tracking requests' }, 429);
     }
     if (!cloudTracking.isEnabled()) {
@@ -4945,7 +4941,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       ) {
         return c.body(null, 204);
       }
-      const ip = resolveTrustedClientIp(c.req.raw.headers, { trustProxyHops: config.TRUST_PROXY_HOPS, fallback: 'local' });
+      const ip = resolveTrustedClientIp(c, config.TRUST_PROXY_HOPS);
       if (!(await checkTrackingRateLimit(ip))) return c.json({ error: 'Too many tracking requests' }, 429);
       // fail-open: malformed JSON returns null for explicit 400 validation below
       const raw = await c.req.json().catch(() => null);
@@ -4984,7 +4980,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
         !cloudTracking.allowsBrowserOrigin(origin ?? c.req.header('host') ?? requestOrigin)) {
         return c.json({ accepted: false }, 202);
       }
-      const ip = resolveTrustedClientIp(c.req.raw.headers, { trustProxyHops: config.TRUST_PROXY_HOPS, fallback: 'local' });
+      const ip = resolveTrustedClientIp(c, config.TRUST_PROXY_HOPS);
       if (!(await checkTrackingRateLimit(ip))) return c.json({ error: 'Too many tracking requests' }, 429);
 
       const report = parseWebMcpTrackingReport(await c.req.json().catch(() => null));
@@ -6037,11 +6033,6 @@ export function createApiApp(deps: CreateApiAppDeps): {
   const CATALOG_SEARCH_GLOBAL_LIMIT_PER_MIN = 300;
   const CATALOG_SEARCH_MAX_CONCURRENT_PER_CLIENT = 2;
   const inFlightCatalogSearches = new Map<string, number>();
-  const resolveCatalogClientIp = (c: Context): string =>
-    resolveTrustedClientIp(c.req.raw.headers, {
-      trustProxyHops: config.TRUST_PROXY_HOPS,
-      fallback: 'local',
-    });
   const checkCatalogSearchRateLimit = (clientIp: string): Promise<boolean> =>
     requestRateLimiter.allow('model-catalog-search', clientIp, {
       perKeyLimit: CATALOG_SEARCH_RATE_LIMIT_PER_MIN,
@@ -6054,7 +6045,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   for (const prefix of ['/cloud-api', '/motion-api']) {
     // Catalog reads use shared assets and do not need a workspace or the data disk.
     app.get(`${prefix}/model-catalog/search`, async c => {
-      const clientIp = resolveCatalogClientIp(c);
+      const clientIp = resolveTrustedClientIp(c, config.TRUST_PROXY_HOPS);
       if (!(await checkCatalogSearchRateLimit(clientIp))) {
         c.header('Retry-After', '60');
         return c.json({ error: 'Too many catalog searches, please retry shortly' }, 429);

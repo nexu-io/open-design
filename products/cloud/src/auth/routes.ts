@@ -2324,10 +2324,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     if (oauthCfg.mode !== 'proxy') {
       return c.json({ error: 'unsupported_operation', error_description: 'DCR is delegated to external IdP' }, 404);
     }
-    const clientIp = resolveTrustedClientIp(c.req.raw.headers, {
-      trustProxyHops: deps.config.TRUST_PROXY_HOPS,
-      fallback: 'local',
-    });
+    const clientIp = resolveTrustedClientIp(c, deps.config.TRUST_PROXY_HOPS);
     if (!(await checkDcrRateLimit(clientIp))) {
       c.header('Retry-After', '60');
       return c.json(
