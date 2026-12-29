@@ -790,7 +790,8 @@
     "Filter by type": "Filtrar por tipo",
     "Sort projects": "Ordenar proyectos",
     "{shown} of {total}": "{shown} de {total}",
-    "No design projects match your current search or filters.": "Ningún proyecto de diseño coincide con tu búsqueda o filtros actuales."
+    "No design projects match your current search or filters.": "Ningún proyecto de diseño coincide con tu búsqueda o filtros actuales.",
+    "Skill": "Skill"
   },
   "pt-BR": {
     "Prototype": "Protótipo",
