@@ -7,7 +7,7 @@ import { isDesktopApp } from '../utils/platformHost';
 import { publicUrl } from '../utils/publicBase';
 import { buildLoginUrl, probeHostedAccountAfterSignIn, syncHostedAccountAfterSignIn } from './AccountSettings';
 import {
-  clearAuthPendingDraft,
+  beginGuestRecoveryLogin, pendingRecoveryOwner, clearAuthPendingDraft,
   clearAuthReturnExpectation,
   isHomeBriefDraftAction,
   readAuthPendingDraft,
@@ -166,6 +166,7 @@ export function startDirectGuestSignIn(params: DirectGuestSignInParams): DirectG
   }
 
   const controller = new AbortController();
+  const guestRecovery = beginGuestRecoveryLogin(controller.signal);
   const redirectForSignIn = (url: string, invokedFromEffect: boolean) => {
     showRedirectingOverlay(invokedFromEffect);
     recordAuthReturnExpectation({ returnTo, hookId, action: pendingRedirectDraft?.action });
@@ -173,6 +174,7 @@ export function startDirectGuestSignIn(params: DirectGuestSignInParams): DirectG
       window.location.assign(publicUrl(url));
     } catch {
       clearAuthReturnExpectation();
+      if (guestRecovery) controller.abort();
       hideRedirectingOverlay();
       onFailure(SIGN_IN_FAILED_MESSAGE);
     }
@@ -196,7 +198,7 @@ export function startDirectGuestSignIn(params: DirectGuestSignInParams): DirectG
           if (pending.autoResume && !keepBriefAutoResume) {
             saveAuthPendingDraft({ ...pending, autoResume: false });
           }
-        } else {
+        } else if (!pendingRecoveryOwner()) {
           clearAuthPendingDraft();
         }
       }
@@ -247,6 +249,7 @@ export function startDirectGuestSignIn(params: DirectGuestSignInParams): DirectG
           : false;
         const account = outcome.verifiedViaSession || probed || sessionVerified || Boolean(await syncHostedAccountAfterSignIn());
         if (!account) {
+          if (guestRecovery) controller.abort();
           if (ownsIntent && isCurrent()) {
             onFailure(SIGN_IN_FAILED_MESSAGE);
           }
@@ -269,6 +272,7 @@ export function startDirectGuestSignIn(params: DirectGuestSignInParams): DirectG
         return;
       }
       if (!isCurrent()) return;
+      if (guestRecovery) controller.abort();
       if (outcome.kind === 'github_email_unverified') {
         onFailure(GITHUB_EMAIL_UNVERIFIED_MESSAGE);
         return;

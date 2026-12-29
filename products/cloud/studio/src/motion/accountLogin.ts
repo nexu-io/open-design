@@ -3,7 +3,7 @@ import type { AccountSummary } from '../../../shared/provider-directory';
 import { resolvePendingCloudDisklessMode } from '../utils/cloudRuntime';
 import { isDesktopApp, startDesktopBrowserLogin } from '../utils/platformHost';
 import {
-  clearAuthReturnExpectation,
+  beginGuestRecoveryLogin, clearAuthReturnExpectation,
   clearGuestStudioAutoSubmit,
   currentReturnToPath,
   recordAuthReturnExpectation,
@@ -69,6 +69,7 @@ export function navigateToHostedLogin(
     onNavigate?: (url: string) => void;
   } = {},
 ): Promise<boolean> {
+  beginGuestRecoveryLogin();
   const returnTo = options.returnTo ?? currentReturnToPath();
   recordAuthReturnExpectation({
     returnTo,
@@ -133,6 +134,7 @@ export async function startAccountLogin(attribution: EntryAttribution & { workTy
     }, { signInClickReported: true });
     return;
   }
+  beginGuestRecoveryLogin();
   const loginUrl = buildLoginUrl(returnTo, attribution);
   recordAuthReturnExpectation({ returnTo, hookId: attribution.hookId });
   try {

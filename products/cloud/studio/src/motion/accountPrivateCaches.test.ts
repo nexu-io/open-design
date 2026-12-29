@@ -5,7 +5,7 @@ import {
   peekCachedAssetHistory, peekCachedAssetList, runCachedAssetHistory, runCachedAssetList, saveCachedAssetHistory,
 } from './assetCache';
 import {
-  clearPrivateSwrCache, getPrivateCacheEpoch, getPrivateSwrIdentity, readSwrCache, setPrivateSwrIdentity, setSwrCacheEnabledForTests, writeSwrCache,
+  beginPrivateOwnerVerification, clearPrivateSwrCache, getPrivateCacheEpoch, getPrivateSwrIdentity, readSwrCache, setPrivateSwrIdentity, setSwrCacheEnabledForTests, writeSwrCache,
 } from './swrCache';
 import { armGuestStudioAutoSubmit, hasPendingGuestStudioAutoSubmit, readPersistedStudioDrafts, savePersistedStudioDraft } from './authRecoveryStore';
 import { clearPrivateAccountStorage, PRIVATE_SCOPE_STORAGE_KEY } from './privateAccountStorage';
@@ -17,7 +17,7 @@ import {
   acquireSharedPreviewGrant, bindPreviewLease, preparePreviewLease,
 } from '../player/lib/previewLease';
 import {
-  listSuperAgentChats, peekCachedSuperAgentChatList, peekCachedSuperAgentExternalTasks, seedCachedSuperAgentChat,
+  createSuperAgentChat, listSuperAgentChats, peekCachedSuperAgentChatList, peekCachedSuperAgentExternalTasks, seedCachedSuperAgentChat,
   peekCachedSuperAgentChat,
 } from '../super-agent/superAgentClient';
 import { setCachedCloudDisklessMode, setCloudAuthHint, isKnownCloudGuest } from '../utils/cloudRuntime';
@@ -302,6 +302,17 @@ describe('private account cache invalidation', () => {
     sendStorage(PRIVATE_SCOPE_STORAGE_KEY, mode.includes('switch') ? 'user-b:workspace-b' : null, mode.startsWith('queued'));
     expect(readPersistedStudioDrafts()[key]).toBeUndefined();
     expect(hasPendingGuestStudioAutoSubmit(key)).toBe(false);
+  });
+
+  it('does not send a fallback turn when the session changes during chat creation', async () => {
+    const response = Promise.withResolvers<Response>();
+    fetchMock.mockReturnValueOnce(response.promise);
+    const pending = createSuperAgentChat({ turn: { requestId: 'pending', text: 'unsent' } });
+    beginPrivateOwnerVerification();
+    response.resolve(Response.json({ conversation: chat }));
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(createSuperAgentChat({ turn: { requestId: 'late', text: 'unsent' } })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('rejects unowned drafts and submission markers from an earlier client', () => {

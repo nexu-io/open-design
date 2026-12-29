@@ -325,6 +325,7 @@ export function ResourcePickerPanel({
     uploadAbortRef.current?.abort();
     uploadAbortRef.current = null;
     activeUploadIdRef.current = null;
+    setUploading(false);
   }, []);
 
   const handleUploadFiles = async (files: FileList | null) => {
@@ -402,7 +403,10 @@ export function ResourcePickerPanel({
           type="file"
           multiple
           hidden
-          onChange={event => void handleUploadFiles(event.target.files)}
+          onChange={event => {
+            void handleUploadFiles(event.target.files);
+            event.target.value = '';
+          }}
         />
         <Button
           variant="plain"

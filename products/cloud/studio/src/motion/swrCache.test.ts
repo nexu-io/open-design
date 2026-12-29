@@ -107,7 +107,9 @@ describe('swrCache', () => {
   it.each(['switch', 'sign-out', 'clear'] as const)('purges every private key on %s but retains device and public state', change => {
     setPrivateSwrIdentity({ userId: 'user-a', workspaceId: 'workspace-a' });
     for (const key of [...privateKeys, ...retainedKeys]) localStorage.setItem(key, 'fixture');
+    const beforeRefresh = getPrivateStorageEpoch();
     window.dispatchEvent(new Event('motion:account-changed')); // Same-account plan/balance refresh.
+    expect(isCurrentPrivateStorageEpoch(beforeRefresh)).toBe(true);
     expect(privateKeys.every(key => localStorage.getItem(key) === 'fixture')).toBe(true);
     const epoch = getPrivateStorageEpoch();
     if (change === 'switch') setPrivateSwrIdentity({ userId: 'user-b', workspaceId: 'workspace-b' });

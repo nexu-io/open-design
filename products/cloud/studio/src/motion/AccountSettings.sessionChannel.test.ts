@@ -34,13 +34,15 @@ vi.mock('./entitlementModalBus', async importOriginal => ({
   isCloudWebMode: () => true,
 }));
 
+import { simulateBrowserEvent } from '../utils/motionLaneTestUtils';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { OD_SILENT_SIGNIN_OPT_OUT_KEY } from './odSilentSignIn';
 import { ONETAP_SUPPRESSED_ONCE_KEY } from './googleOneTap';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
-import { resetAccountSummaryCacheForTest, useAccountSummary } from './AccountSettings';
-import { hadAuthenticatedSession, markAuthenticatedSession } from './authRecoveryStore';
-import { getPrivateAccountLeaveEpoch, getPrivateSwrIdentity, setPrivateSwrIdentity } from './swrCache';
+import { resetAccountSummaryCacheForTest, syncHostedAccountAfterSignIn, useAccountSummary } from './AccountSettings';
+import { hadAuthenticatedSession, markAuthenticatedSession, readAuthPendingDraft, readPersistedStudioDrafts, saveAuthPendingDraft, savePersistedStudioDraft, STUDIO_DRAFTS_STORAGE_KEY } from './authRecoveryStore';
+import { useOwnerVerification } from './useStudioDraftBoundary';
+import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, setPrivateSwrIdentity } from './swrCache';
 import { OD_SESSION_CHANNEL_NAME, resetOdSessionChannelForTest } from './odSessionChannel';
 
 afterAll(() => {
@@ -214,6 +216,66 @@ async function mountAccount() {
   return { host, root };
 }
 
+it.each(['same owner', 'workspace switch', 'account switch', 'logout', 'network failure', 'missing identity', 'missing workspace'])(
+  'blocks draft access and late writes until a session notice is verified (%s)', async result => {
+    resetAccountSummaryCacheForTest();
+    setCachedCloudDisklessMode(true);
+    const initial = { ...signedIn, activeWorkspace: { id: 'known' } };
+    hooks.request.mockReset().mockResolvedValue(initial);
+    const site = new BroadcastChannel(OD_SESSION_CHANNEL_NAME);
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    const Consumer = () => {
+      useAccountSummary();
+      const { refresh, error } = useAccountSummary({ eager: false });
+      return useOwnerVerification(refresh) ? (error ? 'retry' : 'checking') : 'ready';
+    };
+    try {
+      await act(async () => root.render(createElement(Consumer)));
+      const epoch = getPrivateStorageEpoch();
+      savePersistedStudioDraft('motion', { prompt: 'unsent' });
+      const original = safeSessionStorage()!.getItem(STUDIO_DRAFTS_STORAGE_KEY);
+      expect(original).toContain('unsent');
+      const response = deferred<unknown>();
+      hooks.request.mockReturnValue(response.promise);
+      await act(async () => {
+        site.postMessage({ type: 'od-session-changed', source: 'cloud', reason: 'switch' });
+        await settle();
+      });
+      expect(host.textContent).toBe('checking');
+      expect(isCurrentPrivateStorageEpoch(epoch)).toBe(false);
+      expect(readPersistedStudioDrafts()).toEqual({});
+      savePersistedStudioDraft('motion', { prompt: 'late write' });
+      expect(safeSessionStorage()!.getItem(STUDIO_DRAFTS_STORAGE_KEY)).toBe(original);
+      await act(async () => {
+        if (result === 'network failure') response.resolve(Promise.reject(new Error('Offline')));
+        else if (result === 'missing workspace') response.resolve(signedIn);
+        else if (result === 'missing identity') response.resolve({ authenticated: true, user: {} });
+        else if (result === 'workspace switch') response.resolve({ ...signedIn, activeWorkspace: { id: 'changed' } });
+        else if (result === 'account switch') response.resolve({ authenticated: true, user: { id: 'other' } });
+        else response.resolve(result === 'logout' ? { authenticated: false } : initial);
+      });
+      if (result === 'network failure' || result === 'missing identity' || result === 'missing workspace') {
+        expect(host.textContent).toBe('retry');
+        expect(isCurrentPrivateStorageEpoch(epoch)).toBe(false);
+        expect(safeSessionStorage()!.getItem(STUDIO_DRAFTS_STORAGE_KEY)).toBe(original);
+        hooks.request.mockResolvedValue(initial);
+        await act(async () => { simulateBrowserEvent(window, new Event('online')); });
+      }
+      const kept = ['same owner', 'network failure', 'missing identity', 'missing workspace'].includes(result);
+      expect(host.textContent).toBe('ready');
+      expect(isCurrentPrivateStorageEpoch(epoch)).toBe(kept);
+      expect(readPersistedStudioDrafts().motion?.prompt).toBe(kept ? 'unsent' : undefined);
+    } finally {
+      site.close();
+      act(() => root.unmount());
+      setPrivateSwrIdentity(null);
+      resetAccountSummaryCacheForTest();
+      safeLocalStorage()!.removeItem(OD_SILENT_SIGNIN_OPT_OUT_KEY);
+    }
+  },
+);
+
 it.each(['same owner', 'failure', 'switch', 'logout'])('keeps drafts until changed is verified (%s)', async result => {
   const { host, root } = await mountAccount();
   const consoleTab = new BroadcastChannel('od-auth-session');
@@ -226,6 +288,7 @@ it.each(['same owner', 'failure', 'switch', 'logout'])('keeps drafts until chang
     hooks.request.mockImplementation(() => response.promise);
     await act(async () => { consoleTab.postMessage('changed'); await settle(); });
     expect(host.textContent).toBe('');
+    expect(isVerifyingPrivateOwner()).toBe(true);
     expect(getPrivateSwrIdentity()).toBe('u1:default');
     expect(storage.getItem(draft)).toBe('unsent');
     expect(getPrivateAccountLeaveEpoch()).toBe(epoch);
@@ -310,5 +373,72 @@ it('does not infer logout for a guest from changed and accepts the next verified
   } finally {
     consoleTab.close();
     act(() => root.unmount());
+  }
+});
+
+it.each(['billing', 'account', 'popup'])('retains the current workspace on an incomplete %s refresh', async source => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  setCachedCloudDisklessMode(true);
+  resetAccountSummaryCacheForTest();
+  const initial = { ...signedIn, activeWorkspace: { id: 'known' } };
+  hooks.request.mockReset().mockResolvedValue(initial);
+  let refresh!: ReturnType<typeof useAccountSummary>['refresh'];
+  const Consumer = () => { refresh = useAccountSummary().refresh; return null; };
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(createElement(Consumer)));
+    savePersistedStudioDraft('motion', { prompt: 'unsent' });
+    const epoch = getPrivateStorageEpoch();
+    expect(getPrivateSwrIdentity()).toBe('u1:known');
+    vi.useFakeTimers();
+    const reads = summaryReads();
+    hooks.request.mockResolvedValue(signedIn);
+    await act(async () => {
+      if (source === 'popup') {
+        const result = syncHostedAccountAfterSignIn();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(await result).toBeNull();
+      } else await refresh(source === 'billing', false);
+    });
+    expect(getPrivateSwrIdentity()).toBe('u1:known');
+    expect(isCurrentPrivateStorageEpoch(epoch)).toBe(true);
+    expect(readPersistedStudioDrafts().motion?.prompt).toBe('unsent');
+    hooks.request.mockResolvedValue(initial);
+    await act(async () => {
+      if (source === 'popup') await syncHostedAccountAfterSignIn();
+      else await vi.advanceTimersByTimeAsync(2000);
+    });
+    expect(summaryReads() - reads).toBe(source === 'popup' ? 3 : 2);
+    expect(isCurrentPrivateStorageEpoch(epoch)).toBe(true);
+    expect(readPersistedStudioDrafts().motion?.prompt).toBe('unsent');
+  } finally {
+    vi.useRealTimers();
+    act(() => root.unmount());
+    setPrivateSwrIdentity(null);
+    resetAccountSummaryCacheForTest();
+  }
+});
+
+it('uses the expired request owner while a login summary still lacks its workspace', async () => {
+  setCachedCloudDisklessMode(true);
+  resetAccountSummaryCacheForTest();
+  setPrivateSwrIdentity(null);
+  saveAuthPendingDraft({ action: 'start_session', instruction: 'unsent', idempotencyKey: 'original' }, 'u1:known');
+  hooks.request.mockReset().mockResolvedValueOnce(signedIn).mockResolvedValue({ ...signedIn, activeWorkspace: { id: 'known' } });
+  const root = createRoot(document.createElement('div'));
+  const Consumer = () => useAccountSummary().account?.state;
+  vi.useFakeTimers();
+  try {
+    await act(async () => root.render(createElement(Consumer)));
+    expect(getPrivateSwrIdentity()).toBeNull();
+    expect(readAuthPendingDraft()).toBeNull();
+    await act(async () => vi.advanceTimersByTimeAsync(2000));
+    expect(getPrivateSwrIdentity()).toBe('u1:known');
+    expect(readAuthPendingDraft()).toMatchObject({ idempotencyKey: 'original', instruction: 'unsent' });
+  } finally {
+    vi.useRealTimers();
+    act(() => root.unmount());
+    setPrivateSwrIdentity(null);
+    resetAccountSummaryCacheForTest();
   }
 });

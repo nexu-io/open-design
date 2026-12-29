@@ -8,7 +8,7 @@ import { Button } from 'open-design-ui/button';
 import { useI18n } from '../i18n/I18n';
 import { OpenDesignLoadingMark } from '../components/ui/OpenDesignLoadingMark';
 import { buildLoginUrl, probeHostedAccountAfterSignIn, useAccountSummary } from './AccountSettings';
-import { cancelAuthPendingIntent, clearAuthReturnExpectation, clearGuestStudioAutoSubmit, currentReturnToPath, readAuthPendingDraft, recordAuthReturnExpectation, saveAuthPendingDraft } from './authRecoveryStore';
+import { beginGuestRecoveryLogin, cancelAuthPendingIntent, clearAuthReturnExpectation, clearGuestStudioAutoSubmit, currentReturnToPath, readAuthPendingDraft, recordAuthReturnExpectation, saveAuthPendingDraft } from './authRecoveryStore';
 import { EmbeddedAuthForm, type EmbeddedAuthFormProps } from './EmbeddedAuthForm';
 import { stopExploreClarityForSignIn } from './exploreClarity';
 import { SignInShowcase } from './SignInShowcase';
@@ -350,6 +350,7 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
     // an unrelated authoring draft with a game reaction/favorite click.
     if (keepAuto) saveInteraction();
     // The hosted login route independently invalidates the embedded and One Tap attempts.
+    beginGuestRecoveryLogin();
     recordAuthReturnExpectation({ returnTo, hookId: props.hookId, action: props.pendingRedirectDraft?.action });
     window.location.assign(publicUrl(buildLoginUrl(returnTo, { hookId: props.hookId, entryId: props.entryId })));
   };
@@ -359,7 +360,9 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
     const keepAuto = isResumableAuthAction(props);
     // Same-page resumable actions use their live callback, not the redirect recovery store.
     preserveDraft(props, returnTo, !resumeAction, keepAuto);
+    const guestRecovery = beginGuestRecoveryLogin();
     const confirmed = await probeHostedAccountAfterSignIn();
+    if (guestRecovery && !confirmed) cancelAuthPendingIntent();
     if (closed.current || committed.current) return;
     if (!confirmed) throw { code: 'AUTH_UNAVAILABLE' };
     committed.current = true;

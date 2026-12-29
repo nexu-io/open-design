@@ -3,6 +3,7 @@ import { act, StrictMode, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearAuthPendingDraft, readAuthPendingDraft, saveAuthPendingDraft } from './authRecoveryStore';
+import { setPrivateSwrIdentity } from './swrCache';
 import { EntitlementPromoModal } from './EntitlementPromoModal';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from './entitlementModalBus';
 import { closeMonetizationGate, getMonetizationGateSnapshot } from './monetization/monetizationGateBus';
@@ -77,6 +78,26 @@ afterEach(() => {
 });
 
 describe('EntitlementPromoModal (retired marketing modal -> direct handoff)', () => {
+  it('keeps manual guest 401 recovery after a local popup confirms the first account', async () => {
+    setPrivateSwrIdentity(null);
+    const draft = { action: 'start_session', instruction: 'unsent', idempotencyKey: 'first-request' } as const;
+    saveAuthPendingDraft(draft, null);
+    mocks.openAuthPopup.mockResolvedValueOnce({ kind: 'success' });
+    mocks.syncHostedAccountAfterSignIn.mockImplementationOnce(async () => {
+      setPrivateSwrIdentity({ userId: 'first', workspaceId: 'w' });
+      return { state: 'signed-in' };
+    });
+    try {
+      await act(async () => root.render(
+        <EntitlementPromoModal open mode="guest" hookId="header_signin" preferPopup onClose={() => {}} />,
+      ));
+      expect(readAuthPendingDraft()).toMatchObject(draft);
+      expect(readAuthPendingDraft()?.autoResume).not.toBe(true);
+    } finally {
+      setPrivateSwrIdentity(null);
+    }
+  });
+
   it('mounts .motion-loading with OpenDesignLoadingMark and localized label before calling window.location.assign', () => {
     let overlayPresentDuringAssign = false;
     let loadingMarkPresentDuringAssign = false;

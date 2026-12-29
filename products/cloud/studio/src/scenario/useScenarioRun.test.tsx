@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, useEffect } from 'react';
+import { Activity, act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -114,6 +114,58 @@ afterEach(() => {
 });
 
 describe('useScenarioRun', () => {
+  it.each(['mutation', 'refresh', 'stale refresh after mutation', 'owner change'])('reconciles a hidden %s on owner verification', async action => {
+    vi.useFakeTimers();
+    const response = Promise.withResolvers<Response>();
+    const stale = action === 'stale refresh after mutation' ? Promise.withResolvers<Response>() : null;
+    const commands: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const { command } = parsePhase1Call(init);
+      commands.push(command);
+      if (commands.length === 2 && stale) return stale.promise;
+      if (commands.length === (stale ? 3 : 2)) return response.promise;
+      return jsonResponse({ run: makeRun({ revision: command === 'sync' ? 3 : 1 }) });
+    });
+    let latest!: UseScenarioRunResult;
+    function Harness() {
+      latest = useScenarioRun({ scenarioId: 'black-friday', runId: RUN_ID_1, active: true, locale: 'en',
+        t: msg => msg, onRunCreated: vi.fn(), onToast: vi.fn() });
+      return <div>{latest.run?.revision}/{latest.pendingJobs}</div>;
+    }
+    const render = (mode: 'hidden' | 'visible', owner = 1) => act(async () => {
+      root.render(<Activity key={owner} mode={mode}><Harness /></Activity>);
+    });
+    await render('visible');
+    expect(container.textContent).toBe('1/0');
+    const earlierRead = stale && latest.refresh();
+    let pending!: Promise<unknown>;
+    await act(async () => {
+      pending = action === 'refresh' ? latest.refresh() : latest.mutate('brief', 'update_brief');
+    });
+    const started = ['get', ...(stale ? ['get'] : []), action === 'refresh' ? 'get' : 'update_brief'];
+    expect(commands).toEqual(started);
+    await render('hidden');
+    const run = makeRun({ revision: 2 });
+    run.steps['product-images'].iterations.push({
+      id: ITER_ID_1, number: 1, createdAt: 0, source: 'generated', inputs: [], outputs: [],
+      job: { jobId: 'job-1', state: 'running', modality: 'image', model: 'fixture' },
+    });
+    await act(async () => {
+      response.resolve(jsonResponse({ run }));
+      await pending;
+      stale?.resolve(jsonResponse({ run: makeRun() }));
+      await earlierRead;
+      await vi.advanceTimersByTimeAsync(2500);
+    });
+    expect(commands).toEqual(started);
+    const switched = action === 'owner change';
+    await render('visible', switched ? 2 : 1);
+    expect(container.textContent).toBe(switched ? '1/0' : '2/1');
+    await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+    expect(commands.slice(started.length)).toEqual([switched ? 'get' : 'sync']);
+    expect(container.textContent).toBe(switched ? '1/0' : '3/0');
+  });
+
   it('surfaces a newly failed media job once without repeating the toast on refresh', async () => {
     let responseRun = makeRun();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse({ run: responseRun }));
