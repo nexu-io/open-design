@@ -1028,6 +1028,8 @@
 .om-pa-empty-desc {
   margin: 0;
   max-width: 54ch;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .om-pa-starters {

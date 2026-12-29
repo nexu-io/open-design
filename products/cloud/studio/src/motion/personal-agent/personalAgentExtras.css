@@ -3,15 +3,23 @@
   display: flex;
   align-items: center;
   gap: var(--motion-space-6);
-  flex-wrap: wrap;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Leave room for the selected tab's keyboard focus outline. */
+  padding: var(--motion-space-4);
+  margin: calc(-1 * var(--motion-space-4));
+  scroll-padding-inline: var(--motion-space-4);
 }
 
 :root[data-motion-ui][data-motion-studio] .om-pa-filter-pill {
   display: inline-flex;
   align-items: center;
   gap: var(--motion-space-6);
-  height: 30px;
-  min-height: 30px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  height: var(--motion-control);
+  min-height: var(--motion-control);
   padding: 0 var(--motion-space-12);
   border: 0;
   border-radius: var(--motion-radius-pill);
@@ -43,6 +51,22 @@
 .om-pa-filter-count {
   font-size: var(--motion-text-xs);
   opacity: 0.8;
+}
+
+@container pa-drawer (max-width: 420px) {
+  .om-pa-view-head {
+    gap: var(--motion-space-8);
+  }
+
+  .om-pa-filter-pills {
+    gap: var(--motion-space-4);
+  }
+
+  :root[data-motion-ui][data-motion-studio] .om-pa-filter-pill,
+  :root[data-motion-ui][data-motion-studio] .om-pa-view-head .om-pa-banner-cta {
+    padding-inline: var(--motion-space-6);
+    gap: var(--motion-space-2);
+  }
 }
 
 .om-pa-sched-sheet {
@@ -1189,10 +1213,10 @@
 .om-pa-im-card {
   display: flex;
   flex-direction: column;
-  gap: var(--motion-space-12);
+  gap: var(--motion-space-8);
   width: 100%;
   max-width: 620px;
-  padding: var(--motion-space-16);
+  padding: var(--motion-space-12);
   border: 0;
   border-radius: var(--motion-radius-xl);
   background: light-dark(var(--motion-panel), var(--motion-gallery-surface));
@@ -1207,8 +1231,8 @@
   gap: var(--motion-space-10);
 }
 
-.om-pa-im-kicker {
-  font-size: var(--motion-text-md);
+.om-pa-im-card .om-pa-im-kicker {
+  font-size: var(--motion-text-sm);
 }
 
 :root[data-motion-ui][data-motion-studio] .om-pa-im-all-btn {
@@ -1247,7 +1271,7 @@
   gap: var(--motion-space-8);
   width: 100%;
   min-height: 44px;
-  padding: var(--motion-space-10) var(--motion-space-12);
+  padding: var(--motion-space-6) var(--motion-space-12);
   border: 0;
   border-radius: var(--motion-radius-lg);
   background: light-dark(var(--motion-raised), var(--design-card));
@@ -1287,12 +1311,6 @@
   white-space: nowrap;
   flex-shrink: 0;
   transition: color var(--motion-duration-fast) var(--motion-ease-out);
-}
-
-:root[data-motion-ui][data-motion-studio] .om-pa-im-foot {
-  margin: 0;
-  font-size: var(--motion-text-xs);
-  color: var(--motion-placeholder);
 }
 
 .om-pa-im-connected {
