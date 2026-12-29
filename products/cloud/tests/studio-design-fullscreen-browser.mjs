@@ -190,6 +190,10 @@ test('Design preview fills the Studio window when native fullscreen is denied', 
     await menu.waitFor();
     assert.equal(await menu.evaluate(el => scrollY > 0 && Math.abs(el.getBoundingClientRect().top) < 1), true);
     await page.getByTestId('cloud-slide-counter').filter({ hasText: '2 / 2' }).first().waitFor();
+    await menu.evaluate(() => scrollTo(0, 0));
+    assert.equal(await menu.evaluate(() => scrollY), 0);
+    await content.locator('a span').click();
+    assert.equal(await menu.evaluate(el => scrollY > 0 && Math.abs(el.getBoundingClientRect().top) < 1), true);
     for (const link of ['Other', 'External']) {
       await menu.getByText(link).click();
       assert.equal(await menu.evaluate(() => location.href), 'about:srcdoc#menu');

@@ -912,7 +912,7 @@ function injectPreviewStyleAndSingleCsp(
       const target = link.getAttribute('target');
       if (target && target.toLowerCase() !== '_self') return;
       event.preventDefault();
-      if (href.startsWith('#')) location.hash = href;
+      if (href.startsWith('#')) location.href = location.href.split('#')[0] + href;
     });</script>`;
     if (options?.dataFiles?.size) {
       headPrefix += buildInlinedDataFetchShimScript(options.dataFiles, options.entryPath);

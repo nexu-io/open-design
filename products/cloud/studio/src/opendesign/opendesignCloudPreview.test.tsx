@@ -1035,6 +1035,7 @@ describe('OPEND-7990 single authoritative CSP and mutually exclusive interactive
   it('keeps interactive link clicks in srcdoc and respects author handlers', () => {
     const doc = document.implementation.createHTMLDocument('preview');
     const location = new URL('about:srcdoc');
+    const navigate = vi.spyOn(location, 'href', 'set');
     const srcDoc = buildInteractivePreviewSrcDoc('<body></body>', "script-src 'unsafe-inline'");
     for (const [, script] of srcDoc.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
       new Function('addEventListener', 'location', script!)(doc.addEventListener.bind(doc), location);
@@ -1048,8 +1049,10 @@ describe('OPEND-7990 single authoritative CSP and mutually exclusive interactive
       target.dispatchEvent(event);
       return event.defaultPrevented;
     };
-    for (const hash of ['#menu', '#', '#top', '#菜单', '#a%20b']) {
+    for (const hash of ['#menu', '#menu', '#', '#', '#top', '#菜单', '#a%20b']) {
+      navigate.mockClear();
       expect(click(`<a href="${hash}"><span>Go</span></a>`)).toBe(true);
+      expect(navigate).toHaveBeenCalledExactlyOnceWith('about:srcdoc' + hash);
       expect(location.href).toBe(new URL('about:srcdoc' + hash).href);
     }
     expect(click('<svg><a href="#svg"><text>Go</text></a></svg>')).toBe(true);
@@ -1063,6 +1066,10 @@ describe('OPEND-7990 single authoritative CSP and mutually exclusive interactive
     expect(click('<a href="javascript:void(0)">Run</a>')).toBe(false);
     expect(click('<a href="other.html" target="_blank">Open</a>')).toBe(false);
     expect(location.hash).toBe('#svg');
+
+    location.href = 'https://preview.example.test/design/index.html?v=1#old';
+    expect(click('<a href="#menu">Menu</a>')).toBe(true);
+    expect(location.href).toBe('https://preview.example.test/design/index.html?v=1#menu');
   });
 
   it('strips author CSP meta tags so static and interactive srcdoc outputs always emit strictly one CSP meta', () => {
