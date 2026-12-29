@@ -1,6 +1,7 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import type {
   InternalDesignAddVersionRequest,
   InternalDesignCommentDto,
@@ -57,6 +58,9 @@ import {
   type DesignBackendMetrics,
 } from '../observability/metrics.js';
 import { manifest } from '../write/index.js';
+import {
+  commitReceipt, commitRequestId, lookupCommitVersions, shelfIdempotencyKey, prepareLegacyTextCheck, versionsOnly, versionsWithInputs, type CommitVersion,
+} from './commit-receipts.js';
 
 export interface SuperAgentHttpDeps {
   db: TransactionalDb;
@@ -345,8 +349,26 @@ function decodeBase64Files(files: readonly { path: string; contentBase64: string
   });
 }
 
-function shelfIdempotencyKey(prefix: string, raw: string): string {
-  return `${prefix}-${createHash('sha256').update(raw).digest('hex').slice(0, 40)}`;
+function lockUnavailable(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === '55P03';
+}
+
+async function readProject(db: TransactionalDb, workspaceId: string, projectId: string, checkReceipts: boolean, res: ServerResponse) {
+  const sql = 'SELECT * FROM design_projects WHERE workspace_id = $1 AND project_id = $2' +
+    (checkReceipts ? ' FOR SHARE NOWAIT' : '');
+  const backoff = [25, 50, 100, 200]; // 375 ms total, plus five queries at most.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const { rows } = await db.query<DesignProjectRecord>(sql, [workspaceId, projectId]);
+      return rows[0];
+    } catch (error) {
+      const ms = backoff[attempt];
+      if (!checkReceipts || !lockUnavailable(error) || ms === undefined) throw error;
+      // The standalone query has released its connection. A browser save may need it for its session recheck.
+      await delay(ms);
+      if (res.destroyed) throw error;
+    }
+  }
 }
 
 /**
@@ -380,6 +402,9 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
     }
 
     const action = path.slice('/api/internal/design/'.length);
+    // The legacy HTTP client allows 20 s. Reserve 5 s for Shelf POST, SQL and the response.
+    const dispatchDeadline = performance.now() + (20_000 - 5_000);
+    let shelfCommitted = false;
     try {
       const body = await readJsonBody(req);
 
@@ -412,11 +437,7 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
           const projectId = typeof payload.projectId === 'string' ? payload.projectId.trim() : '';
           if (!projectId) throw new CloudError('INVALID_ARGUMENT', 'projectId is required');
 
-          const { rows } = await deps.db.query<DesignProjectRecord>(
-            'SELECT * FROM design_projects WHERE workspace_id = $1 AND project_id = $2',
-            [actor.workspaceId, projectId],
-          );
-          const row = rows[0];
+          const row = await readProject(deps.db, actor.workspaceId, projectId, Boolean(payload.commitRequestKeys?.length), res);
           if (!row || !canReadProject(row, actor)) {
             const empty: InternalDesignGetResponse = {
               project: null,
@@ -428,11 +449,12 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
             return true;
           }
 
+          const keys = canEditProject(row, actor) && !row.deleted_at ? payload.commitRequestKeys : undefined;
           const [versionsRes, commentsRes] = await Promise.all([
-            deps.db.query<DesignVersionRecord>(
-              `SELECT * FROM design_project_versions
-                WHERE project_id = $1
-                ORDER BY CAST(shelf_revision AS BIGINT) ASC, created_at ASC`,
+            deps.db.query<CommitVersion>(
+              `${keys ? versionsWithInputs : versionsOnly}
+                WHERE v.project_id = $1
+                ORDER BY CAST(v.shelf_revision AS BIGINT) ASC, v.created_at ASC`,
               [projectId],
             ),
             deps.db.query<DesignCommentRecord>(
@@ -449,6 +471,9 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
             versions: versionsRes.rows.map((v, idx) => rowToVersionDto(v, idx, row.entry_path)),
             comments: commentsRes.rows.map(rowToCommentDto),
           };
+          if (keys) {
+            response.commitReceipts = lookupCommitVersions(actor.workspaceId, projectId, versionsRes.rows, keys);
+          }
           sendJson(res, 200, response);
           return true;
         }
@@ -713,28 +738,54 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
           const deletes = Array.isArray(payload.deletes)
             ? payload.deletes.filter((p): p is string => typeof p === 'string' && Boolean(p.trim()))
             : [];
-          const shelfRequestId = shelfIdempotencyKey('sa-commit', `${actor.workspaceId}:${projectId}:${requestKey}`);
+          const { inputHash, importPath } = payload;
+          const legacyText = inputHash === undefined && requestKey.startsWith('od-mcp:');
+          if ((legacyText && deletes.length) || (inputHash !== undefined && (typeof inputHash !== 'string' || !/^[a-f0-9]{64}$/.test(inputHash))) ||
+              (importPath !== undefined && (!inputHash || puts.length !== 1 || puts[0]?.path !== importPath))) {
+            throw new CloudError('INVALID_ARGUMENT', 'Invalid commit input digest or import path');
+          }
+          const requestId = commitRequestId(actor.workspaceId, projectId, requestKey);
+          // Shelf can outlive a rolled-back SQL transaction. Never replay another input's orphaned write.
+          const shelfRequestId = inputHash ? shelfIdempotencyKey('sa-input', requestId + ':' + inputHash) : requestId;
 
+          const mcpWrite = legacyText || inputHash !== undefined;
+          const remainingMs = () => {
+            const ms = Math.floor(dispatchDeadline - performance.now());
+            if (res.destroyed || req.socket.destroyed || (legacyText && ms <= 0)) {
+              throw new CloudError('SERVICE_UNAVAILABLE', 'Design write expired before dispatch');
+            }
+            return ms;
+          };
           const committed = await deps.db.withTransaction(async tx => {
+            if (legacyText) await tx.query(`SET LOCAL lock_timeout = '${remainingMs()}ms'`);
             const { rows: [locked] } = await tx.query<DesignProjectRecord>(
               'SELECT * FROM design_projects WHERE project_id = $1 AND workspace_id = $2 AND deleted_at IS NULL FOR UPDATE',
               [projectId, actor.workspaceId],
-            );
+            ).catch(error => {
+              if (legacyText && lockUnavailable(error)) {
+                throw new CloudError('SERVICE_UNAVAILABLE', 'Design project is busy. Retry the same request.');
+              }
+              throw error;
+            });
             if (!locked) throw new CloudError('PROJECT_NOT_FOUND', 'Project not found');
             if (!canEditProject(locked, actor)) {
               throw new CloudError('FORBIDDEN', 'Project is not editable by this member');
             }
 
             // Idempotent replay by requestKey wins even if head has moved.
-            const { rows: [prior] } = await tx.query<DesignVersionRecord>(
-              'SELECT * FROM design_project_versions WHERE project_id = $1 AND request_id = $2',
-              [projectId, shelfRequestId],
+            const { rows: [prior] } = await tx.query<CommitVersion>(
+              `${mcpWrite ? versionsWithInputs : versionsOnly} WHERE v.project_id = $1 AND v.request_id = $2`,
+              [projectId, requestId],
             );
+            const verify = legacyText
+              ? await prepareLegacyTextCheck(tx, deps.shelf, locked, payload.basis, puts, prior, remainingMs)
+              : undefined;
             if (prior) {
+              verify?.(prior.shelf_revision, prior.files_manifest);
               return {
                 revision: String(prior.shelf_revision),
                 files: manifestToFiles(prior.files_manifest),
-                versionId: prior.version_id,
+                ...commitReceipt(prior),
               };
             }
 
@@ -750,27 +801,33 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
             }
 
             let shelfResult: { projectId: string; revision: string };
-            let nextManifest: ManifestFileEntry[];
             try {
+              if (mcpWrite) remainingMs();
               shelfResult = await deps.shelf.commit({
+                ...(mcpWrite ? { beforePost: remainingMs } : {}),
                 projectId: locked.shelf_project_id,
                 requestId: shelfRequestId,
                 baseRevision: commitBaseRevision,
                 puts,
                 deletes,
               });
-              nextManifest = await manifest(deps.shelf, locked.shelf_project_id, shelfResult.revision);
             } catch (error) {
               throw mapShelfErrorToCloudError(error);
             }
 
+            shelfCommitted = true;
+            // A missing result after commit is not a missing project. Retry only the
+            // pinned read, never the mutation. Do not translate a second miss to 404.
+            const readResult = () => manifest(deps.shelf, locked.shelf_project_id, shelfResult.revision);
+            const nextManifest = await readResult().catch(readResult);
+            verify?.(shelfResult.revision, nextManifest);
+
             const versionId = randomUUID();
-            await tx.query(
+            const version = await tx.query(
               `INSERT INTO design_project_versions
                 (version_id, project_id, shelf_revision, source, label, summary, prompt,
                  request_id, created_by_app_user_id, created_by_member_id, files_manifest)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)
-               ON CONFLICT (project_id, shelf_revision) DO NOTHING`,
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)`,
               [
                 versionId,
                 projectId,
@@ -779,19 +836,20 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
                 '',
                 payload.summary?.trim() || '',
                 payload.prompt ?? null,
-                shelfRequestId,
+                requestId,
                 actor.appUserId,
                 actor.memberId,
                 JSON.stringify(nextManifest),
               ],
             );
-
-            const { rows: [recorded] } = await tx.query<DesignVersionRecord>(
-              'SELECT * FROM design_project_versions WHERE project_id = $1 AND shelf_revision = $2',
-              [projectId, shelfResult.revision],
-            );
-            const activeVersionId = recorded?.version_id ?? versionId;
-
+            if (version.rowCount !== 1) throw new Error('Missing committed version');
+            if (inputHash) {
+              const receipt = await tx.query(
+                'INSERT INTO design_commit_inputs (version_id, input_hash, import_path) VALUES ($1,$2,$3)',
+                [versionId, inputHash, importPath ?? null],
+              );
+              if (receipt.rowCount !== 1) throw new Error('Missing commit receipt');
+            }
             await tx.query(
               `UPDATE design_projects
                   SET head_revision = $2,
@@ -803,7 +861,7 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
               [
                 projectId,
                 shelfResult.revision,
-                activeVersionId,
+                versionId,
                 payload.entry?.trim() || null,
                 payload.title?.trim() || null,
               ],
@@ -812,7 +870,9 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
             return {
               revision: String(shelfResult.revision),
               files: manifestToFiles(nextManifest),
-              versionId: activeVersionId,
+              versionId,
+              inputHash: inputHash ?? null,
+              importPath: importPath ?? null,
             };
           });
 
@@ -1485,6 +1545,14 @@ export function createSuperAgentInternalHandler(deps: SuperAgentHttpDeps) {
             failureCode: classified.failureCode,
           });
         }
+      }
+      const receiptBusy = action === 'projects/get' && lockUnavailable(error);
+      if (receiptBusy || (shelfCommitted && !(error instanceof CloudError && error.code === 'CONFLICT'))) {
+        sendJson(res, 503, { error: {
+          code: 'SERVICE_UNAVAILABLE', applied: 'unknown', retryable: true,
+          message: 'Cannot confirm the write. Read the live project files first or retry later with the same request_id and arguments.',
+        } });
+        return true;
       }
       if (error instanceof CloudError) {
         sendJson(res, error.status, error.toJSON());

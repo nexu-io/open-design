@@ -1,3 +1,4 @@
+import { hostedDiscoverySchema } from './hosted-discovery-schema.ts';
 import { htmlPublishTool, htmlWorkflow } from '../../shared/html-community-mcp.ts';
 import { isHtmlCommunityPublishCall } from './html-community-tools.ts';
 import { publicToolName } from '../../shared/public-names.mjs';
@@ -216,7 +217,7 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
         name: tool.name,
         title: tool.title,
         description: tool.description,
-        inputSchema: tool.inputSchema as { type: 'object'; [key: string]: unknown },
+        inputSchema: (options.hostedOpenGame ? hostedDiscoverySchema(tool.inputSchema) : tool.inputSchema) as { type: 'object'; [key: string]: unknown },
         annotations: tool.annotations,
         ...('_meta' in tool && tool._meta ? { _meta: tool._meta } : {}),
       })),
