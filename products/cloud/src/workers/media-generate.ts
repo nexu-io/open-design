@@ -1,4 +1,4 @@
-import { generationFailureCode, persistedGenerationRejection, type TerminalMediaJobError } from './media-job-failure.ts';
+import { generationFailureCode, isLibraryLimit, persistedGenerationRejection, type TerminalMediaJobError } from './media-job-failure.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -1023,7 +1023,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         });
       } catch (pollErr) {
         if (abortController.signal.aborted) throw new MediaJobCancelledError();
-        if (transientErrors + 1 >= MAX_TRANSIENT_POLL_ERRORS) throw pollErr;
+        if (isLibraryLimit(pollErr) || transientErrors + 1 >= MAX_TRANSIENT_POLL_ERRORS) throw pollErr;
         pollResult = null;
       }
       // The video may already be paid for. Recheck only this remote task,
