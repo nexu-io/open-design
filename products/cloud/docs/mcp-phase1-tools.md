@@ -66,6 +66,8 @@ Open **MCP · Connect Agent** in Studio to connect an external client to the hos
 | `opendesign_catalog` | Read-only `list`, `search`, or `get` for `kind="templates"`, `studio="motion"`, `category="social-viral"`. External clients receive public template metadata only (`recipeAccess="public_only"`). |
 | `openmotion_media_use` | `inspect`, `reference`, `models` |
 | `openmotion_assets_use` | `generate`, `jobs`, `status`, `get`, `read`, `cancel`, `retry_save`, `resume` |
+| `get_balance_and_plans` | Read-only check of current OpenDesign plan, spendable USD balance, multimodal entitlement, and available upgrade/top-up options (`assets:read`). |
+| `create_topup_checkout` | Mint a workspace-bound 15-minute signed checkout shortlink and localized USD billing card for plan upgrade or pay-as-you-go top-up (`assets:read`). |
 
 For media generation, use a stable `requestId` for each asset. A queued job only confirms submission. Poll `openmotion_assets_use` with `action=status` and the original `jobId` before starting another batch. Check `job.state` and `job.errorCode` even when the tool call succeeds. If `error.stopBatch` is true or `error.code` or `job.errorCode` is `insufficient_balance`, pause new submissions and ask the user to check available credits. Keep tracking jobs already submitted. Do not retry automatically. If the user explicitly asks to generate again after resolving the balance issue, use a new `requestId`. Reusing the original `requestId` returns the failed job.
 
