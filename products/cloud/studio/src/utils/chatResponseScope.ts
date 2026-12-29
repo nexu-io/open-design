@@ -1,6 +1,6 @@
 import type { ChatSubmission } from '../../../shared/chat-submission';
 import {
-  getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch,
+  getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner,
 } from '../motion/swrCache';
 
 /** The server accepted this write. Discard its private result without offering to send it again. */
@@ -22,4 +22,12 @@ export function captureChatResponseScope(submission?: ChatSubmission) {
       && getPrivateSwrIdentity() === `${owner.user}:${owner.workspace}`);
   };
   return { hydrated, current: () => isCurrentPrivateStorageEpoch(storage) || hydrated() };
+}
+
+// A session notice can arrive while the submission waits for its initial owner.
+export function assertChatDispatch(method: string, path: string, submission?: ChatSubmission) {
+  if ((method !== 'GET' && (path.startsWith('/chats') || path === '/uploads') && isVerifyingPrivateOwner())
+    || (submission?.canDispatch && !submission.canDispatch(submission))) {
+    throw new DOMException('The active workspace changed.', 'AbortError');
+  }
 }

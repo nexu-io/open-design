@@ -5,7 +5,7 @@ import { bindChatAccount } from '../motion/chatOwner';
 import { typeInComposer } from './motionComposer.test-utils';
 import { draftRoute, holdRejectedDraft, takeRejectedDraft } from './rejectedChatDraft';
 import type { ChatSend } from './chatSend';
-import { getPrivateAccountLeaveEpoch, setPrivateSwrIdentity } from '../motion/swrCache';
+import { beginPrivateOwnerVerification, getPrivateAccountLeaveEpoch, setPrivateSwrIdentity } from '../motion/swrCache';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -392,24 +392,48 @@ it('keeps the plain disabled send for a signed-in visitor without a runnable Age
   expect(startAccountLogin).not.toHaveBeenCalled();
 });
 
+const cloudRuntime: AgentRuntimeInfo = {
+  id: PILOT_RUNTIME_ID,
+  kind: 'remote-service',
+  name: 'Cloud',
+  status: 'online',
+  agents: [{
+    id: PILOT_AGENT_ID,
+    label: 'Cloud',
+    bin: PILOT_AGENT_ID,
+    icon: 'cloud',
+    website: '',
+    installed: true,
+    auth: 'signed-in',
+    models: [{ id: 'vela/claude-haiku-5.5', label: 'Claude Haiku 5.5', source: 'cli', default: true }],
+  }],
+  runnableAgentIds: [PILOT_AGENT_ID],
+};
+
+it.each([null, 'motion'] as const)('blocks a queued Send while the draft owner is being verified in mode %s', async mode => {
+  cloudState.guest = false;
+  const owner = { userId: 'current', workspaceId: 'workspace' };
+  setPrivateSwrIdentity(owner);
+  try {
+    const { onSend } = render('Unsent request', undefined, { runtimes: [cloudRuntime], mode });
+    await flush();
+    const button = sendButton()!;
+    expect(button.disabled).toBe(false);
+    await act(async () => {
+      beginPrivateOwnerVerification();
+      button.click();
+    });
+    expect(onSend).not.toHaveBeenCalled();
+    await act(async () => { setPrivateSwrIdentity(owner); });
+    expect(container!.querySelector('.om-sa-composer-editor')?.textContent).toBe('Unsent request');
+    await act(async () => { button.click(); });
+    expect(onSend).toHaveBeenCalledTimes(1);
+  } finally {
+    setPrivateSwrIdentity(null);
+  }
+});
+
 it('shows cloud models to a cloud guest while still triggering sign-in on send button click', async () => {
-  const cloudRuntime: AgentRuntimeInfo = {
-    id: PILOT_RUNTIME_ID,
-    kind: 'remote-service',
-    name: 'Cloud',
-    status: 'online',
-    agents: [{
-      id: PILOT_AGENT_ID,
-      label: 'Cloud',
-      bin: PILOT_AGENT_ID,
-      icon: 'cloud',
-      website: '',
-      installed: true,
-      auth: 'signed-in',
-      models: [{ id: 'vela/claude-haiku-5.5', label: 'Claude Haiku 5.5', source: 'cli', default: true }],
-    }],
-    runnableAgentIds: [PILOT_AGENT_ID],
-  };
   const { onSend } = render('Build a space shooter', undefined, {
     runtimes: [cloudRuntime],
     selection: { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'vela/claude-haiku-5.5', reasoning: 'default' },

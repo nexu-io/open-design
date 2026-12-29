@@ -83,10 +83,14 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
   }, []);
   useEffect(() => { if (aiOpen) setMissed(false); }, [aiOpen]);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
   // Each game gets its own drawings: moving to another game stops the one under way and forgets its card or
   // error, so nothing from it shows up later, here or after coming back.
   const runRef = useRef(0);
+  useEffect(() => () => {
+    runRef.current++;
+    abortRef.current?.abort();
+    setDrawing('idle');
+  }, []);
   const shownGameRef = useRef(gameId);
   useEffect(() => {
     if (shownGameRef.current === gameId) return;

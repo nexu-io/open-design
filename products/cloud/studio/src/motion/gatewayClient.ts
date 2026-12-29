@@ -1,6 +1,6 @@
 import { chatHeaders, type ChatSubmission } from '../../../shared/chat-submission';
 import { trackingContextForRequest } from '../utils/trackingContextFetch';
-import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from './swrCache';
+import { isVerifyingPrivateOwner, getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from './swrCache';
 import { getCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { apiUrl } from '../../../shared/api-paths';
 import { classifyAuthHttpError, notifyAuthRecovery } from './authRecoveryStore';
@@ -74,8 +74,10 @@ export async function gatewayRequest<T>(
   if (!isRead) invalidateGatewayCache();
   const endpoint = apiUrl(path);
   const trackingContext = trackingContextForRequest(endpoint);
+  const odiTurn = upperMethod === 'POST' && /^personal-agent\/(?:turns|sessions\/[^/]+\/action)(?:\?|$)/.test(path);
   const submission = options?.submission;
   const headers = submission ? await chatHeaders(submission) : {};
+  if ((odiTurn || submission) && isVerifyingPrivateOwner()) throw new DOMException('The active workspace changed.', 'AbortError');
   if (submission?.canDispatch?.(submission) === false) {
     throw Object.assign(new Error('The active workspace changed.'), { code: 'DRAFT_OWNER_MISMATCH' });
   }

@@ -1,5 +1,5 @@
 import { hasDocumentCloudAuthMeta, isKnownCloudGuest } from '../utils/cloudRuntime';
-import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch } from './swrCache';
+import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch, subscribePrivateSwrIdentity } from './swrCache';
 import { captureChatSubmission, captureHandoffSubmission } from './chatOwner';
 import { useSyncExternalStore } from 'react';
 import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
@@ -52,7 +52,8 @@ function createHandoffEntry(payload: SuperAgentHandoffPayload): PendingSuperAgen
 export function ownsHandoff({ ownerEpoch, initialIdentity, payload }: Pick<PendingSuperAgentHandoffEntry, 'ownerEpoch' | 'initialIdentity' | 'payload'>) {
   // An unsuccessful click read cannot borrow an identity published while it was pending.
   if (payload.submission?.unconfirmed && initialIdentity !== getPrivateSwrIdentity()) return false;
-  return !payload.submission || ownsSubmission(ownerEpoch, initialIdentity, payload.submission);
+  return payload.submission ? ownsSubmission(ownerEpoch, initialIdentity, payload.submission)
+    : ownerEpoch === getPrivateAccountLeaveEpoch();
 }
 
 function ownsSubmission(ownerEpoch: number, initialIdentity: string | null, submission: NonNullable<SuperAgentHandoffPayload['submission']>) {
@@ -110,6 +111,7 @@ export function queueSuperAgentHandoff(
   payload: SuperAgentHandoffPayload,
   options?: { announce?: boolean },
 ): void {
+  if (!isCurrentPrivateStorageEpoch(getPrivateStorageEpoch())) return;
   pendingEntry = createHandoffEntry(payload);
   if (payload.autoSend) {
     preloadSuperAgentHandoffTargets();
@@ -130,10 +132,12 @@ export function holdSuperAgentHandoff(
 }
 
 export function consumeSuperAgentHandoffEntry(): PendingSuperAgentHandoffEntry | null {
-  const next = pendingEntry;
+  const next = getPendingHandoffSnapshot();
+  if (!next) return null;
   pendingEntry = null;
-  if (next) notifySnapshotListeners();
-  return next;
+  notifySnapshotListeners();
+  // Bound submissions still go to the workspace, which holds rejected drafts for manual retry.
+  return next.payload.submission || ownsHandoff(next) ? next : null;
 }
 
 onStudioDraftsRetired(consumeSuperAgentHandoffEntry);
@@ -150,14 +154,16 @@ export function subscribeSuperAgentHandoff(listener: () => void): () => void {
 }
 
 function subscribeHandoffSnapshot(listener: () => void): () => void {
+  const unsubscribe = subscribePrivateSwrIdentity(listener);
   snapshotListeners.add(listener);
   return () => {
+    unsubscribe();
     snapshotListeners.delete(listener);
   };
 }
 
 function getPendingHandoffSnapshot(): PendingSuperAgentHandoffEntry | null {
-  return pendingEntry;
+  return isCurrentPrivateStorageEpoch(getPrivateStorageEpoch()) ? pendingEntry : null;
 }
 
 export function usePendingSuperAgentHandoff(): PendingSuperAgentHandoffEntry | null {

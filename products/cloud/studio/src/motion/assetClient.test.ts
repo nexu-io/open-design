@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  deleteLibraryAsset,
+  assetRequest, deleteLibraryAsset,
   listAssetsCached,
   peekCachedAssetHistory,
   peekCachedAssetList,
@@ -13,7 +13,7 @@ import { MAX_ASSET_BYTES } from '../../../shared/asset-limits';
 import { MULTIPART_DEFAULT_PART_BYTES, MULTIPART_STORAGE_PREFIX, MULTIPART_THRESHOLD_BYTES, UPLOAD_COMMIT_MAX_WAIT_MS } from '../hooks/cloudDirectUpload';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { setClientCacheOverrideForTest } from '../utils/clientCacheMode';
-import { setPrivateSwrIdentity } from './swrCache';
+import { beginPrivateOwnerVerification, getPrivateStorageEpoch, setPrivateSwrIdentity } from './swrCache';
 
 vi.mock('./gatewayClient', () => ({ gatewayRequest: vi.fn() }));
 
@@ -452,4 +452,23 @@ describe('deleteLibraryAsset', () => {
       name: 'AbortError',
     });
   });
+});
+
+it.each(['pending', 'switched'])('blocks generation before reaching the gateway when ownership is %s', async state => {
+  setPrivateSwrIdentity({ userId: 'first' });
+  const draftEpoch = getPrivateStorageEpoch();
+  beginPrivateOwnerVerification();
+  if (state === 'switched') setPrivateSwrIdentity({ userId: 'second' });
+  await expect(assetRequest({ action: 'generate', prompt: 'unsent', draftEpoch })).rejects.toMatchObject({ name: 'AbortError' });
+  expect(gatewayRequest).not.toHaveBeenCalled();
+});
+
+it('allows same-owner generation without serializing the local draft epoch', async () => {
+  setPrivateSwrIdentity({ userId: 'first' });
+  const draftEpoch = getPrivateStorageEpoch();
+  beginPrivateOwnerVerification();
+  setPrivateSwrIdentity({ userId: 'first' });
+  await assetRequest({ action: 'generate', prompt: 'unsent', draftEpoch });
+  expect(vi.mocked(gatewayRequest).mock.calls[0][2]).toMatchObject({ arguments: { prompt: 'unsent' } });
+  expect(vi.mocked(gatewayRequest).mock.calls[0][2]).not.toHaveProperty('arguments.draftEpoch');
 });

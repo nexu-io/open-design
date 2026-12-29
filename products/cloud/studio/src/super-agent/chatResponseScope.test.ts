@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import type { ChatSubmission } from '../../../shared/chat-submission';
+import { beginPrivateOwnerVerification, setPrivateSwrIdentity } from '../motion/swrCache';
 import { captureChatSubmission } from '../motion/chatOwner';
 import { AcceptedChatOutsideScope } from '../utils/chatResponseScope';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
@@ -46,3 +47,41 @@ for (const [name, write] of Object.entries(writes)) {
     expect(peekCachedSuperAgentChat(id)?.id).toBe(change === 'same' ? id : undefined);
   });
 }
+
+it('pauses a turn in an existing Motion chat if verification starts while resolving headers', async () => {
+  const account = { userId: 'first', workspaceId: 'shared' };
+  setPrivateSwrIdentity(account);
+  onTestFinished(() => { setPrivateSwrIdentity(null); });
+  const request = vi.fn(async () => Response.json({ conversation: { id, messages: [] } }));
+  vi.stubGlobal('fetch', request);
+  const owner = { user: account.userId, workspace: account.workspaceId };
+  const submission = { binding: {}, initial: Promise.resolve(owner) };
+  const turn = { ...input, mode: 'motion' as const };
+  const pending = startSuperAgentTurn(id, turn, submission);
+  beginPrivateOwnerVerification();
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  expect(request).not.toHaveBeenCalled();
+  setPrivateSwrIdentity(account);
+  await startSuperAgentTurn(id, turn, submission);
+  expect(request).toHaveBeenCalledOnce();
+});
+
+it('blocks Odi, annotation, file and ticket writes during owner verification', async () => {
+  const { gatewayRequest } = await import('../motion/gatewayClient');
+  const { requestUploadTicket } = await import('../hooks/cloudDirectUpload');
+  const { uploadSuperAgentFile, uploadSuperAgentAnnotationImage } = await import('./superAgentClient');
+  const account = { userId: 'first', workspaceId: 'shared' };
+  const submission = { binding: { owner: { user: account.userId, workspace: account.workspaceId } } };
+  setPrivateSwrIdentity(account);
+  onTestFinished(() => setPrivateSwrIdentity(null));
+  const request = vi.fn();
+  vi.stubGlobal('fetch', request);
+  beginPrivateOwnerVerification();
+  for (const submit of [
+    () => gatewayRequest('personal-agent/turns', 'POST', { text: 'Continue' }, { submission }),
+    () => requestUploadTicket({ purpose: 'library_asset' }),
+    () => uploadSuperAgentFile(new File(['text'], 'notes.txt'), undefined, { submission }),
+    () => uploadSuperAgentAnnotationImage(id, 'data:image/png;base64,AA==', 'preview', undefined, submission),
+  ]) await expect(submit()).rejects.toMatchObject({ name: 'AbortError' });
+  expect(request).not.toHaveBeenCalled();
+});

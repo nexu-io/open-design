@@ -1,3 +1,4 @@
+import { isVerifyingPrivateOwner } from '../motion/swrCache';
 import { studioApiFetch } from "../utils/studioApiFetch";
 
 /**
@@ -96,7 +97,7 @@ export async function probeMultipartResumeSession(
       `/motion-api/assets/uploads/${encodeURIComponent(uploadId)}/parts`,
       {
         method: "POST",
-        headers: { ...ownerHeaders, "Content-Type": "application/json" },
+        headers: { ...checkedUploadHeaders(ownerHeaders), "Content-Type": "application/json" },
         body: JSON.stringify({}),
         signal,
       },
@@ -218,12 +219,17 @@ export interface JsonResponse<T> {
 async function postUploadJson<T>(path: string, body: unknown, signal?: AbortSignal, ownerHeaders?: Record<string, string>): Promise<JsonResponse<T>> {
   const res = await studioApiFetch(path, {
     method: "POST",
-    headers: { ...ownerHeaders, "Content-Type": "application/json" },
+    headers: { ...checkedUploadHeaders(ownerHeaders), "Content-Type": "application/json" },
     body: JSON.stringify(body),
     signal,
   });
   const data = (await res.json().catch(() => ({}))) as T;
   return { ok: res.ok, status: res.status, data };
+}
+
+function checkedUploadHeaders(headers?: Record<string, string>) {
+  if (isVerifyingPrivateOwner()) throw new DOMException('The active workspace changed.', 'AbortError');
+  return headers;
 }
 
 /** Mint an upload ticket. Transport errors propagate to the caller. */
@@ -393,7 +399,7 @@ export async function uploadMultipartPartsResumable(params: {
   const fetchBatch = async (partNumbers?: number[]): Promise<MultipartPartsPayload> => {
     const res = await studioApiFetch(`/motion-api/assets/uploads/${encodeURIComponent(uploadId)}/parts`, {
       method: "POST",
-      headers: { ...ownerHeaders, "Content-Type": "application/json" },
+      headers: { ...checkedUploadHeaders(ownerHeaders), "Content-Type": "application/json" },
       body: JSON.stringify(partNumbers ? { partNumbers } : {}),
       signal,
     });
@@ -564,7 +570,7 @@ export async function uploadMultipartPartsResumable(params: {
       `/motion-api/assets/uploads/${encodeURIComponent(uploadId)}/complete-multipart`,
       {
         method: "POST",
-        headers: { ...ownerHeaders, "Content-Type": "application/json" },
+        headers: { ...checkedUploadHeaders(ownerHeaders), "Content-Type": "application/json" },
         body: JSON.stringify({ parts: orderedParts }),
         signal,
       },

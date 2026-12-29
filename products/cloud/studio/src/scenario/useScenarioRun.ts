@@ -159,7 +159,7 @@ export function useScenarioRun({
 
   const applyRun = useCallback((next: ScenarioRun | null, detectNewPool = false) => {
     const prev = runRef.current;
-    if (detectNewPool && prev && next && prev.id === next.id) {
+    if (mountedRef.current && detectNewPool && prev && next && prev.id === next.id) {
       for (const [stepId, state] of Object.entries(next.steps)) {
         const current = state.iterations.find(item => item.id === state.activeIterationId) ?? state.iterations.at(-1);
         if (current?.job?.state !== 'failed') continue;
@@ -173,17 +173,14 @@ export function useScenarioRun({
       }
     }
     runRef.current = next;
-    if (mountedRef.current) {
-      setRunState(next);
-    }
+    // Activity retains state updates while hidden. React discards them on unmount.
+    setRunState(next);
   }, []);
 
   const beginBusy = useCallback((intent: string) => {
     const nextCount = (busyCountsRef.current.get(intent) ?? 0) + 1;
     busyCountsRef.current.set(intent, nextCount);
-    if (mountedRef.current) {
-      setBusy(new Set(busyCountsRef.current.keys()));
-    }
+    setBusy(new Set(busyCountsRef.current.keys()));
   }, []);
 
   const endBusy = useCallback((intent: string) => {
@@ -193,9 +190,7 @@ export function useScenarioRun({
     } else {
       busyCountsRef.current.set(intent, currentCount - 1);
     }
-    if (mountedRef.current) {
-      setBusy(new Set(busyCountsRef.current.keys()));
-    }
+    setBusy(new Set(busyCountsRef.current.keys()));
   }, []);
 
   // Reset per-scenario draft request state when switching scenarios.
@@ -359,8 +354,7 @@ export function useScenarioRun({
       try {
         const hasPending = countPendingJobs(current) > 0;
         const res = hasPending ? await scenarioClient.sync(current.id) : await scenarioClient.get(current.id);
-        if (!mountedRef.current) return;
-        if (runRef.current?.id === res.run.id) {
+        if (runRef.current?.id === res.run.id && res.run.revision >= runRef.current.revision) {
           applyRun(res.run, true);
         }
       } finally {
