@@ -10,6 +10,10 @@ import { TemplateLibraryDialog } from './TemplateLibraryDialog';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { preloadEntitlementPromoModal } from './EntitlementModalHost';
 import * as trackingV2 from './trackingV2';
+import { renderPublicBaseMeta, resetPublicBaseCache } from '../../../shared/public-base';
+import { captureGuestEvents } from './guestComposerTrackingTestUtils';
+import { collectOneTapAttribution } from './googleOneTap';
+import { buildLoginUrl } from './accountLogin';
 import { WorkspaceFrame } from './WorkspaceFrame';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from './entitlementModalBus';
 import { WorkspaceChromeContext, type WorkspaceChrome } from './WorkspaceChromeContext';
@@ -70,6 +74,41 @@ afterEach(() => {
 });
 
 describe('Guest creation entry points (OPEND-5648)', () => {
+  it.each(['/agent', '/studio/agent'])('pairs one creator arrival with OIDC and One Tap on %s', async path => {
+    if (path.startsWith('/studio/')) {
+      document.head.insertAdjacentHTML('beforeend', renderPublicBaseMeta({
+        origin: 'https://open-design.ai', pagePrefix: '/studio', apiPrefix: '/studio/_api/site',
+        authPrefix: '/studio/_api/game', assetPrefix: '/studio-assets/game',
+      }));
+    }
+    resetPublicBaseCache();
+    onTestFinished(() => {
+      document.querySelector('meta[name="od-public-base"]')?.remove();
+      resetPublicBaseCache();
+    });
+    const utm = { utm_source: 'demo', utm_medium: 'creator', utm_campaign: 'launch', utm_content: 'clip' };
+    const query = new URLSearchParams({ ...utm, ref: 'invite_1', shareId: 'post', channel: 'qr' });
+    history.replaceState(null, '', path + '?' + query);
+    const events = captureGuestEvents();
+    await act(async () => root.render(
+      <I18nProvider initialLocale="en">
+        <WorkspaceFrame waitForSaves={async () => {}} onNavigate={vi.fn()}><div /></WorkspaceFrame>
+      </I18nProvider>,
+    ));
+    trackingV2.setTrackingV2SessionIdentity({ signedIn: false });
+    expect((await events()).filter(packet => packet.event_name === 'page_viewed')).toMatchObject([{
+      surface: 'cloud_web', properties: { page: 'home', ...utm, referral_code: 'invite_1' },
+    }]);
+    history.replaceState(null, '', path);
+    const login = new URL(buildLoginUrl(), location.origin);
+    expect(login.pathname).toBe(path === '/agent' ? '/auth/login' : '/studio/_api/game/auth/login');
+    expect(Object.fromEntries(login.searchParams)).toMatchObject({ ...Object.fromEntries(query), returnTo: '/agent' });
+    expect(collectOneTapAttribution()).toMatchObject({
+      referralCode: 'invite_1', shareId: 'post', channel: 'qr',
+      attribution: { utmSource: 'demo', utmMedium: 'creator', utmCampaign: 'launch', utmContent: 'clip' },
+    });
+  });
+
   it.each(['verified', 'no account', 'cancelled', 'another tab'])('guards the Motion scene handoff after login (%s)', async outcome => {
     const requests: EntitlementModalRequest[] = [];
     const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
