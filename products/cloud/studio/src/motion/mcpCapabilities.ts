@@ -46,6 +46,12 @@ export const hostedMediaQuote = {
   help: 'With media:generate access, your Agent can check image, video and audio prices without spending or reserving quota. It should show you the price and wait for your approval before generating. Expiry or changes require a new quote and approval. If you see quote_unavailable, the price is unknown. Stop and check the settings. Generation may still cost money.',
 };
 
+export const hostedImageUpload = {
+  capability: 'upload-image', tools: ['openmotion_assets_use'], title: 'Upload a local image',
+  prompt: 'Upload my local cover.png to workspace Assets and return its assetId and versionId.',
+  description: 'Editors can upload PNG, JPEG, WebP or GIF files up to 16 MiB for free. Storage quotas apply. Reauthorize with assets:write if needed. If Codex blocks the network, allow this upload only or use Assets in Studio. Animated WebP is unsupported. GIFs can have up to 120 frames and 64 million total pixels across all frames.',
+};
+
 /** Scenarios compose existing tools; keep atomic tool discovery unique above. */
 export const animeOpeningScenario = {
   id: 'anime-opening', icon: 'clapperboard-line', title: 'From a keyframe to an anime opening',
