@@ -1,8 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  normalizeDesktopHandoffPlanTier,
-  type DesktopHandoffPlanTier,
-} from '../../shared/desktop-auth-handoff.ts';
+import { normalizeDesktopHandoffPlanTier, type DesktopHandoffPlanTier } from '../../shared/desktop-auth-handoff.ts';
 import {
   resolveEffectiveWriteAccess,
   type AmrWorkspaceRole,
@@ -47,6 +44,8 @@ export interface AmrOneTapAttribution {
   readonly utmCampaign?: string;
   readonly utmContent?: string;
   readonly utmTerm?: string;
+  readonly shareId?: string;
+  readonly channel?: string;
   readonly landingPath?: string;
   readonly odEntry?: Record<string, unknown>;
   readonly surface?: string;

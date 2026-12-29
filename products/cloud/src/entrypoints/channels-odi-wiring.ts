@@ -46,6 +46,7 @@ import type {
 import { hasMinRole, hasScope, type AuthContext } from '../contracts/auth.ts';
 import { CloudError } from '../contracts/errors.ts';
 import type { Database } from '../db/client.ts';
+import { configuredMergedSiteBase, type MergedSiteConfig } from '../infra/merged-site.ts';
 import type { RateLimiter } from '../infra/redis.ts';
 import { createPgPersonalAgentStore } from '../personal-agent/pg-store.ts';
 import { createPersonalAgentRoutes } from '../personal-agent/routes.ts';
@@ -117,7 +118,7 @@ export type ChannelsReadinessStatus = {
 
 export type CreateChannelsAndOdiWiringInput = {
   deps: ChannelsOdiApiDeps;
-  config: ChannelCipherConfig & {
+  config: ChannelCipherConfig & Partial<MergedSiteConfig> & {
     AUTH_MODE: AuthContext['authMode'];
     PAT_AUTH_ENABLED?: boolean;
     AMR_API_INTERNAL_URL?: string;
@@ -327,6 +328,22 @@ export function createChannelsAndOdiWiring(input: CreateChannelsAndOdiWiringInpu
     ...(input.resolveTrackingActor ? { resolveTrackingActor: resolveV2Actor } : {}),
   });
 
+  const mergedSiteBase = config.APP_MERGED_SITE_ORIGIN
+    ? configuredMergedSiteBase({
+        APP_PUBLIC_ORIGIN: input.appOrigin,
+        TRUST_PROXY_HOPS: config.TRUST_PROXY_HOPS ?? 1,
+        APP_MERGED_SITE_ORIGIN: config.APP_MERGED_SITE_ORIGIN,
+        APP_MERGED_SITE_PASSTHROUGH: config.APP_MERGED_SITE_PASSTHROUGH,
+        APP_MERGED_SITE_GATEWAY_HOST: config.APP_MERGED_SITE_GATEWAY_HOST,
+        APP_MERGED_SITE_PAGE_PREFIX: config.APP_MERGED_SITE_PAGE_PREFIX ?? '/studio',
+        APP_MERGED_SITE_API_PREFIX: config.APP_MERGED_SITE_API_PREFIX ?? '/studio/_api/site',
+        APP_MERGED_SITE_AUTH_PREFIX: config.APP_MERGED_SITE_AUTH_PREFIX ?? '/studio/_api/game',
+        APP_MERGED_SITE_ASSET_PREFIX: config.APP_MERGED_SITE_ASSET_PREFIX ?? '/studio-assets/game',
+        APP_MERGED_SITE_SESSION_PATH: config.APP_MERGED_SITE_SESSION_PATH ?? '/studio',
+        APP_COMMIT: config.APP_COMMIT,
+      })
+    : null;
+
   const routerDeps: ChannelRouterDeps = {
     store: channelStore,
     coordinator: channelCoordinator,
@@ -336,6 +353,7 @@ export function createChannelsAndOdiWiring(input: CreateChannelsAndOdiWiringInpu
     authorizeActor,
     publicOrigin: input.appOrigin,
     previewOrigin: config.PREVIEW_PUBLIC_ORIGIN ?? undefined,
+    mergedSiteBase,
     fetchImpl: channelFetch,
     ...(input.cloudTracking ? { cloudTracking: input.cloudTracking } : {}),
     ...(input.resolveTrackingActor ? { resolveTrackingActor: resolveV2Actor } : {}),
@@ -437,6 +455,7 @@ export function createChannelsAndOdiWiring(input: CreateChannelsAndOdiWiringInpu
         rateLimiter,
         forceRedactSecrets: true,
         patAuthEnabled: Boolean(config.PAT_AUTH_ENABLED),
+        appOrigin: input.appOrigin,
         ...(input.isSynthetic ? { isSynthetic: input.isSynthetic } : {}),
       });
       app.route('/motion-api/personal-agent', personalAgentRouter);

@@ -28,6 +28,7 @@ import { ToolInputError } from '../../shared/tool-input-error.ts';
 import type { AuthContext, PatScope } from '../contracts/auth.ts';
 import { CloudError } from '../contracts/errors.ts';
 import { BuiltinTemplateGameSource, createGameTemplateRootResolver } from '../services/game-play-service.ts';
+import { dispatchHtmlCommunityCatalog } from './html-community-tools.ts';
 import type { TvInternalTemplateItem } from '../../packages/opentv-contracts/index.ts';
 import { tvActorFromAuth } from './pilot-tv-kernel.ts';
 import type { McpDomainPorts, McpToolCallMeta } from './tool-dispatcher.ts';
@@ -460,8 +461,11 @@ export async function dispatchCloudCatalog(
   const limit = typeof args.limit === 'number' ? args.limit : undefined;
   const cursor = typeof args.cursor === 'string' ? args.cursor : undefined;
 
+  if (kind === 'html_community') {
+    if (!ports.htmlCommunity) throw new CloudError('SERVICE_UNAVAILABLE', 'OpenDesign Explore service is unavailable.', { status: 503, applied: false });
+    return dispatchHtmlCommunityCatalog(auth, ports.htmlCommunity, args, ports);
+  }
   const design = designCatalog();
-
   if (kind === 'scenarios') {
     if (studio && studio !== 'design') {
       throw new ToolInputError(catalogStudioMismatchMessage('scenarios', 'design', studio, action), 'studio', 'invalid_combination');
@@ -469,24 +473,14 @@ export async function dispatchCloudCatalog(
     const scenarios = design.scenarios();
     if (action === 'get') {
       if (!id) throw new ToolInputError('id is required for scenarios get.', 'id', 'missing');
-      const scenarioId = normalizeDesignScenario(id) ?? id;
-      const found = scenarios.find(item => item.id === scenarioId);
+      const found = scenarios.find(item => item.id === (normalizeDesignScenario(id) ?? id));
       if (!found) throw new CloudError('NOT_FOUND', `Design scenario '${id}' not found`, { status: 404, applied: false });
       return { studio: 'design', scenario: found };
     }
-    const matched = query?.trim()
-      ? scenarios.filter(item => matchesQuery([item.id, item.label, item.hint, item.guide], query))
-      : scenarios;
+    const matched = query?.trim() ? scenarios.filter(item => matchesQuery([item.id, item.label, item.hint, item.guide], query)) : scenarios;
     const page = sliceCatalogItems(matched, limit, cursor);
-    return {
-      kind: 'scenarios',
-      studio: 'design',
-      total: page.total,
-      scenarios: page.items,
-      nextCursor: page.nextCursor,
-    };
+    return { kind: 'scenarios', studio: 'design', total: page.total, scenarios: page.items, nextCursor: page.nextCursor };
   }
-
   if (kind === 'craft') {
     if (studio && studio !== 'design') {
       throw new ToolInputError(catalogStudioMismatchMessage('craft', 'design', studio, action), 'studio', 'invalid_combination');
@@ -494,9 +488,7 @@ export async function dispatchCloudCatalog(
     if (action === 'get') {
       if (!id) throw new ToolInputError('id is required for craft get.', 'id', 'missing');
       const content = design.craftDoc(id);
-      if (content === null) {
-        throw new CloudError('NOT_FOUND', `Design craft guide '${id}' not found`, { status: 404, applied: false });
-      }
+      if (content === null) throw new CloudError('NOT_FOUND', `Design craft guide '${id}' not found`, { status: 404, applied: false });
       return { studio: 'design', id, content };
     }
     const craftList = design.craft().filter(item => matchesQuery([item.id, item.title], query));

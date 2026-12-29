@@ -105,7 +105,7 @@ import {
   type StudioPromptStarter,
 } from './studioPromptStarters';
 import { isInstantStarterChat, type InstantStarterHandoff, type InstantStarterMatch, type InstantStarterRunOrigin } from './instantStarterPool';
-import { buildInstantSignInDraftSnapshot, resolveEligibleInstantStarterMatch, resolveInstantSignInContext, restoreSavedGuestDraft, trackComposerSignInClick, trackRandomInspirationPick, trackStarterPromptTabAccept, tryRunInstantStarterSubmit, trySubmitInstantStarterChoiceCard, useStarterPromptViewTracking, type InstantHandoffExtras } from './instantStarterComposer';
+import { buildInstantSignInDraftSnapshot, resolveEligibleInstantStarterMatch, resolveInstantSignInContext, restoreSavedGuestDraft, prepareComposerSignIn, trackRandomInspirationPick, trackStarterPromptTabAccept, tryRunInstantStarterSubmit, trySubmitInstantStarterChoiceCard, useStarterPromptViewTracking, type InstantHandoffExtras } from './instantStarterComposer';
 import guideHandUrl from '../motion/game/art/guide-hand.webp';
 import { communityRemixPrompt, composeBrief, gameApi, gameRemixIntent, firstSendRequestId, isPlayableRemixDraft, genreLabels, genrePlaceholders, rememberInstruction, settingLabels, styleLabels } from '../motion/game/gameCatalogRuntime';
 import {
@@ -193,7 +193,7 @@ import {
   useGuestSendDraftLifecycle,
   type GuestSendDraft,
 } from './useGuestSendDraft';
-import { hasEntitlementModalListeners, openEntitlementModal } from '../motion/entitlementModalBus';
+import { openEntitlementModal } from '../motion/entitlementModalBus';
 import { newTrackingId } from '../motion/reporting';
 import { clearRecoveredWorkspaceDraft, registerWorkspaceSwitchDirtyCheck } from '../../../shared/workspace-switch-guard';
 import { handleDraftOwnerTransition, resolveDraftAccountUserId, useRecoveredWorkspaceDraft } from './useRecoveredWorkspaceDraft';
@@ -1419,14 +1419,14 @@ export function ConversationStream({
       onAttachmentsChange, getGameRemixPrompt, fillExampleDraft, setPlainDraftText: tVal => { setText(tVal); composerRef.current?.setPlainText(tVal); },
     });
   };
-  async function startSignInToSend(pickerEntryId?: string, instantHandoffOverride?: InstantStarterHandoff) {
+  async function startSignInToSend({ pickerEntryId, instantHandoffOverride }: { pickerEntryId?: string; instantHandoffOverride?: InstantStarterHandoff } = {}) {
     const signInCtx = resolveInstantSignInContext({
       pickerEntryId, pickerStudioId, instantHandoffOverride, isInstantPreviewMode, onResolveInstantHandoff,
       activeChoiceCardDraft: activeChoiceCardDraftRef.current, text, gameTemplate, activeModeId: activeMode?.id ?? null,
       modeOptions, designScenarioOptionsPatch, newTrackingId,
     });
-    const { resolvedInstantHandoff, instantTracking, instantTrackingAlreadyReported, hookId, entryId, studioId, mediaDraft, modalAttribution } = signInCtx;
-    if (!pickerEntryId && !instantTrackingAlreadyReported) trackComposerSignInClick({ routeCtx, hookId, entryId, studioId });
+    const { resolvedInstantHandoff, instantTracking, hookId, entryId, studioId, modalAttribution } = signInCtx;
+    const signIn = prepareComposerSignIn(routeCtx, signInCtx);
     const shouldAutoSend = !guestOwner.privateDraft && !pickerEntryId && !resolvedInstantHandoff && hasDraft;
     const { draft, hasSavedDraft, serializedDraft } = buildInstantSignInDraftSnapshot({
       signInCtx, attachments, projectStarterId: projectStarter?.id, motionGallery,
@@ -1436,12 +1436,12 @@ export function ConversationStream({
     const saveRedirectDraft = () => saveGuestSendDraft(hasSavedDraft && !guestOwner.privateDraft, serializedDraft);
     const confirm = shouldAutoSend ? startAutoSend(entryId) : null;
     saveRedirectDraft();
-    if (pickerEntryId || mediaDraft || hasEntitlementModalListeners()) {
+    if (signIn.useHost) {
       guestSignInIntentRef.current = entryId;
       const isCurrentDraft = () => mountedRef.current && activeRef.current && guestSignInIntentRef.current === entryId && isUnchanged();
       openEntitlementModal({
         mode: 'guest', hookId, entryId, returnTo: currentReturnToPath(),
-        ...(pickerEntryId ? { signInClickTracked: true, preferPopup: true } : mediaDraft ? { preferPopup: true } : {}),
+        ...signIn.request,
         ...(modalAttribution ? { attribution: modalAttribution } : {}),
         onBeforeAuthRedirect: () => { if (isCurrentDraft()) saveRedirectDraft(); },
         ...(resolvedInstantHandoff ? {
@@ -1462,7 +1462,7 @@ export function ConversationStream({
           if (guestSignInIntentRef.current === entryId) guestSignInIntentRef.current = null;
           clearStagedGuestFilesRef.current(); clearPendingAutoSend(entryId); clearMatchingGuestSendDraft(serializedDraft);
         },
-      });
+      }, signIn.options);
       return;
     }
     setStartingSignIn(true);
@@ -2911,7 +2911,7 @@ export function ConversationStream({
       }
       return;
     }
-    if (cloudGuest) { stageGuestFilesForSignIn(all.slice(0, room).map(({ upload }) => upload.file), stageGuestFiles, [uploadInputRef, folderInputRef], () => void startSignInToSend(newTrackingId())); return; }
+    if (cloudGuest) { stageGuestFilesForSignIn(all.slice(0, room).map(({ upload }) => upload.file), stageGuestFiles, [uploadInputRef, folderInputRef], () => void startSignInToSend({ pickerEntryId: newTrackingId() })); return; }
     const controller = new AbortController();
     uploadAbortRef.current = controller;
     activeUploadIdRef.current = id;
@@ -3182,7 +3182,7 @@ export function ConversationStream({
   const agentModelPicker = (
     <AgentModelPicker
       studioId={pickerStudioId}
-      onGuestPick={cloudGuest ? startSignInToSend : undefined}
+      onGuestPick={cloudGuest ? pickerEntryId => startSignInToSend({ pickerEntryId }) : undefined}
       open={modelMenuOpen}
       onOpenChange={setModelMenuOpen}
       disabled={sending || modelSwitching || (activeRuntime?.id !== PILOT_RUNTIME_ID && busy)}
@@ -3691,7 +3691,7 @@ export function ConversationStream({
                 const instantChoice = await trySubmitInstantStarterChoiceCard({
                   displayChat, selections: submission.response.selections, cloudGuest, attachments: attachmentsRef.current,
                   onResolveInstantHandoff, onHandoffInstantStarter,
-                  startSignIn: handoff => void startSignInToSend(undefined, handoff),
+                  startSignIn: handoff => void startSignInToSend({ instantHandoffOverride: handoff }),
                 });
                 if (instantChoice.handled) return instantChoice.result;
                 const prevDraft = activeChoiceCardDraftRef.current;
@@ -4188,7 +4188,7 @@ export function ConversationStream({
                     </span>
                   );
                 })}
-                <SocialTemplateUploadChip label={socialUploadLabel} onUploadClick={() => { if (cloudGuest) { void startSignInToSend(newTrackingId()); return; } uploadInputRef.current?.click(); }} />
+                <SocialTemplateUploadChip label={socialUploadLabel} onUploadClick={() => { if (cloudGuest) { void startSignInToSend({ pickerEntryId: newTrackingId() }); return; } uploadInputRef.current?.click(); }} />
                 {clearableCount > 1 && (
                 <Button
                   variant="plain"
