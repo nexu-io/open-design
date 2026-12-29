@@ -31,7 +31,7 @@ export interface StartCanvasInlineTextOptions {
   onLiveText: (nextText: string) => void;
   onSyncOutline: (target: HTMLElement) => void;
   onSaveShortcut: () => void;
-  onEnd: () => void;
+  onEnd: (changed: boolean) => void;
 }
 
 function placeCaretAtPoint(doc: Document, target: HTMLElement, clientX?: number, clientY?: number) {
@@ -113,7 +113,8 @@ export function startCanvasInlineTextEdit({
 }: StartCanvasInlineTextOptions): CanvasInlineTextSession {
   let stopped = false;
   let composing = false;
-  let lastEmitted = target.textContent ?? '';
+  const initialText = target.textContent ?? '';
+  let lastEmitted = initialText;
 
   const restoreEditable = enablePlainTextEditing(target);
   const styleEl = doc.createElement('style');
@@ -153,7 +154,7 @@ export function startCanvasInlineTextEdit({
       selectBox.style.background = DEFAULT_SELECT_BG;
     }
     onSyncOutline(target);
-    onEnd();
+    onEnd(lastEmitted !== initialText);
   };
 
   const handleInput = () => {
@@ -241,6 +242,7 @@ export interface HandleCanvasInlineDblClickOptions {
   onSyncOutline: (target: Element) => void;
   onSaveShortcut: () => void;
   onSessionChange: (session: CanvasInlineTextSession | null) => void;
+  onInlineEnd?: (changed: boolean) => void;
 }
 
 export function handleCanvasInlineDblClick(opts: HandleCanvasInlineDblClickOptions): void {
@@ -269,7 +271,10 @@ export function handleCanvasInlineDblClick(opts: HandleCanvasInlineDblClickOptio
     onLiveText: next => opts.onLiveText(described.selector, described.elementId, next),
     onSyncOutline: opts.onSyncOutline,
     onSaveShortcut: opts.onSaveShortcut,
-    onEnd: () => opts.onSessionChange(null),
+    onEnd: changed => {
+      opts.onSessionChange(null);
+      opts.onInlineEnd?.(changed);
+    },
   });
   opts.onSessionChange(session);
 }

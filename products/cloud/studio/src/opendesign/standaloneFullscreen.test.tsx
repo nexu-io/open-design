@@ -158,6 +158,24 @@ describe('CloudFileViewer fullscreen', () => {
   });
 
   it('renders browser fullscreen toggle on standalone Design page and syncs fullscreenchange', async () => {
+    const tracked: Array<{ event: string; properties: Record<string, unknown> }> = [];
+    installWorkbenchHost({
+      embedded: false,
+      theme: 'dark',
+      apiPrefix: '',
+      assetPrefix: '/',
+      snapshot: () => ({ href: 'http://localhost/design', theme: 'dark', locale: 'zh-CN', locales: ['zh-CN'], account: { signedIn: true, email: null }, tokens: {} }),
+      subscribe: () => () => {},
+      navigate: async () => true,
+      back: async () => true,
+      setLeaveGuard: () => {},
+      fetch: globalThis.fetch,
+      track: (event, properties) => { tracked.push({ event, properties }); },
+      setLocale: () => {},
+      openSettings: () => {},
+      signIn: () => {},
+      storage: { migrationDaemonOrigin: () => null, read: async () => null, write: async () => {} },
+    });
     const { section, button: fsBtn } = await renderViewer();
     let currentFullscreenEl: Element | null = null;
     const origFsEl = Object.getOwnPropertyDescriptor(document, 'fullscreenElement');
@@ -187,6 +205,10 @@ describe('CloudFileViewer fullscreen', () => {
       expect(exitFullscreen).toHaveBeenCalledTimes(1);
       expect(fsBtn!.getAttribute('aria-label')).toBe('全屏');
       expect(fsBtn!.getAttribute('aria-pressed')).toBe('false');
+      expect(tracked).toEqual([
+        { event: 'element_clicked', properties: { page: 'studio', area: 'design_studio', element: 'fullscreen_toggle', work_id: 'p_fs_standalone', option_value: 'on' } },
+        { event: 'element_clicked', properties: { page: 'studio', area: 'design_studio', element: 'fullscreen_toggle', work_id: 'p_fs_standalone', option_value: 'off' } },
+      ]);
     } finally {
       if (origFsEl) Object.defineProperty(document, 'fullscreenElement', origFsEl);
       else delete (document as unknown as Record<string, unknown>).fullscreenElement;

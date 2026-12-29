@@ -422,6 +422,15 @@ export function CloudFileViewer(props: CloudEditorProps) {
 
   function download(format: CloudExportFormat) {
     const filePath = activeExportPath;
+    if (format === 'png' || format === 'jpg') {
+      host?.track('element_clicked', {
+        page: 'studio',
+        area: 'design_studio',
+        element: 'export_start',
+        work_id: projectId,
+        option_value: format,
+      });
+    }
     if (format === 'html' || format === 'zip') {
       void run(
         () =>
@@ -468,6 +477,15 @@ export function CloudFileViewer(props: CloudEditorProps) {
           signal: abortController.signal,
           onProgress: setExportProgress,
         });
+        if (!abortController.signal.aborted && (format === 'png' || format === 'jpg')) {
+          host?.track('element_clicked', {
+            page: 'studio',
+            area: 'design_studio',
+            element: 'download_export',
+            work_id: projectId,
+            option_value: format,
+          });
+        }
       } finally {
         if (exportAbortRef.current === abortController) {
           exportAbortRef.current = null;

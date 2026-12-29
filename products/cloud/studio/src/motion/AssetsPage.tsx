@@ -9,7 +9,7 @@ import { MediaTabsHost } from './MediaTabsHost';
 import { createPortal } from 'react-dom';
 import { Button } from 'open-design-ui/button';
 import * as tracking from './pageTracking';
-import { trackV2ElementClicked } from './trackingV2';
+import { trackV2ElementClicked, trackV2ElementViewed } from './trackingV2';
 import { destinationTarget, reportCreativePageView, reportHubClick } from './exploreTracking';
 import { type CSSProperties, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -206,7 +206,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
   const pendingWrites = useRef(new Set<string>()), [updatingAssets, setUpdatingAssets] = useState<Set<string>>(new Set());
   const mediaHost = useContext(MediaTabsHost);
   const mediaGenerations = Boolean(studio && (studio.destination.scene.modality === 'image' || studio.destination.scene.modality === 'video'));
-  const browser = useAssetBrowser({ kind, revision, active, lockedSource: mediaGenerations ? 'generated' : undefined });
+  const browser = useAssetBrowser({ kind, revision, active, lockedSource: mediaGenerations ? 'generated' : undefined, trackSearch: !studio });
   const browserDataRef = useRef(browser.settledData);
   browserDataRef.current = browser.settledData;
   const kindRef = useRef(kind);
@@ -1155,6 +1155,36 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     onToast: onInfo, onError,
   });
   const visibleAssets = useMemo(() => (browser.data?.assets ?? []), [browser.data?.assets]);
+  const hasVisibleVideoAsset = useMemo(
+    () => kind !== 'trash' && visibleAssets.some(asset => asset.modality === 'video'),
+    [kind, visibleAssets],
+  );
+  const hasAnyCreatableLibraryItem = useMemo(
+    () => kind !== 'trash' && (
+      visibleAssets.length > 0
+      || (myDesignProjects.projects?.length ?? 0) > 0
+      || (myMotionProjects.projects?.length ?? 0) > 0
+      || (myGames.games?.length ?? 0) > 0
+      || (myTvWorkspace.projects?.length ?? 0) > 0
+    ),
+    [kind, visibleAssets, myDesignProjects.projects, myMotionProjects.projects, myGames.games, myTvWorkspace.projects],
+  );
+  useEffect(() => {
+    if (studio || !active || signedOutLibrary || localGuestEntry || workspaceReadOnly || !chrome?.openInSuperAgent) return;
+    if (!hasAnyCreatableLibraryItem) return;
+    trackV2ElementViewed(
+      { page: 'home', scene: 'my_works', area: 'assets_library', element: 'continue_in_agent' },
+      { studio: 'none', workType: 'none', viewKey: 'assets_library_continue_in_agent' },
+    );
+  }, [studio, active, signedOutLibrary, localGuestEntry, workspaceReadOnly, chrome?.openInSuperAgent, hasAnyCreatableLibraryItem]);
+  useEffect(() => {
+    if (studio || !active || signedOutLibrary || localGuestEntry || workspaceReadOnly) return;
+    if (!hasVisibleVideoAsset) return;
+    trackV2ElementViewed(
+      { page: 'home', scene: 'my_works', area: 'assets_library', element: 'use_as_reference' },
+      { studio: 'none', workType: 'none', viewKey: 'assets_library_video_last_frame' },
+    );
+  }, [studio, active, signedOutLibrary, localGuestEntry, workspaceReadOnly, hasVisibleVideoAsset]);
   const [gameRowColumns, setGameRowColumns] = useState(estimateGameRowColumns);
   const showAllProjectsShelf = !studio && kind === 'all' && browser.source === 'all';
   const { trashedProjectCount, hasMatchingProjectsInAll, tabCounts, visibleBulkIds, unmanageableBulkIds } = useAssetsLibrarySummary({
@@ -1364,7 +1394,17 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
         if (invalidReason) { onError(invalidReason); return; }
         studio.useAsFirstFrame?.({ reference: { assetId: selected.id, versionId: version.id }, name: selected.name });
       } : undefined}
-      onContinueFromLastFrame={!workspaceReadOnly && selected.modality === 'video' && version ? () => { void continueFromVideoLastFrame(selected, version.id); } : undefined}
+      onContinueFromLastFrame={!workspaceReadOnly && selected.modality === 'video' && version ? () => {
+        trackV2ElementClicked({
+          page: 'home',
+          scene: 'my_works',
+          area: 'assets_library',
+          element: 'use_as_reference',
+          option_value: 'video',
+          nav_target: 'studio',
+        });
+        void continueFromVideoLastFrame(selected, version.id);
+      } : undefined}
       continuingLastFrame={extendingVideoId === selected.id}
       onOpenReference={reference => { void openReference(reference); }}
       onUpload={workspaceReadOnly ? undefined : () => { tracking.reportAssetsClick('asset_detail', 'upload', { modality: selected.modality }); replace.current?.click(); }}

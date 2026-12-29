@@ -1,4 +1,6 @@
 import { apiPath } from '../../../shared/public-base';
+import { sanitizeV2EntityId } from '../../../tracking/v2/contract';
+import { trackV2ElementClicked } from '../motion/trackingV2';
 import { formatMotionDeliverableSubtitle, MotionDeliverableCardTitle, resolveDeliverableStageVideoUrl } from './motionExportCardPresentation';
 import { VideoFrameThumbnail } from '../components/ui/VideoFrameThumbnail';
 import { downloadGameFile } from './gameDownload';
@@ -1102,6 +1104,18 @@ export function ArtifactDeliverableCard({
 
   const handleCloudDesignExport = async (format: CloudExportFormat) => {
     if (!artifact.projectId || exportBusy) return;
+    if (format === 'png' || format === 'jpg') {
+      trackV2ElementClicked(
+        {
+          page: 'chat',
+          area: 'design_studio',
+          element: 'export_start',
+          work_id: sanitizeV2EntityId(artifact.projectId),
+          option_value: format,
+        },
+        { studio: 'design', workType: 'design' },
+      );
+    }
     // Open the print window synchronously inside the click gesture so browsers do not block it across awaits.
     let printWindow: Window | null = null;
     if (format === 'print-pdf') {
@@ -1164,6 +1178,18 @@ export function ArtifactDeliverableCard({
           },
         };
         const filename = await runCloudDesignBrowserExport(format, exportOpts);
+        if (format === 'png' || format === 'jpg') {
+          trackV2ElementClicked(
+            {
+              page: 'chat',
+              area: 'design_studio',
+              element: 'download_export',
+              work_id: sanitizeV2EntityId(artifact.projectId),
+              option_value: format,
+            },
+            { studio: 'design', workType: 'design' },
+          );
+        }
         onNotify?.(t('Exported {name}', { name: filename }), 'info');
       } finally {
         if (exportAbortRef.current === abortController) {

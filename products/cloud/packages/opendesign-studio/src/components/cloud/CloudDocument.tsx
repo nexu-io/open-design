@@ -51,6 +51,7 @@ import {
   type DesignManifestFile,
 } from '../../providers/design-cloud-client';
 import { consumePrefetchedDesignPreviewText } from '../../providers/design-cloud-cache';
+import { workbenchHost } from '../../platform/hosted-runtime';
 import type { PreviewCommentTarget } from '../../types';
 import type { CloudEditorProps } from '../FileViewer';
 import {
@@ -273,6 +274,7 @@ export function CloudDocument(props: Props) {
   stagedAssetsRef.current = stagedAssets;
   const latestTextRef = useRef(text);
   latestTextRef.current = text;
+  const inlineTextEditedRef = useRef(false);
   const hasUnsavedChangesRef = useRef(state.hasUnsavedChanges);
   hasUnsavedChangesRef.current = state.hasUnsavedChanges;
   const activePathRef = useRef(path);
@@ -484,6 +486,17 @@ export function CloudDocument(props: Props) {
       setRestoreScrollY(previewRef.current?.getScrollY());
       setPreviewMarkup(staged.html);
       setPanelSyncVersion(n => n + 1);
+      if (manual) {
+        const optionValue = inlineTextEditedRef.current ? 'inline_text' : 'visual';
+        inlineTextEditedRef.current = false;
+        workbenchHost()?.track('element_clicked', {
+          page: 'studio',
+          area: 'design_editor',
+          element: 'visual_save',
+          work_id: cloud.project.projectId,
+          option_value: optionValue,
+        });
+      }
       if (visualEditing) {
         setPropertiesHidden(true);
         toolbar?.showToast(getCloudVisualEditCopy(locale).saved, 'info', 'feedback');
@@ -1257,6 +1270,17 @@ export function CloudDocument(props: Props) {
               onInlineText={(selector, elementId, nextText) => handleApplyVisualPatch(
                 { text: nextText }, { coalesceKey: `${selector}:text`, target: { selector, elementId }, skipLiveDom: true },
               )}
+              onInlineEnd={changed => {
+                if (!changed) return;
+                inlineTextEditedRef.current = true;
+                workbenchHost()?.track('element_clicked', {
+                  page: 'studio',
+                  area: 'design_editor',
+                  element: 'inline_text_edit',
+                  work_id: cloud.project.projectId,
+                  option_value: 'inline_text',
+                });
+              }}
               onFocusPanelText={() => { setPropertiesHidden(false); setFocusTextSeq(n => n + 1); }}
               onSelect={(element, fromHydration) => {
                 setSelected(withCleanImageSrc(element));
@@ -1479,6 +1503,7 @@ interface CloudPreviewProps extends Props {
   onShortcut: (action: VisualShortcutAction) => void;
   onPinsLayout: (pins: CanvasPinLayout[], brokenIds: Set<string>) => void;
   onInlineText?: (selector: string, elementId: string | undefined, nextText: string) => void;
+  onInlineEnd?: (changed: boolean) => void;
   onFocusPanelText?: () => void;
   onSelect: (target: CloudVisualSelectedElement, fromHydration?: boolean) => void;
 }
@@ -1508,7 +1533,7 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     interactivePreview, visualEdit, canInlineEdit = false, markup, cloud, reloadSeq, fileComments, stagedAssets,
     getStagedAsset, controller, manifest, versionId, path, inspect, speakerNotes, slideCount, onStepSlide,
     selectedSelector, selectedElementId, restoreScrollY, onSyncPreviewMarkup, onShortcut, onModeEscape,
-    onPinsLayout, onInlineText, onFocusPanelText, onSelect, registerScreenshotCapture, captureCurrentScreenshot,
+    onPinsLayout, onInlineText, onInlineEnd, onFocusPanelText, onSelect, registerScreenshotCapture, captureCurrentScreenshot,
   },
   ref,
 ) {
@@ -1529,6 +1554,7 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
   const onSyncPreviewMarkupRef = useRef(onSyncPreviewMarkup); onSyncPreviewMarkupRef.current = onSyncPreviewMarkup;
   const onPinsLayoutRef = useRef(onPinsLayout); onPinsLayoutRef.current = onPinsLayout;
   const onInlineTextRef = useRef(onInlineText); onInlineTextRef.current = onInlineText;
+  const onInlineEndRef = useRef(onInlineEnd); onInlineEndRef.current = onInlineEnd;
   const onFocusPanelTextRef = useRef(onFocusPanelText); onFocusPanelTextRef.current = onFocusPanelText;
   const canInlineEditRef = useRef(canInlineEdit); canInlineEditRef.current = canInlineEdit;
   const fileCommentsRef = useRef(fileComments); fileCommentsRef.current = fileComments;
@@ -2163,6 +2189,7 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
           onSyncOutline: el => positionOutline(selectBoxRef.current, el),
           onSaveShortcut: () => onShortcutRef.current('save'),
           onSessionChange: session => { inlineEditRef.current = session; },
+          onInlineEnd: changed => onInlineEndRef.current?.(changed),
         });
       }}
     />
