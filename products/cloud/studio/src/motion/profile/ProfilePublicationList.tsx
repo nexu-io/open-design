@@ -1,3 +1,4 @@
+import { useAuthorPreview } from '../html-community/useAuthorPreview';
 import { htmlItemForDisplay } from '../../../../shared/html-community-url';
 import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
@@ -192,6 +193,7 @@ function ProfileItemCard({
 }) {
   const item = htmlItemForDisplay(publication);
   const [confirmPublic, setConfirmPublic] = useState(false);
+  const preview = useAuthorPreview(item);
   const isOwned = mode === 'owned';
   const takenDown = item.moderationStatus === 'taken_down';
   const fullShareUrl = isOwned && !takenDown ? resolveFullShareUrl(item) : '';
@@ -248,6 +250,10 @@ function ProfileItemCard({
     <article className="om-profile-link-card">
       {takenDown ? (
         <div className="om-profile-card-main">{stageAndBody}</div>
+      ) : isOwned && preview.open ? (
+        <Button type="button" variant="plain" className="om-profile-card-main om-profile-card-btn" aria-label={`${t('Open')} ${item.title}`} onClick={preview.open}>
+          {stageAndBody}
+        </Button>
       ) : isOwned && fullShareUrl ? (
         <a href={fullShareUrl} target="_blank" rel="noopener noreferrer" className="om-profile-card-main" aria-label={`${t('Open')} ${item.title}`}>
           {stageAndBody}
@@ -258,6 +264,7 @@ function ProfileItemCard({
         </Button>
       )}
 
+      {preview.error && <span role="alert">{preview.error}</span>}
       <div className="om-profile-card-footer">
         <div className="om-profile-footer-stats">
           {!isOwned && (
@@ -323,8 +330,8 @@ function ProfileItemCard({
           >
             {isOwned ? (
               <>
-                {fullShareUrl && (
-                  <MenuItem icon={<RemixIcon name="external-link-line" size={14} />} onClick={() => window.open(fullShareUrl, '_blank', 'noopener,noreferrer')}>
+                {(preview.open || fullShareUrl) && (
+                  <MenuItem icon={<RemixIcon name="external-link-line" size={14} />} onClick={preview.open ?? (() => window.open(fullShareUrl, '_blank', 'noopener,noreferrer'))}>
                     {t('Open')}
                   </MenuItem>
                 )}

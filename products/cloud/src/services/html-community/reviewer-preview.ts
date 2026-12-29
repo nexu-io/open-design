@@ -9,6 +9,9 @@ export type ReviewTarget = { submissionId: string; version: string };
 export type ReviewConfig = { secret?: string; previewOrigin?: string; appOrigin: string };
 
 const format = { prefix: 'om_hr_', keyDomain: 'html-community:review-preview:v1' };
+// Stay under the redacted preview prefix while separating author and reviewer keys.
+const authorFormat = { prefix: 'om_hr_author_', keyDomain: 'html-community:author-preview:v1' };
+type PreviewTarget = ReviewTarget & { authorId?: string };
 const lifetime = 15 * 60_000;
 
 function validFile(path: string) {
@@ -22,27 +25,35 @@ export function createReviewerPreview(store: HtmlCommunityStorePort, config?: Re
   const origin = new URL(normalized);
   if (origin.hostname === new URL(config.appOrigin).hostname) return null;
 
-  async function current({ submissionId, version }: ReviewTarget) {
+  async function current({ submissionId, version, authorId }: PreviewTarget) {
     const item = await store.getSubmission(submissionId);
-    if (!item || item.id !== submissionId || item.visibility !== 'public' || item.moderationStatus !== 'pending'
+    if (!item || item.id !== submissionId
       || !item.snapshotRevision || !item.entryPath || !item.preflight?.fileCount || !validFile(item.entryPath)
       || seoVersion(item) !== version) return null;
+    if (authorId !== undefined) {
+      if (!authorId || item.authorId !== authorId || item.visibility !== 'private'
+        || item.moderationStatus === 'taken_down' || item.moderationStatus === 'rejected') return null;
+    } else if (item.visibility !== 'public' || item.moderationStatus !== 'pending') return null;
     return { revision: item.snapshotRevision, entry: item.entryPath };
   }
 
-  function sign(target: ReviewTarget, expires: number, scope: string) {
+  function sign(target: PreviewTarget, expires: number, scope: string) {
     return signSignedTokenEnvelope({
       submissionId: target.submissionId, version: target.version, origin: origin.origin, expires, scope,
-    }, secret, format);
+      authorId: target.authorId,
+    }, secret, target.authorId === undefined ? format : authorFormat);
   }
 
   async function authorize(token: string | undefined, scope: string) {
-    const claims = verifySignedTokenEnvelope(token, secret, format);
+    const author = token?.startsWith(authorFormat.prefix);
+    const claims = verifySignedTokenEnvelope(token, secret, author ? authorFormat : format);
     if (!claims || claims.origin !== origin.origin || claims.scope !== scope
       || typeof claims.submissionId !== 'string' || typeof claims.version !== 'string'
       || typeof claims.expires !== 'number' || claims.expires <= Date.now()) return null;
     const { submissionId, version, expires } = claims;
-    const target = { submissionId, version };
+    const authorId = author && typeof claims.authorId === 'string' ? claims.authorId : undefined;
+    if (author && !authorId) return null;
+    const target = { submissionId, version, authorId };
     // Accept only the canonical encoding of an already verified envelope.
     if (sign(target, expires, scope) !== token) return null;
     const snapshot = await current(target);
@@ -51,7 +62,12 @@ export function createReviewerPreview(store: HtmlCommunityStorePort, config?: Re
 
   return {
     origin,
-    async createReviewerPreviewUrl(target: ReviewTarget) {
+    async createAuthorPreviewUrl(target: ReviewTarget & { authorId: string }) {
+      if (!target.authorId || !await current(target)) return null;
+      return origin.origin + reviewPath + '#' + sign(target, Date.now() + lifetime, 'link');
+    },
+    async createReviewerPreviewUrl({ submissionId, version }: ReviewTarget) {
+      const target = { submissionId, version };
       if (!await current(target)) return null;
       return origin.origin + reviewPath + '#' + sign(target, Date.now() + lifetime, 'link');
     },

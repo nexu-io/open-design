@@ -1,3 +1,4 @@
+import { useAuthorPreview } from './useAuthorPreview';
 import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
@@ -155,7 +156,8 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
   const pointerSwipeRef = useRef<{ id: number; startX: number; startY: number } | null>(null);
 
   const canShowDetails = Boolean(activeItem || !fetchError);
-  const embedSrc = resolveStageEmbedSrc(activeItem);
+  const preview = useAuthorPreview(activeItem);
+  const embedSrc = preview.open ? '' : resolveStageEmbedSrc(activeItem);
   const isVideoPreview = /\.(?:mp4|webm|mov)(?:[?#]|$)/i.test(embedSrc);
   const coverSrc = activeItem ? resolveHtmlCoverSrc(activeItem) : null;
   const isExternalEmbed = /^https?:\/\//i.test(embedSrc);
@@ -247,6 +249,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
   }, []);
 
   const openInNewTab = () => {
+    if (preview.open) return void preview.open();
     if (openTabHref) window.open(openTabHref, '_blank', 'noopener,noreferrer');
   };
 
@@ -331,7 +334,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
             {embedSrc && <MenuItem icon={<RemixIcon name="refresh-line" size={14} />} onClick={handleRetryPreview}>{t('Reload preview')}</MenuItem>}
             {embedSrc && !isVideoPreview && <MenuItem icon={<RemixIcon name={viewportIcon} size={14} />} onClick={handleToggleViewport}>{viewportLabel}</MenuItem>}
             <MenuItem icon={<RemixIcon name={isStageFullscreen ? 'fullscreen-exit-line' : 'fullscreen-line'} size={14} />} onClick={onToggleFullscreen}>{t(isStageFullscreen ? 'Exit full screen' : 'Full screen')}</MenuItem>
-            {openTabHref && <MenuItem icon={<RemixIcon name="external-link-line" size={14} />} onClick={openInNewTab}>{t('Open tab')}</MenuItem>}
+            {(preview.open || openTabHref) && <MenuItem icon={<RemixIcon name="external-link-line" size={14} />} onClick={openInNewTab}>{t('Open tab')}</MenuItem>}
             {canShowDetails && <MenuSeparator />}
             {canCopyShareUrl && <MenuItem icon={<RemixIcon name={copied ? 'check-line' : 'link'} size={14} />} onClick={onCopyShareUrl}>{t(copied ? 'Copied' : 'Copy link')}</MenuItem>}
             {activeItem && <MenuItem icon={<RemixIcon name={bookmarked ? 'bookmark-fill' : 'bookmark-line'} size={14} />} onClick={onToggleBookmark}>{t(bookmarked ? 'Saved' : 'Save')}</MenuItem>}
@@ -379,8 +382,15 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
                 <div className="om-html-detail-external">
                   {coverSrc && brokenCoverSrc !== coverSrc && <img src={coverSrc} alt={localizedTitle} className="om-html-detail-external-cover" onError={() => setBrokenCoverSrc(coverSrc)} />}
                   <RemixIcon name="external-link-line" size={24} />
-                  <span>{t('This external creation opens in a separate tab.')}</span>
-                  {openTabHref && <a href={openTabHref} target="_blank" rel="noopener noreferrer" className="om-html-primary-btn">{t(opensWhiteboardExternally(activeItem) ? 'Open in new window' : 'Open external link')}</a>}
+                  {preview.open ? (
+                    <>
+                      <Button type="button" onClick={openInNewTab}>{t('Open tab')}</Button>
+                      {preview.error && <span role="alert">{preview.error}</span>}
+                    </>
+                  ) : <>
+                    <span>{t('This external creation opens in a separate tab.')}</span>
+                    {openTabHref && <a href={openTabHref} target="_blank" rel="noopener noreferrer" className="om-html-primary-btn">{t(opensWhiteboardExternally(activeItem) ? 'Open in new window' : 'Open external link')}</a>}
+                  </>}
                 </div>
               ) : fetchError ? (
                 <div className="om-html-detail-external" role="alert">

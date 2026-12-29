@@ -387,6 +387,14 @@ export function createHtmlCommunityRoutes(deps: {
     }
   });
 
+  app.post('/submissions/:id/author-preview', deps.authenticate, requirePublishBrowser, async (c) => {
+    try {
+      return c.json({ url: await deps.service.createAuthorPreviewUrl(await resolveViewer(c), c.req.param('id')) });
+    } catch (err) {
+      return handleRouteError(c, err);
+    }
+  });
+
   app.post('/submissions/:id/withdraw', deps.authenticate, requirePublishBrowser, async (c) => {
     try {
       return c.json(await deps.service.withdrawSubmission(await resolveViewer(c), c.req.param('id')));

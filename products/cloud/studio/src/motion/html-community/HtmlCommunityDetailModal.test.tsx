@@ -132,6 +132,30 @@ describe('HtmlCommunityDetailModal', () => {
     });
   });
 
+  it('opens private HTML in an isolated tab without embedding the share URL', async () => {
+    const item = { ...SAMPLE_ITEMS[0]!, id: 'sub-private', visibility: 'private' as const };
+    vi.mocked(htmlCommunityClient.fetchItem).mockResolvedValueOnce({
+      item, comments: [], related: [], viewer: { liked: false, bookmarked: false, reactions: [] },
+    });
+    const url = 'https://preview.example.org/html-review#example';
+    const issue = vi.spyOn(htmlCommunityClient, 'createAuthorPreview').mockResolvedValue({ url });
+    const tab = { opener: window, location: { replace: vi.fn() } };
+    vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<I18nProvider initialLocale="en"><HtmlCommunityDetailModal
+        itemId={item.id} poolItems={[item]} onClose={() => {}} onRemix={() => {}}
+        onItemUpdated={() => {}} onSelectTopic={() => {}} /></I18nProvider>);
+    });
+    expect(document.querySelector('.om-html-detail-iframe')).toBeNull();
+    expect(issue).not.toHaveBeenCalled();
+    await act(async () => document.querySelector<HTMLButtonElement>('.om-html-detail-external button')!.click());
+    expect(issue).toHaveBeenCalledWith(item.id);
+    expect(tab.opener).toBeNull();
+    expect(tab.location.replace).toHaveBeenCalledWith(url);
+    expect(document.body.innerHTML).not.toContain(url);
+  });
+
   it('opens Excalidraw outside the stage with its cover and a localized link', async () => {
     await ensureLocaleNamespaces('zh-CN', ['core']);
     const url = 'https://excalidraw.com/';
