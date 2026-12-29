@@ -16,6 +16,7 @@ import {
 } from '../../services/html-community/helpers.ts';
 import type { AuthEnv } from '../../auth/middleware.ts';
 import { parseCookies, readBrowserSessionToken } from '../../auth/session.ts';
+import { hasMinRole, hasScope, isWorkspaceWritable } from '../../contracts/auth.ts';
 import type { AuthStore } from '../../auth/store.ts';
 import { isCloudPublishBrowserActor } from '../../services/publish-approval.ts';
 import { buildGamePlayCsp } from '../../infra/game-play-csp.ts';
@@ -173,6 +174,18 @@ const requirePublishBrowser: MiddlewareHandler<AuthEnv> = async (c, next) => {
   return next();
 };
 
+/**
+ * Creating or changing a publication needs the same workspace access as the Agent upload path.
+ * Withdraw and delete stay open to the owner, so content can come down from a read-only workspace.
+ */
+const requirePublishAccess: MiddlewareHandler<AuthEnv> = async (c, next) => {
+  const auth = c.get('auth');
+  if (!auth || !hasMinRole(auth, 'editor') || !isWorkspaceWritable(auth) || !hasScope(auth, 'projects:write')) {
+    return c.json({ error: { code: 'FORBIDDEN', message: 'This account cannot publish from this workspace.' } }, 403);
+  }
+  return next();
+};
+
 export function createHtmlCommunityRoutes(deps: {
   service: HtmlCommunityService;
   authenticate: MiddlewareHandler<AuthEnv>;
@@ -320,7 +333,7 @@ export function createHtmlCommunityRoutes(deps: {
   // Reserve room for Base64 padding, file paths and the JSON envelope.
   const mib = 1024 * 1024;
   const encodedLimitMiB = Math.ceil(4 * Math.ceil(deps.service.maxUploadBytes / 3) / mib) + 2;
-  app.post('/upload-deploy', deps.authenticate, requirePublishBrowser, bodyLimit({
+  app.post('/upload-deploy', deps.authenticate, requirePublishBrowser, requirePublishAccess, bodyLimit({
     maxSize: encodedLimitMiB * mib,
     onError: c => c.json({ error: { code: 'PAYLOAD_TOO_LARGE', message: `The encoded upload exceeds ${encodedLimitMiB} MiB. Compress the files or reduce their size.` } }, 413),
   }), async (c) => {
@@ -338,7 +351,7 @@ export function createHtmlCommunityRoutes(deps: {
     }
   });
 
-  app.post('/submissions', bodyLimit({ maxSize: 64 * 1024 }), deps.authenticate, requirePublishBrowser, async (c) => {
+  app.post('/submissions', bodyLimit({ maxSize: 64 * 1024 }), deps.authenticate, requirePublishBrowser, requirePublishAccess, async (c) => {
     if (!(await checkLimit(c, 'html-community-submit', 15))) {
       return c.json({ error: { code: 'RATE_LIMITED', message: 'Too many requests' } }, 429);
     }
@@ -351,7 +364,7 @@ export function createHtmlCommunityRoutes(deps: {
     }
   });
 
-  app.patch('/submissions/:id', bodyLimit({ maxSize: 32 * 1024 }), deps.authenticate, requirePublishBrowser, async (c) => {
+  app.patch('/submissions/:id', bodyLimit({ maxSize: 32 * 1024 }), deps.authenticate, requirePublishBrowser, requirePublishAccess, async (c) => {
     const parsed = submissionSettingsSchema.safeParse(await readJsonBody(c));
     if (!parsed.success) return c.json({ error: { code: 'INVALID_ARGUMENT', message: 'Invalid settings payload' } }, 400);
     try {
