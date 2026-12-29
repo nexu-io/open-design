@@ -529,6 +529,9 @@ export function captureV2AttributionFromLocation(
 
   const suppressed = isBrowserDnt() || userOptedOut;
   let firstTouch = readV2FirstTouch();
+  if (!suppressed) {
+    captureAgentAttribution(firstTouch, attributionCookies, runtimeConfigState, landing, now);
+  }
   const internalHosts = buildInternalHosts(typeof window !== 'undefined' ? window.location.hostname : undefined);
   const referrerKind = classifyReferrerKind(referrer, internalHosts);
 
@@ -568,7 +571,6 @@ export function captureV2AttributionFromLocation(
   if (shouldPersist) {
     writeCookie(V2_COOKIE_NAMES.firstTouch, JSON.stringify(firstTouch), THIRTY_DAYS_SEC);
   }
-  captureAgentAttribution(firstTouch, attributionCookies, runtimeConfigState, landing, now);
 
   let lastTouch = readV2LastTouch();
   if (refShareId || refWorkId) {

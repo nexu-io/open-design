@@ -107,7 +107,6 @@ function classifyLegacyRefHost(refHost: string | undefined, internalHosts: reado
  */
 function readLegacyRootFirstTouch(
   internalHosts: readonly string[],
-  fallbackIsoNow: string,
 ): V2FirstTouch | undefined {
   const odAttr = readJsonCookie(LEGACY_OD_ATTR_COOKIE);
   const regUtm = readJsonCookie(LEGACY_REG_UTM_COOKIE);
@@ -144,7 +143,7 @@ function readLegacyRootFirstTouch(
   const referrerKind = classifyLegacyRefHost(cleanText(odAttr?.ref), internalHosts);
   if (!utm_source && !utm_campaign && !referrerKind) return undefined;
 
-  let at = fallbackIsoNow;
+  let at: string | undefined;
   if (typeof odAttr?.t === 'number' && Number.isFinite(odAttr.t) && odAttr.t > 0) {
     const parsedDate = new Date(odAttr.t);
     if (Number.isFinite(parsedDate.getTime())) at = parsedDate.toISOString();
@@ -159,7 +158,7 @@ function readLegacyRootFirstTouch(
     ...(utm_content ? { utm_content } : {}),
     ...(utm_term ? { utm_term } : {}),
     referrer_kind: referrerKind ?? 'other',
-    at,
+    ...(at ? { at } : {}),
   };
 }
 
@@ -195,7 +194,7 @@ export function resolveFirstTouchForCapture(input: ResolveFirstTouchInput): {
   const shouldHealExisting = isInternalOnlyFirstTouch(existing);
   const legacyFirstTouch =
     !existing || shouldHealExisting
-      ? readLegacyRootFirstTouch(internalHosts, isoNow)
+      ? readLegacyRootFirstTouch(internalHosts)
       : undefined;
   if (legacyFirstTouch && !hasExplicitExternalSignal) {
     return { firstTouch: legacyFirstTouch, legacyFirstTouch, shouldPersist: true };
@@ -230,7 +229,7 @@ export function resolveAuthHandoffFirstTouch(
   if (rawFirstTouch && !isInternalOnlyFirstTouch(rawFirstTouch)) {
     return rawFirstTouch;
   }
-  const recovered = readLegacyRootFirstTouch(buildInternalHosts(currentHost), new Date().toISOString());
+  const recovered = readLegacyRootFirstTouch(buildInternalHosts(currentHost));
   if (recovered) return recovered;
   if (!rawFirstTouch) return undefined;
   return {
