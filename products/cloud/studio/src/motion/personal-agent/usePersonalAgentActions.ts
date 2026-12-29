@@ -287,7 +287,7 @@ export function usePersonalAgentActions({
           },
         },
       );
-      if (send && briefs.odiSend === send) {
+      if (send && briefs.odiSend === send && !briefs.odi) {
         briefs.odi = { text: composerText, target: attachedTarget };
         briefs.restoreOdi?.(briefs.odi);
         if (activeReply) setReplyTarget(activeReply);

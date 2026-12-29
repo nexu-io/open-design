@@ -10,7 +10,7 @@ import type { TechniqueStudio } from '../../../shared/studio-catalog';
 import { buildAdsHeroHandoffPayload } from './adsHeroHandoff';
 import { useOptionalWorkspaceChrome } from '../motion/WorkspaceChromeContext';
 import { handleAdsMonetizationError } from './adsMonetization';
-import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch } from '../motion/swrCache';
+import { checkMissedLogout, getPrivateStorageEpoch, isCurrentPrivateStorageEpoch } from '../motion/swrCache';
 import { preloadSuperAgentHandoffTargets } from '../motion/superAgentHandoff';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useToast } from '../hooks/useToast';
@@ -439,7 +439,10 @@ export function ScenarioHub({
     if (chrome?.openInSuperAgent) {
       // Also stops when another tab signs out and the same account signs back in.
       const ownerEpoch = getPrivateStorageEpoch();
-      const isCurrentOwner = () => isCurrentPrivateStorageEpoch(ownerEpoch);
+      const isCurrentOwner = () => {
+        checkMissedLogout();
+        return isCurrentPrivateStorageEpoch(ownerEpoch);
+      };
       setHeroSubmitting(true);
       chrome.preloadSurface?.('agent');
       preloadSuperAgentHandoffTargets();

@@ -18,6 +18,7 @@ export async function provisionBoundAdsHeroRun(options: {
   onCreateError?: (err: unknown) => boolean;
 }): Promise<{ run: ScenarioRun | null; aborted: boolean }> {
   const aborted = { run: null, aborted: true };
+  if (!options.isCurrentOwner()) return aborted;
   let ensuredRun: ScenarioRun | null = null;
   try {
     const briefPayload: Record<string, string | string[]> = {

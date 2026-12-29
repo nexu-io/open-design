@@ -111,7 +111,6 @@ export function PersonalAgentPanel({
   const [attachedTarget, setAttachedTarget] = useState<AttachedTarget | null>(briefs.odi?.target ?? null);
   useLayoutEffect(() => {
     briefs.odi = composerText.trim() || attachedTarget ? { text: composerText, target: attachedTarget } : undefined;
-    if (composerText || attachedTarget) briefs.odiSend = undefined;
   }, [briefs, composerText, attachedTarget]);
   // A failed turn can arrive while Odi is away or after a new panel has mounted.
   useLayoutEffect(() => {

@@ -178,7 +178,7 @@ function getStorage(): Storage | null {
   }
 }
 
-function logoutRevision() {
+export function logoutRevision(): string | null {
   try {
     return getStorage()?.getItem(STUDIO_LOGOUT_REVISION) ?? null;
   } catch {

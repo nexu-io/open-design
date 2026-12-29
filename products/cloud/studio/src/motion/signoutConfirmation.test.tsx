@@ -28,7 +28,7 @@ import { SignoutConfirmation } from './SignoutConfirmation';
 import { SkillsPage } from './SkillsPage';
 import { useRequestSignout } from './unsentContent';
 import * as lane from './odSilentSignIn';
-import { checkMissedLogout, dispatchPrivateAccountChanged, setPrivateSwrIdentity } from './swrCache';
+import { dispatchPrivateAccountChanged, setPrivateSwrIdentity } from './swrCache';
 import { mockDraftUpload, uploadDraftAttachment } from './workspaceDraftTestHelpers';
 
 vi.mock('./videoLastFrame', () => ({ captureVideoLastFrame: async () => new File(['frame'], 'frame.png') }));
@@ -1068,14 +1068,35 @@ it('does not restore a sent Odi mention after navigating away during the request
   await expectSignout(false, false);
 });
 
-it.each(['unchanged', 'edited', 'switched'])('restores a failed Odi mention only for the original empty draft (%s)', async state => {
+it.each(['unchanged', 'edited', 'cleared', 'switched'])('restores a failed Odi mention only for the original empty draft (%s)', async state => {
   const turn = await sendMention();
   expect.soft(host.querySelector('.om-pa-attached-label')).toBeNull();
-  if (state === 'edited') await type(await element(odiEditor[1]));
+  if (state === 'edited' || state === 'cleared') await type(await element(odiEditor[1]));
+  if (state === 'cleared') await type(await element(odiEditor[1]), '');
+  const restored = state === 'unchanged' || state === 'cleared';
   if (state === 'switched') await signInAsGrace();
   await act(async () => turn.resolve(Response.json({}, { status: 500 })));
-  expect(valueOf(await element(odiEditor[1])).trim()).toBe(state === 'unchanged' ? mention : state === 'edited' ? 'Work in progress' : '');
-  expect(host.querySelector('.om-pa-attached-label')?.textContent).toBe(state === 'unchanged' ? mention : undefined);
+  expect(valueOf(await element(odiEditor[1])).trim()).toBe(restored ? mention : state === 'edited' ? 'Work in progress' : '');
+  expect(host.querySelector('.om-pa-attached-label')?.textContent).toBe(restored ? mention : undefined);
+});
+
+it.each([
+  { change: 'account', owner: 'grace:other', revision: null, restored: false },
+  { change: 'sign-out and return', owner: 'ada:ws', revision: 'before', restored: false },
+  { change: 'nothing', owner: 'ada:ws', revision: null, restored: true },
+  { change: 'first guest sign-in', owner: null, revision: null, restored: true },
+])('restores an Odi login draft only for its owner after a redirect ($change)', async ({ owner, revision, restored }) => {
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  safeLocalStorage()!.removeItem(STUDIO_LOGOUT_REVISION);
+  safeSessionStorage()!.setItem(ODI_LOGIN_INTENT_KEY, JSON.stringify({
+    action: 'send', draft: 'Private Odi text', returnTo: '/odi', expires: Date.now() + 60_000, owner, revision,
+  }));
+  sendTurn.mockClear();
+  sendTurn.mockReturnValueOnce(Promise.resolve(Response.json({ state: makeSnapshot() })));
+  await mount(odiEditor);
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+  expect(sendTurn).toHaveBeenCalledTimes(restored ? 1 : 0);
+  expect(valueOf(await element(odiEditor[1]))).toBe('');
 });
 
 it.each([false, true])('retains a failed Odi mention across navigation (return before failure=%s)', async early => {
@@ -1215,11 +1236,20 @@ it('drops a late Ads result after another tab signs out and the same account ret
   const storage = safeLocalStorage()!;
   const previous = storage.getItem(STUDIO_LOGOUT_REVISION);
   storage.setItem(STUDIO_LOGOUT_REVISION, 'another-sign-out');
-  await act(async () => { checkMissedLogout(); });
   await act(async () => pendingRun.resolve(Response.json({ run: workflowRun() })));
   expect(queue).not.toHaveBeenCalled();
   expect(location.pathname).toBe('/studios/ads');
   if (previous === null) storage.removeItem(STUDIO_LOGOUT_REVISION); else storage.setItem(STUDIO_LOGOUT_REVISION, previous);
+});
+
+it('does not create an Ads run after another tab switched the shared account', async () => {
+  setCloudFeatureOverridesForTest({ workflows: true });
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  await type(await mount(createInputs[6]));
+  safeLocalStorage()!.setItem(PRIVATE_SCOPE_STORAGE_KEY, 'grace:other');
+  await click(await element('.om-sume-submit-btn'));
+  expect(api.mock.calls.filter(([, init]) => String(init?.body).includes('"command":"create"'))).toEqual([]);
+  expect(location.pathname).toBe('/studios/ads');
 });
 
 it.each(['add_pool', 'update_step'])('stops Ads provisioning after a workspace change during %s', async command => {
