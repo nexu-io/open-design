@@ -437,6 +437,11 @@ describe('OPEND-8056 & OPEND-8135: Image param compat, preflight guidance, cross
     });
     assert.deepEqual(preflight('1280x720'), { aspect_ratio: '16:9', resolution: '1K' });
     assert.throws(() => preflight('1280x720', true), /Size 1280x720 is not supported/);
+    // Store covers and wide banners still send the legacy 1600×900 preset.
+    for (const size of ['1600x900', '1600×900']) {
+      assert.deepEqual(preflight(size), { aspect_ratio: '16:9', resolution: '1K' });
+      assert.throws(() => preflight(size, true), /is not supported/);
+    }
     assert.deepEqual(preflight('1920x1080', true), { size: '1920x1080' });
     // A matching ratio alone must not select a different tier or rescue arbitrary dimensions.
     for (const size of ['720x1280', '16x9']) {
@@ -450,6 +455,8 @@ describe('OPEND-8056 & OPEND-8135: Image param compat, preflight guidance, cross
     } } } };
     assert.deepEqual(normalizeImagePixelSize(custom, { size: '1280x720' }), explicitAlias);
     assert.deepEqual(normalizeImagePixelSize(custom, { size: '3840x2160' }), published);
+    const higherTierOnly = { ...flash, nativeOptions: { profiles: { generations: { profiles: [published] } } } };
+    assert.deepEqual(normalizeImagePixelSize(higherTierOnly, { size: '1600x900' }), { size: '1600x900' });
     const conflicting = { size: '1280x720', resolution: '2K' };
     assert.deepEqual(normalizeImagePixelSize(flash, conflicting), conflicting);
   });
