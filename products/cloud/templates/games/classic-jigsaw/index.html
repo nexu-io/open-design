@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102321">
+  <title>Classic Jigsaw</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="table" aria-label="Jigsaw board" tabindex="-1"></canvas>
+  <main id="shell">
+    <header class="masthead">
+      <div class="monogram" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 9h5V6a3 3 0 0 1 6 0v3h5v5h-2a3 3 0 0 0 0 6H4v-5h2a3 3 0 0 0 0-6H4Z"/></svg></div>
+      <span>THE JIGSAW STUDIO</span>
+    </header>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <p class="eyebrow">THE LANDSCAPE COLLECTION</p>
+        <h1 id="game-title">Classic <em>Jigsaw</em></h1>
+        <p class="subtitle">A quiet world, piece by piece.</p>
+      </div>
+      <div id="hero-art" class="hero-art" aria-hidden="true"></div>
+      <div class="title-controls">
+        <div class="catalog">
+          <button id="prev-stage" class="arrow" aria-label="Previous stage">‹</button>
+          <label class="stage-choice">
+            <span id="stage-meta" class="eyebrow"></span>
+            <span class="stage-name"><span id="stage-name"></span><span aria-hidden="true">⌄</span></span>
+            <select id="stage-select" aria-label="Choose a stage"></select>
+          </label>
+          <button id="next-stage" class="arrow" aria-label="Next stage">›</button>
+        </div>
+        <button class="primary" id="play">Play <span aria-hidden="true">↗</span></button>
+      </div>
+      <div class="title-footer"><span></span><p>Drag, match, and find the whole picture.</p><span></span></div>
+    </section>
+
+    <section id="play-screen" class="play-screen" aria-label="Puzzle controls" hidden>
+      <div class="hud">
+        <div><p id="hud-stage" class="eyebrow"></p><h2 id="hud-name"></h2></div>
+        <div class="tally"><span class="eyebrow">PIECES</span><span id="piece-count"></span></div>
+      </div>
+      <div class="progress"><div id="progress-fill"></div></div>
+      <div id="tray" class="tray-nav">
+        <span id="tray-label" class="eyebrow">PIECE TRAY</span>
+        <div id="tray-pages" class="tray-pages" hidden>
+          <button id="prev-page" aria-label="Previous tray page">‹</button>
+          <span id="page-count"></span>
+          <button id="next-page" aria-label="Next tray page">›</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button id="reference" aria-pressed="false">Picture</button>
+        <button id="pause">Pause</button>
+        <button id="sound" aria-pressed="true">Sound on</button>
+      </div>
+    </section>
+
+    <section id="pause-screen" class="overlay" aria-labelledby="pause-title" hidden>
+      <div class="sheet">
+        <p class="eyebrow">TAKE YOUR TIME</p>
+        <h2 id="pause-title">Paused</h2>
+        <button class="primary" id="resume">Resume <span aria-hidden="true">↗</span></button>
+        <div class="text-actions"><button id="pause-restart">Restart</button><button id="pause-gallery">Stage gallery</button></div>
+      </div>
+    </section>
+
+    <section id="win-screen" class="overlay win-screen" aria-labelledby="win-title" hidden>
+      <div class="sheet">
+        <p class="eyebrow">PICTURE COMPLETE</p>
+        <h2 id="win-title"></h2>
+        <p id="win-score" class="subtitle"></p>
+        <button class="primary" id="continue">Next stage <span aria-hidden="true">↗</span></button>
+        <div class="text-actions"><button id="win-gallery">Stage gallery</button></div>
+      </div>
+    </section>
+    <span class="sr-only" id="announcement" aria-live="polite"></span>
+    <span class="sr-only" id="keyboard-help">Press Space to pick up a piece, use the arrow keys to move it between board positions, and press Enter to place it. Press Escape to put it back.</span>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

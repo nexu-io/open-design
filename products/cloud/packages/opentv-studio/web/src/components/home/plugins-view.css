@@ -1,0 +1,178 @@
+/* Plugins & Built-In Skills: calm, actionable layout aligned with MCP Hub */
+
+.otv-plugins-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--od-space-20);
+}
+
+.otv-plugins-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--od-space-4);
+}
+
+.otv-plugins-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--od-space-12);
+}
+
+.otv-plugins-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--od-space-10);
+  flex-wrap: wrap;
+}
+
+.otv-plugins-section-title {
+  margin: 0;
+  font-size: var(--od-text-step-15);
+  font-weight: var(--od-weight-semibold);
+  color: var(--otv-text-1);
+}
+
+.otv-plugins-section-hint {
+  font-size: var(--od-text-xs);
+  color: var(--otv-text-subtle);
+}
+
+/* Built-In Skills 2x2 Grid */
+.otv-plugins-skill-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--od-space-12);
+  padding: var(--od-space-16);
+  min-width: 0;
+}
+
+.otv-plugins-skill-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--od-space-6);
+}
+
+.otv-plugins-skill-head {
+  display: flex;
+  align-items: center;
+  gap: var(--od-space-8);
+  min-width: 0;
+}
+
+.otv-plugins-skill-title {
+  font-size: var(--od-text-body);
+  font-weight: var(--od-weight-semibold);
+  color: var(--otv-text-1);
+}
+
+.otv-plugins-skill-desc {
+  font-size: var(--od-text-sm);
+  line-height: var(--od-leading-body);
+  color: var(--otv-description);
+}
+
+.otv-plugins-skill-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--od-space-8);
+  flex-wrap: wrap;
+}
+
+.otv-plugins-skill-slug {
+  font-family: var(--otv-font-mono);
+  font-size: var(--od-text-xs);
+  color: var(--otv-text-subtle);
+}
+
+/* Actionable Workspace Extension Card */
+.otv-plugins-ext-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--od-space-16);
+  flex-wrap: wrap;
+  padding: var(--od-space-16) var(--od-space-18);
+}
+
+.otv-plugins-ext-main {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--od-space-12);
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.otv-plugins-ext-icon {
+  margin-top: var(--od-space-2);
+  flex-shrink: 0;
+}
+
+.otv-plugins-ext-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--od-space-4);
+  min-width: 0;
+}
+
+.otv-plugins-ext-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--od-space-8);
+  flex-wrap: wrap;
+}
+
+.otv-plugins-ext-title {
+  font-size: var(--od-text-body);
+  font-weight: var(--od-weight-semibold);
+  color: var(--otv-text-1);
+}
+
+.otv-plugins-ext-desc {
+  font-size: var(--od-text-sm);
+  line-height: var(--od-leading-body);
+  color: var(--otv-description);
+}
+
+.otv-plugins-ext-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--od-space-8);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+/* Subtle Upcoming Roadmap Strip */
+.otv-plugins-upcoming {
+  display: flex;
+  align-items: center;
+  gap: var(--od-space-10);
+  flex-wrap: wrap;
+  padding: var(--od-space-10) var(--od-space-14);
+  border-radius: var(--otv-radius-sm);
+  background: var(--otv-inset);
+  border: 1px dashed var(--otv-border-subtle);
+  font-size: var(--od-text-xs);
+  color: var(--otv-text-subtle);
+}
+
+.otv-plugins-upcoming-label {
+  font-weight: var(--od-weight-semibold);
+  color: var(--otv-text-2);
+}
+
+.otv-plugins-upcoming-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--od-space-5);
+}
+
+.otv-plugins-upcoming-dot {
+  width: var(--od-space-4);
+  height: var(--od-space-4);
+  border-radius: var(--otv-radius-pill);
+  background: var(--otv-border);
+}

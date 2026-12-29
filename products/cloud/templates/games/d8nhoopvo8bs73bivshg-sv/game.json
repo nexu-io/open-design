@@ -1,0 +1,80 @@
+{
+  "id": "d8nhoopvo8bs73bivshg-sv",
+  "title": "Motorcycle Road 5",
+  "description": "Built a self-contained mobile-first playable Motorcycle Road canvas game: first-person pixel motorcycle dashboard, 3-lane infinite highway, swipe/keyboard lane changes, wheelie and duck actions, procedural cars/trucks, coins, rising speed, distance score, Game Over, and clean Play Again. Uploaded images are used visibly as roadside billboard art.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/9dc4553c40a7a046b6919c9a1601597bc3c9f3ba35f278d1f2300386266806ac",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "摩托公路 5",
+      "description": "《摩托公路 5》是一款移动端优先的第一人称像素风无尽公路摩托游戏，拥有车把仪表盘视角与路边主题广告牌。支持滑动和键盘在三条车道间切换，做出翘头与俯身动作躲避随机轿车与卡车、收集金币并刷新行驶里程，结束时可轻松再玩一局。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "モーターサイクル・ロード 5",
+      "description": "一人称ダッシュボード視点で3車線の無限ハイウェイを駆けるモバイル向けピクセルバイクゲーム。スワイプやキーボードで車線を変更し、ウィリーとしゃがみ回避で車やトラックをすり抜けよう。沿道の看板やコイン、上昇するスピードの中で距離記録を伸ばせます。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "모터사이클 로드 5",
+      "description": "1인칭 픽셀 바이크 계기판 시점으로 3차선 무한 고속도로를 달리는 모바일 우선 게임입니다. 스와이프나 키보드로 차선을 바꾸고 윌리와 숙이기로 자동차와 트럭을 피하며 코인을 모으세요. 도로변 광고판과 점점 빨라지는 속도 속에서 최고 거리 기록에 도전하세요.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Motorcycle Road 5",
+      "description": "Ein in sich geschlossenes, mobilfreundliches Pixel-Motorradspiel mit Ego-Cockpit und 3-spuriger Endlos-Autobahn. Wechsle per Wischen oder Tastatur die Spur, weiche Autos und Lkws mit Wheelie und Ducken aus, sammle Münzen und knacke deinen Distanzrekord.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Motorcycle Road 5",
+      "description": "Un jeu de moto pixel art autonome sur mobile avec tableau de bord en vue subjective et autoroute infinie à 3 voies. Changez de file au doigt ou au clavier, esquivez voitures et camions par wheeling ou en vous baissant, collectez des pièces et battez votre distance record.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Мотодорога 5",
+      "description": "Автономная мобильная пиксельная мотогонка с приборной панелью от первого лица на бесконечном трёхполосном шоссе. Меняйте полосы свайпами или с клавиатуры, объезжайте машины и грузовики с помощью вилли и пригибаний, собирайте монеты и ставьте рекорды дистанции.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Motorcycle Road 5",
+      "description": "Un juego móvil de moto en pixel art con tablero en primera persona y autopista infinita de 3 carriles. Cambia de carril deslizando o con teclado, esquiva coches y camiones haciendo caballitos o agachándote, recoge monedas y supera tu récord de distancia.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Motorcycle Road 5",
+      "description": "Um jogo mobile de moto em pixel art com painel em primeira pessoa e rodovia infinita de 3 faixas. Troque de faixa deslizando ou no teclado, desvie de carros e caminhões empinando ou abaixando, colete moedas e supere sua marca de distância.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Motorcycle Road 5",
+      "description": "Un gioco mobile di moto in pixel art con cruscotto in prima persona e autostrada infinita a 3 corsie. Cambia corsia scorrendo o da tastiera, evita auto e camion impennando o abbassandoti, raccogli monete e migliora il tuo record di distanza.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Motorcycle Road 5",
+      "description": "Birinci şahıs piksel gösterge panelli ve 3 şeritli sonsuz otoyollu mobil motosiklet oyunu. Kaydırma veya klavyeyle şerit değiştirin, teker kaldırıp eğilerek araba ve kamyonlardan kaçın, para toplayın ve yol kenarı panoları eşliğinde mesafe rekorunuzu kırın.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

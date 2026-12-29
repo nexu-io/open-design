@@ -1,0 +1,87 @@
+{
+  "id": "pudding-boy-hop",
+  "title": "Pudding Boy Hop",
+  "description": "Bounce a jiggly caramel pudding hero upward across sweet dessert platforms—chain springs and fruit boosts sky-high.",
+  "genre": "platformer",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or drag to guide Pudding Boy onto each higher platform while dodging hazards.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "Q弹布丁男孩",
+      "description": "软萌 Q 弹跳跃闯关布丁男孩：操控弹力十足的小布丁在甜品平台上步步高升，踩弹簧吃糖果直冲云霄！",
+      "controls": "滑动控制 Q 弹布丁精准落向更高层甜品平台，收集糖果刷新攀登纪录。"
+    },
+    "ja": {
+      "title": "プディングボーイホップ",
+      "description": "甘いデザートプラットフォームの上で、弾力に満ちたキャラクターを操作し、連なるスプリングやフルーツの力を借りて高くジャンプしよう！",
+      "controls": "タップまたはドラッグしてプディングボーイを高いプラットフォームに導きながら、障害物を避けてください。"
+    },
+    "ko": {
+      "title": "푸딩 보이 호프",
+      "description": "달콤한 디저트 플랫폼 위를 뛰어오르며 캐러멜 푸딩 영웅을 위로 날려보내세요. 연결된 스프링과 과일들의 힘으로 하늘 높이 솟아오르세요!",
+      "controls": "위험을 피하며 탭하거나 드래그하여 푸딩 보이를 더 높은 곳의 플랫폼으로 이동시키세요."
+    },
+    "de": {
+      "title": "Puddingsprünge",
+      "description": "Springen Sie mit einem niedlichen Karamellpudding-Helden hoch über süße Dessertplattformen – Ketten von Sprungfedern sowie Früchte sorgen für einen Höhenflug in den Himmel.",
+      "controls": "Tippen oder ziehen Sie, um Pudding Boy auf jede höhere Plattform zu führen und dabei Gefahren zu umgehen."
+    },
+    "fr": {
+      "title": "Les bonds du petit flan",
+      "description": "Faites rebondir votre héros en pudding caramel moelleux vers le haut à travers des plateformes sucrées : des ressorts en chaîne et des bonus fruitiers vous propulsent jusqu’au ciel !",
+      "controls": "Tappez ou faites glisser votre doigt pour diriger Pudding Boy vers chaque plateforme supérieure tout en esquivant les dangers."
+    },
+    "ru": {
+      "title": "Прыжки пудингового мальчика",
+      "description": "Прыгайте вверх вместе с милым героем-пудингом, используя пружины и помощь фруктов, чтобы подняться на огромную высоту по сладким десертным платформам!",
+      "controls": "Нажимайте или проводите пальцем, чтобы направить мальчика Пудинга на более высокие уровни и избегать опасностей."
+    },
+    "es": {
+      "title": "Saltos del chico pudín",
+      "description": "Salta y rebota con este adorable héroe de pudin de caramelo a través de placas dulces y deliciosas: enlaces de resortes y frutas te impulsarán hacia lo alto.",
+      "controls": "Toca o arrastra para guiar a Pudding Boy hacia cada plataforma más alta, mientras esquivas los peligros."
+    },
+    "pt-br": {
+      "title": "Pulos do menino pudim",
+      "description": "Salte com o adorável herói de pudim de caramelo pelas plataformas doces de sobremesas: use molas em cadeia e ajudas de frutas para subir cada vez mais alto!",
+      "controls": "Toque ou arraste para guiar o Pudinzinho até cada plataforma mais alta, enquanto evita os perigos."
+    },
+    "it": {
+      "title": "I salti di Bimbo Budino",
+      "description": "Salta e rimbalza insieme al tuo eroe di budino al cioccolato e caramello su piattaforme dolci e deliziose: catene di molle e frutti potenziatori ti aiuteranno a raggiungere grandi altezze!",
+      "controls": "Tocca o trascina per guidare Pudding Boy su ogni piattaforma più alta, evitando intanto i pericoli."
+    },
+    "tr": {
+      "title": "Puding Çocuğun Zıplayışı",
+      "description": "Tatlı tatlı tatlı platformlar üzerinde, zıplayarak ve yayları kullanarak yukarı tırmanın; meyveler de sizi daha da yükseğe taşıyacak!",
+      "controls": "Tehlikelerden kaçınarak Puding Boy’u her bir üst platforma yönlendirmek için dokunun veya sürükleyin."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-platformer",
+    "mechanic-runner-parkour",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

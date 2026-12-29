@@ -1,0 +1,79 @@
+{
+  "id": "dual-hand-soccer",
+  "title": "Pro Soccer Striker",
+  "description": "Train both reflexes and precision on the pitch—juggle, dribble past defenders, and curve unstoppable goals into the top corner.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap left and right controls simultaneously to keep plays alive, dodge tackles, and strike clean shots on goal.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "王牌足球练习生",
+      "description": "魔性上头双手足球练习生：左右手协同控球盘带、极限过人并轰出世界波射门，考验你的球感与反应力！",
+      "controls": "使用屏幕左右两侧操控键协同控球、变向过人并把握时机起脚射门。"
+    },
+    "ja": {
+      "title": "プロサッカー・ストライカー",
+      "description": "両手操作で反射神経と球感を鍛える熱血サッカーアクション！華麗なドリブルでDFをかわし、豪快シュートを突き刺せ。",
+      "controls": "画面左右の操作ボタンを連携タップしてドリブルやフェイントを決め、絶好のタイミングでシュートしよう。"
+    },
+    "ko": {
+      "title": "프로 사커 스트라이커",
+      "description": "양손 컨트롤로 반사 신경과 정확도를 겨루는 축구 액션! 수비수를 드리블로 제치고 골대 구석으로 환상적인 슛을 꽂아 넣으세요.",
+      "controls": "화면 좌우 버튼을 동시에 조작해 공을 지키고 태클을 피해 골문을 향해 슈팅하세요."
+    },
+    "es": {
+      "title": "Delantero Pro Fútbol",
+      "description": "Pon a prueba reflejos y precisión en el campo: regatea defensores, controla el balón y clava golazos imparables en la escuadra.",
+      "controls": "Toca los controles izquierdo y derecho a la vez para regatear rivales y disparar con precisión a puerta."
+    },
+    "fr": {
+      "title": "Buteur Pro Football",
+      "description": "Affûtez vos réflexes et votre précision sur le terrain : dribblez les défenseurs et envoyez des frappes enroulées en pleine lucarne.",
+      "controls": "Touchez simultanément les commandes gauche et droite pour contrôler le ballon, éviter les tacles et marquer."
+    },
+    "de": {
+      "title": "Profi-Fußballstürmer",
+      "description": "Trainiere Reflexe und Ballgefühl auf dem Platz – jongliere, umdribble Verteidiger und zirkle unhaltbare Tore ins obere Eck.",
+      "controls": "Tippe links und rechts gleichzeitig, um Ballkontrolle zu halten, Grätschen auszuweichen und sauber abzuschließen."
+    },
+    "pt-br": {
+      "title": "Atacante Futebol Pro",
+      "description": "Treine reflexos e precisão em campo: drible zagueiros, domine a bola e acerte golaços indefensáveis no ângulo.",
+      "controls": "Toque nos controles esquerdo e direito ao mesmo tempo para driblar marcadores e chutar firme para o gol."
+    },
+    "ru": {
+      "title": "Профи-Форвард Футбол",
+      "description": "Отточите реакцию и точность на поле: обводите защитников и отправляйте неотразимые кручёные удары прямо в девятку.",
+      "controls": "Нажимайте левые и правые кнопки одновременно, чтобы вести мяч, уходить от подкатов и бить по воротам."
+    },
+    "it": {
+      "title": "Attaccante Calcio Pro",
+      "description": "Allena riflessi e precisione in campo: palleggia, dribbla i difensori e insacca tiri a giro imparabili sotto l'incrocio.",
+      "controls": "Tocca contemporaneamente i comandi sinistro e destro per controllare la palla, evitare i contrasti e tirare in porta."
+    },
+    "tr": {
+      "title": "Pro Futbol Golcüsü",
+      "description": "Sahada reflekslerinizi ve isabetinizi sınayın; savunmacıları çalımlayın ve üst köşeye durdurulamaz goller gönderin.",
+      "controls": "Topu korumak, müdahalelerden kaçmak ve kaleye net şutlar çekmek için sol ve sağ kontrollere eşzamanlı dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-sports-ball",
+    "format-anime"
+  ],
+  "genreId": "arcade"
+}

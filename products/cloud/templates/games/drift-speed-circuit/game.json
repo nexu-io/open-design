@@ -1,0 +1,79 @@
+{
+  "id": "drift-speed-circuit",
+  "title": "Drift Speed Circuit",
+  "description": "Tear through hairpin turns at blistering speed—time every drift cleanly to chain turbo boosts and dominate the circuit.",
+  "genre": "racing",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Press and hold to initiate a tight drift around corners; release at the apex to straighten out and accelerate.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "漂移急速赛道",
+      "description": "极速漂移赛道竞速：精准把控入弯时机甩尾漂移过弯，连续完美出弯冲刺刷新赛道纪录。",
+      "controls": "入弯按住屏幕触发漂移转向，出弯瞬间松手回正车身全速冲刺。"
+    },
+    "ja": {
+      "title": "ドリフト最速サーキット",
+      "description": "ヘアピンカーブを猛スピードで駆け抜けろ！完璧なタイミングでドリフトを決めてターボ加速し最速タイムを叩き出そう。",
+      "controls": "カーブで長押ししてドリフトし、抜ける瞬間に指を離して一気に加速しよう。"
+    },
+    "ko": {
+      "title": "드리프트 스피드 서킷",
+      "description": "아찔한 급커브를 초고속으로 돌파하세요! 완벽한 드리프트 타이밍으로 터보 부스트를 이어 서킷을 제패하세요.",
+      "controls": "코너에서 화면을 길게 눌러 드리프트하고 탈출 시점에 손을 떼 전속력으로 가속하세요."
+    },
+    "es": {
+      "title": "Circuito Drift Veloz",
+      "description": "Toma curvas cerradas a toda velocidad: calcula cada derrape con precisión para encadenar turbos y dominar el circuito.",
+      "controls": "Mantén pulsado para derrapar en las curvas y suelta al salir del vértice para acelerar a fondo."
+    },
+    "fr": {
+      "title": "Circuit Drift Rapide",
+      "description": "Dévalez des virages en épingle à pleine vitesse : maîtrisez chaque dérapage pour enchaîner les turbos et battre les records.",
+      "controls": "Maintenez pour déclencher le drift en virage et relâchez en sortie pour réaccélérer à fond."
+    },
+    "de": {
+      "title": "Drift-Tempo-Rennstrecke",
+      "description": "Rase mit Höchstgeschwindigkeit durch enge Haarnadelkurven – time jeden Drift perfekt für Turbo-Boosts und Bestzeiten.",
+      "controls": "Drücke und halte zum Driften in Kurven; lass am Scheitelpunkt los, um voll durchzubeschleunigen."
+    },
+    "pt-br": {
+      "title": "Circuito Drift Veloz",
+      "description": "Rasgue curvas fechadas em alta velocidade: acerte o tempo de cada derrapada para engatar turbos e dominar a pista.",
+      "controls": "Segure para derrapar nas curvas e solte na saída para alinhar o carro e acelerar ao máximo."
+    },
+    "ru": {
+      "title": "Скоростной Дрифт-Трек",
+      "description": "Пролетайте крутые повороты на предельной скорости: точно рассчитывайте каждый занос для турбо-ускорений и рекордов.",
+      "controls": "Удерживайте экран для дрифта в повороте и отпускайте на выходе для резкого ускорения."
+    },
+    "it": {
+      "title": "Circuito Drift Veloce",
+      "description": "Sfreccia tra tornanti stretti a tutta velocità: calibra ogni derapata per concatenare boost turbo e dominare la pista.",
+      "controls": "Tieni premuto per derapare in curva e rilascia all'uscita per raddrizzare e accelerare."
+    },
+    "tr": {
+      "title": "Hızlı Drift Pisti",
+      "description": "Keskin virajları yıldırım hızıyla dönün; turbo destekleri zincirleyip piste hükmetmek için her drifti tam zamanlayın.",
+      "controls": "Virajlarda drift yapmak için basılı tutun; düzleşip hızlanmak için çıkışta bırakın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-racing",
+    "mechanic-action-arcade",
+    "format-anime"
+  ],
+  "genreId": "racing"
+}

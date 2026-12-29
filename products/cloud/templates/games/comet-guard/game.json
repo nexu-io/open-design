@@ -1,0 +1,236 @@
+{
+  "id": "comet-guard",
+  "title": "Comet Guard",
+  "description": "Defend a luminous orbital station in a painted starfield. Fly an interceptor, shatter molten comets and survive escalating waves.",
+  "genre": "shooter",
+  "style": "minimal",
+  "setting": "space",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "WASD / arrows move · mouse aim + hold click fire · Space auto-aim + fire · touch drag to fly + auto-fire · P / Esc pause · R restart",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-20T00:00:00.000Z",
+  "updatedAt": "2026-11-20T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "彗星守卫",
+      "description": "守护星空中发光的轨道空间站。驾驶拦截机击碎熔岩彗星，撑过一波比一波猛的攻势。",
+      "controls": "WASD / 方向键移动 · 鼠标瞄准、按住左键开火 · 空格自动瞄准开火 · 触屏拖动飞行并自动开火 · P / Esc 暂停 · R 重开"
+    },
+    "ja": {
+      "title": "彗星の守護者",
+      "description": "星空の軌道ステーションを守ろう。迎撃機で溶岩の彗星を砕き、激しくなる攻撃を生き延びよう。",
+      "controls": "WASD／矢印で移動、マウスで照準、長押しで射撃。Space は自動照準・射撃。タッチはドラッグ移動・自動射撃。P／Esc で一時停止、R で再開。"
+    },
+    "ko": {
+      "title": "혜성 수호자",
+      "description": "별빛 속 궤도 정거장을 지키세요. 요격기를 조종해 용암 혜성을 부수고 점점 거세지는 공격을 버티세요.",
+      "controls": "WASD/방향키 이동, 마우스 조준, 클릭 유지 사격. Space 자동 조준·사격. 터치 드래그 이동·자동 사격. P/Esc 일시 정지, R 재시작."
+    },
+    "de": {
+      "title": "Kometenwache",
+      "description": "Verteidige eine leuchtende Raumstation. Fliege einen Abfangjäger, zerschmettere glühende Kometen und überstehe immer stärkere Wellen.",
+      "controls": "WASD/Pfeile bewegen, Maus zielen, Klick halten schießen. Space automatisch zielen/schießen. Touch ziehen und automatisch feuern. P/Esc Pause, R Neustart."
+    },
+    "fr": {
+      "title": "Gardien des comètes",
+      "description": "Défendez une station orbitale lumineuse. Pilotez un intercepteur, brisez les comètes en fusion et résistez à des vagues croissantes.",
+      "controls": "WASD/flèches : déplacer ; souris : viser ; clic maintenu : tirer. Space : visée et tir automatiques. Glisser au toucher : déplacement et tir auto. P/Esc : pause ; R : recommencer."
+    },
+    "ru": {
+      "title": "Страж комет",
+      "description": "Защитите сияющую орбитальную станцию. Управляйте перехватчиком, разбивайте раскалённые кометы и выдерживайте всё более сильные волны.",
+      "controls": "WASD/стрелки: движение; мышь: прицел; удержание клика: огонь. Space: автонаведение и огонь. Сенсорное перетаскивание: полёт и автоогонь. P/Esc: пауза; R: заново."
+    },
+    "es": {
+      "title": "Guardián de cometas",
+      "description": "Defiende una estación orbital luminosa. Pilota un interceptor, destruye cometas fundidos y sobrevive a oleadas cada vez mayores.",
+      "controls": "WASD/flechas: mover; ratón: apuntar; clic mantenido: disparar. Space: apuntar/disparar automático. Arrastrar en pantalla: volar y disparo auto. P/Esc: pausa; R: reiniciar."
+    },
+    "pt-br": {
+      "title": "Guardião dos cometas",
+      "description": "Defenda uma estação orbital luminosa. Pilote um interceptador, destrua cometas incandescentes e resista a ondas crescentes.",
+      "controls": "WASD/setas: mover; mouse: mirar; clique mantido: atirar. Space: mira/tiro automático. Arraste no toque para voar e atirar automaticamente. P/Esc: pausa; R: reiniciar."
+    },
+    "it": {
+      "title": "Guardiano delle comete",
+      "description": "Difendi una stazione orbitale luminosa. Pilota un intercettore, frantuma comete incandescenti e sopravvivi a ondate crescenti.",
+      "controls": "WASD/frecce: muovi; mouse: mira; clic tenuto: spara. Space: mira/tiro automatici. Trascina al tocco per volare e sparare automaticamente. P/Esc: pausa; R: ricomincia."
+    },
+    "tr": {
+      "title": "Kuyruklu yıldız muhafızı",
+      "description": "Parlayan bir yörünge istasyonunu savunun. Önleme uçağıyla erimiş kuyruklu yıldızları parçalayın ve artan dalgalara dayanın.",
+      "controls": "WASD/oklar: hareket; fare: nişan; tıklamayı tut: ateş. Space: otomatik nişan/ateş. Dokunup sürükle: uçuş ve otomatik ateş. P/Esc: duraklat; R: yeniden başlat."
+    }
+  },
+  "orientation": "landscape",
+  "remix": {
+    "skins": [
+      {
+        "id": "original",
+        "name": "Orbital station",
+        "thumb": "themes/original.webp",
+        "hero": "assets/interceptor.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Red starfighter",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Golden beetle",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "sea",
+        "name": "Deep sea",
+        "thumb": "themes/sea.webp",
+        "hero": "skins/sea/assets/interceptor.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Red starfighter",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Golden beetle",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "candy",
+        "name": "Candy nebula",
+        "thumb": "themes/candy.webp",
+        "hero": "skins/candy/assets/interceptor.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Red starfighter",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Golden beetle",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "forest",
+        "name": "Dusk forest",
+        "thumb": "themes/forest.webp",
+        "hero": "skins/forest/assets/interceptor.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Red starfighter",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Golden beetle",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      }
+    ],
+    "params": [
+      {
+        "id": "ship",
+        "label": "Ship speed",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "fire",
+        "label": "Fire rate",
+        "unit": "×",
+        "min": 0.5,
+        "max": 3,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "comet",
+        "label": "Comet speed",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "spawn",
+        "label": "Comet rate",
+        "unit": "×",
+        "min": 0.5,
+        "max": 3,
+        "step": 0.1,
+        "default": 1
+      }
+    ],
+    "heroAsset": "interceptor",
+    "heroNoun": "ship",
+    "heroAi": {
+      "enabled": true,
+      "view": "top-down",
+      "subject": "vehicle"
+    },
+    "themeAi": {
+      "enabled": true,
+      "parts": [
+        {
+          "asset": "nebula",
+          "role": "scene",
+          "file": "assets/nebula.webp",
+          "width": 800,
+          "height": 450,
+          "describe": "The deep background of a shooter where incoming comets are blasted: a wide sky or space field with soft glowing clouds, darker in the middle"
+        },
+        {
+          "asset": "station",
+          "role": "prop",
+          "file": "assets/station.webp",
+          "width": 341,
+          "height": 360,
+          "view": "top-down",
+          "subject": "object",
+          "describe": "The base the player defends, seen from above: a round station or fortress"
+        },
+        {
+          "asset": "interceptor",
+          "role": "hero",
+          "file": "assets/interceptor.webp",
+          "width": 258,
+          "height": 360,
+          "view": "top-down",
+          "subject": "vehicle",
+          "describe": "The small fighter craft the player flies, nose pointing up"
+        }
+      ]
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-shooting-fps",
+    "format-2d",
+    "format-landscape",
+    "format-reskinnable"
+  ]
+}

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111a1d">
+  <title>Walled City Tycoon · 功夫城寨大亨</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Walled City Tycoon">
+    <canvas id="courtyard" aria-label="Interactive courtyard. Use the property selector to choose a room with the keyboard."></canvas>
+    <section id="title" class="screen">
+      <header class="masthead">
+        <span class="imprint">KOWLOON <i></i> 1986</span>
+        <p lang="zh-Hant">功夫城寨大亨</p>
+        <h1>Walled City<br><em>Tycoon</em></h1>
+      </header>
+      <div class="start-panel">
+        <label for="chapter">Choose a chapter</label>
+        <select id="chapter"></select>
+        <p id="synopsis"></p>
+        <button id="play" class="gold">Play <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+    <section id="hud" class="screen" hidden>
+      <header class="ledger">
+        <span class="imprint" id="chapter-mark"></span>
+        <h2 id="stage-name"></h2>
+        <div class="balances">
+          <span><small>Cash</small><strong id="cash"></strong></span>
+          <span><small>Time left</small><strong id="timer"></strong></span>
+          <button id="pause" aria-label="Pause game">Ⅱ</button>
+          <button id="mute" aria-label="Mute sound" aria-pressed="false">♪</button>
+        </div>
+        <div class="goal">
+          <div><span>Rent collected</span><strong id="rent"></strong></div>
+          <progress id="progress" value="0" max="1" aria-label="Rent collected"></progress>
+          <p id="objective"></p>
+        </div>
+      </header>
+      <footer class="management">
+        <p id="notice" role="status"></p>
+        <div class="property-line">
+          <select id="property" aria-label="Select room or stall"></select>
+          <span id="room-detail"></span>
+        </div>
+        <div class="actions">
+          <button id="collect" class="gold">Collect <small id="collect-cost"></small></button>
+          <button id="upgrade">Upgrade <small id="upgrade-cost"></small></button>
+          <button id="hire">Hire <small id="hire-cost"></small></button>
+        </div>
+        <button id="expand" class="expand">Add a floor <strong id="expand-cost"></strong></button>
+      </footer>
+    </section>
+    <section id="modal" class="screen modal" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <span class="imprint" id="modal-label"></span>
+        <h2 id="modal-title"></h2>
+        <p id="modal-copy"></p>
+        <button id="primary" class="gold"></button>
+        <button id="secondary"></button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+{
+  "id": "defense-battle-td",
+  "title": "Defense Battle TD",
+  "description": "Build and upgrade tactical watchtowers along winding paths to crush relentless waves of enemy raiders and heavy siege bosses.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap build plots to construct or upgrade defense towers and unleash hero abilities when enemy waves surge.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "塔防保卫战",
+      "description": "经典策略塔防保卫战：沿蜿蜒防线修建并升级箭塔、炮塔与魔法塔，阻击一波波敌人与重甲 Boss 进攻。",
+      "controls": "点击防御点位建造与升级防御塔，在关键波次释放支援技能守卫终点。"
+    },
+    "ja": {
+      "title": "ディフェンスバトル TD",
+      "description": "曲がりくねった道沿いに防御塔を建設・強化し、押し寄せる敵軍と強大な攻城ボスを迎え撃つ王道タワーディフェンス。",
+      "controls": "建設ポイントをタップしてタワーを設置・強化し、ピンチの波で支援スキルを発動しよう。"
+    },
+    "ko": {
+      "title": "디펜스 배틀 TD",
+      "description": "구불구불한 길목에 전략 포탑을 세우고 강화해 몰려오는 적군과 강력한 공성 보스를 막아내는 정통 타워 디펜스.",
+      "controls": "건설 지점을 탭해 방어탑을 짓고 업그레이드하며 위기 순간에 영웅 스킬을 사용하세요."
+    },
+    "es": {
+      "title": "Batalla de Defensa TD",
+      "description": "Construye y mejora torres tácticas a lo largo de caminos sinuosos para aplastar oleadas enemigas y jefes de asedio.",
+      "controls": "Toca los solares para construir o mejorar torres y desata habilidades de héroe cuando arrecie el ataque."
+    },
+    "fr": {
+      "title": "Bataille Défensive TD",
+      "description": "Construisez et améliorez des tours tactiques le long des sentiers pour repousser des vagues incessantes d'assaillants et de boss.",
+      "controls": "Touchez les emplacements pour bâtir ou améliorer vos tours et activez vos compétences de héros au bon moment."
+    },
+    "de": {
+      "title": "Turmverteidigung TD",
+      "description": "Baue und verbessere taktische Wachtürme entlang verschlungener Pfade, um endlose Gegnerwellen und Belagerungsbosse aufzuhalten.",
+      "controls": "Tippe auf Bauplätze, um Türme zu errichten oder auszubauen, und aktiviere Heldenfähigkeiten bei starken Wellen."
+    },
+    "pt-br": {
+      "title": "Batalha de Defesa TD",
+      "description": "Construa e melhore torres táticas ao longo de trilhas sinuosas para deter ondas implacáveis de invasores e chefes.",
+      "controls": "Toque nos terrenos para construir ou aprimorar torres e ative habilidades de herói quando as ondas apertarem."
+    },
+    "ru": {
+      "title": "Оборона Башен TD",
+      "description": "Стройте и улучшайте тактические башни вдоль извилистых троп, чтобы сокрушить волны врагов и тяжёлых осадных боссов.",
+      "controls": "Нажимайте на площадки для постройки и улучшения башен и используйте навыки героев при натиске врагов."
+    },
+    "it": {
+      "title": "Battaglia Difensiva TD",
+      "description": "Costruisci e potenzia torri tattiche lungo sentieri tortuosi per respingere ondate nemiche e potenti boss d'assedio.",
+      "controls": "Tocca le piazzole per costruire o potenziare le torri e scatena le abilità eroiche nei momenti critici."
+    },
+    "tr": {
+      "title": "Savunma Savaşı TD",
+      "description": "Amansız düşman dalgalarını ve kuşatma patronlarını ezmek için kıvrımlı yollar boyunca taktiksel kuleler kurup geliştirin.",
+      "controls": "Kule kurmak veya yükseltmek için alanlara dokunun, düşman akını büyüdüğünde kahraman yeteneklerini tetikleyin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-strategy",
+    "mechanic-roguelike-td",
+    "mechanic-slg-sim",
+    "mechanic-shooting-fps",
+    "format-anime"
+  ],
+  "genreId": "strategy"
+}

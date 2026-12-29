@@ -1,0 +1,39 @@
+{
+  "source": {
+    "game": "gate-legion",
+    "revision": "5a802fb81efcc3a3e99ae7c39167579f6a0b327f",
+    "file": "templates/games/gate-legion/index.html",
+    "anchors": [
+      "pairs",
+      "init",
+      "apply",
+      "update",
+      "battleWon"
+    ],
+    "notes": "Settlement helpers are also defined in logic.js."
+  },
+  "state": [
+    "army",
+    "gateIndex",
+    "targetEnemy"
+  ],
+  "branches": [
+    "Odd-indexed gates swap left and right.",
+    "Clamp each gate result from 0 to 999. Stop at zero.",
+    "The camp scales from the best route with a fixed 12-soldier start. A tie loses."
+  ],
+  "events": {
+    "gatePassed": [
+      "gateIndex",
+      "side",
+      "army"
+    ],
+    "clashEnded": [
+      "army",
+      "enemy",
+      "won"
+    ]
+  },
+  "ends": "Lose immediately at zero soldiers. Win if the squad outnumbers the enemy camp.",
+  "host": "The host owns input, timing and rendering. Event names describe the mechanic integration points."
+}

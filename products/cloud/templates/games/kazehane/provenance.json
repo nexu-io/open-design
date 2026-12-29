@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "kazehane",
+    "title": "Kazehane: Skywing Bay"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3b236000c7b7092727f262d26142b9d16c72f457f15387e767733f563fd34910"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "64d93ba9edd733250b244c7a1ae1f559233ebf547c476e6c7d4336ed6c56b7df"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "394ff71d29bda0b8477a7f3cd4a184980a8e3a6f31682789f4ff922a58e8769f"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c9056bf9cb3fb80b9cabb68aa7559c5597227cd28312e0c935d35c84723c61a4"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7e80034e018d207bf271daf85a68aa604941f51783916f3123c16faacb8babbb"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "168bb3589c49a8b7412833ed8e2fa0dff17393f4320897f87dd50cb2268def25"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8ee8225f79c544e44fd1f9a1408503d78697e20099fd3b827f633f2ab4f1a7fd"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ed0626da2264b46712aaa463d66c10c907fdbdb06c128324f05ee5d0e7873df7"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "db762a289997c7271d9fea727e85843f72b1b41bd83bf5daddc53e6a5b97c62e"
+    }
+  ]
+}

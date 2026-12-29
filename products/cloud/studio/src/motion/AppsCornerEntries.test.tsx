@@ -1,0 +1,198 @@
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { I18nProvider, type Locale } from '../i18n/I18n';
+import type { CloudAccountSummary } from './cloudAccountTypes';
+import { StageTopRightBar } from './AppsCornerEntries';
+import { useCommunityLink } from './CommunityLink';
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+let mockAccount: CloudAccountSummary | null = null;
+
+vi.mock('./AccountSettings', () => ({
+  useAccountSummary: () => ({ account: mockAccount, refresh: vi.fn() }),
+}));
+
+vi.mock('./campaignAttribution', () => ({
+  campaignPricingHref: () => 'https://open-design.ai/pricing/',
+  newCampaignEntryId: () => 'test-entry-id',
+  pricingLinkTargetProps: () => ({ target: '_blank', rel: 'noopener noreferrer' }),
+  productCampaignSource: () => 'header_pricing',
+  useBlackFridayActive: () => true,
+}));
+
+vi.mock('./entitlementAttribution', () => ({
+  readActiveTemplateAttribution: () => ({}),
+  templateTrackingIds: () => ({}),
+  useCheckoutReturnRefresh: () => vi.fn(),
+}));
+
+vi.mock('./entitlementModalBus', () => ({
+  useCloudWebMode: () => true,
+}));
+
+vi.mock('./yearEndTracking', () => ({
+  reportYearEndView: vi.fn(),
+  reportYearEndViewV2: vi.fn(),
+  useYearEndExposure: () => (cb: () => void) => cb(),
+  yearEndExposureKey: (_fields: unknown, id: string) => id,
+  yearEndFields: () => ({}),
+}));
+
+vi.mock('./trackingV2', () => ({
+  trackV2ElementClicked: vi.fn(),
+  trackV2ElementViewed: vi.fn(),
+  readActiveV2PageContext: () => null,
+}));
+
+vi.mock('./tracking', () => ({
+  trackMotion: vi.fn(),
+}));
+
+let container: HTMLDivElement | null = null;
+let root: Root | null = null;
+
+function renderTopRightBar(account: CloudAccountSummary | null, locale: Locale): HTMLElement {
+  mockAccount = account;
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  act(() => {
+    root!.render(
+      <I18nProvider initialLocale={locale}>
+        <StageTopRightBar trackingPage="explore" />
+      </I18nProvider>,
+    );
+  });
+  return container.querySelector<HTMLElement>('[data-testid="stage-topbar-monetization"]')!;
+}
+
+describe('StageTopRightBar single commercial entry', () => {
+  afterEach(() => {
+    if (root) {
+      act(() => {
+        root!.unmount();
+      });
+      root = null;
+    }
+    if (container) {
+      container.remove();
+      container = null;
+    }
+    mockAccount = null;
+  });
+
+  it('keeps only the Enterprise Token link and a single Upgrade pill with localized 4 折 in zh-CN', () => {
+    const bar = renderTopRightBar(
+      { state: 'signed-in', plan: 'pro', balance: '100.00', consoleUrl: 'https://open-design.ai/cloud' },
+      'zh-CN',
+    );
+    const apiLink = bar.querySelector('[data-testid="topbar-router-link"]');
+    expect(apiLink?.textContent).toBe('企业Token');
+    expect(apiLink?.getAttribute('aria-label')).toBe('企业Token');
+    expect(apiLink?.querySelector('svg')).not.toBeNull();
+    expect(bar.querySelector('[data-testid="topbar-yearend-gift"]')).toBeNull();
+    expect(bar.querySelector('[data-testid="topbar-balance-upgrade"]')).toBeNull();
+    const pricingLink = bar.querySelector<HTMLAnchorElement>('a[data-campaign="year-end"]');
+    expect(pricingLink).not.toBeNull();
+    expect(pricingLink!.textContent).toContain('升级');
+    expect(pricingLink!.textContent).toContain('4 折');
+    expect(pricingLink!.textContent).not.toContain('-60%');
+  });
+
+  it('shows Router, Upgrade and 60% off in English', () => {
+    const bar = renderTopRightBar(
+      { state: 'signed-in', plan: 'pro', balance: '100.00', consoleUrl: 'https://open-design.ai/cloud' },
+      'en',
+    );
+    const routerLink = bar.querySelector('[data-testid="topbar-router-link"]');
+    expect(routerLink?.textContent).toBe('Router');
+    expect(routerLink?.getAttribute('aria-label')).toBe('Router');
+    const pricingLink = bar.querySelector<HTMLAnchorElement>('a[data-campaign="year-end"]');
+    expect(pricingLink).not.toBeNull();
+    expect(pricingLink!.textContent).toContain('Upgrade');
+    expect(pricingLink!.textContent).toContain('60% off');
+    expect(pricingLink!.textContent).not.toContain('-60%');
+  });
+
+  it('falls back to plain Pricing without discount badge for Ultra accounts', () => {
+    const bar = renderTopRightBar(
+      { state: 'signed-in', plan: 'ultra', balance: '100.00', consoleUrl: 'https://open-design.ai/cloud' },
+      'zh-CN',
+    );
+    const pricingLink = bar.querySelector<HTMLAnchorElement>('a[data-campaign="standard"]');
+    expect(pricingLink).not.toBeNull();
+    expect(pricingLink!.textContent).toBe('定价');
+    expect(pricingLink!.textContent).not.toContain('4 折');
+  });
+
+  it('hides the header Upgrade/Pricing entry for team workspace non-owners (OPEND-9135)', () => {
+    const bar = renderTopRightBar(
+      {
+        state: 'signed-in',
+        plan: 'free',
+        balance: '0.00',
+        consoleUrl: 'https://open-design.ai/cloud',
+        activeWorkspace: {
+          id: 'ws-team-1',
+          slug: 'team-plus',
+          name: 'Team plus',
+          role: 'editor',
+          workspaceType: 'team',
+        },
+      },
+      'zh-CN',
+    );
+    expect(bar.querySelector('a[data-campaign]')).toBeNull();
+    expect(bar.textContent).not.toContain('升级');
+    expect(bar.textContent).not.toContain('4 折');
+  });
+});
+
+describe('OPEND-8792: useCommunityLink uses OpenDesign branding instead of OpenMotion', () => {
+  afterEach(() => {
+    if (root) {
+      act(() => {
+        root!.unmount();
+      });
+      root = null;
+    }
+    if (container) {
+      container.remove();
+      container = null;
+    }
+  });
+
+  function CommunityProbe() {
+    const community = useCommunityLink();
+    return <span data-testid="community-probe">{community.label}</span>;
+  }
+
+  function renderCommunityLabel(locale: Locale): string {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root!.render(
+        <I18nProvider initialLocale={locale}>
+          <CommunityProbe />
+        </I18nProvider>,
+      );
+    });
+    return container.querySelector('[data-testid="community-probe"]')?.textContent ?? '';
+  }
+
+  it('uses OpenDesign Feishu branding in zh-CN without legacy OpenMotion text', () => {
+    const label = renderCommunityLabel('zh-CN');
+    expect(label).toBe('加入 OpenDesign 飞书群');
+    expect(label).not.toContain('OpenMotion');
+  });
+
+  it('uses OpenDesign Discord branding in English without legacy OpenMotion text', () => {
+    const label = renderCommunityLabel('en');
+    expect(label).toBe('Join OpenDesign on Discord');
+    expect(label).not.toContain('OpenMotion');
+  });
+});

@@ -1,0 +1,56 @@
+name: Publish and clean repository assets
+run-name: Automatic R2 publication · ${{ github.sha }}
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: repository-r2-main
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'nexu-io/opengame' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout latest merged main without LFS downloads
+        uses: actions/checkout@v6.0.2
+        with:
+          ref: main
+          fetch-depth: 0
+          lfs: false
+          token: ${{ secrets.OPENGAME_MEDIA_MAINTAINER_TOKEN }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+      - name: Fetch publication sources from Git LFS
+        run: git lfs pull --include="templates/games/**,library/**,docs/readme/**,examples/**,studio/src/motion/skill-covers/**" --exclude=""
+      - name: Check source before publication
+        run: |
+          node .github/scripts/motion-scan.mjs install "$RUNNER_TEMP/scanner"
+          node .github/scripts/motion-scan.mjs source . "$RUNNER_TEMP/source-scan.json" "$RUNNER_TEMP/scanner/gitleaks"
+      - name: Upload, verify, clean merged sources and publish the catalog
+        id: publication
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.OPENGAME_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.OPENGAME_R2_SECRET_ACCESS_KEY }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+          AWS_PAGER: ''
+          MOTION_R2_ENDPOINT: ${{ vars.OPENGAME_R2_ENDPOINT }}
+          MOTION_R2_BUCKET: ${{ vars.OPENGAME_R2_BUCKET }}
+          OPENGAME_MEDIA_MAINTAINER_TOKEN: ${{ secrets.OPENGAME_MEDIA_MAINTAINER_TOKEN }}
+        run: node scripts/publish-repository-assets.ts "$RUNNER_TEMP/game-templates.json"
+      - name: Attach the verified game catalog for recovery of this main push
+        if: steps.publication.outputs.source_sha == github.sha
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: game-templates-${{ steps.publication.outputs.source_sha }}
+          path: ${{ runner.temp }}/game-templates.json
+          if-no-files-found: error
+          overwrite: true

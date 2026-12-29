@@ -1,0 +1,342 @@
+.banner,
+.banner *,
+.banner *::before,
+.banner *::after {
+  box-sizing: border-box;
+}
+
+.banner {
+  --bf-timer-fill: color-mix(in srgb, var(--motion-yearend-arcade-ink-deep) 56%, transparent);
+  position: relative;
+  flex-shrink: 0;
+  z-index: 40;
+  width: 100%;
+  container-type: inline-size;
+  container-name: campaign-banner;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--motion-yearend-arcade-white);
+  background: linear-gradient(
+    96deg,
+    var(--motion-yearend-arcade-banner-start) 0%,
+    var(--motion-yearend-arcade-banner-mid) 48%,
+    var(--motion-yearend-arcade-banner-end) 100%
+  );
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 18%, transparent);
+  font-family: var(--motion-font-sans);
+}
+
+.banner::before,
+.banner::after {
+  content: none;
+}
+
+.bannerColdReveal {
+  animation: bfBannerColdReveal 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes bfBannerColdReveal {
+  from {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    max-height: 240px;
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bannerColdReveal {
+    animation: none;
+  }
+}
+
+.content {
+  display: flex;
+  flex-wrap: nowrap;
+  min-width: 0;
+  min-height: var(--motion-space-44);
+  padding: var(--motion-space-6) var(--motion-space-56);
+  gap: var(--motion-space-14);
+  justify-content: center;
+  align-items: center;
+}
+
+.countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.timerLabel {
+  display: inline;
+  color: color-mix(in srgb, var(--motion-yearend-arcade-white) 88%, transparent);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  line-height: 1;
+}
+
+.timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  width: auto;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+.timerSeg {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  flex: 0 0 26px;
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--motion-radius-sm);
+  background: var(--bf-timer-fill);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--motion-yearend-arcade-white) 22%, transparent);
+  color: var(--motion-yearend-arcade-white);
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-sm);
+  line-height: 22px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+.timerSep {
+  color: color-mix(in srgb, var(--motion-yearend-arcade-white) 88%, transparent);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-bold);
+  line-height: 1;
+}
+
+.offer {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--motion-yearend-arcade-white);
+  font-size: var(--motion-text-body);
+  line-height: 1.4;
+  font-weight: var(--motion-weight-bold);
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--motion-yearend-arcade-ink-deep) 35%, transparent);
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.offer b {
+  color: var(--motion-yearend-arcade-headline);
+  font-weight: var(--motion-weight-medium);
+}
+
+.cta {
+  flex-shrink: 0;
+  margin-left: var(--motion-space-4);
+  padding: 3px 12px;
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-yearend-arcade-white);
+  box-shadow: 0 1px 6px color-mix(in srgb, var(--motion-yearend-arcade-ink-deep) 24%, transparent);
+  color: var(--motion-yearend-arcade-banner-cta-ink);
+  font-size: var(--motion-text-sm);
+  line-height: 1.45;
+  font-weight: var(--motion-weight-bold);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background var(--motion-duration-fast), color var(--motion-duration-fast), transform var(--motion-duration-fast);
+}
+
+.cta::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.banner:hover .cta,
+.cta:hover {
+  background: var(--motion-yearend-arcade-lime-hover);
+  color: var(--motion-yearend-arcade-ink-deep);
+}
+
+.close {
+  position: absolute;
+  right: var(--motion-space-12);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: var(--motion-space-32);
+  height: var(--motion-space-32);
+  display: grid;
+  place-items: center;
+  padding: 7px;
+  border: 0;
+  border-radius: var(--motion-radius-md);
+  background: transparent;
+  color: color-mix(in srgb, var(--motion-yearend-arcade-white) 86%, transparent);
+  cursor: pointer;
+  transition: color var(--motion-duration-normal), background var(--motion-duration-normal);
+}
+
+.close:hover {
+  color: var(--motion-yearend-arcade-white);
+  background: color-mix(in srgb, var(--motion-yearend-arcade-white) 16%, transparent);
+}
+
+.banner :is(a, button):focus-visible {
+  outline: 2px solid var(--motion-yearend-arcade-white);
+  outline-offset: 2px;
+}
+
+/* Desktop app: the main application header occupies row 1 aligned with native
+   window controls; the promo banner sits directly below it on row 2. */
+:global([data-desktop="true"]) .banner {
+  grid-row: 2;
+  -webkit-app-region: no-drag;
+}
+
+@container campaign-banner (max-width: 1280px) and (min-width: 1081px) {
+  .content {
+    gap: var(--motion-space-10);
+    padding: var(--motion-space-6) var(--motion-space-44) var(--motion-space-6) var(--motion-space-16);
+  }
+  .countdown {
+    gap: var(--motion-space-5);
+  }
+  .offer,
+  .cta {
+    font-size: var(--motion-text-md);
+  }
+  .timerSeg {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 21px;
+    font-size: 11.5px;
+    line-height: 21px;
+  }
+}
+
+@container campaign-banner (max-width: 1080px) and (min-width: 651px) {
+  .content {
+    display: flex;
+    flex-wrap: nowrap;
+    min-height: var(--motion-space-44);
+    padding: var(--motion-space-6) var(--motion-space-40) var(--motion-space-6) var(--motion-space-12);
+    gap: var(--motion-space-8);
+    justify-content: center;
+    align-items: center;
+  }
+  .countdown {
+    gap: var(--motion-space-4);
+  }
+  .timerLabel {
+    font-size: 10.5px;
+  }
+  .timer {
+    gap: var(--motion-space-2);
+  }
+  .timerSeg {
+    flex: 0 0 22px;
+    width: 22px;
+    height: 20px;
+    font-size: var(--motion-text-xs);
+    line-height: 20px;
+  }
+  .offer {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: var(--motion-text-sm);
+    line-height: 1.35;
+    white-space: normal;
+    text-align: center;
+  }
+  .cta {
+    margin-left: var(--motion-space-2);
+    font-size: var(--motion-text-sm);
+    line-height: 1.35;
+  }
+  .close {
+    right: var(--motion-space-8);
+    width: var(--motion-space-28);
+    height: var(--motion-space-28);
+    padding: var(--motion-space-5);
+  }
+}
+
+@container campaign-banner (max-width: 860px) and (min-width: 651px) {
+  .timerLabel {
+    display: none;
+  }
+  .content {
+    gap: var(--motion-space-6);
+    padding: var(--motion-space-6) var(--motion-space-40) var(--motion-space-6) var(--motion-space-10);
+  }
+  .offer,
+  .cta {
+    font-size: 11.5px;
+  }
+}
+
+@container campaign-banner (max-width: 650px) {
+  .content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    min-height: 74px;
+    padding: var(--motion-space-10) var(--motion-space-40) var(--motion-space-10) var(--motion-space-14);
+    gap: var(--motion-space-6) var(--motion-space-10);
+    justify-content: stretch;
+    align-items: end;
+  }
+  .countdown {
+    display: inline-flex;
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: start;
+    gap: var(--motion-space-5);
+  }
+  .timerSeg {
+    flex: 0 0 23px;
+    width: 23px;
+    height: 20px;
+    font-size: var(--motion-text-xs);
+    line-height: 20px;
+  }
+  .offer {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: var(--motion-text-md);
+    line-height: 1.38;
+    white-space: normal;
+    text-align: left;
+    text-wrap: pretty;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  .cta {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    margin-left: 0;
+    padding: 2px 10px;
+    font-size: var(--motion-text-sm);
+  }
+  .close {
+    right: var(--motion-space-6);
+    top: var(--motion-space-6);
+    transform: none;
+  }
+}

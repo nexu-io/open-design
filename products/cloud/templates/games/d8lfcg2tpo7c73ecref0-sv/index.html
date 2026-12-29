@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#081510">
+  <title>Your Nightmare Hunt</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" id="game" data-phase="title" aria-label="Your Nightmare Hunt">
+    <canvas id="forest" aria-label="Jungle playfield"></canvas>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <i class="field-mark" aria-hidden="true"></i>
+      <div class="title-copy">
+        <h1 id="game-title">Your<br>Nightmare<br><em>Hunt</em></h1>
+        <p class="intro">Find the spirits hiding in the jungle<br>before the night closes in.</p>
+      </div>
+      <div class="title-actions">
+        <button class="sector-button" id="sector-button" aria-expanded="false" aria-controls="stage-picker">
+          <span class="sector-number" id="sector-number"></span>
+          <span class="sector-copy"><small>SELECT STAGE</small><strong id="sector-name"></strong></span>
+          <i class="chevron" aria-hidden="true"></i>
+        </button>
+        <button class="primary play" id="play"><i class="triangle" aria-hidden="true"></i> PLAY</button>
+        <p class="controls-note">Swipe to scan <b>·</b> Tap to tag <b>·</b> Scope to zoom</p>
+      </div>
+    </section>
+
+    <section id="stage-picker" class="stage-picker" aria-labelledby="picker-title" hidden>
+      <div class="picker-header">
+        <h2 id="picker-title">Select stage</h2>
+        <button id="close-picker" class="close" aria-label="Close stage selection">×</button>
+      </div>
+      <div class="stage-list" id="stage-list"></div>
+    </section>
+
+    <section class="mission" id="mission" aria-label="Mission status" hidden>
+      <div class="mission-label" id="mission-name"></div>
+      <div class="readouts">
+        <div><small>TIME</small><strong id="time"></strong></div>
+        <div><small>FOUND</small><strong id="found"></strong></div>
+        <div><small>SCORE</small><strong id="score"></strong></div>
+      </div>
+      <div class="time-track" aria-hidden="true"><i id="time-bar"></i></div>
+    </section>
+
+    <section class="field-controls" id="field-controls" aria-label="Field controls" hidden>
+      <p id="hint" class="hint"></p>
+      <div class="dock">
+        <button id="scope" class="tool" aria-pressed="false"><i class="scope-icon" aria-hidden="true"></i><span>SCOPE</span></button>
+        <button id="fire" class="primary fire"><i class="pulse-icon" aria-hidden="true"></i> TAG</button>
+        <button id="pause" class="tool"><i class="pause-icon" aria-hidden="true"></i><span>PAUSE</span></button>
+      </div>
+    </section>
+
+    <section class="intermission" id="intermission" aria-labelledby="result-title" hidden>
+      <div class="result-panel">
+        <p class="eyebrow" id="result-kicker"></p>
+        <h2 id="result-title"></h2>
+        <p class="result-copy" id="result-copy"></p>
+        <button class="primary" id="result-main"></button>
+        <button class="secondary" id="result-side"></button>
+      </div>
+    </section>
+    <div id="announcer" class="sr-only" aria-live="polite"></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

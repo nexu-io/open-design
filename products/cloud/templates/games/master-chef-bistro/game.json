@@ -1,0 +1,87 @@
+{
+  "id": "master-chef-bistro",
+  "title": "Master Chef Bistro",
+  "description": "Step behind the counter of a bustling neighborhood eatery—prep fresh dishes, keep every customer smiling, and grow into a Michelin-level chef.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap ingredients and cooking stations to prepare and deliver each customer's requested dish.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "金牌大厨餐厅",
+      "description": "轻松爽快模拟料理金牌大厨餐厅：按单备料烹制诱人佳肴，升级菜单接待络绎不绝的吃货顾客成为五星名厨！",
+      "controls": "点击食材与灶台制作顾客点单的美味料理，准时上菜赚取丰厚金币升级餐厅。"
+    },
+    "ja": {
+      "title": "ゴールドメダルシェフレストラン",
+      "description": "賑やかな街角のレストランでカウンターの後ろに立ち、新鮮な料理を作り、すべてのお客様に笑顔を届けながら、ミシュランレベルのシェフへと成長しましょう。",
+      "controls": "食材と調理ステーションをタップして、お客様が注文した料理を準備し、提供しましょう。"
+    },
+    "ko": {
+      "title": "골드 셰프 레스토랑",
+      "description": "분주한 동네 식당의 카운터 뒤에서 일해보세요. 신선한 음식을 준비하고 모든 고객을 만족시켜주며, 미슐랭급 셰프로 성장해 나가세요!",
+      "controls": "재료와 조리대를 탭하여 고객이 주문한 요리를 준비하여 제공하세요."
+    },
+    "de": {
+      "title": "Goldener Meisterkoch-Restaurant",
+      "description": "Stelle dich hinter die Theke eines belebten Imbisses in deiner Nachbarschaft – bereite frische Gerichte zu, sorge dafür, dass alle Gäste zufrieden sind, und entwickle dich zu einem Michelin-gelösten Koch.",
+      "controls": "Klicken Sie auf Zutaten und Kochstationen, um das von den Kunden gewünschte Gericht zuzubereiten und zu servieren."
+    },
+    "fr": {
+      "title": "Le Restaurant du Grand Chef d'Or",
+      "description": "Prenez place derrière le comptoir d’un restaurant animé d’un quartier animé : préparez des plats frais, gardez tous les clients satisfaits, et devenez un chef de niveau Michelin.",
+      "controls": "Cliquez sur les ingrédients et les postes de cuisson pour préparer et servir les plats demandés par chaque client."
+    },
+    "ru": {
+      "title": "Ресторан золотого шеф-повара",
+      "description": "Встаньте за стойку оживлённого районного ресторана: готовьте свежие блюда, делайте всех клиентов счастливыми и добивайтесь статуса шеф-повара уровня Мишлен!",
+      "controls": "Нажимайте на ингредиенты и плиты, чтобы приготовить и подать заказанные клиентами блюда вовремя, зарабатывая таким образом большое количество золотых монет и повышая уровень своего ресторана."
+    },
+    "es": {
+      "title": "Restaurante del Gran Chef de Oro",
+      "description": "Ponte detrás del mostrador de un animado restaurante de barrio: prepara platos frescos, haz que todos los clientes sonrían y conviértete en un chef de nivel Michelin.",
+      "controls": "Haz clic en los ingredientes y las estaciones de cocción para preparar y servir los platos solicitados por cada cliente."
+    },
+    "pt-br": {
+      "title": "Restaurante do Grande Chef de Ouro",
+      "description": "Coloque-se atrás do balcão de um restaurante movimentado de bairro: prepare pratos frescos, faça com que todos os clientes fiquem satisfeitos e torne-se um chef de nível Michelin.",
+      "controls": "Clique nos ingredientes e nas estações de cozinha para preparar e servir o prato solicitado por cada cliente."
+    },
+    "it": {
+      "title": "Ristorante del Grande Cuoco d'Oro",
+      "description": "Metti piede dietro al bancone di un ristorante animato nel quartiere: prepara piatti freschi, fai sorridere tutti i clienti e diventa un cuoco di livello Michelin.",
+      "controls": "Tocca gli ingredienti e le postazioni di cottura per preparare e servire i piatti richiesti dai clienti."
+    },
+    "tr": {
+      "title": "Altın Madalyalı Şef Restoranı",
+      "description": "Kalabalık bir mahalle restoranının tezgahının arkasına geçin; taze yemekler hazırlayın, tüm müşterileri mutlu edin ve Michelin seviyesinde bir şef olun!",
+      "controls": "Müşterilerin istediği yemekleri hazırlamak ve servis etmek için malzemelere ve pişirme istasyonlarına tıklayın."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-simulation",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

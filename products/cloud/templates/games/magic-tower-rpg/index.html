@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14111d">
+  <title>Magic Tower Classic</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="tower" aria-label="Magic Tower Classic">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div class="layout">
+      <header class="mast">
+        <span class="crest" aria-hidden="true"></span>
+        <div><strong>Magic Tower</strong><span id="floor-name"></span></div>
+      </header>
+
+      <section id="inventory" class="inventory" aria-label="Adventurer stats">
+        <div class="attributes">
+          <div class="attribute health"><span class="stat-icon heart" aria-hidden="true"></span><strong id="hp">0</strong><small>HP</small></div>
+          <div class="attribute steel"><span class="stat-icon blade" aria-hidden="true"></span><strong id="attack">0</strong><small>ATK</small></div>
+          <div class="attribute ward"><span class="stat-icon shield" aria-hidden="true"></span><strong id="guard">0</strong><small>DEF</small></div>
+        </div>
+        <div class="ledger">
+          <div class="rings" aria-label="Gate keys">
+            <span class="amber"><i aria-hidden="true"></i><b id="amber" aria-label="Amber keys">0</b></span>
+            <span class="azure"><i aria-hidden="true"></i><b id="azure" aria-label="Azure keys">0</b></span>
+            <span class="crimson"><i aria-hidden="true"></i><b id="crimson" aria-label="Crimson keys">0</b></span>
+          </div>
+          <span class="score">SCORE <b id="score">0</b></span>
+        </div>
+      </section>
+
+      <div id="board-slot"></div>
+
+      <section id="controls" class="controls" aria-label="Game controls">
+        <p id="hint" role="status" aria-live="polite"></p>
+        <div class="command">
+          <div class="move-caption"><strong>MOVE</strong><span>Arrows / WASD</span></div>
+          <div class="directions" aria-label="Directional pad">
+            <button type="button" data-move="up" aria-label="Move up"><i></i></button>
+            <button type="button" data-move="left" aria-label="Move left"><i></i></button>
+            <span class="pad-center" aria-hidden="true"></span>
+            <button type="button" data-move="right" aria-label="Move right"><i></i></button>
+            <button type="button" data-move="down" aria-label="Move down"><i></i></button>
+          </div>
+          <div class="utilities">
+            <button type="button" id="pause">Pause</button>
+            <button type="button" id="sound" aria-pressed="true">Sound on</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section id="title-screen" class="overlay title-screen" aria-labelledby="game-title">
+      <header class="hero">
+        <div class="hero-crest" aria-hidden="true"><span class="crest"></span></div>
+        <h1 id="game-title">Magic Tower<br><span>Classic</span></h1>
+      </header>
+      <div class="launch">
+        <p>Match keys to gates.<br>Check HP costs before duels.</p>
+        <label for="stage">Starting floor</label>
+        <select id="stage"></select>
+        <button type="button" class="primary" id="play">Play <i aria-hidden="true"></i></button>
+      </div>
+    </section>
+
+    <section id="end-screen" class="overlay end-screen" aria-labelledby="end-title" hidden>
+      <div class="end-panel">
+        <span class="crest" aria-hidden="true"></span>
+        <p id="end-floor"></p>
+        <h2 id="end-title"></h2>
+        <p id="end-summary"></p>
+        <button type="button" id="continue" class="primary"></button>
+        <button type="button" id="back" class="secondary">Floor select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

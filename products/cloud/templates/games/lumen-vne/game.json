@@ -1,0 +1,80 @@
+{
+  "id": "lumen-vne",
+  "title": "Lumen",
+  "description": "Your light is the only thing keeping you alive, and it’s fading. It drains every second you survive. Level up every few seconds and choose from 8 unique weapons and 13 powerful upgrades. No one survives forever, but every run rewards you with Shards.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/426cfb936d227917fc7ce927eebc989416a8c2d7e26c9ccdb44dbb960e686e03",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow the on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "微光求生",
+      "description": "光芒是你赖以生存的唯一依凭，但它正在一点点消逝——你存活的每一秒都在消耗光亮。每隔数秒即可升级，从 8 种独特武器和 13 项强力强化中自由抉择。无人能永恒幸存，但每一次挑战都会为你带来碎片奖励。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "Lumen",
+      "description": "あなたを生かしているのは光だけ——そしてその光は、生き延びる一秒ごとに薄れていく。数秒おきにレベルアップし、8種類のユニークな武器と13種類の強力なアップグレードから選択しよう。永遠に生き残れる者はいないが、すべての挑戦が報酬としてシャードをもたらす。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "Lumen",
+      "description": "당신을 살려주는 유일한 희망은 빛이지만, 살아남는 매 초마다 그 빛은 점점 사그라듭니다. 몇 초마다 레벨업을 하며 8가지 개성 있는 무기와 13가지 강력한 업그레이드 중 원하는 조합을 선택하세요. 영원히 버틸 수 있는 이는 없지만, 매 도전마다 보상인 샤드를 획득할 수 있습니다.",
+      "controls": "탭하거나 스와이프하여 조작하고, 화면의 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Lumen",
+      "description": "Dein Licht ist das Einzige, was dich am Leben hält – und es schwindet mit jeder Sekunde, die du überlebst. Steige alle paar Sekunden im Level auf und wähle aus 8 einzigartigen Waffen sowie 13 mächtigen Upgrades. Niemand überlebt für immer, doch jeder Lauf belohnt dich mit Splittern.",
+      "controls": "Tippe oder wische zum Spielen und folge den Anweisungen auf dem Bildschirm."
+    },
+    "fr": {
+      "title": "Lumen",
+      "description": "Votre lumière est tout ce qui vous maintient en vie, et elle s'éteint peu à peu, se vidant à chaque seconde de survie. Montez de niveau toutes les quelques secondes et choisissez parmi 8 armes uniques et 13 puissantes améliorations. Personne ne survit éternellement, mais chaque partie vous récompense en éclats.",
+      "controls": "Touchez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Lumen",
+      "description": "Свет — единственное, что удерживает вас в живых, но он тает с каждой прожитой секундой. Повышайте уровень каждые несколько секунд и выбирайте из 8 уникальных видов оружия и 13 мощных улучшений. Выжить вечно не дано никому, но каждый забег принесёт вам осколки.",
+      "controls": "Нажимайте или проводите пальцем по экрану и следуйте внутриигровым подсказкам."
+    },
+    "es": {
+      "title": "Lumen",
+      "description": "Tu luz es lo único que te mantiene con vida, y se apaga poco a poco con cada segundo que sobrevives. Sube de nivel cada pocos segundos y elige entre 8 armas únicas y 13 mejoras poderosas. Nadie sobrevive para siempre, pero cada partida te recompensa con fragmentos.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Lumen",
+      "description": "Sua luz é a única coisa que mantém você vivo — e ela está se apagando, drenada a cada segundo de sobrevivência. Suba de nível a cada poucos segundos e escolha entre 8 armas exclusivas e 13 melhorias poderosas. Ninguém sobrevive para sempre, mas cada tentativa recompensa você com fragmentos.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Lumen",
+      "description": "La tua luce è l'unica cosa che ti tiene in vita, e si sta affievolendo, consumandosi a ogni secondo di sopravvivenza. Sali di livello ogni pochi secondi e scegli tra 8 armi uniche e 13 potenziamenti micidiali. Nessuno sopravvive per sempre, ma ogni partita ti ricompensa con dei frammenti.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Lumen",
+      "description": "Seni hayatta tutan tek şey ışığın ve o da her saniye biraz daha sönüyor. Birkaç saniyede bir seviye atla ve 8 benzersiz silah ile 13 güçlü yükseltme arasından seçim yap. Kimse sonsuza dek hayatta kalamaz ama her tur seni Parçacıklarla ödüllendirir.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri takip edin."
+    }
+  }
+}

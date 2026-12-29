@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#213e28">
+  <title>Bug Catcher 3D</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-state="title">
+    <canvas id="world" aria-label="3D garden playfield"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div id="popups" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="field-mark">
+        <span class="emblem" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M10 11c2-4 10-4 12 0 4 2 5 5 4 9-1 5-5 8-10 8S7 25 6 20c-1-4 0-7 4-9Z" fill="currentColor"/>
+            <path d="M11 8 8 5m13 3 3-3" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
+            <path d="M16 12v14m-4-10h.01m8 0h.01m-9 5h.01m10 0h.01" stroke="#254b34" stroke-width="2.3" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span>THE BACKYARD<br><strong>BUG CLUB</strong></span>
+      </div>
+      <div class="tools">
+        <button id="mute" class="tool" type="button" data-action="mute" aria-label="Mute" aria-pressed="false" title="Mute">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 10v4h4l4 3V7l-4 3H4Z"/>
+            <path id="sound-on" d="M15 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/>
+            <path id="sound-off" d="m15 10 5 5m0-5-5 5" hidden/>
+          </svg>
+        </button>
+        <button id="pause" class="tool" type="button" data-action="pause" aria-label="Pause" title="Pause" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M9 7v10m6-10v10"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section id="title-view" aria-labelledby="game-title">
+      <div class="title-heading">
+        <h1 id="game-title">Bug<br>Catcher <span>3D</span></h1>
+      </div>
+      <div class="launch">
+        <div class="location"><span></span><strong id="habitat">The Old Stump</strong><span></span></div>
+        <p>Tap bugs fast. Chain catches. Watch for wasps!</p>
+        <div class="selectors">
+          <label>Course<select id="course"></select></label>
+          <label>Stage<select id="stage"></select></label>
+          <label>Mode<select id="mode"></select></label>
+        </div>
+        <button class="primary" type="button" data-action="start"><span>PLAY</span><span aria-hidden="true">›</span></button>
+      </div>
+    </section>
+
+    <section id="hud" aria-label="Stage status" hidden>
+      <div class="scoreboard">
+        <div class="stage-heading"><strong id="stage-name"></strong><span id="wave"></span></div>
+        <div class="readouts">
+          <div><span>SCORE</span><strong id="score">0</strong><small id="goal"></small></div>
+          <div><span>CAUGHT</span><strong id="caught">0</strong><small id="quota"></small></div>
+          <div id="clock"><span>TIME</span><strong id="time">34</strong><small>s</small></div>
+        </div>
+        <div class="goal-meter" aria-hidden="true"><i id="score-meter"></i></div>
+      </div>
+      <div id="callout" role="status" aria-live="polite"></div>
+      <div class="field-footer">
+        <div class="fever-head"><span id="fever-label">COMBO FEVER</span><strong id="chain">×0</strong></div>
+        <div id="fever-track" class="fever-track" role="meter" aria-label="Combo fever" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <i id="fever-meter"></i>
+        </div>
+        <p id="field-hint">Five quick catches ignite double points.</p>
+      </div>
+    </section>
+
+    <div id="overlay" class="overlay" hidden>
+      <section class="result" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <p id="result-kicker"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <div id="result-stats">
+          <div><span>SCORE</span><strong id="result-score"></strong></div>
+          <div><span>BEST CHAIN</span><strong id="result-chain"></strong></div>
+        </div>
+        <button id="result-primary" class="primary" type="button"></button>
+        <div class="result-actions">
+          <button id="restart" type="button" data-action="restart">Restart stage</button>
+          <button type="button" data-action="title">Title screen</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module">
+    import * as THREE from './vendor/three.module.min.js';
+    import { init } from './src/main.js';
+    init(THREE);
+  </script>
+</body>
+</html>

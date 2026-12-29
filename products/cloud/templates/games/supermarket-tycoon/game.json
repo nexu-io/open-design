@@ -1,0 +1,87 @@
+{
+  "id": "supermarket-tycoon",
+  "title": "Supermarket Tycoon",
+  "description": "Build and expand a bustling mini-supermarket empire—stock fresh shelves, ring up eager customers, hire helpers, and watch profits pile sky-high.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap and drag to manage departments, restock goods, unlock new aisles, and collect cash earnings.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "超市大亨",
+      "description": "超上头模拟经营超市大亨：补满生鲜货架、加快收银结账、招募店员扩建卖场，从街头小店一路干成亿万连锁商超！",
+      "controls": "点击升级货架、收银台与店员效率，收集营业额不断解锁新商品区扩大超市规模。"
+    },
+    "ja": {
+      "title": "スーパーマーケット・タイクーン",
+      "description": "賑わうミニスーパーマーケット帝国を築き、拡大していきましょう。新鮮な商品で棚をいっぱいにし、急いでいる顧客に会計を済ませ、助手を雇い、利益がどんどん増えていくのを見守りましょう。",
+      "controls": "タップしてドラッグすることで部門を管理したり、商品を補充したり、新しい棚をアンロックしたり、現金収入を集めたりできます。"
+    },
+    "ko": {
+      "title": "슈퍼마켓 대왕",
+      "description": "활기찬 미니 슈퍼마켓 제국을 건설하고 확장해 보세요. 신선한 상품으로 진열대를 채우고, 고객들의 주문을 빠르게 처리하며, 직원을 고용해 매장을 확장시키세요. 그러면 이익이 급격히 증가하는 것을 직접 목격할 수 있습니다.",
+      "controls": "탭하고 드래그하여 부서를 관리하고, 재고를 보충하며, 새로운 진열대를 열고, 현금 수익을 모으세요."
+    },
+    "de": {
+      "title": "Supermarkt-Magnat",
+      "description": "Baue und erweitere ein florierendes Mini-Supermarkt-Imperium – fülle die Regale mit frischen Waren, bediene eifrige Kunden, stelle Hilfskräfte ein und beobachte, wie sich die Gewinne in die Höhe schnellen.",
+      "controls": "Tippen und ziehen Sie, um Abteilungen zu verwalten, Waren nachzuladen, neue Gänge freizuschalten und den Geldbetrag zu erhöhen."
+    },
+    "fr": {
+      "title": "Magnat du supermarché",
+      "description": "Construisez et développez un empire de mini-supermarchés prospère : remplissez les étagères de produits frais, encaissez rapidement les clients impatients, embauchez des employés et regardez vos profits grimper en flèche.",
+      "controls": "Cliquez et faites glisser pour gérer les départements, réapprovisionner les produits, déverrouiller de nouvelles allées et collecter les revenus en espèces."
+    },
+    "ru": {
+      "title": "Магнат супермаркетов",
+      "description": "Создавайте и расширяйте свою процветающую империю мини-супермаркетов: заполняйте полки свежими товарами, обслуживайте жаждущих покупателей, нанимайте помощников и наблюдайте, как прибыль растёт в геометрической прогрессии.",
+      "controls": "Нажимайте и перетаскивайте элементы интерфейса, чтобы управлять отделами, пополнять запасы товаров, открывать новые полки и собирать полученные денежные доходы."
+    },
+    "es": {
+      "title": "Magnate del supermercado",
+      "description": "Construye y expande un próspero imperio de mini-supermercados: rellena los estantes con productos frescos, atiende a los clientes con rapidez, contrata empleados y observa cómo las ganancias aumentan vertiginosamente.",
+      "controls": "Toque y arrastre para gestionar los departamentos, reponer los productos, desbloquear nuevos pasillos y recoger los ingresos en efectivo."
+    },
+    "pt-br": {
+      "title": "Magnata do supermercado",
+      "description": "Construa e expanda um próspero império de mini-supermercados: abasteça as prateleiras com produtos frescos, atenda os clientes ansiosos, contrate funcionários e assista enquanto os lucros aumentam exponencialmente.",
+      "controls": "Toque e arraste para gerenciar os departamentos, reabastecer os produtos, desbloquear novas prateleiras e coletar os lucros em dinheiro."
+    },
+    "it": {
+      "title": "Magnate del supermercato",
+      "description": "Costruisci e espandi un fiorente impero di minimarket: riempisci gli scaffali di prodotti freschi, assisti i clienti con rapidità, assumi collaboratori e osserva i profitti aumentare in modo esponenziale.",
+      "controls": "Tocca e trascina per gestire i reparti, rifornire gli articoli, sbloccare nuove corsie e raccogliere i profitti in denaro."
+    },
+    "tr": {
+      "title": "Süpermarket Patronu",
+      "description": "Hareketli bir mini-süpermarket imparatorluğu kurun ve genişletin; taze ürünlerle rafları doldurun, sabırsız müşterilerin siparişlerini hızlıca işleyin, yardımcı personel alın ve kârınızın hızla arttığını izleyin.",
+      "controls": "Bölümleri yönetmek, ürünleri yenilemek, yeni reyonları açmak ve nakit gelirleri toplamak için tıklayıp sürükleyin."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-simulation",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

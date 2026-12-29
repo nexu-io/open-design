@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101014">
+  <title>Mono Pixel Bird</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Mono Pixel Bird arcade">
+    <canvas id="field" width="360" height="640" aria-label="Flight playfield. Tap or press Space to flap."></canvas>
+    <header class="hud">
+      <div class="telemetry"><span id="stage-readout">STAGE 01</span><span class="separator"></span><span id="best">BEST 00</span></div>
+      <div id="flight-hud" class="flight-hud" hidden>
+        <div class="score"><strong id="score">00</strong><span id="goal">/ 06</span></div>
+        <div class="progress" role="progressbar" aria-label="Gates cleared" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0"><span></span></div>
+        <span id="combo"></span>
+      </div>
+    </header>
+    <section id="overlay" class="panel" aria-labelledby="title">
+      <p id="eyebrow" class="eyebrow"><span></span> MONOCHROME ARCADE</p>
+      <h1 id="title"><span>MONO</span><span>PIXEL BIRD</span></h1>
+      <p id="message">Catch the rhythm. Clear the gates.</p>
+      <div id="stage-picker" class="stage-picker">
+        <label for="stages">STAGE</label>
+        <select id="stages"></select>
+        <span class="chevron" aria-hidden="true"></span>
+      </div>
+      <button id="primary" type="button" class="primary"><span class="play-icon" aria-hidden="true"></span><span id="action-label">PLAY</span></button>
+      <button id="secondary" class="secondary" type="button" hidden></button>
+    </section>
+    <footer class="controls">
+      <button id="sound" type="button" class="icon-button" aria-label="Mute sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path class="waves" d="M16 9c1.6 1.7 1.6 4.3 0 6m3-9c3 3.3 3 8.7 0 12"/><path class="mute" d="m16 9 5 6m0-6-5 6"/></svg>
+      </button>
+      <span id="hint">TAP OR SPACE TO FLAP</span>
+      <button id="pause" type="button" class="icon-button" aria-label="Pause" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/></svg>
+      </button>
+    </footer>
+    <span class="sr-only" id="announcement" role="status"></span>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

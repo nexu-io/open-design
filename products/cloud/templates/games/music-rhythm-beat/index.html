@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090b19">
+  <title>Neon Rhythm Beat</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Neon Rhythm Beat">
+    <canvas id="stage" aria-label="Four rhythm lanes, played with touch or D, F, J, K"></canvas>
+
+    <div class="hud" id="hud" hidden>
+      <div class="hud-top">
+        <div><span class="label">Score</span><strong id="score">000000</strong></div>
+        <div class="hud-right"><span class="label">Accuracy</span><strong id="accuracy">100%</strong></div>
+      </div>
+      <div class="progress"><div id="progress-fill"></div></div>
+      <div class="hud-track">
+        <span id="track-label"></span>
+        <button type="button" id="pause" class="pause" aria-label="Pause"><span class="pause-glyph" aria-hidden="true"></span></button>
+      </div>
+    </div>
+
+    <section class="overlay title-screen" id="title-screen" aria-labelledby="title-heading">
+      <div class="title-content">
+        <div class="soundmark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <h1 id="title-heading" aria-label="Neon Rhythm Beat"><span>Neon</span><span>Rhythm Beat</span></h1>
+        <p class="subtitle" lang="zh-Hans">霓虹音乐节奏大师</p>
+
+        <div class="setlist">
+          <div class="setlist-heading">
+            <label class="label" for="stage-select">Track select</label>
+            <span id="stage-tempo"></span>
+          </div>
+          <div class="stage-picker">
+            <button type="button" id="previous" class="step" aria-label="Previous track"><span aria-hidden="true"></span></button>
+            <div class="select-wrap"><select id="stage-select"></select></div>
+            <button type="button" id="next" class="step" aria-label="Next track"><span aria-hidden="true"></span></button>
+          </div>
+          <div class="track-meta"><span id="stage-difficulty"></span><span id="stage-record"></span></div>
+        </div>
+        <button type="button" id="play" class="primary"><i class="play-glyph" aria-hidden="true"></i>Play</button>
+        <p class="help">Tap a lane when its note reaches the line.<br><span>Keyboard</span> <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd></p>
+      </div>
+    </section>
+
+    <section class="overlay end-screen" id="end-screen" aria-labelledby="end-heading" hidden>
+      <div class="end-content">
+        <p class="label" id="end-track"></p>
+        <h2 id="end-heading"></h2>
+        <div id="results">
+          <div class="rank" id="rank"></div>
+          <p class="result-note" id="result-note"></p>
+          <dl class="result-stats">
+            <div><dt>Score</dt><dd id="final-score"></dd></div>
+            <div><dt>Accuracy</dt><dd id="final-accuracy"></dd></div>
+            <div><dt>Best combo</dt><dd id="final-combo"></dd></div>
+          </dl>
+          <p class="breakdown" id="breakdown"></p>
+        </div>
+        <button class="primary" type="button" id="continue"></button>
+        <div class="secondary-actions">
+          <button type="button" id="retry">Restart</button>
+          <button type="button" id="menu">Track select</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

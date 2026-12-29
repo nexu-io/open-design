@@ -1,0 +1,40 @@
+{
+  "source": {
+    "game": "comet-guard",
+    "revision": "5a802fb81efcc3a3e99ae7c39167579f6a0b327f",
+    "file": "templates/games/comet-guard/index.html",
+    "anchors": [
+      "reset",
+      "spawn",
+      "update"
+    ]
+  },
+  "state": [
+    "wave",
+    "remaining",
+    "comets",
+    "shield",
+    "invulnerable",
+    "score"
+  ],
+  "branches": [
+    "Each comet takes 2 + floor(wave / 3) hits. A kill awards 25 × wave.",
+    "Bullets resolve before collisions. Station collisions ignore ship invulnerability.",
+    "When nothing remains to spawn and all comets are gone, start the next wave and restore one shield, capped at five."
+  ],
+  "events": {
+    "cometResolved": [
+      "wave",
+      "hp",
+      "score",
+      "shield"
+    ],
+    "waveStarted": [
+      "wave",
+      "remaining",
+      "shield"
+    ]
+  },
+  "ends": "The run ends when the shared shield reaches zero.",
+  "host": "The host owns input, timing and rendering. Event names describe the mechanic integration points."
+}

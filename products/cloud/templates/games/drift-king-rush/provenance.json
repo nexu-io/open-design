@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "drift-king-rush",
+    "title": "Drift King Rush"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a18e4a57f78dae14b43a0bb76037ae59c9a7fb9617b0cb50321e920b85110f94"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e4719aa16dcefa987f221a86c22e1101b2a52130a82e927ca9727614fa51bf9e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "37d632f5eebe37fd2ab29201522984934f114e38e395e8b0cf745a58f0d2f120"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "adf911ebf3d13bcaaebe9cb3eb4679348c26acd4bd7f373a38440018e2bd488b"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8dbb60ab1818a9794a42b49c1e342544a290c7cce6869db37fd9d5f995a98de1"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8954f22c8644cf41d1ff032dc33f679930b5a0b2a5f72c9f2ab7dde203c8919c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "19e03777a065170be0d578d7be89ab6a2d0067575bc75ffda096a9fe7e8bcdac"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bc1ae5e00545eff63b1295022ed860ebaa3a0883c9e3c070969a6dc7e9477d1f"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

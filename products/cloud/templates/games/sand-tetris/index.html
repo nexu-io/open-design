@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100c21">
+  <title>Sandfall Blocks</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Sandfall Blocks">
+    <canvas id="field" aria-label="Sandfall Blocks playfield"></canvas>
+
+    <header id="hud" class="hud" hidden>
+      <div class="score"><span>SCORE</span><strong id="score">0000</strong></div>
+      <div class="toolbar">
+        <button id="sound" class="small" type="button" aria-pressed="false">Sound on</button>
+        <button id="pause" class="small" type="button">Pause</button>
+      </div>
+      <div class="objectives">
+        <span id="stage-label"></span>
+        <span id="bridges"></span>
+        <span id="drops"></span>
+        <div id="progress" role="progressbar" aria-label="Stage progress"><i></i></div>
+      </div>
+    </header>
+
+    <section id="menu" class="menu" aria-labelledby="game-title">
+      <div class="menu-head">
+        <p class="kicker"><i></i> GRANULAR PUZZLE</p>
+        <h1 id="game-title">SANDFALL <span>BLOCKS</span></h1>
+        <p class="tagline">Build a bridge. Watch it fall.</p>
+      </div>
+      <div class="menu-actions">
+        <label class="stage-picker">
+          <span class="stage-caption">STAGE</span>
+          <select id="stage" aria-label="Select stage"></select>
+          <span class="chevron" aria-hidden="true"></span>
+        </label>
+        <button id="play" class="primary" type="button">PLAY <span aria-hidden="true"></span></button>
+        <p class="instruction">Drag a block in. Connect one color across.</p>
+      </div>
+    </section>
+
+    <div id="rack" class="rack" hidden aria-label="Choose a block">
+      <button type="button" aria-label="Block 1"></button>
+      <button type="button" aria-label="Block 2"></button>
+      <button type="button" aria-label="Block 3"></button>
+    </div>
+    <p id="hint" class="hint" hidden></p>
+
+    <section id="dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-text" hidden>
+      <div class="dialog-card">
+        <p id="dialog-label" class="kicker"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-text"></p>
+        <button id="dialog-primary" class="primary" type="button"></button>
+        <button id="dialog-restart" class="small" type="button">Restart</button>
+        <button id="home" class="small" type="button">Stages</button>
+      </div>
+    </section>
+    <p id="announcement" class="sr-only" aria-live="polite"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

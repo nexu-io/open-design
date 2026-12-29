@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070d1d">
+  <title>Roll Ball Home</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-phase="title" aria-label="Roll Ball Home">
+    <canvas id="track" aria-label="3D puzzle track. Drag to steer, or use the arrow keys."></canvas>
+    <div class="shade" aria-hidden="true"></div>
+    <div id="view-area" aria-hidden="true"></div>
+    <div id="popups" aria-hidden="true"></div>
+
+    <header id="title-heading" class="title-heading">
+      <div class="wordmark"><span class="seal" aria-hidden="true"></span> 球球要回家</div>
+      <h1>ROLL BALL <span>HOME</span></h1>
+      <p>Find your way across the skyway.</p>
+    </header>
+
+    <header id="hud" class="hud" hidden>
+      <p id="hud-stage" class="micro"></p>
+      <h2 id="hud-name"></h2>
+      <div class="hud-readout">
+        <span><span class="micro">SCORE</span> <strong id="score">0</strong></span>
+        <span id="gems" class="gems" aria-label="0 of 3 gems"><i></i><i></i><i></i></span>
+        <span id="lives" class="lives" aria-label="3 attempts left"><i></i><i></i><i></i></span>
+      </div>
+      <div id="bridge-clock" class="timer" hidden>
+        <span>BRIDGE</span><progress id="bridge-time" max="1" value="1" aria-label="Bridge time remaining"></progress><b id="bridge-seconds"></b>
+      </div>
+    </header>
+
+    <div id="gesture" aria-hidden="true"><span></span></div>
+
+    <section id="launch-panel" class="launch-panel" aria-label="Stage selection">
+      <div class="stage-picker">
+        <button id="previous" class="step-button" aria-label="Previous stage"><i></i></button>
+        <div class="stage-choice">
+          <span id="stage-number" class="micro"></span>
+          <strong id="stage-name"></strong>
+          <select id="stage-select" aria-label="Choose a stage"></select>
+        </div>
+        <button id="next" class="step-button" aria-label="Next stage"><i></i></button>
+      </div>
+      <button id="play" class="primary"><span class="play-mark" aria-hidden="true"></span> Play</button>
+      <p class="control-copy"><span class="drag-mark" aria-hidden="true"></span> Drag to steer <span class="dot" aria-hidden="true"></span> Release to brake</p>
+    </section>
+
+    <footer id="play-controls" class="play-controls" hidden>
+      <p id="stage-tip"></p>
+      <div class="control-row">
+        <button id="pause" class="quiet-button"><span class="pause-mark" aria-hidden="true"></span> Pause</button>
+        <button id="sound" class="quiet-button" aria-pressed="true"><span class="sound-mark" aria-hidden="true"></span><span id="sound-label">Sound on</span></button>
+      </div>
+    </footer>
+
+    <div id="modal-layer" class="modal-layer" hidden>
+      <section id="phase-card" class="phase-card" role="dialog" aria-modal="true" aria-labelledby="phase-title" aria-describedby="phase-copy">
+        <p id="phase-kicker" class="micro"></p>
+        <h2 id="phase-title"></h2>
+        <p id="phase-copy"></p>
+        <button id="phase-main" class="primary"></button>
+        <div class="phase-links">
+          <button id="phase-retry" class="quiet-button">Restart</button>
+          <button id="phase-map" class="quiet-button">Stage select</button>
+        </div>
+      </section>
+    </div>
+    <p id="error" class="render-error" role="alert" hidden>3D could not start. Enable browser graphics acceleration and reload.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

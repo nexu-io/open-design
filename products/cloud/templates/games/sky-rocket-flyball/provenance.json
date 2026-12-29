@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "sky-rocket-flyball",
+    "title": "Sky Rocket Ball"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1ccc52367e03316c56bae067ace66eb9d2df3e9d4773a497f0b296274c8e9bfe"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "183e8a5d83f8c87cc2d44480bdbdfccb9a6739dcf0af8210ad9d76a7eaca0cdc"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6e0abaa4aa9e23cfd1ecf948f0e93c7b639c30c3ada89372fcbc29993963cdf3"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "76c61371f97edd4c03ba5a68f5b9528523f3888f095c48cdb33cf2aea329b207"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ce50e4ed416f41690e06016dcf33cd221c3c9f50ecd16d2a2b2d42be87d77ceb"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6fbe1da74469441810999cbd1bb6758b1a95c5e4308fd6c04cbfb8bbaeda0556"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d87e74be8c5fd13a66b5c1c73411a76512ece9b3adc10e0030793f9021a76842"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0a63891011c50758f4b239c91e2236e9cde0e6442f43edd040b6d07e4c1ba7fc"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a6e9fc35e23c53cfb654afd963089f06f6466d3620a5f4e9f4f581f488a270bc"
+    }
+  ]
+}

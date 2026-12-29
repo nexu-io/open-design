@@ -1,0 +1,87 @@
+{
+  "id": "piggy-escape-jam",
+  "title": "Piggy Farm Escape",
+  "description": "Clear a bustling pasture packed with chubby piggies facing every direction—tap each animal in the right order to let the whole herd dash free.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap any piggy with a clear path ahead to send it dashing out of the farmyard pen.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "挪猪大逃亡",
+      "description": "超萌农场版方向逃脱：牧场栅栏里挤满了朝向各异的胖小猪，找准突破口按顺序放飞全场小猪即可通关。",
+      "controls": "点击前方没有其它小猪挡路的猪猪，它会沿面向方向一路冲出牧场。"
+    },
+    "ja": {
+      "title": "プッグたちの大脱走",
+      "description": "あらゆる方向を向いているぽっちゃりした豚たちでいっぱいの賑やかな牧場をクリアしよう。正しい順番で各豚たちをタップすると、群れ全体が自由に逃げ出す。",
+      "controls": "前方に障害物のない豚にタップすると、その豚は牧場の囲いの中から外に向かって駆け出します。"
+    },
+    "ko": {
+      "title": "돼지들의 대탈출",
+      "description": "모든 방향으로 흩어져 있는 통통한 돼지들로 가득한 붐비는 목장을 통과하세요. 올바른 순서대로 동물들을 탭하면 모든 돼지들이 자유롭게 도망칠 수 있습니다.",
+      "controls": "앞에 다른 돼지가 없는 돼지를 탭하면, 그 돼지가 목장 울타리를 벗어나 달려나갑니다."
+    },
+    "de": {
+      "title": "Schweine-Flucht",
+      "description": "Befreien Sie einen belebten Bauernhof, der voller pummeliger Schweinchen in alle Richtungen ist – tippen Sie die Tiere in der richtigen Reihenfolge an, damit die ganze Herde entkommen kann.",
+      "controls": "Tippen Sie auf ein Schweinchen, dessen Weg nicht von anderen Schweinchen blockiert wird, und es wird in die Richtung seines Ziels aus dem Stall stürmen."
+    },
+    "fr": {
+      "title": "La Grande Évasion des Cochons",
+      "description": "Désactivez une prairie animée remplie de petits cochons potelés orientés dans toutes les directions : tapotez chaque animal dans le bon ordre pour que toute la troupe puisse s’échapper.",
+      "controls": "Cliquez sur n’importe quel cochon dont le chemin est dégagé devant lui pour qu’il se précipite hors de l’enclos de la ferme."
+    },
+    "ru": {
+      "title": "Спасение свиней",
+      "description": "Пройдите уровень на оживлённой пастбище, заполненной пухлыми свинками, расположенными во всех направлениях: нажмите на каждое животное в нужном порядке, чтобы вся стая смогла сбежать.",
+      "controls": "Нажмите на любого поросенка, перед которым нет препятствий, и он помчится прочь из загона."
+    },
+    "es": {
+      "title": "La Gran Fuga de los Cerdos",
+      "description": "Libera un prado concurrido repleto de cerditos regordetes que se encuentran en todas direcciones: toca a cada animal en el orden correcto para que todo el rebaño pueda escapar.",
+      "controls": "Haz clic en cualquier cerdito que no tenga otros cerditos bloqueando el camino por delante para que salga corriendo del corral del granja."
+    },
+    "pt-br": {
+      "title": "Fuga dos Porcos",
+      "description": "Liberte um pasto movimentado repleto de porquinhos gorduchos espalhados em todas as direções: toque cada animal na ordem correta para que todo o rebanho consiga escapar.",
+      "controls": "Toque em qualquer porco que tenha um caminho livre à frente para que ele saia correndo do cercado da fazenda."
+    },
+    "it": {
+      "title": "La grande fuga dei maiali",
+      "description": "Libera un pascolo affollato di porcellini paffuti disposti in tutte le direzioni: tocca ciascun animale nell’ordine giusto per far scappare l’intero branco.",
+      "controls": "Tocca qualsiasi maialino che abbia la strada libera davanti a sé per farlo correre fuori dal recinto della fattoria."
+    },
+    "tr": {
+      "title": "Domuzların Büyük Kaçışı",
+      "description": "Her yöne doğru dağılmış tombul domuzlarla dolu bu kalabalık çiftliği temizleyin; tüm sürüyü serbest bırakmak için hayvanlara doğru sırayla dokunun.",
+      "controls": "Önünde engel olmayan herhangi bir domuzu tıklayın; böylece o domuz çiftlik alanından dışarı fırlayacaktır."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-simulation",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

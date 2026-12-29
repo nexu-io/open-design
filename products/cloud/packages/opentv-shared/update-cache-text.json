@@ -1,0 +1,26 @@
+{
+  "zh-CN": {
+    "updates": "更新缓存",
+    "clearUpdates": "清除更新缓存",
+    "updateFailure": "未能清除更新缓存。请等待更新结束或安装已下载的更新后重试。",
+    "openUpdateFailure": "未能打开更新缓存目录。请刷新后重试。"
+  },
+  "en-US": {
+    "updates": "Update cache",
+    "clearUpdates": "Clear update cache",
+    "updateFailure": "Could not clear the update cache. Wait for the check to finish or install any pending update and try again.",
+    "openUpdateFailure": "Could not open the update cache folder. Refresh and try again."
+  },
+  "ja-JP": {
+    "updates": "更新キャッシュ",
+    "clearUpdates": "更新キャッシュを消去",
+    "updateFailure": "更新キャッシュを消去できません。更新の確認が終わるか、ダウンロード済みの更新をインストールしてから再試行してください。",
+    "openUpdateFailure": "更新キャッシュのフォルダを開けません。再読み込みしてから再試行してください。"
+  },
+  "ko-KR": {
+    "updates": "업데이트 캐시",
+    "clearUpdates": "업데이트 캐시 지우기",
+    "updateFailure": "업데이트 캐시를 지울 수 없습니다. 확인이 끝나거나 다운로드한 업데이트를 설치한 후 다시 시도하세요.",
+    "openUpdateFailure": "업데이트 캐시 폴더를 열 수 없습니다. 새로 고침 후 다시 시도하세요."
+  }
+}

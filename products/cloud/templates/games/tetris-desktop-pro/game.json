@@ -1,0 +1,81 @@
+{
+  "id": "tetris-desktop-pro",
+  "title": "Arcade Block Drop",
+  "description": "Crisp widescreen falling-block puzzle action—rotate pieces cleanly, stack combos, and trigger four-line clears for massive scores.",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "pixel",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Use arrow keys or on-screen controls to shift, rotate, and hard-drop falling blocks into complete rows.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "横版经典方块消除",
+      "description": "专为宽屏打造的经典横版俄罗斯方块：流畅旋转与快速下落手感，连消四行爽快冲刺高分排行榜。",
+      "controls": "使用方向键或屏幕按键控制方块左右移动、旋转变形与一键速降消行。"
+    },
+    "ja": {
+      "title": "アーケード・ブロックドロップ",
+      "description": "ワイド画面で気持ちよく遊べる王道落ち物パズル！ブロックを軽快に回転・高速落下させ、4ライン同時消しでハイスコアを狙おう。",
+      "controls": "方向キーや画面ボタンでブロックを左右移動・回転・即落下させ、横一列を揃えて消そう。"
+    },
+    "ko": {
+      "title": "아케이드 블록 드롭",
+      "description": "와이드 화면에 최적화된 클래식 낙하 블록 퍼즐! 블록을 깔끔하게 회전·배치해 4줄 동시 클리어 콤보로 최고 점수에 도전하세요.",
+      "controls": "방향키나 화면 버튼으로 블록을 이동·회전·즉시 낙하시켜 가로줄을 완성하세요."
+    },
+    "es": {
+      "title": "Bloques Arcade Pro",
+      "description": "Puzle clásico de bloques en pantalla panorámica: gira piezas con precisión, encadena combos y limpia cuatro líneas de golpe.",
+      "controls": "Usa las flechas o botones en pantalla para mover, girar y soltar bloques formando filas completas."
+    },
+    "fr": {
+      "title": "Chute de Blocs Arcade",
+      "description": "Puzzle classique de blocs en grand format : faites pivoter les pièces avec précision, enchaînez les combos et effacez quatre lignes d'un coup.",
+      "controls": "Utilisez les flèches ou boutons à l'écran pour déplacer, tourner et faire chuter les blocs."
+    },
+    "de": {
+      "title": "Arcade Block-Drop",
+      "description": "Knackiges Breitbild-Blockpuzzle – drehe Steine präzise, stapele Kombos und löse Viererreihen für riesige Punktestände aus.",
+      "controls": "Nutze Pfeiltasten oder Bildschirmtasten zum Verschieben, Drehen und direkten Fallenlassen der Blöcke."
+    },
+    "pt-br": {
+      "title": "Queda de Blocos Arcade",
+      "description": "Quebra-cabeça clássico de blocos em tela larga: gire peças com precisão, monte combos e limpe quatro linhas de uma vez.",
+      "controls": "Use as setas ou botões na tela para mover, girar e derrubar blocos formando linhas completas."
+    },
+    "ru": {
+      "title": "Аркадный Падающий Блок",
+      "description": "Чёткая широкоэкранная головоломка с падающими фигурами: точно вращайте блоки, копите комбо и очищайте сразу по четыре ряда.",
+      "controls": "Используйте стрелки или экранные кнопки для сдвига, поворота и быстрого сброса фигур."
+    },
+    "it": {
+      "title": "Caduta Blocchi Arcade",
+      "description": "Classico puzzle a blocchi in formato widescreen: ruota i pezzi con precisione, accumula combo e ripulisci quattro righe alla volta.",
+      "controls": "Usa i tasti freccia o i comandi su schermo per spostare, ruotare e far cadere i blocchi in righe complete."
+    },
+    "tr": {
+      "title": "Arcade Blok Düşüşü",
+      "description": "Geniş ekranlı klasik blok düşürme bulmacası: parçaları netçe döndürün, kombolar biriktirin ve dev puanlar için dörtlü sıralar temizleyin.",
+      "controls": "Blokları kaydırmak, döndürmek ve hızla indirip satır tamamlamak için ok tuşlarını veya ekran kontrollerini kullanın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "mechanic-action-arcade",
+    "format-pixel"
+  ]
+}

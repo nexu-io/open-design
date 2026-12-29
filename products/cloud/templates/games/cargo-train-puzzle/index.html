@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10282e">
+  <title>Cargo Train Puzzle</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Cargo Train Puzzle">
+    <div class="game">
+      <canvas id="railway" aria-label="Railway map. Tap the brass switches or press their number keys to route trains." tabindex="0">
+        Cargo Train Puzzle requires Canvas.
+      </canvas>
+
+      <header class="title" id="title">
+        <div class="rail-crest" aria-hidden="true"><i></i><i></i><i></i></div>
+        <h1>Cargo Train <em>Puzzle</em></h1>
+        <p>Bring every train home.</p>
+      </header>
+
+      <section class="dispatch" id="dispatch" aria-label="Game setup">
+        <label class="stage-label" for="stage">
+          <span>Route</span>
+          <select id="stage"></select>
+        </label>
+        <button class="primary" id="play" type="button"><span class="play-icon" aria-hidden="true"></span> Play</button>
+      </section>
+
+      <header class="hud" id="hud" hidden>
+        <div class="hud-top">
+          <button class="icon sound" id="sound" type="button" aria-label="Mute sound" aria-pressed="false"><i aria-hidden="true"></i></button>
+          <button class="icon pause" id="pause" type="button" aria-label="Pause game"><i aria-hidden="true"></i></button>
+        </div>
+        <div class="route-info">
+          <span id="route-number" class="eyebrow"></span>
+          <h2 id="route-name"></h2>
+        </div>
+        <div class="ledger">
+          <div><span>Score</span><strong id="score">0</strong></div>
+          <div><span>Delivered</span><strong id="delivered">0 / 3</strong></div>
+        </div>
+        <div class="progress" id="progress" aria-hidden="true"></div>
+      </header>
+
+      <aside class="manifest" id="manifest" hidden aria-label="Departure queue">
+        <div class="manifest-head"><span>Departure queue</span><span id="remaining"></span></div>
+        <ol id="queue"></ol>
+        <p id="hint"></p>
+      </aside>
+
+      <section class="modal" id="modal" aria-labelledby="modal-title" aria-describedby="modal-detail" hidden>
+        <div class="ticket">
+          <span class="eyebrow" id="modal-kicker"></span>
+          <h2 id="modal-title"></h2>
+          <p id="modal-detail"></p>
+          <button class="primary" id="modal-main" type="button"></button>
+          <div class="modal-links">
+            <button id="modal-restart" type="button">Restart</button>
+            <button id="routes" type="button">All routes</button>
+          </div>
+        </div>
+      </section>
+      <div class="sr-only" id="announcement" aria-live="polite"></div>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

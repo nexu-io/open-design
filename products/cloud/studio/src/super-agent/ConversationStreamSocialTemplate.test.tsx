@@ -1,0 +1,346 @@
+// @vitest-environment happy-dom
+import { act, useState } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { AgentRuntimeInfo } from '../../../shared/agent-runtimes';
+import { PILOT_AGENT_ID, PILOT_RUNTIME_ID } from '../../../shared/agent-runtimes';
+import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
+import { readStorage } from '../gameHostBoundary/storage';
+import { NearScreenIntersectionObserver } from '../hooks/intersectionObserverTestUtils';
+import { I18nProvider } from '../i18n/I18n';
+import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
+import { setPrivateSwrIdentity } from '../motion/swrCache';
+import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
+import { ConversationStream } from './ConversationStream';
+import { typeInComposer } from './motionComposer.test-utils';
+import { mergeSocialHandoffAttachments } from './socialTemplateComposer';
+
+const cloudState = vi.hoisted(() => ({ guest: false }));
+vi.mock('../utils/cloudRuntime', async importOriginal => ({
+  ...(await importOriginal<typeof import('../utils/cloudRuntime')>()),
+  useIsKnownCloudGuest: () => cloudState.guest,
+}));
+
+const uploadSuperAgentFile = vi.hoisted(() => vi.fn(async (file: File) => ({
+  kind: 'file' as const,
+  id: `uploaded:${file.name}`,
+  title: file.name,
+  filePath: `/uploads/${file.name}`,
+  mimeType: file.type || 'image/png',
+})));
+vi.mock('./superAgentClient', async importOriginal => ({
+  ...(await importOriginal<typeof import('./superAgentClient')>()),
+  uploadSuperAgentFile,
+}));
+
+vi.mock('../motion/tracking', () => ({ trackMotion: vi.fn(async () => 'queued') }));
+vi.mock('../motion/trackingV2', async importOriginal => ({
+  ...(await importOriginal<typeof import('../motion/trackingV2')>()),
+  trackV2ElementClicked: vi.fn(() => 'queued'),
+}));
+
+const READY_RUNTIME: AgentRuntimeInfo = {
+  id: PILOT_RUNTIME_ID,
+  kind: 'remote-service',
+  name: 'Cloud',
+  status: 'online',
+  agents: [{
+    id: PILOT_AGENT_ID,
+    label: 'Cloud',
+    bin: PILOT_AGENT_ID,
+    icon: 'cloud',
+    website: '',
+    installed: true,
+    auth: 'signed-in',
+    models: [{ id: 'vela/claude-haiku-5.5', label: 'Claude Haiku 5.5', source: 'cli', default: true }],
+  }],
+  runnableAgentIds: [PILOT_AGENT_ID],
+};
+
+const SOCIAL_TEMPLATE: SuperAgentResourceAttachment = {
+  kind: 'social-template',
+  id: 'surprise-unboxing',
+  title: 'Surprise Unboxing',
+  subtitle: '9:16 · 10s',
+  thumbnailUrl: 'https://r.open-design.ai/files/' + 'a'.repeat(64),
+  uploadLabel: 'Upload photo',
+};
+
+const USER_PHOTO: SuperAgentResourceAttachment = {
+  kind: 'asset',
+  id: 'photo-1',
+  title: 'pet.png',
+  modality: 'image',
+};
+
+let container: HTMLDivElement | null = null;
+let root: Root | null = null;
+let seedSeq = 1;
+
+const flush = async () => {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+};
+
+beforeEach(() => {
+  (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.stubGlobal('IntersectionObserver', NearScreenIntersectionObserver);
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    cb(0);
+    return 0;
+  });
+  cloudState.guest = false;
+  uploadSuperAgentFile.mockClear();
+  setPrivateSwrIdentity(null);
+  safeLocalStorage()?.clear();
+  safeSessionStorage()?.clear();
+  container = document.body.appendChild(document.createElement('div'));
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  if (root) act(() => { root!.unmount(); });
+  root = null;
+  container?.remove();
+  container = null;
+  vi.unstubAllGlobals();
+});
+
+function createHarness(initialAttachments: SuperAgentResourceAttachment[] = []) {
+  const sends: Array<{ text: string; meta?: Record<string, unknown> }> = [];
+  let setAttachmentsExternal: ((next: SuperAgentResourceAttachment[]) => void) | null = null;
+  let setSeedExternal: ((seed: { id: number; text: string; preserveExistingText?: boolean } | null) => void) | null = null;
+  let latestAttachments: SuperAgentResourceAttachment[] = initialAttachments;
+  let rerenderKey = 0;
+
+  function Harness({ renderTick }: { renderTick: number }) {
+    void renderTick;
+    const [attachments, setAttachments] = useState<SuperAgentResourceAttachment[]>(initialAttachments);
+    const [draftSeed, setDraftSeed] = useState<{ id: number; text: string; preserveExistingText?: boolean } | null>(null);
+    latestAttachments = attachments;
+    setAttachmentsExternal = setAttachments;
+    setSeedExternal = setDraftSeed;
+
+    return (
+      <I18nProvider initialLocale="en">
+        <ConversationStream
+          active
+          chat={null}
+          requestedMode={null}
+          requestedDesignModule={null}
+          loading={false}
+          loadFailed={false}
+          sending={false}
+          sidebarOpen={false}
+          viewerOpen={false}
+          counts={null}
+          attachments={attachments}
+          draftSeed={draftSeed}
+          agents={[]}
+          runtimes={[READY_RUNTIME]}
+          selection={{ runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'vela/claude-haiku-5.5', reasoning: 'default' }}
+          permissionMode="auto"
+          onRetryLoad={vi.fn()}
+          onOpenSidebar={vi.fn()}
+          onToggleViewer={vi.fn()}
+          onRenameChat={vi.fn()}
+          onChangeSelection={vi.fn()}
+          onChangePermissionMode={vi.fn()}
+          onSend={async (text, meta) => {
+            sends.push({ text, meta: meta as Record<string, unknown> | undefined });
+            return true;
+          }}
+          onStop={vi.fn()}
+          onApprove={vi.fn()}
+          onAttachmentsChange={setAttachments}
+          onOpenArtifactId={vi.fn()}
+          onOpenFilePath={vi.fn()}
+          onOpenWebUrl={vi.fn()}
+          onCopyText={vi.fn()}
+          onOpenAgentSettings={vi.fn()}
+          onOpenMcp={vi.fn()}
+          onError={vi.fn()}
+        />
+      </I18nProvider>
+    );
+  }
+
+  const renderNow = () => {
+    act(() => { root!.render(<Harness renderTick={++rerenderKey} />); });
+  };
+  renderNow();
+
+  return {
+    sends,
+    getAttachments: () => latestAttachments,
+    rerender: renderNow,
+    applySocialRemix: async (note = '') => {
+      await act(async () => {
+        const merged = mergeSocialHandoffAttachments(
+          latestAttachments,
+          [SOCIAL_TEMPLATE],
+          true,
+          item => `${item.kind}:${item.id}:${item.versionId ?? ''}`,
+        );
+        setAttachmentsExternal!(merged);
+        setSeedExternal!({ id: seedSeq++, text: note, preserveExistingText: true });
+      });
+      await flush();
+    },
+  };
+}
+
+const editor = () => container!.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+const sendBtn = () => container!.querySelector<HTMLButtonElement>('.om-sa-send-btn')!;
+const gameChip = () => container!.querySelector<HTMLElement>('.om-sa-game-remix-chip');
+const uploadChip = () => container!.querySelector<HTMLButtonElement>('.om-sa-social-upload-chip');
+const fileInput = () => container!.querySelector<HTMLInputElement>('input[type="file"]:not([webkitdirectory])')!;
+
+async function pickHomeStarter(label: string) {
+  const button = [...container!.querySelectorAll<HTMLButtonElement>('button')].find(btn => btn.textContent?.includes(label));
+  expect(button, `home starter "${label}"`).toBeTruthy();
+  await act(async () => { button!.click(); });
+  await flush();
+}
+
+it('replaces an untouched Apex Drift home starter when remixing a social template without a note', async () => {
+  const harness = createHarness();
+  await flush();
+
+  await pickHomeStarter('Apex Drift 3D game');
+  expect(gameChip()?.textContent).toBe('Apex Drift 3D game');
+  expect(editor().textContent).toContain('3D drift racer');
+
+  await harness.applySocialRemix('');
+  expect(gameChip()).toBeNull();
+  expect(editor().textContent).not.toContain('3D drift racer');
+  expect(harness.getAttachments()).toEqual([SOCIAL_TEMPLATE]);
+
+  await act(async () => { sendBtn().click(); });
+  await flush();
+  expect(harness.sends).toHaveLength(1);
+  expect(harness.sends[0].text).not.toContain('3D drift racer');
+  expect(harness.sends[0].meta?.overrideAttachments).toEqual([SOCIAL_TEMPLATE]);
+});
+
+it('switches both directions between Apex Drift and social templates while preserving user notes and photos', async () => {
+  const harness = createHarness([USER_PHOTO]);
+  await flush();
+
+  await typeInComposer(editor(), 'Keep my cozy dog note.');
+  await pickHomeStarter('Apex Drift 3D game');
+  expect(gameChip()?.textContent).toBe('Apex Drift 3D game');
+  expect(editor().textContent).toContain('Keep my cozy dog note.');
+  expect(editor().textContent).toContain('3D drift racer');
+
+  // Direction 1: Apex Drift -> Social template (strips Apex Drift brief, keeps note + photo).
+  await harness.applySocialRemix('Add holiday snow');
+  expect(gameChip()).toBeNull();
+  expect(editor().textContent).not.toContain('3D drift racer');
+  expect(editor().textContent).toContain('Keep my cozy dog note.');
+  expect(editor().textContent).toContain('Add holiday snow');
+  expect(harness.getAttachments().map(item => item.id)).toEqual(['photo-1', 'surprise-unboxing']);
+
+  // Direction 2: Social template -> Apex Drift (drops social template, keeps photo + notes + game chip).
+  await pickHomeStarter('Apex Drift 3D game');
+  expect(gameChip()?.textContent).toBe('Apex Drift 3D game');
+  expect(harness.getAttachments().map(item => item.id)).toEqual(['photo-1']);
+  expect(editor().textContent).toContain('Keep my cozy dog note.');
+  expect(editor().textContent).toContain('Add holiday snow');
+  expect(editor().textContent).toContain('3D drift racer');
+});
+
+it('keeps social template and note across guest sign-in when clicking upload chip or picking a photo without auto-sending', async () => {
+  cloudState.guest = true;
+  const modalRequests: EntitlementModalRequest[] = [];
+  const unsubscribe = subscribeEntitlementModal(req => modalRequests.push(req));
+  try {
+    const harness = createHarness([SOCIAL_TEMPLATE]);
+    await flush();
+    await typeInComposer(editor(), 'Make the gift box golden');
+
+    // Path A: Clicking the upload chip as a guest opens non-sending picker sign-in without posting to upload routes.
+    expect(uploadChip()?.textContent).toContain('Upload photo');
+    await act(async () => { uploadChip()!.click(); });
+    await flush();
+    expect(uploadSuperAgentFile).not.toHaveBeenCalled();
+    expect(harness.sends).toHaveLength(0);
+    expect(modalRequests).toHaveLength(1);
+    expect(modalRequests[0]).toMatchObject({ mode: 'guest', preferPopup: true });
+    const saved = JSON.parse(readStorage('session', 'om:sa-guest-send-draft')!);
+    expect(saved.autoSend).toBeUndefined();
+    expect(saved.text).toBe('Make the gift box golden');
+    expect(saved.templateAttachment).toEqual(SOCIAL_TEMPLATE);
+
+    // Path B: Selecting a photo directly while guest stages it locally without calling uploadSuperAgentFile.
+    const photoFile = new File(['pixels'], 'puppy.png', { type: 'image/png' });
+    await act(async () => {
+      Object.defineProperty(fileInput(), 'files', { value: [photoFile], configurable: true });
+      fileInput().dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await flush();
+    expect(uploadSuperAgentFile).not.toHaveBeenCalled();
+    expect(harness.sends).toHaveLength(0);
+    expect(modalRequests).toHaveLength(2);
+
+    // Completing popup sign-in preserves template + note, attaches the staged photo, and does not start generation.
+    cloudState.guest = false;
+    await act(async () => {
+      modalRequests[1].onAuthSuccess?.();
+    });
+    harness.rerender();
+    await flush();
+
+    expect(uploadSuperAgentFile).toHaveBeenCalledTimes(1);
+    expect(harness.sends).toHaveLength(0);
+    expect(editor().textContent).toContain('Make the gift box golden');
+    expect(harness.getAttachments().map(item => item.id)).toEqual(['surprise-unboxing', 'uploaded:puppy.png']);
+  } finally {
+    unsubscribe();
+  }
+});
+
+it('restores social template, upload chip, and note across full-page guest sign-in and attaches photo without sending', async () => {
+  cloudState.guest = true;
+  const modalRequests: EntitlementModalRequest[] = [];
+  const unsubscribe = subscribeEntitlementModal(req => modalRequests.push(req));
+  try {
+    createHarness([SOCIAL_TEMPLATE]);
+    await flush();
+    await typeInComposer(editor(), 'Snowy street vibe');
+
+    await act(async () => { uploadChip()!.click(); });
+    await flush();
+    expect(uploadSuperAgentFile).not.toHaveBeenCalled();
+    expect(modalRequests).toHaveLength(1);
+    await act(async () => { modalRequests[0].onBeforeAuthRedirect?.(); });
+
+    // Simulate full-page reload returning signed in.
+    act(() => { root!.unmount(); });
+    root = createRoot(container!);
+    cloudState.guest = false;
+    const restored = createHarness([]);
+    await flush();
+
+    expect(restored.sends).toHaveLength(0);
+    expect(editor().textContent).toContain('Snowy street vibe');
+    expect(restored.getAttachments()).toEqual([SOCIAL_TEMPLATE]);
+    expect(uploadChip()?.textContent).toContain('Upload photo');
+
+    const photoFile = new File(['pixels'], 'cat.png', { type: 'image/png' });
+    await act(async () => {
+      Object.defineProperty(fileInput(), 'files', { value: [photoFile], configurable: true });
+      fileInput().dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await flush();
+
+    expect(uploadSuperAgentFile).toHaveBeenCalledTimes(1);
+    expect(restored.sends).toHaveLength(0);
+    expect(restored.getAttachments().map(item => item.id)).toEqual(['surprise-unboxing', 'uploaded:cat.png']);
+    expect(uploadChip()).toBeNull();
+  } finally {
+    unsubscribe();
+  }
+});

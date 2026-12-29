@@ -1,0 +1,88 @@
+{
+  "id": "escape-match",
+  "title": "Royal Chamber Escape",
+  "description": "Match glowing gems and blast obstacles to rescue the stranded young king from dungeon spike traps across escalating puzzle chambers.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or swap matching blocks to trigger combos, clear chamber hazards, and rescue the king before moves run out.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "密室消除",
+      "description": "经典国王密室营救消除玩法：在机关重重的地牢里连消宝石破除尖刺陷阱，争分夺秒救出被困国王。",
+      "controls": "点击或滑动交换相邻宝石触发连消与炸弹，在步数耗尽前清除障碍营救国王。"
+    },
+    "ja": {
+      "title": "ミステリールームエリミネーション",
+      "description": "輝く宝石をマッチさせ、障害物を爆破して、次第に難易度が上がるパズルの部屋に散らばる尖ったトラップから、閉じ込められた若い王を救出しよう。",
+      "controls": "マッチするブロックをタップまたはスワイプしてコンボを発動し、チェンバー内の障害物を除去し、移動回数がなくなる前に国王を救出してください。"
+    },
+    "ko": {
+      "title": "밀실 퍼즐",
+      "description": "빛나는 보석들을 매칭하여 장애물을 파괴하고, 점점 더 복잡해지는 퍼즐 던전에서 갇힌 어린 왕을 구해내세요.",
+      "controls": "매칭하는 블록을 탭하거나 교체하여 연쇄 반응을 유발하고, 방 안의 위험 요소들을 제거한 후, 이동 횟수가 다 소진되기 전에 왕을 구출하세요."
+    },
+    "de": {
+      "title": "Kammerlösung",
+      "description": "Versetzen Sie leuchtende Edelsteine und zerstören Sie Hindernisse, um den in der Dunkelheit gefangenen jungen König aus den spitzen Fallen in den immer schwieriger werdenden Rätselkammern zu retten.",
+      "controls": "Tippen oder verschieben Sie passende Blöcke, um Kombinationen auszulösen, Hindernisse in der Kammer zu beseitigen und den König zu retten, bevor die Anzahl der Schritte aufgebraucht ist."
+    },
+    "fr": {
+      "title": "Élimination de pièces dans une chambre secrète",
+      "description": "Associez des gemmes lumineuses et détruisez les obstacles pour secourir le jeune roi piégé dans les pièges hérissés de pointes du donjon, à travers des niveaux de puzzles de plus en plus complexes.",
+      "controls": "Cliquez ou faites glisser les blocs correspondants pour déclencher des combinaisons, éliminer les dangers de la chambre et sauver le roi avant d'épuiser vos mouvements."
+    },
+    "ru": {
+      "title": "Тайная комната: Удаление блоков",
+      "description": "Соединяйте светящиеся драгоценные камни и уничтожайте препятствия, чтобы спасти попавшего в беду молодого короля из ловушек и территорий с острыми препятствиями, расположенных на этапах всё более сложных головоломок.",
+      "controls": "Нажимайте или перекладывайте соседние блоки, чтобы вызвать комбинации, устранять опасности в комнате и спасти короля, пока не исчерпаются возможности для действий."
+    },
+    "es": {
+      "title": "Eliminación en Cámaras Secretas",
+      "description": "Combina gemas brillantes y destruye los obstáculos para rescatar al joven rey atrapado en las trampas mortales del calabozo, a través de niveles de puzles cada vez más complejos.",
+      "controls": "Toca o intercambia bloques que coincidan para activar combinaciones, eliminar los obstáculos de la cámara y rescatar al rey antes de que se agoten tus movimientos."
+    },
+    "pt-br": {
+      "title": "Eliminação em Câmara Secreta",
+      "description": "Junte gemas brilhantes e elimine obstáculos para resgatar o jovem rei preso em armadilhas afiadas, atravessando câmaras de quebra-cabeças cada vez mais complexas.",
+      "controls": "Toque ou arraste blocos correspondentes para desencadear combinações, elimine os perigos na câmara e resgate o rei antes que os movimentos se esgotem."
+    },
+    "it": {
+      "title": "Eliminazione in Stanza Segreta",
+      "description": "Abbinando gemme luminose e distruggendo gli ostacoli, salva il giovane re intrappolato nelle prigioni piene di trappole affilate, attraverso livelli di enigmi sempre più complessi.",
+      "controls": "Tocca o scambia i blocchi che si abbinano per attivare combinazioni, eliminare i pericoli presenti nella stanza e salvare il re prima che si esauriscano i movimenti disponibili."
+    },
+    "tr": {
+      "title": "Gizli Oda Silme",
+      "description": "Parlayan mücevherleri eşleştirin ve engelleri yok ederek, giderek zorlaşan bulmaca odalarındaki dikenli tuzaklardan mahsur kalmış genç kralı kurtarın.",
+      "controls": "Uyumlu bloklara tıklayın veya onları değiştirin ki kombinasyonlar oluşturulsun, odadaki tehlikeler temizlensin ve hamleleriniz tükendiğinde kral kurtarılabilsin."
+    }
+  },
+  "genreId": "roguelike",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-roguelike",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

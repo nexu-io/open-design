@@ -1,0 +1,80 @@
+{
+  "id": "arrow-shift",
+  "title": "Arrow Shift",
+  "description": "Arrow Shift is a sliding-block puzzle that has you move arrow tiles across a board until they reach the target arrangement. Push each arrow into position, shifting rows and columns until every piece points the right way and the level is solved. Patience and step-by-step planning win the day.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/ce8a25b2f2bf06f20ff800f0ab613b69c0cdac9f61b6389e34bdb324594fc23e",
+  "entry": "index.html",
+  "controls": "Click or swipe to shift arrow tiles and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "箭头推移",
+      "description": "《箭头推移》是一款滑块解谜游戏，你需要移动棋盘上的箭头方块，直到它们排成目标阵型。通过推移整行和整列，将每枚箭头送到正确位置并朝向正确方向即可过关，非常考验耐心与步步为营的规划能力。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "アロー・シフト",
+      "description": "盤面上の矢印タイルをスライドさせて目的の並びへと揃えるスライドパズルゲーム。行や列を順番に押し動かしながら、すべての矢印を正しい向きへ導きましょう。焦らず一手ずつ先を読む思考力がクリアの鍵です。",
+      "controls": "クリックまたはスワイプでタイルを動かし、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "애로우 시프트",
+      "description": "보드 위의 화살표 타일을 밀어 목표 배치에 맞추는 슬라이딩 블록 퍼즐입니다. 행과 열을 차근차근 이동시켜 모든 화살표가 올바른 방향을 가리키게 만들고 스테이지를 해결해 보세요.",
+      "controls": "클릭 또는 스와이프로 타일을 밀고, 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Arrow Shift",
+      "description": "Ein kniffliges Schiebepuzzle, bei dem du Pfeil-Plättchen über das Spielfeld bewegst, bis sie das Zielmuster bilden. Verschiebe Reihen und Spalten Schritt für Schritt, sodass am Ende jeder Pfeil in die richtige Richtung zeigt.",
+      "controls": "Klicken oder wischen, um die Kacheln zu verschieben, und den Hinweisen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Arrow Shift",
+      "description": "Un casse-tête à glissière dans lequel vous déplacez des tuiles fléchées sur un plateau jusqu'à reproduire l'agencement cible. Décalez lignes et colonnes avec méthode pour orienter chaque flèche dans le bon sens et résoudre le niveau.",
+      "controls": "Cliquez ou glissez pour déplacer les tuiles et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Arrow Shift",
+      "description": "Логическая головоломка со сдвигом фишек, где нужно расставить стрелки на поле в заданном порядке. Передвигайте ряды и столбцы шаг за шагом, чтобы каждая стрелка указывала в нужную сторону.",
+      "controls": "Нажимайте или свайпайте, чтобы двигать плитки, и следуйте подсказкам на экране."
+    },
+    "es": {
+      "title": "Arrow Shift",
+      "description": "Un rompecabezas de fichas deslizantes en el que debes mover las piezas con flechas por el tablero hasta lograr la disposición objetivo. Desplaza filas y columnas con paciencia y estrategia para resolver cada nivel.",
+      "controls": "Haz clic o desliza para mover las fichas y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Arrow Shift",
+      "description": "Um quebra-cabeça de peças deslizantes em que você move blocos com setas pelo tabuleiro até alcançar a formação correta. Desloque linhas e colunas passo a passo com paciência e planejamento para vencer cada fase.",
+      "controls": "Clique ou deslize para mover as peças e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Arrow Shift",
+      "description": "Un rompicapo a scorrimento in cui devi spostare le tessere con le frecce sulla griglia fino a raggiungere la disposizione richiesta. Fai scorrere righe e colonne passo dopo passo con strategia per risolvere ogni livello.",
+      "controls": "Clicca o scorri per spostare le tessere e segui le indicazioni nel gioco."
+    },
+    "tr": {
+      "title": "Arrow Shift",
+      "description": "Tahtadaki ok taşlarını kaydırarak hedef dizilime ulaştırmaya çalıştığın bir kaydırma bulmacası. Sabırla satır ve sütunları kaydırarak her parçayı doğru yöne çevir ve bölümü çöz.",
+      "controls": "Taşları kaydırmak için tıkla veya kaydır, oyun içi yönlendirmeleri takip et."
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "crazy-barbarian-rogue",
+    "title": "Wild Barbarian Arena"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b92fe07c4f0c580726bf418f64ae1243b93193dc14f2b7194b95130e1ebb88bf"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9147df847170fc05af0054785737adf35b1ec05093e0d42452045dd803691229"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bd1159105a52e5f80928cbd9c6ab3761afe0adf12939b2381978bf12e588fc2d"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "db094266b976cede57ac83b329821b08a113371746cb3e2e11504bad9fad1227"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c1a816a5b63fb336fe1bf2303381f1d77fb82246ed11e70b5b0f52b36e5c8af2"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "73028db97d994060e05c5e1412eed9b6b2da4c9957b3f17fce54ad605f5d497f"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a34c3cb71ef51071ab8601818aa2c066b0a68eb29177f49cd440317ecbb0b374"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0391a07226f80f9c63f06e3a6aec4e452cf2469e2044bc17206960384c13df0c"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08232c">
+  <title>Head Soccer 2022</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="arena" aria-label="Head Soccer 2022">
+    <canvas id="pitch" width="960" height="540" aria-label="Beach soccer pitch"></canvas>
+    <header class="broadcast">
+      <span class="crest" aria-hidden="true"><i></i></span>
+      <span>COASTAL CUP</span>
+    </header>
+
+    <section class="scoreboard" aria-label="Match scoreboard" hidden>
+      <div class="team home">YOU <strong id="home-score">0</strong></div>
+      <div class="clock"><strong id="clock">1:00</strong><small id="objective"></small></div>
+      <div class="team away"><strong id="away-score">0</strong> CPU</div>
+    </section>
+    <p id="match-call" class="match-call" aria-live="polite" hidden></p>
+
+    <section class="menu" id="menu" aria-labelledby="title">
+      <div class="menu-content">
+        <p class="series">BEACH FOOTBALL <span></span> 1 ON 1</p>
+        <h1 id="title">HEAD<br>SOCCER <em>2022</em></h1>
+        <div class="stage-picker">
+          <button type="button" id="previous" aria-label="Previous stage">‹</button>
+          <div class="stage-description" aria-live="polite">
+            <span id="stage-number"></span>
+            <strong id="stage-name"></strong>
+            <small id="stage-rules"></small>
+          </div>
+          <button type="button" id="following" aria-label="Next stage">›</button>
+        </div>
+        <button type="button" id="play" class="primary">PLAY <span aria-hidden="true">›</span></button>
+      </div>
+    </section>
+
+    <section class="menu result-menu" id="intermission" aria-labelledby="result-title" hidden>
+      <div class="menu-content">
+        <p class="series" id="result-label"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button type="button" id="continue" class="primary"></button>
+        <div class="result-actions">
+          <button type="button" id="retry" hidden>Retry match</button>
+          <button type="button" id="stages">Stage select</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="console">
+      <div id="touch-move" class="pad" hidden>
+        <button type="button" data-control="left" aria-label="Move left">←</button>
+        <button type="button" data-control="right" aria-label="Move right">→</button>
+      </div>
+      <p class="hints"><span class="keyboard-hint"><kbd>←</kbd><kbd>→</kbd> Move <kbd>↑</kbd> Jump <kbd>↓</kbd> Shoot</span><span class="touch-hint">Swipe to move or jump · Tap to shoot</span></p>
+      <div id="touch-actions" class="pad" hidden>
+        <button type="button" data-control="jump" aria-label="Jump">↑</button>
+        <button type="button" data-control="kick" class="shot" aria-label="Shoot">SHOOT</button>
+      </div>
+      <div class="utilities">
+        <button type="button" id="sound" aria-pressed="false" aria-label="Mute sound" title="Mute sound">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path class="waves" d="M15 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/><path class="mute-line" d="m15 9 5 6m0-6-5 6"/></svg>
+        </button>
+        <button type="button" id="pause" aria-label="Pause match" title="Pause match" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M9 7v10m6-10v10"/></svg>
+        </button>
+      </div>
+    </footer>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

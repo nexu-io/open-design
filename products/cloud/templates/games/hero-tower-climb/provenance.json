@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "hero-tower-climb",
+    "title": "Hero Tower Climb"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "ed50f52a92bca8d248a1d41d685dc2e7cb64f7170514c762a3654ba5cb0c472d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6201a982efcb337e2800a1ebc490177425a3e2be4f48221468a1854d383eae62"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5f0446c67583fcb1117d5d3971799f82d8ed99aed83fb5ca0a2587e3c407013c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3e7694c70286454aac94e4c526c691576ab644c6bd84f60634d0fdd717b48f0a"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ae555ff1aa932ef0e6574a985c526a4dc488a90667c5bd5b1393b094151af923"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "34a2332d14ead3c7fd05a6ff215e9debab016f0ba3ed1763bad8d2360406f9e1"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a39ad3e163a7523871de638c8128b7f3428e19b517d9678ad11e453a97d4826b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e3b5bfc9cb5534c76594f7e2e02c58ab8c3d8a12edc9e4aabe833fdb4b5b3a6d"
+    }
+  ]
+}

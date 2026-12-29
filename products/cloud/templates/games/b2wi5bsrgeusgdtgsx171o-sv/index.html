@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070914">
+  <title>Static · High Voltage</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" aria-label="Static arcade game" data-phase="title">
+    <canvas id="field" aria-label="Six numbered relays. Tap the lit relay or press its number, 1 through 6."></canvas>
+
+    <header class="masthead">
+      <span class="mark" aria-hidden="true"></span>
+      <div><strong>STATIC</strong><small>HIGH VOLTAGE ARCADE</small></div>
+    </header>
+
+    <section id="title-screen" aria-labelledby="game-title">
+      <div class="hero">
+        <p class="warning"><span aria-hidden="true"></span> WARNING: HIGH VOLTAGE</p>
+        <h1 id="game-title" class="sr-only">Static</h1>
+      </div>
+      <div class="launch">
+        <div class="intro">
+          <p>Follow the current.</p>
+          <small>Tap the lit relay before it discharges.</small>
+        </div>
+        <div class="stage-picker">
+          <label for="stage">CIRCUIT</label>
+          <div class="stage-select"><select id="stage"></select><span aria-hidden="true"></span></div>
+        </div>
+        <button id="play" class="primary" type="button"><i aria-hidden="true"></i> PLAY</button>
+      </div>
+    </section>
+
+    <section id="hud" aria-label="Game status" hidden>
+      <div class="metrics">
+        <div><small>SCORE</small><strong id="score">00000</strong></div>
+        <div class="fuse-meter"><small>FUSES</small><div id="fuses" aria-label="3 fuses remaining"><i></i><i></i><i></i></div></div>
+      </div>
+      <div class="progress">
+        <span id="circuit"></span><span id="progress-label"></span>
+        <div id="progress-track" aria-hidden="true"><div></div></div>
+      </div>
+      <div class="instruction"><strong id="prompt">Tap the lit relay</strong><small id="hint">Tap or press its number</small></div>
+    </section>
+
+    <section id="result-screen" class="result-screen" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p id="result-label" class="warning"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button type="button" id="continue" class="primary"></button>
+        <button type="button" id="secondary" class="secondary"></button>
+        <button type="button" id="home" class="secondary">Circuit select</button>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <button id="pause" class="utility" type="button" hidden><span class="pause-icon" aria-hidden="true"></span> PAUSE</button>
+      <button id="sound" class="utility" type="button" aria-pressed="true"><span class="sound-icon" aria-hidden="true"></span><span id="sound-label">SOUND ON</span></button>
+    </footer>
+    <div id="announcement" class="sr-only" role="status"></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

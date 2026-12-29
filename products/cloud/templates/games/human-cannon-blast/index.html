@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#112e35">
+  <title>Human Cannon Blast</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" class="cabinet" data-phase="ready" role="region" aria-label="Human Cannon Blast">
+    <canvas id="field" tabindex="-1" aria-label="Playfield. Pull back and release to fire. Use arrow keys to aim and Space to fire."></canvas>
+    <div class="hud" id="hud" hidden>
+      <div class="mission">
+        <div id="hud-stage" class="eyebrow"></div>
+        <div id="hud-name" class="mission-name"></div>
+      </div>
+      <div class="score"><span class="eyebrow">SCORE</span><strong id="hud-score">0</strong></div>
+    </div>
+
+    <section class="title-screen" id="title">
+      <h1 aria-label="Human Cannon Blast"><span class="human">HUMAN</span><span>CANNON</span><span class="blast">BLAST</span></h1>
+      <div class="launch-menu">
+        <label class="eyebrow" for="stage-select">STAGE SELECT</label>
+        <select id="stage-select"></select>
+        <button class="primary" id="play" type="button" data-action="start">
+          <span class="play-mark" aria-hidden="true"></span>PLAY
+        </button>
+      </div>
+    </section>
+
+    <div class="game-dock" id="dock" hidden>
+      <div class="dial waves"><span class="eyebrow">WAVES</span><strong id="hud-waves">5</strong></div>
+      <div class="aim-info">
+        <div class="meter" aria-hidden="true"><span id="power-fill"></span></div>
+        <div id="aim-status">Pull back &amp; release</div>
+      </div>
+      <button type="button" class="icon pause" aria-label="Pause" data-action="pause"><span aria-hidden="true"></span></button>
+    </div>
+
+    <button type="button" id="sound" class="icon sound" aria-label="Mute sound" aria-pressed="false">
+      <span aria-hidden="true"></span>
+    </button>
+
+    <section class="overlay" id="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="result-panel">
+        <div class="eyebrow" id="overlay-stage"></div>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button class="primary" id="overlay-primary" type="button"></button>
+        <button class="secondary" type="button" data-action="menu">Stage select</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

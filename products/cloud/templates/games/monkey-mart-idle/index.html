@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#214e3b">
+  <title>Monkey Mart Idle · 猴子集市</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="market">
+    <canvas id="world" aria-label="3D supermarket. Use the joystick, arrow keys, or WASD to move."></canvas>
+    <div id="world-labels" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <div class="masthead">
+      <span class="brand-mark" aria-hidden="true"><i></i></span>
+      <span>CANOPY MARKET</span>
+    </div>
+
+    <section class="title-view" id="title-view" aria-label="Title and stage selection">
+      <header class="title-lockup">
+        <span class="title-sub">猴子集市</span>
+        <h1><span>Monkey</span><span>Mart <i>Idle</i></span></h1>
+      </header>
+      <div class="title-dock">
+        <div class="stage-card">
+          <button class="step-button" id="previous" aria-label="Previous stage"><i class="chevron left"></i></button>
+          <div class="stage-readout" aria-live="polite">
+            <span id="stage-index">STAGE 01 / 10</span>
+            <strong id="stage-name">Corner Shop</strong>
+          </div>
+          <button class="step-button" id="following" aria-label="Next stage"><i class="chevron"></i></button>
+        </div>
+        <button id="play" class="primary"><i class="play-icon" aria-hidden="true"></i> Play</button>
+        <p class="title-hint">Pick produce · Stock shelves · Ring up shoppers</p>
+      </div>
+    </section>
+
+    <section id="hud" aria-label="Shift status" hidden>
+      <div class="status">
+        <div class="shift-title">
+          <span id="shift-index">SHIFT 01</span>
+          <strong id="shift-name">Corner Shop</strong>
+        </div>
+        <div class="coins"><span class="coin-icon" aria-hidden="true"></span><strong id="coins">0</strong><span class="sr-only">coins</span></div>
+        <div class="timer" id="timer"><i class="clock-icon" aria-hidden="true"></i><strong id="time">1:45</strong></div>
+      </div>
+      <div class="progress"><span id="sales">0 / 4 shoppers</span><div class="track" role="progressbar" aria-label="Shoppers served" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0"><i id="progress-fill"></i></div></div>
+    </section>
+
+    <div id="play-tools" hidden>
+      <div class="task-bar">
+        <span class="task-marker" aria-hidden="true"></span>
+        <strong id="objective">Harvest bananas</strong>
+        <span class="bag"><i aria-hidden="true"></i><span id="carry">0 / 6</span></span>
+      </div>
+      <div class="controls">
+        <button id="pause" class="utility" aria-label="Pause game"><i class="pause-icon"></i></button>
+        <div class="joystick" id="joystick" aria-hidden="true"><i></i><b id="thumb"></b></div>
+        <button id="sound" class="utility" aria-label="Mute sound" aria-pressed="false"><i class="sound-icon"></i></button>
+      </div>
+      <p class="drag-hint">Drag to move · Stops work automatically</p>
+    </div>
+
+    <section class="dialog-shade" id="dialog" hidden>
+      <div class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <span class="dialog-mark" aria-hidden="true"><i class="coin-icon"></i></span>
+        <span class="dialog-kicker" id="dialog-kicker">CANOPY MARKET</span>
+        <h2 id="dialog-title">Shift paused</h2>
+        <p id="dialog-copy"></p>
+        <button id="dialog-primary" class="primary">Resume</button>
+        <button id="dialog-secondary" class="secondary">Stage select</button>
+      </div>
+    </section>
+
+    <div id="render-error" class="render-error" role="alert" hidden>3D graphics are unavailable. Open this game in a browser with WebGL 2 enabled.</div>
+  </main>
+</body>
+</html>

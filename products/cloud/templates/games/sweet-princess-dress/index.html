@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#251632">
+  <title>Sweet Princess Dress-Up</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Sweet Princess Dress-Up">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <header class="topbar">
+      <button id="sound" class="tool" aria-label="Toggle sound" aria-pressed="true"><span aria-hidden="true"></span></button>
+      <button id="pause" class="tool" aria-label="Pause" hidden><span aria-hidden="true"></span></button>
+    </header>
+
+    <section id="title" class="title panel" aria-labelledby="game-title">
+      <p class="eyebrow">THE ROYAL ATELIER</p>
+      <h1 id="game-title">Sweet Princess<span>Dress-Up</span></h1>
+      <div class="stage-select">
+        <label class="eyebrow" for="stage">Runway</label>
+        <select id="stage"></select>
+      </div>
+      <button class="primary" id="play">Play</button>
+    </section>
+
+    <section id="brief" class="brief panel" aria-label="Runway brief" hidden>
+      <div class="brief-head">
+        <div><p id="stage-number" class="eyebrow"></p><h2 id="stage-name"></h2></div>
+        <div class="fit"><strong id="score">0</strong><span id="target"></span></div>
+      </div>
+      <progress id="progress" max="100" value="0" aria-label="Current outfit score"></progress>
+      <p id="theme"></p>
+    </section>
+
+    <section id="wardrobe" class="wardrobe panel" aria-label="Wardrobe" hidden>
+      <nav id="categories" aria-label="Wardrobe categories"></nav>
+      <div class="items-row">
+        <button class="arrow" id="prev" aria-label="Previous wardrobe page">‹</button>
+        <div id="items"></div>
+        <button class="arrow" id="next" aria-label="Next wardrobe page">›</button>
+      </div>
+      <p id="item-info" aria-live="polite"></p>
+      <button class="primary" id="submit">Walk the runway</button>
+    </section>
+
+    <dialog id="outcome" aria-labelledby="outcome-title">
+      <p id="outcome-label" class="eyebrow"></p>
+      <h2 id="outcome-title"></h2>
+      <p id="outcome-detail"></p>
+      <ul id="breakdown"></ul>
+      <button id="continue" class="primary"></button>
+      <button id="retry" class="quiet">Style again</button>
+      <button id="home" class="quiet">Runway selection</button>
+    </dialog>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Cinematic Scene Rendering"
+  short_description: "Light and shade 3D scenes for Blender or an interactive web page"
+  default_prompt: "Use $cinematic-scene-rendering to turn my scene brief or 3D asset into an editable Blender render or an interactive Three.js scene, and validate it from a second camera angle."

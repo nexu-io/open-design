@@ -1,0 +1,102 @@
+{
+  "id": "master-hunter-3d",
+  "title": "Master Hunter 3D",
+  "description": "Track fast-moving targets across sunlit low-poly wilderness ranges, steady your aim, and land pinpoint shots before time runs out.",
+  "genre": "shooter",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Hold and drag to move your aiming reticle onto moving targets, then release to fire.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "狩猎高手",
+      "description": "明快 3D 低多边形荒野狙击狩猎：在阳光林地里预判移动目标走位，稳准瞄准一击命中刷新高分纪录！",
+      "controls": "按住屏幕拖动准星锁定移动目标，找准提前量松手射击完成狩猎任务。"
+    },
+    "ja": {
+      "title": "狩猟の達人",
+      "description": "陽光が差し込む低ポリゴンの荒野で、高速で移動する標的を追跡し、狙いを定めて時間切れ前に正確な一撃を加えよう。",
+      "controls": "移動する標的に照準器を合わせるには、画面を長押ししてドラッグし、狙い目が定まったら手を離して発射します。"
+    },
+    "ko": {
+      "title": "사냥의 달인",
+      "description": "햇살이 비치는 저폴리곤 황무지에서 빠르게 움직이는 목표물을 추적하며 조준을 정확히 맞추어 시간이 다 되기 전에 정확한 일격을 가하세요.",
+      "controls": "이동하는 목표물에 조준선을 맞추려면 화면을 잡고 드래그한 후 놓아 발사하세요."
+    },
+    "de": {
+      "title": "Jagdmeister",
+      "description": "Verfolgen Sie schnell bewegende Ziele durch die sonnendurchfluteten, aus wenigen Polygonen bestehenden Wildnisgebiete, richten Sie Ihre Waffe genau aus und feuern Sie präzise Schüsse ab, bevor die Zeit abläuft.",
+      "controls": "Halten Sie die Maustaste gedrückt und ziehen Sie, um den Ziellinienkreuz auf bewegliche Ziele zu verschieben, und lassen Sie dann los, um zu schießen und die Jagdmission zu erfüllen."
+    },
+    "fr": {
+      "title": "Maître Chasseur",
+      "description": "Suivez des cibles en mouvement rapide à travers les étendues sauvages en 3D à faible polygonalité, ajustez votre visée avec précision et effectuez des tirs mortels avant que le temps ne soit épuisé.",
+      "controls": "Tenez et tirez pour déplacer votre viseur sur des cibles en mouvement, puis lâchez pour tirer et accomplir votre mission de chasse."
+    },
+    "ru": {
+      "title": "Мастер охоты",
+      "description": "Преследуйте быстро движущиеся цели по солнечным равнинам с низким количеством полигонов, точно наводите оружие и стреляйте вовремя, прежде чем истечет время.",
+      "controls": "Удерживайте клавишу и перетаскивайте прицел, чтобы направить его на движущиеся цели, затем отпустите клавишу, чтобы открыть огонь и выполнить задачу охоты."
+    },
+    "es": {
+      "title": "Maestro Cazador 3D",
+      "description": "Rastrea objetivos en movimiento rápido a través de extensas zonas selváticas de baja poligonación iluminadas por el sol; ajusta con precisión tu puntería y dispara con exactitud antes de que se agote el tiempo.",
+      "controls": "Mantén presionado y arrastra el retículo de puntería para colocarlo sobre los objetivos en movimiento, luego suelta el botón para disparar y completar la misión de caza."
+    },
+    "pt-br": {
+      "title": "Mestre Caçador 3D",
+      "description": "Rastreie alvos em movimento rápido pelas paisagens desoladas em 3D de baixa poligonização, aponte com precisão e dispare com precisão máxima antes que o tempo acabe.",
+      "controls": "Segure e arraste para posicionar a mira sobre os alvos em movimento, e solte para atirar."
+    },
+    "it": {
+      "title": "Maestro Cacciatore",
+      "description": "Inseguite obiettivi in movimento rapido attraverso le vaste distese selvagge in 3D a bassi poligoni, puntate con precisione e colpite nel preciso istante prima che scada il tempo.",
+      "controls": "Tieni premuto lo schermo e trascina il mirino per posizionarlo sui bersagli in movimento, poi rilascia per sparare e completare la missione di caccia."
+    },
+    "tr": {
+      "title": "Avcı Ustası",
+      "description": "Güneş ışığıyla aydınlanan düşük poligonlu vahşi doğa arazilerinde hızla hareket eden hedefleri takip edin, nişanınızı sabit tutun ve zaman tükenmeden isabetli atışlar yapın.",
+      "controls": "Hedefe nişan almak için ekranı tutup sürükleyin, ardından bırakarak ateş edin."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ],
+  "ads": {
+    "placements": [
+      {
+        "id": "extra_time",
+        "kind": "rewarded",
+        "label": "Watch ad for +15s extra time"
+      },
+      {
+        "id": "stage_clear",
+        "kind": "interstitial",
+        "label": "Interstitial between stages",
+        "minIntervalSec": 90
+      }
+    ]
+  }
+}

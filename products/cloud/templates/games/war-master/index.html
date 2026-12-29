@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111820">
+  <meta name="description" content="Deploy troops, capture castles and win battles with tactics.">
+  <title>War Master</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="stage" data-phase="title" aria-label="War Master">
+    <canvas id="field" tabindex="0" aria-label="Battlefield" aria-describedby="field-guide"></canvas>
+    <header class="masthead">
+      <div class="brand"><span class="insignia" aria-hidden="true"></span> WAR MASTER</div>
+      <div class="mast-line" aria-hidden="true"></div>
+      <span class="eyebrow campaign-label">CASTLE CAMPAIGN</span>
+    </header>
+
+    <section class="title-screen" aria-labelledby="title-name">
+      <div class="title-copy">
+        <p class="eyebrow title-kicker"><span aria-hidden="true"></span> TACTICAL CONQUEST</p>
+        <h1 id="title-name">WAR <em>MASTER</em></h1>
+        <p class="lede">Deploy troops, capture castles and win battles with tactics.</p>
+      </div>
+      <div class="title-controls">
+        <label class="eyebrow" for="level">SELECT STAGE</label>
+        <div class="stage-control">
+          <button type="button" class="step" id="previous" aria-label="Previous stage">‹</button>
+          <select id="level" aria-label="Select stage"></select>
+          <button type="button" class="step" id="following" aria-label="Next stage">›</button>
+        </div>
+        <button type="button" class="primary" id="play">PLAY <span aria-hidden="true">→</span></button>
+      </div>
+      <div class="map-caption" aria-hidden="true">
+        <span class="eyebrow">BATTLE MAP</span>
+        <strong id="region"></strong>
+        <span id="site-total"></span>
+      </div>
+      <div class="title-footer">
+        <span class="eyebrow input-note">TAP <b></b> SWIPE <b></b> ARROW KEYS</span>
+        <div class="legend" aria-label="Map legend">
+          <span class="allied">Allied</span><span class="neutral">Neutral</span><span class="hostile">Enemy</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="battle-hud" aria-label="Battle controls" hidden>
+      <div class="mission">
+        <span class="eyebrow" id="battle-stage"></span>
+        <strong id="battle-name"></strong>
+      </div>
+      <div class="hud-score">
+        <div><span class="eyebrow">SCORE</span><strong id="score">0</strong></div>
+        <div><span class="eyebrow">ENEMY HOLDS</span><strong id="enemy-count">0</strong></div>
+      </div>
+      <div class="utility">
+        <button type="button" id="audio" aria-pressed="true">SOUND ON</button>
+        <button type="button" id="pause">PAUSE</button>
+      </div>
+      <div class="battle-orders">
+        <div class="order-copy">
+          <span class="eyebrow" id="order-label">FIELD ORDERS</span>
+          <p id="instruction" aria-live="polite"></p>
+        </div>
+        <div class="force-control">
+          <span class="eyebrow">SEND FORCE</span>
+          <div class="force-options" role="group" aria-label="Send force">
+            <button type="button" data-force="0">50%</button>
+            <button type="button" data-force="1">75%</button>
+            <button type="button" data-force="2">MAX</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="modal" aria-labelledby="modal-title" role="dialog" aria-modal="true" hidden>
+      <div class="modal-card">
+        <span class="insignia" aria-hidden="true"></span>
+        <p class="eyebrow" id="modal-label"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-detail"></p>
+        <button type="button" class="primary" id="modal-main"></button>
+        <div class="modal-actions">
+          <button type="button" id="retry">RESTART</button>
+          <button type="button" id="stage-menu">STAGE SELECT</button>
+        </div>
+      </div>
+    </section>
+    <p id="field-guide" class="sr-only">Tap an allied castle and then a connected target, or swipe between castles. Use arrow keys to focus castles and Enter to select or deploy.</p>
+  </main>
+</body>
+</html>

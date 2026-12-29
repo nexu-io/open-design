@@ -1,0 +1,228 @@
+{
+  "id": "stack-the-moon",
+  "title": "Stack the Moon",
+  "description": "Build a moonlit observatory above the clouds, one perfectly timed stone at a time. Chain perfect landings to restore your tower and climb into the stars.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Click, tap or Space to stack. P / Escape to pause. R to restart. Sound starts after your first input.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-20T00:00:00.000Z",
+  "updatedAt": "2026-11-20T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "叠叠月",
+      "description": "在云上一块一块叠起月光天文台，时机准就完美落位。连续完美落位能修复塔身，一路叠进星空。",
+      "controls": "点击、轻触或空格放下石块 · P / Esc 暂停 · R 重开 · 第一次操作后开启声音"
+    },
+    "ja": {
+      "title": "月まで積もう",
+      "description": "雲の上に月夜の天文台を築こう。石を正確に積み、完璧な着地をつなげて塔を修復しながら星へ登ろう。",
+      "controls": "クリック／タップ／Space で積む。P／Esc 一時停止、R 再開。最初の操作後に音が始まります。"
+    },
+    "ko": {
+      "title": "달까지 쌓기",
+      "description": "구름 위에 달빛 천문대를 쌓으세요. 완벽한 타이밍으로 돌을 놓고 연속 착지로 탑을 복구하며 별로 올라가세요.",
+      "controls": "클릭/탭/Space로 쌓기. P/Esc 일시 정지, R 재시작. 첫 입력 뒤 소리가 시작됩니다."
+    },
+    "de": {
+      "title": "Stapel bis zum Mond",
+      "description": "Baue Stein für Stein eine mondhelle Sternwarte über den Wolken. Perfekte Landungen reparieren deinen Turm auf dem Weg zu den Sternen.",
+      "controls": "Klick/Tippen/Space stapeln. P/Esc Pause, R Neustart. Ton beginnt nach der ersten Eingabe."
+    },
+    "fr": {
+      "title": "Empiler jusqu’à la lune",
+      "description": "Construisez un observatoire au clair de lune au-dessus des nuages. Empilez les pierres au bon moment et enchaînez les poses parfaites pour réparer la tour.",
+      "controls": "Clic/toucher/Space : empiler. P/Esc : pause ; R : recommencer. Le son débute après la première action."
+    },
+    "ru": {
+      "title": "Башня до Луны",
+      "description": "Стройте лунную обсерваторию над облаками. Укладывайте камни вовремя и соединяйте идеальные посадки, чтобы восстанавливать башню и расти к звёздам.",
+      "controls": "Клик/касание/Space: укладка. P/Esc: пауза; R: заново. Звук начинается после первого действия."
+    },
+    "es": {
+      "title": "Apila hasta la luna",
+      "description": "Construye un observatorio lunar sobre las nubes. Apila piedras con precisión y encadena aterrizajes perfectos para reparar la torre y subir hacia las estrellas.",
+      "controls": "Clic/toque/Space: apilar. P/Esc: pausa; R: reiniciar. El sonido empieza tras la primera entrada."
+    },
+    "pt-br": {
+      "title": "Empilhe até a lua",
+      "description": "Construa um observatório ao luar acima das nuvens. Empilhe pedras no instante certo e encadeie pousos perfeitos para reparar a torre.",
+      "controls": "Clique/toque/Space: empilhar. P/Esc: pausa; R: reiniciar. O som começa após a primeira ação."
+    },
+    "it": {
+      "title": "Impila fino alla luna",
+      "description": "Costruisci un osservatorio lunare sopra le nuvole. Impila pietre al momento giusto e concatena appoggi perfetti per riparare la torre.",
+      "controls": "Clic/tocco/Space: impila. P/Esc: pausa; R: ricomincia. Il suono parte dopo il primo input."
+    },
+    "tr": {
+      "title": "Aya kadar istifle",
+      "description": "Bulutların üstüne ay ışıklı bir gözlemevi kurun. Taşları doğru anda yerleştirin ve kusursuz inişlerle kuleyi onarıp yıldızlara yükselin.",
+      "controls": "Tık/dokun/Space: yerleştir. P/Esc: duraklat; R: yeniden başlat. Ses ilk girdiden sonra başlar."
+    }
+  },
+  "orientation": "landscape",
+  "remix": {
+    "skins": [
+      {
+        "id": "original",
+        "name": "Moon tower",
+        "thumb": "themes/original.webp",
+        "hero": "assets/stone.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Chocolate cookie",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Toy brick",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "candy",
+        "name": "Cake tower",
+        "thumb": "themes/candy.webp",
+        "hero": "skins/candy/assets/stone.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Chocolate cookie",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Toy brick",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "ice",
+        "name": "Ice tower",
+        "thumb": "themes/ice.webp",
+        "hero": "skins/ice/assets/stone.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Chocolate cookie",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Toy brick",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "pagoda",
+        "name": "Wooden pagoda",
+        "thumb": "themes/pagoda.webp",
+        "hero": "skins/pagoda/assets/stone.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Chocolate cookie",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Toy brick",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      }
+    ],
+    "params": [
+      {
+        "id": "speed",
+        "label": "Stone speed",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "width",
+        "label": "Stone width",
+        "unit": "×",
+        "min": 0.6,
+        "max": 1.4,
+        "step": 0.05,
+        "default": 1
+      },
+      {
+        "id": "perfect",
+        "label": "Perfect window",
+        "unit": "×",
+        "min": 0.5,
+        "max": 3,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "goal",
+        "label": "Target height",
+        "unit": "",
+        "min": 10,
+        "max": 60,
+        "step": 5,
+        "default": 30
+      }
+    ],
+    "heroAsset": "stone",
+    "heroNoun": "stone",
+    "heroAi": {
+      "enabled": true,
+      "view": "front",
+      "subject": "object"
+    },
+    "themeAi": {
+      "enabled": true,
+      "parts": [
+        {
+          "asset": "sky",
+          "role": "scene",
+          "file": "assets/sky.webp",
+          "width": 800,
+          "height": 450,
+          "fit": "cover",
+          "describe": "A wide sky the tower climbs into: clouds near the bottom and open sky above, with room in the middle for a tower of stacked stones"
+        },
+        {
+          "asset": "stone",
+          "role": "hero",
+          "file": "assets/stone.webp",
+          "width": 768,
+          "height": 512,
+          "fit": "cover",
+          "transparent": false,
+          "view": "front",
+          "subject": "object",
+          "describe": "The surface texture of one stacking stone seen straight from the front, filling the whole picture edge to edge"
+        }
+      ]
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-web",
+    "genre-casual",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-landscape",
+    "format-reskinnable"
+  ]
+}

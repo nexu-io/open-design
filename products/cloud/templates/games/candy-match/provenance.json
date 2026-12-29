@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "candy-match",
+    "title": "Candy Island Match"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0f175ad10a14101ec2bd547de3dbae75d10262a43811bd73f2231bea32b26b36"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "24463f78446620fec95bbeb910d5ccae8fc3a60461254e5b766e019546a6dab7"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "739b2f10b3957bb28a98183f4193fe5a73d88d8e05131f91e83f4db7d17d4c46"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1a489c2909acfd0cc27357c066b69d01aab1fc53ca99734372d0f99046d7e10b"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dbadf040b8b3c985a0b8694b80f689e6a5d8d162bcfe54e7fb01f5205eefeb84"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e53e5ca008a0de69a86f04f4e4dde65b4b9b1f456a2b5a1dcaad4137a94d9fd6"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e4cb9616f155036b7d5903184da7d9eb42124cfadbe76c480fdc8cc80c5c98d5"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8d7eb31c099a42ca9dbc8642f67c32be69f3d166c2b7d022d88bcdfc88ce59b0"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "25ae3d87c095b81c9e10d01a61198000bc5a00961e41b5c8255dc1cf9909d8e0"
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+/* Viewer V0 (OPEND-3507), unscaled 1440x904 values. No shimmer or pulse:
+   the design has no animation on any bar or card. */
+.page {
+  min-height: 100dvh;
+  background: #fff;
+}
+.canvas {
+  box-sizing: border-box;
+  height: 75dvh;
+  padding: 64px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  overflow: hidden;
+  background: #f3f4f5;
+}
+.bar,
+.commentCard {
+  flex-shrink: 0;
+  background: #e8e9eb;
+  border-radius: 8px;
+}
+/* Widths are % of the padded content box, kept at every viewport width. */
+.bar:nth-child(1) {
+  width: 24%;
+  height: 24px;
+}
+.bar:nth-child(2) {
+  width: 64%;
+  height: 48px;
+  margin-top: 64px;
+}
+.bar:nth-child(3) {
+  width: 78%;
+  height: 20px;
+}
+.bar:nth-child(4) {
+  width: 100%;
+  height: 240px;
+  margin-top: 24px;
+}
+/* Same metrics and 1024px breakpoint as the real rail header
+   (`shared-artifact.module.css` `.commentsHeader`), so nothing jumps when
+   the loaded page replaces it. V0 shows the icon and title only. */
+.header {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--share-header-height);
+  min-height: var(--share-header-height);
+  padding: 0 16px;
+  border-bottom: 1px solid var(--share-color-border);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--share-color-ink);
+  white-space: nowrap;
+}
+.headerIcon {
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+}
+.comments {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  overflow: hidden;
+}
+.commentCard {
+  height: 52px;
+  margin: 8px;
+}
+@media (min-width: 1024px) {
+  .page {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .canvas {
+    height: 100%;
+  }
+  .header {
+    padding: 0 88px 0 20px;
+    border: 0;
+    font-size: 12.5px;
+    line-height: 15.625px;
+  }
+}

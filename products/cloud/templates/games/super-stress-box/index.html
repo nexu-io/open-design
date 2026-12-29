@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#132a27">
+  <title>Super Stress Relief</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="app" aria-label="Super Stress Relief">
+    <canvas id="scene" tabindex="0" aria-label="Matching board. Use arrow keys to move and Enter to pick an object." aria-describedby="board-help"></canvas>
+    <div class="layout">
+      <header class="mast">
+        <div class="wordmark"><i aria-hidden="true"></i><span id="mast-title" hidden>SUPER STRESS RELIEF</span></div>
+        <div id="score" class="score" hidden><span>SCORE</span><strong id="points">0</strong></div>
+      </header>
+      <div id="play-ui" hidden>
+        <section class="board-head" aria-label="Stage progress">
+          <div id="stage-number" class="eyebrow"></div>
+          <h2 id="stage-name"></h2>
+          <p id="remaining"></p>
+        </section>
+        <p id="board-help" class="board-help">Tap two of the same kind.</p>
+        <div class="tray-caption"><span>SORTING TRAY</span><button id="undo" type="button">↶ Undo</button></div>
+      </div>
+      <section id="menu" class="menu" aria-labelledby="game-title">
+        <div id="menu-summary" class="eyebrow"></div>
+        <h1 id="game-title">Super Stress<br><em>Relief</em></h1>
+        <p>Match tiny treasures and clear the tray<br>at your own pace.</p>
+        <label class="stage-select"><span>STAGE</span><select id="stage" aria-label="Choose stage"></select></label>
+        <button id="play" class="primary" type="button">Play <span aria-hidden="true">›</span></button>
+      </section>
+      <section id="panel" class="panel" aria-labelledby="panel-title" hidden>
+        <div id="panel-label" class="eyebrow"></div>
+        <h2 id="panel-title"></h2>
+        <p id="panel-copy"></p>
+        <button id="panel-primary" class="primary" type="button"></button>
+        <button id="panel-secondary" class="secondary" type="button"></button>
+      </section>
+      <footer class="footer">
+        <button id="sound" class="utility" type="button" aria-pressed="true">Sound on</button>
+        <button id="pause" class="utility" type="button" hidden>Pause</button>
+      </footer>
+      <div id="notice" class="notice" role="status"></div>
+    </div>
+  </main>
+</body>
+</html>

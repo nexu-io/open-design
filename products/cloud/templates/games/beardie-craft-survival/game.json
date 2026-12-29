@@ -1,0 +1,80 @@
+{
+  "id": "beardie-craft-survival",
+  "title": "Beardie Craft Survival",
+  "description": "Beardie Craft Survival, a playable HTML5 game template.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/ec636677165ee4d0c7743578dbc2e2097568f20b4f6421e33dc4fc9bd02395f3",
+  "entry": "index.html",
+  "controls": "Click or swipe to play, and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "胡子大叔方块生存",
+      "description": "《胡子大叔方块生存》，一款可直接游玩的 HTML5 游戏模板。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ビアディ・クラフト・サバイバル",
+      "description": "そのまま手軽に遊べる「Beardie Craft Survival」のHTML5ゲームテンプレートです。",
+      "controls": "クリックまたはスワイプで操作し、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "비어디 크래프트 서바이벌",
+      "description": "바로 플레이해 볼 수 있는 'Beardie Craft Survival' HTML5 게임 템플릿입니다.",
+      "controls": "클릭 또는 스와이프로 조작하고, 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Beardie Craft Survival",
+      "description": "Beardie Craft Survival – eine direkt spielbare HTML5-Spielvorlage.",
+      "controls": "Zum Spielen klicken oder wischen und den Hinweisen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Beardie Craft Survival",
+      "description": "Beardie Craft Survival, un modèle de jeu HTML5 prêt à être joué directement.",
+      "controls": "Cliquez ou glissez pour jouer et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Beardie Craft Survival",
+      "description": "Beardie Craft Survival — готовый к запуску шаблон HTML5-игры.",
+      "controls": "Нажимайте или проводите по экрану и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Beardie Craft Survival",
+      "description": "Beardie Craft Survival, una plantilla de juego HTML5 lista para jugar al instante.",
+      "controls": "Haz clic o desliza para jugar y sigue las indicaciones del juego."
+    },
+    "pt-br": {
+      "title": "Beardie Craft Survival",
+      "description": "Beardie Craft Survival, um modelo de jogo HTML5 pronto para jogar.",
+      "controls": "Clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Beardie Craft Survival",
+      "description": "Beardie Craft Survival, un template di gioco HTML5 subito giocabile.",
+      "controls": "Clicca o trascina per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Beardie Craft Survival",
+      "description": "Beardie Craft Survival, hemen oynanabilen bir HTML5 oyun şablonu.",
+      "controls": "Oynamak için tıkla veya kaydır, oyun içi yönlendirmeleri takip et."
+    }
+  }
+}

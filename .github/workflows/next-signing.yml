@@ -128,8 +128,26 @@ jobs:
           node packaging/internal/guard-packaging.mjs
           node --test packaging/rehearsal/*.test.mjs
           mkdir -p out/rehearsal
+      - name: Package the isolated rehearsal
+        shell: bash
+        env:
+          OD_INTERNAL_OUT: out/rehearsal
+          OD_TEST_DESKTOP_SENTRY_DSN: ${{ vars.OD_TEST_DESKTOP_REPORTING == 'true' && secrets.OD_TEST_DESKTOP_SENTRY_DSN || '' }}
+        run: |
           node packaging/rehearsal/version.mjs "${{ matrix.version }}"
           node packaging/internal/build.mjs ${{ matrix.target }}
+      - name: Export matching private source maps
+        id: maps
+        run: node packaging/internal/private-maps.mjs export
+      - name: Upload private source maps
+        if: steps.maps.outputs.ready == 'true'
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: node packaging/internal/private-maps.mjs upload
       - name: Validate the reviewed signing identities and recipient
         id: reviewed
         shell: bash
@@ -186,6 +204,11 @@ jobs:
     needs: preflight
     if: needs.preflight.outputs.platform == 'windows'
     environment: next-beta-certum
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        version: [1.0.0-beta.999, 1.0.0-beta.1000]
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -219,8 +242,26 @@ jobs:
           node packaging/internal/guard-packaging.mjs
           node --test packaging/rehearsal/*.test.mjs
           mkdir -p out/rehearsal
-          node packaging/rehearsal/version.mjs
+      - name: Package the isolated rehearsal
+        shell: bash
+        env:
+          OD_INTERNAL_OUT: out/rehearsal
+          OD_TEST_DESKTOP_SENTRY_DSN: ${{ vars.OD_TEST_DESKTOP_REPORTING == 'true' && secrets.OD_TEST_DESKTOP_SENTRY_DSN || '' }}
+        run: |
+          node packaging/rehearsal/version.mjs "${{ matrix.version }}"
           node packaging/internal/build.mjs win32-x64
+      - name: Export matching private source maps
+        id: maps
+        run: node packaging/internal/private-maps.mjs export
+      - name: Upload private source maps
+        if: steps.maps.outputs.ready == 'true'
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: node packaging/internal/private-maps.mjs upload
       - name: Validate the reviewed signing identities and recipient
         id: reviewed
         shell: bash
@@ -241,6 +282,10 @@ jobs:
         env:
           COMPILER: ${{ steps.tools.outputs.compiler }}
         run: node packaging/rehearsal/windows.mjs prepare
+      # A previous job may have failed immediately after consuming its code.
+      - name: Wait for a fresh Certum TOTP window
+        shell: pwsh
+        run: Start-Sleep -Seconds (31 - ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() % 30))
       - name: Sign Windows payload and both NSIS executables
         if: runner.os == 'Windows'
         env:
@@ -274,7 +319,7 @@ jobs:
             -out "$PACKAGE.cms" -recip out/rehearsal/recipient.pem -keyopt rsa_padding_mode:oaep
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: OpenDesign-rehearsal-win32-x64
+          name: OpenDesign-rehearsal-win32-x64-${{ matrix.version }}
           path: out/rehearsal/installer/OpenDesign-Setup.exe.cms
           if-no-files-found: error
           compression-level: 0

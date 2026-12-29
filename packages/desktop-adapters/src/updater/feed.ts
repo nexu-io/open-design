@@ -21,6 +21,8 @@ const release = z.strictObject({
   notAfterMs: z.int().positive(),
 });
 export interface UpdateRelease extends UpdateTarget {
+  /** Local admission result. Never accepted as a field in a wire manifest. */
+  readonly requiredAtStartup?: true;
   readonly product: "opendesign-next-test";
   readonly size: number;
   readonly sha256: string;

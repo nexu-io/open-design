@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "bistro-match-pop",
+    "title": "Bistro Match Pop"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "ed4733bb078db443c6d81e526ff8695fdafb31b839acac549330cb7408a12ca6"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "387ba95f2c79b38dfc26387470831d2cbcf1ea25834b17e553d89eeab6b7b18e"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3f72ef42ef1793a9e6b7ad82903e6efccebce4c51ebd6c167c83cc863a119439"
+    },
+    {
+      "path": "src/art.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0f8565cda9028140ab97603c74136b15fbe4e4299b0c5948899a1a35d9dade94"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8a11c0a64f6ab4d2d09657f34b608d36de71ce3f8d6b4f65d0a3064f04e8c374"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "737c52f55654501d6a9b96048b5fa1eef796c1de139d65795b4279a519b01a01"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ecb1402cde7619d51b72504fad2b4d44c5e95c2a96b73fca32c2c39ece5fcbe3"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e56ab3f55b05c0aaeed1f0a0b3f16057e49710d72c148fa0a086d26ad40aa9c6"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e8daedaea71e239551eb9447951427451a22efcf1736af4c0658ea7098c570b7"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "764239114d7bc6b52cbcb759b3bfbc2585d00bf5e3a065caea5b3575f3837aa5"
+    }
+  ]
+}

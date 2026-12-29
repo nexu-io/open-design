@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102a22">
+  <title>Bear Boxing Champ</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="arena" tabindex="-1" aria-label="Bear Boxing Champ">
+    <canvas id="ring" aria-label="Boxing ring. Tap either side to jab or weave."></canvas>
+
+    <div class="tools">
+      <button id="sound" class="tool" type="button" aria-label="Mute sound" title="Mute sound">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="waves" d="M16 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/><path class="mute" d="m17 10 4 4m0-4-4 4"/>
+        </svg>
+      </button>
+      <button id="pause" class="tool" type="button" aria-label="Pause match" title="Pause match" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/></svg>
+      </button>
+    </div>
+
+    <section id="title" class="screen" aria-labelledby="game-title">
+      <header class="brand">
+        <p class="subtitle" lang="zh-Hans">小熊拳击冠军</p>
+        <h1 id="game-title"><span>Bear Boxing</span><strong>Champ</strong></h1>
+        <p class="strap">THE WOODLAND BOXING LEAGUE</p>
+      </header>
+      <div class="tale">
+        <label class="stage-picker" for="stage">
+          <span class="stage-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4v7c0 3-4 6-8 8-4-2-8-5-8-8V7l8-4Z"/><path d="m8 13 4-5 4 5m-4-5v8"/></svg>
+          </span>
+          <span class="stage-caption">SELECT STAGE</span>
+          <select id="stage"></select>
+          <svg class="stage-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </label>
+        <button class="primary" id="play" type="button">Play <span aria-hidden="true">›</span></button>
+        <p class="hint">Tap to jab. Weave on the rival’s windup.</p>
+      </div>
+    </section>
+
+    <section id="hud" aria-label="Match status" hidden>
+      <div class="match"><span id="round"></span><span id="score"></span></div>
+      <div class="health">
+        <div>
+          <div class="fighter-label"><b>You</b><span id="hero-number"></span></div>
+          <div class="track hero" id="hero-track"><i></i></div>
+        </div>
+        <div>
+          <div class="fighter-label"><b id="rival-name"></b><span id="rival-number"></span></div>
+          <div class="track rival" id="rival-track"><i></i></div>
+        </div>
+      </div>
+      <div id="cue" class="cue" aria-live="polite">
+        <span id="cue-text"></span>
+        <div class="cue-track"><i></i></div>
+      </div>
+    </section>
+
+    <div id="controls" aria-label="Boxing controls" hidden>
+      <div class="charge-label"><span>KO METER</span><span id="charge-number"></span></div>
+      <div class="track charge" id="charge-track"><i></i></div>
+      <div class="actions">
+        <button id="left" class="side" type="button"><span aria-hidden="true">‹</span><b>Left</b></button>
+        <button id="ko" type="button" disabled><b>KO</b></button>
+        <button id="right" class="side" type="button"><b>Right</b><span aria-hidden="true">›</span></button>
+      </div>
+    </div>
+
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="result">
+        <p id="result-round"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button id="result-primary" class="primary" type="button"></button>
+        <button id="result-menu" class="secondary" type="button">Stage select</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

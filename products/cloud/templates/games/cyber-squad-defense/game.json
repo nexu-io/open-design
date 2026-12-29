@@ -1,0 +1,79 @@
+{
+  "id": "cyber-squad-defense",
+  "title": "Cyber Squad Defense",
+  "description": "Command a futuristic hero squad armed with energy blasters and shields to fend off relentless robotic assaults.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Move your squad leader or tap targets to unleash synchronized cyber attacks and shield skills.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "超能防卫小队",
+      "description": "科幻未来英雄小队防卫战：率领超能战士协同释放能量炮与护盾技能，击退源源不断的机械敌潮。",
+      "controls": "滑动走位或点击目标释放小队合击技能，及时升级火力守住防线。"
+    },
+    "ja": {
+      "title": "サイバー部隊ディフェンス",
+      "description": "エネルギーブラスターとシールドを操る未来ヒーロー部隊を指揮し、押し寄せるロボット軍団を迎撃するSFディフェンス。",
+      "controls": "リーダーを移動させるか標的をタップして連携サイバー攻撃やシールドスキルを発動しよう。"
+    },
+    "ko": {
+      "title": "사이버 스쿼드 디펜스",
+      "description": "에너지 블래스터와 실드로 무장한 미래 영웅 부대를 지휘해 끊임없이 몰려오는 로봇 군단의 침공을 막아내세요.",
+      "controls": "부대 리더를 이동하거나 표적을 탭해 합동 사이버 공격과 실드 스킬을 발동하세요."
+    },
+    "es": {
+      "title": "Defensa Escuadrón Ciber",
+      "description": "Comanda un escuadrón futurista armado con blásteres de energía y escudos para frenar implacables asaltos robóticos.",
+      "controls": "Mueve al líder de tu escuadrón o toca objetivos para desatar ataques cibernéticos sincronizados y habilidades de escudo."
+    },
+    "fr": {
+      "title": "Défense Escouade Cyber",
+      "description": "Dirigez une escouade futuriste armée de blasters énergétiques et de boucliers pour repousser des assauts robotiques incessants.",
+      "controls": "Déplacez votre chef d'escouade ou touchez les cibles pour déclencher attaques cyber synchronisées et boucliers."
+    },
+    "de": {
+      "title": "Cyber-Trupp Verteidigung",
+      "description": "Befehlige eine futuristische Heldentruppe mit Energieblastern und Schilden, um unerbittliche Roboterangriffe abzuwehren.",
+      "controls": "Bewege deinen Truppführer oder tippe auf Ziele, um synchronisierte Cyber-Angriffe und Schildfähigkeiten auszulösen."
+    },
+    "pt-br": {
+      "title": "Defesa do Esquadrão Cyber",
+      "description": "Comande um esquadrão futurista equipado com blasters de energia e escudos para deter ataques robóticos incessantes.",
+      "controls": "Mova o líder do esquadrão ou toque nos alvos para disparar ataques cibernéticos sincronizados e habilidades de escudo."
+    },
+    "ru": {
+      "title": "Защита Киберотряда",
+      "description": "Возглавьте футуристический отряд героев с энергетическими бластерами и щитами, чтобы отразить натиск боевых роботов.",
+      "controls": "Управляйте командиром отряда или нажимайте на цели для синхронных кибератак и защитных щитов."
+    },
+    "it": {
+      "title": "Difesa Squadra Cyber",
+      "description": "Comanda una squadra futuristica armata di blaster energetici e scudi per respingere incessanti assalti robotici.",
+      "controls": "Muovi il leader della squadra o tocca i bersagli per scatenare attacchi cyber sincronizzati e abilità difensive."
+    },
+    "tr": {
+      "title": "Siber Ekip Savunması",
+      "description": "Amansız robot saldırılarını püskürtmek için enerji silahları ve kalkanlarla donanmış fütüristik kahraman ekibine komuta edin.",
+      "controls": "Eşzamanlı siber saldırılar ve kalkan yetenekleri için ekip liderinizi hareket ettirin veya hedeflere dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-anime"
+  ],
+  "genreId": "shooter"
+}

@@ -1,0 +1,80 @@
+{
+  "id": "tower-climb-rpg",
+  "title": "Tower Climb Quest",
+  "description": "Outsmart monsters by choosing the right combat order—absorb enemy power, unlock treasure chests, and conquer every tower floor.",
+  "genre": "strategy",
+  "genreId": "strategy",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag your hero into rooms with lower power numbers to defeat foes, grow stronger, and rescue allies at the top.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "策略爬塔勇者",
+      "description": "超上头数值策略爬塔 RPG：看准怪物战力顺序出击，步步吞噬升级、夺取神兵宝箱一路杀到塔顶。",
+      "controls": "拖拽勇者进入战力低于自身的塔楼房间击败怪物提升数值，清空整座魔塔。"
+    },
+    "ja": {
+      "title": "戦略タワー攻略 RPG",
+      "description": "戦闘力を見極めて挑む順番を決める爽快パズル戦略タワーRPG！敵の力を吸収し宝箱を開けて塔の頂上を目指そう。",
+      "controls": "自分より数値の低い敵がいる部屋へ勇者をドラッグして撃破・成長させ、塔の全フロアを制覇しよう。"
+    },
+    "ko": {
+      "title": "타워 클라임 퀘스트",
+      "description": "전투 순서를 영리하게 선택해 몬스터의 힘을 흡수하고 보물 상자를 열어 탑의 모든 층을 정복하는 수치 전략 RPG.",
+      "controls": "자신보다 전투력이 낮은 적이 있는 방으로 영웅을 드래그해 격파하고 성장하며 꼭대기까지 돌파하세요."
+    },
+    "es": {
+      "title": "Ascenso a la Torre",
+      "description": "Supera a los monstruos eligiendo el orden de combate ideal: absorbe poder enemigo, abre cofres del tesoro y conquista cada piso.",
+      "controls": "Arrastra a tu héroe a salas con enemigos de menor poder para vencerlos, crecer en fuerza y rescatar aliados en la cima."
+    },
+    "fr": {
+      "title": "Ascension de la Tour",
+      "description": "Déjouez les monstres en choisissant le bon ordre d'attaque : absorbez leur puissance, ouvrez les coffres et conquérez chaque étage.",
+      "controls": "Glissez votre héros dans les salles aux ennemis moins puissants pour gagner en force et libérer vos alliés au sommet."
+    },
+    "de": {
+      "title": "Turm-Eroberung Quest",
+      "description": "Überliste Monster durch die richtige Kampfreihenfolge – absorbiere feindliche Stärke, öffne Schatztruhen und erobere jedes Stockwerk des Turms.",
+      "controls": "Ziehe deinen Helden in Räume mit schwächeren Monstern, um stärker zu werden und Verbündete an der Spitze zu retten."
+    },
+    "pt-br": {
+      "title": "Escalador de Torres Quest",
+      "description": "Supere monstros escolhendo a ordem certa de combate: absorva poder inimigo, abra baús de tesouro e conquiste cada andar da torre.",
+      "controls": "Arraste seu herói para salas com inimigos de menor poder para derrotá-los, ficar mais forte e resgatar aliados no topo."
+    },
+    "ru": {
+      "title": "Штурм Башни RPG",
+      "description": "Перехитрите монстров, выбирая правильный порядок боёв: поглощайте силу врагов, открывайте сундуки и покоряйте каждый этаж башни.",
+      "controls": "Перетаскивайте героя в комнаты с врагами слабее него, чтобы расти в силе и спасти союзников на вершине."
+    },
+    "it": {
+      "title": "Scalata della Torre",
+      "description": "Supera i mostri scegliendo l'ordine di combattimento giusto: assorbi la forza nemica, apri forzieri e conquista ogni piano della torre.",
+      "controls": "Trascina l'eroe nelle stanze con nemici più deboli per sconfiggerli, aumentare la tua forza e liberare gli alleati in cima."
+    },
+    "tr": {
+      "title": "Kule Tırmanışı Görevi",
+      "description": "Doğru savaş sırasını seçerek canavarları alt edin; düşman gücünü emip hazine sandıklarını açın ve kulenin her katını fethedin.",
+      "controls": "Daha düşük güçteki düşmanların odalarına kahramanınızı sürükleyip yenerek güçlenin ve zirvedeki müttefikleri kurtarın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-strategy",
+    "mechanic-rpg-idle",
+    "mechanic-slg-sim",
+    "format-anime"
+  ]
+}

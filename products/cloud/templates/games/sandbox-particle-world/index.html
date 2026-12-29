@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Dig, build and experiment with particles in a sandbox. Tap or swipe to play.">
+  <meta name="theme-color" content="#0a1820">
+  <title>Particle World</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-screen="title">
+    <canvas id="canvas" aria-label="Particle sandbox. Move the brush with arrow keys and apply with Space."></canvas>
+    <div class="environment" aria-hidden="true"></div>
+    <div id="stage" aria-hidden="true"></div>
+    <div id="effects" aria-hidden="true"></div>
+    <header class="brand">
+      <span class="emblem" aria-hidden="true"><i></i></span>
+      <span>Particle World <small lang="zh-CN">粒子沙盒</small></span>
+    </header>
+
+    <section id="title" class="title-pane" aria-labelledby="heading">
+      <h1 id="heading">Particle<br>World<span>.</span></h1>
+      <p>Dig channels, build dams, and experiment with sand, water, and lava.</p>
+      <div class="mission-picker">
+        <label for="levels">Choose a stage</label>
+        <select id="levels"></select>
+      </div>
+      <button id="play" class="primary" type="button">Play <span aria-hidden="true">→</span></button>
+    </section>
+
+    <aside id="hud" hidden aria-labelledby="mission">
+      <div class="mission-copy">
+        <div id="stage-number" class="eyebrow"></div>
+        <h2 id="mission"></h2>
+        <p id="hint"></p>
+      </div>
+      <div id="goals" aria-label="Material collectors"></div>
+      <div class="metrics">
+        <div><span>Score</span><strong id="score">0</strong></div>
+        <div><span id="supply-name">Alloy</span><strong id="supply">24</strong></div>
+      </div>
+    </aside>
+
+    <footer id="controls">
+      <p id="input-hint"><span>Tap / drag to use your tool</span><span>Arrows to aim · Space to use</span></p>
+      <div id="toolbar" role="group" aria-label="Tools" hidden></div>
+      <div class="utilities">
+        <button id="sound" class="quiet" type="button" aria-label="Mute sound" aria-pressed="false">Sound on</button>
+        <button id="pause" class="quiet" type="button" hidden>Pause</button>
+      </div>
+    </footer>
+
+    <div id="overlay" class="overlay" hidden>
+      <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-copy">
+        <div id="dialog-kicker" class="eyebrow"></div>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-copy"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <div class="dialog-actions">
+          <button id="retry" class="quiet" type="button">Restart</button>
+          <button id="back" class="quiet" type="button">Stage select</button>
+        </div>
+      </section>
+    </div>
+    <p id="graphics-error" role="alert" hidden>3D graphics are unavailable. Enable WebGL and reload to play.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "merge-cards-vintage",
+    "title": "Merge Cards Vintage"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b6989b0addba5ac3d22177aefa37c3680b1e1f4d506217dcb27065006779cd59"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "43ef024f6fe5be6bc7d29c7582b566c04ad4419120d73d5a166d18852dde6360"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5472b2ed4353a114db369982e96a091aee58ae44d7df49cc27917a159150be1a"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f1cd1a8388869e972db223bc89a0e87c0a10bb3bbeb80f6b25b0a577d8c90971"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eebdd9cac85265a70a8c4187cdbca33d070cd3f6ade330c53ac083e74d3950d0"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "806cc68a968c759affa3ab475f9738da97f72a71535492ba3eb269e988726023"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3f1cfe006b9061020ad55b03f3e0beea1920001fd324983a3cdefebc1f246a02"
+    }
+  ]
+}

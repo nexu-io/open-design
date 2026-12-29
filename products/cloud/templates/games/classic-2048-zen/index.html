@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#edf0df">
+  <title>Classic 2048 Zen</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <canvas id="scene" aria-label="2048 game board"></canvas>
+  <header class="masthead">
+    <span class="wordmark"><i class="mark" aria-hidden="true"></i> Classic 2048 Zen</span>
+  </header>
+  <main class="game">
+    <section id="hud" class="hud concealed" aria-label="Game status">
+      <div class="hud-heading">
+        <div><h1 id="stage-name"></h1><p id="objective"></p></div>
+        <div class="tools">
+          <button id="sound" class="icon" type="button" aria-label="Mute sound" aria-pressed="false"><span class="speaker" aria-hidden="true"></span></button>
+          <button id="pause" class="icon" type="button" aria-label="Pause game"><span class="pause-glyph" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <div class="stats">
+        <div><span>Score</span><strong id="score">0</strong></div>
+        <div><span>Best</span><strong id="best">0</strong></div>
+        <div><span>Top tile</span><strong id="highest">0</strong></div>
+      </div>
+    </section>
+    <div id="board" class="board" role="group" aria-label="Sliding tile puzzle">
+      <div id="board-status" class="sr-only" role="status" aria-live="polite"></div>
+      <section id="menu" class="menu" aria-labelledby="menu-title">
+        <div class="menu-emblem" aria-hidden="true"><i class="mark"></i></div>
+        <h2 id="menu-title"><span>2048</span></h2>
+        <p id="menu-copy">Slide, merge, and make 2048.</p>
+        <div id="stage-picker" class="stage-picker">
+          <label for="stage">Stage / Mode</label>
+          <div class="select-wrap"><select id="stage"></select></div>
+          <p id="stage-detail"></p>
+        </div>
+        <button id="primary" class="primary" type="button" data-action="start"><span id="primary-text">Play</span><span class="arrow" aria-hidden="true">→</span></button>
+        <button id="secondary" class="secondary" type="button" hidden></button>
+        <button id="tertiary" class="secondary" type="button" hidden>Stage select</button>
+      </section>
+    </div>
+    <p class="controls"><span class="direction" aria-hidden="true">↑ ↓ ← →</span><span>Swipe or use arrow keys</span></p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "breakout-siege-3d",
+    "title": "Breakout Siege 3D"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "ac4aa8b84ef5907b3924adebab4ad2fdcceb0fa335d1ea8fb920c0f37a40a25d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "715f48b7150ee1728df98d37e6eb1f8407b57403f68a5b5fa4813502605f4e26"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4d945f70a905088410c1f5da195a8dd3cf1c9de69147dc6d4490b0ee7b70a0ce"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3ed5097ba2740217dc13fd44ecddfa3a276196614caa21861e4888e532d67304"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "44948ad5909a39b45c381e6de9fca3f5813532a24c84314c5df53c08e23d38da"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eccca188800fa5ec249b5d2df0c173c30f10e7c47e8988d92c8dbfe88bd1b3a4"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "13053fcc5e2ed5e4a8c99e3bc9ba1d4b6e502f6139033167364e079596228e3e"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "03730466dd0d186e9f4663a337f90fda152b938355b4523ee8f4fda70952d399"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "496a4f13ec5e44fa7dff2fcbccb83d2f8a039604b5f84602879913985e805308"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

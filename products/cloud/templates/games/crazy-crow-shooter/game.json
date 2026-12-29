@@ -1,0 +1,79 @@
+{
+  "id": "crazy-crow-shooter",
+  "title": "Crazy Crow Shooter",
+  "description": "Sharpen your arcade aim as cheeky cartoon crows swoop across the orchard—chain rapid shots for multi-hit bonuses.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or click swooping crows to blast them out of the sky and reload cleanly before they escape.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "疯狂打乌鸦射击",
+      "description": "经典街机打靶《疯狂打乌鸦》：快准狠狙击漫天飞舞的搞怪乌鸦，打出连击高分守护果园丰收！",
+      "controls": "快速点击瞄准空中飞过的乌鸦开火射击，连中可触发高倍加分。"
+    },
+    "ja": {
+      "title": "クレイジーカラス射撃",
+      "description": "黄金の麦畑を飛び回るやんちゃなカラスを次々撃ち落とせ！連続ヒットでコンボ倍率を伸ばす痛快シューティング。",
+      "controls": "空を舞うカラスを素早くタップして狙撃し、逃げる前にリロードして連続命中を狙おう。"
+    },
+    "ko": {
+      "title": "크레이지 까마귀 슈터",
+      "description": "황금 들판을 날아다니는 장난꾸러기 까마귀를 명중시키세요! 빠른 연사 콤보로 보너스 점수를 쓸어 담으세요.",
+      "controls": "날아드는 까마귀를 빠르게 탭해 사격하고 도망치기 전에 깔끔하게 재장전하세요."
+    },
+    "es": {
+      "title": "Caza de Cuervos Locos",
+      "description": "Afina tu puntería arcade mientras traviesos cuervos sobrevuelan el campo: encadena disparos rápidos para bonificaciones múltiples.",
+      "controls": "Toca o haz clic en los cuervos en vuelo para derribarlos y recarga a tiempo antes de que escapen."
+    },
+    "fr": {
+      "title": "Chasse aux Corbeaux Fous",
+      "description": "Affûtez votre précision alors que des corbeaux espiègles foncent sur le verger et enchaînez les tirs pour faire grimper le score.",
+      "controls": "Touchez ou cliquez sur les corbeaux en plein vol pour les abattre et rechargez avant qu'ils ne filent."
+    },
+    "de": {
+      "title": "Verrückte Krähenjagd",
+      "description": "Beweise flinke Reflexe, wenn freche Cartoon-Krähen über die Obstwiese fliegen – verkette schnelle Treffer für Bonusserien.",
+      "controls": "Tippe oder klicke auf herabschießende Krähen, um sie vom Himmel zu holen, und lade rechtzeitig nach."
+    },
+    "pt-br": {
+      "title": "Caça aos Corvos Malucos",
+      "description": "Afie sua mira arcade enquanto corvos travessos cruzam o pomar: encadeie disparos rápidos para bônus em sequência.",
+      "controls": "Toque ou clique nos corvos em voo para derrubá-los e recarregue antes que escapem."
+    },
+    "ru": {
+      "title": "Охота на Безумных Ворон",
+      "description": "Отточите аркадную меткость, пока наглые вороны проносятся над полем: делайте серии быстрых попаданий ради бонусов.",
+      "controls": "Нажимайте на летящих ворон для меткого выстрела и вовремя перезаряжайтесь, пока они не улетели."
+    },
+    "it": {
+      "title": "Caccia ai Corvi Pazzi",
+      "description": "Affina la mira arcade mentre dispettosi corvi planano sul campo: concatena colpi rapidi per ottenere bonus multipli.",
+      "controls": "Tocca o clicca sui corvi in volo per abbatterli e ricarica in tempo prima che fuggano."
+    },
+    "tr": {
+      "title": "Çılgın Karga Nişancısı",
+      "description": "Yaramaz kargalar tarlada süzülürken nişanınızı konuşturun; ekstra puanlar için hızlı seri atışlar yapın.",
+      "controls": "Uçan kargaları vurmak için üzerlerine dokunun ve kaçmadan şarjörünüzü yenileyin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-anime"
+  ],
+  "genreId": "shooter"
+}

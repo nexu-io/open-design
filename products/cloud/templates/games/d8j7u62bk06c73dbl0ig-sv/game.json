@@ -1,0 +1,80 @@
+{
+  "id": "d8j7u62bk06c73dbl0ig-sv",
+  "title": "Curbed Courbet Breakdown",
+  "description": "A p5.js generative image-deformation app titled \"Curbed Courbet Breakdown.\" It displays a 500x500 canvas with an image split into a 10x10 grid, animated through phases: deform grid, stretch image accordingly, and hide grid. Users can upload a replacement image via a styled button. Visuals are minimalist white background with red grid outlines and instructional text. Completed animation rounds submit increasing scores to a Seaverse leaderboard via @seaverse/dataservice.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/751345b207b959949b33dad71c6c6682bd4a007430d0aa5ee45b49481e67a727",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "网格变形实验室",
+      "description": "这是一款生成式图像变形互动应用，在 500×500 的极简白底画布上将画面划分为 10×10 红色网格，并依次经历网格扭曲、图像随动拉伸与隐藏网格等动态阶段。用户可通过按钮上传自己的图片进行替换，每完成一轮形变动画还会累积得分并提交至排行榜。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "カーブド・クールベ・ブレイクダウン",
+      "description": "p5.jsで作られたジェネラティブ画像変形アプリ。500×500のキャンバス上で画像を10×10のグリッドに分割し、グリッド変形・画像の引き伸ばし・グリッド非表示のフェーズをアニメーションします。ボタンから好きな画像へ差し替え可能で、赤いグリッド線のミニマルな画面とランキング送信に対応。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "커브드 쿠르베 브레이크다운",
+      "description": "p5.js 기반의 제너레이티브 이미지 변형 앱입니다. 500x500 캔버스에 이미지를 10x10 격자로 나누어 격자 변형, 이미지 늘리기, 격자 숨기기 단계를 애니메이션으로 보여줍니다. 버튼으로 새 이미지를 업로드할 수 있으며, 흰 배경과 붉은 격자선의 미니멀한 화면 및 리더보드 점수 등록을 지원합니다.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Curbed Courbet Breakdown",
+      "description": "Eine generative p5.js-App zur Bildverformung. Auf einer 500×500-Leinwand wird ein Bild in ein 10×10-Raster unterteilt und durchläuft Phasen aus Rasterverformung, Bildstreckung und Ausblenden des Rasters. Eigene Bilder lassen sich per Button hochladen; abgeschlossene Runden senden Punkte an eine Bestenliste.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Curbed Courbet Breakdown",
+      "description": "Une application générative de déformation d'image sous p5.js. Sur un canevas 500×500, l'image est découpée en grille 10×10 et s'anime en trois phases : déformation de la grille, étirement de l'image et masquage de la grille. Importez votre propre image et envoyez votre score au classement.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Curbed Courbet Breakdown",
+      "description": "Генеративное приложение деформации изображений на p5.js. На холсте 500×500 картинка разбивается на сетку 10×10 и анимируется в три этапа: деформация сетки, растяжение изображения и скрытие сетки. Можно загружать свои изображения, а завершённые циклы отправляют очки в таблицу лидеров.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Curbed Courbet Breakdown",
+      "description": "Una aplicación generativa de deformación de imágenes en p5.js. Muestra un lienzo de 500×500 dividido en una cuadrícula de 10×10 que anima el deformado, el estiramiento de la imagen y el ocultado de la rejilla. Permite subir imágenes propias y registrar puntuaciones en la clasificación.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Curbed Courbet Breakdown",
+      "description": "Um aplicativo generativo de deformação de imagem em p5.js. Em uma tela de 500×500, a imagem é dividida em grade 10×10 e animada em fases de deformação, esticamento e ocultação da grade. Permite enviar suas próprias imagens e registrar pontuações no ranking.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Curbed Courbet Breakdown",
+      "description": "Un'app generativa di deformazione delle immagini in p5.js. Su una tela 500×500 l'immagine viene divisa in una griglia 10×10 che si anima deformandosi, stirando l'immagine e nascondendo la griglia. Puoi caricare un'immagine personalizzata e inviare i punteggi in classifica.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Curbed Courbet Breakdown",
+      "description": "p5.js ile hazırlanmış üretken görsel deformasyon uygulaması. 500×500 tuvalde bir görseli 10×10 ızgaraya böler; ızgarayı bükme, görseli esnetme ve ızgarayı gizleme aşamalarını canlandırır. Kendi görselinizi yükleyebilir ve tamamlanan turlarla skorunuzu liderlik tablosuna gönderebilirsiniz.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

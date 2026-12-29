@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "76fjrforkhd0a4cl5nio3u-sv",
+    "title": "Golfing"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a0d4c11af51526afc8244301b8ffa067b7800a392a9f3af8f7e1b049e409423c"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7c303d8febfa658dbc2d621aca676c554c25022efb02748299a4fbd852012568"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "69cacacb97fb0c5d020a54a57a122264ae6108dcc19f9694548a4d017562a913"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f5e132e0459a1e5be1481d9193c6b64ab5cf334e0288daff8e3a5d7842ed20fc"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "210875ab530778d270dd96a88484258a3ebc7fb9ddd06e00a10079cfe4ba60ec"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f19c37e0c4b4cf6b46607c6cd33c17c893d83fff8d177955ea67a738048addee"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fb8d9166f7aa8f8ff4d8a72c3f637e3fe991259b9e2faf0ad3418581efcb37b5"
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "mahjong-pairs",
+  "title": "Mahjong Slide & Pair",
+  "description": "No hand-counting required — shove whole rows and columns of classic tiles until twins collide, snap pairs off the emerald felt, and clear the table.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap adjacent matching tiles to clear them, or slide any row/column to line up pairs. Use Hint or Shuffle anytime.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-24T00:00:00.000Z",
+  "updatedAt": "2026-11-24T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "雀神推牌对对消",
+      "description": "不用凑番也能当雀神！整行整列「哗啦」一推，把两张相同的萬、筒、條、红中推到面对面直接碰走，节奏丝滑到根本停不下来。",
+      "controls": "相邻同牌直接点掉，隔得远就拖住整行或整列推过去对齐；眼花时随时点「提示」或「洗牌」翻盘！"
+    },
+    "ja": {
+      "title": "雀神推牌対対消",
+      "description": "手数を数る必要はありません。古典的なタイルの行や列を一気に動かして、同じタイル同士をぶつけ合わせ、エメラルド色のフェルトの上からペアを取り除き、テーブルをクリアしましょう。",
+      "controls": "隣接する同じタイルをタップして消去し、離れている場合は行や列全体をスライドしてタイルを揃えましょう。困ったときはいつでも「ヒント」や「シャッフル」を使って逆転を狙いましょう！"
+    },
+    "ko": {
+      "title": "참새신 추패 대대소",
+      "description": "손으로 일일이 세지 않아도 됩니다. 고전적인 타일들로 이루어진 행과 열을 전부 밀어내어 같은 타일들이 서로 마주치게 하고, 에메랄드색 천 위에서 그 타일들을 제거하여 게임판을 깨끗이 비워내세요.",
+      "controls": "인접한 같은 타일을 눌러 제거하거나, 특정 행/열을 드래그하여 타일들을 맞춰보세요. 언제든지 ‘힌트’나 ‘새로 섞기’ 기능을 사용할 수 있습니다."
+    },
+    "de": {
+      "title": "Mahjong: Schieben und Paaren",
+      "description": "Keine manuelle Auszählung nötig – schieben Sie ganze Reihen und Spalten der klassischen Spielsteine, bis identische Steine aufeinandertreffen, entfernen Sie die Paare vom smaragdfarbenen Untergrund und räumen Sie so den Tisch frei.",
+      "controls": "Tippen Sie benachbarte, gleiche Spielsteine an, um sie zu entfernen, oder schieben Sie eine Zeile bzw. Spalte, um Paare auszurichten. Nutzen Sie jederzeit die Funktion „Hinweis“ oder „Mischen“, um die Situation zu Ihren Gunsten zu wenden!"
+    },
+    "fr": {
+      "title": "Mah-jong : glisse et associe",
+      "description": "Pas besoin de compter les points : poussez des lignes et des colonnes entières de tuiles classiques jusqu’à ce que des paires identiques se heurtent, retirez-les du tapis vert émeraude et débarrassez la table.",
+      "controls": "Cliquez sur les tuiles adjacentes et identiques pour les supprimer, ou faites glisser une ligne/une colonne entière pour aligner les paires. Utilisez « Conseil » ou « Mélange » à tout moment si vous êtes perdu."
+    },
+    "ru": {
+      "title": "Маджонг: сдвигай и соединяй",
+      "description": "Нет необходимости подсчитывать каждый ход: просто выталкивайте целые строки и столбцы классических карт, пока одинаковые карты не встретятся друг с другом, отделяйте их и убирайте с игрового стола.",
+      "controls": "Нажимайте на соседние одинаковые плитки, чтобы убрать их, или просувайте любой ряд/столбец, чтобы совместить пары. В любой момент можете воспользоваться функциями «Подсказка» или «Перетасовка», чтобы изменить ход игры!"
+    },
+    "es": {
+      "title": "Mahjong: desliza y empareja",
+      "description": "No se necesita contar las fichas una por una: simplemente desplaza filas y columnas enteras de estas fichas clásicas hasta que dos piezas idénticas se encuentren, separa las parejas del tapiz esmeralda y limpia la mesa.",
+      "controls": "Toque las fichas adyacentes que coincidan para eliminarlas, o deslice cualquier fila/columna para alinear las parejas. Utilice la opción “Sugerencia” o “Barajar” en cualquier momento."
+    },
+    "pt-br": {
+      "title": "Mahjong: deslize e combine",
+      "description": "Não é necessário contar as peças manualmente – empurre inteiras linhas e colunas das peças clássicas até que pares idênticos se encontrem, remova-os da mesa e limpe-a completamente.",
+      "controls": "Toque nas peças adjacentes e iguais para removê-las, ou arraste uma linha ou coluna inteira para alinhar as peças em pares. Use a opção “Dica” ou “Baralhar” a qualquer momento."
+    },
+    "it": {
+      "title": "Mahjong: scorri e abbina",
+      "description": "Nessun bisogno di contare manualmente le tessere: spingi intere righe e colonne di tessere classiche fino a quando due tessere uguali non si scontrano, stacca le coppie dal tappeto verde e pulisci il tavolo.",
+      "controls": "Tocca le tessere adiacenti e simili per eliminarle, oppure trascina intere righe o colonne per allineare le coppie. Usa “Suggerimento” o “Rimescola” in qualsiasi momento per ribaltare la situazione!"
+    },
+    "tr": {
+      "title": "Mahjong: Kaydır ve Eşleştir",
+      "description": "Hiç sayım yapmanıza gerek yok! Klasik taşları tüm satırlar ve sütunlar halinde itin; aynı renk ve şekildeki taşları birbirine çarptırarak masayı temizleyin.",
+      "controls": "Yan yana olan aynı kartları tıklayarak temizleyin; uzakta olanları ise tüm satırı veya sütunu sürükleyerek hizalayın. Zorlandığınızda istediğiniz zaman “İpucu” veya “Karıştır” seçeneklerinden yararlanın!"
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-board-card",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

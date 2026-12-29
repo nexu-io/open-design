@@ -1,0 +1,19 @@
+{
+  "name": "opendesign-game-sdk-docs",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Rspress static documentation & capability ledger for OpenDesign Game SDK.",
+  "scripts": {
+    "sync": "node scripts/sync-content.mjs",
+    "dev": "npm run sync && rspress dev --host 127.0.0.1 --port 4190",
+    "build": "npm run sync && rspress build",
+    "preview": "rspress preview --host 127.0.0.1 --port 4190",
+    "check": "node scripts/check.mjs",
+    "check:drift": "node scripts/check.mjs --drift"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.7.0",
+    "@rspress/core": "2.1.6"
+  }
+}

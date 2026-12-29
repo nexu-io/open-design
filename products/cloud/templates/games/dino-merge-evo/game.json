@@ -1,0 +1,88 @@
+{
+  "id": "dino-merge-evo",
+  "title": "Dino Merge Evolution",
+  "description": "Fuse matching dinosaurs on your tactical battlefield to evolve fierce T-Rexes and armored beasts, then unleash your prehistoric squad in explosive auto-battles.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag identical dinosaurs together on the grid to merge stronger tiers, then tap Fight to start the battle.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "合成进化恐龙",
+      "description": "超爽 3D 恐龙合成进化对战：拖拽两只相同恐龙合体进化成霸王龙与远古巨兽，排兵布阵碾压对面军团！",
+      "controls": "在战场上拖动两只相同恐龙合成更高级恐龙，布阵完成后点击开战碾压敌军。"
+    },
+    "ja": {
+      "title": "合成進化恐竜",
+      "description": "戦術的な戦場で同じ種類の恐竜を組み合わせて、恐ろしいティラノサウルスや鎧をまとった獣たちに進化させ、その先史時代の軍団を爆発的なオートバトルで圧倒しよう！",
+      "controls": "グリッド上で同じ種類の恐竜をドラッグしてより強力な恐竜に合成し、その後「戦う」をタップして戦闘を開始してください。"
+    },
+    "ko": {
+      "title": "합성 진화 공룡",
+      "description": "전략적인 전장에서 동일한 종류의 공룡들을 합체시켜 강력한 티라노사우루스나 갑옷을 입은 괴물들로 진화시킨 후, 폭발적인 자동 전투에서 이 고대 군대를 동원해 적을 물리치세요!",
+      "controls": "그리드 위에서 동일한 공룡들을 함께 끌어당겨 더 강력한 공룡으로 합성한 후, ‘전투’를 눌러 전투를 시작하세요."
+    },
+    "de": {
+      "title": "Synthetische Evolution der Dinosaurier",
+      "description": "Fügen Sie auf Ihrem taktischen Schlachtfeld gleiche Dinosaurier zusammen, um furchterregende T-Rexse und gepanzerte Monster zu erschaffen, und lassen Sie anschließend Ihre prähistorischen Truppen in explosiven Automatikkämpfen zum Einsatz kommen!",
+      "controls": "Ziehen Sie auf dem Gitter identische Dinosaurier zusammen, um stärkere Kreaturen zu formen, und tippen Sie anschließend auf „Kämpfen“, um den Kampf zu starten."
+    },
+    "fr": {
+      "title": "Synthèse et évolution des dinosaures",
+      "description": "Fusez des dinosaures similaires sur votre champ de bataille tactique pour faire évoluer des T-Rex féroces et des bêtes armées, puis lancez votre escouade préhistorique dans des batailles automatiques explosives.",
+      "controls": "Déplacez sur le grid des dinosaures identiques pour les fusionner et créer des créatures plus puissantes, puis appuyez sur « Combattre » pour lancer la bataille."
+    },
+    "ru": {
+      "title": "Синтез и эволюция динозавров",
+      "description": "Соединяйте динозавров на своем тактическом поле боя, чтобы превратить их в мощных Тираннозавров и бронированных монстров, а затем отправьте свои древние войска в взрывные автобои!",
+      "controls": "На сетке перетащите одинаковых динозавров, чтобы объединить их и получить более мощных представителей этого вида, после чего нажмите «Начать бой», чтобы приступить к сражению."
+    },
+    "es": {
+      "title": "Dinosauros en Evolución por Síntesis",
+      "description": "En tu campo de batalla táctico, fusiona dinosaurios idénticos para evolucionarlos y convertirlos en feroces T-Rexes u otras bestias blindadas, y luego lanza a tu escuadrón prehistórico a la batalla en duelos automáticos explosivos.",
+      "controls": "Arrastra dinosaurios idénticos en la grilla para fusionarlos y crear especies más poderosas; luego, pulsa “Luchar” para comenzar la batalla."
+    },
+    "pt-br": {
+      "title": "Dino Fusão Evolução",
+      "description": "Fundra dinossauros compatíveis no seu campo de batalha tático para evoluir T-Rexes ferozes e criaturas blindadas, e depois lance sua equipe pré-histórica em batalhas automáticas explosivas!",
+      "controls": "Arraste dinossauros idênticos juntos na grade para fundi-los e criar dinossauros mais poderosos. Depois, clique em Lutar para iniciar a batalha."
+    },
+    "it": {
+      "title": "Sintesi ed Evoluzione dei Dinosauri",
+      "description": "Fonde dinosauri simili sul tuo campo di battaglia tattico per farli evolvere in feroci T-Rex e bestie corazzate, poi lancia la tua squadra preistorica in battaglie automatiche esplosive!",
+      "controls": "Sul reticolo, trascina i dinosauri identici per fonderli in versioni più potenti; una volta completata la formazione, clicca su “Combatti” per iniziare la battaglia."
+    },
+    "tr": {
+      "title": "Sentezle Evrimleşen Dinozorlar",
+      "description": "Taktiksel savaş alanınızda aynı türden dinozorları birleştirerek vahşi T-Rex’ler ve zırhlı canavarlar yaratın; ardından bu tarih öncesi birliklerinizi patlayıcı otomatik savaşlarda kullanın!",
+      "controls": "İzgara üzerinde aynı dinozorları bir araya getirerek daha güçlü bir dinozor oluşturun, ardından Savaş butonuna tıklayarak mücadeleye başlayın."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-strategy",
+    "mechanic-match-merge",
+    "mechanic-slg-sim",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

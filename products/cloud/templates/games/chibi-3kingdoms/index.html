@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#131522">
+  <title>Chibi Three Kingdoms</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Chibi Three Kingdoms">
+    <canvas id="field" class="field" width="1280" height="720" aria-label="Animated Three Kingdoms battlefield"></canvas>
+
+    <section id="title-screen" class="layer title-screen" aria-labelledby="game-title">
+      <div class="masthead">
+        <span class="seal" aria-hidden="true">漢</span>
+        <span>THE HAN CAMPAIGN</span>
+      </div>
+      <div class="title-copy">
+        <div class="title-name">
+          <p class="subtitle" lang="zh">三国 Q 将</p>
+          <h1 id="game-title"><span>Chibi Three</span><span>Kingdoms</span></h1>
+        </div>
+        <p class="intro">Rally three kingdoms. Time your ultimates.<br>Turn the tide in a single chain.</p>
+        <div class="chapter">
+          <span id="chapter-number" class="chapter-number" aria-hidden="true">01</span>
+          <label class="chapter-label" for="stage">Campaign stage</label>
+          <select id="stage"></select>
+          <span class="chevron" aria-hidden="true"></span>
+        </div>
+        <button id="play" class="primary"><span class="triangle" aria-hidden="true"></span>Play</button>
+      </div>
+      <div class="formation">
+        <div class="formation-heading"><h2>YOUR VANGUARD</h2><span id="recruit-count">3 / 6 recruited</span></div>
+        <div id="roster" class="cards" aria-label="Starting formation"></div>
+        <p id="recruit-hint" class="formation-hint">Clear campaign stages to recruit new heroes.</p>
+      </div>
+    </section>
+
+    <section id="hud" class="layer hud" hidden aria-label="Battle controls">
+      <div class="mission">
+        <span id="battle-number" class="battle-number">01</span>
+        <div><h2 id="battle-name">Jade Gate</h2><div id="wave-markers" class="waves" aria-label="Wave 1 of 2"></div></div>
+      </div>
+      <div class="spoils">
+        <div><span>Score</span><strong id="score">0</strong></div>
+        <div><span>Loot</span><strong id="loot">0</strong></div>
+      </div>
+      <button id="pause" class="utility pause" aria-label="Pause game"><span class="pause-glyph" aria-hidden="true"></span></button>
+      <div class="orders">
+        <p id="order-hint" class="order-hint">Tap a full portrait to unleash an ultimate</p>
+        <div id="portraits" class="cards" aria-label="Hero ultimates"></div>
+      </div>
+    </section>
+
+    <button id="sound" class="utility sound" aria-pressed="false" aria-label="Mute sound"><span class="sound-glyph" aria-hidden="true"></span><span id="sound-text">Sound on</span></button>
+
+    <section id="intermission" class="layer intermission" hidden aria-labelledby="end-title">
+      <div class="summary">
+        <p id="end-kicker" class="subtitle">Jade Gate</p>
+        <h2 id="end-title">Victory</h2>
+        <p id="end-copy"></p>
+        <dl id="end-stats" class="end-stats">
+          <div><dt>Score</dt><dd id="end-score">0</dd></div>
+          <div><dt>Loot</dt><dd id="end-loot">0</dd></div>
+          <div><dt>Best chain</dt><dd id="end-chain">0</dd></div>
+        </dl>
+        <button id="continue" class="primary">Next stage</button>
+        <div class="summary-actions"><button id="retry" class="utility">Retry</button><button id="menu" class="utility">Campaign</button></div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

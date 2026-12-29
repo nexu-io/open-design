@@ -1,0 +1,80 @@
+{
+  "id": "d8kdki4ce6kc739nd08g-sv",
+  "title": "Mouse Snack Raid",
+  "description": "A mobile-friendly canvas whack-a-mole style game themed as a hungry mouse snack raid. Players tap/click popping mice from holes during a 40-second round to earn bananas, avoid decoy bananas that subtract points, and hit rare crowned mice for +10. UI includes score, timer/status, best score, canvas playfield, and replay button. It uses remote image assets, procedural fallback drawings, particles, hammer animation, tones, localStorage best score, and Seaverse leaderboard upsert on game end.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/88f26fdb83ca5baede25909a3bc61e872b39914cb2ab338ee0c33e4087ed2064",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "馋嘴老鼠抢零食",
+      "description": "一款以“馋嘴老鼠抢零食”为主题的打地鼠风格休闲游戏。在每局 40 秒的倒计时内，快速点击从洞口冒出的老鼠来赢取香蕉，注意避开会扣分的诱饵香蕉，击中稀有的皇冠老鼠可一次性获得 +10 分。游戏配有木槌敲击动画、粒子特效与音效，并支持本地最高分记录与排行榜上传。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "腹ペコネズミのおやつ襲撃",
+      "description": "穴から飛び出す腹ペコネズミを叩いてバナナを集める40秒間のもぐら叩き風アクション！減点になる偽バナナを避けつつ、レアな王冠ネズミを狙えば一気に+10点。タイマーやハイスコア、爽快なハンマー演出と効果音に加え、オンラインランキングにも対応しています。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "생쥐 간식 습격대",
+      "description": "구멍에서 튀어나오는 배고픈 생쥐를 터치해 바나나를 모으는 40초 두더지 잡기 스타일 게임입니다. 점수가 깎이는 가짜 바나나는 피하고, 희귀한 왕관 생쥐를 맞혀 +10점 보너스를 챙기세요. 타이머, 최고 기록, 망치 타격 효과와 사운드, 리더보드 연동을 지원합니다.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Mäuse-Snack-Überfall",
+      "description": "Ein flottes Hau-den-Maulwurf-Spiel rund um gefräßige Mäuse auf Snack-Raubzug. Tippe in 40-Sekunden-Runden auf auftauchende Mäuse für Bananen, meide falsche Bananen mit Punktabzug und triff seltene Kronen-Mäuse für +10 Punkte. Mit Hammer-Animation, Soundeffekten, Bestenliste und lokalem Rekord.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Raid Gourmand des Souris",
+      "description": "Un jeu de tape-taupe sur mobile où des souris affamées pillent le garde-manger. Touchez les souris qui surgissent en 40 secondes pour gagner des bananes, évitez les leurres qui retirent des points et visez les souris couronnées pour +10. Avec timer, effets de marteau, sons et classement.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Набег мышей за вкусняшками",
+      "description": "Быстрая мобильная аркада в стиле «ударь крота» о голодных мышах. За 40 секунд успевайте нажимать на выскакивающих из нор мышек ради бананов, избегайте фальшивых бананов со штрафом и ловите редких коронованных мышей за +10 очков. Есть рекорд, эффекты молотка, звук и таблица лидеров.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Asalto de Ratones",
+      "description": "Un juego móvil estilo golpea al topo protagonizado por ratones hambrientos. Toca los ratones que salen de los agujeros en rondas de 40 segundos para ganar plátanos, evita los plátanos trampa que restan puntos y acierta a los ratones coronados para sumar +10. Con martillo, sonidos y tabla de récords.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Ataque dos Ratos ao Lanche",
+      "description": "Um jogo estilo acerte a toupeira para celular estrelado por ratos famintos. Em rodadas de 40 segundos, toque nos ratos que saem dos buracos para ganhar bananas, evite iscas que tiram pontos e acerte ratos coroados para +10. Inclui martelo animado, sons, recorde e placar.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Assalto dei Topi Golosi",
+      "description": "Un gioco mobile in stile acchiappa la talpa con topi affamati a caccia di snack. Tocca i topi che spuntano dalle tane in round da 40 secondi per guadagnare banane, evita le esche che tolgono punti e colpisci i topi con corona per +10. Con effetti, suoni e classifica.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Farelerin Atıştırmalık Baskını",
+      "description": "Aç farelerin başrolde olduğu mobil uyumlu köstebek vurmaca oyunu. 40 saniyelik turlarda deliklerden çıkan farelere dokunup muz kazanın, puan düşüren sahte muzlardan kaçının ve taçlı nadir farelerle +10 puan kapın. Çekiç animasyonu, ses efektleri ve liderlik tablosu içerir.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

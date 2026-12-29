@@ -1,0 +1,2501 @@
+{
+  "$schemaVersion": "opendesign.game-sdk-ledger@1",
+  "meta": {
+    "title": "OpenDesign Game SDK",
+    "subtitle": "一套接口，发布到多个游戏平台",
+    "globalName": "OpenDesignGameSDK",
+    "legacyAliases": [
+      "OpenGameSDK",
+      "GameBridge",
+      "OpenGamePlaygama"
+    ],
+    "packageName": "@opendesignai/game-sdk",
+    "repo": "nexu-io/opengame",
+    "repoUrl": "https://github.com/nexu-io/opengame",
+    "version": "0.1.0",
+    "updatedAt": "2026-12-08"
+  },
+  "statuses": {
+    "ga": {
+      "label": "已支持",
+      "en": "Available",
+      "tone": "success",
+      "desc": "已完整支持导出与 SDK 自动接入。"
+    },
+    "beta": {
+      "label": "内测中",
+      "en": "Beta",
+      "tone": "accent",
+      "desc": "核心导出与 SDK 自动接入可用，正在内测完善中。"
+    },
+    "partial": {
+      "label": "部分支持",
+      "en": "Partial",
+      "tone": "warning",
+      "desc": "已自动接入 SDK，部分能力仍在适配中。"
+    },
+    "export-only": {
+      "label": "仅导出",
+      "en": "Export Only",
+      "tone": "neutral",
+      "desc": "支持一键打包导出，不含 SDK 运行时。"
+    },
+    "in-progress": {
+      "label": "接入中",
+      "en": "In Progress",
+      "tone": "warning",
+      "desc": "SDK 尚未接入导出流程，正在推进中。"
+    },
+    "blocked": {
+      "label": "适配中",
+      "en": "In Progress",
+      "tone": "warning",
+      "desc": "部分能力正在等待平台侧配置确认。"
+    },
+    "planned": {
+      "label": "计划支持",
+      "en": "Planned",
+      "tone": "neutral",
+      "desc": "已列入后续接入计划。"
+    },
+    "wishlist": {
+      "label": "计划评估",
+      "en": "Wishlist",
+      "tone": "neutral",
+      "desc": "欢迎在许愿池提交或投票支持。"
+    }
+  },
+  "cellStates": {
+    "supported": {
+      "symbol": "✓",
+      "label": "已支持",
+      "tone": "success"
+    },
+    "partial": {
+      "symbol": "◐",
+      "label": "部分支持",
+      "tone": "warning"
+    },
+    "blocked": {
+      "symbol": "⋯",
+      "label": "适配中",
+      "tone": "warning"
+    },
+    "planned": {
+      "symbol": "○",
+      "label": "计划支持",
+      "tone": "neutral"
+    },
+    "unsupported": {
+      "symbol": "—",
+      "label": "不支持",
+      "tone": "muted"
+    }
+  },
+  "quickstart": {
+    "steps": [
+      {
+        "title": "告诉 Super Agent 你想加的能力",
+        "desc": "在 OpenGame 制作游戏时，直接用自然语言描述玩法与变现需求。Agent 会自动接入统一 SDK 并配置好广告点位，无需手写配置文件或查各渠道文档。"
+      },
+      {
+        "title": "在编辑器预览里直接试玩",
+        "desc": "点开预览即可模拟激励视频与插屏广告弹窗，一键验证「完整观看发奖」「中途关闭不发奖」「暂无广告正常重开」三种情况，以及暂停静音效果。"
+      },
+      {
+        "title": "选择目标平台导出发布",
+        "desc": "确认体验没问题后，在发布面板选择目标渠道。Playgama 与 SUD OpenPaaS（需先具备合格小游戏入口 main.js 或已迁移目录）会在导出时自动注入渠道桥接；OpenDesign 在线分享链接（非试玩广告）会自动注入静默 Web 兜底 SDK（广告静默不可用，存档按游戏隔离并在沙盒环境降级内存）；纯 H5 导出渠道（CrazyGames、itch.io、TapTap、小红书、抖音互动空间）保留游戏原有脚本、不注入 OpenDesignGameSDK；微信小游戏支持本地三步迁移、预览与授权上传（暂未自动注入 SDK）；抖音小游戏与 QQ 小游戏目前仅提供发布指引。"
+      }
+    ],
+    "prompts": [
+      {
+        "tag": "激励视频",
+        "module": "ads",
+        "title": "死亡后看视频复活",
+        "prompt": "给我的游戏加一个死亡后看激励视频复活的逻辑：每局最多复活 1 次，播广告时暂停游戏并静音，只有完整看完才复活；如果当前没有广告，就隐藏按钮，不影响正常重开。"
+      },
+      {
+        "tag": "插屏广告",
+        "module": "ads",
+        "title": "过关后展示插屏广告",
+        "prompt": "在玩家每过一关点击下一关前加一个插屏广告，两次插屏之间至少间隔 90 秒，不要在操作中途弹出。"
+      },
+      {
+        "tag": "游戏存档",
+        "module": "storage",
+        "title": "保存最高分与关卡进度",
+        "prompt": "帮我用统一存档能力保存玩家的最高分、金币数和已解锁关卡，下次打开游戏自动恢复。"
+      },
+      {
+        "tag": "安全区 & 导出",
+        "module": "device",
+        "title": "适配刘海/胶囊并准备上架",
+        "prompt": "帮我把顶部 HUD 避开手机刘海和小游戏右上角胶囊按钮，补齐游戏开始与暂停的生命周期上报，准备导出到 Playgama。"
+      }
+    ],
+    "guarantees": [
+      {
+        "title": "统一接口，按渠道注入",
+        "desc": "游戏内统一调用 OpenDesignGameSDK，不写死具体平台广告脚本。Playgama、SUD OpenPaaS（需已完成小游戏入口转写）导出时自动注入渠道桥接，在线分享链接自动注入静默 Web 兜底；纯 H5 ZIP 导出渠道（CrazyGames、itch.io、TapTap、小红书、抖音互动空间）保留游戏原有脚本。"
+      },
+      {
+        "title": "看完广告才发奖（游戏逻辑要求）",
+        "desc": "游戏代码需严格判断 res.rewarded === true 后再发奖，并加防连点锁与局次校验，避免中途关闭白嫖或重复复活。"
+      },
+      {
+        "title": "播广告暂停与静音（需注册回调）",
+        "desc": "游戏需通过 ads.setPauseHandler 注册暂停循环与静音回调，并建议订阅 platform.onAudioChange / onPauseChange；内置 AudioGuard 同时会自动静音 Web Audio、页面音视频标签及独立的 new Audio() 实例。"
+      },
+      {
+        "title": "不支持时优雅降级（游戏逻辑要求）",
+        "desc": "调用前使用可选链 ?. 与 ads?.isAvailable?.(...) 判断，在纯 H5 ZIP 导出或未接入 SDK 的平台上隐藏广告按钮并退回浏览器原生存储；在线分享链接下即使无广告能力也可安全调用存档、设备与提示接口，沙盒 iframe 会自动降级为内存存储。"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "id": "lifecycle",
+      "name": "Lifecycle",
+      "zh": "生命周期",
+      "shortZh": "生命周期",
+      "icon": "ri-play-circle-line",
+      "summary": "向平台通知首帧渲染完成、资源就绪、开始游玩与暂停结算状态，并响应切后台挂起与恢复。",
+      "prompts": [
+        "帮我接入游戏生命周期：首帧画面出来后通知平台关闭加载页，开局时上报开始游玩，暂停和结算界面上报停止游玩。",
+        "检查一下我现在的开局、暂停、复活和重开流程，确保开始游玩和暂停事件成对调用。"
+      ],
+      "methods": [
+        {
+          "sig": "init()",
+          "returns": "Promise<object>",
+          "desc": "初始化 SDK，返回平台标识、语言与音画暂停快照（Playgama、SUD OpenPaaS、在线分享兜底与编辑器预览均提供，建议用 sdk?.init?.() 调用）。"
+        },
+        {
+          "sig": "lifecycle.firstFrameReady()",
+          "returns": "void | Promise<void>",
+          "desc": "首帧可交互画面渲染完成后调用。SUD/通用桥接同步返回 void 并发出内部事件；Playgama 异步返回 Promise<void> 等待初始化完成（不发送 game_ready）。"
+        },
+        {
+          "sig": "lifecycle.ready()",
+          "returns": "void | Promise<void>",
+          "desc": "核心资源加载完毕、可以开始交互时调用。Playgama 返回 Promise<void>，补齐 100% 加载进度并发送 game_ready（若 load 后未主动调用，桥接会在两帧加 250ms 后兜底发送）；SUD/通用桥接同步返回 void。"
+        },
+        {
+          "sig": "lifecycle.gameplayStart()",
+          "returns": "void | Promise<void>",
+          "desc": "玩家正式开始一局游戏（或从暂停恢复）时调用。Playgama 返回 Promise<void> 并发送 gameplay_started；SUD/通用桥接同步返回 void。"
+        },
+        {
+          "sig": "lifecycle.gameplayStop()",
+          "returns": "void | Promise<void>",
+          "desc": "暂停、失败结算、通关或回到主菜单时调用。Playgama 返回 Promise<void> 并发送 gameplay_stopped；SUD/通用桥接同步返回 void。"
+        },
+        {
+          "sig": "lifecycle.levelStart(options?) / levelComplete / levelFail / levelPause / levelResume",
+          "returns": "Promise<void>",
+          "desc": "可选关卡生命周期事件（Playgama 导出与编辑器预览提供），建议使用可选链 ?. 调用。"
+        },
+        {
+          "sig": "lifecycle.onSuspend(listener)",
+          "returns": "() => void",
+          "desc": "监听切后台或音频中断事件，返回取消订阅函数（SUD/通用桥接提供；Playgama 请改用 platform.onPauseChange）。"
+        },
+        {
+          "sig": "lifecycle.onResume(listener)",
+          "returns": "() => void",
+          "desc": "监听回到前台或音频恢复事件，返回取消订阅函数（SUD/通用桥接提供；Playgama 请改用 platform.onPauseChange）。"
+        }
+      ],
+      "example": "const sdk = globalThis.OpenDesignGameSDK;\nawait sdk?.init?.();\n\n// Signal once after the first interactive frame renders;\n// await ready() when you need to wait for Playgama game_ready delivery.\nawait sdk?.lifecycle?.firstFrameReady?.();\nawait sdk?.lifecycle?.ready?.();\n\nsdk?.lifecycle?.onSuspend?.(() => game.pauseLoop());\nsdk?.lifecycle?.onResume?.(() => game.resumeLoop());\n\nfunction onStartRound() {\n  void sdk?.lifecycle?.gameplayStart?.();\n}\n\nfunction onPauseOrGameOver() {\n  void sdk?.lifecycle?.gameplayStop?.();\n}",
+      "tips": [
+        "Playgama 的 firstFrameReady()、ready()、gameplayStart()、gameplayStop() 均返回 Promise，且由 ready() 发送 game_ready；SUD/通用桥接为同步 void，统一 await 或 void 即可兼容。",
+        "统一元信息与顶层辅助：Playgama、SUD OpenPaaS 与在线分享兜底桥接均暴露 sdk.sdkVersion（当前为 \"0.1.0\"），以及 sdk.env、sdk.capabilities、sdk.has(name)、sdk.onEvent(fn) 与 sdk.setPauseHandler(handler)。",
+        "gameplayStart() 与 gameplayStop() 需成对出现，避免玩家在主菜单或结算页仍被平台判为游玩中。",
+        "首帧渲染完成后再调用 firstFrameReady()，避免出现黑屏闪烁。"
+      ]
+    },
+    {
+      "id": "ads",
+      "name": "Ads",
+      "zh": "广告变现",
+      "shortZh": "广告",
+      "icon": "ri-file-video-line",
+      "summary": "统一的激励视频、插屏与横幅广告接口。所有调用均安全返回结果对象，不会抛出未捕获异常。",
+      "prompts": [
+        "给我的游戏加一个死亡后看视频复活的按钮，每局限 1 次，播广告时暂停游戏并静音，看完才复活。",
+        "在结算页加一个“看视频领取双倍金币”按钮，如果当前平台不支持广告就隐藏这个按钮。"
+      ],
+      "methods": [
+        {
+          "sig": "ads.isAvailable(placement, kind?)",
+          "returns": "boolean",
+          "desc": "检查广告位当前是否可用，不可用时隐藏或禁用对应按钮（在线分享静默兜底下恒返回 false）。"
+        },
+        {
+          "sig": "ads.isRewardedSupported() / isInterstitialSupported()",
+          "returns": "boolean",
+          "desc": "快速查询当前宿主是否支持激励视频或插屏广告（Playgama 导出与在线分享兜底提供，建议用可选链 ?. 调用）。"
+        },
+        {
+          "sig": "ads.showRewarded(placement, hooks?)",
+          "returns": "Promise<AdResult>",
+          "desc": "播放激励视频（复活 / 双倍奖励），仅当 res.rewarded === true 时发奖。"
+        },
+        {
+          "sig": "ads.showInterstitial(placement, hooks?)",
+          "returns": "Promise<AdResult>",
+          "desc": "在过关、重开等自然停顿点展示插屏广告；Playgama 与 OpenPaaS 均按点位声明的 minIntervalSec 强制冷却（Playgama 全局默认 60 秒，冷却中返回 status: 'cooldown'）。"
+        },
+        {
+          "sig": "ads.showBanner(placement, options?)",
+          "returns": "Promise<AdResult>",
+          "desc": "在顶部或底部非交互区域展示横幅广告。SUD OpenPaaS 接受 { position?: 'top' | 'bottom', width?: number }；Playgama 仅读取 position（忽略 width），同时兼容 (position, placement) 传参。"
+        },
+        {
+          "sig": "ads.hideBanner(placement?)",
+          "returns": "void",
+          "desc": "同步隐藏横幅广告，避免在游玩过程中遮挡操作按钮。"
+        },
+        {
+          "sig": "ads.trackButtonShown(placement, kind?)",
+          "returns": "void",
+          "desc": "记录广告入口按钮曝光，方便统计点击率。"
+        },
+        {
+          "sig": "ads.setPauseHandler({ onPause, onResume })",
+          "returns": "void",
+          "desc": "注册全屏广告播放期间自动暂停逻辑与静音的统一回调（同时支持顶层 sdk.setPauseHandler）。"
+        },
+        {
+          "sig": "ads.onEvent(listener)",
+          "returns": "() => void",
+          "desc": "订阅广告请求、展示、发奖、关闭与错误事件，返回取消订阅函数。"
+        }
+      ],
+      "returnShape": "{ ok: boolean, rewarded: boolean, status: 'rewarded' | 'completed' | 'dismissed' | 'unavailable' | 'cooldown' | 'busy' | 'error', provider: string, code?: string, message?: string }",
+      "example": "const ads = globalThis.OpenDesignGameSDK?.ads;\n\nads?.setPauseHandler?.({\n  onPause: () => game.pauseAndMute(),\n  onResume: () => game.resumeAudio(),\n});\n\nlet adInFlight = false;\nasync function tryRevive(roundId) {\n  if (adInFlight || !ads?.isAvailable?.('revive', 'rewarded')) return false;\n  adInFlight = true;\n  try {\n    const res = await ads.showRewarded('revive');\n    if (res.rewarded === true && game.roundId === roundId) {\n      game.revivePlayer();\n      return true;\n    }\n    return false;\n  } finally {\n    adInFlight = false;\n  }\n}",
+      "tips": [
+        "始终使用语义化点位名（如 revive、double_coins、level_clear），不要在源码里写死各渠道的广告位 ID。",
+        "激励按钮要明确告知玩家会播放广告；暂无广告时不要阻断正常重开或主流程。",
+        "插屏广告只放在过关、失败重开等自然停顿点，切勿在玩家操作中途弹出。",
+        "买量试玩广告（Playable Ads）属于 30–60 秒广告素材，不应调用 OpenDesignGameSDK.ads。",
+        "调用广告时建议同时订阅 platform.onAudioChange 与 platform.onPauseChange；Playgama 与 Web 兜底内置的 AudioGuard 还会自动静音独立的 new Audio() 实例。"
+      ]
+    },
+    {
+      "id": "storage",
+      "name": "Storage",
+      "zh": "存档存储",
+      "shortZh": "存档",
+      "icon": "ri-save-line",
+      "summary": "跨平台键值与 JSON 存档读写。支持平台存档时自动使用宿主存储，否则降级为本地或内存存储。",
+      "prompts": [
+        "帮我把玩家的最高分、金币和皮肤解锁记录存到统一存档里，刷新或下次打开自动读取。",
+        "在设置页加一个“重置存档”按钮，确认后清空当前游戏进度。"
+      ],
+      "methods": [
+        {
+          "sig": "storage.get(key)",
+          "returns": "Promise<string | null>",
+          "desc": "读取字符串类型的存档值（Playgama 导出同时支持传入 key 数组批量读取，并在宿主读取异常时自动回退本地缓存）。"
+        },
+        {
+          "sig": "storage.set(key, value)",
+          "returns": "Promise<SdkResult>",
+          "desc": "写入字符串存档；按游戏 ID 隔离本地命名空间，Playgama 在宿主写入失败时自动落盘待同步队列。"
+        },
+        {
+          "sig": "storage.remove(key)",
+          "returns": "Promise<SdkResult>",
+          "desc": "删除指定键的存档（Playgama 导出同时提供 storage.delete(key) 别名）。"
+        },
+        {
+          "sig": "storage.clear()",
+          "returns": "Promise<SdkResult>",
+          "desc": "清空当前游戏命名空间下的存档。"
+        },
+        {
+          "sig": "storage.getJson(key, fallback)",
+          "returns": "Promise<T>",
+          "desc": "读取并解析 JSON 对象；不存在或解析失败时返回 fallback。"
+        },
+        {
+          "sig": "storage.setJson(key, value)",
+          "returns": "Promise<SdkResult>",
+          "desc": "序列化并保存 JSON 对象（不可序列化时安全返回 ok: false，不抛异常）。"
+        },
+        {
+          "sig": "storage.flush()",
+          "returns": "Promise<void>",
+          "desc": "将待同步的本地变更主动刷新至宿主云存档（Playgama 导出提供，建议用 storage.flush?.() 调用）。"
+        }
+      ],
+      "example": "const storage = globalThis.OpenDesignGameSDK?.storage;\n\nasync function loadProgress() {\n  const defaults = { bestScore: 0, level: 1, coins: 0 };\n  if (storage?.getJson) return storage.getJson('progress', defaults);\n  try {\n    return JSON.parse(localStorage.getItem('progress') || 'null') || defaults;\n  } catch {\n    return defaults;\n  }\n}\n\nasync function saveProgress(progress) {\n  if (storage?.setJson) return storage.setJson('progress', progress);\n  localStorage.setItem('progress', JSON.stringify(progress));\n}",
+      "tips": [
+        "把频繁变化的数值（如每帧得分）在内存中累计，在过关、结算或购买道具时再写入存档；常规游戏优先通过 OpenDesignGameSDK.storage 读写，仅将 localStorage 作为兜底。",
+        "为 getJson 提供默认值；在线分享沙盒 iframe（无法访问 localStorage）会自动降级为内存存储而不报错。"
+      ]
+    },
+    {
+      "id": "device",
+      "name": "Device",
+      "zh": "设备与安全区",
+      "shortZh": "设备",
+      "icon": "ri-smartphone-line",
+      "summary": "读取屏幕逻辑尺寸、刘海与小游戏右上角胶囊按钮安全区，并提供轻量震动反馈。",
+      "prompts": [
+        "帮我调整顶部 HUD 布局，自动避开 iPhone 刘海屏以及小游戏右上角的胶囊按钮。",
+        "在消除连击和通关时加上轻微的震动反馈，在不支持震动的设备上静默忽略。"
+      ],
+      "methods": [
+        {
+          "sig": "device.getViewport()",
+          "returns": "DeviceViewportInfo",
+          "desc": "返回逻辑宽高、pixelRatio、safeArea 四周安全区以及小游戏 menuButton 位置。"
+        },
+        {
+          "sig": "device.vibrate(style?)",
+          "returns": "SdkResult",
+          "desc": "触发 'light' | 'medium' | 'heavy' 震动反馈，不支持的设备静默返回。"
+        }
+      ],
+      "example": "function getTopHudPadding() {\n  const vp = globalThis.OpenDesignGameSDK?.device?.getViewport?.();\n  if (!vp) return 12;\n  const capsuleBottom = vp.menuButton ? vp.menuButton.bottom + 8 : 0;\n  return Math.max(12, vp.safeArea?.top ?? 0, capsuleBottom);\n}\n\n// Trigger subtle feedback on combo hit\nglobalThis.OpenDesignGameSDK?.device?.vibrate?.('light');",
+      "tips": [
+        "横竖屏切换或窗口缩放时重新读取 getViewport()，避免 HUD 按钮被胶囊遮挡。",
+        "网页端导出（Playgama 与在线分享兜底）已挂载 device 模块：getViewport() 返回窗口逻辑尺寸与像素比（safeArea 默认 0、menuButton 为 null），vibrate() 走浏览器震动能力；仍建议配合可选链 ?. 使用。"
+      ]
+    },
+    {
+      "id": "platform",
+      "name": "Platform",
+      "zh": "宿主状态",
+      "shortZh": "宿主",
+      "icon": "ri-global-line",
+      "summary": "读取当前所在平台标识与用户语言，并响应平台触发的全局静音、切后台或音频中断暂停事件（Playgama、SUD OpenPaaS、在线分享兜底与编辑器预览均已提供）。",
+      "prompts": [
+        "帮我监听平台的静音和切后台事件：宿主静音时同步关闭背景音乐和音效，切后台时自动暂停倒计时。",
+        "根据平台返回的语言自动切换游戏的中英文界面文案。"
+      ],
+      "methods": [
+        {
+          "sig": "platform.id()",
+          "returns": "string",
+          "desc": "返回当前运行平台标识（如 playgama、yandex、standalone）。"
+        },
+        {
+          "sig": "platform.language()",
+          "returns": "string",
+          "desc": "返回当前用户语言代码（如 zh、en）。"
+        },
+        {
+          "sig": "platform.isAudioEnabled()",
+          "returns": "boolean",
+          "desc": "返回宿主当前是否允许播放声音。"
+        },
+        {
+          "sig": "platform.isPaused()",
+          "returns": "boolean",
+          "desc": "返回游戏当前是否处于宿主暂停状态。"
+        },
+        {
+          "sig": "platform.onAudioChange(listener)",
+          "returns": "() => void",
+          "desc": "监听平台音频开关变化，同步静音或恢复游戏声音。"
+        },
+        {
+          "sig": "platform.onPauseChange(listener)",
+          "returns": "() => void",
+          "desc": "监听切后台或宿主暂停事件，暂停与恢复游戏计时器。"
+        },
+        {
+          "sig": "platform.isExternalCallsSupported()",
+          "returns": "boolean",
+          "desc": "返回当前宿主环境是否允许游戏向自有后端或外部服务发起 HTTP 请求（Playgama 透传 bridge.platform.isExternalCallsSupported；小游戏与封闭渠道返回 false）。"
+        },
+        {
+          "sig": "platform.isExternalLinksAllowed()",
+          "returns": "boolean",
+          "desc": "返回当前宿主环境是否允许跳转外部链接（Playgama 透传 bridge.platform.isExternalLinksAllowed）。"
+        }
+      ],
+      "example": "const platform = globalThis.OpenDesignGameSDK?.platform;\nconst lang = platform?.language?.() ?? 'en';\n\nplatform?.onAudioChange?.((enabled) => {\n  game.setMuted(!enabled);\n});\n\nplatform?.onPauseChange?.((paused) => {\n  if (paused) game.pauseLoop();\n  else game.resumeLoop();\n});",
+      "tips": [
+        "id()、language()、isAudioEnabled()、isPaused() 均为方法调用，请勿当成普通属性直接读取。",
+        "尊重用户自己在游戏内设置的静音开关：宿主恢复音频时不要强行打开用户手动关闭的音乐。",
+        "Playgama 审核通常会测试宿主静音按钮是否立即生效。"
+      ]
+    },
+    {
+      "id": "share",
+      "name": "Share",
+      "zh": "社交分享",
+      "shortZh": "分享",
+      "icon": "ri-share-forward-line",
+      "summary": "唤起平台原生分享面板邀请好友试玩或炫耀战绩，网页环境可降级为系统分享或复制链接。",
+      "prompts": [
+        "在结算页加一个“炫耀战绩”分享按钮，带上本局分数文案；不支持原生分享时自动复制游戏链接并提示已复制。"
+      ],
+      "methods": [
+        {
+          "sig": "share.share(payload?)",
+          "returns": "Promise<SdkResult<{ method?: 'native' | 'web_share' | 'clipboard' }>>",
+          "desc": "公共入参为 { title?, text?, query?, url?, imageUrl? }。SUD 独立导出桥接原生调用转发 title、imageUrl、query；网页导出桥接（Playgama 与在线分享兜底）优先调用系统 Web Share，否则降级复制文本到剪贴板（code: 'COPIED_TO_CLIPBOARD'）。注：data.method 仅 npm SDK 返回，独立导出桥接不附带该字段。"
+        },
+        {
+          "sig": "share.canShare()",
+          "returns": "boolean",
+          "desc": "检查当前宿主是否支持分享（Playgama、SUD OpenPaaS、在线分享兜底、编辑器预览及 npm SDK 均已提供）。"
+        }
+      ],
+      "example": "const share = globalThis.OpenDesignGameSDK?.share;\n\nasync function shareScore(score) {\n  const payload = { title: '来挑战我的最高分！', text: `我刚拿到 ${score} 分` };\n  if (share?.share) {\n    return share.share(payload);\n  }\n  if (navigator.clipboard) {\n    await navigator.clipboard.writeText(window.location.href);\n  }\n}",
+      "tips": [
+        "所有标准导出桥接均已暴露 canShare()，调用前仍建议使用可选链 share?.canShare?.() 与 share?.share?.(payload) 兼容纯 H5 导出。",
+        "分享动作应由玩家主动点击触发，避免自动弹窗。"
+      ]
+    },
+    {
+      "id": "engagement",
+      "name": "Engagement & UI",
+      "zh": "排行与提示",
+      "shortZh": "排行",
+      "icon": "ri-bar-chart-box-line",
+      "summary": "上报成绩、触发破纪录事件，以及调用贴合宿主风格的轻量提示条（ui.showToast）与确认弹窗（ui.showModal）。",
+      "prompts": [
+        "玩家打破最高分时自动上报成绩，并用轻量提示条显示“新纪录！”。"
+      ],
+      "methods": [
+        {
+          "sig": "engagement.submitScore(score)",
+          "returns": "Promise<SdkResult<{ score }>>",
+          "desc": "提交非负整数成绩（微信小游戏写入云端排行数据，其余平台发出结构化事件）。"
+        },
+        {
+          "sig": "engagement.celebrate()",
+          "returns": "void",
+          "desc": "触发通关或破纪录的庆祝事件。"
+        },
+        {
+          "sig": "ui.showToast(options)",
+          "returns": "Promise<SdkResult>",
+          "desc": "展示轻量提示条：{ title, icon?: 'success' | 'error' | 'none', durationMs?: number }。"
+        },
+        {
+          "sig": "ui.showModal(options)",
+          "returns": "Promise<SdkResult<{ confirmed }>>",
+          "desc": "展示确认弹窗：{ title, content, confirmText?, cancelText?, showCancel? }。"
+        }
+      ],
+      "example": "const sdk = globalThis.OpenDesignGameSDK;\n\nasync function onNewHighScore(score) {\n  await sdk?.engagement?.submitScore?.(score);\n  sdk?.engagement?.celebrate?.();\n  await sdk?.ui?.showToast?.({\n    title: `新纪录：${score} 分`,\n    icon: 'none',\n    durationMs: 2000,\n  });\n}",
+      "tips": [
+        "只在打破最高分或单局结算时上报成绩，避免游戏过程中高频调用。",
+        "ui.showToast / showModal 在小游戏宿主走原生弹窗，在网页导出（Playgama 与在线分享兜底）自动渲染轻量 DOM 提示条与对话框。",
+        "除微信小游戏云端存储外，其余平台 submitScore 目前仅记录结构化事件，请保留本地最高分存档作为兜底。"
+      ]
+    },
+    {
+      "id": "analytics",
+      "name": "Analytics",
+      "zh": "数据统计",
+      "shortZh": "统计",
+      "icon": "ri-bar-chart-line",
+      "summary": "统一的游玩漏斗、通用步骤漏斗（trackFunnel）、广告转化、SDK 健康度汇总与自定义业务事件采集接口；按分发渠道合规分流，默认严格静默且零隐私泄漏。",
+      "prompts": [
+        "帮我用 OpenDesignGameSDK.analytics.trackFunnel 给新手引导或核心流程加一个步骤漏斗，统计每一步的流失率。",
+        "帮我在玩家购买道具、达成里程碑或击败 Boss 时通过 OpenDesignGameSDK.analytics.track 上报自定义事件，只传扁平基础字段，不要传玩家隐私。",
+        "在游戏结算点调用 analytics.flush() 确保关键游玩事件及时发出。"
+      ],
+      "methods": [
+        {
+          "sig": "analytics.track(eventName, properties?)",
+          "returns": "void",
+          "desc": "上报自定义业务事件（eventName 仅接受 snake_case 且 <= 48 字符，properties 仅接受扁平 string/number/boolean 且 <= 16 键，自动剔除敏感字段），适合统计道具使用、武器偏好、击杀来源等任意玩法事件。"
+        },
+        {
+          "sig": "analytics.trackFunnel(funnelName, stepIndex, stepName?, properties?)",
+          "returns": "void",
+          "desc": "上报通用步骤漏斗事件（funnel_step）：不绑定“关卡”概念，适用于新手引导、商店购买、分数里程碑或任意多步骤玩法。funnelName 需为 snake_case（<= 48 字符），stepIndex 为 1–100 整数，stepName 可选（<= 48 字符，也可省略直接将第 3 参数作为 properties）。"
+        },
+        {
+          "sig": "analytics.flush(options?)",
+          "returns": "Promise<void>",
+          "desc": "立即冲刷待发送队列；传入 { urgent: true } 会同步打包增量游玩时长与 SDK 使用汇总并优先使用 sendBeacon。"
+        },
+        {
+          "sig": "analytics.setEnabled(enabled)",
+          "returns": "void",
+          "desc": "运行时动态开启或关闭数据采集（关闭时清空未发队列）。"
+        },
+        {
+          "sig": "analytics.isEnabled()",
+          "returns": "boolean",
+          "desc": "返回当前数据采集是否处于开启状态（自动尊重浏览器 Do Not Track）。"
+        }
+      ],
+      "example": "const analytics = globalThis.OpenDesignGameSDK?.analytics;\n\n// Track a genre-agnostic multi-step funnel (onboarding, shop, score milestones, etc.)\nanalytics?.trackFunnel?.(\"onboarding\", 1, \"select_hero\", { hero: \"cat\" });\nanalytics?.trackFunnel?.(\"onboarding\", 2, \"first_battle\");\n\n// Track custom gameplay events with flat primitive properties\nanalytics?.track?.(\"boss_defeated\", {\n  boss_id: \"slime_king\",\n  hp_left: 42,\n  no_damage: true,\n});\n\n// Optional manual flush at major checkpoints\nvoid analytics?.flush?.();",
+      "tips": [
+        "切勿在游戏源码里硬编码 game_id 或上报域名，导出与在线分享流程会自动注入渠道对应的采集通道。",
+        "没有“关卡”概念的肉鸽、2048、沙盒或无尽玩法，直接用 analytics.trackFunnel() 定义自己的进度或引导漏斗即可，无需强行调用 lifecycle.levelStart。",
+        "Playgama 导出包通过 bridge.analytics.send 转发，零第三方外链；小红书与 SUD OpenPaaS 保持静默零网络请求。",
+        "不要在每帧渲染循环里调用 analytics.track() 或 trackFunnel()；高频事件请聚合后再上报。"
+      ]
+    }
+  ],
+  "platforms": [
+    {
+      "id": "facebook-gaming",
+      "name": "Facebook Gaming",
+      "shortName": "Facebook Gaming",
+      "via": "playgama",
+      "viaLabel": "在发布面板选择「Playgama」导出托管代发",
+      "region": "global",
+      "regionLabel": "全球",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "yes",
+      "kycProxyLabel": "支持（托管统一代发，免单独建号）",
+      "status": "beta",
+      "autoInject": true,
+      "needsAdUnitId": false,
+      "automation": "一键导出 · 托管自动分发",
+      "packageFormat": "标准 H5 ZIP 包",
+      "sizeLimit": "渠道 ≤ 200 MB、≤ 500 文件（Studio 归档 ≤ 300 MiB）",
+      "revShare": "合作网络 70%–90% 阶梯分成（月净收入分档）；$100 起提",
+      "qualification": "上架无前置资质（提现时认证一次）；需适配 Web + iOS + Android，加载 < 3 秒，至少具备 2 项社交能力（内购 / 排行 / 多人 / 分享）",
+      "lastVerified": "2026-12-07",
+      "tagline": "通过聚合托管免建号分发至 Facebook Gaming，自动接入广告与存档能力；禁止外链、第三方广告与开屏广告。",
+      "icon": null,
+      "monogram": "FB",
+      "capabilities": {
+        "lifecycle": {
+          "state": "supported",
+          "note": "支持 init() 与异步 Promise 生命周期（firstFrameReady / ready / gameplayStart / gameplayStop 及可选 level* 事件），由 ready() 发送 game_ready，统一暴露 sdkVersion=\"0.1.0\"。"
+        },
+        "ads": {
+          "state": "supported",
+          "note": "免填广告位 ID；支持激励、插屏（按点位 minIntervalSec 冷却）与横幅，内置 AudioGuard 静音独立 new Audio()。Facebook 禁止开屏广告与第三方广告脚本。"
+        },
+        "storage": {
+          "state": "supported",
+          "note": "自动对接平台云存档，按游戏 ID 隔离本地兜底与待同步队列，支持批量读取与 flush()。"
+        },
+        "device": {
+          "state": "partial",
+          "note": "已挂载标准网页 device 模块：getViewport() 返回窗口尺寸与像素比（safeArea 默认 0、menuButton 为 null），vibrate() 依赖浏览器支持。"
+        },
+        "platform": {
+          "state": "supported",
+          "note": "支持 id()、language()、isAudioEnabled()、isPaused() 及静音/暂停监听。"
+        },
+        "share": {
+          "state": "partial",
+          "note": "已挂载 share.canShare() 与 share.share()（走浏览器 Web Share 或剪贴板降级）；Facebook 审核要求至少具备 2 项原生社交能力（内购/排行/多人/分享），请结合玩法评估。"
+        },
+        "engagement": {
+          "state": "partial",
+          "note": "已挂载 DOM 提示条与确认弹窗（ui.showToast / showModal）；submitScore 仅发事件，原生排行榜与内购规划中。"
+        },
+        "analytics": {
+          "state": "supported",
+          "note": "默认开启 sendAnalyticsEvents 并通过 Playgama 原生 bridge.analytics.send 转发自定义与广告事件，自动去重生命周期消息，零外部统计请求。"
+        }
+      },
+      "steps": [
+        "在发布面板选择「Playgama」一键导出合规 H5 ZIP 包（自动接入 Bridge v2，免填广告位 ID）。",
+        "使用官方 QA Tool 加载本地服务地址，实测激励、插屏与横幅广告及暂停静音表现。",
+        "登录 Playgama 开发者后台建项填表、上传 3 套封面（800×800 / 1080×1920 / 1920×1080）与 ZIP 包，确保未在 excludedPlatforms 中排除 Facebook Gaming。",
+        "人工点击提交审核；主站通过后自动向合作渠道分发（最长约 2 周）。"
+      ],
+      "pitfalls": [
+        "严格禁止外链、外部统计（如 GA4）与第三方广告，游戏资源须全部打入 ZIP 包内。",
+        "禁止开屏广告；包体需控制在 200 MB 且 500 个文件以内，首屏加载建议 < 3 秒。",
+        "审核需同时覆盖 Web、iOS 与 Android 端体验，并满足至少 2 项社交能力要求。"
+      ],
+      "links": [
+        {
+          "label": "Playgama 各渠道发布要求",
+          "url": "https://wiki.playgama.com/playgama/game-requirements/platform-specific-requirements"
+        },
+        {
+          "label": "Playgama 开发者后台",
+          "url": "https://developer.playgama.com/"
+        }
+      ]
+    },
+    {
+      "id": "yandex-games",
+      "name": "Playhop / Yandex Games",
+      "shortName": "Yandex / Playhop",
+      "via": "playgama",
+      "viaLabel": "在发布面板选择「Playgama」导出托管代发",
+      "region": "global",
+      "regionLabel": "全球",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "yes",
+      "kycProxyLabel": "支持（托管统一代发，免单独建号）",
+      "status": "beta",
+      "autoInject": true,
+      "needsAdUnitId": false,
+      "automation": "一键导出 · 托管自动分发",
+      "packageFormat": "标准 H5 ZIP 包",
+      "sizeLimit": "渠道 ≤ 300 MB（Studio 归档 ≤ 300 MiB）",
+      "revShare": "合作网络 70%–90% 阶梯分成（月净收入分档）；$100 起提",
+      "qualification": "上架无前置资质（提现时认证一次）；需提供俄语本地化，可玩时长 > 10 分钟",
+      "lastVerified": "2026-12-07",
+      "tagline": "俄语区与国际主流网页游戏平台：经聚合托管免单独注册分发，自动接入广告与云存档。",
+      "icon": null,
+      "monogram": "YA",
+      "capabilities": {
+        "lifecycle": {
+          "state": "supported",
+          "note": "支持 init() 与异步 Promise 生命周期（firstFrameReady / ready / gameplayStart / gameplayStop 及可选 level* 事件），由 ready() 发送 game_ready，统一暴露 sdkVersion=\"0.1.0\"。"
+        },
+        "ads": {
+          "state": "supported",
+          "note": "免填广告位 ID；支持激励、插屏（按点位 minIntervalSec 冷却，默认 60 秒）与横幅（仅读取 position），内置 AudioGuard 静音独立 new Audio()。"
+        },
+        "storage": {
+          "state": "supported",
+          "note": "自动对接平台云存档，按游戏 ID 隔离本地兜底与待同步队列，支持批量读取与 flush()。"
+        },
+        "device": {
+          "state": "partial",
+          "note": "已挂载标准网页 device 模块：getViewport() 返回窗口尺寸与像素比（safeArea 默认 0、menuButton 为 null），vibrate() 依赖浏览器支持。"
+        },
+        "platform": {
+          "state": "supported",
+          "note": "支持 id()、language()、isAudioEnabled()、isPaused() 及静音/暂停监听。"
+        },
+        "share": {
+          "state": "supported",
+          "note": "已挂载 share.canShare() 与 share.share()，优先调用系统 Web Share，否则降级复制文案到剪贴板。"
+        },
+        "engagement": {
+          "state": "partial",
+          "note": "已挂载 DOM 提示条与确认弹窗（ui.showToast / showModal）；submitScore 仅发事件，原生排行榜与内购规划中。"
+        },
+        "analytics": {
+          "state": "supported",
+          "note": "默认开启 sendAnalyticsEvents 并通过 Playgama 原生 bridge.analytics.send 转发自定义与广告事件，自动去重生命周期消息，零外部统计请求。"
+        }
+      },
+      "steps": [
+        "在发布面板选择「Playgama」一键导出合规 H5 ZIP 包（自动接入 Bridge v2，免填广告位 ID）。",
+        "使用官方 QA Tool 加载本地服务地址，实测激励、插屏与横幅广告及暂停静音表现。",
+        "登录 Playgama 开发者后台建项填表、上传 3 套封面（800×800 / 1080×1920 / 1920×1080）与 ZIP 包，确保未在 excludedPlatforms 中排除 Playhop / Yandex Games。",
+        "人工点击提交审核；主站通过后自动向合作渠道分发（最长约 2 周）。"
+      ],
+      "pitfalls": [
+        "必须提供俄语界面文案（含标题与关键引导），否则难以通过 Yandex / Playhop 渠道审核。",
+        "游戏可玩内容时长需大于 10 分钟，不得包含 GA4 等外部统计脚本（自定义埋点走内置 analytics）。",
+        "审核通常会检查宿主静音按钮与切后台暂停回调是否立即生效。"
+      ],
+      "links": [
+        {
+          "label": "Playgama 各渠道发布要求",
+          "url": "https://wiki.playgama.com/playgama/game-requirements/platform-specific-requirements"
+        },
+        {
+          "label": "Playgama 开发者后台",
+          "url": "https://developer.playgama.com/"
+        }
+      ]
+    },
+    {
+      "id": "gamedistribution",
+      "name": "GameDistribution",
+      "shortName": "GameDistribution",
+      "via": "playgama",
+      "viaLabel": "在发布面板选择「Playgama」导出托管代发",
+      "region": "global",
+      "regionLabel": "全球",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "yes",
+      "kycProxyLabel": "支持（托管统一代发，免单独建号）",
+      "status": "beta",
+      "autoInject": true,
+      "needsAdUnitId": false,
+      "automation": "一键导出 · 托管自动分发",
+      "packageFormat": "标准 H5 ZIP 包",
+      "sizeLimit": "渠道 ≤ 300 MB（Studio 归档 ≤ 300 MiB）",
+      "revShare": "合作网络 70%–90% 阶梯分成（月净收入分档）；$100 起提",
+      "qualification": "免自申 GD 账号与广告位 ID（托管自动注入）；除实时多人外须站内托管",
+      "lastVerified": "2026-12-07",
+      "tagline": "全球网页游戏联运分发网络，覆盖大量下游门户站点；一次托管导出即可免 ID 自动分发。",
+      "icon": null,
+      "monogram": "GD",
+      "capabilities": {
+        "lifecycle": {
+          "state": "supported",
+          "note": "支持 init() 与异步 Promise 生命周期（firstFrameReady / ready / gameplayStart / gameplayStop 及可选 level* 事件），由 ready() 发送 game_ready，统一暴露 sdkVersion=\"0.1.0\"。"
+        },
+        "ads": {
+          "state": "supported",
+          "note": "免填广告位 ID；支持激励、插屏（按点位 minIntervalSec 冷却，默认 60 秒）与横幅（仅读取 position），内置 AudioGuard 静音独立 new Audio()。"
+        },
+        "storage": {
+          "state": "supported",
+          "note": "自动对接平台云存档，按游戏 ID 隔离本地兜底与待同步队列，支持批量读取与 flush()。"
+        },
+        "device": {
+          "state": "partial",
+          "note": "已挂载标准网页 device 模块：getViewport() 返回窗口尺寸与像素比（safeArea 默认 0、menuButton 为 null），vibrate() 依赖浏览器支持。"
+        },
+        "platform": {
+          "state": "supported",
+          "note": "支持 id()、language()、isAudioEnabled()、isPaused() 及静音/暂停监听。"
+        },
+        "share": {
+          "state": "supported",
+          "note": "已挂载 share.canShare() 与 share.share()，优先调用系统 Web Share，否则降级复制文案到剪贴板。"
+        },
+        "engagement": {
+          "state": "partial",
+          "note": "已挂载 DOM 提示条与确认弹窗（ui.showToast / showModal）；submitScore 仅发事件，原生排行榜与内购规划中。"
+        },
+        "analytics": {
+          "state": "supported",
+          "note": "默认开启 sendAnalyticsEvents 并通过 Playgama 原生 bridge.analytics.send 转发自定义与广告事件，自动去重生命周期消息，零外部统计请求。"
+        }
+      },
+      "steps": [
+        "在发布面板选择「Playgama」一键导出合规 H5 ZIP 包（自动接入 Bridge v2，免填广告位 ID）。",
+        "使用官方 QA Tool 加载本地服务地址，实测激励、插屏与横幅广告及暂停静音表现。",
+        "登录 Playgama 开发者后台建项填表、上传 3 套封面（800×800 / 1080×1920 / 1920×1080）与 ZIP 包，确保未在 excludedPlatforms 中排除 GameDistribution。",
+        "人工点击提交审核；主站通过后自动向合作渠道分发（最长约 2 周）。"
+      ],
+      "pitfalls": [
+        "明令禁止任何外链、重定向、GA4 及第三方统计请求，所有静态资源必须打入 ZIP 内。",
+        "禁止暴力与血腥内容；除实时多人联机外不得依赖外部托管服务器。"
+      ],
+      "links": [
+        {
+          "label": "Playgama 各渠道发布要求",
+          "url": "https://wiki.playgama.com/playgama/game-requirements/platform-specific-requirements"
+        },
+        {
+          "label": "Playgama 开发者后台",
+          "url": "https://developer.playgama.com/"
+        }
+      ]
+    },
+    {
+      "id": "xiaomi-global",
+      "name": "Xiaomi Games（国际）",
+      "shortName": "Xiaomi（国际）",
+      "via": "playgama",
+      "viaLabel": "在发布面板选择「Playgama」导出托管代发",
+      "region": "global",
+      "regionLabel": "全球",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "yes",
+      "kycProxyLabel": "支持（托管统一代发，免单独建号）",
+      "status": "beta",
+      "autoInject": true,
+      "needsAdUnitId": false,
+      "automation": "一键导出 · 托管自动分发",
+      "packageFormat": "标准 H5 ZIP 包",
+      "sizeLimit": "渠道 ≤ 100 MB（Studio 归档 ≤ 300 MiB）",
+      "revShare": "合作网络 70%–90% 阶梯分成（月净收入分档）；$100 起提",
+      "qualification": "上架无前置资质（提现时认证一次）；面向 Android 国际端，加载 < 15 秒，平均时长 ≥ 5 分钟",
+      "lastVerified": "2026-12-07",
+      "tagline": "小米国际市场 Android 网页游戏分发通道：经聚合托管免单独注册与广告位配置。",
+      "icon": null,
+      "monogram": "MI",
+      "capabilities": {
+        "lifecycle": {
+          "state": "supported",
+          "note": "支持 init() 与异步 Promise 生命周期（firstFrameReady / ready / gameplayStart / gameplayStop 及可选 level* 事件），由 ready() 发送 game_ready，统一暴露 sdkVersion=\"0.1.0\"。"
+        },
+        "ads": {
+          "state": "supported",
+          "note": "免填广告位 ID；支持激励、插屏（按点位 minIntervalSec 冷却，默认 60 秒）与横幅（仅读取 position），内置 AudioGuard 静音独立 new Audio()。"
+        },
+        "storage": {
+          "state": "supported",
+          "note": "自动对接平台云存档，按游戏 ID 隔离本地兜底与待同步队列，支持批量读取与 flush()。"
+        },
+        "device": {
+          "state": "partial",
+          "note": "已挂载标准网页 device 模块：getViewport() 返回窗口尺寸与像素比（safeArea 默认 0、menuButton 为 null），vibrate() 依赖浏览器支持。"
+        },
+        "platform": {
+          "state": "supported",
+          "note": "支持 id()、language()、isAudioEnabled()、isPaused() 及静音/暂停监听。"
+        },
+        "share": {
+          "state": "supported",
+          "note": "已挂载 share.canShare() 与 share.share()，优先调用系统 Web Share，否则降级复制文案到剪贴板。"
+        },
+        "engagement": {
+          "state": "partial",
+          "note": "已挂载 DOM 提示条与确认弹窗（ui.showToast / showModal）；submitScore 仅发事件，原生排行榜与内购规划中。"
+        },
+        "analytics": {
+          "state": "supported",
+          "note": "默认开启 sendAnalyticsEvents 并通过 Playgama 原生 bridge.analytics.send 转发自定义与广告事件，自动去重生命周期消息，零外部统计请求。"
+        }
+      },
+      "steps": [
+        "在发布面板选择「Playgama」一键导出合规 H5 ZIP 包（自动接入 Bridge v2，免填广告位 ID）。",
+        "使用官方 QA Tool 加载本地服务地址，实测激励、插屏与横幅广告及暂停静音表现。",
+        "登录 Playgama 开发者后台建项填表、上传 3 套封面（800×800 / 1080×1920 / 1920×1080）与 ZIP 包，确保未在 excludedPlatforms 中排除 Xiaomi Games（国际）。",
+        "人工点击提交审核；主站通过后自动向合作渠道分发（最长约 2 周）。"
+      ],
+      "pitfalls": [
+        "包体上限收紧至 100 MB（低于 300 MiB 通用导出上限），导出前请压缩贴图与音频。",
+        "需针对 Android 移动浏览器做好触控、横竖屏与加载速度优化（< 15 秒可玩）。",
+        "该通道面向中国大陆以外的国际市场；中国大陆小米内嵌渠道请看下方「厂商内嵌渠道」。"
+      ],
+      "links": [
+        {
+          "label": "Playgama 各渠道发布要求",
+          "url": "https://wiki.playgama.com/playgama/game-requirements/platform-specific-requirements"
+        },
+        {
+          "label": "Playgama 开发者后台",
+          "url": "https://developer.playgama.com/"
+        }
+      ]
+    },
+    {
+      "id": "telegram",
+      "name": "Telegram",
+      "shortName": "Telegram",
+      "via": "playgama",
+      "viaLabel": "在发布面板选择「Playgama」导出托管代发",
+      "region": "global",
+      "regionLabel": "全球",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "yes",
+      "kycProxyLabel": "支持托管免建号（亦可用自有 Bot 直连）",
+      "status": "beta",
+      "autoInject": true,
+      "needsAdUnitId": false,
+      "automation": "一键导出 · 托管自动分发",
+      "packageFormat": "标准 H5 ZIP 包",
+      "sizeLimit": "托管分发 ≤ 300 MB（自有 Bot 直连无硬性上限，建议控制首屏体积）",
+      "revShare": "托管分发 70%–90% 阶梯分成（$100 起提）；自有 Bot 直连走 AdsGram / Telegram Stars",
+      "qualification": "托管经 Playdeck 通道免自建 Bot；自有 Bot 可通过 BotFather 免费绑定 HTTPS 免审上线",
+      "lastVerified": "2026-12-07",
+      "tagline": "已支持经聚合托管自动接入 SDK 与广告并分发至 Telegram（Playdeck）；如需使用自有 Bot 直连 AdsGram 广告，相关适配器仍在接入中。",
+      "icon": "/design-system/platforms/telegram.svg",
+      "monogram": "TG",
+      "capabilities": {
+        "lifecycle": {
+          "state": "supported",
+          "note": "支持 init() 与异步 Promise 生命周期（firstFrameReady / ready / gameplayStart / gameplayStop 及可选 level* 事件），由 ready() 发送 game_ready，统一暴露 sdkVersion=\"0.1.0\"。"
+        },
+        "ads": {
+          "state": "supported",
+          "note": "免填广告位 ID；支持激励、插屏（按点位 minIntervalSec 冷却，默认 60 秒）与横幅（仅读取 position），内置 AudioGuard 静音独立 new Audio()。"
+        },
+        "storage": {
+          "state": "supported",
+          "note": "自动对接平台云存档，按游戏 ID 隔离本地兜底与待同步队列，支持批量读取与 flush()。"
+        },
+        "device": {
+          "state": "partial",
+          "note": "已挂载标准网页 device 模块：getViewport() 返回窗口尺寸与像素比（safeArea 默认 0、menuButton 为 null），vibrate() 依赖浏览器支持。"
+        },
+        "platform": {
+          "state": "supported",
+          "note": "支持 id()、language()、isAudioEnabled()、isPaused() 及静音/暂停监听。"
+        },
+        "share": {
+          "state": "supported",
+          "note": "已挂载 share.canShare() 与 share.share()，优先调用系统 Web Share，否则降级复制文案到剪贴板。"
+        },
+        "engagement": {
+          "state": "partial",
+          "note": "已挂载 DOM 提示条与确认弹窗（ui.showToast / showModal）；submitScore 仅发事件，原生排行榜与内购规划中。"
+        },
+        "analytics": {
+          "state": "supported",
+          "note": "默认开启 sendAnalyticsEvents 并通过 Playgama 原生 bridge.analytics.send 转发自定义与广告事件，自动去重生命周期消息，零外部统计请求。"
+        }
+      },
+      "steps": [
+        "在发布面板选择「Playgama」一键导出合规 H5 ZIP 包（自动接入 Bridge v2，免填广告位 ID）。",
+        "使用官方 QA Tool 加载本地服务地址，实测激励、插屏与横幅广告及暂停静音表现。",
+        "登录 Playgama 开发者后台建项填表、上传 3 套封面（800×800 / 1080×1920 / 1920×1080）与 ZIP 包，确保未在 excludedPlatforms 中排除 Telegram。",
+        "人工点击提交审核；主站通过后自动向合作渠道分发（最长约 2 周）。"
+      ],
+      "pitfalls": [
+        "托管路径免自建 Bot 与广告位 ID；若改为自有 Bot 直连，托管页面不要套外层 iframe 浮窗，以免丢失启动参数。",
+        "不得包含 GA4 等外部统计脚本（托管通道自定义埋点须走内置 analytics）。",
+        "若使用自有 Bot 接 AdsGram，正式广告位需约 4–6 小时审核，且后台不可修改已有网址。"
+      ],
+      "links": [
+        {
+          "label": "Telegram Mini Apps 文档",
+          "url": "https://core.telegram.org/bots/webapps"
+        },
+        {
+          "label": "AdsGram 官网",
+          "url": "https://adsgram.ai/"
+        },
+        {
+          "label": "Playgama 各渠道发布要求",
+          "url": "https://wiki.playgama.com/playgama/game-requirements/platform-specific-requirements"
+        },
+        {
+          "label": "Playgama 开发者后台",
+          "url": "https://developer.playgama.com/"
+        }
+      ]
+    },
+    {
+      "id": "y8",
+      "name": "Y8",
+      "shortName": "Y8",
+      "via": "playgama",
+      "viaLabel": "在发布面板选择「Playgama」导出托管代发",
+      "region": "global",
+      "regionLabel": "全球",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "yes",
+      "kycProxyLabel": "支持（托管统一代发，免单独建号）",
+      "status": "beta",
+      "autoInject": true,
+      "needsAdUnitId": false,
+      "automation": "一键导出 · 托管自动分发",
+      "packageFormat": "标准 H5 ZIP 包",
+      "sizeLimit": "渠道 ≤ 300 MB（Studio 归档 ≤ 300 MiB）",
+      "revShare": "合作网络 70%–90% 阶梯分成（月净收入分档）；$100 起提",
+      "qualification": "上架无前置资质（提现时认证一次）；过审后随常规托管网络分发",
+      "lastVerified": "2026-12-07",
+      "tagline": "老牌全球休闲网页游戏门户：通过聚合托管一次导出即可覆盖，免单独开号与广告位配置。",
+      "icon": null,
+      "monogram": "Y8",
+      "capabilities": {
+        "lifecycle": {
+          "state": "supported",
+          "note": "支持 init() 与异步 Promise 生命周期（firstFrameReady / ready / gameplayStart / gameplayStop 及可选 level* 事件），由 ready() 发送 game_ready，统一暴露 sdkVersion=\"0.1.0\"。"
+        },
+        "ads": {
+          "state": "supported",
+          "note": "免填广告位 ID；支持激励、插屏（按点位 minIntervalSec 冷却，默认 60 秒）与横幅（仅读取 position），内置 AudioGuard 静音独立 new Audio()。"
+        },
+        "storage": {
+          "state": "supported",
+          "note": "自动对接平台云存档，按游戏 ID 隔离本地兜底与待同步队列，支持批量读取与 flush()。"
+        },
+        "device": {
+          "state": "partial",
+          "note": "已挂载标准网页 device 模块：getViewport() 返回窗口尺寸与像素比（safeArea 默认 0、menuButton 为 null），vibrate() 依赖浏览器支持。"
+        },
+        "platform": {
+          "state": "supported",
+          "note": "支持 id()、language()、isAudioEnabled()、isPaused() 及静音/暂停监听。"
+        },
+        "share": {
+          "state": "supported",
+          "note": "已挂载 share.canShare() 与 share.share()，优先调用系统 Web Share，否则降级复制文案到剪贴板。"
+        },
+        "engagement": {
+          "state": "partial",
+          "note": "已挂载 DOM 提示条与确认弹窗（ui.showToast / showModal）；submitScore 仅发事件，原生排行榜与内购规划中。"
+        },
+        "analytics": {
+          "state": "supported",
+          "note": "默认开启 sendAnalyticsEvents 并通过 Playgama 原生 bridge.analytics.send 转发自定义与广告事件，自动去重生命周期消息，零外部统计请求。"
+        }
+      },
+      "steps": [
+        "在发布面板选择「Playgama」一键导出合规 H5 ZIP 包（自动接入 Bridge v2，免填广告位 ID）。",
+        "使用官方 QA Tool 加载本地服务地址，实测激励、插屏与横幅广告及暂停静音表现。",
+        "登录 Playgama 开发者后台建项填表、上传 3 套封面（800×800 / 1080×1920 / 1920×1080）与 ZIP 包，确保未在 excludedPlatforms 中排除 Y8。",
+        "人工点击提交审核；主站通过后自动向合作渠道分发（最长约 2 周）。"
+      ],
+      "pitfalls": [
+        "需遵守通用技术规范：所有资源打入 ZIP 包内，禁止 GA4 等外部统计脚本。",
+        "外链与社媒按钮仅在宿主允许外链时展示，否则应隐藏。"
+      ],
+      "links": [
+        {
+          "label": "Playgama 各渠道发布要求",
+          "url": "https://wiki.playgama.com/playgama/game-requirements/platform-specific-requirements"
+        },
+        {
+          "label": "Playgama 开发者后台",
+          "url": "https://developer.playgama.com/"
+        }
+      ]
+    },
+    {
+      "id": "lagged",
+      "name": "Lagged",
+      "shortName": "Lagged",
+      "via": "playgama",
+      "viaLabel": "在发布面板选择「Playgama」导出托管代发",
+      "region": "global",
+      "regionLabel": "全球",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "yes",
+      "kycProxyLabel": "支持（托管统一代发，免单独建号）",
+      "status": "beta",
+      "autoInject": true,
+      "needsAdUnitId": false,
+      "automation": "一键导出 · 托管自动分发",
+      "packageFormat": "标准 H5 ZIP 包",
+      "sizeLimit": "渠道 ≤ 300 MB（Studio 归档 ≤ 300 MiB）",
+      "revShare": "合作网络 70%–90% 阶梯分成（月净收入分档）；$100 起提",
+      "qualification": "上架无前置资质（提现时认证一次）；过审后随常规托管网络分发",
+      "lastVerified": "2026-12-07",
+      "tagline": "全球轻量休闲网页游戏平台：通过聚合托管免建号分发，自动接入广告与存档。",
+      "icon": null,
+      "monogram": "LG",
+      "capabilities": {
+        "lifecycle": {
+          "state": "supported",
+          "note": "支持 init() 与异步 Promise 生命周期（firstFrameReady / ready / gameplayStart / gameplayStop 及可选 level* 事件），由 ready() 发送 game_ready，统一暴露 sdkVersion=\"0.1.0\"。"
+        },
+        "ads": {
+          "state": "supported",
+          "note": "免填广告位 ID；支持激励、插屏（按点位 minIntervalSec 冷却，默认 60 秒）与横幅（仅读取 position），内置 AudioGuard 静音独立 new Audio()。"
+        },
+        "storage": {
+          "state": "supported",
+          "note": "自动对接平台云存档，按游戏 ID 隔离本地兜底与待同步队列，支持批量读取与 flush()。"
+        },
+        "device": {
+          "state": "partial",
+          "note": "已挂载标准网页 device 模块：getViewport() 返回窗口尺寸与像素比（safeArea 默认 0、menuButton 为 null），vibrate() 依赖浏览器支持。"
+        },
+        "platform": {
+          "state": "supported",
+          "note": "支持 id()、language()、isAudioEnabled()、isPaused() 及静音/暂停监听。"
+        },
+        "share": {
+          "state": "supported",
+          "note": "已挂载 share.canShare() 与 share.share()，优先调用系统 Web Share，否则降级复制文案到剪贴板。"
+        },
+        "engagement": {
+          "state": "partial",
+          "note": "已挂载 DOM 提示条与确认弹窗（ui.showToast / showModal）；submitScore 仅发事件，原生排行榜与内购规划中。"
+        },
+        "analytics": {
+          "state": "supported",
+          "note": "默认开启 sendAnalyticsEvents 并通过 Playgama 原生 bridge.analytics.send 转发自定义与广告事件，自动去重生命周期消息，零外部统计请求。"
+        }
+      },
+      "steps": [
+        "在发布面板选择「Playgama」一键导出合规 H5 ZIP 包（自动接入 Bridge v2，免填广告位 ID）。",
+        "使用官方 QA Tool 加载本地服务地址，实测激励、插屏与横幅广告及暂停静音表现。",
+        "登录 Playgama 开发者后台建项填表、上传 3 套封面（800×800 / 1080×1920 / 1920×1080）与 ZIP 包，确保未在 excludedPlatforms 中排除 Lagged。",
+        "人工点击提交审核；主站通过后自动向合作渠道分发（最长约 2 周）。"
+      ],
+      "pitfalls": [
+        "需遵守通用技术规范：所有资源打入 ZIP 包内，禁止 GA4 等外部统计脚本。",
+        "审核通常会检查全屏广告播放时的自动暂停与静音恢复。"
+      ],
+      "links": [
+        {
+          "label": "Playgama 各渠道发布要求",
+          "url": "https://wiki.playgama.com/playgama/game-requirements/platform-specific-requirements"
+        },
+        {
+          "label": "Playgama 开发者后台",
+          "url": "https://developer.playgama.com/"
+        }
+      ]
+    },
+    {
+      "id": "youtube-playables",
+      "name": "YouTube Playables",
+      "shortName": "YouTube Playables",
+      "via": "playgama",
+      "viaLabel": "在发布面板选择「Playgama」导出托管代发",
+      "tierBadge": "精选",
+      "region": "global",
+      "regionLabel": "全球",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "yes",
+      "kycProxyLabel": "支持（托管统一代发，免单独建号）",
+      "status": "beta",
+      "autoInject": true,
+      "needsAdUnitId": false,
+      "automation": "一键导出 · 精选择优代发",
+      "packageFormat": "标准 H5 ZIP 包",
+      "sizeLimit": "首包 ≤ 30 MB、≤ 8,000 文件（文件名不得含空格或特殊字符）",
+      "revShare": "合作网络 70%–90% 阶梯分成（月净收入分档）；$100 起提",
+      "qualification": "限量精选（不保证必上）；需横竖双屏无黑边，理想时长 > 8 分钟，拒绝无实质玩法价值的纯生成式 AI 作品",
+      "lastVerified": "2026-12-07",
+      "tagline": "YouTube 内嵌即玩游戏频道（限量精选）：先经托管主站验证玩法与留存，达标后择优代发，个人无法直接自助提交。",
+      "icon": null,
+      "monogram": "YT",
+      "capabilities": {
+        "lifecycle": {
+          "state": "supported",
+          "note": "支持 init() 与异步 Promise 生命周期（firstFrameReady / ready / gameplayStart / gameplayStop 及可选 level* 事件），由 ready() 发送 game_ready，统一暴露 sdkVersion=\"0.1.0\"。"
+        },
+        "ads": {
+          "state": "supported",
+          "note": "免填广告位 ID；支持激励、插屏（按点位 minIntervalSec 冷却，默认 60 秒）与横幅（仅读取 position），内置 AudioGuard 静音独立 new Audio()。"
+        },
+        "storage": {
+          "state": "supported",
+          "note": "自动对接平台云存档，按游戏 ID 隔离本地兜底与待同步队列，支持批量读取与 flush()。"
+        },
+        "device": {
+          "state": "partial",
+          "note": "已挂载标准网页 device 模块：getViewport() 返回窗口尺寸与像素比（safeArea 默认 0、menuButton 为 null），vibrate() 依赖浏览器支持。"
+        },
+        "platform": {
+          "state": "supported",
+          "note": "支持 id()、language()、isAudioEnabled()、isPaused() 及静音/暂停监听。"
+        },
+        "share": {
+          "state": "supported",
+          "note": "已挂载 share.canShare() 与 share.share()，优先调用系统 Web Share，否则降级复制文案到剪贴板。"
+        },
+        "engagement": {
+          "state": "partial",
+          "note": "已挂载 DOM 提示条与确认弹窗（ui.showToast / showModal）；submitScore 仅发事件，原生排行榜与内购规划中。"
+        },
+        "analytics": {
+          "state": "supported",
+          "note": "默认开启 sendAnalyticsEvents 并通过 Playgama 原生 bridge.analytics.send 转发自定义与广告事件，自动去重生命周期消息，零外部统计请求。"
+        }
+      },
+      "steps": [
+        "在发布面板选择「Playgama」一键导出合规 H5 ZIP 包（自动接入 Bridge v2，免填广告位 ID）。",
+        "使用官方 QA Tool 加载本地服务地址，实测激励、插屏与横幅广告及暂停静音表现。",
+        "登录 Playgama 开发者后台建项填表、上传 3 套封面（800×800 / 1080×1920 / 1920×1080）与 ZIP 包，确保未在 excludedPlatforms 中排除 YouTube Playables。",
+        "先在托管主站积累玩家表现，并自查首包 ≤ 30 MB、文件名无空格/特殊字符、横竖双屏无黑边。",
+        "人工点击提交审核；主站通过后自动向合作渠道分发（最长约 2 周）。"
+      ],
+      "pitfalls": [
+        "属于精选配额渠道，提交不保证必上；明确拒绝无实质玩法价值的纯生成式 AI 作品或简单换皮。",
+        "严禁任何外部网络请求、重定向、外链与第三方统计脚本。",
+        "首包体积上限仅 30 MB，文件数 ≤ 8,000，且文件名中不得包含空格或特殊字符。"
+      ],
+      "links": [
+        {
+          "label": "Playgama 各渠道发布要求",
+          "url": "https://wiki.playgama.com/playgama/game-requirements/platform-specific-requirements"
+        },
+        {
+          "label": "Playgama 开发者后台",
+          "url": "https://developer.playgama.com/"
+        }
+      ]
+    },
+    {
+      "id": "msn-games",
+      "name": "MSN Games",
+      "shortName": "MSN Games",
+      "via": "playgama",
+      "viaLabel": "在发布面板选择「Playgama」导出托管代发",
+      "tierBadge": "精选",
+      "region": "global",
+      "regionLabel": "全球",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "yes",
+      "kycProxyLabel": "支持（托管统一代发，免单独建号）",
+      "status": "beta",
+      "autoInject": true,
+      "needsAdUnitId": false,
+      "automation": "一键导出 · 月度配额代发",
+      "packageFormat": "标准 H5 ZIP 包",
+      "sizeLimit": "渠道 < 50 MB（Studio 归档 ≤ 300 MiB）",
+      "revShare": "合作网络 70%–90% 阶梯分成（月净收入分档）；$100 起提",
+      "qualification": "月度配额精选（每合作方每月仅 2–4 款）；必须支持横屏（或横竖双屏）",
+      "lastVerified": "2026-12-07",
+      "tagline": "微软 MSN / Edge 网页游戏门户（月度配额精选）：依托聚合托管择优代发，包体需小于 50 MB 且支持横屏。",
+      "icon": null,
+      "monogram": "MS",
+      "capabilities": {
+        "lifecycle": {
+          "state": "supported",
+          "note": "支持 init() 与异步 Promise 生命周期（firstFrameReady / ready / gameplayStart / gameplayStop 及可选 level* 事件），由 ready() 发送 game_ready，统一暴露 sdkVersion=\"0.1.0\"。"
+        },
+        "ads": {
+          "state": "supported",
+          "note": "免填广告位 ID；支持激励、插屏（按点位 minIntervalSec 冷却，默认 60 秒）与横幅（仅读取 position），内置 AudioGuard 静音独立 new Audio()。"
+        },
+        "storage": {
+          "state": "supported",
+          "note": "自动对接平台云存档，按游戏 ID 隔离本地兜底与待同步队列，支持批量读取与 flush()。"
+        },
+        "device": {
+          "state": "partial",
+          "note": "已挂载标准网页 device 模块：getViewport() 返回窗口尺寸与像素比（safeArea 默认 0、menuButton 为 null），vibrate() 依赖浏览器支持。"
+        },
+        "platform": {
+          "state": "supported",
+          "note": "支持 id()、language()、isAudioEnabled()、isPaused() 及静音/暂停监听。"
+        },
+        "share": {
+          "state": "supported",
+          "note": "已挂载 share.canShare() 与 share.share()，优先调用系统 Web Share，否则降级复制文案到剪贴板。"
+        },
+        "engagement": {
+          "state": "partial",
+          "note": "已挂载 DOM 提示条与确认弹窗（ui.showToast / showModal）；submitScore 仅发事件，原生排行榜与内购规划中。"
+        },
+        "analytics": {
+          "state": "supported",
+          "note": "默认开启 sendAnalyticsEvents 并通过 Playgama 原生 bridge.analytics.send 转发自定义与广告事件，自动去重生命周期消息，零外部统计请求。"
+        }
+      },
+      "steps": [
+        "在发布面板选择「Playgama」一键导出合规 H5 ZIP 包（自动接入 Bridge v2，免填广告位 ID）。",
+        "使用官方 QA Tool 加载本地服务地址，实测激励、插屏与横幅广告及暂停静音表现。",
+        "登录 Playgama 开发者后台建项填表、上传 3 套封面（800×800 / 1080×1920 / 1920×1080）与 ZIP 包，确保未在 excludedPlatforms 中排除 MSN Games。",
+        "确认总包体 < 50 MB 且已完整适配桌面横屏（或横竖双屏自适应）。",
+        "人工点击提交审核；主站通过后自动向合作渠道分发（最长约 2 周）。"
+      ],
+      "pitfalls": [
+        "月度配额稀缺（每合作方每月仅 2–4 款），仅优先推荐数据与完成度突出的作品。",
+        "必须支持横屏游玩，纯竖屏作品不符合准入要求。",
+        "禁止 GA4 等外部统计脚本，所有资源必须打入 ZIP 内。"
+      ],
+      "links": [
+        {
+          "label": "Playgama 各渠道发布要求",
+          "url": "https://wiki.playgama.com/playgama/game-requirements/platform-specific-requirements"
+        },
+        {
+          "label": "Playgama 开发者后台",
+          "url": "https://developer.playgama.com/"
+        }
+      ]
+    },
+    {
+      "id": "gamesnacks",
+      "name": "GameSnacks",
+      "shortName": "GameSnacks",
+      "via": "playgama",
+      "viaLabel": "在发布面板选择「Playgama」导出托管代发",
+      "tierBadge": "精选",
+      "region": "global",
+      "regionLabel": "全球",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "yes",
+      "kycProxyLabel": "支持（托管统一代发，免单独建号）",
+      "status": "beta",
+      "autoInject": true,
+      "needsAdUnitId": false,
+      "automation": "一键导出 · 季度联审代发",
+      "packageFormat": "标准 H5 ZIP 包",
+      "sizeLimit": "首包 < 15 MiB、总 ≤ 100 MiB、单文件 < 10 MiB、存档 < 3 MiB",
+      "revShare": "合作网络 70%–90% 阶梯分成（月净收入分档）；$100 起提",
+      "qualification": "季度联审精选；强制 9:16 竖屏，10 Mbps 下 < 15 秒可玩，偏好体育 / 动作 / 竞速 / 策略品类",
+      "lastVerified": "2026-12-07",
+      "tagline": "Google 旗下轻量化即玩游戏网络（季度联审精选）：要求 9:16 竖屏与极小首包（< 15 MiB），经聚合托管择优提交。",
+      "icon": null,
+      "monogram": "GS",
+      "capabilities": {
+        "lifecycle": {
+          "state": "supported",
+          "note": "支持 init() 与异步 Promise 生命周期（firstFrameReady / ready / gameplayStart / gameplayStop 及可选 level* 事件），由 ready() 发送 game_ready，统一暴露 sdkVersion=\"0.1.0\"。"
+        },
+        "ads": {
+          "state": "supported",
+          "note": "免填广告位 ID；支持激励、插屏（按点位 minIntervalSec 冷却，默认 60 秒）与横幅（仅读取 position），内置 AudioGuard 静音独立 new Audio()。"
+        },
+        "storage": {
+          "state": "supported",
+          "note": "自动对接平台云存档，按游戏 ID 隔离本地兜底与待同步队列，支持批量读取与 flush()。"
+        },
+        "device": {
+          "state": "partial",
+          "note": "已挂载标准网页 device 模块：getViewport() 返回窗口尺寸与像素比（safeArea 默认 0、menuButton 为 null），vibrate() 依赖浏览器支持。"
+        },
+        "platform": {
+          "state": "supported",
+          "note": "支持 id()、language()、isAudioEnabled()、isPaused() 及静音/暂停监听。"
+        },
+        "share": {
+          "state": "supported",
+          "note": "已挂载 share.canShare() 与 share.share()，优先调用系统 Web Share，否则降级复制文案到剪贴板。"
+        },
+        "engagement": {
+          "state": "partial",
+          "note": "已挂载 DOM 提示条与确认弹窗（ui.showToast / showModal）；submitScore 仅发事件，原生排行榜与内购规划中。"
+        },
+        "analytics": {
+          "state": "supported",
+          "note": "默认开启 sendAnalyticsEvents 并通过 Playgama 原生 bridge.analytics.send 转发自定义与广告事件，自动去重生命周期消息，零外部统计请求。"
+        }
+      },
+      "steps": [
+        "在发布面板选择「Playgama」一键导出合规 H5 ZIP 包（自动接入 Bridge v2，免填广告位 ID）。",
+        "使用官方 QA Tool 加载本地服务地址，实测激励、插屏与横幅广告及暂停静音表现。",
+        "登录 Playgama 开发者后台建项填表、上传 3 套封面（800×800 / 1080×1920 / 1920×1080）与 ZIP 包，确保未在 excludedPlatforms 中排除 GameSnacks。",
+        "确认 9:16 竖屏布局、首包 < 15 MiB、单文件 < 10 MiB、存档 < 3 MiB 且无任何外部请求。",
+        "人工点击提交审核；主站通过后自动向合作渠道分发（最长约 2 周）。"
+      ],
+      "pitfalls": [
+        "季度联审制，提交不保证必上；对包体与首屏加载速度要求极严（首包 < 15 MiB、单文件 < 10 MiB）。",
+        "强制 9:16 竖屏展示，禁止一切外部网络请求、重定向与第三方统计。",
+        "存档数据量须控制在 3 MiB 以内。"
+      ],
+      "links": [
+        {
+          "label": "Playgama 各渠道发布要求",
+          "url": "https://wiki.playgama.com/playgama/game-requirements/platform-specific-requirements"
+        },
+        {
+          "label": "Playgama 开发者后台",
+          "url": "https://developer.playgama.com/"
+        }
+      ]
+    },
+    {
+      "id": "discord",
+      "name": "Discord Activities",
+      "shortName": "Discord",
+      "via": "playgama",
+      "viaLabel": "在发布面板选择「Playgama」导出托管代发",
+      "tierBadge": "精选",
+      "region": "global",
+      "regionLabel": "全球",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "yes",
+      "kycProxyLabel": "精选托管免建号（亦可用自有应用直连）",
+      "status": "partial",
+      "autoInject": true,
+      "needsAdUnitId": false,
+      "automation": "一键导出 · 精选代发（需 IAP + 多人）",
+      "packageFormat": "标准 H5 ZIP 包",
+      "sizeLimit": "按 Discord 官方安全与资源代理规范（Studio 归档 ≤ 300 MiB）",
+      "revShare": "托管分发 70%–90% 阶梯分成；自有应用累计流水 ≤ $100 万抽 15%，超出抽 30%（另扣税费与手续费）",
+      "qualification": "托管代发硬性要求同时具备应用内购买（IAP）与多人联机；自有应用需通过 Discord 应用目录审核",
+      "lastVerified": "2026-12-07",
+      "tagline": "Discord 语音频道内嵌互动游戏（强门槛精选）：主打多人联机与应用内购买，托管分发需同时具备 IAP 与多人能力。",
+      "icon": "/platform-logos/discord.svg",
+      "monogram": "DC",
+      "capabilities": {
+        "lifecycle": {
+          "state": "supported",
+          "note": "支持 init() 与异步 Promise 生命周期（firstFrameReady / ready / gameplayStart / gameplayStop 及可选 level* 事件），由 ready() 发送 game_ready，统一暴露 sdkVersion=\"0.1.0\"。"
+        },
+        "ads": {
+          "state": "unsupported",
+          "note": "Discord Activities 以应用内购买（IAP）与订阅为主，非传统广告变现渠道。"
+        },
+        "storage": {
+          "state": "supported",
+          "note": "自动对接平台云存档，按游戏 ID 隔离本地兜底与待同步队列，支持批量读取与 flush()。"
+        },
+        "device": {
+          "state": "partial",
+          "note": "已挂载标准网页 device 模块：getViewport() 返回窗口尺寸与像素比（safeArea 默认 0、menuButton 为 null），vibrate() 依赖浏览器支持。"
+        },
+        "platform": {
+          "state": "supported",
+          "note": "支持 id()、language()、isAudioEnabled()、isPaused() 及静音/暂停监听。"
+        },
+        "share": {
+          "state": "supported",
+          "note": "已挂载 share.canShare() 与 share.share()，优先调用系统 Web Share，否则降级复制文案到剪贴板。"
+        },
+        "engagement": {
+          "state": "partial",
+          "note": "已挂载 DOM 提示条与确认弹窗（ui.showToast / showModal），submitScore 仅发事件；托管上架 Discord 需游戏同时具备 IAP 与多人联机。"
+        },
+        "analytics": {
+          "state": "supported",
+          "note": "默认开启 sendAnalyticsEvents 并通过 Playgama 原生 bridge.analytics.send 转发自定义与广告事件，自动去重生命周期消息，零外部统计请求。"
+        }
+      },
+      "steps": [
+        "在发布面板选择「Playgama」一键导出合规 H5 ZIP 包（自动接入 Bridge v2，免填广告位 ID）。",
+        "使用官方 QA Tool 加载本地服务地址，实测生命周期、云存档、静音暂停及多人联机与内购流程（Discord Activities 不支持传统广告变现）。",
+        "登录 Playgama 开发者后台建项填表、上传 3 套封面（800×800 / 1080×1920 / 1920×1080）与 ZIP 包，确保未在 excludedPlatforms 中排除 Discord Activities。",
+        "确认游戏已实现多人联机与内购流程，并满足 Discord 静态资源代理与安全规范。",
+        "人工点击提交审核；主站通过后自动向合作渠道分发（最长约 2 周）。"
+      ],
+      "pitfalls": [
+        "托管分发硬性要求游戏同时具备应用内购买（IAP）与多人联机，纯单机广告游戏不满足条件。",
+        "付费内容须通过 Discord 官方内购结算，且站内定价不得高于站外。"
+      ],
+      "links": [
+        {
+          "label": "Discord 开发者文档",
+          "url": "https://discord.com/developers/docs/activities/overview"
+        },
+        {
+          "label": "Playgama 各渠道发布要求",
+          "url": "https://wiki.playgama.com/playgama/game-requirements/platform-specific-requirements"
+        },
+        {
+          "label": "Playgama 开发者后台",
+          "url": "https://developer.playgama.com/"
+        }
+      ]
+    },
+    {
+      "id": "social-apps-network",
+      "name": "社交 / 语聊合作 App（3000+）",
+      "shortName": "社交 / 语聊合作 App",
+      "via": "sud-openpaas",
+      "viaLabel": "在发布面板选择「SUD OpenPaaS」导出小游戏包",
+      "tierBadge": "3000+",
+      "region": "both",
+      "regionLabel": "全球 / 中国",
+      "env": "non-dom",
+      "envLabel": "小游戏",
+      "kycProxy": "internal",
+      "kycProxyLabel": "支持（体系内合作 App 免逐个注册）",
+      "status": "partial",
+      "autoInject": true,
+      "needsAdUnitId": true,
+      "automation": "一键导出 ZIP · 自动生成桥接 · PinK 手动打 .sp",
+      "packageFormat": "小游戏 ZIP（main.js + 桥接）→ PinK .sp 包",
+      "sizeLimit": "Studio 通用导出 ≤ 64 MiB（已迁移小游戏目录走独立打包路径）；具体上限依合作宿主 App 要求",
+      "revShare": "商务对接确定",
+      "qualification": "中国大陆以外市场（除越南外）免中国游戏资质；中国大陆需软著与 ICP 备案（一次备案覆盖体系内合作 App）",
+      "lastVerified": "2026-12-07",
+      "tagline": "面向集成小游戏容器的全球与中国语聊、直播及社交 App（如 HelloPinK 等，官方称覆盖 3000+ 宿主）：已支持一键导出与 7 模块自动桥接，广告位待真机配置。",
+      "icon": null,
+      "iconSprite": "ri-apps-2-line",
+      "monogram": "AP",
+      "capabilities": {
+        "lifecycle": {
+          "state": "supported",
+          "note": "支持 init() 与同步 void 生命周期（含 onSuspend / onResume），暴露 sdkVersion=\"0.1.0\"，纯 2D 游戏自动通过 WebGL 上屏。"
+        },
+        "ads": {
+          "state": "blocked",
+          "note": "激励、插屏与横幅（支持 position 与 width）已随导出包生成；iOS 测试端广告拉起正等待平台侧配置。"
+        },
+        "storage": {
+          "state": "supported",
+          "note": "自动对接宿主同步存储（隔离命名空间），异常时安全降级。"
+        },
+        "device": {
+          "state": "supported",
+          "note": "支持震动、胶囊安全区及高分屏物理像素自动归一化。"
+        },
+        "platform": {
+          "state": "supported",
+          "note": "已支持 id()、language()、isAudioEnabled()、isPaused() 及 onAudioChange / onPauseChange，自动联动切后台、音频中断与广告遮罩状态。"
+        },
+        "share": {
+          "state": "supported",
+          "note": "已挂载 share.canShare() 与原生转发（title、imageUrl、query）；具体弹窗能力取决于下游宿主 App。"
+        },
+        "engagement": {
+          "state": "partial",
+          "note": "支持原生提示条与弹窗（ui.showToast / showModal）；成绩上报仅发事件，无原生排行榜。"
+        },
+        "analytics": {
+          "state": "planned",
+          "note": "纯 H5 ZIP 或独立导出渠道默认不注入外网统计请求；接入 @opendesignai/game-sdk 后默认静默，可按需开启。"
+        }
+      },
+      "steps": [
+        "在 OpenPaaS 开发者后台创建游戏；如需广告，获取对应广告位 ID（留空也可先测玩法）。",
+        "让 Super Agent 将游戏转写为小游戏入口（main.js）并通过冒烟测试（不影响原网页预览）。",
+        "在发布面板选择「SUD OpenPaaS」一键导出含桥接脚本与配置的 ZIP 包。",
+        "打开 PinK IDE「项目 → 第三方生成」导入解压目录，生成 .sp 包上传后用 HelloPinK 扫码试玩并提审。"
+      ],
+      "pitfalls": [
+        "覆盖范围为集成 OpenPaaS 容器的体系内合作宿主 App，不包含独立微信小游戏、抖音小游戏或 Google Play。",
+        "导出前须具备合格的小游戏入口（main.js）；纯 2D 游戏由导出桥接自动转接 WebGL 上屏。",
+        "在 PinK 中修改版本号后，务必先点击 Regenerate 重新生成再上传，否则会触发重复包提示。"
+      ],
+      "links": [
+        {
+          "label": "OpenPaaS 开发者后台",
+          "url": "https://openpaas.sud.tech/"
+        },
+        {
+          "label": "OpenPaaS 小游戏文档",
+          "url": "https://developer.sud.tech/openpaas/minigame/"
+        }
+      ]
+    },
+    {
+      "id": "oem-embedded-channels",
+      "name": "厂商内嵌渠道（OPPO / 荣耀 / 小米）",
+      "shortName": "OPPO / 荣耀 / 小米",
+      "via": "sud-openpaas",
+      "viaLabel": "在发布面板选择「SUD OpenPaaS」导出小游戏包",
+      "tierBadge": "内嵌",
+      "region": "china",
+      "regionLabel": "中国大陆",
+      "env": "non-dom",
+      "envLabel": "小游戏",
+      "kycProxy": "internal",
+      "kycProxyLabel": "支持（体系内合作厂商免逐个建号）",
+      "status": "partial",
+      "autoInject": true,
+      "needsAdUnitId": true,
+      "automation": "一键导出 ZIP · 自动生成桥接 · PinK 手动打 .sp",
+      "packageFormat": "小游戏 ZIP（main.js + 桥接）→ PinK .sp 包",
+      "sizeLimit": "Studio 通用导出 ≤ 64 MiB（已迁移小游戏目录走独立打包路径）；具体上限依合作厂商渠道要求",
+      "revShare": "商务对接确定",
+      "qualification": "中国大陆需主体认证、软著与 OpenPaaS ICP 备案（一次备案覆盖体系内合作厂商渠道）",
+      "lastVerified": "2026-12-07",
+      "tagline": "通过小游戏容器触达 OPPO、荣耀、小米等体系内合作厂商渠道（登录鉴权 channel_id 具名渠道）；区别于独立快游戏中心直发，广告位待真机配置。",
+      "icon": null,
+      "iconSprite": "ri-smartphone-line",
+      "monogram": "OE",
+      "capabilities": {
+        "lifecycle": {
+          "state": "supported",
+          "note": "支持 init() 与同步 void 生命周期（含 onSuspend / onResume），暴露 sdkVersion=\"0.1.0\"，纯 2D 游戏自动通过 WebGL 上屏。"
+        },
+        "ads": {
+          "state": "blocked",
+          "note": "激励、插屏与横幅（支持 position 与 width）已随导出包生成；iOS 测试端广告拉起正等待平台侧配置。"
+        },
+        "storage": {
+          "state": "supported",
+          "note": "自动对接宿主同步存储（隔离命名空间），异常时安全降级。"
+        },
+        "device": {
+          "state": "supported",
+          "note": "支持震动、胶囊安全区及高分屏物理像素自动归一化。"
+        },
+        "platform": {
+          "state": "supported",
+          "note": "已支持 id()、language()、isAudioEnabled()、isPaused() 及 onAudioChange / onPauseChange，自动联动切后台、音频中断与广告遮罩状态。"
+        },
+        "share": {
+          "state": "supported",
+          "note": "已挂载 share.canShare() 与原生转发（title、imageUrl、query）；具体弹窗能力取决于下游宿主 App。"
+        },
+        "engagement": {
+          "state": "partial",
+          "note": "支持原生提示条与弹窗（ui.showToast / showModal）；成绩上报仅发事件，无原生排行榜。"
+        },
+        "analytics": {
+          "state": "planned",
+          "note": "纯 H5 ZIP 或独立导出渠道默认不注入外网统计请求；接入 @opendesignai/game-sdk 后默认静默，可按需开启。"
+        }
+      },
+      "steps": [
+        "在 OpenPaaS 开发者后台完成主体认证、软著登记与 ICP 备案，创建游戏并按需申请广告位 ID。",
+        "让 Super Agent 将游戏转写为小游戏入口（main.js）并通过冒烟测试。",
+        "在发布面板选择「SUD OpenPaaS」一键导出含桥接脚本与配置的 ZIP 包。",
+        "使用 PinK IDE 生成 .sp 包上传并提交审核，审核通过后分发至体系内合作厂商渠道。"
+      ],
+      "pitfalls": [
+        "此入口为 OpenPaaS 体系内合作厂商内嵌通道，并非直接上传至各厂商独立快游戏开发者后台。",
+        "中国大陆 ICP 备案与中宣部实名认证与微信、抖音小游戏互不互通，需按渠道单独办理。",
+        "导出前须先完成小游戏入口转写；当前 iOS 测试端广告拉起仍在等待平台侧配置。"
+      ],
+      "links": [
+        {
+          "label": "OpenPaaS 开发者后台",
+          "url": "https://openpaas.sud.tech/"
+        },
+        {
+          "label": "OpenPaaS 小游戏文档",
+          "url": "https://developer.sud.tech/openpaas/minigame/"
+        }
+      ]
+    },
+    {
+      "id": "crazygames",
+      "name": "CrazyGames",
+      "shortName": "CrazyGames",
+      "region": "global",
+      "regionLabel": "全球",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "no",
+      "kycProxyLabel": "需自有账号",
+      "status": "export-only",
+      "autoInject": false,
+      "needsAdUnitId": false,
+      "automation": "一键导出 ZIP 与合规预检（基础试跑 / SDK v3 静态审计）",
+      "packageFormat": "标准 H5 ZIP 包（根目录 index.html，不自动注入 OpenDesignGameSDK）",
+      "sizeLimit": "Studio 导出上限 ≤ 64 MiB；渠道规范：基础试跑 ≤ 50 MB，正式版（SDK v3）总包体 ≤ 250 MB / 首包 ≤ 50 MB、文件数 ≤ 1,500",
+      "revShare": "官方未公开固定比例；€100 起提（Tipalti 月结）",
+      "qualification": "开放注册与 QA 审核；需先通过 7–21 天试跑期（期间不开启广告分成）",
+      "lastVerified": "2026-12-07",
+      "tagline": "全球头部网页游戏门户：已支持一键导出合规 ZIP 与发布前预检（包体、文件数、相对路径、外链与 CrazyGames SDK v3 静态检查）；暂未自动注入 OpenDesignGameSDK。",
+      "icon": "/platform-logos/crazygames.png",
+      "monogram": "CG",
+      "capabilities": {
+        "lifecycle": {
+          "state": "planned",
+          "note": "基础试跑可直接纯 H5 运行；预检支持审计 CrazyGames SDK v3 生命周期钩子，统一 OpenDesignGameSDK 自动注入计划中。"
+        },
+        "ads": {
+          "state": "planned",
+          "note": "基础试跑期不开启广告分成；正式版插屏间隔至少 3 分钟且需 AdBlock 容错，统一 SDK 自动注入计划中。"
+        },
+        "storage": {
+          "state": "planned",
+          "note": "暂未自动注入统一 SDK，默认走浏览器 localStorage 兜底。"
+        },
+        "device": {
+          "state": "planned",
+          "note": "使用标准网页视口；横屏需全画面适配，不可留黑边。"
+        },
+        "platform": {
+          "state": "planned",
+          "note": "正式版需响应 CrazyGames muteAudio 设置变更，统一 SDK 适配计划中。"
+        },
+        "share": {
+          "state": "planned",
+          "note": "计划中。"
+        },
+        "engagement": {
+          "state": "planned",
+          "note": "计划中。"
+        },
+        "analytics": {
+          "state": "planned",
+          "note": "纯 H5 ZIP 或独立导出渠道默认不注入外网统计请求；接入 @opendesignai/game-sdk 后默认静默，可按需开启。"
+        }
+      },
+      "steps": [
+        "在发布面板选择 CrazyGames，一键导出 ZIP 包并查看自动预检结果（包体、文件数、相对路径、外链与 SDK v3 状态）。",
+        "解压确认 index.html 位于根目录，在 CrazyGames QA Tool 实测加载与运行表现。",
+        "登录 CrazyGames Developer Portal（/submit）上传解压后的目录（不支持直接传 .zip），提交基础试跑版本（7–21 天留存评估，≤ 50 MB）。",
+        "试跑达标后，可让 Super Agent 接入 CrazyGames SDK v3（预检自动核查钩子完整性）并提交正式发布开启广告分成。"
+      ],
+      "pitfalls": [
+        "所有资源与脚本路径必须为相对路径（如 ./assets/...），以 / 开头的根相对路径在子路径托管下会加载失败（导出预检会自动拦截）。",
+        "导出包暂不自动注入 OpenDesignGameSDK；Playgama 不向 CrazyGames 代发，需使用自有开发者账号独立提交。",
+        "广告调用需做好被去广告插件拦截时的容错处理。"
+      ],
+      "links": [
+        {
+          "label": "CrazyGames 开发者后台",
+          "url": "https://developer.crazygames.com/"
+        },
+        {
+          "label": "CrazyGames QA Tool",
+          "url": "https://www.crazygames.com/preview"
+        },
+        {
+          "label": "CrazyGames 官方文档",
+          "url": "https://docs.crazygames.com/"
+        }
+      ]
+    },
+    {
+      "id": "itch",
+      "name": "itch.io",
+      "shortName": "itch.io",
+      "region": "global",
+      "regionLabel": "全球",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "no",
+      "kycProxyLabel": "自有账号（免费注册）",
+      "status": "export-only",
+      "autoInject": false,
+      "needsAdUnitId": false,
+      "automation": "一键导出 ZIP · 网页上传",
+      "packageFormat": "纯 H5 ZIP 包（不挂载 SDK）",
+      "sizeLimit": "Studio 通用导出 ≤ 64 MiB（按 1024² 计算）；渠道规范：ZIP 解压总量 ≤ 500 MB、解压单文件 ≤ 200 MB",
+      "revShare": "无内置广告；支持自由设置打赏或付费分成",
+      "qualification": "邮箱注册即可发布，免审上线",
+      "lastVerified": "2026-12-06",
+      "tagline": "适合独立游戏快速公开试玩、原型验证与社区分享，一键导出纯 H5 包上传即可游玩。",
+      "icon": "/platform-logos/itch.svg",
+      "monogram": "IT",
+      "capabilities": {
+        "lifecycle": {
+          "state": "unsupported",
+          "note": "纯 H5 导出，不挂载 SDK，浏览器直接运行。"
+        },
+        "ads": {
+          "state": "unsupported",
+          "note": "平台不提供广告 SDK，游戏需按 ads?.isAvailable?.() 自行隐藏广告按钮。"
+        },
+        "storage": {
+          "state": "unsupported",
+          "note": "不挂载 SDK，游戏通过浏览器 localStorage 兜底存档。"
+        },
+        "device": {
+          "state": "unsupported",
+          "note": "不挂载 SDK，使用标准网页视口与全屏能力。"
+        },
+        "platform": {
+          "state": "unsupported",
+          "note": "无平台专属接口。"
+        },
+        "share": {
+          "state": "unsupported",
+          "note": "使用标准网页链接分享。"
+        },
+        "engagement": {
+          "state": "unsupported",
+          "note": "无内置排行榜。"
+        },
+        "analytics": {
+          "state": "planned",
+          "note": "纯 H5 ZIP 或独立导出渠道默认不注入外网统计请求；接入 @opendesignai/game-sdk 后默认静默，可按需开启。"
+        }
+      },
+      "steps": [
+        "在发布面板选择 itch.io 一键下载 ZIP 包。",
+        "登录 itch.io 新建项目，类型选择 HTML，上传 ZIP 并勾选“在浏览器中游玩”。"
+      ],
+      "pitfalls": [
+        "导出包不包含 SDK 运行时，游戏内调用 OpenDesignGameSDK 时需使用可选链 ?. 并保留本地兜底。",
+        "适合早期试玩与收集玩家反馈，广告变现请选择 Playgama 等渠道。"
+      ],
+      "links": [
+        {
+          "label": "itch.io 官网",
+          "url": "https://itch.io/"
+        }
+      ]
+    },
+    {
+      "id": "taptap",
+      "name": "TapTap 小游戏",
+      "shortName": "TapTap",
+      "region": "china",
+      "regionLabel": "中国大陆",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "no",
+      "kycProxyLabel": "需自有账号",
+      "status": "export-only",
+      "autoInject": false,
+      "needsAdUnitId": true,
+      "automation": "一键导出游戏包与商店素材 · 支持在对话中由 Super Agent 调用 @taptap/cli 上传",
+      "packageFormat": "单层目录 ZIP（<游戏目录>/index.html）",
+      "sizeLimit": "Studio 通用导出 ≤ 64 MiB（按 1024² 计算）；渠道上限以 TapTap 开发者中心为准",
+      "revShare": "平台零分成；广告通过 TapADN (Dirichlet) 结算",
+      "qualification": "支持个人与企业认证（约 2 个工作日）；按评估需软著与备案，内购或剧情类可能需版号",
+      "lastVerified": "2026-12-07",
+      "tagline": "中国独立与核心玩家社区：已支持合规 H5 打包、商店物料与横竖屏截图整理，以及官方 @taptap/cli 协助上传，SDK 广告适配计划中。",
+      "icon": "/platform-logos/taptap.png",
+      "iconBleed": true,
+      "monogram": "TT",
+      "capabilities": {
+        "lifecycle": {
+          "state": "planned",
+          "note": "支持纯 H5 导出直接运行；暂未自动接入 SDK。"
+        },
+        "ads": {
+          "state": "planned",
+          "note": "计划接入 TapADN（tap.* 激励视频与插屏广告）。"
+        },
+        "storage": {
+          "state": "planned",
+          "note": "暂未自动接入 SDK，默认走浏览器 localStorage 兜底。"
+        },
+        "device": {
+          "state": "planned",
+          "note": "暂未自动接入 SDK，使用标准网页视口。"
+        },
+        "platform": {
+          "state": "planned",
+          "note": "计划接入 TapTap 登录与宿主状态。"
+        },
+        "share": {
+          "state": "planned",
+          "note": "计划中。"
+        },
+        "engagement": {
+          "state": "planned",
+          "note": "排行榜、成就与社区动态计划中。"
+        },
+        "analytics": {
+          "state": "planned",
+          "note": "纯 H5 ZIP 或独立导出渠道默认不注入外网统计请求；接入 @opendesignai/game-sdk 后默认静默，可按需开启。"
+        }
+      },
+      "steps": [
+        "在发布面板选择 TapTap，导出游戏包与商店物料包（含 ≥ 512×512 图标与 ≥ 1920×1080 16:9 宣传图，单张 < 2 MB）。",
+        "准备至少 3 张同方向、简体中文界面的实机截图（横屏 ≥ 1280×720，竖屏 ≥ 720×1280，单张 < 2 MB）以及实机演示视频（MP4/MOV，15 秒–30 分钟，短边 ≥ 540 px）。",
+        "在对话中授权 Super Agent 调用或自行使用 @taptap/cli 上传绑定游戏包并更新素材，随后在开发者中心提交审核。"
+      ],
+      "pitfalls": [
+        "压缩包内必须多套一层游戏文件夹（<folder>/index.html），发布面板导出时会自动处理；游戏名须与资质一致并避开版本/演示类后缀。",
+        "面向中国大陆须使用简体中文实机截图（纯英文界面易被预审驳回）；审核规范不接受模板换皮或简陋套壳；图片上传限频为每秒 1 次、每分钟 10 次。",
+        "TapTap 为独立渠道，Playgama 与 SUD OpenPaaS 均不代发。"
+      ],
+      "links": [
+        {
+          "label": "TapTap CLI 文档",
+          "url": "https://developer.taptap.cn/v3/cli/"
+        },
+        {
+          "label": "商店素材规范",
+          "url": "https://developer.taptap.cn/docs/store/release/publish/material/"
+        },
+        {
+          "label": "小游戏审核标准",
+          "url": "https://developer.taptap.cn/minigameapidoc/tap-operation/operation-standards/review-standards/"
+        }
+      ]
+    },
+    {
+      "id": "xiaohongshu",
+      "name": "小红书小工具",
+      "shortName": "小红书",
+      "region": "china",
+      "regionLabel": "中国大陆",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "no",
+      "kycProxyLabel": "需自有开发者账号",
+      "status": "export-only",
+      "autoInject": false,
+      "needsAdUnitId": false,
+      "automation": "一键导出 ES2017 离线包（自动转译、打包模块、拆分内联脚本与合规预检）· 手动上传",
+      "packageFormat": "离线 ES2017 H5 ZIP 包（单根 index.html、外置脚本、禁用 .ompack）",
+      "sizeLimit": "Studio 归档校验 ≤ 8 MiB 压缩 / ≤ 30 MiB 解压（建议 ≤ 2 MiB 利于冷启动）；单文本 ≤ 2 MiB、总文本 ≤ 5 MiB、≤ 500 文件；官方 Builder Hub 硬上限 ≤ 10 MiB 压缩 / ≤ 30 MiB 解压",
+      "revShare": "无内置游戏广告 SDK",
+      "qualification": "需在小红书创作/开放平台完成开发者入驻与审核",
+      "lastVerified": "2026-12-07",
+      "tagline": "已支持 ES2017（Chrome 61）自动转译、ESM 模块打包、Polyfill 注入、内联脚本外置与 Builder Hub 合规预检，适合轻量互动小游戏与创意工具。",
+      "icon": "/design-system/platforms/xiaohongshu.svg",
+      "monogram": "书",
+      "capabilities": {
+        "lifecycle": {
+          "state": "unsupported",
+          "note": "纯 H5 离线包导出，不挂载 SDK。"
+        },
+        "ads": {
+          "state": "unsupported",
+          "note": "平台不提供游戏广告 SDK，游戏需按 ads?.isAvailable?.() 自行隐藏广告按钮。"
+        },
+        "storage": {
+          "state": "unsupported",
+          "note": "不挂载 SDK，使用浏览器本地存储兜底。"
+        },
+        "device": {
+          "state": "unsupported",
+          "note": "使用标准移动端视口自适应。"
+        },
+        "platform": {
+          "state": "unsupported",
+          "note": "暂未接入平台专属接口。"
+        },
+        "share": {
+          "state": "unsupported",
+          "note": "通过小红书笔记挂载分享。"
+        },
+        "engagement": {
+          "state": "unsupported",
+          "note": "无内置排行榜。"
+        },
+        "analytics": {
+          "state": "unsupported",
+          "note": "遵循渠道零外链合规规范，运行时固定静默 No-op（零网络请求、不阻塞游戏流程）。"
+        }
+      },
+      "steps": [
+        "在发布面板选择小红书，一键导出 ES2017 离线 ZIP 包并确认预检通过（若存在不合规项会自动触发适配修复）。",
+        "登录小红书 Builder Hub 上传 ZIP，等待显示「部署成功」后用手机扫码实机预览。",
+        "填写名称与简介（均 ≤ 14 字）、版本号、场景标签，上传 1:1 图标（≤ 5 MB）与 3:4 实机封面（≤ 10 MB，确认裁剪弹窗），在「所需权限」中显式点选「不需要权限」，勾选规范后提交发布。"
+      ],
+      "pitfalls": [
+        "Builder Hub 扩展名白名单非常严格：仅允许 .html（单根 index.html）、.css、.js、图片、.woff/.woff2 与 .json，独立 .wav/.mp3/.ogg/.m4a/.glb 及 .ompack 会被直接拒收（音频需改用 Web Audio 合成或外置 JS 内解码，且单条 Base64 解码须 < 1 MiB）。",
+        "容器最低兼容 Android WebView 61：导出会自动转译 ES2017 并注入 Polyfill，但仍需避免正则后行断言等老内核不支持的语法，且禁用 inline on*= 事件、eval、Worker、WebAssembly 与远程外链。",
+        "提审时即使不需要任何权限，也必须手动点选「所需权限 → 不需要权限」，否则发布按钮会保持置灰；右上角需为原生胶囊预留至少 64 px 安全区。"
+      ],
+      "links": [
+        {
+          "label": "小红书 Builder Hub",
+          "url": "https://creator.xiaohongshu.com/new/red-app"
+        },
+        {
+          "label": "小工具开发文档",
+          "url": "https://miniapp-sandbox.xiaohongshu.com/minitool/doc"
+        }
+      ]
+    },
+    {
+      "id": "douyin-space",
+      "name": "抖音互动空间",
+      "shortName": "抖音互动空间",
+      "region": "china",
+      "regionLabel": "中国大陆",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "no",
+      "kycProxyLabel": "需创作者账号与邀请码",
+      "status": "export-only",
+      "autoInject": false,
+      "needsAdUnitId": false,
+      "automation": "一键导出 ZIP · 创作者平台手动上传",
+      "packageFormat": "标准 H5 ZIP 包（不挂载 SDK）",
+      "sizeLimit": "Studio 归档校验 ≤ 8 MiB（按 1024² 计算；通用导出接口上限 64 MiB）",
+      "revShare": "按抖音互动空间创作者政策结算",
+      "qualification": "需抖音互动空间邀请码与作品审核",
+      "lastVerified": "2026-12-06",
+      "tagline": "区别于抖音小游戏：已支持 ≤ 8 MiB 轻量 H5 包一键导出，上传至抖音创作者平台发布。",
+      "icon": "/design-system/platforms/douyin.svg",
+      "monogram": "抖",
+      "capabilities": {
+        "lifecycle": {
+          "state": "unsupported",
+          "note": "纯 H5 导出，不挂载 SDK。"
+        },
+        "ads": {
+          "state": "unsupported",
+          "note": "不挂载广告 SDK，游戏需按 ads?.isAvailable?.() 自行隐藏广告按钮。"
+        },
+        "storage": {
+          "state": "unsupported",
+          "note": "使用浏览器本地存储兜底。"
+        },
+        "device": {
+          "state": "unsupported",
+          "note": "使用标准移动端视口自适应。"
+        },
+        "platform": {
+          "state": "unsupported",
+          "note": "暂未接入平台专属接口。"
+        },
+        "share": {
+          "state": "unsupported",
+          "note": "依托抖音内容分发。"
+        },
+        "engagement": {
+          "state": "unsupported",
+          "note": "无内置排行榜。"
+        },
+        "analytics": {
+          "state": "planned",
+          "note": "纯 H5 ZIP 或独立导出渠道默认不注入外网统计请求；接入 @opendesignai/game-sdk 后默认静默，可按需开启。"
+        }
+      },
+      "steps": [
+        "在发布面板选择抖音互动空间，下载 ≤ 8 MB 的 ZIP 包。",
+        "凭邀请码登录抖音创作者平台新建作品，上传压缩包并提交发布。"
+      ],
+      "pitfalls": [
+        "与「抖音小游戏」是两个不同通道，包体上限为 8 MB 且不包含小游戏广告能力。"
+      ],
+      "links": [
+        {
+          "label": "抖音创作者平台",
+          "url": "https://vcreate.douyin.com/"
+        }
+      ]
+    },
+    {
+      "id": "wechat",
+      "name": "微信小游戏",
+      "shortName": "微信小游戏",
+      "region": "china",
+      "regionLabel": "中国大陆",
+      "env": "non-dom",
+      "envLabel": "小游戏",
+      "kycProxy": "no",
+      "kycProxyLabel": "必须自有账号",
+      "status": "in-progress",
+      "autoInject": false,
+      "needsAdUnitId": true,
+      "automation": "本地三步发布流（配置 → 迁移与冒烟 → 预览与授权上传）· SDK 尚未自动注入",
+      "packageFormat": "微信小游戏目录（game.js + game.json）",
+      "sizeLimit": "Studio 预检 ≤ 4 MiB 主包 / ≤ 30 MiB 总包（按 1024² 计算；对应微信官方首包 4 MB / 总分包 30 MB 规范）",
+      "revShare": "按微信官方流量主与内购政策结算",
+      "qualification": "需主体实名、软著与微信小游戏 ICP 备案（含内购须版号）",
+      "lastVerified": "2026-12-07",
+      "tagline": "已支持 Studio 本地三步发布流（配置密钥 → 后台迁移与冒烟 → 生成预览码与授权上传）；底层 SDK 适配器尚未接入导出流程，产物暂不包含 OpenDesignGameSDK 运行时。",
+      "icon": "/design-system/platforms/wechat-minigame.svg",
+      "monogram": "WX",
+      "capabilities": {
+        "lifecycle": {
+          "state": "planned",
+          "note": "底层适配器已编写，暂未接入导出流程，运行时尚不可用。"
+        },
+        "ads": {
+          "state": "planned",
+          "note": "激励、插屏与横幅适配器已编写，暂未接入导出流程，运行时尚不可用。"
+        },
+        "storage": {
+          "state": "planned",
+          "note": "同步存储适配器已编写，暂未接入导出流程，运行时尚不可用。"
+        },
+        "device": {
+          "state": "planned",
+          "note": "胶囊安全区与震动适配器已编写，暂未接入导出流程，运行时尚不可用。"
+        },
+        "platform": {
+          "state": "planned",
+          "note": "暂未提供独立 platform 模块。"
+        },
+        "share": {
+          "state": "planned",
+          "note": "分享适配器已编写，暂未接入导出流程，运行时尚不可用。"
+        },
+        "engagement": {
+          "state": "planned",
+          "note": "云端分数与提示弹窗适配器已编写，暂未接入导出流程，运行时尚不可用。"
+        },
+        "analytics": {
+          "state": "partial",
+          "note": "npm SDK 已通过平台驱动封装免域名原生上报（wx.reportEvent / tt.reportAnalytics），待导出自动注入流程接入后默认启用。"
+        }
+      },
+      "steps": [
+        "在微信公众平台注册小游戏账号，完成主体认证、软著登记与 ICP 备案，下载上传密钥并配置 IP 白名单。",
+        "在 Studio 右侧发布面板按微信小游戏三步流程完成配置（AppID、上传 .key 密钥与 IP 检查），触发后台迁移至 wechat-minigame 目录并通过冒烟测试与包体预检。",
+        "在发布面板生成真机预览二维码并在用户授权后直接上传开发版；如需广告变现请另行配置广告位，随后在微信公众平台提交审核与发布。"
+      ],
+      "pitfalls": [
+        "当前导出流程尚未自动打包 OpenDesignGameSDK 运行时，需手动引入或等待后续一键接入。",
+        "微信小游戏没有第三方免备案代发渠道，首包体积限制 4 MB。"
+      ],
+      "links": [
+        {
+          "label": "微信公众平台",
+          "url": "https://mp.weixin.qq.com/"
+        },
+        {
+          "label": "微信小游戏文档",
+          "url": "https://developers.weixin.qq.com/minigame/dev/guide/"
+        }
+      ]
+    },
+    {
+      "id": "douyin",
+      "name": "抖音小游戏",
+      "shortName": "抖音小游戏",
+      "region": "china",
+      "regionLabel": "中国大陆",
+      "env": "non-dom",
+      "envLabel": "小游戏",
+      "kycProxy": "no",
+      "kycProxyLabel": "必须自有账号",
+      "status": "in-progress",
+      "autoInject": false,
+      "needsAdUnitId": true,
+      "automation": "发布指引 · SDK 尚未接入导出",
+      "packageFormat": "抖音小游戏目录（game.js + game.json）",
+      "sizeLimit": "渠道规范：首包 ≤ 4 MB / 分包按官方规范（当前无自动打包导出）",
+      "revShare": "按抖音官方广告与内购政策结算",
+      "qualification": "需主体实名、软著与抖音小游戏 ICP 备案（含内购须版号）",
+      "lastVerified": "2026-12-06",
+      "tagline": "底层适配器已完成编写，但尚未接入导出流程；当前导出包不包含 OpenDesignGameSDK 运行时。",
+      "icon": "/design-system/platforms/douyin.svg",
+      "monogram": "DY",
+      "capabilities": {
+        "lifecycle": {
+          "state": "planned",
+          "note": "底层适配器已编写，暂未接入导出流程，运行时尚不可用。"
+        },
+        "ads": {
+          "state": "planned",
+          "note": "激励、插屏与横幅适配器已编写，暂未接入导出流程，运行时尚不可用。"
+        },
+        "storage": {
+          "state": "planned",
+          "note": "同步存储适配器已编写，暂未接入导出流程，运行时尚不可用。"
+        },
+        "device": {
+          "state": "planned",
+          "note": "胶囊安全区与震动适配器已编写，暂未接入导出流程，运行时尚不可用。"
+        },
+        "platform": {
+          "state": "planned",
+          "note": "暂未提供独立 platform 模块。"
+        },
+        "share": {
+          "state": "planned",
+          "note": "基础分享适配器已编写（录屏分享计划中），暂未接入导出流程。"
+        },
+        "engagement": {
+          "state": "planned",
+          "note": "提示弹窗适配器已编写，暂未接入导出流程，运行时尚不可用。"
+        },
+        "analytics": {
+          "state": "partial",
+          "note": "npm SDK 已通过平台驱动封装免域名原生上报（wx.reportEvent / tt.reportAnalytics），待导出自动注入流程接入后默认启用。"
+        }
+      },
+      "steps": [
+        "在抖音开放平台注册小游戏账号，完成主体认证、软著登记与前置备案。",
+        "按发布向导导出抖音小游戏包并导入抖音开发者工具。",
+        "完成真机调试与素材配置后提交审核。"
+      ],
+      "pitfalls": [
+        "当前导出流程尚未自动打包 OpenDesignGameSDK 运行时，需手动引入或等待后续一键接入。",
+        "抖音小游戏备案与微信、SUD 互不互通，需单独办理。"
+      ],
+      "links": [
+        {
+          "label": "抖音开发者后台",
+          "url": "https://developer.open-douyin.com/console"
+        },
+        {
+          "label": "抖音小游戏文档",
+          "url": "https://developer.open-douyin.com/docs/resource/zh-CN/mini-game/introduction/overview/"
+        }
+      ]
+    },
+    {
+      "id": "qq",
+      "name": "QQ 小游戏",
+      "shortName": "QQ 小游戏",
+      "region": "china",
+      "regionLabel": "中国大陆",
+      "env": "non-dom",
+      "envLabel": "小游戏",
+      "kycProxy": "no",
+      "kycProxyLabel": "必须自有账号",
+      "status": "planned",
+      "autoInject": false,
+      "needsAdUnitId": true,
+      "automation": "发布向导指引 · 自动化打包与 SDK 计划中",
+      "packageFormat": "QQ 小游戏工程目录",
+      "sizeLimit": "依 QQ 小游戏官方规范",
+      "revShare": "按 QQ 小游戏官方政策结算",
+      "qualification": "需 QQ 小游戏 AppID、主体认证与对应备案",
+      "lastVerified": "2026-12-06",
+      "tagline": "发布面板已提供 3 步手动上架指引，自动化打包与 SDK 适配器列入后续计划。",
+      "icon": "/design-system/platforms/qq.svg",
+      "monogram": "QQ",
+      "capabilities": {
+        "lifecycle": {
+          "state": "planned",
+          "note": "暂未接入 QQ 小游戏适配器。"
+        },
+        "ads": {
+          "state": "planned",
+          "note": "暂未接入 QQ 小游戏广告适配。"
+        },
+        "storage": {
+          "state": "planned",
+          "note": "计划中。"
+        },
+        "device": {
+          "state": "planned",
+          "note": "计划中。"
+        },
+        "platform": {
+          "state": "planned",
+          "note": "计划中。"
+        },
+        "share": {
+          "state": "planned",
+          "note": "计划中。"
+        },
+        "engagement": {
+          "state": "planned",
+          "note": "计划中。"
+        },
+        "analytics": {
+          "state": "partial",
+          "note": "npm SDK 已通过平台驱动封装免域名原生上报（wx.reportEvent / tt.reportAnalytics），待导出自动注入流程接入后默认启用。"
+        }
+      },
+      "steps": [
+        "在 QQ 开放平台注册并获取小游戏 AppID。",
+        "在 QQ 小游戏开发者工具中创建项目并导入代码包。",
+        "完成真机测试后提交审核。"
+      ],
+      "pitfalls": [
+        "目前尚未提供自动打包与 SDK 注入，需在 QQ 开发者工具中手动完成适配。"
+      ],
+      "links": [
+        {
+          "label": "QQ 开放平台",
+          "url": "https://q.qq.com/"
+        }
+      ]
+    },
+    {
+      "id": "poki",
+      "name": "Poki",
+      "shortName": "Poki",
+      "region": "global",
+      "regionLabel": "全球",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "no",
+      "kycProxyLabel": "需官方选品签约",
+      "status": "wishlist",
+      "autoInject": false,
+      "needsAdUnitId": false,
+      "automation": "计划评估",
+      "packageFormat": "标准 H5",
+      "sizeLimit": "渠道未公开固定包体上限；性能要求对首屏加载速度与包体体积较严格",
+      "revShare": "平台流量通常 50/50，自导流量 100% 归开发者（以协议为准）",
+      "qualification": "人工提案与试玩严选，不开放自助上架",
+      "lastVerified": "2026-12-06",
+      "tagline": "全球头部精品网页游戏平台，适合数据表现突出的原创作品。",
+      "icon": "/platform-logos/poki.png",
+      "monogram": "PK",
+      "capabilities": {
+        "lifecycle": {
+          "state": "planned",
+          "note": "计划对接加载完成与游玩状态。"
+        },
+        "ads": {
+          "state": "planned",
+          "note": "计划对接激励与插屏广告。"
+        },
+        "storage": {
+          "state": "unsupported",
+          "note": "通常使用本地存储或自建后端。"
+        },
+        "device": {
+          "state": "planned",
+          "note": "全尺寸屏幕自适应。"
+        },
+        "platform": {
+          "state": "planned",
+          "note": "计划评估。"
+        },
+        "share": {
+          "state": "planned",
+          "note": "支持分享参数。"
+        },
+        "engagement": {
+          "state": "planned",
+          "note": "计划评估。"
+        },
+        "analytics": {
+          "state": "planned",
+          "note": "纯 H5 ZIP 或独立导出渠道默认不注入外网统计请求；接入 @opendesignai/game-sdk 后默认静默，可按需开启。"
+        }
+      },
+      "steps": [
+        "先在 Playgama 或 itch.io 验证玩法完成度与玩家留存。",
+        "准备可试玩链接，向 Poki 团队提交提案与测试。"
+      ],
+      "pitfalls": [
+        "偏向精品单款合作，独家或买断条款需单独洽谈。"
+      ],
+      "links": [
+        {
+          "label": "Poki 开发者入口",
+          "url": "https://sdk.poki.com/"
+        }
+      ]
+    },
+    {
+      "id": "playgama",
+      "name": "Playgama",
+      "shortName": "Playgama",
+      "hideInMatrix": true,
+      "region": "global",
+      "regionLabel": "全球多平台",
+      "env": "dom",
+      "envLabel": "网页 H5",
+      "kycProxy": "yes",
+      "kycProxyLabel": "支持（平台统一代发）",
+      "status": "beta",
+      "autoInject": true,
+      "needsAdUnitId": false,
+      "automation": "一键导出 · 自动接入 SDK",
+      "packageFormat": "标准 H5 ZIP 包",
+      "sizeLimit": "Studio 归档 ≤ 300 MiB（按 1024² 计算）；渠道规范：Playgama 300 MB（YouTube 首包 ≤ 30 MB；MSN ≤ 50 MB）",
+      "revShare": "合作网络 70%–90% 阶梯分成；主站与嵌入 50%；$100 起提",
+      "qualification": "上架无前置资质，提现时完成一次身份认证",
+      "lastVerified": "2026-12-07",
+      "tagline": "全球多平台聚合分发：一次导出自动接入 Bridge v2，覆盖多个国际渠道且免填广告位 ID。",
+      "icon": "/platform-logos/playgama.svg",
+      "iconBleed": true,
+      "monogram": "PG",
+      "capabilities": {
+        "lifecycle": {
+          "state": "supported",
+          "note": "支持 init() 与异步 Promise 生命周期（firstFrameReady / ready / gameplayStart / gameplayStop 及可选 level* 事件），由 ready() 发送 game_ready，统一暴露 sdkVersion=\"0.1.0\"。"
+        },
+        "ads": {
+          "state": "supported",
+          "note": "免填广告位 ID；支持激励、插屏（按点位 minIntervalSec 冷却，默认 60 秒）与横幅（仅读取 position），内置 AudioGuard 静音独立 new Audio()。"
+        },
+        "storage": {
+          "state": "supported",
+          "note": "自动对接平台云存档，按游戏 ID 隔离本地兜底与待同步队列，支持批量读取与 flush()。"
+        },
+        "device": {
+          "state": "partial",
+          "note": "已挂载标准网页 device 模块：getViewport() 返回窗口尺寸与像素比（safeArea 默认 0、menuButton 为 null），vibrate() 依赖浏览器支持。"
+        },
+        "platform": {
+          "state": "supported",
+          "note": "支持 id()、language()、isAudioEnabled()、isPaused() 及静音/暂停监听。"
+        },
+        "share": {
+          "state": "supported",
+          "note": "已挂载 share.canShare() 与 share.share()，优先调用系统 Web Share，否则降级复制文案到剪贴板。"
+        },
+        "engagement": {
+          "state": "partial",
+          "note": "已挂载 DOM 提示条与确认弹窗（ui.showToast / showModal）；submitScore 仅发事件，原生排行榜与内购规划中。"
+        },
+        "analytics": {
+          "state": "supported",
+          "note": "默认开启 sendAnalyticsEvents 并通过 Playgama 原生 bridge.analytics.send 转发自定义与广告事件，自动去重生命周期消息，零外部统计请求。"
+        }
+      },
+      "steps": [
+        "在发布面板选择 Playgama，一键导出合规 ZIP 包（自动加载官方 Bridge v2 与配置）。",
+        "使用 Playgama 官方 QA Tool 加载本地服务地址，免建项测试激励、插屏与横幅广告。",
+        "登录 Playgama 开发者后台填写游戏信息，上传 3 套封面图（800×800、1080×1920、1920×1080）。",
+        "按需勾选排除渠道，确认无误后提交审核。"
+      ],
+      "pitfalls": [
+        "常规覆盖 Playgama 主站、Telegram、Xiaomi、Facebook、Yandex/Playhop、GameDistribution 等；YouTube 与 MSN 为择优配额制（MSN 每月 2–4 款）；暂不分发 CrazyGames、VK 与 TikTok。",
+        "用官方 QA Tool 调试本机游戏时，本地静态服务需开启跨域访问；直接双击 HTML 不会弹出广告。",
+        "导出包通过官方 CDN 动态加载 Bridge v2，请勿手动打包修改后的源码。",
+        "导出时会自动剔除指向外部 URL 的 og:image / twitter:image 社交卡片 meta 标签，避免违反离线资源规范。"
+      ],
+      "links": [
+        {
+          "label": "Playgama 官网",
+          "url": "https://playgama.com/"
+        },
+        {
+          "label": "各渠道发布要求",
+          "url": "https://wiki.playgama.com/playgama/game-requirements/platform-specific-requirements"
+        },
+        {
+          "label": "Playgama MCP 文档",
+          "url": "https://wiki.playgama.com/playgama/mcp"
+        }
+      ]
+    },
+    {
+      "id": "sud-openpaas",
+      "name": "SUD OpenPaaS",
+      "shortName": "SUD OpenPaaS",
+      "hideInMatrix": true,
+      "region": "both",
+      "regionLabel": "全球 / 中国",
+      "env": "non-dom",
+      "envLabel": "小游戏",
+      "kycProxy": "internal",
+      "kycProxyLabel": "仅体系内合作 App",
+      "status": "partial",
+      "autoInject": true,
+      "needsAdUnitId": true,
+      "automation": "一键导出 ZIP · 自动生成桥接 · PinK 手动打 .sp",
+      "packageFormat": "小游戏 ZIP（main.js + 桥接）→ PinK .sp 包",
+      "sizeLimit": "Studio 通用导出 ≤ 64 MiB（已迁移小游戏目录走独立打包路径，不经过通用 64 MiB 导出限制）；渠道上限依合作 App 要求",
+      "revShare": "商务对接确定",
+      "qualification": "中国大陆以外市场（除越南外）免中国游戏资质；中国大陆需软著与 ICP 备案",
+      "lastVerified": "2026-12-07",
+      "tagline": "面向语聊与社交 App 的内嵌小游戏分发：已支持发布面板一键导出与 7 模块自动桥接，广告位待平台真机配置。",
+      "icon": "/platform-logos/sud-openpaas.png",
+      "iconMono": true,
+      "monogram": "SD",
+      "capabilities": {
+        "lifecycle": {
+          "state": "supported",
+          "note": "支持 init() 与同步 void 生命周期（含 onSuspend / onResume），暴露 sdkVersion=\"0.1.0\"，纯 2D 游戏自动通过 WebGL 上屏。"
+        },
+        "ads": {
+          "state": "blocked",
+          "note": "激励、插屏与横幅（支持 position 与 width）均已随导出包生成；iOS 测试端广告拉起正等待平台侧配置。"
+        },
+        "storage": {
+          "state": "supported",
+          "note": "自动对接宿主同步存储（隔离命名空间），异常时安全降级。"
+        },
+        "device": {
+          "state": "supported",
+          "note": "支持震动、胶囊安全区及高分屏物理像素自动归一化。"
+        },
+        "platform": {
+          "state": "supported",
+          "note": "已支持 id()、language()、isAudioEnabled()、isPaused() 及 onAudioChange / onPauseChange，自动联动切后台、音频中断与广告遮罩状态。"
+        },
+        "share": {
+          "state": "supported",
+          "note": "已挂载 share.canShare() 与原生转发（title、imageUrl、query）；具体弹窗能力取决于下游宿主 App。"
+        },
+        "engagement": {
+          "state": "partial",
+          "note": "支持原生提示条与弹窗（ui.showToast/showModal）；成绩上报仅发事件，无原生排行榜。"
+        },
+        "analytics": {
+          "state": "unsupported",
+          "note": "遵循渠道零外链合规规范，运行时固定静默 No-op（零网络请求、不阻塞游戏流程）。"
+        }
+      },
+      "steps": [
+        "在 OpenPaaS 开发者后台创建游戏；如需广告，获取对应广告位 ID（留空也可先测玩法）。",
+        "让 Super Agent 将游戏转写为小游戏入口并通过冒烟测试（不影响原网页预览）。",
+        "在发布面板选择 SUD OpenPaaS，一键导出包含桥接脚本与配置的 ZIP 包。",
+        "打开 PinK IDE「项目 → 第三方生成」导入解压目录，生成 .sp 包上传后用 HelloPinK 扫码试玩。"
+      ],
+      "pitfalls": [
+        "导出前需先具备合格的小游戏入口（main.js）或已迁移的小游戏目录；直接导出普通网页 H5 包会缺少 Runtime 3 入口。",
+        "SUD 引擎仅允许 WebGL 直接显示画面，纯 2D 游戏由导出桥接自动转接上屏，无需手动重写。",
+        "在 PinK 中修改版本号后，务必先点击 Regenerate 重新生成再上传，否则会触发重复包提示。",
+        "中国大陆一次备案仅覆盖 SUD 体系内合作 App，不包含微信或抖音小游戏。"
+      ],
+      "links": [
+        {
+          "label": "OpenPaaS 开发者后台",
+          "url": "https://openpaas.sud.tech/"
+        },
+        {
+          "label": "OpenPaaS 小游戏文档",
+          "url": "https://developer.sud.tech/openpaas/minigame/"
+        },
+        {
+          "label": "Runtime 3 适配指南",
+          "url": "https://developer.sud.tech/openpaas/minigame/guide/game-engine/engine-adaptation.html"
+        }
+      ]
+    }
+  ],
+  "wishlist": {
+    "titlePrefixPlatform": "[Platform]",
+    "titlePrefixSdk": "[SDK]",
+    "githubIssuesUrl": "https://github.com/nexu-io/opengame/issues",
+    "githubDiscussionsUrl": "https://github.com/nexu-io/opengame/discussions",
+    "items": []
+  },
+  "changelog": [
+    {
+      "date": "2026-12-07",
+      "tag": "更新",
+      "tone": "success",
+      "title": "对齐最新 SDK 桥接能力与 CrazyGames / 小红书 / TapTap 导出规范",
+      "summary": "Playgama 导出补齐 device、share（含 canShare）、ui、engagement 与 sdkVersion；SUD OpenPaaS 补齐 init() 与 platform；新增在线分享静默兜底 SDK 说明；CrazyGames 升级为支持一键导出与预检；小红书同步 ES2017 转译与白名单规范。"
+    },
+    {
+      "date": "2026-12-07",
+      "tag": "优化",
+      "tone": "accent",
+      "title": "能力矩阵改为直接展示目标上架渠道",
+      "summary": "将底层聚合导出通道展开为 13 个创作者实际关心的目标分发渠道（7 家常规托管网页平台、4 家精选配额平台与 2 类内嵌合作渠道），并在详情抽屉中保留对应导出入口指引。"
+    },
+    {
+      "date": "2026-12-06",
+      "tag": "新增",
+      "tone": "success",
+      "title": "上线 SUD OpenPaaS 一键导出与 6 模块自动桥接",
+      "summary": "发布面板与导出接口支持生成 PinK 可用的小游戏 ZIP 包，自动包含广告、存档、设备安全区、分享、提示弹窗与纯 2D 上屏转接。"
+    },
+    {
+      "date": "2026-12-06",
+      "tag": "新增",
+      "tone": "success",
+      "title": "支持 Playgama 多平台一键导出（上限 300 MiB）",
+      "summary": "导出时自动加载官方 Bridge v2，免填广告位 ID，支持激励、插屏与横幅广告及官方 QA Tool 测试。"
+    },
+    {
+      "date": "2026-12-06",
+      "tag": "新增",
+      "tone": "accent",
+      "title": "编辑器预览内置模拟广告调试",
+      "summary": "支持在编辑器内模拟完整观看、中途关闭、暂无广告与异常分支，并在导出前自动校验发奖与暂停逻辑。"
+    },
+    {
+      "date": "2026-12-05",
+      "tag": "发布",
+      "tone": "accent",
+      "title": "发布统一接口 window.OpenDesignGameSDK（v0.0.1）",
+      "summary": "整合生命周期、广告变现、存档存储、设备安全区、宿主状态、社交分享与排行提示能力模块。"
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+/* Global toast notification stack positioning & styling */
+
+.otv-toast-stack {
+  position: fixed;
+  top: calc(94px + var(--otv-notice-height, var(--otv-row-1-h)) - var(--otv-row-1-h));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--od-space-6);
+  z-index: 200;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 32px));
+  max-height: 36vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  padding: var(--od-space-8);
+  margin-top: calc(-1 * var(--od-space-8));
+}
+
+.otv-row2,
+.otv-drawer-header {
+  anchor-name: --otv-toast-origin;
+}
+
+.otv-announcement ~ .otv-toast-stack { --banner-h: var(--otv-notice-height, var(--otv-row-1-h)); }
+.otv-row1 ~ .otv-toast-stack { --tabs-h: var(--otv-row-1-h); }
+.otv-row2[data-host-chrome='true'] ~ .otv-toast-stack { --subbar-h: 38px; }
+.otv-app > [role='status'] ~ .otv-toast-stack { --session-h: calc(var(--od-control) + var(--od-space-16) + 1px); }
+.otv-workspace:has(.otv-drawer) ~ .otv-toast-stack {
+  --drawer-header-h: calc(var(--drawer-inset, 0px) + 1px + var(--od-space-12) + var(--od-space-10) + var(--od-control-sm));
+}
+.otv-workspace:has(.otv-drawer-floating) ~ .otv-toast-stack { --drawer-inset: var(--od-space-8); }
+@media (max-width: 900px) {
+  .otv-workspace:has(.otv-drawer-pinned) ~ .otv-toast-stack { --drawer-inset: var(--od-space-6); }
+}
+.otv-app:has(.otv-quick-edit) { --quick-edit-offset: calc(var(--od-space-12) + 71px); }
+
+.otv-workspace:has(.otv-canvas-stage) ~ .otv-toast-stack {
+  --chrome-bottom: calc(var(--banner-h, 0px) + var(--tabs-h, 0px) + var(--session-h, 0px) + var(--subbar-h, var(--otv-row-2-h)));
+  --header-bottom: calc(var(--chrome-bottom) + var(--drawer-header-h, 0px));
+  --quick-edit-bottom: calc(var(--chrome-bottom) + var(--quick-edit-offset, 0px));
+  top: max(
+    var(--header-bottom) + var(--od-space-12),
+    var(--quick-edit-bottom) + var(--od-space-8),
+    var(--otv-workflow-bottom, 0px)
+  );
+}
+
+@supports (top: anchor(bottom)) {
+  .otv-workspace:has(.otv-canvas-stage) ~ .otv-toast-stack {
+    top: max(
+      anchor(--otv-toast-origin bottom, var(--header-bottom)) + var(--od-space-12),
+      anchor(--otv-quick-edit bottom, var(--quick-edit-bottom)) + var(--od-space-8),
+      anchor(--otv-workflow-errors bottom, var(--otv-workflow-bottom, 0px))
+    );
+  }
+}
+
+/* On narrow screens the center of the window can fall inside the drawer. */
+@media (min-width: 600px) and (max-width: 960px) {
+  .otv-app:has(.otv-drawer:not(.otv-drawer-expanded)) > .otv-toast-stack {
+    left: calc((100% + anchor(--otv-toast-drawer right, 0px)) / 2);
+    max-width: min(360px, calc(100vw - anchor(--otv-toast-drawer right, 0px) - var(--od-space-24)));
+  }
+}
+
+.otv-toast-stack .otv-toast {
+  --toast-icon: var(--otv-text-2);
+  flex: none;
+  padding: var(--od-space-8) var(--od-space-10) var(--od-space-8) var(--od-space-12);
+  border: 0;
+  border-radius: var(--otv-radius-md);
+  background: var(--otv-elevated);
+  color: var(--otv-text-1);
+  box-shadow: var(--otv-shadow-md);
+}
+
+.otv-toast-stack .otv-toast[data-variant='success'] {
+  --toast-icon: var(--otv-success);
+  background: color-mix(in srgb, var(--otv-success) 10%, var(--otv-elevated));
+}
+.otv-toast-stack .otv-toast[data-variant='warning'] {
+  --toast-icon: var(--otv-warning);
+  background: color-mix(in srgb, var(--otv-warning) 10%, var(--otv-elevated));
+}
+.otv-toast-stack .otv-toast[data-variant='error'] {
+  --toast-icon: var(--otv-danger);
+  background: color-mix(in srgb, var(--otv-danger) 12%, var(--otv-elevated));
+}
+
+.otv-toast [data-slot='alert-icon'] {
+  color: var(--toast-icon);
+  margin-inline-end: var(--od-space-6);
+}
+
+.otv-toast [data-slot='alert-description'] {
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.otv-toast [data-slot='alert-close'] {
+  color: var(--otv-text-2);
+  margin-block: calc(-1 * var(--od-space-5));
+  margin-inline-start: var(--od-space-6);
+}
+
+/* Passive feedback should not capture canvas clicks. */
+.otv-toast[data-variant='error'],
+.otv-toast :is(button, a) {
+  pointer-events: auto;
+}

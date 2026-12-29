@@ -1,0 +1,9 @@
+.otv-featured-page-actions .otv-featured-search {
+  width: clamp(160px, 24vw, 240px);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.otv-featured-search [data-slot='input-suffix'] {
+  padding-right: var(--od-space-4);
+}

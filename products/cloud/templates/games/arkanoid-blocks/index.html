@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090d19">
+  <meta name="description" content="A twelve-stage neon arcade brick-breaker.">
+  <title>Arkanoid Blocks</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Arkanoid Blocks game">
+    <canvas id="game" width="432" height="768" tabindex="-1" aria-label="Brick-breaker playfield"></canvas>
+
+    <header class="topbar">
+      <span class="wordmark" aria-hidden="true"><i></i> ARKANOID / BLOCKS</span>
+      <div class="tools">
+        <button id="mute" class="icon-button" type="button" aria-label="Mute audio" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9h4l5-4v14l-5-4H4z"/>
+            <path class="sound-on" d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/>
+            <path class="sound-off" d="m16 10 5 5m0-5-5 5"/>
+          </svg>
+        </button>
+        <button id="pause" class="icon-button" type="button" aria-label="Pause game" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M9 6v12m6-12v12"/></svg>
+        </button>
+        <button id="restart" class="icon-button" type="button" aria-label="Restart game" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5v5h5M5 10a7 7 0 1 1 1 7"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="hud" id="hud" hidden>
+      <div><span>Score</span><strong id="score">000000</strong></div>
+      <div><span>Stage</span><strong id="level">01 / 12</strong></div>
+      <div><span>Lives</span><strong id="lives">3</strong></div>
+      <div><span>Combo</span><strong id="combo">—</strong></div>
+    </div>
+
+    <section class="overlay" id="overlay" aria-labelledby="overlay-title">
+      <div class="panel">
+        <p id="overlay-tag" class="eyebrow">12 STAGES · 5 POWER-UPS</p>
+        <h1 id="overlay-title">ARKANOID<br><em>BLOCKS</em></h1>
+        <p id="overlay-copy" hidden></p>
+        <button type="button" class="primary" id="primary">PLAY <span aria-hidden="true">→</span></button>
+        <div id="stage-selector" class="stage-selector">
+          <div class="stage-caption"><span>SELECT STAGE</span><strong id="stage-preview">01 / NEON PRISM</strong></div>
+          <div id="stage-options" class="stage-options" role="group" aria-label="Starting stage"></div>
+        </div>
+        <button type="button" class="secondary" id="stage-menu" hidden>Stage select</button>
+        <p id="overlay-controls" class="instructions">Drag or use arrows to move · Tap or press Space to launch</p>
+      </div>
+    </section>
+
+    <div class="bottomline" aria-hidden="true"><span id="stage-name">BRICK BREAKER</span><span id="bottom-hint">DRAG / ARROWS</span></div>
+    <span id="announcement" class="sr-only" aria-live="polite"></span>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

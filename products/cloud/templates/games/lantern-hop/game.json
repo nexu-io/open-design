@@ -1,0 +1,231 @@
+{
+  "id": "lantern-hop",
+  "title": "Lantern Hop",
+  "description": "Guide a scarf-wearing pixel fox across layered moonlit rooftops. Double-jump the gaps and gather glowing paper lanterns in an endless night run.",
+  "genre": "platformer",
+  "style": "pixel",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Space / Up / W / click / tap jump · hold for height · jump again in air · P / Esc pause · R restart",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-20T00:00:00.000Z",
+  "updatedAt": "2026-11-20T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "灯笼跳跃",
+      "description": "带着围巾的像素小狐狸在月光屋顶上奔跑。二段跳越过缺口，收集发光的纸灯笼，夜跑没有尽头。",
+      "controls": "空格 / ↑ / W / 点击 跳跃 · 按住跳更高 · 空中再按一次二段跳 · P / Esc 暂停 · R 重开"
+    },
+    "ja": {
+      "title": "ランタンジャンプ",
+      "description": "マフラーを巻いたピクセルの狐を操り、月夜の屋根を二段ジャンプしながら光る提灯を集めよう。",
+      "controls": "Space／上矢印／W／クリック／タップでジャンプ。長押しで高く、空中でもう一度押すと二段ジャンプ。P／Esc 一時停止、R 再開。"
+    },
+    "ko": {
+      "title": "등불 점프",
+      "description": "목도리를 두른 픽셀 여우로 달빛 지붕을 달리세요. 이중 점프로 틈을 넘고 빛나는 종이등을 모으는 끝없는 야간 달리기입니다.",
+      "controls": "Space/위 방향키/W/클릭/탭 점프. 길게 누르면 높게, 공중에서 다시 누르면 이중 점프. P/Esc 일시 정지, R 재시작."
+    },
+    "de": {
+      "title": "Laternenhüpfer",
+      "description": "Führe einen Pixel-Fuchs mit Schal über mondhelle Dächer. Nutze Doppelsprünge und sammle leuchtende Papierlaternen in einem endlosen Nachtlauf.",
+      "controls": "Space/Oben/W/Klick/Tippen springen, halten für mehr Höhe, erneut in der Luft für Doppelsprung. P/Esc Pause, R Neustart."
+    },
+    "fr": {
+      "title": "Saut de lanterne",
+      "description": "Guidez un renard pixelisé à écharpe sur des toits au clair de lune. Double-sautez et récoltez des lanternes lumineuses dans une course nocturne infinie.",
+      "controls": "Space/Haut/W/clic/toucher : sauter ; maintenir : plus haut ; sauter encore en l’air : double saut. P/Esc : pause ; R : recommencer."
+    },
+    "ru": {
+      "title": "Прыжки с фонарём",
+      "description": "Ведите пиксельного лиса в шарфе по лунным крышам. Прыгайте дважды и собирайте бумажные фонари в бесконечном ночном забеге.",
+      "controls": "Space/Вверх/W/клик/касание: прыжок; удержание: выше; повтор в воздухе: двойной прыжок. P/Esc: пауза; R: заново."
+    },
+    "es": {
+      "title": "Salto de farol",
+      "description": "Guía a un zorro de píxeles con bufanda por tejados bajo la luna. Haz doble salto y recoge faroles de papel en una carrera nocturna infinita.",
+      "controls": "Space/Arriba/W/clic/toque: saltar; mantener: más altura; repetir en el aire: doble salto. P/Esc: pausa; R: reiniciar."
+    },
+    "pt-br": {
+      "title": "Salto da lanterna",
+      "description": "Guie uma raposa pixelada de cachecol por telhados ao luar. Dê saltos duplos e recolha lanternas de papel em uma corrida noturna sem fim.",
+      "controls": "Space/Cima/W/clique/toque: saltar; segurar: mais altura; repetir no ar: salto duplo. P/Esc: pausa; R: reiniciar."
+    },
+    "it": {
+      "title": "Salto della lanterna",
+      "description": "Guida una volpe pixelata con sciarpa sui tetti al chiaro di luna. Salta due volte e raccogli lanterne di carta in una corsa notturna infinita.",
+      "controls": "Space/Su/W/clic/tocco: salta; tieni per salire di più; ripeti in aria per doppio salto. P/Esc: pausa; R: ricomincia."
+    },
+    "tr": {
+      "title": "Fener sıçrayışı",
+      "description": "Atkılı piksel tilkiyi ay ışığındaki çatılarda yönetin. Çift zıplayın ve sonsuz gece koşusunda kâğıt fenerler toplayın.",
+      "controls": "Space/Yukarı/W/tık/dokun: zıpla; yükseklik için tut; havada tekrar: çift zıpla. P/Esc: duraklat; R: yeniden başlat."
+    }
+  },
+  "orientation": "landscape",
+  "remix": {
+    "skins": [
+      {
+        "id": "original",
+        "name": "Lantern village",
+        "thumb": "themes/original.webp",
+        "hero": "assets/fox.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Scarf rabbit",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Red panda",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "xmas",
+        "name": "Christmas",
+        "thumb": "themes/xmas.webp",
+        "hero": "skins/xmas/assets/fox.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Scarf rabbit",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Red panda",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "space",
+        "name": "Outer space",
+        "thumb": "themes/space.webp",
+        "hero": "skins/space/assets/fox.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Scarf rabbit",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Red panda",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "sea",
+        "name": "Under the sea",
+        "thumb": "themes/sea.webp",
+        "hero": "skins/sea/assets/fox.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Scarf rabbit",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Red panda",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      }
+    ],
+    "params": [
+      {
+        "id": "speed",
+        "label": "Run speed",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "jump",
+        "label": "Jump power",
+        "unit": "×",
+        "min": 0.7,
+        "max": 1.5,
+        "step": 0.05,
+        "default": 1
+      },
+      {
+        "id": "gravity",
+        "label": "Gravity",
+        "unit": "×",
+        "min": 0.5,
+        "max": 1.5,
+        "step": 0.05,
+        "default": 1
+      },
+      {
+        "id": "gap",
+        "label": "Roof gaps",
+        "unit": "×",
+        "min": 0.6,
+        "max": 1.8,
+        "step": 0.1,
+        "default": 1
+      }
+    ],
+    "heroAsset": "fox",
+    "heroAi": {
+      "enabled": true
+    },
+    "themeAi": {
+      "enabled": true,
+      "parts": [
+        {
+          "asset": "village",
+          "role": "scene",
+          "file": "assets/village.webp",
+          "width": 800,
+          "height": 450,
+          "describe": "The far background behind the rooftops: a village skyline at night seen from the side under a big sky; it scrolls sideways, so its left and right edges should continue each other"
+        },
+        {
+          "asset": "rooftop",
+          "role": "prop",
+          "file": "assets/rooftop.webp",
+          "width": 360,
+          "height": 331,
+          "fit": "cover",
+          "view": "side",
+          "subject": "object",
+          "describe": "One tile of the rooftop the hero runs along, seen from the side: the roof surface along the top edge and the wall with small windows below it, filling the whole width so tiles placed side by side join without gaps"
+        },
+        {
+          "asset": "fox",
+          "role": "hero",
+          "file": "assets/fox.webp",
+          "width": 360,
+          "height": 263,
+          "describe": "A small animal hero that runs and double-jumps across rooftops"
+        }
+      ]
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-runner-parkour",
+    "format-pixel",
+    "format-landscape",
+    "format-reskinnable"
+  ]
+}

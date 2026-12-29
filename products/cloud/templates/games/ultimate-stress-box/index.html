@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#231828">
+  <title>Ultimate Stress Relief</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="shell" aria-label="Ultimate Stress Relief">
+    <canvas id="board" tabindex="0" aria-label="Puzzle board. Use arrow keys to move focus and Enter or Space to select."></canvas>
+    <section id="menu" aria-labelledby="title">
+      <div class="kicker"><span></span> THE TACTILE COLLECTION <span></span></div>
+      <h1 id="title">Ultimate<br>Stress Relief</h1>
+      <p class="tagline">Sort, pop, and stack at your own pace.</p>
+      <div class="stage-select">
+        <label for="stage">CHOOSE A STAGE</label>
+        <select id="stage"></select>
+      </div>
+      <button id="play" class="primary" type="button">PLAY <span aria-hidden="true">→</span></button>
+    </section>
+    <section id="hud" aria-label="Stage status" hidden>
+      <div class="hud-top"><span id="chapter" class="kicker"></span><span id="score"></span></div>
+      <h2 id="stage-title"></h2>
+      <p id="hint"></p>
+      <div class="progress"><progress id="progress" aria-label="Stage progress"></progress><span id="count"></span></div>
+    </section>
+    <nav id="controls" aria-label="Game controls" hidden>
+      <button id="pause" type="button">Pause</button>
+      <button id="restart" type="button">Restart</button>
+      <button id="sound" type="button" aria-pressed="true">Sound on</button>
+    </nav>
+    <section id="dialog" aria-labelledby="dialog-title" hidden>
+      <div class="card">
+        <div id="dialog-kicker" class="kicker"></div>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-summary"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <button id="stages" type="button">Stage select</button>
+      </div>
+    </section>
+    <div id="live" class="sr-only" role="status"></div>
+  </main>
+</body>
+</html>

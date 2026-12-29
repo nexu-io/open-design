@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080c1d">
+  <title>Star Fleet Assault</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" aria-label="Star Fleet Assault">
+    <canvas id="field" aria-label="Starfighter playfield"></canvas>
+
+    <header class="topbar">
+      <div class="identity"><span class="insignia" aria-hidden="true"></span><div><b>FLEET COMMAND</b><small>ORBITAL DEFENSE DIVISION</small></div></div>
+      <div id="tools" class="tools" hidden>
+        <button id="pause" type="button" aria-label="Pause" title="Pause"><span class="pause-symbol" aria-hidden="true"></span></button>
+      </div>
+    </header>
+
+    <section id="hud" class="hud" aria-label="Combat status" hidden>
+      <div><span class="caption">SCORE</span><strong id="score">000000</strong></div>
+      <div class="flight-status"><span class="caption" id="combat-sector"></span><strong id="wave"></strong></div>
+      <div class="hull-status"><span class="caption">HULL</span><div id="hull" class="hull"></div></div>
+      <div id="boss-meter" class="boss-meter" hidden><span>DREADNOUGHT</span><div><i id="boss-fill"></i></div></div>
+    </section>
+    <div id="weapon-status" class="weapon-status" hidden><span class="caption">WEAPON CORE</span><strong id="weapon"></strong></div>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> DEEP SPACE CAMPAIGN <span></span></p>
+        <h1 id="game-title">STAR FLEET <em>ASSAULT</em></h1>
+      </div>
+      <div class="launch">
+        <div class="sector-heading"><label class="caption" for="stage">SELECT SECTOR</label><span id="sector-count"></span></div>
+        <div class="sector-picker">
+          <button id="previous" type="button" aria-label="Previous sector"><i class="chevron left"></i></button>
+          <select id="stage" aria-label="Campaign sector"></select>
+          <button id="next" type="button" aria-label="Next sector"><i class="chevron"></i></button>
+        </div>
+        <p id="briefing" class="briefing"></p>
+        <button id="play" class="primary" type="button"><span class="play-symbol" aria-hidden="true"></span> PLAY</button>
+        <p class="controls">Drag to steer <span></span> Cannons fire automatically</p>
+      </div>
+    </section>
+
+    <section id="intermission" class="intermission" aria-labelledby="result-title" hidden>
+      <div class="result-panel">
+        <p class="eyebrow" id="result-label"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button class="primary" id="continue" type="button"></button>
+        <button class="secondary" id="return" type="button">Sector select</button>
+      </div>
+    </section>
+
+    <button id="sound" type="button" aria-label="Mute sound" title="Mute sound"><span class="speaker" aria-hidden="true"></span></button>
+    <div id="footer-mark" class="footer-mark" aria-hidden="true">SF <i></i> ASSAULT SYSTEMS</div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,88 @@
+{
+  "id": "panda-bubble-pop",
+  "title": "Panda Bubble Pop",
+  "description": "Aim with an adorable kung-fu panda to bank colorful bubbles off bamboo walls, pop clusters of three or more, and free trapped baby cubs.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to aim the dotted trajectory and release to shoot bubbles into matching clusters.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "熊猫泡泡龙",
+      "description": "萌系经典射击消除熊猫泡泡龙：帮功夫小熊猫精准弹射彩色泡泡，击落整串泡泡救出被困萌娃超有成就感！",
+      "controls": "按住拖动虚线瞄准同色泡泡群，松手发射凑齐三个及以上消除并营救小熊猫。"
+    },
+    "ja": {
+      "title": "パンダバブルロン",
+      "description": "可愛らしいカンフーパンダを操作して、竹の壁に色とりどりの泡を当て、3つ以上の泡を一緒に消して、閉じ込められた赤ちゃんパンダを救出しよう！",
+      "controls": "点線の軌道に沿ってドラッグして狙いを定め、手を離して同色のバブルを撃ち込んでください。3つ以上集めるとバブルが消え、パンダが救出されます。"
+    },
+    "ko": {
+      "title": "판다 버블론",
+      "description": "사랑스러운 공룡판다와 함께 대나무 벽에 달라붙은 다채로운 거품들을 정확히 조준하여 3개 이상 모인 거품들을 터뜨리고 갇힌 아기 곰들을 구해내세요!",
+      "controls": "점선으로 표시된 궤적을 따라 드래그하여 조준한 후 놓으면 같은 색상의 버블들을 공격할 수 있습니다."
+    },
+    "de": {
+      "title": "Pandas Blasenjagd",
+      "description": "Zielen Sie mit einem niedlichen Kung-Fu-Panda und schießen Sie bunte Blasen gegen Bambuswände, zerstören Sie Gruppen von drei oder mehr Blasen auf einmal und befreien Sie die eingesperrten Jungtiere.",
+      "controls": "Ziehen Sie, um die gepunktete Flugbahn anzupassen, und lassen Sie los, um Blasen in passende Gruppen zu schießen."
+    },
+    "fr": {
+      "title": "Les bulles du panda",
+      "description": "Tirez avec un adorable panda kung-fu pour faire rebondir des bulles colorées contre les parois en bambou, éclater des groupes de trois bulles ou plus, et libérer les petits pandas pris au piège.",
+      "controls": "Tenez enfoncé pour viser la trajectoire ponctuée, puis lâchez pour envoyer les bulles vers des groupes de la même couleur."
+    },
+    "ru": {
+      "title": "Пузырьки панды",
+      "description": "С помощью милого панды-кунг-фу точно направляйте цветные пузырьки, чтобы они отскакивали от бамбуковых стен, разбивайте группы из трех и более пузырьков и освобождайте застрявших малышей панд. Это действительно приносит огромное удовлетворение!",
+      "controls": "Удерживая кнопку, проведите курсор по пунктирной линии, чтобы навести цель, затем отпустите кнопку – пузыри вылетят и соберутся в группы одинакового цвета. Только так вы сможете собрать три и более пузыря и спасти маленького панду."
+    },
+    "es": {
+      "title": "Burbujas del panda",
+      "description": "Apunta con un adorable panda kung-fu para hacer estallar las burbujas coloridas contra las paredes de bambú, destruir grupos de tres o más burbujas a la vez y liberar a los cachorros atrapados. ¡Es una experiencia súper satisfactoria!",
+      "controls": "Arrastra para apuntar con la trayectoria de puntos y suelta para disparar burbujas que coincidan con grupos del mismo color."
+    },
+    "pt-br": {
+      "title": "Bolhas do panda",
+      "description": "Atire com um adorável panda de kung-fu para lançar bolhas coloridas contra as paredes de bambu, estourar grupos de três ou mais bolhas e libertar os filhotes presos.",
+      "controls": "Arraste para mirar na trajetória tracejada e solte para disparar as bolhas nos grupos de cores correspondentes."
+    },
+    "it": {
+      "title": "Le bolle del panda",
+      "description": "Mirate con il adorabile panda kung-fu per far rimbalzare le bolle colorate contro le pareti di bambù, far esplodere gruppi di tre o più bolle e liberare i cuccioli di panda intrappolati. Un’esperienza davvero gratificante!",
+      "controls": "Trascina per mirare lungo la traiettoria tratteggiata e rilascia per sparare le bolle nei gruppi di colore corrispondente."
+    },
+    "tr": {
+      "title": "Pandanın Baloncukları",
+      "description": "Sevimli bir kung-fu pandasıyla birlikte renkli baloncukları bambu duvarlara fırlatın, üç veya daha fazla baloncuktan oluşan grupları patlatın ve sıkışıp kalmış yavru pandaları kurtarın.",
+      "controls": "Noktalı çizgiyi sürükleyerek hedefi belirleyin ve bırakarak aynı renkteki baloncuk gruplarına ateş edin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

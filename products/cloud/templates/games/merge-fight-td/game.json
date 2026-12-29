@@ -1,0 +1,89 @@
+{
+  "id": "merge-fight-td",
+  "title": "Merge & Fight TD",
+  "description": "Combine merge-upgrade economy with punchy wave combat—synthesize elite defenders, unlock synergy buffs, and crush towering siege bosses.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag matching defender units together to level them up and defend your fortress against incoming waves.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "塔防合成与战斗",
+      "description": "策略合成与激爽塔防双融合：边合成升级强力防御单位、边指挥前线抵御 Boss 攻城，节奏紧凑超耐玩！",
+      "controls": "拖拽相同防御单位合成升级，合理站位抵挡每波怪潮与巨型 Boss 进攻。"
+    },
+    "ja": {
+      "title": "タワーディフェンス 合成と戦闘",
+      "description": "強力な防御ユニットを合成・強化しながら、前線で波状的な攻撃に立ち向かい、連携効果を活かして巨大なボスを打倒しよう！",
+      "controls": "同じ防御ユニットをドラッグして合成・レベルアップさせ、押し寄せる敵波や巨大ボスの攻撃から要塞を守り抜きましょう。"
+    },
+    "ko": {
+      "title": "타워 디펜스 합성 & 전투",
+      "description": "강력한 방어 유닛을 합성하여 업그레이드시키고, 시너지 효과를 활용해 적들을 물리치세요. 또한 압도적인 보스들을 꺾으며 전투의 승리를 거두세요.",
+      "controls": "동일한 방어 유닛들을 드래그하여 레벨 업시킨 후, 밀려오는 적들과 거대 보스의 공격을 막아내세요."
+    },
+    "de": {
+      "title": "Turmduell: Kombinieren und kämpfen",
+      "description": "Kombinieren Sie eine effektive Upgrad-Ökonomie mit dynamischen Wellenkämpfen – synthetisieren Sie Elite-Verteidigungseinheiten, aktivieren Sie Synergieeffekte und besiegen Sie mächtige Belagerungsbosse.",
+      "controls": "Ziehen Sie gleiche Verteidigungseinheiten zusammen, um sie aufzustufen und Ihre Festung vor den anrückenden Wellen von Feinden sowie den riesigen Bossen zu schützen."
+    },
+    "fr": {
+      "title": "Fusion et défense de tours",
+      "description": "Combinez une économie axée sur la fusion et la mise à niveau avec des combats en vagues énergiques : créez des unités de défense d’élite, déverrouillez des buffs synergétiques et anéantissez les puissants boss assaillants.",
+      "controls": "Fais glisser deux défenseurs identiques l’un sur l’autre pour les améliorer et protéger ta forteresse contre les vagues ennemies."
+    },
+    "ru": {
+      "title": "Объединяй и защищай",
+      "description": "Совместите эффективную экономику системы синтеза и улучшения единиц с захватывающими боевыми действиями в режиме волн: синтезируйте элитные защитные подразделения, активируйте синергетические эффекты и разгромляйте могущественных осадных боссов.",
+      "controls": "Соединяйте одинаковые единицы обороны, чтобы повысить их уровень, и защищайте свою крепость от наступающих волн врагов и атак гигантских боссов."
+    },
+    "es": {
+      "title": "Fusiona y defiende",
+      "description": "Combina una economía basada en la fusión y actualización de unidades con combates dinámicos en oleadas: crea defensores de élite, desata efectos sinérgicos potentes y destruye a los formidables jefes enemigos que asedian tus posiciones.",
+      "controls": "Arrastra unidades defensivas idénticas para unirlas y mejorar su nivel, y así defender tu fortaleza contra las oleadas de enemigos que se aproximan."
+    },
+    "pt-br": {
+      "title": "Combine e defenda",
+      "description": "Combine a economia baseada em fusões e atualizações com batalhas intensas em ondas: crie unidades de defesa de elite, desbloqueie benefícios sinérgicos e derrote os poderosos chefes inimigos que atacam as suas fortalezas.",
+      "controls": "Arraste unidades defensivas iguais para combiná-las e atualizá-las, posicionando-as de forma estratégica para resistir às ondas de inimigos e ao ataque do grande Boss."
+    },
+    "it": {
+      "title": "Unisci e difendi",
+      "description": "Fonde l’economia basata sulle combinazioni e gli upgrade con combattimenti dinamici in wave: combina unità difensive d’élite, attiva potenziamenti sinergici e sconfiggi i potenti boss assedianti.",
+      "controls": "Trascina unità difensive simili una accanto all’altra per farle salire di livello e difendere la tua fortezza dalle ondate di nemici in arrivo."
+    },
+    "tr": {
+      "title": "Birleştir ve Savun",
+      "description": "Güçlü savunma birimlerini birleştirip yükselterek ekonomiyi geliştirin; etkili dalga savaşlarıyla düşmanları yok edin, sinerji artışlarından yararlanın ve devasa kuşatma boss’larını yenin.",
+      "controls": "Aynı savunma birimlerini bir araya getirerek seviyelerini yükseltin ve gelen saldırı dalgalarına karşı kalelerinizi savunun."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-strategy",
+    "mechanic-match-merge",
+    "mechanic-roguelike-td",
+    "mechanic-slg-sim",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

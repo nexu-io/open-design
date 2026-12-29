@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#271a33">
+  <meta name="description" content="Sort colorful wool into sets of three and stitch ten pixel-art tapestries.">
+  <title>Yarn Sort Studio</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="studio" aria-label="Yarn Sort Studio">
+    <canvas id="loom" tabindex="-1" aria-label="Yarn trays. Use the arrow keys to focus a tray, and Enter to pick or transfer wool." aria-describedby="instruction"></canvas>
+
+    <div class="maker" aria-hidden="true">
+      <span class="maker-mark"><i></i><i></i><i></i></span>
+      <span>YARN SORT<br>STUDIO</span>
+    </div>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="game-title">
+      <div class="intro">
+        <h1 id="game-title">Yarn Sort<br><em>Studio</em></h1>
+        <p>Sort the wool. Stitch a tapestry.</p>
+      </div>
+      <div class="start-panel">
+        <label for="stage">CHOOSE A PATTERN</label>
+        <div class="pattern-select">
+          <button id="previous" type="button" aria-label="Previous pattern"><span class="chevron back" aria-hidden="true"></span></button>
+          <select id="stage"></select>
+          <button id="following" type="button" aria-label="Next pattern"><span class="chevron" aria-hidden="true"></span></button>
+        </div>
+        <button id="play" class="primary" type="button"><span class="play-icon" aria-hidden="true"></span> Play</button>
+      </div>
+    </section>
+
+    <section class="game-hud" id="game-hud" hidden aria-label="Round status">
+      <header class="round-header">
+        <div class="round-title"><span id="stage-number"></span><h2 id="pattern-name"></h2></div>
+        <div class="score"><span>SCORE</span><strong id="score">0</strong></div>
+        <div class="score"><span>MOVES LEFT</span><strong id="moves">0</strong></div>
+      </header>
+      <p id="instruction" class="instruction" role="status">Match three bundles in one tray.</p>
+      <nav class="tools" aria-label="Game controls">
+        <button id="undo" type="button" disabled><span class="tool-icon arrow undo-icon" aria-hidden="true"></span>Undo</button>
+        <button id="restart" type="button"><span class="tool-icon arrow" aria-hidden="true"></span>Retry</button>
+        <button id="sound" type="button" aria-pressed="true"><span class="tool-icon sound-icon" aria-hidden="true"></span><span id="sound-label">Sound</span></button>
+        <button id="pause" type="button"><span class="tool-icon pause-icon" aria-hidden="true"></span>Pause</button>
+      </nav>
+    </section>
+
+    <section class="result-layer" id="result-layer" hidden>
+      <div class="result-card" role="dialog" aria-modal="true" aria-labelledby="result-title" aria-describedby="result-copy">
+        <p id="result-stage" class="result-stage"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button id="result-primary" class="primary" type="button"></button>
+        <div class="result-actions">
+          <button id="result-undo" type="button" hidden>Undo move</button>
+          <button id="patterns" type="button">Patterns</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

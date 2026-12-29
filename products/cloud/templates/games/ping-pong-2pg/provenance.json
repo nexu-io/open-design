@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "ping-pong-2pg",
+    "title": "Ping Pong 2pg"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "90ce544045332f77ae4d06950f060e2826fcb40ab71a89d22f6a626ca4cc6c39"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f53df73f7f9969f17871dea3c943af76018270f05e3651caa44348081b873c1b"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4c7f73d70af76487bfe9250b8c80728aab1c649fcdad015c49414f8da365d697"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3f2b727316376a14235f2253594bfd92bfaffcd31dc6fbe1519899c6444117e8"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4ce9918b9e596fe8f902e967a26b50f59821dd5139361fa17af343588a3c4108"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cb11e61b85aac1d4699cfaaecdc93520810118897bd231e67af408edd18bbc55"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "044c8ef06cf351b6ee4bb7b02036a2a325a6a10ae9c8bc5ec8c6f45595bbd48e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "55653f04d3f6e7a98a9a0612ab2b0e3d2f3480d7aa72b9e340a2b3e4ccdfdfc7"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "id": "screw-puzzle",
+  "title": "Screw Jam: Unbolt Everything",
+  "description": "Layered acrylic plates pinned tight by colorful bolts — pop the right screws into matching boxes, watch whole slabs drop free, and never jam your tray.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap exposed screws to sort them into matching boxes (3 per box). Keep buffer holes clear and use power-ups when jammed.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-24T00:00:00.000Z",
+  "updatedAt": "2026-11-24T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "进厂打螺丝：解压拆板",
+      "description": "今天也在赛博电子厂疯狂打工！一层层亚克力板死死叠在一起，挑准颜色把螺丝全拧进同色盒子，看着整块板子「咣当」掉下去，解压值直接拉满。",
+      "controls": "点击没被压住的螺丝就能拧下，凑齐 3 颗同色装满盒子；别把中间备用孔位塞爆，卡关就点道具救场！"
+    },
+    "ja": {
+      "title": "工場でネジを締める：板を分解して取り出す",
+      "description": "色とりどりのボルトでしっかりと固定された積層されたアクリル板——同じ色のボックスに正しいボルトを差し込むと、板全体がすっと落ちていきます。絶対にトレイが詰まることはありません。",
+      "controls": "露出しているネジをタップして、同じ色の箱に3つずつ入れましょう。予備の穴は塞ぎすぎないようにして、詰まったときはアイテムを使って解決しましょう。"
+    },
+    "ko": {
+      "title": "공장에서 나사 조이기: 판을 풀어내기",
+      "description": "다채로운 색상의 볼트로 단단히 고정된 아크릴 판들을 보세요. 적절한 색상의 볼트를 맞는 상자에 넣으면, 거대한 판들이 툭 떨어지는 모습을 볼 수 있습니다. 절대로 작업대가 막히지 않도록 주의하세요.",
+      "controls": "노출된 나사를 탭하여 같은 색상의 상자에 3개씩 담으세요. 중간의 예비 구멍은 막지 마세요; 막히면 아이템을 사용해 해결하세요!"
+    },
+    "de": {
+      "title": "Schrauben los!",
+      "description": "Schichtweise angeordnete Acrykplatten, fest miteinander verbunden durch farbenfrohe Schrauben – setze die passenden Schrauben in die entsprechenden Behälter, und beobachte, wie ganze Platten herunterfallen. Dein Transportblech verstopft dabei niemals.",
+      "controls": "Tippen Sie die sichtbaren Schrauben an, um sie in passende Kisten zu sortieren (3 Stück pro Kiste). Lassen Sie die Reserveöffnungen in der Mitte frei und nutzen Sie Power-Ups, wenn es zu Verkehrsbehinderungen kommt."
+    },
+    "fr": {
+      "title": "À vos tournevis !",
+      "description": "Des plaques d'acrylique superposées et solidement fixées par des vis colorés : insérez les vis correspondants dans les boîtes de la même couleur, et regardez les plaques entières tomber librement… Sans jamais bloquer votre trolley de travail.",
+      "controls": "Cliquez sur les vis exposées pour les enlever et rassemblez 3 pièces de la même couleur dans chaque boîte. Gardez les orifices de réserve libres et utilisez les objets spéciaux en cas de blocage."
+    },
+    "ru": {
+      "title": "Выкрути все винты!",
+      "description": "Сложенные одна на другую акриловые пластины крепятся яркими болтами; просто вставьте соответствующие болты в нужные коробочки — и пластины сами спустятся вниз, при этом ваша поддонка ни за что не застрянет.",
+      "controls": "Нажмите на видимые винты, чтобы снять их, а затем соберите по 3 винта одного цвета в каждую коробку. Не забивайте запасные отверстия в середине – в случае застревания воспользуйтесь предметами для помощи!"
+    },
+    "es": {
+      "title": "¡Quita los tornillos!",
+      "description": "Placas de acrílico superpuestas y sujetas firmemente con tornillos de colores: introduce los tornillos adecuados en las cajas correspondientes y observa cómo las placas enteras caen sin problemas… ¡Y nunca bloquees la bandeja mientras trabajas!",
+      "controls": "Haz clic en los tornillos que no estén presionados para desenroscarlos y reúne 3 de cada color para llenar las cajas; asegúrate de no bloquear los orificios de reserva en el medio, ya que eso podría causar que el juego se atasque. ¡Usa los potenciadores cuando te encuentres en esta situación!"
+    },
+    "pt-br": {
+      "title": "Solte os parafusos!",
+      "description": "Placas de acrílico empilhadas uma sobre a outra, presas firmemente por parafusos coloridos — encaixe os parafusos corretos nas caixas correspondentes, assista às placas inteiras caírem e… nunca deixe que a bandeja em que está trabalhando entupa.",
+      "controls": "Toque nos parafusos expostos para organizá-los em caixas correspondentes (3 por caixa). Mantenha os orifícios de reserva livres e use os itens especiais quando ficar preso."
+    },
+    "it": {
+      "title": "Svita tutto!",
+      "description": "Piastre di acrilico sovrapposte e fissate saldamente da bulloni colorati: inserisci i bulloni giusti nelle scatole corrispondenti, osserva come intere lastre cadano liberamente… e non rischi mai che il tuo carrello si incastrino.",
+      "controls": "Tocca i viti esposti per inserirli nelle scatole corrispondenti (3 per scatola). Mantieni liberi gli spazi di riserva e utilizza gli oggetti speciali quando si verifica un intasamento."
+    },
+    "tr": {
+      "title": "Tüm Vidaları Sök!",
+      "description": "Renkli cıvatalarla sıkıca birbirine tutturulmuş katmanlı akrilik paneller… Doğru cıvataları uygun kutulara takın, tüm panellerin düzgünce düştüğünü izleyin… Ve asla tepsinizi sıkıştırmayın!",
+      "controls": "Dışarıda kalan vidaları tıklayarak aynı renkteki kutulara koyun (her kutuya 3 adet). Aradaki yedek delikleri tıkamayın; takılırsa yardımcı araçları kullanın!"
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-screw-puzzle",
+    "mechanic-organizing-unpack",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "hot",
+    "top-earning"
+  ]
+}

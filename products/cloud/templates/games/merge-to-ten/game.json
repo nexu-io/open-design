@@ -1,0 +1,88 @@
+{
+  "id": "merge-to-ten",
+  "title": "Merge to Ten",
+  "description": "Tap connected groups of identical digits to fuse them into the next number up—keep your grid open and race to craft the elusive 10 tile!",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap clusters of two or more matching adjacent numbers to merge them into a higher digit.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "数字合成十",
+      "description": "极简烧脑数字益智数字合成十：点击相连相同数字原地合体 +1，步步规划空间挑战合出终极数字 10！",
+      "controls": "点击两个及以上相邻相同数字即可就地合成更大数字，一路冲刺合成 10 甚至更高。"
+    },
+    "ja": {
+      "title": "マージトゥテン",
+      "description": "同じ数字で構成されたグループをタップして次の数字に融合させよう。マトリックスを開放したまま、なかなか手に入らない数字「10」のタイルを作り出すために競い合おう！",
+      "controls": "2つ以上の隣接している同じ数字のグループをタップすると、それらが合体してより大きな数字になります。この操作を繰り返し、10やそれ以上の数字を目指して進んでいきましょう。"
+    },
+    "ko": {
+      "title": "숫자 합성 십",
+      "description": "서로 연결된 동일한 숫자들을 탭하여 그 숫자들을 다음 숫자로 합쳐 나가세요. 게임판을 열어둔 채로 최종적으로 숫자 10을 만들어내기 위해 경쟁해 보세요!",
+      "controls": "서로 인접하고 같은 숫자 두 개 이상을 탭하면 더 큰 숫자로 합쳐집니다. 계속 이어가서 10이나 그 이상의 숫자를 만들어 보세요."
+    },
+    "de": {
+      "title": "Zahlen zu Zehn kombinieren",
+      "description": "Tippen Sie auf verbundene Gruppen identischer Ziffern, um sie zu der nächsthöheren Zahl zu verschmelzen – halten Sie das Gitter frei und versuchen Sie, das schwer fassbare 10er-Element zu erstellen!",
+      "controls": "Tippen Sie auf Gruppen von zwei oder mehr nebeneinanderliegenden, gleichen Zahlen, um diese zu einer höheren Zahl zu verschmelzen."
+    },
+    "fr": {
+      "title": "Synthèse numérique pour atteindre dix",
+      "description": "Cliquez sur des groupes de chiffres identiques pour les fusionner et obtenir le chiffre suivant. Gardez votre grille ouverte et luttez pour créer le précieux tile représentant le chiffre 10 !",
+      "controls": "Cliquez sur des groupes de deux ou plusieurs chiffres adjacents et identiques pour les fusionner en un chiffre plus élevé. Continuez ainsi jusqu’à atteindre le chiffre 10 ou un chiffre encore plus grand."
+    },
+    "ru": {
+      "title": "Синтез чисел до десяти",
+      "description": "Нажимайте на группы из совпадающих цифр, чтобы объединить их в следующую цифру на один единицу больше. Держите сетку свободной и стремитесь создать искомую плитку с числом 10!",
+      "controls": "Нажмите на группы из двух или более соседних чисел, соответствующих друг другу, чтобы объединить их в число более большое. Продолжайте так делать, пока не добьетесь числа 10 или больше."
+    },
+    "es": {
+      "title": "Síntesis numérica para llegar a diez",
+      "description": "Toque grupos conectados de dígitos idénticos para fusionarlos y formar el siguiente número superior. Mantenga su cuadrícula abierta y compita para crear la tan anhelada pieza que complete el número 10.",
+      "controls": "Toca grupos de dos o más números adyacentes que coincidan para fusionarlos y formar un número más grande. Continúa así hasta alcanzar el número 10 o incluso un valor superior."
+    },
+    "pt-br": {
+      "title": "Síntese Numérica Dez",
+      "description": "Toque em grupos conectados de dígitos idênticos para fundi-los e formar o número seguinte maior. Mantenha sua grade aberta e corra para criar a tão procurada peça com o número 10!",
+      "controls": "Toque em grupos de dois ou mais números adjacentes e iguais para fundi-los e formar um número maior. Continue esse processo até alcançar o número 10 ou um valor ainda maior."
+    },
+    "it": {
+      "title": "Sintesi numerica per dieci",
+      "description": "Tocca gruppi di cifre identiche per fonderle nel numero successivo: mantieni la griglia aperta e cerca di formare, con precisione, il tanto ricercato tassello del numero 10!",
+      "controls": "Tocca gruppi di due o più numeri adiacenti e uguali per fonderli in un numero più grande. Prosegui così fino a raggiungere il 10 o un numero ancora più alto."
+    },
+    "tr": {
+      "title": "Sayıları Birleştirip On Yapın",
+      "description": "Aynı rakamlardan oluşan gruplara tıklayarak onları bir üst rakama dönüştürün; alanınızı açık tutun ve nihai rakam 10’u oluşturmak için yarışın!",
+      "controls": "İki veya daha fazla bitişik ve aynı sayıyı bir araya getirerek onları daha büyük bir rakama dönüştürün."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-action-arcade",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

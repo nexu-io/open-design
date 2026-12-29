@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Dew Lab</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        box-sizing: border-box;
+      }
+      body {
+        overflow: hidden;
+        color: #4a3027;
+        font-family: Georgia, serif;
+      }
+      main {
+        position: relative;
+        overflow: hidden;
+        width: 1920px;
+        height: 1080px;
+        background: linear-gradient(132deg, #f3c8ac, #fff6e5 31%, #f5d1b7 58%, #e6ae92);
+      }
+      #sunlight {
+        position: absolute;
+        inset: -450px;
+        filter: blur(48px);
+        background: repeating-linear-gradient(131deg, #ffffff65 0 98px, transparent 105px 255px);
+      }
+      header,
+      footer {
+        position: absolute;
+        left: 110px;
+        right: 110px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font: 24px Arial;
+        letter-spacing: 6px;
+      }
+      header {
+        top: 70px;
+      }
+      footer {
+        bottom: 68px;
+      }
+      header b {
+        font: italic 50px Georgia;
+        letter-spacing: -3px;
+      }
+      #bottle {
+        position: absolute;
+        left: 180px;
+        top: 36px;
+        width: 634px;
+        height: 980px;
+        filter: drop-shadow(25px 35px 28px #984b323d);
+      }
+      #shadow {
+        position: absolute;
+        left: 130px;
+        top: 914px;
+        width: 750px;
+        height: 95px;
+        background: radial-gradient(ellipse, #7a382f66, transparent 66%);
+        filter: blur(20px);
+      }
+      aside {
+        position: absolute;
+        left: 904px;
+        top: 163px;
+      }
+      h1 {
+        font: italic 127px/1.05 Georgia;
+        letter-spacing: -7px;
+        margin-bottom: 66px;
+      }
+      article {
+        width: 844px;
+        height: 164px;
+        border-top: 2px solid #83584559;
+        display: flex;
+        align-items: center;
+        gap: 48px;
+      }
+      h2 {
+        font: 58px Georgia;
+        letter-spacing: -2px;
+      }
+      p {
+        font: 26px Arial;
+        letter-spacing: 2px;
+        margin-top: 6px;
+        color: #83523d;
+      }
+      i {
+        display: block;
+        width: 106px;
+        height: 106px;
+        border-radius: 50%;
+        background:
+          radial-gradient(ellipse at 28% 17%, white 1%, transparent 19%),
+          radial-gradient(circle at 68% 78%, #fffcdb 3%, #fff7d690 20%, transparent 49%),
+          radial-gradient(circle at 50% 53%, transparent 38%, #aa593a55 61%, #fff2d9 68%, #d07e62 73%);
+        box-shadow:
+          7px 13px 15px #a5583840,
+          inset 3px 3px 6px #fff;
+      }
+      article:nth-of-type(2) i {
+        background-color: #ebb998;
+      }
+      article:nth-of-type(3) i {
+        background-color: #faf4da;
+      }
+    </style>
+  </head>
+  <body>
+    <main
+      data-composition-id="main"
+      data-duration="12"
+      data-fps="30"
+      data-width="1920"
+      data-height="1080"
+      data-start="0"
+    >
+      <div id="sunlight"></div>
+      <header>
+        <b>Dew Lab.</b>
+        FORMULA № 03
+      </header>
+      <div id="shadow"></div>
+      <svg id="bottle" viewBox="0 0 634 980">
+        <defs>
+          <linearGradient id="glass">
+            <stop stop-color="#9b5546" />
+            <stop offset=".024" stop-color="#fff8eb" />
+            <stop offset=".07" stop-color="#eeb496" />
+            <stop offset=".17" stop-color="#fff3da" />
+            <stop offset=".36" stop-color="#f5c39b" />
+            <stop offset=".78" stop-color="#d78154" />
+            <stop offset=".91" stop-color="#a65434" />
+            <stop offset=".975" stop-color="#ffe0bc" />
+            <stop offset="1" stop-color="#894631" />
+          </linearGradient>
+          <linearGradient id="cap">
+            <stop stop-color="#a75b39" />
+            <stop offset=".04" stop-color="#e6a985" />
+            <stop offset=".18" stop-color="#fff0cf" />
+            <stop offset=".25" stop-color="#fffdfa" />
+            <stop offset=".37" stop-color="#f7c49c" />
+            <stop offset=".75" stop-color="#9c4932" />
+            <stop offset=".87" stop-color="#6d321f" />
+            <stop offset=".94" stop-color="#fed1af" />
+            <stop offset="1" stop-color="#ac6041" />
+          </linearGradient>
+          <linearGradient id="rubber">
+            <stop stop-color="#eedaca" />
+            <stop offset=".32" stop-color="#fffef8" />
+            <stop offset=".84" stop-color="#f6e0cb" />
+            <stop offset="1" stop-color="#d5ae9d" />
+          </linearGradient>
+          <linearGradient id="label">
+            <stop stop-color="#e4c9b0" />
+            <stop offset=".23" stop-color="#fff9eb" />
+            <stop offset=".73" stop-color="#fdf2df" />
+            <stop offset="1" stop-color="#cfa48e" />
+          </linearGradient>
+        </defs>
+        <g id="pipette">
+          <rect x="295" y="385" width="44" height="189" rx="22" fill="url(#glass)" />
+          <rect x="259" y="119" width="116" height="254" rx="58" fill="url(#rubber)" />
+          <rect x="184" y="271" width="266" height="159" rx="13" fill="url(#cap)" />
+          <path d="M188 283H446M188 416H446" stroke="#fff9eb" stroke-width="3" opacity=".7" />
+        </g>
+        <rect x="212" y="430" width="210" height="70" rx="13" fill="url(#glass)" />
+        <rect
+          x="103"
+          y="469"
+          width="428"
+          height="460"
+          rx="73"
+          fill="url(#glass)"
+          stroke="#fff8df"
+          stroke-width="4"
+        />
+        <path
+          d="M140 530Q154 496 205 494H378"
+          stroke="white"
+          opacity=".64"
+          stroke-width="12"
+          stroke-linecap="round"
+          fill="none"
+        />
+        <rect x="104" y="551" width="426" height="284" fill="url(#label)" />
+        <g text-anchor="middle" fill="#58382b">
+          <text x="317" y="675" font-size="88" font-style="italic" letter-spacing="-5">Dew Lab.</text>
+          <text x="317" y="743" font-family="Arial" font-size="23" letter-spacing="4">HYDRA SERUM</text>
+          <text x="317" y="790" font-size="24">30 ml</text>
+        </g>
+        <path d="M142 885 Q315 931 490 884" stroke="#fff8dd" opacity=".53" stroke-width="10" fill="none" />
+      </svg>
+      <aside>
+        <h1>Inside the serum.</h1>
+        <article>
+          <i></i>
+          <div>
+            <h2>Hyaluronic acid</h2>
+            <p>Hydration</p>
+          </div>
+        </article>
+        <article>
+          <i></i>
+          <div>
+            <h2>Panthenol</h2>
+            <p>Soothing care</p>
+          </div>
+        </article>
+        <article>
+          <i></i>
+          <div>
+            <h2>Glycerin</h2>
+            <p>Moisture retention</p>
+          </div>
+        </article>
+      </aside>
+      <footer>
+        HYDRA SERUM
+        <span>30 ML &nbsp; / &nbsp; 1 FL OZ</span>
+      </footer>
+    </main>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      tl.from('#sunlight', { x: -390, duration: 12, ease: 'none' }, 0)
+        .from('#bottle', { opacity: 0, y: 190, rotation: 9, duration: 1.15, ease: 'power3.out' }, 0)
+        .to('#bottle', { y: -29, duration: 2.5, yoyo: true, repeat: 3, ease: 'sine.inOut' }, 1.2)
+        .to(
+          '#shadow',
+          { scaleX: 0.73, opacity: 0.55, duration: 2.5, yoyo: true, repeat: 3, ease: 'sine.inOut' },
+          1.2,
+        )
+        .from('h1', { x: 110, opacity: 0, duration: 1 }, 0.25)
+        .to('#pipette', { y: -96, duration: 1.5, ease: 'power2.inOut' }, 1.3)
+        .to('#pipette', { y: 0, duration: 1.4, ease: 'power2.inOut' }, 9.6);
+      document.querySelectorAll('article').forEach((row, index) => {
+        const start = 1 + index * 3;
+        tl.from(row, { opacity: 0, duration: 0.55 }, start)
+          .from(
+            row.querySelector('i'),
+            { x: -220, y: -95, scale: 0.1, duration: 1, ease: 'back.out(1.4)' },
+            start,
+          )
+          .from(row.querySelector('div'), { x: 60, opacity: 0, duration: 0.65 }, start + 0.3)
+          .to(
+            row.querySelector('i'),
+            { y: -9, duration: 1.25, repeat: 1, yoyo: true, ease: 'sine.inOut' },
+            start + 1,
+          );
+      });
+      window.__timelines = { main: tl };
+    </script>
+  </body>
+</html>

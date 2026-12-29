@@ -1,0 +1,104 @@
+:root {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: dark;
+  color: #f5faff;
+  background: #101e35;
+  --accent: #ffb154;
+  --accent-hot: #ff883c;
+  --ink: #191a24;
+  --snow: #f5faff;
+  --mist: #b9d0e5;
+  --panel: #152b45d9;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { display: grid; place-items: center; }
+button, select { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+#game {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: min(100vw, 177.778dvh);
+  aspect-ratio: 16 / 9;
+  background: #162d49;
+  container-type: inline-size;
+}
+canvas, .shade { position: absolute; inset: 0; width: 100%; height: 100%; }
+canvas { display: block; touch-action: none; }
+.shade { pointer-events: none; background: linear-gradient(90deg, #08182ce8, #0a1b30ab 33%, #14284019 67%, #152e4814), linear-gradient(0deg, #111f38de, transparent 30%); }
+#game[data-phase="playing"] .shade { background: linear-gradient(0deg, #0a1b32bd, transparent 19%, transparent 75%, #10244282); }
+#game:is([data-phase="paused"], [data-phase="victory"], [data-phase="gameover"]) .shade { background: #081a32ab; }
+.trailmark { position: absolute; top: 4.5%; left: 5.5%; display: flex; align-items: center; gap: 11px; font-size: clamp(10px, 1.05cqw, 15px); font-weight: 900; letter-spacing: .13em; pointer-events: none; }
+.trailmark small { display: block; margin-top: 2px; color: var(--mist); font-size: .69em; letter-spacing: .18em; }
+.trail-icon { position: relative; width: 33px; height: 30px; border-radius: 8px; background: var(--accent); overflow: hidden; }
+.trail-icon i, .trail-icon::after { content: ""; width: 15px; height: 15px; border: 2px solid #233248; border-bottom: 0; border-right: 0; position: absolute; transform: rotate(45deg); top: 11px; left: 7px; }
+.trail-icon::after { width: 9px; height: 9px; left: 19px; top: 14px; }
+#game:not([data-phase="title"]) .trailmark { display: none; }
+.title-screen { position: absolute; left: 5.5%; top: 50%; width: 53%; transform: translateY(-47%); }
+.eyebrow { display: flex; align-items: center; gap: 9px; margin: 0 0 .8em; color: var(--accent); font-size: clamp(10px, 1.05cqw, 15px); font-weight: 850; letter-spacing: .22em; }
+.eyebrow span { width: 15px; height: 2px; background: currentColor; }
+h1, h2 { margin: 0; font-size: clamp(32px, 7cqw, 106px); line-height: .84; font-weight: 1000; font-style: italic; letter-spacing: -.052em; text-shadow: 0 5px 22px #0918299c; }
+h1 em { display: block; color: var(--accent); font-size: 1.08em; letter-spacing: -.045em; margin-top: .07em; }
+.intro { max-width: 29ch; color: var(--mist); margin: 1em 0 1.1em; line-height: 1.42; font-size: clamp(12px, 1.48cqw, 20px); }
+.setup, .outcome-actions { display: flex; gap: 10px; }
+.stage-control { display: grid; flex: 0 1 min(232px, 52%); min-width: 0; padding: 6px 10px 7px; background: var(--panel); border-radius: 9px; color: var(--mist); font-size: 9px; font-weight: 800; letter-spacing: .15em; }
+select { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--snow); font-size: clamp(11px, 1.21cqw, 16px); font-weight: 760; cursor: pointer; }
+option { background: #182c46; }
+.primary, .secondary { border: 0; font-weight: 850; white-space: nowrap; border-radius: 9px; }
+.primary { display: inline-flex; align-items: center; justify-content: center; gap: 11px; min-height: 48px; padding: 0 clamp(15px, 2.6cqw, 38px); background: linear-gradient(145deg, #ffd28d, var(--accent-hot)); box-shadow: 0 4px 0 #a74d2c, 0 9px 18px #111b3399; color: var(--ink); letter-spacing: .12em; }
+.primary:hover { filter: brightness(1.13); }
+.primary:active { transform: translateY(2px); }
+.play-icon { width: 0; height: 0; border: 7px solid transparent; border-right: 0; border-left: 10px solid currentColor; }
+.stage-note { color: var(--mist); font-size: clamp(10px, 1.05cqw, 14px); min-height: 1.3em; margin: 12px 0 0; }
+.secondary { padding: 0 12px; min-height: 34px; background: #162b45df; color: var(--snow); font-size: 11px; }
+.secondary:hover { background: #2d4c69; }
+.footer { position: absolute; bottom: 4%; left: 5.5%; right: 5.5%; display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
+.controls, .tools { display: flex; align-items: center; gap: 12px; color: var(--mist); font-size: clamp(10px, 1.05cqw, 14px); }
+.tools { gap: 6px; pointer-events: auto; }
+kbd { display: inline-block; padding: 5px 7px; margin-right: 3px; border-radius: 5px; background: #1a3552e8; color: var(--snow); font: inherit; font-size: .78em; font-weight: 850; letter-spacing: .05em; }
+.hud { position: absolute; top: 4%; left: 4%; right: max(112px, 5%); display: flex; align-items: stretch; gap: 8px; pointer-events: none; }
+.readout, .meters { background: var(--panel); border-radius: 9px; padding: 8px 12px; }
+.readout span, .meter-row { color: var(--mist); font-size: clamp(8px, .95cqw, 12px); font-weight: 800; letter-spacing: .11em; }
+.readout strong { display: block; font-size: clamp(15px, 2.1cqw, 27px); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.meters { width: min(270px, 64%); display: grid; align-content: center; gap: 5px; }
+.meter-row { display: grid; grid-template-columns: 8.5em minmax(12px, 1fr) auto; align-items: center; gap: 5px; }
+progress { display: block; height: 6px; width: 100%; border: 0; border-radius: 12px; overflow: hidden; background: #0d1f33; accent-color: #92e4fc; }
+progress::-webkit-progress-bar { background: #0d1f33; }
+progress::-webkit-progress-value { background: #92e4fc; }
+progress::-moz-progress-bar { background: #92e4fc; }
+.danger::-webkit-progress-value { background: var(--accent-hot); }
+.danger::-moz-progress-bar { background: var(--accent-hot); }
+.outcome { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(90%, 560px); padding: clamp(20px, 4cqw, 40px); background: var(--panel); border-radius: 18px; box-shadow: 0 24px 65px #06132270; }
+h2 { font-size: clamp(32px, 5.9cqw, 75px); line-height: .95; }
+.outcome > p:not(.eyebrow) { color: var(--mist); margin: 14px 0 20px; }
+.touch-guide { display: none; }
+@media (max-aspect-ratio: 1/1) {
+  #game { width: 100%; height: 100%; aspect-ratio: auto; touch-action: none; background: radial-gradient(ellipse at 75% 38%, #30516a, #102239 65%); }
+  canvas { top: 18%; height: auto; aspect-ratio: 16 / 9; }
+  .shade { background: linear-gradient(0deg, #101e35 56%, #101e3500 70%, #101e3500 77%, #101e35 87%), linear-gradient(90deg, #101e3555, transparent 70%); }
+  #game[data-phase="playing"] .shade { background: linear-gradient(0deg, #102239 53%, transparent 62%, transparent 77%, #102239 85%); }
+  .trailmark { top: max(24px, env(safe-area-inset-top)); }
+  .title-screen { top: auto; bottom: 21%; width: 89%; transform: none; }
+  h1 { font-size: clamp(47px, 12cqw, 82px); }
+  .intro { font-size: 15px; }
+  .footer { bottom: max(19px, env(safe-area-inset-bottom)); }
+  .hud { top: max(20px, env(safe-area-inset-top)); right: 4%; }
+  .meters { flex: 1; min-width: 0; }
+  .meter-row { grid-template-columns: 7.1em minmax(12px, 1fr) auto; }
+  #game[data-phase="playing"] .controls { display: none; }
+  #game[data-phase="playing"] .touch-guide { position: absolute; display: grid; place-content: center; gap: 7px; text-align: center; inset: 59% 8% 18%; border-radius: 18px; background: #1b3755; pointer-events: none; }
+  .touch-guide strong { color: var(--accent); font-size: 17px; letter-spacing: .11em; }
+  .touch-guide span { color: var(--mist); font-size: 13px; }
+  #game[data-phase="playing"] .footer { justify-content: flex-end; }
+}
+@media (orientation: landscape) and (max-height: 420px) {
+  .title-screen { transform: translateY(-43%); }
+  h1 { font-size: 7cqw; }
+  .intro { margin: .6em 0; }
+  .primary { min-height: 37px; }
+  .stage-note { margin-top: 7px; }
+}
+@media (prefers-reduced-motion: reduce) { .primary:active { transform: none; } }

@@ -1,0 +1,16 @@
+{
+  "review": [
+    "把画内小字遮住，初看观众能否仅凭动作和声音看懂谁因何改口？反转若只靠读字，用已有道具可辨的特征、当事人看见后的具体反应或已有对白佐证。先给线索再给反应，不新增事实、字幕或台词。保留有意留白。",
+    "同场接切核对前镜结束时谁站在哪、谁手里有什么、物品数量和状态。已完成的动作不重演，尚未完成的接着做，不让物品凭空转手。反打可换机位，跳时换场不硬接。",
+    "首帧只画第0秒可见的人物和物品，不提前泄露之后的变化。核对镜内动作耗时，边说边做，保留对手反应，删去挤占转折的重复动作。"
+  ],
+  "format": "只返回紧凑 JSON。只修影响理解的事实矛盾或动作断裂，不重写剧本，不输出分析。",
+  "stage": "返回 {\"starts\":[{\"index\":镜号,\"evidence\":\"本镜 motionPrompt 连续原文4到10字\",\"opening\":\"首帧构图，演员站位、视线和道具起始状态，80字内\"}],\"edits\":[]}。每个起幅必须含 index、evidence、opening 三项，evidence 不能省略。按原顺序每镜一个起幅，只用 onCamera 中的演员，不能按身份换人。根据前镜收尾、本镜动作与机位确定起幅。若动作有改动，起幅同步更新，不在 edits 重复写。",
+  "reviewOnly": "输出 edits 数组，无硬伤返回 {\"edits\":[]}",
+  "item": "每项格式 {\"index\":镜号,\"evidence\":\"本镜可定位的原文短引，逐字连续复制\",\"issue\":\"具体矛盾和依据\",\"patch\":{\"motionPrompt\":\"完整替换文字\"}}。",
+  "timedItem": "有硬伤才填 edits。每项 {\"index\":镜号,\"evidence\":\"本镜 motionPrompt 仅出现一次的连续原文，不带时间码\",\"issue\":\"一句话指出矛盾\",\"patch\":{\"replaceAction\":\"原位替换 evidence 的新动作，不含时间码\"}}。只改构图可改用 camera 或 visualPrompt。",
+  "constraints": "同镜只修最关键一处，保留原语言，只填变更字段。不改角色、场景、镜数、时长、台词归属和结局。evidence 至少两个字，无法定位或局部修好就跳过。",
+  "timed": "按 lines 的说话人、时段和 concurrentAction（缺省时看 motionPrompt）核对动作，区分开口者、听者和画外音。不删改、重排或复述台词，不改变无声设定。保留时间标记，仅当必须调整动作时段才能对齐台词时，改用完整 motionPrompt 替换本镜全部动作，覆盖原时段。",
+  "untimed": "\n可改 camera、visualPrompt、motionPrompt、cutToNext、dialogue。cutToNext 填完整对象，取消错误接切用 null。shootSec 为预计拍摄秒数，speechSec 为台词估时。仅对 overrunShots 中未排时对白逐一修短，保留原意和停顿。",
+  "issue": "根据动作起势确定首帧"
+}

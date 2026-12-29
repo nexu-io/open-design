@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "tower-climb-rpg",
+    "title": "Tower Climb Quest"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c1a8f2d99fdd9c0d9106c6a1d9ce6d3eaa7e089526b1ed38757a8f668dd0e218"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4bfff0d8815d52d69e0efbb4484ebd46c5c98addd2ada54610f14029e29084ee"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "79184c2a5498fa96353ff29778d732452c4f14f7e6fb40cdcf191287720b9192"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "10723e1e004eebaac6233c968b99d496a8c9e7451b93f73130d3345db54a1062"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eaf0724906dbbb8fb3c9306e4c52c22ed247f866245dcad5f3ebfa13b13ed93f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a903e2608132bd56c0702431ec46d289f28b0cb2089bf62e4c1fe8962f16a87f"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "86cf60f5e2d7418408b94f4cee94e0d31699f3976aba0622908e465bc19357d3"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "13f05d7d978a73c653ce5e86f732186284c9e83d322ec53198da24a65f542932"
+    }
+  ]
+}

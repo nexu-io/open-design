@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "soccer-blitz-2d",
+    "title": "Soccer Blitz 2D"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "85e9a36c18b2a2c6b45f99aec6e926aa712807287da32320a6ee6edde8c1cc5a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9871cc673b0beea76967163210713a56858c71de4f31c2e2250ab8b972cc077c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4acaccfbdf410fbbf7343497803cd849b0b5c80d1bded0f8e15218359cfcb265"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dd4e2a806fbe2087aa5701cb43214ece0cf34bb1a1731befbd51a620ba081ddb"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b3ffc1235dcccadc8a07261f486a9eae5b365e0e5301aa4fc53367d8ffa236f1"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "66b9664cd2907669f2cb4f9d55c1a991e53842f9a5d50ff08465d4c857fd2a2f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "87b606bbd131cc10e7295770b84af06e87fd61e059536a2673144594e0d157d8"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6e27ebedce91a95de0a7196164ed93e59eb5b81aa63a3853e5c74c67826b05ba"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "75dd19bc1f33122223f12c624262f6ad2c9e60bed0d5431f5b9606cca1f213ec"
+    }
+  ]
+}

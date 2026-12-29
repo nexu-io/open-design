@@ -1,0 +1,16 @@
+# @title: Embossed Credit Coin
+# @desc: A standing token with knurled edging and a raised compass stamp legible on both faces.
+# @movable:
+# @param coin_r = 0.48 | 0.32..0.72 | Coin radius (m)
+coin_r = 0.48
+
+coin_body = cyl(coin_r, 0.105, segs=32, axis=y) | move(0, 0, coin_r)
+  | mat("primary", color=(0.90,0.74,0.44), roughness=0.66)
+face_rims = (pipe(coin_r * 0.96, coin_r * 0.84, 0.023) | rot(90, 0, 0) | move(0, -0.056, coin_r))
+  | add(pipe(coin_r * 0.96, coin_r * 0.84, 0.023) | rot(90, 0, 0) | move(0, 0.056, coin_r))
+  | mat("accent", color=(0.97,0.59,0.25), roughness=0.46)
+face_stamps = (extrude2d([(0 * coin_r, 0.74 * coin_r), (0.14 * coin_r, 0.23 * coin_r), (0.37 * coin_r, 0 * coin_r), (0.14 * coin_r, -0.23 * coin_r), (0 * coin_r, -0.74 * coin_r), (-0.14 * coin_r, -0.23 * coin_r), (-0.37 * coin_r, 0 * coin_r), (-0.14 * coin_r, 0.23 * coin_r)], -0.0135, 0.0135) | rot(90, 0, 0) | move(0, -0.061, coin_r))
+  | add(extrude2d([(0 * coin_r, 0.74 * coin_r), (0.14 * coin_r, 0.23 * coin_r), (0.37 * coin_r, 0 * coin_r), (0.14 * coin_r, -0.23 * coin_r), (0 * coin_r, -0.74 * coin_r), (-0.14 * coin_r, -0.23 * coin_r), (-0.37 * coin_r, 0 * coin_r), (-0.14 * coin_r, 0.23 * coin_r)], -0.0135, 0.0135) | rot(90, 0, 0) | move(0, 0.061, coin_r))
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+edge_knurl = box(0.033, 0.093, 0.025) | bevel("all", 0.007) | radial(24, r=coin_r - 0.015, axis=y) | move(0, 0, coin_r)
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)

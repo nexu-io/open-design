@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Bank pulses off the rails and clear every relay core in ten handcrafted stages.">
+  <title>Brass Relay</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" id="game" data-phase="title" aria-label="Brass Relay">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>BRASS RELAY</span></div>
+      <div class="hud" id="hud" hidden>
+        <div><span>Stage</span><strong id="hud-stage"></strong></div>
+        <div><span>Pulses</span><strong id="hud-ammo"></strong></div>
+        <div><span>Score</span><strong id="hud-score"></strong></div>
+      </div>
+    </header>
+
+    <div class="board">
+      <canvas id="arena" width="1280" height="720" aria-label="Relay playfield. Aim with the arrow keys and press Space to fire."></canvas>
+    </div>
+
+    <section class="title-panel" id="title-panel" aria-labelledby="title">
+      <p class="kicker"><span></span> Ricochet puzzle</p>
+      <h1 id="title">Brass <em>Relay</em></h1>
+      <p class="intro">Bank your shots off the rails.<br> Clear every relay core.</p>
+      <div class="selectors">
+        <label>Stage<select id="stage-choice"></select></label>
+        <label>Mode<select id="mode-choice"></select></label>
+      </div>
+      <button class="primary" id="play" type="button">Play <span aria-hidden="true">→</span></button>
+    </section>
+
+    <footer class="bottom">
+      <div class="prompt">
+        <span>Tap or drag to fire<span class="keyboard-guide"> <b>·</b> Arrows + Space</span></span>
+        <span id="hint" hidden></span>
+      </div>
+      <div class="tools">
+        <button class="quiet" id="sound" type="button" aria-label="Mute sound" aria-pressed="false">Sound on</button>
+        <button class="quiet" id="pause" type="button" hidden>Pause</button>
+      </div>
+    </footer>
+
+    <div class="overlay" id="overlay" hidden>
+      <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="result-title" aria-describedby="result-detail">
+        <p class="kicker"><span></span><span id="result-kicker"></span></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button class="primary" id="continue" type="button"></button>
+        <button class="secondary" id="back" type="button">Stage select</button>
+      </section>
+    </div>
+    <span class="visually-hidden" id="announcement" role="status"></span>
+  </main>
+</body>
+</html>

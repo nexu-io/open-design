@@ -1,0 +1,80 @@
+{
+  "id": "last-light",
+  "title": "Last Light",
+  "description": "Search the abandoned Blackwood school for three keys before your torch fades. Keep the pursuing shade in your beam, replenish your light and unlock the east exit.",
+  "genre": "horror",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "WASD / arrows to move; mouse to aim. Hold the mouse or drag on touch to walk toward the pointer. Enter / Space to start. P / Escape to pause. R to restart.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-20T00:00:00.000Z",
+  "updatedAt": "2026-11-20T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "最后的光",
+      "description": "在废弃的黑木学校里，手电熄灭前找到三把钥匙。用光束逼退追来的暗影，补充电量，打开东侧出口。",
+      "controls": "WASD / 方向键移动，鼠标瞄准手电；按住鼠标或触屏拖动朝指针方向走 · Enter / 空格开始 · P / Esc 暂停 · R 重开"
+    },
+    "ja": {
+      "title": "最後の光",
+      "description": "懐中電灯が消える前に廃校で3本の鍵を探そう。追ってくる影を照らし、光を補充して東の出口を開こう。",
+      "controls": "WASD／矢印で移動、マウスで照準。マウス長押しまたはタッチドラッグで指示位置へ歩行。Enter／Space 開始、P／Esc 一時停止、R 再開。"
+    },
+    "ko": {
+      "title": "마지막 빛",
+      "description": "손전등이 꺼지기 전에 버려진 학교에서 열쇠 세 개를 찾으세요. 쫓아오는 그림자를 비추고 빛을 보충해 동쪽 출구를 여세요.",
+      "controls": "WASD/방향키 이동, 마우스 조준. 클릭 유지 또는 터치 드래그로 포인터 쪽 이동. Enter/Space 시작, P/Esc 일시 정지, R 재시작."
+    },
+    "de": {
+      "title": "Das letzte Licht",
+      "description": "Suche drei Schlüssel in der verlassenen Blackwood-Schule, bevor die Lampe erlischt. Halte den Schatten im Licht, fülle Energie nach und öffne den Ostausgang.",
+      "controls": "WASD/Pfeile bewegen, Maus zielen. Maus halten oder Touch ziehen zum Zeiger gehen. Enter/Space starten, P/Esc Pause, R Neustart."
+    },
+    "fr": {
+      "title": "La dernière lumière",
+      "description": "Cherchez trois clés dans l’école Blackwood abandonnée avant que la lampe s’éteigne. Éclairez l’ombre, rechargez la lumière et ouvrez la sortie est.",
+      "controls": "WASD/flèches : déplacer ; souris : viser. Maintenez la souris ou glissez au toucher pour suivre le pointeur. Enter/Space : commencer ; P/Esc : pause ; R : recommencer."
+    },
+    "ru": {
+      "title": "Последний свет",
+      "description": "Найдите три ключа в заброшенной школе Блэквуд, пока фонарь не погас. Освещайте преследующую тень, пополняйте свет и откройте восточный выход.",
+      "controls": "WASD/стрелки: движение; мышь: прицел. Удерживайте мышь или тяните на экране, чтобы идти к указателю. Enter/Space: старт; P/Esc: пауза; R: заново."
+    },
+    "es": {
+      "title": "La última luz",
+      "description": "Busca tres llaves en la escuela Blackwood abandonada antes de que se apague la linterna. Ilumina la sombra que te persigue, recarga luz y abre la salida este.",
+      "controls": "WASD/flechas: mover; ratón: apuntar. Mantén el ratón o arrastra para caminar hacia el puntero. Enter/Space: empezar; P/Esc: pausa; R: reiniciar."
+    },
+    "pt-br": {
+      "title": "A última luz",
+      "description": "Procure três chaves na escola Blackwood abandonada antes que a lanterna apague. Ilumine a sombra perseguidora, reponha luz e abra a saída leste.",
+      "controls": "WASD/setas: mover; mouse: mirar. Segure o mouse ou arraste no toque para andar ao ponteiro. Enter/Space: iniciar; P/Esc: pausa; R: reiniciar."
+    },
+    "it": {
+      "title": "L’ultima luce",
+      "description": "Cerca tre chiavi nella scuola Blackwood abbandonata prima che la torcia si spenga. Illumina l’ombra, ricarica la luce e apri l’uscita est.",
+      "controls": "WASD/frecce: muovi; mouse: mira. Tieni il mouse o trascina per camminare verso il puntatore. Enter/Space: inizia; P/Esc: pausa; R: ricomincia."
+    },
+    "tr": {
+      "title": "Son ışık",
+      "description": "Fener sönmeden terk edilmiş Blackwood okulunda üç anahtar bulun. Peşinizdeki gölgeyi ışıkta tutun, ışığı yenileyin ve doğu çıkışını açın.",
+      "controls": "WASD/oklar: hareket; fare: nişan. İşaretçiye yürümek için fareyi tutun veya dokunarak sürükleyin. Enter/Space: başla; P/Esc: duraklat; R: yeniden başlat."
+    }
+  },
+  "orientation": "landscape",
+  "genreId": "horror",
+  "tagIds": [
+    "platform-web",
+    "genre-horror",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-landscape"
+  ]
+}

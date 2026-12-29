@@ -1,0 +1,88 @@
+{
+  "id": "car-klotski-3d",
+  "title": "Car Klotski 3D",
+  "description": "Slide parked sedans, trucks, and buses along a cramped lot to carve out a clear exit lane for your red hero car in the fewest moves possible.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag vehicles forward or backward along their lanes until the target car can drive straight through the exit.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "汽车华容道",
+      "description": "经典烧脑华容道挪车神作：前后挪动挡路轿车与大巴腾出通道，用最少步数把红色主角车顺利开出拥堵停车场！",
+      "controls": "按住车辆沿车头或车尾方向滑动挪位，为主角车让出直通出口的通道即可过关。"
+    },
+    "ja": {
+      "title": "カーロトスキー3D",
+      "description": "狭い駐車場内でセダン、トラック、バスをスライドさせながら、できるだけ少ない手数で赤いヒーローカー用の出口スロープを確保しよう。",
+      "controls": "ターゲットカーが出口を直進で通過できるように、車両をその走行レーンに沿って前後にスライドさせて移動させてください。"
+    },
+    "ko": {
+      "title": "자동차 화룡도",
+      "description": "협소한 주차장에서 세단, 트럭, 버스를 밀어서 가능한 한 적은 횟수로 빨간색 주인공 차량이 빠져나갈 수 있는 길을 만드세요.",
+      "controls": "타겟 차량이 출구를 통해 직진할 수 있도록 해당 차량을 선로를 따라 앞뒤로 이동시키세요."
+    },
+    "de": {
+      "title": "Auto-Schiebepuzzle 3D",
+      "description": "Schieben Sie parkierte Limousinen, LKW und Busse entlang eines beengten Parkplatzes, um mit so wenigen Bewegungen wie möglich eine freie Ausfahrt für Ihr rotes Heldenauto zu schaffen.",
+      "controls": "Ziehen Sie das Fahrzeug vorwärts oder rückwärts entlang seiner Spur, bis das Zielfahrzeug direkt durch die Ausfahrt fahren kann."
+    },
+    "fr": {
+      "title": "Taquin automobile 3D",
+      "description": "Faites glisser les voitures, les camions et les bus garés dans un espace restreint pour créer une voie de sortie dégagée pour la voiture rouge de votre héros, en utilisant le moins de mouvements possible.",
+      "controls": "Faites glisser les véhicules vers l’avant ou vers l’arrière le long de leurs voies jusqu’à ce que la voiture cible puisse passer directement par la sortie."
+    },
+    "ru": {
+      "title": "Автомобильные пятнашки 3D",
+      "description": "Скользите припаркованными седанами, грузовиками и автобусами по тесному парковку, чтобы за несколько ходов освободить проезжую полосу для вашего красного героического автомобиля и вывести его из заблокированного парковка.",
+      "controls": "Перемещайте транспортные средства вперед или назад вдоль своих полос, пока целевой автомобиль не сможет проехать прямо через выход."
+    },
+    "es": {
+      "title": "Rompecabezas de coches 3D",
+      "description": "Desliza sedanes, camiones y autobuses estacionados a lo largo de un espacio reducido para abrir un carril de salida despejado para tu coche protagonista rojo, en el menor número posible de movimientos.",
+      "controls": "Arrastra los vehículos hacia adelante o hacia atrás a lo largo de sus carriles hasta que el coche objetivo pueda pasar directamente por la salida."
+    },
+    "pt-br": {
+      "title": "Quebra-cabeça de carros 3D",
+      "description": "Deslize sedãs, caminhões e ônibus estacionados por um espaço apertado para abrir uma via de saída livre para o seu carro vermelho protagonista, usando o mínimo de movimentos possível.",
+      "controls": "Arraste os veículos para frente ou para trás ao longo de suas faixas até que o carro alvo consiga passar diretamente pela saída."
+    },
+    "it": {
+      "title": "Rompicapo delle auto 3D",
+      "description": "Sposta automobili, camion e autobus parcheggiati in uno spazio ristretto per creare un percorso di uscita libero per la tua auto rossa protagonista, utilizzando il minor numero possibile di mosse.",
+      "controls": "Trascina i veicoli avanti o indietro lungo le rispettive corsie fino a quando la vettura bersaglio non possa passare direttamente attraverso l’uscita."
+    },
+    "tr": {
+      "title": "Araba Bulmacası 3D",
+      "description": "Sıkışık bir otoparkta park halindeki sedanları, kamyonları ve otobüsleri kaydırarak kırmızı kahraman aracınız için mümkün olan en az hamlede boş bir çıkış şeridi yaratın.",
+      "controls": "Hedef aracın düzgün bir şekilde çıkıştan geçebilmesi için araçları şeritleri boyunca ileri veya geri doğru sürükleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-parking-sort",
+    "mechanic-puzzle-casual",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

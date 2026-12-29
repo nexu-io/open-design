@@ -1,0 +1,79 @@
+{
+  "id": "dino-park-tycoon-3d",
+  "title": "Dino Land 3D Tycoon",
+  "description": "Build and expand a vibrant 3D prehistoric island park—hatch dinosaurs, gather resources, and upgrade habitats.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to move your explorer around the 3D island, collect coins and supplies, and stand on build pads to unlock new zones.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "3D 恐龙大陆经营",
+      "description": "3D 卡通恐龙大陆模拟经营：自由探索史前岛屿、孵化培育各色恐龙、扩建园区收集金币打造传奇乐园。",
+      "controls": "滑动虚拟摇杆控制角色在 3D 岛屿移动，拾取资源并踩踏建筑圈解锁和升级恐龙园区。"
+    },
+    "ja": {
+      "title": "3D 恐竜ランド経営",
+      "description": "色鮮やかな3D恐竜アイランドを建設＆拡張！恐竜を孵化させ、資源を集めて夢のテーマパークを育てよう。",
+      "controls": "ドラッグで3D島内を移動し、コインや資源を集めて建設エリアに立つことで新ゾーンを解放・強化します。"
+    },
+    "ko": {
+      "title": "다이노 랜드 3D 타이쿤",
+      "description": "생동감 넘치는 3D 선사시대 섬 공원을 짓고 확장하세요. 공룡을 부화시키고 자원을 모아 서식지를 업그레이드하세요.",
+      "controls": "드래그로 탐험가를 이동시켜 코인과 자원을 모으고 건설 구역 위에 서서 새 지역을 해금하세요."
+    },
+    "es": {
+      "title": "Tierra Dino 3D Tycoon",
+      "description": "Construye y amplía un vibrante parque prehistórico en 3D: incuba dinosaurios, recolecta recursos y mejora hábitats.",
+      "controls": "Arrastra para mover a tu explorador por la isla 3D, recoger monedas y pararte sobre zonas de obra para desbloquear nuevas áreas."
+    },
+    "fr": {
+      "title": "Dino Land 3D Tycoon",
+      "description": "Construisez et agrandissez un parc préhistorique 3D coloré : faites éclore des dinosaures, récoltez des ressources et améliorez vos enclos.",
+      "controls": "Glissez pour déplacer votre explorateur sur l'île 3D, ramasser des pièces et débloquer de nouvelles zones sur les dalles de construction."
+    },
+    "de": {
+      "title": "Dino-Land 3D Tycoon",
+      "description": "Errichte und erweitere einen farbenfrohen 3D-Dinosaurierpark – brüte Dinos aus, sammle Ressourcen und baue neue Gehege.",
+      "controls": "Ziehe, um deinen Entdecker über die 3D-Insel zu bewegen, Münzen zu sammeln und auf Baufeldern neue Zonen freizuschalten."
+    },
+    "pt-br": {
+      "title": "Terra Dino 3D Tycoon",
+      "description": "Construa e expanda um parque pré-histórico 3D vibrante: choque dinossauros, colete recursos e melhore os habitats.",
+      "controls": "Arraste para mover seu explorador pela ilha 3D, coletar moedas e pisar nas plataformas de construção para liberar novas áreas."
+    },
+    "ru": {
+      "title": "Парк Динозавров 3D",
+      "description": "Постройте и расширьте яркий 3D-парк динозавров: выводите ящеров, собирайте ресурсы и улучшайте вольеры.",
+      "controls": "Перетаскивайте персонажа по 3D-острову, собирайте монеты и вставайте на строительные площадки, чтобы открывать новые зоны."
+    },
+    "it": {
+      "title": "Dino Land 3D Tycoon",
+      "description": "Costruisci ed espandi un vivace parco preistorico in 3D: fai schiudere dinosauri, raccogli risorse e potenzia gli habitat.",
+      "controls": "Trascina per muovere l'esploratore sull'isola 3D, raccogli monete e fermati sulle pedane per sbloccare nuove aree."
+    },
+    "tr": {
+      "title": "Dino Diyarı 3D İşletme",
+      "description": "Canlı bir 3D tarih öncesi ada parkı kurun ve büyütün; dinozorları yumurtadan çıkarın, kaynak toplayın ve alanları geliştirin.",
+      "controls": "Kaşifinizi 3D adada hareket ettirmek, altın toplamak ve yeni bölgeler açmak için inşaat alanlarına sürükleyin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-simulation",
+    "mechanic-simulation",
+    "format-3d"
+  ],
+  "genreId": "simulation"
+}

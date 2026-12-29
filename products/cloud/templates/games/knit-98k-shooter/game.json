@@ -1,0 +1,89 @@
+{
+  "id": "knit-98k-shooter",
+  "title": "Knit a 98K",
+  "description": "Merge yarn, craft outrageous handmade weapons from slingshots to sniper 98Ks, and put your quirky creations to the test on the firing range.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to weave weapon parts, assemble upgrades, and aim on the range to blast mission targets.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "织个 98K",
+      "description": "脑洞爆笑创意爆款织个 98K：一针一线亲手织出从弹弓到 98K 狙击枪的奇葩神兵，上靶场实弹开火笑料百出！",
+      "controls": "点击编织并组装升级各类脑洞武器，前往靶场瞄准射击完成趣味挑战。"
+    },
+    "ja": {
+      "title": "98Kを編もう",
+      "description": "糸を合わせて、スリングショットから98K狙撃銃に至るまで、様々な手作り武器を創造し、射撃場でその奇想天外な作品たちを実際に試してみよう！",
+      "controls": "武器のパーツをタップして組み立て、アップグレードを施し、射撃場で的を狙ってミッションのターゲットを倒しましょう。"
+    },
+    "ko": {
+      "title": "98K를 짜보세요",
+      "description": "실을 합쳐 슬링샷부터 98K 저격소총에 이르기까지 기이하고 독특한 수제 무기들을 만들어내어 사격장에서 그 성능을 직접 테스트해 보세요.",
+      "controls": "무기 부품을 탭하여 조립하고 업그레이드한 뒤, 사격장에서 조준하여 미션 목표물을 공격하세요."
+    },
+    "de": {
+      "title": "Stricke einen 98K",
+      "description": "Vermischen Sie die Fäden und basteln Sie ausgefallene, handgefertigte Waffen – von Bumerangs über 98K-Scharfschützengewehre bis hin zu allerlei anderen seltsamen Konstruktionen. Testen Sie Ihre einzigartigen Erfindungen anschließend auf dem Schießstand.",
+      "controls": "Tippen Sie, um Waffenteile zu verarbeiten und Upgrades zusammenzustellen, und zielen Sie auf dem Schießstand, um die Missionziele zu treffen."
+    },
+    "fr": {
+      "title": "Tissez un 98K",
+      "description": "Mélangez des fils et confectionnez des armes artisanales incroyables, allant des frondes aux fusils de sniper 98K, puis mettez à l’épreuve vos créations originales sur la terrasse de tir.",
+      "controls": "Cliquez pour tisser les pièces des armes, assemblez les améliorations, et vissez sur la cible pour atteindre vos objectifs dans cette mission amusante."
+    },
+    "ru": {
+      "title": "Свяжи 98K",
+      "description": "Соединяйте нити и создавайте необычные самодельные оружия – от пращей до снайперских винтовок модели 98K – а затем протестируйте свои изобретения на стрельбище.",
+      "controls": "Нажимайте, чтобы сплести детали оружия, собрать улучшения и прицелиться на стрельбище, чтобы поразить цели миссии."
+    },
+    "es": {
+      "title": "Teje un 98K",
+      "description": "Une los hilos y crea armas artesanales y extravagantes, desde tirachinas hasta rifles de francotirador 98K, y pon a prueba tus originales creaciones en el campo de tiro.",
+      "controls": "Toca para tejer las partes de las armas, ensamblar las mejoras y apuntar en el campo de tiro para destruir los objetivos de la misión."
+    },
+    "pt-br": {
+      "title": "Teça um 98K",
+      "description": "Mesle fios e crie armas artesanais incríveis, desde bumerangues até rifles de precisão 98K, e teste suas criações inusitadas no campo de tiro.",
+      "controls": "Toque para tecer partes das armas, montar melhorias e mirar no alvo para atingir os objetivos da missão."
+    },
+    "it": {
+      "title": "Tessi un 98K",
+      "description": "Fonde i filati e realizza armi straordinarie fatte a mano, che vanno dalle fionde ai potenti fucili da cecchino 98K, per poi mettere alla prova le tue originali invenzioni al poligono di tiro.",
+      "controls": "Tocca per intrecciare le parti delle armi, assemblare gli aggiornamenti e prendere la mira al poligono per colpire i bersagli delle missioni."
+    },
+    "tr": {
+      "title": "Bir 98K Örün",
+      "description": "İplikleri birleştirin, sapanlardan 98K keskin nişancı tüfeklerine kadar bir dizi tuhaf ve eğlenceli el yapımı silah hazırlayın, ve bu yaratıcı eserlerinizi atış poligonunda test edin.",
+      "controls": "Silah parçalarını birleştirin, yükseltmeler yapın ve atış poligonunda hedeflere nişan alarak görevleri tamamlayın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-word-trivia",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "parameters": {
+    "speed": {
+      "label": "Stone speed",
+      "unit": "×",
+      "min": 0.5,
+      "max": 2,
+      "step": 0.1,
+      "default": 1
+    },
+    "width": {
+      "label": "Stone width",
+      "unit": "×",
+      "min": 0.6,
+      "max": 1.4,
+      "step": 0.05,
+      "default": 1
+    },
+    "perfect": {
+      "label": "Perfect window",
+      "unit": "×",
+      "min": 0.5,
+      "max": 3,
+      "step": 0.1,
+      "default": 1
+    },
+    "goal": {
+      "label": "Target height",
+      "unit": "",
+      "min": 10,
+      "max": 60,
+      "step": 5,
+      "default": 30
+    }
+  },
+  "presets": {
+    "chill": {
+      "label": "Chill",
+      "labelZh": "轻松爽玩",
+      "description": "Use slower, wider stones and a larger perfect window.",
+      "descriptionZh": "石头更宽、移动更慢，完美判定更宽松。",
+      "parameters": {
+        "speed": 0.7,
+        "width": 1.2,
+        "perfect": 1.6,
+        "goal": 20
+      }
+    },
+    "standard": {
+      "label": "Standard",
+      "labelZh": "原版平衡",
+      "description": "Use the template’s default settings.",
+      "descriptionZh": "使用模板的默认数值。",
+      "parameters": {
+        "speed": 1,
+        "width": 1,
+        "perfect": 1,
+        "goal": 30
+      }
+    },
+    "hardcore": {
+      "label": "Hardcore",
+      "labelZh": "爆款虐心",
+      "description": "Stack quicker, narrower stones to a higher milestone.",
+      "descriptionZh": "用更快、更窄的石头叠到更高。",
+      "parameters": {
+        "speed": 1.4,
+        "width": 0.85,
+        "perfect": 1.2,
+        "goal": 35
+      }
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "extends": "./tsconfig.backend.json",
+  "compilerOptions": {
+    "strict": true
+  },
+  "include": [
+    "drizzle.config.ts",
+    "src/**/*.ts",
+    "scripts/init-s3.ts",
+    "shared/version.ts",
+    "shared/agent-projects.ts",
+    "shared/super-agent-business-instructions.ts",
+    "gateway/cloud/pilot/instructions.ts",
+    "shared/pilot-skill-bundle.ts",
+    "shared/pilot-bundled-skills.ts",
+    "shared/github-stars.ts",
+    "shared/cloud-features.ts",
+    "shared/runtime-env.ts",
+    "shared/browser-executable.ts",
+    "shared/project-validation.ts",
+    "shared/desktop-auth-handoff.ts",
+    "shared/desktop-contract.ts",
+    "shared/desktop-builtin-rules.ts",
+    "shared/signed-config.ts",
+    "shared/engine-command-contract.ts",
+    "shared/connect-script-protocol.ts",
+    "shared/inline-onboarding-renderer.ts",
+    "shared/tracking-runtime-config.ts",
+    "tracking/v2/**/*.ts",
+    "packages/observability/config.ts",
+    "packages/observability/sanitize.ts",
+    "packages/observability/index.ts",
+    "tests/cloud/**/*.ts"
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "meme-spot-diff",
+    "title": "Meme Spot the Difference"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "aa853bae63237f61ee3da1f60819bc139544f3f4e7a833f878b7329c169d2d70"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1515877e036585456b0b41d3500093c6fc122559649da7fb158c62942331e038"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "240a2b5947041e73ced8dab7f17507f9318d3ff29abdf4a19f84f11535590a3e"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fd1a677d1a61a5a6f2aed70b518ec6def66549ad65da3f981450de8ca38742df"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "deaa7ab99006ef9c04856f6f27758a7dd7a1bea5bafc36ca143a35200964c423"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f256327fa6395aea454e8061e6bc35de0654b2e29b42b937188900686939f399"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a8e0220619ed01dfaab9525aee3fe34c28435ca424f205f5d32b7889705ca470"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "502e074bfe6ce4ed729d72124e0b82562dcd59ce5623f2bfcda64e00b14eb1ce"
+    }
+  ]
+}

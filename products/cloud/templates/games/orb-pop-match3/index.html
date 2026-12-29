@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a071b">
+  <title>Neon Orb Match</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="cabinet" aria-label="Neon Orb Match">
+    <canvas id="canvas" aria-label="Orb playfield"></canvas>
+    <header class="masthead"><i class="brand-mark" aria-hidden="true"></i><span>NEON ORB <b>MATCH</b></span></header>
+
+    <section id="title" class="screen" aria-label="Title screen">
+      <div class="headline">
+        <h1><span>NEON ORB</span><strong>MATCH</strong></h1>
+        <p>Connect the same color. Set off a chain.</p>
+      </div>
+      <div class="launch glass">
+        <label for="stage-picker">SELECT STAGE</label>
+        <div class="stage-control">
+          <button id="previous" class="square" type="button" aria-label="Previous stage"><i class="chevron left" aria-hidden="true"></i></button>
+          <div class="stage-display">
+            <select id="stage-picker"></select>
+            <span id="stage-index" aria-hidden="true"></span>
+          </div>
+          <button id="following" class="square" type="button" aria-label="Next stage"><i class="chevron" aria-hidden="true"></i></button>
+        </div>
+        <button id="play" type="button" class="primary"><i class="play-icon" aria-hidden="true"></i>Play</button>
+      </div>
+    </section>
+
+    <section id="field" class="screen" aria-label="Stage" hidden>
+      <div class="mission">
+        <div class="stage-label"><span id="stage-number"></span><h2 id="stage-name"></h2></div>
+        <div class="score-strip glass">
+          <div><span class="caption">SCORE</span><strong id="score">0</strong></div>
+          <div><span class="caption">TARGET</span><strong id="target">0</strong></div>
+          <div><span class="caption">MOVES</span><strong id="moves">0</strong></div>
+        </div>
+        <progress id="progress" value="0" max="100" aria-label="Stage score progress"></progress>
+      </div>
+      <div id="board-space"></div>
+      <div class="field-footer">
+        <p id="field-note" role="status">Tap a cluster or swipe through 3+ matching orbs.</p>
+        <div class="tools">
+          <button id="pause" type="button"><i class="pause-icon" aria-hidden="true"></i>Pause</button>
+          <button id="hint" type="button"><i class="hint-icon" aria-hidden="true"></i>Hint</button>
+          <button id="sound" type="button" aria-pressed="false"><i class="sound-icon" aria-hidden="true"></i><span>Sound off</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="dialog" class="modal screen" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+      <div class="result glass">
+        <div id="result-icon" class="result-icon" aria-hidden="true"></div>
+        <div id="result-label" class="caption"></div>
+        <h2 id="dialog-title"></h2>
+        <p id="result-copy"></p>
+        <button id="continue" type="button" class="primary"></button>
+        <button id="leave" type="button" class="secondary">Stage select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

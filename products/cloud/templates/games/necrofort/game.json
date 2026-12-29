@@ -1,0 +1,80 @@
+{
+  "id": "necrofort",
+  "title": "Necrofort",
+  "description": "Necrofort is a dark top-down horde survival game where you must survive relentless waves of enemies across dangerous zones. Choose a class, combine powerful combat modules, and fight to last as long as possible against overwhelming hordes. Unlock permanent research upgrades, complete missions and contracts, and improve your best survival times across multiple threat levels and daily runs. With deep progression systems and intense action, Necrofort challenges you to adapt, upgrade, and endure.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/070dc499e2c1214568ace4d84fe32b53ebdf204c81c8c6bb347a796c8ebf2519",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow the on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "亡灵要塞",
+      "description": "《亡灵要塞》是一款暗黑风格的俯视角割草生存游戏，你需要在危险重重的区域中抵御接踵而至的敌潮。选择职业、组合强力战斗模块，在铺天盖地的敌人围攻下拼尽全力坚持更久。解锁永久科研强化、完成任务与契约，并在多种威胁等级及每日挑战中刷新最佳生存时长。凭借深度的养成系统与高燃战斗，《亡灵要塞》将不断考验你的应变、升级与坚守极限。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "Necrofort",
+      "description": "Necrofortは、危険なエリアで容赦なく押し寄せる敵の大群を生き延びるダークな見下ろし型ホードサバイバルゲーム。クラスを選び、強力な戦闘モジュールを組み合わせて、圧倒的な敵の波にできる限り長く耐え抜け。恒久的な研究アップグレードを解放し、ミッションや契約をこなし、複数の脅威レベルやデイリーランで最長生存記録を更新しよう。奥深い育成システムと激しいアクションで、適応し、強化し、生き抜く力が試されます。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "Necrofort",
+      "description": "Necrofort는 위험천만한 구역에서 끊임없이 몰려오는 적의 무리를 버텨내는 다크 톱다운 호드 서바이벌 게임입니다. 클래스를 선택하고 강력한 전투 모듈을 조합해 압도적인 군세에 맞서 최대한 오래 살아남으세요. 영구 연구 업그레이드를 잠금 해제하고 임무와 계약을 완수하며, 여러 위협 단계와 일일 도전에서 최고 생존 기록을 경신해 보세요. 깊이 있는 성장 시스템과 박진감 넘치는 액션 속에서 끊임없이 적응하고, 강화하며, 끝까지 버텨내야 합니다.",
+      "controls": "탭하거나 스와이프하여 조작하고, 화면의 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Necrofort",
+      "description": "Necrofort ist ein düsteres Top-down-Horden-Survival-Spiel, in dem du gnadenlose Gegnerwellen in gefährlichen Zonen überleben musst. Wähle eine Klasse, kombiniere mächtige Kampfmodule und halte gegen überwältigende Horden so lange wie möglich stand. Schalte dauerhafte Forschungs-Upgrades frei, erfülle Missionen sowie Aufträge und verbessere deine Bestzeiten über verschiedene Bedrohungsstufen und tägliche Durchläufe hinweg. Mit tiefgehender Progression und intensiver Action fordert dich Necrofort heraus, dich anzupassen, aufzurüsten und durchzuhalten.",
+      "controls": "Tippe oder wische zum Spielen und folge den Anweisungen auf dem Bildschirm."
+    },
+    "fr": {
+      "title": "Necrofort",
+      "description": "Necrofort est un jeu de survie sombre en vue de dessus où vous devez résister à des vagues implacables d'ennemis à travers des zones hostiles. Choisissez une classe, associez de puissants modules de combat et tenez aussi longtemps que possible face à des hordes écrasantes. Débloquez des améliorations de recherche permanentes, accomplissez missions et contrats et battez vos records de survie sur plusieurs niveaux de menace et défis quotidiens. Entre progression poussée et action intense, Necrofort vous met au défi de vous adapter, d'évoluer et d'endurer.",
+      "controls": "Touchez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Necrofort",
+      "description": "Necrofort — мрачный экшен на выживание с видом сверху, где вам предстоит выстоять против безжалостных орд врагов в опасных зонах. Выбирайте класс, сочетайте мощные боевые модули и продержитесь как можно дольше под натиском несметных полчищ. Открывайте постоянные научные улучшения, выполняйте задания и контракты и улучшайте рекорды выживания на разных уровнях угрозы и в ежедневных забегах. Глубокая система развития и напряжённый геймплей заставят вас адаптироваться, усиливаться и не сдаваться.",
+      "controls": "Нажимайте или проводите пальцем по экрану и следуйте внутриигровым подсказкам."
+    },
+    "es": {
+      "title": "Necrofort",
+      "description": "Necrofort es un oscuro juego de supervivencia contra hordas con vista cenital en el que debes resistir oleadas implacables de enemigos en zonas peligrosas. Elige una clase, combina poderosos módulos de combate y lucha por aguantar todo lo posible frente a hordas abrumadoras. Desbloquea mejoras de investigación permanentes, completa misiones y contratos y supera tus mejores tiempos en múltiples niveles de amenaza y partidas diarias. Con una progresión profunda y acción intensa, Necrofort te reta a adaptarte, mejorar y resistir.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Necrofort",
+      "description": "Necrofort é um jogo sombrio de sobrevivência contra hordas com visão de cima, no qual você enfrenta ondas implacáveis de inimigos em zonas perigosas. Escolha uma classe, combine módulos de combate poderosos e lute para resistir o máximo possível a enxurradas de inimigos. Desbloqueie melhorias permanentes de pesquisa, conclua missões e contratos e bata seus recordes de sobrevivência em vários níveis de ameaça e desafios diários. Com progressão profunda e ação intensa, Necrofort desafia você a se adaptar, evoluir e resistir.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Necrofort",
+      "description": "Necrofort è un cupo gioco di sopravvivenza contro orde con visuale dall'alto, in cui devi resistere a ondate implacabili di nemici attraverso zone pericolose. Scegli una classe, combina potenti moduli da combattimento e lotta per durare il più a lungo possibile contro orde schiaccianti. Sblocca potenziamenti di ricerca permanenti, completa missioni e contratti e migliora i tuoi tempi migliori tra più livelli di minaccia e partite giornaliere. Tra progressione profonda e azione serrata, Necrofort ti sfida ad adattarti, potenziarti e resistere.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Necrofort",
+      "description": "Necrofort, tehlikeli bölgelerde amansız düşman dalgalarına karşı hayatta kalmanız gereken karanlık bir üstten görünüşlü sürü hayatta kalma oyunudur. Bir sınıf seçin, güçlü savaş modüllerini birleştirin ve ezici ordulara karşı mümkün olduğunca uzun süre direnin. Kalıcı araştırma yükseltmelerinin kilidini açın, görevleri ve sözleşmeleri tamamlayın; farklı tehdit seviyelerinde ve günlük turlarda en iyi hayatta kalma sürelerinizi geliştirin. Derin ilerleme sistemleri ve yoğun aksiyonuyla Necrofort sizi uyum sağlamaya, güçlenmeye ve dayanmaya zorlar.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri takip edin."
+    }
+  }
+}

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#071b1a">
+  <title>Treasure Dash 3D</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Treasure Dash 3D">
+    <canvas id="world" aria-label="3D obstacle course"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div id="effects" aria-hidden="true"></div>
+    <header class="topbar">
+      <button class="icon-button sound-button" type="button" id="sound" aria-label="Mute sound" aria-pressed="false"><i class="speaker" aria-hidden="true"></i></button>
+      <span class="course-label" id="course-label"><i></i> THE SKY VAULTS</span>
+    </header>
+
+    <section id="title" class="screen">
+      <div class="wordmark">
+        <div class="crest" aria-hidden="true"><i></i></div>
+        <h1><span>Treasure</span><span>Dash <b>3D</b></span></h1>
+        <p>Run the ruins. Claim the gold.</p>
+      </div>
+      <div class="launch">
+        <div class="stage-picker">
+          <button class="step" type="button" id="previous" aria-label="Previous stage"><i></i></button>
+          <label class="stage-chosen">
+            <span id="stage-count" class="eyebrow"></span>
+            <strong id="stage-name"></strong>
+            <select id="stage-select" aria-label="Choose stage"></select>
+          </label>
+          <button class="step next" type="button" id="next" aria-label="Next stage"><i></i></button>
+        </div>
+        <button class="gold-button" id="play" type="button" data-action="start"><i class="play-icon" aria-hidden="true"></i> Play</button>
+        <p class="control-hint"><i class="swipe-icon" aria-hidden="true"></i> Drag to steer <span></span> Tap or swipe up to jump</p>
+      </div>
+    </section>
+
+    <section id="hud" class="screen" aria-label="Run information" hidden>
+      <div class="run-info">
+        <div class="run-top">
+          <div><span class="eyebrow" id="run-stage"></span><strong id="run-score">0</strong></div>
+          <div class="run-right"><div id="hearts" aria-label="3 lives"></div><button class="icon-button" type="button" data-action="pause" aria-label="Pause"><i class="pause-icon" aria-hidden="true"></i></button></div>
+        </div>
+        <div id="progress" role="progressbar" aria-label="Course progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      </div>
+      <div class="run-bottom">
+        <p id="tip" aria-live="polite"></p>
+        <button class="jump-button" type="button" data-action="jump" aria-label="Jump"><i></i> Jump</button>
+      </div>
+    </section>
+
+    <section id="end" class="screen end-screen" aria-labelledby="end-title" hidden>
+      <div class="end-card">
+        <div class="crest" aria-hidden="true"><i></i></div>
+        <p class="eyebrow" id="end-label"></p>
+        <h2 id="end-title"></h2>
+        <p id="end-detail"></p>
+        <button class="gold-button" type="button" id="end-action"></button>
+        <button class="text-button" type="button" data-action="menu">Stage select</button>
+      </div>
+    </section>
+    <p id="fallback" role="status" hidden>3D graphics are unavailable on this device.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

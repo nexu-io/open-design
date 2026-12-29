@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "tank-drift-ace",
+    "title": "Tank Drift Ace"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "d3ba4daeea47f293e85364c69559973f1faaf7158f64d6f88572b1e0cd805bf5"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "33d9f3106ed576fa5fb0d84e4518e9a4eca7dd5fa0553e7b43f2ef4490878880"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "236e7f2fcdcd8aed36a9e6159dda85ec5d3867347a97d64b1aef1d814cc239d2"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "17d57615e08453c1581ee6e49d07e17ea8699d35987be05424d0967455adb1ef"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8bad800f06bfb7f8a8a9ea2ece165f61a3dc937e40dd04c7782dd0916a06ab3f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f5d5b8a37727ef6c3610aac7cbf90116fa90112e05efeb251bddcc4f6b842048"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3160f40189ab0ecc16064b9b866b54e533f9d35c2454d4137870bc501229a3ce"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c915ac68714b381a8623634dc65ea0d31f8f3f093e0a6268e87417b4d185b0ea"
+    }
+  ]
+}

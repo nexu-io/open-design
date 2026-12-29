@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b2725">
+  <meta name="description" content="Sort matching Mahjong tiles and clear the table, one peaceful stage at a time.">
+  <title>Mahjong Chill Sort</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Mahjong Chill Sort">
+    <canvas id="table" width="390" height="760"
+      aria-label="Mahjong table. Use arrow keys to browse free tiles and Enter to pick a tile."></canvas>
+
+    <header class="masthead">
+      <span class="seal" aria-hidden="true">雀</span>
+      <span><strong>The Tile Parlour</strong><small lang="zh">麻将解压馆</small></span>
+    </header>
+
+    <section id="title-screen" class="title-panel glass" aria-labelledby="game-title">
+      <p class="eyebrow title-kicker">The tea room collection</p>
+      <h1 id="game-title">Mahjong <em>Chill Sort</em></h1>
+      <p class="lede">A quiet table. A fresh stack of tiles.</p>
+      <div class="stage-select">
+        <button id="previous" class="step-button" aria-label="Previous stage">‹</button>
+        <label class="stage-choice" for="stage">
+          <span class="eyebrow">Choose a stage</span>
+          <select id="stage"></select>
+        </label>
+        <button id="forward" class="step-button" aria-label="Next stage">›</button>
+      </div>
+      <button id="play" class="primary"><span class="play-mark" aria-hidden="true"></span>Play</button>
+    </section>
+
+    <p id="title-footer" class="title-footer"><span></span>Match three · Clear the table<span></span></p>
+
+    <section id="play-screen" aria-label="Table controls" hidden>
+      <div class="hud">
+        <div class="current-stage">
+          <span id="stage-number" class="eyebrow"></span>
+          <strong id="stage-name"></strong>
+        </div>
+        <div class="points"><span class="eyebrow">Score</span><strong id="score">0</strong></div>
+        <button id="pause" class="step-button pause-button" aria-label="Pause game">
+          <span class="pause-mark" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="progress" id="progress" role="progressbar" aria-label="Tiles cleared" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span id="progress-fill"></span>
+      </div>
+      <p class="tray-caption"><span class="eyebrow">Sorting tray</span><span id="tray-count">0 / 7</span></p>
+      <div class="tools">
+        <button id="hint" class="tool"><span class="tool-icon hint-icon" aria-hidden="true"></span>Hint <b id="hint-count"></b></button>
+        <button id="undo" class="tool"><span class="tool-icon undo-icon" aria-hidden="true"></span>Undo <b id="undo-count"></b></button>
+        <button id="sound" class="tool" aria-pressed="true"><span class="tool-icon sound-icon" aria-hidden="true"></span><span id="sound-label">Sound on</span></button>
+      </div>
+      <p id="tip" class="tip" role="status">Tap free tiles to collect three of a kind.</p>
+    </section>
+
+    <div id="overlay" class="overlay" hidden>
+      <section class="dialog glass" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+        <span id="overlay-kicker" class="eyebrow"></span>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-note"></p>
+        <button id="continue" class="primary"></button>
+        <button id="retry" class="secondary">New deal</button>
+        <button id="leave" class="text-button">Stage selection</button>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

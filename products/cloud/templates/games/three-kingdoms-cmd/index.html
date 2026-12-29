@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#161622">
+  <title>Three Kingdoms Commander</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="stage" data-phase="title" aria-label="Three Kingdoms Commander">
+    <canvas id="battlefield" aria-label="Battlefield. Tap a battle line to select it."></canvas>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="title">
+      <div class="title-heading">
+        <div class="crest" aria-hidden="true"><span></span><canvas id="crest-art" width="108" height="108"></canvas><span></span></div>
+        <h1 id="title"><span>Three Kingdoms</span><strong>Commander</strong></h1>
+        <p class="subtitle" lang="zh-CN">三国听我指挥</p>
+      </div>
+      <div class="campaign">
+        <div class="stage-label"><span></span><p id="stage-position"></p><span></span></div>
+        <div class="selector" aria-label="Select a stage">
+          <button class="step" id="previous" aria-label="Previous stage">‹</button>
+          <div class="stage-name" aria-live="polite">
+            <h2 id="stage-name"></h2>
+            <p id="stage-region"></p>
+          </div>
+          <button class="step" id="forward" aria-label="Next stage">›</button>
+        </div>
+        <button class="primary" id="play"><span aria-hidden="true">▸</span> Play</button>
+        <p class="title-hint">Choose a lane. Deploy troops. Break the gate.</p>
+      </div>
+    </section>
+
+    <section id="hud" aria-label="Battle controls" hidden>
+      <header class="battle-header">
+        <div><p id="battle-number"></p><h2 id="battle-name"></h2></div>
+        <div class="battle-actions">
+          <button class="minor" id="pause" aria-label="Pause battle"><span class="pause-mark" aria-hidden="true"></span></button>
+        </div>
+      </header>
+
+      <div class="enemy-health health-row"><span>Enemy gate</span><progress id="enemy-wall" aria-label="Enemy gate integrity"></progress><output id="enemy-value"></output></div>
+      <div class="score" aria-label="Score"><span>Score</span><output id="score">0</output></div>
+
+      <div class="command">
+        <div class="ally-health health-row"><span>Your gate</span><progress id="ally-wall" aria-label="Your gate integrity"></progress><output id="ally-value"></output></div>
+        <div class="lanes" role="group" aria-label="Formation lane">
+          <button data-lane="0" aria-pressed="false">Left</button>
+          <button data-lane="1" aria-pressed="true">Center</button>
+          <button data-lane="2" aria-pressed="false">Right</button>
+        </div>
+        <div class="order-row">
+          <span>Orders <output id="orders">6</output><span class="order-max">/ 10</span></span>
+          <div class="pips" id="pips" aria-hidden="true"></div>
+        </div>
+        <div class="cards" id="troops" aria-label="Troops"></div>
+        <div class="cards skills" id="skills" aria-label="General skills"></div>
+      </div>
+    </section>
+
+    <section class="modal-layer" id="modal" aria-labelledby="modal-title" hidden>
+      <div class="modal-inner">
+        <p class="modal-label" id="modal-label"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-detail"></p>
+        <button class="primary" id="modal-primary"></button>
+        <button class="secondary" id="modal-retry">Restart battle</button>
+        <button class="secondary" id="modal-title-button">Stage select</button>
+        <button class="secondary" id="sound" aria-label="Mute battle audio" aria-pressed="false">Sound on</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

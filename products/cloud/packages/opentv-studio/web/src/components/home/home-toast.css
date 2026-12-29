@@ -1,0 +1,55 @@
+/* HomeShell & Featured page toast positioning (lazy-loaded with HomeShell) */
+
+/* Keep HomeShell non-canvas pages (Pricing, Usage, Home, Projects, etc.) toasts anchored
+ * in the bottom-right safe zone, clear of top bars, page cards, the help FAB, and the OpenSkydive orb. */
+.otv-app:has(.otv-home-shell):not(:has(.otv-sc)):not(:has(.otv-featured-page-header)) > .otv-toast-stack {
+  top: auto;
+  left: auto;
+  right: calc(var(--od-space-48) + var(--od-space-16));
+  bottom: var(--od-space-12);
+  transform: none;
+  align-items: flex-end;
+  margin-top: 0;
+  max-width: min(316px, calc(100vw - var(--od-space-48) - var(--od-space-28)));
+}
+
+/* Lift toasts above the sticky action dock on /remake so primary CTAs stay unobstructed. */
+.otv-app:has(.otv-home-shell):has(.adp-dock):not(:has(.otv-sc)):not(:has(.otv-featured-page-header)) > .otv-toast-stack {
+  bottom: calc(var(--od-space-70) + var(--od-space-8));
+}
+
+/* Shift toasts left of wider bottom-right overlays (expanded OpenSkydive pill or login/update notice). */
+@media (min-width: 761px) {
+  .otv-app:has(.otv-home-shell):not(:has(.otv-sc)):not(:has(.otv-featured-page-header)):is(
+    :has(.otv-login-notice),
+    :has(.otv-vc-root:not(.is-custom-pos) .otv-sk-pill)
+  ) > .otv-toast-stack {
+    right: calc(var(--otv-sk-pill-max-w) + var(--od-space-48));
+    max-width: min(316px, calc(100vw - var(--otv-sk-pill-max-w) - var(--od-space-56)));
+  }
+}
+
+@media (max-width: 640px) {
+  .otv-app:has(.otv-home-shell):not(:has(.otv-sc)):not(:has(.otv-featured-page-header)) > .otv-toast-stack {
+    right: calc(var(--od-space-48) + var(--od-space-12));
+    bottom: var(--od-space-8);
+    max-width: min(316px, calc(100vw - var(--od-space-48) - var(--od-space-24)));
+  }
+
+  .otv-app:has(.otv-home-shell):has(.adp-dock):not(:has(.otv-sc)):not(:has(.otv-featured-page-header)) > .otv-toast-stack {
+    bottom: calc(var(--od-space-70) + var(--od-space-48));
+  }
+}
+
+/* Keep featured templates toasts clear of the page header, refresh action, and help button. */
+.otv-app:has(.otv-featured-page-header):not(:has(.otv-sc)) > .otv-toast-stack {
+  top: auto;
+  bottom: var(--od-space-20);
+  margin-top: 0;
+}
+
+@media (max-width: 640px) {
+  .otv-app:has(.otv-featured-page-header):not(:has(.otv-sc)) > .otv-toast-stack {
+    bottom: calc(var(--od-space-48) + var(--od-space-12));
+  }
+}

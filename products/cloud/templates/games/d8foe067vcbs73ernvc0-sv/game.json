@@ -1,0 +1,80 @@
+{
+  "id": "d8foe067vcbs73ernvc0-sv",
+  "title": "Railroad Game",
+  "description": "Railroad Game is a draw-and-follow arcade toy. Draw a path across the scene and watch the animated character follow your line while collecting objects and avoiding hazards.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/ade055b3defa6d02b9ef2b9a4f164d50e86ac2de0a613d9739079b37908bd5e3",
+  "entry": "index.html",
+  "controls": "Click or drag to draw a path on screen and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "画线铁路大冒险",
+      "description": "《画线铁路大冒险》是一款画线引导类街机休闲玩具。在场景中画出路线，看着动画角色沿着你绘制的轨迹前进，沿途收集道具并躲避危险障碍。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "レイルロード・ゲーム",
+      "description": "線を描いてキャラクターを導くお絵かきアクションゲーム。ステージ上に自由なルートを描き、その線に沿って進むキャラクターにアイテムを集めさせながら、障害物をうまく回避させましょう。",
+      "controls": "クリックまたはスワイプでルートを描き、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "레일로드 게임",
+      "description": "선을 그려 캐릭터를 이끄는 드로우 앤 팔로우 아케이드 게임입니다. 화면을 가로지르는 경로를 직접 그려 캐릭터가 아이템을 모으고 위험 요소를 피하도록 안내해 보세요.",
+      "controls": "클릭하거나 드래그해 경로를 그리고, 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Eisenbahn-Spiel",
+      "description": "Ein kreatives Zeichen- und Geschicklichkeitsspiel: Zeichne eine Strecke quer durch das Level und sieh zu, wie die animierte Figur deiner Linie folgt, Objekte einsammelt und Gefahren geschickt ausweicht.",
+      "controls": "Zum Zeichnen der Strecke klicken oder ziehen und den Hinweisen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Jeu du Chemin de Fer",
+      "description": "Un jeu d'arcade créatif basé sur le tracé : dessinez un parcours à travers l'écran et regardez le personnage animé suivre votre ligne tout en ramassant des objets et en évitant les dangers.",
+      "controls": "Cliquez ou glissez pour tracer le chemin et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Железная дорога",
+      "description": "Творческая аркада в жанре «нарисуй и веди»: проведите маршрут по экрану, а анимированный персонаж проследует по вашей линии, собирая предметы и обходя опасности.",
+      "controls": "Проводите линию мышью или пальцем, чтобы задать маршрут, и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Juego del Ferrocarril",
+      "description": "Un divertido arcade de dibujar y seguir. Traza un camino por el escenario y observa cómo el personaje animado recorre tu línea mientras recoge objetos y esquiva peligros.",
+      "controls": "Haz clic o arrastra para dibujar la ruta y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Jogo da Ferrovia",
+      "description": "Um arcade criativo de desenhar e seguir. Trace um caminho pelo cenário e veja o personagem animado seguir a sua linha enquanto coleta itens e desvia dos perigos.",
+      "controls": "Clique ou arraste para desenhar o caminho e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Gioco della Ferrovia",
+      "description": "Un gioco arcade creativo in cui disegni il percorso: traccia una linea sullo schermo e guarda il personaggio animato seguirla mentre raccoglie oggetti ed evita gli ostacoli.",
+      "controls": "Clicca o trascina per disegnare il percorso e segui le istruzioni a schermo."
+    },
+    "tr": {
+      "title": "Demiryolu Oyunu",
+      "description": "Çiz ve takip et tarzında eğlenceli bir arcade oyunu. Sahneye bir rota çiz ve hareketli karakterin engellerden kaçıp nesneleri toplayarak çizgini izlemesini seyret.",
+      "controls": "Yol çizmek için tıkla veya sürükle, oyun içi yönlendirmeleri takip et."
+    }
+  }
+}

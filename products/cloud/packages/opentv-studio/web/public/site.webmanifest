@@ -1,0 +1,32 @@
+{
+  "name": "OpenTV — 无限画布 AI 短剧与漫剧工作室",
+  "short_name": "OpenTV",
+  "description": "OpenDesign 无限画布 AI 短剧、漫剧与视频创作工作室，一站式完成剧本分镜、角色一致性锁定、配音配乐与多轨成片。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d0d10",
+  "theme_color": "#6e56cf",
+  "lang": "zh-CN",
+  "categories": ["video", "productivity", "utilities", "entertainment"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

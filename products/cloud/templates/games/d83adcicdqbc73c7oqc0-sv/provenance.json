@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "d83adcicdqbc73c7oqc0-sv",
+    "title": "Cube Rhythm Dash"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "assets/icon-192.png",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "62f3fa969b4deb7dffa83d5a394aa35e92e1b33ccb07fc67b91ca109aa5fc16c"
+    },
+    {
+      "path": "assets/icon-512.png",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "8a13057182ebeddba821aea3afb3b93cef5df0c73315bb273508f5509a2b3d7b"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "76393020e92ebda04cbf491656c872087b0452c3d6aaaeb74a54bbd6bba55491"
+    },
+    {
+      "path": "manifest.webmanifest",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6b35021a45a2ba6b424a58af58b19c2f7163be48a2dafad4b2bddbfa91765795"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e5d77cd075f841b065aa47897af44d64b9297289d1fded57dd950492af2e8651"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a6599b31611bc640714ce56817dfa54418e09e1e0a10c2aaeda6971fdb097efe"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "529f79c0bb2a7dd4a18d5969fe054c21c0fac81ffec36726122dc3006ba5c3fd"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4f1c6ae2b2c620d5be9c3091dcaa71a339eea1d809d334d6150b18041699a4b9"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1666bb4c33f78173ed212a3e5da43dee40c40fc692f576e1652411f89ef342f0"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d86ace061c9eb8fd17766b81d55bf6b71481c0fac4087e38e769363b90b0673a"
+    },
+    {
+      "path": "sw.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f4cc08f9fd15fe5edd10e0536b47044e32071f4155888e2b5ed4b378ef870583"
+    }
+  ]
+}

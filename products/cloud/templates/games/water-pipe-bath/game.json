@@ -1,0 +1,79 @@
+{
+  "id": "water-pipe-bath",
+  "title": "Pipe Flow Rescue",
+  "description": "Dig channels and twist clever water valves to guide clean streams safely into the tub while dodging tricky hazards.",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Swipe to carve paths through sand or rotate pipe tiles so water flows smoothly to the target.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "管道引水解谜",
+      "description": "趣味物理引水益智解谜：巧妙挖通水道或旋转阀门，避开机关把清澈水流精准引入目标浴缸！",
+      "controls": "滑动挖开泥沙或点击旋转管道机关，顺利引导水流抵达终点。"
+    },
+    "ja": {
+      "title": "水道パイプ救出パズル",
+      "description": "砂を掘ったりパイプバルブをひねったりして、澄んだ水を安全にバスタブへ導く爽快物理パズル！",
+      "controls": "スワイプで水路を掘り、バルブや仕切りをタップしてゴールまで水を流そう。"
+    },
+    "ko": {
+      "title": "물 파이프 구조 퍼즐",
+      "description": "물길을 파고 밸브를 영리하게 돌려 맑은 물이 함정을 피해 욕조까지 무사히 흐르게 하는 물리 퍼즐!",
+      "controls": "스와이프로 길을 내거나 파이프를 돌려 물이 목표 지점까지 흐르도록 유도하세요."
+    },
+    "es": {
+      "title": "Rescate de Tuberías de Agua",
+      "description": "Excava canales y gira válvulas ingeniosas para guiar el agua limpia hasta la bañera evitando trampas traviesas.",
+      "controls": "Desliza para abrir paso en la arena o gira tuberías hasta que el agua llegue al destino."
+    },
+    "fr": {
+      "title": "Sauvetage des Tuyaux d'Eau",
+      "description": "Creusez des rigoles et tournez les vannes avec astuce pour guider l'eau pure jusqu'à la baignoire en évitant les pièges.",
+      "controls": "Glissez pour tracer un passage ou faites pivoter les tuyaux afin que l'eau coule librement."
+    },
+    "de": {
+      "title": "Wasserrohr-Rettung",
+      "description": "Grabe Kanäle und drehe clevere Wasserventile, um klares Wasser sicher in die Badewanne zu leiten und knifflige Fallen zu umgehen.",
+      "controls": "Wische durch Sand oder drehe Rohrelemente, damit das Wasser sauber ans Ziel fließt."
+    },
+    "pt-br": {
+      "title": "Resgate dos Canos d'Água",
+      "description": "Cave canais e gire válvulas inteligentes para levar água limpa até a banheira desviando de armadilhas.",
+      "controls": "Deslize para abrir caminho ou gire os canos até a água fluir direitinho ao destino."
+    },
+    "ru": {
+      "title": "Спасение Водопровода",
+      "description": "Прокладывайте каналы и крутите клапаны, чтобы чистая вода безопасно дошла до ванны в обход ловушек.",
+      "controls": "Проводите пальцем, прорезая песок, или поворачивайте трубы, направляя поток к цели."
+    },
+    "it": {
+      "title": "Salvataggio Tubi d'Acqua",
+      "description": "Scava canali e ruota valvole ingegnose per guidare l'acqua pulita nella vasca evitando insidiosi ostacoli.",
+      "controls": "Scorri per scavare percorsi o ruota i tubi finché l'acqua non raggiunge la destinazione."
+    },
+    "tr": {
+      "title": "Su Borusu Kurtarma",
+      "description": "Tuzaklardan kaçınarak temiz suyu güvenle küvete ulaştırmak için kanallar kazın ve akıllı vanaları çevirin.",
+      "controls": "Suyun hedefe akması için kumdan yol açın veya boru parçalarını döndürün."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-anime"
+  ]
+}

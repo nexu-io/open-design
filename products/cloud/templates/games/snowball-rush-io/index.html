@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#081425">
+  <title>Snowball Rush IO</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Snowball Rush IO">
+    <canvas id="rink" aria-label="Ice arena. Drag to roll, release to throw. Keyboard: WASD or arrows to roll, Space to throw."></canvas>
+
+    <section id="title" class="overlay title">
+      <div class="masthead">
+        <p class="eyebrow"><span class="mountain" aria-hidden="true"></span> ICE ARENA</p>
+        <h1>Snowball<br><em>Rush <span>IO</span></em></h1>
+        <p class="tagline">Last one on the ice wins.</p>
+      </div>
+      <div class="launch">
+        <div class="stage-picker">
+          <div class="stage-number" id="stage-number" aria-hidden="true">01</div>
+          <div class="stage-text">
+            <label for="stage">SELECT ARENA</label>
+            <select id="stage"></select>
+          </div>
+          <span class="chevron" aria-hidden="true"></span>
+        </div>
+        <button id="play" class="primary"><span class="triangle" aria-hidden="true"></span> PLAY</button>
+        <p class="hint">Drag to roll <span aria-hidden="true">·</span> Release to throw</p>
+      </div>
+    </section>
+
+    <section id="hud" class="overlay hud" aria-label="Match status" hidden>
+      <div class="scoreboard">
+        <button id="pause" class="pause" aria-label="Pause"><span aria-hidden="true"></span></button>
+        <div class="readout"><small>RIVALS</small><strong id="rivals">0</strong></div>
+        <div class="readout"><small>SCORE</small><strong id="score">0</strong></div>
+      </div>
+      <div class="match-name"><span id="arena"></span><span id="clock"></span></div>
+      <div class="charge">
+        <div><span>SNOWBALL</span><strong id="charge-status">BUILDING</strong></div>
+        <meter id="charge-meter" min="0" max="100" value="0" aria-label="Snowball charge"></meter>
+        <p class="hint" id="match-hint">Drag to roll · Release to throw</p>
+      </div>
+    </section>
+
+    <section id="modal" class="overlay modal" aria-labelledby="modal-title" hidden>
+      <div class="result">
+        <p class="eyebrow" id="modal-label"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-detail"></p>
+        <button id="continue" class="primary"></button>
+        <button id="back" class="secondary">ARENA SELECT</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

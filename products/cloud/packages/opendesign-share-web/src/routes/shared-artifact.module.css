@@ -1,0 +1,217 @@
+.page {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--color-background, #fff);
+  color: var(--color-foreground, #222);
+}
+.frame {
+  display: block;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  /* OPEND-3542: a transparent document never shows the canvas grey. */
+  background: #fff;
+}
+.iconControl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--share-control-icon-size);
+  height: var(--share-control-icon-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--share-radius-sm);
+  background: transparent;
+  color: var(--share-color-icon-muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+.iconControl svg {
+  width: 14px;
+  height: 14px;
+}
+.iconControl:focus-visible {
+  outline: 2px solid var(--share-color-ink);
+  outline-offset: 2px;
+}
+.floatingControls {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 6;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.floatingControls .iconControl {
+  background: var(--share-color-surface);
+  box-shadow: 0 3px 12px #00000014;
+}
+.headerControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.comments {
+  min-width: 0;
+}
+/* V3 empty rail and U4 comment-load-failure now live in EmptyState.tsx /
+   EmptyState.module.css (they no longer share this file's dead
+   `margin: 200px auto 0` base). */
+.commentsHeader {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: var(--share-header-height);
+  min-height: var(--share-header-height);
+  padding: 0 16px;
+  border-bottom: 1px solid var(--share-color-border);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--share-color-ink);
+}
+/* OPEND-3505 (B0): the title never shrinks or wraps, whatever the controls. */
+.commentsHeader p {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  white-space: nowrap;
+}
+.commentsHeader p svg {
+  /* CommentIcon (icons.tsx) is filled, matching the dock's 评论 icon. */
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+}
+
+@media (min-width: 1024px) {
+  .page {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .frame {
+    height: 100%;
+  }
+  .commentsHeader {
+    gap: 10px;
+    padding: 0 20px;
+    border: 0;
+    font-size: 12.5px;
+  }
+  /* OPEND-3505 (B0) title: icon 15 -> 8px -> "Comments" 12.5/600 ink
+     (15.625px line) -> 10px (gap 8 + margin 2) -> count 11.5/500 subtle. */
+  .commentsHeader p {
+    line-height: 15.625px;
+  }
+  .commentsTitle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .commentsCount {
+    margin-left: 2px;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 14.375px;
+    color: var(--share-color-subtle);
+  }
+  /* OPEND-3505 (B0) header icon buttons (.sidebar-actions .ic): 26x26,
+     radius 6, transparent; icon 15, stroke #5C5C5C / 2. The 56px header and
+     its 20px right padding put them at top 15 / right 20, 8px apart. The
+     signed-in avatar trigger shares this hit area. */
+  .commentsHeader .iconControl {
+    flex: 0 0 var(--share-control-icon-size-desktop);
+    width: var(--share-control-icon-size-desktop);
+    height: var(--share-control-icon-size-desktop);
+    color: var(--share-color-subtle);
+  }
+  .commentsHeader .iconControl svg {
+    width: 15px;
+    height: 15px;
+  }
+  .commentsHeader .iconControl:hover {
+    /* B0 hover literals. */
+    background: #ededed;
+    color: var(--share-color-ink);
+  }
+  .commentsHeader .iconControl:focus-visible {
+    outline: 2px solid #b5b5b5;
+    outline-offset: 2px;
+  }
+  .floatingControls {
+    top: 15px;
+    right: 20px;
+    gap: 8px;
+  }
+  .floatingControls .iconControl {
+    flex: 0 0 var(--share-control-icon-size-desktop);
+    width: var(--share-control-icon-size-desktop);
+    height: var(--share-control-icon-size-desktop);
+    background: transparent;
+    color: var(--share-color-subtle);
+    box-shadow: none;
+  }
+}
+
+/* 10/22 Viewer supplement: one shared floating plate, themed by artwork. */
+@media (min-width: 1024px) {
+  .floatingControls {
+    top: 10px;
+    right: 15px;
+    align-items: center;
+    padding: 4px;
+    border: 1px solid #dce0d8;
+    border-radius: 10px;
+    background: #fdfefe;
+    box-shadow: 0 3px 12px #18201626, 0 1px 3px #18201614;
+  }
+  .floatingControls .iconControl {
+    border-radius: 6px;
+    color: #494949;
+  }
+  .floatingControls .iconControl svg {
+    width: 15px;
+    height: 15px;
+  }
+  .floatingControls .iconControl:focus-visible {
+    outline: 2px solid #848484;
+    outline-offset: 2px;
+  }
+  .floatingControls .iconControl:active {
+    background: #eef1eb;
+    color: #494949;
+  }
+  .floatingControls .iconControl:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .floatingControls[data-canvas-theme="dark"] {
+    background: #303236;
+    border-color: transparent;
+  }
+  .floatingControls[data-canvas-theme="dark"] .iconControl {
+    color: #fdfefe;
+  }
+  .floatingControls[data-canvas-theme="dark"] .iconControl:focus-visible {
+    outline-color: #fdfefe;
+  }
+  @media (hover: hover) {
+    .floatingControls .iconControl:hover {
+      background: #eef1eb;
+      color: #494949;
+    }
+    .floatingControls[data-canvas-theme="dark"] .iconControl:hover {
+      background: #45494a;
+      color: #fdfefe;
+    }
+  }
+}

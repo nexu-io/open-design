@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
 import { createHash, generateKeyPairSync } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { feedFixture } from "./feed-fixture.mjs";
 import { githubServer } from "./update-github.mjs";
 import { it } from "node:test";
 import { verifySignedEnvelope } from "@open-design/desktop-core";
@@ -12,7 +13,7 @@ import { verifySignedEnvelope } from "@open-design/desktop-core";
 // The publish draft runs before install or build. Exercise the CLI here after the desktop build.
 const tool = join(import.meta.dirname, "../../../packaging/release/update-feed.mjs");
 
-it("signs the copied beta bytes via stdin and refuses wrong keys and invalid windows", t => {
+it("renews beta.4 with unchanged arguments and refuses wrong keys and invalid windows", t => {
   const root = mkdtempSync(join(tmpdir(), "feed-cli-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
@@ -21,7 +22,7 @@ it("signs the copied beta bytes via stdin and refuses wrong keys and invalid win
   writeFileSync(pub, pem);
   const bytes = Buffer.from("fixture");
   const digest = createHash("sha256").update(bytes).digest("hex");
-  const version = "1.0.0-beta.998";
+  const version = "1.0.0-beta.4";
   for (const target of ["darwin-arm64", "darwin-x64", "win32-x64"]) {
     const ext = target === "win32-x64" ? ".exe" : ".zip";
     const file = join(root, "input" + ext);
@@ -62,7 +63,9 @@ it("verifies a signed CLI upload through both asset redirects and rejects unexpe
   const url = "https://github.com/nexu-io/open-design/releases/download/desktop-next-updates/";
   writeFileSync(pub, publicKey.export({ type: "spki", format: "pem" }));
   writeFileSync(file, bytes);
-  assert.equal(spawnSync(process.execPath, [tool, "sign", target, version, pub, file, "24", out], {
+  writeFileSync(join(root, "OpenDesign-" + version + "-" + target + ".dmg"), "fixture");
+  const installer = createHash("sha256").update("fixture").digest("hex");
+  assert.equal(spawnSync(process.execPath, [...feedFixture(version, target, installer), tool, "sign", target, version, pub, file, "24", out, "--run", "42"], {
     input: privateKey.export({ type: "pkcs8", format: "pem" }),
   }).status, 0);
   let requests = 0;
@@ -96,4 +99,52 @@ it("verifies a signed CLI upload through both asset redirects and rejects unexpe
   assert.equal(requests, 4);
   assert.equal((await verify(version, digest)).stdout.trim(), "Update feed OK");
   assert.equal(requests, 8);
+});
+
+it("binds new v1 signatures to the successful run, selected installer and exact staged bytes", t => {
+  const root = mkdtempSync(join(tmpdir(), "feed-proof-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const pub = join(root, "public.pem");
+  writeFileSync(pub, publicKey.export({ type: "spki", format: "pem" }));
+  const version = "1.0.0-beta.5", win = "win32-x64", mac = "darwin-arm64";
+  const hash = createHash("sha256").update("fixture").digest("hex");
+  const file = join(root, "input.exe");
+  writeFileSync(file, "fixture");
+  let index = 0;
+  function sign(target: string, path: string, expected: number, fault = "", selected = target, run = "42", candidate = version) {
+    const out = join(root, String(++index));
+    const options = run ? ["--run", run] : [];
+    const result = spawnSync(process.execPath, [...feedFixture(version, selected, hash, fault), tool,
+      "sign", target, candidate, pub, path, "24", out, ...options], {
+      input: privateKey.export({ type: "pkcs8", format: "pem" }), encoding: "utf8",
+    });
+    assert.equal(result.status, expected, fault + result.stderr);
+    assert.equal(existsSync(join(out, target + ".json")), expected === 0);
+  }
+  const check = (candidate: string, selected = win) => spawnSync(process.execPath,
+    [...feedFixture(version, selected, hash), tool, "check", win, candidate, file, "--run", "42"]);
+  assert.equal(check(version).status, 0);
+  assert.equal(check(version, mac).status, 1);
+  assert.equal(check("1.0.0-beta.4").status, 1);
+  sign(win, file, 1, "", win, "42", "1.0.0-beta.4");
+  sign(win, file, 1, "", mac);
+  sign(win, file, 1, "", win, "");
+  sign(win, file, 1, "", win, "43");
+  sign(win, file, 1, "", win, "42", "1.0.0-beta.6");
+  for (const fault of ["run", "stamp", "branch", "workflow", "retry", "gate", "mac-only", "native", "digest", "mixed", "tag"])
+    sign(win, file, 1, fault);
+  sign(win, file, 0);
+  writeFileSync(file, "changed");
+  sign(win, file, 1);
+  const dmg = join(root, "OpenDesign-" + version + "-" + mac + ".dmg");
+  const zip = join(root, "app.zip");
+  writeFileSync(dmg, "fixture");
+  writeFileSync(zip, "fixture");
+  sign(mac, zip, 0);
+  writeFileSync(zip, "changed");
+  sign(mac, zip, 1);
+  writeFileSync(zip, "fixture");
+  writeFileSync(dmg, "changed");
+  sign(mac, zip, 1);
 });

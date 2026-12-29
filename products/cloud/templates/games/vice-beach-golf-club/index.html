@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102f38">
+  <title>Vice Beach: Coastal Nine Golf</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" data-screen="title" aria-label="Vice Beach: Coastal Nine Golf">
+    <canvas id="course" width="1280" height="720" aria-label="Illustrated coastal golf course" aria-describedby="instructions"></canvas>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-content">
+        <div class="club-mark"><span class="sunmark" aria-hidden="true"></span> VICE BEACH GOLF CLUB</div>
+        <div class="masthead">
+          <p class="series">THE COASTAL NINE</p>
+          <h1 id="game-title">VICE<br><em>BEACH</em><span>.</span></h1>
+          <p class="lede">Nine sunlit holes. Three rivals.<br>One coast worth playing.</p>
+        </div>
+        <div class="setup">
+          <div class="modes" role="group" aria-label="Mode">
+            <button type="button" data-mode="tour" aria-pressed="true">Coastal Tour</button>
+            <button type="button" data-mode="practice" aria-pressed="false">Practice</button>
+          </div>
+          <label class="select-stage"><span>TEE OFF AT</span><select id="stage" aria-label="Starting hole"></select></label>
+        </div>
+        <button id="play" class="button primary play" type="button" data-action="start">PLAY <span aria-hidden="true">→</span></button>
+      </div>
+      <div class="course-credit" aria-hidden="true">
+        <span class="credit-number" id="cover-number">01</span>
+        <div><span class="micro">MIAMI BAY LINKS</span><strong id="cover-course">Sunwash Bay</strong></div>
+      </div>
+    </section>
+
+    <div id="match" hidden>
+      <header class="game-header">
+        <div class="hole-id"><span id="hole-number" class="hole-number">01</span><div><span class="micro" id="round-label">COASTAL TOUR</span><strong id="hole-name"></strong><small id="hole-par"></small></div></div>
+        <div class="telemetry" aria-label="Current hole statistics">
+          <div><span class="micro">STROKES</span><strong id="strokes">0</strong></div>
+          <div><span class="micro">TO PIN</span><strong id="distance"></strong></div>
+          <div><span class="micro">WIND</span><strong id="wind"></strong></div>
+        </div>
+        <div id="rivals" class="rivals" aria-label="Round leaderboard"></div>
+      </header>
+      <footer id="shot-dock" class="shot-dock">
+        <p id="hint" class="hint" aria-live="polite"></p>
+        <div class="shot-console">
+          <div class="club-control">
+            <button class="button control club-arrow" type="button" data-action="club_prev" aria-label="Previous club">‹</button>
+            <div><span class="micro" id="lie">FAIRWAY</span><strong id="club">Driver</strong></div>
+            <button class="button control club-arrow" type="button" data-action="club_next" aria-label="Next club">›</button>
+          </div>
+          <div class="shot-meter">
+            <div class="meter-caption"><span id="meter-label">SWING POWER</span><strong id="power-label">76% TARGET</strong></div>
+            <div class="meter" aria-hidden="true"><div id="meter-fill"></div><div id="sweet-spot"></div><div id="meter-needle"></div></div>
+          </div>
+          <div class="shot-actions">
+            <button id="shot-type" class="button control" type="button" data-action="shot_type" aria-label="Cycle shot type">Straight</button>
+            <button id="preview" class="button control" type="button" data-action="preview" aria-pressed="false">Preview</button>
+            <button id="swing" class="button primary swing" type="button" aria-label="Hold and release to swing">SWING</button>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <div id="dialog-layer" class="dialog-layer" hidden>
+      <section id="dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <span id="dialog-label" class="micro"></span>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-detail"></p>
+        <div id="card"></div>
+        <div class="dialog-actions">
+          <button id="dialog-primary" class="button primary" type="button"></button>
+          <button class="button control" type="button" data-action="menu">Main menu</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="bottom-strip">
+      <p id="instructions"><span>Drag / WASD / Arrows</span> Aim <i></i><span>Q / E</span> Club <i></i><span>F</span> Shot <i></i><span>SPACE</span> Hold &amp; release <i></i><span>SHIFT</span> Preview <i></i><span>R</span> Reset</p>
+      <div class="utility" aria-label="Game options">
+        <button id="sound" class="button control" type="button" data-action="sound" aria-pressed="false" aria-label="Mute sound">Sound on</button>
+        <button id="pause" class="button control" type="button" data-action="pause" hidden>Pause</button>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

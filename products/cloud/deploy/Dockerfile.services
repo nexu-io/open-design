@@ -1,0 +1,405 @@
+# syntax=docker/dockerfile:1.10
+# Multi-target container build for OpenMotion cloud services.
+# Node version matches .github/workflows/ci.yml.
+ARG NODE_VERSION=26.11.1
+ARG APP_PRODUCT=opengame
+
+# -----------------------------------------------------------------------------
+# Stage 1: deps-build — full devDependencies to build Studio, MCP UI & tracking
+# -----------------------------------------------------------------------------
+FROM node:${NODE_VERSION}-bookworm-slim AS deps-build
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN --mount=type=secret,id=npm_registry,env=OPENGAME_NPM_REGISTRY,required=true \
+    --mount=type=cache,target=/root/.npm \
+    --mount=type=bind,source=scripts/cloud-npm-ci.sh,target=/cloud-npm-ci.sh \
+    sh /cloud-npm-ci.sh
+
+COPY . .
+# Package all API defaults, but leave only static starter imports in Studio's game.json glob.
+RUN set -eu; mkdir -p /app/card-defaults; \
+    cp --parents templates/games/*/game.json /app/card-defaults/; \
+    for card in templates/games/*/game.json; do \
+      grep -Fq "/$card" studio/src/motion/game/starterBundledGames.ts || rm "$card"; \
+    done
+ARG APP_PRODUCT
+ARG VITE_ROUTER_ORIGIN
+ARG STUDIO_SOURCEMAP=false
+ARG SENTRY_DEBUG_IDS=
+RUN STUDIO_SOURCEMAP="${STUDIO_SOURCEMAP}" \
+    SENTRY_DEBUG_IDS="${SENTRY_DEBUG_IDS}" \
+    NODE_OPTIONS="--max-old-space-size=4096" \
+    npm run build:studio \
+  && rm -rf /app/studio-prod-build /app/studio-sourcemaps \
+  && cp -a /app/studio/build /app/studio-prod-build \
+  && find /app/studio-prod-build -type f -name '*.map' -delete \
+  && mkdir -p /app/studio-sourcemaps \
+  && find /app/studio/build/editor-assets -maxdepth 1 -type f \( -name '*.js' -o -name '*.js.map' \) -exec cp -p {} /app/studio-sourcemaps/ \; \
+  && npm run build:tracking \
+  && npm run build:observability
+
+# -----------------------------------------------------------------------------
+# Stage 1b: opentv-studio-build — static /opentv-app/* SPA assets only
+# (physically isolated from services/opentv-api; backend runs as its own service)
+# -----------------------------------------------------------------------------
+FROM node:24-bookworm-slim AS opentv-studio-build
+WORKDIR /workspace
+COPY packages/opentv-contracts/package.json packages/opentv-contracts/
+COPY packages/opentv-shared/package.json packages/opentv-shared/
+COPY packages/opentv-studio/package.json packages/opentv-studio/package-lock.json packages/opentv-studio/
+WORKDIR /workspace/packages/opentv-studio
+RUN --mount=type=secret,id=npm_registry,env=OPENGAME_NPM_REGISTRY,required=false \
+    --mount=type=cache,target=/root/.npm \
+    OPENTV_SKIP_YTDLP_DOWNLOAD=1 \
+    sh -c 'if [ -n "${OPENGAME_NPM_REGISTRY:-}" ]; then \
+      env "npm_config_@powerformer-internal:registry=${OPENGAME_NPM_REGISTRY}" \
+        npm ci --omit-lockfile-registry-resolved --no-audit --no-fund; \
+    else \
+      npm ci --omit-lockfile-registry-resolved --no-audit --no-fund; \
+    fi'
+WORKDIR /workspace
+COPY packages/observability packages/observability
+COPY packages/opentv-contracts packages/opentv-contracts
+COPY packages/opentv-shared packages/opentv-shared
+COPY tracking/package.json tracking/
+COPY tracking/v2/policy-rejection.ts tracking/v2/
+COPY shared/merged-studio-path.ts shared/merged-studio-path.ts
+COPY shared/public-base.ts shared/public-base.ts
+COPY shared/tv-route.ts shared/tv-route.ts
+COPY shared/user-avatar-mesh.ts shared/user-avatar-mesh.ts
+COPY packages/opentv-studio packages/opentv-studio
+WORKDIR /workspace/packages/opentv-studio
+ARG STUDIO_SOURCEMAP=false
+ARG SENTRY_DEBUG_IDS=
+RUN ln -s /workspace/packages/opentv-studio/node_modules /workspace/node_modules \
+  && STUDIO_SOURCEMAP="${STUDIO_SOURCEMAP}" \
+     SENTRY_DEBUG_IDS="${SENTRY_DEBUG_IDS}" \
+     OPENTV_WEB_BASE=/opentv-app/ \
+     ./node_modules/.bin/vite build --config web/vite.config.ts \
+  && rm -rf /workspace/opentv-prod-dist /workspace/opentv-sourcemaps \
+  && cp -a web/dist /workspace/opentv-prod-dist \
+  && find /workspace/opentv-prod-dist -type f -name '*.map' -delete \
+  && mkdir -p /workspace/opentv-sourcemaps \
+  && if [ -d web/dist/assets ]; then \
+       find web/dist/assets -maxdepth 1 -type f \( -name '*.js' -o -name '*.js.map' \) -exec cp -p {} /workspace/opentv-sourcemaps/ \; ; \
+     fi
+
+# -----------------------------------------------------------------------------
+# Stage 2: fonts-catalog — deterministic font catalog baked identically into
+# BOTH `api` and `worker-render` so preview and export typography match 100%,
+# while keeping `api` strictly free of Chromium and FFmpeg binaries.
+# -----------------------------------------------------------------------------
+FROM node:${NODE_VERSION}-bookworm-slim AS fonts-catalog
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    fonts-noto-core \
+    fonts-noto-cjk \
+    fonts-noto-color-emoji \
+  && rm -rf /var/lib/apt/lists/* \
+  && mkdir -p /app/fonts/bundled/design-system /app/fonts/bundled/studio /app/fonts/noto /app/fonts/licenses
+
+COPY packages/design-system/fonts/ /app/fonts/bundled/design-system/
+COPY library/skills/openmotion-design-remix/vendor/fonts/ /app/fonts/bundled/studio/
+
+RUN for dir in /usr/share/fonts/truetype/noto /usr/share/fonts/opentype/noto; do \
+      if [ -d "$dir" ]; then \
+        find "$dir" -type f \( -name '*.ttf' -o -name '*.otf' -o -name '*.ttc' \) -exec cp -p {} /app/fonts/noto/ \; ; \
+      fi; \
+    done \
+  && for pkg in fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji; do \
+      if [ -f "/usr/share/doc/${pkg}/copyright" ]; then \
+        cp -p "/usr/share/doc/${pkg}/copyright" "/app/fonts/licenses/${pkg}-copyright.txt"; \
+      fi; \
+    done
+
+# -----------------------------------------------------------------------------
+# Stage 3: prod-base — lean production Node runtime shared by all targets.
+# Intentionally EXCLUDES library/templates/catalog/ (~87 MB) so api and worker
+# images stay small and diskless.
+# -----------------------------------------------------------------------------
+FROM node:${NODE_VERSION}-bookworm-slim AS prod-base
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    tini \
+  && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN --mount=type=secret,id=npm_registry,env=OPENGAME_NPM_REGISTRY,required=true \
+    --mount=type=cache,target=/root/.npm \
+    --mount=type=bind,source=scripts/cloud-npm-ci.sh,target=/cloud-npm-ci.sh \
+    sh /cloud-npm-ci.sh --omit=dev
+
+# Application source, migrations, skills, design-system, and runtime helpers.
+COPY src/ ./src/
+COPY shared/ ./shared/
+COPY studio/src/motion/game/community-feed-locales/ ./studio/src/motion/game/community-feed-locales/
+COPY studio/src/motion/game/game-market-trends.json ./studio/src/motion/game/game-market-trends.json
+# Skills page cards: library Skill titles and the technique of cards without a SKILL.md (OPEND-6350).
+COPY studio/src/motion/skillCatalog.ts ./studio/src/motion/skillCatalog.ts
+COPY gateway/ ./gateway/
+COPY tracking/ ./tracking/
+COPY skills/ ./skills/
+COPY skills-v2/ ./skills-v2/
+COPY library/components/registry/ ./library/components/registry/
+COPY library/design/ ./library/design/
+COPY library/brand-kits/ ./library/brand-kits/
+COPY library/skills/ ./library/skills/
+COPY docs/transcripts.md docs/cloud-install.md ./docs/
+COPY packages/design-system/ ./packages/design-system/
+COPY packages/opengame-sdk/ ./packages/opengame-sdk/
+COPY packages/edit-core/ ./packages/edit-core/
+COPY packages/motion-package/ ./packages/motion-package/
+COPY packages/observability/ ./packages/observability/
+COPY packages/opendesign-contracts/ ./packages/opendesign-contracts/
+COPY packages/opentv-contracts/ ./packages/opentv-contracts/
+COPY templates/compositions/ ./templates/compositions/
+COPY templates/index.html ./templates/index.html
+COPY web/ ./web/
+COPY mcp-ui/template-recommendations/manifest.json \
+     mcp-ui/template-recommendations/inline.fragment.html \
+     mcp-ui/template-recommendations/i18n.ts \
+     mcp-ui/template-recommendations/types.ts \
+     mcp-ui/template-recommendations/LICENSE \
+     mcp-ui/template-recommendations/NOTICE.md \
+     ./mcp-ui/template-recommendations/
+COPY mcp-ui/template-recommendations/assets/ ./mcp-ui/template-recommendations/assets/
+COPY mcp-ui/template-recommendations/project-previews/ ./mcp-ui/template-recommendations/project-previews/
+# Curated 4-template onboarding metadata (~320 KB total) required by
+# `loadTemplatePresentation()` and `/api/onboarding/*` while keeping the ~87 MB
+# full catalog excluded from the lean `api` image.
+COPY library/templates/catalog/motion-664184d9-593e-4984-b473-701248b69cfe/template.json \
+     library/templates/catalog/motion-664184d9-593e-4984-b473-701248b69cfe/TEMPLATE.md \
+     ./library/templates/catalog/motion-664184d9-593e-4984-b473-701248b69cfe/
+COPY library/templates/catalog/motion-664184d9-593e-4984-b473-701248b69cfe/source/motion.md \
+     library/templates/catalog/motion-664184d9-593e-4984-b473-701248b69cfe/source/preview.html \
+     library/templates/catalog/motion-664184d9-593e-4984-b473-701248b69cfe/source/manifest.json \
+     ./library/templates/catalog/motion-664184d9-593e-4984-b473-701248b69cfe/source/
+COPY library/templates/catalog/motion-f6f244d1-c549-4081-8a5d-f0e1e3660044/template.json \
+     library/templates/catalog/motion-f6f244d1-c549-4081-8a5d-f0e1e3660044/TEMPLATE.md \
+     ./library/templates/catalog/motion-f6f244d1-c549-4081-8a5d-f0e1e3660044/
+COPY library/templates/catalog/motion-f6f244d1-c549-4081-8a5d-f0e1e3660044/source/motion.md \
+     library/templates/catalog/motion-f6f244d1-c549-4081-8a5d-f0e1e3660044/source/preview.html \
+     library/templates/catalog/motion-f6f244d1-c549-4081-8a5d-f0e1e3660044/source/manifest.json \
+     ./library/templates/catalog/motion-f6f244d1-c549-4081-8a5d-f0e1e3660044/source/
+COPY library/templates/catalog/motion-0ad92fd0-b2fb-4885-957c-b71152df15fd/template.json \
+     library/templates/catalog/motion-0ad92fd0-b2fb-4885-957c-b71152df15fd/TEMPLATE.md \
+     ./library/templates/catalog/motion-0ad92fd0-b2fb-4885-957c-b71152df15fd/
+COPY library/templates/catalog/motion-0ad92fd0-b2fb-4885-957c-b71152df15fd/source/motion.md \
+     library/templates/catalog/motion-0ad92fd0-b2fb-4885-957c-b71152df15fd/source/preview.html \
+     library/templates/catalog/motion-0ad92fd0-b2fb-4885-957c-b71152df15fd/source/manifest.json \
+     ./library/templates/catalog/motion-0ad92fd0-b2fb-4885-957c-b71152df15fd/source/
+COPY library/templates/catalog/motion-a28f0e5d-aa8b-45a7-87f9-9afcac65a09b/template.json \
+     library/templates/catalog/motion-a28f0e5d-aa8b-45a7-87f9-9afcac65a09b/TEMPLATE.md \
+     ./library/templates/catalog/motion-a28f0e5d-aa8b-45a7-87f9-9afcac65a09b/
+COPY library/templates/catalog/motion-a28f0e5d-aa8b-45a7-87f9-9afcac65a09b/source/motion.md \
+     library/templates/catalog/motion-a28f0e5d-aa8b-45a7-87f9-9afcac65a09b/source/preview.html \
+     library/templates/catalog/motion-a28f0e5d-aa8b-45a7-87f9-9afcac65a09b/source/manifest.json \
+     ./library/templates/catalog/motion-a28f0e5d-aa8b-45a7-87f9-9afcac65a09b/source/
+COPY scripts/verify-export.ts scripts/init-s3.ts scripts/migrate-library-to-shelf.ts scripts/reconcile-library-quota.ts scripts/lint-project.mjs scripts/zip.mjs ./scripts/
+COPY hyperframes.ts server.ts template-library.ts LICENSE ./
+# Conversations and games: the api process runs server.ts through gateway/cloud-bridge.ts
+# (OPEND-5989), so its import closure ships too. Official game templates are delivered by Prism.
+COPY browser.ts catalog-service.ts design-projects.ts editor-runtime.ts editor-server.ts game-projects.ts inline-video.ts \
+     kernel-dispatcher.ts mcp.ts mcp-tools.ts motion-projects.ts phase1.ts phase1-versions.ts preview.ts prism-templates.ts \
+     project-archive.ts project-asset-names.ts project-management.ts review-comments.ts template-catalog.ts workspace.ts ./
+COPY scripts/diagnostic-redaction.mjs scripts/diagnostics.mjs scripts/game-glb-inspect.mjs \
+     scripts/npm-runtime.mjs scripts/runtime-assets.mjs scripts/source-build-state.mjs \
+     scripts/workbuddy-config.mjs scripts/runtime-lock.json \
+     scripts/audit-original-remake.mjs ./scripts/
+COPY packages/multimodal-models/ ./packages/multimodal-models/
+COPY --from=deps-build /app/card-defaults/templates/games/ ./templates/card-defaults/
+COPY templates/game-kits/ ./templates/game-kits/
+COPY templates/game-downloads.json ./templates/game-downloads.json
+COPY docs/readme/opendesign-symbol.svg docs/readme/opendesign-symbol-dark.svg ./docs/readme/
+
+# Built frontend (strictly stripped of `.map` files), MCP Apps card bundle, and compiled tracking/observability artifacts.
+COPY --from=deps-build /app/packages/game/locale-assets/ ./packages/game/locale-assets/
+COPY --from=deps-build /app/studio-prod-build ./studio/build
+COPY --from=deps-build /app/web/inline-video.html ./web/inline-video.html
+COPY --from=deps-build /app/mcp-ui/template-recommendations/build ./mcp-ui/template-recommendations/build
+COPY --from=deps-build /app/tracking/dist ./tracking/dist
+COPY --from=deps-build /app/packages/observability/dist ./packages/observability/dist
+COPY --from=opentv-studio-build /workspace/opentv-prod-dist ./packages/opentv-studio/web/dist
+
+ARG APP_PRODUCT
+ARG APP_COMMIT=
+ARG GIT_SHA=
+ARG SOURCE_SHA=
+ARG ORBIT_SOURCE_SHA=
+ENV APP_PRODUCT=${APP_PRODUCT}
+# Bake build commit metadata into shared/build-info.json so K8s deployments with empty
+# APP_COMMIT ConfigMap entries still emit the real 7-char release commit in Tracking v2
+# and /api/health + /api/version. Falls back to the detached .git/HEAD kept by .dockerignore.
+RUN --mount=type=bind,target=/source \
+    SHA="${APP_COMMIT:-${GIT_SHA:-${SOURCE_SHA:-${ORBIT_SOURCE_SHA:-}}}}"; \
+    if [ -z "$SHA" ] && [ -f /source/.git/HEAD ]; then \
+      SHA="$(cat /source/.git/HEAD | tr -d '\r\n')"; \
+    fi; \
+    node -e "const c = (process.argv[1] || '').trim().toLowerCase(); if (/^[0-9a-f]{7,40}$/.test(c)) require('node:fs').writeFileSync('shared/build-info.json', JSON.stringify({ commit: c.slice(0, 7), ...(c.length >= 12 ? { fullCommit: c.slice(0, 12) } : {}) }) + '\n');" "$SHA"
+
+# -----------------------------------------------------------------------------
+# Target 1: api — stateless, diskless HTTP/SSE/MCP server (NO Chromium/FFmpeg)
+# -----------------------------------------------------------------------------
+FROM prod-base AS api
+# The API plans scripts, the media worker runs the original finishing pass.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends python3 \
+  && rm -rf /var/lib/apt/lists/*
+# Re-declare commit build args so BuildKit exposes them in this stage for build-web-sentry.mjs.
+ARG APP_COMMIT=
+ARG GIT_SHA=
+ARG SOURCE_SHA=
+ARG ORBIT_SOURCE_SHA=
+# The managed public endpoint is restricted to first-party cloud origins.
+# Self-hosters can provide their own build or runtime DSN. Empty disables the image endpoint.
+ARG OPENGAME_SENTRY_DSN=managed
+ARG MANAGED_WEB_DSN=https://fbf1a6b5b39198cdf97edb229e50d43e@o4507205453414400.ingest.us.sentry.io/4512643265396736
+ARG OPENGAME_SENTRY_ENVIRONMENT=
+RUN --mount=type=bind,target=/source \
+    SHA="${APP_COMMIT:-${GIT_SHA:-${SOURCE_SHA:-${ORBIT_SOURCE_SHA:-}}}}"; \
+    if [ "$APP_PRODUCT" = opengame ]; then \
+      node /source/deploy/build-web-sentry.mjs "$OPENGAME_SENTRY_DSN" "$OPENGAME_SENTRY_ENVIRONMENT" "$SHA" "$MANAGED_WEB_DSN"; \
+    fi
+COPY --chown=node:node template-library/ ./template-library/
+COPY --from=fonts-catalog --chown=node:node /app/fonts /app/fonts
+
+ENV NODE_ENV=production \
+    WORKER_ROLE=api \
+    PORT=4173 \
+    BIND_HOST=0.0.0.0 \
+    HOME=/tmp \
+    TMPDIR=/tmp
+
+USER node
+RUN python3 -I -B -X utf8 /app/src/services/commerce-dialogue/director.py \
+  && test -f /app/src/services/commerce-dialogue/bridge.py \
+  && test -f /app/src/services/commerce-dialogue/director.py \
+  && test -f /app/src/services/commerce-dialogue/skills/commerce-dialogue/SKILL.md
+# Check API, game bridge server and initialization imports before publishing an image.
+RUN node --experimental-strip-types --input-type=module -e " \
+  await import('./src/entrypoints/api.ts'); \
+  await import('./gateway/cloud-bridge.ts'); \
+  await import('./server.ts'); \
+  const { GameRuntime } = await import('./gateway/game-vm-runtime.ts'); \
+  new GameRuntime('export const meta={minPlayers:1,maxPlayers:1,tickRate:20};export function setup(){return{};}export function validateAction(){return true;}export function applyAction(s){return s;}export function isGameOver(){return{over:false};}export function viewFor(s){return s;}', 'docker-smoke').dispose(); \
+  const { buildSkillPackage, CLOUD_SKILLS } = await import('./shared/pilot-skill-bundle.ts'); \
+  const skillPkg = await buildSkillPackage(); \
+  if (skillPkg.skills.length !== CLOUD_SKILLS.length || !skillPkg.instructions?.content) throw new Error('Bundled Pilot skills incomplete'); \
+  await import('./scripts/init-s3.ts'); \
+  await import('./src/db/migrate.ts'); \
+  const { readMigrationFiles } = await import('drizzle-orm/migrator'); \
+  if (!readMigrationFiles({ migrationsFolder: './src/db/migrations' }).length) throw new Error('Database migrations missing');"
+EXPOSE 4173
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||'4173')+'/api/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+ENTRYPOINT ["tini", "--"]
+CMD ["node", "--experimental-strip-types", "src/entrypoints/api.ts"]
+
+# -----------------------------------------------------------------------------
+# Target 2: worker-media — media ingest, probing, thumbnails, generation, GC
+# Node + FFmpeg/ffprobe + fontconfig/Noto CJK fonts for subtitle burn-in (NO Chromium)
+# -----------------------------------------------------------------------------
+FROM prod-base AS worker-media
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    ffmpeg \
+    fontconfig \
+    python3 \
+    python3-numpy \
+  && python3 -I -B -c "import numpy" \
+  && test -f /app/src/services/commerce-dialogue/finish.py \
+  && test -f /app/src/services/commerce-dialogue/finish_adapter.py \
+  && test -f /app/src/services/workflow-app-drama-finish.py \
+  && ffmpeg -hide_banner -filters | grep -q ' ass ' \
+  && rm -rf /var/lib/apt/lists/*
+
+COPY --from=fonts-catalog --chown=node:node /app/fonts /app/fonts
+RUN printf '<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">\n<fontconfig>\n  <dir>/app/fonts</dir>\n</fontconfig>\n' \
+      > /etc/fonts/conf.d/99-openmotion-fonts.conf \
+  && fc-cache -f
+
+ENV NODE_ENV=production \
+    WORKER_ROLE=media \
+    MEDIA_CONCURRENCY=20 \
+    HYPERFRAMES_FFMPEG_PATH=/usr/bin/ffmpeg \
+    HYPERFRAMES_FFPROBE_PATH=/usr/bin/ffprobe \
+    HOME=/tmp \
+    TMPDIR=/tmp \
+    XDG_CACHE_HOME=/tmp/.cache \
+    XDG_CONFIG_HOME=/tmp/.config
+
+USER node
+ENTRYPOINT ["tini", "--"]
+CMD ["node", "--experimental-strip-types", "src/entrypoints/worker.ts"]
+
+# -----------------------------------------------------------------------------
+# Target 3: worker-render — isolated headless Chromium + FFmpeg export pool
+# -----------------------------------------------------------------------------
+FROM prod-base AS worker-render
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    chromium \
+    ffmpeg \
+    fontconfig \
+    fonts-noto-core \
+    fonts-noto-cjk \
+    fonts-noto-color-emoji \
+  && rm -rf /var/lib/apt/lists/*
+
+COPY --from=fonts-catalog --chown=node:node /app/fonts /app/fonts
+RUN printf '<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">\n<fontconfig>\n  <dir>/app/fonts</dir>\n</fontconfig>\n' \
+      > /etc/fonts/conf.d/99-openmotion-fonts.conf \
+  && fc-cache -f
+
+ENV NODE_ENV=production \
+    WORKER_ROLE=render \
+    RENDER_CONCURRENCY=1 \
+    RENDER_CAPTURE_WORKERS=auto \
+    HYPERFRAMES_BROWSER_PATH=/usr/bin/chromium \
+    HYPERFRAMES_FFMPEG_PATH=/usr/bin/ffmpeg \
+    HYPERFRAMES_FFPROBE_PATH=/usr/bin/ffprobe \
+    HYPERFRAMES_FONT_CACHE_DIR=/tmp/hf-font-cache \
+    HOME=/tmp \
+    TMPDIR=/tmp \
+    XDG_CACHE_HOME=/tmp/.cache \
+    XDG_CONFIG_HOME=/tmp/.config
+
+USER node
+ENTRYPOINT ["tini", "--"]
+CMD ["node", "--experimental-strip-types", "src/entrypoints/worker.ts"]
+
+# -----------------------------------------------------------------------------
+# Target 4: catalog-sync — one-shot Job image syncing built-in & repository
+# template catalogs into S3 CAS (catalog/blobs/{sha256}) and PostgreSQL
+# -----------------------------------------------------------------------------
+FROM prod-base AS catalog-sync
+COPY --chown=node:node template-library/ ./template-library/
+COPY --chown=node:node library/templates/catalog/ ./library/templates/catalog/
+COPY --chown=node:node scripts/sync-catalog-cas.ts ./scripts/sync-catalog-cas.ts
+
+ENV NODE_ENV=production \
+    HOME=/tmp \
+    TMPDIR=/tmp
+
+USER node
+ENTRYPOINT ["tini", "--"]
+CMD ["node", "--experimental-strip-types", "scripts/sync-catalog-cas.ts"]
+
+# -----------------------------------------------------------------------------
+# Target 5: studio-sourcemaps — scratch export stage for Studio-only Sentry uploads (legacy).
+# -----------------------------------------------------------------------------
+FROM scratch AS studio-sourcemaps
+COPY --from=deps-build /app/studio-sourcemaps/ /
+
+# -----------------------------------------------------------------------------
+# Target 6: web-sourcemaps — unified scratch export stage for BOTH Studio (`/editor-assets/`)
+# and OpenTV (`/opentv-app/assets/`) hidden sourcemaps + Debug ID bundles.
+# Upload with: `sentry-cli sourcemaps upload --url-prefix "~" ./dist/web-sourcemaps`.
+# -----------------------------------------------------------------------------
+FROM scratch AS web-sourcemaps
+COPY --from=deps-build /app/studio-sourcemaps/ /editor-assets/
+COPY --from=opentv-studio-build /workspace/opentv-sourcemaps/ /opentv-app/assets/

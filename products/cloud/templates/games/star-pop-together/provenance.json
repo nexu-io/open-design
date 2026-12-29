@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "star-pop-together",
+    "title": "Star Pop Party"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "146c4382c3186f2d3f255c9165c62da9610b3017aa5b9ef22f301a308a84731d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f120594384b97a13107ae25bbeae4e828337275aa734d97e32ad168a9025ed35"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6dfdf26a74a6d87a7a3cfc1879ddd26946d74918c5a33ed7f012c51e42495acb"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c9c01d965b274ff9c9047ef44da6ac6a2907ea7ad0b1a466e83842c624436c02"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e4dbcedd9cc5f9e98291953a8226f22a57cd3ac9da8ab14cd0fddfddc2365bf9"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5e36f978ff4e80ddaf120f6756801c491c5d31e95dcde4aaf9aff704ee5583b5"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9a4b9e2e4691fcb7e8a7378283882405103998a785ca3af04a76bafa09e05727"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "15f856c593ccec9deb6cc819724e0f3abf23d0cec258c646a20681ba7bc0c977"
+    }
+  ]
+}

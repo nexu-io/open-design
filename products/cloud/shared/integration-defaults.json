@@ -1,0 +1,13 @@
+{
+  "hostedName": "OpenGame",
+  "compatibleNames": [
+    "OpenMotion",
+    "OpenDesign",
+    "OpenDesign Motion"
+  ],
+  "skillUrl": "https://github.com/nexu-io/openmotion/blob/main/skills/openmotion/SKILL.md",
+  "readmeUrl": "https://github.com/nexu-io/openmotion#quick-start",
+  "dockerGuideUrl": "https://github.com/nexu-io/openmotion/blob/main/deploy/README.md",
+  "repositoryGuideUrl": "https://github.com/nexu-io/openmotion/blob/main/docs/install.md",
+  "releaseBaseUrl": "https://releases.open-design.ai/open-motion/"
+}

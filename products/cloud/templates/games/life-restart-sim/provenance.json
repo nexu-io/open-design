@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "life-restart-sim",
+    "title": "Life Restart Sim"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "7d8a3ccee50ad7afea9a16b4d5c5db72673f5c5727d6deb633663dce0fb65546"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dd0fe0c1694368774dd27ce73c9a90e897febc753737c98d4a50f1c95ec87aed"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e3e1a2a0e54059b16969dec97dc2fc34987a294ca4d6671efb53086b2b9fe6ef"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "36fcc5a6d7fc58031e5687c7a9d18d3f57e8c3471a4b0c6049b9dc53677b5c15"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8f19c6e5f59bec98b24f66b196173307805b63a2ce5c48c64f69d1e45a982e9d"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "10dde30229e8bc91ea2a8592759d08e2fb260e2247c9c120614454489ab662b5"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "67f05b8eb19c643d5994a68b9c5d0341a1232434f1a97b78f20f1e5a849ec635"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2d062e71c14099d5e250029651bc14195ff15c5d9459dca23ed0758ee9a26bb4"
+    }
+  ]
+}

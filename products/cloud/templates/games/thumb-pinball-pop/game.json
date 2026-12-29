@@ -1,0 +1,87 @@
+{
+  "id": "thumb-pinball-pop",
+  "title": "Thumb Pinball Pop",
+  "description": "Play effortless one-thumb arcade pinball—ricochet balls off bouncy geometric shapes, snag extra-ball rings, and climb endless combo stages.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag with one thumb to aim and release to bounce pinballs across target shapes and power rings.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "拇指弹球",
+      "description": "单手畅玩物理弹射拇指弹球：一根大拇指拉线发射弹球，精准弹射几何障碍收割星星轻松闯关！",
+      "controls": "单指按住拖动瞄准并松手发射，借助多次弹跳击碎图形砖块收集额外弹球。"
+    },
+    "ja": {
+      "title": "親指パインボール",
+      "description": "片手で簡単に楽しめるアーケード式ピンボールゲームです。弾丸を弾力のある幾何学模様の障害物に当てて跳ね返らせ、追加のスターを獲得しながら、果てしないコンボステージをクリアしていきましょう。",
+      "controls": "親指でドラッグして狙いを定め、手を離すとピンボールがターゲットの図形やパワーリングを跳ねながら移動します。"
+    },
+    "ko": {
+      "title": "엄지손가락 핀볼",
+      "description": "한 손으로 쉽게 즐길 수 있는 아케이드 스타일의 핑거볼 게임입니다. 탄력 있는 기하학적 형태들에 공을 맞추며 보너스 점수를 획득하고, 끝없이 이어지는 콤보 스테이지들을 클리어해 나가세요.",
+      "controls": "한 손가락으로 드래그하여 조준한 뒤 놓으면 핀볼이 목표 모양과 파워 링을 통과하며 튕겨나갑니다."
+    },
+    "de": {
+      "title": "Daumen-Pinball",
+      "description": "Spielen Sie mühelos dieses Ein-Finger-Arcade-Pinball-Spiel: Stoßen Sie Bälle gegen springfähige geometrische Formen, sammeln Sie zusätzliche Punkte und erklimmen Sie endlose Komboschritte.",
+      "controls": "Ziehen Sie mit einem Daumen, um zu zielen, und lassen Sie los, um die Bälle über die Zielformen und Energierringe springen zu lassen."
+    },
+    "fr": {
+      "title": "Pinball du pouce",
+      "description": "Profitez sans effort de ce flipper arcade à une seule main : faites rebondir les billes sur des formes géométriques élastiques, collectez les anneaux bonus et escaladez des niveaux remplis de combinaisons complexes.",
+      "controls": "Tenez votre pouce enfoncé et tirez pour viser, puis relâchez pour faire rebondir les billes de flipper à travers les formes cibles et les anneaux de puissance."
+    },
+    "ru": {
+      "title": "Палец-пинбол",
+      "description": "Играйте в легкую аркадную игру в стиле пинбола одним пальцем: отскакивайте мячи от эластичных геометрических форм, собирайте дополнительные очки и преодолевайте бесконечные уровни с комбинациями действий.",
+      "controls": "Удерживайте один палец и проводите им движения для наведения цели, затем отпустите, чтобы бильярдные шары пролетели через целевые фигуры и ударили по специальным кольцам. Это позволит собрать дополнительные шары благодаря их многократным отскокам."
+    },
+    "es": {
+      "title": "Pinball con el pulgar",
+      "description": "Juega sin esfuerzo este pinball arcade con un solo dedo: haz rebotar las bolas contra formas geométricas elásticas, recoge los anillos que otorgan bolas adicionales y supera interminables niveles de combinaciones.",
+      "controls": "Arrastra con un pulgar para apuntar y suelta para que las bolas reboten a través de los objetivos y los anillos de energía."
+    },
+    "pt-br": {
+      "title": "Pinball com o Polegar",
+      "description": "Jogue de forma fácil este pinball arcade de um dedo só: faça as bolas ricochetarem em formas geométricas elásticas, colete os anéis de bolas extras e avance pelas fases repletas de combinações.",
+      "controls": "Arraste com um dedo polegar para mirar e solte para fazer as bolas de pinball saltarem sobre as formas-alvo e os anéis de energia."
+    },
+    "it": {
+      "title": "Pallina con il pollice",
+      "description": "Gioca facilmente al pinball arcade con un solo dito: fa rimbalzare le palline su forme geometriche elastiche, raccogli anelli bonus e supera infinite livelli di combo.",
+      "controls": "Trascina con un dito per prendere la mira e rilascia per far rimbalzare le biglie attraverso le forme target e i cerchi energetici."
+    },
+    "tr": {
+      "title": "Parmak Başparmağı Pinball",
+      "description": "Tek parmakla kolayca oynanabilen bu arcade tarzı pinball oyununda, geometrik şekillerden seken topları kontrol edin, ekstra puan halkalarını toplayın ve sonsuz kombinasyon aşamalarını geçin!",
+      "controls": "Bir başparmağınızla sürükleyerek hedef alın ve bırakarak pinball toplarını hedef şekillerin ve güç halkalarının üzerinden sektirin."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-sports-ball",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

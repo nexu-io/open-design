@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "idiom-sheep-match",
+    "title": "Idiom Stack Match"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "aa772185ec98ac976f5655e220c4503e763b3bd39fa37f2b3eba3e4aecc9c188"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d25edcb1718f43ad8998b9414fdb1d97619882e0997fb0daef6146b34b934aae"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "de7073fe7be512e525b7da4437d60ab94fa82745b71098e84c65f8fca693994a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "814defed20cddd628e70753f1f71a9c6adc8d91b68e83c1d623b842ad1e653d8"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8439fe9632b06c1ae53fbe9675383812d4fa34b73871aee30c0c3e6c0e1b4b71"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "15e6a9fe81468fb9a0dbee6130d05c4f9a193ee15121fd5934a3909137424077"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3132a637b390460f3a03458b69d161453e497d5c3c803f5b4a44f86945e89c25"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d3eea6b93110c07d2c57a703ece348ae7a3adef5fe1c0e62904343d5acc09858"
+    }
+  ]
+}

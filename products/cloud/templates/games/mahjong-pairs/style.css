@@ -1,0 +1,106 @@
+* { box-sizing: border-box }
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  color: #f8edd2;
+  background: #102e27;
+  --gold: #f1c783;
+  --light: #f8edd2;
+  --muted: #d2c4a6;
+  --line: #f5d2963e;
+}
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none }
+body { user-select: none }
+[hidden] { display: none !important }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none }
+.shell {
+  position: relative;
+  display: grid;
+  grid-template-rows: clamp(45px, 8.5vh, 70px) minmax(0, 1fr);
+  width: min(100%, 480px);
+  height: 100%;
+  margin: auto;
+  padding: max(4px, env(safe-area-inset-top)) clamp(18px, 6vw, 30px) max(16px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.masthead { display: flex; align-items: center; gap: 10px; padding-bottom: 4px; color: var(--gold); font-size: 10px; font-weight: 750; letter-spacing: .23em }
+.seal { width: 27px; aspect-ratio: 1; display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; padding: 5px; border: 1px solid #ffd58c85; border-radius: 7px; transform: rotate(-8deg) }
+.seal i { border: 1px solid var(--gold); border-radius: 50% }
+.seal i:nth-child(2), .seal i:nth-child(3) { background: var(--gold) }
+.screen { min-width: 0; min-height: 0 }
+.title-screen { display: grid; grid-template-rows: auto minmax(60px, 1fr) auto; text-align: center; padding: clamp(12px, 4vh, 37px) 0 clamp(5px, 3vh, 28px) }
+.title-copy { padding-block: 3px 8px }
+.eyebrow { color: var(--gold); font-size: 10px; font-weight: 750; letter-spacing: .21em; margin: 0 }
+.title-copy .eyebrow { display: flex; align-items: center; justify-content: center; gap: 11px }
+.title-copy .eyebrow span { width: 21px; height: 1px; background: var(--line) }
+h1, h2 { font-family: ui-serif, Georgia, serif; font-weight: 500; margin: 0 }
+h1 { font-size: clamp(46px, min(15.6vw, 9.3vh), 76px); line-height: .88; letter-spacing: -.069em; margin: 13px 0; text-shadow: 0 4px 25px #061712 }
+h1 em { display: block; color: #ffce86; font-size: .76em; margin-top: .19em; font-weight: 500; letter-spacing: -.065em }
+.subtitle { color: var(--muted); letter-spacing: .34em; font-size: 12px; margin: 17px 0 0 }
+.title-controls { width: min(100%, 336px); margin: 0 auto }
+.stage-field {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  padding: 0 12px 0 16px;
+  min-width: 0;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0d3029df;
+}
+.stage-field label { font-weight: 750; color: var(--gold); letter-spacing: .14em; font-size: 10px }
+button, select { font: inherit; color: inherit; pointer-events: auto; touch-action: manipulation }
+select { height: 43px; min-width: 0; background: transparent; border: 0; font-size: 14px; cursor: pointer }
+option { background: #153a30 }
+button { cursor: pointer; border: 1px solid var(--line); background: #143b31; border-radius: 10px; font-size: 13px; font-weight: 700; min-height: 42px; padding: 0 11px }
+button:hover { filter: brightness(1.18) }
+button:active { filter: brightness(.94) }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px }
+.primary {
+  display: block;
+  position: relative;
+  width: 100%;
+  min-height: clamp(44px, 7vh, 57px);
+  margin-top: 10px;
+  background: linear-gradient(180deg, #ffe0a5, #e9aa55);
+  color: #2c2015;
+  border-color: #fff0be;
+  border-radius: 12px;
+  box-shadow: 0 3px 0 #88562e, 0 8px 24px #061912af, inset 0 1px 0 #fff7d9;
+  font-size: 17px;
+  text-transform: uppercase;
+  letter-spacing: .15em;
+}
+.primary span { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); font-size: 20px }
+.title-controls p { margin: 17px 0 0; color: var(--muted); font-size: 12px }
+.play-screen { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: clamp(5px, 1.5vh, 15px); padding: 8px 0 4px; }
+.stage-header { text-align: center }
+.stage-header h2 { font-size: clamp(24px, 5.8vh, 43px); line-height: 1.06; margin-top: 5px }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; padding: 8px 0; border-block: 1px solid var(--line); background: #0c2b253d; }
+.stats div + div { border-left: 1px solid var(--line) }
+.stats span, .stats strong { display: block }
+.stats span { color: var(--gold); font-size: 9px; letter-spacing: .12em; font-weight: 750 }
+.stats strong { font-size: clamp(18px, 3.8vh, 25px); line-height: 1.15; margin-top: 3px; font-variant-numeric: tabular-nums }
+.stats .low { color: #ffab92 }
+.board { min-height: 0; border-radius: 14px; outline: none }
+.board[data-keyboard]:focus { outline: 1px solid var(--line); outline-offset: 2px }
+.status { display: grid; align-items: center; margin: 0; min-height: 2.5em; color: var(--muted); text-align: center; font-size: 12px }
+.tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px }
+.tools button { padding-inline: 3px; white-space: nowrap }
+.overlay { position: absolute; inset: 48px 0 0; display: grid; place-items: center; pointer-events: auto; background: #081d17c9; padding: 15px }
+.dialog { width: min(100%, 340px); background: #102e27; border: 1px solid var(--line); box-shadow: 0 16px 50px #04130fbb; border-radius: 18px; text-align: center; padding: 22px }
+.dialog h2 { font-size: clamp(28px, 7vh, 43px); margin: 9px 0 }
+.dialog p:not(.eyebrow) { color: var(--muted); font-size: 14px; margin: 0 0 16px }
+.dialog-actions { display: flex; justify-content: center; gap: 7px; margin-top: 14px }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+@media (max-height: 530px) {
+  .shell { grid-template-rows: 44px minmax(0, 1fr); padding-bottom: 7px }
+  .title-screen { padding-block: 5px }
+  h1 { font-size: clamp(32px, 10vh, 52px); margin-block: 6px }
+  .subtitle, .title-controls p { margin-top: 6px }
+  .stage-field select { height: 34px }
+  .play-screen { padding-top: 0 }
+  .stats { padding-block: 4px }
+  .tools button { min-height: 34px }
+}

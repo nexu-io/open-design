@@ -1,0 +1,29 @@
+/* The shell owns preflight, color-scheme and the --motion-* token aliases. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) theme(reference);
+/* Reuse the reduced-motion duration utilities without emitting Studio's base theme. */
+@reference "../../design-system/studio/theme.css";
+@import "../../design-system/studio/tokens.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "../../design-system/studio/control-recipes.css";
+@import "../../design-system/studio/feedback.css";
+@import "../../design-system/studio/menuPanels.css" layer(game-controls);
+@import "../../design-system/studio/adapter.css" layer(game-controls);
+@import "../../design-system/studio/application.css" layer(game-controls);
+@import "../../../studio/src/motion/game/gameStudio.css";
+
+@source "../../../studio/src/super-agent/**/*.{ts,tsx}";
+@source "../../../studio/src/motion/game/**/*.{ts,tsx}";
+@source "../../../studio/src/components/ui/**/*.{ts,tsx}";
+@source "../../../node_modules/open-design-ui/dist/chunks/*.js";
+@source "./**/*.{ts,tsx}";
+@source not "../../../studio/src/super-agent/**/*.test.{ts,tsx}";
+@source not "../../../studio/src/motion/game/**/*.test.{ts,tsx}";
+@source not "../../../studio/src/components/ui/**/*.test.{ts,tsx}";
+
+/* The portal is a flex item. Raise its entire stack above the fixed feed
+   without moving focused controls or changing their containing block. */
+[data-game-viewport]:has(.om-gf-container[data-fallback-fullscreen="true"]) + [data-game-portals],
+[data-game-toasts] {
+  z-index: 10000;
+}

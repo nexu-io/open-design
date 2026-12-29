@@ -1,0 +1,34 @@
+.otv-row1,
+.otv-row1 + [role="status"] {
+  anchor-name: --otv-chrome;
+}
+
+.otv-connection:not(:empty) {
+  position: fixed;
+  z-index: 90;
+  top: calc(var(--otv-row-1-h) + var(--od-space-12));
+  top: calc(anchor(--otv-chrome bottom, var(--otv-row-1-h)) + var(--od-space-12));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 92vw;
+  width: max-content;
+  padding: var(--od-space-8) var(--od-space-14);
+  border-radius: var(--otv-radius-md);
+  border: 1px solid var(--otv-border-subtle);
+  background: var(--otv-surface-1);
+  color: var(--otv-text-1);
+  font-size: var(--od-text-sm);
+  box-shadow: var(--otv-shadow-lg);
+  pointer-events: none;
+}
+
+.otv-connection[data-connection="slow"] {
+  display: flex;
+  align-items: center;
+  gap: var(--od-space-8);
+  padding-right: var(--od-space-8);
+}
+
+.otv-connection button {
+  pointer-events: auto;
+}

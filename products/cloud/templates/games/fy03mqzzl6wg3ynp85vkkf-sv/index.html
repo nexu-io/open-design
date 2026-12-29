@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070d1c">
+  <title>Orbit — Radar Sequencer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="instrument" data-phase="ready" data-mode="free">
+    <header class="mast">
+      <div class="wordmark"><span class="orbit-mark" aria-hidden="true"></span> ORBIT <span class="edition">/ 02</span></div>
+    </header>
+
+    <section class="intro" aria-labelledby="title">
+      <p class="label"><span></span> RADAR SEQUENCER</p>
+      <h1 id="title">ORBIT<span>.</span></h1>
+      <p>Draw a pattern. Hear it come around.</p>
+    </section>
+
+    <section class="telemetry" aria-label="Transport">
+      <div><p class="label"><span></span> <span id="transport-state">LIVE SWEEP</span></p><h2 id="play-stage">First Signal</h2></div>
+      <div id="meter"><strong id="meter-value">00</strong><span id="meter-label">NOTES</span></div>
+    </section>
+
+    <section class="radar" aria-label="Radar playfield">
+      <div class="scope-heading"><span><i></i> RADAR FIELD</span><span id="heading">AZ 000°</span></div>
+      <canvas id="scope" tabindex="0" aria-label="Note grid. Use arrow keys to move, Enter to toggle a note, or tap and swipe."></canvas>
+      <div id="modal" class="modal" hidden>
+        <p id="result-label" class="label"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <button id="back" class="plain" type="button">Return to title</button>
+      </div>
+      <div class="scope-foot"><span>05 RINGS<span class="scope-divider">/</span>16 STEPS</span><span id="tempo">072 BPM</span></div>
+      <div id="visual-status" role="status" hidden></div>
+    </section>
+
+    <section class="setup" aria-label="Session setup">
+      <div class="modes" aria-label="Mode">
+        <button id="free" type="button" aria-pressed="true">Free Loop</button>
+        <button id="signal" type="button" aria-pressed="false">Signal Run</button>
+      </div>
+      <div class="stage-picker">
+        <button id="prev" class="arrow" type="button" aria-label="Previous stage">‹</button>
+        <div class="stage-readout" aria-live="polite">
+          <span class="label" id="stage-index">STAGE 01 / 10</span>
+          <strong id="stage-name">First Signal</strong>
+        </div>
+        <button id="next" class="arrow" type="button" aria-label="Next stage">›</button>
+      </div>
+      <p id="mode-detail">An open canvas with no score or timer.</p>
+      <button id="play" class="primary" type="button"><i aria-hidden="true"></i> PLAY</button>
+    </section>
+
+    <section class="controls" aria-label="Session controls">
+      <p id="prompt" aria-live="polite">Tap to toggle notes. Swipe to draw or erase.</p>
+      <div class="tools">
+        <button id="pause" type="button">Pause</button>
+        <button id="sound" type="button" aria-pressed="false">Mute</button>
+        <button id="clear" type="button">Clear</button>
+      </div>
+    </section>
+    <footer class="footer"><span id="scene-label">FREE LOOP</span></footer>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

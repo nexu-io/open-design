@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17271d">
+  <title>Sword Action</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./src/config.js"></script>
+  <script defer src="./src/game.js"></script>
+  <script defer src="./src/renderer.js"></script>
+  <script defer src="./src/audio.js"></script>
+  <script defer src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="Sword Action">
+    <canvas id="field" aria-label="Dövüş alanı"></canvas>
+
+    <header class="hud" id="hud" hidden>
+      <div class="totals">
+        <div><small>BÖLÜM</small><strong id="level"></strong></div>
+        <div><small>PUAN</small><strong id="score">0</strong></div>
+        <div><small>REKOR</small><strong id="best">0</strong></div>
+      </div>
+      <div class="health" id="health" role="meter" aria-label="Can" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+        <i id="health-fill"></i>
+      </div>
+    </header>
+
+    <section id="title" class="title-screen" aria-label="Ana menü">
+      <div class="wordmark">
+        <div class="crest" aria-hidden="true"></div>
+        <h1>SWORD<span>ACTION</span></h1>
+        <p>Kılıcını çek. Geçidi savun.</p>
+      </div>
+      <div class="title-dock">
+        <div class="chapter-row">
+          <button class="arrow prev" id="previous" aria-label="Önceki bölge"></button>
+          <div class="chapter-copy" aria-live="polite"><small id="chapter-count"></small><strong id="chapter"></strong></div>
+          <button class="arrow next" id="next" aria-label="Sonraki bölge"></button>
+        </div>
+        <button class="main-button" id="play">OYNA <i class="triangle" aria-hidden="true"></i></button>
+        <p class="gesture">Dokun · Kılıç <b></b> Kaydır · Atıl / Zıpla</p>
+      </div>
+    </section>
+
+    <div id="callout" class="callout" aria-live="polite" hidden></div>
+
+    <section id="panel" class="shade" aria-labelledby="panel-title" hidden>
+      <div class="panel-card">
+        <small id="panel-label"></small>
+        <h2 id="panel-title"></h2>
+        <p id="panel-copy"></p>
+        <button id="primary" class="main-button"></button>
+        <button id="home" class="quiet">ANA MENÜ</button>
+      </div>
+    </section>
+
+    <footer id="controls" class="controls" aria-label="Oyun kontrolleri" hidden>
+      <div class="control-group">
+        <button id="left" class="pad prev" aria-label="Sola git"></button>
+        <button id="right" class="pad next" aria-label="Sağa git"></button>
+      </div>
+      <button id="pause" class="pause" aria-label="Duraklat"><i aria-hidden="true"></i></button>
+      <div class="control-group">
+        <button id="jump" class="pad up" aria-label="Zıpla"></button>
+        <button id="slash" class="pad strike" aria-label="Kılıç kullan"><i aria-hidden="true"></i></button>
+      </div>
+    </footer>
+  </main>
+</body>
+</html>

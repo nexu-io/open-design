@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1318">
+  <title>Assault Duel</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="deck" id="deck" data-phase="title">
+    <section class="arena" aria-label="Assault Duel arena">
+      <canvas id="arena" aria-label="Tactical arena. Drag to move, or use WASD."></canvas>
+      <div class="shade" aria-hidden="true"></div>
+
+      <div class="title" id="title">
+        <div class="wordmark"><i aria-hidden="true"></i> STRIKE DIVISION</div>
+        <div class="headline">
+          <p class="eyebrow"><span></span> TACTICAL ARCADE SHOOTER</p>
+          <h1>ASSAULT<br><em>DUEL</em><i>.</i></h1>
+          <p class="tagline">Break cover. Clear the arena.</p>
+        </div>
+        <div class="sector" aria-hidden="true">
+          <div class="sector-cross"></div>
+          <div><span>ARENA <b id="sector-number">01</b></span><strong id="sector-name">Checkline</strong></div>
+        </div>
+      </div>
+
+      <div class="hud" id="hud" hidden>
+        <div class="hud-top">
+          <div class="hud-wave"><span>WAVE</span><strong id="wave">01<span>/10</span></strong></div>
+          <div class="hud-objective"><strong id="map-name">Checkline</strong><span id="hostiles">1 hostile</span></div>
+          <div class="hud-score"><span>SCORE</span><strong id="score">00000</strong></div>
+        </div>
+        <div class="vitals">
+          <div class="health"><span>HP</span><progress id="health" max="100" value="100" aria-label="Health"></progress><b id="hp-number">100</b></div>
+          <div class="armor"><span>AR</span><progress id="armor" max="50" value="50" aria-label="Armor"></progress><b id="ar-number">50</b></div>
+        </div>
+      </div>
+      <div class="deploy" id="deploy" hidden aria-hidden="true"><span id="deploy-wave"></span><strong id="deploy-name"></strong></div>
+      <div class="aim-help" id="aim-help" hidden></div>
+    </section>
+
+    <section class="console" aria-label="Game controls">
+      <div class="loadout" id="loadout">
+        <button type="button" id="play" class="primary"><i class="play-icon" aria-hidden="true"></i> PLAY</button>
+        <div class="choices">
+          <div class="choice"><span id="stage-label">STAGE</span>
+            <div class="pill" aria-labelledby="stage-label">
+              <button type="button" id="prev-stage" aria-label="Previous stage">‹</button>
+              <output id="stage-choice">01 / 10</output>
+              <button type="button" id="next-stage" aria-label="Next stage">›</button>
+            </div>
+          </div>
+          <div class="choice"><span id="mode-label">AIM MODE</span>
+            <div class="pill modes" aria-labelledby="mode-label">
+              <button type="button" id="lock-mode" aria-pressed="true">Lock-on</button>
+              <button type="button" id="manual-mode" aria-pressed="false">Manual</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="command" id="command" hidden>
+        <button type="button" id="swap" class="command-key"><span>Q</span><strong id="weapon">Burst rifle</strong></button>
+        <button type="button" id="dash" class="command-key"><span>SHIFT</span><strong>Dash</strong><small></small></button>
+        <button type="button" id="grenade" class="command-key"><span>G</span><strong>Grenade</strong><small></small></button>
+        <button type="button" id="shoot" class="command-key" hidden><span>SPACE</span><strong>Fire</strong></button>
+      </div>
+      <div class="utility">
+        <p id="instructions">Drag to move <span>·</span> Automatic target lock</p>
+        <div class="toggles">
+          <button type="button" id="mute" aria-label="Mute sound" aria-pressed="false"><i class="sound-icon" aria-hidden="true"><b></b><b></b><b></b><b></b></i><span>Sound</span></button>
+          <button type="button" id="pause" hidden><i class="pause-icon" aria-hidden="true"></i> Pause</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="result" id="result" hidden role="dialog" aria-modal="true" aria-labelledby="result-title">
+      <div class="result-inner">
+        <p class="eyebrow" id="result-kicker"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <div class="result-actions">
+          <button type="button" id="result-primary" class="primary"></button>
+          <button type="button" id="result-restart">Restart</button>
+          <button type="button" id="menu">Title screen</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

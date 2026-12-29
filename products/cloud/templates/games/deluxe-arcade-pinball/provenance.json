@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "deluxe-arcade-pinball",
+    "title": "Deluxe Arcade Pinball"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1ccc52367e03316c56bae067ace66eb9d2df3e9d4773a497f0b296274c8e9bfe"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "486147f9cfd7d27f6621eaa543711a556015b5fbc4f9e1e7b1615c47e00cb423"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "98a8239a96bd7c8f91ef9a6bd06bba606714fb27baac4dcfc133cff60cb48d64"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e28cbc676771cf8bed66d23a9432df8b0aa39000355bb14a88f3527d5f2f9575"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c9316a9f2cf541eacb7ce41a0fddb4d4b6f887939594d10e9ef7d526f4283b44"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fc6ebfd99b603d377251bc6a987bed263f14dc8d787387f359e19df0529b7d1b"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aaba2dcd8d0f1738951c5fcce7d24075aa7325c004a906b11aee8b111a501262"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cd6f28b847ab81c86354f9d8c2cb853b6b39ccadd6c49751b4a46d509bae6391"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "84b6d10fefe780a24753dfee7e074fb0fd0fac77622f57131424a77f6205f6dd"
+    }
+  ]
+}

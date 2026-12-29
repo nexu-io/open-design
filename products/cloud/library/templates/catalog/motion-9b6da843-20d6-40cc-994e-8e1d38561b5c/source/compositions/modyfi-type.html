@@ -1,0 +1,16 @@
+<template>
+<style>@font-face{font-family:ModyfiSans;src:url('assets/fonts/Inter-variable.woff2');font-weight:100 900;font-style:normal}#root{position:absolute;inset:0;overflow:hidden}canvas{display:block;width:1080px;height:1350px}</style>
+<div data-hf-id="hf-el2f" id="root" data-composition-id="modyfi-type" data-width="1080" data-height="1350" data-start="0" data-duration="3.5166666666666666" data-layout-allow-overflow data-layout-allow-overlap>
+<canvas data-hf-id="hf-id77" width="1080" height="1350" aria-label="Editable letter spacing, three-line Made to move typography and six independently moving action words"></canvas></div>
+<script src="assets/modyfi.js"></script>
+<script>(()=>{
+ document.fonts.load('600 180px ModyfiSans').then(()=>{
+  const scene=ModyfiType.create(document.getElementById('root'),{"made": "Made", "to": "to", "move": "move", "design": "Design", "generate": "Generate", "collaborate": "Collaborate", "animate": "Animate", "explore": "Explore", "remix": "Remix", "background": "#000000", "foreground": "#ffffff", "muted": "#888888", "railColor": "#888888", "trackingColor": "#7d7d7d", "fontWeight": 600, "widthScale": 1, "motionAmount": 1});
+  const clock={time:0};
+  const timeline=gsap.timeline({paused:true,onUpdate:()=>scene.draw(clock.time)});
+  timeline.to(clock,{time:3.5166666666666666,duration:3.5166666666666666,ease:'none'},0);
+  window.__timelines=window.__timelines||{};
+  window.__timelines['modyfi-type']=timeline;
+  scene.draw(0);
+ });
+})();</script></template>

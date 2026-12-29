@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "panda-bubble-pop",
+    "title": "Panda Bubble Pop"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0f175ad10a14101ec2bd547de3dbae75d10262a43811bd73f2231bea32b26b36"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "99f138a1b5ad60f06a3d328c1475d207d2eece6fd08dda6269c550f06503b045"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e34632128c6d53e9322601318c6281d87a6a8f2f756315faaefc1bf08e261cbb"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "56b644e4f5d8649f4799393fe51d8929747592b1e1da004da2f56d73cbd05a1b"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c7ddc9097047254428b296c148ed0102f8e512064d85ce39503ea5832ea32f91"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4b709b197f4dfa71d550cf1a5f2ccb256cffa47fb32f8e22e7c4f7e99347c200"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5c90f93d9dfa88d36e03a603fa52f426372a5adbfea1c79f1db70d43e98a86d8"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "53cd2ca385ab15671807665af73294e21067e52651231abfe6f01cac41ab34f9"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "690a685fe18b202a7c5ceee698f5b1575dcbcf62c26249186427055db2d50569"
+    }
+  ]
+}

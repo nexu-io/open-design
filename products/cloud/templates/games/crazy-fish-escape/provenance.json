@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "crazy-fish-escape",
+    "title": "Crazy Fish Escape"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3b236000c7b7092727f262d26142b9d16c72f457f15387e767733f563fd34910"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3fac9817f018576776eb3930938604128d0b5e53f7c513a07069025313b42344"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e4610cfd4bf3caeb173e413f69e8feb363f49bac769e880521cac8b12b9bab59"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "af31ece10eac6737f57c14df9053b6e2e2496c65c48b16eff36fb1b4025ca008"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dcb86f1bdf93eb5a5696eabf27751d55ee8028a8e722563e4a4332461bf38ed7"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9cc4c7d5c3994bb8cb4a259de5ac4376ad98eb605b0bc89056c55c32e25dde80"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a8cf1985b9058449af65c97ec9a12f8e6683526754099e6f2da91f48a45144a3"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eebdf3ff052323d65497b26315bdb66f21520cdc034d6027d3e7a051652fc33d"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "511bbf4a9890552bdf49dbc4c667939037f341d5fa245fd6d4f35548babfddb1"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "super-athlete-sprint",
+    "title": "Super Athlete Games"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3b1da358f791791032cffb3018fcfae7c13997d04debfca68ed3935c4326680f"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c985f70363fa4f73742119e85f113eaef8bcc7a9670484c88e8b5c8951abc7f3"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "881199642347469fbc1657c362ac411a6d18e6dd91b5d897719ad957504e7f1f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9c620182e300b12c37b8d60c336f633520815f3d3d5043ce2caef08f7119c570"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e9e709f73dd02df28974a1670a30c771af81aaa06b20383652c627383e8e80ff"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "baeb3de26049e2a3f11160bcbc5227ad8fe5fcf78c97b32702bcb7daae0814f2"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "49a398d7719860f571bdf243a44e19fd4def57480cab477d68fada60ad83c617"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dd7006b54a8d45117d3478551b41279a8597615600af226586adf1c0972724c0"
+    }
+  ]
+}

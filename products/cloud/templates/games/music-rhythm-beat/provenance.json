@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "music-rhythm-beat",
+    "title": "Neon Rhythm Beat"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f756992d36abe3ec56eac7d430148a9abb13daa26a8e70603da35e0445ebc579"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "94069cd93f7451e0ea5a23ebc5ae519123d488924b3d2448254ffed77eadbcbd"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7caada5017f875f536c49857712e1aee34da7bc42b765d01a6e8d0791c45f1ab"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cf03e6ccc9ff802c5fdeaeffbe299a3564e8e7e7a59df4b57e2d0cfc5f7fb8d5"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4ad60070b98fc31218ad2538cbe3c154406817797ee808c5047c3a38e043c5c0"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "435740149b7f5d1fa96580271dcd37492583be6a960688aac328088a2eba55e0"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0e3c6b3abd300ae12dcd42bf3444ddcb43e2ff53ef0cf09dc4c006c937e25928"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "18796438b3073edc4eb4f7f39abb16db2ae28b55c232b3f04bf6b6d12f5ac4de"
+    }
+  ]
+}

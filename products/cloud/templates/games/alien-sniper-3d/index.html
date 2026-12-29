@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#11182a">
+  <title>Alien Sniper Watch</title>
+  <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAARklEQVR4nGMQlNAiCTFQQcPd/+VwREADslJc2hgwVWM1AqcGXC5E14AmioeLRQOm66mtgSgnkexpcoKV5IgjJ2kQg0jWAAC6HeMBxpALIQAAAABJRU5ErkJggg==">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-state="title" aria-label="Alien Sniper Watch">
+    <canvas id="world" aria-label="City surveillance view. Drag to aim and release to fire."></canvas>
+    <div class="frame" aria-hidden="true"></div>
+    <header class="masthead">
+      <span class="insignia" aria-hidden="true"><i></i></span>
+      <div><strong>SKYWATCH</strong><small>CITY DEFENSE UNIT</small></div>
+    </header>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <p class="eyebrow"><span></span> LIVE FEED / SUNSET DISTRICT</p>
+        <h1 id="game-title">ALIEN<br>SNIPER <em>WATCH</em></h1>
+        <p class="tagline">They walk among us.<br>Switch on your visor and find them.</p>
+      </div>
+      <div class="title-dock">
+        <div class="selectors">
+          <div class="stage-selector" role="group" aria-label="Starting stage">
+            <button id="stage-prev" aria-label="Previous stage">‹</button>
+            <span id="stage-label">01 / 10</span>
+            <button id="stage-next" aria-label="Next stage">›</button>
+          </div>
+          <button id="mode" class="pill" aria-label="Change mission mode">Campaign</button>
+        </div>
+        <button id="play" class="primary"><span class="play-icon" aria-hidden="true"></span> Play</button>
+        <p class="control-hint">SCAN <b>·</b> DRAG TO AIM <b>·</b> RELEASE TO FIRE</p>
+      </div>
+    </section>
+
+    <section id="hud" hidden aria-label="Mission status">
+      <div class="mission">
+        <div id="mission-number" class="eyebrow"></div>
+        <h2 id="mission-name"></h2>
+        <div class="mission-readout">
+          <div><small>HOSTILES</small><strong id="targets"></strong></div>
+          <div><small>SCORE</small><strong id="score"></strong></div>
+          <div><small>TIME</small><strong id="time"></strong></div>
+        </div>
+      </div>
+      <div id="scope" class="scope" aria-hidden="true"><i></i><b></b></div>
+      <div id="effects" aria-hidden="true"></div>
+      <div id="notice" class="notice" role="status"></div>
+      <div class="utility" aria-label="Game controls">
+        <button id="mute" class="tool" aria-pressed="false">Sound on</button>
+        <button id="pause" class="tool">Pause</button>
+      </div>
+      <div class="game-dock">
+        <div class="dock-readout">
+          <div><small>PLASMA</small><strong id="ammo"></strong></div>
+          <div><small>CITY TRUST</small><strong id="trust"></strong></div>
+        </div>
+        <button id="scanner" class="scanner" aria-pressed="false"><span class="scanner-icon" aria-hidden="true"></span><span>Scanner <small id="scanner-state">Off</small></span></button>
+      </div>
+    </section>
+
+    <section id="overlay" class="overlay" hidden aria-labelledby="overlay-title">
+      <div class="result">
+        <p id="overlay-label" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button id="overlay-primary" class="primary"></button>
+        <div class="result-actions">
+          <button id="restart" class="pill">Restart</button>
+          <button id="home" class="pill">Title</button>
+        </div>
+      </div>
+    </section>
+    <noscript>This game requires JavaScript.</noscript>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+{
+  "id": "fix-the-typo",
+  "title": "Fix the Typo",
+  "description": "Play sharp-eyed proofreader across witty essays, signs, and notes—spot sneaky homophone typos and swap in the right Chinese characters.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Scan the text passage and tap every misspelled character to mark and fix all typos in the level.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "纠正错别字",
+      "description": "寓教于乐爆款文字游戏纠正错别字：化身毒舌语文老师批改奇葩作文与招牌，一眼揪出隐藏错别字超有成就感！",
+      "controls": "仔细阅读屏幕中的趣味文案，点击找出并纠正全部隐藏的错别字即可满分过关。"
+    },
+    "ja": {
+      "title": "誤字を直そう",
+      "description": "機知に富んだエッセイ、看板、メモなどを通して目利きの校正者になろう。こっそり紛れ込んだ同音異義語の誤字を見つけ出し、正しい漢字に置き換えていこう。",
+      "controls": "テキストをスキャンし、間違っている文字をタップして、このレベルに含まれるすべてのタイピングミスをマークして修正してください。"
+    },
+    "ko": {
+      "title": "오타 수정",
+      "description": "재치 넘치는 에세이, 간판, 메모들 속에 숨겨진 동음이의어 오류를 찾아내고 올바른 한자로 바꿔보세요. 예리한 교정자가 되어 보세요!",
+      "controls": "텍스트를 스캔한 후 잘못 쓰인 모든 글자를 탭하여 이 레벨에 숨겨진 오타를 모두 찾아내고 수정하세요."
+    },
+    "de": {
+      "title": "Fehlerkorrektur",
+      "description": "Spielen Sie als scharfsichtiger Lektor durch witzige Essays, Schilder und Notizen – entdecken Sie heimtückische Homophone und ersetzen Sie sie durch die richtigen chinesischen Schriftzeichen.",
+      "controls": "Scannen Sie den Textabschnitt und tippen Sie auf jeden fehlerhaft geschriebenen Buchstaben, um alle Rechtschreibfehler auf diesem Level zu markieren und zu korrigieren."
+    },
+    "fr": {
+      "title": "Corriger les erreurs de frappe",
+      "description": "Devenez un correcteur d’orthographe aux yeux perçants qui examine des essais, des panneaux et des notes pleins d’humour : repérez les erreurs d’homophones cachées et remplacez-les par les caractères chinois appropriés.",
+      "controls": "Scannez le texte et tapotez chaque caractère mal orthographié pour le marquer et corriger tous les erreurs de frappe de ce niveau."
+    },
+    "ru": {
+      "title": "Исправь ошибки в написании",
+      "description": "Станьте внимательным корректором, выявляйте скрытые орфографические ошибки в остроумных эссе, вывесках и заметках, и заменяйте их на правильные китайские иероглифы.",
+      "controls": "Просканируйте текст и нажмите на каждую ошибочно написанную букву, чтобы отметить и исправить все опечатки на данном уровне."
+    },
+    "es": {
+      "title": "Corregir errores de ortografía",
+      "description": "Juega como un corrector de textos de ojos agudos a través de ensayos ingeniosos, letreros y notas: localiza los errores de homofonía ocultos y reemplaza los caracteres chinos incorrectos por los correctos.",
+      "controls": "Escanea el texto y toca cada carácter mal escrito para marcarlos y corregir todos los errores de ortografía en este nivel."
+    },
+    "pt-br": {
+      "title": "Corrigir Erros de Digitação",
+      "description": "Jogue como um revisor atento e perspicaz em textos espirituosos, placas e notas: identifique erros de grafia disfarçados por homófonos e substitua-os pelos caracteres chineses corretos.",
+      "controls": "Leia atentamente o texto na tela e toque em cada caractere escrito errado para marcá-los e corrigir todos os erros de digitação nesse nível."
+    },
+    "it": {
+      "title": "Correggi gli errori di battitura",
+      "description": "Gioca nel ruolo di un correttore attento e perspicace tra saggi spiritosi, cartelli e appunti: individua con precisione gli errori di battitura causati dagli omonimi e sostituiscili con i caratteri cinesi corretti.",
+      "controls": "Scansiona il testo e tocca ogni carattere scritto male per segnarlo e correggerlo, in modo da eliminare tutti gli errori di battitura nel livello."
+    },
+    "tr": {
+      "title": "Yanlış Yazıları Düzelt",
+      "description": "Zekice yazılmış makalelerde, tabelalarda ve notlarda dikkatli bir düzeltmen olarak görev alın; gizli homofon hatalarını fark edin ve doğru Çince karakterleri yerlerine koyun.",
+      "controls": "Metni tarayın ve her yanlış yazılmış karaktere dokunarak seviyedeki tüm yazım hatalarını işaretleyip düzeltin."
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "mechanic-word-trivia",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

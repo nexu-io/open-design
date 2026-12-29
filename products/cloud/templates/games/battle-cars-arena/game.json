@@ -1,0 +1,87 @@
+{
+  "id": "battle-cars-arena",
+  "title": "Battle Cars Arena",
+  "description": "Bolt sawblades, rockets, and turbo boosters onto custom battle rigs, then slam head-to-head against rival war machines in explosive arena duels.",
+  "genre": "racing",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drive, boost, and trigger mounted weapons to flip or wreck your opponent's battle vehicle.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "战斗汽车竞技场",
+      "description": "硬核改装对战战斗汽车竞技场：给战车焊上锯片火箭筒与装甲，开进竞技场正面硬刚撞翻所有对手！",
+      "controls": "控制战车冲撞走位并适时释放车载武器与加速，击毁对手战车赢得胜利。"
+    },
+    "ja": {
+      "title": "バトルカー・アリーナ",
+      "description": "カスタムメイドされたバトルリグにボルト付きのソー刃、ロケット、ターボブースターを装備し、爆発的なアリーナでライバルの戦車たちと正面から激突し合うのだ！",
+      "controls": "戦車を操作して移動させ、搭載された武器を使って敵の戦車を破壊しよう。"
+    },
+    "ko": {
+      "title": "배틀 카 아레나",
+      "description": "커스텀 제작된 전투 차량에 톱날 로켓과 터보 부스터를 장착한 후, 폭발적인 경기장에서 라이벌 전투 기계들과 정면으로 맞서 싸워보세요!",
+      "controls": "전방을 향해 질주하며 부스터를 활용하고 장착된 무기를 적절히 사용하여 상대방의 전투 차량을 파괴하세요."
+    },
+    "de": {
+      "title": "Kampfwagen-Arena",
+      "description": "Bolzen-Sägenblätter, Raketen und Turbo-Booster werden an maßgeschneiderte Kampffahrzeuge montiert, um anschließend in explosiven Arena-Duellen direkt gegen gegnerische Kriegsmaschinen anzutreten.",
+      "controls": "Fahren Sie, beschleunigen Sie und aktivieren Sie die montierten Waffen, um das Kampffahrzeug Ihres Gegners zu zerstören oder zu beschädigen."
+    },
+    "fr": {
+      "title": "Arène des voitures de combat",
+      "description": "Fixez des lames de scie, des roquettes et des boosters turbo sur vos véhicules de combat personnalisés, puis engagez-vous dans des duels explosifs face à face avec les machines de guerre de vos rivaux dans cette arène de combat.",
+      "controls": "Conduisez votre véhicule de combat, activez ses fonctionnalités de puissance et tirez avec ses armes montées pour renverser ou détruire le véhicule de votre adversaire."
+    },
+    "ru": {
+      "title": "Арена боевых машин",
+      "description": "К настраиваемым боевым машинам монтируются пилы на болтах, ракеты и турбонаддувы, после чего они вступают в ожесточенные дуэли против сопернических боевых механизмов в взрывоопасных аренах.",
+      "controls": "Управляйте боевым транспортным средством, используйте усиливающие функции и огнестрельное оружие, установленное на борту, чтобы опрокинуть или уничтожить транспортное средство противника."
+    },
+    "es": {
+      "title": "Arena de coches de combate",
+      "description": "Instala hojas de sierra, cohetes y potenciadores turbo en tus vehículos de combate personalizados, y luego enfréntate cara a cara con las máquinas de guerra de tus rivales en duelos explosivos en el arena.",
+      "controls": "Conduce, acelera y dispara las armas montadas en tu vehículo de combate para derribar o destruir el del oponente."
+    },
+    "pt-br": {
+      "title": "Arena de carros de combate",
+      "description": "Conecte lâminas de serra, foguetes e propulsores turbo em suas máquinas de batalha personalizadas, e depois entre em duelo direto contra as máquinas de guerra rivais em batalhas explosivas no arena!",
+      "controls": "Dirija, acelere e dispare as armas montadas no seu veículo de batalha para derrubar ou destruir o veículo do seu oponente."
+    },
+    "it": {
+      "title": "Arena delle auto da battaglia",
+      "description": "Installa lame da sega, razzi e propulsori turbo sulle tue auto da battaglia personalizzate, poi affronta direttamente le macchine da guerra avversarie in duelli esplosivi nell’arena.",
+      "controls": "Guida il tuo veicolo da battaglia, usa le funzionalità di potenziamento e attiva le armi montate a bordo per capovolgere o distruggere il veicolo avversario."
+    },
+    "tr": {
+      "title": "Savaş Arabaları Arenası",
+      "description": "Özel olarak hazırlanmış savaş araçlarına testere bıçakları, roketler ve turbo güçlendiriciler monte edin; ardından patlayıcı arenadaki düellolarda rakip savaş makineleriyle yüz yüze çarpışın!",
+      "controls": "Savaş aracınızı kullanarak manevra yapın, güçlendirme özelliklerinden yararlanın ve monte edilmiş silahları zamanında kullanarak rakibinizin savaş aracını devirin veya yok edin."
+    }
+  },
+  "genreId": "racing",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-racing",
+    "mechanic-action-arcade",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

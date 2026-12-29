@@ -1,0 +1,229 @@
+{
+  "id": "lane-turret",
+  "title": "Lane Turret",
+  "description": "Aim an automatic turret, collect upgrade cards and survive ten waves.",
+  "genre": "strategy",
+  "style": "pixel",
+  "setting": "space",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to aim. Tap one of three upgrade cards.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-21T00:00:00.000Z",
+  "updatedAt": "2026-11-21T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "星港三线炮台",
+      "description": "拖动自动炮台瞄准，拾取升级卡三选一，撑过十波敌军。",
+      "controls": "左右拖动瞄准，拾取卡片后三选一升级"
+    },
+    "ja": {
+      "title": "星港の三連砲台",
+      "description": "自動砲塔を狙い、強化カードを集めて10波の敵を生き延びよう。",
+      "controls": "ドラッグで照準を合わせ、3枚の強化カードから1枚をタップします。"
+    },
+    "ko": {
+      "title": "우주항 삼선 포탑",
+      "description": "자동 포탑을 조준하고 업그레이드 카드를 모아 적 열 차례를 버티세요.",
+      "controls": "드래그로 조준하고 업그레이드 카드 세 장 중 하나를 탭하세요."
+    },
+    "de": {
+      "title": "Dreispur-Geschütz",
+      "description": "Richte einen automatischen Turm aus, sammle Verbesserungen und überstehe zehn Wellen.",
+      "controls": "Ziehen zum Zielen. Eine von drei Verbesserungskarten antippen."
+    },
+    "fr": {
+      "title": "Tourelle à trois voies",
+      "description": "Visez avec une tourelle automatique, choisissez des cartes d’amélioration et survivez à dix vagues.",
+      "controls": "Glissez pour viser. Touchez une des trois cartes d’amélioration."
+    },
+    "ru": {
+      "title": "Трёхполосная турель",
+      "description": "Направляйте автоматическую турель, выбирайте улучшения и переживите десять волн.",
+      "controls": "Перетаскивайте для прицеливания. Нажмите одну из трёх карт улучшений."
+    },
+    "es": {
+      "title": "Torreta de tres carriles",
+      "description": "Apunta una torreta automática, recoge mejoras y sobrevive a diez oleadas.",
+      "controls": "Arrastra para apuntar. Toca una de tres tarjetas de mejora."
+    },
+    "pt-br": {
+      "title": "Torre de três pistas",
+      "description": "Mire uma torre automática, escolha cartas de melhoria e sobreviva a dez ondas.",
+      "controls": "Arraste para mirar. Toque em uma das três cartas de melhoria."
+    },
+    "it": {
+      "title": "Torretta a tre corsie",
+      "description": "Mira una torretta automatica, raccogli potenziamenti e sopravvivi a dieci ondate.",
+      "controls": "Trascina per mirare. Tocca una delle tre carte potenziamento."
+    },
+    "tr": {
+      "title": "Üç şeritli taret",
+      "description": "Otomatik tareti yöneltin, geliştirme kartları toplayın ve on dalgaya dayanın.",
+      "controls": "Nişan almak için sürükleyin. Üç geliştirme kartından birine dokunun."
+    }
+  },
+  "orientation": "portrait",
+  "remix": {
+    "skins": [
+      {
+        "id": "original",
+        "name": "Starport",
+        "thumb": "themes/original.webp",
+        "hero": "assets/02.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Flame cannon",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Laser turret",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "navy",
+        "name": "Naval battle",
+        "thumb": "themes/navy.webp",
+        "hero": "skins/navy/assets/02.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Flame cannon",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Laser turret",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "garden",
+        "name": "Garden",
+        "thumb": "themes/garden.webp",
+        "hero": "skins/garden/assets/02.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Flame cannon",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Laser turret",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "castle",
+        "name": "Castle",
+        "thumb": "themes/castle.webp",
+        "hero": "skins/castle/assets/02.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Flame cannon",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Laser turret",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      }
+    ],
+    "params": [
+      {
+        "id": "lives",
+        "label": "Lives",
+        "unit": "",
+        "min": 1,
+        "max": 15,
+        "step": 1,
+        "default": 7
+      },
+      {
+        "id": "fire",
+        "label": "Fire rate",
+        "unit": "×",
+        "min": 0.5,
+        "max": 3,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "enemy",
+        "label": "Enemy speed",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "spawn",
+        "label": "Enemy rate",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      }
+    ],
+    "heroAsset": "02",
+    "heroNoun": "turret",
+    "heroAi": {
+      "enabled": true,
+      "view": "front",
+      "subject": "object"
+    },
+    "themeAi": {
+      "enabled": true,
+      "parts": [
+        {
+          "asset": "00",
+          "role": "scene",
+          "file": "assets/00.webp",
+          "width": 192,
+          "height": 192,
+          "fit": "cover",
+          "view": "top-down",
+          "describe": "A seamless square tile for the field enemies march down, seen from directly above; it repeats in both directions, so all four edges must continue each other"
+        },
+        {
+          "asset": "02",
+          "role": "hero",
+          "file": "assets/02.webp",
+          "width": 192,
+          "height": 192,
+          "view": "front",
+          "subject": "object",
+          "describe": "The defense turret the player slides along the bottom, barrels pointing up"
+        }
+      ]
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "mechanic-board-card",
+    "format-pixel",
+    "format-portrait",
+    "format-reskinnable"
+  ]
+}

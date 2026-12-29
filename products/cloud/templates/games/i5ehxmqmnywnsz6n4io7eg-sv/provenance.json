@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "i5ehxmqmnywnsz6n4io7eg-sv",
+    "title": "Dig Deeper"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8ad793ee223b35771f6fdc98fc0c13eee4dec7afea7f40e6c309e9b442caf662"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d212174d9c944416e36112ca5ca7105157b4e1ff44931c08476f57ba62611779"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "772f389641d32073fe78e15257314a44afa027559ba5974cd151733ecdad7fa2"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "74cc3f352cdd90a2422583f975448f4912797f45f14089287d4a3052c06790e6"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7336dd4920d6897355aa80aa6681a03eb7a21a7ad681724c0fe3b05f2314577c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b675405f185a3753e55b16edc4901f20797b4bd5ecd3f5a68b004a34ef6664ac"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d3684448790e712309206d802679a1ea28e43a5e5663a2d52b34aa5baa30d246"
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "winter-skydive-3d",
+  "title": "Winter Skydive 3D",
+  "description": "Leap into crisp alpine skies, glide through glowing aerial rings, steer past snowy peaks, and nail a bullseye parachute touchdown.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to steer your skydiver through score rings and guide your parachute cleanly onto the landing target.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "冬日极限跳伞",
+      "description": "清爽畅快 3D 冬日极限跳伞：从雪山高空纵身跃下，穿梭空中光环躲避冰峰，精准控伞稳稳降落靶心赢高分！",
+      "controls": "拖动屏幕控制跳伞角色穿过空中得分环，避开雪山障碍精准降落在靶心区域。"
+    },
+    "ja": {
+      "title": "冬日極限スカイダイブ",
+      "description": "澄み切ったアルパインの空へ飛び込み、光り輝く空中の輪を滑り抜け、雪に覆われた山々をかわしながら、見事にパラシュートで的の中心に着地しよう。",
+      "controls": "スクリーンをドラッグしてスカイダイバーを操作し、得点エリアを通過させながらパラシュートを着地目標に正確に誘導してください。"
+    },
+    "ko": {
+      "title": "동계 익스트림 스카이다이빙",
+      "description": "맑고 청량한 고산 하늘로 뛰어올라, 빛나는 공중 고리들 사이를 미끄러지듯 날아가며 눈 덮인 산봉우리들을 피해 정확히 목표 지점에 착륙하세요.",
+      "controls": "화면을 드래그하여 스카이다이버가 점수 링을 통과하도록 조종하고, 낙하산이 착지 목표 지점에 정확히 도착하도록 유도하세요."
+    },
+    "de": {
+      "title": "Wintertiefensprung",
+      "description": "Springen Sie in die klaren alpinen Lüfte, gleiten Sie durch leuchtende Luftringe, navigieren Sie an schneebedeckten Gipfeln vorbei und landen Sie mit präziser Steuerung genau im Zielkreis!",
+      "controls": "Ziehen Sie, um Ihren Fallschirmjäger durch die Punkteringe zu steuern und Ihren Fallschirm sauber auf das Landeziel zu lenken."
+    },
+    "fr": {
+      "title": "Plongeon en parachute extrême en hiver",
+      "description": "Plongez dans les ciels alpins cristallins, glissez entre les anneaux lumineux dans les airs, contournez les sommets enneigés et atterrissez avec précision au centre de la cible avec votre parachute.",
+      "controls": "Faites glisser votre écran pour diriger votre parachutiste à travers les anneaux de points et faire atterrir votre parachute avec précision dans la zone cible."
+    },
+    "ru": {
+      "title": "Зимний экстремальный прыжок с парашютом",
+      "description": "Прыгните в прохладные альпийские небеса, скользите между светящимися воздушными кольцами, пролетайте мимо снежных вершин и точно приземлитесь прямо в центр цели!",
+      "controls": "Перетаскивайте экран, чтобы направлять своего прыгуня с парашютом мимо очковых кольцов и точно опустить его в целевую зону приземления."
+    },
+    "es": {
+      "title": "Salto en Paracaídas Extremo en Invierno",
+      "description": "Salta a los cielos alpinos cristalinos, deslízate entre los anillos luminosos en el aire, esquiva las cumbres nevadas y aterrizaje con precisión justo en el centro del objetivo para obtener la máxima puntuación.",
+      "controls": "Arrastra la pantalla para guiar a tu paracaidista a través de los anillos de puntuación y hacer que su paracaídas aterrice con precisión en el objetivo de aterrizaje."
+    },
+    "pt-br": {
+      "title": "Paraquedismo Extremo no Inverno",
+      "description": "Salte para os céus alpinos cristalinos, deslize entre anéis luminosos no ar, passe pelas montanhas nevadas e aterrise com precisão no alvo para marcar muitos pontos!",
+      "controls": "Arraste a tela para controlar o seu paraquedista enquanto ele atravessa os anéis de pontuação no ar e guie seu paraquedas de forma precisa até a área de pouso desejada."
+    },
+    "it": {
+      "title": "Paracadutismo estremo in inverno",
+      "description": "Tuffati nei cieli alpini cristallini, plana tra anelli luminosi nell’aria, evita le cime innevate e atterra con precisione nel punto esatto per ottenere il punteggio massimo!",
+      "controls": "Trascina lo schermo per guidare il tuo paracadutista attraverso gli anelli di punteggio e fai atterrare il paracadute con precisione nell’area di destinazione."
+    },
+    "tr": {
+      "title": "Kışın Sınırı Aşan Paraşüt Atlama",
+      "description": "Berrak alp gökyüzüne atlayın, ışıldayan hava halkaları arasında süzülün, karlı zirvelerin yanından geçin ve paraşütünüzü ustaca kontrol ederek hedefe tam isabetle iniş yapın.",
+      "controls": "Paraşütçünüzü skor halkalarının arasından yönlendirin ve paraşütünüzün düşüşünü iniş hedef alanına doğru hassas bir şekilde yönlendirin."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-runner-parkour",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

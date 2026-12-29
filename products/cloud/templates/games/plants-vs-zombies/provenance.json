@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "plants-vs-zombies",
+    "title": "Garden vs Zombies"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "149081a0a7950b0e86d5f21c986d6acaf94660640342b31fb647bbbecff4566a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "8ecdcad590d032359a21802b38be248e37697d0de8f3aea73b1dba0d1fe5f369"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "893dd10624d059bc15e46f38e7136927bd9228c85fb12f013db20ede01d2a8b5"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "717c24704fb34e153da4ab34e65fb2a873360eae0f011703ae9c48580cdcd5ca"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3a4ba0bb545cc2e0f63f92408812b24ff35c3711de382c0de736c46e9f634f52"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b5da80885304c236b50d922936643f529040fe5e592bd656d9617952408e2a1f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9fe09da10d9eb1e1e5296495ddecda04fd80f17ce87c0ca12b15b568650b0d80"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cfacc5d16b25038c76a5bb4cfa251c56d2a8a763d7c42f3d4b70beef630d82c1"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "966306bae329b0c3cd304978065b2b5bef0b3253e3ee0dc7b57461dcf36a6845"
+    }
+  ]
+}

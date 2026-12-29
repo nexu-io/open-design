@@ -1,0 +1,167 @@
+{
+  "author": "OpenMotion",
+  "source": "https://github.com/nexu-io/openmotion/tree/main/template-library/",
+  "audioStarterAssets": [
+    [
+      "library/skills/openmotion-design-remix/vendor/three-0.147.0/build/three.min.js",
+      "assets/three.min.js"
+    ],
+    [
+      "library/skills/openmotion-design-remix/vendor/three-0.147.0/LICENSE",
+      "assets/three-LICENSE.txt"
+    ]
+  ],
+  "projects": [
+    {
+      "id": "starter-salsa",
+      "title": "Salsa Nights",
+      "label": "音乐快闪",
+      "description": "Vinyl, petals and a dance night invitation.",
+      "duration": 10,
+      "width": 1080,
+      "height": 1920,
+      "posterTime": 2
+    },
+    {
+      "id": "starter-tracks",
+      "title": "Studio Sessions",
+      "label": "新品预告",
+      "description": "Record a beat and build a multitrack arrangement.",
+      "duration": 12,
+      "width": 1080,
+      "height": 1920,
+      "posterTime": 2
+    },
+    {
+      "id": "starter-wallet",
+      "title": "Pocket Pay",
+      "label": "产品推广",
+      "description": "A digital wallet demo with three payment benefits.",
+      "duration": 12,
+      "width": 1080,
+      "height": 1920,
+      "posterTime": 2
+    },
+    {
+      "id": "starter-slides",
+      "title": "AI Slides",
+      "label": "功能演示",
+      "description": "Turn a short brief into an outline and a stack of slides.",
+      "duration": 15,
+      "width": 1080,
+      "height": 1920,
+      "posterTime": 2
+    },
+    {
+      "id": "starter-pieces",
+      "title": "Shape Assembly",
+      "label": "几何拼合",
+      "description": "Four colorful pieces assemble into a brand mark.",
+      "duration": 5,
+      "width": 1920,
+      "height": 1080,
+      "posterTime": 2
+    },
+    {
+      "id": "starter-halo",
+      "title": "Halo Reveal",
+      "label": "光效揭晓",
+      "description": "Light rings reveal a luminous logo and tagline.",
+      "duration": 8,
+      "width": 1920,
+      "height": 1080,
+      "posterTime": 2
+    },
+    {
+      "id": "starter-cube",
+      "title": "Prism Cube",
+      "label": "立体旋转",
+      "description": "A rotating cube settles into a frontal brand tile.",
+      "duration": 8,
+      "width": 1920,
+      "height": 1080,
+      "posterTime": 3.7
+    },
+    {
+      "id": "starter-arrow",
+      "title": "Signal",
+      "label": "图标变形",
+      "description": "A luminous dot expands and folds into a directional arrow.",
+      "duration": 5,
+      "width": 1920,
+      "height": 1080,
+      "posterTime": 2
+    },
+    {
+      "id": "starter-type",
+      "title": "Typewriter",
+      "label": "打字效果",
+      "description": "A blinking cursor types the introduction before the title takes over.",
+      "duration": 8,
+      "width": 1920,
+      "height": 1080,
+      "posterTime": 5.7
+    },
+    {
+      "id": "starter-highlight",
+      "title": "Highlighter",
+      "label": "关键词强调",
+      "description": "A highlighter picks out the key words in an editorial headline.",
+      "duration": 5,
+      "width": 1920,
+      "height": 1080,
+      "posterTime": 2
+    },
+    {
+      "id": "starter-bold",
+      "title": "Big Type",
+      "label": "大字排版",
+      "description": "Bold words snap into place against a changing background.",
+      "duration": 5,
+      "width": 1920,
+      "height": 1080,
+      "posterTime": 2
+    },
+    {
+      "id": "starter-dive",
+      "title": "Wave Dive Club",
+      "label": "社媒推广",
+      "description": "A vertical dive club reel with animated tour cards and a booking invitation.",
+      "duration": 12,
+      "width": 1080,
+      "height": 1920,
+      "posterTime": 2
+    },
+    {
+      "id": "starter-audio",
+      "title": "Arc One",
+      "label": "商品卖点",
+      "description": "Rotating headphones with callouts for noise cancellation, battery life and sound.",
+      "duration": 12,
+      "width": 1920,
+      "height": 1080,
+      "posterTime": 2
+    },
+    {
+      "id": "starter-serum",
+      "title": "Dew Lab",
+      "label": "成分解析",
+      "description": "A floating serum bottle, ingredient droplets and three editable formula notes.",
+      "duration": 12,
+      "width": 1920,
+      "height": 1080,
+      "posterTime": 2
+    },
+    {
+      "id": "starter-cash-app",
+      "title": "Cash App｜竖版产品应用",
+      "label": "应用推广",
+      "description": "Cash App banking, adapted to 9:16 from motion-55c5fe84-fe5f-4be0-aadf-42fbb1c9b9db.",
+      "duration": 12,
+      "width": 1080,
+      "height": 1920,
+      "posterTime": 2.7,
+      "sourceUrl": "https://buck.co/work/cash-app-visual-identity"
+    }
+  ]
+}

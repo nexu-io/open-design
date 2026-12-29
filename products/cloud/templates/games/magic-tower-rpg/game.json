@@ -1,0 +1,88 @@
+{
+  "id": "magic-tower-rpg",
+  "title": "Magic Tower Classic",
+  "description": "Plan every step through a multi-floor fantasy dungeon tower—collect colored keys, drink ruby potions, upgrade your blade, and calculate every monster duel.",
+  "genre": "story",
+  "style": "pixel",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Use the on-screen directional pad or arrow/WASD keys to move, unlock color-coded doors, collect treasures, and battle monsters.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "魔塔经典版",
+      "description": "经典数值策略地牢爬塔：精打细算每把红黄蓝钥匙、每一瓶血药与攻防宝石，步步为营挑战层层强敌。",
+      "controls": "使用屏幕方向键或键盘方向键移动角色，拾取钥匙与装备，贴近怪物自动展开回合战斗。"
+    },
+    "ja": {
+      "title": "魔塔クラシック版",
+      "description": "複数階層からなるファンタジードンジョンタワーで一歩一歩戦略を練ろう。色とりどりの鍵を集め、ルビーポーションを飲み、武器を強化し、敵との戦いのすべてを冷静に計算しよう。",
+      "controls": "画面上の方向キーまたはキーボードの矢印キー/WASDキーを使って移動し、色分けされたドアを開け、宝物を集め、モンスターと戦いましょう。"
+    },
+    "ko": {
+      "title": "마타 클래식 버전",
+      "description": "다층 구조의 판타지 던전 타워에서 매 단계를 신중히 계획하세요. 색상별 열쇠를 수집하고 루비 포션을 마시며 무기를 업그레이드하고, 모든 몬스터와의 전투에서 최선의 전략을 세워야 합니다.",
+      "controls": "화면 상의 방향키나 방향키(WASD)를 사용하여 캐릭터를 이동시키고, 색상으로 구분된 문을 열어 보물을 수집하며 몬스터와 싸워보세요."
+    },
+    "de": {
+      "title": "Der klassische Zauberturm",
+      "description": "Planen Sie jeden Schritt in einem mehrstöckigen Fantasy-Verliesturm: Sammeln Sie farbige Schlüssel, trinken Sie Rubintränke, verbessern Sie Ihre Waffe und überlegen Sie sorgfältig jeden Kampf gegen Monster.",
+      "controls": "Verwenden Sie die Richtungstasten auf dem Bildschirm oder die Pfeiltasten/WASD-Tasten, um sich zu bewegen, farblich gekennzeichnete Türen zu öffnen, Schätze zu sammeln und gegen Monster zu kämpfen."
+    },
+    "fr": {
+      "title": "Tour magique classique",
+      "description": "Planifiez chaque étape de votre ascension dans cette tour de donjon fantastique à plusieurs étages : collectez les clés de couleurs, buvez les potions de rubis, améliorez votre arme et calculez soigneusement chaque duel contre les monstres.",
+      "controls": "Utilisez la croix directionnelle sur l'écran ou les touches flèche/WASD pour vous déplacer, ouvrir les portes codées par couleur, collecter des trésors et affronter des monstres."
+    },
+    "ru": {
+      "title": "Классическая башня магии",
+      "description": "Распланируйте каждый свой шаг в этом многоповерховом фэнтезийном лабиринте-башне: собирайте цветные ключи, пейте рубиновые зелья, улучшайте свой оружие и тщательно рассчитывайте свои шансы в каждом дуэли с монстрами.",
+      "controls": "Передвигайся экранной крестовиной, стрелками или клавишами WASD. Открывай цветные двери, собирай сокровища и сражайся с монстрами."
+    },
+    "es": {
+      "title": "Torre mágica clásica",
+      "description": "Planifica cada paso en este laberíntico castillo subterráneo de fantasía de varios pisos: reúne las llaves de colores, bebe las pócimas de rubí, mejora tu arma y calcula cuidadosamente cada enfrentamiento contra los monstruos.",
+      "controls": "Use el panel de direcciones en la pantalla o las teclas de flecha/WASD para moverse, abrir puertas codificadas por colores, recoger tesoros y luchar contra monstruos."
+    },
+    "pt-br": {
+      "title": "Torre mágica clássica",
+      "description": "Planeje cada passo em uma torre de calabouço fantástica com vários andares: colete chaves coloridas, beba poções de rubi, aprimore sua arma e calcule cada duelo contra os monstros.",
+      "controls": "Use o painel de direção na tela ou as teclas seta/WASD para se mover, abrir portas com códigos de cor, coletar tesouros e lutar contra monstros."
+    },
+    "it": {
+      "title": "Torre magica classica",
+      "description": "Pianifica ogni mossa all’interno di una torre di dungeon fantasy a più piani: raccogli le chiavi colorate, bevi pozioni di rubino, potenzia la tua arma e calcola con precisione ogni duello contro i mostri.",
+      "controls": "Utilizza il tasto di direzione sullo schermo o i tasti freccia/WASD per muoverti, aprire porte contrassegnate da colori diversi, raccogliere tesori e combattere i mostri."
+    },
+    "tr": {
+      "title": "Klasik Sihirli Kule",
+      "description": "Çok katlı bir fantezi zindan kulesinde her adımı dikkatle planlayın: Renkli anahtarları toplayın, yakut iksirler için, silahınızı geliştirin ve her canavar düellosunu titizlikle hesaplayın.",
+      "controls": "Karakteri hareket ettirmek, renk kodlu kapıları açmak, hazine toplamak ve canavarlarla savaşmak için ekran üzerindeki yön tuşlarını veya klavyedeki yön tuşlarını kullanın."
+    }
+  },
+  "genreId": "story",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-story",
+    "mechanic-rpg-idle",
+    "mechanic-slg-sim",
+    "format-pixel",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

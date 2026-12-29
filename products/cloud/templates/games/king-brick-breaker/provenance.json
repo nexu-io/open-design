@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "king-brick-breaker",
+    "title": "King Brick Breaker"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b16e02b008c88fdab38820a9c9c5c103e1a3b9a7dc66ceafd6a4b2be6b371197"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "acc07ef66289936322e18fe275e4141455cef584834b6e1c7b9738c624c2e410"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a2bdb2e54939cce0ab4b5b6034ef0c39360478376311ed06452baf66bbf46000"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "649b38dacf7e031e126fb3ed0bc6944e8f86806a16b25c76f61fdf6e9f9d3573"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "69204c919ed6da230a2b688ac91f7b7237cbb2bea2a506fc8d35305091d1e250"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "178f49784b362e84205320f004427037322633494b8c2154ea98e49ed3afa490"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a1e8861258155bacf1d4bb89a8eede7543d7398cb0701ad882e36baf4e5d4f18"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ed898239e2b8cbbf3b8519a11a823fa1e2870128791aaca6ca930fcae9b9bf49"
+    }
+  ]
+}

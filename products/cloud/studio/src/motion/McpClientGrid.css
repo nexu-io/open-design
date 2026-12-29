@@ -1,0 +1,186 @@
+/* ── MCP supported products: compact 3-part horizontal cards ── */
+.om-plugins-mcp-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--motion-space-14, 14px);
+}
+
+@container (max-width: 1180px) {
+  .om-plugins-mcp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 679px) {
+  .om-plugins-mcp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+[data-motion-studio] .om-plugins-mcp-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--motion-space-14, 14px);
+  width: 100%;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: calc(var(--motion-radius-lg) + var(--motion-space-4));
+  background: transparent;
+  border: 1px solid var(--motion-border);
+  box-shadow: none;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+[data-motion-studio] .om-plugins-mcp-card:hover,
+[data-motion-studio] .om-plugins-mcp-card:focus-visible {
+  background: var(--motion-hover);
+  border-color: var(--motion-border-strong);
+  box-shadow: none;
+}
+
+[data-motion-studio] .om-plugins-mcp-card > .om-avatar {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: var(--motion-radius-lg);
+  border: none;
+  padding: 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--motion-action);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--motion-shadow-sm);
+}
+
+[data-motion-studio][data-theme="paper"] .om-plugins-mcp-card > .om-avatar {
+  background: var(--motion-panel);
+  box-shadow: inset 0 0 0 1px var(--motion-border-subtle);
+}
+
+[data-motion-studio] .om-plugins-mcp-card > .om-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 0;
+  display: block;
+}
+
+[data-motion-studio] .om-plugins-mcp-card > .om-avatar.om-mcp-generic-icon {
+  padding: 0;
+  background: var(--motion-inset);
+  box-shadow: inset 0 0 0 1px var(--motion-border-subtle);
+  color: var(--motion-strong);
+}
+
+[data-motion-studio] .om-plugins-mcp-card > .om-avatar.om-mcp-generic-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.om-plugins-mcp-card-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+
+.om-plugins-mcp-card-title {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--motion-space-8);
+  min-width: 0;
+}
+
+.om-plugins-mcp-card-title strong {
+  font-size: var(--motion-text-step-15, 15px);
+  line-height: 1.3;
+  font-weight: var(--motion-weight-semibold);
+  letter-spacing: -0.01em;
+  color: var(--motion-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.om-plugins-mcp-card-title .om-badge {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: var(--motion-weight-medium);
+  line-height: 1.25;
+  border-radius: var(--motion-radius-sm);
+  background: var(--motion-inset);
+  border: 1px solid var(--motion-border-subtle);
+  color: var(--motion-muted);
+}
+
+.om-plugins-mcp-card-desc {
+  margin: 0;
+  width: 100%;
+  display: block;
+  font-size: var(--motion-text-sm);
+  line-height: 1.4;
+  color: var(--motion-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-motion-studio] .om-plugins-mcp-card-cta {
+  margin-top: 0;
+  padding: 0 11px;
+  height: 26px;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: var(--motion-action);
+  border: 1px solid var(--motion-action);
+  color: var(--motion-on-action);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-semibold);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+[data-motion-studio] .om-plugins-mcp-card:hover .om-plugins-mcp-card-cta,
+[data-motion-studio] .om-plugins-mcp-card:focus-visible .om-plugins-mcp-card-cta {
+  background: var(--motion-action-hover);
+  border-color: var(--motion-action-hover);
+  color: var(--motion-on-action);
+}
+
+@media (max-width: 520px) {
+  [data-motion-studio] .om-plugins-mcp-card {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  [data-motion-studio] .om-plugins-mcp-card > .om-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--motion-radius-md);
+    padding: 5px;
+  }
+
+  .om-plugins-mcp-card-title {
+    gap: 6px;
+  }
+
+  [data-motion-studio] .om-plugins-mcp-card-cta {
+    padding: 0 9px;
+    font-size: 11.5px;
+  }
+}

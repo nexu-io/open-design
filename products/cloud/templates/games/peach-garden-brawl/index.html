@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#151827">
+  <title>Peach Garden Brawl</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Peach Garden Brawl" data-phase="title">
+    <canvas id="field" aria-hidden="true"></canvas>
+
+    <div class="topbar">
+      <button type="button" class="icon-button" id="sound" data-action="sound" aria-label="Mute sound" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span></button>
+      <button type="button" class="icon-button" id="back" data-action="title" aria-label="Back to title" hidden><span class="back-icon" aria-hidden="true"></span></button>
+      <button type="button" class="icon-button" id="pause" data-action="pause" aria-label="Pause battle" hidden><span class="pause-icon" aria-hidden="true"></span></button>
+    </div>
+
+    <section id="title" class="layer" aria-labelledby="game-title">
+      <div class="title-lockup">
+        <div class="seal" lang="zh-CN">桃園</div>
+        <p class="eyebrow">THREE KINGDOMS</p>
+        <h1 id="game-title">Peach Garden <em>Brawl</em></h1>
+        <p class="game-translation" lang="zh-CN">三国桃园乱斗</p>
+      </div>
+      <div class="title-actions">
+        <div class="stage-picker">
+          <div class="stage-rank" id="title-rank"></div>
+          <label class="stage-field" for="stage">
+            <span>CAMPAIGN</span>
+            <select id="stage" aria-label="Campaign stage"></select>
+          </label>
+          <span class="chevron" aria-hidden="true"></span>
+        </div>
+        <button type="button" class="primary play" data-action="setup">Play <span aria-hidden="true"></span></button>
+        <p class="title-caption">Choose your heroes. Chain their ultimates.</p>
+      </div>
+    </section>
+
+    <header class="battle-top" id="battle-top" hidden>
+      <p class="eyebrow" id="chapter"></p>
+      <h2 id="stage-name"></h2>
+      <p class="rival" id="rival"></p>
+      <div id="battle-metrics" hidden>
+        <div class="metric"><span>Time</span><strong id="clock"></strong></div>
+        <div class="metric"><span>Score</span><strong id="score"></strong></div>
+      </div>
+    </header>
+
+    <div id="formation" class="layer" hidden>
+      <p class="row-label front-label">FRONT LINE</p>
+      <p class="row-label rear-label">BACK LINE</p>
+      <div id="slots" aria-label="Formation slots"></div>
+    </div>
+    <div id="battle-callout" hidden><span id="callout-text"></span><i id="callout-meter"></i></div>
+
+    <section class="command" id="command" hidden aria-label="Hero controls">
+      <div class="command-heading">
+        <div>
+          <p class="eyebrow" id="command-tag"></p>
+          <h2 id="command-title"></h2>
+        </div>
+        <span class="command-count" id="command-count"></span>
+      </div>
+      <div class="roster" id="roster"></div>
+      <p id="instruction" class="instruction"></p>
+      <button type="button" id="deploy" class="primary" data-action="start">Deploy squad <span aria-hidden="true"></span></button>
+    </section>
+
+    <div id="modal-layer" class="layer modal-layer" hidden>
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="seal" id="modal-seal" aria-hidden="true"></div>
+        <p class="eyebrow" id="modal-kicker"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-detail"></p>
+        <button type="button" class="primary" id="modal-primary"></button>
+        <button type="button" class="secondary" id="modal-retry" data-action="retry_setup" hidden>Re-form squad</button>
+        <button type="button" class="secondary" data-action="title">Campaign menu</button>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,885 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-22T00:00:00.000Z",
+  "defaultLocale": "en-US",
+  "entries": {
+    "BILLING_DAILY_LIMIT_EXCEEDED": {
+      "code": "BILLING_DAILY_LIMIT_EXCEEDED",
+      "severity": "warning",
+      "retryable": false,
+      "defaultHttpStatus": 422,
+      "locales": {
+        "zh-CN": {
+          "title": "已达到今日额度上限",
+          "summary": "当前工作区今日的对话或生成额度已用完，请明天重试或前往账单页调整日限额。",
+          "bullets": [
+            "检查工作区每日消耗上限配置",
+            "确认群聊中是否触发了不必要的 @Bot 请求",
+            "如需立即恢复，可提升工作区日限额"
+          ],
+          "hint": "限额将在 UTC 00:00 自动重置。",
+          "actions": [{ "id": "billing", "label": "查看账单与额度", "kind": "billing", "url": "{{billingUrl}}" }]
+        },
+        "en-US": {
+          "title": "Daily workspace limit reached",
+          "summary": "This workspace has hit its daily usage limit. Try again tomorrow or adjust the daily cap in Billing.",
+          "bullets": [
+            "Review your workspace daily spend limit in Billing",
+            "Check whether group chats are triggering unintended @Bot turns",
+            "Raise the daily limit to resume immediately"
+          ],
+          "hint": "Daily quotas reset automatically at 00:00 UTC.",
+          "actions": [{ "id": "billing", "label": "Open Billing", "kind": "billing", "url": "{{billingUrl}}" }]
+        },
+        "zh-TW": { "title": "已達今日額度上限" },
+        "ja": { "title": "本日の利用上限に達しました" },
+        "ko": { "title": "일일 사용 한도에 도달했습니다" },
+        "es": { "title": "Límite diario alcanzado" },
+        "fr": { "title": "Limite quotidienne atteinte" },
+        "de": { "title": "Tägliches Limit erreicht" },
+        "pt": { "title": "Limite diário atingido" },
+        "ru": { "title": "Дневной лимит исчерпан" }
+      }
+    },
+    "BILLING_INSUFFICIENT_CREDITS": {
+      "code": "BILLING_INSUFFICIENT_CREDITS",
+      "severity": "warning",
+      "retryable": false,
+      "defaultHttpStatus": 402,
+      "locales": {
+        "zh-CN": {
+          "title": "工作区积分不足",
+          "summary": "当前工作区余额不足以执行此请求，请充值或升级套餐后重试。",
+          "bullets": [
+            "前往账单页面查看当前剩余积分",
+            "确认机器人绑定的工作区是否正确",
+            "完成充值后无需重连即可继续对话"
+          ],
+          "hint": "余额恢复后直接重发消息即可继续执行。",
+          "actions": [{ "id": "billing", "label": "前往充值", "kind": "billing", "url": "{{billingUrl}}" }]
+        },
+        "en-US": {
+          "title": "Insufficient workspace credits",
+          "summary": "Your workspace does not have enough credits to run this request. Top up or upgrade your plan to continue.",
+          "bullets": [
+            "Check the remaining credit balance in Billing",
+            "Confirm the bot is bound to the intended workspace",
+            "Send your message again once credits are added — no reconnect needed"
+          ],
+          "hint": "Your channel connection remains active while credits are paused.",
+          "actions": [{ "id": "billing", "label": "Manage Credits", "kind": "billing", "url": "{{billingUrl}}" }]
+        },
+        "zh-TW": { "title": "工作區點數不足" },
+        "ja": { "title": "クレジット残高が不足しています" },
+        "ko": { "title": "크레딧이 부족합니다" }
+      }
+    },
+    "BILLING_WORKSPACE_FORBIDDEN": {
+      "code": "BILLING_WORKSPACE_FORBIDDEN",
+      "severity": "error",
+      "retryable": false,
+      "defaultHttpStatus": 403,
+      "locales": {
+        "zh-CN": {
+          "title": "无权使用该工作区计费",
+          "summary": "当前账号或渠道没有权限扣除目标工作区的额度。",
+          "bullets": [
+            "联系工作区管理员确认成员角色与计费权限",
+            "检查渠道是否绑定到了正确的团队工作区"
+          ],
+          "hint": "可前往渠道设置页核对工作区绑定状态。",
+          "actions": [{ "id": "channels", "label": "打开渠道设置", "kind": "link", "url": "{{channelsUrl}}" }]
+        },
+        "en-US": {
+          "title": "Workspace billing forbidden",
+          "summary": "This account or channel is not authorized to charge the target workspace.",
+          "bullets": [
+            "Ask a workspace owner to verify your role and billing permissions",
+            "Confirm this channel is bound to the correct workspace"
+          ],
+          "hint": "Review workspace bindings under Channel Settings.",
+          "actions": [{ "id": "channels", "label": "Open Channel Settings", "kind": "link", "url": "{{channelsUrl}}" }]
+        }
+      }
+    },
+    "BILLING_SERVICE_UNAUTHENTICATED": {
+      "code": "BILLING_SERVICE_UNAUTHENTICATED",
+      "severity": "error",
+      "retryable": false,
+      "defaultHttpStatus": 401,
+      "locales": {
+        "zh-CN": {
+          "title": "计费服务鉴权失败",
+          "summary": "当前服务未能通过计费系统的内部身份校验，这并非您的额度用尽，也不会误报为机器人令牌失效。",
+          "bullets": [
+            "此问题属于服务端内部配置异常，并非您的账号额度或机器人 Token 问题",
+            "请保留错误码并联系平台管理员检查内部服务令牌配置"
+          ],
+          "hint": "无需重新绑定机器人或充值，等待服务恢复后重试即可。"
+        },
+        "en-US": {
+          "title": "Billing service authentication failed",
+          "summary": "The service could not authenticate with the internal billing API. This is not a quota exhaustion or bot token error.",
+          "bullets": [
+            "This is a server-side internal authentication issue, not your account balance or bot credentials",
+            "Share the error code with an administrator to verify internal service token configuration"
+          ],
+          "hint": "You do not need to reconnect your bot or add credits."
+        }
+      }
+    },
+    "CLOUD_MODEL_AUTH_FAILED": {
+      "code": "CLOUD_MODEL_AUTH_FAILED",
+      "severity": "error",
+      "retryable": false,
+      "defaultHttpStatus": 401,
+      "locales": {
+        "zh-CN": {
+          "title": "云端模型网关鉴权失败",
+          "summary": "请求云端模型网关时缺少有效的工作区上下文或内部服务令牌，请稍后重试或联系管理员。",
+          "bullets": [
+            "这并非 Discord、Slack 或飞书机器人令牌错误",
+            "请确认渠道绑定的工作区与当前云端身份映射正常"
+          ],
+          "hint": "如持续出现，请保留错误码联系平台支持团队。"
+        },
+        "en-US": {
+          "title": "Cloud model gateway authentication failed",
+          "summary": "The cloud model gateway rejected internal authentication or workspace context headers.",
+          "bullets": [
+            "This is not a Discord, Slack, or Feishu bot credential error",
+            "Verify the channel owner's workspace mapping and internal gateway token configuration"
+          ],
+          "hint": "If the problem persists, share the error code with support."
+        }
+      }
+    },
+    "MODEL_NOT_ENTITLED": {
+      "code": "MODEL_NOT_ENTITLED",
+      "severity": "warning",
+      "retryable": false,
+      "defaultHttpStatus": 403,
+      "locales": {
+        "zh-CN": {
+          "title": "当前套餐暂不支持该模型",
+          "summary": "所选云端模型超出当前工作区套餐权限，请切换到默认模型或升级套餐后重试。",
+          "bullets": [
+            "可在设置中切换为当前套餐可用的默认模型",
+            "升级工作区套餐后即可解锁更高阶模型"
+          ],
+          "hint": "渠道连接保持正常，无需重新配置机器人。",
+          "actions": [{ "id": "billing", "label": "查看套餐", "kind": "billing", "url": "{{billingUrl}}" }]
+        },
+        "en-US": {
+          "title": "Model not included in your plan",
+          "summary": "The requested cloud model is not available on this workspace plan. Switch to a supported default model or upgrade.",
+          "bullets": [
+            "Choose a model available on your current plan in settings",
+            "Upgrade your workspace plan to unlock additional models"
+          ],
+          "hint": "Your channel connection stays active — no bot reconfiguration is needed.",
+          "actions": [{ "id": "billing", "label": "View Plans", "kind": "billing", "url": "{{billingUrl}}" }]
+        }
+      }
+    },
+    "AMR_SESSION_REQUIRED": {
+      "code": "AMR_SESSION_REQUIRED",
+      "severity": "warning",
+      "retryable": false,
+      "defaultHttpStatus": 401,
+      "locales": {
+        "zh-CN": {
+          "title": "需要重新验证云端账号身份",
+          "summary": "未能确认渠道所有者的有效云端会话或写入权限，请前往工作台重新登录后重试。",
+          "bullets": [
+            "这并非机器人 Token 失效，请勿反复重置平台令牌",
+            "请确认渠道所有者已登录且对当前工作区具备写入权限"
+          ],
+          "hint": "重新登录并确认工作区权限后，直接重发消息即可。",
+          "actions": [{ "id": "studio", "label": "打开工作台", "kind": "link", "url": "{{odiUrl}}" }]
+        },
+        "en-US": {
+          "title": "Cloud sign-in required",
+          "summary": "The channel owner's cloud identity or workspace write access could not be verified. Sign in again in Studio and retry.",
+          "bullets": [
+            "This is not a bot token error — you do not need to rotate your platform credentials",
+            "Confirm the channel owner is signed in with write access to this workspace"
+          ],
+          "hint": "Send your message again after refreshing your cloud session.",
+          "actions": [{ "id": "studio", "label": "Open Studio", "kind": "link", "url": "{{odiUrl}}" }]
+        }
+      }
+    },
+    "PILOT_AUTH_UNAVAILABLE": {
+      "code": "PILOT_AUTH_UNAVAILABLE",
+      "severity": "warning",
+      "retryable": true,
+      "defaultHttpStatus": 503,
+      "locales": {
+        "zh-CN": {
+          "title": "云端会话校验服务暂时不可用",
+          "summary": "暂时无法联系云端授权服务校验本次任务身份，请稍后重试。",
+          "bullets": [
+            "等待 30–60 秒后重新发送消息",
+            "这并非机器人凭据错误或额度用尽"
+          ],
+          "hint": "此次拦截不会扣除任何工作区积分。"
+        },
+        "en-US": {
+          "title": "Cloud authorization temporarily unavailable",
+          "summary": "Could not reach the cloud authorization service to verify this turn. Please try again in a moment.",
+          "bullets": [
+            "Wait 30–60 seconds and send your message again",
+            "This is not a bot credential error or quota limit"
+          ],
+          "hint": "No workspace credits were charged for this request."
+        }
+      }
+    },
+    "BILLING_SERVICE_UNAVAILABLE": {
+      "code": "BILLING_SERVICE_UNAVAILABLE",
+      "severity": "warning",
+      "retryable": true,
+      "defaultHttpStatus": 503,
+      "locales": {
+        "zh-CN": {
+          "title": "计费校验服务暂时不可用",
+          "summary": "暂时无法完成额度预检，已保护性拦截本次请求，请稍后重试。",
+          "bullets": [
+            "等待 30–60 秒后重新发送消息",
+            "若持续出现，请保留错误码联系支持团队"
+          ],
+          "hint": "此次拦截不会扣除任何工作区积分。"
+        },
+        "en-US": {
+          "title": "Billing check temporarily unavailable",
+          "summary": "Quota preflight could not be completed, so this request was paused safely. Please try again shortly.",
+          "bullets": [
+            "Wait 30–60 seconds and send your message again",
+            "Share the error code with support if the issue persists"
+          ],
+          "hint": "No workspace credits were charged for this attempt."
+        }
+      }
+    },
+    "PAIRING_REQUIRED": {
+      "code": "PAIRING_REQUIRED",
+      "severity": "info",
+      "retryable": false,
+      "defaultHttpStatus": 403,
+      "locales": {
+        "zh-CN": {
+          "title": "需要先完成配对绑定",
+          "summary": "为保护工作区安全，首次私聊机器人需通过配对码绑定或等待批准。",
+          "bullets": [
+            "在渠道设置页的「配对与邀请」中批准待审批请求",
+            "或把生成的邀请码直接私聊发给此机器人完成绑定"
+          ],
+          "hint": "访问 {{channelsUrl}} 管理配对与邀请。",
+          "actions": [{ "id": "channels", "label": "前往管理配对", "kind": "link", "url": "{{channelsUrl}}" }]
+        },
+        "en-US": {
+          "title": "Pairing approval required",
+          "summary": "For workspace security, first-time direct messages require a pairing code or owner approval.",
+          "bullets": [
+            "Open Pairings & invites in Channel Settings to approve this sender",
+            "Or send an invite code directly to this bot in DM to join"
+          ],
+          "hint": "Manage pairings at {{channelsUrl}}.",
+          "actions": [{ "id": "channels", "label": "Manage Pairings", "kind": "link", "url": "{{channelsUrl}}" }]
+        },
+        "zh-TW": { "title": "需要先完成配對綁定" }
+      }
+    },
+    "PAIRING_EXPIRED": {
+      "code": "PAIRING_EXPIRED",
+      "severity": "warning",
+      "retryable": false,
+      "defaultHttpStatus": 400,
+      "locales": {
+        "zh-CN": {
+          "title": "配对码或邀请码已失效",
+          "summary": "该代码已过期、已被使用或不存在。",
+          "bullets": [
+            "在渠道设置页重新生成一个邀请码，再私聊发给此机器人",
+            "检查复制时是否遗漏字符或多了空格"
+          ],
+          "hint": "每个代码仅限使用一次。",
+          "actions": [{ "id": "channels", "label": "重新生成邀请码", "kind": "link", "url": "{{channelsUrl}}" }]
+        },
+        "en-US": {
+          "title": "Pairing or invite code expired",
+          "summary": "The pairing or invite code you entered has expired, was already used, or is invalid.",
+          "bullets": [
+            "Create a fresh invite code from Channel Settings and paste it directly in DM",
+            "Double-check the code for missing characters or extra spaces"
+          ],
+          "hint": "Each pairing code can only be claimed once.",
+          "actions": [{ "id": "channels", "label": "Create New Code", "kind": "link", "url": "{{channelsUrl}}" }]
+        }
+      }
+    },
+    "WORKSPACE_WRITE_FORBIDDEN": {
+      "code": "WORKSPACE_WRITE_FORBIDDEN",
+      "severity": "error",
+      "retryable": false,
+      "defaultHttpStatus": 403,
+      "locales": {
+        "zh-CN": {
+          "title": "缺少工作区写入权限",
+          "summary": "当前身份无权创建、修改或管理此工作区的渠道配置。",
+          "bullets": [
+            "请确认你拥有该工作区的编辑或管理员权限",
+            "如需接入机器人，请联系工作区所有者协助授权"
+          ],
+          "actions": [{ "id": "studio", "label": "返回工作台", "kind": "link", "url": "{{odiUrl}}" }]
+        },
+        "en-US": {
+          "title": "Workspace write permission required",
+          "summary": "Your current role does not have permission to create or update channels in this workspace.",
+          "bullets": [
+            "Verify that your account has Editor or Owner access",
+            "Ask a workspace owner to grant write access or connect the bot for you"
+          ],
+          "actions": [{ "id": "studio", "label": "Open Studio", "kind": "link", "url": "{{odiUrl}}" }]
+        }
+      }
+    },
+    "DEPLOY_OWNER_ONLY": {
+      "code": "DEPLOY_OWNER_ONLY",
+      "severity": "warning",
+      "retryable": false,
+      "defaultHttpStatus": 403,
+      "locales": {
+        "zh-CN": {
+          "title": "仅工作区所有者可执行发布",
+          "summary": "当前 /deploy 发布操作仅限工作区所有者（Owner）发起。",
+          "bullets": [
+            "请联系工作区所有者在聊天或工作台中完成上线发布",
+            "普通协作者仍可正常生成预览与编辑内容"
+          ],
+          "actions": [{ "id": "studio", "label": "前往工作台", "kind": "link", "url": "{{odiUrl}}" }]
+        },
+        "en-US": {
+          "title": "Only workspace owners can deploy",
+          "summary": "Running /deploy to publish live links is restricted to workspace owners.",
+          "bullets": [
+            "Ask a workspace owner to run /deploy or publish from Studio",
+            "Collaborators can still generate previews and iterate on content"
+          ],
+          "actions": [{ "id": "studio", "label": "Open Studio", "kind": "link", "url": "{{odiUrl}}" }]
+        }
+      }
+    },
+    "FEISHU_BOT_NOT_ENABLED": {
+      "code": "FEISHU_BOT_NOT_ENABLED",
+      "severity": "error",
+      "retryable": false,
+      "defaultHttpStatus": 400,
+      "locales": {
+        "zh-CN": {
+          "title": "飞书应用尚未启用机器人能力",
+          "summary": "飞书返回“app do not have bot”。必须先在应用后台开启“机器人”能力并发布版本，再建立长连接。",
+          "bullets": [
+            "进入飞书/Lark 开放平台 → 目标应用 → 添加应用能力 → 开启“机器人”",
+            "在“事件与回调”中选择 WebSocket 长连接并订阅 im.message.receive_v1",
+            "在“版本管理与发布”中创建并发布一个最新版本，然后重新测试连接"
+          ],
+          "hint": "关键顺序：先启用机器人能力并发布版本，再配置长连接并点击测试。",
+          "guideStepHint": "console:step-2",
+          "actions": [{ "id": "guide", "label": "查看配置指南", "kind": "guide" }]
+        },
+        "en-US": {
+          "title": "Feishu bot capability is not enabled",
+          "summary": "Feishu returned \"app do not have bot\". Enable the Bot capability and publish a version before connecting.",
+          "bullets": [
+            "Open your app in Feishu/Lark Developer Console → Add Features → enable Bot",
+            "Under Events & Callbacks, pick WebSocket long connection and subscribe to im.message.receive_v1",
+            "Publish a new app version under Version Management & Release, then retry Test Connection"
+          ],
+          "hint": "Critical order: enable Bot and publish first, then establish the long connection.",
+          "guideStepHint": "console:step-2",
+          "actions": [{ "id": "guide", "label": "Open Setup Guide", "kind": "guide" }]
+        },
+        "zh-TW": { "title": "飛書應用尚未啟用機器人能力" }
+      }
+    },
+    "FEISHU_INVALID_CREDENTIALS": {
+      "code": "FEISHU_INVALID_CREDENTIALS",
+      "severity": "error",
+      "retryable": false,
+      "defaultHttpStatus": 401,
+      "locales": {
+        "zh-CN": {
+          "title": "飞书 App ID 或 App Secret 无效",
+          "summary": "无法使用当前凭据获取 tenant_access_token，请核对 App ID、App Secret 以及服务区域（飞书 / Lark）。",
+          "bullets": [
+            "确认 App ID 以 cli_ 开头，App Secret 没有多余空格或换行",
+            "确认服务区域选择正确：国内选飞书，海外选 Lark",
+            "如曾重置密钥，请粘贴最新 App Secret 后重新保存"
+          ],
+          "guideStepHint": "console:step-1",
+          "actions": [{ "id": "guide", "label": "查看配置指南", "kind": "guide" }]
+        },
+        "en-US": {
+          "title": "Invalid Feishu App ID or App Secret",
+          "summary": "Could not obtain a tenant_access_token. Verify your App ID, App Secret, and region (Feishu vs. Lark).",
+          "bullets": [
+            "Confirm App ID starts with cli_ and App Secret has no trailing spaces",
+            "Check that Region matches your tenant: Feishu (China) or Lark (International)",
+            "If you rotated the secret, paste the latest value and retry"
+          ],
+          "guideStepHint": "console:step-1",
+          "actions": [{ "id": "guide", "label": "Open Setup Guide", "kind": "guide" }]
+        }
+      }
+    },
+    "FEISHU_SCOPE_MISSING": {
+      "code": "FEISHU_SCOPE_MISSING",
+      "severity": "error",
+      "retryable": false,
+      "defaultHttpStatus": 403,
+      "locales": {
+        "zh-CN": {
+          "title": "飞书应用缺少必要权限",
+          "summary": "当前应用未开通消息收发或资源读取权限，请补齐权限并重新发布版本。",
+          "bullets": [
+            "点击上方“复制权限 JSON”，在飞书权限管理中批量导入",
+            "确认包含 im:message、im:message.p2p_msg:readonly、im:message.group_at_msg:readonly、im:message:send_as_bot 与 im:resource",
+            "保存权限变更后重新发布应用版本并测试连接"
+          ],
+          "guideStepHint": "console:step-3",
+          "actions": [{ "id": "guide", "label": "查看权限配置", "kind": "guide" }]
+        },
+        "en-US": {
+          "title": "Feishu app is missing required scopes",
+          "summary": "This app lacks required messaging or media scopes. Import the missing scopes and publish a new version.",
+          "bullets": [
+            "Click Copy permissions JSON above and batch-import it in Feishu Developer Console",
+            "Ensure im:message, im:message.p2p_msg:readonly, im:message.group_at_msg:readonly, im:message:send_as_bot, and im:resource are granted",
+            "Publish a new version after updating permissions, then re-test"
+          ],
+          "guideStepHint": "console:step-3",
+          "actions": [{ "id": "guide", "label": "Open Setup Guide", "kind": "guide" }]
+        }
+      }
+    },
+    "DISCORD_INTENTS_REQUIRED": {
+      "code": "DISCORD_INTENTS_REQUIRED",
+      "severity": "error",
+      "retryable": false,
+      "defaultHttpStatus": 400,
+      "locales": {
+        "zh-CN": {
+          "title": "Discord 缺少 Message Content Intent",
+          "summary": "Discord Gateway 返回关闭码 4014（Disallowed Intent），请在后台开启 Privileged Gateway Intents。",
+          "bullets": [
+            "打开 Discord Developer Portal → 选择应用 → Bot 页面",
+            "在 Privileged Gateway Intents 下开启 Message Content Intent",
+            "保存更改后返回此处重新点击“测试连接”"
+          ],
+          "guideStepHint": "console:step-2",
+          "actions": [
+            { "id": "guide", "label": "查看配置指南", "kind": "guide" },
+            { "id": "discord-portal", "label": "打开 Discord 后台", "kind": "link", "url": "https://discord.com/developers/applications" }
+          ]
+        },
+        "en-US": {
+          "title": "Discord Message Content Intent required",
+          "summary": "Discord Gateway closed with code 4014 (Disallowed Intent). Enable Privileged Gateway Intents in the portal.",
+          "bullets": [
+            "Open Discord Developer Portal → select your app → Bot tab",
+            "Enable Message Content Intent under Privileged Gateway Intents",
+            "Save your changes and retry Test Connection"
+          ],
+          "guideStepHint": "console:step-2",
+          "actions": [
+            { "id": "guide", "label": "Open Setup Guide", "kind": "guide" },
+            { "id": "discord-portal", "label": "Discord Developer Portal", "kind": "link", "url": "https://discord.com/developers/applications" }
+          ]
+        },
+        "zh-TW": { "title": "Discord 缺少 Message Content Intent" }
+      }
+    },
+    "DISCORD_INVALID_TOKEN": {
+      "code": "DISCORD_INVALID_TOKEN",
+      "severity": "error",
+      "retryable": false,
+      "defaultHttpStatus": 401,
+      "locales": {
+        "zh-CN": {
+          "title": "Discord Bot Token 无效",
+          "summary": "Discord 拒绝了当前 Bot Token，可能已重置、失效或复制不完整。",
+          "bullets": [
+            "前往 Discord Developer Portal → Bot → 点击 Reset Token 生成新令牌",
+            "粘贴完整 Bot Token（不含引号或前后空格）后重新测试"
+          ],
+          "guideStepHint": "console:step-1",
+          "actions": [
+            { "id": "guide", "label": "查看配置指南", "kind": "guide" },
+            { "id": "discord-portal", "label": "打开 Discord 后台", "kind": "link", "url": "https://discord.com/developers/applications" }
+          ]
+        },
+        "en-US": {
+          "title": "Invalid Discord Bot Token",
+          "summary": "Discord rejected this Bot Token. It may have been reset, revoked, or copied partially.",
+          "bullets": [
+            "Open Discord Developer Portal → Bot → Reset Token to copy a fresh token",
+            "Paste the full token without quotes or extra spaces, then re-test"
+          ],
+          "guideStepHint": "console:step-1",
+          "actions": [
+            { "id": "guide", "label": "Open Setup Guide", "kind": "guide" },
+            { "id": "discord-portal", "label": "Discord Developer Portal", "kind": "link", "url": "https://discord.com/developers/applications" }
+          ]
+        }
+      }
+    },
+    "SLACK_APP_TOKEN_INVALID": {
+      "code": "SLACK_APP_TOKEN_INVALID",
+      "severity": "error",
+      "retryable": false,
+      "defaultHttpStatus": 401,
+      "locales": {
+        "zh-CN": {
+          "title": "Slack App Token 无效或缺少权限",
+          "summary": "Socket Mode 需要有效的 App-Level Token（xapp- 开头）且包含 connections:write 权限。",
+          "bullets": [
+            "在 Slack App Dashboard → Basic Information → App-Level Tokens 重新生成令牌",
+            "确认令牌已勾选 connections:write 权限范围",
+            "确认 Socket Mode 已开启后重新粘贴 xapp- 令牌测试"
+          ],
+          "guideStepHint": "console:step-1",
+          "actions": [
+            { "id": "guide", "label": "查看配置指南", "kind": "guide" },
+            { "id": "slack-portal", "label": "打开 Slack 后台", "kind": "link", "url": "https://api.slack.com/apps" }
+          ]
+        },
+        "en-US": {
+          "title": "Invalid Slack App Token",
+          "summary": "Socket Mode requires a valid App-Level Token (starting with xapp-) with the connections:write scope.",
+          "bullets": [
+            "Generate a new token under Slack App Dashboard → Basic Information → App-Level Tokens",
+            "Ensure the connections:write scope is attached to the token",
+            "Confirm Socket Mode is enabled, paste the xapp- token, and retry"
+          ],
+          "guideStepHint": "console:step-1",
+          "actions": [
+            { "id": "guide", "label": "Open Setup Guide", "kind": "guide" },
+            { "id": "slack-portal", "label": "Slack App Dashboard", "kind": "link", "url": "https://api.slack.com/apps" }
+          ]
+        }
+      }
+    },
+    "SLACK_BOT_TOKEN_INVALID": {
+      "code": "SLACK_BOT_TOKEN_INVALID",
+      "severity": "error",
+      "retryable": false,
+      "defaultHttpStatus": 401,
+      "locales": {
+        "zh-CN": {
+          "title": "Slack Bot Token 无效",
+          "summary": "Slack auth.test 校验失败，请检查 Bot User OAuth Token（xoxb- 开头）是否有效且应用已安装到工作区。",
+          "bullets": [
+            "前往 Slack App Dashboard → OAuth & Permissions 确认应用已 Install to Workspace",
+            "复制最新的 Bot User OAuth Token（以 xoxb- 开头）",
+            "确认工作区未停用或撤销该应用"
+          ],
+          "guideStepHint": "console:step-2",
+          "actions": [
+            { "id": "guide", "label": "查看配置指南", "kind": "guide" },
+            { "id": "slack-portal", "label": "打开 Slack 后台", "kind": "link", "url": "https://api.slack.com/apps" }
+          ]
+        },
+        "en-US": {
+          "title": "Invalid Slack Bot Token",
+          "summary": "Slack auth.test failed. Verify your Bot User OAuth Token (starting with xoxb-) and confirm the app is installed.",
+          "bullets": [
+            "Open Slack App Dashboard → OAuth & Permissions and install the app to your workspace",
+            "Copy the current Bot User OAuth Token starting with xoxb-",
+            "Make sure the app has not been deactivated or revoked"
+          ],
+          "guideStepHint": "console:step-2",
+          "actions": [
+            { "id": "guide", "label": "Open Setup Guide", "kind": "guide" },
+            { "id": "slack-portal", "label": "Slack App Dashboard", "kind": "link", "url": "https://api.slack.com/apps" }
+          ]
+        }
+      }
+    },
+    "SLACK_DM_DISABLED": {
+      "code": "SLACK_DM_DISABLED",
+      "severity": "warning",
+      "retryable": false,
+      "defaultHttpStatus": 400,
+      "locales": {
+        "zh-CN": {
+          "title": "Slack 机器人未开启私聊消息",
+          "summary": "该 Slack 应用的 Messages Tab 私信功能尚未启用，用户无法直接发送私聊。",
+          "bullets": [
+            "打开 Slack App Dashboard → App Home",
+            "启用 Show Tabs → Messages Tab，并勾选 Allow users to send Slash commands and messages from the messages tab",
+            "保存后重新私聊此机器人发送配对码即可"
+          ],
+          "guideStepHint": "console:step-3",
+          "actions": [
+            { "id": "guide", "label": "查看配置指南", "kind": "guide" },
+            { "id": "slack-portal", "label": "打开 Slack 后台", "kind": "link", "url": "https://api.slack.com/apps" }
+          ]
+        },
+        "en-US": {
+          "title": "Slack direct messages are disabled",
+          "summary": "The Messages Tab is turned off for this Slack app, so users cannot send direct messages to the bot.",
+          "bullets": [
+            "Open Slack App Dashboard → App Home",
+            "Turn on Messages Tab and check Allow users to send Slash commands and messages from the messages tab",
+            "Save and retry sending a DM to the bot"
+          ],
+          "guideStepHint": "console:step-3",
+          "actions": [
+            { "id": "guide", "label": "Open Setup Guide", "kind": "guide" },
+            { "id": "slack-portal", "label": "Slack App Dashboard", "kind": "link", "url": "https://api.slack.com/apps" }
+          ]
+        }
+      }
+    },
+    "ATTACHMENT_UNSUPPORTED_IN_PHASE1": {
+      "code": "ATTACHMENT_UNSUPPORTED_IN_PHASE1",
+      "severity": "info",
+      "retryable": false,
+      "defaultHttpStatus": 415,
+      "locales": {
+        "zh-CN": {
+          "title": "暂不支持该类型附件",
+          "summary": "云端一期暂不支持直接解析飞书聊天中的图片或文件附件。",
+          "bullets": [
+            "请改用纯文本描述需求或发送链接",
+            "如需上传图片或文件素材，请前往工作台操作"
+          ],
+          "actions": [{ "id": "studio", "label": "前往工作台", "kind": "link", "url": "{{odiUrl}}" }]
+        },
+        "en-US": {
+          "title": "Attachment type not yet supported",
+          "summary": "Direct image and file attachment parsing is not supported in Phase 1.",
+          "bullets": [
+            "Describe your request in plain text or share a link instead",
+            "Upload images or files directly inside Studio when needed"
+          ],
+          "actions": [{ "id": "studio", "label": "Open Studio", "kind": "link", "url": "{{odiUrl}}" }]
+        }
+      }
+    },
+    "ATTACHMENT_BLOCKED_OR_TOO_LARGE": {
+      "code": "ATTACHMENT_BLOCKED_OR_TOO_LARGE",
+      "severity": "warning",
+      "retryable": false,
+      "defaultHttpStatus": 413,
+      "locales": {
+        "zh-CN": {
+          "title": "附件过大或来源被安全策略拦截",
+          "summary": "无法拉取该附件，可能是文件超出大小限制，或下载域名未通过安全校验。",
+          "bullets": [
+            "请压缩文件或拆分后再重新发送",
+            "确认附件来自受支持的聊天平台官方 CDN"
+          ]
+        },
+        "en-US": {
+          "title": "Attachment blocked or too large",
+          "summary": "The attachment could not be fetched because it exceeded size limits or failed host safety checks.",
+          "bullets": [
+            "Compress or resize the file before sending again",
+            "Ensure attachments are shared directly through the chat platform"
+          ]
+        }
+      }
+    },
+    "RATE_LIMITED": {
+      "code": "RATE_LIMITED",
+      "severity": "warning",
+      "retryable": true,
+      "defaultHttpStatus": 429,
+      "platformOverrides": {
+        "feishu": {
+          "hint": "飞书接口返回 429 频控限制，请稍候片刻再重试。"
+        },
+        "discord": {
+          "hint": "Discord API rate limit active. Wait a few seconds before retrying."
+        },
+        "slack": {
+          "hint": "Slack API rate limit active. Wait for the retry window before resending."
+        }
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "请求过于频繁",
+          "summary": "已触发平台或系统频率限制，请等待几秒后重试。",
+          "bullets": [
+            "避免在短时间内连续发送大量指令",
+            "系统将在退避窗口结束后自动恢复处理"
+          ]
+        },
+        "en-US": {
+          "title": "Too many requests",
+          "summary": "A platform or service rate limit was reached. Please wait a few seconds and try again.",
+          "bullets": [
+            "Avoid sending rapid bursts of messages or commands",
+            "Requests resume automatically after the cooldown window"
+          ]
+        }
+      }
+    },
+    "CONCURRENCY_LIMITED": {
+      "code": "CONCURRENCY_LIMITED",
+      "severity": "warning",
+      "retryable": true,
+      "defaultHttpStatus": 429,
+      "locales": {
+        "zh-CN": {
+          "title": "当前并发任务已满",
+          "summary": "该工作区正在处理的机器人任务已达到并发上限，请等待上一条任务完成后再试。",
+          "bullets": [
+            "等待当前进行中的任务返回结果",
+            "可在工作台查看任务运行进度"
+          ],
+          "actions": [{ "id": "studio", "label": "查看任务", "kind": "link", "url": "{{odiUrl}}" }]
+        },
+        "en-US": {
+          "title": "Concurrency limit reached",
+          "summary": "This workspace already has the maximum number of active bot turns running. Wait for one to finish and retry.",
+          "bullets": [
+            "Wait for an in-progress turn to complete before sending another request",
+            "Monitor active runs inside Studio"
+          ],
+          "actions": [{ "id": "studio", "label": "Open Studio", "kind": "link", "url": "{{odiUrl}}" }]
+        }
+      }
+    },
+    "CHANNEL_ENCRYPTION_UNAVAILABLE": {
+      "code": "CHANNEL_ENCRYPTION_UNAVAILABLE",
+      "severity": "error",
+      "retryable": true,
+      "defaultHttpStatus": 503,
+      "locales": {
+        "zh-CN": {
+          "title": "渠道密钥加密服务暂不可用",
+          "summary": "服务端当前未能完成凭据加解密，暂时无法保存或连接机器人，请稍后重试。",
+          "bullets": [
+            "确认环境已配置渠道加密主密钥并完成服务健康检查",
+            "若你是终端用户，请联系管理员排查密钥托管服务"
+          ],
+          "hint": "为了保护你的 Bot Token 安全，系统不会以明文存储凭据。"
+        },
+        "en-US": {
+          "title": "Credential encryption unavailable",
+          "summary": "The server cannot encrypt or decrypt channel credentials right now, so saving or connecting is paused.",
+          "bullets": [
+            "Verify the channel encryption master key is configured on the server",
+            "Contact your workspace administrator if the outage continues"
+          ],
+          "hint": "Credentials are never stored in plaintext."
+        }
+      }
+    },
+    "TURN_TIMEOUT": {
+      "code": "TURN_TIMEOUT",
+      "severity": "warning",
+      "retryable": true,
+      "defaultHttpStatus": 504,
+      "locales": {
+        "zh-CN": {
+          "title": "任务执行超时",
+          "summary": "本次请求等待响应超过时限，请稍后重试或在工作台查看是否仍在后台完成。",
+          "bullets": [
+            "检查目标平台网络连通性及任务复杂度",
+            "点击重试或把复杂指令拆分为更小步骤"
+          ],
+          "actions": [{ "id": "studio", "label": "前往工作台查看", "kind": "link", "url": "{{odiUrl}}" }]
+        },
+        "en-US": {
+          "title": "Request timed out",
+          "summary": "Waiting for a response took too long. Retry or check Studio to see if the task finished in the background.",
+          "bullets": [
+            "Check connectivity and consider breaking large tasks into smaller steps",
+            "Retry the request once the previous run settles"
+          ],
+          "actions": [{ "id": "studio", "label": "Check Studio", "kind": "link", "url": "{{odiUrl}}" }]
+        }
+      }
+    },
+    "CONTEXT_OVERFLOW": {
+      "code": "CONTEXT_OVERFLOW",
+      "severity": "error",
+      "retryable": false,
+      "defaultHttpStatus": 400,
+      "locales": {
+        "zh-CN": {
+          "title": "对话上下文过长",
+          "summary": "当前会话内容已超过模型上下文限制，请发送 /new 开始新的会话。",
+          "bullets": ["发送 /new 清除当前会话并重新开始", "重新发送精简后的请求"]
+        },
+        "en-US": {
+          "title": "Conversation context is too long",
+          "summary": "This conversation exceeded the model context limit. Send /new to start a fresh session.",
+          "bullets": ["Send /new to start a fresh session", "Retry with a shorter request"]
+        }
+      }
+    },
+    "CHANNEL_BOT_ALREADY_BOUND": {
+      "code": "CHANNEL_BOT_ALREADY_BOUND",
+      "severity": "warning",
+      "retryable": false,
+      "defaultHttpStatus": 409,
+      "locales": {
+        "zh-CN": {
+          "title": "该机器人已绑定其他工作区",
+          "summary": "同一机器人仅支持绑定单个工作区，请先在原工作区解绑后再重新连接。",
+          "bullets": [
+            "切换到原工作区，在「设置 → 聊天软件」中移除该机器人",
+            "解绑完成后返回当前工作区重新保存连接",
+            "单工作区绑定可避免消息随机路由与扣费错乱"
+          ],
+          "hint": "如需在多个工作区同时使用 Odi，请分别为每个工作区创建独立机器人。"
+        },
+        "en-US": {
+          "title": "Bot already connected to another workspace",
+          "summary": "Each bot can only be linked to one workspace at a time. Disconnect it from its existing workspace before connecting it here.",
+          "bullets": [
+            "Switch to the existing workspace and remove this bot in Settings → Channels",
+            "Return to this workspace and save the connection again",
+            "Single-workspace binding prevents split message routing and mixed billing"
+          ],
+          "hint": "Create a separate bot if you need Odi active in multiple workspaces at the same time."
+        },
+        "zh-TW": { "title": "該機器人已綁定其他工作區" },
+        "ja": { "title": "このボットは別のワークスペースに連携済みです" },
+        "ko": { "title": "이 봇은 이미 다른 워크스페이스에 연결되어 있습니다" }
+      }
+    },
+    "TURN_EXECUTION_FAILED": {
+      "code": "TURN_EXECUTION_FAILED",
+      "severity": "error",
+      "retryable": true,
+      "defaultHttpStatus": 500,
+      "locales": {
+        "zh-CN": {
+          "title": "渠道操作执行失败",
+          "summary": "处理本次请求时发生异常，请查看下方原始信息并重试。",
+          "bullets": [
+            "确认网络连接正常且渠道凭据仍然有效",
+            "如多次重试仍失败，请携带错误码联系支持团队"
+          ],
+          "actions": [{ "id": "channels", "label": "返回渠道设置", "kind": "link", "url": "{{channelsUrl}}" }]
+        },
+        "en-US": {
+          "title": "Channel request failed",
+          "summary": "An unexpected error occurred while processing this request. Review the details below and try again.",
+          "bullets": [
+            "Verify network connectivity and confirm your bot credentials are still valid",
+            "If retries keep failing, share the error code with support"
+          ],
+          "actions": [{ "id": "channels", "label": "Open Channel Settings", "kind": "link", "url": "{{channelsUrl}}" }]
+        }
+      }
+    }
+  }
+}

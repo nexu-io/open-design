@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "mahjong-pairs",
+    "title": "Mahjong Slide & Pair"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "6f64a4b27e1bc4a38bc8a69f014578efe017454ad2e4d9a40a9429043335cedf"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "613c03b272c7278ed8497475897ef165f1ad3aaae0d00188033523065cf0c560"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c6ff729906db56b576ef6cdc2954184daf4d2b9ac24c4b97c5624ab870434dfe"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e47366f6418c5b63d85d051ae98fac7bd14e73c0c60ac68c817b5a98915ffaa9"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9e3384142905175cd760aa2b63ef5472a3889e0b0fd897ebe22500f1e360ccc1"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e4827ec9ddab0b53d7d2672f93b1a422ef8cb27a79fbbba6432380b535ef6586"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fd04d7c75d3167a739cc3d2cd6d7f753fcc217d02c224bd7b8e5a85bc69b8169"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "359165f3340df8952acab0b5336904d4424c234dbdc66a9c5d3084fe355564c0"
+    }
+  ]
+}

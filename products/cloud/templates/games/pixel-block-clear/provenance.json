@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "pixel-block-clear",
+    "title": "Pixel Block Clear"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "e1b0c00b25071c810cad5bd7398cd1a02f397ebbe7731ea9621aa192b2679caf"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "edbd18b4dd08c5cd661a905c265bdd950b8834fe99fde9322e97d568bdb6b43d"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "189d4def12686caf26450ca2ed95c18bbac658d35d57f6e1897a9ac862a86cd8"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1fb90419fb129663b0eca13d3a75f7a200d388ebb91509d67109e313a4e46344"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3a9af27f2847521140b58d86cbffb5b594762d98f3c2a3246faaad645255cd69"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "053dc253345e35cd7a53d0efc772ad8b185574037ff64e321f8684fc96995d61"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6374d9f5179c4bbc9305783ba4fbf8e9564b502c0fc564d595009d11f3fea45b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9d701ff1b43ae68407d61f5387d5119a3f5f3c0613a035f38285f695032e75db"
+    }
+  ]
+}

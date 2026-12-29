@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "merge-tower-defense",
+    "title": "Merge Tower Defense"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c974f55ec9c7a7addece39b2e5f3d6e0dc76e54b310be65faa3429d59dee486e"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "447d54f1c1c78f35d288393bebe3067411eb4fa1aa4b1b768f3048451424fc49"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1fd12b578bcde092df074da1d43c1b9a3a498cf66093b83871758492c340eb04"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "75bb4bed9cefa312da9db4bd954a3c4a4421b429e43cfcb559bbbd9e385c61ca"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a2625051f6c0b0386cbdb7ea86fc630ee9d7b779f3490970eeeef4d46b74908b"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aea4aa019c7e643e674c85592af73e502063adbf0700b78d0edf0f16da697c7a"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "875df23bcfac5c63538fe306726fbb4ea7942069c29a3d80a2c05ab6c6ca5563"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8be437756618555dfcc191d1e0c3c2b517835d48e496dc9501cb7906f3d12d04"
+    }
+  ]
+}

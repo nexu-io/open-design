@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "truck-slam",
+    "title": "Truck Slam"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e926be211a1dcfbdf9c666093f2eda6d9382b03880fe5d3f628eea3ffb85ffbe"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0a5fe2a1050468f354392372ec2fad6cde72d8251046d5013c86b54d405b3d02"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ebaee02fa76c9b95d615138904df648c30d0659554129a875f650fdd807aabbd"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e5d22dd7936dd58e1ad4cbb031974e2a3dfaf47b6f66546ec2d7ce4f62dc8087"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4d78e8a8e6fd23d41a0d66c874b51bce381912ebe62010df672c61e772a860f9"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b49709505fa2817a1c9aa9f730aef17f6b56887972181c8d7eda5e6699d0abb7"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9a8f57438d9a5c38d5a15ccc48f9ad5482af81fb3aa1dbeafbb173044ed093a8"
+    }
+  ]
+}

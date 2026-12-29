@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "goofy-crazy-td",
+    "title": "Goofy Crazy TD"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3c1a47b50f6643b0c6aca19fe12cbe83e176ef9311b2c968560e07ac2bc848a2"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e22af3fb0bf219b26bbb7dc6924394ffeec6fb51c68c14958f3550262edeffe7"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0f4904eec8a277a12e34b1ce5aa09f08bcb2a0304656e173601fc8487c5e870f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9dcd9a054130bebe52a4e3d1607af29e656665e3b6438c62c4a4d07c823b5e5b"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ed638c719b8a95bbea8845e41cb2dc8f33f9196342aa0d95415598e47008ebfb"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "875412465b79058cefc068b8faec01cb057813b9fadc76f56a74055e453e72ed"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "34595df441818b6e249c8ed71aaf0cfe39986e2844bd7df518f59726fb0670fd"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5db29333f28829ba1a91d316ef7a323f8880ab66c2d70955cfa1f45cbe66c9e1"
+    }
+  ]
+}

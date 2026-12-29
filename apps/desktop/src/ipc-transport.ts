@@ -5,6 +5,7 @@ import {
   type CapabilityDefinition,
   type CanonicalError,
   type JsonControlValue,
+  type LocalSubcode,
 } from "@open-design/bridge-contract";
 import {
   ViewRateLimiter,
@@ -31,9 +32,11 @@ export type InvokeResponse<TOut extends JsonControlValue = JsonControlValue> =
 
 export class CapabilityDenied extends Error {
   readonly code: "FORBIDDEN" | "QUOTA_EXCEEDED" | "CONFLICT" | "PRECONDITION_FAILED" | "TRANSIENT_IO";
-  readonly subcode: "localAgent.busy" | undefined;
-  constructor(code: "FORBIDDEN" | "QUOTA_EXCEEDED" | "CONFLICT" | "PRECONDITION_FAILED" | "TRANSIENT_IO", subcode?: "localAgent.busy") {
-    super(code); this.code = code; this.subcode = subcode;
+  readonly subcode: LocalSubcode | undefined;
+  constructor(code: "FORBIDDEN" | "QUOTA_EXCEEDED" | "CONFLICT" | "PRECONDITION_FAILED" | "TRANSIENT_IO", subcode?: LocalSubcode) {
+    super(code);
+    this.code = code;
+    this.subcode = subcode;
   }
 }
 
@@ -110,8 +113,8 @@ export class CapabilityIpcTransport {
         const closedOut = cap.outputSchema.parse(rawOut);
         return { ok: true, data: closedOut };
       } catch (error) {
-        const code = error instanceof CapabilityDenied ? error.code : "INTERNAL_ERROR";
-        return { ok: false, error: createCanonicalError(code, incidentId, error instanceof CapabilityDenied ? error.subcode : undefined) };
+        const denial = error instanceof CapabilityDenied ? error : undefined;
+        return { ok: false, error: createCanonicalError(denial?.code ?? "INTERNAL_ERROR", incidentId, denial?.subcode) };
       }
     }, envelope.monotonicNowMs);
   }

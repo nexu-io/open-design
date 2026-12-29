@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "cut-the-rope-mini",
+    "title": "Cut the Rope Mini"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "90ce544045332f77ae4d06950f060e2826fcb40ab71a89d22f6a626ca4cc6c39"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "961fa41fff075725837cc37e155095f2f8560a62544f16041a450887fd0e3af0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bcc3ada7e59d335cd0d76f8dff751fd1880816fb612162e018115d4b4bd1f3f4"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dcdc016b298d4e160fd26b19831039fc4e59c6196707867c6065dceea6585d4f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d5131d91549b4f8abd10902291c3d6141243cc1ca833c9f7ecabcdd2dfad3a64"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b99859fcaa03fbc129cfb378553e01ca6f880d41f1c4c56e759539a841810a3c"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "be5defa0c08ee25ab7cb3b81046a0775e763d5d44764ea3a9195e6a5b81571c4"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8c0df5595b9c7eb267987e0db3ef4e20a440d994acaeb1d66908d1561a8fadf7"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dc7b38ffc3c4d5ad64e632692bd2fbcea3fb5b068cbb7571df3490699436a7e6"
+    }
+  ]
+}

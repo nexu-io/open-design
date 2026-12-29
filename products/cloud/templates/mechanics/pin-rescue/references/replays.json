@@ -1,0 +1,77 @@
+{
+  "cases": [
+    {
+      "id": "cooled-route",
+      "label": "The tenth coin clears the fifth vault",
+      "labelZh": "第五关第十枚金币送达后获胜",
+      "actions": [
+        4,
+        9,
+        24,
+        22,
+        true
+      ],
+      "expected": {
+        "stones": 0,
+        "delivered": 10,
+        "result": "win"
+      },
+      "detail": "The tenth coin clears the fifth vault.",
+      "detailZh": "第五关第十枚金币送达后获胜。"
+    },
+    {
+      "id": "lava-route",
+      "label": "Lava burns a coin before its delivery counts",
+      "labelZh": "金币先被熔岩烧毁，不能计作送达",
+      "actions": [
+        4,
+        9,
+        24,
+        21,
+        true
+      ],
+      "expected": {
+        "stones": 0,
+        "delivered": 9,
+        "result": "loss"
+      },
+      "detail": "Lava burns a coin before its delivery counts.",
+      "detailZh": "金币先被熔岩烧毁，不能计作送达。"
+    },
+    {
+      "id": "cooling-boundary",
+      "label": "A water contact at exactly 24 pixels does not cool lava",
+      "labelZh": "水与熔岩恰好相距 24 像素时不会冷却",
+      "actions": [
+        [
+          0,
+          7,
+          24,
+          22,
+          true
+        ],
+        [
+          0,
+          7,
+          23.99,
+          0,
+          true
+        ]
+      ],
+      "expected": [
+        {
+          "stones": 0,
+          "delivered": 8,
+          "result": null
+        },
+        {
+          "stones": 1,
+          "delivered": 8,
+          "result": null
+        }
+      ],
+      "detail": "A water contact at exactly 24 pixels does not cool lava.",
+      "detailZh": "水与熔岩恰好相距 24 像素时不会冷却。"
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "idiom-hero-202",
+  "title": "Idiom Hero 202",
+  "description": "Master 202 handcrafted Chinese idiom crosswords with a breezy martial-arts theme—fill every intersecting phrase to level up your Jianghu title.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap a blank square and choose the matching Chinese character to complete all intersecting idioms.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "成语大侠 202 关",
+      "description": "武侠风长青益智成语大侠 202 关：202 关海量交叉成语填字挑战，闯关涨功力解锁江湖大侠称号！",
+      "controls": "选择空白方格并点击下方正确汉字补全全部交叉成语，一路闯关进阶成语大侠。"
+    },
+    "ja": {
+      "title": "成語大侠 202関",
+      "description": "マスター202は、爽やかな武術テーマを持つ手作りの中国成語クロスワードゲームです。交差するすべてのフレーズを埋めて、ジャングフの称号を上げましょう。",
+      "controls": "空白のマスをタップし、該当する漢字を選んで交差するすべての成語を完成させましょう。"
+    },
+    "ko": {
+      "title": "성어 대협 202 관",
+      "description": "마스터 202는 상쾌한 무술 테마를 담은 수제 중국 속담 크로스워드 게임입니다. 모든 교차하는 문장들을 채워서 강호 대가라는 칭호를 얻어보세요!",
+      "controls": "빈 칸을 탭한 후 맞는 중국어 문자를 선택하여 모든 교차하는 속담을 완성하세요."
+    },
+    "de": {
+      "title": "Redensarten-Held 202",
+      "description": "Master 202 – handgefertigte Kreuzworträtsel mit chinesischen Idiomen und einem leichten Martial-Arts-Theme: Füllen Sie alle sich überschneidenden Phrasen aus, um Ihren Titel als „Jianghu-Dschieger“ zu verbessern.",
+      "controls": "Tippen Sie auf ein leeres Feld und wählen Sie das passende chinesische Zeichen aus, um alle sich überschneidenden Idiome zu vervollständigen."
+    },
+    "fr": {
+      "title": "Héros des expressions 202",
+      "description": "Des mots croisés chinois faits main, Master 202, avec un thème inspiré des arts martiaux : complétez chaque phrase croisée pour améliorer votre titre de héros du Jianghu !",
+      "controls": "Cliquez sur une case vide et sélectionnez le caractère chinois approprié pour compléter tous les idioms qui se croisent. Avancez ainsi niveau après niveau pour devenir un véritable maître des idioms."
+    },
+    "ru": {
+      "title": "Знаток выражений 202",
+      "description": "Рукодельные кроссворды на китайские идиомы от Master 202 с веселой тематикой боевых искусств — заполните все пересекающиеся фразы, чтобы повысить свой уровень и получить звание великого героя джианху!",
+      "controls": "Нажмите на пустое поле и выберите соответствующий китайский иероглиф, чтобы заполнить все пересекающиеся идиомы. Так вы пройдете уровни и станете настоящим мастером идиом."
+    },
+    "es": {
+      "title": "Héroe de los modismos 202",
+      "description": "¡El juego Master 202: crucigramas de idiomas chinos hechos a mano con un alegre tema de artes marciales! Llena cada frase que se cruza para subir de nivel y obtener el título de Gran Héroe del Jianghu.",
+      "controls": "Toca un cuadrado en blanco y elige el carácter chino correspondiente para completar todos los idiomas que se cruzan. Así avanzarás nivel por nivel y te convertirás en un gran experto en idiomas."
+    },
+    "pt-br": {
+      "title": "Herói das expressões 202",
+      "description": "Master 202: um quebra-cabeças de provérbios chineses feito à mão, com um tema cheio de artes marciais — preencha todas as palavras que se cruzam para subir de nível e ganhar o título de “Grande Herói do Jianghu”!",
+      "controls": "Toque no quadrado vazio e escolha o caractere chinês correto para completar todos os idiomas cruzados. Avance pelos níveis e torne-se um mestre dos idiomas."
+    },
+    "it": {
+      "title": "Eroe dei modi di dire 202",
+      "description": "“Master 202”: un gioco di parole cinesi realizzato a mano con un tema ispirato alle arti marziali: completa tutte le frasi incrociate per avanzare di livello e ottenere il titolo di “Grande Maestro del Jianghu”!",
+      "controls": "Tocca un riquadro vuoto e seleziona la caratteristica cinese corrispondente per completare tutti gli idiomi sovrapposti."
+    },
+    "tr": {
+      "title": "Deyim Kahramanı 202",
+      "description": "Master 202, hafif ve akıcı bir dövüş sanatları temasına sahip, el yapımı Çince deyim bulmacalarıdır. Her kesişen ifadeyi doldurarak Jianghu unvanınızı yükseltin!",
+      "controls": "Boş bir kareye tıklayın ve tüm kesişen deyimleri tamamlamak için uygun Çince karakteri seçin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-word-trivia",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

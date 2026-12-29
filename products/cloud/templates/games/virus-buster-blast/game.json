@@ -1,0 +1,79 @@
+{
+  "id": "virus-buster-blast",
+  "title": "Microbe Blaster",
+  "description": "Single-finger arcade shooter action—upgrade twin cannons and side weapons to vaporize splitting neon microbe waves before they close in.",
+  "genre": "shooter",
+  "genreId": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag anywhere to steer your nano-ship while auto-firing upward; collect buffs and upgrade weapons between waves.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "全屏消灭病毒射击",
+      "description": "超爽单指弹幕消灭病毒：灵活拖拽战机走位，不断升级主炮射速与副武器火力，轰爆分裂来袭的彩色病毒群！",
+      "controls": "按住屏幕任意位置拖动战机移动并自动开火，通关后用金币升级主副武器。"
+    },
+    "ja": {
+      "title": "ミクロ・ブラスター",
+      "description": "片手で爽快なウイルス撃退シューティング！主砲とサブ武器をどんどん強化し、分裂しながら迫るネオン微生物を一掃しよう。",
+      "controls": "画面のどこでもドラッグして自機を操りつつ自動連射。ウェーブごとに武器火力をアップグレードしよう。"
+    },
+    "ko": {
+      "title": "마이크로브 블래스터",
+      "description": "한 손가락으로 즐기는 초쾌감 바이러스 탄막 슈팅! 쌍포와 보조 무기를 강화해 분열하며 몰려오는 네온 바이러스 무리를 날려버리세요.",
+      "controls": "화면 어디든 드래그해 기체를 조종하며 자동 사격하고 웨이브마다 무기를 업그레이드하세요."
+    },
+    "es": {
+      "title": "Destructor de Microbios",
+      "description": "Acción arcade con un solo dedo: mejora cañones dobles y armas secundarias para vaporizar oleadas de microbios de neón que se dividen.",
+      "controls": "Arrastra en cualquier lugar para guiar tu nave mientras dispara automáticamente y mejora armas entre oleadas."
+    },
+    "fr": {
+      "title": "Blaster de Microbes",
+      "description": "Shoot'em up arcade à un doigt : améliorez canons doubles et armes auxiliaires pour pulvériser des vagues de microbes néon qui se multiplient.",
+      "controls": "Glissez n'importe où pour piloter votre nano-vaisseau en tir automatique et améliorez vos armes entre les vagues."
+    },
+    "de": {
+      "title": "Mikroben-Blaster",
+      "description": "Rasanter Ein-Finger-Arcade-Shooter – rüste Zwillingskanonen und Seitenwaffen auf, um sich teilende Neon-Mikrobenwellen zu pulverisieren.",
+      "controls": "Ziehe überall zum Steuern deines Nano-Schiffs bei automatischem Dauerfeuer und verbessere Waffen zwischen den Wellen."
+    },
+    "pt-br": {
+      "title": "Detonador de Micróbios",
+      "description": "Ação arcade com um só dedo: aprimore canhões duplos e armas laterais para vaporizar ondas de micróbios néon que se dividem.",
+      "controls": "Arraste em qualquer ponto para pilotar sua nano-nave com tiro automático e evolua armas entre ondas."
+    },
+    "ru": {
+      "title": "Бластер Микробов",
+      "description": "Динамичный аркадный шутер одним пальцем: прокачивайте сдвоенные пушки и доп-оружие, чтобы сжигать делящиеся волны неоновых вирусов.",
+      "controls": "Ведите корабль пальцем при автострельбе вверх, ловите бонусы и усиливайте оружие между волнами."
+    },
+    "it": {
+      "title": "Blaster di Microbi",
+      "description": "Sparatutto arcade a un dito: potenzia cannoni gemelli e armi laterali per polverizzare ondate di microbi neon che si dividono.",
+      "controls": "Trascina ovunque per pilotare la nano-nave a fuoco automatico e potenzia le armi tra un'ondata e l'altra."
+    },
+    "tr": {
+      "title": "Mikrop Patlatıcı",
+      "description": "Tek parmakla tempolu arcade nişancı: bölünerek çoğalan neon mikrop dalgalarını yok etmek için ikiz topları ve yan silahları geliştirin.",
+      "controls": "Otomatik ateş ederken nano geminizi yönlendirmek için sürükleyin ve dalgalar arasında silahları yükseltin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-anime"
+  ]
+}

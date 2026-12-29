@@ -1,0 +1,122 @@
+{
+  "zh-CN": {
+    "Confirm & start": "确认并开始",
+    "Start with defaults": "按默认开始",
+    "Direction confirmed": "已确认创作方向",
+    "Started with defaults": "已按默认方向开始",
+    "Skipped — continued in chat": "已跳过 — 已在对话中继续",
+    "Multi-select": "可多选",
+    "Proceed with these choices:": "按以下选择开始制作：",
+    "Start with defaults:": "按默认选择直接开始：",
+    "Creative direction choices": "创作方向选择",
+    "Preparing direction choices…": "正在整理方向选项…"
+  },
+  "ja": {
+    "Confirm & start": "確定して開始",
+    "Start with defaults": "デフォルトで開始",
+    "Direction confirmed": "方向性を確定しました",
+    "Started with defaults": "デフォルトで開始しました",
+    "Skipped — continued in chat": "スキップ済み — チャットで続行",
+    "Multi-select": "複数選択可",
+    "Proceed with these choices:": "以下の選択で作成を開始してください:",
+    "Start with defaults:": "デフォルト設定で開始してください:",
+    "Creative direction choices": "クリエイティブ方向の選択",
+    "Preparing direction choices…": "方向性の選択肢を準備中…"
+  },
+  "ko": {
+    "Confirm & start": "확인 후 시작",
+    "Start with defaults": "기본값으로 시작",
+    "Direction confirmed": "방향이 확정되었습니다",
+    "Started with defaults": "기본값으로 시작했습니다",
+    "Skipped — continued in chat": "건너뜀 — 대화에서 계속 진행됨",
+    "Multi-select": "다중 선택",
+    "Proceed with these choices:": "다음 선택으로 제작을 시작해 주세요:",
+    "Start with defaults:": "기본 선택으로 바로 시작해 주세요:",
+    "Creative direction choices": "크리에이티브 방향 선택",
+    "Preparing direction choices…": "방향 선택지를 정리하는 중…"
+  },
+  "de": {
+    "Confirm & start": "Bestätigen & starten",
+    "Start with defaults": "Mit Standards starten",
+    "Direction confirmed": "Richtung bestätigt",
+    "Started with defaults": "Mit Standards gestartet",
+    "Skipped — continued in chat": "Übersprungen — im Chat fortgesetzt",
+    "Multi-select": "Mehrfachauswahl",
+    "Proceed with these choices:": "Mit diesen Optionen fortfahren:",
+    "Start with defaults:": "Mit den Standardoptionen starten:",
+    "Creative direction choices": "Auswahl der Kreativrichtung",
+    "Preparing direction choices…": "Richtungsoptionen werden vorbereitet…"
+  },
+  "fr": {
+    "Confirm & start": "Confirmer et démarrer",
+    "Start with defaults": "Démarrer par défaut",
+    "Direction confirmed": "Direction confirmée",
+    "Started with defaults": "Démarré avec les valeurs par défaut",
+    "Skipped — continued in chat": "Ignoré — poursuivi dans la discussion",
+    "Multi-select": "Sélection multiple",
+    "Proceed with these choices:": "Poursuivre avec ces choix :",
+    "Start with defaults:": "Démarrer avec les choix par défaut :",
+    "Creative direction choices": "Choix de direction créative",
+    "Preparing direction choices…": "Préparation des choix de direction…"
+  },
+  "ru": {
+    "Confirm & start": "Подтвердить и начать",
+    "Start with defaults": "Начать по умолчанию",
+    "Direction confirmed": "Направление подтверждено",
+    "Started with defaults": "Запущено с параметрами по умолчанию",
+    "Skipped — continued in chat": "Пропущено — продолжено в чате",
+    "Multi-select": "Множественный выбор",
+    "Proceed with these choices:": "Продолжи с этими параметрами:",
+    "Start with defaults:": "Начни с параметров по умолчанию:",
+    "Creative direction choices": "Выбор творческого направления",
+    "Preparing direction choices…": "Подготовка вариантов направления…"
+  },
+  "es": {
+    "Confirm & start": "Confirmar y empezar",
+    "Start with defaults": "Empezar con valores predeterminados",
+    "Direction confirmed": "Dirección confirmada",
+    "Started with defaults": "Iniciado con valores predeterminados",
+    "Skipped — continued in chat": "Omitido — continuado en el chat",
+    "Multi-select": "Selección múltiple",
+    "Proceed with these choices:": "Continúa con estas elecciones:",
+    "Start with defaults:": "Empieza con las opciones predeterminadas:",
+    "Creative direction choices": "Opciones de dirección creativa",
+    "Preparing direction choices…": "Preparando opciones de dirección…"
+  },
+  "pt-BR": {
+    "Confirm & start": "Confirmar e iniciar",
+    "Start with defaults": "Iniciar com padrões",
+    "Direction confirmed": "Direção confirmada",
+    "Started with defaults": "Iniciado com padrões",
+    "Skipped — continued in chat": "Ignorado — continuado no chat",
+    "Multi-select": "Seleção múltipla",
+    "Proceed with these choices:": "Prossiga com estas escolhas:",
+    "Start with defaults:": "Iniciar com as opções padrão:",
+    "Creative direction choices": "Opções de direção criativa",
+    "Preparing direction choices…": "Preparando opções de direção…"
+  },
+  "it": {
+    "Confirm & start": "Conferma e avvia",
+    "Start with defaults": "Avvia con predefiniti",
+    "Direction confirmed": "Direzione confermata",
+    "Started with defaults": "Avviato con i predefiniti",
+    "Skipped — continued in chat": "Saltato — continuato in chat",
+    "Multi-select": "Selezione multipla",
+    "Proceed with these choices:": "Procedi con queste scelte:",
+    "Start with defaults:": "Avvia con le opzioni predefinite:",
+    "Creative direction choices": "Scelte di direzione creativa",
+    "Preparing direction choices…": "Preparazione delle opzioni di direzione…"
+  },
+  "tr": {
+    "Confirm & start": "Onayla ve başlat",
+    "Start with defaults": "Varsayılanlarla başlat",
+    "Direction confirmed": "Yön onaylandı",
+    "Started with defaults": "Varsayılanlarla başlatıldı",
+    "Skipped — continued in chat": "Atlandı — sohbette devam edildi",
+    "Multi-select": "Çoklu seçim",
+    "Proceed with these choices:": "Bu seçimlerle devam et:",
+    "Start with defaults:": "Varsayılan seçimlerle başla:",
+    "Creative direction choices": "Yaratıcı yön seçimleri",
+    "Preparing direction choices…": "Yön seçenekleri hazırlanıyor…"
+  }
+}

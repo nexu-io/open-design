@@ -1,0 +1,42 @@
+{
+  "zh-CN": {
+    "Animation position": "动画进度",
+    "Drag to orbit. Scroll or pinch to zoom.": "拖动可旋转视角，滚动或双指捏合可缩放。"
+  },
+  "ja": {
+    "Animation position": "アニメーションの再生位置",
+    "Drag to orbit. Scroll or pinch to zoom.": "ドラッグで回転、スクロールまたはピンチで拡大・縮小できます。"
+  },
+  "ko": {
+    "Animation position": "애니메이션 재생 위치",
+    "Drag to orbit. Scroll or pinch to zoom.": "드래그하여 회전하고 스크롤하거나 두 손가락으로 확대·축소하세요."
+  },
+  "de": {
+    "Animation position": "Wiedergabeposition der Animation",
+    "Drag to orbit. Scroll or pinch to zoom.": "Zum Drehen ziehen. Zum Zoomen scrollen oder zwei Finger verwenden."
+  },
+  "fr": {
+    "Animation position": "Position de lecture de l’animation",
+    "Drag to orbit. Scroll or pinch to zoom.": "Faites glisser pour tourner. Faites défiler ou pincez pour zoomer."
+  },
+  "ru": {
+    "Animation position": "Позиция воспроизведения анимации",
+    "Drag to orbit. Scroll or pinch to zoom.": "Перетаскивайте для вращения. Меняйте масштаб колесом мыши или двумя пальцами."
+  },
+  "es": {
+    "Animation position": "Posición de la animación",
+    "Drag to orbit. Scroll or pinch to zoom.": "Arrastra para girar. Usa la rueda o pellizca para ajustar el zoom."
+  },
+  "pt-BR": {
+    "Animation position": "Posição da animação",
+    "Drag to orbit. Scroll or pinch to zoom.": "Arraste para girar. Role ou faça o gesto de pinça para ajustar o zoom."
+  },
+  "it": {
+    "Animation position": "Posizione dell’animazione",
+    "Drag to orbit. Scroll or pinch to zoom.": "Trascina per ruotare. Scorri o usa due dita per regolare lo zoom."
+  },
+  "tr": {
+    "Animation position": "Animasyonun oynatma konumu",
+    "Drag to orbit. Scroll or pinch to zoom.": "Döndürmek için sürükleyin. Yakınlaştırmak için kaydırın veya iki parmağınızı kullanın."
+  }
+}

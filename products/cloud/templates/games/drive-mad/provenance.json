@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "drive-mad",
+    "title": "Drive Mad"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "229329175a64fa10b4e24cd9c615a4b6c05d0ba8c7334fe975203decc841a56f"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "85e4a4301de40fcb46cf834700e335a1e9865d7572a971dc9cff80f8dac826de"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "70dfd86d5bcdd5aed18985371fb3516e19ff3cc4d5087951658e23d2a1725baa"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1025e7da60ecb0aeff4b6d34e1c50997599623c7d6e9d2138c2151932e7d74b1"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8ed5e6c7dcf5f905ef0382f0d1b5ee5800d0b20c75220d04b68b0cb3c65f098e"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cb79a606e44ef6c102225f5af819725293b8eb3722fa42c5fe33403aafb92bdf"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bad4938b286ec645f2f82c053860f0a932c839a98fdcecdb61a051d46aa812b8"
+    }
+  ]
+}

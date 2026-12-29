@@ -1,0 +1,79 @@
+{
+  "id": "find-the-cow-puzzle",
+  "title": "Find The Hidden Cow",
+  "description": "Put your sharp eyes to the test—spot cleverly camouflaged cartoon cows hidden across playful bustling scenes before time runs out!",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Scan the scene and tap every disguised cow you spot; use hints if a sneaky bovine stumps you.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "眼力挑战找小牛",
+      "description": "魔性眼力大考验《找牛游戏》：在密密麻麻的趣味场景中火眼金睛揪出伪装潜伏的小牛，一关比一关上头！",
+      "controls": "仔细观察画面并点击找出藏匿其中的目标小牛即可通关。"
+    },
+    "ja": {
+      "title": "かくれんぼ子牛さがし",
+      "description": "鋭い観察力が試されるコミカル探索パズル！カラフルな盤面に巧みに隠れた可愛い子牛を制限時間内に見つけ出そう。",
+      "controls": "盤面をよく観察して隠れた子牛をタップ。迷ったときはヒントアイテムも活用しよう。"
+    },
+    "ko": {
+      "title": "숨은 송아지 찾기 퍼즐",
+      "description": "예리한 관찰력을 테스트하세요! 알록달록한 보드 속에 교묘히 숨어 있는 귀여운 송아지를 제한 시간 안에 모두 찾아내세요.",
+      "controls": "화면을 꼼꼼히 살펴 숨은 송아지를 탭하세요. 막힐 때는 힌트를 활용할 수 있습니다."
+    },
+    "es": {
+      "title": "Encuentra la Vaca Oculta",
+      "description": "Pon a prueba tu vista de lince: descubre adorables vacas camufladas en coloridos tableros antes de que acabe el tiempo.",
+      "controls": "Explora la escena y toca cada vaca escondida; usa pistas si alguna se resiste."
+    },
+    "fr": {
+      "title": "Trouve la Vache Cachée",
+      "description": "Mettez votre œil de lynx à l'épreuve : repérez d'adorables vaches dissimulées dans des grilles malines avant la fin du chrono !",
+      "controls": "Observez le plateau et touchez chaque vache cachée ; utilisez un indice si besoin."
+    },
+    "de": {
+      "title": "Finde die versteckte Kuh",
+      "description": "Stelle deinen Adlerblick auf die Probe – entdecke geschickt getarnte Cartoon-Kühe in lebhaften Rätselbildern, bevor die Zeit abläuft!",
+      "controls": "Suche das Spielfeld ab und tippe auf jede versteckte Kuh; nutze Hinweise, falls es knifflig wird."
+    },
+    "pt-br": {
+      "title": "Ache a Vaquinha Escondida",
+      "description": "Teste seus olhos de águia: descubra vaquinhas camufladas em tabuleiros coloridos antes que o relógio zere!",
+      "controls": "Examine o cenário e toque em cada vaquinha escondida; use dicas se precisar de ajuda."
+    },
+    "ru": {
+      "title": "Найди Спрятанную Коровку",
+      "description": "Проверьте свою наблюдательность: отыщите хитро спрятанных мультяшных коровок на ярком поле, пока не вышло время!",
+      "controls": "Внимательно осмотрите поле и нажимайте на каждую найденную коровку; при необходимости берите подсказку."
+    },
+    "it": {
+      "title": "Trova la Mucca Nascosta",
+      "description": "Metti alla prova il tuo colpo d'occhio: scova simpatiche mucche ben nascoste tra le caselle colorate prima che scada il tempo!",
+      "controls": "Osserva la griglia e tocca ogni mucca nascosta; usa i suggerimenti se una ti sfugge."
+    },
+    "tr": {
+      "title": "Saklı İneği Bul",
+      "description": "Keskin gözlerinizi sınayın; süre dolmadan renkli panolarda ustaca saklanmış sevimli inekleri bulun!",
+      "controls": "Sahneyi tarayın ve gizlenen her ineğe dokunun; takılırsanız ipuçlarından yararlanın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-anime"
+  ],
+  "genreId": "puzzle"
+}

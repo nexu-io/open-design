@@ -1,0 +1,81 @@
+{
+  "id": "drift-dash",
+  "title": "Drift Dash",
+  "description": "Drift through a scrolling retro circuit and beat three AI rivals across three laps.",
+  "genre": "racing",
+  "style": "voxel",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Hold the left or right side to drift that way; release to straighten. Stay on the road and finish three laps first.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-21T00:00:00.000Z",
+  "updatedAt": "2026-11-21T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "像素漂移冲刺",
+      "description": "在复古竖屏赛道自动前进，按住左右侧漂移，松手回正，三圈内击败三辆AI赛车。",
+      "controls": "按住屏幕左侧向左漂移，右侧向右漂移，松手回正；跟随弯道并抢先完成三圈。"
+    },
+    "ja": {
+      "title": "ドリフトダッシュ",
+      "description": "レトロなコースをドリフトし、3周のレースで3台の AI ライバルに勝とう。",
+      "controls": "左右どちらかを長押ししてドリフト、離すと直進。コースを外れず3周を先に完走します。"
+    },
+    "ko": {
+      "title": "드리프트 질주",
+      "description": "스크롤되는 레트로 서킷을 드리프트하며 세 바퀴 동안 AI 라이벌 세 대를 이기세요.",
+      "controls": "왼쪽이나 오른쪽을 누르고 있으면 해당 방향으로 드리프트, 놓으면 직진합니다. 도로를 유지하며 세 바퀴를 먼저 완주하세요."
+    },
+    "de": {
+      "title": "Drift-Sprint",
+      "description": "Drifte über eine scrollende Retro-Strecke und schlage drei KI-Rivalen in drei Runden.",
+      "controls": "Linke oder rechte Seite halten zum Driften, loslassen zum Geradeausfahren. Bleibe auf der Straße und beende drei Runden zuerst."
+    },
+    "fr": {
+      "title": "Sprint en dérapage",
+      "description": "Dérapez sur un circuit rétro défilant et battez trois rivaux IA en trois tours.",
+      "controls": "Maintenez le côté gauche ou droit pour déraper, relâchez pour aller droit. Restez sur la route et finissez trois tours en tête."
+    },
+    "ru": {
+      "title": "Дрифт-рывок",
+      "description": "Дрифтуйте на ретротрассе и победите трёх соперников ИИ за три круга.",
+      "controls": "Удерживайте левую или правую сторону для дрифта, отпустите для выравнивания. Оставайтесь на дороге и завершите три круга первым."
+    },
+    "es": {
+      "title": "Carrera de derrapes",
+      "description": "Derrapa por un circuito retro y vence a tres rivales de IA en tres vueltas.",
+      "controls": "Mantén el lado izquierdo o derecho para derrapar y suelta para enderezar. No salgas de la carretera y termina tres vueltas primero."
+    },
+    "pt-br": {
+      "title": "Corrida de drift",
+      "description": "Derrape por um circuito retrô e vença três rivais de IA em três voltas.",
+      "controls": "Segure o lado esquerdo ou direito para derrapar; solte para endireitar. Fique na estrada e complete três voltas primeiro."
+    },
+    "it": {
+      "title": "Scatto in derapata",
+      "description": "Derapando su un circuito retrò, batti tre rivali IA in tre giri.",
+      "controls": "Tieni il lato sinistro o destro per derapare, rilascia per raddrizzarti. Resta sulla strada e completa per primo tre giri."
+    },
+    "tr": {
+      "title": "Drift atılımı",
+      "description": "Kayan retro pistte drift yapın ve üç turda üç yapay zekâ rakibini yenin.",
+      "controls": "Drift için sol veya sağ tarafı tutun, düzleşmek için bırakın. Yolda kalın ve üç turu önce bitirin."
+    }
+  },
+  "orientation": "portrait",
+  "genreId": "racing",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-racing",
+    "mechanic-action-arcade",
+    "format-voxel",
+    "format-portrait"
+  ]
+}

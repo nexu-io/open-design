@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "imperial-palace-merge",
+    "title": "Imperial Palace Merge"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a1032f4b859ae49be48aa87c6cbb4a53c5baf22fae521797c595c6768b028013"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3cbeb25b045ed4ac03da3254924a36a0fb97be5b567f4db628553965dcce0bdd"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "91025f67994fe15f3fad114eefbf5d2e626ae0cfc387108e5ced31767ea017cb"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9cbcd9c36b03fba4ee8cdeae7bcf627c9bd56aabd37b1fcf62bf0042e10fb8b9"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "55cd5fbdd83997b4bf9e2c323d38f4b948964fa32e57f37998f0cf7cdcabdf2d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3c9831f2dac08efa966d872bb562cecf88b13bb0614d34d23caea66be920641c"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1874aa704c91026543bb16510de20b0c605fec0de52c0d3a7811cf988d394ded"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ce3a6f01580488f16cfc7c6776a867b1f824638eb3faf98fcbaf390c87d34c9b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7dd0cc4a20933a768312c0500f66946012cb6245d409e24561cd9972f9af5cfa"
+    }
+  ]
+}

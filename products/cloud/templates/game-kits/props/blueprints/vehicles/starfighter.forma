@@ -1,0 +1,48 @@
+# @title: Sci-Fi Starfighter
+# @desc: Sleek delta-wing space fighter with bubble canopy, twin revolved engine pods, and wing blasters
+# @movable: thrusters
+# @param wing_span = 2.38 | 1.6..3.2 | Half wing span (m)
+# @param nose_len = 2.95 | 2.2..3.6 | Fuselage nose length (m)
+# @param fin_h = 0.74 | 0.4..1.1 | Twin tail fin height (m)
+wing_span = 2.38
+nose_len = 2.95
+fin_h = 0.74
+
+fuselage = loft([
+  (-2.00, [(-0.20,-0.38), (0.24,-0.28), (0.24,0.28), (-0.20,0.38), (-0.24,0.0)]),
+  (-0.55, [(-0.24,-0.64), (0.34,-0.40), (0.34,0.40), (-0.24,0.64), (-0.30,0.0)]),
+  ( 0.75, [(-0.20,-0.48), (0.26,-0.30), (0.26,0.30), (-0.20,0.48), (-0.24,0.0)]),
+  ( 2.05, [(-0.09,-0.20), (0.13,-0.13), (0.13,0.13), (-0.09,0.20), (-0.11,0.0)]),
+  ( nose_len, [(-0.02,-0.04), (0.03,-0.03), (0.03,0.03), (-0.02,0.04), (-0.02,0.0)])
+]) | rot(0, 90, 0) | move(0, 0, 0.34) | smooth(32)
+  | mat("primary", color=(0.88, 0.90, 0.93), metallic=0.25, roughness=0.32)
+
+_wing_r = extrude2d([(-1.75, 0.36), (1.05, 0.36), (-0.40, wing_span), (-1.48, wing_span)], 0.26, 0.36) | bevel("top_rim", 0.025)
+_winglet_r = extrude2d([(-1.48, -0.035), (-0.42, -0.035), (-0.88, 0.035), (-1.62, 0.035)], 0.0, 0.54) | rot(20, 0, 0) | move(0, wing_span - 0.06, 0.28)
+wings = _wing_r | add(_winglet_r) | add(_wing_r | mirror(y)) | add(_winglet_r | mirror(y))
+  | mat("secondary", color=(0.30, 0.35, 0.44), metallic=0.50, roughness=0.38)
+
+_stripe_r = extrude2d([(-1.42, 0.98), (0.25, 0.98), (-0.18, 1.54), (-1.38, 1.54)], 0.355, 0.38)
+accents = _stripe_r | add(_stripe_r | mirror(y))
+  | add(extrude2d([(-1.90, -0.10), (-0.65, -0.12), (-0.65, 0.12), (-1.90, 0.10)], 0.56, 0.61))
+  | mat("accent", color=(0.94, 0.36, 0.16), metallic=0.20, roughness=0.30)
+
+canopy = loft([
+  (-0.65, [(-0.24,-0.02), (0.24,-0.02), (0.18,0.24), (-0.18,0.24)]),
+  ( 0.15, [(-0.30,-0.02), (0.30,-0.02), (0.22,0.42), (-0.22,0.42)]),
+  ( 1.25, [(-0.18,-0.02), (0.18,-0.02), (0.10,0.16), (-0.10,0.16)])
+]) | rot(0, 90, 0) | rot(90, 0, 0) | move(0.15, 0, 0.48) | subsurf(levels=2) | smooth(45)
+  | mat("glass", color=(0.08, 0.24, 0.38), metallic=0.18, roughness=0.08)
+
+_pod = revolve([(0.0, -0.95), (0.26, -0.95), (0.32, -0.60), (0.34, 0.25), (0.26, 0.70), (0.18, 0.85), (0.0, 0.85)], segs=20)
+  | rot(0, 90, 0) | cut(cyl(0.20, 0.45, segs=18, axis=x) | move(-0.95, 0, 0))
+_fin = extrude2d([(-1.95, -0.028), (-0.85, -0.028), (-1.45, 0.028), (-2.12, 0.028)], 0.0, fin_h) | rot(-22, 0, 0) | move(0, 0.50, 0.48)
+_gun = pipe(0.045, 0.024, 1.05) | rot(0, 90, 0) | move(1.15, 0.56, 0.31)
+engines_and_trim = (_pod | move(-1.15, -0.78, 0.36)) | add(_pod | move(-1.15, 0.78, 0.36))
+  | add(_fin) | add(_fin | mirror(y)) | add(_gun) | add(_gun | mirror(y)) | smooth(35)
+  | mat("trim", color=(0.20, 0.23, 0.28), metallic=0.80, roughness=0.30)
+
+thrusters = (cyl(0.18, 0.08, segs=18, axis=x) | move(-1.98, -0.78, 0.36))
+  | add(cyl(0.18, 0.08, segs=18, axis=x) | move(-1.98, 0.78, 0.36))
+  | add(cyl(0.12, 0.08, segs=16, axis=x) | move(-1.98, 0, 0.34))
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.14)

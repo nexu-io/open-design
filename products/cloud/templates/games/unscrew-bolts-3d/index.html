@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#dce2eb">
+  <title>Bolt Unscrew Pro</title>
+  <link rel="icon" type="image/webp" href="./cover.webp">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="workshop" data-phase="title" aria-label="Bolt Unscrew Pro">
+    <canvas id="game-canvas" tabindex="-1" aria-label="Puzzle board. Use the arrow keys to choose a hole and Enter to select it."></canvas>
+    <div id="effects" aria-hidden="true"></div>
+
+    <header id="title-screen">
+      <div class="eyebrow"><i class="bolt-mark" aria-hidden="true"></i> 3D mechanical puzzle</div>
+      <h1>BOLT<br>UNSCREW <span>PRO</span></h1>
+      <p>Free the bolts. Drop the steel.</p>
+    </header>
+
+    <header id="hud" hidden>
+      <div class="eyebrow" id="stage-label"></div>
+      <h2 id="stage-name"></h2>
+      <div class="readings">
+        <div><span>Plates</span><strong id="plate-count"></strong></div>
+        <div><span>Moves left</span><strong id="moves-left"></strong></div>
+        <div><span>Score</span><strong id="score"></strong></div>
+      </div>
+    </header>
+
+    <section id="launch" class="dock" aria-label="Start game">
+      <label class="stage-picker">
+        <span>Stage</span>
+        <select id="stage-select" aria-label="Choose stage"></select>
+      </label>
+      <button id="play" class="primary" type="button"><span class="play-mark" aria-hidden="true"></span> PLAY</button>
+    </section>
+
+    <section id="tools" class="dock" aria-label="Game controls" hidden>
+      <p id="hint" aria-live="polite">Tap a bolt to lift it.</p>
+      <div class="tool-row">
+        <button id="pause" type="button">Pause</button>
+        <button id="retry" type="button">Restart</button>
+        <button id="sound" type="button" aria-pressed="true">Sound on</button>
+      </div>
+    </section>
+
+    <section id="overlay" class="screen" hidden role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+      <div class="panel">
+        <div class="eyebrow"><i class="bolt-mark" aria-hidden="true"></i> <span id="overlay-kicker"></span></div>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-summary"></p>
+        <button id="overlay-primary" class="primary" type="button"></button>
+        <button id="stage-menu" class="secondary" type="button">Stage select</button>
+      </div>
+    </section>
+    <p id="error" role="alert" hidden>This device couldn’t start the 3D board. Try opening the game in a browser with WebGL enabled.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

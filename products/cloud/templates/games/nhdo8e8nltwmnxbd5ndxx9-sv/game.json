@@ -1,0 +1,80 @@
+{
+  "id": "nhdo8e8nltwmnxbd5ndxx9-sv",
+  "title": "Tycoon of Doom",
+  "description": "\"Tycoon of Doom\" is a fullscreen, mobile-friendly canvas web game packaged as a React/Vite app. The deployed page locks scrolling/selection, uses touch-action disabled for direct pointer/touch interaction, and presents a single root canvas-based experience on a green themed background. Source is bundled/minified with no readable gameplay text or assets exposed, so specific tycoon mechanics, screens, and controls cannot be verified from the package.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/027ef0301e7f67949468a341c382b5637da2efed24275452d00fd2c2c2ad5d1c",
+  "entry": "index.html",
+  "controls": "Tap or swipe directly on the canvas and follow on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "末日大亨",
+      "description": "《末日大亨》是一款基于 React 与 Vite 打包的全屏移动端友好画布网页游戏。页面锁定了滚动与文本选中，禁用默认触控行为以实现直接点击与触控交互，并在绿色主题背景上呈现单一画布核心体验。由于源码已打包压缩且未公开可读玩法文本或资源，包内具体的模拟经营机制、界面内容与操作细节暂无法确认。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "タイクーン・オブ・ドゥーム",
+      "description": "『タイクーン・オブ・ドゥーム』は、モバイルにも最適化されたフルスクリーン型のWebキャンバスゲームです。画面スクロールやテキスト選択をロックし、タッチ操作へダイレクトに反応する設計で、グリーンのテーマ背景上に広がる1画面キャンバスで快適にプレイできます。ビルド済みパッケージのため詳細なタイクーン要素や操作仕様の事前確認はできませんが、画面上の案内に沿ってそのまま遊べます。",
+      "controls": "キャンバス上をタップまたはスワイプし、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "타이쿤 오브 둠",
+      "description": "타이쿤 오브 둠은 모바일 환경에 맞춰 제작된 전체 화면 캔버스 웹 게임입니다. 화면 스크롤과 텍스트 선택을 잠그고 터치 입력에 바로 반응하도록 구성되어, 녹색 테마 배경의 단일 캔버스 화면에서 직관적으로 즐길 수 있습니다. 번들된 패키지 특성상 세부 타이쿤 시스템이나 개별 화면 구성은 사전에 모두 드러나지 않지만, 게임 내 안내에 따라 바로 플레이할 수 있습니다.",
+      "controls": "캔버스를 터치하거나 드래그하고 화면 안내에 따라 플레이합니다."
+    },
+    "de": {
+      "title": "Tycoon of Doom",
+      "description": "Tycoon of Doom ist ein mobilfreundliches Vollbild-Canvas-Webspiel. Die Seite sperrt Scrollen sowie Textauswahl für direkte Zeiger- und Touch-Eingaben und präsentiert ein durchgängiges Canvas-Erlebnis auf einem grün gestalteten Hintergrund. Da das Paket gebündelt ausgeliefert wird, sind einzelne Tycoon-Mechaniken vorab nicht einsehbar, sondern erschließen sich direkt im Spiel.",
+      "controls": "Direkt auf dem Canvas tippen oder wischen und den Hinweisen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Tycoon of Doom",
+      "description": "Tycoon of Doom est un jeu web sur canevas en plein écran pensé pour le mobile. La page verrouille le défilement et la sélection afin d'offrir une interaction tactile et au pointeur directe, dans une interface unifiée sur fond vert. Comme le jeu est empaqueté sous forme compilée, les mécaniques précises de gestion se découvrent directement en cours de partie.",
+      "controls": "Touchez ou glissez directement sur l'écran et suivez les indications en jeu."
+    },
+    "ru": {
+      "title": "Tycoon of Doom",
+      "description": "Tycoon of Doom — полноэкранная веб-игра на базе canvas, адаптированная для мобильных устройств. Страница блокирует случайную прокрутку и выделение текста для точного управления касанием или указателем на едином зелёном игровом экране. Поскольку сборка минифицирована, подробности механик тайкуна раскрываются непосредственно во время игры.",
+      "controls": "Нажимайте или проводите по игровому экрану и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Tycoon of Doom",
+      "description": "Tycoon of Doom es un juego web en canvas a pantalla completa y adaptado a móviles. La página bloquea el desplazamiento y la selección para ofrecer interacción directa mediante toque o puntero sobre un escenario único de temática verde. Al estar empaquetado de forma compilada, las mecánicas concretas del tycoon se descubren directamente al jugar.",
+      "controls": "Toca o desliza sobre el lienzo y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Tycoon of Doom",
+      "description": "Tycoon of Doom é um jogo web em canvas em tela cheia e amigável para celular. A página trava a rolagem e a seleção de texto para garantir resposta direta ao toque ou ponteiro em uma experiência única com fundo verde. Como o pacote é compilado, os detalhes específicos das mecânicas de tycoon são descobertos diretamente durante a partida.",
+      "controls": "Toque ou deslize na tela do jogo e siga as instruções exibidas."
+    },
+    "it": {
+      "title": "Tycoon of Doom",
+      "description": "Tycoon of Doom è un gioco web su canvas a schermo intero ottimizzato per dispositivi mobili. La pagina blocca lo scorrimento e la selezione del testo per offrire un'interazione diretta tramite tocco o puntatore su un'unica schermata a tema verde. Trattandosi di un pacchetto compilato, le meccaniche specifiche del tycoon si scoprono direttamente giocando.",
+      "controls": "Tocca o scorri sullo schermo di gioco e segui le istruzioni a video."
+    },
+    "tr": {
+      "title": "Tycoon of Doom",
+      "description": "Tycoon of Doom, mobil uyumlu tam ekran bir canvas web oyunudur. Sayfa kaydırma ve metin seçimini kilitleyerek doğrudan dokunma ve işaretçi etkileşimi sunar; yeşil temalı arka plan üzerinde tek ekranlı bir deneyim sağlar. Paket derlenmiş olduğu için ayrıntılı tycoon mekanikleri doğrudan oyun içinde keşfedilir.",
+      "controls": "Oyun alanına dokunun veya kaydırın ve ekrandaki yönergeleri izleyin."
+    }
+  }
+}

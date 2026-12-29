@@ -1,0 +1,118 @@
+name: Publish @opendesignai/game-sdk
+
+on:
+  workflow_dispatch:
+    inputs:
+      dist_tag:
+        description: 'npm dist-tag (use next for previews, latest for stable)'
+        required: true
+        default: 'next'
+        type: choice
+        options:
+          - next
+          - latest
+      dry_run:
+        description: 'Build, test, and pack without publishing to npm'
+        required: true
+        default: true
+        type: boolean
+  push:
+    tags:
+      - 'game-sdk-v*'
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-game-sdk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build, verify, and publish @opendesignai/game-sdk
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+          registry-url: 'https://registry.npmjs.org'
+          cache: 'npm'
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Build multi-format @opendesignai/game-sdk artifacts
+        run: node packages/opengame-sdk/scripts/build.mjs
+
+      - name: Run SDK test suites and docs-site drift check
+        run: |
+          node --experimental-strip-types --test \
+            tests/opengame-sdk.test.ts \
+            tests/opengame-sdk-multiplatform.test.ts \
+            tests/opengame-sdk-analytics.test.ts \
+            tests/game-sdk-ads-adapters.test.ts \
+            tests/game-sdk-lint.test.ts \
+            tests/game-sdk-preview.test.ts \
+            tests/openpaas-sdk.test.ts \
+            tests/playgama-export.test.ts
+          node docs-site/scripts/check.mjs --drift
+
+      - name: Pack and audit tarball
+        id: pack
+        working-directory: packages/opengame-sdk
+        run: |
+          TGZ=$(npm pack --silent)
+          echo "tgz=$TGZ" >> "$GITHUB_OUTPUT"
+          tar -tzf "$TGZ" | head -n 80
+
+      - name: Upload packed tarball artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: opendesign-game-sdk-tarball
+          path: packages/opengame-sdk/${{ steps.pack.outputs.tgz }}
+          retention-days: 14
+
+      - name: Resolve publish settings
+        id: meta
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const pkg = JSON.parse(fs.readFileSync("packages/opengame-sdk/package.json", "utf8"));
+            const isTag = process.env.GITHUB_REF_TYPE === "tag";
+            const dryRun = isTag ? false : process.env.INPUT_DRY_RUN !== "false";
+            const tag = isTag
+              ? (pkg.version.includes("-") ? "next" : "latest")
+              : (process.env.INPUT_DIST_TAG || "next");
+            if (!dryRun && pkg.private === true) {
+              console.error("Refusing to publish: packages/opengame-sdk/package.json still has private: true.");
+              process.exit(1);
+            }
+            if (isTag) {
+              const expectedTag = `game-sdk-v${pkg.version}`;
+              if (process.env.GITHUB_REF_NAME !== expectedTag) {
+                console.error(`Tag ${process.env.GITHUB_REF_NAME} does not match package version (${expectedTag}).`);
+                process.exit(1);
+              }
+            }
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `dry_run=${dryRun}\ndist_tag=${tag}\nversion=${pkg.version}\nname=${pkg.name}\n`);
+          '
+        env:
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_DIST_TAG: ${{ inputs.dist_tag }}
+
+      - name: Publish tarball to npm
+        if: steps.meta.outputs.dry_run != 'true'
+        working-directory: packages/opengame-sdk
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm publish "${{ steps.pack.outputs.tgz }}" \
+            --access public \
+            --tag "${{ steps.meta.outputs.dist_tag }}" \
+            --provenance \
+            --ignore-scripts

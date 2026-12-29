@@ -1,0 +1,87 @@
+{
+  "id": "soccer-blitz-2d",
+  "title": "Soccer Blitz 2D",
+  "description": "Jump into fast-paced 2D arcade soccer duels—sprint, leap for power kicks, outmaneuver your rival on a lively stadium pitch, and smash goals before the buzzer.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Use on-screen movement, jump, and kick controls (or keyboard arrows/buttons) to dribble, volley, and score past the rival.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "足球快斗",
+      "description": "快节奏 2D 街机足球大乱斗：一分钟一局随时开踢，腾空倒钩大力抽射破门，体验拳拳到肉的爆爽绿茵对决！",
+      "controls": "点击屏幕左右移动、跳跃与射门按钮，抢断凌空抽射攻破对手球门。"
+    },
+    "ja": {
+      "title": "サッカークイックバトル",
+      "description": "快节奏の2Dアーケードサッカーデュエルに飛び込もう。スプリントしてジャンプし、強力なキックを放ち、活気あふれるスタジアムのピッチでライバルを巧みにかわし、ブザーが鳴る前にゴールを決めよう！",
+      "controls": "画面上の移動、ジャンプ、キックの操作（またはキーボードの矢印キー/ボタン）を使ってドリブルし、ヴォレーを決め、相手のゴールを破れ。"
+    },
+    "ko": {
+      "title": "축구 대결",
+      "description": "빠른 속도의 2D 아케이드 축구 대결에 뛰어들어보세요! 전력질주하며 강력한 슛을 날리고, 활기찬 경기장에서 상대를 제치며, 종소리가 울리기 전에 골문을 열어보세요.",
+      "controls": "화면상의 이동, 점프, 발차기 조작(또는 키보드 방향키/버튼)을 사용하여 드리블하고, 백어택으로 상대 골문을 넘어 골을 넣으세요."
+    },
+    "de": {
+      "title": "Fußball-Schnellkampf",
+      "description": "Stürzen Sie sich in actiongeladene 2D-Arcade-Fußballduelle! Sprinten Sie, springen Sie, um kraftvolle Tritte zu landen, überlisten Sie Ihren Gegner auf dem lebhaften Spielfeld und schießen Sie das Tor, bevor die Pfeife ertönt.",
+      "controls": "Verwenden Sie die Steuerung für Bewegung, Sprung und Tritt auf dem Bildschirm (oder die Tasten-/Pfeiltasten der Tastatur), um den Ball zu dribbeln, zu volleyen und gegen den Gegner Tore zu erzielen."
+    },
+    "fr": {
+      "title": "Football Blitz 2D",
+      "description": "Plongez dans des duels de football en arcade 2D au rythme effréné : sprintez, sautez pour lancer des coups puissants, esquivez vos rivaux sur un terrain de stade animé et marquez des buts avant la fin du temps.",
+      "controls": "Utilisez les commandes de déplacement, de saut et de frappe sur l’écran (ou les flèches/clés du clavier) pour dribbler, voler le ballon et marquer contre vos rivaux."
+    },
+    "ru": {
+      "title": "Футбольный блиц",
+      "description": "Погрузитесь в динамичные 2D аркадные футбольные дуэли: мчитесь вперед, прыгайте, чтобы нанести мощные удары, обгоняйте соперника на оживленном футбольном поле и забивайте голы прямо перед концом времени.",
+      "controls": "Используйте элементы управления движением по экрану, прыжками и ударами ногой (или стрелки и кнопки клавиатуры), чтобы дриблировать, выполнять удары головой и забивать голы, обыгрывая соперника."
+    },
+    "es": {
+      "title": "Fútbol Rápido",
+      "description": "Sumérgete en emocionantes duelos de fútbol arcade en 2D: corre a toda velocidad, salta para lanzar golpes potentes, maniobra a tu rival en un vibrante campo de fútbol y anota goles antes de que suene la campana.",
+      "controls": "Utiliza los controles de desplazamiento, salto y patada en la pantalla (o las flechas y botones del teclado) para driblar, rematar de cabeza y anotar gol contra tus rivales."
+    },
+    "pt-br": {
+      "title": "Futebol Blitz 2D",
+      "description": "Entre em duelos de futebol arcade 2D em ritmo acelerado: corra, salte para chutes potentes, desvie seu rival no vibrante campo de futebol e marque gols antes que o sino toque.",
+      "controls": "Use os controles de movimento, salto e chute na tela (ou as setas/teclas do teclado) para driblar, cabecear e marcar gols contra o rival."
+    },
+    "it": {
+      "title": "Calcio Blitz 2D",
+      "description": "Immergiti in frenetici duelli calcistici 2D in stile arcade: corri, salta per sferrare calci potenti, manovra il tuo avversario su un campo vivace e segna prima che suoni la campanella.",
+      "controls": "Utilizza i controlli di movimento, salto e tiro sullo schermo (o le frecce/tasti della tastiera) per dribblare, colpire di testa e segnare gol superando i rivali."
+    },
+    "tr": {
+      "title": "Futbol Hızlı Mücadelesi",
+      "description": "Hızlı tempolu 2D arcade futbol düellolarına katılın; sprint yapın, güçlü şutlar için zıplayın, canlı bir stadyum sahasında rakibinizi alt edin ve son düdük çalmadan önce golleri atın.",
+      "controls": "Ekran üzerindeki hareket, zıplama ve şut kontrollerini (veya klavye oklarını/düğmelerini) kullanarak topu kontrol edin, vole yapın ve rakibin kalelerini aşarak gol atın."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-runner-parkour",
+    "mechanic-sports-ball",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

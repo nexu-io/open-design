@@ -1,0 +1,79 @@
+{
+  "id": "wild-mech-clash",
+  "title": "Wild Mech Clash",
+  "description": "Pilot heavy combat mechs in fierce wasteland arenas—chain plasma punches, missile barrages, and armor upgrades to dominate.",
+  "genre": "shooter",
+  "genreId": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Use on-screen movement and attack/skill buttons to strike enemy mechs, block hits, and fire ultimate weapons.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "荒野机甲格斗",
+      "description": "热血科幻荒野机甲格斗：操控重装战斗机甲施展能量重拳与导弹齐射，改装核心部件称霸废土擂台。",
+      "controls": "点击方向与攻击/技能按键释放机甲连招与必杀技，战后升级机甲装甲与火力。"
+    },
+    "ja": {
+      "title": "ワイルド・メッククラッシュ",
+      "description": "荒野アリーナで重装バトルメックを操縦！プラズマパンチとミサイル一斉射撃を繋ぎ、装甲を強化して頂点を制覇しよう。",
+      "controls": "画面の移動・攻撃・スキルボタンで敵メックに連撃を叩き込み、必殺ウェポンを発動しよう。"
+    },
+    "ko": {
+      "title": "와일드 메카 클래시",
+      "description": "거친 황무지 아레나에서 중장갑 전투 메카를 조종하세요! 플라즈마 펀치와 미사일 일제 사격으로 전장을 지배하세요.",
+      "controls": "이동 및 공격·스킬 버튼으로 적 메카를 타격하고 방어하며 궁극 무기를 발사하세요."
+    },
+    "es": {
+      "title": "Choque de Mechas Salvajes",
+      "description": "Pilota pesados mechas de combate en arenas del páramo: encadena puños de plasma, ráfagas de misiles y mejoras de blindaje.",
+      "controls": "Usa los botones de movimiento, ataque y habilidad para golpear mechas rivales, bloquear y disparar armas definitivas."
+    },
+    "fr": {
+      "title": "Choc des Méchas Sauvages",
+      "description": "Pilotez de lourds méchas de combat dans des arènes désertiques : enchaînez coups plasma, salves de missiles et améliorations.",
+      "controls": "Utilisez les boutons de déplacement et d'attaque pour frapper, parer et déclencher vos armes ultimes."
+    },
+    "de": {
+      "title": "Wilder Mech-Kampf",
+      "description": "Steuere schwere Kampfmechs in wilden Ödland-Arenen – verkette Plasmaschläge, Raketensalven und Panzer-Upgrades für den Sieg.",
+      "controls": "Nutze Bewegungs-, Angriffs- und Skill-Tasten, um gegnerische Mechs zu treffen, abzuwehren und Spezialwaffen zu zünden."
+    },
+    "pt-br": {
+      "title": "Confronto de Mechas Selvagens",
+      "description": "Pilote mechas pesados de combate em arenas ferozes: encadeie socos de plasma, rajadas de mísseis e melhorias de blindagem.",
+      "controls": "Use os botões de movimento, ataque e habilidade para golpear mechas inimigos, bloquear e disparar golpes supremos."
+    },
+    "ru": {
+      "title": "Битва Диких Мехов",
+      "description": "Управляйте тяжёлыми боевыми мехами на аренах пустоши: комбинируйте плазменные удары, залпы ракет и апгрейды брони.",
+      "controls": "Используйте кнопки движения, атак и навыков, чтобы крушить вражеских мехов и запускать супероружие."
+    },
+    "it": {
+      "title": "Scontro Mech Selvaggi",
+      "description": "Pilota pesanti mech da combattimento in arene infuocate: concatena pugni al plasma, raffiche di missili e potenziamenti corazza.",
+      "controls": "Usa i comandi di movimento, attacco e abilità per colpire i mech nemici, parare e attivare armi supreme."
+    },
+    "tr": {
+      "title": "Vahşi Meka Çarpışması",
+      "description": "Çorak arenalarda ağır savaş mekaları kullanın; plazma yumrukları, füze yağmurları ve zırh yükseltmeleriyle hükmedin.",
+      "controls": "Düşman mekalarına saldırmak, bloklamak ve nihai silahları ateşlemek için ekran düğmelerini kullanın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-anime"
+  ]
+}

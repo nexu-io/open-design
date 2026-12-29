@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "word-card-sort",
+    "title": "Word & Pic Solitaire"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f9bf9f5b0954e459e993e655a3b252ce6ed96bab406921417ce48b12253b1361"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "667668f5d26b9eea1e1de2a229627c1b92765276670da88c965c0d171ad0a296"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0a14d092c82a228662fa742e280a6f7c934129a5fdec4f216bb9c8481de9372a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "22c2466de279aceac5577b46f8a8f05570d2b7d5488629ce433a3f9cce1a21a8"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ef3131e62b9f955a6dde6e48b8e7a24e54caf074ffeefce252c1f5ca08b5aa83"
+    },
+    {
+      "path": "src/illustrations.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dbc1a253ba8ac97d13b622b2fd517ec34b663407547af0aa7f059331bf79dcab"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "918a3145e8c36093fd0551db31d00b7aff6681016beba0c28cc9368bb5329502"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5ab45094764e3f863c0857a39a23f867cea49664202022e02e71141ffb324f58"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e7f7a3ce1182cb3594ac8ddb53b888312304584e0cd7f49865ad4903cdb6d4c2"
+    }
+  ]
+}

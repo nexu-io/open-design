@@ -1,0 +1,80 @@
+{
+  "id": "stickman-kingdom-clash",
+  "title": "Stickman Kingdom Clash",
+  "description": "Stickman Kingdom Clash, a playable HTML5 game template.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/32e52e5bae7b4e92f29cf6567fda719c042686920635a5ef487605c003790936",
+  "entry": "index.html",
+  "controls": "Tap or swipe to command units; follow on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "火柴人王国冲突",
+      "description": "《火柴人王国冲突》，一款可直接试玩的 HTML5 游戏模板。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "スティックマン・キングダム・クラッシュ",
+      "description": "そのまま気軽に遊べる、プレイ可能なHTML5棒人間バトル戦略ゲームテンプレートです。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "스틱맨 킹덤 클래시",
+      "description": "바로 플레이해 볼 수 있는 HTML5 스틱맨 왕국 대전 게임 템플릿입니다.",
+      "controls": "터치하거나 스와이프해 조작하며 화면 안내에 따라 플레이합니다."
+    },
+    "de": {
+      "title": "Stickman Kingdom Clash",
+      "description": "Stickman Kingdom Clash, eine direkt spielbare HTML5-Spielvorlage.",
+      "controls": "Zum Spielen tippen oder wischen und den Hinweisen auf dem Bildschirm folgen."
+    },
+    "fr": {
+      "title": "Stickman Kingdom Clash",
+      "description": "Stickman Kingdom Clash, un modèle de jeu HTML5 prêt à jouer.",
+      "controls": "Touchez ou glissez pour jouer et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Stickman Kingdom Clash",
+      "description": "Stickman Kingdom Clash — готовый к игре HTML5-шаблон стратегии со стикменами.",
+      "controls": "Нажимайте или проводите по экрану и следуйте игровым подсказкам."
+    },
+    "es": {
+      "title": "Stickman Kingdom Clash",
+      "description": "Stickman Kingdom Clash, una plantilla de juego HTML5 lista para jugar.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Stickman Kingdom Clash",
+      "description": "Stickman Kingdom Clash, um modelo de jogo HTML5 pronto para jogar.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Stickman Kingdom Clash",
+      "description": "Stickman Kingdom Clash, un modello di gioco HTML5 subito giocabile.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Stickman Kingdom Clash",
+      "description": "Stickman Kingdom Clash, doğrudan oynanabilir bir HTML5 oyun şablonudur.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri izleyin."
+    }
+  }
+}

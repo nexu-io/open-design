@@ -16,17 +16,55 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/next' }}
 
 jobs:
+  changes:
+    name: Detect product-only pull requests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      products_only: ${{ steps.scope.outputs.products_only }}
+    steps:
+      - name: Checkout the merge commit and its parents
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          filter: blob:none
+          sparse-checkout: .github
+          persist-credentials: false
+
+      # Anything other than a proven product-only pull request runs every desktop check.
+      - name: Compare with the PR base
+        id: scope
+        shell: bash
+        run: |
+          products_only=false
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git rev-parse --quiet --verify HEAD^2 > /dev/null; then
+            # --no-renames also lists the old path of a file moved into products/.
+            all=$(git diff --name-only --no-renames HEAD^1 HEAD)
+            desktop=$(git diff --name-only --no-renames HEAD^1 HEAD -- . ':(top,exclude)products/')
+            if [ -n "$all" ] && [ -z "$desktop" ]; then products_only=true; fi
+          fi
+          echo "products_only=$products_only" | tee -a "$GITHUB_OUTPUT"
+
   verify:
     name: Build, DST & Guard
+    needs:
+      - changes
+    if: needs.changes.outputs.products_only != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
+      # Desktop checks never read product source.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/products/
+          sparse-checkout-cone-mode: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -67,15 +105,23 @@ jobs:
     name: next-gate
     if: always()
     needs:
+      - changes
       - verify
     runs-on: ubuntu-latest
     permissions: {}
     steps:
       - name: Fail-closed aggregate gate
         shell: bash
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          PRODUCTS_ONLY: ${{ needs.changes.outputs.products_only }}
+          VERIFY: ${{ needs.verify.result }}
         run: |
-          if [ "${{ needs.verify.result }}" != "success" ]; then
-            echo "next-gate FAILED: verify=${{ needs.verify.result }}" >&2
-            exit 1
-          fi
-          echo "next-gate PASSED"
+          case "$CHANGES/$PRODUCTS_ONLY/$VERIFY" in
+            success/false/success) echo "next-gate PASSED" ;;
+            success/true/skipped) echo "next-gate PASSED: only products/ changed" ;;
+            *)
+              echo "next-gate FAILED: changes=$CHANGES products_only=$PRODUCTS_ONLY verify=$VERIFY" >&2
+              exit 1
+              ;;
+          esac

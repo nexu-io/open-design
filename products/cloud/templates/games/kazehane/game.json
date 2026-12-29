@@ -1,0 +1,79 @@
+{
+  "id": "kazehane",
+  "title": "Kazehane: Skywing Bay",
+  "description": "Spread glowing sky-wings over a sunlit anime seaside bay! Glide beside the ocean tram, dive past shrine torii gates, shatter parallel worlds, and rewind time on a whim.",
+  "genre": "platformer",
+  "style": "anime",
+  "setting": "fantasy",
+  "orientation": "landscape",
+  "multiplayer": false,
+  "status": "published",
+  "cover": "cover.webp",
+  "controls": "WASD roam, F spread wings & fly, E ride the ocean tram, Tab shatter parallel worlds, Mouse look.",
+  "i18n": {
+    "zh-CN": {
+      "title": "风羽屿：振翅御风",
+      "description": "闯进新海诚风蔚蓝海湾！展开光翼掠过海上电车与红鸟居山坡，自由滑翔冲刺，还能一键触发平行世界破坏与时光倒流。",
+      "controls": "WASD 漫游，F 振翅飞行，E 乘海上电车，Tab 平行世界破坏，鼠标控制视角。"
+    },
+    "ja": {
+      "title": "風羽屿：振翅御風",
+      "description": "太陽に照らされたアニメ風の海辺の湾に、光り輝く翼を広げよう！海辺のトラムのそばを滑空し、神社の鳥居の下を飛び抜け、平行世界を破壊し、気まぐれに時間を巻き戻そう。",
+      "controls": "WASDキーで移動、Fキーで翼を広げて飛行、Eキーで海上トラムに乗車、Tabキーで平行世界を破壊、マウスで視点を操作します。"
+    },
+    "ko": {
+      "title": "풍우섬: 날개 펼치고 바람을 타다",
+      "description": "햇살이 비치는 애니메이션 풍의 해변가에 빛나는 날개를 펼치세요! 바다 위를 달리는 트램 옆을 스치며 날아가고, 신사의 도리문을 지나며 뛰어내리며, 평행 세계를 파괴하거나 시간을 되돌릴 수도 있습니다.",
+      "controls": "WASD로 이동하고, F를 눌러 날개를 펼쳐 날아오르세요. E를 눌러 해상 트램을 타고 이동하며, Tab을 눌러 평행 세계를 파괴할 수 있습니다. 마우스로 시점을 조절하세요."
+    },
+    "de": {
+      "title": "Fengyu Yu: Mit den Flügeln im Wind reiten",
+      "description": "Entfalte leuchtende „Himmelsflügel“ über einer sonnendurchfluteten Anime-Küstenbucht! Gleite neben der Ozeanstraßenbahn entlang, tauche unter den Torii-Toren der Schreine hindurch, zerstöre Parallelwelten – und lass die Zeit auf Wunsch rückwärts laufen.",
+      "controls": "WASD – durch die Gegend streifen, F – Flügel ausbreiten und fliegen, E – mit der Ozeanbahn fahren, Tab – parallele Welten zerstören, Maus – Blickrichtung steuern."
+    },
+    "fr": {
+      "title": "Fengyu Yu : Voler au gré du vent",
+      "description": "Déployez des ailes scintillantes au-dessus d’une baie côtière animée baignée de soleil ! Plansez à côté du tramway maritime, plongez au-dessus des portes torii des sanctuaires, brisez des mondes parallèles et rembobinez le temps à votre guise.",
+      "controls": "WASD pour se déplacer, F pour déployer les ailes et voler, E pour prendre le tramway maritime, Tab pour détruire les mondes parallèles, la souris pour contrôler la vue."
+    },
+    "ru": {
+      "title": "Кадзэханэ: Крылатая бухта",
+      "description": "Расправьте свои сияющие крылья над солнечным аниме-побережьем! Плывите рядом с океанским трамваем, пронзайте ворота святилищ, разрушайте параллельные миры и, по настроению, возвращайте время назад.",
+      "controls": "WASD — перемещение, F — расправление крыльев и полет, E — поездка на океанском трамвае, Tab — разрушение параллельных миров, мышь — управление точкой зрения."
+    },
+    "es": {
+      "title": "Fengyu Isla: Alzar las alas y dominar el viento",
+      "description": "Despliega alas resplandecientes sobre una bahía costera anime iluminada por el sol. Deslízate junto al tranvía marítimo, sumérgete bajo los arcos torii de los santuarios, destruye mundos paralelos y rebobina el tiempo según te plazca.",
+      "controls": "WASD: desplázate por el mapa; F: despliega las alas y vuela; E: utiliza el tren marítimo; Tab: destruye los mundos paralelos; Ratón: controla la vista."
+    },
+    "pt-br": {
+      "title": "Kazehane: Asas Voando ao Vento",
+      "description": "Espalhe asas celestes brilhantes por uma baía litorânea anime iluminada pelo sol! Deslize ao lado do bonde marítimo, passe por baixo dos portões torii dos santuários, destrua mundos paralelos e rebobine o tempo conforme desejar.",
+      "controls": "Use WASD para andar, F para abrir as asas e voar, E para pegar o bonde oceânico, Tab para romper mundos paralelos e o mouse para olhar ao redor."
+    },
+    "it": {
+      "title": "Fengyu Yu: Spiegare le ali nel vento",
+      "description": "Sfiora con le tue ali luminose la baia costiera animata e soleggiata! Plana accanto al tram marittimo, sfreccia sotto i portali dei santuari, distruggi mondi paralleli e, se ne hai voglia, riavvolgi il tempo al contrario.",
+      "controls": "WASD per muoversi liberamente, F per spiegare le ali e volare, E per prendere il tram marittimo, Tab per distruggere i mondi paralleli, Mouse per controllare la visuale."
+    },
+    "tr": {
+      "title": "Fengyu Adası: Rüzgarla Uçmak",
+      "description": "Güneş ışığıyla aydınlanan bu anime tarzı deniz kıyısında parlayan kanatlarınızı açın! Okyanus tramvayının yanında süzülün, tapınak kapılarının altından geçin, paralel dünyaları yok edin ve istediğiniz anda zamanı geri alın.",
+      "controls": "WASD ile dolaş, F ile kanatlarını açıp uç, E ile okyanus tramvayına bin, Tab ile paralel dünyaları parçala. Fareyle etrafına bak."
+    }
+  },
+  "createdAt": "2026-11-25T03:30:00.000Z",
+  "updatedAt": "2026-11-25T03:30:00.000Z",
+  "views": 0,
+  "plays": 0,
+  "remixes": 0,
+  "source": "template",
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-action-arcade",
+    "format-anime",
+    "format-landscape"
+  ]
+}

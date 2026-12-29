@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090d21">
+  <title>All-Star Gunner</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" data-phase="title" aria-label="All-Star Gunner">
+    <canvas id="field" width="390" height="844" tabindex="-1" aria-label="Battlefield and armory" aria-describedby="controls"></canvas>
+    <p id="controls" class="sr-only">Buy weapons and drag matching tiers together. On a keyboard, focus the battlefield, use arrow keys to navigate the armory, and press Enter to pick up or place a weapon.</p>
+    <div class="top-controls">
+      <button id="sound" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="false">
+        <span class="speaker" aria-hidden="true"></span>
+      </button>
+      <button id="pause" class="icon-button" type="button" aria-label="Pause game" hidden>
+        <span class="pause-icon" aria-hidden="true"></span>
+      </button>
+    </div>
+    <section id="title-screen" class="overlay" aria-labelledby="title">
+      <div class="wordmark">
+        <div class="kicker"><span></span> ORBITAL DEFENSE <span></span></div>
+        <h1 id="title"><span>ALL-STAR</span><span>GUNNER</span></h1>
+        <p>全民合成枪战防线</p>
+      </div>
+      <div class="launch">
+        <div class="stage-card">
+          <label for="stage">SELECT STAGE</label>
+          <span id="threat"></span>
+          <select id="stage"></select>
+        </div>
+        <button id="play" class="primary" type="button">PLAY <i class="arrow" aria-hidden="true"></i></button>
+        <p class="how-to">Buy weapons. Merge matching tiers. Hold the line.</p>
+      </div>
+    </section>
+    <section id="hud" class="overlay" aria-label="Mission status" hidden>
+      <div class="status">
+        <div class="mission"><span id="mission-id"></span><strong id="mission-name"></strong></div>
+        <div class="score"><span>SCORE</span><strong id="score">0</strong></div>
+        <div class="credits"><span>CREDITS</span><strong id="credits">0</strong></div>
+      </div>
+      <div class="battle-hud">
+        <div class="integrity">
+          <span>BASE INTEGRITY</span>
+          <div id="health-meter" role="meter" aria-label="Base integrity" aria-valuemin="0" aria-valuemax="10" aria-valuenow="10"><i></i></div>
+        </div>
+        <div class="wave"><strong id="wave"></strong><span id="remaining"></span></div>
+      </div>
+      <div id="wave-call" class="wave-call" aria-hidden="true"></div>
+      <div class="purchase">
+        <button id="buy" class="primary" type="button"><span class="plus" aria-hidden="true">+</span> BUY SCOUT <span id="cost"></span></button>
+        <p id="armory-status"></p>
+      </div>
+    </section>
+    <section id="outcome" class="overlay outcome" aria-labelledby="outcome-title" hidden>
+      <div class="outcome-card">
+        <p class="kicker" id="outcome-label"></p>
+        <h2 id="outcome-title"></h2>
+        <p id="outcome-detail"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <button id="replay" class="secondary" type="button">Retry stage</button>
+        <button id="menu" class="secondary" type="button">Stage select</button>
+      </div>
+    </section>
+    <div id="announcement" class="sr-only" role="status"></div>
+  </main>
+</body>
+</html>

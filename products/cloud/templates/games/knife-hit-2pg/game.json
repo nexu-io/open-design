@@ -1,0 +1,80 @@
+{
+  "id": "knife-hit-2pg",
+  "title": "Knife Hit",
+  "description": "Knife Hit 2P is a two-player knife-throwing duel where you take turns hurling blades at a rotating target. Aim carefully to stick your knife into an open spot, avoid the knives already lodged in the wood, and land the most accurate throws to win each round.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/eb49a87c5de580e7d19a30148ee547f258ddf6a2271cab864ed1c76d394663be",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow the on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "双人飞刀大作战",
+      "description": "《双人飞刀大作战》是一款双人飞刀对决游戏，双方轮流向旋转木靶投掷飞刀。你需要仔细瞄准空位把飞刀稳稳扎入靶心，避开已经插在木头上的飞刀，用最精准的投掷赢下每一回合。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ナイフヒット",
+      "description": "Knife Hit 2Pは、回転する的をめがけて交互にナイフを投げ合う2人対戦のナイフ投げデュエル。すでに木に刺さっているナイフを避けながら空いた場所を狙って正確に刺し込み、最も正確なスローを決めて各ラウンドを制しよう。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "나이프 히트",
+      "description": "Knife Hit 2P는 두 명의 플레이어가 번갈아 회전하는 과녁에 칼을 던져 승부하는 2인용 나이프 던지기 대결 게임입니다. 나무판에 이미 꽂힌 칼을 피해 빈 틈을 정확히 노리고, 가장 정확한 투척으로 매 라운드의 승자가 되어 보세요.",
+      "controls": "탭하거나 스와이프하여 조작하고, 화면의 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Knife Hit",
+      "description": "Knife Hit 2P ist ein Messerwurf-Duell für zwei Spieler, bei dem ihr abwechselnd Klingen auf eine rotierende Zielscheibe schleudert. Ziele genau in freie Stellen, weiche bereits im Holz steckenden Messern aus und lande die präzisesten Treffer, um jede Runde zu gewinnen.",
+      "controls": "Tippe oder wische zum Spielen und folge den Anweisungen auf dem Bildschirm."
+    },
+    "fr": {
+      "title": "Knife Hit",
+      "description": "Knife Hit 2P est un duel de lancer de couteaux à deux joueurs où vous lancez tour à tour des lames sur une cible rotative. Visez juste pour planter votre couteau dans un espace libre, évitez ceux déjà fichés dans le bois et réussissez les lancers les plus précis pour remporter chaque manche.",
+      "controls": "Touchez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Бросок ножа",
+      "description": "Knife Hit 2P — дуэль по метанию ножей для двух игроков, где вы по очереди бросаете клинки в вращающуюся мишень. Цельтесь точно в свободные места, избегайте уже воткнутых в дерево ножей и делайте самые меткие броски, чтобы побеждать в каждом раунде.",
+      "controls": "Нажимайте или проводите пальцем по экрану и следуйте внутриигровым подсказкам."
+    },
+    "es": {
+      "title": "Knife Hit",
+      "description": "Knife Hit 2P es un duelo de lanzamiento de cuchillos para dos jugadores en el que se turnan para arrojar hojas a un blanco giratorio. Apunta con cuidado para clavar tu cuchillo en un hueco libre, evita los que ya están incrustados en la madera y logra los lanzamientos más precisos para ganar cada ronda.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Knife Hit",
+      "description": "Knife Hit 2P é um duelo de arremesso de facas para dois jogadores em que vocês se revezam lançando lâminas em um alvo giratório. Mire com precisão para cravar sua faca em um espaço livre, desvie das facas já presas na madeira e acerte os melhores lances para vencer cada rodada.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Knife Hit",
+      "description": "Knife Hit 2P è un duello di lancio di coltelli per due giocatori in cui ci si alterna nel lanciare lame contro un bersaglio rotante. Mira con attenzione per infilare il coltello in uno spazio libero, evita quelli già conficcati nel legno e metti a segno i tiri più precisi per vincere ogni round.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Bıçak Fırlatma",
+      "description": "Knife Hit 2P, iki oyuncunun sırayla dönen bir hedefe bıçak fırlattığı bir düello oyunudur. Bıçağınızı boş bir noktaya saplamak için dikkatlice nişan alın, tahtaya saplanmış diğer bıçaklardan kaçının ve her raundu kazanmak için en isabetli atışları yapın.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri takip edin."
+    }
+  }
+}

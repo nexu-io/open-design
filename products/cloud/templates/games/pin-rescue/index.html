@@ -1,0 +1,440 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><script data-og-skin>
+/* 1-click remix adapter, same in every template that ships looks; the game itself is untouched.
+   ?skin=<id> reads the pictures below from skins/<id>/assets/ (a picture the look lacks stays the original),
+   and the Studio's remix panel is told when the game is ready, and can start it with og-start. */
+(function () {
+  var cfg = {"skins":["space","candy","sea"],"files":["00.webp","01.webp","02.webp","03.webp","04.webp","05.webp","06.webp","07.webp","08.webp","09.webp","10.webp","11.webp","12.webp","13.webp","14.webp","15.webp"],"hero":{"file":"02.webp","name":"02","align":"bottom"},"params":[["time",8,40,17],["fall",0.5,2,1],["lava",0.5,2,1]]};
+  var q = new URLSearchParams(location.search).get("skin");
+  var skin = q && cfg.skins.indexOf(q) >= 0 ? q : "";
+  window.OG_SKIN = skin; // the theme in play ("" for the original), for games that tone their scene by theme
+  var src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src"), heroImages = [], fileImages = {};
+  if (skin || cfg.hero) {
+    Object.defineProperty(HTMLImageElement.prototype, "src", {
+      configurable: true, enumerable: src.enumerable, get: src.get,
+      set: function (value) {
+        var m = /^(\.\/)?assets\/([^\/?#]+)$/.exec(String(value));
+        // Remember the hero's picture objects, so a hero the player picks can be swapped into them.
+        if (m && cfg.hero && m[2] === cfg.hero.file && heroImages.indexOf(this) < 0) heroImages.push(this);
+        // Every listed picture is remembered too, so a theme drawn in the Studio can be swapped in live.
+        if (m && cfg.files.indexOf(m[2]) >= 0) { var list = fileImages[m[2]] = fileImages[m[2]] || []; if (list.indexOf(this) < 0) list.push(this); }
+        if (m && skin && cfg.files.indexOf(m[2]) >= 0) {
+          // If the look's copy fails, retry the original before the game's own onerror hears about it.
+          var img = this, original = String(value), gameOnError = img.onerror;
+          img.onerror = function () { img.onerror = gameOnError; src.set.call(img, original); };
+          value = (m[1] || "") + "skins/" + skin + "/assets/" + m[2];
+        }
+        src.set.call(this, value);
+      },
+    });
+    if (skin && cfg.keyart) document.write("<style>.keyart{background-image:url('skins/" + skin + "/assets/" + cfg.keyart + "')!important}</style>");
+  }
+  // Tunable numbers: the game reads OG_TUNE; the address carries the player's values on load (?speed=1.4),
+  // and the remix panel changes them live with og-tune, without restarting the round.
+  var tune = window.OG_TUNE = {};
+  (cfg.params || []).forEach(function (p) {
+    var v = parseFloat(new URLSearchParams(location.search).get(p[0]));
+    tune[p[0]] = isFinite(v) ? Math.min(p[2], Math.max(p[1], v)) : p[3];
+  });
+  if (parent === window) return;
+  // The remix panel sometimes loads this frame before it has a size; games that size their canvas from the
+  // window then start with NaN and stop. Start over once the frame has been laid out.
+  if (!innerWidth || !innerHeight) {
+    addEventListener("resize", function again() { if (innerWidth && innerHeight) { removeEventListener("resize", again); location.reload(); } });
+    return;
+  }
+  // The same can happen mid-game when the Studio lays the panel out again: the frame is 0×0 for a moment and the
+  // game's resize handler divides by zero. Such a resize never reaches the game; the next real size does.
+  addEventListener("resize", function (e) { if (!innerWidth || !innerHeight) e.stopImmediatePropagation(); }, true);
+  var tell = function (event, mode) { try { parent.postMessage({ type: "og-state", event: event, mode: mode }, "*"); } catch (e) {} };
+  var button = function () { var b = document.getElementById("start"); return b && !b.disabled && b.offsetParent !== null ? b : null; };
+  var started = false;
+  var markStarted = function () { if (!started) { started = true; tell("level_start", "play"); } };
+  addEventListener("click", function (e) { if (e.target && e.target.closest && e.target.closest("#start")) markStarted(); }, true);
+  // The player's hero: fitted into the original picture's size (keeping its proportions) so the game draws it unstretched.
+  var heroTurn = 0;
+  var swapHero = function (url) {
+    var pic = new Image(), turn = ++heroTurn;
+    // The theme's own hero is a file under assets/; anything else (a preset, an upload, an AI drawing) is the
+    // player's. Games whose hero has several poses draw the player's one picture with code motion instead.
+    var own = String(url).split(/[?#]/)[0], tail = "assets/" + cfg.hero.file;
+    // The theme's own hero may come as "assets/x", "./assets/x" or a longer path ending in "/assets/x".
+    window.__ogHeroCustom = !(own === tail || own === "./" + tail || own.slice(-tail.length - 1) === "/" + tail);
+    pic.onload = function () {
+      if (turn !== heroTurn) return; // a later pick arrived first; it wins
+
+      heroImages.forEach(function (img) {
+        var w = img.naturalWidth || pic.naturalWidth, h = img.naturalHeight || pic.naturalHeight;
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        // "fill" (a texture, like Stack the Moon's stone) covers the whole picture; otherwise proportions are kept.
+        var fill = cfg.hero.align === "fill", k = Math.min(w / pic.naturalWidth, h / pic.naturalHeight), dw = fill ? w : pic.naturalWidth * k, dh = fill ? h : pic.naturalHeight * k;
+        c.getContext("2d").drawImage(pic, (w - dw) / 2, cfg.hero.align === "bottom" ? h - dh : (h - dh) / 2, dw, dh);
+        // A frame without its own origin cannot read the canvas back; then the picture goes in as it is.
+        try { src.set.call(img, c.toDataURL("image/png")); } catch (err) { src.set.call(img, url); }
+      });
+    };
+    src.set.call(pic, url); // not through the setter above, so the loader is never registered as a hero picture
+  };
+  // A picture of a drawn theme: fitted into the original picture's size so the game draws it where it drew the
+  // original. Backdrops fill that size ("cover"); cut-outs keep their proportions ("contain").
+  var fileTurn = {};
+  var swapFile = function (file, url, fit) {
+    var pic = new Image(), turn = fileTurn[file] = (fileTurn[file] || 0) + 1;
+    pic.onload = function () {
+      if (turn !== fileTurn[file]) return;
+      (fileImages[file] || []).forEach(function (img) {
+        var w = img.naturalWidth || pic.naturalWidth, h = img.naturalHeight || pic.naturalHeight;
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        var k = (fit === "cover" ? Math.max : Math.min)(w / pic.naturalWidth, h / pic.naturalHeight), dw = pic.naturalWidth * k, dh = pic.naturalHeight * k;
+        c.getContext("2d").drawImage(pic, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        try { src.set.call(img, c.toDataURL(fit === "cover" ? "image/jpeg" : "image/png", 0.9)); } catch (err) { src.set.call(img, url); }
+      });
+      if (file === cfg.keyart) {
+        var style = document.getElementById("og-keyart") || document.head.appendChild(Object.assign(document.createElement("style"), { id: "og-keyart" }));
+        style.textContent = ".keyart{background-image:url('" + String(url).replace(/'/g, "%27") + "')!important}";
+      }
+    };
+    // Set straight on the element, so this loader is never itself registered as a picture to replace.
+    src.set.call(pic, url);
+  };
+  var fileFor = function (name) { for (var i = 0; i < cfg.files.length; i++) if (cfg.files[i].replace(/\.[^.]+$/, "") === name) return cfg.files[i]; return ""; };
+  var heldByPanel = false, panelHold = false, startWanted = false;
+  var go = function () { if (started || panelHold) return; startWanted = false; if (window.__omGame) { window.__omGame.start(); markStarted(); } else if (button()) button().click(); };
+  // Let the game draw a couple of frames of its own first; starting before its first frame can stall its loop.
+  var later = function (fn) { requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(fn, 150); }); }); };
+  var running = function () { try { return ["playing", "play", "upgrade"].indexOf(state) >= 0; } catch (e) { return false; } };
+  // Only a pause, never a finished round: resuming an ended game would replay its fall.
+  var pausedNow = function () { try { return ["paused", "pause"].indexOf(state) >= 0; } catch (e) { return false; } };
+  // In Studio, grabbing a slider takes focus from the game, and these games pause themselves on blur.
+  // Players tune while they play: a number that arrives right after such a blur carries the game on.
+  // Any other blur (another window, a hidden tab) and the panel's own hold keep the game's pause.
+  var blurPaused = false;
+  addEventListener("blur", function (e) {
+    if (e.target !== window) return;
+    blurPaused = running() && !panelHold;
+    if (!blurPaused) return;
+    // The game's own blur pause focuses its menu button. Hiding that focused button on resume would pull focus
+    // into this frame, away from the slider, so the button is not focused for this one pause.
+    var focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function () {};
+    setTimeout(function () { HTMLElement.prototype.focus = focus; }, 0);
+  }, true);
+  // Back in the game, a pause the player then chooses is theirs. (A game focusing its own pause menu is not that.)
+  addEventListener("focus", function (e) { if (e.target === window) blurPaused = false; }, true);
+  var carryOn = function () {
+    // Games without resume() toggle with pause(); pausedNow() makes sure that toggle resumes.
+    var go = typeof window.resume === "function" ? window.resume : typeof window.pause === "function" ? window.pause : null;
+    if (!blurPaused || panelHold || document.hidden || !pausedNow() || !go) return;
+    blurPaused = false;
+    // resume() may focus the canvas; that would pull focus back from the slider the player is using.
+    var focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function () {};
+    try { go(); } finally { HTMLElement.prototype.focus = focus; }
+  };
+  addEventListener("message", function (e) {
+    var type = e.data && e.data.type;
+    // While the Agent edits a copy the panel asks the game to hold still; games with their own pause() follow.
+    // Some games' pause() toggles, and they pause themselves on blur: only pause a running game, only undo our own pause.
+    // A start asked for while the panel holds the game waits for og-resume.
+    if (type === "og-pause") { panelHold = true; if (!heldByPanel && running() && typeof window.pause === "function") { window.pause(); heldByPanel = !running(); } return; }
+    if (type === "og-resume") { panelHold = false; if (heldByPanel && !running()) (typeof window.resume === "function" ? window.resume : window.pause)(); heldByPanel = false; if (startWanted) later(go); return; }
+    if (type === "og-tune" && e.data.params && typeof e.data.params === "object") {
+      (cfg.params || []).forEach(function (p) {
+        var v = Number(e.data.params[p[0]]), old = tune[p[0]];
+        if (!isFinite(v)) return;
+        v = Math.min(p[2], Math.max(p[1], v));
+        if (v === old) return;
+        tune[p[0]] = v;
+        // Numbers a game only reads at the start of a round (a time limit) get the difference applied right away.
+        if (typeof window.__ogTuned === "function") window.__ogTuned(p[0], old, v);
+        carryOn();
+      });
+      return;
+    }
+    // A small frame of the game for the remix panel's theme card (null when the canvas cannot be read).
+    if (type === "og-snapshot") {
+      var shot = null, game = document.querySelector("canvas");
+      try {
+        var sw = Math.min(640, Math.max(64, e.data.width | 0 || 320)), sh = Math.min(360, Math.max(36, e.data.height | 0 || 180));
+        var sc = document.createElement("canvas"); sc.width = sw; sc.height = sh;
+        sc.getContext("2d").drawImage(game, 0, 0, sw, sh);
+        shot = sc.toDataURL("image/webp", 0.72);
+      } catch (err) {}
+      try { parent.postMessage({ type: "og-snapshot", id: e.data.id, src: shot }, "*"); } catch (err) {}
+      return;
+    }
+    if (type === "og-asset" && typeof e.data.src === "string" && e.data.name !== (cfg.hero && cfg.hero.name) && fileFor(e.data.name)) {
+      swapFile(fileFor(e.data.name), e.data.src, e.data.fit === "cover" ? "cover" : "contain");
+      return;
+    }
+    if (type === "og-asset" && cfg.hero && e.data.name === cfg.hero.name && typeof e.data.src === "string") {
+      swapHero(e.data.src);
+      // Picking a hero in the panel takes focus from the game, and these games pause themselves on blur;
+      // unless the panel holds the game, carry on so the player sees the new hero running.
+      if (!panelHold && started && pausedNow() && typeof window.resume === "function") window.resume();
+      return;
+    }
+    if (type !== "og-start" || started) return;
+    startWanted = true;
+    later(go);
+  });
+  var wait = setInterval(function () {
+    var game = window.__omGame, ready = document.readyState === "complete" && (game ? game.state().assetsReady >= 16 : button());
+    if (!ready) return;
+    clearInterval(wait);
+    var phase = game ? game.state().phase : "";
+    tell("ready", game ? (phase === "ready" ? "menu" : "play") : "menu");
+  }, 100);
+})();
+</script><link rel="icon" href="data:,"><title>Pin Rescue</title><style>/* Standalone authored game artwork; independent of Studio chrome. */
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090f1c;touch-action:none}body{display:flex;align-items:center;justify-content:center}canvas{display:block;width:min(100vw,56.25vh);height:min(100vh,177.77778vw);width:min(100vw,56.25dvh);height:min(100dvh,177.77778vw);touch-action:none;user-select:none;image-rendering:auto}</style><script src="./sdk.js"></script></head><body><canvas aria-label="Pin Rescue"></canvas><script type="module">
+import { goldPoints, vaultDelivered, finalVault, runSelfTests } from "./logic.js";
+const META = { "id": "pin-rescue", "title": "Pin Rescue", "zh": "熔金拔针", "hint": "点击拔针：先用水冷却熔岩，再放金币", "enHint": "Tap pins. Cool lava before releasing gold." };
+const canvas = document.querySelector('canvas'), c = canvas.getContext('2d');
+const zh = navigator.language.toLowerCase().startsWith('zh'), T = (a, b) => zh ? a : b;
+document.documentElement.lang = zh ? 'zh-CN' : 'en';
+document.title = T(META.zh, META.title);
+const W = 360, H = 640;
+let phase = 'ready', elapsed = 0, score = 0, last = 0, shake = 0, muted = false, audio = null, activePointer = null, px = 180, py = 520;
+// All artwork is local. Incomplete/failed image loads retain the playable canvas fallback.
+const art = Array.from({ length: 16 }, (_, i) => { const im = new Image(); im.src = './assets/' + String(i).padStart(2, '0') + '.webp'; return im; });
+let flash = 0;
+function sprite(i, x, y, w, h, alpha = 1) { const im = art[i]; if (!im.complete || !im.naturalWidth)
+    return false; c.save(); c.globalAlpha = alpha; c.imageSmoothingEnabled = META.id !== 'gate-legion' && META.id !== 'lane-turret'; c.drawImage(im, x, y, w, h); c.restore(); return true; }
+function tile(i, x, y, w, h, size = 96, offset = 0) { const im = art[i]; if (!im.complete || !im.naturalWidth)
+    return false; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); for (let yy = y - size + offset % size; yy < y + h; yy += size)
+    for (let xx = x; xx < x + w; xx += size)
+        c.drawImage(im, xx, yy, size, size); c.restore(); return true; }
+function impact(x, y, color = '#fff4b0', amount = 24) { burst(x, y, color, amount); flash = reduced ? 0 : .11; shake = reduced ? 0 : Math.max(shake, 4); }
+function tutorial(ms) { if (!(phase === 'ready' || phase === 'playing' && elapsed < 3))
+    return; let x = 180 + (reduced ? 0 : Math.sin(ms / 400) * 53); panel(36, 461, 288, 37, '#112236'); text(T(META.hint, META.enHint), 180, 485, 11, '#fff8d4'); if (!sprite(13, x - 18, 501, 48, 58))
+    text('☝', x, 540, 40); text('↔', 180, 548, 28, '#ffe49c'); }
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let particles = [], labels = [], result = '', hint = META.hint;
+function fit() { let d = Math.min(devicePixelRatio || 1, 2), r = canvas.getBoundingClientRect(); canvas.width = Math.round(r.width * d); canvas.height = Math.round(r.height * d); }
+addEventListener('resize', fit);
+fit();
+function wake() { if (!audio) {
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (A)
+        try {
+            audio = new A();
+        }
+        catch { }
+} if (audio?.state === 'suspended')
+    audio.resume().catch(() => { }); }
+function tone(f = 520) { if (muted || !audio || audio.state !== 'running')
+    return; let o = audio.createOscillator(), g = audio.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, audio.currentTime); o.frequency.exponentialRampToValueAtTime(f * .5, audio.currentTime + .16); g.gain.setValueAtTime(.045, audio.currentTime); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .18); o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + .2); }
+function burst(x, y, color = '#ffe296', n = 14) { for (let i = 0; i < n; i++)
+    particles.push({ x, y, vx: (Math.random() - .5) * 170, vy: (Math.random() - .7) * 160, t: .65, color }); if (particles.length > 220)
+    particles.splice(0, particles.length - 220); }
+function pop(text, x = 180, y = 330, color = '#fff0a8') { labels.push({ text, x, y, color, t: 1 }); tone(); }
+function hit() { shake = reduced ? 0 : 10; flash = reduced ? 0 : .16; tone(130); }
+function end(win, text) { phase = win ? 'won' : 'lost'; result = text; activePointer = null; tone(win ? 780 : 140); }
+function start() { if (phase === 'ready')
+    phase = 'playing'; }
+function restart() { phase = 'ready'; elapsed = 0; score = 0; particles = []; labels = []; shake = 0; flash = 0; result = ''; activePointer = null; px = 180; py = 520; init(); }
+function rect(x, y, w, h, color) { c.fillStyle = color; c.fillRect(x, y, w, h); }
+function circle(x, y, r, color) { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+function text(s, x, y, size = 18, color = '#f8f5e7', align = 'center') { c.save(); c.fillStyle = color; c.font = `800 ${size}px system-ui,sans-serif`; c.textAlign = align; c.lineJoin = 'round'; c.strokeStyle = '#132131'; c.lineWidth = Math.max(2, size * .14); c.strokeText(s, x, y); c.fillText(s, x, y); c.restore(); }
+function panel(x, y, w, h, color = '#17243e') { c.fillStyle = color; c.beginPath(); c.roundRect(x, y, w, h, 12); c.fill(); }
+function person(x, y, color = '#67c7ff', s = 1) { rect(x - 3 * s, y - 9 * s, 6 * s, 6 * s, '#ffe1b0'); rect(x - 5 * s, y - 3 * s, 10 * s, 9 * s, color); rect(x - 5 * s, y + 6 * s, 3 * s, 5 * s, color); rect(x + 2 * s, y + 6 * s, 3 * s, 5 * s, color); }
+function pointer(e) { let r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; }
+canvas.addEventListener('pointerdown', e => { e.preventDefault(); if (activePointer !== null)
+    return; wake(); const p = pointer(e); if (p.x > 302 && p.y < 58) {
+    muted = !muted;
+    return;
+} if (phase === 'won' || phase === 'lost') {
+    if (p.y > 380 && p.y < 454) {
+        restart();
+        start();
+    }
+    return;
+} activePointer = e.pointerId; canvas.setPointerCapture(e.pointerId); px = p.x; py = p.y; start(); input(p, true); });
+canvas.addEventListener('pointermove', e => { if (e.pointerId !== activePointer)
+    return; let p = pointer(e); px = p.x; py = p.y; if (phase === 'playing')
+    input(p, false); });
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    canvas.addEventListener(event, e => { if (e.pointerId === activePointer)
+        activePointer = null; });
+const omPhase = () => phase === 'won' ? 'win' : phase === 'lost' ? 'loss' : phase;
+const omState = () => { const s = snapshot(); return { phase: omPhase(), running: phase === 'playing', tick: Math.round(elapsed * 60), score, elapsed: Number(elapsed.toFixed(2)), muted, assetsReady: art.filter(im => im.complete && im.naturalWidth).length, selfId: 'player-1', players: { 'player-1': { connected: true, x: px, z: py } }, ...s }; };
+window.__omGame = { getState: omState, state: omState, getStats: () => ({ tick: Math.round(elapsed * 60), score, phase: omPhase() }), start, restart, runSelfTests };
+function frame(ms) {
+    const dt = document.hidden ? 0 : Math.min(.033, Math.max(0, (ms - last) / 1000 || 0));
+    last = ms;
+    if (phase === 'playing') {
+        elapsed += dt;
+        update(dt);
+    }
+    c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+    c.save();
+    if (shake > 0) {
+        c.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+        shake = Math.max(0, shake - dt * 28);
+    }
+    draw();
+    for (let i = particles.length - 1; i >= 0; i--) {
+        let p = particles[i];
+        p.t -= dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 200 * dt;
+        if (p.t <= 0) {
+            particles.splice(i, 1);
+            continue;
+        }
+        circle(p.x, p.y, 2, p.color);
+    }
+    for (let i = labels.length - 1; i >= 0; i--) {
+        let p = labels[i];
+        p.t -= dt;
+        p.y -= dt * 50;
+        text(p.text, p.x, p.y, 23 + Math.sin(Math.min(1, (1 - p.t) * 4) * Math.PI) * 8, p.color);
+        if (p.t <= 0)
+            labels.splice(i, 1);
+    }
+    c.restore();
+    if (flash > 0) {
+        c.save();
+        c.globalAlpha = Math.min(.38, flash * 2);
+        rect(0, 100, 360, 540, '#ffffff');
+        c.restore();
+        flash = Math.max(0, flash - dt);
+    }
+    panel(10, 10, 340, 48, '#101b2d');
+    sprite(12, 8, 7, 344, 55);
+    panel(24, 64, 312, 29, '#17283d');
+    text(T(META.zh, META.title), 22, 39, 16, '#ffffff', 'left');
+    text(muted ? T('静音', 'OFF') : T('声音', 'SND'), 325, 39, 12);
+    text(hud(), 180, 84, 16);
+    tutorial(ms);
+    if (phase === 'ready') {
+        panel(14, 565, 332, 58);
+        text(T('触摸即可开始', 'Touch to begin'), 180, 604, 14, '#8fe6bd');
+    }
+    if (phase === 'won' || phase === 'lost') {
+        rect(0, 100, 360, 540, '#06101fe8');
+        text(phase === 'won' ? T('挑战成功', 'SUCCESS') : T('挑战结束', 'RUN OVER'), 180, 270, 30);
+        text(result, 180, 320, 16);
+        text(T('得分 ', 'SCORE ') + score, 180, 354, 22, '#ffe299');
+        panel(65, 386, 230, 60, '#23745b');
+        text(T('再来一局 ↻', 'PLAY AGAIN ↻'), 180, 423, 21);
+    }
+    requestAnimationFrame(frame);
+}
+let level, pins, drops, delivered, levelTime, transition, stones, totalGold;
+function setup() { pins = [{ x: 35, y: 245, w: 110, k: 'water', out: false }, { x: 215, y: 245, w: 110, k: 'lava', out: false }, { x: 125, y: 390, w: 110, k: 'gold', out: false }]; if (level >= 2)
+    pins.push({ x: 125, y: 455, w: 110, k: 'gold', out: false }); if (level >= 3)
+    pins.push({ x: 35, y: 310, w: 110, k: 'water', out: false }); if (level >= 4)
+    pins.push({ x: 215, y: 310, w: 110, k: 'lava', out: false }); drops = []; for (const [k, x, count, y] of [['water', 90, 24, 160], ['lava', 270, Math.round((12 + level * 2) * OG_TUNE.lava), 160], ['gold', 180, 10, 320]])
+    for (let i = 0; i < count; i++)
+        drops.push({ k, x: x + (i % 5 - 2) * 13, y: y - Math.floor(i / 5) * 13, vy: 0, done: false }); delivered = 0; stones = 0; levelTime = 0; transition = 0; }
+window.__ogTuned = (id, o, n) => { if (id !== 'lava') return; if (phase === 'ready') { setup(); return; } if (phase !== 'playing' || transition) return; const want = Math.round((12 + level * 2) * n), have = drops.filter(d => d.k === 'lava' || d.k === 'stone').length; for (let i = have; i < want; i++) drops.push({ k: 'lava', x: 270 + (i % 5 - 2) * 13, y: 160 - Math.floor(i / 5) * 13, vy: 0, done: false }); for (let i = drops.length - 1, extra = have - want; i >= 0 && extra > 0; i--) if (drops[i].k === 'lava' && !drops[i].done && drops[i].y <= 240) { drops.splice(i, 1); extra--; } };
+function init() { level = 0; totalGold = 0; setup(); }
+function input(p, down) { if (!down || transition)
+    return; let pin = pins.find(q => !q.out && Math.abs(p.y - q.y) < 24 && p.x > q.x - 12 && p.x < q.x + q.w + 20); if (pin) {
+    pin.out = true;
+    burst(pin.x + pin.w, pin.y, '#ffd679', 8);
+    tone(620);
+} }
+function snapshot() { return { level: level + 1, pins: pins.map(p => ({ type: p.k, x: p.x, y: p.y, pulled: p.out })), delivered, stones, remainingLava: drops.filter(d => d.k === 'lava' && !d.done).length, levelTime }; }
+function hud() { return T('关卡 ', 'LEVEL ') + (level + 1) + '/5   ' + T('金币 ', 'GOLD ') + delivered + '/10   ' + Math.ceil(OG_TUNE.time - levelTime) + 's'; }
+function update(dt) {
+    if (transition) {
+        transition -= dt;
+        if (transition <= 0) {
+            if (finalVault(level)) {
+                end(true, T('五关金币全部送达', 'All five vaults rescued'));
+                return;
+            }
+            level++;
+            setup();
+        }
+        return;
+    }
+    levelTime += dt;
+    if (levelTime >= OG_TUNE.time) {
+        end(false, T('时间用尽，请重新拔针', 'Time up — try another pin order'));
+        return;
+    }
+    for (let d of drops) {
+        if (d.done || d.k === 'stone')
+            continue;
+        let old = d.y;
+        d.vy += 550 * OG_TUNE.fall * dt;
+        let ny = d.y + d.vy * dt;
+        let barrier = pins.filter(p => !p.out && p.k === d.k && old <= p.y - 5 && ny >= p.y - 5).sort((a, b) => a.y - b.y)[0];
+        if (barrier) {
+            d.y = barrier.y - 5;
+            d.vy = 0;
+        }
+        else {
+            d.y = ny;
+            if (d.y > 470)
+                d.x += (180 - d.x) * Math.min(1, dt * 3);
+            if (d.k !== 'gold' && d.y > 537) {
+                d.y = 537;
+                d.vy = 0;
+            }
+        }
+    }
+    for (let lava of drops.filter(d => d.k === 'lava' && !d.done))
+        for (let water of drops.filter(d => d.k === 'water' && !d.done)) {
+            if (Math.hypot(lava.x - water.x, lava.y - water.y) < 24) {
+                lava.k = 'stone';
+                water.done = true;
+                stones++;
+                impact(lava.x, lava.y, '#fff1b8', 12);
+                break;
+            }
+        }
+    for (let gold of drops.filter(d => d.k === 'gold' && !d.done)) {
+        if (drops.some(l => l.k === 'lava' && !l.done && Math.hypot(gold.x - l.x, gold.y - l.y) < 22)) {
+            end(false, T('熔岩烧掉了金币', 'Lava destroyed the gold'));
+            return;
+        }
+        if (gold.y >= 582) {
+            gold.done = true;
+            delivered++;
+            totalGold++;
+            score = goldPoints(totalGold);
+            burst(180, 575);
+            tone(700 + delivered * 25);
+        }
+    }
+    if (vaultDelivered(delivered)) {
+        transition = 1.1;
+        pop(T('宝藏送达！', 'TREASURE SAVED!'));
+    }
+}
+function draw() { rect(0, 0, 360, 640, '#b6deef'); tile(0, 17, 104, 326, 512, 90); panel(28, 124, 124, 122, '#345a6b'); panel(208, 124, 124, 122, '#345a6b'); panel(116, 274, 128, 117, '#345a6b'); sprite(8, 20, 116, 140, 153); sprite(8, 200, 116, 140, 153); sprite(8, 105, 267, 150, 145); text(T('清泉', 'WATER'), 90, 121, 14, '#bceeff'); text(T('熔岩', 'LAVA'), 270, 121, 14, '#ffbe86'); for (const d of drops)
+    if (!d.done) {
+        if (d.k === 'lava') {
+            c.save();
+            c.shadowBlur = 12;
+            c.shadowColor = '#ff6b19';
+            circle(d.x, d.y, 8, '#ff9538');
+            c.restore();
+            sprite(4, d.x - 9, d.y - 9, 18, 18);
+        }
+        if (d.k === 'water') {
+            circle(d.x, d.y, 7, '#69cff0b5');
+            sprite(5, d.x - 8, d.y - 8, 16, 16, .8);
+        }
+        if (d.k === 'gold') {
+            circle(d.x, d.y, 5, '#ffdb55');
+            sprite(6, d.x - 9, d.y - 8, 18, 16);
+        }
+        if (d.k === 'stone')
+            sprite(7, d.x - 8, d.y - 7, 16, 14);
+    } for (const p of pins)
+    if (!p.out) {
+        rect(p.x, p.y - 5, p.w, 10, '#e8af4f');
+        sprite(9, p.x - 6, p.y - 14, p.w + 32, 29);
+        circle(p.x + p.w + 5, p.y, 10, '#ffe4a1');
+        circle(p.x + p.w + 5, p.y, 5, '#765c38');
+    } { const mood = delivered === 10 ? 3 : drops.some(d => d.k === 'lava' && d.y > 470) ? 14 : 2; if (window.__ogHeroCustom) sprite(2, 152 + (mood === 14 ? Math.sin(elapsed * 60) * 2.5 : 0), 550 - (mood === 3 ? Math.abs(Math.sin(elapsed * 9)) * 9 : 0), 58, 65); else sprite(mood, 152, 550, 58, 65); } if (transition)
+    text(T('谢谢你！', 'THANK YOU!'), 180, 545, 15); text(T('先冷却熔岩，再放金币', 'COOL THE LAVA, THEN RELEASE GOLD'), 180, 630, 11, '#fff8dc'); }
+init();
+requestAnimationFrame(frame);
+</script></body></html>

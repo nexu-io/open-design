@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "bubble-bath-pop",
+    "title": "Bubble Bath Pop"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0f175ad10a14101ec2bd547de3dbae75d10262a43811bd73f2231bea32b26b36"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "cbb74693c3eb7a884dcf8188dfea697809c759685eb1b095d0c52f4e0396dd61"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "07535f4774a2b67da034eece40cef478aa13471fb51d895fea0ea5293fec2be2"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ba96e6ae3f58f14ad04526d97304a90bd359bd7f7977632f4e563467521c138d"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2a4d10c5dc45e0b42edff959ccb7a0a96db61834587df246e8ff730b70aae4a9"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "58717fec4d5c114c5e58d5d92e3319a6933f56d7fc52ddb61c6d415a510da5ff"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8f45caea5030227306159904039752c54a64c39a857b93400c31f6439a1a7acf"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "91662b21f32a3842a890a6d51c59adebc5193d77039d472d8f82757468a8146c"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "62bfaeb16824ee9fe453b4282db2b3d3a9f9cdd92b3f5907e1a145e15c3e0477"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Run, jump and parkour through the course. Tap or swipe to play.">
+  <title>Stickman Parkour</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="frame" aria-label="Stickman Parkour">
+    <canvas id="course" width="1280" height="720" aria-label="Rooftop parkour course"></canvas>
+
+    <section class="title-screen" id="titleScreen" aria-labelledby="title">
+      <div class="title-content">
+        <p class="wordmark"><span class="route-mark" aria-hidden="true"></span> Rooftop circuit</p>
+        <h1 id="title">Stickman<br><em>Parkour</em></h1>
+        <p class="tagline">Run the rooftops. Catch the last light.</p>
+        <div class="launch">
+          <button class="primary" id="play">Play <span class="triangle" aria-hidden="true"></span></button>
+          <div class="select-wrap">
+            <label for="level">Stage</label>
+            <select id="level"></select>
+          </div>
+        </div>
+      </div>
+      <p class="title-help"><span>Tap / ↑ to jump</span><span>Swipe down / ↓ to slide</span></p>
+    </section>
+
+    <div class="hud" id="hud" hidden>
+      <div class="readouts">
+        <div><span class="caption">Score</span><strong id="score">0000</strong></div>
+        <div><span class="caption" id="stageLabel">Stage 01</span><strong id="stageName"></strong></div>
+      </div>
+      <div class="progress" role="progressbar" aria-label="Course progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <i id="progressFill"></i>
+      </div>
+      <p class="run-help" id="runHelp">Tap or ↑ to jump · Swipe down or ↓ to slide</p>
+      <div class="utility">
+        <button class="icon-button" id="sound" aria-label="Mute sound" aria-pressed="false"><span class="speaker" aria-hidden="true"></span></button>
+        <button class="icon-button" id="pause" aria-label="Pause game"><span class="pause-bars" aria-hidden="true"></span></button>
+      </div>
+    </div>
+
+    <section class="overlay" id="overlay" aria-labelledby="resultTitle" hidden>
+      <div class="result-card">
+        <p class="wordmark" id="resultKicker"></p>
+        <h2 id="resultTitle"></h2>
+        <p class="result-detail" id="resultDetail"></p>
+        <div class="result-actions">
+          <button class="primary" id="resultAction"></button>
+          <button class="secondary" id="menu">Stages</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

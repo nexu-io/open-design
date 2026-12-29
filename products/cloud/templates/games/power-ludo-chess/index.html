@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#122b44">
+  <title>Power-Up Ludo</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cockpit" id="game">
+    <canvas id="canvas" aria-label="Flight board. Tap a highlighted aircraft to move it, or press 1, 2, or 3." role="img"></canvas>
+    <div class="layout">
+      <header class="intro" id="intro">
+        <p class="eyebrow"><i class="wings" aria-hidden="true"></i> TABLETOP FLIGHT TACTICS</p>
+        <h1>Power-Up <em>Ludo</em></h1>
+        <p class="intro-copy">Roll the dice. Play your cards.<br>Bring your fleet home first.</p>
+      </header>
+
+      <header class="hud" id="hud" hidden>
+        <p class="eyebrow"><i class="wings" aria-hidden="true"></i> POWER-UP LUDO</p>
+        <div class="flight-title"><h1 id="missionTitle"></h1><span id="missionNumber"></span></div>
+        <div class="fleets" aria-label="Fleet progress">
+          <div class="fleet sky"><span>SKYWARD <small>YOU</small></span><strong id="skyCount"></strong></div>
+          <div class="fleet ember"><span>EMBER <small>RIVAL</small></span><strong id="rivalCount"></strong></div>
+        </div>
+      </header>
+
+      <div class="board-slot"><div id="field" class="board-field"></div></div>
+
+      <section class="menu" id="menu" aria-label="Stage selection">
+        <div class="stage-picker">
+          <button class="arrow" id="previous" aria-label="Previous stage">‹</button>
+          <label class="stage-label" for="stage"><span id="stageRule"></span><select id="stage" aria-label="Stage"></select></label>
+          <button class="arrow" id="nextStage" aria-label="Next stage">›</button>
+        </div>
+        <p class="stage-brief" id="stageBrief"></p>
+        <button class="primary play" id="play"><i class="triangle" aria-hidden="true"></i> Play</button>
+      </section>
+
+      <section class="controls" id="controls" aria-label="Flight controls" hidden>
+        <div class="turn-readout"><span class="turn-dot" id="turnDot"></span><strong id="turnLabel"></strong><span id="score"></span></div>
+        <div class="actions">
+          <div class="dice" id="dice" aria-label="No die rolled" role="img"></div>
+          <button class="primary roll" id="roll">Roll dice</button>
+          <div class="aircraft-choices" id="choices" aria-label="Choose aircraft" hidden>
+            <button data-slot="0" aria-label="Move aircraft 1">1</button>
+            <button data-slot="1" aria-label="Move aircraft 2">2</button>
+            <button data-slot="2" aria-label="Move aircraft 3">3</button>
+          </div>
+        </div>
+        <p class="status" id="status" role="status"></p>
+        <div class="deck-heading"><span>POWER CARDS</span><span class="energy"><i class="icon turbo" aria-hidden="true"></i> <b id="energy"></b></span></div>
+        <div class="deck">
+          <button class="card" data-card="turbo"><i class="icon turbo" aria-hidden="true"></i><span><strong>Turbo</strong><small>+3 movement</small></span><b>2</b></button>
+          <button class="card" data-card="shield"><i class="icon shield" aria-hidden="true"></i><span><strong>Shield</strong><small>Block one hit</small></span><b>2</b></button>
+          <button class="card" data-card="pulse"><i class="icon pulse" aria-hidden="true"></i><span><strong>Pulse</strong><small id="pulseHint">Range 3</small></span><b>3</b></button>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <button class="utility" id="sound" aria-pressed="true">Sound on</button>
+        <button class="utility" id="manual">How to play</button>
+        <button class="utility" id="pause" hidden>Pause</button>
+      </footer>
+    </div>
+
+    <dialog id="sheet" aria-labelledby="sheetTitle">
+      <p class="eyebrow" id="sheetTag"></p>
+      <h2 id="sheetTitle"></h2>
+      <div id="sheetContent"></div>
+      <div class="sheet-actions">
+        <button class="primary" id="sheetPrimary"></button>
+        <button class="utility" id="sheetSecondary"></button>
+      </div>
+    </dialog>
+
+    <template id="rules">
+      <ul class="rules">
+        <li><strong>Roll and fly.</strong> Tap a glowing Skyward aircraft or use 1–3. The stage sets its minimum launch roll. A 1 always launches, and a 6 grants energy and one extra roll.</li>
+        <li><strong>Play a card after rolling.</strong> Turbo adds 3 and can clear any takeoff. Shield blocks one hit or headwind. Pulse hits nearby rivals around your landing tile.</li>
+        <li><strong>Use the board.</strong> Green tiles give energy. Purple tiles push you back two. Landing on Ember sends it back to its hangar. Launch tiles are safe.</li>
+        <li><strong>Land your fleet.</strong> Fly a full lap and enter your colored home lane. Land on H exactly. Extra movement bounces back.</li>
+      </ul>
+    </template>
+  </main>
+</body>
+</html>

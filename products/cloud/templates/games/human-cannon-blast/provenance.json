@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "human-cannon-blast",
+    "title": "Human Cannon Blast"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0f175ad10a14101ec2bd547de3dbae75d10262a43811bd73f2231bea32b26b36"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "70e57b9d2ac01b76933c5af4db1809b263bc9524cbcf2348cff2a6511cf93923"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a30165b90832a116c14bdfb79c13cb5069363f257e6a42743af510b1588087a1"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ffcafa11bfa5b5feb954ca4229c38cda332d9f2fb11049d5bbea07d062470222"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "336d79af47f3b73e63be7a5376b7d4313ef32450369b4cb3e7a4d489352dfc5c"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "103c4f3085b425e64711b2678f04e36a2667fba082b402bb8453955c5bbf5968"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "af1c97e840907179aac3f5c78d7b2a5194128c2837868cadbb9059be3a0e7579"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "409f047ff20ee302c6dd074cda07e6844dd01c9a3a053068eb6de8ead12f9cf4"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4ab3610ebea8e566d5b9e731aad667e70592bd2c8f15fc16869b2be2464ea8bd"
+    }
+  ]
+}

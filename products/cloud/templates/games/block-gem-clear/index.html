@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e5dcfa">
+  <title>Block Gem Clear</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Block Gem Clear">
+    <canvas id="field" tabindex="-1" aria-label="Gem board and piece tray" aria-describedby="controls"></canvas>
+    <p id="controls" class="sr-only">Drag pieces from the tray or tap a piece and then a board cell. With the keyboard, select a piece with 1, 2, or 3, move with arrow keys, and place with Enter or Space. Escape pauses the game or cancels a selected piece.</p>
+
+    <div id="toolbar" class="toolbar" hidden>
+      <button id="pause" class="icon-button" type="button" aria-label="Pause game"><span class="pause-mark" aria-hidden="true"></span></button>
+      <button id="sound" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="false"><span class="sound-mark" aria-hidden="true"></span></button>
+    </div>
+
+    <section id="hud" class="hud" aria-label="Stage progress" hidden>
+      <div class="hud-heading"><span id="stage-caption"></span><span id="stage-name"></span></div>
+      <div class="stats">
+        <div><span>SCORE</span><strong id="score">0</strong></div>
+        <div><span>COMBO</span><strong id="combo">—</strong></div>
+        <div><span>LINES</span><strong id="lines">0 / 2</strong></div>
+      </div>
+      <progress id="progress" aria-label="Lines cleared"></progress>
+    </section>
+    <p id="tray-label" class="tray-label" hidden>Drag a gem shape onto the board</p>
+    <p id="announcement" class="sr-only" role="status"></p>
+
+    <section id="title-panel" class="overlay" aria-labelledby="title">
+      <div class="panel title-panel">
+        <span class="title-zh" lang="zh-CN">方块宝石消除</span>
+        <h1 id="title">Block Gem<br><em>Clear</em></h1>
+        <p>Fit sparkling gems. Shatter full lines.</p>
+        <label for="stage">Choose a stage</label>
+        <select id="stage"></select>
+        <button id="play" type="button" class="primary" data-game-start>PLAY <span aria-hidden="true">▸</span></button>
+      </div>
+    </section>
+
+    <section id="result-panel" class="overlay scrim" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="panel result-panel">
+        <p id="result-stage" class="eyebrow"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button id="result-action" class="primary" type="button"></button>
+        <button id="retry" class="secondary" type="button" hidden>Restart stage</button>
+        <button id="stage-menu" class="secondary" type="button">Stage select</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100b26">
+  <title>Rocket Blast Match</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="shell" class="shell" data-screen="title">
+    <canvas id="scene" aria-label="Seven by seven match-three board" aria-describedby="controls" tabindex="-1"></canvas>
+    <div class="layout">
+      <header class="masthead">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"></span>ROCKET BLAST</div>
+        <div class="tools" id="tools">
+          <button id="sound" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="false"><span aria-hidden="true" class="speaker"></span></button>
+          <button id="pause" class="icon-button" type="button" aria-label="Pause"><span aria-hidden="true" class="pause-icon"></span></button>
+        </div>
+      </header>
+
+      <section class="hero" id="hero" aria-labelledby="title">
+        <h1 id="title">Rocket<br><em>Blast Match</em></h1>
+        <p>Match gems. Build boosters. Blast off.</p>
+      </section>
+
+      <section class="hud" id="hud" aria-label="Stage goals" hidden>
+        <p class="stage-name" id="stage-name"></p>
+        <div class="dashboard">
+          <div><span>Moves</span><strong id="moves"></strong></div>
+          <div class="score"><span>Score goal</span><strong id="score"></strong><span id="score-goal"></span></div>
+          <div id="objective"><span id="objective-label"></span><strong id="objective-value"></strong></div>
+        </div>
+        <div class="progress" role="progressbar" aria-label="Score goal progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progress-fill"></span></div>
+      </section>
+
+      <div class="board-slot" id="board-slot" aria-hidden="true"></div>
+
+      <section class="launch" id="launch" aria-label="Stage selection">
+        <label for="stage" class="stage-picker"><span>Stage</span><select id="stage"></select></label>
+        <button id="play" type="button" class="primary">Play <span aria-hidden="true" class="play-icon"></span></button>
+      </section>
+
+      <footer class="field-guide" id="field-guide" hidden>
+        <p id="controls">Swipe or select adjacent gems to swap. Use arrows and Enter to play by keyboard.</p>
+        <div class="recipes" aria-label="Booster recipes">
+          <span><i class="recipe rocket" aria-hidden="true"></i> 4 in a row</span>
+          <span><i class="recipe bomb" aria-hidden="true"></i> L or T</span>
+          <span><i class="recipe disco" aria-hidden="true"></i> 5 in a row</span>
+        </div>
+        <p id="stage-tip">Swap two boosters for a mega combo.</p>
+      </footer>
+    </div>
+
+    <div class="veil" id="veil" hidden>
+      <section class="result-card" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button id="result-primary" type="button" class="primary"></button>
+        <button id="result-secondary" type="button" class="secondary"></button>
+        <button id="back" type="button" class="secondary">Stage menu</button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

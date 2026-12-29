@@ -1,0 +1,87 @@
+{
+  "id": "imperial-palace-merge",
+  "title": "Imperial Palace Merge",
+  "description": "Merge charming court characters from humble palace maid all the way to Empress—collect royal tribute coins and unlock gorgeous ancient costumes.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to summon attendants and drag two matching ranks together to merge and advance up the imperial hierarchy.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "宫廷合成晋升记",
+      "description": "国风古韵爆款宫廷合成：拖拽相同古风角色一路合体晋升，从秀女宫女一步步封后掌权，解锁绝美华服图鉴！",
+      "controls": "点击召唤角色并将两个同品级人物拖到一起合成晋升，解锁更高位份与宫廷华服。"
+    },
+    "ja": {
+      "title": "宮廷合成昇進記",
+      "description": "質素な宮女から皇后まで、魅力的な宮廷キャラクターたちを合体させよう。王室の貢物コインを集めて、美しい古代の衣装をアンロックしよう！",
+      "controls": "タップして侍女を召喚し、同じランクの2人をドラッグして合体させると、皇室の階級が上がります。"
+    },
+    "ko": {
+      "title": "궁정 합성 승진기",
+      "description": "소박한 궁녀부터 황후에 이르기까지 매력적인 궁정 캐릭터들을 합성하여 왕실의 공물 주화를 수집하고 화려한 고대 의상들을 해금해 보세요.",
+      "controls": "탭하여 시녀들을 소환한 후, 동일한 등급의 두 인물을 함께 드래그하여 합성하면 황실 계급 체계에서 승진할 수 있습니다."
+    },
+    "de": {
+      "title": "Palastfusion",
+      "description": "Verschmelzen Sie charmante Hofcharaktere – von bescheidenen Palastmädchen bis hin zur Kaiserin – sammeln Sie königliche Tributmünzen und entdecken Sie atemberaubende antike Kostüme!",
+      "controls": "Tippen Sie, um Diener herbeizurufen, und ziehen Sie zwei Charaktere derselben Rangstufe zusammen, um sie zu verschmelzen und so in der kaiserlichen Hierarchie aufzusteigen."
+    },
+    "fr": {
+      "title": "Fusion au palais impérial",
+      "description": "Fondez des personnages de cour charmants, allant de modestes servantes de palais à des impératrices – collectez des pièces de tribut royales et déverrouillez de somptueux costumes anciens.",
+      "controls": "Cliquez pour faire apparaître les serviteurs et tirez deux personnages de même rang l'un vers l'autre pour les fusionner et ainsi monter dans la hiérarchie impériale."
+    },
+    "ru": {
+      "title": "Слияние в императорском дворце",
+      "description": "Сливайте очаровательных персонажей дворца — от скромных служанок до императриц — собирайте королевские даньские монеты и раскрывайте великолепные древние костюмы!",
+      "controls": "Нажмите, чтобы призвать слуг, затем перетащите двух персонажей одинакового ранга друг к другу, чтобы их объединить и поднять на более высокую ступень имперской иерархии."
+    },
+    "es": {
+      "title": "Fusión en el palacio imperial",
+      "description": "¡Fúnde encantadores personajes de la corte, desde humildes doncellas hasta emperatrices; reúne monedas de tributo real y desbloquea hermosos trajes antiguos!",
+      "controls": "Toca para invocar a los sirvientes y arrastra dos personajes del mismo rango para fusionarlos y ascender en la jerarquía imperial."
+    },
+    "pt-br": {
+      "title": "Fusão no palácio imperial",
+      "description": "Combine personagens encantadoras da corte, desde humildes criadas até imperatrizes – colete moedas de tributo real e desbloqueie lindos trajes ancestrais.",
+      "controls": "Toque para chamar os assistentes e arraste duas pessoas de mesma posição hierárquica uma para a outra para fundi-las e subir na hierarquia imperial."
+    },
+    "it": {
+      "title": "Fusioni nel palazzo imperiale",
+      "description": "Fonde incantevoli personaggi di corte, partendo da umili servette fino all’Imperatrice: raccogli monete di tributo reali e sblocca splendidi costumi antichi.",
+      "controls": "Tocca per evocare i servitori e trascina due personaggi dello stesso rango uno accanto all’altro per fonderli e avanzare nella gerarchia imperiale."
+    },
+    "tr": {
+      "title": "İmparatorluk Sarayında Birleştir",
+      "description": "Alçakgönüllü saray hizmetçilerinden İmparatoriçeye kadar uzanan çekici saray karakterlerini birleştirin; kraliyet haraç madenlerini toplayın ve muhteşem eski kostümleri açın!",
+      "controls": "Hizmetçileri çağırmak için tıklayın ve aynı rütbedeki iki karakteri bir araya getirerek imparatorluk hiyerarşisinde yükselin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

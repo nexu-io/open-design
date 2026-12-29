@@ -1,0 +1,88 @@
+{
+  "id": "cliff-escape-jump",
+  "title": "Cliff Escape Run",
+  "description": "Leap across crumbling canyon cliffs and narrow stone ledges—one crisp tap turns corners and jumps chasms in high-stakes endless running.",
+  "genre": "platformer",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap at exact corners and gaps to turn or leap safely along the winding cliff path.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "峭壁极限逃亡",
+      "description": "极简魔性一指跑酷峭壁极限逃亡：在悬崖峭壁窄道间极速疾驰，看准拐角精准点击转向跳跃绝不掉崖！",
+      "controls": "在窄道转角和断崖瞬间精准点击转向跳跃，挑战极限奔跑距离。"
+    },
+    "ja": {
+      "title": "峭壁極限逃亡",
+      "description": "崩れ落ちる峡谷の断崖や狭い岩棚を駆け抜けろ。正確なタッチ操作で曲がり角を処理し、深い裂け目を飛び越えながら、命がけの果てしないランニングを続けろ！",
+      "controls": "曲がりくねった崖道を安全に進むために、正確な角や隙間をタップして方向転換やジャンプを行いましょう。"
+    },
+    "ko": {
+      "title": "절벽 극한 탈출",
+      "description": "무너지는 협곡의 절벽과 좁은 돌계단을 뛰어넘으세요. 단 한 번의 정확한 탭으로 모퉁이를 돌고 심연을 뛰어넘으며, 위험천만한 끝없는 달리기 속에서 생존하세요!",
+      "controls": "구불구불한 절벽 길을 따라 안전하게 돌아가거나 뛰어오르려면 정확한 모서리나 틈을 타서 조작하세요."
+    },
+    "de": {
+      "title": "Klippen-Extrem-Flucht",
+      "description": "Springen Sie über zerfallende Canyonklippen und enge Steinvorsprünge – mit einem präzisen Tipp nehmen Sie Kurven und springen Sie über Abgründe bei diesem hochriskanten, endlosen Laufspiel.",
+      "controls": "Tippen Sie genau an den Ecken und in den Lücken, um sich sicher entlang des gewundenen Klippenpfades zu drehen oder zu springen."
+    },
+    "fr": {
+      "title": "Évasion extrême sur les falaises",
+      "description": "Sautez par-dessus les falaises effondrées des canyons et les étroites corniches en pierre : un simple tapotement suffit pour prendre les virages et effectuer des sauts au-dessus des crevasses, dans une course sans fin à haut risque.",
+      "controls": "Cliquez avec précision aux coins et dans les interstices pour tourner ou sauter en toute sécurité le long du chemin sinueux sur le bord du précipice."
+    },
+    "ru": {
+      "title": "Побег с края утеса",
+      "description": "Прыгайте с обрушающихся утесов и по узким каменным выступам – один точный жест руки позволит повернуть за угол или прыгнуть через пропасти в этом захватывающем бесконечном беге.",
+      "controls": "Нажимайте точно в нужных местах — у углов и в промежутках — чтобы безопасно поворачивать или прыгать вдоль извилистого пути вдоль обрыва."
+    },
+    "es": {
+      "title": "Escape Extremo en Acantilados",
+      "description": "Salta sobre acantilados en ruinas y estrechas cornisas de piedra: con un simple toque, gira en las esquinas y salta sobre abismos en esta emocionante y interminable carrera de alto riesgo.",
+      "controls": "Toca con precisión en las esquinas y los espacios adecuados para girar o saltar con seguridad a lo largo del sinuoso camino de acantilados."
+    },
+    "pt-br": {
+      "title": "Fuga Extrema das Falésias",
+      "description": "Salte por cima de penhascos desmoronando e estreitas bordas de pedra: um simples toque é suficiente para virar cantos e pular abismos nessa corrida interminável e cheia de riscos.",
+      "controls": "Toque nos cantos e espaços exatos para virar ou pular com segurança ao longo do sinuoso caminho da falésia."
+    },
+    "it": {
+      "title": "Fuga Estrema sulle Scogliere",
+      "description": "Salta tra le scogliere frantumate dei canyon e i ripidi bordi di pietra: un semplice tocco del dito basta per prendere le curve con precisione e saltare oltre le voragini, in un’eterna corsa ad alto rischio.",
+      "controls": "Tocca con precisione gli angoli e le fessure per girare o saltare in sicurezza lungo il percorso tortuoso sulle scogliere."
+    },
+    "tr": {
+      "title": "Uçurumda Son Sürat Kaçış",
+      "description": "Çöküşteki kanyon uçurumları ve dar taş yamaçlar üzerinden zıplayın; tek bir hassas dokunuşla köşeleri dönün ve uçurumlardan atlayın… Bu, yüksek riskli ve sonsuz bir koşu macerasıdır.",
+      "controls": "Kıvrımlı uçurum patikasında güvenle dönmek veya zıplamak için tam köşelere ve boşluklara doğru dokunun."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-platformer",
+    "mechanic-parking-sort",
+    "mechanic-runner-parkour",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

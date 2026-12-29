@@ -1,0 +1,86 @@
+{
+  "id": "billiards-3d-pro",
+  "title": "3D Billiards Pro",
+  "description": "Step up to a crisp 3D emerald felt pool table with realistic ball physics, dotted bank-shot guidelines, smooth power-cue control, and classic 8-ball table runs.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag around the table to line up your cue aiming guideline, then pull back and release the power bar to strike the cue ball.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "3D 台球精英",
+      "description": "真实物理碰撞 3D 桌球竞技：清晰辅助瞄准线 + 丝滑蓄力推杆手感，精准走位连杆清台体验一杆进洞快感！",
+      "controls": "拖动桌面调整球杆瞄准角度，下拉左侧力度条蓄力后松手击球进袋。"
+    },
+    "ja": {
+      "title": "3D ビリヤードエリート",
+      "description": "リアルなボールの物理演算を備えたクリアな3Dエメラルド調のビリヤードテーブルで、正確なバンクショットのガイドラインやスムーズなキュー操作、そしてクラシックな8ボールのゲームプレイをお楽しみください。",
+      "controls": "テーブルをドラッグしてキューの照準線を合わせたら、手元に引いてからパワーバーを下げてキューボールを打ち込んでください。"
+    },
+    "ko": {
+      "title": "3D 당구 에이스",
+      "description": "사실적인 공의 물리 엔진과 점선으로 표시된 벙크샷 가이드라인, 부드러운 힘 조절 기능, 그리고 클래식한 8볼 테이블의 게임 플레이를 경험해 보세요.",
+      "controls": "테이블을 드래그하여 쿠션의 조준선을 맞춘 후, 힘 조절 바를 아래로 당겨 힘을 모은 뒤 놓아 쿠션 공을 치세요."
+    },
+    "de": {
+      "title": "Profi-Billard 3D",
+      "description": "Tauchen Sie ein in ein hochauflösendes 3D-Poolbillardspiel mit realistischer Ballphysik, hilfreichen Markierungen für Bankshots, geschmeidiger Steuerung der Stoßkugel sowie klassischen Spielabläufen beim 8-Ball-Spiel.",
+      "controls": "Ziehen Sie den Queue über die Tischfläche, um die Anvisierlinie für den Stoß auszurichten, ziehen Sie anschließend die Kraftleiste nach unten, um Energie zu sammeln, und lassen Sie sie dann los, um den Queueball einzuschlagen."
+    },
+    "fr": {
+      "title": "Billard pro 3D",
+      "description": "Plongez dans une expérience de billard 3D en feutre émeraude, avec une physique des billes réaliste, des lignes de guidage pour les tirs contre les bords, un contrôle fluide de la queue et des parcours classiques du billard 8-balls.",
+      "controls": "Faites glisser le curseur sur la table pour aligner la ligne de visée de la queue de billard, puis tirez en arrière et relâchez la barre de puissance pour frapper la bille."
+    },
+    "ru": {
+      "title": "Бильярд-профи 3D",
+      "description": "Погрузитесь в реалистичные 3D-игры в бильярд с физикой движения шаров, пометками для выполнения ударов по борту стола, плавным управлением кийком и классическими сценариями игры в 8-бортный бильярд.",
+      "controls": "Просто проведите курсором по поверхности стола, чтобы настроить угол наведения кийка, затем отведите его назад и отпустите рычаг усиления, чтобы забить шар."
+    },
+    "es": {
+      "title": "Billar profesional 3D",
+      "description": "Enfréntese a una mesa de billar 3D en fieltro esmeralda con una física de las bolas muy realista, líneas guía para los golpes de banco, un control suave del taco y las clásicas jugadas del 8-ball.",
+      "controls": "Arrastra el palo por la superficie de la mesa para alinear la línea de visión de tu golpe, luego retira el palo hacia atrás y suelta la barra de potencia para golpear la bola blanca y hacerla entrar en las troneras."
+    },
+    "pt-br": {
+      "title": "Bilhar profissional 3D",
+      "description": "Desfrute de uma mesa de bilhar 3D em feltro verde com física realista das bolas, linhas guia para os tiros de canto, controle suave do taco e jogos clássicos de 8 bolas.",
+      "controls": "Arraste o cursor pela tela para alinhar a linha de mira do taco, depois puxe a barra de força para trás e solte-a para lançar a bola."
+    },
+    "it": {
+      "title": "Biliardo pro 3D",
+      "description": "Entra nel mondo di un tavolo da biliardo 3D in feltro verde, caratterizzato da una fisica delle palle realistica, linee guida per i tiri angolati, un controllo fluido della stecca e le classiche dinamiche dei giochi di 8 bilie.",
+      "controls": "Trascina il puntatore lungo il tavolo per allinearlo correttamente, poi tira indietro la barra di potenza e lasciala andare per colpire la palla da biliardo."
+    },
+    "tr": {
+      "title": "Profesyonel Bilardo 3D",
+      "description": "Gerçekçi top fizikleri, noktalı çarpma hatları, pürüzsüz güçlü vuruş kontrolü ve klasik 8 toplu bilardo deneyimi sunan bu net 3D zümrüt renkli bilardo masasında heyecana katılın!",
+      "controls": "Topu deliğe sokmak için masayı sürükleyerek çubuğun hedef alması gereken yönü ayarlayın; ardından çubuğu geri çekip güç çubuğunu aşağı çekerek enerji biriktirin ve bırakarak topu vurun."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-sports-ball",
+    "format-3d",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "knife-throw-frenzy",
+    "title": "Knife Throw Frenzy"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "90ce544045332f77ae4d06950f060e2826fcb40ab71a89d22f6a626ca4cc6c39"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "8cccfdf37556b6793ed8006e7c0b4f550bcb3979748a48d72c68153a140a65b3"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "31cb5589f60f87207076d67fe9e0ac06cf18abf89ca9cb16458c786efa0c8c43"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b2b8191d61e00f05851cd9f239a7a995e35d6d6fd104dd90f41b826f5b9332bc"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ca5c6d5e8fd8fb04bae30007deb0ce87245b19781532003e5b4014b983f17791"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "26d825120310a11bb6ac3ad419087161e80e08ccd5202cc53f1c4d6c8a158667"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "87a51e96358fddce7623955f0807e6e8c7308665e6f66b10113dbf401d84c83e"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2910332c6fa24bb056a988361ff33de53fc546d9c9dc46318ee86dc61904dad4"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6dee4e2a43ca5320dafd30ba4c4f1584f398757f4b6fbee64e1e10c74a6d2105"
+    }
+  ]
+}

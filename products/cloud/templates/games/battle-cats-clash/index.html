@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#241b35">
+  <title>Battle Cats Clash</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Battle Cats Clash">
+    <section class="arena" aria-label="Meadow battlefield">
+      <canvas id="battlefield" aria-label="Animated battlefield"></canvas>
+      <div class="masthead"><span class="brand-icon" aria-hidden="true"><i></i></span><span>CAT FORTRESS<small>FIELD COMMAND</small></span></div>
+      <div class="utilities">
+        <button id="mute" type="button" aria-pressed="false" aria-label="Mute sound">Sound on</button>
+        <button id="pause" type="button" hidden>Pause</button>
+      </div>
+      <div class="battle-status" id="battle-status" hidden>
+        <div class="fort-stat home">
+          <div><b>Cat Fortress</b><span id="home-hp"></span></div>
+          <div class="health-track"><i id="home-health"></i></div>
+        </div>
+        <div class="stage-token"><b id="stage-number"></b><small id="battle-location"></small></div>
+        <div class="fort-stat rival">
+          <div><b>Rival Keep</b><span id="rival-hp"></span></div>
+          <div class="health-track"><i id="rival-health"></i></div>
+        </div>
+      </div>
+
+      <section class="title-screen" id="title-screen" aria-labelledby="game-name">
+        <span class="campaign-label">The Meadow Campaign</span>
+        <h1 id="game-name"><span>Battle Cats</span><strong>Clash!</strong></h1>
+        <p>Small paws. Big siege.</p>
+        <div class="selection">
+          <div class="stage-picker" aria-label="Starting stage">
+            <button id="previous-stage" type="button" aria-label="Previous stage">‹</button>
+            <div><small id="selected-stage"></small><b id="selected-location"></b></div>
+            <button id="following-stage" type="button" aria-label="Next stage">›</button>
+          </div>
+          <div id="modes" class="mode-picker" role="group" aria-label="Game mode"></div>
+        </div>
+        <button class="primary" id="play" type="button"><span aria-hidden="true"></span> Play</button>
+      </section>
+
+      <div class="field-caption" id="field-caption" aria-hidden="true">
+        <span><i></i> CAT FORTRESS</span><span class="versus">VS</span><span><i></i> RIVAL KEEP</span>
+      </div>
+      <p class="battle-tip" id="battle-tip" hidden></p>
+      <div class="modal" id="modal" hidden>
+        <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="result-heading">
+          <div class="modal-kicker" id="result-kicker"></div>
+          <h2 id="result-heading"></h2>
+          <p id="result-detail"></p>
+          <button class="reward-cta" id="reward-revive" type="button" hidden>Watch ad · Repair Fortress</button>
+          <button class="primary" id="result-primary" type="button"></button>
+          <p class="ad-hint" id="ad-hint" role="status" hidden></p>
+          <div class="modal-actions">
+            <button id="restart" type="button">Restart</button>
+            <button id="return-title" type="button">Stage select</button>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="command" aria-label="Battle controls">
+      <div class="command-bar">
+        <div class="reserve">
+          <div class="reserve-caption"><span class="coin" aria-hidden="true"></span><b>ENERGY</b></div>
+          <div class="reserve-value"><strong id="energy"></strong><span id="capacity"></span></div>
+          <div class="reserve-track"><i id="energy-meter"></i></div>
+        </div>
+        <button id="wallet" class="command-button wallet" type="button">
+          <i class="wallet-mark" aria-hidden="true"></i><span><b>Wallet</b><small id="wallet-status"></small></span>
+        </button>
+        <button id="cannon" class="command-button cannon" type="button">
+          <i class="cannon-mark" aria-hidden="true"></i><span><b>Cat Cannon</b><small id="cannon-status"></small></span>
+          <i class="charge-fill" id="charge-fill" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="roster-heading"><span>CAT SQUAD</span><span id="roster-hint">Tap a cat to deploy</span></div>
+      <div id="roster" class="roster"></div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

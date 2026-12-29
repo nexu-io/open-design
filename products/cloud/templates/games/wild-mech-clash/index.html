@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1420">
+  <title>Wild Mech Clash</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="arena" class="arena" aria-label="Wild Mech Clash">
+    <canvas id="field" aria-label="Wasteland mech arena"></canvas>
+
+    <section id="title" class="title-screen" aria-label="Title screen">
+      <div class="brand"><i aria-hidden="true"></i> WASTELAND COMBAT</div>
+      <header class="title-lockup">
+        <p class="eyebrow"><span></span> ARENA SERIES <span></span></p>
+        <h1>WILD MECH<strong>CLASH</strong></h1>
+        <p class="subtitle" lang="zh-CN">荒野机甲格斗</p>
+      </header>
+      <div class="hero-label"><span>01</span><div>IRON JACKAL<small>ASSAULT FRAME</small></div></div>
+      <div class="launch-panel">
+        <div id="stage-picker" class="stage-picker" hidden>
+          <div class="picker-header"><h2>Choose arena</h2><button id="close-picker" type="button" aria-label="Close arena selection">×</button></div>
+          <div id="stage-list" class="stage-list"></div>
+        </div>
+        <button id="choose-stage" class="stage-button" type="button" aria-expanded="false" aria-controls="stage-picker">
+          <span id="stage-index" class="stage-index">01</span>
+          <span class="stage-copy"><small>DEPLOYMENT ARENA</small><strong id="stage-name">Ember Gate</strong></span>
+          <i class="chevron" aria-hidden="true"></i>
+        </button>
+        <button id="play" class="primary" type="button"><i class="play-icon" aria-hidden="true"></i> PLAY</button>
+        <div class="title-footer">
+          <button id="sound" class="text-button" type="button" aria-pressed="false">SOUND ON</button>
+          <span id="record">BEST 000000</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Combat status" hidden>
+      <div class="mission">
+        <span id="mission-index" class="stage-index">01</span>
+        <div class="stage-copy"><small id="wave-label">WAVE 1 / 2</small><strong id="mission-name">Ember Gate</strong></div>
+        <span id="score" class="score">000000</span>
+      </div>
+      <div class="meters">
+        <div class="armor-data"><span>ARMOR</span><strong id="armor-value">120 / 120</strong></div>
+        <div class="meter armor"><div id="armor-fill"></div></div>
+        <div class="power-data"><span>OVERDRIVE</span><strong id="power-value">0%</strong></div>
+        <div class="meter power"><div id="power-fill"></div></div>
+      </div>
+      <button id="pause" class="pause" type="button" aria-label="Pause"><i aria-hidden="true"></i></button>
+      <div id="announcement" class="announcement" aria-hidden="true"></div>
+      <div id="combo" class="combo" aria-hidden="true"></div>
+    </section>
+
+    <section id="controls" class="controls" aria-label="Touch controls" hidden>
+      <div class="movement">
+        <div id="joystick" class="joystick" aria-label="Move joystick"><i id="stick"></i></div>
+        <span>MOVE <kbd>WASD</kbd></span>
+      </div>
+      <div class="weapons">
+        <button id="guard" class="weapon guard" type="button" aria-label="Guard, hold Q"><i aria-hidden="true"></i><span>GUARD</span></button>
+        <button id="ultimate" class="weapon ultimate" type="button" aria-label="Overdrive, L" aria-disabled="true"><i aria-hidden="true"></i><span id="ultimate-label">ULT</span></button>
+        <button id="missile" class="weapon missile" type="button" aria-label="Missiles, K"><i aria-hidden="true"></i><span id="missile-label">MISSILE</span></button>
+        <button id="punch" class="weapon punch" type="button" aria-label="Plasma punch, J"><i aria-hidden="true"></i><span>STRIKE</span></button>
+      </div>
+    </section>
+
+    <section id="modal" class="modal" aria-label="Game menu" hidden>
+      <div class="result-panel">
+        <p id="result-kind" class="eyebrow"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-summary" class="result-summary"></p>
+        <div id="upgrades" hidden>
+          <h3>Choose an upgrade</h3>
+          <div id="upgrade-list" class="upgrade-list"></div>
+        </div>
+        <button id="result-main" class="primary" type="button"></button>
+        <div id="result-actions" class="result-actions">
+          <button id="result-retry" class="text-button" type="button">RESTART</button>
+          <button id="result-exit" class="text-button" type="button">TITLE SCREEN</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

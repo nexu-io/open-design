@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#071d32">
+  <title>Mermaid Pin Rescue</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Mermaid Pin Rescue">
+    <canvas id="ocean" width="390" height="693" aria-hidden="true"></canvas>
+    <section class="title-screen" id="title-screen">
+      <header class="title-copy">
+        <p class="eyebrow"><span></span> Undersea puzzle <span></span></p>
+        <h1>Mermaid<span>Pin Rescue</span></h1>
+      </header>
+      <div class="dive-picker">
+        <div class="chapter-row">
+          <div class="chapter">
+            <label for="stage">Choose a chapter</label>
+            <select id="stage"></select>
+          </div>
+          <span class="chapter-progress" id="progress"></span>
+        </div>
+        <fieldset id="dives">
+          <legend class="visually-hidden">Choose a dive</legend>
+          <label><input type="radio" name="dive" value="0" checked><span id="dive-0">Dive 1</span></label>
+          <label><input type="radio" name="dive" value="1"><span id="dive-1">Dive 2</span></label>
+        </fieldset>
+        <button class="primary" id="play" type="button"><span class="triangle" aria-hidden="true"></span> Play</button>
+      </div>
+    </section>
+    <section class="game-ui" id="game-ui" hidden aria-label="Puzzle board">
+      <nav class="tools" aria-label="Game controls">
+        <button type="button" id="pause" class="tool" aria-label="Pause game"><span class="pause-icon" aria-hidden="true"></span></button>
+        <button type="button" id="sound" class="tool" aria-label="Mute sound" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span></button>
+      </nav>
+      <header class="hud" aria-label="Dive status">
+        <div class="headline"><span class="eyebrow" id="chapter-name"></span><h2 id="level-name"></h2></div>
+        <div class="meters">
+          <span>Water <strong id="water"></strong></span>
+          <span>Traps <strong id="traps"></strong></span>
+          <span>Score <strong id="score"></strong></span>
+        </div>
+      </header>
+      <div class="pins" id="pins" aria-label="Pull pins"></div>
+      <footer class="guide">
+        <p id="hint"></p>
+        <div class="legend" aria-label="Chamber colors">
+          <span><i class="swatch water"></i>Water</span><span><i class="swatch shark"></i>Shark</span>
+          <span><i class="swatch lava"></i>Lava</span><span><i class="swatch drain"></i>Drain</span>
+        </div>
+      </footer>
+    </section>
+    <div class="overlay" id="overlay" hidden>
+      <section class="result-card" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <span class="result-pearl" aria-hidden="true"></span>
+        <h2 id="result-title"></h2>
+        <p id="result-note"></p>
+        <button class="primary" id="result-action" type="button"></button>
+        <button class="secondary" id="retry" type="button">Restart dive</button>
+        <button class="secondary" id="menu" type="button">Choose a chapter</button>
+      </section>
+    </div>
+    <p class="visually-hidden" id="announcement" role="status"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

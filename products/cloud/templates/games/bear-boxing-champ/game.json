@@ -1,0 +1,79 @@
+{
+  "id": "bear-boxing-champ",
+  "title": "Bear Boxing Champ",
+  "description": "Step into the ring as a plucky cartoon bear boxer—dodge incoming hooks, land rapid jabs, and deliver knockout uppercuts.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap left or right to punch, weave away from rival swings, and unleash a KO combo when your meter fills.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "小熊拳击冠军",
+      "description": "萌趣爽快小熊拳击擂台赛：精准闪避对手重拳，快速出拳连击打出华丽 KO 登上拳王宝座。",
+      "controls": "点击左右按键出拳进攻与闪避格挡，怒气蓄满释放重击 KO 对手。"
+    },
+    "ja": {
+      "title": "くまボクシング王者",
+      "description": "キュートで熱いクマボクサーがリングに立つ！相手のフックをかわして連打を叩き込み、豪快アッパーでKOを狙え。",
+      "controls": "左右タップでパンチと回避を切り替え、ゲージが満タンになったら必殺KOコンボを決めよう。"
+    },
+    "ko": {
+      "title": "곰돌이 복싱 챔피언",
+      "description": "당찬 곰돌이 복서로 링에 올라 상대의 훅을 피하고 빠른 잽과 통쾌한 어퍼컷으로 KO 승리를 거두세요.",
+      "controls": "좌우 버튼으로 펀치와 회피를 조작하고 게이지가 차면 필살 KO 콤보를 날리세요."
+    },
+    "es": {
+      "title": "Campeón Oso Boxeador",
+      "description": "Sube al ring como un valiente oso boxeador: esquiva ganchos, conecta golpes rápidos y remata con un uppercut de nocaut.",
+      "controls": "Toca izquierda o derecha para golpear y esquivar, y desata un combo de KO cuando se llene la barra."
+    },
+    "fr": {
+      "title": "Ours Champion de Boxe",
+      "description": "Montez sur le ring dans la peau d'un ours boxeur courageux : esquivez les crochets, enchaînez les directs et placez un uppercut K.O.",
+      "controls": "Touchez à gauche ou à droite pour frapper et esquiver, puis déclenchez un combo K.O. à jauge pleine."
+    },
+    "de": {
+      "title": "Bären-Boxchampion",
+      "description": "Steig als mutiger Cartoon-Bär in den Boxring – weiche Schwinger aus, lande schnelle Jabs und setze zum K.o.-Aufwärtshaken an.",
+      "controls": "Tippe links oder rechts zum Schlagen und Ausweichen und entfessle deine K.o.-Kombo, sobald die Anzeige voll ist."
+    },
+    "pt-br": {
+      "title": "Urso Campeão de Boxe",
+      "description": "Suba ao ringue como um urso boxeador destemido: desvie de ganchos, acerte jabs rápidos e aplique ganchos de nocaute.",
+      "controls": "Toque na esquerda ou direita para socar e esquivar, e libere um combo de KO ao encher a barra."
+    },
+    "ru": {
+      "title": "Мишка-Чемпион Бокса",
+      "description": "Выходите на ринг в роли отважного медвежонка-боксёра: уклоняйтесь от хуков, пробивайте серии ударов и отправляйте соперников в нокаут.",
+      "controls": "Нажимайте влево и вправо для ударов и уклонений, а при полной шкале обрушьте нокаутирующую серию."
+    },
+    "it": {
+      "title": "Orso Campione di Boxe",
+      "description": "Sali sul ring nei panni di un grintoso orso pugile: schiva i ganci, piazza jab rapidi e metti a segno un montante da KO.",
+      "controls": "Tocca sinistra o destra per colpire e schivare, e scatena una combo da KO quando l'indicatore è carico."
+    },
+    "tr": {
+      "title": "Ayı Boks Şampiyonu",
+      "description": "Cesur çizgi ayı boksör olarak ringe çıkın; kroşelerden kaçın, hızlı yumruklar indirin ve nakavt aparkatıyla kazanın.",
+      "controls": "Yumruk atıp kaçınmak için sola veya sağa dokunun, bar dolduğunda nakavt kombosunu patlatın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-action-arcade",
+    "format-anime"
+  ],
+  "genreId": "arcade"
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "daily-meme-quiz",
+    "title": "Daily Meme Quiz"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "adbc9d652c7a47a150c4078d7dc591919633772f4a0fcfabffc14ea5b3608c9d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "344547a7ba87f3a157d69f9d043003e500ff6faa56b1e09f4b658e0cd0cecacc"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e16b68c9b9c17cc9ff60d0961fb36e15219c1f364a7940335f41138f6c9628d1"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c0b7cb272067603a966751152f32c3b9907ccbe14509e57df0b8cc79688406a5"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1dcd3c7c4f1b1cbbc4b8963b81660a1f05bcd219f72de50fcb3a9639ed181418"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6c8daba7e4aef6188c0125a5560646bdcf00c77b4d502f4cfe484918d8074fd5"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9cbbaad203a9052948363e79a1e0dc3e5132cecfb6ccc160ac320a4206d62c98"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6fe6b5c065f3b0ad2498fc6761e67cd3a69098a0236f993c598c3b2b60d610cb"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fc4c70a9be7cd44cf079dc85ee7cd3b4e93104b4468a28c99cd800ff3c35b4f5"
+    }
+  ]
+}

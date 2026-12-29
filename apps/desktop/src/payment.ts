@@ -1,3 +1,4 @@
+import { cloud } from "./cloud.js";
 // Studio's hosted billing builders use these exact destinations. Never forward
 // the raw URL, a nested return URL, a session binding or a one-time ticket.
 const pricing = /^\/(?:(?:zh|ja|ko|de|fr|ru|es|pt-br|it|tr)\/)?pricing\/?$/;
@@ -13,6 +14,7 @@ const selections = {
 };
 
 export function paymentUrl(raw: string): string | undefined {
+  if (cloud !== "production") return;
   const url = URL.parse(raw);
   if (!url || url.protocol !== "https:" || url.origin !== "https://open-design.ai" ||
       url.username || url.password) return;

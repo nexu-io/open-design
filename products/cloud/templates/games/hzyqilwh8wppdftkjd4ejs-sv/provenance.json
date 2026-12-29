@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "hzyqilwh8wppdftkjd4ejs-sv",
+    "title": "Flappy Bingle"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "40af75c075927644ab103aeee0fcd0a61cba91b5e01681e4b502176378dd8a4e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "69b45a7bdfe67ce6dfef20f5b6c23df16aec03e56b8dd4ca90a0e3b41eea8ee5"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c9eb1b46f142017257ea1b0a8d230749c1976912b88abaef747b4257e67e2f8d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a483b5788c6204e562db414cc3d1d2ef93abdeb7160a5581b18a4b32f641d02c"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "13f40d1b5275635d20594f97750c5466d6f4f6f62aaff1662bef2eec00811002"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0425cbf60fc7eed26736c5b2f60e00d862cd0a106829116fcb053581df791a22"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c327e9719faf1a31253065c0c2b29dbc1765f25caf91e0418541b5b648bf3ccb"
+    }
+  ]
+}

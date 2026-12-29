@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "kitty-stack-40",
+    "title": "Kitty Stack 40"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9f8ca7167ead7a32665d2e1be01c2a9abd3044713ca3174145b98bb02c029859"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e54520bb265f925451b83f97251d3e37dadf66df19b2b2a4649f6a9c65023299"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "01d62874a76d154dccbf7a1cb035b3d57b290a2110886a656d26b294e520ee31"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1de51dbf34adfde49d9d8edb7a6c7df52a901f5b8b28502abfa80806e253386c"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "536ebbb31f2ce20040fef6d76d492e1b3320d77de2468f1d4f81521739603b3f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "792f595a5cee21441832ba4c6213cf61f4b4c0487bfdb1aad0b24f45fdef807b"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b1df2f94d7fd1ff4e53519d59e798cce21b76eee7903a2b9b45ef85a834ed37b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fa4b71935ae9bf73a90b699515099f7a1a0b7e2a1f4347523e36dc5e79b72342"
+    }
+  ]
+}

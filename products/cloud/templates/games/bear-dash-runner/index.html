@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#193c32">
+  <title>Bear Dash Runner</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="stage" class="stage" aria-label="Bear Dash Runner">
+    <canvas id="trail" aria-label="Forest running trail"></canvas>
+
+    <section id="title" class="title-screen" aria-labelledby="game-title">
+      <div class="title-content">
+        <div class="wordmark"><i class="honey-icon" aria-hidden="true"></i> HONEYWOOD ADVENTURES</div>
+        <h1 id="game-title">Bear Dash <span>Runner</span></h1>
+        <p class="tagline">A little bear. A big honey haul.</p>
+        <div class="run-picker">
+          <div class="mode-pills" role="group" aria-label="Game mode">
+            <button id="stages" type="button" aria-pressed="true">Stages</button>
+            <button id="endless" type="button" aria-pressed="false">Endless</button>
+          </div>
+          <div id="stage-picker" class="stage-picker" role="group" aria-label="Choose a stage">
+            <button id="prev" type="button" aria-label="Previous stage"><i class="chevron left" aria-hidden="true"></i></button>
+            <div aria-live="polite"><span id="stage-count">01 / 10</span><strong id="stage-name">Honeywood Trail</strong></div>
+            <button id="next" type="button" aria-label="Next stage"><i class="chevron" aria-hidden="true"></i></button>
+          </div>
+        </div>
+        <button class="primary play" id="play" type="button"><i class="triangle" aria-hidden="true"></i> Play</button>
+        <div class="how"><span><kbd>Tap</kbd> Jump ×2</span><span><kbd>Swipe ↓</kbd> Smash</span></div>
+      </div>
+    </section>
+
+    <div class="hud" id="hud" hidden>
+      <div class="score chip"><i class="honey-icon" aria-hidden="true"></i><strong id="score">0</strong></div>
+      <div class="status chip">
+        <div id="hearts" class="hearts" role="img" aria-label="3 hearts"><i></i><i></i><i></i></div>
+        <div class="stage-status"><strong id="run-name"></strong><div class="progress" id="progress" role="progressbar" aria-label="Stage progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div></div>
+      </div>
+      <div class="boosts" id="boosts" hidden></div>
+    </div>
+
+    <aside class="tip" id="tip" hidden>Tap or Space to jump <b>·</b> Swipe or ↓ to smash</aside>
+
+    <section class="modal" id="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="modal-card">
+        <span class="result-icon" aria-hidden="true"><i class="honey-icon"></i></span>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <div class="results" id="results" hidden>
+          <div><span>Score</span><strong id="result-score">0</strong></div>
+          <div><span>Honey jars</span><strong id="result-jars">0</strong></div>
+          <div><span>Best</span><strong id="result-best">0</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button class="reward-cta" id="reward-revive" type="button" hidden>Watch ad · Revive</button>
+          <button class="primary" id="continue" type="button"></button>
+          <button class="secondary" id="retry" type="button">Restart</button>
+          <button class="secondary" id="home" type="button">Trail menu</button>
+        </div>
+        <p class="ad-hint" id="ad-hint" role="status" hidden></p>
+      </div>
+    </section>
+
+    <div class="tools">
+      <button id="pause" class="tool" type="button" aria-label="Pause" title="Pause (P)" hidden><i class="pause-icon" aria-hidden="true"></i></button>
+      <button id="mute" class="tool" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound (M)"><i class="sound-icon" aria-hidden="true"></i></button>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

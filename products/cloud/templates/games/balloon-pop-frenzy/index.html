@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16374e">
+  <title>Balloon Pop Frenzy</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Balloon Pop Frenzy">
+    <canvas id="scene" tabindex="0" aria-label="Balloon playfield. Tap matching neighbors, or use the arrow keys and Enter." aria-describedby="play-hint"></canvas>
+
+    <section id="title" class="title" aria-labelledby="game-title">
+      <header class="wordmark">
+        <div class="wordmark-top" lang="zh-Hans">气球大消除</div>
+        <h1 id="game-title"><span>Balloon</span><strong>Pop Frenzy</strong></h1>
+      </header>
+      <div class="launch glass">
+        <p>Tap matching neighbors. Keep popping to build your combo and earn a rainbow balloon.</p>
+        <label class="stage-picker">
+          <span>Stage</span>
+          <select id="stage" aria-label="Choose a stage"></select>
+        </label>
+        <button id="play" class="primary" type="button"><span class="play-arrow" aria-hidden="true"></span> PLAY</button>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Stage progress" hidden>
+      <header class="game-header glass">
+        <div class="stage-line"><span id="stage-name"></span><span id="combo"></span></div>
+        <div class="score-line"><strong id="score">0</strong><span id="target"></span></div>
+        <progress id="goal" class="goal" value="0" max="1" aria-label="Progress toward the stage's score goal"></progress>
+      </header>
+      <footer class="game-footer">
+        <div class="hint" id="play-hint">Tap 2 or more matching neighbors</div>
+        <div class="status glass">
+          <div class="rainbow"><div class="meter-label"><span id="rainbow-label">Rainbow</span><span id="charge-number"></span></div>
+            <progress id="charge" value="0" max="1" aria-label="Rainbow charge"></progress></div>
+          <div class="escapes"><span>Escaped</span><strong id="escapes"></strong></div>
+          <button id="pause" class="pause" type="button" aria-label="Pause game"><span aria-hidden="true"></span></button>
+        </div>
+      </footer>
+    </section>
+
+    <section id="overlay" class="overlay" aria-labelledby="result-title" hidden>
+      <div class="result glass">
+        <div id="result-mark" class="result-mark" aria-hidden="true"></div>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <button id="stages" class="secondary" type="button">Choose a stage</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

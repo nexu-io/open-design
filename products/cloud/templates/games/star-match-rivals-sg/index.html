@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080c21">
+  <title>Star Match Rivals</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="stage" aria-label="Star Match Rivals">
+    <canvas id="field" aria-hidden="true"></canvas>
+    <section id="launch" class="overlay" aria-labelledby="title">
+      <header class="masthead">
+        <div class="eyebrow"><i></i> THE ORBITAL DUEL <i></i></div>
+        <h1 id="title">STAR MATCH<span>RIVALS</span></h1>
+        <p>Flip two cards. Outmatch your rival.</p>
+      </header>
+      <div class="launch-controls">
+        <div class="stage-picker">
+          <button id="previous" class="arrow" aria-label="Previous stage"><span></span></button>
+          <label class="stage-choice">SELECT STAGE
+            <select id="stages" aria-label="Select stage"></select>
+          </label>
+          <button id="next" class="arrow" aria-label="Next stage"><span></span></button>
+        </div>
+        <div id="stage-info" class="stage-info"></div>
+        <button id="play" class="primary"><span class="play-icon"></span>PLAY</button>
+        <p id="record" class="record"></p>
+      </div>
+    </section>
+    <section id="match" class="overlay" aria-label="Match" hidden>
+      <header class="match-hud">
+        <div class="eyebrow" id="mission"></div>
+        <div class="scores">
+          <div class="pilot player"><div class="pilot-icon"></div><div><span>YOU</span><strong id="player-score">0</strong></div></div>
+          <div class="versus">VS</div>
+          <div class="pilot rival"><div><span>RIVAL</span><strong id="rival-score">0</strong></div><div class="pilot-icon"></div></div>
+        </div>
+        <div class="clock" role="presentation"><div id="time-fill"></div></div>
+        <p id="prompt" role="status"></p>
+      </header>
+      <div id="cards" class="card-inputs" role="group" aria-label="Cards"></div>
+      <footer class="match-footer">
+        <p id="pairs"></p>
+        <div class="foot-actions">
+          <button id="pause" class="quiet"><span class="pause-icon"></span>Pause</button>
+          <button id="sound" class="quiet" aria-pressed="true">Sound on</button>
+        </div>
+      </footer>
+    </section>
+    <section id="message" class="overlay modal" aria-label="Match status" hidden>
+      <div class="briefing">
+        <div class="result-emblem" aria-hidden="true"></div>
+        <div id="message-kicker" class="eyebrow"></div>
+        <h2 id="message-title"></h2>
+        <p id="message-copy"></p>
+        <button id="continue" class="primary"></button>
+        <button id="menu" class="quiet">Stage select</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

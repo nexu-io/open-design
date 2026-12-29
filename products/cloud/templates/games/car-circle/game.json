@@ -1,0 +1,81 @@
+{
+  "id": "car-circle",
+  "title": "Car Circle",
+  "description": "A neon oval racer: tap or hold to steer through the track and dodge obstacles.",
+  "genre": "racing",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/cf74984f71b73404cbfae6b289f40051cc1ee1bc85b2205f6e3ee67b3e1c61af",
+  "entry": "index.html",
+  "controls": "Tap or hold the screen to steer the ring car along the track and dodge obstacles.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "racing",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-racing",
+    "mechanic-action-arcade",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "霓虹圆环竞速",
+      "description": "霓虹风格的圆环小车竞速，点击或按住屏幕操控，沿赛道飞驰并躲避障碍。",
+      "controls": "点击/按住屏幕操控圆环小车，沿赛道前进并躲避障碍。"
+    },
+    "ja": {
+      "title": "カー・サークル",
+      "description": "ネオンカラーのオーバルコースを走るレースゲーム。タップや長押しで車を操り、障害物を避けながら駆け抜けよう。",
+      "controls": "画面をタップまたは長押ししてネオンカーを操作し、障害物を避けながらコースを走り抜けよう。"
+    },
+    "ko": {
+      "title": "카 서클",
+      "description": "네온 스타일의 타원형 트랙 레이싱 게임입니다. 화면을 탭하거나 길게 눌러 차를 조종하고 장애물을 피하세요.",
+      "controls": "화면을 탭하거나 길게 눌러 네온 차량을 조종하고 장애물을 피해 트랙을 달리세요."
+    },
+    "de": {
+      "title": "Car Circle",
+      "description": "Ein Neon-Oval-Rennspiel: Tippen oder halten, um über die Strecke zu lenken und Hindernissen auszuweichen.",
+      "controls": "Tippen oder halten, um das Neon-Auto über die Strecke zu steuern und Hindernissen auszuweichen."
+    },
+    "fr": {
+      "title": "Car Circle",
+      "description": "Un jeu de course néon sur circuit ovale : touchez ou maintenez pour piloter et éviter les obstacles.",
+      "controls": "Touchez ou maintenez l'écran pour diriger la voiture néon sur le circuit et éviter les obstacles."
+    },
+    "ru": {
+      "title": "Car Circle",
+      "description": "Неоновые гонки по овальному треку: нажимайте или удерживайте экран, чтобы рулить и объезжать препятствия.",
+      "controls": "Нажимайте или удерживайте экран, чтобы управлять машинкой на кольцевом треке и объезжать препятствия."
+    },
+    "es": {
+      "title": "Car Circle",
+      "description": "Un juego de carreras neón en pista ovalada: toca o mantén pulsado para girar y esquivar obstáculos.",
+      "controls": "Toca o mantén pulsada la pantalla para guiar el coche por el circuito y esquivar obstáculos."
+    },
+    "pt-br": {
+      "title": "Car Circle",
+      "description": "Jogo de corrida neon em pista oval: toque ou segure para dirigir pela pista e desviar dos obstáculos.",
+      "controls": "Toque ou segure na tela para controlar o carro, percorrer a pista e desviar dos obstáculos."
+    },
+    "it": {
+      "title": "Car Circle",
+      "description": "Un gioco di corse neon su pista ovale: tocca o tieni premuto per sterzare ed evitare gli ostacoli.",
+      "controls": "Tocca o tieni premuto sullo schermo per guidare l'auto lungo la pista ed evitare gli ostacoli."
+    },
+    "tr": {
+      "title": "Car Circle",
+      "description": "Neon oval pistte yarış oyunu: pistte yön vermek ve engellerden kaçınmak için dokunun veya basılı tutun.",
+      "controls": "Aracı yönlendirmek, pistte ilerlemek ve engellerden kaçınmak için ekrana dokunun veya basılı tutun."
+    }
+  }
+}

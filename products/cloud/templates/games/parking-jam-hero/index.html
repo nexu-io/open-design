@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#092023">
+  <title>Parking Jam Hero</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-phase="ready">
+    <canvas id="yard" aria-label="3D parking lot"></canvas>
+    <div id="effects" aria-hidden="true"></div>
+    <div class="vignette"></div>
+
+    <header class="masthead">
+      <div class="branding"><span class="parking-mark" aria-hidden="true">P</span><span>CITY PARKING<br><small>TRAFFIC CONTROL</small></span></div>
+      <div class="controls">
+        <button class="quiet" id="sound" type="button" aria-pressed="false">Sound on</button>
+        <button class="quiet" id="pause" type="button" hidden>Pause</button>
+      </div>
+    </header>
+
+    <section id="title" class="title" aria-labelledby="game-title">
+      <p class="eyebrow"><span></span> THE CITY NEEDS A HERO <span></span></p>
+      <h1 id="game-title">PARKING<br><strong>JAM HERO</strong></h1>
+      <p>Clear the lot. Keep it clean.</p>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Round status" hidden>
+      <div class="stage-heading">
+        <p class="eyebrow" id="district"></p>
+        <h2 id="stage-name"></h2>
+      </div>
+      <div class="counters">
+        <div><span>CARS LEFT</span><strong id="remaining">04</strong></div>
+        <div><span>SCORE</span><strong id="score">0</strong></div>
+        <div class="integrity"><span>BUMPERS</span><div id="bumpers" aria-label="Bumpers left"></div></div>
+      </div>
+    </section>
+
+    <section id="menu" class="tray menu" aria-label="Start game">
+      <div class="stage-picker">
+        <div class="stage-select">
+          <label for="stage">SELECT STAGE</label>
+          <select id="stage"></select>
+        </div>
+        <div id="stage-count" class="stage-count" aria-hidden="true"></div>
+      </div>
+      <button id="play" class="primary" type="button">PLAY <span aria-hidden="true">→</span></button>
+    </section>
+
+    <section id="drive-note" class="tray drive-note" aria-label="Driving instructions" hidden>
+      <span class="lane-mark" aria-hidden="true">↑</span>
+      <div><strong id="drive-title">Follow the arrows</strong><p id="drive-detail" role="status">Tap a car or swipe in its marked direction.</p></div>
+    </section>
+
+    <div id="modal" class="modal" hidden>
+      <section class="tray result" role="dialog" aria-modal="true" aria-labelledby="result-title" tabindex="-1">
+        <p class="eyebrow" id="result-kicker"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button id="result-main" class="primary" type="button"></button>
+        <button id="result-menu" class="quiet" type="button">Stage select</button>
+      </section>
+    </div>
+    <p id="error" class="tray error" role="alert" hidden>3D graphics are unavailable. Open Parking Jam Hero in a browser with WebGL support.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

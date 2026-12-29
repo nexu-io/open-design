@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "zen-tile-triple",
+    "title": "Zen Tile Triple"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b9631e451e399a2c57d6acd39e6e5ec62deef295836983689e7e06f1ec4dc7cb"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "fd4628f70d0359e639eb4a4255575e7f31ec68f2e32e97b603cdc0d616ece304"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6bbf96128d49efda3b0c1cfd3326e92895d3186b45dbf95a185ca064d4a291b5"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "22c2a2cd762a465e1df1dace2bf344a493f10249551faf84555803fdeafcf679"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f3cdceb466c0cd35b1f2fa02c2764088b7c655f32f4d36bc09ef09e3d56385b9"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8d389056af9fe8e11b9b8a520a5e2c723175d30846d68a3fabb85196e8ede609"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "687e75da203dcc0f730b7e9991206a4f0b6efdafcf9d694a6a3802430bd908a0"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b1977743ecfd1ec96fd37ae43b0ce71a7234df642dc1d7160435faad67d635e5"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a358c5f5a3b1840742028e902ae9b329b3e4c9a7a80fa025dcf0236cbab5b63f"
+    }
+  ]
+}

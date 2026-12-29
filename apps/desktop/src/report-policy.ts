@@ -1,3 +1,6 @@
+import shell from "../package.json" with { type: "json" };
+import pins from "./job-trust.json" with { type: "json" };
+import { reportSourceFromPins } from "./job-source.js";
 import {
   evaluatePolicyCore,
   type PolicyEvaluationInput,
@@ -17,6 +20,7 @@ interface Checkpoint {
   releasesHash?: string | undefined;
 }
 const checkpoint: z.ZodType<Checkpoint> = z.strictObject({
+  checking: z.literal(true).optional(), // Older interrupted polls still carry the last committed floors.
   config: z.number().int().nonnegative(),
   releases: z.number().int().nonnegative(),
   revoked: z.boolean(),
@@ -30,7 +34,7 @@ export interface ReportSource {
   releaseTrustAnchors: PolicyTrustAnchors;
   builtInDefaults: PolicyEvaluationInput["builtInDefaults"];
 }
-export const bundledReportSource: ReportSource | null = null;
+export const bundledReportSource: ReportSource | null = reportSourceFromPins(pins, shell.version);
 
 interface Host {
   now(): number;
@@ -80,6 +84,7 @@ async function readPair(response: Awaited<ReturnType<Host["fetch"]>>, endpoint: 
 
 export interface ReportPolicy {
   readonly ready: Promise<void>;
+  readonly pending: Promise<void> | undefined;
   current(): PolicySnapshot | null;
   refresh(): Promise<void>;
   dispose(): void;
@@ -99,9 +104,10 @@ export function watchReportPolicy(source: ReportSource | null, host: Host): Repo
       (a) => a?.primaryRootPublicKeyPem.trim() && a.recoveryRootPublicKeyPem.trim(),
     )
   ) {
-    return { ready: Promise.resolve(), current: () => null, async refresh() {}, dispose() {} };
+    return { ready: Promise.resolve(), pending: undefined, current: () => null, async refresh() {}, dispose() {} };
   }
   let active: PolicySnapshot | null = null;
+  let unsaved: Checkpoint | undefined;
   let start = 0,
     end = 0;
   let expiry: NodeJS.Timeout | undefined;
@@ -118,7 +124,13 @@ export function watchReportPolicy(source: ReportSource | null, host: Host): Repo
     if (!(start <= now && now < end)) clear();
     return active;
   }
-  async function refresh(): Promise<void> {
+  let pending: Promise<void> | undefined;
+  function refresh(): Promise<void> {
+    const check = fetchPair().finally(() => { if (pending === check) pending = undefined; });
+    pending = check;
+    return check;
+  }
+  async function fetchPair(): Promise<void> {
     if (disposed || !source || !url) return;
     request?.abort();
     const controller = (request = new AbortController());
@@ -138,7 +150,7 @@ export function watchReportPolicy(source: ReportSource | null, host: Host): Repo
       if (controller.signal.aborted) return;
       const pair = await readPair(response, url.href);
       if (controller.signal.aborted) return;
-      const previous = host.load();
+      const previous = unsaved ?? host.load();
       const now = host.now();
       const policy = evaluatePolicyCore({
         builtInDefaults: source.builtInDefaults,
@@ -173,13 +185,17 @@ export function watchReportPolicy(source: ReportSource | null, host: Host): Repo
           return clear();
       }
       if (
-        previous.config !== next.config ||
+        unsaved || previous.config !== next.config ||
         previous.releases !== next.releases ||
         previous.revoked !== next.revoked ||
         previous.configHash !== next.configHash ||
         previous.releasesHash !== next.releasesHash
-      )
+      ) {
+        clear();
+        unsaved = next;
         host.save(next);
+        unsaved = undefined;
+      }
       if (
         !policy.reportDocuments?.length ||
         policy.source !== "verified-envelopes" ||
@@ -211,6 +227,7 @@ export function watchReportPolicy(source: ReportSource | null, host: Host): Repo
   const poll = setInterval(() => void refresh(), 60_000);
   return {
     ready: refresh(),
+    get pending() { return pending; },
     current,
     refresh,
     dispose() {

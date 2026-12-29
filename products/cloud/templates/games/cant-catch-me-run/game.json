@@ -1,0 +1,87 @@
+{
+  "id": "cant-catch-me-run",
+  "title": "Can't Catch Me!",
+  "description": "Zigzag through frantic cartoon arenas dodging hungry chasers—lure pursuers into bumping each other and snag power-ups to survive as long as possible.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to weave swiftly around pursuing enemies, trigger traps, and collect bonus coins.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "吃不到我呀",
+      "description": "高画质魔性走位躲避吃不到我呀：在满场追兵围堵下风骚蛇皮走位，诱敌互撞狂捡道具极限存活刷高分！",
+      "controls": "按住拖动灵活蛇皮走位躲避四周追捕，巧用道具与陷阱坚持存活拿高分。"
+    },
+    "ja": {
+      "title": "私には手が届かないよ",
+      "description": "カートゥーン風のアリーナをジグザグに移動しながら、追いかけてくる敵を避け、敵同士に衝突させてアイテムを奪い取り、できるだけ長く生き延びよう。",
+      "controls": "ドラッグして追撃してくる敵を素早くかわし、トラップを起動し、ボーナスコインを集めましょう。"
+    },
+    "ko": {
+      "title": "잡을 수 없어요!",
+      "description": "매복한 추격자들을 피해 지그재그로 움직이며, 적들이 서로 부딪히도록 유도해 파워업을 획득하여 가능한 한 오래 생존하세요!",
+      "controls": "드래그하여 추격하는 적들을 빠르게 피하고, 함정을 활용하며 보너스 코인을 수집하세요."
+    },
+    "de": {
+      "title": "Kannst mich nicht fangen!",
+      "description": "Schlängle dich in Zickzacklinien durch verrückte, cartoonartige Arenen und weiche den hungrigen Verfolgern aus – locke sie dazu, gegeneinander zu stoßen, und sammle Power-Ups, um so lange wie möglich zu überleben!",
+      "controls": "Ziehen Sie, um sich geschickt um die verfolgenden Feinde herumzubewegen, Fallen auszulösen und Bonusmünzen zu sammeln."
+    },
+    "fr": {
+      "title": "Tu ne m'attraperas jamais !",
+      "description": "Faites des zigzags à travers des arènes cartoon délirantes pour esquiver vos poursuivants affamés : attirez-les pour qu’ils se heurtent entre eux, et ramassez des power-ups pour survivre le plus longtemps possible.",
+      "controls": "Tirez pour vous déplacer agilement autour de vos poursuivants, déclenchez des pièges et collectez des pièces bonus."
+    },
+    "ru": {
+      "title": "Не поймаете меня!",
+      "description": "Маневрируйте зигзагами по запутанным картинным аренам, уклоняясь от голодных преследователей — заманивайте их на столкновения друг с другом и собирайте бонусы, чтобы прожить как можно дольше и набрать максимальное количество очков!",
+      "controls": "Держите клавишу нажатой, чтобы быстро маневрировать, уклоняясь от преследователей, активировать ловушки и собирать бонусные монеты."
+    },
+    "es": {
+      "title": "No puedes atraparme",
+      "description": "Desplázate en zigzag a través de arenas llenas de acción, esquivando a los perseguidores ansiosos por atraparte. Atrae a tus enemigos para que se choquen entre sí y recoge potenciadores para sobrevivir el máximo tiempo posible.",
+      "controls": "Arrastra para desplazarte rápidamente y esquivar a los enemigos que te persiguen, activa las trampas y recoge las monedas extra."
+    },
+    "pt-br": {
+      "title": "Não consegue me pegar!",
+      "description": "Desvie-se em ziguezague pelas arenas cheias de perseguidores, atrai-os para que se colidam entre si e colete power-ups para sobreviver o máximo possível.",
+      "controls": "Arraste para se deslocar rapidamente, evitando os inimigos que o perseguem, acione as armadilhas e colete as moedas bônus."
+    },
+    "it": {
+      "title": "Non mi puoi catturare!",
+      "description": "Muoviti a zigzag tra arena animate e caotiche, schivando gli inseguitori affamati: attira i tuoi avversari a scontrarsi tra loro e raccogli gli oggetti potenziatori per sopravvivere il più a lungo possibile.",
+      "controls": "Trascina per muoverti agilmente attorno ai nemici inseguitori, attiva le trappole e raccogli le monete bonus."
+    },
+    "tr": {
+      "title": "Beni yakalayamazsın!",
+      "description": "Çılgınca hareket eden karikatür tarzı arenalarda zikzaklar çizerek aç gözlü kovalayıcılardan kaçın; avcıları birbirleriyle çarpıştırmak ve mümkün olduğunca uzun süre hayatta kalmak için güçlendiriciler topla!",
+      "controls": "Takip eden düşmanların etrafında hızla hareket etmek, tuzakları tetiklemek ve ekstra madeni paralar toplamak için sürükleyin."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-runner-parkour",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

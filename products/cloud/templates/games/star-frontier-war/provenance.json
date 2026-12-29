@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "star-frontier-war",
+    "title": "Star Frontier War"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a45103a9259f83445af734b8ef7fdea1e2eca9be85bfafdd06586eae688b94f0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c51b5acd00023abba7c835cee353377fdb0f9ce674a40e3c4fa94df3fc661dab"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dddfcc3cc9d29b81ce5561f39f4d64e1f37aa9161e43283cc05a73f35e512d9b"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e87ad6af5651129e80054d52f1d47b7ae5a06a8e7aa048638b2d396ec4d1f6a6"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dcf05f33405a05f31fcd9c8f651d28e3b009f7d3e0950bf576a7303a4c6e803f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fc1226fdf3fa9b1d1b6032044e852726757695e47bc32c4319906ed12d1e7dae"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d7708cd5540701c2ce3f49e2b6543f1db5698ff63d14a22c419c3f445aeb81b1"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7e0f219233bc358a7ad6146b2b6f429de22e6e9cba5214927dc5fdb1542f0dfd"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "stick-soccer-duel",
+    "title": "Stick Soccer Duel"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "4f26763e40341b47ac920d5f4ade6ff19a3301d904b8c26c07ffab3606d9f986"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "836c0cca8798185e9ae1c79785089feddf8a1e62a5c9ce8891a9d9e759fbb897"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "44017f7147fc61a6b42dc3a8de0564b7cd544cf42a3232351d0a1655a6388099"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fb37eb6f2cac6705fad24fd437c653d952e057a2fb4474da0efa371ee3d4326e"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0646566973d6b5de8626833bfeece450f1b49e243dc8cf4417d750df7eccf816"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c3b7aa2e4148cf46cd6a711f21986d3a3b190dc9c85ddfa7781ea36faf134083"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "88e9e731579dd9f9884e7ed51034092abf0d7ad6556daf73c3ae84b71eab4b49"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d7df7513858c91711e98824495402ba0baffd52aa563c37e0d792867de9e9cc5"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a2be000938e06db9cf65646dc947645c8437d779c771f5be375e1500ceeb2deb"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+ "id": "space",
+ "name": "太空采矿",
+ "text": {
+  "title": "太空采矿",
+  "intro": "瞄准摇摆的机械臂，点击屏幕或按空格键抓起能量水晶和紫晶！抓到陨石时可按 <b>E</b> 或右下角激光炸掉。",
+  "start": "开始采矿",
+  "hudMoney": "矿石",
+  "bomb": "激光",
+  "bombEmoji": "⚡",
+  "loseTitle": "🚀 燃料耗尽！",
+  "shopDyn": [
+   "⚡ 激光 +1",
+   "抓到陨石时一键炸掉省时间"
+  ],
+  "shopStr": [
+   "🔋 强力推进器",
+   "下一关拉取重物速度翻倍"
+  ],
+  "shopClo": [
+   "🛰️ 幸运信标",
+   "神秘补给箱必出高额矿石或激光"
+  ],
+  "shopDia": [
+   "🔮 紫晶提纯器",
+   "下一关所有紫晶价值升至 $900"
+  ]
+ },
+ "css": {
+  "page": "#0b0a1e",
+  "card-top": "#2a2356",
+  "card-bottom": "#151233",
+  "accent": "#9fb4ff",
+  "title": "#ffcf5a",
+  "title-shadow": "#1b1640",
+  "card-text": "#f1f3ff",
+  "body-text": "#d8dcff",
+  "hud-bg": "rgba(16,14,40,.88)"
+ },
+ "color": {
+  "ropeDark": "#1b1640",
+  "ropeLight": "#e8ecff",
+  "hudBg": "rgba(16,14,40,0.82)",
+  "hudLine": "#9fb4ff",
+  "hudLabel": "#c9d0ff",
+  "hudValue": "#ffcf5a",
+  "floatStroke": "#1b1640"
+ }
+}

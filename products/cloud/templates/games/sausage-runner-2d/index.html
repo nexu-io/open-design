@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142c29">
+  <title>Sausage Runner</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" aria-label="Sausage Runner">
+    <canvas id="scene" aria-label="Tap and hold to slide. Release in the gold zone to jump a pan."></canvas>
+
+    <header id="hud" hidden>
+      <div class="scorecard">
+        <span class="eyebrow">Score</span>
+        <strong id="score">0</strong>
+      </div>
+      <div class="progress">
+        <span id="stage-label" class="eyebrow"></span>
+        <progress id="progress" aria-label="Stage progress" max="100" value="0"></progress>
+      </div>
+    </header>
+
+    <section id="title">
+      <div class="wordmark">
+        <p class="venue"><span></span> Camp Skillet <span></span></p>
+        <h1><span>Sausage</span><span>Runner</span></h1>
+      </div>
+      <div class="title-dock">
+        <label class="stage-picker">
+          <span class="eyebrow">Stage</span>
+          <select id="stage" aria-label="Stage"></select>
+        </label>
+        <button id="play" class="primary" type="button" data-action="start">Play <span class="play-mark" aria-hidden="true"></span></button>
+        <p class="control-note">Hold to slide. Release on gold to jump.</p>
+      </div>
+    </section>
+
+    <div id="run-controls" hidden>
+      <button id="pause" class="square" type="button" aria-label="Pause" data-action="pause"><i class="pause-mark" aria-hidden="true"></i></button>
+      <span id="stance" class="stance">Sprint</span>
+    </div>
+
+    <section id="overlay" class="overlay" hidden aria-labelledby="result-title">
+      <div class="result-card">
+        <p id="result-kicker" class="eyebrow"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button id="result-action" class="primary" type="button"></button>
+        <button class="secondary" type="button" data-action="title">Stage select</button>
+      </div>
+    </section>
+
+    <button id="sound" class="square" type="button" aria-label="Mute sound" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 10v4h4l5 4V6L8 10H4z"></path>
+        <path class="sound-wave" d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"></path>
+        <path class="sound-off" d="m17 10 4 4m0-4-4 4"></path>
+      </svg>
+    </button>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

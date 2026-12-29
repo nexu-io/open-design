@@ -1,0 +1,9 @@
+.link { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; gap: var(--motion-space-6); box-sizing: border-box; height: 28px; min-height: 28px; padding: 0 var(--motion-space-10); border: 0; border-radius: var(--motion-radius-full); color: color-mix(in srgb, var(--motion-text) 86%, transparent); background: color-mix(in srgb, var(--motion-text) 8%, transparent); font-size: var(--motion-text-xs); font-weight: var(--motion-weight-medium); line-height: 1; text-decoration: none; white-space: nowrap; transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out); }
+.link:is(:hover, :focus-visible) { background: light-dark(color-mix(in srgb, var(--motion-text) 14%, transparent), var(--motion-hover)); color: var(--motion-strong); text-decoration: none; }
+:global([data-theme="paper"]) .link { background: color-mix(in srgb, var(--motion-text) 6%, transparent); color: var(--motion-dim); }
+:global([data-theme="paper"]) .link:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--motion-text) 11%, transparent); color: var(--motion-strong); }
+.link svg { flex: none; width: 15px; height: 15px; }
+.count { font-variant-numeric: tabular-nums; }
+@container (max-width: 480px) {
+  :global(.motion-studio-header-centered) .count { display: none; }
+}

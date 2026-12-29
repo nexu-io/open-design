@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "flappy-pixel-bird",
+    "title": "Flappy Pixel Bird"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "89eaaa656df38e18e65f8011510e2f373c1305030bc239b43f635ea01b6f56b9"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ccf1ddd0ba7fe64ad40ee9584a906940c5a99d03cf01c7833c49608f9c3d29cc"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9c6c8b5e4426ad6312ab43abe7d9a4e0740948faf3bbeaf6d69801605a89e9da"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bbb862f07368a95c722c7d68e7d595a63325690f336d11616f9b4ca93cbad118"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "062285e98cf2ee65ecd8a41f6c3d6607dd9d3ced8d85e4a1fef16679a96abdfd"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "46b9516649806714dc7b495ac894f880e24ec5580ce44345a501c6ea3b64700d"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "35d65636ff00ccf5f67e1bc4d0072292d75b03573dc976b92244aa4c8ec36d25"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "997791a7b9447dd9c38e7eaa0527e4702ba1c1fe45b3f999e86a36812023885f"
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "id": "rogue-horde-vanguard",
+  "title": "Rogue Horde Vanguard",
+  "description": "Dodge relentless monster swarms while auto-casting evolving roguelike skills, collecting XP orbs to forge unstoppable combos.",
+  "genre": "shooter",
+  "genreId": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to move and kite enemy waves; weapons fire automatically while you pick upgrade skills on level-up.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "肉鸽割草先锋",
+      "description": "爽快肉鸽割草生存：灵活走位拉扯怪潮，自动释放技能收割经验宝石，每级三选一构筑满屏清怪流派。",
+      "controls": "拖动屏幕虚拟摇杆走位躲怪，角色自动攻击，拾取经验升级并选择强化技能。"
+    },
+    "ja": {
+      "title": "ローグホード・ヴァンガード",
+      "description": "押し寄せるモンスターの大群を華麗にかわし、オートスキルと経験値オーブで無双ビルドを築く爽快ローグライク無双。",
+      "controls": "画面ドラッグで移動・回避。攻撃は自動で行われ、レベルアップ時に強化スキルを選択します。"
+    },
+    "ko": {
+      "title": "로그 호드 뱅가드",
+      "description": "몰려오는 몬스터 무리를 피하며 자동 로그라이크 스킬을 발동하고 경험치 구슬을 모아 무적 콤보를 완성하세요.",
+      "controls": "화면을 드래그해 이동하며 회피하세요. 무기는 자동 발사되며 레벨업 시 강화 스킬을 고릅니다."
+    },
+    "es": {
+      "title": "Vanguardia Horda Roguelike",
+      "description": "Esquiva hordas implacables de monstruos mientras lanzas habilidades roguelike automáticas y recoges orbes de EXP para crear combos imparables.",
+      "controls": "Arrastra para moverte y esquivar oleadas; las armas disparan solas mientras eliges mejoras al subir de nivel."
+    },
+    "fr": {
+      "title": "Avant-Garde Horde Rogue",
+      "description": "Esquivez des nuées incessantes de monstres tout en lançant automatiquement des sorts roguelike et en récoltant des gemmes d'EXP.",
+      "controls": "Glissez pour vous déplacer et esquiver les vagues ; les armes tirent automatiquement et vous choisissez vos bonus à chaque niveau."
+    },
+    "de": {
+      "title": "Schurkenhorde Vorhut",
+      "description": "Weiche endlosen Monsterhorden aus, wirke automatisch stärkere Roguelike-Fähigkeiten und sammle EP-Kugeln für unaufhaltsame Kombos.",
+      "controls": "Ziehe zum Bewegen und Ausweichen; Waffen feuern automatisch, während du beim Levelaufstieg neue Upgrades wählst."
+    },
+    "pt-br": {
+      "title": "Vanguarda da Horda Rogue",
+      "description": "Desvie de enxames incansáveis de monstros enquanto dispara habilidades roguelike automáticas e coleta orbes de EXP para combos imparáveis.",
+      "controls": "Arraste para se mover e desviar das ondas; as armas disparam automaticamente enquanto você escolhe melhorias ao subir de nível."
+    },
+    "ru": {
+      "title": "Авангард Орды Рогалик",
+      "description": "Уклоняйтесь от бесконечных орд монстров, автоматически применяйте растущие навыки и собирайте сферы опыта для сокрушительных комбо.",
+      "controls": "Перетаскивайте джойстик для движения и уклонения; оружие стреляет само, а при повышении уровня выбирайте усиления."
+    },
+    "it": {
+      "title": "Avanguardia Orda Rogue",
+      "description": "Schiva sciami instancabili di mostri mentre lanci abilità roguelike automatiche e raccogli sfere EXP per combo inarrestabili.",
+      "controls": "Trascina per muoverti e schivare le ondate; le armi sparano in automatico mentre scegli i potenziamenti al passaggio di livello."
+    },
+    "tr": {
+      "title": "Haydut Sürüsü Öncüsü",
+      "description": "Amansız canavar sürülerinden kaçarken otomatik roguelike yetenekleri kullanın ve durdurulamaz kombolar için XP küreleri toplayın.",
+      "controls": "Hareket etmek ve kaçınmak için sürükleyin; silahlar otomatik ateş eder, seviye atladıkça yükseltme seçin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-shooting-fps",
+    "format-anime"
+  ]
+}

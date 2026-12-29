@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "d8hgksu6kl9c73fdmlrg-sv",
+    "title": "Super Escape"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2b4e7c1f2d709da578929946f5875293e3e7634761a9fa8c986970f803cb6a9d"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "52d88168b926a6722938df0520fe13e796b8dfb695ccd00f42474d48ba38ba9f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "11e2d6a147f6039babe9824758d4b4429b7887ea7f8f8176fef6e8def2f55fb0"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d075e1dde2666a940fc2cb737563947687380fb7b4bab279ba809004b3df7368"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9ec6f3b4257ff39c7a6aa4fc0ebd2e8967ee80aa914e903010cb7f3d4acae7ca"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bc9851b7396f99a14a441d53226482eb9bd44892b8d4e215d095ee7f7955982e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2309486a417b4257e514053e875016d011da1bb30806664d90ed891157f1d7e7"
+    }
+  ]
+}

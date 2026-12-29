@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "stickman-kingdom-clash",
+    "title": "Stickman Kingdom Clash"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1c2d30a145c26129de5a5a857b1120fdd47fccb7653dca215e6ed788b20707cd"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "42a4f8807f86c25ea3390b2a6744f4b95291379341c6dea6446f8e3daf4a177a"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "583e61766903c05f218d49618eeed407e595c252f802f0c1bfc700cdef86c25b"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5a689825f41f7726f3eee6b72f8b376f05bd4fd7b2e1fca4ff90e9ce863cfb9a"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a81b48a935e1d03916856251962623d9828ff2424b77bf351125bff51b1d22da"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c555cac805d9a886ee658957a82a7ca62c762a0cb96e589c824bbbbc482f9268"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b4e41920212f114e259eb1d6dec1e9d6c6820b8b02a5f76c02b9a76d881584bd"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9a0e331a5d3a9e00a480bb05b0131b6ed6b1e0b0edd69397071b857173748eec"
+    }
+  ]
+}

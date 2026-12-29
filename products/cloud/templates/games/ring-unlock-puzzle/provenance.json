@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "ring-unlock-puzzle",
+    "title": "Ring Unlock Puzzle"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "6fab48ff2f50a332ad67cabd7d8ba1b65508bcb9ce54539533e85cc956a234f8"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5440942ed70e0d5b2c83b3feca132ea61f8299d1ae9c7db0cda33e17c8ce23a4"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b0b4c96deec0a69303074ea16eca833bcb05ae7ba8b486ea173f2c298b581ba2"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0b326254d4ffce9527e1436cfde9013008eea309ee8cdc539e2dfd61e1596ea1"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ab7702addd7f7db9c24803d15e84602baae1ad27fa68877d8e682e8baa27a0c8"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "140ca24f550c1882c44cdc4eb9e01175508e5e8af1af14da7d019cfdbfd941b7"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b5607b86ee8804edc1e030beda92c3bd1939a6d66ea025086d7ebcb420db8c1e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "46c01f684f4b50cb9ba801ee2c3b6982a43d926994b7990705913f0b7fa88dd6"
+    }
+  ]
+}

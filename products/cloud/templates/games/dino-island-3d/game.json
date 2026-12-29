@@ -1,0 +1,87 @@
+{
+  "id": "dino-island-3d",
+  "title": "Dino Island 3D",
+  "description": "Explore a vibrant 3D prehistoric island, hatch adorable dinosaurs, gather resources, unlock new enclosures, and expand your bustling Jurassic park empire.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag the virtual joystick to move your explorer around the island, harvest resources, and step onto unlock pads to build dinosaur habitats.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "恐龙大陆 3D 经营",
+      "description": "3D 史前恐龙岛模拟经营：探索神秘大陆、孵化呆萌恐龙、采集资源扩建园区，亲手打造人山人海的侏罗纪乐园！",
+      "controls": "滑动虚拟摇杆控制主角在岛上移动采集资源，踩踏解锁区域不断建造恐龙栖息地扩建乐园。"
+    },
+    "ja": {
+      "title": "恐竜大陸 3D ビジネス",
+      "description": "活気に満ちた3Dの先史時代の島を探検し、可愛らしい恐竜を孵化させ、資源を集めて新しい飼育施設を解禁し、賑わうジュラ紀パーク帝国を築き上げよう！",
+      "controls": "仮想ジョイスティックを操作して探検家を島内で移動させ、資源を採集し、アンロックパッドに足を踏み入れて恐竜の生息地を建設し、パークを拡張していきましょう。"
+    },
+    "ko": {
+      "title": "공룡 대륙 3D 경영",
+      "description": "생동감 넘치는 3D 선사시대 섬을 탐험하고, 귀여운 공룡들을 부화시키며, 자원을 수집하여 새로운 시설을 열고, 번화한 공룡 파크 제국을 확장해 보세요!",
+      "controls": "가상 조이스틱을 드래그하여 탐험가를 섬 곳곳으로 이동시키고 자원을 채집한 후, 해금 패드를 밟아 공룡의 서식지를 건설해 보세요."
+    },
+    "de": {
+      "title": "Dinosaurienkontinent 3D – Betrieb",
+      "description": "Erkunden Sie eine lebendige 3D-Vorzeitinsel, brüten Sie niedliche Dinosaurier aus, sammeln Sie Ressourcen, öffnen Sie neue Gehege und erweitern Sie Ihr geschäftiges Dinosaurierpark-Imperium.",
+      "controls": "Ziehen Sie den virtuellen Joystick, um Ihren Erkunder über die Insel zu bewegen, Ressourcen zu sammeln und auf Bereiche zu treten, um Dinosaurierhabitate zu errichten."
+    },
+    "fr": {
+      "title": "Dino Continent 3D : Gestion",
+      "description": "Explorez une île préhistorique en 3D pleine de vie, faites éclore de adorables dinosaures, collectez des ressources, déverrouillez de nouveaux enclos et développez votre vaste empire de parc jurassique.",
+      "controls": "Faites glisser le joystick virtuel pour déplacer votre explorateur sur l’île, collecter des ressources et poser vos pieds sur les zones déverrouillables afin de construire des habitats pour les dinosaures et d’agrandir le parc."
+    },
+    "ru": {
+      "title": "Динозаврийный континент 3D: Управление",
+      "description": "Исследуйте живописный 3D остров древней эпохи, вылупляйте милых динозавров, собирайте ресурсы, открывайте новые вольеры и расширяйте свою процветающую империю юрского парка!",
+      "controls": "Перемещайте виртуальный джойстик, чтобы направлять своего исследователя по острову, собирать ресурсы и ступать на специальные площадки для их разблокировки и строительства сред обитания для динозавров."
+    },
+    "es": {
+      "title": "Dinosaurocontinente 3D: Gestión",
+      "description": "Explora una vibrante isla prehistórica en 3D, eclosiona adorables dinosaurios, reúne recursos, desbloquea nuevos recintos y expande tu próspero imperio del parque jurásico.",
+      "controls": "Arrastra el joystick virtual para mover a tu explorador por la isla, recoger recursos y pisar las zonas desbloqueables para construir hábitats para los dinosaurios y expandir el parque temático."
+    },
+    "pt-br": {
+      "title": "Ilha dos Dinossauros 3D: Gestão",
+      "description": "Explore esta vibrante ilha pré-histórica em 3D, chiqueque os adoráveis dinossauros, colete recursos, desbloqueie novas áreas e expanda seu império do parque jurássico!",
+      "controls": "Arraste o joystick virtual para mover seu explorador pela ilha, coletar recursos e pisar nas áreas desbloqueáveis para construir habitats para os dinossauros e expandir o parque."
+    },
+    "it": {
+      "title": "Isola dei Dinosauri 3D: Gestione",
+      "description": "Esplora un vivace mondo preistorico in 3D, schiudi adorabili dinosauri, raccogli risorse, sblocca nuove aree e espandi il tuo fiorente impero del parco giurassico!",
+      "controls": "Trascina il joystick virtuale per muovere il tuo esploratore sull’isola, raccogliere risorse e posizionarti sui pulsanti di sblocco per costruire habitat per i dinosauri e espandere il parco."
+    },
+    "tr": {
+      "title": "Dino Kıtası 3D İşletme",
+      "description": "Canlı bir 3D tarih öncesi adayı keşfedin, sevimli dinozorları yumurtlayın, kaynakları toplayın, yeni alanları açın ve hareketli Jura Parkı imparatorluğunuzu genişletin!",
+      "controls": "Keşifçinizi adada hareket ettirmek, kaynak toplamak ve dinozor yaşam alanları inşa etmek için sanal çubuğu sürükleyin."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-simulation",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "bubble-hex-dragon",
+    "title": "Hex Bubble Dragon"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0f175ad10a14101ec2bd547de3dbae75d10262a43811bd73f2231bea32b26b36"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b248a3c68ed89b3e06635b042046844471e766d8ac7c8b980ee2363106cacf50"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "042628e7c94861bb4cafed57778393ff982e33365944eb384b626af27c37f223"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6402990b0accb4f25daf33ced8b8b3d195f96796ed2d2f41afa80f59d8622087"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b924aebf1b3a99fce9c4cceb418e46f46ae7ac005802313a5caecf93a5e6d9b8"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "00748ca1c6cad4f382b2e8e81b5806a96853d88f422c3aeed2f490a348d0ce4e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b4b8d37b7b7c5fd0ef42ab189886c7d64c09edb80db2cce814e2384b8cabe018"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "52dbac5b629448c8bb20f27cb8e7c85e2fd22bc429b33d04e5a9ef80fbca7469"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "42e1d877189ae8b5794d233e844011f11206533e4626dd0ba8d0d0f57c7e8c0e"
+    }
+  ]
+}

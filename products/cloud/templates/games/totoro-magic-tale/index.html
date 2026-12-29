@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102821">
+  <title>Forest Spirit Magic · 森林魔法物语</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" class="game" aria-label="Forest Spirit Magic">
+    <canvas id="scene" tabindex="-1" aria-label="Rune board. Use arrow keys to select a tile and Enter to cast."></canvas>
+    <div class="edge" aria-hidden="true"></div>
+
+    <section id="title" class="screen title-screen" aria-labelledby="game-title">
+      <div class="title-lockup">
+        <div class="ornament"><span></span><i></i><span></span></div>
+        <h1 id="game-title">Forest Spirit <em>Magic</em></h1>
+        <p lang="zh-CN">森林魔法物语</p>
+      </div>
+      <div class="launch">
+        <label class="stage-select">
+          <span>Choose a stage</span>
+          <select id="stage" aria-label="Choose a stage"></select>
+        </label>
+        <button class="primary" data-action="start">Play <span aria-hidden="true">›</span></button>
+        <p>Link matching runes. Gather glowing acorns.</p>
+      </div>
+    </section>
+
+    <section id="play" class="screen" aria-label="Stage controls" hidden>
+      <header class="stage-header">
+        <div>
+          <p id="stage-number" class="eyebrow"></p>
+          <h2 id="stage-name"></h2>
+        </div>
+        <div class="tools">
+          <button id="sound" class="icon-button" data-action="mute" aria-pressed="false" aria-label="Mute sound" title="Mute sound">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/><path id="mute-mark" d="m5 19 14-14" hidden/></svg>
+          </button>
+          <button class="icon-button" data-action="pause" aria-label="Pause" title="Pause">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/></svg>
+          </button>
+        </div>
+      </header>
+      <div class="goals" aria-label="Stage objectives">
+        <div class="goal"><span class="goal-label">Moves</span><strong id="moves"></strong></div>
+        <div class="goal"><span class="goal-label">Acorns</span><strong id="acorns"></strong></div>
+        <div class="goal" id="bramble-goal" hidden><span class="goal-label">Brambles</span><strong id="brambles"></strong></div>
+        <div class="goal"><span class="goal-label">Score</span><strong id="score"></strong></div>
+      </div>
+      <div class="companion">
+        <button id="spirit" class="spirit-button" data-action="spirit" aria-pressed="false">
+          <span class="spirit-icon" aria-hidden="true">
+            <svg viewBox="0 0 44 44"><path class="wing" d="M18 30C2 27 4 11 9 14c5 2 7 6 10 10m7 6c16-3 14-19 9-16-5 2-7 6-10 10"/><path class="sprout" d="M22 18c-9-2-10-10-7-12 5 1 7 4 7 8 3-5 7-6 11-5-2 6-6 8-11 9"/><ellipse class="face" cx="22" cy="27" rx="12" ry="11"/><path class="eyes" d="M18 25v2m8-2v2m-6 3q2 2 4 0"/></svg>
+          </span>
+          <span class="spirit-copy"><strong>Spirit Bloom</strong><small id="spirit-note"></small></span>
+          <span id="charges" class="charges"></span>
+        </button>
+        <p id="hint"></p>
+      </div>
+    </section>
+
+    <div id="overlay" class="screen overlay" hidden>
+      <section class="result" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <div class="ornament"><span></span><i></i><span></span></div>
+        <h2 id="result-title"></h2>
+        <p id="result-summary"></p>
+        <button id="result-primary" class="primary"></button>
+        <button class="secondary" data-action="title">Choose a stage</button>
+      </section>
+    </div>
+    <span id="announcement" class="sr-only" aria-live="polite"></span>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

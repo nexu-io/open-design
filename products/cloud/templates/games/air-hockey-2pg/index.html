@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0a101d">
+  <title>Air Hockey</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="arena" aria-label="Air Hockey">
+    <canvas id="rink" aria-label="Air hockey rink. Drag or use the arrow keys to move your mallet."></canvas>
+
+    <header class="masthead">
+      <div class="identity"><span class="rink-mark" aria-hidden="true"></span> AIR HOCKEY</div>
+      <div class="tools">
+        <button id="pause" type="button" hidden>Pause</button>
+        <button id="sound" type="button" aria-pressed="true">Sound on</button>
+      </div>
+    </header>
+
+    <section class="scoreboard" id="scoreboard" aria-label="Score" hidden>
+      <div class="score-side you"><span>YOU</span><strong id="player-score">0</strong></div>
+      <div class="match-info"><span id="match-stage"></span><span id="match-target"></span></div>
+      <div class="score-side rival"><strong id="rival-score">0</strong><span>CPU</span></div>
+    </section>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="game-title">
+      <div class="title-lockup">
+        <span class="title-rule" aria-hidden="true"></span>
+        <h1 id="game-title"><span>AIR</span><span>HOCKEY</span></h1>
+      </div>
+      <div class="launch">
+        <div class="stage-picker">
+          <button id="previous" type="button" aria-label="Previous stage"><i class="chevron back" aria-hidden="true"></i></button>
+          <div class="stage-copy" aria-live="polite">
+            <span id="stage-number"></span>
+            <strong id="stage-name"></strong>
+            <span id="stage-detail"></span>
+          </div>
+          <button id="following" type="button" aria-label="Next stage"><i class="chevron" aria-hidden="true"></i></button>
+        </div>
+        <button class="primary" id="play" type="button">PLAY <i class="play-mark" aria-hidden="true"></i></button>
+        <p class="control-note">Drag or swipe to move your mallet</p>
+      </div>
+    </section>
+
+    <p id="prompt" class="match-prompt" role="status" hidden></p>
+
+    <section class="intermission" id="intermission" aria-labelledby="panel-title" hidden>
+      <div class="panel">
+        <p class="panel-kicker" id="panel-kicker"></p>
+        <h2 id="panel-title"></h2>
+        <p id="panel-detail"></p>
+        <button class="primary" id="panel-main" type="button"></button>
+        <button class="secondary" id="panel-menu" type="button">Stage select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,77 @@
+{
+  "cases": [
+    {
+      "id": "pass-gate",
+      "label": "A centered gate pass adds three seconds",
+      "labelZh": "从门中间通过可多三秒",
+      "actions": [
+        0,
+        0,
+        0,
+        0,
+        10
+      ],
+      "expected": {
+        "passed": 1,
+        "timer": 13,
+        "result": null
+      },
+      "detail": "A centered gate pass adds three seconds.",
+      "detailZh": "从门中间通过可多三秒。"
+    },
+    {
+      "id": "miss-gate",
+      "label": "A wide gate miss costs four seconds",
+      "labelZh": "偏离门太远会扣四秒",
+      "actions": [
+        0,
+        0,
+        0.63,
+        0,
+        10
+      ],
+      "expected": {
+        "passed": 0,
+        "timer": 6,
+        "result": null
+      },
+      "detail": "A wide gate miss costs four seconds.",
+      "detailZh": "偏离门太远会扣四秒。"
+    },
+    {
+      "id": "qualifying-edge",
+      "label": "The final gate requires six passes and has a strict lane boundary",
+      "labelZh": "终点至少过六道门，边界上的船不算通过",
+      "actions": [
+        [
+          7,
+          5,
+          0,
+          0,
+          1
+        ],
+        [
+          7,
+          5,
+          0.44499999999999995,
+          0,
+          1
+        ]
+      ],
+      "expected": [
+        {
+          "passed": 6,
+          "timer": 4,
+          "result": "win"
+        },
+        {
+          "passed": 5,
+          "timer": -3,
+          "result": "loss"
+        }
+      ],
+      "detail": "The final gate requires six passes and has a strict lane boundary.",
+      "detailZh": "终点至少过六道门，边界上的船不算通过。"
+    }
+  ]
+}

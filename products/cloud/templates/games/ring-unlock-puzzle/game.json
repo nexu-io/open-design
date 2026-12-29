@@ -1,0 +1,87 @@
+{
+  "id": "ring-unlock-puzzle",
+  "title": "Ring Unlock Puzzle",
+  "description": "Rotate interlocking slotted C-rings to line up gaps and slide every metal hoop cleanly free—a tactile mechanical puzzle straight off Douyin feeds.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to rotate any slotted ring until its gap lines up cleanly to slip off interlocking hoops.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "解锁圆环",
+      "description": "抖音刷屏机械解谜解锁圆环：旋转带缺口的彩色圆环找准角度逐一脱扣解开，宛如把玩真实鲁班锁超上瘾！",
+      "controls": "按住旋转带缺口的圆环对准缝隙，逐个将互相嵌套的圆环全部拆解分离。"
+    },
+    "ja": {
+      "title": "ロック解除リング",
+      "description": "互いに連動するスロット付きのC字型リングを回転させて隙間を合わせ、金属製のリングをスムーズに外していきましょう。まるで抖音で話題になっているような、触感を楽しめる機械式パズルです。",
+      "controls": "スロット付きのリングをドラッグして、その隙間がきちんと合致するように回転させ、互いに嵌合しているリングを一つずつ外していきます。"
+    },
+    "ko": {
+      "title": "해금 고리",
+      "description": "서로 맞물린 슬롯이 있는 C형 고리들을 회전시켜 틈을 맞춘 후, 각 금속 고리들을 부드럽게 빼내세요. 마치 진짜 루반락을 다루는 것 같은 촉각적인 느낌의 기계 퍼즐로, 바로 두윈에서 인기를 끌고 있는 게임입니다.",
+      "controls": "슬롯이 있는 어떤 고리든 드래그하여 그 틈새가 정확히 맞물린 부분과 일치하도록 조정한 후, 서로 걸려 있는 고리들을 하나씩 분리하세요."
+    },
+    "de": {
+      "title": "Entschlüssel die Ringe",
+      "description": "Drehen Sie die miteinander verbundenen, gespaltenen C-Ringe, bis die Lücken übereinstimmen, und schieben Sie anschließend jeden Metallring sauber heraus – ein taktiler, mechanischer Puzzle-Spaß direkt aus den „Douyin“-Videos!",
+      "controls": "Ziehen Sie jeden ringförmigen Gegenstand mit Schlitz, bis der Schlitz genau mit einer Lücke übereinstimmt, und lösen Sie anschließend die miteinander verkeilten Teile voneinander."
+    },
+    "fr": {
+      "title": "Déverrouiller les anneaux",
+      "description": "Faites tourner les anneaux en C percés et emboîtés les uns dans les autres pour aligner les ouvertures, puis faites glisser chaque anneau métallique afin de le libérer proprement. Un puzzle mécanique tactile directement inspiré des tendances de Douyin… Incroyablement addictif !",
+      "controls": "Faites glisser pour faire tourner tout anneau à fente jusqu’à ce que ses lignes de fente soient parfaitement alignées, puis retirez les anneaux emboîtés les uns dans les autres."
+    },
+    "ru": {
+      "title": "Разблокируй кольца",
+      "description": "Повертайте взаимосвязанные C-образные кольца с прорезями, чтобы выровнять щели, и аккуратно высвобождайте каждое металлическое кольцо – это тактильная механическая головоломка прямо из подборки Douyin.",
+      "controls": "Перетащите любой кольцо с вырезами, чтобы его вырезы точно совпали с отверстиями, после чего отсоедините все взаимосвязанные элементы."
+    },
+    "es": {
+      "title": "Desbloquea los anillos",
+      "description": "Rota los anillos en forma de C con ranuras interconectadas hasta alinear las aberturas y desliza cada aro metálico para liberarlo sin problemas. Un rompecabezas mecánico táctil directamente inspirado en los videos populares de Douyin.",
+      "controls": "Arrastra cualquier anillo con ranuras para rotarlo hasta que las hendiduras se alineen perfectamente, lo que permitirá separar los anillos entrelazados."
+    },
+    "pt-br": {
+      "title": "Desbloqueie os Anéis",
+      "description": "Gire os anéis em C com fendas interligadas para alinhar as aberturas e deslize cada anel metálico com facilidade. Um quebra-cabeça mecânico e tátil, diretamente inspirado no sucesso do Douyin!",
+      "controls": "Arraste qualquer anel com fenda para rotacioná-lo até que a fenda se alinhe corretamente, permitindo que os anéis interligados sejam separados um por um."
+    },
+    "it": {
+      "title": "Giochi degli anelli da sbloccare",
+      "description": "Ruota gli anelli a C con fessure incrociate per allineare le fessure e fa scivolare ogni anello metallico senza intoppi: un puzzle meccanico tattile ispirato direttamente dai video di Douyin, davvero molto coinvolgente da utilizzare!",
+      "controls": "Trascina qualsiasi anello con fessura per ruotarlo fino a quando la fessura non si allinei perfettamente, in modo da poter separare gli anelli incrociati tra loro."
+    },
+    "tr": {
+      "title": "Açık Halka Bulmacası",
+      "description": "Birbirine geçen, yuvalı C-halkalarını döndürerek boşlukları hizalayın ve her metal halkayı sorunsuz bir şekilde çıkarın; tam da Douyin’de popüler olan bu dokunsal mekanik bulmaca!",
+      "controls": "Herhangi bir yuvalı halkayı, yuvasındaki çizgilerin birbirine tam olarak uyduğu noktaya kadar sürükleyin; böylece birbirine kenetlenmiş halkalar ayrılabilir."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

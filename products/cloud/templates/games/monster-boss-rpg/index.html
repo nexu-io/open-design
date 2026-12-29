@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100d19">
+  <title>Demon King Slayer</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="Demon King Slayer">
+    <canvas id="field" aria-label="Dungeon battlefield. Tap or hold to slash."></canvas>
+
+    <section id="title" class="layer" aria-labelledby="game-title">
+      <header class="masthead">
+        <div class="crest" aria-hidden="true"><i></i></div>
+        <h1 id="game-title"><span>Demon King</span><strong>Slayer</strong></h1>
+        <p class="subtitle"><span></span> The Hollow Crown <span></span></p>
+      </header>
+      <div class="title-foot">
+        <div class="stage-picker">
+          <button id="prev" class="arrow" aria-label="Previous stage">‹</button>
+          <div><span id="stage-number" class="eyebrow"></span><strong id="stage-name"></strong></div>
+          <button id="next" class="arrow" aria-label="Next stage">›</button>
+        </div>
+        <div class="title-actions">
+          <button id="mode" class="muted-button" aria-label="Difficulty: Story">Story</button>
+          <button id="play" class="gold-button">Play <span aria-hidden="true">›</span></button>
+        </div>
+        <p class="title-tip">Tap or hold to attack <b>·</b> Loot, forge, ascend</p>
+      </div>
+    </section>
+
+    <section id="combat" class="layer" aria-label="Combat controls" hidden>
+      <header class="combat-top">
+        <div class="combat-row">
+          <button id="pause" class="icon-button" aria-label="Pause"><i class="pause-icon" aria-hidden="true"></i></button>
+          <button id="sound" class="icon-button" aria-label="Mute sound" aria-pressed="false"><i class="sound-icon" aria-hidden="true"></i></button>
+        </div>
+        <div class="location"><span id="floor-number" class="eyebrow"></span><strong id="location"></strong></div>
+        <div class="vitals">
+          <div><span id="hero-level"></span><span id="health-text"></span></div>
+          <progress id="health" aria-label="Hero health"></progress>
+        </div>
+        <div id="enemy-status">
+          <div><strong id="enemy-name"></strong><span id="enemy-hint"></span></div>
+          <progress id="enemy-health" aria-label="Enemy health"></progress>
+        </div>
+      </header>
+      <div class="combat-bottom">
+        <div id="notice" class="notice" role="status" hidden></div>
+        <div class="loot-row">
+          <span id="weapon"></span>
+          <span class="gold"><i aria-hidden="true"></i><strong id="gold"></strong></span>
+        </div>
+        <div class="upgrades">
+          <button id="power" data-upgrade="power"><span>Might</span><small></small></button>
+          <button id="guard" data-upgrade="guard"><span>Vitality</span><small></small></button>
+          <button id="forge" data-upgrade="forge"><span>Forge</span><small></small></button>
+        </div>
+        <button id="boss" class="boss-button"></button>
+        <div class="attack-row">
+          <button id="slash" aria-keyshortcuts="X" class="gold-button"><span>Slash</span><small>Tap / hold</small></button>
+          <button id="skill" aria-keyshortcuts="C" class="skill-button"><span>Moonbreak</span><small id="skill-status"></small></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="overlay" class="layer overlay" aria-labelledby="overlay-title" hidden>
+      <div class="overlay-card">
+        <p id="overlay-tag" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-info"></p>
+        <button id="continue" class="gold-button"></button>
+        <button id="return" class="muted-button">Stage select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

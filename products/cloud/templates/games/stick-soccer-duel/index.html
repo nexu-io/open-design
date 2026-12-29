@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1016">
+  <title>Stick Soccer Duel · 棒棒足球</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="arena" id="arena" aria-label="Stick Soccer Duel" data-phase="ready">
+    <canvas id="pitch" aria-label="Animated soccer pitch"></canvas>
+    <header class="hud">
+      <div class="scoreboard" aria-label="Scoreboard">
+        <span class="side home"><small>YOU</small><b id="home-score">0</b></span>
+        <span class="clock"><small id="clock-label">MATCH</small><b id="time">0:50</b></span>
+        <span class="side away"><small>CPU</small><b id="away-score">0</b></span>
+      </div>
+      <div class="utilities">
+        <button id="sound" type="button" aria-label="Mute sound" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4z"/><path class="waves" d="M16 9a4 4 0 0 1 0 6m3-8a7 7 0 0 1 0 10"/><path class="muted" d="m16 10 5 5m0-5-5 5"/></svg>
+        </button>
+        <button id="pause" type="button" aria-label="Pause match" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M9 6v12m6-12v12"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="title">
+      <div class="hero">
+        <p class="league"><i></i> THE CAGE <i></i></p>
+        <h1 id="title"><span>STICK</span><span>SOCCER</span><em>DUEL</em></h1>
+        <p class="translation" lang="zh-CN">棒棒足球</p>
+      </div>
+      <div class="launch">
+        <div class="stage-picker">
+          <button id="previous" type="button" aria-label="Previous stage"><span class="chevron back"></span></button>
+          <div class="stage-info" aria-live="polite">
+            <small id="stage-number"></small>
+            <strong id="stage-name"></strong>
+            <span id="stage-rules"></span>
+          </div>
+          <button id="forward" type="button" aria-label="Next stage"><span class="chevron"></span></button>
+        </div>
+        <button class="primary" id="play" type="button">PLAY <span class="play-arrow" aria-hidden="true"></span></button>
+        <p class="tip">Move to dribble <span></span> Hold shoot to curve</p>
+      </div>
+    </section>
+
+    <div class="controls" id="controls" hidden>
+      <button id="stick" class="stick" type="button" aria-label="Move with joystick or arrow keys">
+        <span class="stick-mark top"></span><span class="stick-mark right"></span>
+        <span class="stick-mark bottom"></span><span class="stick-mark left"></span>
+        <span id="knob"></span>
+      </button>
+      <div class="actions">
+        <button id="jump" class="jump" type="button" aria-label="Jump">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 7-7 7 7m-7-7v12"/></svg><span>JUMP</span>
+        </button>
+        <button id="shoot" class="shoot" type="button" aria-label="Shoot, hold for power">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="14" cy="10" r="5"/><path d="m9 13-5 5m8-3-4 4M8 9l-4 4"/></svg><span>SHOOT</span>
+        </button>
+      </div>
+      <div class="power" id="power" aria-hidden="true"><i></i></div>
+    </div>
+
+    <section class="intermission" id="intermission" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p class="league" id="result-label"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button class="primary" id="continue" type="button"></button>
+        <button class="secondary" id="retry" type="button">Restart match</button>
+        <button class="secondary" id="menu" type="button">Stage select</button>
+      </div>
+    </section>
+    <p class="status" id="status" role="status"></p>
+  </main>
+</body>
+</html>

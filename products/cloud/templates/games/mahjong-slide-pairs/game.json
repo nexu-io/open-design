@@ -1,0 +1,89 @@
+{
+  "id": "mahjong-slide-pairs",
+  "title": "Mahjong Slide Pairs",
+  "description": "Slide entire rows and columns of crisp Mahjong tiles so identical pieces bump together and vanish—a fresh Sichuan-style logic twist that hooks players fast.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag any tile horizontally or vertically to slide its line and align two matching Mahjong tiles side by side.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "麻将挪对对",
+      "description": "抖音微信超火麻将挪对对：整行整列丝滑推动麻将牌，让相同花色贴在一起瞬间消除，越玩越烧脑越上头！",
+      "controls": "上下左右拖动麻将牌带动整排移动，让两张相同麻将紧挨碰对即可消除通关。"
+    },
+    "ja": {
+      "title": "麻雀ぬき合わせ",
+      "description": "シャキシャキとした麻雀牌の行や列をスライドさせて、同じ花色の牌同士を重ね合わせて一瞬で消し去ろう。四川風の新しいロジックゲームで、プレイヤーをすぐに夢中にさせる！",
+      "controls": "マジョンカードを水平または垂直にドラッグして列を移動させ、同じマジョンカード2枚を並べて消してクリアしましょう。"
+    },
+    "ko": {
+      "title": "마작 이동 매칭",
+      "description": "깨끗하고 선명한 마작 타일들을 행이나 열 전체로 미끄러뜨려 같은 색상의 타일들이 서로 부딪혀 사라지게 만드세요. 이 새로운 쓰촨 스타일의 논리 게임은 플레이어들을 순식간에 사로잡습니다.",
+      "controls": "어떤 마작 타일이든 가로나 세로로 드래그하면 그 줄이 이동하며, 같은 마작 타일 두 장이 나란히 맞닿으면 제거되어 스테이지를 클리어할 수 있습니다."
+    },
+    "de": {
+      "title": "Mahjong Verschieben und Paaren",
+      "description": "Schieben Sie ganze Reihen und Spalten aus knackigen Mahjongsteinen, sodass identische Steine aufeinandertreffen und verschwinden – eine neue, logische Herausforderung im Sichuan-Stil, die Spieler sofort fesselt.",
+      "controls": "Ziehen Sie ein Mahjongstein horizontal oder vertikal, um die entsprechende Reihe zu verschieben und zwei passende Steine nebeneinander zu bringen – so können Sie diese entfernen und das Level erfolgreich abschließen."
+    },
+    "fr": {
+      "title": "Mahjong Déplacez les Paires",
+      "description": "Faites glisser des lignes et des colonnes entières de tuiles de mahjong pour que les pièces identiques se heurtent et disparaissent instantanément. Une nouvelle approche logique au style du Sichuan qui captivera rapidement les joueurs.",
+      "controls": "Faites glisser n'importe laquelle des tuiles horizontalement ou verticalement pour déplacer toute la ligne, puis alignez deux tuiles de mahjong identiques côte à côte afin de les éliminer et de progresser dans le jeu."
+    },
+    "ru": {
+      "title": "Маджонг: Слайди пары",
+      "description": "Просто скользите целыми строками и столбцами хрустящих маджонговых плиток, чтобы одинаковые элементы сливались вместе и исчезали. Это новый логический элемент в стиле сычуаньского маджонга, который мгновенно захватывает игроков.",
+      "controls": "Просто перетащите любую карту в горизонтальном или вертикальном направлении, чтобы переместить весь ряд и выровнять две совпадающие карты маджонга бок о бок. Так вы сможете их убрать и пройти уровень."
+    },
+    "es": {
+      "title": "Mahjong Mueve y Empareja",
+      "description": "Desliza filas y columnas completas de fichas de mahjong para que las piezas idénticas se unan y desaparezcan al instante. Un novedoso giro lógico al estilo de Sichuan que atrapa rápidamente a los jugadores.",
+      "controls": "Arrastra cualquier ficha de mahjong horizontal o verticalmente para desplazar toda la fila y alinear dos fichas iguales una junto a la otra. De esta manera, podrás eliminarlas y avanzar en el juego."
+    },
+    "pt-br": {
+      "title": "Mahjong Deslize e Empare",
+      "description": "Deslize linhas e colunas inteiras de peças de mahjong para que as peças iguais se juntem e desapareçam. Um novo desafio lógico no estilo de Sichuan que irá prender os jogadores rapidamente.",
+      "controls": "Arraste qualquer peça de mahjong horizontal ou verticalmente para mover toda a linha e alinhar duas peças iguais uma ao lado da outra. Assim, elas serão eliminadas e você avançará no jogo."
+    },
+    "it": {
+      "title": "Mahjong Muo Duì Duì",
+      "description": "Sfiora intere righe e colonne di piastrelle di mahjong per far sì che i pezzi identici si uniscano e scompaiano: una nuova sfida logica nello stile del Sichuan che cattura immediatamente gli giocatori.",
+      "controls": "Trascina qualsiasi tessera orizzontalmente o verticalmente per spostare l’intera fila e allineare due tessere di Mahjong identiche una accanto all’altra. In questo modo le tessere potranno essere eliminate e il livello completato."
+    },
+    "tr": {
+      "title": "Mahjong Yuvarlaştırma Eşleştirmesi",
+      "description": "Taze Sichuan usulü bir mantık oyunu olan bu oyunda, pürüzsüz Mahjong taşlarını tüm satırlar ve sütunlar boyunca kaydırarak aynı desenli taşları bir araya getirip anında ortadan kaldırın. Oynadıkça daha da zorlaşan ve bağımlılık yaratan bu oyun, oyuncuları hızla kendine çekiyor!",
+      "controls": "Herhangi bir mahjong taşını yatay veya dikey olarak sürükleyerek satırını hareket ettirin ve iki aynı mahjong taşını yan yana getirerek onları silin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "mechanic-board-card",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

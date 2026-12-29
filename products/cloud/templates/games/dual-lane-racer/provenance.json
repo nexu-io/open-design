@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "dual-lane-racer",
+    "title": "Dual Lane Racer"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "78253d3c4682a477045081f12f5e75390edcbdd0a98bf50388385a42291e0e4b"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e27944c4f0e20969bcd874c560a3233e306fb7d6b54ff43f4238119e5c8163b4"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a3682f517f5df010b99282e5478d20e99273c29833b3ec1e31e94e367bf08f1e"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "edc7dcfe0dbf4bd307c065dbc417106ac2338f9dab1d8dd9290f33fc5307fb3e"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "de5fdb50664ae900941ac99f205dcc7f0cb99689e0455073ccf1dd57361e5b90"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a87fcd33884e05a9cfe4791c817f24d70195d4b78bc87b84fad2b6445f7cdcbb"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ac2052682f529cc29526a705c46474938b2f2d7b4f2085be6f47183fc7932c9a"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "263e61f32fe5f19ddb86062450ef5a9401e2c35db37ceea9a7182df2e6a70abc"
+    }
+  ]
+}

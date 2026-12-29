@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "apex-drift-3d",
+    "title": "Apex Drift 3D"
+  },
+  "files": [
+    {
+      "path": "assets/road-tex.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "eed7c39fdcde3e75ff5e08fcd0e0a8f243d585e859e85ead15d5e642c89de282"
+    },
+    {
+      "path": "assets/sky-tex.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "8be0aaca668dccb9aef4a5627336de23da373926bb9464f8a11648e6f467fc76"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "bc1e9070bee8a9f8628eac816e4f0a5bc7ae880eb2ae727a7bd938ac5aa2a0e9"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5ce82a028244b3b334814afb6703fd91eb2b8a28bb635b0424db30f8126d78e5"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f8884c6dfede924e79409ec033e32edee4bff9f0062a62436e2212637cb455b2"
+    },
+    {
+      "path": "src/car.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7e243f5ea22362fa5c33faf3f896d0458ace85b1bb95d7c7a67a1d7f7a79d967"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8439dc53540fabe0cc184695ed61ff8b2677733a8353442e8062de82ab675369"
+    },
+    {
+      "path": "src/effects.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4483df042cd9251ee1d02aaef2e191be097ab53b0a604def315dbb6b2b25a7c8"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "12a6e9a997a28bea83f97a3eebd89462408fe828fdcae05ae2cec14948234e89"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b6ad796980bb4ce5e7fc612f1956d50b1529442e9ad84b5069152f9e5af86c91"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "589de8f348d9878d5961e988a76a163bfc98bd4c6d56467e4cd49a20e2f769b6"
+    },
+    {
+      "path": "src/scene-utils.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "da7104b0f7ab369e83bb8cf65151c5e940f1e2de8a17f258ff5b94276d69d9e5"
+    },
+    {
+      "path": "src/track-view.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8cd5332cb3839c68a990066b2019b2f5b03bbefa19d14b56423f8783b217ce3e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b836357273d77fb1fa538a0b3d730fbebdb2ddd9ec7358c9aab3291ae1be72d9"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

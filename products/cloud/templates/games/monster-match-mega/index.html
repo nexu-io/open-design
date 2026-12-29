@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111b37">
+  <title>Monster Pop Arcade</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="arcade" aria-label="Monster Pop Arcade">
+    <canvas id="scene" aria-label="Monster puzzle board" aria-describedby="board-help"></canvas>
+    <section id="lobby" class="screen lobby">
+      <header class="lockup">
+        <div class="eyebrow"><span></span> THE MONSTER CLUB</div>
+        <h1>MONSTER<span>POP ARCADE</span></h1>
+      </header>
+      <div id="mascots" aria-hidden="true"></div>
+      <div class="cabinet">
+        <div class="section-label">CHOOSE A MODE</div>
+        <div id="mode-options" class="mode-options" role="group" aria-label="Puzzle mode"></div>
+        <div class="stage-heading">
+          <span class="section-label">SELECT STAGE</span>
+          <span id="personal-best"></span>
+        </div>
+        <div id="stage-options" class="stage-options" role="group" aria-label="Stage"></div>
+        <div class="stage-details">
+          <strong id="stage-name"></strong><span id="stage-goal"></span>
+        </div>
+        <button id="play" class="primary" type="button"><i class="play-icon" aria-hidden="true"></i> PLAY</button>
+      </div>
+    </section>
+    <section id="playfield" class="screen playfield" hidden>
+      <header class="play-header">
+        <div class="tools">
+          <button id="pause" class="icon-button" type="button" aria-label="Pause"><i class="pause-icon"></i></button>
+          <button id="sound" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="false"><i class="sound-icon"></i></button>
+        </div>
+        <div class="level-heading">
+          <div>
+            <div id="mode-label" class="eyebrow"></div>
+            <h2 id="level-name"></h2>
+          </div>
+          <div class="score"><span class="section-label">SCORE</span><strong id="score"></strong></div>
+        </div>
+        <div class="mission">
+          <div class="mission-goal">
+            <div class="mission-label"><span id="goal-label" class="section-label"></span><strong id="goal-value"></strong></div>
+            <div id="goal-track" class="track" role="progressbar" aria-label="Stage goal"><i id="goal-fill"></i></div>
+          </div>
+          <div class="moves"><span class="section-label">MOVES</span><strong id="moves"></strong></div>
+        </div>
+      </header>
+      <div id="board-slot" aria-hidden="true"></div>
+      <footer class="play-footer">
+        <div class="combo-label"><span id="combo">×1</span><span class="section-label">COMBO</span></div>
+        <p id="board-help"></p>
+        <button id="hint" class="hint" type="button">Hint</button>
+      </footer>
+    </section>
+    <section id="overlay" class="screen result" aria-labelledby="result-title" role="dialog" aria-modal="true" hidden>
+      <div class="result-card">
+        <div class="result-medal" aria-hidden="true"><i></i></div>
+        <div id="result-label" class="eyebrow"></div>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <div id="result-stats" class="result-stats">
+          <div><span class="section-label">FINAL SCORE</span><strong id="result-score"></strong></div>
+          <div><span class="section-label">BEST COMBO</span><strong id="result-combo"></strong></div>
+        </div>
+        <button id="result-action" class="primary" type="button"></button>
+        <div class="result-links">
+          <button id="retry" type="button">Play again</button>
+          <button id="lobby-button" type="button">Mode select</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

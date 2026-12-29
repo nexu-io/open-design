@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "mahjong-slide-pairs",
+    "title": "Mahjong Slide Pairs"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b3391e966586b4eda173691eecab3b9fcf170e878fd31ec6d9b7e57ea71e97f9"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ecf9da156041b7eb2b8169bbe409fce96126786cad33c74100be9ba471785e64"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f6ad143f8710f525abfd7f7ab91648452b3fa714e6448697a48816fb759c6f75"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "efb486dab2b9a3196cf71bbff1c75b7f5a0327b51e9362e5cd2dc4b42b104524"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "36eda3bfd8c9f6f9c8129e316ad4bfb63a1412bb6594397b85f57e8dfbfbb30f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "84f746e6ac4baa28cb75710f0ccfe2c6675c36a776f39338af465e1d9146cb14"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "51a5b9d869bb60c1e21fb87f883e461710c339bcdf24f628a7e936cc728eecab"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bc97402ed9c1f69ff2a681c3461750f50f183ecf7b799cce8e81f18d07338800"
+    }
+  ]
+}

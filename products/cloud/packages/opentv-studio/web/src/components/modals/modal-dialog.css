@@ -1,0 +1,12 @@
+@media (forced-colors: active) {
+  .otv-modal {
+    border: 2px solid CanvasText;
+  }
+
+  .otv-modal :focus-visible,
+  .otv-tab-pill:focus-visible,
+  .otv-tab-pill :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

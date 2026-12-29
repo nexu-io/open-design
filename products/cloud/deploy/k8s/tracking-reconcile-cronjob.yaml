@@ -1,0 +1,101 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: openmotion-tracking-reconcile
+  namespace: openmotion
+  labels:
+    app.kubernetes.io/name: openmotion-tracking-reconcile
+    app.kubernetes.io/component: tracking-cron
+    app.kubernetes.io/part-of: openmotion
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: openmotion-tracking-reconcile
+        app.kubernetes.io/component: tracking-cron
+        app.kubernetes.io/part-of: openmotion
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 180
+      ttlSecondsAfterFinished: 600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: openmotion-tracking-reconcile
+            app.kubernetes.io/component: tracking-cron
+            app.kubernetes.io/part-of: openmotion
+        spec:
+          serviceAccountName: openmotion-jobs
+          automountServiceAccountToken: false
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: reconcile-lost
+              image: ghcr.io/nexu-io/openmotion-api:latest
+              imagePullPolicy: IfNotPresent
+              command:
+                - node
+                - -e
+                - |
+                  (async () => {
+                    const token = process.env.OPENGAME_INTERNAL_API_TOKEN || process.env.OPENDESIGN_INTERNAL_API_TOKEN || '';
+                    if (!token) {
+                      console.error('Internal API token not configured; skipping reconcile-lost.');
+                      return;
+                    }
+                    const res = await fetch('http://openmotion-api/internal/tracking/reconcile-lost', {
+                      method: 'POST',
+                      headers: { 'x-internal-token': token, 'content-type': 'application/json' },
+                      body: '{}',
+                      signal: AbortSignal.timeout(60000),
+                    });
+                    if (!res.ok) {
+                      console.error(`reconcile-lost failed: HTTP ${res.status}`);
+                      process.exitCode = 1;
+                    }
+                  })().catch((err) => {
+                    console.error(err);
+                    process.exitCode = 1;
+                  });
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              env:
+                - name: OPENGAME_INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: openmotion-secrets
+                      key: OPENGAME_INTERNAL_API_TOKEN
+                      optional: true
+                - name: OPENDESIGN_INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: openmotion-secrets
+                      key: OPENDESIGN_INTERNAL_API_TOKEN
+                      optional: true
+              resources:
+                requests:
+                  cpu: "25m"
+                  memory: "32Mi"
+                limits:
+                  cpu: "100m"
+                  memory: "64Mi"
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: tmp
+              emptyDir:
+                sizeLimit: 16Mi

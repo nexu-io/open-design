@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101a1b">
+  <title>Wild Barbarian Arena</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Wild Barbarian Arena">
+    <canvas id="arena" aria-label="Arena. Drag to run or use WASD. Tap or press Space to swing. Press Shift to dash."></canvas>
+
+    <div class="hud" id="hud" hidden>
+      <header class="status">
+        <div class="round">
+          <button id="pause" class="icon-button pause" aria-label="Pause game"><i></i></button>
+          <div><div class="eyebrow" id="round-name"></div><div class="wave" id="wave"></div></div>
+        </div>
+        <div class="score"><span class="eyebrow">SCORE</span><strong id="score">0</strong></div>
+      </header>
+      <div class="meters">
+        <div class="meter-line"><span>VITALITY</span><span id="health-text"></span></div>
+        <div class="track"><div id="health-fill" class="fill health"></div></div>
+        <div class="meter-line xp-label"><span id="rank"></span><span>XP</span></div>
+        <div class="track thin"><div id="xp-fill" class="fill xp"></div></div>
+      </div>
+      <div class="combat-controls">
+        <div class="hint"><b>DRAG</b> to run<br><b>TAP</b> to swing</div>
+        <div class="combat-buttons">
+          <button id="dash" class="combat-button" aria-label="Dash"><i class="rush"></i><span id="dash-label">DASH</span></button>
+          <button id="swing" class="combat-button strike" aria-label="Swing axe"><i class="mini-axe"></i><span>SWING</span></button>
+        </div>
+      </div>
+    </div>
+
+    <section id="title-screen" class="title-screen">
+      <div class="title-shade"></div>
+      <div class="title-lockup">
+        <div class="edition"><span></span> THE IRON TRIALS <span></span></div>
+        <h1><span class="wild">WILD</span><span class="barbarian">BARBARIAN</span><span class="arena-word">ARENA</span></h1>
+        <p>Break the horde. Claim the arena.</p>
+      </div>
+      <div class="title-actions">
+        <label class="stage-picker">
+          <i class="stage-emblem"></i>
+          <span><small id="stage-number">STAGE 01 / 10</small><strong id="stage-name">Mossgate Ruins</strong></span>
+          <i class="chevron"></i>
+          <select id="stage" aria-label="Select stage"></select>
+        </label>
+        <button id="play" class="primary play"><i class="play-icon"></i>PLAY</button>
+        <div class="title-footer">
+          <div><b>DRAG</b> Run <span class="separator"></span> <b>TAP</b> Swing</div>
+          <button id="sound" class="sound" aria-label="Toggle sound" aria-pressed="true"><i></i><span>SOUND ON</span></button>
+        </div>
+      </div>
+    </section>
+
+    <div id="overlay" class="overlay" hidden>
+      <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+        <div class="eyebrow" id="panel-label"></div>
+        <h2 id="panel-title"></h2>
+        <p id="panel-copy"></p>
+        <div id="panel-actions"></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

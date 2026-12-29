@@ -1,0 +1,610 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openmotion-api
+  namespace: openmotion
+  labels:
+    app.kubernetes.io/name: openmotion-api
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: openmotion
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: openmotion-api
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: openmotion-api
+        app.kubernetes.io/component: api
+        app.kubernetes.io/part-of: openmotion
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "4173"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: openmotion-api
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: ghcr.io/nexu-io/openmotion-api:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 4173
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: WORKER_ROLE
+              value: "api"
+            - name: NODE_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: NODE_ENV
+            - name: APP_DEPLOYMENT_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_DEPLOYMENT_MODE
+            - name: APP_PUBLIC_ORIGIN
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_PUBLIC_ORIGIN
+            - name: APP_COMMUNITY_FEED_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_COMMUNITY_FEED_URL
+                  optional: true
+            - name: APP_FEEDS_OFFLINE
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_FEEDS_OFFLINE
+                  optional: true
+            - name: PREVIEW_PUBLIC_ORIGIN
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: PREVIEW_PUBLIC_ORIGIN
+                  optional: true
+            - name: APP_MERGED_SITE_ORIGIN
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_MERGED_SITE_ORIGIN
+                  optional: true
+            - name: PREVIEW_TOKEN_TTL_SEC
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: PREVIEW_TOKEN_TTL_SEC
+                  optional: true
+            - name: PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: PORT
+            - name: BIND_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: BIND_HOST
+            - name: METRICS_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: METRICS_AUTH_TOKEN
+                  optional: true
+            - name: LOG_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: LOG_LEVEL
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: DATABASE_URL
+            - name: PG_POOL_MAX
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: PG_POOL_MAX
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: REDIS_URL
+            - name: REDIS_CACHE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: REDIS_CACHE_URL
+                  optional: true
+            - name: REDIS_CACHE_TTL_SEC
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: REDIS_CACHE_TTL_SEC
+            - name: S3_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: S3_ENDPOINT
+                  optional: true
+            - name: S3_PUBLIC_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: S3_PUBLIC_ENDPOINT
+                  optional: true
+            - name: S3_REGION
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: S3_REGION
+            - name: S3_BUCKET
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: S3_BUCKET
+            - name: S3_FORCE_PATH_STYLE
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: S3_FORCE_PATH_STYLE
+            - name: S3_PRESIGN_PUT_TTL_SEC
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: S3_PRESIGN_PUT_TTL_SEC
+            - name: S3_PRESIGN_GET_TTL_SEC
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: S3_PRESIGN_GET_TTL_SEC
+            - name: S3_PRESIGN_CACHE_WINDOW_SEC
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: S3_PRESIGN_CACHE_WINDOW_SEC
+                  optional: true
+            - name: S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: S3_ACCESS_KEY_ID
+                  optional: true
+            - name: S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: S3_SECRET_ACCESS_KEY
+                  optional: true
+            - name: AUTH_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: AUTH_MODE
+            - name: ALLOW_INSECURE_DEV_AUTH
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: ALLOW_INSECURE_DEV_AUTH
+            - name: TRUST_PROXY_HOPS
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: TRUST_PROXY_HOPS
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: SESSION_SECRET
+            - name: OIDC_ISSUER
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OIDC_ISSUER
+            - name: OIDC_CLIENT_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OIDC_CLIENT_ID
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: OIDC_CLIENT_SECRET
+                  optional: true
+            - name: OIDC_CALLBACK_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OIDC_CALLBACK_URL
+                  optional: true
+            - name: OIDC_SCOPES
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OIDC_SCOPES
+            - name: OIDC_CLAIM_SUB
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OIDC_CLAIM_SUB
+            - name: OIDC_CLAIM_EMAIL
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OIDC_CLAIM_EMAIL
+            - name: OIDC_CLAIM_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OIDC_CLAIM_NAME
+            - name: OIDC_CLAIM_WORKSPACE
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OIDC_CLAIM_WORKSPACE
+                  optional: true
+            - name: MCP_OAUTH_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: MCP_OAUTH_MODE
+            - name: MCP_OAUTH_ISSUER
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: MCP_OAUTH_ISSUER
+                  optional: true
+            - name: MCP_MAX_BODY_BYTES
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: MCP_MAX_BODY_BYTES
+            - name: MODEL_GATEWAY_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: MODEL_GATEWAY_MODE
+            - name: OPENDESIGN_API_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OPENDESIGN_API_URL
+            - name: AMR_API_INTERNAL_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: AMR_API_INTERNAL_URL
+                  optional: true
+            - name: OPENDESIGN_LINK_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OPENDESIGN_LINK_URL
+            - name: OPENDESIGN_CONSOLE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OPENDESIGN_CONSOLE_URL
+            - name: OPENDESIGN_PRICING_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OPENDESIGN_PRICING_URL
+                  optional: true
+            - name: OPENDESIGN_ONE_TAP_INTERNAL_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OPENDESIGN_ONE_TAP_INTERNAL_URL
+                  optional: true
+            - name: OPENDESIGN_ONE_TAP_INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: OPENDESIGN_ONE_TAP_INTERNAL_TOKEN
+                  optional: true
+            - name: OPENDESIGN_INTERNAL_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: OPENDESIGN_INTERNAL_API_TOKEN
+                  optional: true
+            - name: APP_TRACKING_PILOT_REPORT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: APP_TRACKING_PILOT_REPORT_TOKEN
+                  optional: true
+            - name: OPENGAME_INTERNAL_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: OPENGAME_INTERNAL_API_TOKEN
+                  optional: true
+            - name: OPENDESIGN_S2S_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: OPENDESIGN_S2S_API_KEY
+            - name: OPENDESIGN_ASR_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OPENDESIGN_ASR_URL
+                  optional: true
+            - name: OPENDESIGN_BILLING_RETURN_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OPENDESIGN_BILLING_RETURN_ENABLED
+                  optional: true
+            - name: OPENDESIGN_BILLING_SYNC_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OPENDESIGN_BILLING_SYNC_ENABLED
+            - name: ALLOW_DOH_FAKEIP_FALLBACK
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: ALLOW_DOH_FAKEIP_FALLBACK
+            - name: PAT_AUTH_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: PAT_AUTH_ENABLED
+                  optional: true
+            - name: APP_PILOT_ALLOW_EVAL_SKILL_OVERRIDE
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_PILOT_ALLOW_EVAL_SKILL_OVERRIDE
+                  optional: true
+            - name: APP_GAME_ARCHIVE_IMPORT_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_GAME_ARCHIVE_IMPORT_ENABLED
+                  optional: true
+            - name: APP_TV_ADVANCED_ACTIONS
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TV_ADVANCED_ACTIONS
+                  optional: true
+            - name: HISTORY_COALESCE_WINDOW_MS
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: HISTORY_COALESCE_WINDOW_MS
+                  optional: true
+            - name: SENTRY_WEB_DSN
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: SENTRY_WEB_DSN
+                  optional: true
+            - name: SENTRY_ENVIRONMENT
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: SENTRY_ENVIRONMENT
+                  optional: true
+            - name: SENTRY_RELEASE
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: SENTRY_RELEASE
+                  optional: true
+            - name: SENTRY_TRACES_SAMPLE_RATE
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: SENTRY_TRACES_SAMPLE_RATE
+                  optional: true
+            - name: SENTRY_ERROR_SAMPLE_RATE
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: SENTRY_ERROR_SAMPLE_RATE
+                  optional: true
+            - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+                  optional: true
+            - name: OTEL_TRACES_SAMPLE_RATE
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OTEL_TRACES_SAMPLE_RATE
+                  optional: true
+            - name: APP_TRACKING_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_ENABLED
+                  optional: true
+            - name: APP_TRACKING_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_ENV
+                  optional: true
+            - name: APP_TRACKING_PILOT_FIRST_FULL_DAY
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_PILOT_FIRST_FULL_DAY
+                  optional: true
+            - name: APP_TRACKING_PROD_HOSTS
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_PROD_HOSTS
+                  optional: true
+            - name: APP_TRACKING_COLD_ARCHIVE_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_COLD_ARCHIVE_ENABLED
+                  optional: true
+            - name: APP_TRACKING_TEST_RUN_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_TEST_RUN_ID
+                  optional: true
+            - name: APP_TRACKING_INTERNAL_ACCOUNTS
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_INTERNAL_ACCOUNTS
+                  optional: true
+            - name: APP_TRACKING_INTERNAL_DEVICES
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_INTERNAL_DEVICES
+                  optional: true
+            - name: APP_TRACKING_INTERNAL_EMAIL_DOMAINS
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_INTERNAL_EMAIL_DOMAINS
+                  optional: true
+            - name: APP_COMMIT
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_COMMIT
+                  optional: true
+            - name: APP_TRACKING_PROD_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: APP_TRACKING_PROD_API_KEY
+                  optional: true
+            - name: APP_TRACKING_NONPROD_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: APP_TRACKING_NONPROD_API_KEY
+                  optional: true
+            - name: APP_CLOUD_TRACKING_FULL
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_CLOUD_TRACKING_FULL
+                  optional: true
+            - name: APP_POSTHOG_TOKEN
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_POSTHOG_TOKEN
+                  optional: true
+            - name: APP_POSTHOG_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_POSTHOG_HOST
+                  optional: true
+            - name: APP_TRACKING_INSTALLATION_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACKING_INSTALLATION_ID
+                  optional: true
+            - name: APP_TRACERT_SPM_A
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACERT_SPM_A
+                  optional: true
+            - name: APP_TRACERT_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: APP_TRACERT_ENDPOINT
+                  optional: true
+            - name: PUBLIC_CLARITY_PROJECT_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: PUBLIC_CLARITY_PROJECT_ID
+                  optional: true
+          livenessProbe:
+            httpGet:
+              path: /api/health/live
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/health/ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+            limits:
+              cpu: "2000m"
+              memory: "2Gi"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: openmotion-api
+  namespace: openmotion
+  labels:
+    app.kubernetes.io/name: openmotion-api
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: openmotion
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: openmotion-api
+      app.kubernetes.io/component: api

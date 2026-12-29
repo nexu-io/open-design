@@ -1,0 +1,80 @@
+{
+  "id": "d8gpehi89h8s73e5nscg-sv",
+  "title": "Motorcycle Road 3",
+  "description": "Built a deployable mobile Canvas game, Motorcycle Road: first-person pixel-art highway with handlebars/dashboard, 3 swipe-controlled lanes, jump and slide states, procedural traffic, coins, increasing speed, distance/coin UI, collision Game Over, and Play Again. Both uploaded image URLs are loaded and used as visible sky/background reference art; none skipped.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/ba1bb3ad1873bf0c8661f8c7afa9c5ae946a90bf0f2e03dc30a137ab259dae55",
+  "entry": "index.html",
+  "controls": "Swipe left or right to change lanes, swipe up to jump, swipe down to slide.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "摩托公路 3",
+      "description": "《摩托公路 3》是一款移动端优先的第一人称像素风公路摩托游戏，画面带有车把与仪表盘细节。在三条车道间滑动变道，灵活完成跳跃与俯身闪避，穿梭于随机车流中收集金币。车速会随行驶距离不断攀升，界面实时展示里程与金币数，撞车后可随时点击重玩。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "モーターサイクル・ロード 3",
+      "description": "ハンドルと計器が目の前に広がる一人称視点のピクセルアート・ハイウェイゲーム。3レーンをスワイプで切り替え、ジャンプとスライディングを駆使して迫りくる交通車両をかわしながらコインを集めよう。スピードが上がるスリル満点の走行距離に挑戦！",
+      "controls": "左右スワイプでレーン変更、上下スワイプでジャンプ・回避。画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "모터사이클 로드 3",
+      "description": "핸들과 계기판이 보이는 1인칭 픽셀 아트 하이웨이 러너 게임입니다. 3개 차선을 스와이프로 오가고 점프와 슬라이딩으로 차량을 피해 코인을 모으세요. 점점 빨라지는 속도 속에서 최장 주행 거리를 기록해 보세요.",
+      "controls": "좌우 스와이프로 차선을 바꾸고, 상하 스와이프로 점프 및 회피하며 화면 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Motorcycle Road 3",
+      "description": "Ein rasantes Highway-Spiel in der Ego-Perspektive mit Pixel-Art-Look, Lenker und Tacho: Wechsle per Wischgeste zwischen drei Spuren, springe oder ducke dich unter Hindernissen hindurch, weiche dem Verkehr aus und sammle Münzen bei steigendem Tempo.",
+      "controls": "Seitlich wischen für Spurwechsel, hoch oder runter wischen zum Springen und Ducken."
+    },
+    "fr": {
+      "title": "Motorcycle Road 3",
+      "description": "Un jeu de moto sur autoroute en vue à la première personne et en pixel art, avec guidon et tableau de bord. Changez parmi 3 voies d'un glissement, sautez et baissez-vous pour éviter le trafic tout en ramassant des pièces à vive allure.",
+      "controls": "Glissez à gauche ou à droite pour changer de voie, vers le haut pour sauter et vers le bas pour esquiver."
+    },
+    "ru": {
+      "title": "Мототрасса 3",
+      "description": "Пиксельные мотогонки по шоссе от первого лица с рулём и приборной панелью. Перестраивайтесь свайпами между тремя полосами, прыгайте и пригибайтесь, уклоняясь от встречного транспорта, собирайте монеты и держитесь на растущей скорости.",
+      "controls": "Свайпайте влево/вправо для смены полосы, вверх для прыжка и вниз для подката."
+    },
+    "es": {
+      "title": "Motorcycle Road 3",
+      "description": "Un juego de autopista en primera persona con estilo pixel art, manillar y tablero. Muévete por tres carriles deslizando el dedo, salta y agáchate para esquivar el tráfico, recoge monedas y pon a prueba tus reflejos mientras aumenta la velocidad.",
+      "controls": "Desliza a los lados para cambiar de carril, hacia arriba para saltar y hacia abajo para deslizarte."
+    },
+    "pt-br": {
+      "title": "Motorcycle Road 3",
+      "description": "Um jogo de moto em estrada em primeira pessoa com visual pixel art, guidão e painel. Troque entre três faixas deslizando o dedo, pule e abaixe-se para desviar do trânsito, colete moedas e acelere rumo a novos recordes de distância.",
+      "controls": "Deslize para os lados para trocar de faixa, para cima para pular e para baixo para deslizar."
+    },
+    "it": {
+      "title": "Motorcycle Road 3",
+      "description": "Un gioco di moto in autostrada in prima persona in stile pixel art con manubrio e cruscotto. Scorri tra tre corsie, salta e abbassati per schivare il traffico, raccogli monete e resisti mentre la velocità aumenta.",
+      "controls": "Scorri a destra o sinistra per cambiare corsia, in alto per saltare e in basso per scivolare."
+    },
+    "tr": {
+      "title": "Motorcycle Road 3",
+      "description": "Gidon ve gösterge paneliyle birinci şahıs piksel sanatlı bir otoyol oyunu. Kaydırarak üç şerit arasında geçiş yap, zıplayıp eğilerek trafikten sıyrıl, hız giderek artarken altınları toplayıp mesafe rekoru kır.",
+      "controls": "Şerit değiştirmek için sağa/sola, zıplamak için yukarı, eğilmek için aşağı kaydır."
+    }
+  }
+}

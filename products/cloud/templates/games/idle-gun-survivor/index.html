@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a111c">
+  <title>Idle Gun Survivor</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="arena" aria-label="Idle Gun Survivor">
+    <canvas id="field" aria-label="Combat field. Tap or drag to move. Arrow keys also move."></canvas>
+
+    <section id="title-screen" class="screen">
+      <div class="title-copy">
+        <p class="eyebrow"><i class="signal" aria-hidden="true"></i> AUTO-FIRE SURVIVAL</p>
+        <h1><span>IDLE GUN</span><strong>SURVIVOR</strong></h1>
+        <p class="tagline">Run the gauntlet. Outlast the swarm.</p>
+      </div>
+
+      <div class="title-controls">
+        <div class="sector">
+          <span class="sector-icon" aria-hidden="true"><i></i></span>
+          <div class="sector-copy">
+            <label for="stage" id="sector-label">SELECT A STAGE</label>
+            <select id="stage" aria-labelledby="sector-label"></select>
+          </div>
+          <span class="chevron" aria-hidden="true"></span>
+        </div>
+        <div class="mode-picker" role="group" aria-label="Game mode">
+          <button id="campaign" type="button" aria-pressed="true">Campaign</button>
+          <button id="endless" type="button" aria-pressed="false">Endless</button>
+        </div>
+        <button class="primary" id="play" type="button"><i class="play-icon" aria-hidden="true"></i> PLAY</button>
+        <div class="title-footer">
+          <span>Tap or swipe to move</span>
+          <button id="sound" class="quiet" type="button" aria-pressed="true">Sound on</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="hud" class="screen" aria-label="Combat HUD" hidden>
+      <div class="combat-top">
+        <div class="readout">
+          <p class="eyebrow" id="wave-label"></p>
+          <p class="score" id="score"></p>
+          <div class="wave-track" id="wave-track" aria-hidden="true"></div>
+        </div>
+        <div class="vitals">
+          <i class="vital-icon" aria-hidden="true">+</i>
+          <div class="health" id="health-meter" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="health"></i></div>
+          <span id="health-text"></span>
+        </div>
+      </div>
+      <p class="steer" id="steer"><span aria-hidden="true">‹</span> SWIPE TO STEER <span aria-hidden="true">›</span></p>
+      <div class="combat-bottom">
+        <button type="button" id="pause" class="pause" aria-label="Pause"><i aria-hidden="true"></i></button>
+        <div class="loadout">
+          <span id="rank"></span>
+          <strong id="weapon"></strong>
+        </div>
+        <button type="button" id="merge" class="merge" disabled>
+          <span>MERGE</span><small id="gear"></small>
+        </button>
+      </div>
+    </section>
+
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="panel">
+        <p class="eyebrow" id="overlay-kicker"></p>
+        <h2 id="overlay-title" tabindex="-1"></h2>
+        <p id="overlay-detail"></p>
+        <div id="choices" class="choices"></div>
+        <button class="primary" id="continue" type="button"></button>
+        <div class="overlay-footer">
+          <button class="quiet" id="menu" type="button">Stage select</button>
+          <button class="quiet" id="overlay-sound" type="button" aria-pressed="true">Sound on</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

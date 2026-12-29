@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#110e1d">
+  <title>Master Of Ultimates</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="arena" aria-label="Master Of Ultimates">
+    <canvas id="field" tabindex="0" aria-label="Arena. Drag or use arrow keys to move. Tap or press Space to strike."></canvas>
+    <div id="hud" hidden>
+      <div class="hud-top">
+        <div id="wave" class="label"></div>
+        <div class="health" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="100"><i id="health"></i></div>
+        <span id="health-text"></span>
+        <button id="pause" class="icon-button" type="button" aria-label="Pause"><i></i><i></i></button>
+      </div>
+      <div class="score"><span class="label">SCORE</span><strong id="score">0</strong></div>
+      <div id="announcement" aria-live="polite"></div>
+      <div class="hud-bottom">
+        <div class="meter-copy"><span id="technique" class="label"></span><span id="charge-text"></span></div>
+        <div class="charge" role="progressbar" aria-label="Ultimate charge" aria-valuemin="0" aria-valuemax="100"><i id="charge"></i></div>
+        <div id="combat-hint">Drag to dodge · Release to strike</div>
+      </div>
+    </div>
+
+    <section id="title" class="overlay title" aria-labelledby="game-title">
+      <header class="masthead">
+        <p class="label">THE NINE TRIALS</p>
+        <h1 id="game-title">Master of <em>Ultimates</em></h1>
+        <span class="ornament" aria-hidden="true"></span>
+      </header>
+      <div class="title-controls">
+        <div class="stage-picker">
+          <button id="previous" class="step" type="button" aria-label="Previous stage"></button>
+          <div>
+            <label class="label" for="stages">SELECT TRIAL</label>
+            <select id="stages" aria-label="Select trial"></select>
+            <p id="stage-detail"></p>
+          </div>
+          <button id="following" class="step" type="button" aria-label="Next stage"></button>
+        </div>
+        <button id="play" class="primary" type="button">Play <span aria-hidden="true"></span></button>
+        <p class="controls-note">Drag to dodge · Stop or tap to strike</p>
+      </div>
+    </section>
+
+    <section id="interlude" class="overlay interlude" aria-labelledby="panel-heading" hidden>
+      <div class="panel">
+        <p id="panel-label" class="label"></p>
+        <h2 id="panel-heading"></h2>
+        <p id="panel-body"></p>
+        <div id="scrolls"></div>
+        <div id="panel-actions"></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

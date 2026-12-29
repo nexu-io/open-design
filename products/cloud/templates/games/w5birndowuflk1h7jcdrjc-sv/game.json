@@ -1,0 +1,80 @@
+{
+  "id": "w5birndowuflk1h7jcdrjc-sv",
+  "title": "Weird Illusion",
+  "description": "A React/Tone playable web app showing a full-screen interactive canvas illusion. Users drag on the dark gradient canvas to draw glowing, multicolor ribbon trails; released strokes persist briefly with animated wavy offsets and ripple effects, then fade. Idle screen prompts \"Drag to reveal the illusion.\" It includes loading/timeout overlays and mobile-safe locked scrolling. No scoring, levels, win state, or external assets are used; behavior is entirely pointer-driven canvas animation.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/6712bb3a27e340dede0280c36e7c10aebd5318058caeaf6aa3a61f91dbbcca59",
+  "entry": "index.html",
+  "controls": "Drag across the dark canvas to draw glowing trails.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "奇幻光影错觉",
+      "description": "一款基于 React 与音频合成打造的交互式网页应用，在全屏画布上呈现迷人的动态视错觉体验。用户在深色渐变画布上拖拽即可绘出绚丽的发光彩色丝带轨迹，松手后笔触会伴随波浪偏移与涟漪动效短暂停留，随后缓缓消散。闲置界面提示“拖拽揭示幻象”，内置加载与超时遮罩并针对移动端锁定了页面滚动；全作不设积分、关卡、胜负状态及外部素材，所有效果均由指尖驱动的画布动画实时呈现。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ウィアード・イリュージョン",
+      "description": "暗いグラデーションのキャンバス上に光の軌跡を描き出す、フルスクリーンのインタラクティブ・イリュージョンWebアプリです。画面をドラッグすると色とりどりに光るリボンが描かれ、指を離すと波打つ揺らぎと波紋を残しながらゆっくりと消えていきます。スコアやレベルはなく、指先やカーソルの動きが生む幻想的なアニメーションを楽しめます。",
+      "controls": "画面をドラッグして光の軌跡を描きます。"
+    },
+    "ko": {
+      "title": "위어드 일루전",
+      "description": "어두운 그라데이션 캔버스 위에 빛나는 궤적을 그리는 전체 화면 인터랙티브 일루전 웹 앱입니다. 화면을 드래그하면 다채로운 네온 리본이 그려지고, 손을 떼면 물결치는 파동과 잔물결 효과를 남기며 서서히 사라집니다. 점수나 레벨 없이 손끝의 움직임이 만들어내는 환상적인 애니메이션을 감상할 수 있습니다.",
+      "controls": "어두운 캔버스 위를 드래그해 빛나는 궤적을 그려 보세요."
+    },
+    "de": {
+      "title": "Seltsame Illusion",
+      "description": "Eine interaktive Vollbild-Web-App, die eine leuchtende optische Illusion auf dunklem Farbverlauf zeigt. Beim Ziehen über das Canvas entstehen bunte, glühende Lichtbänder, die nach dem Loslassen kurz mit wellenförmigen Bewegungen und Rippel-Effekten nachleuchten und dann verblassen. Ganz ohne Punkte oder Level zählt allein die Bewegung.",
+      "controls": "Über das dunkle Feld ziehen, um leuchtende Lichtspuren zu zeichnen."
+    },
+    "fr": {
+      "title": "Étrange Illusion",
+      "description": "Une application web interactive en plein écran présentant une illusion visuelle sur un fond dégradé sombre. Faites glisser pour tracer des rubans lumineux multicolores qui ondulent brièvement avec des effets d'onde avant de s'estomper. Sans score ni niveau, tout réside dans l'animation guidée par vos gestes.",
+      "controls": "Faites glisser sur le canevas pour révéler des traînées lumineuses."
+    },
+    "ru": {
+      "title": "Странная иллюзия",
+      "description": "Полноэкранное интерактивное веб-приложение с визуальной иллюзией на тёмном градиентном фоне. Проведите по экрану, чтобы нарисовать светящиеся разноцветные ленты: после отпускания линии ненадолго остаются, переливаются волнами и рябью, а затем исчезают. Никаких очков или уровней — только плавная анимация от вашего движения.",
+      "controls": "Проводите по тёмному экрану, чтобы создавать светящиеся ленты."
+    },
+    "es": {
+      "title": "Ilusión Extraña",
+      "description": "Una aplicación web interactiva a pantalla completa con una ilusión visual sobre un degradado oscuro. Arrastra para trazar cintas luminosas multicolores que al soltar vibran brevemente con ondas y destellos antes de desvanecerse. Sin puntuación ni niveles, toda la experiencia responde directamente a tu movimiento.",
+      "controls": "Arrastra sobre el lienzo oscuro para trazar estelas brillantes."
+    },
+    "pt-br": {
+      "title": "Ilusão Estranha",
+      "description": "Um aplicativo web interativo em tela cheia com uma ilusão visual em fundo escuro degradê. Arraste na tela para desenhar fitas coloridas brilhantes que ondulam com efeitos de vibração e onda ao soltar antes de desaparecer. Sem pontuação ou fases, tudo é guiado diretamente pelo seu toque.",
+      "controls": "Arraste pela tela escura para criar rastros luminosos."
+    },
+    "it": {
+      "title": "Strana Illusione",
+      "description": "Un'app web interattiva a schermo intero che mostra un'illusione visiva su sfondo scuro sfumato. Trascina per disegnare nastri luminosi multicolore che restano brevemente animati con onde e increspature prima di svanire. Senza punteggi o livelli, l'intero effetto è guidato dal tuo gesto.",
+      "controls": "Trascina sullo schermo scuro per tracciare scie luminose."
+    },
+    "tr": {
+      "title": "Tuhaf Yanılsama",
+      "description": "Karanlık degrade bir arka plan üzerinde tam ekran etkileşimli görsel yanılsama sunan bir web uygulaması. Parlayan çok renkli şeritler çizmek için sürükleyin; bıraktığınızda çizgiler kısa süre dalgalanma ve halkalanma efektleriyle süzülüp kaybolur. Puan veya bölüm olmadan tamamen hareketinizle şekillenir.",
+      "controls": "Parlayan izler çizmek için karanlık ekran üzerinde sürükleyin."
+    }
+  }
+}

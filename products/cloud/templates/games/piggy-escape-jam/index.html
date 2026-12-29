@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#263f36">
+  <title>Piggy Farm Escape · 挪猪大逃亡</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" id="game" aria-label="Piggy Farm Escape">
+    <canvas id="pasture" aria-label="Piggy pasture. Use arrow keys to choose a pig and Enter to release it." tabindex="-1"></canvas>
+    <div class="hud" id="hud" hidden>
+      <button class="icon pause" id="pause" aria-label="Pause" type="button"><span></span></button>
+      <div class="stage"><small id="stage-number">Stage 01</small><strong id="stage-name">First Out</strong></div>
+      <div class="hud-bottom">
+        <div class="message" id="message">Pick a pig with a clear lane</div>
+        <div class="dashboard">
+          <div class="progress-head"><span>Herd home</span><strong id="herd">0 / 5</strong></div>
+          <progress id="progress" value="0" max="5" aria-label="Herd home"></progress>
+          <div class="dash-row">
+            <div class="score"><small>Score</small><strong id="score">0</strong></div>
+            <div class="chances"><small>Chances</small><strong id="chances"></strong></div>
+            <button class="quiet" id="hint" type="button">Hint</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <section class="title" id="title">
+      <header class="wordmark">
+        <p class="eyebrow"><span></span> Clover County <span></span></p>
+        <h1><span>Piggy</span><b>Farm Escape</b></h1>
+      </header>
+      <div class="launch">
+        <p>Point their snouts to freedom.</p>
+        <div class="pickers">
+          <label>Stage<select id="level" aria-label="Stage"></select></label>
+          <label>Mode<select id="mode" aria-label="Mode"><option value="classic">Classic</option><option value="relaxed">Relaxed</option></select></label>
+        </div>
+        <button class="primary" id="play" type="button"><i class="triangle"></i> Play</button>
+      </div>
+    </section>
+    <section class="result" id="result" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <small id="result-tag"></small>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button class="primary" id="continue" type="button"></button>
+        <div class="result-actions">
+          <button class="quiet" id="retry" type="button">Restart</button>
+          <button class="quiet" id="menu" type="button">Stage select</button>
+        </div>
+      </div>
+    </section>
+    <button class="icon sound" id="sound" type="button" aria-label="Mute sound" aria-pressed="false"><span></span><i></i></button>
+    <div class="sr-only" id="announcer" aria-live="polite"></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

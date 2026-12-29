@@ -1,0 +1,89 @@
+{
+  "id": "dungeon-escape-horde",
+  "title": "Dungeon Escape Horde",
+  "description": "Battle through dark crypts swarming with skeletons and slimes—stack roguelike skill combos, evolve devastating weapons, and fight your way out of the dungeon.",
+  "genre": "shooter",
+  "style": "pixel",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to dodge monster packs while auto-firing spells and selecting roguelike skill upgrades on level-up.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "逃出地下城割草",
+      "description": "暗黑像素肉鸽割草逃出地下城：孤身勇闯怪物狂潮地牢，拾取经验升级叠满超武神技，杀出血路逃出生天！",
+      "controls": "单指拖动控制走位躲避怪群，角色自动释放技能并在升级时三选一强化大招。"
+    },
+    "ja": {
+      "title": "地下城からの脱出 グラスハーフ",
+      "description": "スケルトンやスライムがうろつく暗い地下牢を突破しよう。ローグライクなスキルコンボを連発し、破壊力のある武器を進化させながら、必死に脱出を目指そう。",
+      "controls": "モンスターの群れを避けるためにドラッグ操作を行いながら、自動的にスキルを発動し、レベルアップ時にはローグライクスタイルのスキルアップを3つの中から選択できる。"
+    },
+    "ko": {
+      "title": "던전에서 탈출하기",
+      "description": "해골과 슬라임들로 가득한 어두운 지하실을 뚫고 나아가세요. 로그라이크 스타일의 기술 조합을 활용하고, 강력한 무기를 개발하여 지하실에서 탈출하십시오.",
+      "controls": "몬스터 무리를 피하려면 드래그하여 이동하면서 자동으로 스킬을 사용하고, 레벨업 시 로그라이크 스킬을 선택하여 강화할 수 있습니다."
+    },
+    "de": {
+      "title": "Entkommen aus dem Dungeon – Gras mähen",
+      "description": "Kämpfe dich durch dunkle Krypten, die voller Skelette und Schleimkreaturen sind – kombiniere roguelartige Fähigkeiten, entwickle zerstörerische Waffen und bahne dir einen Weg aus dem Verlies.",
+      "controls": "Ziehen Sie, um den Monstergruppen auszuweichen, während die Fähigkeiten automatisch eingesetzt werden und Sie bei Level-Up zwischen drei verschiedenen Upgrades für Ihre Hauptfähigkeit wählen können."
+    },
+    "fr": {
+      "title": "Échapper du donjon et couper l'herbe",
+      "description": "Faites votre chemin à travers des cryptes sombres infestées de squelettes et de limaces : assemblez des combinaisons de compétences au style roguelike, développez des armes redoutables et luttez pour vous échapper du donjon.",
+      "controls": "Faites glisser votre curseur pour esquiver les groupes de monstres tout en lançant automatiquement des sorts et en choisissant des améliorations de compétences de type roguelike au niveau up."
+    },
+    "ru": {
+      "title": "Побег из подземелья",
+      "description": "Пробирайтесь сквозь мрачные подземелья, полные скелетов и слизи; комбинируйте умения в стиле roguelike, совершенствуйте разрушительное оружие и добирайтесь до выхода.",
+      "controls": "Просто перетаскивайте персонажа, чтобы избегать стаи монстров, при этом заклинания будут автоматически выпускаться, а при повышении уровня вы сможете выбрать одно из трех улучшений для своих способностей."
+    },
+    "es": {
+      "title": "Escapar del Calabozo y Cortar el Césped",
+      "description": "Lucha a través de oscuras mazmorras repletas de esqueletos y babosas; acumula combinaciones de habilidades al estilo roguelike, desarrolla armas devastadoras y lucha hasta escapar con vida de la mazmorra.",
+      "controls": "Arrastra para esquivar a los grupos de monstruos mientras lanzas hechizos automáticamente y eliges mejoras de habilidades al subir de nivel."
+    },
+    "pt-br": {
+      "title": "Escapando do Calabouço: Cortando a Grama",
+      "description": "Lute através de criptas sombrias repletas de esqueletos e limos – combine habilidades no estilo roguelike, desenvolva armas poderosas e lute até escapar do calabouço.",
+      "controls": "Arraste para se esquivar dos grupos de monstros enquanto dispara automaticamente os feitiços e seleciona melhorias de habilidades no estilo roguelike ao subir de nível."
+    },
+    "it": {
+      "title": "Esci dal dungeon e taglia l'erba",
+      "description": "Lotta attraverso oscure cripte piene di scheletri e slime: accumula combinazioni di abilità tipiche dei giochi di tipo roguelike, sviluppa armi devastanti e fatti strada a forza per uscire dal dungeon.",
+      "controls": "Trascina per evitare i gruppi di mostri mentre i incantesimi vengono lanciati automaticamente e, al livello successivo, scegli tra tre opzioni per potenziare le abilità principali."
+    },
+    "tr": {
+      "title": "Zindandan Kaçış: Ot Biçme",
+      "description": "Iskeletler ve sümüklü yaratıklarla dolu karanlık zindanlarda savaşın; roguelike tarzında beceri kombinasyonları kullanın, yıkıcı silahlar geliştirin ve zindandan canınızı kurtarın!",
+      "controls": "Canavar sürülerinden kaçınmak için sürükleyin; büyüleri otomatik olarak fırlatın ve seviye atladığınızda roguelike tarzı yetenek geliştirmeleri arasından birini seçin."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-rpg-idle",
+    "mechanic-shooting-fps",
+    "format-pixel",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

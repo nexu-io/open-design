@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "milk-for-cat",
+    "title": "Milk For Cat"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a8178c32d4ca54a4750bf29f488437de9111efd77df2c7055fc10bf2905f6215"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0c6609b1a188390ce9cb184b47f8a957f490c98687ddec0bc6719df3d9ad1e39"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d030e455471f127b3ad8a97a9fa4f9546c6bb662437d5725d56d931c3724e292"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9512b48130c060964100ac649f60982126c3ee662ba4fa0ca9c5b49e5d4c17a3"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1e5bd9232eea3164a5a6ce1bedc17be6749c58aa6e12167e8aebe9ada6bf4569"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7e77be0e9a6e05cb39b3b1553e26492e204c242e8a3246b93ae68b85b377e89e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4652e49407c71f2a2c849c402309f9ce319c8b33d4b7fe94a3d16cecc8ac0372"
+    }
+  ]
+}

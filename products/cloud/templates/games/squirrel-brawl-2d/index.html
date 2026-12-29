@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101f28">
+  <title>Squirrel Brawl</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game phase-ready" id="game" aria-label="Squirrel Brawl">
+    <div class="frame">
+      <canvas id="playfield" width="960" height="540" aria-label="Squirrel Brawl animated playfield"></canvas>
+      <div class="hud" id="hud" hidden>
+        <div class="vitals">
+          <div class="heart-row" id="hearts" role="img" aria-label="3 hearts">
+            <i></i><i></i><i></i>
+          </div>
+          <span class="nut-count"><i class="acorn-icon" aria-hidden="true"></i><span id="nuts">0 / 4</span></span>
+        </div>
+        <div class="stage-hud"><span id="stageNumber">STAGE 01</span><strong id="stageName"></strong></div>
+        <div class="score"><span>SCORE</span><strong id="score">000000</strong></div>
+      </div>
+
+      <section class="title-screen" id="titleScreen" aria-labelledby="title">
+        <div class="title-panel">
+          <div class="title-note"><span aria-hidden="true"></span>TREETOP ARCADE</div>
+          <h1 id="title">Squirrel<br><em>Brawl</em></h1>
+          <p class="tagline">Leap through the canopy and lob acorns and crates at cheeky critters.</p>
+          <div class="launch-row">
+            <label class="stage-picker">
+              <span class="sr-only">Starting stage</span>
+              <select id="stageSelect"></select>
+            </label>
+            <button class="primary" id="play">PLAY <span class="play-arrow" aria-hidden="true"></span></button>
+          </div>
+          <p class="key-guide"><span><kbd>←</kbd><kbd>→</kbd> Move</span><span><kbd>Space</kbd> Jump</span><span><kbd>X</kbd> Pick up / toss</span></p>
+        </div>
+      </section>
+
+      <section class="overlay" id="overlay" aria-labelledby="overlayTitle" hidden>
+        <div class="dialog">
+          <p class="dialog-kicker" id="overlayKicker"></p>
+          <h2 id="overlayTitle"></h2>
+          <p class="dialog-detail" id="overlayDetail"></p>
+          <div class="dialog-actions">
+            <button class="primary" id="continueButton"></button>
+            <button class="secondary" id="retryButton" hidden>Restart</button>
+            <button class="secondary" id="menuButton">Stage select</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="action-hint" id="actionHint" hidden><kbd>X</kbd> <span id="hintText"></span></div>
+
+      <div class="utility">
+        <button class="icon-button sound-button" id="sound" type="button" aria-label="Mute audio" aria-pressed="false" title="Mute audio">
+          <i class="speaker" aria-hidden="true"></i>
+        </button>
+        <button class="icon-button pause-button" id="pause" type="button" aria-label="Pause game" title="Pause game" hidden>
+          <i class="pause-icon" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="touch-controls" id="touchControls" aria-label="Touch controls" hidden>
+      <div class="touch-group">
+        <button type="button" class="touch direction" data-input="left" aria-label="Move left">‹</button>
+        <button type="button" class="touch direction" data-input="right" aria-label="Move right">›</button>
+      </div>
+      <div class="touch-group">
+        <button type="button" class="touch" data-input="interact" id="touchAction">PICK UP</button>
+        <button type="button" class="touch jump" data-input="jump">JUMP</button>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

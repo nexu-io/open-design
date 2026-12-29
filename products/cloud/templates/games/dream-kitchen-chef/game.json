@@ -1,0 +1,86 @@
+{
+  "id": "dream-kitchen-chef",
+  "title": "Dream Kitchen Chef",
+  "description": "Fire up the grill in a lively gourmet restaurant—plate sizzling dishes, chain fast combo tips, upgrade kitchen appliances, and unlock global culinary themes.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap raw ingredients to cook, plate finished meals, and serve hungry guests before their patience bars run low.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "梦幻厨房",
+      "description": "经典时间管理爆款梦幻厨房：煎烤烹炸手速飞起，精准上菜赚取连击小费，升级厨具解锁世界各地人气美食餐厅！",
+      "controls": "点击食材下锅烹饪并装盘递给对应顾客，升级厨具加快出餐赚取连击金币。"
+    },
+    "ja": {
+      "title": "夢幻キッチン",
+      "description": "活気あふれる高級レストランでグリルを始めよう。熱々の料理を提供し、連続操作のコツをマスターし、調理器具をアップグレードして、世界中の人気料理レストランを解禁しよう！",
+      "controls": "原材料をタップして調理し、完成した料理を皿に盛り付けて、お客さんの忍耐力が尽きる前に提供しましょう。"
+    },
+    "ko": {
+      "title": "드림 키친",
+      "description": "생기 넘치는 고급 레스토랑에서 그릴을 가동해보세요. 뜨거운 요리들을 접시에 담고, 빠른 연계 기술을 사용해, 주방 기기를 업그레이드하며 전 세계의 유명 요리 테마들을 해금해보세요!",
+      "controls": "원재료를 탭하여 조리한 뒤 완성된 음식을 접시에 담아 배고픈 고객들에게 제공하세요. 고객들의 인내심 게이지가 바닥나기 전에 빨리 처리해야 합니다."
+    },
+    "de": {
+      "title": "Traumküche",
+      "description": "Schalten Sie den Grill in einem lebhaften Gourmet-Restaurant ein – bereiten Sie köstliche Gerichte zu, nutzen Sie schnelle Kombinationstricks, upgraden Sie Küchengeräte und entdecken Sie kulinarische Themen aus aller Welt.",
+      "controls": "Tippen Sie die rohen Zutaten an, um sie zu kochen, servieren Sie die fertigen Gerichte auf Tellern und bringen Sie sie den hungrigen Gästen, bevor ihre Geduld zur Neige geht,."
+    },
+    "fr": {
+      "title": "Cuisine de Rêve",
+      "description": "Allumez le gril dans ce restaurant gourmet animé : des plats qui cuisent à la vitesse de l’éclair, des astuces pour réaliser rapidement des combinaisons de plats, améliorez vos équipements de cuisine et déverrouillez des thèmes culinaires mondiaux.",
+      "controls": "Cliquez sur les ingrédients pour les cuire, présentez les plats prêts et servez les clients affamés avant que leur patience ne s’épuise."
+    },
+    "ru": {
+      "title": "Мечта о кухне",
+      "description": "Включите гриль в этом оживленном гурманском ресторане: готовьте аппетитные блюда, осваивайте быстрые комбинации приготовления, обновляйте кухонное оборудование и открывайте для себя кулинарные традиции всего мира!",
+      "controls": "Нажимайте на сырье, чтобы приготовить блюда, подавайте готовые порции гостям, пока у них не иссякнет терпение."
+    },
+    "es": {
+      "title": "Cocina de Ensueños",
+      "description": "Prende el asador en este animado restaurante gourmet: prepara platos deliciosos, aprende trucos rápidos para crear combinaciones, actualiza los electrodomésticos de la cocina y descubre temas culinarios de todo el mundo.",
+      "controls": "Haz clic en los ingredientes crudos para cocinarlos, presenta los platos listos y sirve a los clientes hambrientos antes de que se agote su paciencia."
+    },
+    "pt-br": {
+      "title": "Cozinha dos Sonhos",
+      "description": "Ligue o grill neste animado restaurante gourmet: prepare pratos deliciosos, aprenda dicas rápidas para criar combos, atualize os eletrodomésticos da cozinha e descubra temas culinários de todo o mundo!",
+      "controls": "Clique nos ingredientes crus para cozinhar, sirva os pratos prontos e atenda os clientes famintos antes que a sua paciência acabe."
+    },
+    "it": {
+      "title": "Cucina dei Sogni",
+      "description": "Accendi il grill in un vivace ristorante gourmet: prepara piatti fumanti, impara tecniche per realizzare combinazioni rapide, aggiorna gli elettrodomestici da cucina e scopri temi culinari provenienti da tutto il mondo.",
+      "controls": "Tocca gli ingredienti crudi per cucinarli, disponi i piatti pronti e servili ai clienti affamati prima che esauriscano la loro pazienza."
+    },
+    "tr": {
+      "title": "Rüya Mutfak",
+      "description": "Canlı bir gurme restoranında ızgarayı çalıştırın; kızgın yemekler hazırlayın, hızlı kombinasyon tekniklerini öğrenin, mutfak aletlerinizi yükseltin ve dünya genelinden popüler mutfak temalarını keşfedin!",
+      "controls": "Ham maddelere tıklayarak pişirin, hazırlanan yemekleri tabağa koyun ve müşterilerin sabrı tükenmeden aç misafirlerinize servis edin."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-web",
+    "genre-simulation",
+    "mechanic-simulation",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

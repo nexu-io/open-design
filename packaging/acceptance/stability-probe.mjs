@@ -49,7 +49,7 @@ function checkEvent(wire) {
   const kind = mode + ".crashed";
   const version = app.getVersion();
   keys(event, "event_id", "timestamp", "release", "environment", "dist", "platform", "tags", "fingerprint",
-    "message", "level", ...(mode === "main" ? ["exception", "debug_meta"] : []));
+    "sdk", "user", "message", "level", ...(mode === "main" ? ["exception", "debug_meta"] : []));
   assert.match(event.event_id, /^[a-f0-9]{32}$/);
   assert.equal(new Date(event.timestamp).toISOString(), event.timestamp);
   assert.equal(event.release, (platform === "darwin" ? "od-mac@" : "od-win@") + version);
@@ -59,6 +59,8 @@ function checkEvent(wire) {
   assert.equal(event.message, kind);
   assert.equal(event.level, mode === "main" ? "fatal" : "error");
   assert.deepEqual(event.tags, { product_domain: "design", surface: "desktop", version, channel: "test", platform });
+  assert.deepEqual(event.sdk, { name: "opendesign.desktop", version: "1", settings: { infer_ip: "never" } });
+  assert.deepEqual(event.user, { geo: { region: "withheld" } });
   assert.deepEqual(event.fingerprint, ["desktop", version, kind]);
   if (mode !== "main") return;
   const file = "node_modules/@open-design/desktop-core/dist/reducer/types.js";

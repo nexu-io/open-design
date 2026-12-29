@@ -1,0 +1,82 @@
+{
+  "id": "tilt-temple",
+  "title": "Tilt Temple",
+  "description": "Tilt a floating labyrinth, collect the key and guide a rolling orb to the portal across three timed stages.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Hold and drag to tilt; release to brake. Collect the key, then reach the portal.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-21T00:00:00.000Z",
+  "updatedAt": "2026-11-21T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "倾斜神庙",
+      "description": "拖动倾斜悬浮迷宫，让小球避开陷阱、取得钥匙并进入出口，挑战三关计时星级。",
+      "controls": "按住拖动倾斜迷宫，松手减速。先吃钥匙，再到出口。"
+    },
+    "ja": {
+      "title": "傾く神殿",
+      "description": "浮遊迷路を傾けて鍵を集め、3つの時間制限ステージで球をポータルへ導こう。",
+      "controls": "長押ししてドラッグで傾け、離すとブレーキ。鍵を取ってポータルへ向かいます。"
+    },
+    "ko": {
+      "title": "기울어진 사원",
+      "description": "떠 있는 미로를 기울여 열쇠를 모으고 시간제한 스테이지 세 곳에서 구슬을 포털로 이끄세요.",
+      "controls": "누르고 드래그해 기울이고 놓으면 제동합니다. 열쇠를 얻은 뒤 포털에 도착하세요."
+    },
+    "de": {
+      "title": "Kippender Tempel",
+      "description": "Kippe ein schwebendes Labyrinth, sammle den Schlüssel und führe eine Kugel durch drei zeitbegrenzte Stufen zum Portal.",
+      "controls": "Halten und ziehen zum Kippen, loslassen zum Bremsen. Erst den Schlüssel sammeln, dann zum Portal."
+    },
+    "fr": {
+      "title": "Temple basculant",
+      "description": "Inclinez un labyrinthe flottant, trouvez la clé et guidez une bille au portail sur trois niveaux chronométrés.",
+      "controls": "Maintenez et glissez pour incliner ; relâchez pour freiner. Prenez la clé puis rejoignez le portail."
+    },
+    "ru": {
+      "title": "Наклонный храм",
+      "description": "Наклоняйте парящий лабиринт, возьмите ключ и приведите шар к порталу на трёх этапах с таймером.",
+      "controls": "Удерживайте и тяните для наклона, отпустите для торможения. Возьмите ключ, затем достигните портала."
+    },
+    "es": {
+      "title": "Templo inclinado",
+      "description": "Inclina un laberinto flotante, recoge la llave y guía una esfera al portal en tres niveles cronometrados.",
+      "controls": "Mantén y arrastra para inclinar, suelta para frenar. Recoge la llave y llega al portal."
+    },
+    "pt-br": {
+      "title": "Templo inclinado",
+      "description": "Incline um labirinto flutuante, pegue a chave e guie uma esfera ao portal em três fases cronometradas.",
+      "controls": "Segure e arraste para inclinar; solte para frear. Pegue a chave e alcance o portal."
+    },
+    "it": {
+      "title": "Tempio inclinato",
+      "description": "Inclina un labirinto sospeso, raccogli la chiave e guida una sfera al portale in tre livelli a tempo.",
+      "controls": "Tieni e trascina per inclinare, rilascia per frenare. Prendi la chiave, poi raggiungi il portale."
+    },
+    "tr": {
+      "title": "Eğilen tapınak",
+      "description": "Yüzen labirenti eğin, anahtarı toplayın ve üç süreli bölümde küreyi portala ulaştırın.",
+      "controls": "Eğmek için tutup sürükleyin, fren için bırakın. Anahtarı alıp portala ulaşın."
+    }
+  },
+  "orientation": "portrait",
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "mechanic-sports-ball",
+    "format-3d",
+    "format-portrait"
+  ]
+}

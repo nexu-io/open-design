@@ -1,0 +1,80 @@
+{
+  "id": "lines98",
+  "title": "Lines 98",
+  "description": "Lines 98 is a classic board puzzle where you move colored pieces around the grid and try to line up five in a row. Plan your moves to align matching pieces, clear the lines you complete, and keep the board from filling up as each level tests your logic.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/d6028851e9995d6d85bde6651d85db9536877f0df6504ff47c2cd3df41c293d0",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow the on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "经典连珠 98",
+      "description": "《经典连珠 98》是一款经典棋盘益智游戏，你需要在网格中移动彩色棋子，设法将五个同色棋子连成一线。合理规划每一步走位，对齐并消除连成的棋线，避免棋盘被塞满，在每一关中考验你的逻辑思维。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "Lines 98",
+      "description": "Lines 98は、盤面上のカラーピースを移動させて同じ色を5つ一直線に並べる定番ボードパズル。先を読んで駒を配置し、そろったラインを消して盤面が埋まるのを防ぎながら、ステージごとの論理パズルに挑戦しよう。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "Lines 98",
+      "description": "Lines 98은 격자판 위 색깔 말들을 움직여 같은 색 다섯 개를 한 줄로 맞추는 클래식 보드 퍼즐입니다. 수를 미리 계산해 같은 조각을 정렬하고, 완성된 줄을 지워 보드가 가득 차지 않도록 막으며 각 단계의 논리력을 시험해 보세요.",
+      "controls": "탭하거나 스와이프하여 조작하고, 화면의 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Lines 98",
+      "description": "Lines 98 ist ein klassisches Brett-Puzzle, bei dem du farbige Spielsteine über das Raster bewegst, um fünf gleiche in einer Reihe zu bilden. Plane deine Züge vorausschauend, löse vollständige Reihen auf und verhindere, dass sich das Spielfeld füllt, während jedes Level deine Logik fordert.",
+      "controls": "Tippe oder wische zum Spielen und folge den Anweisungen auf dem Bildschirm."
+    },
+    "fr": {
+      "title": "Lines 98",
+      "description": "Lines 98 est un jeu de réflexion classique sur plateau où vous déplacez des billes colorées sur la grille pour en aligner cinq identiques. Anticipez vos coups pour regrouper les pièces correspondantes, effacez les lignes complètes et empêchez le plateau de se remplir au fil des niveaux.",
+      "controls": "Touchez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Линии 98",
+      "description": "Линии 98 — классическая настольная головоломка, где вы перемещаете цветные фишки по сетке и выстраиваете по пять в ряд. Продумывайте ходы наперёд, собирайте линии одного цвета, очищайте поле и не давайте ему заполниться на каждом уровне.",
+      "controls": "Нажимайте или проводите пальцем по экрану и следуйте внутриигровым подсказкам."
+    },
+    "es": {
+      "title": "Lines 98",
+      "description": "Lines 98 es un rompecabezas clásico de tablero donde mueves fichas de colores por la cuadrícula para alinear cinco seguidas. Planifica cada jugada para juntar piezas iguales, despeja las líneas completadas y evita que el tablero se llene mientras cada nivel pone a prueba tu lógica.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Lines 98",
+      "description": "Lines 98 é um clássico quebra-cabeça de tabuleiro em que você move peças coloridas pela grade tentando alinhar cinco em sequência. Planeje suas jogadas para juntar peças iguais, elimine as linhas formadas e evite que o tabuleiro encha enquanto cada nível testa sua lógica.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Lines 98",
+      "description": "Lines 98 è un classico rompicapo da tavolo in cui sposti pedine colorate sulla griglia cercando di allinearne cinque in fila. Pianifica le mosse per unire i pezzi uguali, elimina le linee completate ed evita che la scacchiera si riempia mentre ogni livello mette alla prova la tua logica.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Lines 98",
+      "description": "Lines 98, renkli taşları ızgara üzerinde hareket ettirerek beş tanesini yan yana dizmeye çalıştığınız klasik bir masa bulmacasıdır. Eşleşen taşları hizalamak için hamlelerinizi planlayın, tamamladığınız sıraları temizleyin ve her seviye mantığınızı sınarken tahtanın dolmasını önleyin.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri takip edin."
+    }
+  }
+}

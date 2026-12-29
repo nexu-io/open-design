@@ -1,0 +1,81 @@
+{
+  "cases": [
+    {
+      "id": "hold-jump",
+      "label": "Hold the jump to reduce ascent gravity",
+      "labelZh": "按住跳跃键，减慢上升时的速度损失",
+      "actions": [
+        0,
+        true
+      ],
+      "expected": {
+        "jumps": 1,
+        "vy": -435
+      },
+      "detail": "Hold the jump to reduce ascent gravity.",
+      "detailZh": "按住跳跃键，减慢上升时的速度损失。"
+    },
+    {
+      "id": "release-jump",
+      "label": "Release for the shorter ascent",
+      "labelZh": "提前松手，上升更短",
+      "actions": [
+        0,
+        false
+      ],
+      "expected": {
+        "jumps": 1,
+        "vy": -425
+      },
+      "detail": "Release for the shorter ascent.",
+      "detailZh": "提前松手，上升更短。"
+    },
+    {
+      "id": "jump-limit",
+      "label": "A third jump request leaves the second jump untouched",
+      "labelZh": "第三次按跳跃键无效",
+      "actions": [
+        2,
+        true
+      ],
+      "expected": {
+        "jumps": 2,
+        "vy": 0
+      },
+      "detail": "A third jump request leaves the second jump untouched.",
+      "detailZh": "第三次按跳跃键无效。"
+    },
+    {
+      "id": "roof-landing",
+      "label": "Only a descending crossing with overlap restores jumps",
+      "labelZh": "只有下落穿过屋顶且横向重叠才恢复跳跃",
+      "actions": [
+        [
+          0,
+          520,
+          522,
+          100
+        ],
+        [
+          -20,
+          520,
+          522,
+          100
+        ],
+        [
+          0,
+          522,
+          520,
+          -100
+        ]
+      ],
+      "expected": [
+        true,
+        false,
+        false
+      ],
+      "detail": "Only a descending crossing with overlap restores jumps.",
+      "detailZh": "只有下落穿过屋顶且横向重叠才恢复跳跃。"
+    }
+  ]
+}

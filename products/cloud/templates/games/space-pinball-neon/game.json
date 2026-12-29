@@ -1,0 +1,87 @@
+{
+  "id": "space-pinball-neon",
+  "title": "Space Pinball Neon",
+  "description": "Launch glowing energy spheres into a neon cosmic pinball table—smash glowing bumpers, trigger multiplier ramps, and keep the ball alive with crisp flippers.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "space",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Pull to launch the ball and tap left/right screen sides to fire the neon pinball flippers.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "霓虹太空弹球",
+      "description": "炫酷霓虹街机太空弹球：弹射能量光球撞击星际保险杠与加分轨道，左右拨板极限救球刷爆高分榜！",
+      "controls": "拉动发射弹球，点击屏幕左/右侧操控拨板将弹球击回高分区刷爆连击。"
+    },
+    "ja": {
+      "title": "ネオンスペースピンボール",
+      "description": "ネオン色に輝く宇宙風ピンボール台で、光り輝くバンパーを叩き、倍率アップ用のレールを作動させ、シャープなフリッパーでボールを生き延ばそう！",
+      "controls": "ボールを発射するには引っ張り、ネオンピンボール用のフリッパーを動かすには画面の左/右をタップしてください。"
+    },
+    "ko": {
+      "title": "네온 스페이스 핀볼",
+      "description": "네온 빛으로 빛나는 우주 스타일의 핀볼 테이블에서 빛나는 에너지 구체를 발사하세요. 빛나는 범퍼들을 부수고, 배수로를 활용해 점수를 더해나가며, 민첩한 플립per를 사용해 공을 살려내세요.",
+      "controls": "공을 발사하려면 당기고, 네온 핀볼 플리퍼를 작동시키려면 화면 왼쪽/오른쪽을 탭하세요."
+    },
+    "de": {
+      "title": "Neon-Flipper im All",
+      "description": "Schießen Sie leuchtende Energiekugeln auf eine neonfarbene Weltraum-Pinball-Bank – zerstören Sie leuchtende Barrieren, aktivieren Sie Multiplikationsrampen und halten Sie die Kugel mit präzisen Schlägen am Leben, um die höchste Punktzahl zu erreichen!",
+      "controls": "Ziehen Sie, um die Kugel abzuschießen, und tippen Sie auf die linken bzw. rechten Bildschirmseiten, um die Neon-Pinball-Flippers zu aktivieren."
+    },
+    "fr": {
+      "title": "Flipper spatial néon",
+      "description": "Lancez des sphères d’énergie lumineuses sur une table de flipper cosmique au néon : écrasez les bumpers scintillants, déclenchez des rampes de multiplication et maintenez la bille en mouvement grâce à des flippers réactifs.",
+      "controls": "Tirez pour lancer la bille, puis appuyez sur les côtés gauche/droit de l’écran pour faire bouger les bras de flipper du flipper néon."
+    },
+    "ru": {
+      "title": "Неоновый космический пинбол",
+      "description": "Запускайте светящиеся энергетические сферы на эту неоновую космическую аркадную игру: разбивайте светящиеся бамперы, активируйте ускоряющие пути и используйте точные маневры контроллера, чтобы сохранить сферу в движении и добиться высокого результата!",
+      "controls": "Тяните, чтобы запустить шар, а затем нажимайте на левую/правую стороны экрана, чтобы направить шары обратно в верхние зоны и набрать максимальное количество очков."
+    },
+    "es": {
+      "title": "Pinball espacial de neón",
+      "description": "Lanza esferas de energía brillante contra una mesa de pinball cósmica en tonos de neón: rompe los obstáculos luminosos, activa las rampas de multiplicación de puntos y mantén la esfera en movimiento con los ganchos de control precisos para alcanzar las puntuaciones más altas.",
+      "controls": "Tira para lanzar la bola y toca los lados izquierdo/derecho de la pantalla para hacer que los mecanismos de lanzamiento de la bola de pinball de neón actúen."
+    },
+    "pt-br": {
+      "title": "Pinball espacial de neon",
+      "description": "Lance esferas de energia brilhantes em uma mesa de pinball cósmica em estilo neon: quebre os obstáculos luminosos, acione as rampas de multiplicação de pontos e mantenha a bola viva com os movimentos precisos dos controles.",
+      "controls": "Puxe para lançar a bola e toque nas bordas esquerda/direita da tela para acionar os braços de lançamento do pinball neon."
+    },
+    "it": {
+      "title": "Flipper spaziale al neon",
+      "description": "Lancia sfere di energia luminose su un tavolo da pinball cosmico al neon: distruggi gli ostacoli luminosi, attiva le rampe che moltiplicano i punti e utilizza i bracci di controllo per mantenere la sfera in movimento e raggiungere il punteggio più alto!",
+      "controls": "Tira per lanciare la palla e tocca i lati sinistro/destra dello schermo per far muovere i bracci di lancio del flipper a neon."
+    },
+    "tr": {
+      "title": "Neon Uzay Pinbolu",
+      "description": "Parlayan enerji kürelerini neon renkli bu kozmik pinball masasına fırlatın; parlayan engelleri yıkın, çarpan enerjiyle puan artışları elde edin ve keskin hareketlerle topu hayatta tutunarak rekorları kırmaya çalışın!",
+      "controls": "Topu fırlatmak için çekin ve neon renkli pinball çubuklarını ateşlemek için ekranın sol/sağ kenarlarına dokunun."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-sports-ball",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

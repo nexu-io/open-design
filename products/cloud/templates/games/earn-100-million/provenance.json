@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "earn-100-million",
+    "title": "Earn 100 Million"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f8738fa48313fac235b48fcab68a640195b41a8ee9f51901e5958abbfa300a41"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "72013606fe342712cc113729eda49299c0c8a9c541cf30dcd3852b14fde28321"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1abd46346e3398d86b948467c319688606f2f4e4d12ba1b826e48be6b9379ad2"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7952b18eddf6b15d544a22dd309916254a012770a5603f113acf3e27643864ef"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9eef0103a80a9a709cb3dba52b3c7f110a547b2204f70cdc957aa58a38a91980"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "15c5e3aec1489b51ea3252d191007576543236983ec210bcb275f53311b00e1b"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9e081e5ca5e3c15610e043f675cb8bcfcf8484847e78ceb82f5c42886dc9ee0d"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a1fcdadb687eb17cc5d978749eca1aa04d9f79487fca2fd5a5e4397e86e36158"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5c54d00dec76ad6f0f33f5eec6060b0ae2106cc3d04c85bf16bffc0ddfd13450"
+    }
+  ]
+}

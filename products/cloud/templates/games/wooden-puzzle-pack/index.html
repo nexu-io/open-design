@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="A handcrafted tabletop collection of block-fit, sliding and logic puzzles.">
+  <meta name="theme-color" content="#281710">
+  <title>Wooden Puzzle Pack</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="table" aria-label="Wooden Puzzle Pack">
+    <canvas id="canvas" tabindex="0" aria-label="Puzzle board" aria-describedby="instructions"></canvas>
+    <header class="masthead">
+      <div class="signature"><span class="maker" aria-hidden="true"><i></i><i></i><i></i><i></i></span> THE PUZZLE WORKSHOP</div>
+      <div id="welcome">
+        <h1>Wooden<br><em>Puzzle Pack</em></h1>
+        <p>Three puzzles. One cozy table.</p>
+      </div>
+      <div id="playing-header" hidden>
+        <p id="chapter" class="eyebrow"></p>
+        <h1 id="stage-title"></h1>
+        <div class="metrics"><span>Moves <strong id="moves">0</strong></span><span>Score <strong id="score">0</strong></span></div>
+      </div>
+    </header>
+    <div id="board-area" aria-hidden="true"></div>
+    <section id="menu" class="dock" aria-label="Choose a puzzle">
+      <div id="modes" class="modes" role="group" aria-label="Puzzle mode"></div>
+      <div id="stages" class="stages" role="group" aria-label="Stage">
+        <span id="selection"></span><div id="stage-buttons"></div>
+      </div>
+      <button class="primary" id="play">Play <span aria-hidden="true">›</span></button>
+    </section>
+    <section id="controls" class="dock" aria-label="Game controls" hidden>
+      <p id="instructions"></p>
+      <div class="actions">
+        <button id="pause">Pause</button><button id="undo">Undo</button><button id="restart">Restart</button>
+      </div>
+    </section>
+    <div id="overlay" hidden>
+      <section class="modal dock" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+        <p id="overlay-caption" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-summary"></p>
+        <button id="continue" class="primary"></button>
+        <button id="collection">Collection</button>
+      </section>
+    </div>
+    <button id="sound" aria-label="Mute sound" aria-pressed="false">Sound on</button>
+    <span id="announcement" class="sr-only" role="status"></span>
+  </main>
+</body>
+</html>

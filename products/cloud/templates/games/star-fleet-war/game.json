@@ -1,0 +1,79 @@
+{
+  "id": "star-fleet-war",
+  "title": "Star Fleet Assault",
+  "description": "Pilot an advanced starfighter through deep-space battlefields—dodge plasma barrages, grab weapon cores, and shatter alien dreadnoughts.",
+  "genre": "shooter",
+  "genreId": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag your starfighter to weave through enemy fire while auto-firing laser cannons and collecting power-ups.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "星际舰队战争",
+      "description": "科幻星际空战弹幕射击：驾驶战机穿梭深空战场，灵巧躲避密集弹幕并升级激光火力击溃外星母舰。",
+      "controls": "拖动战机走位躲避弹幕，武器自动射击，拾取战利品升级舰炮火力。"
+    },
+    "ja": {
+      "title": "スターフリート強襲",
+      "description": "最先端スターファイターで深宇宙の戦場を駆け抜け、弾幕をかわしながらレーザー火力で異星戦艦を撃墜しよう。",
+      "controls": "ドラッグで自機を操作して弾幕を回避しつつ自動射撃。パワーアップを拾って武装を強化しよう。"
+    },
+    "ko": {
+      "title": "스타 플릿 어설트",
+      "description": "첨단 우주 전투기를 조종해 깊은 우주 전장을 누비며 플라즈마 탄막을 피하고 외계 전함을 격파하세요.",
+      "controls": "전투기를 드래그해 탄막을 피하며 자동 레이저 사격을 이어가고 무기 코어를 획득하세요."
+    },
+    "es": {
+      "title": "Asalto de Flota Estelar",
+      "description": "Pilota un caza estelar en combates espaciales: esquiva lluvias de plasma, recoge núcleos de armas y destruye acorazados alienígenas.",
+      "controls": "Arrastra tu nave para esquivar disparos enemigos mientras disparas láseres automáticos y recoges mejoras."
+    },
+    "fr": {
+      "title": "Assaut Flotte Stellaire",
+      "description": "Pilotez un chasseur spatial au cœur des batailles galactiques : esquivez les tirs plasma et détruisez les cuirassés extraterrestres.",
+      "controls": "Glissez votre vaisseau pour éviter les projectiles ennemis tout en tirant automatiquement et en ramassant des bonus."
+    },
+    "de": {
+      "title": "Sternenflotten-Angriff",
+      "description": "Steuere einen Raumjäger durch tiefe Sternenschlachten – weiche Plasmasalven aus, sammle Waffenkerne und vernichte fremde Schlachtschiffe.",
+      "controls": "Ziehe deinen Raumjäger durch feindliches Feuer, während Laser automatisch feuern, und sammle Power-ups ein."
+    },
+    "pt-br": {
+      "title": "Ataque da Frota Estelar",
+      "description": "Pilote um caça avançado por batalhas espaciais: desvie de rajadas de plasma, colete núcleos de armas e destrua naves alienígenas.",
+      "controls": "Arraste sua nave para desviar do fogo inimigo enquanto atira automaticamente e pega melhorias."
+    },
+    "ru": {
+      "title": "Штурм Звёздного Флота",
+      "description": "Пилотируйте звёздный истребитель в глубоком космосе: уклоняйтесь от плазмы, собирайте усиления и громите дредноуты пришельцев.",
+      "controls": "Перетаскивайте корабль между выстрелами при автострельбе лазерами и собирайте боевые модули."
+    },
+    "it": {
+      "title": "Assalto Flotta Stellare",
+      "description": "Pilota un caccia spaziale in battaglie galattiche: schiva raffiche al plasma, raccogli nuclei arma e abbatti corazzate aliene.",
+      "controls": "Trascina la navicella per schivare i colpi nemici mentre i laser sparano in automatico e raccogli i potenziamenti."
+    },
+    "tr": {
+      "title": "Yıldız Filosu Taarruzu",
+      "description": "Derin uzay savaşlarında yıldız savaşçınızı yönetin; plazma yağmurundan kaçın, silah çekirdekleri toplayın ve uzaylı gemilerini yok edin.",
+      "controls": "Otomatik lazer ateşi sürerken düşman ateşinden kaçmak ve güçlendirmeleri toplamak için geminizi sürükleyin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-anime"
+  ]
+}

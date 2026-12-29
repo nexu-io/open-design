@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#193f39">
+  <title>Corgi Dash Run</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" aria-label="Corgi Dash Run">
+    <canvas id="field" aria-label="Park trail. Tap to jump or swipe sideways to change lanes.">
+      Your browser needs HTML Canvas to play Corgi Dash Run.
+    </canvas>
+
+    <div class="title-screen" id="title-screen">
+      <header class="wordmark">
+        <p class="eyebrow"><span></span> Sunny Paws Park <span></span></p>
+        <h1><span>Corgi</span><strong>Dash Run</strong></h1>
+        <p class="subtitle" lang="zh-CN">冲吧柯基小狗</p>
+      </header>
+      <div class="launch">
+        <label for="course">Choose a trail</label>
+        <div class="select-wrap"><select id="course"></select></div>
+        <button type="button" class="primary" id="play">Play <span aria-hidden="true">›</span></button>
+        <p class="guide"><span class="touch-hint">Tap to jump <i></i> Swipe to switch lanes</span><span class="key-hint">Space to jump <i></i> ← → to switch lanes</span></p>
+      </div>
+    </div>
+
+    <div class="hud" id="hud" hidden>
+      <div class="hud-top">
+        <p class="hud-stage" id="hud-stage"></p>
+        <div class="score-line"><strong id="score">0</strong><span>PTS</span></div>
+        <p class="treats" id="treats"></p>
+        <div id="hearts" class="hearts"></div>
+        <progress id="progress" max="1" value="0" aria-label="Trail progress"></progress>
+      </div>
+      <div class="hud-bottom">
+        <button id="pause" class="small" type="button" aria-label="Pause"><span class="pause-icon" aria-hidden="true"></span></button>
+        <p id="play-guide" class="guide"><span class="touch-hint">Tap to jump <i></i> Swipe to switch lanes</span><span class="key-hint">Space to jump <i></i> ← → to switch lanes</span></p>
+      </div>
+    </div>
+
+    <div class="overlay" id="overlay" hidden>
+      <section class="result" aria-labelledby="result-title">
+        <p class="eyebrow" id="result-stage"></p>
+        <h2 id="result-title"></h2>
+        <p class="summary" id="result-summary"></p>
+        <button type="button" class="primary" id="result-action"></button>
+        <div class="result-actions">
+          <button type="button" id="retry">Run again</button>
+          <button type="button" id="trails">Choose trail</button>
+        </div>
+      </section>
+    </div>
+
+    <button class="small sound" id="sound" type="button" aria-label="Mute sound" aria-pressed="false">
+      <span class="sound-icon" aria-hidden="true"></span>
+    </button>
+  </main>
+</body>
+</html>

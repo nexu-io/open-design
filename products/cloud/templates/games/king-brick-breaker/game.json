@@ -1,0 +1,87 @@
+{
+  "id": "king-brick-breaker",
+  "title": "King Brick Breaker",
+  "description": "Master precision bank shots across hundreds of geometric brick fortresses—chain 50+ bouncing balls behind the top wall for pure visual bliss.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to aim your launch trajectory and release to fire a stream of balls that chip down numbered bricks.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "王者打砖块",
+      "description": "经典强迫症爽游王者打砖块：找准死角把几十颗弹球送上砖块上方疯狂连弹，清脆碎砖音效超级治愈！",
+      "controls": "按住拖动虚线瞄准最佳反弹角度，松手齐射弹球串清空全场数字砖块。"
+    },
+    "ja": {
+      "title": "キングブリックブレイカー",
+      "description": "何百もの幾何学的な形をしたレンガの要塞で見事な精密なバンクショットを繰り出し、上壁の向こう側で50個以上の弾丸を連鎖的に跳ねさせ、目覚ましい視覚的快楽を味わいましょう。",
+      "controls": "ドラッグして発射軌道を調整し、手を離すと番号入りのレンガを壊すボールの連射が始まります。"
+    },
+    "ko": {
+      "title": "왕자 블록 파괴기",
+      "description": "수백 개의 기하학적 형태를 띤 벽돌 요새에서 정밀한 타격 기술을 선보이세요. 상단 벽 뒤에서 50개 이상의 공을 연달아 튕겨내어 환상적인 시각적 경험을 만끽하세요.",
+      "controls": "드래그하여 발사 궤적을 조준한 후 놓으면 숫자가 적힌 벽돌들을 부수는 공들이 연속으로 발사됩니다."
+    },
+    "de": {
+      "title": "Königlicher Brick Breaker",
+      "description": "Meisterhafte Präzisionswürfe auf Hunderte geometrisch angeordneter Steinfestungen – setze 50 oder mehr springende Bälle hinter die obere Mauer, um pure visuelle Freude zu erleben.",
+      "controls": "Ziehen Sie, um die Flugbahn Ihrer Bälle anzupassen, und lassen Sie los, um eine Reihe von Bällen abzufeuern, die die nummerierten Ziegelblocke zerstören."
+    },
+    "fr": {
+      "title": "Roi des Bricks Breakers",
+      "description": "Maîtrisez des tirs de précision dans des centaines de forteresses en briques géométriques : enchaînez plus de 50 rebonds derrière le mur supérieur pour un plaisir visuel pur.",
+      "controls": "Tirez pour viser le meilleur angle de rebond, puis lâchez pour envoyer une série de billes qui détruiront les briques numérotées sur le terrain."
+    },
+    "ru": {
+      "title": "Король Брикбрейкер",
+      "description": "Демонстрируйте мастерство точных ударов по банкам, расположенным среди сотен геометрических формировок из кирпичей — заставляйте более 50 отскакивающих мячей попадать за верхнюю стену, наслаждаясь потрясающими визуальными эффектами.",
+      "controls": "Удерживая кнопку, проведите курсор по диагонали, чтобы навести цель и выбрать оптимальный угол отскока, затем отпустите кнопку – система выпустит поток мячиков, которые уничтожат все номерные кирпичики на экране."
+    },
+    "es": {
+      "title": "Rey de Rompecartas 3D",
+      "description": "Domina los disparos de precisión contra cientos de fortalezas de ladrillos geométricas: haz que más de 50 bolas reboten detrás del muro superior para un espectáculo visual realmente impresionante.",
+      "controls": "Arrastra para ajustar la trayectoria de lanzamiento y suelta para disparar una serie de bolas que destruirán los ladrillos numerados."
+    },
+    "pt-br": {
+      "title": "Rei dos Quebra-tijolos",
+      "description": "Domine os tiros precisos contra centenas de fortalezas de tijolos geométricos: faça com que mais de 50 bolas rebatam uma após a outra atrás da parede superior e desfrute de uma visão puramente deslumbrante.",
+      "controls": "Arraste para ajustar a trajetória do lançamento e solte para disparar uma sequência de bolas que quebrarão as peças numeradas no campo."
+    },
+    "it": {
+      "title": "Re dei Blocci",
+      "description": "Maestra le tue abilità nel colpire con precisione centinaia di fortezze di mattoni geometriche: fai rimbalzare più di 50 palline dietro la parete superiore per un piacere visivo assoluto.",
+      "controls": "Trascina per mirare al miglior angolo di rimbalzo e rilascia per lanciare una serie di palle che distruggeranno i mattoni numerati presenti sul campo."
+    },
+    "tr": {
+      "title": "Kral Yapı Blokları Kırma",
+      "description": "Yüzlerce geometrik şekilli tuğla kalede ustaca nişan alarak 50’den fazla sektiren topu üst duvarın arkasına gönderin ve muhteşem görsel zevklerin tadını çıkarın.",
+      "controls": "Fırlatma yörüngenizi hedeflemek için sürükleyin ve numaralı tuğlaları yıkmak için top serisini fırlatmak için bırakın."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-sports-ball",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

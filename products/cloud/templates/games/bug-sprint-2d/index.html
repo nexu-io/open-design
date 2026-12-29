@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101e18">
+  <title>Bug Sprint 2D</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" id="cabinet" data-phase="title">
+    <div class="stage">
+      <canvas id="field" width="1280" height="720" aria-label="Side-scrolling garden race"></canvas>
+    </div>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <header class="title-copy">
+        <div class="wordmark-top"><span class="leaf-mark" aria-hidden="true"></span><span lang="zh-CN">虫虫快跑</span></div>
+        <h1 id="game-title">BUG<br><em>SPRINT</em><small>2D</small></h1>
+        <p>Race the garden. Rule the canopy.</p>
+      </header>
+      <div class="start-block">
+        <label class="course-picker" for="course">
+          <span class="course-count"><small>STAGE</small><strong id="course-count">01</strong></span>
+          <span class="course-name"><small id="course-area">THE GARDEN</small><select id="course" aria-label="Select stage"></select></span>
+          <span class="chevron" aria-hidden="true"></span>
+        </label>
+        <button type="button" id="play" class="primary"><i class="play-icon" aria-hidden="true"></i>Play</button>
+      </div>
+      <p class="help"><kbd>Space</kbd> Jump <span></span> <kbd>Shift</kbd> Sprint</p>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Race status" hidden>
+      <div class="hud-top">
+        <div class="hud-stage"><b id="hud-stage"></b><span id="hud-course"></span></div>
+        <div class="hud-metric"><small>SCORE</small><b id="hud-score">0</b></div>
+        <div class="hud-metric time"><small>TIME</small><b id="hud-time">0:00</b></div>
+        <div class="hud-health" id="hud-health" role="img" aria-label="3 lives"><i></i><i></i><i></i></div>
+      </div>
+      <div class="progress" id="progress" role="progressbar" aria-label="Course progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="hud-progress"></div></div>
+    </section>
+
+    <div class="controls" id="controls" hidden>
+      <button type="button" class="control jump" data-action="jump"><i aria-hidden="true"></i><span>Jump</span></button>
+      <button type="button" class="control dash" data-action="dash"><i aria-hidden="true"></i><span>Sprint</span><span class="charge" aria-hidden="true"><i id="charge"></i></span></button>
+    </div>
+
+    <nav class="utility" aria-label="Game options">
+      <button type="button" id="pause" class="icon-button" aria-label="Pause" title="Pause" hidden><i class="pause-icon" aria-hidden="true"></i></button>
+      <button type="button" id="sound" class="icon-button" aria-label="Mute sound" title="Mute sound"><i class="sound-icon" aria-hidden="true"></i></button>
+    </nav>
+
+    <section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p id="result-course" class="result-course"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-summary"></p>
+        <div class="result-actions">
+          <button type="button" class="primary" id="result-primary"></button>
+          <button type="button" id="retry" class="secondary">Retry</button>
+          <button type="button" id="stages" class="secondary">Stages</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

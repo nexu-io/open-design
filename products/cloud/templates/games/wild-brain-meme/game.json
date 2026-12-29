@@ -1,0 +1,88 @@
+{
+  "id": "wild-brain-meme",
+  "title": "Wild Brain Meme",
+  "description": "Crack outrageous comic brain-teasers and spot hilarious hidden meme twists across dozens of absurdly funny puzzle stages.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap, drag, or combine unexpected clues inside each cartoon scene to solve every wacky riddle.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "非正常脑洞",
+      "description": "抖音爆笑玩梗脑洞解谜合集：花式找茬、反套路互动、离谱名场面层出不穷，挑战你的清奇脑回路！",
+      "controls": "点击或拖动场景中的道具与可疑细节，触发意想不到的搞笑机关完成每一关任务。"
+    },
+    "ja": {
+      "title": "非正常な発想力",
+      "description": "数十もの滑稽極まりないパズルステージを駆け抜け、信じられないほど面白い隠されたミームの仕掛けを見つけ出そう！",
+      "controls": "各カートゥーンシーン内にある意外な手がかりをタップしたり、ドラッグしたり、組み合わせたりして、奇妙な謎を解いていきましょう。"
+    },
+    "ko": {
+      "title": "비정상적인 상상력",
+      "description": "수십 개의 황당하고 웃긴 퍼즐 스테이지에서 기상천외한 코믹한 브레인테이저들을 풀고, 재치 넘치는 숨겨진 미모 장면들을 찾아보세요!",
+      "controls": "각 만화 장면 내의 도구나 의심스러운 요소들을 탭하거나 드래그하거나 조합하여 기이한 수수께끼들을 모두 풀어보세요."
+    },
+    "de": {
+      "title": "Abnormale Gedankenkraft",
+      "description": "Löse absurde, witzige Komik-Rätsel und entdecke urkomische versteckte Meme-Elemente in Dutzenden von unglaublich lustigen Rätselstufen.",
+      "controls": "Tippen, ziehen oder kombinieren Sie unerwartete Hinweise in jeder Zeichentrickszene, um jedes verrückte Rätsel zu lösen."
+    },
+    "fr": {
+      "title": "Idées folles hors du commun",
+      "description": "Découvrez des énigmes comiques et surprenantes, ainsi que des rebondissements humoristiques cachés dans des dizaines de niveaux de puzzles incroyablement drôles.",
+      "controls": "Cliquez, faites glisser ou combinez des indices inattendus au sein de chaque scène de dessin animé pour résoudre chaque énigme loufoque."
+    },
+    "ru": {
+      "title": "Ненормальные головоломки",
+      "description": "Решайте потрясающие комические головоломки и находите смешные скрытые элементы мемов на десятках абсурдно забавных уровней.",
+      "controls": "Нажимайте, перетаскивайте или комбинируйте неожиданные предметы и детали в каждой карикатурной сцене, чтобы решить каждую странную головоломку."
+    },
+    "es": {
+      "title": "Ideas locas no normales",
+      "description": "Resuelve rompecabezas cómicos y absurdos, y descubre sorprendentes giros en los memes ocultos a lo largo de docenas de niveles extremadamente graciosos.",
+      "controls": "Haz clic, arrastra o combina pistas inesperadas dentro de cada escena de dibujos animados para resolver cada enigma absurdo."
+    },
+    "pt-br": {
+      "title": "Ideias Loucas e Inusitadas",
+      "description": "Resolva quebra-cabeças cômicos e surpreendentes, e descubra reviravoltas hilárias de memes escondidos em dezenas de fases de quebra-cabeças absurdamente engraçados.",
+      "controls": "Clique, arraste ou combine pistas inesperadas dentro de cada cena de desenho animado para resolver cada enigma estranho."
+    },
+    "it": {
+      "title": "Idee folli e stravaganti",
+      "description": "Risolvi enigmi comici e stravaganti e scopri colpi di scena divertenti nascosti in decine di livelli di puzzle assurdamente esilaranti.",
+      "controls": "Tocca, trascina o combina indizi inaspettati all’interno di ogni scena dei cartoni animati per risolvere ogni enigma bizzarro."
+    },
+    "tr": {
+      "title": "Anormal Zihin Deliliği",
+      "description": "Onlarca saçma sapan ve komik bulmaca aşamasında inanılmaz komik zeka bulmacalarını çözün ve gizli meme sürprizlerini fark edin!",
+      "controls": "Her çizgi film sahnesinde beklenmedik ipuçlarını tıklayın, sürükleyin veya birleştirin ve her bir tuhaf bulmacayı çözün."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "mechanic-word-trivia",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

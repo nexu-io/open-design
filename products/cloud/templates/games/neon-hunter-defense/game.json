@@ -1,0 +1,80 @@
+{
+  "id": "neon-hunter-defense",
+  "title": "Neon Hunter Defense",
+  "description": "Neon Hunter Defense is a neon-styled roguelike defense game where you must protect the Galactic Core from incoming asteroids and enemy ships. Aim carefully and destroy threats before they reach the core. Earn shards and upgrade your perm tree. Improve your firepower as you survive increasingly challenging waves. Each run lets you grow stronger and experiment with different upgrade combinations. Featuring colorful neon visuals, simple controls, and fast-paced gameplay, Neon Hunter Defense offers a fun and relaxing arcade experience that's easy to pick up and play. How long can you keep the Galactic Core safe?",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/f927c7f16ad2854bafacbe164c727e6db0fa42a2089f80c04e9906956942427c",
+  "entry": "index.html",
+  "controls": "Tap or swipe to aim and shoot; follow on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "霓虹猎手防线",
+      "description": "《霓虹猎手防线》是一款霓虹风格的肉鸽塔防游戏，你需要守护银河核心，抵御来袭的小行星与敌方战舰。精准瞄准，在威胁触及核心前将其摧毁；收集碎片升级永久天赋树，在愈发凶猛的波次中不断提升火力。每一局都能让你变得更强，并自由尝试不同强化组合。绚丽的霓虹视效、简便的操作与紧凑节奏，带来轻松易上手又充满乐趣的街机体验。你能守护银河核心多久？",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ネオンハンター・ディフェンス",
+      "description": "『ネオンハンター・ディフェンス』は、迫りくる小惑星や敵艦からギャラクティック・コアを守り抜くネオンスタイルのローグライク防衛ゲームです。狙いを定めて脅威を撃ち落とし、シャードを集めてパーマネントツリーを強化しましょう。ウェーブが進むにつれて難易度が上がる中、火力を高めてさまざまなアップグレードの組み合わせを試せます。鮮やかなネオンビジュアルとシンプルな操作性、スピーディーな展開で誰でも気軽に楽しめるアーケード体験です。コアをどこまで守り抜けるでしょうか？",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "네온 헌터 디펜스",
+      "description": "네온 헌터 디펜스는 쏟아지는 소행성과 적 함선으로부터 은하 코어를 지키는 네온 스타일 로그라이크 디펜스 게임입니다. 정확히 조준해 위협을 파괴하고 샤드를 모아 영구 업그레이드 트리를 강화하세요. 점점 거세지는 웨이브 속에서 화력을 끌어올리고 다양한 업그레이드 조합을 실험할 수 있습니다. 화려한 네온 비주얼과 간편한 조작, 빠른 템포의 아케이드 액션으로 누구나 부담 없이 즐길 수 있습니다. 과연 은하 코어를 얼마나 오래 지켜낼 수 있을까요?",
+      "controls": "터치하거나 스와이프해 조작하며 화면 안내에 따라 플레이합니다."
+    },
+    "de": {
+      "title": "Neon Hunter Defense",
+      "description": "Neon Hunter Defense ist ein Roguelike-Defense-Spiel im Neon-Look, in dem du den Galaktischen Kern vor herannahenden Asteroiden und feindlichen Schiffen schützt. Ziele genau, zerstöre Gefahren rechtzeitig und sammle Splitter für deinen dauerhaften Fähigkeitsbaum. Steigere deine Feuerkraft über immer härtere Wellen hinweg und probiere neue Upgrade-Kombinationen aus. Bunte Neongrafik, einfache Steuerung und flottes Arcade-Gameplay sorgen für schnellen Spielspaß. Wie lange hältst du den Kern sicher?",
+      "controls": "Zum Spielen tippen oder wischen und den Anweisungen auf dem Bildschirm folgen."
+    },
+    "fr": {
+      "title": "Neon Hunter Defense",
+      "description": "Neon Hunter Defense est un jeu de défense roguelike au style néon où vous devez protéger le Noyau Galactique contre les astéroïdes et vaisseaux ennemis. Visez avec précision, détruisez les menaces avant l'impact et récupérez des éclats pour améliorer votre arbre permanent. Renforcez votre puissance de feu au fil des vagues de plus en plus intenses et testez différentes combinaisons d'améliorations. Avec ses graphismes néon colorés, ses commandes simples et son rythme nerveux, c'est un jeu d'arcade accessible et prenant.",
+      "controls": "Touchez ou glissez pour jouer et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Neon Hunter Defense",
+      "description": "Neon Hunter Defense — неоновая рогалик-защита, в которой вам предстоит оберегать Галактическое Ядро от астероидов и вражеских кораблей. Цельтесь точно, уничтожайте угрозы на подлёте и собирайте осколки для развития постоянного древа улучшений. Прокачивайте огневую мощь от волны к волне и экспериментируйте со сборками. Яркий неоновый стиль, простое управление и динамичный аркадный темп позволят сразу включиться в игру. Как долго вы сможете удерживать оборону?",
+      "controls": "Нажимайте или проводите по экрану и следуйте игровым подсказкам."
+    },
+    "es": {
+      "title": "Neon Hunter Defense",
+      "description": "Neon Hunter Defense es un juego roguelike de defensa con estética neón en el que proteges el Núcleo Galáctico de asteroides y naves enemigas. Apunta con precisión, destruye cada amenaza antes de que llegue al núcleo y consigue fragmentos para mejorar tu árbol permanente. Aumenta tu potencia de fuego frente a oleadas cada vez más difíciles y prueba nuevas combinaciones de mejoras. Con gráficos neón vibrantes, controles sencillos y acción ágil, ofrece una experiencia arcade directa y adictiva.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Neon Hunter Defense",
+      "description": "Neon Hunter Defense é um jogo de defesa roguelike em estilo neon em que você protege o Núcleo Galáctico contra asteroides e naves inimigas. Mire com cuidado, destrua as ameaças antes do impacto e colete fragmentos para evoluir sua árvore permanente. Aumente seu poder de fogo a cada onda mais desafiadora e experimente novas combinações de melhorias. Com visual neon vibrante, controles simples e ritmo rápido, é um arcade fácil de pegar e jogar. Por quanto tempo você consegue proteger o núcleo?",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Neon Hunter Defense",
+      "description": "Neon Hunter Defense è un gioco di difesa roguelike in stile neon in cui devi proteggere il Nucleo Galattico da asteroidi e navi nemiche. Mira con precisione, distruggi le minacce prima che colpiscano il nucleo e raccogli frammenti per potenziare l'albero permanente. Aumenta la potenza di fuoco affrontando ondate sempre più impegnative e sperimenta diverse combinazioni di potenziamenti. Grafica neon vivace, controlli immediati e ritmo veloce rendono l'azione arcade divertente e accessibile.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Neon Hunter Defense",
+      "description": "Neon Hunter Defense, Galaktik Çekirdeği yaklaşan asteroitlere ve düşman gemilerine karşı koruduğunuz neon tarzı bir roguelike savunma oyunudur. Dikkatlice nişan alıp tehditleri çekirdeğe ulaşmadan yok edin, parçacıklar toplayarak kalıcı yetenek ağacınızı geliştirin. Zorlaşan dalgalara karşı ateş gücünüzü artırın ve farklı yükseltme kombinasyonları deneyin. Renkli neon görselleri, kolay kontrolleri ve tempolu oynanışıyla hemen alışabileceğiniz keyifli bir arcade deneyimi sunar.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri izleyin."
+    }
+  }
+}

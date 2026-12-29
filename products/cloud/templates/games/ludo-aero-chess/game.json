@@ -1,0 +1,88 @@
+{
+  "id": "ludo-aero-chess",
+  "title": "Aeroplane Chess Ludo",
+  "description": "Roll the dice, launch your colorful fleet out of the hangar, ride shortcut flight lanes, bump rivals back to base, and race all four planes home.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap the dice to roll, then tap any highlighted airplane token to move it along the colorful board track.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "经典飞行棋",
+      "description": "国民童年回忆经典飞行棋：摇出 6 点霸气起飞，踩同色格子连跳捷径、撞飞对手棋子，率先全机抵达终点夺冠！",
+      "controls": "点击骰子投掷点数，再点击可移动的飞机棋子沿赛道前进、撞击对手并冲向终点。"
+    },
+    "ja": {
+      "title": "クラシックフライングチェス",
+      "description": "サイコロを振って、カラフルな艦隊を格納庫から飛ばし出し、近道の飛行ルートを利用してライバルを基地に追い返し、4機の飛行機で先にゴールに到達して優勝しよう！",
+      "controls": "サイコロをタップして目を振り、次に移動可能な飛行機のトークンをタップして、カラフルなボードのレーストラックを進め、敵をぶつけながらゴールに向かって進めてください。"
+    },
+    "ko": {
+      "title": "클래식 비행 체스",
+      "description": "주사위를 굴려 다채로운 비행기 편대를 격납고에서 출발시키고, 지름길 비행 경로를 이용해 경쟁자들을 뒤처지게 하며, 네 대의 비행기 모두를 가장 먼저 결승선에 도착시켜 우승을 차지하세요!",
+      "controls": "다이스를 탭하여 숫자를 굴린 후, 이동 가능한 비행기 토큰을 탭하여 다채로운 보드 트랙을 따라 이동시키세요."
+    },
+    "de": {
+      "title": "Klassisches Flugschach",
+      "description": "Würfeln Sie die Würfel, starten Sie Ihre bunte Flotte aus dem Hangar, nutzen Sie Abkürzungsflugrouten, schieben Sie Ihre Rivalen zurück zur Basis und rasen Sie mit allen vier Flugzeugen zum Ziel – um den Sieg zu erringen!",
+      "controls": "Tippen Sie auf die Würfel, um die Würfelzahlen zu erzielen, und tippen Sie anschließend auf ein markiertes Flugzeugsteinchen, um es entlang der farbenfrohen Spielfeldbahn voranzubewegen, Gegner zu treffen und das Ziel zu erreichen."
+    },
+    "fr": {
+      "title": "Classique Ludo Aérien",
+      "description": "Lancez les dés, faites décoller votre flotte colorée depuis le hangar, empruntez les itinéraires de vol rapides, repoussez vos rivaux vers leur base et luttez pour que vos quatre avions arrivent en premier à la ligne d’arrivée et remportent la victoire !",
+      "controls": "Cliquez sur les dés pour les faire rouler, puis cliquez sur n’importe lequel des pions avions mis en évidence pour le déplacer le long de la piste colorée du jeu."
+    },
+    "ru": {
+      "title": "Классическая игра в летающие шахматы",
+      "description": "Бросьте кости, выпустите свой разноцветный флот из ангара, следуйте коротким маршрутам, оттолкните соперников обратно на их базу и добейтесь первенства, первыми доведя все четыре самолета до финиша!",
+      "controls": "Нажмите на кубики, чтобы бросить их, затем нажмите на любой выделенный фигурку самолета, чтобы переместить ее вдоль цветной дорожки на доске."
+    },
+    "es": {
+      "title": "Ajedrez Aéreo Clásico",
+      "description": "Lanza los dados, expulsa tu colorida flota del hangar, utiliza las rutas aéreas de atajo, derriba a tus rivales y corre hacia la meta con todos los cuatro aviones para ser el primero en llegar y ganar.",
+      "controls": "Toque los dados para que rueden, y luego toque cualquier ficha de avión que esté resaltada para moverla a lo largo de la vía del tablero, chocar contra los oponentes y dirigirse hacia la meta."
+    },
+    "pt-br": {
+      "title": "Jogo de Xadrez Aéreo Clássico",
+      "description": "Jogue os dados, lance sua frota colorida do hangar, utilize as rotas de voo mais rápidas, empurre os rivais de volta à base e corra para levar todos os quatro aviões até a meta primeiro e ganhar!",
+      "controls": "Toque nos dados para jogá-los, e depois toque em qualquer peça de avião destacada para movê-la ao longo da trilha colorida do tabuleiro."
+    },
+    "it": {
+      "title": "Classico Gioco degli Aerei",
+      "description": "Lancia i dadi, fai decollare la tua flotta colorata dall’hangar, percorri le piste di volo preferenziali, spingi i tuoi avversari indietro verso la base e corri verso la meta con tutti e quattro gli aerei per vincere la gara!",
+      "controls": "Tocca i dadi per farli rotolare, poi tocca qualsiasi pedina aereo evidenziata per muoverla lungo la pista colorata del tabellone."
+    },
+    "tr": {
+      "title": "Klasik Uçak Satrançı",
+      "description": "Zarları atın, renkli filonuzu hangardan fırlatın, kısayol uçuş rotalarını kullanın, rakiplerinizi üslerine geri itin ve dört uçakla birlikte ilk olarak bitiş noktasına vararak zaferi kazanın!",
+      "controls": "Zarları atmak için üzerlerine tıklayın; ardından hareket ettirmek istediğiniz uçak piyonuna tıklayarak onu renkli tahta pisti boyunca ilerletin, rakiplere çarptırın ve bitiş noktasına ulaştırın."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-strategy",
+    "mechanic-action-arcade",
+    "mechanic-board-card",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

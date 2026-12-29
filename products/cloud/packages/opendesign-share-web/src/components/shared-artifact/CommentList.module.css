@@ -1,0 +1,18 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .list {
+    gap: 6px;
+    padding: 8px 12px;
+  }
+  .list > article {
+    gap: 3px;
+    padding: 6px 10px 6px 8px;
+  }
+}

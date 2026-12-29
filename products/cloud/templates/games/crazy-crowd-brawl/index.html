@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d1c29">
+  <title>Crazy Crowd Brawl · 疯狂打群架</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game-shell" aria-label="Crazy Crowd Brawl">
+    <canvas id="arena" aria-label="3D street arena. Drag or use arrow keys to steer."></canvas>
+    <div id="effects" aria-hidden="true"></div>
+    <div class="shade" aria-hidden="true"></div>
+    <section id="title" class="title-screen">
+      <header class="masthead">
+        <div class="signature"><span class="stripes"></span> STREET TAKEOVER</div>
+        <h1><span>CRAZY CROWD</span><strong>BRAWL</strong></h1>
+        <p>Build your crew. Take the block.</p>
+      </header>
+      <div class="launch">
+        <div class="district">
+          <label for="stage"><span class="section-label">DISTRICT</span><span id="stage-number">01 / 10</span></label>
+          <select id="stage" aria-label="District"></select>
+          <span class="chevron" aria-hidden="true"></span>
+        </div>
+        <button id="play" class="primary"><span class="play-icon" aria-hidden="true"></span> PLAY</button>
+        <p class="control-hint">Drag to move <span></span> Recruit first, then brawl</p>
+      </div>
+    </section>
+    <section id="hud" class="hud" hidden aria-label="Match status">
+      <div class="match-heading"><span class="stripes"></span><span id="district-label"></span></div>
+      <div class="stats">
+        <div><span>CREW</span><strong id="crew">0</strong></div>
+        <div><span>RIVALS</span><strong id="rivals">0</strong></div>
+        <div><span>SCORE</span><strong id="score">0</strong></div>
+      </div>
+      <div class="match-footer">
+        <button id="pause" class="utility" aria-label="Pause"><span class="pause-icon" aria-hidden="true"></span></button>
+        <p id="tip">Drag to steer</p>
+        <button id="sound" class="utility" aria-label="Mute sound" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span></button>
+      </div>
+    </section>
+    <div id="joystick" aria-hidden="true"><span></span></div>
+    <section id="result" class="result" hidden aria-labelledby="result-title">
+      <div class="result-card">
+        <div id="result-kicker" class="signature"><span class="stripes"></span><span id="result-district"></span></div>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button id="continue" class="primary"></button>
+        <button id="restart" class="secondary">Restart district</button>
+        <button id="menu" class="secondary">District select</button>
+      </div>
+    </section>
+    <div id="error" class="result" hidden>
+      <div class="result-card"><h2>WebGL unavailable</h2><p>Enable hardware acceleration or open the game in a WebGL 2 browser.</p></div>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

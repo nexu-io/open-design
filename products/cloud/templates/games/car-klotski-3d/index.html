@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#13172a">
+  <title>Car Klotski 3D · 汽车华容道</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="lot" aria-label="Parking lot. Use Q and E to select a vehicle and the arrow keys to slide it." tabindex="-1"></canvas>
+  <div class="scrim" aria-hidden="true"></div>
+  <main class="frame">
+    <header class="header">
+      <div class="garage"><span class="garage-mark" aria-hidden="true"></span><span>Sunset Garage<small>Car Klotski 3D</small></span></div>
+      <div id="hud" class="hud" hidden>
+        <div><span>Stage</span><strong id="stage-stat">01</strong></div>
+        <div><span>Moves</span><strong id="move-stat">00</strong></div>
+        <div><span>Par</span><strong id="par-stat">02</strong></div>
+      </div>
+    </header>
+    <div id="stage" class="stage">
+      <div id="route" class="route" hidden><span class="signal"></span><span id="route-label">Exit blocked</span></div>
+      <p id="render-error" hidden>3D rendering is unavailable on this device.</p>
+    </div>
+    <footer class="deck">
+      <section id="title-screen" class="panel title-screen" aria-labelledby="game-title">
+        <h1 id="game-title">Car Klotski <em>3D</em></h1>
+        <p>Make room for the red car.</p>
+        <div class="launch">
+          <label class="picker">Stage<select id="level-select" aria-label="Select stage"></select></label>
+          <button class="primary play" data-action="start">Play <span class="chevron" aria-hidden="true"></span></button>
+        </div>
+      </section>
+      <section id="game-controls" class="panel game-controls" aria-label="Game controls" hidden>
+        <div class="stage-info"><h2 id="stage-name">First Shift</h2><span id="best"></span></div>
+        <p id="instruction" role="status">Drag vehicles along their lanes.</p>
+        <div class="tools">
+          <button data-action="undo" id="undo" disabled>Undo</button>
+          <button data-action="restart">Restart</button>
+          <button data-action="pause">Pause</button>
+        </div>
+      </section>
+      <section id="pause-screen" class="panel pause-screen" aria-labelledby="pause-title" hidden>
+        <h2 id="pause-title">Paused</h2>
+        <div class="tools"><button data-action="stages">Stages</button><button data-action="mute" aria-pressed="false">Sound on</button></div>
+        <button class="primary" data-action="resume">Resume</button>
+      </section>
+      <section id="win-screen" class="panel win-screen" aria-labelledby="win-title" hidden>
+        <h2 id="win-title">Exit clear!</h2>
+        <p id="win-summary" role="status"></p>
+        <div class="tools"><button data-action="stages">Stages</button><button class="primary" id="next" data-action="next_level">Next stage</button></div>
+      </section>
+    </footer>
+  </main>
+  <div id="effects" class="effects" aria-hidden="true"></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

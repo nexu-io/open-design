@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "idle-big-boss",
+    "title": "Idle Big Boss"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "ed4733bb078db443c6d81e526ff8695fdafb31b839acac549330cb7408a12ca6"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3ec449a61cd1a51d28c007ff43c0b5a5c16c82560ac0ca1f36f3d149cf195a1e"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "be4cf3b30ba6d299583e539faa3a6d88f341fb0f6ddccec6671155dae38f4dfb"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dcfcc3f0b2c17b69b4744d48e4fa3a660d917d72c165aff971d41f4842f476b7"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6fb665131c393ef94aa81777a71cb6869c94206bc514cc8e966a4667230326fd"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a0b135f568a45d8a9005010b8ede10430ac3ce84948d4ada44fc474c84a9daf9"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bc3007d74e115203c6a246f015b3842e37799e3e8f6d1a9456668352d36f431b"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "95bf17a7d7c7fb579dbb481c6acd878ba74dd78cb159f32ee27dc9ab6a3dba44"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c01014d79a656d6b52d7b4bec8b562e76b940589777548cbcd7f2f7287ea666b"
+    }
+  ]
+}

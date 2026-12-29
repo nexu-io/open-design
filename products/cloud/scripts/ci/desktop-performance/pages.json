@@ -1,0 +1,42 @@
+{
+  "rounds": 3,
+  "defaultMinScore": 90,
+  "pages": [
+    {
+      "path": "/explore",
+      "label": "Explore Home",
+      "enforced": true,
+      "minScore": 90,
+      "maxLcpMs": 2500,
+      "maxTbtMs": 200,
+      "maxCls": 0.1
+    },
+    {
+      "path": "/studios/game",
+      "label": "Game Studio",
+      "enforced": false,
+      "minScore": 85,
+      "maxLcpMs": 3000,
+      "maxTbtMs": 300,
+      "maxCls": 0.1
+    },
+    {
+      "path": "/studios/motion",
+      "label": "Motion Studio",
+      "enforced": false,
+      "minScore": 85,
+      "maxLcpMs": 3000,
+      "maxTbtMs": 300,
+      "maxCls": 0.1
+    },
+    {
+      "path": "/studios/design",
+      "label": "Design Studio",
+      "enforced": false,
+      "minScore": 85,
+      "maxLcpMs": 3000,
+      "maxTbtMs": 300,
+      "maxCls": 0.1
+    }
+  ]
+}

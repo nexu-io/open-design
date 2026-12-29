@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16101c">
+  <title>Beeware</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Beeware game">
+    <canvas id="arena" width="450" height="800" aria-label="Beeware survival arena"></canvas>
+    <div class="hud" id="hud" hidden>
+      <div class="hud-top">
+        <div class="health-block">
+          <div class="stat-line"><span>VITALITY</span><strong id="hp"></strong></div>
+          <div class="meter health"><i id="hp-fill"></i></div>
+          <div class="stat-line xp-line"><span id="level"></span><strong id="xp"></strong></div>
+          <div class="meter experience"><i id="xp-fill"></i></div>
+        </div>
+        <div class="score-block"><span>SCORE</span><strong id="score">0</strong></div>
+      </div>
+      <div class="wave-chip"><span id="wave"></span><i></i><span id="enemies"></span></div>
+      <div class="hud-bottom"><span id="fps"></span><button id="pause" class="square" data-action="pause" aria-label="Pause game"><span class="pause-icon"></span></button></div>
+    </div>
+    <section id="title" class="title-screen" aria-labelledby="game-title">
+      <header class="wordmark">
+        <span class="crest" aria-hidden="true"><i></i></span>
+        <h1 id="game-title">BEE<span>WARE</span></h1>
+        <p>Defend the hive</p>
+      </header>
+      <div class="launch">
+        <div class="stage-picker" aria-label="Stage selector">
+          <button class="square arrow" id="prev" aria-label="Previous stage"><i></i></button>
+          <div class="stage-caption">
+            <span id="stage-number"></span>
+            <strong id="stage-name" aria-live="polite"></strong>
+            <div id="stage-dots" aria-hidden="true"></div>
+          </div>
+          <button class="square arrow next" id="next" aria-label="Next stage"><i></i></button>
+        </div>
+        <button id="play" class="primary" data-action="start"><i class="play-icon" aria-hidden="true"></i> PLAY</button>
+      </div>
+      <p class="controls"><span><b>WASD / arrows</b> Move</span><i></i><span><b>Pointer / touch</b> Aim</span></p>
+    </section>
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="panel">
+        <p class="eyebrow" id="overlay-label"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-copy"></p>
+        <div id="overlay-actions"></div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

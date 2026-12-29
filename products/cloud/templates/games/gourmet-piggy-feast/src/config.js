@@ -1,0 +1,46 @@
+'use strict';
+
+// Edit the shift schedule here. Each drop is [food, lane], measured from the left.
+const Festival = Object.freeze({
+  width: 400,
+  height: 820,
+  counter: 658,
+  spawnY: 127,
+  lanes: [49, 124, 200, 276, 351],
+  pace: 860,
+  baseReach: 39,
+  maxTray: 2,
+  trayCosts: [4, 7],
+  rushGoal: 5,
+  rushSeconds: 5,
+  rushReach: 40,
+  foods: {
+    D: { name: 'Dumpling', points: 10, color: '#ffdb8c' },
+    B: { name: 'Bun', points: 12, color: '#ffd5b3' },
+    T: { name: 'Tart', points: 16, color: '#ff8671' },
+    K: { name: 'Skewer', points: 19, color: '#ef9b48' },
+    G: { name: 'Golden bun', points: 26, color: '#ffe76c' },
+    X: { name: 'Burnt bite', points: 0, color: '#b692b4' },
+  },
+  colors: {
+    jade: '#206251',
+    deepJade: '#164638',
+    gold: '#ffcd72',
+    cream: '#fff3cc',
+    coral: '#ef7370',
+    cherry: '#a43540',
+    ink: '#633c36',
+  },
+  levels: [
+    { name: 'First Light', time: 41, goal: 118, patience: 12, interval: 1.24, speed: 167, drops: 'D2 D1 B3 D2 B1 T2 D3 G2 B4 D2' },
+    { name: 'Bamboo Steamers', time: 42, goal: 165, patience: 11, interval: 1.18, speed: 178, drops: 'B1 D2 B3 B4 T3 D1 G0 B1 D2 T3' },
+    { name: 'Orchard Cart', time: 42, goal: 220, patience: 11, interval: 1.12, speed: 188, drops: 'T0 D1 B3 T4 B3 X2 T1 G2 D3 T2' },
+    { name: 'Skewer Square', time: 43, goal: 280, patience: 10, interval: 1.07, speed: 199, drops: 'K2 B0 X1 D1 K3 T4 X4 B2 G0 K1' },
+    { name: 'Golden Hour', time: 43, goal: 350, patience: 10, interval: 1.02, speed: 207, drops: 'D1 G2 X2 K4 G3 T0 X1 B1 G2 K3' },
+    { name: 'Lantern Parade', time: 44, goal: 425, patience: 10, interval: .97, speed: 218, drops: 'B0 T1 K2 X3 D4 D3 K2 T1 X0 G0 K4' },
+    { name: 'Firecracker Grill', time: 44, goal: 500, patience: 9, interval: .92, speed: 231, drops: 'K4 X4 K2 T0 B1 X1 G3 K4 X2 T2 G0' },
+    { name: 'Jade Moon Market', time: 45, goal: 575, patience: 9, interval: .88, speed: 242, drops: 'T1 X2 G3 K4 B0 T2 X0 G0 K1 X3 T4 B2' },
+    { name: 'Midnight Banquet', time: 46, goal: 660, patience: 8, interval: .83, speed: 252, drops: 'K2 G4 X4 T3 B0 X1 G2 K1 X0 T0 G3 K4' },
+    { name: 'Grand Feast', time: 48, goal: 750, patience: 8, interval: .79, speed: 266, drops: 'G2 K0 X0 T1 G4 X3 K3 B1 X1 G0 T2 X2 K4 G3' },
+  ],
+});

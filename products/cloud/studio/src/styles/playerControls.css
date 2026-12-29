@@ -1,0 +1,69 @@
+.motion-player-responsive {
+  container: motion-player / inline-size;
+}
+
+.motion-player-control-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr);
+  align-items: center;
+  min-height: 28px;
+}
+
+/* A row whose middle column hosts a larger primary action. Its responsive fallbacks stay here
+ * beside the base recipe so no consumer has to redeclare the tracks outside these queries. */
+.motion-player-control-row-lg {
+  grid-template-columns: minmax(0, 1fr) var(--motion-space-40) minmax(0, 1fr);
+}
+
+.motion-player-secondary { gap: 6px; }
+
+@container motion-player (max-width: 420px) {
+  .motion-player-secondary { gap: var(--motion-space-2); }
+  .motion-player-control-row {
+    grid-template-columns: minmax(0, 1fr) 32px auto;
+    column-gap: var(--motion-space-4);
+  }
+  .motion-player-control-row-lg { grid-template-columns: minmax(0, 1fr) var(--motion-space-40) auto; }
+}
+
+@container motion-player (max-width: 300px) {
+  .motion-player-control-row { grid-template-columns: minmax(0, 1fr) 32px; }
+  .motion-player-control-row-lg { grid-template-columns: minmax(0, 1fr) var(--motion-space-40); }
+  .motion-player-secondary { grid-column: 1 / -1; }
+}
+
+/* The project player also has review actions. Reserve a full row for them
+ * and the timecode when the preview narrows between the two dock rails. */
+.motion-player-info {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-4) var(--motion-space-8);
+}
+
+.motion-player-info > .motion-player-time { flex: none; }
+.motion-player-info:has(.motion-player-buffering, .motion-player-asset-pill) { flex-wrap: wrap; }
+.motion-player-info .motion-player-buffering > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container motion-player (width > 400px) {
+  .motion-player-control-row:has(.motion-review-player) {
+    grid-template-columns: minmax(min-content, 1fr) 32px minmax(min-content, 1fr);
+  }
+}
+
+@container motion-player (max-width: 400px) {
+  .motion-player-control-row:has(.motion-review-player) {
+    grid-template-columns: 32px minmax(0, 1fr);
+    row-gap: var(--motion-space-4);
+  }
+  .motion-player-info:has(.motion-review-player) {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .motion-player-control-row:has(.motion-review-player) .motion-player-secondary {
+    grid-column: 2;
+  }
+}

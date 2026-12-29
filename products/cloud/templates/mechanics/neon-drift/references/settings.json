@@ -1,0 +1,74 @@
+{
+  "parameters": {
+    "speed": {
+      "label": "Car speed",
+      "unit": "×",
+      "min": 0.5,
+      "max": 2,
+      "step": 0.1,
+      "default": 1
+    },
+    "traffic": {
+      "label": "Traffic",
+      "unit": "×",
+      "min": 0.5,
+      "max": 3,
+      "step": 0.1,
+      "default": 1
+    },
+    "steer": {
+      "label": "Steering",
+      "unit": "×",
+      "min": 0.5,
+      "max": 2,
+      "step": 0.1,
+      "default": 1
+    },
+    "recharge": {
+      "label": "Boost recharge",
+      "unit": "×",
+      "min": 0.5,
+      "max": 3,
+      "step": 0.1,
+      "default": 1
+    }
+  },
+  "presets": {
+    "chill": {
+      "label": "Chill",
+      "labelZh": "轻松爽玩",
+      "description": "Reduce traffic and improve steering and boost recovery.",
+      "descriptionZh": "车流更稀，转向更灵活，氮气回得更快。",
+      "parameters": {
+        "speed": 0.8,
+        "traffic": 0.7,
+        "steer": 1.3,
+        "recharge": 1.5
+      }
+    },
+    "standard": {
+      "label": "Standard",
+      "labelZh": "原版平衡",
+      "description": "Use the template’s default settings.",
+      "descriptionZh": "使用模板的默认数值。",
+      "parameters": {
+        "speed": 1,
+        "traffic": 1,
+        "steer": 1,
+        "recharge": 1
+      }
+    },
+    "hardcore": {
+      "label": "Hardcore",
+      "labelZh": "爆款虐心",
+      "description": "Drive faster with denser traffic and slower recharge.",
+      "descriptionZh": "车速更快，车流更密，氮气恢复更慢。",
+      "parameters": {
+        "speed": 1.3,
+        "traffic": 1.3,
+        "steer": 0.9,
+        "recharge": 0.8
+      }
+    }
+  }
+}

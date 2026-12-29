@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "snow-dash-runner",
+    "title": "Snow Dash Runner"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "22a20e8f091f652d3165edb1692a0976d68a79940145273f970ec66556439b10"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "77771a4c0fecdbd75810720b6ea0f9705f352775dacad74b4a00a679520765a5"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3bbec40a8118b3f91137f785c4e74df6278fedb6d7da3cf7c4441439df294931"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5924ba9c8a4f3cf864234e7a477ea14e071661df6662872ba3a34e62f5ecea33"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "405f16005f8eb84311b4bb18a7ff205aa93ac7275f7e09a3e383060bda585b84"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "298d66da41433431196ad90c2ea599a6af3e2dc1fcc44ae94e7ad04971ab4e45"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d7321daeaca45f9881869692f2616c950a710c140f4b8d1bc0e351e1bf26310b"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "320207696401d7eb07ffde585949d8ac363915d6dabe0915bac81e15bb0a9e53"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d3cbade92f249ae5742cba4f3e79d3a3948c4b85264700d01584f71e8e4fa36c"
+    }
+  ]
+}

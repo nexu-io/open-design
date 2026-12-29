@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "5kaolpdcut8zl3w7rwgywl-sv",
+    "title": "Galaxy Map Explorer"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "e54ef47e3967336f3d2f7e8af1cce6eac919efca3bbf819f12dff1e4a0bf7c4f"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1801ea4991a82a6103549f665f0d98890b0571cb432ba28f264592085c8f8ecc"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dc84f1250676848af9219b757ea4865759955136903b16aa9388ae10611801e7"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c8a8293f064199733653b25ab7af9e0e4197d90d9f346f440e105a0fae9f0d0e"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "51e90fb0fd61a8b3fa091ab9bb896c0843f6c665e1fdf1ef338bf9faa48dbd4b"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "84ad0098d354b228d3ce949e8c3563009d4c00dca2fb3de3f706ffe5bca48953"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1f7e9912d13ebee728b2e4b89929bb3364c40fcbcc596cf59df427df0a080e5e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "840fa4f763cd0a384bf6b47d5ea9edc34340af0bee6812e5b60cf018e6c05298"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

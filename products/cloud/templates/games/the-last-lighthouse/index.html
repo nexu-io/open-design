@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#071a22">
+  <title>The Last Lighthouse</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" id="game" data-phase="title">
+    <div class="scene">
+      <canvas id="sea" width="1280" height="720" tabindex="-1" aria-label="Lighthouse island playfield"></canvas>
+    </div>
+
+    <header class="masthead">
+      <div class="wordmark"><span class="signal" aria-hidden="true"></span> THE LAST WATCH</div>
+      <div class="utility">
+        <button id="sound" class="icon" type="button" aria-label="Mute sound" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5 5 9H2v6h3l5 4z"/><path class="sound-waves" d="M14 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/><path class="mute-mark" d="m15 9 6 6m0-6-6 6"/></svg>
+        </button>
+        <button id="pause" class="icon" type="button" aria-label="Pause game" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section id="title" class="title-panel" aria-labelledby="game-title">
+      <div class="eyebrow"><span></span> COASTAL SURVIVAL</div>
+      <h1 id="game-title">The Last<br><em>Lighthouse</em></h1>
+      <p class="subtitle" lang="zh-Hans">最后的灯塔</p>
+      <p class="brief">You’re the last keeper on the coast. Hold off the creatures beneath the tide and keep the beacon burning.</p>
+      <div class="launch">
+        <label class="route" for="route">
+          <span>CHOOSE A WATCH</span>
+          <select id="route"></select>
+        </label>
+        <button id="play" class="primary" type="button">Play <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Run status" hidden>
+      <div class="hud-top">
+        <div class="watch"><span id="watch-count"></span><strong id="watch-name"></strong></div>
+        <div class="score"><span>SCORE</span><strong id="score">0</strong></div>
+      </div>
+      <div class="vitals">
+        <div class="vital"><label for="beacon">BEACON</label><meter id="beacon" min="0" max="100" value="100"></meter><span id="beacon-value">100%</span></div>
+        <div class="vital keeper"><label for="keeper">KEEPER</label><meter id="keeper" min="0" max="100" value="100"></meter><span id="keeper-value">100%</span></div>
+      </div>
+      <div id="banner" class="banner"></div>
+      <div class="combat">
+        <button id="dash" type="button"><span>DODGE</span><small id="dash-state">SPACE</small></button>
+        <button id="flare" type="button" disabled><span>FLARE</span><small id="flare-state">0%</small></button>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <p class="desktop-hint"><kbd>WASD</kbd> Move <kbd>CLICK</kbd> Aim &amp; fire <kbd>SPACE</kbd> Dodge</p>
+      <p class="touch-hint">Drag to move and auto-fire · Tap the sea to shoot</p>
+      <p class="best">BEST <strong id="best">0</strong></p>
+    </footer>
+
+    <section id="dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+      <div class="dialog-card">
+        <p id="dialog-kicker" class="eyebrow"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-copy"></p>
+        <div class="dialog-actions">
+          <button id="continue" class="primary" type="button"></button>
+          <button id="retry" class="secondary" type="button">Retry</button>
+          <button id="back" class="secondary" type="button">Title</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

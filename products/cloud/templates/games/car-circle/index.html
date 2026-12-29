@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101224">
+  <title>Car Circle</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" aria-label="Car Circle">
+    <canvas id="track" tabindex="-1" aria-label="Oval raceway"></canvas>
+
+    <header class="topbar">
+      <button id="sound" class="utility" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sound-wave" d="M16 9c2 1.5 2 4.5 0 6m3-9c3.5 3 3.5 9 0 12"/><path class="sound-off" d="m16 10 5 5m0-5-5 5"/></svg>
+        <span>Sound</span>
+      </button>
+      <button id="pause" class="utility" type="button" hidden aria-label="Pause race">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>
+      </button>
+    </header>
+
+    <section id="intro" class="intro" aria-labelledby="title">
+      <div class="title-mark" aria-hidden="true"></div>
+      <h1 id="title">CAR <em>CIRCLE</em></h1>
+      <p>Two lanes. One way through.</p>
+    </section>
+
+    <section id="start-panel" class="start-panel" aria-label="Start race">
+      <div class="stage-picker">
+        <span id="stage-number" class="stage-number" aria-hidden="true">01</span>
+        <label for="stage">Circuit</label>
+        <span id="stage-name" class="stage-name" aria-hidden="true"></span>
+        <select id="stage"></select>
+        <span id="stage-laps" class="stage-laps" aria-hidden="true"></span>
+        <span class="chevron" aria-hidden="true"></span>
+      </div>
+      <button id="play" type="button" class="primary">Play <span class="arrow" aria-hidden="true"></span></button>
+      <p class="hint">Tap to dodge <span></span> Hold to stay outside</p>
+    </section>
+
+    <section id="race-hud" class="race-hud" aria-label="Race stats" hidden>
+      <div><span class="caption">Score</span><strong id="score">0</strong></div>
+      <div class="integrity"><span class="caption">Integrity</span><div id="health" role="img"></div></div>
+    </section>
+
+    <section id="race-footer" class="race-footer" aria-label="Race progress" hidden>
+      <div class="progress-label"><span id="race-name"></span><span id="lap-text"></span></div>
+      <progress id="progress" value="0" max="1" aria-label="Circuit progress"></progress>
+      <p class="hint">Hold for outer lane <span></span> Release for inner lane</p>
+    </section>
+
+    <section id="dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="dialog-panel">
+        <p id="result-tag" class="caption"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button id="result-action" type="button" class="primary"><span></span><span class="arrow" aria-hidden="true"></span></button>
+        <button id="menu" type="button" class="secondary">Circuit select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

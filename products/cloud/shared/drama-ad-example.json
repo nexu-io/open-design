@@ -1,0 +1,38 @@
+{
+  "turns": [
+    { "speaker": "女孩", "cues": [{ "startSec": 0.06, "text": "哎你干啥！我刚买的！" }] },
+    { "speaker": "外星人", "cues": [{ "startSec": 2.12, "text": "给你升级一下地球补给。春小胖山药片。" }] },
+    { "speaker": "女孩", "cues": [{ "startSec": 6.05, "text": "你一个外星人还懂山药片？" }] },
+    { "speaker": "外星人", "cues": [{ "startSec": 0.1, "text": "我研究过。你们地球人吃到这个表情都一样。" }] },
+    { "speaker": "外星人", "cues": [{ "startSec": 4.38, "text": "确认了眼睛变大。嘴角上扬。手开始抓第一片。" }] },
+    { "speaker": "女孩", "cues": [{ "startSec": 0.08, "text": "山药片裹得是真厚。" }] },
+    { "speaker": "外星人", "cues": [{ "startSec": 2.12, "text": "咸里带一点回甜。" }] },
+    {
+      "speaker": "外星人",
+      "cues": [
+        { "startSec": 3.94, "text": "整根山药切出来的，每一片都裹得实在。" },
+        { "startSec": 0.1, "text": "山药是实的，片是脆的。一口下去先酥后香，越嚼越香真上头。" }
+      ]
+    },
+    {
+      "speaker": "画外女孩",
+      "cues": [
+        { "startSec": 5.65, "text": "这山药片是脆的，压下去咔嚓响。" },
+        { "startSec": 0.08, "text": "掰开才知道里头是实的。山药给足，芝麻提味。酥香、清甜，越嚼越香。" }
+      ]
+    },
+    { "speaker": "女孩", "cues": [{ "startSec": 4.65, "text": "越嚼越香是真的。行了，知道你懂了，多少钱？" }] },
+    { "speaker": "外星人", "cues": [{ "startSec": 8.84, "text": "39块9。" }] },
+    { "speaker": "外星人", "cues": [{ "startSec": 0.08, "text": "五种口味，一袋380克。五种口味三斤多。89块9全给你。" }] },
+    { "speaker": "女孩", "cues": [{ "startSec": 6.02, "text": "你干嘛？" }] },
+    { "speaker": "外星人", "cues": [{ "startSec": 7.05, "text": "带回母星继续研究。" }] }
+  ],
+  "scenes": [
+    { "durationSec": 9, "lineCount": 3 },
+    { "durationSec": 9, "lineCount": 2 },
+    { "durationSec": 8, "lineCount": 3 },
+    { "durationSec": 9, "lineCount": 2 },
+    { "durationSec": 10, "lineCount": 3 },
+    { "durationSec": 10, "lineCount": 3 }
+  ]
+}

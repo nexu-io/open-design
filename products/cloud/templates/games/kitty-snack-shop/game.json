@@ -1,0 +1,88 @@
+{
+  "id": "kitty-snack-shop",
+  "title": "Kitty Snack Shop",
+  "description": "Manage a cozy street-side snack shop staffed by adorable cat chefs—cook tasty treats, serve impatient kitten guests, upgrade stalls, and unlock fresh recipes.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap orders, cooking stations, and upgrade buttons to serve adorable cat customers and grow your cozy snack bar.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "喵咪小吃铺",
+      "description": "超治愈猫咪美食经营小店：和胖乎乎的猫咪大厨一起制作热气腾腾的特色小吃，招待可爱的猫猫客人，升级菜单装修人气夜宵摊。",
+      "controls": "点击解锁灶台、升级菜品与招募小猫店员，接待源源不断的猫咪顾客赚取金币扩建小吃铺。"
+    },
+    "ja": {
+      "title": "ニャニースナックショップ",
+      "description": "可愛らしい猫シェフたちが働く、アットモスフェアの良い屋台を経営しましょう。美味しいスナックを作り、待ちきれない子猫たちのお客様にサービスを提供し、店舗をアップグレードして新しいレシピを解禁していきましょう。",
+      "controls": "注文ボタン、調理ステーション、アップグレードボタンをタップして可愛い猫のお客さんに料理を提供し、あなたの居心地の良いスナックバーを成長させましょう。"
+    },
+    "ko": {
+      "title": "미미 스낵숍",
+      "description": "사랑스러운 고양이 셰프들이 일하는 아늑한 길거리 간식 가게를 운영해 보세요. 맛있는 간식을 만들어 성급한 고양이 손님들을 대접하고, 가게 인테리어를 업그레이드하며 새로운 레시피들을 해금해 나가세요.",
+      "controls": "주문 버튼, 조리대, 업그레이드 버튼을 눌러 귀여운 고양이 고객들에게 음식을 제공하고 당신의 아늑한 스낵바를 성장시켜 나가세요."
+    },
+    "de": {
+      "title": "Kätzchens Imbiss",
+      "description": "Leiten Sie einen gemütlichen Snackladen am Straßenrand, der von niedlichen Katzenköchen betrieben wird: Kochen Sie leckere Leckereien, bedienen Sie ungeduldige Kätzchen-Gäste, verbessern Sie Ihre Ausstattung und entdecken Sie neue Rezepte.",
+      "controls": "Tippe auf Bestellungen, Kochstationen und Upgradefunktionen, um niedliche Katzenkunden zu bedienen und deinen gemütlichen Snackladen zu erweitern."
+    },
+    "fr": {
+      "title": "Le snack du chaton",
+      "description": "Gérez une charmante boutique de snacks au bord de la rue, où des chefs chats adorables préparent de délicieux plats, servent des clients félins impatients, améliorent les installations et déverrouillent de nouvelles recettes.",
+      "controls": "Cliquez sur les commandes, les postes de cuisson et les boutons de mise à niveau pour servir vos adorables clients félins et faire croître votre charmant snack bar."
+    },
+    "ru": {
+      "title": "Кошачья закусочная",
+      "description": "Управляйте уютной уличной закусочной, в которой работают милые коти-повара: готовьте вкусные лакомства, обслуживайте нетерпеливых котят-гостей, обновляйте интерьеры лотков и открывайте новые рецепты.",
+      "controls": "Нажимайте на кнопки заказов, плит и обновлений, чтобы обслуживать милых кошачьих клиентов и расширять свой уютный закусочный."
+    },
+    "es": {
+      "title": "La merienda del gatito",
+      "description": "Gestione un acogedor puesto de snacks al lado de la calle, donde trabajan adorables gatos chefs. Cocine deliciosos bocadillos, atienda a los impacientes clientes gatunos, mejore el decorado de su puesto y descubra nuevas recetas.",
+      "controls": "Haz clic en los botones de pedido, estación de cocina y actualización para atender a los adorables clientes gatunos y expandir tu acogedor snack bar."
+    },
+    "pt-br": {
+      "title": "A lanchonete do gatinho",
+      "description": "Gerencie uma aconchegante lanchonete de esquina, operada por adoráveis cozinheiros gatos! Prepare deliciosos petiscos, atenda os clientes felinos impacientes, melhore as instalações da lanchonete e descubra novas receitas.",
+      "controls": "Clique para desbloquear os fogões, atualizar os pratos e recrutar funcionários gatinhos, a fim de atender aos adoráveis clientes felinos e expandir seu aconchegante lanchonete."
+    },
+    "it": {
+      "title": "Lo spuntino del gattino",
+      "description": "Gestisci un accogliente chiosco di snack situato in strada, gestito da adorabili cuochi gatti: prepara deliziosi snack, servi i tuoi clienti gatti impazienti, aggiorna il tuo chiosco e sblocca nuove ricette.",
+      "controls": "Fai clic su ordini, posti di cottura e pulsanti di aggiornamento per servire adorabili clienti gatti e far crescere il tuo accogliente snack bar."
+    },
+    "tr": {
+      "title": "Kedinin Atıştırmalık Dükkânı",
+      "description": "Sevimli kedi aşçıların çalıştığı, sıcak ve lezzetli atıştırmalıklar sunan bu şirin sokak kenarı atıştırmalık dükkanını yönetin; sabırsız kedi misafirlerine hizmet edin, tezgahları geliştirin ve yeni tarifler keşfedin.",
+      "controls": "Sevimli kedi müşterilerine hizmet vermek ve şirin atıştırmalık dükkanınızı büyütmek için sipariş butonlarına, pişirme istasyonlarına ve yükseltme seçeneklerine tıklayın."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-simulation",
+    "mechanic-runner-parkour",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

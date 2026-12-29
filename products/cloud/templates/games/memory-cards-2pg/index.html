@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Memory Cards 2pg, a playable HTML5 game template.">
+  <title>Memory Cards 2pg</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" id="game">
+    <canvas id="scene" tabindex="-1" aria-label="Memory card board. Use the arrow keys to select a card and Enter to flip it."></canvas>
+    <header class="masthead">
+      <button class="icon-button" id="sound" type="button" aria-label="Mute sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sound-on" d="M16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/><path class="sound-off" d="m16 10 4 4m0-4-4 4"/></svg>
+      </button>
+      <button class="icon-button" id="pause" type="button" aria-label="Pause game" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6v12m6-12v12"/></svg>
+      </button>
+      <span class="wordmark" aria-hidden="true">MEMORY <strong>2PG</strong></span>
+    </header>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="title">
+      <div class="title-content">
+        <h1 id="title">Memory<br> Cards <span>2pg</span></h1>
+        <p class="intro">Flip two cards. Find a pair. Keep your turn.</p>
+        <div class="selectors">
+          <label>Mode
+            <select id="mode">
+              <option value="duel">Two players</option>
+              <option value="solo">Solo challenge</option>
+            </select>
+          </label>
+          <label>Stage <select id="stage"></select></label>
+        </div>
+        <p class="stage-detail" id="stage-detail"></p>
+        <button class="primary play" id="play" type="button">Play <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Scoreboard" hidden>
+      <div class="score player-one" id="one"><span>PLAYER 1</span><strong id="one-score">0</strong></div>
+      <div class="round"><span id="round-stage"></span><strong id="round-progress"></strong></div>
+      <div class="score player-two" id="two"><span id="two-label">PLAYER 2</span><strong id="two-score">0</strong></div>
+    </section>
+    <div class="board-area" id="board-area" aria-hidden="true"></div>
+    <footer id="prompt" aria-live="polite" hidden></footer>
+
+    <section class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-heading" hidden>
+      <div class="dialog">
+        <p class="kicker" id="overlay-label"></p>
+        <h2 id="overlay-heading" tabindex="-1"></h2>
+        <p id="overlay-detail"></p>
+        <div class="dialog-actions">
+          <button class="primary" id="continue" type="button"></button>
+          <button class="secondary" id="retry" type="button">Replay</button>
+          <button class="secondary" id="menu" type="button">Stages</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

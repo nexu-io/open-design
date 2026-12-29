@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "battle-cats-clash",
+    "title": "Battle Cats Clash"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1c86aa374e8fa0228d6168ff3c60804b15fe60ffa4a01985d5df1c8d93ecc036"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "4433d5a17fed9e7dfa903c267610f9e802cfb131058223fa242293a52c79193c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8e8b9b988158b1d666f1f9d0347c7dc8b1afe3a727bde839dbb891da84069f73"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "578966ca8a918ae1d7e00a0c5e9f15b53e51ea461508f0c60ec6cb76302408cd"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b522ff09de00623e63a598566f56e60c1a6a6b32a2c341ec2de877e8b0abe792"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9c651f18a8a148f9f2dce6f153b31700b7dab6a84c3b8c4a4cbd499359381592"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "12debfd8f8eb0f538255fe32c37247a46c39e8370445150b7f037f3209ab42af"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ac818157022ad8bb380b458845776bd4b702cc39968ecedcb94a1bcd014092bf"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "90ee2f7a2c4cb68029a986b8c01f881837ab1db9735f2f7a62abdbecec9028b5"
+    }
+  ]
+}

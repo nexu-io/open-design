@@ -1,0 +1,80 @@
+{
+  "id": "cubic-sheep-match",
+  "title": "Blocky Sheep Match",
+  "description": "Playful block-styled sheep matching challenge—peel away towering tile stacks and join the elite few who beat stage two!",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap bright accessible tiles to group three matching blocks in your tray before all seven slots fill.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "方块羊了个羊",
+      "description": "魔性挑战《方块羊了个羊》：简约明快方块风叠层消除，越到深层越烧脑，看看你能闯到第几关！",
+      "controls": "点击可选方块放入卡槽凑齐三个相同自动消除，善用底部道具破局。"
+    },
+    "ja": {
+      "title": "ブロッキー羊マッチ",
+      "description": "ポップな動物ブロックが山盛りの重ねタイル三消！奥深い2面目の超難関クリアを目指して全層制覇しよう。",
+      "controls": "明るい選択可能タイルをタップして7枠トレイで3つ揃え、お助けアイテムで突破しよう。"
+    },
+    "ko": {
+      "title": "블록 양 트리플 매치",
+      "description": "경쾌한 블록 스타일의 층층이 양 3매치 챌린지! 높게 쌓인 타일 탑을 무너뜨리고 극악의 2단계를 정복해 보세요.",
+      "controls": "밝게 활성화된 타일을 탭해 7칸 트레이가 차기 전에 같은 블록 3개를 모으세요."
+    },
+    "es": {
+      "title": "Oveja de Bloques Match",
+      "description": "Divertido reto de tríos estilo bloque: despeja altísimas pilas de fichas y únete a los pocos que superan el segundo nivel.",
+      "controls": "Toca fichas brillantes accesibles para reunir tres iguales en la bandeja antes de llenar los siete huecos."
+    },
+    "fr": {
+      "title": "Mouton en Blocs Match",
+      "description": "Défi ludique de piles en blocs : effeuillez des tours de tuiles et rejoignez l'élite capable de vaincre le niveau deux !",
+      "controls": "Touchez les tuiles accessibles pour grouper trois blocs identiques avant que les sept cases ne soient pleines."
+    },
+    "de": {
+      "title": "Block-Schaf Match",
+      "description": "Verspielte Kachel-Stapel-Challenge im Blockstil – trage hohe Stapel Stück für Stück ab und bezwinge die legendäre zweite Stufe!",
+      "controls": "Tippe helle freie Kacheln an, um Drillinge in der Ablage zu sammeln, bevor alle sieben Felder belegt sind."
+    },
+    "pt-br": {
+      "title": "Ovelha em Blocos Match",
+      "description": "Desafio divertido de empilhamento de peças: desmonte torres de blocos e entre para a elite que vence a famosa fase dois!",
+      "controls": "Toque em peças acessíveis para juntar três blocos iguais antes de preencher os sete espaços."
+    },
+    "ru": {
+      "title": "Блочные Овечки: Три в Ряд",
+      "description": "Озорное испытание с башнями плиток в блочном стиле: разбирайте высокие стопки и покорите легендарный второй уровень!",
+      "controls": "Нажимайте на доступные плитки, собирая тройки на панели, пока не заполнились все семь ячеек."
+    },
+    "it": {
+      "title": "Pecorella a Blocchi Match",
+      "description": "Divertente sfida a pile di tessere in stile blocco: scala alte torri di icone e batti l'epico secondo livello!",
+      "controls": "Tocca le tessere accessibili per raggruppare tre blocchi uguali prima che i sette slot si riempiano."
+    },
+    "tr": {
+      "title": "Blok Koyun Eşleştirme",
+      "description": "Eğlenceli blok tarzı taş yığını mücadelesi: yüksek yığınları eritin ve efsanevi ikinci bölümü geçen seçkinlere katılın!",
+      "controls": "Yedi yuva dolmadan üç aynı bloğu tepside toplamak için açık taşlara dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-anime"
+  ],
+  "genreId": "puzzle"
+}

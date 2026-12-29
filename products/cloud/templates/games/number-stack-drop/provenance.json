@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "number-stack-drop",
+    "title": "Number Stack Merge"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "4fa6f23a14da84ba06a4db86463cdbb223adadc59aa0d91a26fd322ab015fc97"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "af00e3f6ac5788c831b730e7b2e57cf6d1bd4db83c3c79bdda5039b244e535c3"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7bf5d175fe3025d451c1f773e3ff48ef762270bb4d0b66f6b3d53994dec4b087"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c17dadffe0c4a308da990d3c84b677d9bb1d28b9f8c97e7241b203aaf6dee75b"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "da51516de93375dbed60d3bacf328af79696239c9778e49f43a3f9f001e0cf41"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eb78b4f137cbc78481e0787fffffb5f1676b5058ef5b0f3e14685d66aad1c86c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dd9fa844dbdb8a493c4ef0ed4bcf63220e151650c41dd1e6e97ce9c616f2e821"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "61e2095b32f2b4554613da043aadab7c1665dd41b8ba7e1b19f19aea0263df74"
+    }
+  ]
+}

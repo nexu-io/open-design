@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#29211e">
+  <title>Screw Jam: Unbolt Everything</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="machine" data-state="title" aria-label="Screw Jam: Unbolt Everything">
+    <canvas id="board" aria-label="Acrylic screw puzzle. Use the arrow keys to select screws and Enter to unbolt." tabindex="-1"></canvas>
+
+    <header id="work-order" class="work-order" hidden>
+      <span class="order-index" id="shift"></span>
+      <span id="shift-name"></span>
+    </header>
+
+    <section class="tools" aria-label="Boosters" hidden>
+      <button type="button" data-action="hammer" aria-pressed="false" title="Arm the hammer, then tap a covered screw">
+        <span class="tool-icon hammer-icon" aria-hidden="true"></span><span>Hammer</span><small id="hammer-count">1</small>
+      </button>
+      <button type="button" data-action="hole" title="Add a buffer hole">
+        <span class="tool-icon hole-icon" aria-hidden="true"></span><span>Extra Hole</span><small id="hole-count">1</small>
+      </button>
+      <button type="button" data-action="magnet" title="Pull exposed screws into a matching box">
+        <span class="tool-icon magnet-icon" aria-hidden="true"></span><span>Magnet</span><small id="magnet-count">1</small>
+      </button>
+    </section>
+
+    <footer class="utilities" aria-label="Game controls">
+      <button type="button" id="mute" aria-pressed="false">Sound on</button>
+      <span class="remaining" id="remaining" hidden></span>
+      <button type="button" id="pause" data-action="pause" hidden>Pause</button>
+    </footer>
+
+    <section id="title-panel" class="title-panel" aria-labelledby="game-title">
+      <p class="eyebrow"><i aria-hidden="true"></i> The acrylic workshop</p>
+      <h1 id="game-title">Screw<span>Jam</span></h1>
+      <p class="subtitle">Unbolt Everything</p>
+      <div class="stage-control">
+        <p class="stage-caption"><span>Pick a stage</span><strong id="stage-name"></strong></p>
+        <div id="stage-list" class="stages" role="group" aria-label="Select stage"></div>
+      </div>
+      <button class="primary" type="button" data-action="start">Play <span aria-hidden="true">→</span></button>
+    </section>
+
+    <div class="modal-layer" hidden>
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <p id="modal-kicker" class="eyebrow"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-detail"></p>
+        <button id="modal-primary" class="primary" type="button"></button>
+        <div class="modal-actions">
+          <button type="button" id="retry" data-action="restart">Restart</button>
+          <button type="button" data-action="title">Stage select</button>
+        </div>
+      </section>
+    </div>
+
+    <p class="sr-only" id="announcement" role="status" aria-live="polite"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

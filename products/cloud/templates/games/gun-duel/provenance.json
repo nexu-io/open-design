@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "gun-duel",
+    "title": "Gun Duel"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4d428cf4fa31f05c6b2626a539782508660c5edfbfeb3e4c389b8c1722067b45"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e53a4ce71e2c89559f642435fa815955b93785a3aaffdef6db1098821ae51fde"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d0cedb9d071fed62058646cca0fbacca80a70a54f2d5f2711321ad39621b5159"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eaf99ff7e65968cf39211a42995e9fa42494a0a7fcea116f1359b6bd18881d6e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2176eef9bcab0c5dc877c1ac4f8dfb33183c3e832d15abd812a5d26c3d4f8bec"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2f0bf57292fc96f4ee588dac1eef40f55d653ec6867aed6d738f349f056a4a60"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "504cb4c7c5f326745868dbd820d25fb778e91bb4bc03493c54830a5dd7ee0f33"
+    }
+  ]
+}

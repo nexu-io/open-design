@@ -4,7 +4,7 @@
 
 - Branch `next` is the unified `>= 1.0.0` desktop foundation. NEVER merge `main` (`0.27.x`) into `next`.
 - `contracts/legacy-handoff-v1.json` is the ONLY shared artifact between `main` and `next` (pure JSON, zero `.ts`).
-- `products/**` is excluded from `pnpm-workspace.yaml` and deferred until post-`1.0.0` (`B48`).
+- `products/**` is excluded from `pnpm-workspace.yaml` (`B48`). Product source may land there before `1.0.0`, starting with `products/cloud/`. Each product keeps its own toolchain and lockfile, and desktop code never imports from it.
 
 ## 4-Package DAG (Tier 0 -> Tier 3)
 

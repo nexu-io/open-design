@@ -1,0 +1,79 @@
+{
+  "id": "pocket-jurassic-war",
+  "title": "Pocket Jurassic Clash",
+  "description": "Raise prehistoric dinosaur squads, evolve mighty dino champions, and defend your tribal fortress in fast-paced strategy clashes.",
+  "genre": "strategy",
+  "genreId": "strategy",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to hatch and upgrade dinosaurs, deploy combat units onto the battlefield, and trigger primal skills.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "口袋侏罗纪策略",
+      "description": "卡通恐龙策略养成对战：孵化培育各色口袋恐龙勇士、升级部落防御阵线，率领恐龙军团热血征战。",
+      "controls": "点击孵化升级恐龙战力，排兵布阵出击并点击释放恐龙必杀技能。"
+    },
+    "ja": {
+      "title": "ポケット・ジュラシック戦記",
+      "description": "個性豊かな恐竜部隊を育成・進化させ、迫りくる敵勢力から部族の砦を守り抜く爽快ジュラシック戦略バトル。",
+      "controls": "タップで恐竜を孵化・強化し、戦場へユニットを出撃させて強力な原始スキルを放とう。"
+    },
+    "ko": {
+      "title": "포켓 쥬라기 클래시",
+      "description": "선사시대 공룡 부대를 육성하고 최강 공룡 챔피언으로 진화시켜 부족 요새를 지키는 스피디한 전략 대전.",
+      "controls": "탭하여 공룡을 부화·강화하고 전장에 부대를 배치해 원시 필살기를 발동하세요."
+    },
+    "es": {
+      "title": "Choque Jurásico de Bolsillo",
+      "description": "Cría escuadrones de dinosaurios prehistóricos, evoluciona campeones colosales y defiende tu fortaleza tribal en batallas estratégicas.",
+      "controls": "Toca para incubar y mejorar dinosaurios, despliega unidades en combate y activa habilidades jurásicas."
+    },
+    "fr": {
+      "title": "Choc Jurassique de Poche",
+      "description": "Élevez des escouades de dinosaures, faites évoluer de puissants champions préhistoriques et défendez votre forteresse dans des batailles stratégiques.",
+      "controls": "Touchez pour faire éclore et améliorer vos dinosaures, déployez vos unités et déclenchez leurs compétences."
+    },
+    "de": {
+      "title": "Taschen-Jura Kampf",
+      "description": "Ziehe prähistorische Dinosauriertrupps groß, entwickle mächtige Dino-Champions und verteidige deine Stammesfestung in rasanten Strategiegefechten.",
+      "controls": "Tippe, um Dinosaurier auszubrüten und aufzuwerten, entsende Einheiten aufs Schlachtfeld und aktiviere Urzeit-Fähigkeiten."
+    },
+    "pt-br": {
+      "title": "Confronto Jurássico de Bolso",
+      "description": "Crie esquadrões de dinossauros pré-históricos, evolua campeões poderosos e defenda sua fortaleza tribal em batalhas estratégicas.",
+      "controls": "Toque para chocar e evoluir dinossauros, envie unidades ao campo de batalha e acione habilidades primitivas."
+    },
+    "ru": {
+      "title": "Карманный Юрский Бой",
+      "description": "Выращивайте отряды доисторических динозавров, развивайте могучих чемпионов и защищайте племенную крепость в динамичных битвах.",
+      "controls": "Нажимайте для выведения и прокачки динозавров, отправляйте их в бой и активируйте первобытные навыки."
+    },
+    "it": {
+      "title": "Scontro Giurassico Tascabile",
+      "description": "Alleva squadre di dinosauri preistorici, fai evolvere potenti campioni e difendi la tua fortezza tribale in rapidi scontri strategici.",
+      "controls": "Tocca per far schiudere e potenziare i dinosauri, schiera le unità in campo e attiva le abilità primordiali."
+    },
+    "tr": {
+      "title": "Cep Jura Çatışması",
+      "description": "Tarih öncesi dinozor ekipleri yetiştirin, güçlü şampiyonlar geliştirin ve tempolu strateji savaşlarında kabile kalenizi savunun.",
+      "controls": "Dinozorları yumurtadan çıkarıp geliştirmek, savaş alanına sürmek ve ilkel yetenekleri tetiklemek için dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-strategy",
+    "mechanic-slg-sim",
+    "format-anime"
+  ]
+}

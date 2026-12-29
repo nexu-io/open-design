@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "word-spot-meme",
+    "title": "Character Spot Hawk"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "62c24196224b438e5510b7ec781214fb1becdfeb083581d2614c86df6f0b425b"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5fab4006f6e138cc2da641b45ec9c57218446bbbe502ce6196d128ee29d49a88"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7b9510b1cb18ce9a57c4e57d8b7866e74a42882968b3c7f4b89109b24563547f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "425533aa48a19dcba27cc309752ee3e5fe45e88d88850793b815d3937eac1e2f"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "81a05ded49e5d1c169e5ca81f982a27101048ce5bd848fa8a5d1577fb38f5521"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "504e475248aba4cf3830e982876ff5c5aa0e09d2bc26bda5639a6510da35038d"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c28c16d36237d8ae435462087f0aa020351473e47fbf040dedb7d09b759c2cf2"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2e29047183625cff8955c9cb334874d34be4d83d21d848be89b5e2b2b9b3fb4c"
+    }
+  ]
+}

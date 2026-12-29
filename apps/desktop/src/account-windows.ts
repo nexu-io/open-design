@@ -1,5 +1,6 @@
 import { attachLocalAgent } from "./local-view.js";
 import { stopLocalAgent } from "./local-agent.js";
+import { cloud } from "./cloud.js";
 import { retryStartup } from "./startup-storage.js";
 import { useChinese } from "./native-options.js";
 import { displayName } from "./next-identity.js";
@@ -16,7 +17,7 @@ import { attachDownloads } from "./downloads.js";
 import { attachUpdater } from "./updater.js";
 import { updateLocked } from "./update-restart.js";
 import { attachQuit, confirmDownloads, stopChild } from "./quit.js";
-import { allValid, lockForLeave, unlockEditor, type Permission, navigateEditor, cancelLeave } from "./close.js";
+import { allValid, lockForLeave, notifyLeaveCancelled, unlockEditor, type Permission, navigateEditor, cancelLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
 import { isStudioSite, resumeExpiredStudio, studio } from "./studio.js";
@@ -91,8 +92,8 @@ export async function openAccountWindows(
     const editors = group.editors;
     const bar = nativeProgress(win);
     jobs?.attach(win, bar);
-    attachLocalAgent(win, runtime, ready);
-    editors.set(win, attachDownloads(win, runtime.manifest.storageOrigins, runtime, bar));
+    if (cloud === "production") attachLocalAgent(win, runtime, ready);
+    editors.set(win, attachDownloads(win, cloud === "production" ? runtime.manifest.storageOrigins : [], runtime, bar));
     const downloads = allDownloads(editors, runtime);
     const detachProjects = attachProjectWindows(win, zh, group.owners, () => ready() && !runtime.getState().boot.safeModeActive &&
       isStudioSite(win.webContents.getURL()) && !group.suspendedAccount &&
@@ -129,7 +130,12 @@ export async function openAccountWindows(
       if (stopping) await stopping;
       if (signal.aborted || win.isDestroyed()) return;
       const candidate = await requestLogin(win, zh, signal, switchAccount);
-      if (!candidate || !await waitForIdle(win) || signal.aborted) return;
+      function interrupted(): void {
+        if (!signal.aborted && !win.isDestroyed()) notifyLeaveCancelled(win, "signIn");
+      }
+      if (!candidate || signal.aborted) return;
+      if (!await waitForIdle(win)) return interrupted();
+      if (signal.aborted) return;
       const session = runtime.getState().session;
       if (session.phase === "Active" && session.activeAccountId === candidate.accountId) {
         // requestLogin already verified the identity in a separate partition.
@@ -164,21 +170,26 @@ export async function openAccountWindows(
           const current = view.getURL();
           if (!isStudioSite(current)) return resumeExpiredStudio(view);
           if (current !== url) return;
-          await navigateEditor(editor, idle, () => view.reload(), { signal });
+          await navigateEditor(editor, idle, () => view.reload(), { signal, reason: "signIn" });
         }));
         return;
       }
       const decisions = new Map<BrowserWindow, Permission>();
       for (const editor of editors.keys()) {
         const decision = await lockForLeave(editor, signal);
-        if (!decision || signal.aborted || !idle()) return;
+        if (!decision) return;
+        if (signal.aborted || !idle()) return interrupted();
         decisions.set(editor, decision);
       }
       const returning = group.suspendedAccount === candidate.accountId;
-      if (!await allValid([...decisions.values()].map(entry => entry.snapshot))) return;
-      if (signal.aborted || !idle() || win.isDestroyed()) return;
+      const snapshots = [...decisions.values()].map(entry => entry.snapshot);
+      if (!await allValid(snapshots)) {
+        if (!snapshots.some(snapshot => snapshot.unresponsive)) interrupted();
+        return;
+      }
+      if (signal.aborted || !idle() || win.isDestroyed()) return interrupted();
       if (!returning && !confirmDownloads(win, downloads, true)) return;
-      if (signal.aborted || !idle() || win.isDestroyed()) return;
+      if (signal.aborted || !idle() || win.isDestroyed()) return interrupted();
       const previous = runtime.getState().session.activeAccountId;
       const target = deriveAccountKey(candidate.accountId);
       let next = { win, open };

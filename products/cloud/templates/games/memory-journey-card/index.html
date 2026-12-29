@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Pair illustrated travel postcards across ten relaxing stages.">
+  <title>Memory Journey Match</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Memory Journey Match">
+    <canvas id="canvas" tabindex="-1" aria-label="Postcard board. Use arrow keys to choose a card, then Enter to flip it."></canvas>
+    <section id="title" class="screen title-screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <p class="wordmark"><span aria-hidden="true">✦</span> THE POSTCARD CLUB</p>
+        <h1 id="game-title">Memory Journey <em>Match</em></h1>
+        <p class="subtitle">Flip a postcard. Find its twin.</p>
+      </div>
+      <div id="showcase" class="showcase" aria-hidden="true"></div>
+      <div class="departure">
+        <div class="selectors">
+          <label>DESTINATION <select id="stage" aria-label="Destination"></select></label>
+          <label>MODE <select id="mode" aria-label="Mode">
+            <option value="relaxed">Relaxed</option>
+            <option value="timed">Timed</option>
+          </select></label>
+        </div>
+        <button id="play" class="primary" type="button">Play <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+    <section id="playfield" class="screen play-screen" aria-label="Current stage" hidden>
+      <header class="hud">
+        <p id="stage-number" class="wordmark"></p>
+        <h2 id="stage-name"></h2>
+        <div class="stats">
+          <div><span>PAIRS</span><strong id="pairs"></strong></div>
+          <div><span>SCORE</span><strong id="score"></strong></div>
+          <div><span id="third-label">TURNS</span><strong id="third-value"></strong></div>
+        </div>
+        <div class="progress" aria-hidden="true"><div id="progress"></div></div>
+      </header>
+      <div id="board" class="board-space"></div>
+      <footer class="controls">
+        <button id="pause" type="button">Pause</button>
+        <p id="hint">Tap two postcards</p>
+        <button id="sound" type="button" aria-pressed="false">Sound on</button>
+      </footer>
+    </section>
+    <section id="overlay" class="result" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="result-panel">
+        <p id="result-label" class="wordmark"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <div class="result-options">
+          <button id="retry" type="button">Restart stage</button>
+          <button id="menu" type="button">Destinations</button>
+        </div>
+      </div>
+    </section>
+    <p id="announcement" class="sr-only" role="status"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

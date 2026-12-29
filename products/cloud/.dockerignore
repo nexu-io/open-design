@@ -1,0 +1,80 @@
+# Build context exclusions for deploy/Dockerfile.
+# Dependencies, Studio bundles, and compiled tracking artifacts are built inside
+# the image; local state, tests, scratch data, and secrets never enter it.
+.git
+# Only the detached commit is needed for the cloud web release.
+!.git/HEAD
+.github
+.agents
+.claude
+.codex
+.harness
+.oxlintrc.json
+oxlint-suppressions.json
+knip.json
+.codex-plugin
+.vscode
+.idea
+.DS_Store
+
+node_modules
+**/node_modules
+
+# Generated build outputs (produced in the deps-build stage)
+studio/build
+packages/game/locale-assets
+mcp-ui/template-recommendations/build
+web/inline-video.html
+tracking/dist
+packages/observability/dist
+dist
+coverage
+
+# Tests, scratch files, and local runtime artifacts
+tests
+studio/tests
+scratch
+**/*.log
+*.log
+*.tmp
+*.bak
+.motion-data
+.motion-data-dev
+.artifacts
+.tools
+outputs
+research
+
+# Workstation modeling and rendering tools. Keep handbook resources available to the server.
+skills/openmotion-game/scripts/forge*.py
+skills/openmotion-game/scripts/forge_workers
+skills/openmotion-game/scripts/local_3d_*.py
+skills/openmotion-game/cinematic-scene-rendering/agents
+skills/openmotion-game/cinematic-scene-rendering/assets
+skills/openmotion-game/cinematic-scene-rendering/scripts
+skills/openmotion-game/cinematic-scene-rendering/web
+docs-site
+
+# Prism delivers playable templates. Studio imports only these showcase and starter covers.
+templates/games/**
+!templates/games/*/game.json
+!templates/games/apex-drift-3d/cover.webp
+!templates/games/ball-match/cover.webp
+!templates/games/catch-fish/cover.webp
+!templates/games/catch-piggy/cover.webp
+!templates/games/snow-dash-runner/cover.webp
+
+# Secrets and local environment overrides (keep .env.example files for reference)
+**/.npmrc
+.env
+.env.*
+!.env.example
+deploy/.env
+deploy/.env.*
+!deploy/.env.example
+deploy/k8s/secret.yaml
+deploy/k8s/*secret*.local.yaml
+*.pem
+*.key
+*.p12
+*.pfx

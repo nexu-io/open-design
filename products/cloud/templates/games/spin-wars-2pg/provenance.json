@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "spin-wars-2pg",
+    "title": "Spin Wars"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5c2343d55940ab96d8a2e9c3a5e66df58ba03e6c207324e852213fbb33047f89"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "586f1775c778d896103c6b6a44515cc81897dab896eb0454cac9ddcccc0bf8b4"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9d08dcee29cab2babc7848d50fc6d7e1fb7ba3edfb86a4e0a210b953e9c6d3c5"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "95c1950fa439fa76ef5df8ec100fb261b162dcb4b9655f65e1f6bf8e5efcf1f4"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ec8a7ec951f61e01403559f53d186cf1f59ad7004b2a2081bd0c3c2e5e1ee152"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aabcdcc07e30c48c5b8364776324e2ff9c46559581282561b62ab586bf21ef23"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7e87669ccce245c17c6ba53b4f6309cb9f552c1928c1d694c2307ca91e4781e9"
+    }
+  ]
+}

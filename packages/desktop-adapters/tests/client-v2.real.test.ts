@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
-import { checkUpdateV2, signUpdateFeedV2, stageUpdateV2, updateRoot, UpdateStateError } from "@open-design/desktop-adapters";
+import { armStartupRecovery, checkUpdateV2, reachedStudio, signUpdateFeedV2, stageUpdateV2, startupUpdateStatus, updateRoot, UpdateStateError } from "@open-design/desktop-adapters";
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "desktop-v2-"));
@@ -97,4 +97,72 @@ it("cleans partial downloads and rejects redirects, stale feeds, tampering and o
   await assert.rejects(check(), /Oversized/);
   client.read = async () => { throw Error("offline"); };
   await assert.rejects(check(), /offline/);
+});
+
+it("signals an enforceable startup minimum only for a fresh signed and reachable upgrade", async t => {
+  const { feed, check, policy } = fixture(t);
+  const os = feed.win32;
+  os.minVersion = null;
+  assert.equal((await check()).requiredAtStartup, undefined);
+  os.minVersion = "1.0.0-beta.9";
+  feed.sequence++;
+  assert.equal((await check()).requiredAtStartup, undefined);
+  os.minVersion = "1.0.0-beta.10";
+  feed.sequence++;
+  const offered = await check();
+  assert.equal(offered.requiredAtStartup, true);
+  policy.revokedShellVersions = [offered.version];
+  assert.equal(await check(), undefined);
+  policy.revokedShellVersions = [];
+  os.minVersion = null;
+  feed.sequence++;
+  assert.equal((await check(offered)).requiredAtStartup, undefined);
+  os.paused = true;
+  os.revoked = [offered.version];
+  os.percentage = 0;
+  feed.sequence++;
+  assert.equal(await check(offered), undefined);
+});
+
+it("schedules only a verified current minimum and keeps handoff recovery apart from feed refresh", async t => {
+  const { client, feed, check, root } = fixture(t);
+  const status = (target = client.target) => startupUpdateStatus(root, "test", target);
+  assert.equal(status(), "skip");
+  await check();
+  assert.equal(status(), "skip");
+  feed.sequence++;
+  feed.win32.minVersion = feed.win32.targets[0].version;
+  const read = client.read;
+  client.read = async (_, __, receive) => receive(Buffer.from("{}"));
+  await assert.rejects(check(), /Invalid update feed/);
+  assert.equal(status(), "skip");
+  client.read = read;
+  await check();
+  assert.equal(status(), "probe");
+  assert.equal(startupUpdateStatus(root, "beta", client.target), "skip");
+  assert.equal(status({ ...client.target, platform: "darwin" }), "skip");
+  armStartupRecovery(root, "test", client.target);
+  feed.sequence++;
+  await check();
+  assert.equal(status(), "recover");
+  reachedStudio(root, "test");
+  assert.equal(status(), "probe");
+  feed.sequence++;
+  feed.win32.minVersion = null;
+  await check();
+  assert.equal(status(), "skip");
+  feed.sequence++;
+  feed.win32.minVersion = feed.win32.targets[0].version;
+  await check();
+  armStartupRecovery(root, "test", client.target);
+  client.target.version = feed.win32.minVersion;
+  assert.equal(status(), "skip");
+  feed.sequence++;
+  const next = "1.0.0-beta.11";
+  feed.win32.minVersion = next;
+  Object.assign(feed.win32.targets[0], { version: next, filename: "OpenDesign-" + next + "-win32-x64.exe" });
+  await check();
+  assert.equal(status(), "probe", "the next required update has no inherited bypass");
+  t.mock.method(Date, "now", () => feed.notAfterMs);
+  assert.equal(status(), "skip");
 });

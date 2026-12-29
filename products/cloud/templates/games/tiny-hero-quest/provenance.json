@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "tiny-hero-quest",
+    "title": "Tiny Hero Quest"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "bb0bf50d1857ad1ab092c125881275925ffe7f6aafd9e8a3193c76785c727568"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d956d0ead507c8ce791a5921617c6f3b3e2054607335e59888ad475ce2993037"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f0ca3d7710d302572f9d9012d982149ebec44b8c2bd806fae692c3b78e8207d1"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "36b363300688fc5e6530e5e827af78b0f85ff3780ece4030f02624a979a54636"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "06d18d5da98d675ceaea4fbccccc162c070347610c8bd30ad14a660efd3ad83c"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2cdf385c18c5adb98cf65f76c917b248d5bfb9b4a4548af2386dd3ef2023d17e"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "faf3154b08452612699cc1f55b767028097aaa84adaeee0df52e231bfa81bdf4"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9bf25388320f9cef84888e577d8914a2d908e1c4d1b1ca3dfac393e26d6dd678"
+    }
+  ]
+}

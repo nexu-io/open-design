@@ -47,7 +47,7 @@ export function checkVersion(bundle, version, arch, run) {
   const cpu = run('lipo', '-archs', join(contents, 'MacOS/OpenDesign'));
   if (packaged.name !== packageName || packaged.version !== version || short.trim() !== version.split('-')[0]) throw Error('Wrong DMG version');
   if (!['arm64', 'x64'].includes(arch) || cpu.trim() !== (arch === 'x64' ? 'x86_64' : 'arm64'))
-    throw Error('Wrong DMG architecture');
+    throw Object.assign(Error('Wrong DMG architecture'), { code: 'ERR_DMG_ARCH' });
 }
 
 export function buildDmg({ app, image, work, version, arch, run, seal, install }) {

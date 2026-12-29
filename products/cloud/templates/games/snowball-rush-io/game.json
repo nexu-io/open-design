@@ -1,0 +1,87 @@
+{
+  "id": "snowball-rush-io",
+  "title": "Snowball Rush IO",
+  "description": "Roll a giant snowball across frosty arenas, scoop up snow to grow massive, and bump rival players right off the ice rink!",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to roll your snowball bigger across the ice and release to hurl or bump rivals off the edge.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "奔跑吧雪球",
+      "description": "魔性 IO 竞技奔跑吧雪球：滚起巨无霸雪球把对手统统撞飞冰面，活到最后成为冰雪王者！",
+      "controls": "按住拖动滚大雪球，松手发射或正面冲撞把所有对手顶出冰台即可获胜。"
+    },
+    "ja": {
+      "title": "走れ！スノーボール",
+      "description": "凍ったアリーナで巨大な雪だるまを転がし、雪を集めてさらに大きくし、ライバル選手たちをアイスリンクから吹き飛ばそう！",
+      "controls": "氷の上で雪だるまをドラッグして大きくしてから、手を離して発射するか、正面から衝突させてすべてのライバルを氷の端から突き落とせば勝利です。"
+    },
+    "ko": {
+      "title": "달려라 눈덩이",
+      "description": "얼어붙은 경기장에서 거대한 눈덩이를 굴려서 눈을 끌어모아 더 크게 키운 다음, 경쟁자들을 빙상장에서 날려버리세요!",
+      "controls": "얼음 위에서 눈덩이를 끌고 가서 더 크게 만든 후 놓아버리면, 경쟁자들을 가장자리로 밀어낼 수 있습니다."
+    },
+    "de": {
+      "title": "Lauf, Schneeballe!",
+      "description": "Rollen Sie eine riesige Schneeballe über die eisbedeckten Arenen, sammeln Sie Schnee, um sie noch größer zu machen, und schleudern Sie Ihre Rivalen damit direkt vom Eis!",
+      "controls": "Ziehen Sie, um den Schneeball auf dem Eis zu vergrößern, und lassen Sie los, um Ihre Konkurrenten wegzuwerfen oder über den Rand zu stoßen."
+    },
+    "fr": {
+      "title": "Courons, boule de neige !",
+      "description": "Faites rouler une énorme boule de neige sur les pistes gelées, ramassez de la neige pour la faire grossir encore plus, et envoyez vos rivaux voler hors de la patinoire !",
+      "controls": "Tenez enfoncé pour faire grossir votre boule de neige sur la glace, puis lâchez-la pour la lancer ou la faire heurter vos rivaux afin de les faire tomber du bord."
+    },
+    "ru": {
+      "title": "Беги, снежок!",
+      "description": "Катайте гигантский снежок по замерзшим аренам, собирайте снег, чтобы он становился всё больше и больше, и сбивайте соперников с ледяной дорожки!",
+      "controls": "Удерживайте объект, чтобы раскатать его по льду и увеличить в размерах, а затем отпустите, чтобы выбросить соперников с края льда или сбить их с пути."
+    },
+    "es": {
+      "title": "¡Corre, bola de nieve!",
+      "description": "¡Desliza una bola de nieve gigante por las pistas heladas, reúne nieve para hacerla aún más grande y derriba a tus rivales para que salgan de la pista!",
+      "controls": "Arrastra para hacer que tu bola de nieve crezca en tamaño sobre el hielo y suelta para lanzarla o usarla para derribar a tus rivales y hacerlos caer por el borde."
+    },
+    "pt-br": {
+      "title": "Corra, Bola de Neve!",
+      "description": "Role uma bola de neve gigante pelas pistas cobertas de gelo, acumule neve para torná-la ainda maior e jogue os competidores rivais para fora da pista de gelo!",
+      "controls": "Arraste para aumentar o tamanho da sua bola de neve no gelo e solte para lançá-la ou empurrar os rivais para fora da borda."
+    },
+    "it": {
+      "title": "Corri, palla di neve!",
+      "description": "Lancia una gigantesca palla di neve nelle arene gelate, raccogli neve per farla crescere ancora di più e sbalza i tuoi avversari giù dalla pista di ghiaccio!",
+      "controls": "Trascina per far aumentare le dimensioni della tua palla di neve sul ghiaccio, poi lascia andare per scagliarla o sbattere i tuoi avversari oltre il bordo."
+    },
+    "tr": {
+      "title": "Koşan Kar Topu",
+      "description": "Buzlu pistlerde dev bir kar topu yuvarlayın, kar toplayarak onu daha da büyütün ve rakip oyuncuları pistten fırlatın!",
+      "controls": "Buzun üzerinde kar topunuzu daha büyük hale getirmek için sürükleyin ve rakipleri kenardan fırlatmak veya itmek için bırakın."
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "mechanic-sports-ball",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

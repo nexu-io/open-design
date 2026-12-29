@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "wooden-puzzle-pack",
+    "title": "Wooden Puzzle Pack"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1b9bce58d5f2e0380f0fcaf4ac3c23aabd19c465518ea86ecdcb747e130a3ecb"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dba6bfbf7d8814e6b79bab0c377e55b741b57146b4a13a7208321473d73e405e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7b0bf0452fe4d010d81131393f5888716b50e0917ac6c585405a311fa7ce5293"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "741980ccd2565e3b05ee5a8bc2c7b1c8fcfbeefaf52e1c39b57f129cf5bff233"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2bfec577c9416d66786617ac9998640f198bcde6d255c43ae367fdb16cd8d32e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d0f04762271cc860b014b686dd8ab1b6f77df199ce5231b69f79d6009b2d8070"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2817dcace0ae530ebfb2319f9313e771fcea1bfa319d581d304b99742180b8cc"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f4588e721dd9c1e33a6902f31dd98ce47f5c441a730c7850f9186c98daedfb09"
+    }
+  ]
+}

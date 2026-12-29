@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0a191b">
+  <meta name="description" content="Think three moves ahead inside tight warehouse mazes. Push every wooden crate onto a glowing floor target.">
+  <title>Classic Sokoban</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game-shell" data-phase="title">
+    <canvas id="world" aria-label="Sokoban board. Swipe to move or use the arrow keys."></canvas>
+    <div class="interface">
+      <header class="masthead">
+        <div class="wordmark"><span class="mark" aria-hidden="true"></span>SOKOBAN</div>
+      </header>
+      <section id="intro" class="intro">
+        <p class="eyebrow">WOODEN CRATES · GLOWING DOCKS</p>
+        <h1>Classic<br><em>Sokoban</em></h1>
+      </section>
+      <section id="hud" class="hud" aria-label="Stage progress" hidden>
+        <div class="stage-reading">
+          <p class="eyebrow" id="stage-index"></p>
+          <h2 id="stage-name"></h2>
+        </div>
+        <div class="meters">
+          <div><span>DOCKED</span><strong id="placed"></strong></div>
+          <div><span>MOVES</span><strong id="moves"></strong></div>
+          <div><span>SCORE</span><strong id="score"></strong></div>
+        </div>
+      </section>
+      <div id="board-area" aria-hidden="true"></div>
+      <footer class="footer">
+        <section id="title-panel" class="panel">
+          <div class="stage-field">
+            <label for="stage-select">Stage</label>
+            <select id="stage-select"></select>
+          </div>
+          <button type="button" class="primary" data-action="start">Play <i class="arrow right" aria-hidden="true"></i></button>
+          <p class="hint">Push every crate onto a glowing dock.</p>
+        </section>
+        <section id="controls" aria-label="Game controls" hidden>
+          <div class="utility">
+            <button type="button" data-action="undo" title="Undo (Z)">Undo</button>
+            <button type="button" data-action="restart" title="Restart (R)">Restart</button>
+          </div>
+          <div class="directions" aria-label="Move">
+            <button type="button" data-action="up" aria-label="Move up"><i class="arrow up" aria-hidden="true"></i></button>
+            <button type="button" data-action="left" aria-label="Move left"><i class="arrow left" aria-hidden="true"></i></button>
+            <button type="button" data-action="down" aria-label="Move down"><i class="arrow down" aria-hidden="true"></i></button>
+            <button type="button" data-action="right" aria-label="Move right"><i class="arrow right" aria-hidden="true"></i></button>
+          </div>
+          <div class="utility">
+            <button type="button" data-action="pause" title="Pause (Escape)">Pause</button>
+            <button type="button" data-action="mute" aria-pressed="false">Mute</button>
+          </div>
+          <p class="hint">Swipe the board or use the arrow keys.</p>
+        </section>
+        <section id="pause-panel" class="panel" aria-labelledby="pause-title" hidden>
+          <h2 id="pause-title">Paused</h2>
+          <button type="button" class="primary" data-action="resume">Resume</button>
+          <button type="button" class="quiet" data-action="title">Stage select</button>
+        </section>
+        <section id="win-panel" class="panel" aria-labelledby="win-title" hidden>
+          <div>
+            <p class="eyebrow" id="win-summary"></p>
+            <h2 id="win-title"></h2>
+          </div>
+          <button type="button" class="primary" data-action="next_level" id="next">Next stage <i class="arrow right" aria-hidden="true"></i></button>
+          <div class="result-actions">
+            <button type="button" class="quiet" data-action="restart">Replay</button>
+            <button type="button" class="quiet" data-action="title">Stage select</button>
+          </div>
+        </section>
+      </footer>
+    </div>
+  </main>
+</body>
+</html>

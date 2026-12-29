@@ -1,0 +1,88 @@
+{
+  "id": "poetry-flower-chain",
+  "title": "Poetry Flower Chain",
+  "description": "Celebrate classic Tang and Song poetry in an ink-wash puzzle arena—piece together famous verses around seasonal keywords like flower, moon, and spring.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap scattered Chinese characters in order to assemble classic poetry lines matching the stage keyword.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "诗词飞花令",
+      "description": "国风水墨雅趣诗词飞花令：围绕花、月、春、风等诗眼连字成句，重温唐诗宋词名篇感受绝美东方意境！",
+      "controls": "按顺序点击散落的汉字拼接出完整古诗词名句，感受唯美国风飞花令雅趣。"
+    },
+    "ja": {
+      "title": "詩詞飛花令",
+      "description": "古典的な唐詩や宋詞をインク画パズルの形式で楽しもう。花、月、春といった季節を表すキーワードをもとに、有名な詩句をつなげて完成させよう。",
+      "controls": "ステージのキーワードに合わせた古典詩の一節を、散らばっている漢字を順番にタップして完成させましょう。"
+    },
+    "ko": {
+      "title": "시화비화령",
+      "description": "묵화 퍼즐 게임장에서 고전적인 당나라와 송나라 시를 즐겨보세요. 꽃, 달, 봄과 같은 계절적 키워드를 중심으로 유명한 시구들을 조합해 보세요.",
+      "controls": "스테이지 키워드에 맞는 고전 시구를 이루기 위해 흩어져 있는 한자들을 순서대로 탭하세요."
+    },
+    "de": {
+      "title": "Blütenkette der Poesie",
+      "description": "Feiern Sie die klassische Tang- und Song-Dichtkunst in einer Tusche-Puzzle-Arena – setzen Sie berühmte Verse um saisonale Schlüsselwörter wie Blume, Mond und Frühling zusammen.",
+      "controls": "Tippen Sie die verstreuten chinesischen Zeichen nacheinander an, um klassische Gedichtzeilen zusammenzusetzen, die zum Stichwort der jeweiligen Ebene passen."
+    },
+    "fr": {
+      "title": "Chaîne de fleurs en poésie",
+      "description": "Célébrez la poésie classique des dynasties Tang et Song dans une arène de puzzles à l'encre de Chine : assemblez des vers célèbres en utilisant des mots-clés liés aux saisons, tels que la fleur, la lune et le printemps.",
+      "controls": "Cliquez sur les caractères chinois dispersés dans l’ordre requis pour former des vers de poésie classique correspondant au mot-clé de la scène."
+    },
+    "ru": {
+      "title": "Цветочная цепочка стихов",
+      "description": "Празднуйте классическую поэзию династий Тан и Сун в атмосфере гравюр на тушь: составляйте известные стихотворения, используя ключевые слова, связанные с сезонами – цветы, луна, весна.",
+      "controls": "Нажимайте на разбросанные китайские иероглифы в нужном порядке, чтобы собрать классические строки стихотворений, соответствующие заданному ключевому слову уровня."
+    },
+    "es": {
+      "title": "Cadena poética de flores",
+      "description": "Celebre la poesía clásica de las dinastías Tang y Song en un entorno de puzles al estilo de tinta china: ensamble versos famosos utilizando palabras clave como flor, luna y primavera.",
+      "controls": "Haz clic en los caracteres chinos dispersos en el orden correcto para formar frases de poesía clásica que coincidan con la palabra clave de la escena."
+    },
+    "pt-br": {
+      "title": "Corrente poética de flores",
+      "description": "Celebre a poesia clássica das dinastias Tang e Song em uma arena de quebra-cabeças em tinta: monte versos famosos usando palavras-chave da estação, como flor, lua e primavera.",
+      "controls": "Clique nos caracteres chineses dispersos na ordem correta para formar frases de poesia clássica que correspondam à palavra-chave da fase."
+    },
+    "it": {
+      "title": "Catena poetica di fiori",
+      "description": "Celebra la classica poesia Tang e Song in un ambiente di puzzle realizzati con inchiostro cinese: assembla versi famosi utilizzando parole chiave legate alle stagioni, come fiore, luna e primavera.",
+      "controls": "Tocca i caratteri cinesi sparsi nel giusto ordine per formare frasi di poesia classica in linea con la parola chiave del livello."
+    },
+    "tr": {
+      "title": "Şiir Çiçeği Zinciri",
+      "description": "Klasik Tang ve Song şiirlerini mürekkep boyalı bir bulmaca arenasında kutlayın; çiçek, ay ve ilkbahar gibi mevsimsel kelimeler etrafında ünlü şiir dizelerini bir araya getirin.",
+      "controls": "Sahnenin anahtar kelimesiyle eşleşen klasik şiir dizelerini oluşturmak için dağınık Çince karakterlere sırayla tıklayın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "mechanic-word-trivia",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

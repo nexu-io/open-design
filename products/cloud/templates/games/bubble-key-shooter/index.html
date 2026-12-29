@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#071c2b">
+  <title>Retro Bubble Cannon</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Retro Bubble Cannon">
+    <canvas id="game" width="414" height="736" aria-label="Bubble cannon playfield"></canvas>
+    <div class="hud" hidden>
+      <div><span>Stage</span><strong id="stage">01</strong></div>
+      <div><span>Score</span><strong id="score">0</strong></div>
+      <div><span>Misses left</span><strong id="pressure">6</strong></div>
+    </div>
+    <div class="toolbar" aria-label="Game controls">
+      <button id="sound" type="button" aria-pressed="false">Sound off</button>
+      <button id="swap" type="button" hidden>Swap</button>
+      <button id="pause" type="button" hidden>Pause</button>
+    </div>
+    <section id="menu" class="overlay" aria-labelledby="menu-title">
+      <div class="panel">
+        <h1 id="menu-title"><span>Retro Bubble</span><span>Cannon</span></h1>
+        <p id="message">Match three before the rack drops.</p>
+        <fieldset class="stage-picker" id="picker">
+          <legend>Choose a stage</legend>
+          <div id="stages"></div>
+          <output id="stage-name" aria-live="polite"></output>
+        </fieldset>
+        <button id="primary" class="primary" type="button">Play</button>
+        <button id="secondary" class="secondary" type="button" hidden>Stages</button>
+        <p id="instructions" class="instructions"><span class="keyboard">← → Aim · Space Fire · X Swap</span><span class="pointer">Drag to aim · Release to fire</span></p>
+      </div>
+    </section>
+    <span id="announcement" class="sr-only" role="status"></span>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

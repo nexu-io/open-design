@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6eee5">
+  <meta name="description" content="Guide every mouse to its cheese and fill the board in this cozy route puzzle.">
+  <title>Mouse Path</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="scene" aria-label="Mouse Path puzzle board"></canvas>
+  <div class="shell">
+    <header class="masthead">
+      <div class="wordmark"><span class="mark" aria-hidden="true"></span> Mouse Path</div>
+    </header>
+
+    <main class="screen title-screen" id="title-screen">
+      <div class="intro">
+        <p class="eyebrow"><span></span> THE PANTRY PUZZLE <span></span></p>
+        <h1>Mouse <em>Path</em></h1>
+        <p>A little mouse. A lot of cheese.</p>
+      </div>
+      <div id="hero" class="hero" aria-hidden="true">
+        <span class="hero-index">THE CHEESE RUN</span>
+        <span class="hero-caption">FOLLOW THE TRAIL</span>
+      </div>
+      <div class="title-controls">
+        <button id="start" class="primary" type="button"><span aria-hidden="true" class="play-icon"></span> PLAY</button>
+        <button id="stages" class="stage-button" type="button" aria-haspopup="dialog">
+          <span class="grid-icon" aria-hidden="true"></span>
+          <span class="stage-copy"><small>SELECT STAGE</small><strong id="selection"></strong></span>
+          <span class="chevron" aria-hidden="true"></span>
+        </button>
+      </div>
+      <p class="title-note">Match the colors. Fill every square.</p>
+    </main>
+
+    <main class="screen play-screen" id="play-screen" hidden>
+      <div class="play-heading">
+        <p class="eyebrow" id="stage-label"></p>
+        <h2 id="stage-name"></h2>
+        <p id="instruction">Guide each mouse to its matching cheese.</p>
+      </div>
+      <div class="meters">
+        <div><small>ROUTES</small><strong id="routes"></strong></div>
+        <div class="coverage">
+          <div><small>BOARD FILLED</small><strong id="coverage"></strong></div>
+          <progress id="progress" max="100" value="0" aria-label="Board filled"></progress>
+        </div>
+        <div><small>SCORE</small><strong id="score"></strong></div>
+      </div>
+      <div id="board" class="board" tabindex="0" role="group" aria-label="Puzzle grid. Use the arrow keys to move and Enter to select a square."></div>
+      <div class="tool-row">
+        <button type="button" id="undo">Undo</button>
+        <button type="button" id="restart">Reset</button>
+        <button type="button" id="sound" aria-pressed="false">Sound on</button>
+        <button type="button" id="pause">Pause</button>
+      </div>
+      <p class="play-note">Swipe a route or tap one square at a time.</p>
+      <p id="announcement" class="sr-only" aria-live="polite"></p>
+    </main>
+  </div>
+
+  <dialog id="stage-dialog" aria-labelledby="stage-dialog-title">
+    <form method="dialog" class="modal stage-modal">
+      <p class="eyebrow">THE PANTRY PUZZLE</p>
+      <h2 id="stage-dialog-title">Pick a stage</h2>
+      <div class="stage-grid" id="stage-grid"></div>
+      <button class="secondary" value="close">Close</button>
+    </form>
+  </dialog>
+
+  <dialog id="status-dialog" aria-labelledby="status-title">
+    <div class="modal status-modal">
+      <p class="eyebrow" id="status-kicker"></p>
+      <h2 id="status-title"></h2>
+      <p id="status-detail"></p>
+      <button type="button" class="primary" id="status-primary"></button>
+      <button type="button" class="secondary" id="status-home">Stage menu</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

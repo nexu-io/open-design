@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "tetris-blast-boom",
+    "title": "Tetris Blast Boom"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0f175ad10a14101ec2bd547de3dbae75d10262a43811bd73f2231bea32b26b36"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "857dc20eda9fede284024e65176b308e145264f1d6705e094576652d392b3c97"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b69c6781e0cec0ec3068a622cecf7c7f1e1252e9c0f5c3f5500d75072f4e6b50"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "92eff7cac5e5f4e1b4a248425dcbb856f5c9858f450c3252c48e744405601de5"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "77ab0b035f747ebb8e49d32caf3bc2f4b377e386ea96846950903072cbdaf744"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ef353e637782fc9a138075eb357193fb96450c39afb484cd61a8e97c16e0f1ff"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ddf31a2a5f2d78ab4c13d1fd9da32be1aac15a90b986d96818b839468b004fcd"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1edd9dbecd4536a633c4118dd0d8e1a67a79d829ccb08034191637aebffa67b0"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c2c92b39f083e488f267c7364f477c4d954aea2cc678eda3a1cdbcceb71d4131"
+    }
+  ]
+}

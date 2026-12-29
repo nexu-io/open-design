@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142d29">
+  <title>Critter Tile Battle · 动物消除打怪兽</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" id="cabinet" data-phase="ready">
+    <canvas id="arena" tabindex="-1" aria-label="Animal tile board" aria-describedby="instructions"></canvas>
+
+    <header class="masthead" aria-label="Critter Tile Battle">
+      <span class="crest" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <div><strong>CRITTER CLUB</strong><span id="location">THE BRAMBLE WILDS</span></div>
+    </header>
+
+    <section class="sheet title-sheet" id="title">
+      <p class="overline"><span></span> THE BRAMBLE WILDS <span></span></p>
+      <h1>Critter Tile<br><em>Battle</em></h1>
+      <p class="tagline">Match three critters. Knock out the boss.</p>
+      <label class="stage-picker">
+        <span>STAGE</span>
+        <select id="stage" aria-label="Choose a stage"></select>
+      </label>
+      <button class="primary" id="play" type="button">PLAY <i class="play-mark" aria-hidden="true"></i></button>
+    </section>
+
+    <section class="sheet result-sheet" id="result" aria-labelledby="result-title" hidden>
+      <p class="overline" id="result-kicker"></p>
+      <h2 id="result-title" tabindex="-1"></h2>
+      <p class="tagline" id="result-copy"></p>
+      <button class="primary" id="result-action" type="button"></button>
+      <button class="quiet" id="return" type="button">Stage select</button>
+    </section>
+
+    <footer class="toolbar">
+      <button class="utility" id="pause" type="button" hidden><i class="pause-mark" aria-hidden="true"></i> Pause</button>
+      <button class="utility" id="sound" type="button" aria-pressed="false"><i class="sound-mark" aria-hidden="true"></i> <span id="sound-label">Sound off</span></button>
+    </footer>
+
+    <p class="sr-only" id="instructions">Tap exposed tiles. Match three of one animal to attack. The battle ends if all six tray slots fill. Use arrow keys to move between tiles and Enter or Space to pick. Press Escape to pause.</p>
+    <div class="sr-only" id="announcement" role="status"></div>
+  </main>
+</body>
+</html>

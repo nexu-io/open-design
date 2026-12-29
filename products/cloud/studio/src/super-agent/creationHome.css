@@ -1,0 +1,405 @@
+.om-sa-home > .om-sa-dock-slot {
+  width: 100%;
+}
+.om-sa-home > .om-sa-dock-slot[data-position='inline'] {
+  z-index: 1;
+}
+.om-sa-home .om-sa-composer-wrap {
+  width: 100%;
+  padding: 0;
+}
+.om-sa-home > .om-sa-prompt-starters {
+  margin-top: var(--motion-space-16);
+}
+.om-sa-home .om-sa-composer-icon-btn[data-mention-trigger='plus']:not([data-active]) {
+  background-color: light-dark(var(--motion-inset), var(--motion-creation-home-secondary-surface));
+}
+/* Reset the shared hover fill as soon as the preview closes, even under a stationary pointer. */
+.om-sa-home .om-sa-prompt-starter-card:hover {
+  transform: none;
+  background: var(--design-card);
+}
+.om-sa-home .om-sa-prompt-starter-card[data-popup-open] {
+  background: var(--motion-hover);
+}
+.om-sa-prompt-preview {
+  position: relative;
+  overflow: hidden;
+  width: min(320px, 78vh, 100vw - var(--motion-space-16));
+  aspect-ratio: 16 / 9;
+  border-radius: var(--motion-radius-xl);
+  background: var(--motion-floating-surface);
+  box-shadow: var(--motion-shadow-lg);
+}
+.om-sa-prompt-preview:not(:has(> img, > video[data-playing])) {
+  visibility: hidden;
+}
+.om-sa-prompt-preview[data-aspect='desktop'] { aspect-ratio: 8 / 5; }
+.om-sa-prompt-preview[data-aspect='portrait'] {
+  width: min(162px, 26vh);
+  aspect-ratio: 9 / 16;
+}
+.om-sa-prompt-preview[data-aspect='mobile'] {
+  width: min(180px, 29vh);
+  aspect-ratio: 5 / 8;
+}
+.om-sa-prompt-preview :is(img, video) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.om-sa-prompt-preview > div {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  padding: var(--motion-space-24) var(--motion-space-16) var(--motion-space-12);
+  background: linear-gradient(transparent, var(--motion-neutral-n11) 76%);
+}
+.om-sa-prompt-preview .om-sa-prompt-starter-title {
+  color: var(--motion-neutral-n0);
+  font-size: var(--motion-text-md);
+  white-space: normal;
+}
+@container creation-home (max-width: 644px) {
+  .om-sa-home .om-sa-prompt-starters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+  }
+  .om-sa-home .om-sa-prompt-starter-title {
+    white-space: normal;
+  }
+}
+/* Use the Game Studio options row and gap as extra writing space on both landing pages. */
+.om-sa-home .om-sa-composer-editor,
+.om-sa-composer[data-design-integrated] .om-sa-composer-editor {
+  min-height: calc(44px + var(--motion-control) + var(--motion-space-10));
+}
+@media (forced-colors: none) {
+  .om-sa-home .om-sa-composer,
+  .om-sa-composer[data-design-integrated] {
+    background-color: light-dark(var(--design-card), var(--motion-creation-home-secondary-surface));
+  }
+  /* The overhead light travels with the hero, leaving a flat canvas for the gallery. */
+  .om-sa-messages:has(.om-sa-home, [data-motion-layout='tabs'], [data-design-layout='tabs'], [data-game-layout='tabs']) {
+    background-image:
+      linear-gradient(to bottom, transparent, var(--motion-bg) 61%),
+      var(--studio-overhead-light);
+    background-attachment: local;
+    background-size: 100% min(100dvh, 620px);
+    background-repeat: no-repeat;
+  }
+}
+/* Keep the top spacing inside the scroller so the tabs reach the top. */
+.om-sa-stream:has(.om-sa-home) > .om-sa-stream-head {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 3;
+}
+.om-sa-stream:has(.om-sa-home) > .om-sa-stream-head:has(.om-sa-stream-head-left:empty) {
+  display: none;
+}
+.om-sa-messages:has(.om-sa-home) {
+  scrollbar-gutter: stable both-edges;
+  padding-block: 0;
+}
+.om-sa-home {
+  box-sizing: border-box;
+  flex: 1;
+  /* Match Explore's shelf width inside the pane, with a separate limit for writing. */
+  --sa-composer-max-width: clamp(900px, 60cqi + 288px, 1200px);
+  width: min(100%, 1640px);
+  margin-inline: auto;
+  margin-block-start: var(--motion-space-24);
+  container: creation-home / inline-size;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding-block: var(--motion-space-8) var(--motion-space-16);
+  color: var(--motion-strong);
+}
+/* Keep Create top-aligned from the first paint when the template gallery slot is mounted (zero CLS). */
+.om-sa-home:has(.om-sa-home-templates) {
+  justify-content: flex-start;
+  padding-top: clamp(var(--motion-space-16), 4cqi, var(--motion-space-48));
+}
+.om-sa-home-templates {
+  width: 100%;
+  min-height: 100dvh;
+  margin-top: var(--motion-space-40);
+  padding-block: var(--motion-space-8) calc(var(--motion-space-64) + max(var(--motion-space-24), env(safe-area-inset-bottom)));
+  color: var(--motion-strong);
+}
+/* Bias the group upward without adding scroll space in short windows. */
+.om-sa-home::after {
+  content: '';
+  flex: 1 0 0;
+  max-height: var(--motion-space-40);
+}
+.om-sa-home-hero {
+  margin: 0 0 var(--motion-space-32);
+  text-align: center;
+  font-size: var(--motion-creation-home-title-size);
+  line-height: 1.45;
+  font-weight: var(--motion-weight-step-650);
+}
+/* Resolve 7cqi against the home grid's parent before tiles establish their own containers. */
+@property --sa-tile-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 74px;
+}
+.om-sa-starter-grid {
+  --sa-tile-height: clamp(74px, 7cqi, 84px);
+  --sa-tile-padding: var(--motion-space-4);
+  margin-block-start: var(--motion-space-40);
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(var(--sa-tile-height), auto);
+  gap: var(--motion-space-10);
+}
+.om-sa-home .om-sa-starter-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--motion-radius-lg);
+  background: transparent;
+  color: var(--motion-strong);
+}
+.om-sa-starter-card[data-starter] {
+  container: starter-card / inline-size;
+}
+.om-sa-starter-surface {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-10);
+  padding: var(--sa-tile-padding) var(--motion-space-32) var(--sa-tile-padding) var(--sa-tile-padding);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  border-radius: inherit;
+  background: light-dark(var(--motion-neutral-n2), var(--motion-gallery-surface));
+}
+.om-sa-starter-surface:lang(ja) {
+  overflow-wrap: break-word;
+  word-break: auto-phrase;
+  line-break: strict;
+}
+.om-sa-tile-arrow {
+  position: absolute;
+  inset-inline-end: var(--motion-space-10);
+  color: var(--motion-dim);
+  visibility: hidden;
+}
+.om-sa-home .om-sa-starter-card[data-starter]:is(:hover, :focus-visible) .om-sa-starter-surface {
+  background: var(--sa-tile-hover, var(--motion-hover));
+}
+@container starter-card (min-width: 224px) {
+  .om-sa-starter-card:is(:hover, :focus-visible) .om-sa-tile-arrow {
+    visibility: visible;
+  }
+}
+.om-sa-tile-art {
+  width: min(46%, 1.38 * var(--sa-tile-height));
+  height: calc(var(--sa-tile-height) - 2 * var(--sa-tile-padding));
+  flex: none;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.om-sa-starter-card[data-starter='design'] .om-sa-tile-art { object-position: center bottom; }
+.om-sa-tile-copy, .om-sa-game-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.om-sa-tile-copy {
+  gap: var(--motion-space-8);
+  text-wrap: balance;
+  line-height: var(--motion-leading-tight);
+}
+.om-sa-tile-copy strong {
+  font-size: var(--motion-text-md);
+  font-weight: var(--motion-weight-step-650);
+}
+.om-sa-tile-copy small {
+  margin-top: var(--motion-space-2);
+  color: light-dark(var(--motion-neutral-n8), var(--motion-neutral-n6));
+  font-size: var(--motion-text-step-10);
+}
+.om-sa-seedance-cover {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--motion-neutral-n11);
+}
+.om-sa-seedance-cover .om-home-seedance-lockup {
+  padding: 0;
+  gap: var(--motion-space-4);
+}
+.om-sa-seedance-cover .om-home-seedance-brand .motion-brand-lockup {
+  color: var(--motion-neutral-n0);
+  height: clamp(10px, 6cqi, 13px);
+}
+.om-sa-seedance-cover .om-home-seedance-wordmark {
+  width: min(49%, 100px);
+}
+.om-sa-home .om-sa-starter-card[data-hub] .om-sa-starter-surface {
+  --sa-tile-hover: light-dark(var(--motion-hover), var(--motion-neutral-n10));
+  background: light-dark(var(--motion-neutral-n2), var(--motion-neutral-n11));
+  color: light-dark(var(--motion-strong), var(--motion-neutral-n0));
+  padding-inline-start: 43%;
+}
+.om-sa-starter-card[data-hub] .om-sa-tile-arrow { color: light-dark(var(--motion-dim), var(--motion-neutral-n5)); }
+.om-sa-starter-card[data-hub] .om-sa-tile-art {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 50%;
+  object-position: center 18%;
+  mask-image: linear-gradient(to right, var(--motion-neutral-n0) 56%, transparent);
+}
+.om-sa-starter-card[data-hub] strong { font-size: var(--motion-text-step-15); }
+.om-sa-home .om-sa-game-feature {
+  grid-row: span 2;
+  color: var(--motion-neutral-n1);
+}
+.om-sa-game-feature .om-sa-starter-surface {
+  padding: var(--motion-space-12) var(--motion-space-16);
+}
+.om-sa-game-feature .om-sa-starter-surface::before {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --sa-game-cover-offset: var(--motion-space-4);
+  content: '';
+  inset-inline: calc(-1 * var(--sa-game-cover-offset));
+  background: var(--motion-creation-home-shade) left / 160% 100%, url('./art/game-reference.webp') 40% top / cover;
+  translate: var(--sa-game-cover-offset) 0;
+  scale: 1.045;
+}
+@media (hover: hover) {
+  .om-sa-game-feature:hover .om-sa-starter-surface::before {
+    filter: brightness(1.08);
+  }
+}
+.om-sa-tile-copy, .om-sa-game-copy {
+  position: relative;
+  z-index: 1;
+}
+.om-sa-game-copy { gap: var(--motion-space-20); }
+.om-sa-game-copy strong { max-width: 16ch; white-space: pre-line; font-size: var(--motion-text-step-18); font-weight: var(--motion-weight-bold); line-height: 1.35; }
+.om-sa-game-copy strong:lang(zh),
+.om-sa-game-copy strong:lang(ja) { max-width: 100%; }
+.om-sa-game-title-accent { color: var(--motion-brand); }
+@supports (background-clip: text) {
+  @media (forced-colors: none) {
+    .om-sa-game-title-accent {
+      background: linear-gradient(90deg, var(--motion-brand), var(--motion-creation-home-accent));
+      background-clip: text;
+      color: transparent;
+    }
+  }
+}
+.om-sa-game-cta {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  min-height: var(--motion-control);
+  padding-inline: var(--motion-space-12);
+  background: var(--motion-creation-home-accent);
+  color: var(--motion-creation-home-accent-ink);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-step-650);
+  border-radius: var(--motion-radius-editor-control);
+}
+
+@property --sa-game-cover-phase {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes om-sa-game-cover-loop {
+  to { --sa-game-cover-phase: 360deg; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .om-sa-game-feature .om-sa-starter-surface::before {
+    animation: om-sa-game-cover-loop 5s linear infinite;
+    transition: filter var(--motion-duration-normal) var(--motion-ease-out);
+    translate:
+      calc(var(--sa-game-cover-offset) - 1.2% * sin(var(--sa-game-cover-phase)))
+      calc(0.4% * (cos(var(--sa-game-cover-phase)) - 1));
+    scale: calc(1.045 + 0.025 * (0.5 - 0.5 * cos(var(--sa-game-cover-phase))));
+  }
+}
+@container creation-home (min-width: 1050px) {
+  .om-sa-starter-grid { gap: var(--motion-space-12); }
+  .om-sa-starter-surface { gap: var(--motion-space-12); }
+  .om-sa-tile-copy strong { font-size: var(--motion-text-body); }
+  .om-sa-tile-copy small { font-size: var(--motion-text-xs); }
+  .om-sa-starter-card[data-hub] strong { font-size: var(--motion-text-heading); }
+  .om-sa-game-copy strong { font-size: var(--motion-text-step-22); }
+}
+@container creation-home (min-width: 1220px) {
+  .om-sa-tile-copy { gap: var(--motion-space-10); }
+  .om-sa-tile-copy small { font-size: var(--motion-text-sm); }
+  /* Keep the car and portrait in frame as the cards grow wider without growing taller. */
+  .om-sa-game-feature .om-sa-starter-surface {
+    background: var(--motion-creation-home-shade), var(--motion-neutral-n11);
+  }
+  .om-sa-game-feature .om-sa-starter-surface::before {
+    max-width: 370px;
+    margin-left: auto;
+    mask-image: linear-gradient(to right, transparent, var(--motion-neutral-n0) 29%);
+  }
+  .om-sa-home .om-sa-starter-card[data-hub] .om-sa-starter-surface { padding-inline-start: min(46%, 150px); }
+  .om-sa-starter-card[data-hub] .om-sa-tile-art { width: min(53%, 172px); }
+}
+@container creation-home (max-width: 950px) {
+  .om-sa-starter-grid { gap: var(--motion-space-8); }
+  /* Leave space for the eight-character Motion caption and the image gap. */
+  .om-sa-tile-art { width: min(51%, 1.38 * var(--sa-tile-height), 100% - 88px); }
+  .om-sa-starter-surface { gap: var(--motion-space-8); padding-inline-end: var(--motion-space-24); }
+  .om-sa-tile-arrow { inset-inline-end: var(--motion-space-4); }
+  .om-sa-game-feature .om-sa-starter-surface { padding-inline: var(--motion-space-12); }
+  .om-sa-tile-copy strong { font-size: var(--motion-text-sm); }
+  .om-sa-starter-card[data-hub] strong { font-size: var(--motion-text-md); }
+  .om-sa-game-cta { min-height: var(--motion-control-sm); padding-inline: var(--motion-space-10); }
+}
+@container creation-home (max-width: 799px) {
+  .om-sa-home-hero { margin-bottom: var(--motion-space-20); }
+  .om-sa-starter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .om-sa-home .om-sa-game-feature { grid-column: 1 / -1; grid-row: auto; min-height: 160px; }
+  .om-sa-game-feature .om-sa-starter-surface::before { background-position: left, center 77%; background-size: 100% 100%, cover; }
+  .om-sa-game-copy strong { font-size: var(--motion-text-step-22); }
+}
+@container creation-home (max-width: 554px) {
+  .om-sa-starter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .om-sa-game-feature .om-sa-starter-surface::before { background-position: left, center top; }
+  .om-sa-game-copy strong { font-size: var(--motion-text-title); }
+}
+@container creation-home (max-width: 380px) {
+  .om-sa-starter-surface { gap: var(--motion-space-6); }
+  .om-sa-tile-art { width: min(44%, 100% - 86px); }
+}
+@container creation-home (max-width: 336px) {
+  .om-sa-starter-grid { grid-template-columns: minmax(0, 1fr); }
+  .om-sa-tile-art { width: 40%; }
+}

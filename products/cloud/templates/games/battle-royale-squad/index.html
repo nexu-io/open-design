@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101a1d">
+  <title>Battle Royale Blitz</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game-shell" aria-label="Battle Royale Blitz">
+    <canvas id="field" width="420" height="746" aria-label="Combat zone"></canvas>
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="mast"><i class="insignia" aria-hidden="true"></i><span>BLITZ<br><strong>OPERATIONS</strong></span></div>
+      <div class="launch">
+        <div class="title-block">
+          <p class="eyebrow"><span></span> COMBAT SURVIVAL</p>
+          <h1 id="game-title">BATTLE ROYALE <em>BLITZ</em></h1>
+          <p class="subtitle" lang="zh-CN">全民吃鸡枪战</p>
+        </div>
+        <div class="deployment">
+          <label class="sector" for="stage-select">
+            <span class="sector-id" id="sector-id" aria-hidden="true">01</span>
+            <span class="sector-body" aria-hidden="true"><span class="sector-label">DEPLOYMENT ZONE</span><strong id="sector-name">Ember Depot</strong></span>
+            <select id="stage-select" aria-label="Deployment zone"></select>
+            <i class="chevron" aria-hidden="true"></i>
+          </label>
+          <p class="mission" id="briefing"></p>
+          <button type="button" id="play" class="primary play"><span>PLAY</span><i class="arrow" aria-hidden="true"></i></button>
+        </div>
+        <footer class="launch-footer">
+          <p>Drag to move <b>·</b> Auto-fire</p>
+          <button type="button" id="sound" class="quiet" aria-pressed="true">Sound on</button>
+        </footer>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Match status" hidden>
+      <div class="mission-status"><i class="insignia" aria-hidden="true"></i><span id="zone-name"></span></div>
+      <div class="status-row">
+        <div><span class="stat-label">SQUADS</span><strong id="squads"></strong></div>
+        <div class="ring-status" id="ring-status"><span class="stat-label" id="ring-label">RING CLOSES IN</span><strong id="ring-time"></strong></div>
+        <div class="score-status"><span class="stat-label">SCORE</span><strong id="score"></strong></div>
+      </div>
+      <div class="battle-bar">
+        <div class="loadout">
+          <div class="weapon"><span id="tier"></span><strong id="weapon"></strong></div>
+          <div class="vitals">
+            <div class="vital"><span>HP</span><meter id="health" min="0" max="100" value="100" aria-label="Health"></meter><b id="hp-text">100</b></div>
+            <div class="vital armor"><span>AR</span><meter id="armor" min="0" max="65" value="25" aria-label="Armor"></meter><b id="armor-text">25</b></div>
+          </div>
+        </div>
+        <div class="match-actions">
+          <button type="button" id="medkit" class="tool" aria-label="Use medkit" title="Use medkit (E)"><i class="cross" aria-hidden="true"></i><span id="kit-count">0</span></button>
+          <button type="button" id="pause" class="tool" aria-label="Pause" title="Pause (Esc)"><i class="pause-icon" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="result-screen" class="result-screen" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p id="result-tag" class="eyebrow"><span></span><b id="result-zone"></b></p>
+        <h2 id="result-title"></h2>
+        <p id="result-note"></p>
+        <div class="result-stats" id="result-stats">
+          <div><span class="stat-label">SCORE</span><strong id="final-score"></strong></div>
+          <div><span class="stat-label">ELIMINATIONS</span><strong id="final-kills"></strong></div>
+        </div>
+        <button type="button" id="result-primary" class="primary"><span id="result-action"></span><i class="arrow" aria-hidden="true"></i></button>
+        <div class="result-actions">
+          <button type="button" id="retry" class="quiet" hidden>Replay stage</button>
+          <button type="button" id="menu" class="quiet">Deployment menu</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

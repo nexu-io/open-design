@@ -1,0 +1,88 @@
+{
+  "id": "plants-vs-zombies",
+  "title": "Garden vs Zombies",
+  "description": "Defend your backyard lawn by gathering falling sun, planting peashooters, sunflowers, and walnut barriers, and halting waves of quirky zombies.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Click Tap to Start, choose Adventure mode, collect falling sun orbs, and click seed packets then lawn tiles to plant defenders.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "植物大战僵尸",
+      "description": "国民级经典塔防回忆杀：收集阳光种植向日葵、豌豆射手与坚果墙，排兵布阵阻挡一波波来袭的僵尸大军。",
+      "controls": "鼠标点击「Tap to start」开始冒险，点击收集掉落阳光，选择上方植物卡牌后再点草坪格子即可种植防御。"
+    },
+    "ja": {
+      "title": "プラントVSゾンビ",
+      "description": "落ちてくる太陽の光を集め、エンドウ銃、ヒマワリ、クルミのバリアを植えて、奇妙なゾンビの波を食い止めましょう。あなたの裏庭を守り抜きましょう。",
+      "controls": "「Tap to Start」をクリックしてアドベンチャーモードを選択し、落ちてくる太陽のオーブを集めたら、種のパックをクリックしてから芝生のタイルをクリックして防御植物を植えましょう。"
+    },
+    "ko": {
+      "title": "식물 대 좀비",
+      "description": "떨어지는 햇빛을 모아 피스킷, 해바라기, 호두나무 장벽을 심어 뒷마당을 지키고, 기이한 형상을 한 좀비들의 공격을 막아내세요.",
+      "controls": "「Tap to Start」를 클릭하여 어드벤처 모드를 선택한 후, 떨어지는 햇빛 구체를 수집하고, 상단에 있는 식물 카드를 선택한 다음 잔디 타일을 클릭하여 방어 식물을 심으세요."
+    },
+    "de": {
+      "title": "Pflanzen gegen Zombies",
+      "description": "Verteidigen Sie Ihren Garten, indem Sie fallendes Sonnenlicht sammeln, Erbsenschützen, Sonnenblumen und Walnussbarrieren pflanzen und Wellen nach Wellen seltsamer Zombies aufhalten.",
+      "controls": "Klicken Sie auf „Tap to Start“, wählen Sie den Adventure-Modus aus, sammeln Sie die herabfallenden Sonnenkugeln und klicken Sie anschließend auf die Samenpäckchen sowie die Rasenflächen, um Verteidiger zu pflanzen."
+    },
+    "fr": {
+      "title": "Plants vs Zombies",
+      "description": "Défendez votre pelouse arrière en collectant la lumière du soleil couchant, en plantant des tournesols, des fusils à pois et des barrières en noix, et en stoppant les vagues de zombies bizarres qui vous attaquent.",
+      "controls": "Cliquez sur « Tap to Start », sélectionnez le mode Aventure, ramassez les boules de lumière solaire qui tombent, puis cliquez sur les paquets de graines et les carreaux de gazon pour planter vos défenseurs."
+    },
+    "ru": {
+      "title": "Растения против зомби",
+      "description": "Защищайте свой двор, собирая падающие солнечные лучи, высаживая гороховики, подсолнухи и ореховые заборы, чтобы остановить волны странных зомби.",
+      "controls": "Нажмите «Нажми, чтобы начать», выберите режим «Приключение», собирайте падающие солнечные шары, затем выбирайте карты растений и нажимайте на клетки газона, чтобы посадить защитные растения."
+    },
+    "es": {
+      "title": "Plants vs Zombies",
+      "description": "Defiende tu patio trasero reuniendo la luz del sol que cae, plantando girasoles, cañones de guisantes y barreras de nogales, y deteniendo las oleadas de zombis tan peculiares.",
+      "controls": "Haz clic en “Tap to Start”, elige el modo Aventura, recoge las esferas de sol que caen y, a continuación, selecciona los paquetes de semillas y las baldosas de césped para plantar las defensas."
+    },
+    "pt-br": {
+      "title": "Plants vs Zombies",
+      "description": "Defenda seu gramado no quintal coletando a luz do sol poente, plantando armadilhas de ervilhas, girassóis e barreiras de nozes, e impedindo que ondas de zumbis estranhos invadam sua propriedade.",
+      "controls": "Clique em “Tap to Start”, escolha o modo Aventura, colete as esferas de sol que caem e, em seguida, clique nos pacotes de sementes e nas peças de grama para plantar as defensoras."
+    },
+    "it": {
+      "title": "Piante contro Zombi",
+      "description": "Difendi il tuo giardino raccogliendo la luce del sole che cade, piantando piante come i girasoli, i “peashooters” e le barriere di noci, e fermando le ondate di zombi che si avvicinano.",
+      "controls": "Clicca su “Tap to Start”, seleziona il modalità Avventura, raccogli le sfere di luce solare che cadono e, successivamente, clicca sui pacchetti di semi e poi sulle piastrelle del prato per piantare le difese."
+    },
+    "tr": {
+      "title": "Bitkilerle Zombiler Savaşı",
+      "description": "Düşen güneşi toplayarak, bezelye fırlatıcıları, ayçiçekleri ve ceviz duvarları ekleyerek arka bahçenizi koruyun ve ardı ardına gelen tuhaf zombi dalgalarını durdurun.",
+      "controls": "“Tap to Start”a tıklayın, Macera modunu seçin, düşen güneş toplarını toplayın ve ardından savunma bitkilerini eklemek için tohum paketlerine ve çim karelerine tıklayın."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "hot",
+    "top-earning"
+  ]
+}

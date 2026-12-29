@@ -1,0 +1,62 @@
+{
+  "zh-CN": {
+    "Options": "选项",
+    "Try:": "试试示例：",
+    "Image edit": "图像编辑",
+    "Blend subjects, props, and references into one cohesive scene": "将主体、道具与参考图自然融合到同一场景中"
+  },
+  "ja": {
+    "Options": "オプション",
+    "Try:": "例を試す：",
+    "Image edit": "画像編集",
+    "Blend subjects, props, and references into one cohesive scene": "被写体・小物・参照画像をひとつの自然なシーンに融合"
+  },
+  "ko": {
+    "Options": "옵션",
+    "Try:": "예시:",
+    "Image edit": "이미지 편집",
+    "Blend subjects, props, and references into one cohesive scene": "피사체, 소품, 참고 이미지를 하나의 자연스러운 장면으로 합성"
+  },
+  "de": {
+    "Options": "Optionen",
+    "Try:": "Beispiel:",
+    "Image edit": "Bildbearbeitung",
+    "Blend subjects, props, and references into one cohesive scene": "Motive, Requisiten und Referenzen zu einer stimmigen Szene verbinden"
+  },
+  "fr": {
+    "Options": "Options",
+    "Try:": "Exemples :",
+    "Image edit": "Retouche d’image",
+    "Blend subjects, props, and references into one cohesive scene": "Fusionnez sujets, accessoires et références dans une scène cohérente"
+  },
+  "ru": {
+    "Options": "Параметры",
+    "Try:": "Примеры:",
+    "Image edit": "Редактирование изображения",
+    "Blend subjects, props, and references into one cohesive scene": "Объедините объекты, реквизит и референсы в единую сцену"
+  },
+  "es": {
+    "Options": "Opciones",
+    "Try:": "Prueba:",
+    "Image edit": "Edición de imagen",
+    "Blend subjects, props, and references into one cohesive scene": "Combina sujetos, objetos y referencias en una escena coherente"
+  },
+  "pt-BR": {
+    "Options": "Opções",
+    "Try:": "Experimente:",
+    "Image edit": "Edição de imagem",
+    "Blend subjects, props, and references into one cohesive scene": "Combine elementos, objetos e referências em uma cena coesa"
+  },
+  "it": {
+    "Options": "Opzioni",
+    "Try:": "Esempi:",
+    "Image edit": "Modifica immagine",
+    "Blend subjects, props, and references into one cohesive scene": "Fondi soggetti, oggetti e riferimenti in un'unica scena coerente"
+  },
+  "tr": {
+    "Options": "Seçenekler",
+    "Try:": "Dene:",
+    "Image edit": "Görsel düzenleme",
+    "Blend subjects, props, and references into one cohesive scene": "Özneleri, aksesuarları ve referansları tek bir uyumlu sahnede birleştirin"
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "tofu-princess-jump",
+    "title": "Tofu Princess Jump"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "8b2680addcdc1d10eb10681d5ca55758fbd81e21f8f4cc4bc685a98f48266720"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3a535a865892e813ec4a90181f7d96bf4c9408dc7ee0f7caec0a1c06691cc644"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2b90a078aa7229ff7fd4292a8790e41f20a5b8da1aef2bca86479b31df000396"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fba370f0bb18bd25d6928cbc6b84a66fad12cfe64d97f7592fcbb3355fd19f2c"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d3bd9b02e5c003d572b4ef84c3fe8cd7f38097c72d023f4c41d7f3024204c383"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b59adc418cc136987e69ad344196034593a13d83f6e8b58443706c34739529a4"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e61e42d436314f9f22704156477ddee244716c67c59605b9538c9f6c7c4daa03"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6f52401c333b48e5a705b5c568dc3829f87e2e80ed11cf49fa962512da0513cc"
+    }
+  ]
+}

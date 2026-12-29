@@ -1,0 +1,37 @@
+{
+  "source": {
+    "game": "slime-swell",
+    "revision": "5a802fb81efcc3a3e99ae7c39167579f6a0b327f",
+    "file": "templates/games/slime-swell/index.html",
+    "anchors": [
+      "init",
+      "radius",
+      "snapshot",
+      "update"
+    ],
+    "notes": "Settlement helpers in logic.js: volumePoints, rivalCanEat, rankOutcome."
+  },
+  "state": [
+    "blobs",
+    "objects",
+    "eatCooldown",
+    "elapsed"
+  ],
+  "branches": [
+    "Food size must be strictly below 0.78 times collision radius and within the radius.",
+    "A rival has a 0.85-second eating cooldown, gains at most 70 per bite and cannot exceed 1100 volume.",
+    "Rank counts rivals strictly larger than the player; reaching rank one before timeout does not end the round."
+  ],
+  "events": {
+    "foodEaten": [
+      "volume",
+      "score"
+    ],
+    "roundEnded": [
+      "rank",
+      "result"
+    ]
+  },
+  "ends": "Finish first when time expires. Equal volume shares first place.",
+  "host": "The host owns input, timing and rendering. Event names describe the mechanic integration points."
+}

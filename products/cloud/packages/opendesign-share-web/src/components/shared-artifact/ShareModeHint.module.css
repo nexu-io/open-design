@@ -1,0 +1,17 @@
+/* Board Chain-3-comment .hint: a dismissible pill that nudges a reader in
+   comment mode (no element picked yet) toward clicking the canvas. Sits
+   above the dock rather than at the board's literal bottom:16px, which
+   would collide with the dock's own bottom:18px footprint — see
+   ShareModeDock.module.css .dock (bottom 18 + 32 segment height). */
+/* Shared position/centering/radius/sizing live in CanvasPill now. */
+.hint {
+  bottom: 76px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 3px 4px 3px 12px;
+  background: #fffffff5;
+  color: #686868;
+  box-shadow: 0 2px 8px #0000000a;
+}

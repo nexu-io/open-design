@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="genre" content="simulation">
+  <title>Supermarket Tycoon</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Supermarket Tycoon" data-phase="title">
+    <canvas id="market" aria-label="3D supermarket. Tap shelves or the register to manage the shop."></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div id="effects" aria-hidden="true"></div>
+    <header class="brand"><span class="brand-icon" aria-hidden="true"></span><span>FRESH MART <small>MARKET SIMULATOR</small></span></header>
+
+    <section id="title" class="title" aria-labelledby="game-title">
+      <div class="hero">
+        <div class="kicker">THE NEIGHBORHOOD SHOP</div>
+        <h1 id="game-title"><span>Supermarket</span><strong>Tycoon</strong></h1>
+        <p>From corner shop to supermarket empire.</p>
+      </div>
+      <div class="start-panel">
+        <label class="stage-pick">
+          <span class="stage-icon" aria-hidden="true"></span>
+          <span class="stage-text"><span class="micro">SELECT SHIFT</span><select id="stages" aria-label="Select shift"></select></span>
+          <span class="chevron" aria-hidden="true"></span>
+        </label>
+        <button class="primary" id="play" data-action="start"><span class="triangle" aria-hidden="true"></span> PLAY</button>
+      </div>
+    </section>
+
+    <section id="shift" aria-label="Shift controls" hidden>
+      <header class="hud">
+        <div class="shift-line"><span id="shift-name"></span><span id="rush" hidden>RUSH HOUR</span><time id="clock"></time></div>
+        <div class="ledger">
+          <div><span class="micro">WALLET</span><strong id="wallet"></strong></div>
+          <div><span class="micro">SALES GOAL</span><strong id="sales"></strong></div>
+          <div><span class="micro">AISLES</span><strong id="aisles"></strong></div>
+        </div>
+        <div class="progress" id="progress" role="progressbar" aria-label="Sales goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
+      </header>
+      <div id="markers"></div>
+      <footer class="operations">
+        <div class="workline">
+          <span id="hint">Tap a shelf to restock</span>
+          <button class="quiet utility" data-action="mute" aria-pressed="false">Sound on</button>
+          <button class="quiet utility" data-action="pause">Pause</button>
+        </div>
+        <div class="actions">
+          <button class="tool" id="stock" data-action="restock"><i class="tool-icon crate" aria-hidden="true"></i><b>Restock</b><small></small></button>
+          <button class="tool tool--ring" id="ring" data-action="ring"><i class="tool-icon register" aria-hidden="true"></i><b>Ring up</b><small></small></button>
+          <button class="tool tool--bank" id="collect" data-action="collect"><i class="tool-icon coin" aria-hidden="true"></i><b>Collect</b><small></small></button>
+          <button class="tool" id="hire" data-action="hire"><i class="tool-icon helper" aria-hidden="true"></i><b>Hire</b><small></small></button>
+        </div>
+      </footer>
+    </section>
+
+    <section id="end" class="sheet" role="dialog" aria-modal="true" aria-labelledby="end-title" hidden>
+      <div>
+        <span class="micro" id="end-kicker"></span>
+        <h2 id="end-title"></h2>
+        <p id="end-summary"></p>
+        <button id="end-primary" class="primary"></button>
+        <div class="end-links">
+          <button class="quiet" data-action="restart">Restart</button>
+          <button class="quiet" data-action="title">Shift menu</button>
+        </div>
+      </div>
+    </section>
+    <div id="drag-crate" class="drag-crate" aria-hidden="true" hidden><i class="tool-icon crate"></i></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

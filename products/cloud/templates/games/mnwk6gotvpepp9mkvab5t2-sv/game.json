@@ -1,0 +1,80 @@
+{
+  "id": "mnwk6gotvpepp9mkvab5t2-sv",
+  "title": "Handwriting Recognition",
+  "description": "Mobile-friendly React handwriting trainer using a Konva canvas. Users trace each lowercase alphabet letter in train mode, then save, skip, or clear strokes with vibration/ding feedback. In write mode they type text and trained letters are rendered below in their own handwriting; untrained characters are omitted. UI has a clean light background, rounded white drawing pad, blue strokes/buttons, bottom controls, and tweakable colors/stroke width/letter size via Seaverse controls.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/a440f869ba58f08dec5a9bc887239e0d7cb7a6859479ce812a47ebeeb3a257d6",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow the on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "手写字迹训练器",
+      "description": "一款适配移动端的 React 手写训练应用，采用 Konva 画布实现。用户在训练模式下临摹每个小写英文字母，可保存、跳过或清除笔画，并配有震动与提示音反馈；在书写模式下输入文本，下方即会以用户自己的手写笔迹渲染已训练的字母，未训练字符则自动略过。界面采用清爽浅色背景、圆角白色手写板、蓝色笔迹与按钮以及底部控制栏，并支持通过 Seaverse 控件调节颜色、笔画粗细与字号。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "手書き文字トレーナー",
+      "description": "Konvaキャンバスを使用したモバイル対応のReact手書きトレーニングアプリ。トレーニングモードでアルファベットの小文字を1文字ずつなぞり、振動や効果音のフィードバックとともに保存・スキップ・消去ができます。ライトモードでは好きなテキストを入力すると、自分が登録した手書き文字で下に描画され、未登録の文字は省略されます。清潔感のある明るい背景に角丸の白い描画パッド、青いストロークとボタン、下部コントロールを備え、Seaverseコントロールから色・線の太さ・文字サイズを調整できます。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "손글씨 인식 트레이너",
+      "description": "Konva 캔버스를 활용한 모바일 친화적 React 손글씨 연습 앱입니다. 학습 모드에서 알파벳 소문자를 하나씩 따라 그린 뒤 진동 및 효과음 피드백과 함께 저장, 건너뛰기 또는 지우기를 할 수 있습니다. 쓰기 모드에서는 텍스트를 입력하면 학습된 글자가 내 손글씨 그대로 아래에 출력되며, 아직 등록하지 않은 글자는 생략됩니다. 깔끔한 밝은 배경에 둥근 흰색 드로잉 패드, 파란색 선과 버튼, 하단 컨트롤이 배치되어 있고 Seaverse 설정으로 색상·선 굵기·글자 크기를 조절할 수 있습니다.",
+      "controls": "탭하거나 스와이프하여 조작하고, 화면의 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Handschrift-Trainer",
+      "description": "Mobilfreundlicher React-Handschrifttrainer auf Basis eines Konva-Canvas. Im Trainingsmodus zeichnest du jeden Kleinbuchstaben des Alphabets nach und kannst Eingaben mit Vibrations- und Klang-Feedback speichern, überspringen oder löschen. Im Schreibmodus gibst du Text ein, woraufhin gelernte Buchstaben darunter in deiner eigenen Handschrift erscheinen; untrainierte Zeichen werden ausgelassen. Aufgeräumtes helles Design mit abgerundetem weißem Zeichenfeld, blauen Strichen und Schaltflächen, Bedienelementen unten sowie anpassbaren Farben, Strichstärken und Buchstabengrößen über Seaverse-Regler.",
+      "controls": "Tippe oder wische zum Spielen und folge den Anweisungen auf dem Bildschirm."
+    },
+    "fr": {
+      "title": "Reconnaissance d'Écriture",
+      "description": "Application mobile d'entraînement à l'écriture manuscrite en React utilisant un canvas Konva. En mode entraînement, tracez chaque lettre minuscule de l'alphabet puis enregistrez, passez ou effacez vos traits avec retour haptique et sonore. En mode écriture, saisissez un texte pour voir les lettres apprises s'afficher dessous avec votre propre écriture, les caractères non appris étant omis. Interface claire et épurée avec bloc de dessin blanc arrondi, traits et boutons bleus, commandes en bas et réglages des couleurs, de l'épaisseur et de la taille via les contrôles Seaverse.",
+      "controls": "Touchez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Распознавание почерка",
+      "description": "Удобный для мобильных устройств тренажёр почерка на React с холстом Konva. В режиме обучения обводите каждую строчную букву алфавита, сохраняйте, пропускайте или стирайте штрихи с виброоткликом и звуковым сигналом. В режиме письма вводите текст, и обученные буквы отображаются ниже вашим собственным почерком, а необученные пропускаются. Светлый аккуратный интерфейс с белой скруглённой областью рисования, синими линиями и кнопками, нижней панелью и настройкой цвета, толщины линии и размера букв через Seaverse.",
+      "controls": "Нажимайте или проводите пальцем по экрану и следуйте внутриигровым подсказкам."
+    },
+    "es": {
+      "title": "Reconocimiento de Escritura",
+      "description": "Entrenador de escritura a mano en React adaptado a móviles con un lienzo Konva. En el modo de entrenamiento, traza cada letra minúscula del abecedario y guarda, omite o borra los trazos con respuesta de vibración y sonido. En el modo de escritura, escribe texto y las letras entrenadas aparecerán debajo con tu propia caligrafía, omitiendo los caracteres sin entrenar. Interfaz luminosa y limpia con bloc blanco redondeado, trazos y botones azules, controles inferiores y ajustes de color, grosor y tamaño mediante controles Seaverse.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Reconhecimento de Escrita",
+      "description": "Treinador de caligrafia em React adaptado para celular usando canvas Konva. No modo treino, você contorna cada letra minúscula do alfabeto e salva, pula ou apaga os traços com retorno sonoro e tátil. No modo escrita, digite um texto e as letras treinadas são exibidas abaixo com sua própria letra, omitindo caracteres ainda não treinados. Interface clara com bloco branco arredondado, traços e botões azuis, comandos na base e ajustes de cor, espessura e tamanho pelos controles Seaverse.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Riconoscimento Scrittura",
+      "description": "App React per l'allenamento della scrittura a mano ottimizzata per mobile con canvas Konva. Nella modalità allenamento ricalchi ogni lettera minuscola dell'alfabeto e salvi, salti o cancelli i tratti con feedback sonoro e vibrazione. Nella modalità scrittura digiti un testo e le lettere allenate compaiono sotto con la tua grafia, omettendo i caratteri non ancora registrati. Interfaccia chiara e pulita con blocco bianco arrotondato, tratti e pulsanti blu, comandi in basso e colori, spessore e dimensioni regolabili tramite i controlli Seaverse.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "El Yazısı Tanıma",
+      "description": "Konva tuvali kullanan mobil uyumlu bir React el yazısı alıştırma uygulaması. Eğitim modunda alfabenin her küçük harfinin üzerinden geçin; titreşim ve sesli geri bildirimle çizgileri kaydedin, atlayın veya temizleyin. Yazma modunda metin yazın; eğitilen harfler aşağıda kendi el yazınızla görüntülenir, eğitilmeyen karakterler atlanır. Temiz açık arka plan, yuvarlatılmış beyaz çizim alanı, mavi çizgi ve düğmeler, alt kontroller ve Seaverse üzerinden ayarlanabilir renk, çizgi kalınlığı ve harf boyutu sunar.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri takip edin."
+    }
+  }
+}

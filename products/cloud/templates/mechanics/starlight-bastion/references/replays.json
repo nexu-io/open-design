@@ -1,0 +1,89 @@
+{
+  "cases": [
+    {
+      "id": "charge-rounds",
+      "label": "Choose charged rounds for the next wave",
+      "labelZh": "选择蓄能弹提高下一波的伤害",
+      "actions": [
+        2,
+        0.23,
+        1,
+        1,
+        70,
+        65,
+        2
+      ],
+      "expected": {
+        "rate": 0.23,
+        "damage": 2,
+        "shield": 1,
+        "player": 70,
+        "crystal": 65,
+        "wave": 3,
+        "remaining": 12
+      },
+      "detail": "Choose charged rounds for the next wave.",
+      "detailZh": "选择蓄能弹提高下一波的伤害。"
+    },
+    {
+      "id": "repair-shields",
+      "label": "Choose shields to repair and reduce incoming damage",
+      "labelZh": "选择护盾进行修复并减少后续伤害",
+      "actions": [
+        1,
+        0.23,
+        1,
+        1,
+        70,
+        65,
+        2
+      ],
+      "expected": {
+        "rate": 0.23,
+        "damage": 1,
+        "shield": 0.8,
+        "player": 100,
+        "crystal": 95,
+        "wave": 3,
+        "remaining": 12
+      },
+      "detail": "Choose shields to repair and reduce incoming damage.",
+      "detailZh": "选择护盾进行修复并减少后续伤害。"
+    },
+    {
+      "id": "last-wave",
+      "label": "An empty final wave only wins with both health pools above zero",
+      "labelZh": "第五波清空时，玩家和水晶都存活才获胜",
+      "actions": [
+        [
+          5,
+          0,
+          0,
+          1,
+          1
+        ],
+        [
+          5,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          4,
+          0,
+          0,
+          1,
+          1
+        ]
+      ],
+      "expected": [
+        "win",
+        "loss",
+        "upgrade"
+      ],
+      "detail": "An empty final wave only wins with both health pools above zero.",
+      "detailZh": "第五波清空时，玩家和水晶都存活才获胜。"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "bug-sprint-2d",
+    "title": "Bug Sprint 2D"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b5ae20f9fe5423d63ba3c77ac527a04b2d2b60d2b8ddd4c12b7c1a0c51ccf493"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9082eebae4b250193722ddb6fde6b50ea6934452fa0f2d46ad3c27a6868770a6"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3ced0d69bade0e65f840194b7780586f03340ecb7c6dc77b954abc86b5402c04"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "09510e86052787cfb79f10dded0830fcbc058a0ae5b69e8d6f9f98640ffe39e7"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "052cd4e3c62839a8cbd1c79651faed05d53517de70f289ea2c244d18c182ca96"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "35d4a6d7c907b25444a458a52a67047faa7329359ac9caa3528b843c24f4aabd"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b123d9d7a764bb6e81aa167f2df67012fd34b49f123bd22b8dbb2c8488582abd"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "58015af4c5f1e11af96ea88fb55bbc3aa7f0c05339cd8f36f6f5cbd5ff40f36a"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7bec96a1eecddeb2a097f14df29ceb821bf0e518776d5ee3ba13314ff0d636e5"
+    }
+  ]
+}

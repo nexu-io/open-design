@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#dce9c9">
+  <title>Chubby Bird Gym</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="machine" aria-label="Chubby Bird Gym">
+    <canvas id="playfield" tabindex="-1" aria-label="Gear board. Use arrow keys to move and Enter to pick or place gear."></canvas>
+    <section id="title-screen" class="screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <p class="eyebrow"><span class="sun-mark" aria-hidden="true"></span> THE LITTLE FITNESS CLUB</p>
+        <h1 id="game-title">Chubby Bird <em>Gym</em></h1>
+        <p class="tagline">Merge gear. Make room for joy.</p>
+      </div>
+      <div class="title-panel">
+        <label class="field-label" for="stage">CHOOSE A STAGE</label>
+        <select id="stage" aria-label="Choose a stage"></select>
+        <div class="start-row">
+          <div class="mode-switch" role="group" aria-label="Play mode">
+            <button type="button" data-mode="relaxed" aria-pressed="true">Relaxed</button>
+            <button type="button" data-mode="timed" aria-pressed="false">Timed</button>
+          </div>
+          <button id="play" type="button" class="button primary play">Play <span aria-hidden="true" class="play-mark"></span></button>
+        </div>
+        <div class="title-footer">
+          <span id="progress-note">0 of 10 rooms renovated</span>
+          <button class="plain sound" type="button" aria-pressed="true">Sound on</button>
+        </div>
+      </div>
+    </section>
+    <section id="gym-screen" class="screen" aria-label="Gym shift" hidden>
+      <header class="game-header">
+        <div class="shift-title">
+          <p id="stage-number" class="eyebrow"></p>
+          <h2 id="stage-name"></h2>
+        </div>
+        <div class="shift-tools">
+          <div class="stars" aria-label="Renovation stars"><span class="star-mark" aria-hidden="true"></span><span id="stars"></span></div>
+          <button id="pause" class="pause" type="button" aria-label="Pause game"><span aria-hidden="true"></span></button>
+        </div>
+      </header>
+      <div class="room-caption">
+        <span id="room-name"></span>
+        <span id="shift-clock"></span>
+      </div>
+      <section class="orders" aria-label="Guest orders">
+        <div class="section-heading">
+          <h3>Guest orders</h3>
+          <span id="served"></span>
+        </div>
+        <div id="order-list" class="order-list"></div>
+      </section>
+      <div class="section-heading board-heading">
+        <h3>Gear board</h3>
+        <button id="recycle" class="plain" type="button" hidden>Recycle selected</button>
+      </div>
+      <p id="hint" class="hint" role="status"></p>
+      <div class="actions">
+        <button id="supply" class="button supply" type="button"><span class="crate-mark" aria-hidden="true"></span> Get gear</button>
+        <button id="renovate" class="button primary renovate" type="button"><span class="star-mark" aria-hidden="true"></span> Renovate</button>
+      </div>
+    </section>
+    <section id="dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+      <div class="dialog-card">
+        <div class="medallion"><span class="star-mark" aria-hidden="true"></span></div>
+        <p id="dialog-label" class="eyebrow"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-message"></p>
+        <button id="dialog-primary" class="button primary" type="button"></button>
+        <div class="dialog-actions">
+          <button id="dialog-restart" class="plain" type="button">Restart</button>
+          <button id="stages" class="plain" type="button">Stages</button>
+          <button class="plain sound" type="button" aria-pressed="true">Sound on</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

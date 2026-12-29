@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111022">
+  <title>Ring Stack Match · 环与环</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="Ring Stack Match">
+    <canvas id="canvas" aria-label="Ring board. Use arrow keys to select a peg and Enter to place the incoming rings." tabindex="-1"></canvas>
+    <div id="stage" data-phase="ready">
+      <section id="title-screen" class="screen" aria-labelledby="title">
+        <div class="wordmark"><i aria-hidden="true"></i><span lang="zh">环与环</span></div>
+        <div class="title-copy">
+          <h1 id="title">Ring Stack<br><em>Match</em></h1>
+          <p>Line up colors. Set off a chain.</p>
+        </div>
+        <div class="title-controls">
+          <label class="stage-picker" for="stage-select">
+            <span>Stage</span>
+            <select id="stage-select"></select>
+            <i aria-hidden="true"></i>
+          </label>
+          <button id="start" class="primary" type="button">Play <span class="play-icon" aria-hidden="true"></span></button>
+        </div>
+      </section>
+      <section id="hud" class="screen" aria-label="Current stage" hidden>
+        <div class="wordmark"><i aria-hidden="true"></i><span id="stage-name"></span></div>
+        <div class="readouts">
+          <div><span>Score</span><strong id="score">0</strong></div>
+          <div><span>Rings cleared</span><strong id="goal">0 <small>/ 6</small></strong></div>
+          <div><span>Moves left</span><strong id="turns">10</strong></div>
+        </div>
+        <div class="progress" aria-hidden="true"><i id="progress-fill"></i></div>
+        <p id="tip" class="tip"></p>
+        <div class="tray-label incoming-label">Incoming</div>
+        <div class="tray-label next-label">Next</div>
+        <footer class="game-controls">
+          <button id="sound" class="utility" type="button" aria-label="Mute sound" aria-pressed="false"><i aria-hidden="true"></i></button>
+          <p id="input-hint" aria-live="polite">Drag or tap a peg to place</p>
+          <button id="pause" class="utility" type="button" aria-label="Pause game"><i aria-hidden="true"></i></button>
+        </footer>
+      </section>
+      <section id="result-screen" class="screen veil" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+        <div class="dialog">
+          <span id="result-label"></span>
+          <h2 id="result-title"></h2>
+          <p id="result-copy"></p>
+          <button id="result-primary" type="button" class="primary"></button>
+          <button id="restart" type="button" class="secondary">Retry stage</button>
+          <button id="stages" type="button" class="secondary">Stage select</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

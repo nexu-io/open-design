@@ -1,0 +1,49 @@
+# @title: Assault Gunship Chopper
+# @desc: Stylized sci-fi helicopter with teardrop fuselage, bubble glass nose, twin skids, and independent main_rotor node
+# @movable: main_rotor, tail_rotor
+# @param rotor_r = 2.10 | 1.5..2.8 | Main rotor blade radius (m)
+# @param tail_len = 2.45 | 1.8..3.1 | Tail boom length (m)
+rotor_r = 2.10
+tail_len = 2.45
+
+fuselage = loft([
+  (-1.35, [(-0.28, 0.52), (0.28, 0.52), (0.36, 0.96), (0.22, 1.44), (-0.22, 1.44), (-0.36, 0.96)]),
+  (-0.35, [(-0.56, 0.44), (0.56, 0.44), (0.68, 0.96), (0.46, 1.56), (-0.46, 1.56), (-0.68, 0.96)]),
+  ( 0.85, [(-0.54, 0.46), (0.54, 0.46), (0.64, 0.90), (0.40, 1.42), (-0.40, 1.42), (-0.64, 0.90)]),
+  ( 1.78, [(-0.28, 0.56), (0.28, 0.56), (0.32, 0.78), (0.18, 1.00), (-0.18, 1.00), (-0.32, 0.78)])
+]) | rot(0, 90, 0) | rot(90, 0, 0) | subsurf(levels=1) | smooth(35)
+  | mat("primary", color=(0.88, 0.90, 0.93), metallic=0.28, roughness=0.34)
+
+_boom = loft([
+  (-1.20, [(-0.24, 0.88), (0.24, 0.88), (0.18, 1.34), (-0.18, 1.34)]),
+  (-1.20 - tail_len, [(-0.08, 1.08), (0.08, 1.08), (0.06, 1.28), (-0.06, 1.28)])
+]) | rot(0, 90, 0) | rot(90, 0, 0)
+_vfin = extrude2d([(-1.20 - tail_len - 0.15, -0.04), (-1.20 - tail_len + 0.35, -0.04), (-1.20 - tail_len + 0.10, 0.04), (-1.20 - tail_len - 0.32, 0.04)], 0.86, 1.72)
+_stub = box(0.46, 2.15, 0.10) | bevel("top_rim", 0.025) | move(0.05, 0, 0.86)
+airframe = _boom | add(_vfin) | add(_stub)
+  | mat("secondary", color=(0.30, 0.35, 0.44), metallic=0.45, roughness=0.40)
+
+canopy = loft([
+  (0.32, [(-0.52, 0.94), (0.52, 0.94), (0.38, 1.54), (-0.38, 1.54)]),
+  (1.18, [(-0.48, 0.86), (0.48, 0.86), (0.32, 1.32), (-0.32, 1.32)]),
+  (1.66, [(-0.26, 0.78), (0.26, 0.78), (0.16, 1.00), (-0.16, 1.00)])
+]) | rot(0, 90, 0) | rot(90, 0, 0) | subsurf(levels=1) | smooth(40)
+  | mat("glass", color=(0.08, 0.24, 0.38), metallic=0.18, roughness=0.08)
+
+# Clean beveled landing skids (grounded at z0=0) + struts + weapon pods + rotor mast
+_skid = extrude2d([(-1.12, 0.0), (1.22, 0.0), (1.44, 0.18), (1.36, 0.24), (1.16, 0.08), (-1.12, 0.08)], -0.055, 0.055) | rot(90, 0, 0)
+_strut = box(0.09, 0.09, 0.56) | rot(18, 0, 0)
+_pod = cyl(0.15, 0.72, segs=12, axis=x) | move(0.10, -1.06, 0.78)
+_left = (_skid | move(0, -0.68, 0)) | add(_strut | move(0.55, -0.58, 0.30)) | add(_strut | move(-0.55, -0.58, 0.30)) | add(_pod)
+gear_trim = _left | add(_left | mirror(y)) | add(cyl(0.14, 0.34, segs=12) | move(0, 0, 1.66))
+  | mat("trim", color=(0.20, 0.23, 0.28), metallic=0.80, roughness=0.30)
+
+_blade = box(rotor_r, 0.16, 0.03) | move(rotor_r*0.5, 0, 1.84)
+main_rotor = (cyl(0.16, 0.12, segs=12) | move(0, 0, 1.84))
+  | add(_blade | radial(4, r=0, axis=z))
+  | mat("accent", color=(0.94, 0.36, 0.16), metallic=0.35, roughness=0.32)
+
+tail_rotor = (cyl(0.06, 0.16, segs=10, axis=y) | move(-1.20 - tail_len, 0.12, 1.24))
+  | add(box(0.08, 0.025, 0.68) | move(-1.20 - tail_len, 0.16, 1.24))
+  | add(box(0.68, 0.025, 0.08) | move(-1.20 - tail_len, 0.16, 1.24))
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.14)

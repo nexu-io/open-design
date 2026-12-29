@@ -1,0 +1,80 @@
+{
+  "id": "milk-for-cat",
+  "title": "Milk For Cat",
+  "description": "Milk For Cat is a connection puzzle where you link paths or matching elements to clear each level. Draw the connections between the right points without crossing your lines, route everything to where it belongs, and complete the board to move on. Later layouts call for more careful planning.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/d18367996685a067aa1dde6a7cfc189101451017f687382440ed6246217252ab",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow the on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "给猫咪送牛奶",
+      "description": "《给猫咪送牛奶》是一款连线益智游戏，你需要连接路径或对应元素来通关。在不交叉线路的前提下连接正确端点，将所有路线精准引导至归属位置并完成盘面即可进入下一关；后续关卡的布局需要更加周密的思考。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ネコにミルクを",
+      "description": "Milk For Catは、道をつないだり同じ要素を結びつけたりして各ステージをクリアする連結パズル。線が交差しないように正しいポイント同士を結び、すべてを適切な場所へ届けて盤面を完成させよう。後半のステージほど慎重な計画が求められます。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "고양이에게 우유를",
+      "description": "Milk For Cat은 길이나 같은 요소를 연결해 각 레벨을 해결하는 퍼즐 게임입니다. 선이 서로 겹치지 않게 알맞은 지점들을 잇고 모든 요소를 제자리에 보내 보드를 완성하세요. 후반부로 갈수록 더욱 세심한 설계가 필요합니다.",
+      "controls": "탭하거나 스와이프하여 조작하고, 화면의 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Milch für die Katze",
+      "description": "Milk For Cat ist ein Verbindungspuzzle, bei dem du Pfade oder passende Elemente verknüpfst, um jedes Level zu meistern. Ziehe die Linien zwischen den richtigen Punkten, ohne sie zu kreuzen, leite alles an seinen Platz und löse das Spielfeld. Spätere Levels verlangen noch genauere Planung.",
+      "controls": "Tippe oder wische zum Spielen und folge den Anweisungen auf dem Bildschirm."
+    },
+    "fr": {
+      "title": "Du lait pour le chat",
+      "description": "Milk For Cat est un puzzle de connexion où vous reliez des chemins ou des éléments correspondants pour réussir chaque niveau. Tracez les liaisons entre les bons points sans croiser vos lignes, acheminez chaque élément à sa destination et complétez le plateau. Les niveaux suivants demandent une réflexion plus poussée.",
+      "controls": "Touchez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Молоко для котика",
+      "description": "Milk For Cat — головоломка на соединение путей и парных элементов для прохождения каждого уровня. Проводите линии между нужными точками так, чтобы они не пересекались, направляйте всё к цели и заполняйте поле. На поздних этапах понадобится более точный расчёт.",
+      "controls": "Нажимайте или проводите пальцем по экрану и следуйте внутриигровым подсказкам."
+    },
+    "es": {
+      "title": "Leche para el Gato",
+      "description": "Milk For Cat es un rompecabezas de conexión donde enlazas caminos o elementos iguales para superar cada nivel. Traza las conexiones entre los puntos correctos sin cruzar tus líneas, lleva todo adonde corresponde y completa el tablero para avanzar. Los diseños posteriores exigen mayor planificación.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Leite para o Gato",
+      "description": "Milk For Cat é um quebra-cabeça de ligação em que você conecta caminhos ou elementos correspondentes para vencer cada fase. Trace as conexões entre os pontos certos sem cruzar as linhas, leve tudo ao destino correto e complete o tabuleiro. Os desafios seguintes pedem planejamento cuidadoso.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Latte per il Gatto",
+      "description": "Milk For Cat è un rompicapo di collegamento in cui unisci percorsi o elementi corrispondenti per completare ogni livello. Traccia i collegamenti tra i punti giusti senza incrociare le linee, porta tutto a destinazione e completa la plancia. Gli schemi successivi richiedono una pianificazione più attenta.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Kediye Süt",
+      "description": "Milk For Cat, her bölümü geçmek için yolları veya eşleşen öğeleri birbirine bağladığınız bir bağlantı bulmacasıdır. Çizgilerinizi kesiştirmeden doğru noktalar arasında bağlantı kurun, her şeyi ait olduğu yere ulaştırın ve ilerlemek için tahtayı tamamlayın. İleriki düzenler daha dikkatli planlama gerektirir.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri takip edin."
+    }
+  }
+}

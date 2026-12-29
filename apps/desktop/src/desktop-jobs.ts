@@ -1,4 +1,5 @@
-import { net, Notification, powerMonitor, type BrowserWindow, type Session } from "electron";
+import { cloud } from "./cloud.js";
+import { app, net, Notification, powerMonitor, type BrowserWindow, type Session } from "electron";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
@@ -67,7 +68,7 @@ interface Jobs {
 }
 
 export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource | null = bundledReportSource): Jobs | undefined {
-  if (!source || runtime.getState().boot.safeModeActive) return;
+  if (cloud !== "production" || !source || runtime.getState().boot.safeModeActive) return;
   const pinned = source.builtInDefaults.reportDocuments?.filter(doc => JOB_REPORT_DOCUMENTS.includes(doc));
   if (!pinned?.length) return;
   const live = new Map<string, JobEvidence>();
@@ -90,6 +91,7 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
     enabled: () => !checking && taskNotificationsEnabled() && Notification.isSupported(),
     chinese: useChinese,
     resumed: () => checking,
+    polling: () => policy.pending,
     track: ({ partition }, id) => live.get(partition)?.track(id),
     forget: ({ partition }, id) => live.get(partition)?.forget(id),
     confirmed: ({ partition }, input) => live.get(partition)?.confirm(input) ?? false,
@@ -127,6 +129,22 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
             (frame.origin !== main.origin && !frame.url.startsWith("about:")));
         },
         notification: title => new Notification({ title }),
+        async verifyIdentity() {
+          const account = runtime.getState().session.activeAccountId;
+          if (!account || !workspaceId) return false;
+          const visit = route;
+          const [owns, id] = await Promise.all([
+            live.get(partition)?.owns(), workspace(profile, view.getURL(), account),
+          ]).catch(() => [false, null]);
+          if (visit !== route) return false;
+          if (owns && id && id === workspaceId) return true;
+          clear();
+          return false;
+        },
+        reveal(jobId) {
+          if (process.platform === "darwin") app.focus({ steal: true });
+          channel?.reveal(jobId);
+        },
         onSwitchStart(listener) {
           invalidate = listener;
           return () => { invalidate = undefined; };

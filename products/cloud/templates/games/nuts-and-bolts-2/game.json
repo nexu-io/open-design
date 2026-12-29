@@ -1,0 +1,80 @@
+{
+  "id": "nuts-and-bolts-2",
+  "title": "Nuts And Bolts 2",
+  "description": "Nuts And Bolts 2 is a mechanical logic puzzle where you move nuts and bolts into the correct slots to solve each level. Slide the pieces around the board, find where every nut and bolt belongs, and fit them all into place to clear the stage. Neat thinking is rewarded as the puzzles tighten.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/6d8e952c42654df19d28acc22f80f2c05a45cecdfd69fad470a313ab3ce7dfd0",
+  "entry": "index.html",
+  "controls": "Tap or drag pieces to move them; follow on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "拧螺丝大挑战 2",
+      "description": "《拧螺丝大挑战 2》是一款机械逻辑解谜游戏，你需要将螺母与螺栓移动到对应孔位以解开每一关。在盘面间滑动零件，找出每颗螺母和螺栓的准确归位并将其全部装入即可通关；随着谜题愈发紧凑，严谨有序的思考将助你顺利破局。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ナッツ＆ボルト 2",
+      "description": "『ナッツ＆ボルト 2』は、ナットとボルトを正しいスロットへ動かしてステージをクリアするメカニカル・ロジックパズルです。ボード上でパーツをスライドさせ、それぞれの正しい位置を見つけてすべてぴったりはめ込みましょう。ステージが進んでパズルが緻密になるほど、スマートな思考が試されます。",
+      "controls": "タップまたはスライドでパーツを動かし、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "너트 앤 볼트 2",
+      "description": "너트 앤 볼트 2는 너트와 볼트를 올바른 슬롯으로 옮겨 각 스테이지를 해결하는 기계식 로직 퍼즐입니다. 보드 위에서 부품을 밀어 모든 너트와 볼트의 제자리를 찾고 빈틈없이 맞춰 보세요. 퍼즐이 정교해질수록 깔끔한 두뇌 플레이가 빛을 발합니다.",
+      "controls": "터치하거나 드래그해 부품을 옮기고 화면 안내에 따라 플레이합니다."
+    },
+    "de": {
+      "title": "Muttern und Bolzen 2",
+      "description": "Muttern und Bolzen 2 ist ein mechanisches Logikrätsel, bei dem du Muttern und Bolzen in die passenden Steckplätze bewegst, um jedes Level zu lösen. Schiebe die Teile über das Brett, finde den richtigen Platz für jedes Element und setze alles sauber zusammen. Je kniffliger die Aufgaben werden, desto mehr zahlt sich klares Denken aus.",
+      "controls": "Teile antippen oder verschieben und den Hinweisen auf dem Bildschirm folgen."
+    },
+    "fr": {
+      "title": "Écrous et Boulons 2",
+      "description": "Écrous et Boulons 2 est un puzzle logique mécanique dans lequel vous déplacez des écrous et des boulons vers les bons emplacements pour terminer chaque niveau. Faites glisser les pièces sur le plateau, trouvez la place de chaque élément et assemblez le tout. La réflexion méthodique est récompensée à mesure que les énigmes se resserrent.",
+      "controls": "Touchez ou faites glisser les pièces et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Гайки и болты 2",
+      "description": "«Гайки и болты 2» — механическая логическая головоломка, где нужно переместить все гайки и болты в подходящие слоты. Передвигайте детали по полю, находите правильное место для каждой из них и собирайте конструкцию целиком, чтобы пройти этап. Чем плотнее головоломка, тем важнее чёткий расчёт.",
+      "controls": "Нажимайте или перетаскивайте детали и следуйте подсказкам на экране."
+    },
+    "es": {
+      "title": "Tuercas y Tornillos 2",
+      "description": "Tuercas y Tornillos 2 es un rompecabezas lógico mecánico en el que debes mover tuercas y tornillos a sus ranuras correctas para superar cada nivel. Desliza las piezas por el tablero, descubre dónde encaja cada una y colócalas todas en su sitio. Cuanto más se aprieta el reto, más se premia pensar con orden.",
+      "controls": "Toca o desliza las piezas para moverlas y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Porcas e Parafusos 2",
+      "description": "Porcas e Parafusos 2 é um quebra-cabeça lógico mecânico em que você move porcas e parafusos para os encaixes certos até resolver cada fase. Deslize as peças pelo tabuleiro, descubra onde cada uma pertence e ajuste tudo no lugar para vencer. Quanto mais apertados os desafios, mais o raciocínio organizado faz diferença.",
+      "controls": "Toque ou deslize para mover as peças e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Dadi e Bulloni 2",
+      "description": "Dadi e Bulloni 2 è un rompicapo logico meccanico in cui devi spostare dadi e bulloni negli spazi giusti per completare ogni livello. Fai scorrere i pezzi sul tabellone, trova la posizione corretta di ciascuno e incastrali tutti per superare la fase. Più gli enigmi si fanno intricati, più viene premiata la logica.",
+      "controls": "Tocca o trascina i pezzi per spostarli e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Somun ve Cıvata 2",
+      "description": "Somun ve Cıvata 2, her bölümü çözmek için somunları ve cıvataları doğru yuvalara taşıdığınız mekanik bir mantık bulmacasıdır. Parçaları tahta üzerinde kaydırın, her birinin ait olduğu yeri bulun ve hepsini yerine oturtarak aşamayı geçin. Bulmacalar sıkılaştıkça düzenli düşünmek öne çıkar.",
+      "controls": "Parçaları hareket ettirmek için dokunun veya sürükleyin ve ekrandaki yönergeleri izleyin."
+    }
+  }
+}

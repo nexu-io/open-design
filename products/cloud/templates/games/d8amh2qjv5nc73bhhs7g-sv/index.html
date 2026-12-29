@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#09181d">
+  <title>Parkour Runner</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" aria-label="Parkour Runner">
+    <canvas id="track" tabindex="-1" aria-label="Parkour Runner playfield"></canvas>
+
+    <div class="utility">
+      <button id="sound" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="false">
+        <span class="speaker" aria-hidden="true"></span>
+      </button>
+      <button id="pause" class="icon-button" type="button" aria-label="Pause" data-action="pause" hidden>
+        <span class="pause-mark" aria-hidden="true"></span>
+      </button>
+    </div>
+
+    <section id="title-screen" aria-labelledby="game-title">
+      <header class="headline">
+        <p class="circuit"><span aria-hidden="true"></span> STREET CIRCUIT</p>
+        <h1 id="game-title">PARKOUR<br><em>RUNNER</em></h1>
+        <p class="subtitle" lang="zh-CN">街头跑酷达人</p>
+      </header>
+      <div class="loadout">
+        <div class="section-label">
+          <span id="skin-label">RUNNER</span>
+          <span id="skin-name"></span>
+        </div>
+        <div id="skins" class="skins" role="group" aria-labelledby="skin-label"></div>
+        <div class="route-row">
+          <label for="stage">ROUTE</label>
+          <select id="stage"></select>
+          <span class="chevron" aria-hidden="true"></span>
+        </div>
+        <button id="play" class="primary" type="button" data-action="start">
+          <span aria-hidden="true"></span> PLAY <b aria-hidden="true">→</b>
+        </button>
+        <p class="help"><span>↑ Jump / Double jump</span><i></i><span>↓ Slide</span><i></i><span id="best">Best 0</span></p>
+      </div>
+    </section>
+
+    <section id="hud" aria-label="Run status" hidden>
+      <div class="hud-line">
+        <div><span class="hud-label">SCORE</span><strong id="score">0</strong></div>
+        <div><span class="hud-label">BEST</span><strong id="run-best">0</strong></div>
+      </div>
+      <div class="route-progress">
+        <span id="route-name"></span>
+        <progress id="progress" max="1" value="0" aria-label="Route progress"></progress>
+      </div>
+    </section>
+
+    <div id="touch-controls" class="touch-controls" aria-label="Run controls" hidden>
+      <button class="move" type="button" data-action="slide" aria-label="Slide"><span aria-hidden="true">↓</span> SLIDE</button>
+      <button class="move jump" type="button" data-action="jump" aria-label="Jump"><span aria-hidden="true">↑</span> JUMP</button>
+    </div>
+
+    <section id="result" class="intermission" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p id="result-route" class="circuit"></p>
+        <h2 id="result-title" tabindex="-1"></h2>
+        <p id="result-hint" class="result-hint"></p>
+        <div class="result-stats">
+          <div><span class="hud-label">SCORE</span><strong id="result-score">0</strong></div>
+          <div><span class="hud-label">BEST</span><strong id="result-best">0</strong></div>
+        </div>
+        <button id="result-primary" class="primary" type="button"></button>
+        <div class="result-links">
+          <button id="replay" class="quiet" type="button" data-action="restart">Replay</button>
+          <button class="quiet" type="button" data-action="menu">Route select</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

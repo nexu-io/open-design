@@ -1,0 +1,80 @@
+{
+  "id": "d8ldj7itpo7c73ecq7j0-sv",
+  "title": "Car Crash",
+  "description": "Motorcycle Road is a mobile-first canvas arcade racer. The player rides a motorcycle through three perspective lanes, swiping/using arrows to change lanes, up/W to jump wheelie over cars, and down/S to slide under trucks while collecting coins and closing a rival gap. HUD shows distance, coins, and rival meters; game-over/clear dialog offers replay. Pixel-art styled road, skyline, vehicles, shake effects, and optional CDN reference images are drawn locally with no external score persistence.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/f2a63da9850c83b8270e8f989f98f4937910512b3842f76638aa16d442fb42a2",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "极速摩托追逐",
+      "description": "一款移动端优先的像素风街机摩托竞速游戏。驾驶摩托在三条透视车道中高速穿行，滑动或用方向键变道，按上键或 W 翘头飞跃轿车，按下键或 S 压低车身钻过卡车底部，一路收集金币并不断拉近与对手的距离。界面实时显示行驶里程、金币数与对手距离，支持随时重玩。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "カー・クラッシュ",
+      "description": "奥行きのある3車線をバイクで疾走するモバイル向けドット絵レーサー。スワイプや矢印キーで車線変更、上キー/Wで車を跳び越えるウィリージャンプ、下キー/Sでトラックの下をくぐるスライド回避を決めよう。コインを集めてライバルとの差を詰め、ゴールを目指せ。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "카 크래시",
+      "description": "입체감 있는 3차선 도로를 달리는 모바일 우선 픽셀 아트 오토바이 레이서입니다. 스와이프나 방향키로 차선을 바꾸고, 위/W 키로 윌리 점프로 차를 뛰어넘고, 아래/S 키로 트럭 밑을 슬라이딩해 통과하세요. 코인을 모아 라이벌과의 거리를 좁히며 완주에 도전하세요.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Car Crash",
+      "description": "Ein mobiler Pixel-Art-Arcade-Racer auf drei perspektivischen Spuren. Wechsle per Wischen oder Pfeiltasten die Spur, springe mit Hoch/W per Wheelie über Autos, rutsche mit Runter/S unter Lkws hindurch, sammle Münzen und hole den Rivalen ein – inklusive Distanz-, Münz- und Rivalenanzeige.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Car Crash",
+      "description": "Un jeu de course arcade mobile en pixel art sur trois voies en perspective. Changez de voie par glissement ou flèches, faites un wheeling avec Haut/W pour sauter par-dessus les voitures, glissez sous les camions avec Bas/S, collectez des pièces et rattrapez votre rival.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Автокатастрофа",
+      "description": "Мобильная пиксельная мотогонка с тремя перспективными полосами. Перестраивайтесь свайпами или стрелками, перепрыгивайте машины на заднем колесе (Вверх/W), проскальзывайте под грузовиками (Вниз/S), собирайте монеты и догоняйте соперника, отслеживая дистанцию и счёт.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Car Crash",
+      "description": "Un juego arcade de carreras en pixel art con tres carriles en perspectiva. Cambia de carril deslizando o con las flechas, salta coches haciendo caballito con Arriba/W, deslízate bajo camiones con Abajo/S, recoge monedas y recorta distancia frente a tu rival.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Car Crash",
+      "description": "Um jogo arcade mobile em pixel art com três faixas em perspectiva. Mude de faixa deslizando ou com as setas, dê um grau com Cima/W para pular carros, deslize sob caminhões com Baixo/S, colete moedas e alcance seu rival com painel de distância e placar.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Car Crash",
+      "description": "Un racer arcade mobile in pixel art su tre corsie in prospettiva. Cambia corsia scorrendo o con le frecce, impenna con Su/W per saltare le auto, scivola sotto i camion con Giù/S, raccogli monete e riduci il distacco dal rivale.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Car Crash",
+      "description": "Üç perspektif şeritli mobil öncelikli piksel sanatlı motosiklet yarış oyunu. Kaydırma veya ok tuşlarıyla şerit değiştirin, Yukarı/W ile arabaların üzerinden teker kaldırarak zıplayın, Aşağı/S ile kamyonların altından kayın, para toplayın ve rakibinizi yakalayın.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

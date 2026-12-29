@@ -1,0 +1,80 @@
+{
+  "id": "battlefield-formation",
+  "title": "Warfield Tactics",
+  "description": "Arrange medieval formations, merge veteran troops, and outmaneuver rival armies across intense auto-battler strategy clashes.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag identical soldiers together to upgrade ranks, position your army on the grid, and tap Battle to launch the charge.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "沙场点兵策略",
+      "description": "古战场排兵布阵策略：合并升级精锐兵种、自由调整前排盾兵与后排弓手阵型，一键开战克敌制胜。",
+      "controls": "拖拽相同士兵合成升级并调整战场站位，点击开战自动冲锋对决。"
+    },
+    "ja": {
+      "title": "戦場タクティクス",
+      "description": "兵士を合成強化して陣形を組み、敵軍を打ち破る中世オートバトラー戦略ゲーム。",
+      "controls": "同じ兵士をドラッグして合成・ランクアップさせ、マスに配置したら出撃ボタンで開戦しよう。"
+    },
+    "ko": {
+      "title": "전장 전술 포메이션",
+      "description": "중세 진형을 배치하고 병사를 합성해 정예 부대를 키워 적군을 제압하는 전략 오토배틀러.",
+      "controls": "같은 병사를 드래그해 합성 업그레이드하고 전장에 배치한 뒤 전투 버튼을 눌러 돌격하세요."
+    },
+    "es": {
+      "title": "Tácticas de Batalla",
+      "description": "Organiza formaciones medievales, fusiona tropas veteranas y supera a ejércitos rivales en intensas batallas tácticas automáticas.",
+      "controls": "Arrastra soldados idénticos para fusionarlos y subir de rango, colócalos en la cuadrícula y toca Batalla para cargar."
+    },
+    "fr": {
+      "title": "Tactiques de Bataille",
+      "description": "Organisez vos formations médiévales, fusionnez des troupes d'élite et surpassez les armées rivales dans des affrontements tactiques automatiques.",
+      "controls": "Glissez deux soldats identiques pour les fusionner, placez vos unités sur la grille puis touchez Combattre."
+    },
+    "de": {
+      "title": "Schlachtfeld-Taktik",
+      "description": "Stelle mittelalterliche Formationen auf, verschmelze Veteranentruppen und überliste feindliche Armeen in packenden Auto-Battler-Gefechten.",
+      "controls": "Ziehe identische Soldaten zusammen, um sie aufzuwerten, platziere dein Heer auf dem Raster und tippe auf Kampf."
+    },
+    "pt-br": {
+      "title": "Táticas de Batalha",
+      "description": "Monte formações medievais, funda tropas veteranas e vença exércitos rivais em intensos combates táticos automáticos.",
+      "controls": "Arraste soldados idênticos para fundir e evoluir, posicione seu exército na grade e toque em Batalha para avançar."
+    },
+    "ru": {
+      "title": "Тактика Поля Боя",
+      "description": "Выстраивайте средневековые боевые порядки, объединяйте солдат и громите вражеские армии в напряжённых автобоях.",
+      "controls": "Перетаскивайте одинаковых воинов друг на друга для усиления, расставляйте строй на сетке и нажимайте «В бой»."
+    },
+    "it": {
+      "title": "Tattiche di Battaglia",
+      "description": "Schiera formazioni medievali, fondi truppe veterane e supera gli eserciti nemici in intensi scontri tattici automatici.",
+      "controls": "Trascina soldati uguali per fonderli e potenziarli, posiziona l'esercito sulla griglia e tocca Battaglia per attaccare."
+    },
+    "tr": {
+      "title": "Savaş Meydanı Taktiği",
+      "description": "Orta çağ dizilişleri kurun, kıdemli birlikleri birleştirin ve tempolu otomatik savaşlarda rakip orduları alt edin.",
+      "controls": "Aynı askerleri birleştirip rütbe atlatmak için sürükleyin, ordunuzu ızgaraya dizin ve Savaş'a dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-strategy",
+    "mechanic-match-merge",
+    "mechanic-slg-sim",
+    "format-anime"
+  ],
+  "genreId": "strategy"
+}

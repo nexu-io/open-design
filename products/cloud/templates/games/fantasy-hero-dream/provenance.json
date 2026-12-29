@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "fantasy-hero-dream",
+    "title": "Fantasy Hero Quest"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9b6144baea82c9056335df077059417fab28f41e03bb82f59511cdb47c262a94"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4e6fb0af8b9123a2436de8d7bdfc89ccb13abe9b4cb956f5ba8f050500860508"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4d4d886e29aa47822f2e1742d6cb8cf4c6805457fd3fdf75ac2bb1a9e19a291d"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a28e9f0d0080e29230b0fb3513fcebabf956e7070a6fb9a3ee2dd3a3348d288e"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e8ed9a8c46042203d75324688a43756cda46c7ab6e272dfad18db51fd5d8d662"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b2e8581be31e45abc72cb4561bd292c29e0bb60ddba5373ceecac990497175b0"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2079ccdc1b6554e722bfc59fde2fa4215822b60a392b077a5c132e0c875aa984"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b02b8b227cf5a97b7dbed64ee0afc495043a8cc83a3b8d5818165e8d68023397"
+    }
+  ]
+}

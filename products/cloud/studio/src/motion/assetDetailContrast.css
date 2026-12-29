@@ -1,0 +1,29 @@
+.om-asset-workspace-body { background: var(--motion-bg); }
+.om-asset-filmstrip {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--motion-strong) 18%, transparent) transparent;
+}
+.om-asset-filmstrip::-webkit-scrollbar { width: 5px; }
+.om-asset-filmstrip::-webkit-scrollbar-track { background: transparent; }
+.om-asset-filmstrip::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--motion-strong) 16%, transparent);
+  border-radius: 999px;
+}
+[data-motion-studio] .om-asset-viewer,
+.om-asset-viewer {
+  background: color-mix(in srgb, var(--motion-strong) 2%, var(--motion-bg));
+}
+.om-asset-viewer-stage {
+  justify-content: center;
+  padding: var(--motion-space-16);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--motion-scrim-solid) 68%, var(--motion-bg));
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 7%, transparent);
+}
+.om-asset-viewer-stage .om-asset-preview > img { border-radius: 10px; }
+.om-asset-viewer-stage .om-asset-preview > video { border-radius: 10px; }
+.om-asset-viewer-caption { padding-top: var(--motion-space-14); }
+.om-asset-inspector-pane {
+  border-inline-start: 1px solid color-mix(in srgb, var(--motion-strong) 8%, transparent);
+  background: var(--motion-bg);
+}

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "d8kuh17f32ec73ek1qug-sv",
+    "title": "Motorcycle Road 2"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1fa47b5da6fc637346dbcb6b094507807d7c9ac6076d8cbd760f31ebf7820274"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "45666887afb8a401f1ce89dac93ddfd430003c0bfac0087a9d28d29a99b5e539"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9e41e39a15d551f41044e1d4c3c988eed2b39b2e84d313d1f5c0f3f59746e4e9"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1dbb0d7cf6f83e0e3454ccb66786b0d2b7881ce21fe45bb296e3b441940f057b"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0685a1a40c5897e48c11a4f11edc7f1c2af239255df0d7b56e2379fa0e433a41"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4ff61462381f5a9283ed2d5c3bf4c3f3492e82e8a93bc6ee7212d8dd1aadccf7"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "23414e9203def746d68bbf51ed7036f439d9d95b6275ccaea2b88989e6dbbf0f"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#1b142d">
+  <title>Stay in the Bowl · 别离开碗</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="Stay in the Bowl">
+    <canvas id="board" tabindex="0" aria-label="Playfield. Drag and release to drop. Use the arrow keys to aim and Space to release."></canvas>
+    <div class="screen">
+      <header class="toolbar">
+        <button id="sound" class="icon" type="button" aria-label="Mute sound" title="Mute sound" aria-pressed="false"><span></span></button>
+        <button id="pause" class="icon pause" type="button" aria-label="Pause" title="Pause" hidden></button>
+      </header>
+
+      <section id="title-screen" aria-labelledby="title">
+        <div class="title-copy">
+          <p class="wordmark" lang="zh-CN">别离开碗</p>
+          <h1 id="title">Stay in<br>the <em>Bowl</em></h1>
+          <p class="subtitle">Drop it. Balance it. Keep it all in.</p>
+        </div>
+        <div class="title-actions">
+          <label class="stage-picker">
+            <span>Stage</span>
+            <select id="stage" aria-label="Select stage"></select>
+          </label>
+          <button id="start" class="primary" type="button">Play <i class="play-mark" aria-hidden="true"></i></button>
+        </div>
+      </section>
+
+      <section id="play-screen" aria-label="Stage progress" hidden>
+        <div class="stage-heading"><span id="stage-index"></span><strong id="stage-name"></strong></div>
+        <div class="hud">
+          <div><span class="label">Score</span><strong id="score">0</strong></div>
+          <div class="timer"><span id="timer-label" class="label">Drop time</span><strong id="seconds">25.0</strong><div class="meter"><span id="time-bar"></span></div></div>
+          <div class="count"><span class="label">Caught</span><strong id="count">0 / 5</strong></div>
+        </div>
+        <div class="recipe">
+          <p id="hint">Drag to aim · Release to drop</p>
+          <ol id="queue" aria-label="Drop order"></ol>
+        </div>
+      </section>
+
+      <div id="veil" class="veil" hidden>
+        <section id="dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-copy">
+          <p id="dialog-kicker" class="wordmark"></p>
+          <h2 id="dialog-title"></h2>
+          <p id="dialog-copy"></p>
+          <button id="primary-action" class="primary" type="button"></button>
+          <div class="dialog-links">
+            <button id="replay" type="button">Replay</button>
+            <button id="stages" type="button">Stages</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

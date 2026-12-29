@@ -1,0 +1,330 @@
+/* Continuous editor surfaces. Dockview retains geometry and resize hit targets. */
+[data-motion-studio] {
+  --motion-editor-divider: light-dark(var(--motion-editor-divider-light), var(--motion-editor-divider-dark));
+  --motion-editor-surface: var(--motion-bg);
+}
+[data-motion-studio] .motion-project-editor {
+  --panel-card-bg: var(--motion-editor-surface);
+  --panel-strip-bg: var(--motion-editor-surface);
+  --studio-preview-bg: var(--motion-editor-surface);
+  --timeline-gutter-bg: var(--motion-editor-surface);
+  --timeline-ruler-bg: var(--motion-editor-surface);
+  --timeline-row-bg: var(--motion-editor-surface);
+}
+/* Light content wells stay white; editing chrome keeps its quiet panel surface. */
+:root[data-motion-ui][data-theme="paper"] .hf-dock { --dv-group-view-background-color: var(--motion-bg); }
+:root[data-motion-ui][data-theme="paper"] [data-dock-panel="preview"] { --studio-preview-bg: var(--motion-bg); }
+:root[data-motion-ui][data-theme="paper"] .motion-preview-transport { background: var(--motion-bg); }
+:root[data-motion-ui][data-theme="paper"] .hf-dock-side-rail,
+:root[data-motion-ui][data-theme="paper"] .hf-dock .dv-tabs-and-actions-container { background: var(--motion-bg); }
+:root[data-motion-ui][data-theme="paper"] .hf-dock .dv-tabs-and-actions-container:has([data-preview-heading], [data-panel-zone="left"], [data-panel-zone="right"]) { border-bottom: 0; }
+:root[data-motion-ui][data-theme="paper"] .hf-dock .dv-tabs-container:has([data-preview-heading]):not(:has(> .dv-tab ~ .dv-tab)) > .hf-dock-tab-fill { background: transparent; }
+:root[data-motion-ui][data-theme="paper"] [data-studio-timeline] { --timeline-row-bg: var(--motion-bg); }
+:root[data-motion-ui][data-theme="paper"] [data-dock-panel] > section > :is([role="tablist"], [data-testid="transcript-toolbar"]) { background: var(--motion-panel); }
+[data-motion-studio][data-theme="paper"] .motion-project-editor {
+  --timeline-gutter-bg: var(--motion-neutral-n0);
+  --timeline-ruler-bg: var(--motion-neutral-n2);
+}
+[data-motion-studio] .motion-project-editor .motion-timeline-toolbar-shell {
+  background: var(--motion-editor-surface);
+}
+[data-motion-studio] .motion-embedded-header,
+[data-motion-studio] .om-application .motion-studio-header-compact,
+[data-motion-studio] .motion-preview-transport { background: var(--motion-editor-surface); color: var(--motion-text); border-radius: 0; }
+[data-motion-studio] .motion-embedded-header,
+[data-motion-studio] .motion-studio-header-compact { border-bottom: 1px solid var(--motion-editor-divider); }
+[data-motion-studio] .motion-preview-transport {
+  --preview-progress-fill: var(--motion-neutral-n1);
+  --preview-seek-track-height: 3px;
+  padding-block: var(--motion-space-4);
+  border-top: 1px solid transparent;
+}
+[data-motion-studio][data-theme="paper"] .motion-preview-transport { --preview-progress-fill: var(--motion-neutral-n11); }
+/* Native fullscreen keeps the same player; its transport floats over the fitted frame. */
+[data-motion-studio] .motion-preview-player:fullscreen { margin: 0; padding: 0; width: 100%; height: 100%; border: 0; border-radius: 0; background: var(--motion-video-ink); }
+[data-motion-studio] .motion-preview-player:fullscreen [data-preview-transport] { position: absolute; z-index: 30; bottom: var(--motion-space-16); left: var(--motion-space-16); right: var(--motion-space-16); border: 1px solid var(--motion-border-subtle); border-radius: var(--motion-radius-lg); background: var(--motion-panel); box-shadow: var(--motion-shadow-lg); transition: opacity var(--motion-duration-fast); }
+[data-motion-studio] .motion-preview-player:fullscreen[data-controls-hidden] { cursor: none; }
+[data-motion-studio] .motion-preview-player:fullscreen[data-controls-hidden] [data-preview-transport] { opacity: 0; pointer-events: none; }
+[data-motion-studio] [data-fullscreen-playback-surface] { appearance: none; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: inherit; }
+[data-motion-studio] [data-fullscreen-playback-surface]:focus-visible { outline: 1px solid var(--motion-border); outline-offset: -1px; }
+@media (prefers-reduced-motion: reduce) { [data-motion-studio] .motion-preview-player:fullscreen [data-preview-transport] { transition: none; } }
+[data-motion-studio] .motion-autosave-status { color: var(--motion-muted); font-size: var(--motion-text-xs); font-variant-numeric: tabular-nums; }
+[data-motion-studio] .motion-autosave-status[data-state="saved"] { color: light-dark(var(--motion-muted), var(--motion-neutral-n7)); }
+[data-motion-studio] .motion-autosave-status[data-state="error"] { color: var(--motion-danger); }
+/* Dual-tone review ink remains legible over authored artwork in either theme. */
+[data-motion-studio] .motion-review-composer { max-height: inherit; overflow-y: auto; background: light-dark(var(--motion-bg), var(--motion-floating-surface)); color: var(--motion-text); border: 1px solid var(--motion-border-subtle); border-radius: var(--motion-radius-lg); box-shadow: var(--motion-shadow-lg); }
+:root[data-motion-ui][data-theme="paper"] .motion-review-hint { background: var(--motion-bg); }
+[data-motion-studio] .motion-review-hint { background: var(--motion-floating-surface); color: var(--motion-muted); box-shadow: var(--motion-shadow-sm); }
+[data-motion-studio] .motion-review-pin { fill: var(--motion-selected); stroke: var(--motion-panel); stroke-width: 2px; }
+[data-motion-studio] .motion-review-label-input { background: var(--motion-bg); border-radius: var(--motion-radius-md); }
+[data-motion-studio] .om-review-annotation-ink { stroke: var(--motion-selected); }
+[data-motion-studio] .om-review-annotation-outline { stroke: var(--motion-panel); }
+[data-motion-studio] .om-review-annotation-label { fill: var(--motion-selected); stroke: var(--motion-panel); stroke-width: 2px; paint-order: stroke; font-family: var(--motion-font-sans); font-weight: var(--motion-weight-semibold); }
+[data-motion-studio] .motion-autosave-status[data-state="saving"] > svg { animation: motion-autosave-spin var(--motion-duration-loading) linear infinite; }
+@keyframes motion-autosave-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { [data-motion-studio] .motion-autosave-status[data-state="saving"] > svg { animation: none; } }
+[data-motion-studio] .motion-header-project :is(.motion-project-name-input, .motion-project-name-measure) { height: var(--motion-control-sm); padding: var(--motion-space-4) var(--motion-space-12); font-size: var(--motion-text-sm); font-weight: var(--motion-weight-medium); line-height: var(--motion-space-18); }
+[data-motion-studio] .motion-project-name-measure { border: 1px solid transparent; }
+[data-motion-studio] .motion-studio-header-compact :is(.motion-header-export, .motion-project-agent-trigger) { height: var(--motion-control-sm); min-height: var(--motion-control-sm); padding-inline: var(--motion-space-16); border-radius: var(--motion-radius-editor-control); flex-shrink: 0; font-size: var(--motion-text-sm); font-weight: var(--motion-weight-semibold); }
+[data-motion-studio] .motion-studio-header-compact .motion-project-agent-trigger:enabled:not(:hover, :focus-visible) { background: var(--motion-inset); border-color: transparent; }
+[data-motion-studio] .motion-studio-header-compact .motion-header-trailing > button,
+[data-motion-studio] .motion-studio-header-compact .motion-header-history-actions button { width: var(--motion-control-sm); height: var(--motion-control-sm); border-radius: var(--motion-radius-editor-control); }
+@container (max-width: 420px) {
+  [data-motion-studio] .motion-studio-header-compact :is(.motion-header-export, .motion-project-agent-trigger) { padding-inline: var(--motion-space-12); }
+}
+@container (max-width: 360px) {
+  [data-motion-studio] .motion-studio-header-compact :is(.motion-header-export, .motion-project-agent-trigger) { padding-inline: var(--motion-space-8); }
+}
+:root[data-motion-ui] .motion-studio-header-centered { border-bottom: 1px solid var(--motion-border-subtle); }
+:root[data-motion-ui] .hf-dock .dv-view:has(> .dv-groupview) { padding: 0; }
+:root[data-motion-ui] .hf-dock .dv-groupview { border: 0; border-radius: 0; outline: 0; }
+:root[data-motion-ui] .dv-shell .dv-render-overlay { border-radius: 0; overflow: hidden; }
+:root[data-motion-ui] .hf-dock .dv-tabs-and-actions-container { border-bottom: 1px solid var(--motion-border-subtle); }
+:root[data-motion-ui] .motion-timeline-toolbar { border-bottom: 0; }
+.motion-preview-viewport { margin-inline: var(--motion-space-12); overflow: clip; }
+:root[data-motion-ui] .hf-dock .dv-tabs-and-actions-container:has([data-preview-heading]) {
+  padding-inline-end: var(--motion-space-12);
+  border-bottom-color: transparent;
+  background: var(--motion-editor-surface);
+}
+.motion-preview-header-actions,
+.motion-preview-header-zoom { gap: var(--motion-space-4); }
+
+.motion-timeline-toolbar-shell { position: relative; container-type: inline-size; }
+.motion-timeline-caption-actions,
+.motion-timeline-zoom { position: relative; }
+.motion-timeline-caption-actions::before,
+.motion-timeline-zoom::before,
+.motion-timeline-zoom::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 1px;
+  height: var(--motion-space-16);
+  transform: translateY(-50%);
+  background: var(--motion-border);
+  pointer-events: none;
+}
+.motion-timeline-caption-actions::before { inset-inline-start: -1px; }
+.motion-timeline-zoom::before { left: -7px; }
+.motion-timeline-zoom::after { right: -7px; }
+:root[data-motion-ui] .motion-timeline-zoom [data-studio-control="timeline-zoom"] { width: var(--motion-space-48); }
+.motion-timeline-composition-nav { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; }
+.motion-timeline-composition-back { display: inline-flex; align-items: center; gap: var(--motion-space-4); height: var(--motion-space-28); padding: 0 var(--motion-space-8); border: 0; border-radius: var(--motion-radius-md); background: transparent; color: var(--motion-strong); font-size: var(--motion-text-xs); white-space: nowrap; cursor: pointer; }
+.motion-timeline-composition-back:hover:enabled { background: var(--motion-hover); }
+.motion-timeline-composition-back { max-width: 160px; }
+.motion-timeline-composition-back > svg { flex-shrink: 0; }
+.motion-timeline-composition-back > span { overflow: hidden; text-overflow: ellipsis; }
+.motion-timeline-composition-back:disabled { color: var(--motion-control-disabled); cursor: not-allowed; }
+@container (max-width: 760px) {
+  .motion-timeline-toolbar-shell > .motion-timeline-toolbar:has(~ .motion-timeline-composition-nav) { margin-top: var(--motion-space-28); }
+  .motion-timeline-composition-nav { top: 0; transform: translateX(-50%); }
+}
+
+/* Collapsed rails continue the same header baseline as expanded panels. */
+:root[data-motion-ui] .hf-dock .hf-dock-side-rail { padding: 0; gap: 0; }
+:root[data-motion-ui] .hf-dock .hf-dock-side-rail-header { display: grid; place-items: center; flex: none; width: 100%; height: var(--dv-tabs-and-actions-container-height); }
+:root[data-motion-ui] .hf-dock .hf-dock-side-rail-items { padding-block: var(--motion-space-6); }
+:root[data-motion-ui] .hf-dock .dv-sash::after { background: var(--motion-editor-divider); }
+:root[data-motion-ui] .hf-dock .dv-sash:is(:hover, :active, :focus-visible)::after { background: var(--motion-accent); }
+
+.motion-layout-menu-option { display: flex; align-items: center; gap: var(--motion-space-8); }
+.motion-layout-menu-option > svg { flex: none; color: var(--motion-muted); }
+
+.timeline-clip.is-audio .timeline-waveform-canvas { color: var(--timeline-clip-audio-ink); }
+.timeline-clip.is-audio .timeline-waveform-canvas[data-waveform-muted] {
+  color: light-dark(var(--motion-neutral-n8), var(--motion-neutral-n4));
+}
+
+.motion-track-controls-row { display: flex; align-items: center; padding-inline: var(--motion-space-4); }
+.motion-track-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0; width: 100%; }
+.motion-track-kind { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; color: var(--motion-control-disabled); }
+.motion-track-badge { min-width: 24px; width: auto; padding: var(--motion-space-2) var(--motion-space-4); margin-right: var(--motion-space-2); border-radius: var(--motion-radius-xs); font-size: var(--motion-text-xs); font-weight: var(--motion-weight-semibold); font-variant-numeric: tabular-nums; color: light-dark(var(--motion-strong), var(--motion-muted)); background: light-dark(var(--motion-hover), color-mix(in srgb, var(--motion-bg), var(--motion-dark-card-bg))); }
+/* Leave room for two controls beside the label so five controls fit on two rows. */
+.motion-track-badge[data-main-track] {
+  display: block;
+  max-width: calc(100% - var(--motion-space-48) - var(--motion-space-2));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.motion-track-controls > div { margin-left: 0; }
+.motion-track-controls button { width: 24px; height: 24px; min-height: 0; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--motion-radius-xs); color: var(--motion-muted); background: transparent; cursor: pointer; }
+.motion-track-controls button > svg,
+.motion-track-controls button[data-odui-component="button"] > span > svg { width: 14px; height: 14px; }
+.motion-track-controls button:hover:enabled { color: var(--motion-strong); background: var(--motion-hover); }
+.motion-track-controls button[aria-pressed="true"] { color: var(--motion-accent); }
+.motion-track-controls button:disabled { color: var(--motion-control-disabled); cursor: not-allowed; }
+
+.motion-timeline-follower-marker {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  border: 2px dashed var(--motion-accent);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* One continuous control column; all lane content starts at its right edge. */
+:root[data-motion-ui] .motion-timeline-gutter-fill { background: var(--timeline-gutter-bg); border-right: 1px solid var(--timeline-gutter-border); }
+:root[data-motion-ui] .motion-timeline-ruler-corner { border-right: 1px solid var(--timeline-gutter-border); display: flex; align-items: center; padding-inline: var(--motion-space-12); }
+:root[data-motion-ui] [data-timeline-row] [role="rowheader"] { border-right: 1px solid var(--timeline-gutter-border); }
+/* Fixed ruler labels recede below the live timecode and playhead. */
+:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"], [data-theme="light"]) [data-timeline-ruler] {
+  --timeline-tick-text: color-mix(in srgb, var(--motion-neutral-n8) 70%, var(--motion-neutral-n7));
+  font-weight: var(--motion-weight-regular);
+}
+:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"], [data-theme="light"]) .motion-timeline-timecode {
+  color: var(--motion-neutral-n7);
+  font-weight: var(--motion-weight-regular);
+}
+.motion-timeline-timecode { font-family: var(--motion-font-mono); font-size: var(--motion-text-xs); font-weight: var(--motion-weight-semibold); font-variant-numeric: tabular-nums; color: var(--motion-text); }
+:root[data-motion-ui] [data-timeline-row] > [role="row"] > [role="gridcell"] {
+  background-image: linear-gradient(to right, var(--timeline-grid-line) 1px, transparent 1px);
+  background-size: var(--timeline-grid-step) 100%;
+}
+.motion-track-id { flex: none; padding: 2px var(--motion-space-4); border-radius: var(--motion-radius-xs); font: var(--motion-weight-semibold) var(--motion-text-xs)/1.25 var(--motion-font-mono); color: var(--motion-text); background: var(--motion-inset); }
+:root[data-motion-ui] .motion-timeline-ghost-lane { border: 0; border-radius: 0; border-bottom: 1px solid var(--timeline-row-border); color: var(--motion-muted); font-size: var(--motion-text-xs); }
+:root[data-motion-ui] .motion-timeline-ghost-lane[data-active] { background: var(--motion-accent-soft); box-shadow: inset 0 0 0 1px var(--motion-accent); color: var(--motion-accent); }
+:root[data-motion-ui] .motion-empty-timeline-lane { border-radius: 0; }
+
+/* Lock feedback spans the entire lane while leaving content and controls readable.
+   The local stacking context keeps the wash below sticky headers and the playhead. */
+:root[data-motion-ui] [data-track-locked] { isolation: isolate; }
+:root[data-motion-ui] [data-track-locked]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--motion-muted) 32%, transparent);
+}
+
+.motion-track-badge[data-main-track] { color: var(--motion-accent); background: light-dark(var(--motion-accent-soft), color-mix(in srgb, var(--motion-accent) 5%, var(--motion-bg))); }
+
+:root[data-motion-ui] .motion-timeline-icon-controls > div { padding-block: var(--motion-space-4); }
+
+/* Timeline toggles share icon scale and ink; their background conveys on/off. */
+:root[data-motion-ui] .motion-timeline-toolbar.motion-timeline-icon-controls button {
+  width: var(--motion-space-28);
+  height: var(--motion-space-28);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--motion-radius-md);
+  color: var(--motion-strong);
+  background: transparent;
+}
+:root[data-motion-ui] .motion-timeline-toolbar.motion-timeline-icon-controls button > svg:first-child,
+:root[data-motion-ui] .motion-timeline-toolbar.motion-timeline-icon-controls button[data-odui-component="button"] > span:first-child > svg {
+  width: var(--motion-icon);
+  height: var(--motion-icon);
+  flex: none;
+}
+:root[data-motion-ui] .motion-timeline-toolbar.motion-timeline-icon-controls button:is(.motion-timeline-tool-picker, .motion-timeline-status-control) { width: auto; min-width: var(--motion-space-28); padding-inline: var(--motion-space-4); }
+:root[data-motion-ui] .motion-timeline-toolbar.motion-timeline-icon-controls button:hover:enabled { background: var(--motion-hover); }
+:root[data-motion-ui] .motion-timeline-toolbar.motion-timeline-icon-controls button[aria-pressed="true"]:enabled { background: var(--motion-chrome-active); }
+:root[data-motion-ui] .motion-timeline-toolbar.motion-timeline-icon-controls button:disabled { color: var(--motion-control-disabled); background: transparent; opacity: 1; }
+:root[data-motion-ui] .motion-timeline-toolbar.motion-timeline-icon-controls button:enabled { color: var(--motion-strong); }
+/* Full-editor recording and current-keyframe indicators carry semantic state. */
+:root[data-motion-ui] .motion-timeline-toolbar.motion-timeline-icon-controls button.text-danger-ink:enabled { color: var(--motion-danger); }
+:root[data-motion-ui] .motion-timeline-toolbar.motion-timeline-icon-controls button.text-accent-ink:enabled { color: var(--motion-accent); }
+
+:root[data-motion-ui] :is(
+  .motion-inspector-surface,
+  .hf-dock .dv-tabs-and-actions-container:has(.hf-dock-tab[data-panel-zone="right"])
+) {
+  --color-panel-bg: var(--motion-editor-surface);
+  background-color: var(--motion-editor-surface);
+}
+
+/* The first inspector label starts at the same 16px inset as the field labels. */
+:root[data-motion-ui] .hf-dock .dv-tabs-and-actions-container:has(.hf-dock-tab[data-panel-zone="right"]) {
+  padding-inline-start: var(--motion-space-8);
+}
+:root[data-motion-ui] .hf-dock .dv-tabs-container:has(.hf-dock-tab[data-panel-zone="right"]) {
+  column-gap: var(--motion-space-8);
+}
+
+:root[data-motion-ui] .hf-dock .dv-groupview .dv-tabs-container > .dv-tab:has(.hf-dock-tab:is([data-panel-zone="left"], [data-panel-zone="right"])) {
+  align-self: center;
+  height: min(100%, var(--motion-space-28));
+  padding-inline: var(--motion-space-8);
+  border-radius: var(--motion-radius-editor-control);
+  background: transparent;
+  color: light-dark(var(--motion-neutral-n8), var(--motion-neutral-n5));
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-regular);
+  transition: background-color var(--motion-duration-control) var(--motion-ease-out), color var(--motion-duration-control) var(--motion-ease-out);
+}
+:root[data-motion-ui] .hf-dock .dv-groupview .dv-tabs-container > .dv-tab:has(.hf-dock-tab:is([data-panel-zone="left"], [data-panel-zone="right"])):not(.dv-active-tab):is(:hover, :focus-visible) {
+  color: var(--motion-button-ink);
+}
+:root[data-motion-ui] .hf-dock .dv-groupview .dv-tabs-container > .dv-tab.dv-active-tab:has(.hf-dock-tab:is([data-panel-zone="left"], [data-panel-zone="right"])) {
+  background: var(--motion-button-tab-selected);
+  color: var(--motion-button-ink-strong);
+  font-weight: var(--motion-weight-semibold);
+}
+
+/* Asset-side module navigation keeps Dockview's switching and scrolling behavior. */
+:root[data-motion-ui] .hf-dock .dv-tabs-and-actions-container:has([data-icon-navigation]) {
+  --dv-tabs-and-actions-container-height: calc(var(--motion-space-48) + var(--motion-space-4));
+  height: var(--dv-tabs-and-actions-container-height);
+  padding-inline: var(--motion-space-8) var(--motion-space-2);
+}
+:root[data-motion-ui] .hf-dock .dv-tabs-and-actions-container:has([data-icon-navigation]) .dv-scrollable {
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--motion-space-40);
+  margin-inline-end: var(--motion-space-4);
+}
+:root[data-motion-ui] .hf-dock .dv-tabs-and-actions-container:has([data-icon-navigation]) .dv-void-container {
+  flex: 0 0 0;
+  min-width: 0;
+}
+:root[data-motion-ui] .hf-dock .dv-tabs-container:has([data-icon-navigation]) {
+  width: 100%;
+  column-gap: var(--motion-space-4);
+}
+/* Icon navigation paints its selected background on the tab itself. */
+:root[data-motion-ui] .hf-dock .dv-tabs-container:has([data-icon-navigation]) > .hf-dock-tab-fill {
+  display: none;
+}
+:root[data-motion-ui] .hf-dock .dv-groupview .dv-tabs-container > .dv-tab:has(.hf-dock-tab[data-icon-navigation]) {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: center;
+  height: var(--motion-space-40);
+  padding-inline: var(--motion-space-4);
+  font-size: var(--motion-text-xs);
+}
+:root[data-motion-ui] .hf-dock .dv-groupview .dv-tabs-container > .dv-tab:has(.hf-dock-tab[data-icon-navigation]):not(.dv-active-tab):is(:hover, :focus-visible) {
+  background: var(--motion-hover);
+}
+:root[data-motion-ui] .hf-dock .dv-tabs-container .hf-dock-tab[data-icon-navigation] {
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  gap: var(--motion-space-2);
+  font-size: var(--motion-text-xs);
+  text-align: center;
+}
+:root[data-motion-ui] .hf-dock .dv-tabs-container .hf-dock-tab[data-icon-navigation] .hf-dock-tab-icon {
+  display: block;
+  animation: none;
+}
+:root[data-motion-ui] .hf-dock .dv-tabs-container .hf-dock-tab[data-icon-navigation] .hf-dock-tab-label {
+  max-width: 100%;
+  line-height: var(--motion-space-14);
+}
+/* Non-interactive frame inspection stays separate from the committed playhead. */
+.motion-timeline-hover-line { position: absolute; top: 0; bottom: 0; width: 1px; z-index: 61; pointer-events: none; background: var(--timeline-accent); opacity: 0.55; }
+.motion-timeline-hover-container { position: absolute; inset: 0; container-type: size; pointer-events: none; z-index: 45; }
+.motion-timeline-hover-preview { position: absolute; right: var(--motion-space-12); bottom: var(--motion-space-12); z-index: 45; width: max(0px, min(240px, 45cqw, calc((100cqh - var(--motion-space-70)) * var(--motion-hover-ratio)))); max-height: calc(100% - var(--motion-space-24)); overflow: hidden; pointer-events: none; border: 1px solid var(--motion-border-strong); border-radius: var(--motion-radius-md); background: var(--motion-raised); color: var(--motion-text); box-shadow: var(--motion-shadow-lg); }
+.motion-timeline-hover-frame { position: relative; overflow: hidden; background: var(--motion-inset); display: flex; align-items: center; justify-content: center; }
+.motion-timeline-hover-frame > span { padding: var(--motion-space-8); font-size: var(--motion-text-xs); }
+.motion-timeline-hover-caption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--motion-space-4); padding: var(--motion-space-4) var(--motion-space-8); font-size: var(--motion-text-xs); }
+.motion-timeline-hover-caption > :first-child { font-family: var(--motion-font-mono); font-variant-numeric: tabular-nums; }
+.motion-timeline-hover-caption > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.motion-timeline-hover-caption > :last-child { color: var(--motion-muted); }

@@ -1,0 +1,80 @@
+{
+  "id": "magic-candy",
+  "title": "Magic Candy",
+  "description": "Magic Candy is a connection puzzle where you link paths or pair up matching elements to clear each level. Trace the right connections across the board, join up every matching piece, and complete the stage to advance. Its layouts grow more involved as you progress, rewarding careful planning.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/0f421930c4c9ae37ba3fd49fd2598edf9939e3728b7f2df359ef0e5c974829fc",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow the on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "魔法糖果连线",
+      "description": "《魔法糖果连线》是一款连线益智游戏，你需要连接路径或配对相同元素来通关。在棋盘上画出正确的连线，将所有对应糖果元素串联起来即可过关；随着进度推进，关卡布局愈发精巧，十分考验周密规划。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "マジックキャンディ",
+      "description": "Magic Candyは、ルートをつないだり同じピース同士をペアにしたりして各ステージをクリアする連結パズル。盤面上の正しいつながりをたどり、すべての対応するピースを結びつけてステージを突破しよう。進むほどレイアウトが複雑になり、丁寧なプランニングが鍵になります。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "매직 캔디",
+      "description": "Magic Candy는 길을 잇거나 같은 모양의 요소를 짝지어 각 레벨을 클리어하는 연결 퍼즐입니다. 보드 위에서 알맞은 경로를 따라 모든 짝을 하나로 잇고 스테이지를 완성하세요. 진행할수록 배치가 복잡해져 치밀한 계획이 돋보이는 재미를 느낄 수 있습니다.",
+      "controls": "탭하거나 스와이프하여 조작하고, 화면의 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Magic Candy",
+      "description": "Magic Candy ist ein Verbindungspuzzle, bei dem du Pfade ziehst oder passende Elemente paarst, um jedes Level zu lösen. Finde die richtigen Verbindungen über das Spielfeld, führe alle passenden Teile zusammen und schließe die Etappe ab. Mit jedem Fortschritt werden die Layouts kniffliger und belohnen kluge Planung.",
+      "controls": "Tippe oder wische zum Spielen und folge den Anweisungen auf dem Bildschirm."
+    },
+    "fr": {
+      "title": "Magic Candy",
+      "description": "Magic Candy est un puzzle de connexion où vous reliez des chemins ou associez des éléments identiques pour nettoyer chaque niveau. Tracez les bonnes liaisons à travers le plateau, unissez toutes les pièces correspondantes et terminez l'étape pour avancer. Les configurations se complexifient au fil du jeu, récompensant une bonne planification.",
+      "controls": "Touchez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Волшебные сладости",
+      "description": "Magic Candy — логическая головоломка, где нужно соединять дорожки или подбирать пары одинаковых элементов, чтобы пройти уровень. Прокладывайте верные связи по полю, объединяйте все парные фишки и завершайте этапы. По мере продвижения схемы усложняются и требуют всё более точного расчёта.",
+      "controls": "Нажимайте или проводите пальцем по экрану и следуйте внутриигровым подсказкам."
+    },
+    "es": {
+      "title": "Caramelo Mágico",
+      "description": "Magic Candy es un rompecabezas de conexión en el que trazas caminos o emparejas elementos iguales para superar cada nivel. Une los enlaces correctos por todo el tablero, conecta cada pieza coincidente y completa la fase para avanzar. Los diseños se vuelven más intrincados al progresar y premian la buena planificación.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Doce Mágico",
+      "description": "Magic Candy é um quebra-cabeça de ligação em que você conecta caminhos ou combina elementos iguais para concluir cada fase. Trace as conexões certas pelo tabuleiro, junte todas as peças correspondentes e complete o estágio para avançar. Os tabuleiros ficam mais elaborados com o tempo, recompensando o planejamento cuidadoso.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Caramella Magica",
+      "description": "Magic Candy è un rompicapo di collegamento in cui unisci percorsi o abbini elementi uguali per completare ogni livello. Traccia le connessioni giuste sulla griglia, collega tutti i pezzi corrispondenti e supera lo stage. Man mano che avanzi, gli schemi diventano più articolati e premiano un'attenta pianificazione.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Sihirli Şeker",
+      "description": "Magic Candy, her bölümü geçmek için yolları birleştirdiğiniz veya eşleşen öğeleri eşlediğiniz bir bağlantı bulmacasıdır. Tahta üzerinde doğru bağlantıları çizin, tüm eşleşen parçaları bir araya getirin ve ilerlemek için aşamayı tamamlayın. İlerledikçe düzenler karmaşıklaşır ve dikkatli planlamayı ödüllendirir.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri takip edin."
+    }
+  }
+}

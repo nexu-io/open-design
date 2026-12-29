@@ -1,0 +1,81 @@
+{
+  "id": "all-star-gunner",
+  "title": "All-Star Gunner",
+  "description": "Buy and merge high-powered firearms on your tactical base grid to upgrade firepower and repel waves of alien invaders.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to buy weapons, drag identical guns together to merge higher tiers, and watch your commander blast incoming enemy waves.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "全民合成枪战防线",
+      "description": "科幻武器合成塔防射击：在基地格子中购买并两两合成进阶枪械，提升火力数值守卫联军基地击溃外星敌潮！",
+      "controls": "点击底部购买武器，拖拽相同等级枪械合成高阶火力，角色自动开火守卫防线。"
+    },
+    "ja": {
+      "title": "オールスター武器合成防衛",
+      "description": "基地のグリッドで銃器を購入＆合成して超火力へ進化！迫りくる異星インベーダーの波を自動迎撃する爽快防衛シューター。",
+      "controls": "ボタンで武器を購入し、同じ銃をドラッグ合成してランクアップさせ防戦しよう。"
+    },
+    "ko": {
+      "title": "올스타 총기 합성 디펜스",
+      "description": "기지 그리드에서 무기를 구매하고 합성해 화력을 극대화하여 몰려오는 외계 침략군을 막아내는 전략 디펜스 슈터!",
+      "controls": "무기를 구매한 뒤 같은 총기를 드래그해 상위 티어로 합성하면 지휘관이 자동으로 사격합니다."
+    },
+    "es": {
+      "title": "Artillero All-Star Merge",
+      "description": "Compra y fusiona armas de gran potencia en la cuadrícula de tu base para multiplicar tu fuego y frenar oleadas invasoras.",
+      "controls": "Toca para comprar armas y arrastra rifles idénticos para fusionarlos en modelos superiores que defienden solos."
+    },
+    "fr": {
+      "title": "Tireur All-Star Merge",
+      "description": "Achetez et fusionnez des armes puissantes sur votre grille tactique pour décupler votre puissance de feu contre les vagues ennemies.",
+      "controls": "Touchez pour acheter des armes et glissez deux modèles identiques ensemble pour les faire évoluer."
+    },
+    "de": {
+      "title": "All-Star Waffen-Merge",
+      "description": "Kaufe und verschmelze schlagkräftige Waffen auf deinem Basisraster, um die Feuerkraft zu steigern und Invasorenwellen abzuwehren.",
+      "controls": "Tippe zum Waffenkauf und ziehe gleiche Waffen zusammen, um stärkere Stufen für automatisches Abwehrfeuer zu schmieden."
+    },
+    "pt-br": {
+      "title": "Artilheiro All-Star Merge",
+      "description": "Compre e funda armas potentes na grade da sua base para ampliar o poder de fogo e repelir ondas invasoras.",
+      "controls": "Toque para comprar armas e arraste fuzis iguais para fundir modelos mais fortes na defesa automática."
+    },
+    "ru": {
+      "title": "Слияние Пушек: Оборона",
+      "description": "Покупайте и объединяйте мощное оружие на сетке базы, чтобы усилить огневую мощь и отразить волны захватчиков.",
+      "controls": "Покупайте оружие и перетаскивайте одинаковые стволы для слияния, пока командир ведёт автоогонь."
+    },
+    "it": {
+      "title": "Artigliere All-Star Merge",
+      "description": "Acquista e fondi potenti armi sulla griglia della tua base per aumentare la potenza di fuoco e respingere le ondate nemiche.",
+      "controls": "Tocca per comprare armi e trascina fucili identici per fonderli in livelli superiori a fuoco automatico."
+    },
+    "tr": {
+      "title": "All-Star Silah Birleştirme",
+      "description": "Ateş gücünü katlayıp istilacı dalgalarını püskürtmek için üs ızgarasında güçlü silahlar alın ve birleştirin.",
+      "controls": "Silah almak için dokunun, daha yüksek seviye ateş gücü için aynı silahları sürükleyip birleştirin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-match-merge",
+    "mechanic-roguelike-td",
+    "mechanic-shooting-fps",
+    "format-anime"
+  ],
+  "genreId": "shooter"
+}

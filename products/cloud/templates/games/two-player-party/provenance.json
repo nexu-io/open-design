@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "two-player-party",
+    "title": "2-Player Party Arcade"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "adbc9d652c7a47a150c4078d7dc591919633772f4a0fcfabffc14ea5b3608c9d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "cf374cdd376d593b3603f843307766383dc517c2c0361d0b07580e2f04ce7cb8"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "987d638dfc99381592478ece6d94937505cd7f16e7a3c25523ef52d91784a26b"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a04d5c5bd2436611f423d810764f05ddc189d017e6e08c1685cc4cb8d606ef7f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7c1edc0b247738013b587ddcc03c00153f858b21ccc87b020e632874118f9451"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4106bab4efdeed5e90d793951e7fde77bbeac294b292317dde723ed0031011a6"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "919ce05c77750933fd97654d75a012b875c9d2979f18cebff7b2bb4e723f5055"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f08e69123060820c0402e2ecc5c36ae177d17828cccf538de6c9517045358099"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d30909e253903d0bdcc169ab3dcb7cd5d1c32d8afba82d25321ba80bf75207de"
+    }
+  ]
+}

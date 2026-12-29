@@ -1,0 +1,59 @@
+.creatorBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-8);
+  padding: var(--motion-space-8) var(--motion-space-12);
+  border: 1px solid light-dark(var(--motion-border), var(--motion-border-subtle));
+  border-radius: var(--motion-radius-lg);
+  background: light-dark(
+    var(--od-inset),
+    var(--motion-inset)
+  );
+  color: var(--motion-text);
+}
+
+.creatorCopy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  min-width: 0;
+  flex: 1 1 240px;
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-medium);
+  line-height: 1.4;
+  color: var(--motion-strong);
+}
+
+.icon {
+  flex: none;
+  color: light-dark(var(--motion-success), var(--motion-creation-home-accent));
+}
+
+.creatorActions {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+  flex-shrink: 0;
+}
+
+.dismissBtn {
+  color: var(--motion-muted);
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.dismissBtn.dismissBtn:hover:not(:disabled) {
+  background: light-dark(
+    color-mix(in srgb, var(--motion-text) 8%, transparent),
+    var(--motion-hover)
+  );
+  color: var(--motion-strong);
+}
+
+.dismissBtn:focus-visible {
+  outline: 2px solid var(--motion-focus);
+  outline-offset: 2px;
+}

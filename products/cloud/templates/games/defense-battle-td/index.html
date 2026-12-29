@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142b3d">
+  <title>Defense Battle TD</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" aria-label="Defense Battle TD">
+    <canvas id="battlefield" width="390" height="694" aria-label="Battlefield with winding raider paths and tower plots"></canvas>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="game-title">
+      <div class="title-lockup">
+        <canvas id="crest" width="144" height="120" aria-hidden="true"></canvas>
+        <span class="game-genre"> TOWER DEFENSE </span>
+        <h1 id="game-title">DEFENSE<br><em>BATTLE<span> TD</span></em></h1>
+        <p>Build your line. Hold the keep.</p>
+      </div>
+      <div class="launch-panel">
+        <div class="stage-picker">
+          <button id="previous-stage" class="arrow-button" type="button" aria-label="Previous stage"></button>
+          <label class="stage-label" for="stage-select">
+            <small id="stage-number">STAGE 01 / 10</small>
+            <strong id="stage-name">Greenwatch</strong>
+            <select id="stage-select" aria-label="Select stage"></select>
+          </label>
+          <button id="following-stage" class="arrow-button right" type="button" aria-label="Next stage"></button>
+        </div>
+        <button id="play" class="primary play-button" type="button"><span class="play-icon" aria-hidden="true"></span>Play</button>
+      </div>
+    </section>
+
+    <section id="combat" class="combat" aria-label="Battle controls" hidden>
+      <header class="combat-hud">
+        <div class="hud-top">
+          <div class="mission">
+            <small id="mission-number"></small>
+            <strong id="mission-name"></strong>
+          </div>
+          <div class="resources">
+            <div class="resource" title="Keep health"><i class="health-icon" aria-hidden="true"></i><span id="lives" aria-label="Keep health"></span></div>
+            <div class="resource" title="Gold"><i class="gold-icon" aria-hidden="true"></i><span id="gold" aria-label="Gold"></span></div>
+          </div>
+        </div>
+        <div class="wave-row">
+          <div class="wave-status">
+            <span id="wave-label"></span>
+            <div id="wave-pips" class="wave-pips" aria-hidden="true"></div>
+          </div>
+          <button id="launch" class="launch" type="button"></button>
+          <button id="pause" class="square" type="button" aria-label="Pause"><i class="pause-icon" aria-hidden="true"></i></button>
+        </div>
+      </header>
+
+      <div id="plot-targets" class="plot-targets" aria-label="Tower plots"></div>
+      <div id="notice" class="notice" role="status" hidden></div>
+
+      <footer class="battle-dock">
+        <div class="dock-heading">
+          <div><strong id="dock-title">Hero powers</strong><span id="dock-detail">Tap a plot to build</span></div>
+          <button id="close-build" class="square close" type="button" aria-label="Close tower controls" hidden></button>
+        </div>
+        <div id="hero-controls" class="dock-actions"></div>
+        <div id="build-controls" class="dock-actions" hidden></div>
+        <div id="upgrade-controls" class="dock-actions" hidden></div>
+      </footer>
+    </section>
+
+    <section id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="modal-panel">
+        <small id="modal-label"></small>
+        <h2 id="modal-title"></h2>
+        <p id="modal-detail"></p>
+        <div class="modal-actions">
+          <button id="modal-primary" class="primary" type="button"></button>
+          <button id="modal-restart" class="quiet" type="button">Restart</button>
+          <button id="sound" class="quiet" type="button"></button>
+          <button id="back-title" class="quiet" type="button">Stage select</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

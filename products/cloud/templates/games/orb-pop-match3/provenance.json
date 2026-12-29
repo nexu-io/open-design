@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "orb-pop-match3",
+    "title": "Neon Orb Match"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "cad0623cdc27668db78ee9fadf69e1224d71b2b3e800dc96ecad8517e73dc417"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ed127581cd7ae2721d9a9a243112b8c1a967692442f9fce64c07a6cbad8073ae"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c72520549c685af4332336b40ec1f405381a6a93b05ca7df5958d67f1d5c746a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d02b9a1c62a7167c857120ab5a3119a126293a5a7827b018c66e781eb5da0ac5"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "84ea75fa281c45e5efb0f48a237f999761e54ec49c1654fe154e10496aaef6a5"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cccf48a5f57c9648d50a2f60fc83f126e7e99977c2a8188b10da08f195b32d3a"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fc2b88d6e33c27876bb421a058bd58808b9fd30a0c488c37bb5681fa54057e34"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b5b03337f539d59668a8c8ec65a36c45b3eff357da430959fa6a41ec54f4fcda"
+    }
+  ]
+}

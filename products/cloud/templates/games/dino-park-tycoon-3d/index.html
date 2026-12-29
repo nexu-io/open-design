@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#153c38">
+  <title>Dino Land 3D Tycoon</title>
+  <link rel="icon" href="./cover.webp" type="image/webp">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-phase="title">
+    <canvas id="world" aria-label="3D dinosaur island. Drag or use WASD and arrow keys to move."></canvas>
+    <div id="effects" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <section class="title" id="title-screen" aria-label="Main menu">
+      <div class="title-art">
+        <div class="field-mark"><i class="track" aria-hidden="true"></i> DINO PARK FIELD GUIDE</div>
+        <h1><span>DINO LAND</span><em>3D TYCOON</em></h1>
+        <p>Hatch giants. Grow your island.</p>
+      </div>
+      <div class="title-dock">
+        <button type="button" class="stage-picker" id="stage-picker" aria-haspopup="dialog">
+          <span class="stage-number" id="stage-number">01</span>
+          <span class="stage-detail"><small id="stage-terrain">Fern Atoll</small><strong id="stage-name">First Hatch</strong></span>
+          <span class="chevron" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="primary" id="play">PLAY <i class="play-icon" aria-hidden="true"></i></button>
+        <p class="gesture"><i class="gesture-icon" aria-hidden="true"></i> Drag anywhere to move</p>
+      </div>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Expedition status" hidden>
+      <header class="hud-top">
+        <div class="hud-stage"><i class="track" aria-hidden="true"></i><span><small id="hud-terrain"></small><strong id="hud-stage"></strong></span></div>
+        <div class="meters">
+          <div><i class="coin-icon" aria-hidden="true"></i><span>Coins</span><strong id="coins">0</strong></div>
+          <div><i class="supply-icon" aria-hidden="true"></i><span>Supplies</span><strong id="supplies">0</strong></div>
+          <div id="timer-box"><i class="clock-icon" aria-hidden="true"></i><span>Time</span><strong id="timer">1:28</strong></div>
+        </div>
+      </header>
+      <div class="hud-bottom">
+        <div class="task">
+          <div class="task-line"><small id="task-step"></small><span id="task-score"></span></div>
+          <h2 id="task-title"></h2>
+          <p id="task-help"></p>
+          <div class="progress" aria-hidden="true"><i id="build-progress"></i></div>
+        </div>
+        <div class="hud-actions">
+          <span id="drag-hint">Drag to explore</span>
+          <button type="button" class="secondary" id="sound" aria-pressed="true">Sound on</button>
+          <button type="button" class="secondary" id="pause">Pause</button>
+        </div>
+      </div>
+    </section>
+
+    <dialog id="stage-dialog" aria-labelledby="stage-heading">
+      <div class="dialog-heading">
+        <h2 id="stage-heading">Choose a stage</h2>
+        <button type="button" class="secondary" id="close-stages">Close</button>
+      </div>
+      <div id="stage-list"></div>
+    </dialog>
+
+    <section class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="overlay-card">
+        <small id="overlay-kicker"></small>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-description"></p>
+        <button type="button" class="primary" id="continue"></button>
+        <div class="overlay-actions">
+          <button type="button" class="secondary" id="retry">Restart</button>
+          <button type="button" class="secondary" id="home">Main menu</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="joystick" aria-hidden="true" hidden><i></i></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

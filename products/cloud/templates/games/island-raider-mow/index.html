@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#091e27">
+  <title>Island Raider Horde</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="island" class="island" data-phase="title" aria-label="Island Raider Horde">
+    <canvas id="field" aria-label="Island battlefield. Drag to steer, or move with WASD or arrow keys."></canvas>
+
+    <div class="utility">
+      <button id="sound" type="button" class="icon-button" aria-label="Mute sound" aria-pressed="false"></button>
+      <button id="pause" type="button" class="icon-button" data-action="pause" aria-label="Pause" hidden></button>
+    </div>
+    <section id="title" class="title-screen" aria-labelledby="game-title">
+      <header class="title-copy">
+        <p class="eyebrow">TROPICAL HORDE SURVIVAL</p>
+        <h1 id="game-title">ISLAND<br><small>RAIDER <span>HORDE</span></small></h1>
+      </header>
+      <div class="launch">
+        <div class="brief">
+          <div class="brief-top">
+            <span id="area">THE LAGOON</span>
+            <span id="stage-number"></span>
+          </div>
+          <div class="stage-picker">
+            <button id="previous" type="button" class="stage-arrow" aria-label="Previous stage">‹</button>
+            <label class="stage-label">
+              <span class="visually-hidden">Select stage</span>
+              <select id="stage"></select>
+            </label>
+            <button id="next" type="button" class="stage-arrow" aria-label="Next stage">›</button>
+          </div>
+          <div class="brief-bottom"><span id="stage-detail"></span><span id="best">BEST 0</span></div>
+        </div>
+        <button type="button" class="primary play" data-action="start"><span class="play-icon" aria-hidden="true"></span> PLAY</button>
+        <p class="control-hint">Drag to dodge <span></span> Weapons auto-fire</p>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Run status" hidden>
+      <div class="run-head">
+        <div class="run-left">
+          <p id="location" class="eyebrow"></p>
+          <strong id="score">0</strong>
+        </div>
+        <div class="wave-readout"><span id="wave"></span><strong id="clock"></strong></div>
+      </div>
+      <div class="status-bars">
+        <div class="status-meter"><span>HP</span><div class="track" id="hp-meter" role="progressbar" aria-label="Health"><i id="hp"></i></div><b id="health"></b></div>
+        <div class="status-meter xp-meter"><span id="rank">LV 1</span><div class="track" id="xp-meter" role="progressbar" aria-label="Experience"><i id="xp"></i></div></div>
+      </div>
+      <div id="boss" class="boss" hidden><span id="boss-name"></span><div class="track"><i id="boss-hp"></i></div></div>
+      <div id="callout" class="callout" aria-live="polite" hidden><span id="callout-wave"></span><strong id="callout-name"></strong></div>
+      <div id="combo" class="combo" hidden></div>
+      <div id="steer-hint" class="steer-hint" hidden>DRAG TO STEER</div>
+      <button type="button" id="pulse" class="pulse" data-action="pulse" aria-label="Shock pulse">
+        <span id="pulse-icon" aria-hidden="true"></span><strong>PULSE</strong><small id="charge"></small>
+      </button>
+    </section>
+
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+      <div class="dialog">
+        <p class="eyebrow" id="dialog-kicker"></p>
+        <h2 id="dialog-title" tabindex="-1"></h2>
+        <p id="dialog-copy" class="dialog-copy"></p>
+        <div id="cards" class="cards" hidden></div>
+        <div id="results" class="results" hidden></div>
+        <button type="button" id="proceed" class="primary"></button>
+        <button type="button" id="back" class="back" data-action="title">Stage select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

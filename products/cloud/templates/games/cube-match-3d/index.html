@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e4e8f3">
+  <title>Cube Match 3D</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body data-phase="ready">
+  <main class="shell">
+    <canvas id="scene" aria-label="Rotatable cube puzzle" tabindex="0" aria-describedby="play-hint"></canvas>
+    <div id="effects" aria-hidden="true"></div>
+    <header class="top">
+      <div class="wordmark"><i class="brand-mark" aria-hidden="true"></i><span>Cube Match <small>3D</small></span></div>
+      <div class="tool-row">
+        <button class="icon-button" id="pause" type="button" aria-label="Pause" hidden>
+          <span class="pause-icon" aria-hidden="true"></span>
+        </button>
+        <button class="icon-button" id="sound" type="button" aria-label="Sound" aria-pressed="true">
+          <span class="sound-icon" aria-hidden="true"></span>
+        </button>
+      </div>
+    </header>
+
+    <section id="hud" class="hud" aria-label="Stage progress" hidden>
+      <div><p class="eyebrow" id="stage-label"></p><h1 id="stage-name"></h1></div>
+      <div class="score"><p class="eyebrow">Score</p><strong id="score">0</strong></div>
+      <div class="progress"><span id="progress-fill"></span></div>
+      <p class="move-count" id="move-count"></p>
+    </section>
+
+    <div class="arena" id="arena" aria-hidden="true"></div>
+
+    <section class="launch" id="launch" aria-labelledby="title">
+      <h1 id="title">Cube Match <em>3D</em></h1>
+      <p class="intro">Spin the stack. Pick matching cubes.<br>Clear the board three at a time.</p>
+      <label class="stage-picker">
+        <span class="stage-number" id="stage-number" aria-hidden="true">01</span>
+        <span class="stage-copy" aria-hidden="true"><span id="stage-pick-name"></span><small id="stage-note"></small></span>
+        <span class="chevron" aria-hidden="true"></span>
+        <select id="stage-select" aria-label="Choose a stage"></select>
+      </label>
+      <button class="primary" id="play" type="button">Play <span aria-hidden="true">→</span></button>
+    </section>
+
+    <section class="dock" id="dock" aria-label="Matching tray" hidden>
+      <p class="play-hint" id="play-hint"><span class="rotate-icon" aria-hidden="true"></span><span id="gesture-help">Drag to rotate · Tap to collect</span></p>
+      <div class="tray-box">
+        <div class="tray-header"><p class="eyebrow">Match tray</p><span id="tray-count"></span></div>
+        <div id="tray"></div>
+      </div>
+    </section>
+
+    <dialog id="modal" aria-labelledby="modal-title">
+      <div class="modal-card">
+        <span class="modal-mark" aria-hidden="true"></span>
+        <p class="eyebrow" id="modal-kicker"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-detail"></p>
+        <button class="primary" id="modal-primary" type="button"></button>
+        <div class="modal-actions">
+          <button class="secondary" id="modal-restart" type="button">Restart</button>
+          <button class="secondary" id="modal-stages" type="button">Stages</button>
+        </div>
+      </div>
+    </dialog>
+    <div class="sr-only" id="announce" role="status" aria-live="polite"></div>
+  </main>
+</body>
+</html>

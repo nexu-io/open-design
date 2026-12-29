@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "3ix3eq7jt7nfxngibmkhvh-sv",
+    "title": "Line Draw Cash"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1ccc52367e03316c56bae067ace66eb9d2df3e9d4773a497f0b296274c8e9bfe"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7dc60ef41047116789bdfeb2d64ae14a6de913bc8c64dee16850c4f3b7203aa3"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "54f90a643690b9550a79f7df07099c5aac9c167a29ffcb7d3ba036b118afe045"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4a7c4f2d3865d7984a18834f06bef215405cee49f1e5ffe31d2e77851087dcc7"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f05c25e37a2e704265cda5cc09148daec3b3261bbac63001234d6e8797112861"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1a70619f7081bbdbebc56f13abcebe11c6c2d9552e6c5def08de8c9daf5611e1"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a62fc557dd9d41b44c12afd0e441916bdeb7cbebda44039a3a5dadc7bf1ea085"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5ad9a20ea903d98168e7d4f3cb79201af0a2881462fcdbf9844e36b7ccc31843"
+    }
+  ]
+}

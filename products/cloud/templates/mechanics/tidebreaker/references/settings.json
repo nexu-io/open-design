@@ -1,0 +1,63 @@
+{
+  "parameters": {
+    "time": {
+      "label": "Time limit",
+      "unit": "s",
+      "min": 30,
+      "max": 120,
+      "step": 5,
+      "default": 65
+    },
+    "speed": {
+      "label": "Boat speed",
+      "unit": "×",
+      "min": 0.6,
+      "max": 2,
+      "step": 0.1,
+      "default": 1
+    },
+    "steer": {
+      "label": "Steering",
+      "unit": "×",
+      "min": 0.5,
+      "max": 2,
+      "step": 0.1,
+      "default": 1
+    }
+  },
+  "presets": {
+    "chill": {
+      "label": "Chill",
+      "labelZh": "轻松爽玩",
+      "description": "Extend the starting clock and improve steering.",
+      "descriptionZh": "开局时间更多，转向更灵活。",
+      "parameters": {
+        "time": 85,
+        "speed": 1,
+        "steer": 1.3
+      }
+    },
+    "standard": {
+      "label": "Standard",
+      "labelZh": "原版平衡",
+      "description": "Use the template’s default settings.",
+      "descriptionZh": "使用模板的默认数值。",
+      "parameters": {
+        "time": 65,
+        "speed": 1,
+        "steer": 1
+      }
+    },
+    "hardcore": {
+      "label": "Hardcore",
+      "labelZh": "爆款虐心",
+      "description": "Give the boat less time and slower steering.",
+      "descriptionZh": "时间更紧，转向更慢。",
+      "parameters": {
+        "time": 45,
+        "speed": 0.9,
+        "steer": 0.8
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+# @title: Reinforced Cargo Crate
+# @desc: A reusable cover block with corner armor, recessed panels, crossed battens and a freight plate.
+# @movable:
+# @param crate_w = 1.24 | 0.9..1.8 | Crate width (m)
+crate_w = 1.24
+
+shell = box(crate_w, 1.02, 1.0) | bevel("all", 0.065) | move(0, 0, 0.53)
+  | mat("primary", color=(0.83,0.85,0.88), roughness=0.66)
+runners = (box(crate_w, 0.19, 0.14) | bevel("all", 0.035) | move(0, -0.34, 0.07))
+  | add(box(crate_w, 0.19, 0.14) | bevel("all", 0.035) | move(0, 0.34, 0.07))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+corner_posts = (box(0.13, 0.13, 1.03) | bevel("all", 0.022) | move(-crate_w / 2 + 0.055, -0.47, 0.545))
+  | add(box(0.13, 0.13, 1.03) | bevel("all", 0.022) | move(-crate_w / 2 + 0.055, 0.47, 0.545))
+  | add(box(0.13, 0.13, 1.03) | bevel("all", 0.022) | move(crate_w / 2 - 0.055, -0.47, 0.545))
+  | add(box(0.13, 0.13, 1.03) | bevel("all", 0.022) | move(crate_w / 2 - 0.055, 0.47, 0.545))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+rails = (box(crate_w + 0.015, 1.045, 0.105) | bevel("all", 0.026) | move(0, 0, 0.19))
+  | add(box(crate_w + 0.015, 1.045, 0.105) | bevel("all", 0.026) | move(0, 0, 0.94))
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+braces = (box(crate_w * 0.77, 0.058, 0.105) | bevel("all", 0.02) | rot(0, -30, 0) | move(0, -0.525, 0.55))
+  | add(box(crate_w * 0.77, 0.058, 0.105) | bevel("all", 0.02) | rot(0, 30, 0) | move(0, -0.525, 0.55))
+  | add(box(crate_w * 0.77, 0.058, 0.105) | bevel("all", 0.02) | rot(0, -30, 0) | move(0, 0.525, 0.55))
+  | add(box(crate_w * 0.77, 0.058, 0.105) | bevel("all", 0.02) | rot(0, 30, 0) | move(0, 0.525, 0.55))
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+freight_plate = box(0.29, 0.065, 0.18) | bevel("all", 0.028) | move(0, -0.56, 0.62)
+  | mat("accent", color=(0.97,0.59,0.25), roughness=0.46)
+plate_rivets = (cyl(0.021, 0.024, segs=8, axis=y) | move(-0.103, -0.598, 0.62))
+  | add(cyl(0.021, 0.024, segs=8, axis=y) | move(0.103, -0.598, 0.62))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)

@@ -1,0 +1,88 @@
+{
+  "id": "paper-maze-klotski",
+  "title": "Paper Maze Klotski",
+  "description": "Immerse yourself in exquisite storybook paper-cut art—slide ornate blocks across atmospheric puzzle boards to guide the hero through mysterious realms.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Slide rectangular paper blocks horizontally or vertically to clear a path for the hero piece to exit.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "纸中迷境华容道",
+      "description": "高颜值国风剪纸美学纸中迷境华容道：精致纸雕画风配经典滑块华容道解谜，步步推演打开迷境通途！",
+      "controls": "上下左右滑动精致的纸雕模块腾出空间，引导主角木块顺利滑出迷境出口。"
+    },
+    "ja": {
+      "title": "紙の中の迷宮 ワーロンド",
+      "description": "美しい絵本のような切り絵アートの世界に没頭しましょう。雰囲気あふれるパズルボードの上で華やかなブロックを動かし、主人公を謎めいた領域を通して導いていきましょう。",
+      "controls": "長方形の紙製ブロックを水平または垂直にスライドさせて、主人公のブロックが迷路を抜け出せるように道を作り出しましょう。"
+    },
+    "ko": {
+      "title": "종이 속 미로 화룡도",
+      "description": "정교한 이야기책 스타일의 종이컷 예술에 빠져보세요. 화려한 조각들을 분위기 있는 퍼즐 보드 위에서 움직여 영웅이 신비로운 세계를 탐험할 수 있도록 도와주세요.",
+      "controls": "직사각형 모양의 종이 블록들을 수평 또는 수직으로 이동시켜 주인공 조각이 미로를 무사히 빠져나갈 수 있도록 길을 만드세요."
+    },
+    "de": {
+      "title": "Papierne Labyrinth-Klotski",
+      "description": "Tauchen Sie ein in exquisit gestaltete Papierkunst im Stil von Märchenbüchern – schieben Sie prächtig verzierte Blöcke über stimmungsvolle Puzzelbretter, um den Helden durch geheimnisvolle Welten zu führen.",
+      "controls": "Schieben Sie die rechteckigen Papierblöcke horizontal oder vertikal, um einen Weg für das Heldenteil zu freimachen, damit es den Ausgang des Labyrinths erreichen kann."
+    },
+    "fr": {
+      "title": "Labyrinthe de Papier : Klotski",
+      "description": "Plongez dans l’art raffiné des découpes en papier de style conte de fées : faites glisser des blocs décoratifs sur des plateaux de puzzle aux atmosphères envoûtantes pour guider le héros à travers des royaumes mystérieux.",
+      "controls": "Faites glisser les blocs de papier rectangulaires horizontalement ou verticalement pour dégager un chemin permettant à la pièce-héros de sortir du labyrinthe."
+    },
+    "ru": {
+      "title": "Бумажный лабиринт Клотски",
+      "description": "Погрузитесь в изысканное искусство бумажных вырезов в стиле сказок: перемещайте украшенные блоки по загадочным платформам, помогая герою пройти через таинственные миры.",
+      "controls": "Перемещайте прямоугольные бумажные блоки в горизонтальном или вертикальном направлении, чтобы освободить путь для выхода главного героя."
+    },
+    "es": {
+      "title": "Laberinto de Papel: Klotski",
+      "description": "Sumérgete en la exquisita arte de los cortes de papel al estilo de los cuentos de hadas: desliza bloques decorados por tablas de puzles llenas de atmósfera para guiar al héroe a través de reinos misteriosos.",
+      "controls": "Desliza los bloques de papel rectangulares de manera horizontal u vertical para abrir un paso que permita que el personaje principal salga del laberinto."
+    },
+    "pt-br": {
+      "title": "Labirinto de Papel: Klotski",
+      "description": "Mergulhe nessa requintada arte de recortes de papel no estilo de contos de fadas: desloque blocos ornamentados pelas placas de quebra-cabeças envolventes para guiar o herói por reinos misteriosos.",
+      "controls": "Deslize os blocos de papel retangulares horizontal ou verticalmente para abrir um caminho e permitir que a peça do herói escape do labirinto."
+    },
+    "it": {
+      "title": "Labirinto di Carta: Klotski",
+      "description": "Immergiti nell’arte raffinata dei ritagli di carta in stile fiabesco: muovi blocchi decorati su piattaforme enigmatiche per guidare l’eroe attraverso regni misteriosi.",
+      "controls": "Fai scivolare i blocchi di carta rettangolari in orizzontale o in verticale per liberare un percorso che permetta al pezzo del protagonista di uscire dal labirinto."
+    },
+    "tr": {
+      "title": "Kağıttaki Labirent Huarong Yolu",
+      "description": "Hikaye kitabından fırlamış gibi görünen bu zarif kağıt kesim sanatının içine dalmın; kahramanı gizemli diyarların içinden geçirmek için süslü blokları atmosferik bulmaca tablaları üzerinde hareket ettirin.",
+      "controls": "Kahraman parçasının çıkış yolunu açmak için dikdörtgen kağıt blokları yatay veya dikey olarak kaydırın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "mechanic-word-trivia",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

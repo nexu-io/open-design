@@ -1,0 +1,60 @@
+.initial {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  background: #f3f4f5;
+}
+.initial > [data-share-loading-canvas] {
+  height: 100%;
+}
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  padding: 24px;
+  background: #f3f4f5;
+  color: #29292b;
+  text-align: center;
+  font-size: 14px;
+}
+.overlay strong {
+  font-size: 16px;
+}
+.overlay p {
+  margin: 8px 0 0;
+  color: #656971;
+}
+.overlay button {
+  margin-top: 18px;
+  border: 0;
+  border-radius: 8px;
+  padding: 9px 20px;
+  background: #29292b;
+  color: white;
+  cursor: pointer;
+}
+.spinner {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 16px;
+  border: 3px solid #dce3ef;
+  border-top-color: #456ce1;
+  border-radius: 50%;
+  animation: share-preview-spin 1s linear infinite;
+}
+@keyframes share-preview-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

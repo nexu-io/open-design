@@ -1,0 +1,317 @@
+/* Play while you wait: building stage and the return banner over the community feed. */
+.om-sa-game-draft-stage.om-sa-build-wait > p {
+  font-size: var(--motion-text-xs);
+}
+
+.om-sa-build-wait-head {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--motion-space-8);
+}
+
+.om-sa-build-wait-elapsed {
+  font-size: var(--motion-text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--motion-dim);
+}
+
+.om-sa-build-wait-note {
+  margin: 0;
+  font-size: var(--motion-text-xs);
+}
+
+.om-sa-build-wait-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--motion-space-8);
+}
+
+.om-sa-build-wait-play-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.om-sa-build-wait-track {
+  position: relative;
+  width: min(220px, 70%);
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--motion-text) 12%, transparent);
+}
+
+.om-sa-build-wait-track > span {
+  position: relative;
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--motion-accent);
+  transition: width 600ms var(--motion-ease-out, ease-out);
+  overflow: hidden;
+}
+
+.om-sa-build-wait-track > span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-white) 48%, transparent) 50%,
+    transparent 100%
+  );
+  animation: om-sa-build-wait-sheen 2s ease-in-out infinite;
+}
+
+@keyframes om-sa-build-wait-sheen {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-sa-build-wait-track > span {
+    transition: none;
+  }
+
+  .om-sa-build-wait-track > span::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+.om-sa-build-wait-notify {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+  padding: var(--motion-space-4) var(--motion-space-8);
+  border: 0;
+  border-radius: var(--motion-radius-sm);
+  background: transparent;
+  color: var(--motion-muted);
+  font-size: var(--motion-text-sm);
+  cursor: pointer;
+}
+
+.om-sa-build-wait-notify:hover {
+  color: var(--motion-text);
+}
+
+.om-sa-build-wait-banner {
+  /* An app-wide strip across the top of the main stage on every page. The stage content moves down by the
+     strip's height, so it never covers content (a portrait game's HUD, for one). */
+  position: fixed;
+  top: 46px;
+  right: var(--motion-space-4);
+  left: var(--motion-space-4);
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-8);
+  height: 36px;
+  padding: 0 var(--motion-space-8);
+  border: 1px solid var(--motion-border);
+  border-radius: var(--motion-radius-md, 8px);
+  background: var(--motion-panel);
+  color: var(--motion-text);
+  font-size: var(--motion-text-sm);
+}
+
+.om-sa-build-wait-banner-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.om-sa-build-wait-banner[data-phase="ready"] .om-sa-build-wait-banner-icon {
+  color: var(--motion-success);
+}
+
+.om-sa-build-wait-banner[data-phase="stopped"] .om-sa-build-wait-banner-icon {
+  color: var(--motion-danger);
+}
+
+.om-sa-build-wait-banner-label {
+  display: inline-flex;
+  align-items: baseline;
+  min-width: 0;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+
+/* Only the game name truncates; the timer and the surrounding words always stay visible. */
+.om-sa-build-wait-banner-title {
+  flex: 0 1 auto;
+  min-width: 2em;
+  max-width: min(20em, 40vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.om-sa-build-wait-banner-action {
+  flex: none;
+  padding: var(--motion-space-4) var(--motion-space-12);
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--motion-text) 10%, transparent);
+  color: var(--motion-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.om-sa-build-wait-banner[data-phase="ready"] .om-sa-build-wait-banner-action {
+  background: var(--motion-accent);
+  color: var(--motion-on-action);
+}
+
+.om-sa-build-wait-banner-close {
+  display: inline-flex;
+  flex: none;
+  padding: var(--motion-space-4);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--motion-muted);
+  cursor: pointer;
+}
+
+.om-sa-build-wait-play.om-button {
+  min-width: 172px;
+  justify-content: center;
+  padding: var(--motion-space-8) var(--motion-space-16);
+  border-radius: 999px;
+  background: var(--motion-accent);
+  color: var(--motion-on-action);
+  font-weight: 600;
+}
+
+.om-sa-build-wait-play.om-button:hover {
+  background: var(--motion-accent-hover);
+}
+
+.om-sa-build-wait-play.om-button[data-secondary="true"] {
+  min-width: 0;
+  height: 26px;
+  padding: 0 var(--motion-space-8);
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background: transparent;
+  color: var(--motion-muted);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-regular);
+  opacity: 0.85;
+}
+
+.om-sa-build-wait-play.om-button[data-secondary="true"]:hover {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 6%, transparent), var(--motion-hover));
+  color: var(--motion-text);
+  opacity: 1;
+}
+
+.om-sa-build-wait-banner-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid color-mix(in srgb, var(--motion-text) 20%, transparent);
+  border-top-color: var(--motion-success);
+  border-radius: 50%;
+  animation: om-sa-build-wait-spin 0.9s linear infinite;
+}
+
+@keyframes om-sa-build-wait-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-sa-build-wait-banner-spinner { animation: none; }
+}
+
+/* The strip keeps its message centred; dismiss sits at the far right edge. */
+/* Room for the dismiss button, so the centred message never runs underneath it on a narrow stage. */
+.om-sa-build-wait-banner:has(> .om-sa-build-wait-banner-close) {
+  padding-inline: calc(var(--motion-space-8) * 2 + 22px);
+}
+
+.om-sa-build-wait-banner .om-sa-build-wait-banner-close {
+  position: absolute;
+  top: 50%;
+  right: var(--motion-space-8);
+  transform: translateY(-50%);
+}
+
+body:has(> .om-sa-build-wait-banner) .om-app-stage-body {
+  padding-top: calc(36px + 2 * var(--motion-space-4));
+}
+
+/* Primary Year-End speed-up CTA leading the build-wait stage (matches top-bar violet pill language). */
+.om-sa-build-wait-yearend {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  margin-top: var(--motion-space-4);
+  padding: 0 7px 0 14px;
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background: linear-gradient(
+    104deg,
+    var(--motion-yearend-arcade-violet) 0%,
+    var(--motion-yearend-arcade-neon) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 22%, transparent),
+    0 6px 20px color-mix(in srgb, var(--motion-yearend-arcade-neon) 32%, transparent);
+  color: var(--motion-yearend-arcade-white);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-semibold);
+  line-height: 1;
+  text-decoration: none;
+  transition: transform var(--motion-duration-fast) var(--motion-ease-out), box-shadow var(--motion-duration-fast) var(--motion-ease-out), background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-build-wait-yearend:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(
+    104deg,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 35%, var(--motion-yearend-arcade-violet)) 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 62%, var(--motion-yearend-arcade-neon)) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 26%, transparent),
+    0 8px 24px color-mix(in srgb, var(--motion-yearend-arcade-neon) 44%, transparent);
+  color: var(--motion-yearend-arcade-white);
+  text-decoration: none;
+}
+
+.om-sa-build-wait-yearend-icon {
+  color: var(--motion-creation-home-accent);
+  flex: none;
+}
+
+.om-sa-build-wait-yearend-copy {
+  color: inherit;
+  white-space: nowrap;
+}
+
+.om-sa-build-wait-yearend-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: var(--motion-radius-full);
+  background: color-mix(in srgb, var(--motion-yearend-arcade-ink-deep) 44%, transparent);
+  color: var(--motion-yearend-arcade-badge-fg);
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-step-10);
+  font-weight: var(--motion-weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+}

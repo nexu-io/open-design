@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "grab-a-baozi",
+    "title": "Grab a Baozi"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "6171d8324db11ae531953413a42bb1e10ef40afc3cb5ae72195219011c30b475"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cd81b2513c749002ce909c1df13719be47cb84c608aa62fc407e5104875c76b8"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "47f398ae4a046e59b9ad8e52249f45c5e61bb4d022191503a969b41246deae9c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2834ab7c02d6ab1553cb5bc13e207204e346357edd226327e544aee43e999b09"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "06398cf5c4b542134056c7c816c60f0eaaeb85efe992b49c7766db95eed016b2"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ec0595bd17180775e7a72fcc60d45fa20817f0fda515724c09e5bfff177318db"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4e74e6b80b66c9b1392f51973ee658af05b3b622e50e7b321609d66ba22a30ed"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c7c7e301bbba20478d194a80bbe041f9bb232859e7d968301a9de59341f9f157"
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "id": "treasure-dash-3d",
+  "title": "Treasure Dash 3D",
+  "description": "Race across suspended 3D obstacle courses—dodge swinging hammers, leap moving platforms, and snatch golden chests at the finish line.",
+  "genre": "platformer",
+  "genreId": "platformer",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag or swipe left and right to steer your runner across 3D courses, jump hazards, and grab treasure bonuses.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "3D 夺宝向前冲",
+      "description": "爽快 3D 闯关夺宝跑酷：穿梭浮空机关赛道、躲避旋转障碍与陷阱，一路狂奔夺取终点黄金宝箱！",
+      "controls": "左右拖动控制角色在 3D 赛道上奔跑转向并避开障碍，率先冲线夺宝。"
+    },
+    "ja": {
+      "title": "3D トレジャーダッシュ",
+      "description": "空中に浮かぶ3Dアスレチックコースを全力疾走！巨大ハンマーや動く足場をすり抜け、ゴールの黄金宝箱をつかみ取れ。",
+      "controls": "左右にドラッグして3Dコース上の障害物をかわし、お宝を集めながらゴールを目指そう。"
+    },
+    "ko": {
+      "title": "트레저 대시 3D",
+      "description": "공중에 떠 있는 3D 장애물 코스를 질주하세요! 흔들리는 망치와 움직이는 발판을 피해 결승선의 황금 보물 상자를 차지하세요.",
+      "controls": "좌우로 드래그해 3D 트랙의 장애물을 피하고 보물 보너스를 모으며 결승선까지 달리세요."
+    },
+    "es": {
+      "title": "Carrera del Tesoro 3D",
+      "description": "Corre por pistas 3D suspendidas llenas de obstáculos: esquiva martillos gigantes, salta plataformas móviles y conquista cofres dorados.",
+      "controls": "Arrastra o desliza a izquierda y derecha para guiar a tu corredor por la pista 3D y recoger tesoros."
+    },
+    "fr": {
+      "title": "Course au Trésor 3D",
+      "description": "Foncez sur des parcours d'obstacles 3D suspendus : esquivez marteaux géants et plateformes mobiles pour décrocher les coffres dorés.",
+      "controls": "Glissez à gauche et à droite pour diriger votre coureur sur la piste 3D et rafler les trésors."
+    },
+    "de": {
+      "title": "Schatzjagd 3D Dash",
+      "description": "Rase über schwebende 3D-Hindernisparcours – weiche schwingenden Hämmern aus, springe über bewegliche Plattformen und schnapp dir goldene Truhen.",
+      "controls": "Ziehe oder wische nach links und rechts, um deinen Läufer über 3D-Strecken zu lenken und Schätze einzusammeln."
+    },
+    "pt-br": {
+      "title": "Corrida do Tesouro 3D",
+      "description": "Dispare por pistas 3D suspensas cheias de obstáculos: desvie de martelos gigantes, pule plataformas móveis e conquiste baús dourados.",
+      "controls": "Arraste para a esquerda e direita para guiar seu corredor pelas pistas 3D e pegar tesouros."
+    },
+    "ru": {
+      "title": "3D Погоня за Сокровищами",
+      "description": "Мчитесь по воздушным 3D-полосам препятствий: уклоняйтесь от гигантских молотов, прыгайте по платформам и заберите золотой сундук на финише.",
+      "controls": "Перетаскивайте влево и вправо, чтобы вести бегуна по 3D-трассе, обходить ловушки и собирать сокровища."
+    },
+    "it": {
+      "title": "Corsa al Tesoro 3D",
+      "description": "Sfreccia su percorsi a ostacoli 3D sospesi: schiva martelli oscillanti, supera piattaforme mobili e conquista forzieri d'oro al traguardo.",
+      "controls": "Trascina o scorri a destra e sinistra per guidare il corridore lungo la pista 3D ed evitare gli ostacoli."
+    },
+    "tr": {
+      "title": "Hazine Koşusu 3D",
+      "description": "Havada asılı 3D engelli parkurlarda yarışın; sallanan çekiçlerden kaçın, hareketli platformlardan atlayın ve altın sandıkları kapın.",
+      "controls": "3D parkurda yön vermek, engellerden kaçmak ve hazineleri toplamak için sola ve sağa sürükleyin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-action-arcade",
+    "mechanic-runner-parkour",
+    "format-3d"
+  ]
+}

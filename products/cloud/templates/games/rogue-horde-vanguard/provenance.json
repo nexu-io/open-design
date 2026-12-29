@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "rogue-horde-vanguard",
+    "title": "Rogue Horde Vanguard"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "4232b41811f988280bb2b058158914fb259f3e3083fb57452079e20651ac7aff"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "62e415e06c69d9c54657b91c48f112eb96f6581d743785754522e66bf65d7a3c"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1082b5067749ced54baae1f00ef655f3e878cffadd6b0030e42c4c4848d8ba38"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0196010f888ef9ae25bfa3869f0e7117c0a0c33de89eb53152a0f89fb1606bf3"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eec17f982d9cde20cc93f2f1316f0b8ced0a2ccf1f04cf239a837fdf1c855b71"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f069beab1e0958c53cd0cb9714234d1859a4242e6e069c68ea7b944f9348ecc0"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "763d33658d9bb2ea721905e8a61540489d814affab47c28fc6bb65da674b4f6e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c6711714f19d5ed5d170446c9870b727f0e5ed5e812d223783663c9d0a84697c"
+    }
+  ]
+}

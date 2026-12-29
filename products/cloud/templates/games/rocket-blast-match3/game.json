@@ -1,0 +1,81 @@
+{
+  "id": "rocket-blast-match3",
+  "title": "Rocket Blast Match",
+  "description": "Craft twin rockets, disco balls, and mega bombs in explosive match-3 puzzles—combine boosters to blast whole boards apart!",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Swap tiles to match 3 or more, craft rocket boosters, and swap two boosters together for mega combos.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "火箭狂轰三消",
+      "description": "超爽爆破感《火箭三消》：轻松合成双箭齐发、炸弹与彩球，任意特效相邻交换直接炸穿整片棋盘！",
+      "controls": "滑动交换相邻方块完成三消或多消，将特效道具相邻互换触发超级爆炸。"
+    },
+    "ja": {
+      "title": "ロケットブラスト三消",
+      "description": "ツインロケットやディスコ爆弾を作り放題の爽快爆破3マッチ！ブースター同士を掛け合わせて盤面を一気に吹き飛ばそう。",
+      "controls": "タイルを入れ替えて3つ以上揃え、特殊ロケット同士を隣り合わせてスーパー爆発を起こそう。"
+    },
+    "ko": {
+      "title": "로켓 블래스트 3매치",
+      "description": "쌍둥이 로켓, 디스코 볼, 메가 폭탄이 터지는 화끈한 3매치! 특수 부스터 두 개를 합쳐 보드를 통째로 날려버리세요.",
+      "controls": "타일을 바꿔 3개 이상 매치하고 부스터 두 개를 맞교환해 초대형 콤보를 터뜨리세요."
+    },
+    "es": {
+      "title": "Explosión Cohete Match-3",
+      "description": "Crea cohetes gemelos, bolas disco y megabombas en explosivos puzles match-3: combina potenciadores para volar todo el tablero.",
+      "controls": "Intercambia fichas para alinear 3 o más y junta dos potenciadores para desatar megacombos."
+    },
+    "fr": {
+      "title": "Explosion Fusée Match-3",
+      "description": "Fabriquez fusées doubles, boules disco et mégabombes dans des puzzles explosifs et combinez vos boosters pour tout balayer !",
+      "controls": "Échangez les tuiles par 3 ou plus et combinez deux boosters voisins pour un effet géant."
+    },
+    "de": {
+      "title": "Raketen-Blast Match-3",
+      "description": "Erschaffe Zwillingsraketen, Discokugeln und Megabomben in explosiven Match-3-Rätseln – kombiniere Booster für ganze Spielfeld-Explosionen!",
+      "controls": "Tausche Kacheln für 3er-Reihen, erzeuge Raketen-Booster und kombiniere zwei Booster für Mega-Explosionen."
+    },
+    "pt-br": {
+      "title": "Explosão Foguete Match-3",
+      "description": "Crie foguetes duplos, bolas disco e megabombas em quebra-cabeças explosivos: junte dois reforços para detonar todo o tabuleiro!",
+      "controls": "Troque peças para combinar 3 ou mais e junte dois reforços vizinhos para megacombos."
+    },
+    "ru": {
+      "title": "Ракетный Взрыв: Три в Ряд",
+      "description": "Создавайте двойные ракеты, диско-шары и мегабомбы во взрывной «три в ряд» — соединяйте бустеры для тотальной зачистки!",
+      "controls": "Меняйте плитки по 3 и более, а затем объединяйте два соседних бустера для супервзрыва."
+    },
+    "it": {
+      "title": "Esplosione Razzo Match-3",
+      "description": "Crea razzi gemelli, sfere disco e megabombe in esplosivi puzzle match-3 e combina i booster per spazzare via l'intera griglia!",
+      "controls": "Scambia le tessere per allinearne 3 o più e unisci due booster vicini per mega combo."
+    },
+    "tr": {
+      "title": "Roket Patlaması Match-3",
+      "description": "Patlayıcı 3'lü eşleştirme bulmacalarında ikiz roketler ve dev bombalar yapın; tüm tahtayı uçurmak için güçlendiricileri birleştirin!",
+      "controls": "3 veya daha fazlasını eşleştirmek için taşları kaydırın, dev kombolar için iki güçlendiriciyi birleştirin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "mechanic-sports-ball",
+    "format-anime"
+  ]
+}

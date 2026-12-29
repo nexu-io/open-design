@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#092b2a">
+  <title>Fruit Slash Frenzy</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="arcade" data-phase="title">
+    <canvas id="field" aria-label="Fruit slicing playfield"></canvas>
+    <div class="scrim" aria-hidden="true"></div>
+
+    <header class="masthead">
+      <div class="wordmark"><span class="mark" aria-hidden="true"></span><span>JUICE / CLUB<small>THE ISLAND ARCADE</small></span></div>
+      <div class="header-actions">
+        <button id="sound" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path class="sound-wave" d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/><path class="sound-off" d="m15 10 5 5m0-5-5 5"/></svg>
+        </button>
+        <button id="pause" class="icon-button" type="button" aria-label="Pause" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="title">
+      <div class="title-content">
+        <p class="eyebrow"><span></span> TROPICAL SLICE ARCADE</p>
+        <h1 id="title"><span>Fruit Slash</span><em>Frenzy<span>.</span></em></h1>
+        <p class="intro">Carve through the island harvest.<br>Chain juicy combos and steer clear of bombs.</p>
+        <div class="start-controls">
+          <button class="primary" id="play" type="button">PLAY <span aria-hidden="true">→</span></button>
+          <label class="stage-control" for="stage">
+            <span>SELECT STAGE</span>
+            <select id="stage"></select>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Round stats" hidden>
+      <div class="hud-score"><span>SCORE</span><strong id="score">0</strong></div>
+      <div class="hud-progress"><div><span id="round-name"></span><strong id="time">0:00</strong></div><progress id="goal" aria-label="Score target"></progress><small id="target"></small></div>
+      <div class="hud-lives"><span>STRIKES LEFT</span><strong id="lives" aria-label="3 strikes left"><i></i><i></i><i></i></strong></div>
+    </section>
+
+    <section class="result-screen" id="result-screen" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p class="eyebrow" id="result-label"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <div class="result-controls">
+          <button class="primary" id="result-action" type="button"></button>
+          <button class="secondary" id="menu" type="button">Stage select</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="statusbar">
+      <p><span class="gesture" aria-hidden="true"></span><span>Press + drag to slice</span></p>
+      <p class="status-divider"><span class="combo-mark" aria-hidden="true"></span><span>3+ fruit for a combo</span></p>
+      <p class="best"><span>BEST</span><strong id="best">0000</strong></p>
+    </footer>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

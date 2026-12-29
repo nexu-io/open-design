@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080b17">
+  <title>3D Music Ball Hop</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" id="cabinet" aria-label="3D Music Ball Hop">
+    <canvas id="track" aria-label="Rhythm track. Drag left or right to steer."></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="landing-layer" id="landings" aria-hidden="true"></div>
+    <div class="wordmark" id="wordmark"><i class="wave-mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i> MUSIC BALL <span>3D</span></div>
+
+    <section class="hud" id="hud" aria-label="Run statistics" hidden>
+      <div class="score-board"><span>SCORE</span><strong id="score">0000</strong></div>
+      <div class="streak" id="streak" hidden><strong id="combo">2×</strong><span>STREAK</span></div>
+      <div class="hud-bottom">
+        <div class="progress-meta"><span id="run-stage"></span><span id="progress-label"></span></div>
+        <div class="progress-track" id="progress" role="progressbar" aria-label="Stage progress" aria-valuemin="0"><i id="progress-fill"></i></div>
+        <div class="run-tools">
+          <div id="lives" class="lives" aria-label="Lives"></div>
+          <p id="drag-hint">← Drag to steer →</p>
+          <button type="button" class="glass-button pause" id="pause" aria-label="Pause"><i></i></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="game-title">
+      <div class="title-content">
+        <h1 id="game-title"><span>3D Music</span><strong>Ball Hop</strong></h1>
+        <p>Catch the beat. Hit the center.</p>
+      </div>
+      <div class="deck">
+        <div class="stage-legend"><label for="stage">Stage</label><span id="tempo"></span></div>
+        <div class="stage-row">
+          <button type="button" class="glass-button arrow previous" id="previous" aria-label="Previous stage"><i></i></button>
+          <div class="stage-field">
+            <select id="stage" aria-label="Stage"></select>
+          </div>
+          <button type="button" class="glass-button arrow" id="next" aria-label="Next stage"><i></i></button>
+        </div>
+        <div class="mode-row" role="group" aria-label="Play mode">
+          <button type="button" data-mode="flow" aria-pressed="true">Flow</button>
+          <button type="button" data-mode="precision" aria-pressed="false">Precision</button>
+        </div>
+        <button type="button" class="primary" id="play"><i class="play-mark" aria-hidden="true"></i>Play</button>
+        <div class="deck-foot"><span id="mode-detail"></span><button type="button" id="sound" aria-pressed="true">Sound on</button></div>
+      </div>
+    </section>
+
+    <section class="result-wrap" id="result-wrap" aria-labelledby="result-title" hidden>
+      <div class="result-panel">
+        <p class="result-stage" id="result-stage"></p>
+        <h2 id="result-title" tabindex="-1"></h2>
+        <p class="result-note" id="result-note"></p>
+        <div class="result-stats" id="result-stats">
+          <div><span>Score</span><strong id="result-score"></strong></div>
+          <div><span>Perfect</span><strong id="result-perfect"></strong></div>
+          <div><span>Best streak</span><strong id="result-combo"></strong></div>
+        </div>
+        <button type="button" class="primary" id="result-action"></button>
+        <div class="result-links">
+          <button type="button" id="replay" hidden>Replay</button>
+          <button type="button" id="menu">Stage select</button>
+        </div>
+      </div>
+    </section>
+    <div class="render-message" id="render-message" role="status" hidden>3D graphics are unavailable. Enable WebGL and reload to restore the track.</div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

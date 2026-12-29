@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#142a27">
+  <title>Coin Stack Sort · 超级解压管</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Coin Stack Sort">
+    <canvas id="scene" aria-label="3D coin trays"></canvas>
+    <div class="shade" aria-hidden="true"></div>
+    <header class="masthead">
+      <div class="wordmark"><span class="mint-mark" aria-hidden="true"></span><span>THE SORTING MINT</span></div>
+      <div class="utilities">
+        <button id="sound" class="round" aria-label="Mute sound" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span></button>
+        <button id="pause" class="round" aria-label="Pause" hidden><span class="pause-icon" aria-hidden="true"></span></button>
+      </div>
+    </header>
+    <section id="title" class="title" aria-labelledby="game-title">
+      <div class="title-copy">
+        <div class="edition" lang="zh-CN">超级解压管</div>
+        <h1 id="game-title">Coin Stack<br><em>Sort.</em></h1>
+        <p>Sort coins, merge full stacks, and mint the target chip.</p>
+      </div>
+      <div class="launch">
+        <label for="stage-select">Stage</label>
+        <div class="launch-row">
+          <div class="select-wrap"><select id="stage-select" aria-label="Choose stage"></select></div>
+          <button class="primary" id="play">Play <i class="arrow" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </section>
+    <section id="playfield" class="playfield" aria-label="Puzzle" hidden>
+      <div class="hud">
+        <div><div class="eyebrow" id="stage-number"></div><h2 id="stage-name"></h2></div>
+        <div class="target"><span id="target-coin"></span><div><div class="eyebrow">Mint target</div><strong id="target-value"></strong></div></div>
+      </div>
+      <div id="tray-inputs" class="tray-inputs" aria-label="Coin trays"></div>
+      <div id="effects" class="effects" aria-hidden="true"></div>
+      <footer class="console">
+        <div class="readout"><span>Score <strong id="score">0</strong></span><span>Moves <strong id="moves">0</strong></span><span>Open trays <strong id="trays">0</strong></span></div>
+        <p id="hint" role="status" aria-live="polite"></p>
+        <div class="actions">
+          <button class="secondary" id="deal"><i class="deal-icon" aria-hidden="true"></i>Deal <span id="deals"></span></button>
+          <button class="primary" id="merge"><i class="merge-icon" aria-hidden="true"></i>Merge</button>
+        </div>
+      </footer>
+    </section>
+    <div id="overlay" class="overlay" hidden>
+      <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <div class="eyebrow" id="dialog-tag"></div>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-detail"></p>
+        <button id="continue" class="primary"></button>
+        <div class="dialog-actions">
+          <button id="retry" class="text-button">Restart</button>
+          <button id="menu" class="text-button">Stages</button>
+        </div>
+      </section>
+    </div>
+    <p id="graphics-error" class="graphics-error" hidden>3D graphics are unavailable in this browser. Reload after enabling WebGL.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

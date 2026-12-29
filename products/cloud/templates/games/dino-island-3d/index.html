@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#123f38">
+  <title>Dino Island 3D</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-phase="title" aria-label="Dino Island 3D">
+    <canvas id="world" aria-label="3D dinosaur island"></canvas>
+    <div id="world-labels" aria-hidden="true"></div>
+    <header class="mast">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>FIELD STATION<small>JURASSIC RESERVE</small></span></div>
+      <button id="pause" class="icon-button" type="button" aria-label="Pause" hidden><span class="pause-icon" aria-hidden="true"></span></button>
+    </header>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="title">
+      <div class="title-lockup">
+        <p class="eyebrow"><span></span> THE JURASSIC RESERVE <span></span></p>
+        <h1 id="title">DINO<br><span>ISLAND</span><sup>3D</sup></h1>
+        <p class="title-line">A tiny park. A prehistoric adventure.</p>
+      </div>
+      <div class="launch-panel">
+        <label class="stage-picker" for="stage-select">
+          <span class="stage-index" id="stage-index" aria-hidden="true">01</span>
+          <span class="stage-field"><span>EXPEDITION</span><select id="stage-select" aria-label="Choose expedition"></select></span>
+          <span class="chevron" aria-hidden="true"></span>
+        </label>
+        <button id="play" class="primary" type="button"><span class="play-icon" aria-hidden="true"></span> Play</button>
+        <p class="instruction">Gather supplies. Hatch dinosaurs. Grow your park.</p>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Expedition status" hidden>
+      <div class="mission">
+        <div class="mission-top"><div><div id="biome" class="eyebrow"></div><h2 id="objective">Hatch a dinosaur</h2></div><time id="timer">1:40</time></div>
+        <div class="progress" id="progress" role="progressbar" aria-label="Habitats hatched" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0"><i></i></div>
+        <div class="mission-meta"><span id="hatch-total"></span><span id="score"></span></div>
+      </div>
+      <div class="wallet" aria-label="Supplies">
+        <span><i class="gem" aria-hidden="true"></i><strong id="amber">0</strong> Amber</span>
+        <span><i class="leaf" aria-hidden="true"></i><strong id="frond">0</strong> Fronds</span>
+      </div>
+    </section>
+
+    <div id="play-controls" class="play-controls" hidden>
+      <div id="joystick" aria-hidden="true"><div id="stick"></div></div>
+      <p id="context">Drag to move · WASD or arrow keys</p>
+    </div>
+
+    <section id="modal" class="modal" aria-labelledby="modal-title" hidden>
+      <div class="modal-card">
+        <p id="modal-kicker" class="eyebrow"></p>
+        <h2 id="modal-title" tabindex="-1"></h2>
+        <p id="modal-body"></p>
+        <button id="modal-primary" class="primary" type="button"></button>
+        <div class="modal-actions">
+          <button id="modal-retry" type="button">Restart</button>
+          <button id="modal-exit" type="button">Expeditions</button>
+        </div>
+      </div>
+    </section>
+
+    <button id="sound" class="icon-button sound" type="button" aria-label="Mute sound" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span></button>
+    <p id="render-error" role="status" hidden>The 3D island needs WebGL. Enable it in your browser, then reload.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

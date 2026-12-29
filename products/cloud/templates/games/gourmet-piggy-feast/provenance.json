@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "gourmet-piggy-feast",
+    "title": "Gourmet Piggy Feast"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "8c46a21d2008db0e4f30de40260d87ac71b1a45c4d7f057d6373db524e0b67f5"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1191970d732f10a26877dd918a13f65ac1bb55ee99c069d033d6a2d04f88cb77"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f3af1f75c73d5bdac5917cfbf185ad0641afd9b82d8f4ef549af0c0ed56c3246"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "60b9ec5dda77f0fc5782301fbaff2a16da487b99a4d18aa9bc429da9f21fadee"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7a44fcf4333799dad729f7f46cf743ff9b7d99e81c21e8a674dbed8c1cbd0340"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6efa53a7211a61c3396e830534b25606b5c778056b23e7687cd036738a54e16f"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e84c50cb78f166cc994e60e030b959dbcd32524ad279b94269243f7061b4d5e9"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0df1ee8b8274b2f6ed501e55bcee395b248c0382014c9bf8457e479760d050ed"
+    }
+  ]
+}

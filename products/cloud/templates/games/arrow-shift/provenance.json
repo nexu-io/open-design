@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "arrow-shift",
+    "title": "Arrow Shift"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a177f72f64ff99d458dccd912317cf6e0d8d4e498a1b49736759cde3c0364ce9"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "94f37ee9d2e5cdaadd6092a5fa34d6bd6107621a308893c6e5bafa8ff4f1759c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f654f53682534d0653108f21b6948c58ea3a45ed5ca7e8adf64fd30f3245bdd3"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b4966233434a420821f05f32d3eae6a72d0ba62855990b875abba3ec05cacb4f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d7e05791fe95f8f09ec4a343d8540d0cf8fb262ec5fea2b5a295f4c27d874cf0"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2ac4b78e2322a2384dab06fbebaf03feabee488eedbb6496a39209172d1dc514"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "95ab0d3824e017779f2818f668ca034bf25a4f7e28b5d2c09cb0cfc942a90243"
+    }
+  ]
+}

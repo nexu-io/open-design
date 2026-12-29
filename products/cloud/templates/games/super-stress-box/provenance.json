@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "super-stress-box",
+    "title": "Super Stress Relief"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f8738fa48313fac235b48fcab68a640195b41a8ee9f51901e5958abbfa300a41"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1f9fd0e432882566aef3879c814de2aa99650f7e691a6f4d005b68d1e27de9ea"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "04446eed437c7816e8998bd6a86e294377d6cd94028b63a260160b101ccf597c"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6ec66c72d6bf90b3bbae32fd79a932c5de93670a554673b9090a0e58a4c21815"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3b185a9cfe91f88885f767aca8bc92f0c07e1c561fdd02b51fc9689e24d8b90d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "989a1987bd9c14a745c954df872ef3723c7c430d74ba07188fadd7ced43b007d"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a40feff41feef50fb47470ddbcabd81dd60f000265d73e38e384580513b10a90"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f588d167f9f82d6b41811277a9526524c36fd3b87c848ea26a0a6a7c72affdcb"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4fcf3b543ec5be2a3f5b40860eca9bb7776f2c16e1749558d85b18f3e9b63ab7"
+    }
+  ]
+}

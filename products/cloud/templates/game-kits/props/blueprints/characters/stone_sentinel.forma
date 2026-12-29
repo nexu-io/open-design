@@ -1,0 +1,39 @@
+# @title: Stone Sentinel
+# @desc: A heavy stylized biped with layered stone plates, broad gauntlets and a luminous visor.
+# @movable: head
+# @param torso_h = 0.83 | 0.62..1.16 | Torso height (m)
+torso_h = 0.83
+
+feet = (box(0.4, 0.54, 0.25) | bevel("all", 0.053) | move(-0.29, -0.095, 0.125))
+  | add(box(0.4, 0.54, 0.25) | bevel("all", 0.053) | move(0.29, -0.095, 0.125))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+shins = (box(0.275, 0.31, 0.61) | bevel("all", 0.046) | move(-0.29, 0, 0.46))
+  | add(box(0.275, 0.31, 0.61) | bevel("all", 0.046) | move(0.29, 0, 0.46))
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+knees = (box(0.29, 0.17, 0.21) | bevel("all", 0.04) | move(-0.29, -0.136, 0.63))
+  | add(box(0.29, 0.17, 0.21) | bevel("all", 0.04) | move(0.29, -0.136, 0.63))
+  | mat("primary", color=(0.83,0.85,0.88), roughness=0.66)
+hip_block = box(0.78, 0.42, 0.35) | bevel("all", 0.062) | move(0, 0, 0.91)
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+torso = loft([
+  (1.01, [(-0.2886, -0.22), (0.2886, -0.22), (0.37, -0.1716), (0.37, 0.1716), (0.2886, 0.22), (-0.2886, 0.22), (-0.37, 0.1716), (-0.37, -0.1716)]),
+  (1.01 + torso_h * 0.52, [(-0.4446, -0.32), (0.4446, -0.32), (0.57, -0.2496), (0.57, 0.2496), (0.4446, 0.32), (-0.4446, 0.32), (-0.57, 0.2496), (-0.57, -0.2496)]),
+  (1.01 + torso_h, [(-0.3744, -0.27), (0.3744, -0.27), (0.48, -0.2106), (0.48, 0.2106), (0.3744, 0.27), (-0.3744, 0.27), (-0.48, 0.2106), (-0.48, -0.2106)])
+])
+  | mat("primary", color=(0.83,0.85,0.88), roughness=0.66)
+chest_core = extrude2d([(0, 0), (0.15, 0.1), (0, 0.26), (-0.15, 0.1)], -0.0425, 0.0425) | rot(90, 0, 0) | move(0, -0.29, 0.91 + torso_h * 0.48)
+  | mat("emissive", color=(0.42,0.87,0.94), emissive=(0.20,0.55,0.62), roughness=0.36)
+upper_arms = (box(0.31, 0.31, 0.61) | bevel("all", 0.061) | move(-0.49, 0, 0.96 + torso_h * 0.57) | rot(0, -7, 0) | move(-0.22, 0, 0))
+  | add(box(0.31, 0.31, 0.61) | bevel("all", 0.061) | move(0.49, 0, 0.96 + torso_h * 0.57) | rot(0, 7, 0) | move(0.22, 0, 0))
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+gauntlets = (box(0.36, 0.39, 0.42) | bevel("all", 0.066) | move(-0.62, -0.035, 0.69 + torso_h * 0.42))
+  | add(box(0.36, 0.39, 0.42) | bevel("all", 0.066) | move(0.62, -0.035, 0.69 + torso_h * 0.42))
+  | mat("primary", color=(0.83,0.85,0.88), roughness=0.66)
+shoulders = (box(0.4, 0.44, 0.23) | bevel("all", 0.046) | move(-0.54, 0, 0.96 + torso_h * 0.84))
+  | add(box(0.4, 0.44, 0.23) | bevel("all", 0.046) | move(0.54, 0, 0.96 + torso_h * 0.84))
+  | mat("accent", color=(0.97,0.59,0.25), roughness=0.46)
+helmet = box(0.46, 0.41, 0.43) | bevel("all", 0.072) | move(0, 0, 1.18 + torso_h)
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+visor = box(0.34, 0.057, 0.091) | bevel("all", 0.024) | move(0, -0.204, 1.20 + torso_h)
+  | mat("emissive", color=(0.42,0.87,0.94), emissive=(0.20,0.55,0.62), roughness=0.36)
+group("head", ["helmet", "visor"])

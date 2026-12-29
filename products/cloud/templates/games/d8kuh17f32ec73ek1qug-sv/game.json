@@ -1,0 +1,80 @@
+{
+  "id": "d8kuh17f32ec73ek1qug-sv",
+  "title": "Motorcycle Road 2",
+  "description": "React/Vite mobile canvas arcade game \"Motorcycle Road\": ride a motorcycle down a 3-lane pixel-art road, swipe/drag or use A/D/arrow keys to change lanes, avoid cars/trucks, collect coins and turbo boosts, and survive for distance. HUD shows distance, coins, speed; game-over overlay summarizes run and offers restart. Uses remote background/bike images with drawn fallback sprites, requestAnimationFrame loop, responsive max-width 520 canvas. No persistence or external data flow.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/5cff54f37c09036e10e729d2f2da6f832039831038a365a34d1f534d21649449",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "摩托公路 2",
+      "description": "《摩托公路 2》是一款像素风公路街机竞速游戏。驾驶摩托车驰骋在三条车道的公路上，通过滑动、拖拽或按 A/D、方向键变换车道，躲避汽车与卡车，沿途收集金币与涡轮加速道具，尽可能跑出更远里程。界面实时显示行驶距离、金币数与当前时速，撞车结束后可查看本局战绩并重新挑战。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "モーターサイクル・ロード 2",
+      "description": "3車線のドット絵道路をバイクで駆け抜けるモバイル向けアーケードゲーム。スワイプやドラッグ、A/D・矢印キーで車線を切り替え、車やトラックをかわしてコインとターボブーストを獲得し、どこまで走れるか挑戦しよう。距離・コイン・速度の表示や即時リスタートを備えています。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "모터사이클 로드 2",
+      "description": "3차선 픽셀 아트 도로를 질주하는 모바일 아케이드 게임입니다. 스와이프·드래그 또는 A/D·방향키로 차선을 바꾸고, 자동차와 트럭을 피해 코인과 터보 부스트를 모으며 최대한 멀리 달리세요. 주행 거리, 코인, 속도 표시와 즉시 재시작을 지원합니다.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Motorcycle Road 2",
+      "description": "Ein mobiles Pixel-Art-Motorradspiel auf einer 3-spurigen Straße. Wechsle per Wischen, Ziehen oder mit A/D bzw. den Pfeiltasten die Spur, weiche Autos und Lkws aus, sammle Münzen sowie Turbo-Boosts und fahre so weit wie möglich. Mit Distanz-, Münz- und Tempoanzeige sowie schnellem Neustart.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Motorcycle Road 2",
+      "description": "Un jeu d'arcade mobile en pixel art sur une route à 3 voies. Changez de file par glissement ou avec A/D et les flèches, évitez voitures et camions, ramassez pièces et turbos et parcourez la plus grande distance. Affiche distance, pièces, vitesse et redémarrage rapide.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Мотодорога 2",
+      "description": "Мобильная пиксельная мотогонка по трёхполосной трассе. Меняйте полосу свайпами, перетаскиванием или клавишами A/D и стрелками, объезжайте машины и грузовики, собирайте монеты и турбо-ускорения и ставьте рекорды дистанции с удобным HUD и быстрым рестартом.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Motorcycle Road 2",
+      "description": "Un arcade móvil en pixel art donde conduces una moto por una carretera de 3 carriles. Cambia de carril deslizando o con A/D y las flechas, esquiva coches y camiones, recoge monedas y turbos y suma distancia. Muestra distancia, monedas, velocidad y reinicio instantáneo.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Motorcycle Road 2",
+      "description": "Um arcade mobile em pixel art para pilotar sua moto em uma estrada de 3 faixas. Troque de faixa deslizando ou usando A/D e setas, desvie de carros e caminhões, pegue moedas e turbos e vá o mais longe possível, com painel de distância, moedas, velocidade e reinício rápido.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Motorcycle Road 2",
+      "description": "Un arcade mobile in pixel art su una strada a 3 corsie. Cambia corsia scorrendo o con A/D e frecce, evita auto e camion, raccogli monete e turbo e punta alla massima distanza. Mostra distanza, monete e velocità con riavvio immediato a fine corsa.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Motorcycle Road 2",
+      "description": "3 şeritli piksel sanatlı yolda geçen mobil motosiklet arcade oyunu. Kaydırarak veya A/D ve yön tuşlarıyla şerit değiştirin, araba ve kamyonlardan kaçın, para ve turbo güçlendirmeleri toplayarak en uzun mesafeye ulaşın. Mesafe, para ve hız göstergesiyle anında yeniden başlama sunar.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "id": "battle-royale-squad",
+  "title": "Battle Royale Blitz",
+  "description": "Drop into a shrinking combat zone, loot rifles and armor crates, and outlast rival squads to claim the final victory.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to move and position inside the safe zone, aim at rival players, and pick up higher-tier weapons and medkits.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "全民吃鸡枪战",
+      "description": "刺激快节奏全民吃鸡射击：空降战区搜刮强力枪械与护甲，灵活走位淘汰对手活到最后大吉大利吃鸡。",
+      "controls": "拖动摇杆移动并跑毒进圈，点击瞄准射击对手并拾取地上装备道具。"
+    },
+    "ja": {
+      "title": "バトルロイヤル・ブリッツ",
+      "description": "縮小する戦場へ降下し、強力な銃器とアーマーを漁ってライバル部隊を撃破！最後の1人まで生き残り勝利を掴め。",
+      "controls": "ドラッグで安全地帯へ移動しながら敵を狙い撃ちし、落ちている上位武器や回復アイテムを回収しよう。"
+    },
+    "ko": {
+      "title": "배틀로얄 블리츠",
+      "description": "좁아지는 전장에 강하해 소총과 방어구를 파밍하고 라이벌 스쿼드를 모두 제압해 최후의 승자가 되세요.",
+      "controls": "드래그로 안전 구역 안으로 이동하며 적을 조준 사격하고 상위 무기와 구급상자를 주워 생존하세요."
+    },
+    "es": {
+      "title": "Blitz Battle Royale",
+      "description": "Lánzate a una zona de combate que se estrecha, saquea rifles y armaduras y sobrevive a escuadrones rivales hasta ganar.",
+      "controls": "Arrastra para moverte dentro de la zona segura, apunta a tus rivales y recoge mejores armas y botiquines."
+    },
+    "fr": {
+      "title": "Blitz Battle Royale",
+      "description": "Sautez dans une zone de combat qui rétrécit, récupérez fusils et armures et survivez aux escouades rivales jusqu'à la victoire.",
+      "controls": "Glissez pour vous déplacer dans la zone sûre, visez vos adversaires et équipez de meilleures armes et trousses."
+    },
+    "de": {
+      "title": "Battle-Royale-Blitz",
+      "description": "Springe in eine schrumpfende Kampfzone, plündere Gewehre und Rüstungskisten und überlebe gegnerische Trupps bis zum Sieg.",
+      "controls": "Ziehe, um dich in die sichere Zone zu bewegen, ziele auf Rivalen und schnapp dir bessere Waffen sowie Medkits."
+    },
+    "pt-br": {
+      "title": "Blitz Battle Royale",
+      "description": "Salte em uma zona de combate que encolhe, saqueie rifles e coletes e sobreviva aos esquadrões rivais para conquistar a vitória.",
+      "controls": "Arraste para se mover até a zona segura, mire nos rivais e colete armas melhores e kits médicos."
+    },
+    "ru": {
+      "title": "Королевская Битва Блиц",
+      "description": "Высаживайтесь в сужающуюся зону боя, собирайте винтовки и броню и перехитрите отряды соперников ради победы.",
+      "controls": "Двигайтесь в безопасную зону, цельтесь в соперников и подбирайте мощное оружие и аптечки."
+    },
+    "it": {
+      "title": "Battle Royale Blitz",
+      "description": "Lanciati in una zona di combattimento che si restringe, saccheggia fucili e corazze e sopravvivi alle squadre rivali fino alla vittoria.",
+      "controls": "Trascina per spostarti nella zona sicura, mira agli avversari e raccogli armi potenziate e medikit."
+    },
+    "tr": {
+      "title": "Battle Royale Akını",
+      "description": "Daralan savaş alanına inin, tüfek ve zırh sandıkları yağmalayın ve zafer için rakip takımlardan daha uzun süre hayatta kalın.",
+      "controls": "Güvenli bölgede kalmak için sürükleyin, rakiplere nişan alın ve daha güçlü silahlarla ilk yardım çantalarını toplayın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-anime"
+  ],
+  "genreId": "shooter"
+}

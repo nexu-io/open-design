@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "livestream-tycoon",
+    "title": "Livestream Tycoon"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b39e0e6ae039f438c996f68fdc8b87960eac621d6b56f1be462ae9558eeae1ce"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b65e5492f29f9c6f945be151cfe204f08afa776bb1de6c1dc163a662a6e93953"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "646306dafb12b55c8d4e519d203c480528cffc8f571c4278c2974a7898f8d6f6"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3587f89b8c7cc7b11ee07aacb64e8029541aa76e8726a2e964ecd854a175dc7f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6335c4d05e60ff32de054352ba70c0a955bfd6bb63e8c18ef97704373de282c9"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d52870e0301aa615737996a1aab9c265e8e9ad385b8432e1a7a54c7caa324bc3"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bc3e2a054d83c56a88fcde17eff5e6ad2d40276009c4f904450597e2b1899bd8"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c6b3bb975ae3f84683d04126c826ccad38342b025b80e02ae66ebac4afed9b52"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c000ac4ce1e04ecd3e80bf50132179b48f1d0e9b1ebc77c5de43b0ec49889e85"
+    }
+  ]
+}

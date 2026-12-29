@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "squirrel-brawl-2d",
+    "title": "Squirrel Brawl"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "adbc9d652c7a47a150c4078d7dc591919633772f4a0fcfabffc14ea5b3608c9d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "bf2fcd21cb8313ecc6f100f99c3ec8e8be95079aeec2cc4215dd1e2ece2e937d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5a3831147a6bc081b1f26ce765faeb4451e3a510ae61f59168cd98d361a7b016"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aa7e26627c4da5f9911b3649be95680b6377406d36b3ac7c7c3788c78480474b"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "11f097ecb35fd069fa0a37022847a1f9147d53f24a543e2a17f24a608781fa25"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "62ecee968a218ca41adb405abc52ca38305f4c1e1f9fecbe2fcb01c997366470"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5adbfc1bf0945e2bc66b44da185914d2906ab49856a8d78abe380663c380aa4c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "94698b3852bf9daba117b20d966018e1e7243baa1d43642a61603dea75749191"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c03a3ea15631629c9dfc51a29dc15d835306f48c91b1f18966af5d1feb6ce0e9"
+    }
+  ]
+}

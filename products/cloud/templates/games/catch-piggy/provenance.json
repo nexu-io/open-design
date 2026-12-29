@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "catch-piggy",
+    "title": "Catch Piggy: Toy Pile Match"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "4aa022e9eed711bb09254d0e0cf05e80fc79a9b8013b13c089fa1e18827fdcce"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "71675e4d07395fcbd4dde9663e499ae803285007b3304959f7c6c5f10513e34d"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5ccc5fc712a9e237fb8137792d3eff599b548e08835713ef026ca22e3a277b79"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "43e1db894188a351985e2f10e0c466502cc7ea79352996c2fd64ba7b53637dc0"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bc69951fc99b7c96f9117bfbc869fcd9701c86e8b0aeefa543b2def3a925bda5"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6e70b1548f7028d07cd2c07cd4f4cc2866f62bbd1b54ff87e1ccee3de04ee361"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e7bf5d1eab068587fece43dfeadc17dbceca7d13593fa1363f793cab121baa6e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "821f4e58fc68536d5764d484f3959690f00fe7dc7f186bce65f61cf4a9a99cbd"
+    }
+  ]
+}

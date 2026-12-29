@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Prism Cube</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        font-family: Arial, sans-serif;
+        overflow: hidden;
+      }
+      main {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+
+      main {
+        background: linear-gradient(#e2eefc, #ffecf3);
+        color: #201549;
+        perspective: 1800px;
+        gap: 138px;
+      }
+      section {
+        width: 340px;
+        height: 340px;
+        transform-style: preserve-3d;
+      }
+      i {
+        display: grid;
+        place-items: center;
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(125deg, #8654ff, #4521cb);
+        color: white;
+        font: bold 222px Arial;
+        border: 4px solid #a391ff;
+        transform: rotateY(calc(90deg * var(--n))) translateZ(170px);
+      }
+      i:nth-child(5),
+      i:nth-child(6) {
+        background: #b9faca;
+        color: #3114ae;
+        transform: rotateX(calc(90deg * var(--n))) translateZ(170px);
+      }
+      h1 {
+        font-size: 103px;
+        letter-spacing: -5px;
+      }
+    </style>
+  </head>
+  <body>
+    <main
+      id="stage"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="8"
+      data-fps="30"
+      data-width="1920"
+      data-height="1080"
+    >
+      <section>
+        <i style="--n: 0">✳</i>
+        <i style="--n: 1">✦</i>
+        <i style="--n: 2">✳</i>
+        <i style="--n: 3">✦</i>
+        <i style="--n: 1">✺</i>
+        <i style="--n: -1">✺</i>
+      </section>
+      <h1>Prism</h1>
+    </main>
+    <script>
+      const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } });
+
+      tl.from(
+        'section',
+        { scale: 0.15, rotationX: -210, rotationY: 490, rotationZ: -70, duration: 5.7, ease: 'power2.inOut' },
+        0,
+      ).from('h1', { opacity: 0, y: 100 }, 4.9);
+
+      tl.to('#stage', { opacity: 0, duration: 0.35 }, 8 - 0.35);
+      window.__timelines = { main: tl };
+    </script>
+  </body>
+</html>

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "corgi-dash-run",
+    "title": "Corgi Dash Run"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "22a20e8f091f652d3165edb1692a0976d68a79940145273f970ec66556439b10"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "56b587df855956d249c4f9a7146d0751e414cd97a66a389d99c60a22e0840917"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b8473c5e898338101e3b752c3824231ba646d2528a4b8515db09fdc3ad811089"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f3403408528e29fad4990045a13247dd0e5d53d57ec5b6d96bbca053ed4d7e85"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dc0e6557647a774aad11ade67c6db845c5303f44cc294943a42934b5eec20b0c"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "561d636ed0aff09322a29297e4d2892e65cd114d836c4a8849c5516c98c8e17d"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "af8e48938855b703cf8d92004d858be9fb96e456f5199140d228a0fd3007c301"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "40efe491d9d5796f850a6a09bfb14eec6d9e0bd7c75849d7f66990bdc6a59ddc"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d91faffcfa730d6f6f24e53c2136f43784f46b92187aa383b2d227e96bfd6d00"
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "id": "kitty-block-jam",
+  "title": "Kitty Block Jam",
+  "description": "Slide plump cat-shaped polyomino blocks across cozy puzzle boards to clear pathways and match every kitty with its exit.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag cat blocks horizontally or vertically to untangle the grid and guide each kitty to its matching color gate.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "猫咪玩方块",
+      "description": "软萌猫咪主题滑块拼图：挪动圆滚滚的猫咪积木块腾出通路，把每只小猫顺利送进对应的彩色出口。",
+      "controls": "按住拖动猫咪方块在棋盘内滑动，规划挪动顺序消除全部猫咪方块即可通关。"
+    },
+    "ja": {
+      "title": "ニャンニャンブロックゲーム",
+      "description": "ふっくらとした猫の形をしたポリオミノブロックを心地よいパズルボードの上で動かし、道を作りながらすべての子猫をそれぞれの色の出口まで導いてください。",
+      "controls": "猫ブロックを水平または垂直にドラッグしてグリッドを整理し、それぞれの猫を同じ色のゲートまで導いてください。"
+    },
+    "ko": {
+      "title": "고양이와 큐브 놀이",
+      "description": "푹신한 고양이 모양의 폴리오미노 블록들을 아늑한 퍼즐 보드 위에서 이동시켜 길을 만들고, 각 고양이를 그에 맞는 색상의 출구로 안내하세요.",
+      "controls": "가로나 세로 방향으로 고양이 블록을 드래그하여 그리드를 정리하고, 각 고양이가 자신의 색상과 맞는 문으로 이동하도록 유도하세요."
+    },
+    "de": {
+      "title": "Kätzchen spielen mit Würfeln",
+      "description": "Schieben Sie die pummeligen, kätzchenförmigen Polyomino-Blöcke über die gemütlichen Puzzleplatten, um Wege freizuräumen und jedes Kätzchen an seinem passenden Ausgang anzulegen.",
+      "controls": "Draggen Sie die Katzenblöcke horizontal oder vertikal, um das Gitter zu entwirren und jede Katze zu ihrem passenden, farbigen Tor zu führen."
+    },
+    "fr": {
+      "title": "Les chats jouent aux blocs",
+      "description": "Faites glisser les dodues pièces en forme de chat sur les plateaux de puzzle confortables pour dégager des passages et faire correspondre chaque petit chat à son issue correspondante.",
+      "controls": "Faites glisser les blocs de chat horizontalement ou verticalement pour dégager le réseau et diriger chaque chat vers la porte de sa couleur correspondante."
+    },
+    "ru": {
+      "title": "Котики играют с кубиками",
+      "description": "Перемещайте пухлые кубики в форме кошек по уютным пазлам, освобождая проходы и направляя каждого котенка к соответствующему цветному выходу.",
+      "controls": "Перетаскивайте кошачьи блоки горизонтально или вертикально, чтобы распутать клетку и направить каждого котенка к воротам соответствующего цвета."
+    },
+    "es": {
+      "title": "Los gatitos juegan con bloques",
+      "description": "Desliza los voluminosos bloques poliomino en forma de gato por las cómodas placas de puzzle para abrir caminos y asegurarte de que cada gatito llegue sin problemas a su salida correspondiente.",
+      "controls": "Arrastra los bloques de gato horizontal o verticalmente para desenredar la rejilla y guiar a cada gatito hasta su correspondiente puerta del mismo color."
+    },
+    "pt-br": {
+      "title": "Gatos Jogando Blocos",
+      "description": "Deslize os blocos poliomino em forma de gato pelas placas de quebra-cabeça aconchegantes para abrir caminhos e fazer com que cada gatinho chegue até a saída correspondente.",
+      "controls": "Arraste os blocos de gato horizontal ou verticalmente para desembaraçar a grade e guiar cada gatinho até o portão da cor correspondente."
+    },
+    "it": {
+      "title": "Gatti che giocano con i blocchi",
+      "description": "Sposta i soffici pezzi di puzzle a forma di gatto lungo le comode piattaforme per liberare i passaggi e far arrivare ogni gattino all’uscita corrispondente.",
+      "controls": "Trascina i blocchi dei gatti orizzontalmente o verticalmente per liberare la griglia e guidare ogni gatto verso la porta del colore corrispondente."
+    },
+    "tr": {
+      "title": "Kedilerle Bloklar Oyunu",
+      "description": "Yuvarlak ve sevimli kedi şeklindeki poliominoblokları rahat bulmaca tahtaları üzerinde kaydırarak yollar açın ve her kediyi uygun renkli çıkışa ulaştırın.",
+      "controls": "Kareleri düzeltmek ve her kediyi uygun renkteki kapıya yönlendirmek için kedi bloklarını yatay veya dikey olarak sürükleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

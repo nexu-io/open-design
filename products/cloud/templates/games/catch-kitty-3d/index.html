@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#352033">
+  <meta name="description" content="Find matching trios of kitties, toys and treats in a tumbling 3D basket.">
+  <title>Catch Kitty 3D · 开心抓猫猫</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Catch Kitty 3D">
+    <canvas id="world" aria-label="Toy basket. Tap a visible toy to catch it."></canvas>
+    <div class="wash" aria-hidden="true"></div>
+    <div class="effects" aria-hidden="true"></div>
+
+    <section class="title-screen" aria-label="Start game">
+      <header class="wordmark">
+        <span class="title-paw paw" aria-hidden="true"><i></i><i></i><i></i><b></b></span>
+        <p class="subtitle" lang="zh-CN">开心抓猫猫</p>
+        <h1>Catch<span>Kitty <small>3D</small></span></h1>
+      </header>
+      <div class="twinkles" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="start-dock">
+        <div class="stage-picker">
+          <button type="button" id="previous" aria-label="Previous stage"><span class="chevron left"></span></button>
+          <div class="stage-choice">
+            <label for="stages">Stage</label>
+            <select id="stages"></select>
+          </div>
+          <button type="button" id="next" aria-label="Next stage"><span class="chevron"></span></button>
+        </div>
+        <button type="button" id="play" class="primary"><span class="play-icon" aria-hidden="true"></span>PLAY</button>
+        <p>Tap toys. Match three. Clear the basket.</p>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" hidden aria-label="Game controls">
+      <header class="scoreboard">
+        <div class="round"><span id="round-number"></span><h2 id="round-name"></h2></div>
+        <div class="score"><span>SCORE</span><output id="score">0</output></div>
+      </header>
+      <div class="progress" role="progressbar" aria-label="Basket cleared" aria-valuemin="0"><i></i></div>
+      <p id="progress-text" class="progress-text"></p>
+      <div class="tools">
+        <button id="sound" type="button" aria-label="Mute sound" aria-pressed="false"><span class="speaker"></span></button>
+        <button id="pause" type="button" aria-label="Pause game"><span class="pause-icon"></span></button>
+      </div>
+      <div class="catch-dock">
+        <div class="tray-heading"><h2>Match tray</h2><span id="capacity"></span></div>
+        <div id="tray" class="tray" aria-label="Match tray"></div>
+        <div class="boosters" aria-label="Boosters">
+          <button type="button" data-booster="undo" aria-label="Undo the last catch"><span class="booster-icon undo-icon" aria-hidden="true"></span>Undo<b></b></button>
+          <button type="button" data-booster="shuffle" aria-label="Shuffle the basket"><span class="booster-icon shuffle-icon" aria-hidden="true"></span>Shuffle<b></b></button>
+          <button type="button" data-booster="magnet" aria-label="Magnet completes a trio"><span class="booster-icon magnet-icon" aria-hidden="true"></span>Magnet<b></b></button>
+        </div>
+      </div>
+    </section>
+
+    <div id="overlay" class="overlay" hidden>
+      <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="message-title">
+        <span class="dialog-paw paw" aria-hidden="true"><i></i><i></i><i></i><b></b></span>
+        <h2 id="message-title"></h2>
+        <p id="message-copy"></p>
+        <button type="button" id="continue" class="primary"></button>
+        <button type="button" id="menu" class="text-button">Stage select</button>
+      </section>
+    </div>
+    <p id="announcement" class="sr-only" aria-live="polite"></p>
+    <p id="display-error" class="display-error" role="alert" hidden>3D could not start. Enable WebGL and reload to play.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

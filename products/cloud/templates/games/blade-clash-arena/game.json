@@ -1,0 +1,87 @@
+{
+  "id": "blade-clash-arena",
+  "title": "Blade Clash Arena",
+  "description": "Enter a frantic IO sword-fighting arena—collect spinning blades, slash rivals from the flank, and grow an unstoppable ring of legendary steel.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to glide across the arena, pick up scattered swords to grow your blade ring, and cut down rivals.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "刀剑争霸",
+      "description": "魔性冷兵器乱斗刀剑争霸：在竞技场收集飞剑壮大刀阵，走位拉扯收割对手，化身满屏剑气的无敌剑圣！",
+      "controls": "按住拖动走位拾取场上散落刀剑扩充剑阵，灵活贴身收割其他对手登顶榜首。"
+    },
+    "ja": {
+      "title": "刀剣争霸",
+      "description": "熱狂的な刀剣乱闘のアリーナへようこそ。回転する刃を集め、敵の側面から斬りつけ、止められない伝説の鋼鉄の刃陣を築き上げよう。",
+      "controls": "アリーナを滑走しながら散らばっている刀剣を拾い集めて剣陣を強化し、ライバルたちを倒してトップに立ち上がろう。"
+    },
+    "ko": {
+      "title": "도검대결",
+      "description": "광적인 근접 전투의 세계로 들어서세요. 회전하는 검들을 수집하고 적들의 측면을 공격하며, 막을 수 없는 전설적인 강철의 방어막을 구축해 나가세요.",
+      "controls": "아레나를 미끄러지듯 이동하며 흩어진 검들을 주워 검장을 확장시키고, 경쟁자들을 제거하세요."
+    },
+    "de": {
+      "title": "Arena der Klingen",
+      "description": "Betreten Sie eine chaotische Arena des Kampfes mit magischen Klingen – sammeln Sie wirbelnde Schwerter, greifen Sie Ihre Gegner von der Seite an und bauen Sie eine unerschütterliche Mauer aus legendärem Stahl auf.",
+      "controls": "Ziehen Sie, um über die Arena zu gleiten, sammeln Sie verstreute Schwerter, um Ihren Schwertring zu erweitern, und besiegen Sie Ihre Rivalen."
+    },
+    "fr": {
+      "title": "Arène des lames",
+      "description": "Entrez dans une arène de combat acharné au sabre et à l'épée : collectez des lames tournoyantes, attaquez vos rivaux par le flanc et développez un bouclier indestructible fait de acier légendaire.",
+      "controls": "Tirez pour glisser sur l’arène, ramassez les épées dispersées pour étendre votre bouclier d’épées et éliminez vos rivaux."
+    },
+    "ru": {
+      "title": "Арена клинков",
+      "description": "Войдите в арену безумной схватки с помощью холодного оружия — собирайте вращающиеся лезвия, атакуйте противников с фланга и создавайте неудержимый круг легендарной стали!",
+      "controls": "Просто перетащивайте мышью, чтобы скользить по арене, собирайте разбросанные мечи, чтобы расширить свой «кольцо мечей», и наносите удары соперникам, чтобы занять первое место."
+    },
+    "es": {
+      "title": "Arena de espadas",
+      "description": "Entra en un frenético campo de batalla donde las espadas luchan desenfrenadamente: recoge hojas giratorias, ataca a tus rivales por el flanco y desarrolla un imparable círculo de acero legendario.",
+      "controls": "Arrastra para deslizarte por el campo de batalla, recoge las espadas dispersas para expandir tu anillo de espadas y derrota a tus rivales."
+    },
+    "pt-br": {
+      "title": "Arena das lâminas",
+      "description": "Entre em uma arena frenética de lutas com espadas e adagas: colete lâminas giratórias, ataque seus rivais pelos flancos e construa um escudo imparável feito de aço lendário.",
+      "controls": "Arraste para deslizar pela arena, pegue as espadas espalhadas pelo campo para expandir seu anel de espadas e elimine seus rivais."
+    },
+    "it": {
+      "title": "Arena delle lame",
+      "description": "Entra in un’arena di combattimento frenetico con armi bianche: raccogli lame rotanti, colpisci i tuoi avversari dal fianco e sviluppa un’armatura di acciaio leggendario, invincibile.",
+      "controls": "Trascina per planare attraverso l’arena, raccogli le spade sparse sul terreno per espandere il tuo anello di lame e sconfiggi i tuoi avversari."
+    },
+    "tr": {
+      "title": "Kılıç Arenası",
+      "description": "Çılgınca bir kılıç dövüşü arenasına adım atın; dönen kılıçları toplayın, rakiplerinizi yan taraftan vurun ve durdurulamaz bir efsanevi çelik halka oluşturun.",
+      "controls": "Sahada dağılmış kılıçları toplayarak kılıç halkanızı genişletin ve rakiplerinizi yenin."
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "mechanic-word-trivia",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

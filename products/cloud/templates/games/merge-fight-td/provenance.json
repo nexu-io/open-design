@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "merge-fight-td",
+    "title": "Merge & Fight TD"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "54fb798e02de1780b94e31c6267d41d71030d02371d35b10eed75b07e72feabd"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5922417686150690aa5e8a9787c582719e91ea5258f4f483cf9658bc7ddffc0e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b0978b6e1cb4a83ba2aa609c8eb131c597d1e505d590887cc2b5cfa0eeb9e6e4"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "13d1ff1ae669df1f1541ff38e4dee1b9065bd62130766f2e88a56e0791d9332e"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b7d776830fc7addf36ea702ca381661b296f116ea8cc26ea299b0a04a95cec55"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9e076beb6ebea571aab0ab70852078efaa35129c1fda412a399ebe0889b3a8d3"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "274d89cf0fad430e01c3620500523dc4a7d85276559c4d8e23d46c90303f7d39"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7472eb516a4e78b715cd5564f6249c06ae8a176639b9d686eafb1bae7afa8747"
+    }
+  ]
+}

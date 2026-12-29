@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#172c29">
+  <title>Duke Duck Adventure</title>
+  <link rel="icon" href="data:,">
+
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" id="game" data-phase="title" aria-label="Duke Duck Adventure">
+    <div class="board">
+      <canvas id="stage" width="1280" height="720" aria-label="Duke Duck Adventure playfield">
+        This game needs a browser with Canvas 2D support.
+      </canvas>
+      <section class="hud" id="hud" aria-label="Stage information" hidden>
+        <div class="hud-stage"><span class="stage-index" id="stage-index"></span><span id="stage-name"></span></div>
+        <div class="hud-stat hearts" id="hearts" aria-label="Lives"></div>
+        <div class="hud-stat"><span class="coin-icon" aria-hidden="true"></span><span id="score">0</span></div>
+        <div class="progress" id="progress" role="progressbar" aria-label="Stage progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      </section>
+      <div class="stage-note" id="stage-note" hidden></div>
+    </div>
+
+    <section class="title-panel" id="title-panel" aria-labelledby="game-title">
+      <div class="edition"><span class="sparkle" aria-hidden="true"></span> THE CLOVERLANDS</div>
+      <h1 id="game-title">Duke Duck<span>Adventure</span></h1>
+      <p>Chase gold through the Cloverlands.<br>Waddle, leap, and dash to the treasure.</p>
+      <div class="pickers">
+        <label>Stage<select id="stage-select" aria-label="Stage"></select></label>
+        <label>Mode<select id="mode-select" aria-label="Mode"><option value="adventure">Adventure</option><option value="practice">Practice</option></select></label>
+      </div>
+      <button class="primary" id="play" type="button"><span class="play-icon" aria-hidden="true"></span> Play</button>
+      <div class="key-guide" aria-label="Keyboard controls">
+        <span><kbd>←</kbd><kbd>→</kbd> Move</span><span><kbd>Space</kbd> Jump</span><span><kbd>Shift</kbd> Dash</span>
+      </div>
+    </section>
+
+    <section class="result-panel" id="result-panel" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <div class="edition"><span class="sparkle" aria-hidden="true"></span><span id="result-label"></span></div>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <div class="result-actions">
+          <button class="primary" id="result-primary" type="button"></button>
+          <button class="secondary" id="stage-menu" type="button">Stage select</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="touch-controls" id="touch-controls" aria-label="Touch controls" hidden>
+      <div class="move-controls">
+        <button type="button" data-input="left" aria-label="Move left"><span aria-hidden="true" class="chevron left"></span></button>
+        <button type="button" data-input="right" aria-label="Move right"><span aria-hidden="true" class="chevron right"></span></button>
+      </div>
+      <div class="jump-controls">
+        <button type="button" data-input="dash" aria-label="Dash"><span aria-hidden="true" class="bolt"></span><small>Dash</small></button>
+        <button type="button" data-input="jump" aria-label="Jump"><span aria-hidden="true" class="chevron up"></span><small>Jump</small></button>
+      </div>
+    </div>
+
+    <footer class="utilities" id="utilities">
+      <span class="footer-label" id="footer-label">10 handcrafted stages</span>
+      <button type="button" class="utility pause" id="pause" aria-label="Pause" hidden><span aria-hidden="true" class="pause-icon"></span></button>
+      <button type="button" class="utility" id="sound" aria-label="Mute sound" aria-pressed="false"><span aria-hidden="true" class="sound-icon"></span><span id="sound-label">Sound on</span></button>
+    </footer>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

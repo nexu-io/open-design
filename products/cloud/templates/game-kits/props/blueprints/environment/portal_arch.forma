@@ -1,0 +1,33 @@
+# @title: Ancient Stargate Portal
+# @desc: Stepped stone dais with monumental ringed rune arch, radial chevron nodes, and independent portal_core energy disc
+# @movable: portal_core
+# @param ring_r = 1.85 | 1.3..2.6 | Portal ring radius (m)
+# @param chevrons = 7 | 5..9 | Radial chevron count
+ring_r = 1.85
+chevrons = 7
+
+# Stepped stone dais (grounded at z0=0)
+dais = cyl(ring_r + 0.85, 0.22, segs=8, z0=0) | bevel("top_rim", 0.05)
+  | add(cyl(ring_r + 0.45, 0.22, segs=8, z0=0.20) | bevel("top_rim", 0.04))
+  | mat("secondary", color=(0.30, 0.35, 0.44), metallic=0.08, roughness=0.80)
+
+# Monumental carved portal ring + twin side plinth pillars
+_ring = pipe(ring_r + 0.36, ring_r - 0.12, 0.56) | rot(90, 0, 0) | move(0, 0, ring_r + 0.36)
+_side_p = box(0.68, 0.76, 1.35, z0=0.36) | bevel("top_rim", 0.05)
+arch_stone = _ring | add(_side_p | move(-ring_r - 0.12, 0, 0)) | add(_side_p | move(ring_r + 0.12, 0, 0))
+  | mat("primary", color=(0.84, 0.83, 0.80), metallic=0.05, roughness=0.76)
+
+# Golden inner bezel + radial rune chevrons
+_chev = box(0.34, 0.70, 0.42) | bevel("top_rim", 0.04) | move(0, 0, ring_r + 0.24)
+rune_trim = (torus(ring_r - 0.10, 0.075) | rot(90, 0, 0) | move(0, 0, ring_r + 0.36))
+  | add(_chev | radial(chevrons, r=0, axis=y) | move(0, 0, ring_r + 0.36))
+  | mat("trim", color=(0.88, 0.70, 0.28), metallic=0.86, roughness=0.26)
+
+# Glowing chevron gems
+_gem = box(0.16, 0.76, 0.18) | move(0, 0, ring_r + 0.24)
+chevron_glow = _gem | radial(chevrons, r=0, axis=y) | move(0, 0, ring_r + 0.36)
+  | mat("accent", color=(0.94, 0.36, 0.16), metallic=0.15, roughness=0.22)
+
+# Independent portal energy membrane disc (animate pulse/opacity in Three.js)
+portal_core = cyl(ring_r - 0.12, 0.05, segs=28, axis=y) | move(0, 0, ring_r + 0.36)
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.10)

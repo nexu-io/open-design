@@ -1,0 +1,87 @@
+{
+  "id": "crowd-rush-3d",
+  "title": "Crowd Rush 3D",
+  "description": "Lead a growing 3D squad down sky-high obstacle tracks, choosing the highest multiplier gates to storm rival forces and smash the fortress.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag left and right to steer your crowd through multiplier gates, dodge traps, and overwhelm enemy squads.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "兄弟跟我冲",
+      "description": "超爽 3D 人海冲锋跑酷：左右滑动挑选最大倍率增益门，避开旋转机关，带着满屏小弟一路推平终极城堡。",
+      "controls": "按住屏幕左右滑动控制队伍走位，穿过倍率门扩充人数并冲垮沿途守军。"
+    },
+    "ja": {
+      "title": "兄弟、一緒に突撃しよう！",
+      "description": "高層の障害物トラックを駆け抜けながら、最大倍率のバフゲートを選び抜き、敵軍を突破し、要塞を壊滅させよう。成長していく3Dチームを率いて進め。",
+      "controls": "左右にスワイプして隊列を操作し、倍率ゲートを通過して人数を増やし、途中の敵部隊を圧倒しましょう。"
+    },
+    "ko": {
+      "title": "형제들, 나를 따라 달려라!",
+      "description": "점점 더 커지는 3D 팀을 이끌고 하늘 높이 솟은 장애물 트랙을 질주하며, 가장 강력한 버프 게이트를 선택해 적군을 공격하고 요새를 무너뜨리세요.",
+      "controls": "왼쪽과 오른쪽으로 스크린을 드래그하여 군중을 이끌고 배수 게이트를 통과하고, 함정을 피하며 적 부대를 압도하세요."
+    },
+    "de": {
+      "title": "Brüder, folgt mir!",
+      "description": "Führen Sie eine wachsende 3D-Truppe über atemberaubend hohe Hindernisbahnen – wählen Sie die Türen mit dem höchsten Multiplikatorfaktor aus, um feindliche Truppen anzugreifen und die Festung zu zerstören.",
+      "controls": "Ziehen Sie nach links und rechts, um Ihre Gruppe durch die Multiplikatortore zu dirigieren, Fallen zu umgehen und feindliche Einheiten zu überwältigen."
+    },
+    "fr": {
+      "title": "Viens avec moi !",
+      "description": "Dirigez une équipe 3D en plein essor le long de pistes d’obstacles hautes comme le ciel : sélectionnez les portes offrant le plus grand multiplicateur pour attaquer les forces rivales et détruire la forteresse.",
+      "controls": "Faites glisser l'écran vers la gauche ou la droite pour diriger votre groupe à travers les portes de multiplication, esquivez les pièges et submergez les unités ennemies."
+    },
+    "ru": {
+      "title": "Братья, идите со мной в атаку!",
+      "description": "Ведите свою растущую 3D команду по высоким трассам с препятствиями, выбирайте двери с наибольшим коэффициентом умножения, чтобы атаковать вражеские силы и разрушить крепость.",
+      "controls": "Перетаскивайте экран влево и вправо, чтобы направлять свою толпу через ускорительные порты, избегать ловушек и разгромлять вражеские отряды."
+    },
+    "es": {
+      "title": "Hermanos, ¡vengan conmigo!",
+      "description": "Lidera a un equipo 3D en constante crecimiento a lo largo de pistas de obstáculos a gran altura: elige las puertas con los mayores multiplicadores para atacar a las fuerzas enemigas y destruir la fortaleza.",
+      "controls": "Arrastra hacia la izquierda y la derecha para guiar a tu grupo a través de las puertas de multiplicación, esquivar las trampas y abrumar a las escuadras enemigas."
+    },
+    "pt-br": {
+      "title": "Vem comigo!",
+      "description": "Lide com uma equipe 3D em constante crescimento por trilhas repletas de obstáculos altíssimos, escolhendo as portas com o maior multiplicador para invadir as forças rivais e destruir o castelo inimigo.",
+      "controls": "Arraste para a esquerda e para a direita para controlar o deslocamento do seu grupo, passe pelas portas de ampliação para aumentar o número de pessoas e avance sobre as tropas inimigas."
+    },
+    "it": {
+      "title": "Vieni con me nella carica",
+      "description": "Guida una squadra 3D in crescita lungo percorsi pieni di ostacoli altissimi: scegli i portali con il maggior fattore moltiplicatore per attaccare le forze nemiche e distruggere la fortezza.",
+      "controls": "Trascina a sinistra e a destra per guidare il tuo gruppo attraverso le porte dei fattori di moltiplicazione, schivare le trappole e sopraffare le squadre nemiche."
+    },
+    "tr": {
+      "title": "Kardeşler, benimle birlikte ilerleyin!",
+      "description": "Büyüyen 3D bir takımı gökyüzü yüksekliğindeki engellerle dolu yollarda yönlendirin; rakip kuvvetlere saldırmak ve kaleleri yıkmak için en yüksek çarpanlı kapıları seçin.",
+      "controls": "Kalabalığınızı yönlendirmek için ekranı sola veya sağa sürükleyin, çoğaltma kapılarından geçin, tuzaklardan kaçının ve düşman birimlerini yenin."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-runner-parkour",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

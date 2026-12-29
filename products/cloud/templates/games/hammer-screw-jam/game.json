@@ -1,0 +1,88 @@
+{
+  "id": "hammer-screw-jam",
+  "title": "Hammer & Screw Jam",
+  "description": "Unscrew bolts from overlapping steel plates and wooden boards in exact sequence so every heavy plank tumbles cleanly off the wall.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap a screw to pick it up, then tap an open hole to relocate it until all boards drop free.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "玩了个锤子打螺丝",
+      "description": "微信热榜超火打螺丝玩了个锤子：拆下螺丝挪进空洞，让层层卡住的木板铁片哗啦啦全部掉落，极度上头解压！",
+      "controls": "点击选中螺丝并移入空闲螺孔，巧妙腾位让所有被卡住的木板全部掉落清空。"
+    },
+    "ja": {
+      "title": "ハンマーでネジを回すゲームをした",
+      "description": "重なり合った鋼板や木板からボルトを正確な順番で外し、一枚一枚の重い板が壁からきれいに落ちていくようにするのだ。",
+      "controls": "ネジをタップして選択し、空いているネジ穴に移動させて、詰まっているすべての板が落ちてくるように位置を調整してください。"
+    },
+    "ko": {
+      "title": "망치로 나사를 조이고 풀다 보니",
+      "description": "겹쳐진 강철판과 나무판의 볼트들을 정확한 순서대로 풀어내어, 무거운 판자들이 벽에서 깔끔하게 떨어지도록 만드세요.",
+      "controls": "나사를 탭하여 집어올린 후, 열린 구멍에 탭하여 이동시켜 모든 나무판이 자유롭게 떨어지도록 하세요."
+    },
+    "de": {
+      "title": "Hammer und Schrauben spielen",
+      "description": "Drehe die Schrauben der übereinanderliegenden Stahlplatten und Holzbretter in genau der richtigen Reihenfolge heraus, damit jedes schwere Brett sauber von der Wand fällt.",
+      "controls": "Tippen Sie auf einen Schraub, um ihn aufzunehmen, und tippen Sie anschließend auf eine freie Bohrung, um ihn dorthin zu verschieben, bis alle Holzbretter frei gefallen sind."
+    },
+    "fr": {
+      "title": "J'ai joué à \"Hammer & Screw Jam\"",
+      "description": "Dévissez les boulons des plaques d'acier et des planches en bois qui se chevauchent dans un ordre précis, afin que chaque planche lourde tombe proprement du mur.",
+      "controls": "Cliquez pour sélectionner un vis et le déplacer dans un orifice libre, puis réajustez-le jusqu’à ce que toutes les planches coincées tombent et soient éliminées."
+    },
+    "ru": {
+      "title": "Играл в \"Молоток и винт\"",
+      "description": "Откручивайте болты с перекрывающихся стальных пластин и деревянных досок в точном порядке, чтобы каждая тяжелая доска аккуратно упала с стены.",
+      "controls": "Нажмите на винт, чтобы его поднять, затем переместите его в свободное отверстие, пока все доски не упадут."
+    },
+    "es": {
+      "title": "Jugué a golpear tornillos con un martillo",
+      "description": "Desenroscar los pernos de las placas de acero y las tablas de madera que se superponen en un orden preciso, de modo que cada gruesa plancha caiga limpiamente del muro.",
+      "controls": "Haz clic para seleccionar un tornillo y luego colócalo en un orificio libre, asegurándote de dejar suficiente espacio para que todas las tablas atascadas caigan y se despejen."
+    },
+    "pt-br": {
+      "title": "Joguei um jogo de martelo e parafuso",
+      "description": "Desparafuse os parafusos das placas de aço e das tábuas de madeira que se sobrepõem em uma sequência exata, para que cada tábua pesada caia suavemente do paredão.",
+      "controls": "Clique para selecionar a parafusa e mova-a para um orifício vazio, posicionando-a com cuidado para que todas as tábuas emperradas caiam e sejam removidas."
+    },
+    "it": {
+      "title": "Ho giocato a \"Martello e Vite\"",
+      "description": "Svitare i bulloni dalle lamine d’acciaio e dalle assi di legno sovrapposte in sequenza precisa, in modo che ogni pesante lastra cada pulitamente dal muro.",
+      "controls": "Tocca un viti per prenderlo, poi tocca un foro libero per spostarlo fino a quando tutte le assi bloccate non cadano e vengano rimosse."
+    },
+    "tr": {
+      "title": "Bir çekiçle vidaları sıkıştırdım",
+      "description": "Üst üste gelen çelik plakalardan ve ahşap panellerden vidaları tam sırayla sökün ki her bir ağır levha duvardan düzgün bir şekilde düşsün.",
+      "controls": "Bir vidayı seçmek için üzerine tıklayın, ardından tüm tahtaların düşmesini sağlamak için onu boş bir deliğe taşıyın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-screw-puzzle",
+    "mechanic-organizing-unpack",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

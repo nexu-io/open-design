@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "plane-fight-arcade",
+    "title": "Plane Fight Arcade"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "200185e31669bb5d63983d3929a233c48507d3f810839d50fb58b8f80778a7ca"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c031936ca0e1a33b55c4586615c899aeb94970fc7783c3acb919657a1ab95c9c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "948fb367be4e0206a976e27afb09c9adfff9ea1d8c4ca62b4fdbdf25ac0f8a0a"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "90bfea0508673e07e72aadda52d28c9f92f1eedd11f556a1dd31484691c4aa6d"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a884f44f6f7b1d19d3705c4f7aa6174040ef85ecfc15a7a67645f108be9b999e"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "628adaf340eea0da7ce4e3b328b390a486db6e90bc7b735172c955c56263afdd"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b80a09d67c3bf51d2807ccebafcd3bdc9f51f9ed882d3babc7a1fd2a1672257a"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4493d794fbee6eb99ff73c3c737a25171cda50b15c31b7a4d8c7666bb72c780e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2c16e76ec5d80829f9a0ce8a927966a7d83d9154d960a3428427b9d4fec24056"
+    }
+  ]
+}

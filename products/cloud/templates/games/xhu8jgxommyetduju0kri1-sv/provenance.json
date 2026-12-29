@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "xhu8jgxommyetduju0kri1-sv",
+    "title": "Neon Snake Arena"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b5ae20f9fe5423d63ba3c77ac527a04b2d2b60d2b8ddd4c12b7c1a0c51ccf493"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d78040f00820bdb6dd6a66ee9e01193a6de5eae48a8496042c01d792f9f5f37a"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "99c55f3e00df987a5bc1a00887cb387150f7a9ea64a0e15e8fd568f5f96911ce"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d0f8daa0155efe5c710afbc7f297c6c674ddcaae12d7da57f371dd05cc894601"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fbec26255dd945f2cda7525f79d3ca46ccf33463d00ebb7c8f7651665eef494f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "13c8e85f5d6bd10e88179452b3f231bebf55941f13a9f665e209c907940890db"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "259045b4be81856838a62b4979be20a38df104a9bbcffc5160d2dd6216fbd8a8"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2ad93077301a9a76cc27517d1bb4a719bb9cb290be74a3e10391fe8dce861df5"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+.action {
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  padding: 5px 9px;
+  border: 1px solid var(--border, #8886);
+  border-radius: 7px;
+  cursor: pointer;
+  text-decoration: none;
+  -webkit-app-region: no-drag;
+}
+.action:hover { border-color: currentColor; }
+.action:disabled { opacity: .55; cursor: wait; }
+.action[data-prominent="true"] { background: var(--text, #222); color: var(--bg-panel, white); font-weight: 600; }
+.unreadBadge[data-slot="badge-indicator"] {
+  top: -2px;
+  right: -2px;
+  background: var(--color-red-500);
+  color: var(--color-white, white);
+}
+.error { max-inline-size: 25ch; white-space: normal; overflow-wrap: anywhere; color: var(--danger, #c33); }
+.dialog {
+  color: var(--text, #222);
+  background: var(--bg-panel, white);
+  border: 1px solid var(--border, #8886);
+  border-radius: 12px;
+  inline-size: min(440px, 85vw);
+  max-block-size: dvh;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.dialog::backdrop { background: #0004; }
+.dialog article { border-block-start: 1px solid #8885; padding-block: 12px; }
+.dialog p { white-space: pre-wrap; }
+.dialog textarea { box-sizing: border-box; width: 100%; margin-block: 8px; }
+.dialog button { margin-inline-end: 6px; }

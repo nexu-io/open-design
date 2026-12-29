@@ -1,0 +1,123 @@
+# syntax=docker/dockerfile:1.7
+# Independent OpenTV backend image (`services/opentv-api`), physically isolated from
+# `src/`, `gateway/`, `studio/`, and Game/Motion assets.
+# Aligned with `infra-handshake-contract.md` (linux/amd64, non-root 1000:1000, read-only rootfs).
+
+# BuildKit checks the official release digest before copying the target binary.
+FROM scratch AS atlas-amd64
+ADD --checksum=sha256:c12b889e3349f0e5610aec32fe327e5a6911a0e472754a0c381c30c7c0630e88 https://release.ariga.io/atlas/atlas-linux-amd64-v1.2.0 /atlas
+FROM scratch AS atlas-arm64
+ADD --checksum=sha256:b76308f558d50d006add507f3ab86afc1147644519dd327f7f5fac6d02d4f595 https://release.ariga.io/atlas/atlas-linux-arm64-v1.2.0 /atlas
+FROM atlas-${TARGETARCH} AS atlas
+
+FROM node:24-bookworm-slim AS build
+WORKDIR /workspace
+
+COPY packages/opentv-contracts/package.json packages/opentv-contracts/
+COPY packages/opentv-shared/package.json packages/opentv-shared/
+COPY services/opentv-api/package.json services/opentv-api/package-lock.json services/opentv-api/
+
+WORKDIR /workspace/services/opentv-api
+RUN --mount=type=secret,id=npm_registry,required=false \
+  if [ -s /run/secrets/npm_registry ]; then \
+    export npm_config_registry="$(cat /run/secrets/npm_registry)"; \
+  fi && \
+  npm ci --omit-lockfile-registry-resolved --no-fund --no-audit --ignore-scripts
+
+WORKDIR /workspace
+COPY packages/opentv-contracts packages/opentv-contracts
+COPY packages/opentv-shared packages/opentv-shared
+COPY tracking/package.json tracking/
+COPY tracking/v2/policy-rejection.ts tracking/v2/
+COPY services/opentv-api/tsconfig.server.json services/opentv-api/
+COPY services/opentv-api/deploy/tsconfig.json services/opentv-api/deploy/
+COPY services/opentv-api/server services/opentv-api/server
+COPY services/opentv-api/assets services/opentv-api/assets
+
+WORKDIR /workspace/services/opentv-api
+RUN ln -s /workspace/services/opentv-api/node_modules /workspace/node_modules && \
+  ./node_modules/.bin/tsc -p deploy/tsconfig.json && \
+  cp -r server/db/migrations dist/services/opentv-api/server/db/ && \
+  cp -r assets dist/services/opentv-api/ && \
+  mkdir -p dist/db && \
+  printf "import { runMigrateCli } from '../services/opentv-api/server/db/migrate.js';\nawait runMigrateCli();\n" > dist/db/migrate.js && \
+  npm prune --omit=dev --no-audit --no-fund --ignore-scripts
+
+# Download only the target Linux release. The shared resolver verifies both its
+# length and SHA-256 against yt-dlp.json before publishing the executable.
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS platform-resolver
+WORKDIR /workspace
+COPY packages/opentv-shared/yt-dlp.json packages/opentv-shared/
+COPY services/opentv-api/package.json services/opentv-api/
+COPY services/opentv-api/server/paths.ts services/opentv-api/server/executables.ts services/opentv-api/server/
+COPY services/opentv-api/server/remake/resolver.ts services/opentv-api/server/remake/
+ARG TARGETARCH
+RUN node --input-type=module -e " \
+  import { copyFile } from 'node:fs/promises'; \
+  import { createResolver, resolverAsset } from './services/opentv-api/server/remake/resolver.ts'; \
+  const asset = resolverAsset('linux', process.env.TARGETARCH === 'amd64' ? 'x64' : process.env.TARGETARCH); \
+  if (!asset) throw new Error('Unsupported OpenTV media architecture'); \
+  const resolver = createResolver({ asset, roots: ['/tmp'], system: () => [], download: fetch }); \
+  await copyFile(await resolver.ensure(), '/yt-dlp');"
+
+FROM node:24-bookworm-slim AS prod-base
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates tini \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /workspace
+ENV NODE_ENV=production \
+    HOME=/tmp \
+    TMPDIR=/tmp \
+    BIND_HOST=0.0.0.0 \
+    PORT=4173 \
+    METRICS_HOST=0.0.0.0 \
+    METRICS_PORT=9090
+COPY --from=build --chown=node:node /workspace/services/opentv-api/package.json services/opentv-api/package.json
+COPY --from=build --chown=node:node /workspace/services/opentv-api/node_modules services/opentv-api/node_modules
+
+FROM prod-base AS api
+COPY --from=atlas --chmod=0555 /atlas /usr/local/bin/atlas
+ENV ATLAS_NO_UPDATE_NOTIFIER=true
+ENV OPENTV_ADAPT_PLATFORM_IMPORT=1
+COPY --from=build --chown=node:node /workspace/services/opentv-api/dist services/opentv-api/dist
+USER 1000:1000
+RUN atlas version && test -s services/opentv-api/dist/services/opentv-api/server/db/migrations/atlas.sum
+RUN node --input-type=module -e " \
+  import { existsSync } from 'node:fs'; \
+  for (const p of [ \
+    'services/opentv-api/dist/db/migrate.js', \
+    'services/opentv-api/dist/services/opentv-api/server/cloud/index.js', \
+    'services/opentv-api/dist/services/opentv-api/server/cloud/workers/gen/index.js', \
+    'services/opentv-api/dist/services/opentv-api/server/db/migrations/20261201000001_core.sql', \
+  ]) if (!existsSync(p)) throw new Error('Missing artifact: ' + p); \
+  for (const mod of [ \
+    './services/opentv-api/dist/services/opentv-api/server/cloud/routes/index.js', \
+    './services/opentv-api/dist/services/opentv-api/server/cloud/workers/gen/orders.js', \
+    './services/opentv-api/dist/services/opentv-api/server/db/migrate.js', \
+  ]) await import(mod);"
+EXPOSE 4173 9090
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||'4173')+'/api/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+ENTRYPOINT ["tini", "--"]
+CMD ["node", "services/opentv-api/dist/services/opentv-api/server/cloud/index.js"]
+
+FROM prod-base AS worker-media
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-noto-cjk \
+  && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=secret,id=npm_registry,required=false \
+  if [ -s /run/secrets/npm_registry ]; then \
+    export npm_config_registry="$(cat /run/secrets/npm_registry)"; \
+  fi && \
+  npm install -g --no-audit --no-fund sculta-3d@0.4.7 && npm cache clean --force
+ENV npm_config_offline=true XDG_CACHE_HOME=/tmp/.cache OPENTV_ADAPT_PLATFORM_IMPORT=1
+COPY --from=platform-resolver --chmod=0555 /yt-dlp /usr/local/bin/yt-dlp
+COPY --from=build --chown=node:node /workspace/services/opentv-api/dist services/opentv-api/dist
+USER 1000:1000
+RUN --network=none node --input-type=module -e " \
+  import { resolver } from './services/opentv-api/dist/services/opentv-api/server/remake/resolver.js'; \
+  if (await resolver.find() !== '/usr/local/bin/yt-dlp') throw new Error('Missing or invalid video resolver'); \
+  await import('./services/opentv-api/dist/services/opentv-api/server/cloud/workers/media/jobs.js'); \
+  await import('./services/opentv-api/dist/services/opentv-api/server/cloud/metrics.js');" \
+  && yt-dlp --version
+ENTRYPOINT ["tini", "--"]
+CMD ["node", "services/opentv-api/dist/services/opentv-api/server/cloud/workers/media/index.js"]

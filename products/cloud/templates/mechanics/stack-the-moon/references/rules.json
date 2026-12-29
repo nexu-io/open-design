@@ -1,0 +1,39 @@
+{
+  "source": {
+    "game": "stack-the-moon",
+    "revision": "5a802fb81efcc3a3e99ae7c39167579f6a0b327f",
+    "file": "templates/games/stack-the-moon/index.html",
+    "anchors": [
+      "start",
+      "next",
+      "drop",
+      "draw"
+    ]
+  },
+  "state": [
+    "blocks",
+    "moving",
+    "streak",
+    "score"
+  ],
+  "branches": [
+    "A zero-overlap drop ends the run.",
+    "Offsets strictly below 7 × perfect snap to the previous stone. Three or more consecutive perfect drops restore up to six pixels, subject to the width cap.",
+    "A non-perfect drop keeps just the overlap and resets the streak."
+  ],
+  "events": {
+    "stonePlaced": [
+      "score",
+      "width",
+      "streak"
+    ],
+    "heightReached": [
+      "score"
+    ],
+    "stackEnded": [
+      "score"
+    ]
+  },
+  "ends": "Zero overlap ends the run. The height goal is a milestone and stacking continues.",
+  "host": "The host owns input, timing and rendering. Event names describe the mechanic integration points."
+}

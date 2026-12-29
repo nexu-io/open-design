@@ -1,0 +1,2366 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  contain: layout style paint;
+  width: 100%;
+  height: clamp(416px, calc(100vh - 320px), 620px);
+  min-height: 416px;
+  background: var(--motion-yearend-arcade-shadow);
+  color: var(--motion-yearend-arcade-headline);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+/* Account for the top campaign banner when visible above the header so the trending shelf still fits above the fold. */
+:global(.om-app-shell:has(> [data-bf-top-banner="true"])) .hero,
+:global(.om-app-stage:has(> [data-bf-top-banner="true"])) .hero {
+  height: clamp(390px, calc(100dvh - 320px - var(--om-campaign-banner-height, 44px)), 580px);
+  min-height: 390px;
+}
+
+/* Pure pitch-black deep-space canvas with a focused studio electric-indigo aura behind the cabinet */
+.arcadeAmbient {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 38% 34% at 50% 58%,
+      color-mix(in srgb, var(--motion-yearend-arcade-neon) 16%, transparent) 0%,
+      color-mix(in srgb, var(--motion-yearend-arcade-violet) 7%, transparent) 46%,
+      transparent 76%
+    );
+}
+
+/* Deep-space observatory starfield & subtle cosmic nebula flanking the tapering arcade cabinet */
+.cosmosBackdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0.78;
+}
+
+.cosmosSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cosmosStarsSlow {
+  animation: cosmosTwinkle 6.4s ease-in-out infinite alternate;
+}
+
+.cosmosStarsTwinkle {
+  animation: cosmosTwinkle 4.2s ease-in-out 1.1s infinite alternate;
+}
+
+.cosmosMeteors {
+  animation: cosmosMeteorGlow 5.2s ease-in-out infinite alternate;
+}
+
+.hero[data-playing="false"] .cosmosStarsSlow,
+.hero[data-playing="false"] .cosmosStarsTwinkle,
+.hero[data-playing="false"] .cosmosMeteors {
+  animation-play-state: paused;
+}
+
+/* Top-left sleek hardware visual switcher (Handheld vs PC Gaming Rig) */
+.hardwareSwitcher {
+  position: absolute;
+  top: 14px;
+  left: 20px;
+  z-index: 13;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--motion-yearend-arcade-ink) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--motion-yearend-arcade-white) 12%, transparent);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 45%, transparent);
+  transition: opacity 640ms cubic-bezier(0.22, 1, 0.36, 1), transform 640ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero[data-ui="hidden"] .hardwareSwitcher {
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+}
+
+.hero[data-instant="true"] .hardwareSwitcher {
+  transition: none;
+}
+
+.hardwareBtn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 4px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: var(--motion-font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--motion-yearend-arcade-hud) 72%, transparent);
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  white-space: nowrap;
+}
+
+.hardwareBtn:hover,
+.hardwareBtn:focus-visible {
+  color: var(--motion-yearend-arcade-white);
+  outline: none;
+}
+
+.hardwareBtn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--motion-yearend-arcade-neon) 26%, var(--motion-yearend-arcade-prompt-btn));
+  border-color: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 44%, transparent);
+  color: var(--motion-yearend-arcade-white);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--motion-yearend-arcade-neon) 28%, transparent);
+}
+
+/* Editorial hairline top channel switcher rail — echoes minimalist design-poster metadata */
+.arcadeTopHud {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(760px, calc(100% - 340px));
+  padding-bottom: 9px;
+  border-bottom: 1px solid color-mix(in srgb, var(--motion-yearend-arcade-white) 12%, transparent);
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  transition: opacity 640ms cubic-bezier(0.22, 1, 0.36, 1), transform 640ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero[data-ui="hidden"] .arcadeTopHud {
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  pointer-events: none;
+}
+
+.hero[data-instant="true"] .arcadeTopHud,
+.hero[data-instant="true"] .arcadeDeckOverlay {
+  transition: none;
+}
+
+.arcadeHudBtn {
+  position: relative;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--motion-font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--motion-yearend-arcade-hud) 70%, transparent);
+  transition: color 160ms ease;
+}
+
+.arcadeHudBtn::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: -10px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background 180ms ease, box-shadow 180ms ease;
+}
+
+.arcadeHudBtn:hover,
+.arcadeHudBtn:focus-visible {
+  color: color-mix(in srgb, var(--motion-yearend-arcade-white) 88%, transparent);
+  outline: none;
+}
+
+.arcadeHudBtn[aria-pressed="true"] {
+  color: var(--motion-yearend-arcade-white);
+}
+
+.arcadeHudBtn[aria-pressed="true"]::after {
+  background: var(--motion-yearend-arcade-orchid);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--motion-yearend-arcade-neon) 85%, transparent);
+}
+
+.arcadeHudDot {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.34;
+  transition: background 160ms ease, opacity 160ms ease, box-shadow 160ms ease;
+}
+
+.arcadeHudBtn[aria-pressed="true"] .arcadeHudDot {
+  background: var(--motion-yearend-arcade-orchid-bright);
+  opacity: 1;
+  box-shadow: 0 0 10px var(--motion-yearend-arcade-neon);
+}
+
+/* Aspect-locked Console Stage — coordinates NEVER change, pure GPU camera transform */
+.arcadeStage {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  perspective: 960px;
+  overflow: hidden;
+}
+
+.hero[data-hardware="arcade"] .arcadeStage {
+  perspective: 360px;
+  perspective-origin: 50% 56%;
+}
+
+.arcadeCamera {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 50%;
+  transform-style: preserve-3d;
+  will-change: transform, opacity, filter;
+}
+
+/* High-impact radial dolly-out + power-surge ignition centered on the CRT screen */
+.hero[data-intro-active="true"][data-animating-intro="true"] .arcadeCamera {
+  animation: cameraPullBackA 960ms cubic-bezier(0.14, 1, 0.24, 1) both;
+}
+
+.hero[data-intro-active="true"][data-animating-intro="true"] .arcadeAmbient {
+  animation: ambientPowerSurge 1050ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.hero[data-intro-active="true"][data-animating-intro="true"] .cosmosBackdrop {
+  animation: cosmosBloomIn 1100ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+}
+
+.hero[data-playing="false"] .arcadeCamera,
+.hero[data-playing="false"] .arcadeAmbient,
+.hero[data-playing="false"] .cosmosBackdrop,
+.hero[data-playing="false"] .crtIgnitionFlash,
+.hero[data-playing="false"] .crtIntroScreen,
+.hero[data-playing="false"] .crtMainScreen,
+.hero[data-playing="false"] .crtBeam,
+.hero[data-playing="false"] .crtWipeBeam,
+.hero[data-playing="false"] .arcadeRightHandWrap {
+  animation-play-state: paused;
+}
+
+.arcadeScene {
+  --arcade-sw: min(98cqw, calc(100cqh * 1.14 * 1376 / 768));
+  --arcade-sh: calc(var(--arcade-sw) * 768 / 1376);
+  --scene-perspective: 500px;
+  --scene-base-rx: 0deg;
+  --scene-px: 0px;
+  --scene-py: 0px;
+  --scene-rx: 0deg;
+  --scene-ry: 0deg;
+  position: relative;
+  width: var(--arcade-sw);
+  height: var(--arcade-sh);
+  margin-top: calc(var(--arcade-sh) * -0.105);
+  container-type: inline-size;
+  transform-origin: 50% 62%;
+  transform-style: preserve-3d;
+  transform: perspective(var(--scene-perspective)) translate3d(var(--scene-px), var(--scene-py), 0) rotateX(calc(var(--scene-base-rx) + var(--scene-rx))) rotateY(var(--scene-ry));
+  transition: transform 220ms ease-out;
+}
+
+.hero[data-hardware="arcade"] .arcadeScene {
+  --arcade-sw: min(98cqw, calc(100cqh * 1.28 * 1376 / 768));
+  --scene-perspective: 390px;
+  --scene-base-rx: 25deg;
+  transform-origin: 50% 88%;
+  margin-top: calc(var(--arcade-sh) * -0.255);
+}
+
+.hero[data-hardware="arcade"] .arcadePlate {
+  /* Hug the real outer arcade cabinet walls in the upper half so deep-space cosmos flows right up to the cabinet rim */
+  clip-path: polygon(
+    14.2% 0%,
+    85.8% 0%,
+    87.2% 54%,
+    100% 62%,
+    100% 100%,
+    0% 100%,
+    0% 62%,
+    12.8% 54%
+  );
+  image-rendering: -webkit-optimize-contrast;
+}
+
+.arcadePlate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+  mask-image:
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--motion-yearend-arcade-shadow) 6%,
+      var(--motion-yearend-arcade-shadow) 94%,
+      transparent 100%
+    ),
+    linear-gradient(
+      180deg,
+      transparent 0%,
+      var(--motion-yearend-arcade-shadow) 4%,
+      var(--motion-yearend-arcade-shadow) 90%,
+      color-mix(in srgb, var(--motion-yearend-arcade-shadow) 52%, transparent) 96%,
+      transparent 100%
+    );
+  mask-composite: intersect;
+  -webkit-mask-image:
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--motion-yearend-arcade-shadow) 6%,
+      var(--motion-yearend-arcade-shadow) 94%,
+      transparent 100%
+    ),
+    linear-gradient(
+      180deg,
+      transparent 0%,
+      var(--motion-yearend-arcade-shadow) 4%,
+      var(--motion-yearend-arcade-shadow) 90%,
+      color-mix(in srgb, var(--motion-yearend-arcade-shadow) 52%, transparent) 96%,
+      transparent 100%
+    );
+  -webkit-mask-composite: source-in;
+}
+
+.arcadeHandsClipDef {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.arcadeHandsFront {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  z-index: 6;
+  user-select: none;
+  pointer-events: none;
+  clip-path: url(#bfArcadeHandsClip);
+  image-rendering: -webkit-optimize-contrast;
+}
+
+/* EXPANSIVE WIDESCREEN OBSIDIAN OLED DISPLAY — aligns precisely inside the modern console bezel */
+.crtPurpleScreen {
+  position: absolute;
+  left: 25.25%;
+  top: 22.1%;
+  width: 49.5%;
+  height: 52.1%;
+  z-index: 5;
+  cursor: pointer;
+  user-select: none;
+  overflow: hidden;
+  border-radius: 1.4% / 2.6%;
+  transition: box-shadow 220ms ease;
+}
+
+.hero[data-hardware="arcade"] .crtPurpleScreen {
+  left: 22.8%;
+  top: 26.8%;
+  width: 54.4%;
+  height: 47.4%;
+  border-radius: 0;
+  /* Pixel-measured smooth curved contour hugging the inner CRT glass bezel of yearend-arcade-pov-violet.jpg */
+  clip-path: polygon(
+    50% 1.1%,
+    68% 1.8%,
+    80.5% 3.1%,
+    84.2% 3.8%,
+    86.2% 4.9%,
+    87.4% 6.4%,
+    88.2% 8.3%,
+    88.8% 10.6%,
+    89.4% 14.2%,
+    91% 22.5%,
+    92.7% 34%,
+    94.5% 48%,
+    96.8% 70%,
+    98.2% 88%,
+    98.8% 98.8%,
+    50% 99.6%,
+    1.2% 98.8%,
+    1.8% 88%,
+    3.2% 70%,
+    5.5% 48%,
+    7.3% 34%,
+    9% 22.5%,
+    10.6% 14.2%,
+    11.2% 10.6%,
+    11.8% 8.3%,
+    12.6% 6.4%,
+    13.8% 4.9%,
+    15.8% 3.8%,
+    19.5% 3.1%,
+    32% 1.8%
+  );
+}
+
+.hero[data-hardware="arcade"] .crtPurpleScreen:hover {
+  box-shadow: none;
+  background: radial-gradient(
+    ellipse 78% 72% at 50% 62%,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 14%, transparent) 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-neon) 6%, transparent) 58%,
+    transparent 100%
+  );
+}
+
+.hero[data-hardware="arcade"] .crtPurpleScreen:focus-visible {
+  outline: none;
+  background: radial-gradient(
+    ellipse 82% 76% at 50% 60%,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 18%, transparent) 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-neon) 8%, transparent) 60%,
+    transparent 100%
+  );
+}
+
+.hero[data-hardware="arcade"] .crtIntroScreen,
+.hero[data-hardware="arcade"] .crtMainScreen {
+  inset: 7% 10% 10%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transform-origin: 50% 62%;
+  transform: none;
+}
+
+/* Spread top countdown, center hero offer, and bottom START trigger evenly across the CRT height */
+.hero[data-hardware="arcade"] .crtMainScreen {
+  inset: 10.5% 10% 11.5%;
+  justify-content: space-between;
+}
+
+.hero[data-hardware="arcade"] .crtMainScreen .pixelWordStack {
+  margin: 0;
+}
+
+/* Whisper-thin smoked-glass top specular reflection */
+.crtPurpleScreen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--motion-yearend-arcade-white) 5.5%, transparent) 0%,
+    transparent 24%,
+    transparent 76%,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 6%, transparent) 100%
+  );
+}
+
+.crtPurpleScreen:hover {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 24%, transparent),
+    0 0 34px color-mix(in srgb, var(--motion-yearend-arcade-neon) 18%, transparent);
+}
+
+.crtPurpleScreen:focus-visible {
+  outline: 1.5px solid var(--motion-yearend-arcade-orchid);
+  outline-offset: 3px;
+}
+
+/* High-voltage horizontal CRT power-on laser ignition flash */
+.crtIgnitionFlash {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  background: radial-gradient(
+    ellipse 86% 60% at 50% 50%,
+    var(--motion-yearend-arcade-white) 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 84%, transparent) 34%,
+    color-mix(in srgb, var(--motion-yearend-arcade-neon) 42%, transparent) 66%,
+    transparent 100%
+  );
+  mix-blend-mode: screen;
+}
+
+.hero[data-intro-active="true"][data-animating-intro="true"] .crtIgnitionFlash {
+  animation: crtPowerFlash 640ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
+}
+
+/* Ultra-delicate OLED dark-glass sheen sweep */
+.crtBeam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -32%;
+  height: 22%;
+  z-index: 7;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 6%, transparent) 50%,
+    transparent 100%
+  );
+  animation: crtSweep 6.4s linear infinite;
+}
+
+/* Crisp 3-row architectural layout inside the expansive widescreen OLED display */
+.crtIntroScreen,
+.crtMainScreen {
+  position: absolute;
+  inset: 9% 6% 11%;
+  display: grid;
+  grid-template-rows: 20% 56% 24%;
+  align-items: center;
+  justify-items: center;
+}
+
+.crtIntroScreen {
+  z-index: 3;
+  opacity: 1;
+  clip-path: inset(0 0 0 0);
+}
+
+.hero[data-intro-active="true"][data-animating-intro="true"] .crtIntroScreen {
+  animation: introGlowA 1420ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
+}
+
+.hero[data-intro-active="true"][data-animating-intro="true"] .crtIntroLineLead {
+  animation: introLeadTrack 1380ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+}
+
+.crtMainScreen {
+  z-index: 4;
+  background: transparent;
+  clip-path: inset(50% 0 50% 0);
+}
+
+.hero[data-instant="true"] .crtMainScreen {
+  clip-path: inset(0 0 0 0);
+}
+
+.hero[data-instant="true"] .crtIntroScreen {
+  clip-path: inset(50% 0 50% 0);
+  opacity: 0;
+}
+
+.hero:not([data-instant="true"]) .crtPurpleScreen[data-wiped="true"] .crtMainScreen {
+  animation: wipeRevealIn 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.hero:not([data-instant="true"]) .crtPurpleScreen[data-wiped="true"] .crtMainScreen .pixelWordStack {
+  animation: crtTitleImpact 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.hero:not([data-instant="true"]) .crtPurpleScreen[data-wiped="true"] .crtMainScreen .pixelWordStack[data-channel-swap="true"] {
+  animation: crtChannelSwap 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero:not([data-instant="true"]) .crtPurpleScreen[data-wiped="true"] .crtIntroScreen {
+  animation: wipeHideOut 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Silky white-to-electric-indigo wipe beam gliding cleanly across the dark glass on switch */
+.crtWipeBeam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -10px;
+  height: 10px;
+  z-index: 9;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 68%, transparent) 44%,
+    var(--motion-yearend-arcade-white) 54%,
+    color-mix(in srgb, var(--motion-yearend-arcade-neon) 55%, transparent) 82%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 18px color-mix(in srgb, var(--motion-yearend-arcade-neon) 65%, transparent),
+    0 0 26px color-mix(in srgb, var(--motion-yearend-arcade-white) 62%, transparent);
+}
+
+.crtWipeBeamSweeping {
+  animation: wipeBeamGlide 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Flat, architectural pure-white modern OLED display typography — zero 3D skew/WordArt */
+.pixelWordStack {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.48cqi;
+  margin-top: 1.45cqi;
+  margin-bottom: 2.05cqi;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.crtPurpleScreen:hover .pixelWordStack {
+  transform: scale(1.016);
+}
+
+.crtDisplayLine {
+  font-family: var(--motion-font-mono);
+  font-size: clamp(12px, 1.42cqi, 19px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: 0.34em;
+  padding-left: 0.34em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 76%, var(--motion-yearend-arcade-white));
+  text-align: center;
+  white-space: nowrap;
+  user-select: none;
+  text-shadow: 0 0 18px color-mix(in srgb, var(--motion-yearend-arcade-neon) 34%, transparent);
+}
+
+.crtDisplayLineLeadTight {
+  font-size: clamp(11px, 1.24cqi, 16px);
+  letter-spacing: 0.2em;
+  padding-left: 0.2em;
+}
+
+.crtDisplayLineSecondary {
+  font-family: 'Unbounded', var(--motion-font-sans);
+  font-size: clamp(34px, 5.9cqi, 82px);
+  font-weight: 900;
+  line-height: 0.96;
+  letter-spacing: -0.02em;
+  padding-left: 0;
+  text-transform: uppercase;
+  color: var(--motion-yearend-arcade-white);
+  text-shadow:
+    0 0 28px color-mix(in srgb, var(--motion-yearend-arcade-white) 18%, transparent),
+    0 8px 36px color-mix(in srgb, var(--motion-yearend-arcade-neon) 40%, transparent);
+}
+
+.crtDisplayLineMedium {
+  font-size: clamp(30px, 5.05cqi, 70px);
+  letter-spacing: -0.015em;
+}
+
+.crtDisplayLineCompact {
+  font-size: clamp(26px, 4.35cqi, 60px);
+  letter-spacing: -0.01em;
+}
+
+/* Pure cinema opening title card: monumental scale, zero distraction */
+.crtIntroWordStack {
+  margin: 0;
+  gap: 0.75cqi;
+}
+
+.crtIntroLineLead {
+  font-size: clamp(14px, 1.8cqi, 24px);
+  font-weight: 500;
+  letter-spacing: 0.44em;
+  padding-left: 0.44em;
+  color: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 82%, var(--motion-yearend-arcade-white));
+  text-shadow: 0 0 24px color-mix(in srgb, var(--motion-yearend-arcade-neon) 50%, transparent);
+}
+
+.crtIntroLineHero {
+  font-size: clamp(38px, 6.2cqi, 86px);
+  line-height: 0.94;
+  letter-spacing: -0.015em;
+  text-shadow:
+    0 0 36px color-mix(in srgb, var(--motion-yearend-arcade-white) 28%, transparent),
+    0 10px 48px color-mix(in srgb, var(--motion-yearend-arcade-neon) 56%, transparent);
+}
+
+/* Pure borderless typographic HUD telemetry bar — zero capsule clutter */
+.crtTopMeta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.72cqi;
+  font-family: var(--motion-font-sans);
+  font-size: clamp(10.5px, 1.02cqi, 13.5px);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: color-mix(in srgb, var(--motion-yearend-arcade-white) 72%, transparent);
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.crtMetaLabel {
+  color: color-mix(in srgb, var(--motion-yearend-arcade-white) 70%, transparent);
+}
+
+.crtMetaSep {
+  width: 1px;
+  height: 11px;
+  background: color-mix(in srgb, var(--motion-yearend-arcade-white) 22%, transparent);
+  flex: none;
+}
+
+.crtTopMetaBadge {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--motion-font-mono);
+  font-size: clamp(10.5px, 1cqi, 13px);
+  letter-spacing: 0.22em;
+  color: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 88%, var(--motion-yearend-arcade-white));
+}
+
+/* Crisp borderless luminous monospace countdown digits */
+.crtTimerPill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--motion-yearend-arcade-white);
+  font-family: var(--motion-font-mono);
+  font-size: clamp(15px, 1.75cqi, 23px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  text-shadow:
+    0 0 16px color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 58%, transparent),
+    0 2px 12px color-mix(in srgb, var(--motion-yearend-arcade-neon) 42%, transparent);
+}
+
+.crtTimerMs {
+  color: var(--motion-yearend-arcade-orchid-bright);
+  font-size: 0.72em;
+  font-weight: 500;
+  opacity: 0.88;
+}
+
+/* Architectural crisp 6px arcade trigger key — distinct from lower pill buttons */
+.crtDashedStart {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5cqi 1.7cqi;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--motion-yearend-arcade-white) 32%, transparent);
+  background: color-mix(in srgb, var(--motion-yearend-arcade-ink) 56%, transparent);
+  color: var(--motion-yearend-arcade-white);
+  text-decoration: none;
+  cursor: pointer;
+  font-family: var(--motion-font-mono);
+  font-size: clamp(10px, 0.96cqi, 13px);
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  padding-left: calc(1.7cqi + 0.24em);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 16%, transparent),
+    0 6px 20px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 38%, transparent);
+  transition: background 180ms ease, color 180ms ease, border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+  white-space: nowrap;
+}
+
+.crtDashedStart:hover,
+.crtDashedStart:focus-visible {
+  background: var(--motion-yearend-arcade-white);
+  border-color: var(--motion-yearend-arcade-white);
+  color: var(--motion-yearend-arcade-lime-ink);
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 24px color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 56%, transparent),
+    0 8px 20px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 50%, transparent);
+  outline: none;
+}
+
+/* Foreground POV hands holding controllers framing the lower-left and lower-right corners */
+.foregroundController {
+  position: absolute;
+  z-index: 4;
+  bottom: -14px;
+  width: clamp(290px, 26vw, 420px);
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.78;
+  filter: brightness(0.68) contrast(1.06) saturate(0.92) blur(2px);
+  mask-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--motion-yearend-arcade-shadow) 96%, transparent) 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-shadow) 88%, transparent) 62%,
+    color-mix(in srgb, var(--motion-yearend-arcade-shadow) 42%, transparent) 84%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--motion-yearend-arcade-shadow) 96%, transparent) 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-shadow) 88%, transparent) 62%,
+    color-mix(in srgb, var(--motion-yearend-arcade-shadow) 42%, transparent) 84%,
+    transparent 100%
+  );
+  transition: opacity 720ms cubic-bezier(0.22, 1, 0.36, 1), transform 720ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.foregroundControllerLeft {
+  left: -14px;
+  transform: scaleX(-1);
+}
+
+.foregroundControllerRight {
+  right: -14px;
+  transform: none;
+}
+
+.hero[data-ui="hidden"] .foregroundControllerLeft {
+  opacity: 0;
+  transform: scaleX(-1) translate3d(18px, 20px, 0);
+}
+
+.hero[data-ui="hidden"] .foregroundControllerRight {
+  opacity: 0;
+  transform: translate3d(18px, 20px, 0);
+}
+
+.hero[data-instant="true"] .foregroundController {
+  transition: none;
+}
+
+@media (max-width: 1160px) {
+  .foregroundController {
+    display: none;
+  }
+}
+
+/* Pure pitch-black edge feathering + seamless bottom blend into black Explore canvas */
+.arcadeVignette {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--motion-yearend-arcade-shadow) 58%, transparent) 0%,
+      transparent 12%,
+      transparent 82%,
+      color-mix(in srgb, var(--motion-yearend-arcade-shadow) 32%, transparent) 88%,
+      color-mix(in srgb, var(--motion-yearend-arcade-shadow) 78%, transparent) 94%,
+      var(--motion-yearend-arcade-shadow) 100%
+    ),
+    radial-gradient(
+      ellipse 48% 15% at 50% 91%,
+      color-mix(in srgb, var(--motion-yearend-arcade-shadow) 72%, transparent) 0%,
+      color-mix(in srgb, var(--motion-yearend-arcade-shadow) 28%, transparent) 58%,
+      transparent 100%
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--motion-yearend-arcade-shadow) 42%, transparent) 0%,
+      transparent 6%,
+      transparent 94%,
+      color-mix(in srgb, var(--motion-yearend-arcade-shadow) 42%, transparent) 100%
+    );
+}
+
+/* Modern minimalist lower command deck — gradient editorial benefit + floating full-pill actions */
+.arcadeDeckOverlay {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: min(760px, calc(100% - 48px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition: opacity 680ms cubic-bezier(0.22, 1, 0.36, 1), transform 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero[data-ui="hidden"] .arcadeDeckOverlay {
+  opacity: 0;
+  transform: translate(-50%, 18px) scale(0.97);
+  pointer-events: none;
+}
+
+/* Clean editorial benefit headline — continuous crisp white-to-lilac gradient matching Pricing hero */
+.orchidHeadline {
+  margin: 0;
+  font-family: var(--motion-font-sans);
+  font-size: clamp(16.5px, 1.55vw, 21px);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.3;
+  text-align: center;
+  transition: opacity 160ms ease;
+  background: linear-gradient(
+    90deg,
+    var(--motion-yearend-arcade-white) 0%,
+    var(--motion-yearend-arcade-white) 54%,
+    var(--motion-yearend-arcade-orchid-bright) 82%,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 58%, var(--motion-yearend-arcade-orchid)) 100%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.arcadeDeckOverlay[data-ideas-open="true"] .orchidHeadline {
+  animation: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.orchidHeadline[data-channel-swap="true"] {
+  animation: perkHeadlineSwap 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hlOrch,
+.hlLime {
+  display: inline;
+  color: inherit;
+  -webkit-text-fill-color: inherit;
+  font-weight: 700;
+  border: 0;
+  padding: 0;
+  background: none;
+  text-shadow: none;
+}
+
+/* Floating dual-pill command strip */
+.actionStrip {
+  width: min(650px, 100%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Crisp studio-white full-pill primary CTA with soft electric-indigo underglow */
+.arcadeCta {
+  flex: none;
+  height: 42px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--motion-yearend-arcade-lime);
+  color: var(--motion-yearend-arcade-lime-ink);
+  font-family: var(--motion-font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 var(--motion-yearend-arcade-white),
+    0 6px 24px color-mix(in srgb, var(--motion-yearend-arcade-neon) 34%, transparent),
+    0 2px 10px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 55%, transparent);
+  transition: background 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+  white-space: nowrap;
+}
+
+.arcadeCta:hover,
+.arcadeCta:focus-visible {
+  background: var(--motion-yearend-arcade-lime-hover);
+  color: var(--motion-yearend-arcade-lime-ink);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 var(--motion-yearend-arcade-white),
+    0 8px 32px color-mix(in srgb, var(--motion-yearend-arcade-neon) 52%, transparent),
+    0 4px 14px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 60%, transparent);
+  outline: none;
+}
+
+.arcadeCta:active {
+  transform: translateY(0);
+}
+
+/* Illuminated obsidian-glass full-pill AI prompt bar with calm focus state */
+.arcadePromptWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.arcadePromptForm {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 3px 3px 3px 16px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--motion-yearend-arcade-prompt-bg);
+  border: 1px solid color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 28%, color-mix(in srgb, var(--motion-yearend-arcade-white) 18%, transparent));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 14%, transparent),
+    0 0 22px color-mix(in srgb, var(--motion-yearend-arcade-neon) 16%, transparent),
+    0 8px 24px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 52%, transparent);
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.arcadePromptForm[data-ideas-open="true"] {
+  background: var(--motion-yearend-arcade-prompt-focus);
+  border-color: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 58%, var(--motion-yearend-arcade-white));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 22%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--motion-yearend-arcade-orchid) 22%, transparent),
+    0 0 26px color-mix(in srgb, var(--motion-yearend-arcade-neon) 28%, transparent),
+    0 8px 24px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 56%, transparent);
+}
+
+.arcadePromptForm[data-empty-nudge="true"] {
+  animation: promptEmptyGlow 760ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@keyframes promptEmptyGlow {
+  0% {
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 22%, transparent),
+      0 0 0 0 color-mix(in srgb, var(--motion-yearend-arcade-orchid) 48%, transparent),
+      0 0 28px color-mix(in srgb, var(--motion-yearend-arcade-neon) 42%, transparent),
+      0 8px 24px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 56%, transparent);
+  }
+  42% {
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 26%, transparent),
+      0 0 0 5px color-mix(in srgb, var(--motion-yearend-arcade-orchid) 26%, transparent),
+      0 0 34px color-mix(in srgb, var(--motion-yearend-arcade-neon) 38%, transparent),
+      0 8px 24px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 56%, transparent);
+  }
+  100% {
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 22%, transparent),
+      0 0 0 3px color-mix(in srgb, var(--motion-yearend-arcade-orchid) 22%, transparent),
+      0 0 26px color-mix(in srgb, var(--motion-yearend-arcade-neon) 28%, transparent),
+      0 8px 24px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 56%, transparent);
+  }
+}
+
+.arcadeIdeasStrip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 9px);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  padding: 0 2px;
+  animation: ideasPopoverIn 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ideasPopoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.arcadeIdeasChips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.arcadeIdeaChip {
+  height: 27px !important;
+  min-height: 0 !important;
+  padding: 0 10px !important;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 22%, var(--motion-yearend-arcade-card-bg)) !important;
+  background: var(--motion-yearend-arcade-card-bg) !important;
+  color: var(--motion-yearend-arcade-headline) !important;
+  font-family: var(--motion-font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 36%, transparent);
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.arcadeIdeaChip:hover,
+.arcadeIdeaChip:focus-visible {
+  background: var(--motion-yearend-arcade-prompt-btn-hover) !important;
+  border-color: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 52%, var(--motion-yearend-arcade-card-bg)) !important;
+  color: var(--motion-yearend-arcade-white) !important;
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.arcadeIdeaChipSurprise {
+  border-color: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 34%, var(--motion-yearend-arcade-spot)) !important;
+  background: var(--motion-yearend-arcade-spot) !important;
+  color: var(--motion-yearend-arcade-orchid-bright) !important;
+}
+
+.arcadeIdeaChipSurprise:hover,
+.arcadeIdeaChipSurprise:focus-visible {
+  color: var(--motion-yearend-arcade-white) !important;
+}
+
+.arcadeIdeasStudioLink {
+  height: 27px !important;
+  min-height: 0 !important;
+  padding: 0 6px !important;
+  margin-left: auto;
+  border-radius: 999px;
+  border: 0 !important;
+  background: transparent !important;
+  color: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 86%, var(--motion-yearend-arcade-white)) !important;
+  font-family: var(--motion-font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+  text-shadow: 0 1px 8px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 80%, transparent);
+  transition: color 140ms ease, background 140ms ease;
+}
+
+.arcadeIdeasStudioLink:hover,
+.arcadeIdeasStudioLink:focus-visible {
+  color: var(--motion-yearend-arcade-white) !important;
+  background: color-mix(in srgb, var(--motion-yearend-arcade-white) 8%, transparent) !important;
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arcadePromptForm[data-empty-nudge="true"],
+  .arcadeIdeasStrip {
+    animation: none;
+  }
+}
+
+.arcadePromptForm:hover {
+  border-color: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 44%, color-mix(in srgb, var(--motion-yearend-arcade-white) 24%, transparent));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 18%, transparent),
+    0 0 24px color-mix(in srgb, var(--motion-yearend-arcade-neon) 22%, transparent),
+    0 8px 24px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 54%, transparent);
+}
+
+.arcadePromptForm:focus-within {
+  background: color-mix(in srgb, var(--motion-yearend-arcade-ink-deep) 92%, var(--motion-yearend-arcade-violet) 8%);
+  border-color: color-mix(in srgb, var(--motion-yearend-arcade-white) 42%, var(--motion-yearend-arcade-orchid-bright));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 20%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--motion-yearend-arcade-orchid) 18%, transparent),
+    0 8px 24px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 56%, transparent);
+}
+
+.arcadePromptInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: var(--motion-yearend-arcade-prompt-text);
+  font-family: var(--motion-font-sans);
+  font-size: 13px;
+  letter-spacing: 0.005em;
+}
+
+.arcadePromptInput:focus,
+.arcadePromptInput:focus-visible,
+:global(:root[data-motion-ui]) .arcadePromptInput:is(:focus, :focus-visible),
+:global(:root[data-motion-ui]) .hardwareBtn:is(:focus, :focus-visible),
+:global(:root[data-motion-ui]) .arcadeHudBtn:is(:focus, :focus-visible),
+:global(:root[data-motion-ui]) .arcadeCta:is(:focus, :focus-visible),
+:global(:root[data-motion-ui]) .arcadePromptGo:is(:focus, :focus-visible),
+:global(:root[data-motion-ui]) .crtPurpleScreen:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+.arcadePromptInput:focus,
+.arcadePromptInput:focus-visible {
+  border: 0;
+}
+
+.arcadePromptInput::placeholder {
+  color: color-mix(in srgb, var(--motion-yearend-arcade-white) 68%, transparent);
+}
+
+.arcadePromptForm .arcadePromptGo {
+  flex: none;
+  height: 34px;
+  padding: 0 17px;
+  border-radius: 999px;
+  border: 0 !important;
+  background: linear-gradient(
+    104deg,
+    var(--motion-yearend-arcade-violet) 0%,
+    var(--motion-yearend-arcade-neon) 100%
+  ) !important;
+  color: var(--motion-yearend-arcade-white) !important;
+  font-family: var(--motion-font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 24%, transparent),
+    0 2px 14px color-mix(in srgb, var(--motion-yearend-arcade-neon) 38%, transparent);
+  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 140ms ease;
+}
+
+.arcadePromptForm .arcadePromptGo:hover,
+.arcadePromptForm .arcadePromptGo:focus-visible {
+  background: linear-gradient(
+    104deg,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 42%, var(--motion-yearend-arcade-violet)) 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 68%, var(--motion-yearend-arcade-neon)) 100%
+  ) !important;
+  color: var(--motion-yearend-arcade-white) !important;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 28%, transparent),
+    0 0 20px color-mix(in srgb, var(--motion-yearend-arcade-neon) 52%, transparent);
+  outline: none;
+}
+
+/* High-impact arcade power-on & radial dolly-out keyframes */
+@keyframes cameraPullBackA {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(1.42);
+    filter: brightness(0.18) contrast(1.24);
+  }
+  18% {
+    opacity: 1;
+    filter: brightness(1.24) contrast(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: brightness(1) contrast(1);
+  }
+}
+
+@keyframes ambientPowerSurge {
+  0% {
+    opacity: 0;
+    transform: scale(0.58);
+  }
+  36% {
+    opacity: 1.25;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cosmosBloomIn {
+  0% {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+}
+
+@keyframes crtPowerFlash {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.03) scaleY(0.015);
+  }
+  24% {
+    opacity: 1;
+    transform: scaleX(1.06) scaleY(0.035);
+  }
+  52% {
+    opacity: 0.78;
+    transform: scaleX(1.02) scaleY(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1) scaleY(1);
+  }
+}
+
+@keyframes introGlowA {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+    filter: brightness(1.7) blur(6px);
+  }
+  26% {
+    opacity: 1;
+    transform: scale(0.98);
+    filter: brightness(1.12) blur(0px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.07);
+    filter: brightness(1.02) blur(0px);
+  }
+}
+
+@keyframes introLeadTrack {
+  0% {
+    opacity: 0;
+    letter-spacing: 0.72em;
+    padding-left: 0.72em;
+  }
+  32% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    letter-spacing: 0.44em;
+    padding-left: 0.44em;
+  }
+}
+
+@keyframes wipeRevealIn {
+  0% {
+    clip-path: inset(50% 0 50% 0);
+    opacity: 0.6;
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+}
+
+@keyframes crtTitleImpact {
+  0% {
+    opacity: 0.2;
+    transform: scale(1.24);
+    filter: brightness(1.45) blur(3px);
+  }
+  55% {
+    opacity: 1;
+    filter: brightness(1.08) blur(0px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1) blur(0px);
+  }
+}
+
+@keyframes crtChannelSwap {
+  0% {
+    opacity: 0;
+    transform: translateY(7px) scale(0.985);
+    filter: brightness(1.25) blur(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: brightness(1) blur(0px);
+  }
+}
+
+@keyframes perkHeadlineSwap {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wipeHideOut {
+  0% {
+    transform: scale(1.07);
+    opacity: 1;
+    filter: blur(0px);
+  }
+  100% {
+    transform: scale(1.24);
+    opacity: 0;
+    filter: blur(5px);
+  }
+}
+
+@keyframes wipeBeamGlide {
+  0% {
+    top: -6%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    top: 104%;
+    opacity: 0;
+  }
+}
+
+@keyframes crtSweep {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 560%, 0);
+  }
+}
+
+@keyframes cosmosTwinkle {
+  0% {
+    opacity: 0.58;
+  }
+  100% {
+    opacity: 0.92;
+  }
+}
+
+@keyframes cosmosMeteorGlow {
+  0% {
+    opacity: 0.32;
+  }
+  100% {
+    opacity: 0.64;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arcadeCamera,
+  .arcadeAmbient,
+  .cosmosBackdrop,
+  .crtIgnitionFlash,
+  .crtIntroScreen,
+  .crtIntroLineLead,
+  .crtMainScreen,
+  .crtMainScreen .pixelWordStack,
+  .crtBeam,
+  .crtWipeBeam,
+  .cosmosStarsSlow,
+  .cosmosStarsTwinkle,
+  .cosmosMeteors,
+  .arcadeRightHandWrap,
+  .arcadeRightHandLayer {
+    animation: none;
+  }
+
+  .arcadeTopHud,
+  .arcadeDeckOverlay,
+  .arcadeScene,
+  .pixelWordStack,
+  .arcadeRightHandLayer,
+  .arcadeButtonDeckSpill,
+  .arcadeButtonSeamLeak,
+  .arcadeButtonCapBacklight {
+    transition: none;
+  }
+}
+
+@media (max-width: 1080px) {
+  .hardwareSwitcher {
+    top: 10px;
+    left: 16px;
+  }
+
+  .arcadeTopHud {
+    left: 180px;
+    right: 24px;
+    width: auto;
+    transform: none;
+    justify-content: flex-end;
+    gap: 12px;
+  }
+
+  .hero[data-ui="hidden"] .arcadeTopHud {
+    transform: translateY(-8px);
+  }
+}
+
+@media (max-width: 900px) {
+  .hero {
+    height: clamp(440px, 60vh, 540px);
+  }
+
+  .arcadeTopHud {
+    top: 48px;
+    left: 16px;
+    right: 16px;
+    gap: 10px;
+    justify-content: center;
+  }
+
+  .actionStrip {
+    flex-direction: column;
+  }
+
+  .arcadeCta,
+  .arcadePromptWrap,
+  .arcadePromptForm {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ============================================================================
+   Playable CRT Arcade Easter Egg (NEON CHOMP) + Cabinet Hardware Hotspots
+   ============================================================================ */
+.crtGameLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  box-sizing: border-box;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  background: var(--motion-yearend-arcade-ink-deep);
+  color: var(--motion-yearend-arcade-white);
+  cursor: default;
+}
+
+.crtGameCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.crtGameHud {
+  position: absolute;
+  top: 3.4%;
+  left: 16%;
+  right: 16%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-8);
+  pointer-events: auto;
+}
+
+.crtGameStats {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-10);
+  font-family: var(--motion-font-mono);
+  font-size: clamp(9px, 1.05cqw, 12px);
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--motion-yearend-arcade-white) 76%, transparent);
+}
+
+.crtGameStats strong {
+  color: var(--motion-yearend-arcade-white);
+  font-weight: var(--motion-weight-bold);
+}
+
+.crtGameTitle {
+  color: var(--motion-creation-home-accent);
+  font-weight: var(--motion-weight-bold);
+  letter-spacing: 0.12em;
+}
+
+.crtGameLives {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.crtGameLifeDot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-creation-home-accent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--motion-creation-home-accent) 70%, transparent);
+}
+
+.crtGameLifeDot[data-active="false"] {
+  opacity: 0.2;
+  box-shadow: none;
+}
+
+.crtGameControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.crtGameMiniBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--motion-radius-sm);
+  background: color-mix(in srgb, var(--motion-yearend-arcade-ink-deep) 68%, transparent);
+  color: color-mix(in srgb, var(--motion-yearend-arcade-white) 86%, transparent);
+  font-family: var(--motion-font-mono);
+  font-size: 10px;
+  font-weight: var(--motion-weight-semibold);
+  cursor: pointer;
+}
+
+.crtGameMiniBtn:hover {
+  background: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 28%, var(--motion-yearend-arcade-ink-deep));
+  color: var(--motion-yearend-arcade-white);
+}
+
+.crtGameHint {
+  position: absolute;
+  left: 50%;
+  bottom: 1.2%;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 1px 9px;
+  border-radius: var(--motion-radius-full);
+  background: color-mix(in srgb, var(--motion-yearend-arcade-ink-deep) 74%, transparent);
+  color: color-mix(in srgb, var(--motion-yearend-arcade-badge-fg) 84%, transparent);
+  font-family: var(--motion-font-sans);
+  font-size: clamp(9px, 0.95cqw, 11px);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.crtGameOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-12);
+  padding: var(--motion-space-16);
+  background: var(--motion-yearend-arcade-ink-deep);
+  text-align: center;
+}
+
+.crtGameResultHead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--motion-space-4);
+}
+
+.crtGameResultTag {
+  font-family: var(--motion-font-mono);
+  font-size: 11px;
+  font-weight: var(--motion-weight-semibold);
+  letter-spacing: 0.22em;
+  color: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 88%, var(--motion-yearend-arcade-white));
+}
+
+.crtGameResultTag[data-result="won"] {
+  color: var(--motion-creation-home-accent);
+}
+
+.crtGameResultScore {
+  font-family: var(--motion-font-mono);
+  font-size: clamp(28px, 3.6cqw, 40px);
+  font-weight: var(--motion-weight-bold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  line-height: 1.04;
+  color: var(--motion-yearend-arcade-white);
+}
+
+.crtGameResultBest {
+  font-family: var(--motion-font-mono);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.14em;
+  color: color-mix(in srgb, var(--motion-yearend-arcade-white) 50%, transparent);
+}
+
+.crtGameOverlayActions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-8);
+}
+
+.crtGamePrimaryBtn {
+  height: 30px;
+  padding: 0 var(--motion-space-16);
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-yearend-arcade-white);
+  color: var(--motion-yearend-arcade-ink-deep);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-semibold);
+  cursor: pointer;
+  transition: transform 140ms ease, opacity 140ms ease;
+}
+
+.crtGamePrimaryBtn:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.crtGameSecondaryBtn {
+  height: 30px;
+  padding: 0 var(--motion-space-16);
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background: color-mix(in srgb, var(--motion-yearend-arcade-white) 11%, transparent);
+  color: var(--motion-yearend-arcade-white);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  cursor: pointer;
+  transition: background 140ms ease, transform 140ms ease;
+}
+
+.crtGameSecondaryBtn:hover {
+  background: color-mix(in srgb, var(--motion-yearend-arcade-white) 18%, transparent);
+  transform: translateY(-1px);
+}
+
+.crtGameOfferLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 82%, var(--motion-yearend-arcade-white));
+  font-size: 11px;
+  font-weight: var(--motion-weight-medium);
+  text-decoration: none;
+  opacity: 0.88;
+  transition: opacity 140ms ease, color 140ms ease;
+}
+
+.crtGameOfferLink:hover {
+  opacity: 1;
+  color: var(--motion-yearend-arcade-white);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.crtGameOfferBolt {
+  color: var(--motion-creation-home-accent);
+  flex: none;
+}
+
+/* Volumetric backlit hardware lighting over the 6 physical arcade buttons (below foreground hands) */
+.arcadeButtonsFxLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  user-select: none;
+}
+
+.arcadeButtonFxNode {
+  --btn-glow: var(--motion-yearend-arcade-neon);
+  --btn-deep: var(--motion-yearend-arcade-violet);
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.arcadeButtonFxNode[data-tone="red"] {
+  --btn-glow: var(--motion-game-hero-red);
+  --btn-deep: var(--motion-black-friday-crimson);
+}
+
+/* Soft saturated bounce light spilling onto the glossy purple control deck — zero white blowout */
+.arcadeButtonDeckSpill {
+  position: absolute;
+  inset: -135% -68%;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  filter: blur(15px);
+  opacity: 0;
+  transform: scale(0.92);
+  background: radial-gradient(
+    ellipse 56% 46% at 50% 56%,
+    var(--btn-glow) 0%,
+    var(--btn-deep) 46%,
+    transparent 82%
+  );
+  transition: opacity 460ms ease-out, transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.arcadeButtonFxNode[data-hovered="true"] .arcadeButtonDeckSpill {
+  opacity: 0.14;
+  transform: scale(0.96);
+}
+
+.arcadeButtonFxNode[data-pressed="true"] .arcadeButtonDeckSpill {
+  opacity: 0.36;
+  transform: scale(1.06);
+  transition: opacity 160ms ease-out, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Tight saturated LED light-leak tucked right into the lower plunger-collar seam */
+.arcadeButtonSeamLeak {
+  position: absolute;
+  inset: 18% -4% -16% -4%;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  filter: blur(3px);
+  opacity: 0;
+  background: radial-gradient(
+    ellipse 64% 52% at 50% 64%,
+    transparent 44%,
+    var(--btn-glow) 74%,
+    transparent 100%
+  );
+  transition: opacity 400ms ease-out;
+}
+
+.arcadeButtonFxNode[data-hovered="true"] .arcadeButtonSeamLeak {
+  opacity: 0.16;
+}
+
+.arcadeButtonFxNode[data-pressed="true"] .arcadeButtonSeamLeak {
+  opacity: 0.44;
+  transition: opacity 140ms ease-out;
+}
+
+/* Pure saturated cap enrichment via overlay — deepens electric chroma without ever clipping to white */
+.arcadeButtonCapBacklight {
+  position: absolute;
+  inset: 0% 3% 6% 3%;
+  border-radius: 50%;
+  mix-blend-mode: overlay;
+  filter: blur(1.5px);
+  opacity: 0;
+  transform: translate3d(0, 0, 0);
+  background: radial-gradient(
+    ellipse 68% 60% at 50% 50%,
+    var(--btn-glow) 0%,
+    var(--btn-deep) 62%,
+    transparent 100%
+  );
+  transition: opacity 380ms ease-out, transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.arcadeButtonFxNode[data-hovered="true"] .arcadeButtonCapBacklight {
+  opacity: 0.26;
+}
+
+.arcadeButtonFxNode[data-pressed="true"] .arcadeButtonCapBacklight {
+  opacity: 0.64;
+  transform: translate3d(0, 1.5px, 0);
+  transition: opacity 140ms ease-out, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Real-time physically articulated Left Hand + Crimson Joystick & Right Hand rigs (pivoted at joystick base collar) */
+.arcadeLeftRigLayer,
+.arcadeRightHandWrap,
+.arcadeRightHandLayer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.arcadeLeftRigLayer,
+.arcadeRightHandWrap {
+  z-index: 7;
+}
+
+.arcadeLeftRigLayer,
+.arcadeRightHandLayer {
+  object-fit: fill;
+  image-rendering: -webkit-optimize-contrast;
+  will-change: transform, filter;
+}
+
+.arcadeLeftRigLayer {
+  transform-origin: 28.34% 84.9%;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--motion-yearend-arcade-shadow) 8%,
+    var(--motion-yearend-arcade-shadow) 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--motion-yearend-arcade-shadow) 8%,
+    var(--motion-yearend-arcade-shadow) 100%
+  );
+}
+
+.arcadeLeftRigLayer[data-dragging="true"] {
+  transition: transform 35ms linear;
+}
+
+.arcadeRightHandWrap {
+  transform-origin: 99% 74%;
+  mask-image: linear-gradient(
+    90deg,
+    var(--motion-yearend-arcade-shadow) 0%,
+    var(--motion-yearend-arcade-shadow) 92%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    var(--motion-yearend-arcade-shadow) 0%,
+    var(--motion-yearend-arcade-shadow) 92%,
+    transparent 100%
+  );
+}
+
+.arcadeRightHandWrap[data-idle-float="true"] {
+  animation: cyberHandIdleFloat 5.2s ease-in-out infinite;
+}
+
+.arcadeRightHandWrap[data-active-strike="true"] {
+  animation-play-state: paused;
+}
+
+.arcadeRightHandLayer {
+  transform-origin: 99% 74%;
+  transform: translate3d(0, 0, 0) rotate(0deg);
+  transition: transform 440ms cubic-bezier(0.22, 1, 0.36, 1), filter 380ms ease-out;
+}
+
+.arcadeRightHandLayer[data-phase="press"],
+.arcadeRightHandLayer[data-phase="contact"] {
+  transition: transform 240ms cubic-bezier(0.25, 0.85, 0.35, 1), filter 260ms ease-out;
+}
+
+.arcadeRightHandLayer[data-pressing="true"][data-strike-tone="red"] {
+  filter:
+    drop-shadow(0 3px 10px color-mix(in srgb, var(--motion-game-hero-red) 20%, transparent))
+    drop-shadow(0 0 14px color-mix(in srgb, var(--motion-black-friday-crimson) 20%, transparent));
+}
+
+.arcadeRightHandLayer[data-pressing="true"][data-strike-tone="purple"] {
+  filter:
+    drop-shadow(0 3px 10px color-mix(in srgb, var(--motion-yearend-arcade-neon) 20%, transparent))
+    drop-shadow(0 0 14px color-mix(in srgb, var(--motion-yearend-arcade-violet) 20%, transparent));
+}
+
+.arcadeButtonsHotspots {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.arcadeButtonsHotspots .arcadeButtonHotspot,
+.arcadeButtonsHotspots .arcadeButtonHotspot:hover,
+.arcadeButtonsHotspots .arcadeButtonHotspot:focus,
+.arcadeButtonsHotspots .arcadeButtonHotspot:focus-visible,
+.arcadeButtonsHotspots .arcadeButtonHotspot:active {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  outline: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@keyframes cyberHandIdleFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0.08cqi, -0.22cqi, 0) rotate(0.28deg);
+  }
+}
+
+/* Transparent hardware hotspots positioned directly over the crimson joystick & right arcade deck */
+.arcadeJoystickHotspot {
+  position: absolute;
+  left: 20.5%;
+  top: 52.5%;
+  width: 14.5%;
+  height: 27%;
+  z-index: 8;
+  border: 0 !important;
+  border-radius: var(--motion-radius-full);
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: grab;
+  padding: 0;
+  outline: 0 !important;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: box-shadow 180ms ease, background 180ms ease;
+}
+
+.arcadeJoystickHotspot[data-dragging="true"] {
+  cursor: grabbing;
+}
+
+.arcadeJoystickHotspot:hover,
+.arcadeJoystickHotspot[data-easter-playing="true"]:hover {
+  background: radial-gradient(
+    circle at 50% 48%,
+    color-mix(in srgb, var(--motion-yearend-arcade-white) 8%, transparent) 0%,
+    transparent 62%
+  ) !important;
+  box-shadow: none !important;
+}
+
+.arcadeJoystickHotspot:focus,
+.arcadeJoystickHotspot:focus-visible,
+.arcadeJoystickHotspot:active {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+}
+
+.arcadeJoystickHotspot:active {
+  cursor: grabbing;
+}
+
+.arcadeJoystickInvite {
+  position: absolute;
+  left: 28.34%;
+  top: 87.2%;
+  z-index: 9;
+  transform: translate(-50%, 4px);
+  padding: 3px 10px;
+  border-radius: var(--motion-radius-full);
+  background: color-mix(in srgb, var(--motion-yearend-arcade-ink-deep) 74%, transparent);
+  color: color-mix(in srgb, var(--motion-yearend-arcade-white) 80%, transparent);
+  font-family: var(--motion-font-sans);
+  font-size: 11px;
+  font-weight: var(--motion-weight-medium);
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.arcadeJoystickInvite[data-visible="true"] {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* ============================================================================
+   Bottom-Center Floating Explore Prompt Dock (scroll-coupled damped glide reveal)
+   ============================================================================ */
+.floatingPromptScrim {
+  --dock-p: 0;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 112px;
+  z-index: 34;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-ink-deep) 52%, transparent) 54%,
+    color-mix(in srgb, var(--motion-yearend-arcade-ink-deep) 84%, transparent) 100%
+  );
+  opacity: var(--dock-p);
+  will-change: opacity;
+}
+
+.floatingPromptDock {
+  --dock-p: 0;
+  --dock-close-p: 0;
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 35;
+  max-width: calc(100vw - 28px);
+  transform: translate3d(-50%, calc((1 - var(--dock-p)) * 48px), 0) scale(calc(0.94 + var(--dock-p) * 0.06));
+  opacity: var(--dock-p);
+  filter: blur(calc((1 - var(--dock-p)) * 6px));
+  pointer-events: none;
+  will-change: transform, opacity, filter;
+}
+
+.floatingPromptDock[data-visible="true"] {
+  pointer-events: auto;
+}
+
+.floatingPromptRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transform: translate3d(0, 0, 0);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.floatingPromptDock[data-visible="true"]:hover .floatingPromptRow {
+  transform: translate3d(0, -2px, 0);
+}
+
+.floatingPromptWrap {
+  position: relative;
+  width: min(560px, calc(100vw - 76px));
+}
+
+.floatingIdeasStrip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  padding: 6px 8px;
+  border-radius: 16px;
+  background: var(--motion-yearend-arcade-prompt-bg);
+  border: 1px solid color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 24%, transparent);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 64%, transparent);
+  animation: ideasPopoverIn 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.floatingPromptForm {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 4px 5px 4px 18px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--motion-yearend-arcade-prompt-bg);
+  border: 1px solid color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 30%, color-mix(in srgb, var(--motion-yearend-arcade-white) 16%, transparent));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 16%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 45%, transparent),
+    0 14px 40px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 72%, transparent),
+    0 0 28px color-mix(in srgb, var(--motion-yearend-arcade-neon) 20%, transparent);
+  transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.floatingPromptDock:hover .floatingPromptForm {
+  background: var(--motion-yearend-arcade-prompt-focus);
+  border-color: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 48%, color-mix(in srgb, var(--motion-yearend-arcade-white) 20%, transparent));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 22%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--motion-yearend-arcade-neon) 24%, transparent),
+    0 18px 46px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 78%, transparent),
+    0 0 36px color-mix(in srgb, var(--motion-yearend-arcade-neon) 32%, transparent);
+}
+
+.floatingPromptForm:focus-within,
+.floatingPromptForm[data-ideas-open="true"] {
+  background: var(--motion-yearend-arcade-prompt-focus);
+  border-color: color-mix(in srgb, var(--motion-yearend-arcade-white) 46%, var(--motion-yearend-arcade-orchid-bright));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 24%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--motion-yearend-arcade-orchid) 24%, transparent),
+    0 18px 46px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 80%, transparent),
+    0 0 40px color-mix(in srgb, var(--motion-yearend-arcade-neon) 36%, transparent);
+}
+
+.floatingPromptForm[data-empty-nudge="true"] {
+  animation: promptEmptyGlow 760ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.floatingPromptForm .floatingPromptGo {
+  flex: none;
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 0 !important;
+  background: linear-gradient(
+    104deg,
+    var(--motion-yearend-arcade-violet) 0%,
+    var(--motion-yearend-arcade-neon) 100%
+  ) !important;
+  color: var(--motion-yearend-arcade-white) !important;
+  font-family: var(--motion-font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 24%, transparent),
+    0 2px 14px color-mix(in srgb, var(--motion-yearend-arcade-neon) 40%, transparent);
+  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 140ms ease;
+}
+
+.floatingPromptForm .floatingPromptGo:hover,
+.floatingPromptForm .floatingPromptGo:focus-visible {
+  background: linear-gradient(
+    104deg,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 42%, var(--motion-yearend-arcade-violet)) 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 68%, var(--motion-yearend-arcade-neon)) 100%
+  ) !important;
+  color: var(--motion-yearend-arcade-white) !important;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 28%, transparent),
+    0 0 22px color-mix(in srgb, var(--motion-yearend-arcade-neon) 56%, transparent);
+  outline: none;
+}
+
+.floatingPromptClose {
+  --dock-close-opacity: 0.68;
+  --dock-close-hover-scale: 1;
+  flex: none;
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  border: 1px solid color-mix(in srgb, var(--motion-yearend-arcade-white) 14%, transparent) !important;
+  background: var(--motion-yearend-arcade-prompt-bg) !important;
+  color: color-mix(in srgb, var(--motion-yearend-arcade-headline) 64%, transparent) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: calc(var(--dock-close-p, 0) * var(--dock-close-opacity));
+  transform: translate3d(calc((1 - var(--dock-close-p, 0)) * -10px), 0, 0) scale(calc((0.86 + var(--dock-close-p, 0) * 0.14) * var(--dock-close-hover-scale)));
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 52%, transparent);
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.floatingPromptDock:hover .floatingPromptClose,
+.floatingPromptDock:focus-within .floatingPromptClose {
+  --dock-close-opacity: 1;
+}
+
+.floatingPromptClose:hover,
+.floatingPromptClose:focus-visible {
+  --dock-close-hover-scale: 1.06;
+  background: var(--motion-yearend-arcade-prompt-btn-hover) !important;
+  border-color: color-mix(in srgb, var(--motion-yearend-arcade-white) 32%, transparent) !important;
+  color: var(--motion-yearend-arcade-white) !important;
+  outline: none;
+}
+
+:global(:root[data-motion-ui]) .floatingPromptGo:is(:focus, :focus-visible),
+:global(:root[data-motion-ui]) .floatingPromptClose:is(:focus, :focus-visible) {
+  outline: none;
+}
+
+@media (max-width: 640px) {
+  .floatingPromptDock {
+    bottom: 16px;
+  }
+
+  .floatingPromptWrap {
+    width: min(560px, calc(100vw - 66px));
+  }
+
+  .floatingPromptForm {
+    height: 44px;
+    padding: 3px 4px 3px 14px;
+  }
+
+  .floatingPromptForm .floatingPromptGo {
+    height: 34px;
+    padding: 0 14px;
+    font-size: 12.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floatingPromptDock {
+    transform: translate3d(-50%, 0, 0);
+    filter: none;
+  }
+
+  .floatingPromptRow,
+  .floatingPromptForm,
+  .floatingPromptClose {
+    transition: none;
+  }
+
+  .floatingPromptClose {
+    transform: none;
+  }
+
+  .floatingPromptForm[data-empty-nudge="true"],
+  .floatingIdeasStrip {
+    animation: none;
+  }
+}

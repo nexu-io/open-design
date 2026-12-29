@@ -1,0 +1,55 @@
+.otv-asset-card {
+  position: relative;
+}
+
+.otv-asset-card .otv-media-stage {
+  position: static;
+}
+
+.otv-asset-card .otv-media-badge {
+  pointer-events: none;
+}
+
+.otv-asset-preview {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.otv-asset-preview::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.otv-asset-preview:focus-visible::after {
+  outline: 2px solid var(--otv-focus);
+  outline-offset: -2px;
+}
+
+.otv-asset-card .otv-link-action {
+  position: relative;
+}
+
+[data-slot='modal-panel'][data-odui-component='modal'].otv-asset-dialog {
+  width: min(920px, calc(100vw - var(--od-space-32)));
+  max-width: 920px;
+  max-height: 88vh;
+}
+
+.otv-asset-dialog img,
+.otv-asset-dialog video {
+  width: 100%;
+  min-height: 0;
+  object-fit: contain;
+  background: var(--otv-inset);
+}
+
+.otv-assets-search {
+  width: min(240px, 100%);
+  max-width: 100%;
+}

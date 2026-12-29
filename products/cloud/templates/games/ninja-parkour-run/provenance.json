@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "ninja-parkour-run",
+    "title": "Shadow Ninja Dash"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "22a20e8f091f652d3165edb1692a0976d68a79940145273f970ec66556439b10"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "08a1c99e6f9f9d663cdf59737486481471e652d021195e5c0ac8fb09d5e57b0e"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6b468538f49d8692eb2ae4a0bb99e3af8edb8586cf09c6e7487472ff7773683a"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ae023b4db2beb46265e7efa13fa0dc0f8376490df31dc60e192f113687320d47"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "25ab676d2ec613ac23622ef690f57cb417598f0c0e48b8957afbd3729a94f773"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ccb8d96a0a050e8842798dd0ec0fe11eade02e67b6a04a87cf2aef41c8a8dc6a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9e6dd8b268604f398298592387766f1212535225c543298935bac376318c77ff"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "501ebf17d462aeae119e7ebeee9decc62f162fd9a3c7aeb9e79e9d4d11994905"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "48974ccea039fc85267e6e6880b6b13610ed6e78d2afca7b8f713b37803037cc"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "96253ee7e0a95b448eab2a94754641831741313f5270f93dcfce09b8fe450e10"
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "id": "mandarin-star-pop",
+  "title": "Imperial Star Pop",
+  "description": "Combine classic tap-to-pop star strategy with humorous ancient court promotions—pop big chains to climb from clerk to chancellor!",
+  "genre": "strategy",
+  "genreId": "strategy",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap matching clusters to clear the board, reach target scores, and unlock higher court ranks.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "步步高升消消乐",
+      "description": "古风趣味《当官消消乐》：经典点消玩法结合升官进阶系统，连爆大片方阵一路从芝麻小官升至一品宰相！",
+      "controls": "点击相邻同色方块成片消除，达成目标分即可晋级升官闯下一关。"
+    },
+    "ja": {
+      "title": "出世ポップスター",
+      "description": "定番の星消しパズルに愉快な古代宮廷の出世システムを融合！大連鎖を決めて見習いから宰相へ昇進しよう。",
+      "controls": "隣り合う同色ブロックをタップして一斉消去し、目標スコアを達成して位を上げよう。"
+    },
+    "ko": {
+      "title": "출세 팝스타 매치",
+      "description": "클래식 별 터뜨리기 전략과 유쾌한 궁중 승진 시스템을 결합! 대형 콤보로 말단에서 정승까지 승진하세요.",
+      "controls": "같은 색 블록 무리를 탭해 제거하고 목표 점수를 달성해 관직을 높여 보세요."
+    },
+    "es": {
+      "title": "Pop Estelar Imperial",
+      "description": "Combina estrategia clásica de explotar estrellas con divertidos ascensos imperiales: haz grandes cadenas hasta ser canciller.",
+      "controls": "Toca grupos del mismo color para despejar el tablero, supera la meta y asciende de rango."
+    },
+    "fr": {
+      "title": "Pop Stellaire Impérial",
+      "description": "Alliez tactique PopStar classique et promotions impériales pleines d'humour : enchaînez les gros blocs jusqu'au sommet !",
+      "controls": "Touchez les groupes de même couleur pour franchir le score cible et grimper les rangs de la cour."
+    },
+    "de": {
+      "title": "Kaiserlicher Sternen-Pop",
+      "description": "Kombiniere klassische Sternen-Pop-Taktik mit humorvollen Hofbeförderungen – knacke große Ketten und steige zum Kanzler auf!",
+      "controls": "Tippe zusammenhängende Farbgruppen an, erreiche das Punkteziel und klettere die kaiserliche Karriereleiter hinauf."
+    },
+    "pt-br": {
+      "title": "Pop Estelar Imperial",
+      "description": "Combine estratégia clássica de estourar estrelas com promoções bem-humoradas na corte imperial até chegar ao topo!",
+      "controls": "Toque em grupos iguais para limpar o tabuleiro, atingir a pontuação alvo e subir de patente."
+    },
+    "ru": {
+      "title": "Императорский Звёздный Поп",
+      "description": "Сочетайте тактику классического PopStar с весёлым карьерным ростом при дворе: взрывайте крупные блоки до самого верха!",
+      "controls": "Нажимайте на одноцветные группы, набирайте нужные очки и получайте новые придворные чины."
+    },
+    "it": {
+      "title": "Pop Stellare Imperiale",
+      "description": "Unisci la strategia classica dello scoppia-stelle a spiritose promozioni di corte: fai maxi catene per scalare i ranghi!",
+      "controls": "Tocca gruppi dello stesso colore per ripulire la griglia, superare l'obiettivo e salire di grado."
+    },
+    "tr": {
+      "title": "İmparatorluk Yıldız Patlatma",
+      "description": "Klasik yıldız patlatma stratejisini eğlenceli saray terfileriyle birleştirin; büyük zincirlerle zirveye tırmanın!",
+      "controls": "Tahtayı temizlemek, hedef puana ulaşmak ve rütbe atlamak için eşleşen kümelere dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-strategy",
+    "mechanic-match-merge",
+    "mechanic-slg-sim",
+    "format-2d"
+  ]
+}

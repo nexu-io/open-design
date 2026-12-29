@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "classic-sudoku-pro",
+    "title": "Classic Sudoku Pro"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "66600fedba6cbab2cf9e74a352c6cb42888f05b104bc25fb0529f05ecb327c29"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7e0f596707e75b3e06b969d655f9ddba2d12b56faf8938d27ff1a99e0cb07d5c"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ebff54d19adcbf8dca2391d6a4352b9c44f80fff4b320c681348aef6a8fb9eb8"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ee2d26adf2012f175cfd03b4de94f1451046f57129d7db564e8b3aeb18df1fdf"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4e9a9ff43872eae5efc5459560f1758e7c61cb7652f086d882d7aaa96d5e4f16"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cce8c459f391632a27acedd19ee640db35137bd5aa243f34d025a71393ee4094"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "29b84041f8c407ad46caf9a7092b9a4608623e1d39bb8f7c33a96caec7c37b16"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "99428ef40f7bb3f40c9d5686603518bf94e6e12e7d64cc079287de5cd2c9ca29"
+    }
+  ]
+}

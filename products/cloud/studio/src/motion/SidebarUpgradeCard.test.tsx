@@ -1,0 +1,359 @@
+// @vitest-environment happy-dom
+import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
+import { act, type ReactNode } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { I18nProvider } from '../i18n/I18n';
+import { preloadAllLocales } from '../i18n/messages';
+import { studioEvents } from '../../../tracking/events.ts';
+import { validProperties } from '../../../tracking/core.ts';
+import { BLACK_FRIDAY_ENDS_AT } from './campaignAttribution';
+import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { V2RouteContext } from '../router/V2RouteContext';
+import { resetAccountSummaryCacheForTest } from './AccountSettings';
+import { SidebarLoginBonusCard, resetSignupGrantActiveCardDismissal } from './SidebarLoginBonusCard';
+import { SidebarUpgradeCard } from './SidebarUpgradeCard';
+import { trackMotion } from './tracking';
+
+vi.mock('./tracking', () => ({ trackMotion: vi.fn(async () => 'queued') }));
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root;
+let container: HTMLDivElement;
+
+beforeEach(async () => {
+  safeLocalStorage()!.clear();
+  resetSignupGrantActiveCardDismissal();
+  resetAccountSummaryCacheForTest();
+  await preloadAllLocales();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(Date.parse('2026-12-15T12:00:00+08:00'));
+  vi.mocked(trackMotion).mockClear();
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-out' })));
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  setCachedCloudDisklessMode(false);
+  resetSignupGrantActiveCardDismissal();
+  resetAccountSummaryCacheForTest();
+  window.history.replaceState(null, '', '/');
+  safeSessionStorage()!.clear();
+  act(() => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+const render = async (node: ReactNode, locale: 'zh-CN' | 'en' = 'zh-CN') => {
+  await act(async () => {
+    root.render(<I18nProvider initialLocale={locale}>{node}</I18nProvider>);
+  });
+};
+
+it('renders Year-End annual-first upgrade card with clear price discount badge, 3 perks, and attributed CTA during campaign window', async () => {
+  await render(<SidebarUpgradeCard trackingPage="explore" />);
+
+  const card = container.querySelector('section[data-campaign="year-end"][data-strategy="non-annual-free"]');
+  expect(card).toBeTruthy();
+  expect(card?.querySelector('h3')?.textContent).toBe('升级会员');
+  expect(card?.textContent?.match(/低至 4 折/g)).toHaveLength(1);
+  expect(card?.querySelectorAll('li').length).toBe(3);
+
+  const link = card?.querySelector('a') as HTMLAnchorElement | null;
+  expect(link).toBeTruthy();
+  expect(link?.textContent).toBe('立即开通会员');
+  expect(link?.querySelector('svg')).toBeNull();
+  const url = new URL(link!.href);
+  expect(url.searchParams.get('od_entry_source')).toBe('header_pricing');
+  expect(url.searchParams.get('od_placement_id')).toBe('gui__studio__sidebar__all');
+  expect(url.searchParams.get('od_campaign_id')).toBe('year_end_2026');
+
+  await act(async () => {
+    link!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  });
+  const calls = vi.mocked(trackMotion).mock.calls;
+  for (const [eventName, props] of calls) expect(validProperties(studioEvents, eventName, props as Record<string, unknown>)).toBe(true);
+  // Touchpoint 04: one exposure per entry, one Pricing click, both split by touchpoint and the annual-first offer.
+  // The click rotates in a new entry that stays on screen, so it gets its own exposure.
+  const views = calls.filter(([name]) => name === 'surface_view');
+  const view = ['surface_view', expect.objectContaining({ area: 'sidebar', element: 'upgrade', touchpoint_id: 'ye_04', billing_cycle: 'yearly', campaign_id: 'year_end_2026' })];
+  expect(views).toEqual([view, view]);
+  expect((views[1][1] as { entry_id: string }).entry_id).not.toBe((views[0][1] as { entry_id: string }).entry_id);
+  const clicks = calls.filter(([name]) => name === 'ui_click');
+  expect(clicks).toHaveLength(1);
+  expect(clicks[0][1]).toMatchObject({ area: 'sidebar', element: 'open_pricing', touchpoint_id: 'ye_04', billing_cycle: 'yearly', hook_id: 'header_pricing',
+    entry_id: (views[0][1] as { entry_id: string }).entry_id });
+});
+
+it('renders standard annual pricing card outside the campaign window', async () => {
+  vi.setSystemTime(BLACK_FRIDAY_ENDS_AT + 60_000);
+  await render(<SidebarUpgradeCard trackingPage="explore" />);
+
+  const card = container.querySelector('section[data-campaign="standard"]');
+  expect(card).toBeTruthy();
+  expect(card?.querySelector('h3')?.textContent).toBe('升级会员');
+  expect(card?.textContent).toContain('$7/月起');
+
+  const link = card?.querySelector('a') as HTMLAnchorElement | null;
+  expect(link?.textContent).toBe('查看会员方案');
+  expect(link?.querySelector('svg')).toBeNull();
+  const url = new URL(link!.href);
+  expect(url.searchParams.has('od_campaign_id')).toBe(false);
+});
+
+it('promotes annual plans for non-annual subscribers and upgrades annual lower tiers to higher annual tiers while hiding annual Ultra', async () => {
+  // Non-annual Free -> membership upgrade
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'free' })));
+  await render(<SidebarUpgradeCard key="free" trackingPage="explore" />);
+  expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('non-annual-free');
+  expect(container.querySelector('h3')?.textContent).toBe('升级会员');
+  expect(container.textContent?.match(/低至 4 折/g)).toHaveLength(1);
+  expect(container.textContent).toContain('Nano Banana 3 & HappyWan');
+  expect(container.textContent).toContain('10 款旗舰无限用');
+  expect(container.querySelector('a')?.textContent).toBe('立即开通会员');
+
+  // Non-annual monthly Plus / Pro / Max / Ultra -> unified Switch to Annual
+  for (const plan of ['plus', 'pro', 'max', 'ultra']) {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan, billingInterval: 'month' })));
+    await render(<SidebarUpgradeCard key={`monthly-${plan}`} trackingPage="explore" />);
+    expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('non-annual-paid');
+    expect(container.querySelector('h3')?.textContent).toBe('转为年付');
+    expect(container.textContent?.match(/低至 4 折/g)).toHaveLength(1);
+    expect(container.querySelector('a')?.textContent).toBe('转为年付');
+  }
+
+  // Annual lower tiers -> higher Annual tier (discount shown once in the header badge)
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'plus', billingInterval: 'year' })));
+  await render(<SidebarUpgradeCard key="annual-plus" trackingPage="explore" />);
+  expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('annual-low');
+  expect(container.querySelector('h3')?.textContent).toBe('升级年付 Pro');
+  expect(container.textContent?.match(/6 折/g)).toHaveLength(1);
+  expect(container.textContent).toContain('10 款旗舰无限用');
+  expect(container.textContent).toContain('解锁高速队列');
+  expect(container.querySelector('a')?.textContent).toBe('升级年付 Pro');
+
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'pro', billingInterval: 'year' })));
+  await render(<SidebarUpgradeCard key="annual-pro" trackingPage="explore" />);
+  expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('annual-pro');
+  expect(container.querySelector('h3')?.textContent).toBe('升级年付 Max');
+  expect(container.textContent?.match(/5 折/g)).toHaveLength(1);
+  expect(container.textContent).toContain('Nano Banana 3 2K & HappyWan');
+  expect(container.querySelector('a')?.textContent).toBe('升级年付 Max');
+
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'max', billingInterval: 'year' })));
+  await render(<SidebarUpgradeCard key="annual-max" trackingPage="explore" />);
+  expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('annual-max');
+  expect(container.querySelector('h3')?.textContent).toBe('升级年付 Ultra');
+  expect(container.textContent?.match(/4 折/g)).toHaveLength(1);
+  expect(container.textContent).toContain('Nano Banana 3 4K & HappyWan');
+  expect(container.querySelector('a')?.textContent).toBe('升级年付 Ultra');
+
+  // Annual Ultra (and Ultra without interval) -> hidden
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'ultra', billingInterval: 'year' })));
+  await render(<SidebarUpgradeCard key="annual-ultra" trackingPage="explore" />);
+  expect(container.querySelector('section')).toBeNull();
+
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'ultra' })));
+  await render(<SidebarUpgradeCard key="ultra-unknown" trackingPage="explore" />);
+  expect(container.querySelector('section')).toBeNull();
+});
+
+it('collapses into a single-row bar and expands back while persisting preference', async () => {
+  await render(<SidebarUpgradeCard trackingPage="explore" />);
+
+  const collapseBtn = container.querySelector('button[aria-expanded="true"]') as HTMLButtonElement | null;
+  expect(collapseBtn).toBeTruthy();
+
+  await act(async () => {
+    collapseBtn!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  });
+
+  const collapsedCard = container.querySelector('section[data-collapsed="true"]');
+  expect(collapsedCard).toBeTruthy();
+  expect(collapsedCard?.querySelectorAll('li').length).toBe(0);
+  expect(collapsedCard?.textContent).toContain('升级会员');
+  expect(collapsedCard?.textContent?.match(/低至 4 折/g)).toHaveLength(1);
+  expect(safeLocalStorage()!.getItem('openmotion.sidebar-upgrade.collapsed')).toBe('1');
+
+  const compactLink = collapsedCard?.querySelector('a') as HTMLAnchorElement | null;
+  expect(compactLink).toBeTruthy();
+  await act(async () => {
+    compactLink!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  });
+  const clicks = () => vi.mocked(trackMotion).mock.calls.filter(([name]) => name === 'ui_click').map(([, props]) => props as { element: string });
+  expect(clicks().map(props => props.element)).toEqual(['open_pricing']);
+
+  const expandBtn = container.querySelector('button[aria-expanded="false"]') as HTMLButtonElement | null;
+  expect(expandBtn).toBeTruthy();
+  await act(async () => {
+    expandBtn!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  });
+
+  expect(container.querySelector('section[data-collapsed="false"]')).toBeTruthy();
+  expect(container.querySelectorAll('li').length).toBe(3);
+  expect(safeLocalStorage()!.getItem('openmotion.sidebar-upgrade.collapsed')).toBe('0');
+  // Collapsing / expanding is a layout preference: no click of its own.
+  expect(clicks().map(props => props.element)).toEqual(['open_pricing']);
+});
+
+it('keeps the Create upgrade card expanded beyond one minute', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  await render(<SidebarUpgradeCard trackingPage="home" />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
+  expect(container.querySelector('section[data-collapsed="false"]')).toBeTruthy();
+  expect(safeLocalStorage()!.getItem('openmotion.sidebar-upgrade.collapsed')).toBeNull();
+});
+
+it('opens Pricing in a new tab under Cloud Web in both expanded and collapsed states', async () => {
+  setCachedCloudDisklessMode(true);
+  await render(<SidebarUpgradeCard trackingPage="explore" />);
+
+  const expandedLink = container.querySelector('section[data-collapsed="false"] a') as HTMLAnchorElement | null;
+  expect(expandedLink?.getAttribute('target')).toBe('_blank');
+  expect(expandedLink?.getAttribute('rel')).toBe('noopener noreferrer');
+
+  const collapseBtn = container.querySelector('button[aria-expanded="true"]') as HTMLButtonElement | null;
+  await act(async () => {
+    collapseBtn!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  });
+
+  const collapsedLink = container.querySelector('section[data-collapsed="true"] a') as HTMLAnchorElement | null;
+  expect(collapsedLink?.getAttribute('target')).toBe('_blank');
+  expect(collapsedLink?.getAttribute('rel')).toBe('noopener noreferrer');
+});
+
+it('suppresses ghost exposure on redirecting routes while V2RouteContext is suppressed', async () => {
+  await render(
+    <V2RouteContext.Provider value={{ arrival: null, suppressed: true }}>
+      <SidebarUpgradeCard trackingPage="explore" />
+    </V2RouteContext.Provider>,
+  );
+
+  expect(vi.mocked(trackMotion).mock.calls.filter(([name]) => name === 'surface_view')).toHaveLength(0);
+
+  await render(
+    <V2RouteContext.Provider
+      value={{
+        arrival: { arrivalKey: 'studio:game', page: 'studio', scene: 'game', studio: 'game', workType: 'game' },
+        suppressed: false,
+      }}
+    >
+      <SidebarUpgradeCard trackingPage="skills" />
+    </V2RouteContext.Provider>,
+  );
+
+  expect(vi.mocked(trackMotion).mock.calls.filter(([name]) => name === 'surface_view')).toHaveLength(1);
+});
+
+it('suppresses the free-tier upgrade card on Cloud Web while account summary fetch is pending (OPEND-8532)', async () => {
+  setCachedCloudDisklessMode(true);
+  let resolveFetch!: (res: Response) => void;
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { resolveFetch = resolve; })));
+
+  await render(<SidebarUpgradeCard trackingPage="explore" />);
+  // Must stay hidden during cold hydration so paid users never see a Go $7/mo flash.
+  expect(container.querySelector('section[data-campaign="year-end"]')).toBeNull();
+
+  await act(async () => {
+    resolveFetch(Response.json({ state: 'signed-in', plan: 'ultra_400', billingInterval: 'year', user: { email: 'ultra@example.test' } }));
+    await Promise.resolve();
+  });
+  // Ultra annual stays hidden with zero flash.
+  expect(container.querySelector('section[data-campaign="year-end"]')).toBeNull();
+});
+
+it('hides the sidebar upgrade card for team workspace non-owners (OPEND-9135)', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+    state: 'signed-in',
+    plan: 'free',
+    user: { email: 'member@example.test' },
+    activeWorkspace: {
+      id: 'ws-team-1',
+      slug: 'team-plus',
+      name: 'Team plus',
+      role: 'editor',
+      workspaceType: 'team',
+    },
+  })));
+
+  await render(<SidebarUpgradeCard trackingPage="explore" />);
+  await act(async () => { await Promise.resolve(); });
+  expect(container.querySelector('section[data-campaign="year-end"]')).toBeNull();
+  expect(container.textContent).toBe('');
+});
+
+it('stays mutually exclusive with active post-login $0.1 signup grant card and reappears on dismiss or exhaustion', async () => {
+  setCachedCloudDisklessMode(true);
+  const activeAccountPayload = {
+    authenticated: true,
+    user: { id: 'free-grant-user' },
+    billing: {
+      plan: 'free',
+      balanceUsd: '0.1',
+      hasBalance: true,
+      signupGrantUsage: {
+        enabled: true,
+        status: 'active',
+        balanceUsd: '0.1',
+        expiresAt: '2026-12-25T08:00:00Z',
+        defaultImageModelId: 'seedream-5.5',
+        models: [{ publicModelId: 'seedream-5.5', modelId: 'seedream-5.5', requestKind: 'image_generations' }],
+      },
+    },
+  };
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json(activeAccountPayload)));
+  const exploreRoute = {
+    arrival: { arrivalKey: 'explore', page: 'explore' as const, scene: 'gallery' as const, studio: 'none' as const, workType: 'none' as const },
+    suppressed: false,
+  };
+
+  await render(
+    <V2RouteContext.Provider value={exploreRoute}>
+      <SidebarLoginBonusCard guest={false} oneTapSettled page="explore" />
+      <SidebarUpgradeCard trackingPage="explore" />
+    </V2RouteContext.Provider>,
+    'en',
+  );
+
+  // Active $0.1 signup grant card is shown; SidebarUpgradeCard MUST hide (zero stacking)
+  expect(container.querySelector('[data-testid="sidebar-signup-grant-active-card"]')).not.toBeNull();
+  expect(container.querySelector('section[aria-label="Upgrade plan"]')).toBeNull();
+
+  // Dismissing the active $0.1 card reactively restores SidebarUpgradeCard
+  const dismissBtn = container.querySelector<HTMLButtonElement>('[data-testid="sidebar-signup-grant-active-card"] button[aria-label="Dismiss"]');
+  expect(dismissBtn).not.toBeNull();
+  await act(async () => {
+    dismissBtn!.click();
+  });
+  expect(container.querySelector('[data-testid="sidebar-signup-grant-active-card"]')).toBeNull();
+  expect(container.querySelector('section[aria-label="Upgrade plan"]')).not.toBeNull();
+
+  // Once the grant is exhausted, SidebarUpgradeCard renders cleanly even without dismissal
+  resetSignupGrantActiveCardDismissal();
+  resetAccountSummaryCacheForTest();
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+    ...activeAccountPayload,
+    billing: {
+      ...activeAccountPayload.billing,
+      balanceUsd: '0.00',
+      hasBalance: false,
+      signupGrantUsage: {
+        ...activeAccountPayload.billing.signupGrantUsage,
+        status: 'exhausted',
+        balanceUsd: '0.00',
+      },
+    },
+  })));
+  await render(
+    <V2RouteContext.Provider value={exploreRoute}>
+      <SidebarLoginBonusCard key="exhausted-bonus" guest={false} oneTapSettled page="explore" />
+      <SidebarUpgradeCard key="exhausted-upgrade" trackingPage="explore" />
+    </V2RouteContext.Provider>,
+    'en',
+  );
+  expect(container.querySelector('[data-testid="sidebar-signup-grant-active-card"]')).toBeNull();
+  expect(container.querySelector('section[aria-label="Upgrade plan"]')).not.toBeNull();
+});

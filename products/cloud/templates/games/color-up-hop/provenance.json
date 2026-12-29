@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "color-up-hop",
+    "title": "Color Up Bounce"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0d27b31e321db79ae6dec02443970075dd5195ff1c1796ba8109d2abb3cd7436"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aad9cc4b8a97a6635d88a8d3171350e95484865d13793ad43f4c3bedd1c579d8"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0fbc66ed30d2e5847da658c24de1a9e3341bdc5652c185221a431365e1361431"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2f4b3e388a963b2e8b12f5ceb6593e263b10d8ea3115ceefaf48a15de8af4175"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bd87170a9be4995ace1b696054f92d73c01a8cc3e20711b8561cd4f57f125255"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4b8d5893fa99012999aedbcfa08903399e00c638b44a93b74c575b55c5db019e"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a7157b3eb0dd6be49af53e0c018ca6724449b2d8fcb571ac1a2e6bac6701ae94"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "24554aebf38dc49137f95dbfea4d7eec37ee5736b61b32cd09fca27363fe90ec"
+    }
+  ]
+}

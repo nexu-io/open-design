@@ -7,10 +7,13 @@ import { mkdtempSync, rmSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
-import { signUpdateFeedV2 } from "../../packages/desktop-adapters/dist/index.js";
+import { approve, operate, matchesRoot, test as binding } from "./next-host.mjs";
+import { canonicalizeJson, admitUpdateV2 } from "../../packages/desktop-core/dist/index.js";
+import { stageUpdateV2, checkUpdateV2, signUpdateFeedV2 } from "../../packages/desktop-adapters/dist/index.js";
 import { sync } from "./next-sync.mjs";
 import { digest, roots } from "./next-store.mjs";
 import { plan } from "./beta.mjs";
+import { feedFixture } from "../../apps/desktop/tests/feed-fixture.mjs";
 
 const v = n => "1.0.0-beta." + n;
 const tag = n => "desktop-next-v" + v(n);
@@ -61,6 +64,7 @@ function setup(t) {
       const jobs = [
         job("assemble", "Verify the entire signed matrix and attach SHA256SUMS"),
         job("publish", "Recheck reviewed draft bytes and publish only as a prerelease"),
+        ...(version === v(5) ? [job("public-check", "Require proofs and all public installer checks")] : []),
         job("sign-windows", "Verify actual installation and uninstall"),
         ...["darwin-arm64", "darwin-x64"].map(target => job("sign-apple (" + target + ")", "Developer ID, notarization and Gatekeeper")),
       ];
@@ -93,7 +97,9 @@ function setup(t) {
   };
   const live = () => JSON.parse(objects.get("next/feed-v2.json").bytes).payload;
   const args = (action, seq, ...rest) => [action, "--channel", "test", "--sequence", String(seq), ...rest];
-  return { objects, writes, store, ctx, call, preview, write, prepare, live, args, host };
+  const signPreview = preview => approve(preview, digest(canonicalizeJson(preview)),
+    privateKey.export({ format: "pem", type: "pkcs8" }).toString(), ctx.publicKeyPem);
+  return { objects, writes, store, ctx, call, preview, write, prepare, live, args, host, signPreview, dir };
 }
 
 it("requires full bootstrap, keeps the full pointer staged, then promotes manually and renews", async t => {
@@ -661,11 +667,203 @@ it("rejects both reserved versions in the public feed signer", t => {
   writeFileSync(file, "fixture");
   for (const n of [998, 999, 1000]) {
     const out = join(dir, v(n));
-    const result = spawnSync(process.execPath, [fileURLToPath(new URL("./update-feed.mjs", import.meta.url)),
-      "sign", "darwin-arm64", v(n), pub, file, "24", out], {
+    writeFileSync(join(dir, "OpenDesign-" + v(n) + "-darwin-arm64.dmg"), "fixture");
+    const result = spawnSync(process.execPath, [...feedFixture(v(n), "darwin-arm64", digest("fixture")),
+      fileURLToPath(new URL("./update-feed.mjs", import.meta.url)),
+      "sign", "darwin-arm64", v(n), pub, file, "24", out, "--run", "42"], {
       input: privateKey.export({ type: "pkcs8", format: "pem" }),
     });
     assert.equal(result.status, n === 998 ? 0 : 1);
     assert.equal(existsSync(out), n === 998);
+  }
+});
+
+it("lets a protected pause commit while a promotion holds its journal and fences the late writer", async t => {
+  const { deploy, promotion, pause, store, live } = await protectedRace(t);
+  const started = Promise.withResolvers(), release = Promise.withResolvers();
+  const publicDigest = store.publicDigest;
+  store.publicDigest = async (...args) => {
+    const result = await publicDigest(...args);
+    if (args[0] === "next/rollout.json" && JSON.parse(store.get(args[0]).bytes).sequence === 3) {
+      store.publicDigest = publicDigest;
+      started.resolve();
+      await release.promise;
+    }
+    return result;
+  };
+  const pending = deploy(promotion);
+  await started.promise;
+  try {
+    assert.equal((await deploy(pause)).sequence, 3);
+    assert.ok(live().win32.paused && live().darwin.paused);
+  } finally { release.resolve(); }
+  await assert.rejects(pending, /Concurrent writer/);
+  await assert.rejects(deploy(promotion), /Stale sequence/);
+  assert.deepEqual(live().win32.revoked, [v(4)]);
+});
+
+it("requires a new protected pause signature when promotion wins the conditional live write", async t => {
+  const { deploy, promotion, pause, store, live, approvePause } = await protectedRace(t);
+  const put = store.put;
+  let delayed;
+  store.put = (...args) => {
+    if (args[0] === "next/feed-v2.json") { delayed = args; throw Error("delayed promotion"); }
+    put(...args);
+  };
+  await assert.rejects(deploy(promotion), /delayed promotion/);
+  store.put = (...args) => {
+    assert.equal(args[0], "next/feed-v2.json");
+    store.put = put;
+    put(...delayed);
+    put(...args);
+  };
+  await assert.rejects(deploy(pause), /Stale sequence/);
+  assert.equal(live().sequence, 3);
+  assert.equal(live().win32.percentage, 50);
+  await assert.rejects(deploy(pause), /Stale sequence/);
+  assert.equal((await deploy(await approvePause("3"))).sequence, 4);
+  assert.ok(live().win32.paused && live().darwin.paused);
+});
+
+it("retries a protected pause after a 503 without reading or writing any writer state", async t => {
+  const { deploy, pause, store, live, approvePause, writes, objects } = await protectedRace(t);
+  const get = store.get, put = store.put;
+  objects.set("next/writers.json", { bytes: Buffer.from("unavailable"), etag: "old" });
+  store.get = key => {
+    assert.notEqual(key, "next/writers.json");
+    return get(key);
+  };
+  store.put = key => {
+    assert.equal(key, "next/feed-v2.json");
+    store.put = put;
+    throw Error("503");
+  };
+  await assert.rejects(deploy(pause), /503/);
+  assert.equal(live().sequence, 2);
+  assert.equal((await deploy(await approvePause("2"))).sequence, 3);
+  assert.ok(live().win32.paused && live().darwin.paused);
+  assert.ok(!writes.includes("next/writers.json"));
+});
+
+async function protectedRace(t) {
+  const fixture = setup(t);
+  const { ctx, signPreview, call, prepare } = fixture;
+  const start = Date.now();
+  ctx.now = () => start;
+  await call(await prepare());
+  await call(await prepare(4, 10, 10));
+  ctx.now = Date.now;
+  let run = 100;
+  const deploy = request => operate(request, { ...ctx, ...binding }, ++run, "d".repeat(40));
+  const approve = async (action, args) => signPreview(await deploy({ channel: "test", action, args }));
+  const approvePause = sequence => approve("pause", { sequence, os: "all", "bad-version": v(4) });
+  const promotion = await approve("promote", { sequence: "2", tag: tag(4), mac: "50", windows: "50" });
+  return { ...fixture, deploy, promotion, pause: await approvePause("2"), approvePause };
+}
+
+it("rehearses protected operations with offline approvals and an actual staged download", async t => {
+  const { ctx, writes, signPreview, objects, live, dir } = setup(t);
+  ctx.now = Date.now;
+  const deploy = request => operate(request, { ...ctx, ...binding, floorEnabled: request.action === "floor" }, 101, "d".repeat(40));
+  const request = (action, args, extra) => ({ action, args, channel: "test", ...extra });
+  const plan = (n, percent) => request("plan", {
+    tag: tag(n), baseline: n === 3 ? "none" : v(3), "candidate-run": "123", mac: percent, windows: percent,
+  });
+  const preview = async input => {
+    const before = writes.length;
+    const result = await deploy(input);
+    assert.equal(writes.length, before);
+    return signPreview(result);
+  };
+  const verify = async sequence => {
+    const result = await deploy(request("verify", { sequence: String(sequence) }));
+    assert.deepEqual(result, { sequence, verified: true });
+    const { darwin, win32 } = live();
+    assert.equal(win32.percentage, darwin.percentage);
+    console.log("verified", sequence, win32.targets[0].version, win32.percentage + "%",
+      "paused=" + win32.paused, "floor=" + win32.minVersion, "revoked=" + win32.revoked.join(","));
+  };
+  const advance = async (sequence, input) => {
+    const approved = await preview(input);
+    assert.equal((await deploy(approved)).sequence, sequence);
+    await verify(sequence);
+  };
+  assert.ok(matchesRoot("test", new URL(roots.test).origin));
+  assert.ok(matchesRoot("test", roots.test));
+  for (const wrong of [roots.beta, roots.test + "extra", "", undefined]) assert.ok(!matchesRoot("test", wrong));
+  await advance(1, plan(3, "100"));
+  const next = await preview({ ...plan(4, "10"), interruptAfterJournal: true });
+  const before = writes.length;
+  await assert.rejects(deploy({ ...next, bundle: 102 }), /Unapproved/);
+  await assert.rejects(deploy({ ...next, signed: { ...next.signed, signatureBase64: "invalid" } }), /signature/);
+  await assert.rejects(deploy({ ...next, channel: "beta" }), /Invalid operation/);
+  await assert.rejects(deploy({ ...next, sha: "a".repeat(40) }), /Invalid operation/);
+  assert.equal(writes.length, before);
+  await assert.rejects(deploy(next), /interrupted after journal/);
+  assert.equal(live().sequence, 1);
+  assert.equal(writes.at(-1), "next/rollout.json");
+  console.log("lost journal PUT acknowledgement, live still 1, replaying the same approval");
+  await deploy(next);
+  await verify(2);
+  const promote = (sequence, p) => request("promote", { sequence, tag: tag(4), mac: p, windows: p });
+  await advance(3, promote("2", "50"));
+  await advance(4, promote("3", "100"));
+  await advance(5, request("floor", { sequence: "4", "min-version": v(4) }));
+  const policy = { disableAutoUpdates: false, primaryRootRevoked: false, revokedShellVersions: [], source: "built-in" };
+  const admission = { now: Date.now(), online: true, platform: "win32", currentVersion: v(3),
+    policy, effectiveArch: "x64", feed: live() };
+  assert.equal(admitUpdateV2(admission).blockNewTasks, false);
+  assert.equal(admitUpdateV2({ ...admission, floorEnabled: true }).blockNewTasks, true);
+  await advance(6, request("renew", { sequence: "5", hours: "336" }, { clearFloor: true }));
+  const signal = new AbortController().signal;
+  const downloads = [];
+  for (const [platform, arch] of [["win32", "x64"], ["darwin", "arm64"], ["darwin", "x64"]]) {
+    const client = {
+      root: dir, source: { channel: "test", url: roots.test, publicKeyPem: ctx.publicKeyPem },
+      target: { version: v(3), platform, arch },
+      state: () => ({ policy, effectiveArch: arch }),
+      read: async (url, _, receive) => {
+        assert.ok(url.startsWith(roots.test));
+        await receive(objects.get("next/" + url.slice(roots.test.length)).bytes);
+      },
+    };
+    const staged = await stageUpdateV2(client, signal, async () => true);
+    assert.equal(staged.item.version, v(4));
+    assert.ok(existsSync(staged.file));
+    assert.equal(staged.item.arch, arch);
+    assert.equal(staged.item.platform, platform);
+    downloads.push({ client, staged });
+  }
+  await assert.rejects(deploy(request("pause", { sequence: "5", os: "all", "bad-version": v(4) })), /Stale sequence/);
+  await advance(7, request("pause", { sequence: "6", os: "all", "bad-version": v(4) }));
+  for (const { client, staged } of downloads) {
+    assert.equal(await checkUpdateV2(client, signal, staged.item), undefined);
+    await staged.dispose();
+    assert.equal(existsSync(staged.file), false);
+    console.log(staged.item.platform, staged.item.arch, "staged beta.4 denied at online recheck, discarded before install");
+  }
+  await advance(8, request("rollback", { sequence: "7", "from-version": v(4), "rollback-to": v(3) }));
+  assert.deepEqual(live().win32.revoked, [v(4)]);
+  for (const { client, staged } of downloads) assert.equal(await checkUpdateV2(client, signal, staged.item), undefined);
+});
+
+it("requires a successful public check for new candidates on both plan and apply", async t => {
+  const { ctx, prepare, call, writes } = setup(t);
+  await call(await prepare());
+  const apply = await prepare(5);
+  const count = writes.length;
+  const candidate = ctx.candidate;
+  for (const result of ["missing", "failure", "skipped", "cancelled", "step-failed"]) {
+    ctx.candidate = (...args) => {
+      const data = candidate(...args);
+      const gate = data.jobs.find(j => j.name === "public-check");
+      if (result === "missing") data.jobs.splice(data.jobs.indexOf(gate), 1);
+      else if (result === "step-failed") gate.steps[0].conclusion = "failure";
+      else gate.conclusion = result;
+      return data;
+    };
+    await assert.rejects(prepare(5), /evidence/);
+    await assert.rejects(call(apply), /evidence/);
+    assert.equal(writes.length, count);
   }
 });

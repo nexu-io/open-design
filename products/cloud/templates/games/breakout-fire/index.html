@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101a25">
+  <title>Breakout Squad</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Breakout Squad">
+    <canvas id="scene" aria-label="3D city battlefield"></canvas>
+    <div id="world-labels" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <section class="title" id="title" aria-labelledby="game-title">
+      <div class="title-brand">
+        <div class="title-mark" aria-hidden="true"><i></i><i></i><i></i></div>
+        <p class="eyebrow">CITY STRIKE OPERATIONS</p>
+        <h1 id="game-title">BREAKOUT<span>SQUAD</span></h1>
+        <p class="strap">Build your squad. Break the blockade.</p>
+      </div>
+      <div class="mission-controls">
+        <div class="mission-select">
+          <span class="eyebrow" id="stage-label">SELECT OPERATION</span>
+          <select id="stage" aria-labelledby="stage-label"></select>
+        </div>
+        <button type="button" class="primary" id="start"><span>PLAY</span><i class="play-icon" aria-hidden="true"></i></button>
+        <p class="hint"><span aria-hidden="true">↔</span> Drag to steer <b>·</b> Auto-fire</p>
+      </div>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Mission status" hidden>
+      <div class="hud-top">
+        <div class="mission-caption"><span class="eyebrow" id="operation"></span><strong id="district"></strong></div>
+        <div class="mission-progress" id="progress" role="progressbar" aria-label="Mission progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+        <div class="score"><span class="eyebrow">SCORE</span><strong id="score">00000</strong></div>
+      </div>
+      <div class="boss" id="boss" hidden>
+        <div><span id="boss-name"></span><strong id="boss-hp"></strong></div>
+        <div class="boss-track"><i id="boss-bar"></i></div>
+      </div>
+      <div class="danger" id="danger" hidden>INCOMING STRIKE <span>·</span> CHANGE LANES</div>
+      <p class="steering" id="steering">← DRAG TO STEER →</p>
+      <div class="hud-bottom">
+        <div class="readout"><span class="eyebrow">SQUAD</span><strong id="squad"></strong></div>
+        <div class="readout weapon"><span class="eyebrow">WEAPON</span><strong id="weapon"></strong></div>
+        <button type="button" class="utility" id="pause" aria-label="Pause game"><i class="pause-icon" aria-hidden="true"></i></button>
+      </div>
+    </section>
+
+    <section class="overlay" id="overlay" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <span class="eyebrow" id="result-label"></span>
+        <h2 id="result-title" tabindex="-1"></h2>
+        <p id="result-detail"></p>
+        <button type="button" class="primary" id="continue"></button>
+        <button type="button" class="secondary" id="retry">Restart operation</button>
+        <button type="button" class="secondary" id="menu">Operation select</button>
+      </div>
+    </section>
+    <button type="button" class="sound" id="sound" aria-pressed="false" aria-label="Mute sound">SOUND ON</button>
+    <p class="error" id="error" role="alert" hidden>WebGL is required to play Breakout Squad.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

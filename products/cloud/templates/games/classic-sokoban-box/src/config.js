@@ -1,0 +1,115 @@
+export const DIRECTIONS = {
+  up: [0, -1], left: [-1, 0], down: [0, 1], right: [1, 0],
+};
+
+export const RULES = {
+  placementPoints: 100,
+  clearPoints: 250,
+  stepDuration: 0.105,
+  maxFrameTime: 0.05,
+  swipeDistance: 18,
+  storageSlot: 'classic-sokoban-box:v2',
+};
+
+export const PALETTE = {
+  void: '#071416',
+  floor: ['#203739', '#243d3e'],
+  wall: ['#537370', '#2d4b4b', '#142729'],
+  wood: ['#ffd58a', '#c48242', '#754221'],
+  docked: ['#f2fbb4', '#9ebb63', '#506e43'],
+  mint: '#bfffb7',
+  amber: '#ffd396',
+};
+
+// # wall, space floor, _ void, @ worker, $ crate, . dock, * crate on dock.
+export const LEVELS = [
+  { name: 'Receiving Bay', rows: [
+    '#######',
+    '#     #',
+    '# @$. #',
+    '#     #',
+    '#######',
+  ] },
+  { name: 'Corner Office', rows: [
+    '_######',
+    '##    #',
+    '#  #  #',
+    '# $ . #',
+    '# @  ##',
+    '######_',
+  ] },
+  { name: 'Cross Aisle', rows: [
+    '__######_',
+    '###    ##',
+    '#   #   #',
+    '# .$  . #',
+    '# # $ # #',
+    '#  @    #',
+    '#########',
+  ] },
+  { name: 'Twin Docks', rows: [
+    '#######',
+    '# . . #',
+    '#     #',
+    '# $$# #',
+    '#  @  #',
+    '#######',
+  ] },
+  { name: 'Switchback', rows: [
+    '__#######',
+    '###  .  #',
+    '#   #   #',
+    '# $    ##',
+    '##  # $#_',
+    '_#  @ .##',
+    '_#      #',
+    '_########',
+  ] },
+  { name: 'Cold Storage', rows: [
+    '########',
+    '# .    #',
+    '# # ## #',
+    '#  $$  #',
+    '## @#  #',
+    '_#   . #',
+    '_#######',
+  ] },
+  { name: 'Night Shift', rows: [
+    '#########',
+    '#   .   #',
+    '#    $$ #',
+    '# .   # #',
+    '#  $    #',
+    '## @  . #',
+    '_########',
+  ] },
+  { name: 'Packing Line', rows: [
+    '#########',
+    '#. .  . #',
+    '#   #   #',
+    '#  $    #',
+    '## $$ # #',
+    '_#   @  #',
+    '_########',
+  ] },
+  { name: 'Freight Lift', rows: [
+    '##########_',
+    '# . .    ##',
+    '# # #     #',
+    '# $  $ #  #',
+    '#   # $   #',
+    '## .  $ . #',
+    '_### @ ####',
+    '___#####___',
+  ] },
+  { name: 'Dispatch Vault', rows: [
+    '__########',
+    '###.     #',
+    '#   #    #',
+    '# $ $ ## #',
+    '# #.  $  #',
+    '# .   $  #',
+    '#   @   .#',
+    '##########',
+  ] },
+];

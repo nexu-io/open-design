@@ -1,0 +1,440 @@
+/* Fixed sidebar bottom-left monetization safe-zone card (Year-End Purple × Brand-Green Bolt).
+ * Uses design-system tokens exclusively (zero literal colors, zero backdrop-filter). */
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-8);
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--motion-space-10);
+  border-radius: var(--motion-radius-lg);
+  border: 0;
+  background: color-mix(in srgb, var(--motion-text) 4%, var(--motion-panel));
+  color: var(--motion-text);
+  overflow: hidden;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.card[data-campaign="year-end"] {
+  border: 0;
+  background:
+    radial-gradient(
+      ellipse 120% 95% at 92% 0%,
+      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 30%, transparent) 0%,
+      color-mix(in srgb, var(--motion-yearend-arcade-violet) 14%, transparent) 44%,
+      transparent 78%
+    ),
+    var(--motion-yearend-arcade-ink-deep);
+}
+
+:global([data-theme="paper"]) .card[data-campaign="year-end"] {
+  border: 0;
+  background:
+    radial-gradient(
+      ellipse 115% 90% at 94% 0%,
+      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 15%, transparent) 0%,
+      color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 7%, transparent) 48%,
+      transparent 80%
+    ),
+    var(--motion-bg);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--motion-yearend-arcade-violet) 16%, transparent),
+    0 1px 2px color-mix(in srgb, var(--motion-strong) 4%, transparent);
+}
+
+.card:hover {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 6%, var(--motion-panel)), var(--motion-hover));
+}
+
+.card[data-campaign="year-end"]:hover {
+  background:
+    radial-gradient(
+      ellipse 126% 100% at 92% 0%,
+      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 38%, transparent) 0%,
+      color-mix(in srgb, var(--motion-yearend-arcade-violet) 18%, transparent) 48%,
+      transparent 82%
+    ),
+    var(--motion-yearend-arcade-ink-deep);
+}
+
+:global([data-theme="paper"]) .card[data-campaign="year-end"]:hover {
+  background:
+    radial-gradient(
+      ellipse 122% 96% at 94% 0%,
+      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, transparent) 0%,
+      color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 10%, transparent) 50%,
+      transparent 82%
+    ),
+    var(--motion-bg);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--motion-yearend-arcade-violet) 24%, transparent),
+    0 2px 6px color-mix(in srgb, var(--motion-strong) 6%, transparent);
+}
+
+.cardCollapsed {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--motion-space-4);
+  padding: var(--motion-space-4) var(--motion-space-10);
+  min-height: 36px;
+  border-radius: var(--motion-radius-lg);
+}
+
+.compactLink {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+  padding: 0;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.compactLink:hover {
+  text-decoration: none;
+}
+
+.compactLink:focus:not(:focus-visible),
+:global(:root[data-motion-ui]) .compactLink:focus:not(:focus-visible),
+:global(:root[data-motion-ui]) .toggleBtn:focus:not(:focus-visible),
+:global(:root[data-motion-ui]) .cta:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.compactLink:focus-visible,
+:global(:root[data-motion-ui]) .compactLink:focus-visible,
+:global(:root[data-motion-ui]) .toggleBtn:focus-visible,
+:global(:root[data-motion-ui]) .cta:focus-visible {
+  outline: 2px solid var(--motion-focus);
+  outline-offset: 2px;
+}
+
+.compactLink .price,
+.compactLink .discountBadge,
+.compactLink .activeBadge {
+  margin-inline-start: auto;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--motion-space-4);
+  min-width: 0;
+}
+
+.titleGroup {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--motion-space-4);
+  min-width: 0;
+  min-height: 20px;
+}
+
+.headerActions {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  gap: var(--motion-space-4);
+  flex-shrink: 0;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 20px;
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: var(--motion-creation-home-accent);
+}
+
+.card[data-campaign="year-end"] .icon {
+  border: 0;
+  background: transparent;
+  color: var(--motion-creation-home-accent);
+}
+
+:global([data-theme="paper"]) .icon,
+:global([data-theme="paper"]) .card[data-campaign="year-end"] .icon {
+  color: var(--motion-success);
+}
+
+.title {
+  margin: 0;
+  color: var(--motion-strong);
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-semibold);
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.title:lang(ja) {
+  word-break: auto-phrase;
+  line-break: strict;
+}
+
+.cardCollapsed .title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card[data-campaign="year-end"] .title {
+  color: var(--motion-yearend-arcade-headline);
+}
+
+:global([data-theme="paper"]) .card[data-campaign="year-end"] .title {
+  color: var(--motion-strong);
+}
+
+.price {
+  flex-shrink: 0;
+  color: var(--motion-dim);
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-regular);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.discountBadge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding: 0 var(--motion-space-4);
+  border-radius: var(--motion-radius-sm);
+  background: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 15%, transparent);
+  color: var(--motion-yearend-arcade-badge-fg);
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-step-10);
+  font-weight: var(--motion-weight-bold);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+:global([data-theme="paper"]) .discountBadge {
+  background: color-mix(in srgb, var(--motion-yearend-arcade-violet) 12%, transparent);
+  color: var(--motion-yearend-arcade-extrude-1);
+}
+
+.activeBadge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 17px;
+  padding: 0 var(--motion-space-6);
+  border-radius: var(--motion-radius-sm);
+  background: color-mix(in srgb, var(--motion-accent) 12%, transparent);
+  color: color-mix(in srgb, var(--motion-accent) 78%, var(--motion-strong));
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-step-10);
+  font-weight: var(--motion-weight-medium);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.toggleBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--motion-radius-sm);
+  background: transparent;
+  color: var(--motion-dim);
+  cursor: pointer;
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.toggleBtn:hover {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 8%, transparent), var(--motion-hover));
+  color: var(--motion-strong);
+}
+
+.toggleBtn:focus-visible {
+  outline: 2px solid var(--motion-focus);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--motion-text) 10%, transparent);
+}
+
+.toggleChevronUp {
+  transform: rotate(180deg);
+}
+
+.perks {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.perk {
+  display: flex;
+  align-items: baseline;
+  gap: var(--motion-space-6);
+  color: var(--motion-dim);
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-regular);
+  line-height: 1.45;
+  min-width: 0;
+}
+
+.dot {
+  width: 3px;
+  height: 3px;
+  flex-shrink: 0;
+  border-radius: var(--motion-radius-full);
+  background: color-mix(in srgb, var(--motion-dim) 70%, transparent);
+  transform: translateY(-2px);
+}
+
+.card[data-campaign="year-end"] .dot {
+  background: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 72%, transparent);
+}
+
+.perkText {
+  min-width: 0;
+  white-space: normal;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+
+.perkText strong {
+  color: var(--motion-text);
+  font-weight: var(--motion-weight-medium);
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-6);
+  width: 100%;
+  min-height: var(--motion-control-sm);
+  height: var(--motion-control-sm);
+  margin-top: var(--motion-space-2);
+  padding: 0 var(--motion-space-10);
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--motion-accent) 24%, var(--motion-border));
+  border-radius: var(--motion-radius-md);
+  background: color-mix(in srgb, var(--motion-accent) 9%, var(--motion-raised));
+  color: var(--motion-strong);
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-semibold);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.cta:hover {
+  background: color-mix(in srgb, var(--motion-accent) 16%, var(--motion-raised));
+  border-color: color-mix(in srgb, var(--motion-accent) 40%, var(--motion-border));
+  color: var(--motion-strong);
+  text-decoration: none;
+}
+
+.cta:focus-visible {
+  outline: 2px solid var(--motion-focus);
+  outline-offset: 2px;
+}
+
+/* Crisp pure-white primary CTA paired with the obsidian-violet campaign card */
+.ctaYearEnd {
+  border: 0;
+  background: var(--motion-yearend-arcade-white);
+  color: var(--motion-yearend-arcade-ink-deep);
+  font-weight: var(--motion-weight-bold);
+}
+
+.ctaYearEnd:hover,
+.ctaYearEnd:focus-visible {
+  background: color-mix(in srgb, var(--motion-yearend-arcade-white) 88%, var(--motion-yearend-arcade-orchid-bright));
+  color: var(--motion-yearend-arcade-ink-deep);
+  border: 0;
+}
+
+:global([data-theme="paper"]) .ctaYearEnd {
+  background: var(--motion-action);
+  color: var(--motion-on-action);
+}
+
+:global([data-theme="paper"]) .ctaYearEnd:hover,
+:global([data-theme="paper"]) .ctaYearEnd:focus-visible {
+  background: var(--motion-action-hover);
+  color: var(--motion-on-action);
+}
+
+.ctaSecondary {
+  border-color: var(--motion-border-subtle);
+  background: color-mix(in srgb, var(--motion-text) 6%, transparent);
+  color: var(--motion-text);
+  font-weight: var(--motion-weight-medium);
+}
+
+.ctaSecondary:hover {
+  border-color: var(--motion-border);
+  background: light-dark(color-mix(in srgb, var(--motion-text) 11%, transparent), var(--motion-hover));
+  color: var(--motion-strong);
+}
+
+/* The desktop rail needs room for the Image, Video, and Tasks links above the pinned card. */
+@media (max-height: 620px), (min-width: 768px) and (max-height: 840px) {
+  .card:not(.cardCollapsed) {
+    gap: var(--motion-space-6);
+    padding: var(--motion-space-8);
+  }
+
+  .perks {
+    display: none;
+  }
+
+  .cta {
+    margin-top: 0;
+  }
+}
+
+:global(.om-app-sidebar-slot) .card {
+  padding-inline: var(--motion-space-6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .toggleBtn,
+  .cta {
+    transition: none;
+  }
+}
+
+:global(.om-app-sidebar-upgrade):not(:empty) {
+  flex: none;
+  padding: var(--motion-space-8) var(--motion-space-8) var(--motion-space-4);
+}

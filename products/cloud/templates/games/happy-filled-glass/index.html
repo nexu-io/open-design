@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#d8f1e9">
+  <title>Happy Filled Glass</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Happy Filled Glass">
+    <canvas id="board" tabindex="0" aria-label="Playfield. Drag to draw, or use the arrow keys and Space."></canvas>
+
+    <header class="hud" id="hud" hidden>
+      <div class="stage-label"><span id="stage-number"></span><strong id="stage-name"></strong></div>
+      <div class="meters">
+        <div class="meter"><div><span>INK</span><strong id="ink-value"></strong></div><div class="track"><i id="ink-bar"></i></div></div>
+        <div class="meter water"><div><span>FILL</span><strong id="fill-value"></strong></div><div class="track"><i id="fill-bar"></i></div></div>
+      </div>
+    </header>
+
+    <section id="title" class="title-screen" aria-labelledby="game-title">
+      <div class="title-card">
+        <p class="kicker"><span class="drop-mark" aria-hidden="true"></span> WATER PUZZLE</p>
+        <h1 id="game-title">Happy<br>Filled Glass<span>.</span></h1>
+        <p class="lede">Draw a path. Fill the glass.</p>
+        <div class="title-actions">
+          <button id="play" class="primary" type="button"><span class="play-mark" aria-hidden="true"></span> PLAY</button>
+          <label class="stage-select"><span>STAGE</span><b id="stage-short" aria-hidden="true"></b><select id="stage" aria-label="Choose a stage"></select></label>
+        </div>
+      </div>
+      <div class="title-footer"><span>10 handcrafted stages</span><button id="sound" class="quiet" type="button" aria-pressed="true">Sound on</button></div>
+    </section>
+
+    <footer id="controls" class="controls" hidden>
+      <div class="control-group">
+        <button id="levels" class="quiet" type="button">Stages</button>
+        <button id="undo" class="quiet" type="button">Undo</button>
+        <button id="hint" class="quiet" type="button" aria-pressed="false">Hint</button>
+      </div>
+      <p id="instruction" role="status"></p>
+      <div class="control-group end">
+        <button id="pause" class="quiet" type="button">Pause</button>
+        <button id="pour" class="primary small" type="button">Pour</button>
+      </div>
+    </footer>
+
+    <section id="overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="result-card">
+        <p id="overlay-kicker" class="kicker"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="rating" role="img" aria-label="" hidden><i></i><i></i><i></i></p>
+        <p id="overlay-copy"></p>
+        <div class="result-actions">
+          <button id="result-back" class="quiet" type="button">Stages</button>
+          <button id="result-retry" class="quiet" type="button">Retry</button>
+          <button id="result-main" class="primary small" type="button"></button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

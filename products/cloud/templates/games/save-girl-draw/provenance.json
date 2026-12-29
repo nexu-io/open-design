@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "save-girl-draw",
+    "title": "Save the Girl Draw"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "31047ca3c6ea05224c3bcbe92f6837c7d19b24177be453ebe7ea59f14c8480a9"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "651f0f9762eb41e9ab3c272dd65c5fa092c81fedcdc952bd3047cc123c1cd344"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b39cd1d1da9de419560fd2c6ec58d1c12f592e151e0da46bfbb313ef58924257"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fc1713e3ab18d73185688b1392e0a3bc85354256aa928509f13b5b1472089db5"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "04183eb65584116cb77b0fce4b38bafd1d3d197655eb862e51708b8dc37a6147"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e05152afb5d304a6862f5d67b01c9892630ce07a7d2a83f46b4ab90ccd4a74c2"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "618b050f701e11f7a483d14f24250b9c8345674e7aae458ffa94d9007354d197"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d9ccab116f59b9187fd3df087bd488f04d9bbf04616beb203f490c233e0bd6f7"
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "id": "candy-match",
+  "title": "Candy Island Match",
+  "description": "Journey across a sunlit tropical archipelago matching colorful candies, crafting striped and rainbow boosters, and clearing handcrafted island stages.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Select a level on the island map, then swipe adjacent candies to match three or more and combine special boosters.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "糖果消消乐",
+      "description": "沿着碧海阳光热带岛屿地图一路闯关，滑动消除缤纷糖果，合成条纹糖与彩虹炸弹引爆全屏特效。",
+      "controls": "点击岛屿地图关卡开局，滑动交换相邻糖果凑成三连或四五连合成超级特效糖果过关。"
+    },
+    "ja": {
+      "title": "キャンディーマッチ",
+      "description": "日差しに照らされた熱帯の群島を旅しながら、カラフルなキャンディをマッチさせ、ストライプやレインボーのブースターを作り出し、手作りされた島々のステージをクリアしていきましょう。",
+      "controls": "アイランドマップ上でレベルを選択し、隣接するキャンディをスワイプして3つ以上同じものを揃えたり、特別なブースターを組み合わせてクリアしましょう。"
+    },
+    "ko": {
+      "title": "캔디 매치",
+      "description": "햇살이 가득한 열대 군도를 따라 여행하며 다채로운 캔디들을 매칭시켜 줄무늬 모양의 보너스 아이템이나 무지개 폭탄을 만들어내고, 정성스럽게 만들어진 섬 스테이지들을 클리어해 나가세요.",
+      "controls": "섬 지도에서 레벨을 선택한 후, 인접한 사탕들을 슬라이드하여 세 개 이상을 맞추거나 스페셜 부스터들을 조합하여 클리어하세요."
+    },
+    "de": {
+      "title": "Candy Match",
+      "description": "Begeben Sie sich auf eine Reise durch ein sonnendurchflutetes tropisches Archipel und kombinieren Sie bunte Bonbons miteinander, um Streifen- und Regenbogenboosters herzustellen sowie die handgefertigten Insel-Level zu meistern.",
+      "controls": "Wählen Sie ein Level auf der Inselkarte aus und verschieben Sie anschließend benachbarte Bonbons, um drei oder mehr davon zusammenzuführen und so spezielle Booster zu erzeugen."
+    },
+    "fr": {
+      "title": "Candy Match",
+      "description": "Partez à l’aventure à travers un archipel tropical baigné de soleil, en alignant des bonbons colorés, en créant des boosters à rayures et à arc-en-ciel, et en débloquant des niveaux d’île conçus avec soin.",
+      "controls": "Sélectionnez un niveau sur la carte de l’île, puis faites glisser les bonbons adjacents pour former des groupes de trois ou plus et combiner ainsi des boosters spéciaux."
+    },
+    "ru": {
+      "title": "Конфетный марафон",
+      "description": "Путешествуйте по солнечному тропическому архипелагу, совмещая разноцветные конфеты, создавая полосатые и радужные усиливающие элементы и преодолевая уровни, специально разработанные для этой игры.",
+      "controls": "Выберите уровень на карте острова, затем просувайте соседние конфеты, чтобы собрать тройки или более крупные комбинации, и объедините их с специальными усилителями, чтобы пройти уровень."
+    },
+    "es": {
+      "title": "Juego de Combinar Dulces",
+      "description": "Viaja a través de un archipiélago tropical bañado por el sol, combinando dulces de colores, creando potenciadores rayados y arcoíris, y superando niveles diseñados con cuidado en esta isla.",
+      "controls": "Elige un nivel en el mapa de la isla y luego desliza los dulces adyacentes para formar combinaciones de tres o más piezas y así crear dulces con efectos especiales para superar el nivel."
+    },
+    "pt-br": {
+      "title": "Candy Match",
+      "description": "Viaje por um arquipélago tropical banhado pelo sol, combinando doces coloridos, criando potentes itens listrados e arco-íris, e superando desafios em fases cuidadosamente elaboradas.",
+      "controls": "Selecione um nível no mapa da ilha e, em seguida, deslize os doces adjacentes para formar sequências de três ou mais, combinando-os com potenciadores especiais para avançar no jogo."
+    },
+    "it": {
+      "title": "Candy Match",
+      "description": "Viaggia attraverso un arcipelago tropicale illuminato dal sole, abbinando caramelle colorate, creando potenziatori a strisce e arcobaleno, e superando livelli creati con cura.",
+      "controls": "Scegli un livello sulla mappa dell’isola, poi sfiora i caramellini adiacenti per formare gruppi di tre o più pezzi e combinare i potenziatori speciali per superare il livello."
+    },
+    "tr": {
+      "title": "Şekerleme Eşleştirme Oyunu",
+      "description": "Güneş ışığıyla aydınlanan tropik bir takımadada renkli şekerleri eşleştirerek ilerleyin, çizgili ve gökkuşağı renkli güçlendiriciler oluşturun ve el yapımı ada etaplarını tamamlayın.",
+      "controls": "Ada haritasındaki bir seviyeyi seçin, ardından bitişik şekerleri kaydırarak üç veya daha fazlasını eşleştirin ve özel güçlendiricileri birleştirin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "hot",
+    "top-earning"
+  ]
+}

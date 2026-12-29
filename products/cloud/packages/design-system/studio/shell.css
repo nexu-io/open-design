@@ -1,0 +1,16 @@
+/* Core Studio shell presentation (excludes duplicate tokens/fonts and lazy-route surfaces). */
+@import "../controls.css";
+@import "../material.css";
+@import "./control-recipes.css";
+@import "./adapter.css";
+@import "./control-states.css";
+@import "./feedback.css";
+@import "./application.css";
+@import "./primary-navigation.css";
+@import "./template-cards.css";
+@import "./media-quick-actions.css";
+@import "./formFields.css";
+@import "./menuPanels.css";
+@import "./propertyPanelControls.css";
+@import "./disclosure.css";
+@import "./shell-presentation.css";

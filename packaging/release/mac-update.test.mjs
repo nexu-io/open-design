@@ -86,3 +86,42 @@ for (const fault of ['', 'digest', 'attach', 'codesign', 'xcrun', 'spctl', 'sour
     assert.equal(readdirSync(dir).length, !fault || ['existing', 'detach'].includes(fault) ? 2 : 1);
   });
 }
+
+test('fresh Mac check verifies both tickets, detaches before launch and removes the installed app', async t => {
+  const { installMac } = await import('./recheck.mjs');
+  for (const arch of ['arm64', 'x64']) {
+    const dir = mkdtempSync(join(tmpdir(), 'mac-proof-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const image = join(dir, 'public.dmg');
+    const app = join(dir, 'Applications/OpenDesign.app');
+    const tickets = [];
+    let detached = false;
+    function run(tool, ...args) {
+      if (tool === 'codesign') assert(args.at(-2).includes(team));
+      if (tool === 'xcrun') {
+        assert.deepEqual(args.slice(0, 2), ['stapler', 'validate']);
+        tickets.push(args.at(-1));
+      }
+      if (tool === 'spctl') return 'source=Notarized Developer ID\norigin=Developer ID Application: Fixture (' + team + ')';
+      if (tool === 'hdiutil' && args[0] === 'attach') assert(args.includes('-readonly'));
+      if (tool === 'hdiutil' && args[0] === 'detach') detached = true;
+      if (tool === 'ditto') {
+        assert.equal(args[1], app);
+        const pkg = join(app, 'Contents/Resources/app');
+        mkdirSync(pkg, { recursive: true });
+        writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'opendesign-next-test', version }));
+      }
+      if (tool === 'plutil') return '1.0.0';
+      if (tool === 'lipo') return arch === 'x64' ? 'x86_64' : arch;
+    }
+    installMac(image, dir, version, arch, run, (exe, args, opts) => {
+      assert.equal(exe, join(app, 'Contents/MacOS/OpenDesign'));
+      assert.deepEqual(args, ['--internal-install-smoke']);
+      assert(detached && opts.cwd === dir && !opts.env.GH_TOKEN);
+      assert.deepEqual(tickets, [image, app]);
+      writeFileSync(join(dir, 'installed.png'), Buffer.alloc(2048));
+      return { status: 0 };
+    });
+    assert.deepEqual(readdirSync(join(dir, 'Applications')), []);
+  }
+});

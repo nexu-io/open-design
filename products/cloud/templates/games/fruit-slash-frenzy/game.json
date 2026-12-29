@@ -1,0 +1,86 @@
+{
+  "id": "fruit-slash-frenzy",
+  "title": "Fruit Slash Frenzy",
+  "description": "Swipe across flying watermelons, pineapples, and citrus in crisp arcade slicing combos—trigger multi-fruit juicy bursts while dodging sudden bombs.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Press and drag rapidly across the screen to slice airborne fruits into combos while avoiding black bombs.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "疯狂切水果",
+      "description": "经典爆汁街机切水果狂潮：手起刀落一刀连切西瓜菠萝满屏飙汁，灵巧避开突袭炸弹刷新极限连击得分！",
+      "controls": "按住屏幕快速滑动挥出刀光切开飞起的水果，连切多个水果触发高分暴击，注意躲开黑色炸弹。"
+    },
+    "ja": {
+      "title": "クレイジーフルーツスラッシュ",
+      "description": "スクリーン上を飛ぶスイカやパイナップル、柑橘類をスマートにスライスして連続コンボを決めよう。突然現れる爆弾をかわしながら、複数の果物を一気に切り裂き、ジューシーな爆発を引き起こそう！",
+      "controls": "画面を素早く押し引いて空中に浮かぶ果物を連続して切り裂き、コンボを作りながら黒い爆弾を避けてください。"
+    },
+    "ko": {
+      "title": "미친 과일 자르기",
+      "description": "날아오는 수박, 파인애플, 감귤류를 빠르고 정확하게 베어내며 다양한 과일들로 이루어진 연속 공격을 펼치고, 갑작스럽게 터지는 폭탄들을 피해나가세요.",
+      "controls": "화면을 빠르게 누르고 드래그하여 공중에 떠 있는 과일들을 연속으로 베어 고점을 얻으세요. 단, 검은색 폭탄은 피해야 합니다."
+    },
+    "de": {
+      "title": "Verrücktes Obstschneiden",
+      "description": "Schwippen Sie durch fliegende Wassermelonen, Ananassen und Zitrusfrüchte in knappen Arcade-Schnittkombinationen – lösen Sie dabei mehrfache, saftige Ausbrüche aus und weichen Sie gleichzeitig plötzlichen Bomben aus.",
+      "controls": "Drücken Sie und ziehen Sie schnell über den Bildschirm, um in der Luft befindliche Früchte in Kombinationen zu schneiden und gleichzeitig schwarzen Bomben auszuweichen."
+    },
+    "fr": {
+      "title": "Coupes Fruites Frenétiques",
+      "description": "Faites glisser votre doigt sur des pastèques, des ananas et des agrumes volants pour réaliser des combinaisons de coupes rapides et précises dans ce jeu de type arcade classique : provoquez des explosions de jus de fruits abondantes tout en esquivant des bombes surprises.",
+      "controls": "Appuyez et faites glisser rapidement sur l’écran pour trancher les fruits en vol en créant des combinaisons, tout en évitant les bombes noires."
+    },
+    "ru": {
+      "title": "Сумасшедшее резание фруктов",
+      "description": "Проходите через летающие арбузы, ананасы и цитрусовые фрукты, выполняя быстрые комбинации ударов — вызывайте обильные струи сока при каждом разрезе и уклоняйтесь от внезапно появляющихся бомб!",
+      "controls": "Нажимайте и быстро проводите пальцем по экрану, чтобы разрезать в воздухе летящие фрукты, формируя комбинации ударов, и в то же время избегайте черных бомб."
+    },
+    "es": {
+      "title": "Lucha Frenética por Frutas",
+      "description": "Desliza tu dedo por melones, piñas y cítricos en vuelo para realizar combos rápidos y precisos que liberen jugo en abundancia, mientras esquivas bombas que aparecen de repente.",
+      "controls": "Presiona y arrastra rápidamente por la pantalla para cortar las frutas en vuelo y formar combinaciones, mientras evitas las bombas negras."
+    },
+    "pt-br": {
+      "title": "Cortando Frutas Loucamente",
+      "description": "Deslize pelo ar melancias, abacaxis e frutas cítricas em combos rápidos e precisos, provocando explosões de suco de várias frutas enquanto desvia de bombas inesperadas.",
+      "controls": "Pressione e arraste rapidamente pela tela para cortar as frutas em voo em combinações, enquanto evita as bombas pretas."
+    },
+    "it": {
+      "title": "Frenesia di Taglio delle Frutta",
+      "description": "Swippa attraverso angurie, ananas e frutti di stagione in combinazioni veloci e precise tipiche dei giochi d’arcade: scatena esplosioni di succo di più frutti contemporaneamente, mentre schivi con abilità le bombe inaspettate.",
+      "controls": "Premi e trascina rapidamente sullo schermo per tagliare le frutta in volo creando combinazioni e ottenendo punti extra, facendo attenzione a evitare le bombe nere."
+    },
+    "tr": {
+      "title": "Çılgın Meyve Kesme",
+      "description": "Havada uçuşan kavunları, ananasları ve narenciyeleri keskin ve hızlı hareketlerle birleştirerek çoklu meyve patlamalarını tetikleyin; aynı zamanda ani bombalardan da kaçının.",
+      "controls": "Ekranda hızlıca basıp sürükleyerek havadaki meyveleri kesin ve kombinasyonlar oluşturun; siyah bombalardan ise kaçının."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-action-arcade",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

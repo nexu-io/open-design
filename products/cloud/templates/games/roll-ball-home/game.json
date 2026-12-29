@@ -1,0 +1,89 @@
+{
+  "id": "roll-ball-home",
+  "title": "Roll Ball Home",
+  "description": "Tilt, steer, and time ramps to guide a lively rolling sphere across clever 3D puzzle tracks all the way safely into the glowing home goal.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to steer the rolling ball across bridges, switches, and ramps until it reaches the home portal.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "球球要回家",
+      "description": "精巧解压 3D 滚动解谜球球要回家：巧妙操控弹力小球翻越机关坡道、避开陷阱沟壑，一路滚进终点小家！",
+      "controls": "滑动屏幕控制小球滚动方向，越过机关陷阱滚入终点传送门即可通关。"
+    },
+    "ja": {
+      "title": "ボールは家に帰る",
+      "description": "傾けたり、操縦したり、タイミングを調整して、活発に転がるボールを巧妙に3Dパズルのトラックを通って、安全に光り輝くゴールまで導いていきましょう。",
+      "controls": "橋やスイッチ、レンプを越えながらボールをドラッグして操作し、ホームポータルに到達させてクリアしましょう。"
+    },
+    "ko": {
+      "title": "구구가 집에 돌아가야 해",
+      "description": "기울이기, 조종하기, 타이밍을 맞추어 생기 넘치는 구형 캐릭터를 능숙하게 조종하여 3D 퍼즐 트랙을 따라 안전하게 빛나는 목적지까지 이동시키세요.",
+      "controls": "다리, 스위치, 경사로를 지나 집으로 돌아가는 통로에 도착할 때까지 스크린을 드래그하여 공을 조종하세요."
+    },
+    "de": {
+      "title": "Ball muss nach Hause",
+      "description": "Neigen, steuern und nutzen Sie die Zeitabläufe, um eine lebendige rollende Kugel geschickt über ausgeklügelte 3D-Puzzle-Pisten zu führen – bis sie sicher im leuchtenden Ziel erreicht.",
+      "controls": "Ziehen Sie das Bildschirmbild, um den rollenden Ball in Richtung von Brücken, Schaltern und Rampen zu steuern, bis er das Heimportal erreicht."
+    },
+    "fr": {
+      "title": "La Bille veut rentrer chez elle",
+      "description": "Inclinez, dirigez et maîtrisez le temps pour guider une boule rebondissante à travers des pistes de puzzle 3D ingénieuses, jusqu'à l'arrivée en toute sécurité dans sa destination lumineuse.",
+      "controls": "Faites glisser l'écran pour diriger la bille en mouvement à travers les ponts, les interrupteurs et les rampes, jusqu'à ce qu'elle atteigne le portail de retour."
+    },
+    "ru": {
+      "title": "Мячик хочет домой",
+      "description": "Наклоняйте, управляйте направлением движения и выбирайте подходящий момент для преодоления препятствий, чтобы направить энергично катящийся шар по изощренным 3D-путинам прямо в светящуюся цель – его домик.",
+      "controls": "Просто перетащите экран, чтобы направить катящийся мяч через мосты, переключатели и рампы, пока он не доберется до выходного портала."
+    },
+    "es": {
+      "title": "La bola quiere volver a casa",
+      "description": "Inclina, guía y controla con precisión las rampas para hacer que una animada esfera rodante recorra con éxito los ingeniosos circuitos de puzles en 3D y llegue sin peligro hasta su destino final, el brillante objetivo final.",
+      "controls": "Arrastra la pantalla para controlar la dirección en la que rueda la pelota y guíala a través de puentes, interruptores y rampas hasta que llegue al portal de retorno."
+    },
+    "pt-br": {
+      "title": "A Bola Quer Voltar Para Casa",
+      "description": "Incline, dirija e controle o tempo para guiar uma esfera rolante pelas trilhas de quebra-cabeças 3D, guiando-a com segurança até o destino final brilhante.",
+      "controls": "Arraste para controlar a direção da bola rolante, fazendo-a passar por pontes, interruptores e rampas, até que ela alcance o portal de retorno."
+    },
+    "it": {
+      "title": "La palla vuole tornare a casa",
+      "description": "Inclinare, guidare e coordinare i tempi per far rotolare abilmente una vivace sfera lungo complesse piste di enigmi 3D, fino a farla raggiungere in sicurezza la meta luminosa.",
+      "controls": "Trascina lo schermo per dirigere la palla che rotola attraverso ponti, interruttori e rampe, fino a quando non raggiunge il portale di ritorno a casa."
+    },
+    "tr": {
+      "title": "Top Top Eve Dönüyor",
+      "description": "Eğimleri ayarlayın, yön verin ve zamanlamayı kontrol edin; böylece hareketli bu yuvarlak topu zekice tasarlanmış 3D bulmaca yolları boyunca güvenli bir şekilde parlak ev hedefine ulaştırın.",
+      "controls": "Yuvarlanan topu köprülerin, düğümlerin ve rampaların üzerinden yönlendirin; ta ki evin portalına ulaşana kadar."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "mechanic-runner-parkour",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

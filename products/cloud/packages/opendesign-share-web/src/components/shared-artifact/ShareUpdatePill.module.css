@@ -1,0 +1,57 @@
+/* Canvas-local deployment notice (board V6 `.phase-refresh-notice`): a
+   content-sized capsule. No fixed width — every phase (刷新 / 刷新中… /
+   已刷新 / 刷新失败，请重试) sizes to its own text, so nothing truncates and
+   no trailing space is left behind. */
+/* Shared position/centering/radius/sizing live in CanvasPill now. */
+.pill {
+  top: 18px;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  min-height: 30px;
+  padding: 4px 12px;
+  gap: 10px;
+  border: 1px solid rgb(0 0 0 / 2.4%);
+  background: rgb(255 255 255 / 72%);
+  color: #888;
+  backdrop-filter: blur(12px);
+  font-weight: 400;
+}
+.action {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #555;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.action:hover:not(:disabled) {
+  color: #222;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.action:disabled {
+  color: #999;
+  cursor: default;
+  /* Button's shared disabled state dims to 50% opacity; this site never did. */
+  opacity: 1;
+}
+.action:focus-visible {
+  outline: 2px solid #aaa;
+  outline-offset: 3px;
+}
+/* biome-ignore lint/correctness/noUnknownMediaFeatureName: Reduced-transparency preference is a valid media feature not yet recognized by this Biome version. */
+@media (prefers-reduced-transparency: reduce) {
+  .pill {
+    background: #fff;
+    backdrop-filter: none;
+  }
+}

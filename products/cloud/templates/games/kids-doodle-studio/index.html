@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173d35">
+  <title>Doodle Color Studio</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="backdrop" aria-hidden="true"></canvas>
+  <main class="studio" data-phase="title">
+    <header class="masthead">
+      <span class="monogram" aria-hidden="true"></span>
+      <div><strong>Doodle Studio</strong><span class="masthead-note">THE COLOR CLUB</span></div>
+    </header>
+
+    <section class="intro" id="intro" aria-labelledby="title">
+      <span class="eyebrow" id="album-label">THE COLORING COLLECTION</span>
+      <h1 id="title">Doodle <em>Color</em><br>Studio<span>.</span></h1>
+      <p>Pick a page and make it yours.</p>
+    </section>
+
+    <section class="work" id="work" hidden aria-label="Painting progress">
+      <div class="work-heading">
+        <div><span class="eyebrow" id="sheet-number"></span><h2 id="sheet-title"></h2></div>
+        <div class="utilities">
+          <button id="sound" class="icon-button" aria-label="Mute sound" title="Mute sound"><svg aria-hidden="true"><use href="#icon-sound"/></svg></button>
+          <button id="pause" class="icon-button" aria-label="Pause" title="Pause"><svg aria-hidden="true"><use href="#icon-pause"/></svg></button>
+        </div>
+      </div>
+      <div class="progress-row"><div id="track" class="track" role="progressbar" aria-label="Coloring progress" aria-valuemin="0"><span id="progress"></span></div><span id="progress-label"></span></div>
+    </section>
+
+    <section class="board" aria-label="Drawing board">
+      <canvas id="paper" aria-label="Illustration. Paint here, or use arrow keys to move the brush and Space to paint." tabindex="-1"></canvas>
+      <span class="corner-fold" aria-hidden="true"></span>
+      <div class="veil" id="veil" hidden>
+        <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+          <span class="eyebrow" id="dialog-label"></span>
+          <h2 id="dialog-title"></h2>
+          <p id="dialog-copy"></p>
+          <button class="primary" id="dialog-main"></button>
+          <button class="plain" id="dialog-alt"></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="launch" id="launch" aria-label="Choose an illustration">
+      <div class="picker">
+        <button class="icon-button" id="previous" aria-label="Previous illustration"><svg aria-hidden="true"><use href="#icon-left"/></svg></button>
+        <label><span class="eyebrow" id="page-count"></span><select id="stage" aria-label="Illustration"></select></label>
+        <button class="icon-button" id="next" aria-label="Next illustration"><svg aria-hidden="true"><use href="#icon-right"/></svg></button>
+      </div>
+      <button class="primary" id="play"><svg aria-hidden="true"><use href="#icon-play"/></svg>Play</button>
+    </section>
+
+    <section class="kit" id="kit" hidden aria-label="Art supplies">
+      <div class="palette" id="palette" aria-label="Paint colors"></div>
+      <div class="tools" id="tools">
+        <button data-tool="brush" aria-label="Brush" title="Brush"><svg aria-hidden="true"><use href="#icon-brush"/></svg><span>Brush</span></button>
+        <button data-tool="fill" aria-label="Fill" title="Fill"><svg aria-hidden="true"><use href="#icon-fill"/></svg><span>Fill</span></button>
+        <button data-tool="stamp" aria-label="Star stamp" title="Star stamp"><svg aria-hidden="true"><use href="#icon-star"/></svg><span>Stamp</span></button>
+        <button data-tool="eraser" aria-label="Eraser" title="Eraser"><svg aria-hidden="true"><use href="#icon-eraser"/></svg><span>Eraser</span></button>
+        <button id="undo" aria-label="Undo" title="Undo"><svg aria-hidden="true"><use href="#icon-undo"/></svg><span>Undo</span></button>
+      </div>
+      <div class="kit-footer"><p id="hint" aria-live="polite"></p><button id="finish" class="primary" disabled>Done</button></div>
+    </section>
+  </main>
+
+  <svg class="symbols" aria-hidden="true">
+    <symbol id="icon-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="icon-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z" fill="currentColor"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14" stroke-width="3"/></symbol>
+    <symbol id="icon-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9q3 3 0 6m3-9q5 6 0 12"/></symbol>
+    <symbol id="icon-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 10l5 5m0-5-5 5"/></symbol>
+    <symbol id="icon-brush" viewBox="0 0 24 24"><path d="m10 13 9-10 2 2-8 11m-3-3c-5 0-3 5-7 6 4 2 10 0 10-3z"/></symbol>
+    <symbol id="icon-fill" viewBox="0 0 24 24"><path d="m3 12 8-9 8 8-8 8zm0 0h16M8 2l5 5m7 8q-5 6 0 6 5 0 0-6Z"/></symbol>
+    <symbol id="icon-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.9 6.5 1-4.7 4.6 1.1 6.5-5.7-3.1-5.7 3.1 1.1-6.5-4.7-4.6 6.5-1z"/></symbol>
+    <symbol id="icon-eraser" viewBox="0 0 24 24"><path d="m3 14 9-10q1-1 2 0l7 6q1 1 0 2l-7 8H9zm4-5 10 8m-3 3h7"/></symbol>
+    <symbol id="icon-undo" viewBox="0 0 24 24"><path d="m9 5-5 5 5 5m-5-5h11a5 5 0 0 1 0 10h-3"/></symbol>
+  </svg>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

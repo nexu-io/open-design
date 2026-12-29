@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "five-star-clinic",
+    "title": "Five-Star Clinic Tycoon"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a3b80bc4e99839d0a5415e418c3f42f805cdf8152970001ee115a003c106c074"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4a11017be8251900223cd21c8f209c6b648785bcabe827bad0a4510e2389f796"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "31bc72bb8b334426482df6201ac3aa0d488c5dadf47d77bf0c3c6b983c02c608"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "53fc8c4dd580f5472148dec3e6e93f6587089c0e37c522d5cc619fec7f943678"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1e0b5d26dca164624f5b1ace585444d48fd37710ee3a38b64a942f0d9e8eaa9e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "328de5e374d8b12376822e7643a1cd83c2db24e111182523da90a5ae86c5acb6"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "967e51fb37d9e554c6b783b4716b7e3d5809efa533333f27d3646f0fd9431b97"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bc62cc88a44360ddc5cecfa9062de631110fdd224a0d4ac8966fe63a326ed2d6"
+    }
+  ]
+}
