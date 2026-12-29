@@ -204,24 +204,40 @@ export async function readCodexPetSpritesheet(
   const roots: string[] = [resolveCodexPetsRoot()];
   if (options.bundledRoot) roots.push(options.bundledRoot);
   for (const root of roots) {
-    const dir = path.join(root, safeId);
-    // Re-resolve the manifest so a manifest-declared spritesheetPath wins
-    // when it differs from our default name (matches the hatch-pet
-    // contract).
-    let manifest: PetManifest = {};
-    try {
-      const raw = await readFile(path.join(dir, 'pet.json'), 'utf8');
-      const parsed: unknown = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        manifest = parsed as PetManifest;
+    for (const dir of await petDirsForId(root, safeId)) {
+      // Re-resolve the manifest so a manifest-declared spritesheetPath wins
+      // when it differs from our default name (matches the hatch-pet
+      // contract).
+      let manifest: PetManifest = {};
+      try {
+        const raw = await readFile(path.join(dir, 'pet.json'), 'utf8');
+        const parsed: unknown = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          manifest = parsed as PetManifest;
+        }
+      } catch {
+        // ignore; pickSpritesheet falls back to the canonical names.
       }
-    } catch {
-      // ignore; pickSpritesheet falls back to the canonical names.
+      const sheet = await pickSpritesheet(dir, manifest);
+      if (sheet) return sheet;
     }
-    const sheet = await pickSpritesheet(dir, manifest);
-    if (sheet) return sheet;
   }
   return null;
+}
+
+// The public id is the sanitised folder name, so it is not always a path: the
+// folder `My Pet` is listed as `MyPet`. Match folders the way scanRoot does, in
+// the same order, so every listed pet resolves to the folder it was listed from.
+async function petDirsForId(root: string, safeId: string): Promise<string[]> {
+  let entries: Dirent[] = [];
+  try {
+    entries = await readdir(root, { withFileTypes: true, encoding: 'utf8' });
+  } catch {
+    return [];
+  }
+  return entries
+    .filter((entry) => entry.isDirectory() && sanitizeId(entry.name) === safeId)
+    .map((entry) => path.join(root, entry.name));
 }
 
 async function pickSpritesheet(dir: string, manifest: PetManifest): Promise<SpritesheetPick | null> {
