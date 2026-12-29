@@ -175,7 +175,7 @@ test('media example preserves setup and task continuation across supported langu
     assert.doesNotMatch(prompt, /Free and Go do not include/);
     for (const [locale, messages] of Object.entries(translations)) {
       const required = prompt === cloud.prompt
-        ? ['action=models', 'source=live', 'capabilities.available', 'entry=agent_media_upgrade_go', 'entry=agent_media_upgrade_free']
+        ? ['modality', 'mediaEntitlement', 'action=models', 'source=live', 'capabilities.available', 'upgrade.instruction', 'entry=agent_media_upgrade_go', 'entry=agent_media_upgrade_free']
         : ['upgrade.url', 'settingsHandoff'];
       for (const token of ['not-included', 'entitledModelIds', 'capabilities', 'inspect', ...required]) {
         assert.ok(messages[prompt]?.includes(token), `${locale}: ${token}`);

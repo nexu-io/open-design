@@ -12,6 +12,7 @@ import {
   DEFAULT_MCP_TOPUP_AMOUNT_USD,
   externalBillingTools,
 } from '../../shared/external-media-mcp.ts';
+import { isModelRunnableOnProvider, type GatewayStatus, type Model } from '../../shared/gateway.ts';
 import { isFailedBalanceJob } from './media-balance-result.ts';
 import type { AuthKeyValueCache } from '../auth/store.ts';
 import type { CloudTrackingHandle } from '../cloud-tracking.ts';
@@ -296,11 +297,12 @@ export class McpBillingHandler {
     };
   }
 
-  async enrichInspectResult<T extends { providers: Array<Record<string, unknown> & { available?: unknown }> }>(
+  async enrichInspectResult<T extends GatewayStatus>(
     auth: AuthContext,
     args: Record<string, unknown>,
     billing: GatewayBillingSummary | null,
     statusResult: T,
+    models: readonly Model[],
     hostContext?: { readonly host_agent?: string | null },
   ): Promise<T & Record<string, unknown>> {
     if (
@@ -317,6 +319,11 @@ export class McpBillingHandler {
       billing.mediaEntitlement === 'not-included'
         ? 'tier_model_not_entitled'
         : 'insufficient_balance';
+    if (reason === 'tier_model_not_entitled' && args.modality && models.some(model =>
+      model.modality === args.modality && model.source === 'live' && isModelRunnableOnProvider(model, statusResult.providers)
+    )) {
+      return statusResult;
+    }
     const guidance = await buildMcpBillingGuidanceAsync({
       config: this.config,
       auth,
