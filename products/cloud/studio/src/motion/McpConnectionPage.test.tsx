@@ -12,14 +12,15 @@ import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { formatMcpAgentPrompt, localizedMcpExample, mcpHeroBeats, mcpShowcaseModules } from './mcpShowcaseData';
 import { mcpGalleryCards } from './mcpGallery';
 import { mcpCapabilities } from './mcpCapabilities';
-import { externalGameTools } from '../../../shared/external-game-mcp';
-import { externalMediaTools } from '../../../shared/external-media-mcp';
+import { externalGameTools, hostedDesignImport } from '../../../shared/external-game-mcp';
+import { externalBillingTools, externalMediaTools } from '../../../shared/external-media-mcp';
 import { externalCatalogTools } from '../../../shared/external-social-catalog-mcp';
 import { buildCloudIntegrationInfo, containerIntegration, gameRemixInstruction, manualConnection, setupPrompt, type IntegrationInfo } from '../../../shared/integration';
 
 // Reporting is covered separately. Its lazy initialization/retries must not
 // add transport requests to this page's discovery and read-only assertions.
-vi.mock('./AccountSettings', async importOriginal => ({ ...await importOriginal<typeof import('./AccountSettings')>(), useAccountSummary: () => ({ account: { state: 'signed-out' } }) }));
+const accountState = vi.hoisted(() => ({ state: 'signed-out', plan: '', balance: '' }));
+vi.mock('./AccountSettings', async importOriginal => ({ ...await importOriginal<typeof import('./AccountSettings')>(), useAccountSummary: () => ({ account: accountState }) }));
 vi.mock('./tracking', () => ({ trackMotion: vi.fn(async () => 'disabled') }));
 vi.mock('./useWorkspace', () => ({ motionApi: async (path: string, options: RequestInit) => {
   const response = await fetch('/motion-api' + path, options);
@@ -303,10 +304,15 @@ it('preserves cloud connection, manual download and project-file guidance on the
     const card = document.querySelector('[data-mcp-scenario="project-file"]')!;
     await act(async () => card.querySelector('button')!.click());
     expect(copy.mock.calls[0][0]).toContain('openmotion_get_project({"projectId":"project","file":{"path":"index.html","mode":"sync"');
+    const library = document.querySelector('[data-mcp-scenario="library"]')!;
+    expect(library.textContent).toContain('audio_outcome_unknown');
+    await act(async () => library.querySelector('button')!.click());
+    expect(copy).toHaveBeenLastCalledWith(expect.stringMatching(/do not resume or poll it again.*409.*savePending.*retry_save/i));
     await act(async () => tab('Costs & local permissions').click());
     await act(async () => button('Model settings').click());
     expect(openProviders).toHaveBeenCalledOnce();
     await act(async () => tab('More troubleshooting Q&A').click());
+    expect(document.querySelector('.om-mcp-dev-faq-list')?.textContent).toContain('audio_outcome_unknown');
     expect(document.querySelector('.om-mcp-dev-faq-list')?.textContent).not.toMatch(/open.source/i);
   } finally {
     setCloudFeatureOverridesForTest(null);
@@ -373,9 +379,12 @@ describe('hosted OpenDesign MCP onboarding', () => {
   const origin = 'https://game.example.test';
   const examples = [
     ['Build and preview a design', 'Create a clean product launch landing page in Design Studio. Save it and open its private preview. If you can’t open my browser, give me a clickable Studio link.'],
+    [hostedDesignImport.title, hostedDesignImport.prompt],
     ['Build and preview a playable game', 'Make a game where I catch falling stars. Save it and open its private preview in Game Studio. If you can’t open my browser, give me a clickable Studio link.'],
     ['Share a saved project', 'Publish the saved design or game version I selected and give me a public link anyone can view without signing in.'],
-    ['Generate visual assets', 'List available image models, then generate a clean editorial hero visual and save it to my workspace Assets.'],
+    ['Check the price before generating', 'Use openmotion_media_use action=models to pick a video model. With action=estimate, price a 5-second sunset clip at 720p. Show the settings, quantity, USD total and any expiry. Do not generate.'],
+    ['Upload a local image', 'Upload my local cover.png to workspace Assets and return its assetId and versionId.'],
+    ['Generate visual assets', 'List image models and use action=estimate for one editorial hero image. Show me the price and wait for my approval before generating and saving it to Assets. If it expires or settings change, quote again and ask again. On quote_unavailable, tell me and stop. Never assume it is free.'],
   ] as const;
 
   beforeEach(() => {
@@ -386,6 +395,139 @@ describe('hosted OpenDesign MCP onboarding', () => {
       ? Response.json(cloud) : new Response('', { status: 404 })));
   });
   afterEach(() => setCachedCloudDisklessMode(null));
+
+  it.each([
+    ['free', 'plus', '$16/mo'],
+    ['go', 'plus', '$16/mo'],
+    ['plus', 'pro', '$80/mo'],
+    ['pro', 'max', '$160/mo'],
+    ['max', null, '$10'],
+    ['ultra_200', null, '$10'],
+    ['ultra_300', null, '$10'],
+    ['team', null, '$10'],
+  ])('opens the correct billing action for %s', async (plan, target, price) => {
+    Object.assign(accountState, { state: 'signed-in', plan, balance: '0.00', billingInterval: 'month' });
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    try {
+      await mount();
+      const cta = document.querySelector<HTMLButtonElement>('[data-testid="mcp-setup-topup-strip"] button')!;
+      expect(cta.textContent).toContain(price);
+      const strip = cta.parentElement!;
+      expect(strip.textContent).toContain(target === 'plus' ? 'unlock multimodal' : target ? 'higher MCP media generation allowance' : 'pay-as-you-go balance');
+      expect(strip.textContent).not.toMatch(/credits/i);
+      const optional = strip.querySelectorAll('button')[1];
+      expect(Boolean(optional)).toBe(plan === 'plus' || plan === 'pro');
+      if (optional) {
+        act(() => optional.click());
+        const topup = new URL(String(open.mock.calls[0]?.[0]));
+        expect(topup.searchParams.get('billing')).toBe('recharge');
+        expect(topup.searchParams.get('rechargeAmount')).toBe('10');
+        expect(topup.searchParams.has('plan')).toBe(false);
+        open.mockClear();
+      }
+      act(() => cta.click());
+      const url = new URL(String(open.mock.calls[0]?.[0]));
+      expect(url.searchParams.get('billing')).toBe(target ? 'plan' : 'recharge');
+      expect(url.searchParams.get('plan')).toBe(target);
+      expect(url.searchParams.get('rechargeAmount')).toBe(target ? null : '10');
+      expect(url.searchParams.get('od_mcp_client')).toBeTruthy();
+    } finally {
+      Object.assign(accountState, { state: 'signed-out', plan: '', balance: '', billingInterval: undefined });
+    }
+  });
+
+  it('defaults yearly Plus users on /mcp-setup to $10 top-up with a secondary yearly Pro upgrade (never Plus $16/mo)', async () => {
+    Object.assign(accountState, { state: 'signed-in', plan: 'plus', balance: '0.00', billingInterval: 'year', mediaEntitlement: 'included' });
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    try {
+      await mount();
+      const strip = document.querySelector('[data-testid="mcp-setup-topup-strip"]')!;
+      const [primaryBtn, upgradeBtn] = strip.querySelectorAll('button');
+      expect(primaryBtn?.textContent).toContain('$10');
+      expect(strip.textContent).not.toContain('Plus');
+      expect(upgradeBtn?.textContent).toContain('Upgrade to Pro');
+      act(() => upgradeBtn!.click());
+      const url = new URL(String(open.mock.calls[0]?.[0]));
+      expect(url.searchParams.get('billing')).toBe('plan');
+      expect(url.searchParams.get('plan')).toBe('pro');
+      expect(url.searchParams.get('interval')).toBe('year');
+    } finally {
+      Object.assign(accountState, { state: 'signed-out', plan: '', balance: '', billingInterval: undefined, mediaEntitlement: undefined });
+    }
+  });
+
+  it('hides the /mcp-setup billing CTA strip for Team non-owners and read-only workspaces', async () => {
+    for (const activeWorkspace of [
+      { id: 'ws-team', name: 'Design Squad', workspaceType: 'team', role: 'editor', effectiveWriteAccess: 'writable' },
+      { id: 'ws-locked', name: 'Locked', workspaceType: 'personal', role: 'owner', effectiveWriteAccess: 'read_only' },
+    ]) {
+      Object.assign(accountState, {
+        state: 'signed-in',
+        plan: 'free',
+        balance: '0.00',
+        mediaEntitlement: 'not-included',
+        activeWorkspace,
+      });
+      try {
+        await mount();
+        expect(document.querySelector('[data-testid="mcp-setup-topup-strip"]')).toBeNull();
+      } finally {
+        Object.assign(accountState, {
+          state: 'signed-out',
+          plan: '',
+          balance: '',
+          mediaEntitlement: undefined,
+          activeWorkspace: undefined,
+        });
+      }
+    }
+  });
+
+  it('shows the /mcp-setup strip when spendable walletBalanceUsd is depleted even if grant balance is non-zero', async () => {
+    Object.assign(accountState, {
+      state: 'signed-in',
+      plan: 'plus',
+      balance: '5.00',
+      walletBalanceUsd: '0.00',
+      hasWalletBalance: false,
+      mediaEntitlement: 'included',
+      billingUnavailable: false,
+    });
+    try {
+      await mount();
+      expect(document.querySelector('[data-testid="mcp-setup-topup-strip"]')).not.toBeNull();
+    } finally {
+      Object.assign(accountState, {
+        state: 'signed-out',
+        plan: '',
+        balance: '',
+        walletBalanceUsd: undefined,
+        hasWalletBalance: undefined,
+        mediaEntitlement: undefined,
+        billingUnavailable: undefined,
+      });
+    }
+  });
+
+  it('hides the /mcp-setup strip when billing summary is unavailable', async () => {
+    Object.assign(accountState, {
+      state: 'signed-in',
+      plan: 'unknown',
+      balance: '0.00',
+      billingUnavailable: true,
+    });
+    try {
+      await mount();
+      expect(document.querySelector('[data-testid="mcp-setup-topup-strip"]')).toBeNull();
+    } finally {
+      Object.assign(accountState, {
+        state: 'signed-out',
+        plan: '',
+        balance: '',
+        billingUnavailable: undefined,
+      });
+    }
+  });
 
   it.each(languages)('names OpenDesign in supported product descriptions in $locale', async ({ locale }) => {
     await mount(locale);
@@ -433,12 +575,18 @@ describe('hosted OpenDesign MCP onboarding', () => {
     expect(document.body.textContent).toContain('Start creating in Codex');
     const faq = [...document.querySelectorAll('h2, h3, [role="heading"]')]
       .find(title => /frequently asked questions|\bFAQ\b/i.test(title.textContent ?? ''))?.closest('section, [role="region"]');
+    expect(faq?.textContent).toContain('without spending or reserving quota');
     expect(faq?.textContent).toContain('What if my Agent cannot connect?');
     expect(faq?.textContent).toContain('projects:read and projects:write');
     expect(faq?.textContent).toContain('open your project in OpenDesign Studio and review the current save on the right');
     expect(faq?.textContent).toContain('If your Agent cannot open a browser, it gives you a clickable Studio link');
     expect(faq?.textContent).toContain('Saving and previewing are private');
+    expect(faq?.textContent).toContain('assets:write');
+    expect(faq?.textContent).toContain('16 MiB');
+    expect(faq?.textContent).toContain('confirm_upload');
     expect(faq?.textContent).toContain('check or retrieve saved results in Assets');
+    expect(faq?.textContent).toContain('audio_outcome_unknown');
+    expect(faq?.textContent).toContain(hostedDesignImport.help);
     expect(faq?.textContent).not.toContain('pause the batch');
     expect(faq?.textContent).toContain('anyone with the link can open it without signing in');
     expect(faq?.textContent).toContain('stop sharing to disable the link');
@@ -446,7 +594,7 @@ describe('hosted OpenDesign MCP onboarding', () => {
     expect(faq?.textContent).toContain('Your private Studio preview stays available');
     expect(faq?.textContent).toContain('merge your edits with the latest changes');
     expect([...faq!.querySelectorAll('dt code')].map(node => node.textContent).sort()).toEqual(
-      [...externalGameTools, ...externalMediaTools, ...externalCatalogTools].map(tool => tool.name).sort(),
+      [...externalGameTools, ...externalMediaTools, ...externalBillingTools, ...externalCatalogTools].map(tool => tool.name).sort(),
     );
     for (const unrelated of ['Costs & local permissions', 'Prepare a platform version', 'Name project assets', 'openmotion_get_project']) {
       expect(document.body.textContent).not.toContain(unrelated);
@@ -466,6 +614,23 @@ describe('hosted OpenDesign MCP onboarding', () => {
     const heading = document.querySelector('.om-mcp-media-steps li > h2');
     expect(heading?.textContent).toBe('1连接你的 Agent');
     expect(heading?.nextElementSibling?.textContent).toContain('Streamable HTTP');
+  });
+
+  it.each(languages)('copies price and consent instructions for hosted generation in $locale', async ({ locale }) => {
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    await mount(locale);
+    const trigger = [...document.querySelectorAll<HTMLButtonElement>('.om-mcp-media-starter')]
+      .find(node => node.textContent?.includes(translate(locale, 'Generate visual assets')));
+    expect(trigger).toBeDefined();
+    await act(async () => trigger!.click());
+    const text = copy.mock.calls.at(-1)?.[0];
+    const generation = examples.find(([title]) => title === 'Generate visual assets');
+    expect(generation).toBeDefined();
+    const prompt = generation![1];
+    expect(text).toBe(translate(locale, prompt));
+    if (locale !== 'en') expect(text).not.toEqual(prompt);
+    expect(text).toMatch(/action=estimate.*quote_unavailable/);
+    expect(document.querySelector('#mcp-faq')?.textContent).toContain('quote_unavailable');
   });
 
   it.each(examples)('copies the exact prompt for %s and offers it when clipboard access fails', async (label, prompt) => {

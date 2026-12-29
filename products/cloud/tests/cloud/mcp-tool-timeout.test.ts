@@ -47,6 +47,7 @@ describe('MCP per-tool hard timeout and relay budget (OPEND-7590)', () => {
     assert.equal(isReadOnlyMcpToolCall(assetsUse, { action: 'generate' }), false);
     assert.equal(isReadOnlyMcpToolCall(mediaUse, { action: 'inspect' }), true);
     assert.equal(isReadOnlyMcpToolCall(mediaUse, { action: 'models' }), true);
+    assert.equal(isReadOnlyMcpToolCall(mediaUse, { action: 'estimate' }), true);
     assert.equal(isReadOnlyMcpToolCall(mediaUse, { action: 'status' }), true);
     assert.equal(isReadOnlyMcpToolCall(mediaUse, { action: 'generate' }), false);
     assert.equal(isReadOnlyMcpToolCall(mediaUse, { action: 'cancel' }), false);

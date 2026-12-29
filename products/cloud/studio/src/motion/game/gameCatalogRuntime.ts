@@ -1,3 +1,9 @@
+import { communityCover, fetchCloudGameCard } from './gameCards';
+import { gameTrialPath } from './gameCardMeta';
+export * from './gameCardMeta';
+export { gameRemixIntent } from './gameRemixIntent';
+import { readLocale } from '../../i18n/I18n';
+import { loadBundledCatalog } from './loadBundledCatalog';
 import { normalizeGameCatalog } from './gameCatalogValidation';
 import type { GameTrialRequest } from '../../../../shared/game-trial-request';
 import type { SelectRandomGameFeedResult } from '../../../../shared/game-trial-selection';
@@ -7,7 +13,7 @@ import { getPrivateCacheEpoch, readSwrCache, subscribePrivateCacheInvalidation, 
 import { apiRelativePath } from '../../../../shared/api-paths';
 import { gameFetch, gameResourceUrl } from '../../gameHostBoundary/api';
 import { readStorage, writeStorage } from '../../gameHostBoundary/storage';
-import { gameGenreLabels, gameGenres, gameSettings, gameStyles, type CancelledGameTrailer, type GameBrief, type GameCard, type GameCatalog, type GameCreated, type GameCustomization, type GameGenre, type GameRemixOptions, type GameSetting, type GameStyle, type GameTrailer, type GameHandoff } from '../../../../shared/game-contract';
+import { gameGenres, type CancelledGameTrailer, type GameBrief, type GameCard, type GameCatalog, type GameCreated, type GameCustomization, type GameGenre, type GameRemixOptions, type GameStyle, type GameTrailer, type GameHandoff } from '../../../../shared/game-contract';
 import { buildCommunityGameCard, COMMUNITY_GAME_BRIEFS, COMMUNITY_MORE_GAMES, CURATED_COMMUNITY_SHOWCASE, formatCommunityRemixPrompt, type CommunityShowcaseEntry } from '../../../../shared/community-games';
 import { DEFAULT_READ_TIMEOUT_MS, retryOnTimeout, runWithRequestTimeout } from '../requestTimeout';
 import { motionApi } from '../useWorkspace';
@@ -17,44 +23,12 @@ import { isLocalGamePreviewUrl } from '../../../../shared/local-game-preview';
 import type { BrowserPickedElement } from '../../../../shared/browser';
 import { sanitizePickedElement, sanitizePreviewBridgeText, sanitizePreviewPageUrl } from '../../../../shared/preview-bridge';
 
-export const genreLabels: Record<GameGenre, string> = gameGenreLabels;
-export const styleLabels: Record<GameStyle, string> = { pixel: 'Pixel art', minimal: 'Minimalist', ascii: 'ASCII art', voxel: 'Voxel', anime: 'Anime', '3d': '3D' };
-export const settingLabels: Record<GameSetting, string> = { medieval: 'Medieval', cyberpunk: 'Cyberpunk', retro: 'Retro', modern: 'Modern', space: 'Outer space', fantasy: 'Fantasy' };
-/** Descriptions of the scenes shown in the world setting picker. */
-export const worldSettingLabels: Record<GameSetting, string> = {
-  medieval: 'Medieval castle',
-  cyberpunk: 'Cyberpunk city',
-  retro: 'Retro arcade',
-  modern: 'Modern city',
-  space: 'Deep space',
-  fantasy: 'Enchanted forest',
-};
-/** Example briefs for each genre and the generic game input placeholder. */
-export const genrePlaceholders: Record<GameGenre | 'none', string> = {
-  none: 'Describe the game you want to make',
-  shooter: 'A wave shooter where you defend a space station',
-  platformer: 'A pixel platformer with a boss fight at the end',
-  story: 'A branching mystery told through letters',
-  casual: 'A one-tap game you can play with one thumb',
-  racing: 'A night-time street race with drifting',
-  horror: 'A dark maze where something follows your torch',
-  strategy: 'A tower defense game where you place turrets to stop enemy waves',
-};
+export { loadBundledGames } from './loadBundledCatalog';
 
-/** The brief sent to the Agent: chosen options first, then the user's words. */
-export function composeBrief({ prompt, genre, style, setting, multiplayer }: GameBrief) {
-  const parts = [style && `${styleLabels[style]} style`, multiplayer && 'with multiplayer', genre && genreLabels[genre], setting && `${settingLabels[setting]} setting`].filter(Boolean);
-  return [parts.join(', '), prompt.trim()].filter(Boolean).join('. ');
-}
-
-// Bundled templates live in `./gameBundledCatalog` and are loaded on demand by offline fallbacks.
-export const loadBundledGames = (): Promise<GameCard[]> =>
-  import('./gameBundledCatalog').then(module => module.bundledGames);
 // Original browser games shared publicly by their creators. They open on the creator's page and are not
 // copied into OpenMotion; covers are frames from the creators' own posts, credited on each card.
-const communityCovers = import.meta.glob('./community/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const communityCard = (item: CommunityShowcaseEntry): GameCard =>
-  buildCommunityGameCard(item, communityCovers[`./community/${item.id}.webp`] ?? null);
+  buildCommunityGameCard(item, communityCover(`community-${item.id}`) ?? null);
 export const communityGames: GameCard[] = CURATED_COMMUNITY_SHOWCASE.map(communityCard);
 
 // More viral games collected from social media (shared/community-more-games.json), merged by view count after the curated six.
@@ -101,15 +75,6 @@ export function storedInstruction(id: string): string | null {
 /** Links that only open on this computer must not be presented as shareable. */
 export const isLocalOnly = (url: string) => url.startsWith('blob:') || isLocalGamePreviewUrl(url)
   || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/)/.test(new URL(url, location.href).href);
-
-// Covers and figures for the genre, style and setting pickers.
-const optionArt = import.meta.glob('./art/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const art = (name: string) => optionArt[`./art/${name}.webp`] ?? null;
-export const genreCovers = Object.fromEntries(gameGenres.map(genre => [genre, art('genre-' + genre)])) as Record<GameGenre, string | null>;
-// See art/SOURCES.md for the generated genre figures and their provenance.
-export const genreFigures = Object.fromEntries(gameGenres.map(genre => [genre, art('genre-figure-' + genre)])) as Record<GameGenre, string | null>;
-export const styleCovers = Object.fromEntries(gameStyles.map(style => [style, art('style-' + style)])) as Record<GameStyle, string | null>;
-export const settingCovers = Object.fromEntries(gameSettings.map(setting => [setting, art('setting-' + setting)])) as Record<GameSetting, string | null>;
 
 // `bundledGames` is re-exported from `./gameBundledCatalog` above.
 
@@ -545,16 +510,6 @@ export async function resolveGameFrameUrl(
 
 export { fetchGameLoadStatus, resetGameLoad, type GameLoadPhase, type GameLoadStatus } from './gameLoadStatus';
 
-export function gameTrialPath(id: string, templatePublicationId?: string) {
-  const path = gameResourceUrl(`/motion-api/games/${encodeURIComponent(id)}/play/index.html`);
-  return templatePublicationId ? `${path}?templatePublicationId=${encodeURIComponent(templatePublicationId)}` : path;
-}
-
-export function gameTrialPublication(url?: string) {
-  if (!url || !apiRelativePath(url)?.startsWith('/games/')) return undefined;
-  return new URL(url, 'https://studio.invalid').searchParams.get('templatePublicationId') || undefined;
-}
-
 /** A published template copy already has a playable entry while its workspace lifecycle is draft. */
 export const isPlayableRemixDraft = (game: GameCard) => game.source === 'mine' && game.status === 'draft' && Boolean(game.remixOfPublicationId);
 
@@ -562,7 +517,7 @@ export const isPlayableRemixDraft = (game: GameCard) => game.source === 'mine' &
 export async function playableUrl(game: GameCard) {
   if (game.external) return game.external.url;
   if (game.playUrl.startsWith('bundled:')) {
-    const { loadBundledGameHtml } = await import('./gameBundledCatalog');
+    const { loadBundledGameHtml } = await loadBundledCatalog();
     const html = await loadBundledGameHtml(game.id);
     if (!html) throw new Error('Start the local game service to play this template.');
     if (needsGameService(html)) throw new Error('Start the local game service to play this template.');
@@ -575,18 +530,13 @@ export async function playableUrl(game: GameCard) {
 /** The game's entry HTML, shown in the project view's code tab. */
 export async function gameSource(game: GameCard) {
   if (game.playUrl.startsWith('bundled:')) {
-    const { loadBundledGameHtml } = await import('./gameBundledCatalog');
+    const { loadBundledGameHtml } = await loadBundledCatalog();
     return (await loadBundledGameHtml(game.id)) ?? '';
   }
   const response = await gameFetch(game.playUrl.replace(/^\/api\//, '/motion-api/'));
   if (!response.ok) throw new Error(String(response.status));
   return response.text();
 }
-
-// A relative cover is a file inside the game folder, served next to the game.
-export const coverUrl = (game: Pick<GameCard, 'id' | 'cover'>) => game.cover && !game.cover.startsWith('/') && !/^(blob|data|https?):/.test(game.cover)
-  ? gameResourceUrl(`/motion-api/games/${encodeURIComponent(game.id)}/play/${game.cover}`)
-  : game.cover == null ? null : gameResourceUrl(game.cover.replace(/^\/api\//, '/motion-api/'));
 
 export interface GameInteractionSummary {
   id: string;
@@ -796,64 +746,17 @@ export function firstSendRequestId(ref: { current: { id: string; key: string } |
   return id;
 }
 
-/** Keep the selected publication and retry key together for the lifetime of one copy action. */
-export function gameRemixIntent(game: Pick<GameCard, 'id' | 'templatePublicationId'> & { source?: GameCard['source'] }) {
-  const { id } = game;
-  let resolvedPublicationId = game.templatePublicationId;
-  let requestId: string | undefined;
-  let previousOptions: string | undefined;
-  let result: Promise<GameCreated> | undefined;
-  return {
-    game,
-    get requestId() { return requestId; },
-    copy(options: GameRemixOptions = {}) {
-      const signature = JSON.stringify(options);
-      if (signature !== previousOptions) {
-        previousOptions = signature;
-        result = undefined;
-        requestId = options.requestId ?? (resolvedPublicationId ? crypto.randomUUID() : undefined);
-      }
-      if (!result) {
-        const callSignature = signature;
-        const pending = (async () => {
-          let publicationId = resolvedPublicationId;
-          let callRequestId = requestId;
-          if (!publicationId && getCachedCloudDisklessMode() && game.source !== 'mine') {
-            // Only a successful lookup can confirm that a bundled starter has no publication to pin.
-            const card = await gameApi.cloudCard(id);
-            if (typeof card?.templatePublicationId === 'string' && card.templatePublicationId) {
-              publicationId = card.templatePublicationId;
-              resolvedPublicationId = publicationId;
-              if (!callRequestId) {
-                callRequestId = options.requestId ?? crypto.randomUUID();
-                if (previousOptions === callSignature) requestId = callRequestId;
-              }
-            }
-          }
-          return gameApi.remix(
-            id,
-            publicationId ? { ...options, templatePublicationId: publicationId, requestId: callRequestId } : options,
-          );
-        })();
-        result = pending;
-        void pending.catch(() => { if (result === pending) result = undefined; });
-      }
-      return result;
-    },
-  };
-}
+export { useExploreMarketGameCatalog } from './useExploreMarketGameCatalog';
 const inflightGameCatalog = new Map<string, Promise<GameCatalog>>();
 
 export const gameApi = {
   randomTrial: (request: GameTrialRequest) => motionApi<SelectRandomGameFeedResult>('/games/random-trial', json(request)),
-  catalog: async (locale?: string) => {
+  catalog: async (locale?: string, view: 'cards' | 'search' = 'cards') => {
     const cloud = getCachedCloudDisklessMode();
-    const localeKey = locale?.trim() || '';
-    if (!cloud) {
-      const existing = inflightGameCatalog.get(localeKey);
-      if (existing) return existing;
-    }
-    const path = localeKey ? `/games?locale=${encodeURIComponent(localeKey)}` : '/games';
+    const localeKey = locale?.trim() || (cloud ? readLocale() : '');
+    const key = `${getPrivateCacheEpoch()}:${localeKey}`;
+    if (!cloud && inflightGameCatalog.has(key)) return inflightGameCatalog.get(key)!;
+    const path = localeKey ? `/games?locale=${encodeURIComponent(localeKey)}${cloud && view === 'cards' ? '&view=cards' : ''}` : '/games';
     const run = retryOnTimeout(
       () => runWithRequestTimeout(
         signal => motionApi<GameCatalog>(path, { signal }),
@@ -862,16 +765,13 @@ export const gameApi = {
       { retries: 1 },
     ).then(normalizeGameCatalog);
     if (cloud) return run;
-    inflightGameCatalog.set(localeKey, run);
-    return run.finally(() => {
-      if (inflightGameCatalog.get(localeKey) === run) inflightGameCatalog.delete(localeKey);
-    });
+    inflightGameCatalog.set(key, run);
+    return run.finally(() => { if (inflightGameCatalog.get(key) === run) inflightGameCatalog.delete(key); });
   },
-  cloudCard: (id: string, signal?: AbortSignal) =>
-    motionApi<GameCard>(`/games/${encodeURIComponent(id)}/card`, { signal }),
+  cloudCard: fetchCloudGameCard,
   lookup: async (id: string, templatePublicationId?: string, playDetails = false) => {
     if (templatePublicationId) return motionApi<GameCard>(`/games/${encodeURIComponent(id)}/card?templatePublicationId=${encodeURIComponent(templatePublicationId)}${playDetails ? '&details=play' : ''}`);
-    if (getCachedCloudDisklessMode()) return gameApi.cloudCard(id);
+    if (getCachedCloudDisklessMode()) return gameApi.cloudCard(id, undefined, playDetails);
     return (await gameApi.catalog()).games.find(game => game.id === id);
   },
   search: (
@@ -954,10 +854,6 @@ export const gameApi = {
   /** The full instruction for the user's Agent (game id, brief and steps), for any workspace draft. */
   handoff: (id: string) => motionApi<GameHandoff>(`/games/${encodeURIComponent(id)}/handoff`),
 };
-
-export function formatPlays(value: number, locale: string) {
-  return new Intl.NumberFormat(locale, { notation: value >= 10000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(value);
-}
 
 /** Prominent curated badge/filter tag for high-grossing mini-game templates. */
 export { isTopEarningGame, TOP_EARNING_TAG } from '../../../../shared/game-gallery';

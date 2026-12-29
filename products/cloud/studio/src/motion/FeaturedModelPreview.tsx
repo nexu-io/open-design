@@ -24,7 +24,7 @@ export function FeaturedModelPreview({ active, poster, src, posterClassName, vid
   }, [playing, src]);
 
   return <>
-    <img ref={setPosterElement} className={posterClassName} src={poster} alt="" loading={eager ? 'eager' : 'lazy'} />
+    <img ref={setPosterElement} className={posterClassName} src={poster} alt="" decoding="async" loading={eager ? 'eager' : 'lazy'} />
     {playing && <video ref={videoRef} className={videoClassName} poster={poster} autoPlay loop muted playsInline preload="metadata" aria-hidden="true" />}
   </>;
 }
@@ -43,7 +43,7 @@ export function SeedanceCover({ wordmark, compactBrand = true, ...preview }: {
       <span className="om-home-seedance-brand">
         <BrandLogo variant="editor" compact={compactBrand} />
       </span>
-      <img className="om-home-seedance-wordmark" src={wordmark} alt="" />
+      <img className="om-home-seedance-wordmark" src={wordmark} alt="" decoding="async" loading={preview.eager ? 'eager' : 'lazy'} />
     </span>
   </>;
 }

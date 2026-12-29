@@ -336,8 +336,8 @@ test("Game object routes decode a single valid segment exactly once", () => {
 test("legacy Game bookmarks resolve to the production Studio destinations", () => {
   assert.deepEqual(legacyGameRedirect("/play/community-little-prince"), { route: "/?game=community-little-prince" });
   assert.deepEqual(legacyGameRedirect("/play/a%20b/", "?via=share&game=old", "#stage"), { route: "/?via=share&game=a+b#stage" });
-  assert.deepEqual(legacyGameRedirect("/editor/community-little-prince"), { shell: "/editor/community-little-prince" });
-  assert.deepEqual(legacyGameRedirect("/editor/a%20b", "?project=x&via=share"), { shell: "/editor/a%20b?via=share" });
+  assert.deepEqual(legacyGameRedirect("/editor/community-little-prince"), { route: "/?game=community-little-prince" });
+  assert.deepEqual(legacyGameRedirect("/editor/a%20b", "?project=x&game=old&id=stale&via=share"), { route: "/?project=x&via=share&game=a+b" });
   assert.deepEqual(legacyGameRedirect("/explore"), { shell: "/explore" });
   assert.deepEqual(legacyGameRedirect("/explore/", "?tag=a", "#list"), { shell: "/explore?tag=a#list" });
   for (const path of ["/", "/?game=a", "/editor", "/play/a/b", "/explore/more", "/unknown"]) {

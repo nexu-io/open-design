@@ -1,5 +1,5 @@
 import { signupGrantImageModel, NB3_LITE_MODEL, signupGrantState, signupUsageState, type SignupGrant } from '../../shared/signup-grant.ts';
-import type { GatewayStatus, Modality, Model } from '../../shared/gateway.ts';
+import { SETTLED_AUDIO_MESSAGE, type GatewayStatus, type Modality, type Model } from '../../shared/gateway.ts';
 import type { ObservedRemoteMediaTask, SuperAgentLiveMediaRemoteEndpoint } from '../../shared/live-media-types.ts';
 import { BILLING_ATTENTION_ERROR_CODES, CONCURRENCY_GATE_ERROR_CODES } from '../../shared/monetization-gate.ts';
 import { mcpAccountRecoveryUrl } from '../../shared/product-identity.ts';
@@ -146,6 +146,7 @@ export interface PlatformModelGateway {
   readonly providerId: 'opendesign';
   readonly mode: 'opendesign' | 'mock';
   listMediaModels(ctx: GatewayCallContext, options?: { refresh?: boolean }): Promise<Model[]>;
+  estimateMedia?(ctx: GatewayCallContext, spec: Record<string, unknown>): Promise<Record<string, unknown>>;
   listLinkModels?(ctx: GatewayCallContext): Promise<LinkModelEntry[]>;
   uploadReference(
     ctx: GatewayCallContext,
@@ -228,8 +229,7 @@ export const GATEWAY_ERROR_MESSAGES: Readonly<Record<string, string>> = {
     'OpenDesign could not confirm whether this request ran, so it was not resubmitted. Inspect the original task before retrying.',
   media_execution_unknown:
     'OpenDesign could not confirm whether this request ran, so it was not resubmitted. Inspect the original task before retrying.',
-  audio_outcome_unknown:
-    'OpenDesign could not confirm the audio task outcome, so it was not resubmitted. Inspect the original task before retrying.',
+  audio_outcome_unknown: SETTLED_AUDIO_MESSAGE,
   provider_error:
     'The model provider could not complete this request. Try again later or choose another model.',
   asr_provider_unconfigured:

@@ -5,7 +5,7 @@ import { createPublicBase, renderPublicBaseMeta, resetPublicBaseCache } from '..
 import { installPublicBaseRouting, publicUrl, registerStudioRoutes, studioHref, studioPathname, studioRouterBasename } from './publicBase';
 import { isSpaRoutePath } from '../../../shared/spa-routes';
 import { installTrackingContextFetch } from './trackingContextFetch';
-import { workspacePageHref } from '../motion/workspacePageRouting';
+import { readWorkspacePage, workspacePageHref } from '../motion/workspacePageRouting';
 import { navigateWorkspaceHistory } from './workspaceHistory';
 import { renderStudioBuiltUrl } from './builtAssetUrl';
 import { apiUrl } from '../../../shared/api-paths';
@@ -84,6 +84,13 @@ describe('with the public base element', () => {
   beforeEach(() => {
     addMeta();
     registerStudioRoutes(isSpaRoutePath);
+  });
+
+  it.each(['scene=text-to-video', 'templates=1', 'template=abc', 'templates=1&template=abc'])('opens the bookmarked game before redirecting a merged URL with %s', selector => {
+    const page = readWorkspacePage('?' + selector + '&game=old&templatePublicationId=release', '#x', '/studio/game/editor/p1');
+    expect(page).toMatchObject({
+      specialty: { id: 'game' }, gameId: 'p1', gamePublicationId: 'release', templates: false, template: null, studio: null,
+    });
   });
 
   it('keeps merged landing URLs stable across links, history and workspace reads', () => {
@@ -268,6 +275,8 @@ describe('with the public base element', () => {
     const img = document.createElement('img');
     img.setAttribute('src', apiUrl('games/1/play/cover.webp'));
     expect(img.getAttribute('src')).toBe('/studio/_api/site/cloud-api/games/1/play/cover.webp');
+    img.src = '/motion-starters/bolt-skills.webp';
+    expect(img.getAttribute('src')).toBe('/studio-assets/game/abc123/motion-starters/bolt-skills.webp');
     img.src = '/editor-assets/epm-1.webp';
     expect(img.getAttribute('src')).toBe('/studio-assets/game/abc123/editor-assets/epm-1.webp');
     img.setAttribute('alt', apiUrl('not-a-url'));
@@ -284,6 +293,8 @@ describe('with the public base element', () => {
     expect(frame.getAttribute('src')).toBe('/studio/_api/site/motion-api/projects/p/preview/index.html');
 
     const video = document.createElement('video');
+    video.setAttribute('src', '/motion-hover/4564758acd84fd2f.mp4');
+    expect(video.getAttribute('src')).toBe('/studio-assets/game/abc123/motion-hover/4564758acd84fd2f.mp4');
     video.setAttribute('poster', apiUrl('assets/a/thumbnail'));
     expect(video.getAttribute('poster')).toBe('/studio/_api/site/motion-api/assets/a/thumbnail');
 
