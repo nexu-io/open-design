@@ -96,6 +96,9 @@ describe('inlineRelativeAssets (FS-backed)', () => {
       'type="Application/JavaScript"',
       'type="text/jscript"',
       "type='text/javascript1.5'",
+      // `type` inside another attribute's value is not the script's type.
+      'data-note=" type=module"',
+      `data-note=" type='module'"`,
     ]) {
       const html = `<html><head><script ${type} defer src="app.js"></script></head></html>`;
       const out = await inlineRelativeAssets(html, 'index.html', fsReader());

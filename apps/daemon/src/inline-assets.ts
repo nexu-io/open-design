@@ -354,8 +354,19 @@ function buildInlineStyleBlock(tag: string, href: string, css: string): string {
 
 function isDeferredClassicScript(openTag: string): boolean {
   if (!hasBooleanHtmlAttr(openTag, 'defer') || hasBooleanHtmlAttr(openTag, 'async')) return false;
-  const type = readHtmlAttr(openTag, 'type') ?? /\stype\s*=\s*([^\s"'>]+)/i.exec(openTag)?.[1] ?? '';
-  return classifyScriptType(type.trim().toLowerCase()) === 'classic';
+  return classifyScriptType(readScriptType(openTag)) === 'classic';
+}
+
+// Consumes each attribute together with its value, so text inside another
+// attribute's quotes is never read as a `type` attribute.
+const HTML_ATTR_RE = /\s([^\s=>"'/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+
+function readScriptType(openTag: string): string {
+  for (const [, name, doubleQuoted, singleQuoted, unquoted] of openTag.matchAll(HTML_ATTR_RE)) {
+    if (name?.toLowerCase() !== 'type') continue;
+    return (doubleQuoted ?? singleQuoted ?? unquoted ?? '').trim().toLowerCase();
+  }
+  return '';
 }
 
 function buildInlineScriptBlock(tag: string, js: string): string {
