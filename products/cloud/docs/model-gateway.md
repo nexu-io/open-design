@@ -67,7 +67,7 @@ flowchart LR
 | 源码 | 职责 |
 | --- | --- |
 | `shared/gateway.ts` | 无凭据的 Model、Provider、Capability、GenerationJob 合约 |
-| `shared/provider-registry.ts` | Shared registration metadata for dedicated media, compatible presets, account and local Codex; IDs, setup links, endpoint policy and credential environment names |
+| `shared/builtin-providers.ts` | Registration metadata for dedicated media, account and local Codex; IDs, setup links, endpoint policy and credential environment names |
 | `gateway/connections.ts` | Shared provider configuration, credential/endpoint resolution and default storage, retaining existing file layouts |
 | `gateway/agents.ts` | 本地检测与 Codex 内置生图调用 |
 | `gateway/catalog.ts` | 目录规范化、来源、模态识别与默认候选 |
@@ -79,7 +79,7 @@ flowchart LR
 | `studio/src/motion/MotionTimelineMedia.tsx` | 选择范围与原生导入/放置的桥接 |
 | `studio/src/motion/TimelineMediaBar.tsx`、`timelineMediaSelection.ts` | 片段/标尺/范围的上下文入口，项目素材定位与图片替换保护 |
 
-Register dedicated providers in `shared/provider-registry.ts` and compatible presets through its imported preset directory. Dedicated media IDs derive the adapter-map type; implement `ProviderAdapter` and the provider's catalogue protocol without creating another configuration store or task queue. Account and CLI login remain separate authentication boundaries. Reference-image support still requires an explicit `supportsImageReference` declaration and an implemented adapter; model names do not establish support. Editor consumers may pass `usage: {compositionId, elementId, property}` and consume `onComplete`; only the timeline image-edit flow explicitly replaces its target. Complete films still require the Agent to generate assets, compose editable source, inspect and export.
+Register dedicated providers in `shared/builtin-providers.ts` and compatible presets in `shared/provider-presets.json`. The full `shared/provider-registry.ts` combines both sources. Dedicated media IDs derive the adapter-map type; implement `ProviderAdapter` and the provider's catalogue protocol without creating another configuration store or task queue. Account and CLI login remain separate authentication boundaries. Reference-image support still requires an explicit `supportsImageReference` declaration and an implemented adapter; model names do not establish support. Editor consumers may pass `usage: {compositionId, elementId, property}` and consume `onComplete`; only the timeline image-edit flow explicitly replaces its target. Complete films still require the Agent to generate assets, compose editable source, inspect and export.
 
 ## HTTP 与 MCP
 

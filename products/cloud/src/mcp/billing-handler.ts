@@ -19,6 +19,8 @@ import { hasScope, resolveAuthClientAppRaw, type AuthContext } from '../contract
 import { CloudError } from '../contracts/errors.ts';
 import type { AppConfig } from '../infra/config.ts';
 import {
+  MCP_BILLING_EXAMPLE,
+  mcpBillingExampleInstruction,
   MCP_BILLING_TOKEN_TTL_SECONDS,
   MCP_PLAN_OPTIONS,
   MCP_TOPUP_PACKS,
@@ -238,7 +240,7 @@ export class McpBillingHandler {
             recommended: !nextPlan && pack.amountUsd === DEFAULT_MCP_TOPUP_AMOUNT_USD,
           }))
         : [],
-      nextStep,
+      nextStep: `${nextStep} ${mcpBillingExampleInstruction(this.config.APP_PRODUCT, auth)}`,
     };
 
     const [title, balance, cost, plans, recharge, unavailable, unavailableNotice, teamNotice, lockedNotice] = {
@@ -272,6 +274,7 @@ export class McpBillingHandler {
       `**OpenDesign — ${title}**`,
       `- **${balance}**: ${balanceUsd !== null ? `$${balanceUsd.toFixed(2)}` : unavailable} (${responseObj.plan} · ${responseObj.mediaEntitlement})`,
       `- **${cost}** (${modality}): ~$${estimatedCostUsd.toFixed(2)}`,
+      `  _${MCP_BILLING_EXAMPLE[locale]}_`,
       ...(billingUnavailable
         ? [`- ${unavailableNotice}`]
         : billingManagementBlocked

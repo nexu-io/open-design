@@ -1,5 +1,6 @@
 import { imageToolReferenceRanges } from '../../shared/capability-registry.ts';
 import { compactModelParameterSummary, imageToolModel } from '../../shared/generation-options.ts';
+import { validateMediaQuote } from './media-quote-schema.ts';
 import { imageUploadActions } from '../../shared/mcp-image-upload.ts';
 import { requireToolScopes } from './tool-scopes.ts';
 import { dispatchExternalSocialCatalogTool, type SocialCatalogMcpPort } from './social-template-catalog.ts';
@@ -1057,8 +1058,10 @@ export class McpToolDispatcher {
         throw new CloudError('INVALID_ARGUMENT', instructions, { status: 400, applied: false });
       }
 
-      // Validate input against the cloud phase-one schema.
-      validateInput(definition.inputSchema, argsObj);
+      const estimate = isMediaUseTool && argsObj.action === 'estimate' && ctx.auth.entry === 'mcp'
+        && this.config.APP_PRODUCT === 'opengame' && ctx.auth.authMethod !== 'pilot_turn';
+      if (estimate) validateMediaQuote(argsObj);
+      else validateInput(definition.inputSchema, argsObj);
       accepted = true;
 
       const result = await this.dispatchDomainTool(name, argsObj, ctx);
@@ -1565,11 +1568,8 @@ export class McpToolDispatcher {
       };
     }
 
-    if (['generate', 'cancel', 'resume', 'retry_save'].includes(action)) {
-      requireToolScopes(auth, ['media:generate']);
-    } else {
-      requireToolScopes(auth, ['assets:read']);
-    }
+    const requiresGeneration = ['generate', 'estimate', 'cancel', 'resume', 'retry_save'].includes(action);
+    requireToolScopes(auth, [requiresGeneration ? 'media:generate' : 'assets:read']);
 
     if (!this.ports.mediaJobs) {
       throw new CloudError('SERVICE_UNAVAILABLE', 'Media generation job service is not wired', {

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { readCompositionTree } from './composition-error.ts';
 import {
   CSS_URL_RE,
   checkSubCompositionUsability,
@@ -518,7 +519,7 @@ function lintDuplicateAudioTracksVirtual(
   };
 
   const rootDoc = parseHTMLContent(rootHtml);
-  visit(rootDoc, rootDoc, new Map(), 0, [], [entryFile]);
+  readCompositionTree(() => visit(rootDoc, rootDoc, new Map(), 0, [], [entryFile]));
 
   const findings: HyperframeLintFinding[] = [];
   for (let i = 0; i < spans.length; i++) {
@@ -665,6 +666,8 @@ export async function lintProjectInMemory(
     }
   }
 
+  // Run the existing recursive walk before costly script analysis. Keep diagnostic order below.
+  const duplicateAudio = lintDuplicateAudioTracksVirtual(project, rootHtml, entryFile);
   const projectFontFamilies = extractDeclaredFontFamilies(project, allHtmlSources);
   const results: ProjectLintResult['results'] = [];
 
@@ -700,7 +703,7 @@ export async function lintProjectInMemory(
     ...lintStylesheetAndMaskAssetsVirtual(project, allHtmlSources),
     ...(!options.entryFile ? lintMultipleRootCompositionsVirtual(project) : []),
     ...(!options.entryFile ? lintBlankRootWithStandaloneVirtual(rootHtml, allHtmlSources) : []),
-    ...lintDuplicateAudioTracksVirtual(project, rootHtml, entryFile),
+    ...duplicateAudio,
     ...lintMissingOrEmptySubCompositionsVirtual(project, rootHtml, entryFile),
     ...lintVideoMetadataVirtual(project, allHtmlSources),
   ];

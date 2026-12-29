@@ -739,6 +739,11 @@
   color: var(--motion-accent);
 }
 
+/* Share the popups' layer: design.css puts its backdrop at 200, above them. */
+.om-design-dialog-backdrop.om-html-dialog-backdrop {
+  z-index: 60;
+}
+
 .om-html-dialog-popup {
   position: fixed;
   top: calc(50% + var(--om-desktop-safe-top, 0px) / 2);

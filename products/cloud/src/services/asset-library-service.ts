@@ -217,6 +217,7 @@ export interface AssetUpdatePatch {
 }
 
 export interface AssetFileMetadata {
+  downloadTitle?: string;
   assetId: string;
   versionId: string;
   filename: string;
@@ -319,6 +320,8 @@ function singleBufferChunks(buffer: Buffer): AsyncIterable<Uint8Array> {
   };
 }
 
+class AssetByteLimitExceeded extends Error {}
+
 async function collectChunksBounded(body: AsyncIterable<Uint8Array>, maxBytes: number): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let total = 0;
@@ -326,7 +329,7 @@ async function collectChunksBounded(body: AsyncIterable<Uint8Array>, maxBytes: n
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     total += buf.byteLength;
     if (total > maxBytes) {
-      throw new Error(`Source exceeded inline thumbnail cap of ${maxBytes} bytes`);
+      throw new AssetByteLimitExceeded();
     }
     chunks.push(buf);
   }
@@ -2364,6 +2367,8 @@ export class AssetLibraryService {
         versionId: assetVersions.id,
         assetId: assetVersions.assetId,
         filename: assetVersions.filename,
+        source: assetVersions.source,
+        assetName: assets.name,
         mimeType: assetVersions.mimeType,
         sizeBytes: assetVersions.sizeBytes,
         sha256: assetVersions.sha256,
@@ -2430,6 +2435,7 @@ export class AssetLibraryService {
       assetId: row.assetId,
       versionId: row.versionId,
       filename: row.filename,
+      ...(row.source === 'generated' && row.mimeType.startsWith('image/') ? { downloadTitle: row.assetName } : {}),
       mimeType: row.mimeType,
       sizeBytes: Number(row.sizeBytes),
       sha256: row.sha256,
@@ -2485,14 +2491,19 @@ export class AssetLibraryService {
     const body = await this.openFileBodyFromMetadata(ctx, metadata, { moveToShelf: false });
     let bytes: Buffer;
     try {
-      bytes = await collectChunksBounded(body, maxBytes);
+      // An overrun of a pinned version is a storage mismatch. Only the saved
+      // metadata can establish that the requested asset exceeds the caller's limit.
+      bytes = await collectChunksBounded(body, metadata.sizeBytes);
     } catch (error) {
       if (isCloudError(error)) throw error;
-      throw new CloudError(
-        'ASSET_TOO_LARGE',
-        `Asset '${reference.assetId}' exceeded the ${maxBytes}-byte bridge limit.`,
-        { status: 413, applied: false },
-      );
+      if (error instanceof AssetByteLimitExceeded) {
+        throw new CloudError('SERVICE_UNAVAILABLE', 'Asset bytes exceed the saved version size.', { status: 503, applied: false });
+      }
+      throw new CloudError('SERVICE_UNAVAILABLE', 'Asset stream interrupted.', { status: 503, applied: false, cause: error });
+    }
+    if (bytes.length !== metadata.sizeBytes ||
+        (metadata.sha256 && createHash('sha256').update(bytes).digest('hex') !== metadata.sha256.toLowerCase())) {
+      throw new CloudError('SERVICE_UNAVAILABLE', 'Asset bytes do not match the saved version.', { status: 503, applied: false });
     }
     return {
       assetId: metadata.assetId,
@@ -2500,7 +2511,7 @@ export class AssetLibraryService {
       filename: metadata.filename,
       mimeType: metadata.mimeType,
       sha256: metadata.sha256,
-      sizeBytes: bytes.byteLength,
+      sizeBytes: metadata.sizeBytes,
       bytes,
     };
   }
