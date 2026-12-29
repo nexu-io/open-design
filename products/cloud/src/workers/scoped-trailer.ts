@@ -3,7 +3,7 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { gameTrailerRecordJobId } from '../infra/queues.ts';
-import { MAX_TRAILER_FILE, TRAILER_ENDPOINT, type TrailerDelivery, type TrailerRecorder } from '../contracts/trailer-recording.ts';
+import { MAX_TRAILER_FILE, TRAILER_ENDPOINT, TRAILER_REQUEST_TIMEOUT_MS, type TrailerDelivery, type TrailerRecorder } from '../contracts/trailer-recording.ts';
 import { recordGameTrailerWithGameProjects, type RecordGameTrailerFn, type RecordedGameTrailer } from './game-trailer-record.ts';
 
 async function localOutput(root: string, file: string) {
@@ -90,7 +90,7 @@ export async function consumeScopedTrailer(delivery: TrailerDelivery, id: string
   const attempt = randomUUID();
   const post = async (action: string, extra: Record<string, string> = {}, body?: Uint8Array<ArrayBuffer>) => {
     const response = await (options.fetchImpl ?? fetch)(origin + TRAILER_ENDPOINT + '/' + action, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(120_000), body,
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(TRAILER_REQUEST_TIMEOUT_MS), body,
       headers: {
         authorization: 'Bearer ' + lease, 'x-attempt': attempt, 'x-run': delivery.runId,
         'x-workspace': delivery.workspaceId, 'x-dispatch': delivery.dispatchId, ...extra,
