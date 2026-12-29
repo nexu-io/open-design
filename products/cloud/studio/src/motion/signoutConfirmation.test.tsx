@@ -11,7 +11,7 @@ import { navigateWorkspaceHistory } from '../utils/workspaceHistory';
 import { isDesktopApp } from '../utils/platformHost';
 import { findScenario } from '../../../shared/scenarios';
 import { STUDIO_DRAFT_OWNER_KEY } from '../../../shared/draft-carry';
-import { STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
+import { PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
 import { ODI_LOGIN_INTENT_KEY, readPersistedStudioDrafts, savePersistedStudioDraft, STUDIO_DRAFTS_STORAGE_KEY } from './authRecoveryStore';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { $getRoot, getNearestEditorFromDOMNode } from 'lexical';
@@ -1102,19 +1102,27 @@ it('guards scenario changes while saving and stops after the save succeeds', asy
   await expectSignout(false, false);
 });
 
-it.each(['edited draft', ''])('keeps the latest guest Ads text "%s" after cancelling login and signing in', async latest => {
-  setCloudAuthHint('guest');
-  const popup = vi.spyOn(popupAuth, 'openAuthPopup').mockResolvedValue({ kind: 'cancelled' });
-  const input = await mount(createInputs[6]);
-  await type(input, 'first draft');
-  await click(await element('.om-sume-submit-btn'));
-  expect(popup).toHaveBeenCalledOnce();
-  expect(getHostedAccountState()).toBe('signed-out');
-  await type(input, latest);
-  await signInAsGrace();
-  expect(valueOf(await element(createInputs[6][1]))).toBe(latest);
-  expect(consumeAdsHeroGuestDraft()).toBeNull();
-});
+it.each(['edited draft', ''].flatMap(latest => [false, true].map(revisit => ({ latest, revisit }))))(
+  'keeps the latest guest Ads text "$latest" after cancelling login and signing in (revisit=$revisit)', async ({ latest, revisit }) => {
+    setCloudAuthHint('guest');
+    const popup = vi.spyOn(popupAuth, 'openAuthPopup').mockResolvedValue({ kind: 'cancelled' });
+    const input = await mount(createInputs[6]);
+    await type(input, 'first draft');
+    await click(await element('.om-sume-submit-btn'));
+    expect(popup).toHaveBeenCalledOnce();
+    expect(getHostedAccountState()).toBe('signed-out');
+    await type(input, latest);
+    if (revisit) {
+      await act(async () => navigateWorkspaceHistory('/explore'));
+      await element(editors[0][1]);
+      await act(async () => navigateWorkspaceHistory('/studios/ads'));
+      await element(createInputs[6][1]);
+    }
+    await signInAsGrace();
+    expect(valueOf(await element(createInputs[6][1]))).toBe(latest);
+    expect(consumeAdsHeroGuestDraft()).toBeNull();
+  },
+);
 
 async function startPendingAdsRun(desktop: boolean, command = 'create') {
   setCloudFeatureOverridesForTest({ workflows: true });
@@ -1166,6 +1174,14 @@ it.each(['add_pool', 'update_step'])('stops Ads provisioning after a workspace c
   await act(async () => { setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'another' }); });
   await act(async () => pendingRun.resolve(Response.json({ run: workflowRun() })));
   expect(mutations).toEqual(['create', command]);
+  expect(queue).not.toHaveBeenCalled();
+  expect(location.pathname).toBe('/studios/ads');
+});
+
+it('drops a late Ads result before the other tab’s workspace change event arrives', async () => {
+  const { pendingRun, queue } = await startPendingAdsRun(false);
+  safeLocalStorage()!.setItem(PRIVATE_SCOPE_STORAGE_KEY, 'ada:another');
+  await act(async () => pendingRun.resolve(Response.json({ run: workflowRun() })));
   expect(queue).not.toHaveBeenCalled();
   expect(location.pathname).toBe('/studios/ads');
 });
