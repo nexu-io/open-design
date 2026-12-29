@@ -10,7 +10,7 @@ import { templateGuideContinuationInstruction } from './template-guide.ts';
 import { workflowEntryGuide } from './workflow-entry.js';
 import { transcriptWorkflowPrompt } from './transcript-workflow.ts';
 import {
-  isStreamableHttpTransport,
+  isHostedOpenDesignIntegration, isStreamableHttpTransport,
   setupGuideUrl, setupReadmeUrl, setupSkillUrl, supportsChatgptCloud,
 } from './integration-info.ts';
 import type { ProductId } from './product-identity.ts';
