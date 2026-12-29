@@ -46,6 +46,8 @@ export function revokeStudioIntent(storage: Storage) {
   removeStoredValue(storage, GUEST_STUDIO_AUTOSUBMIT_KEY);
 }
 
+export type RecoveredText = { text: string; returnTo?: string; composer?: string; parked?: RecoveredText[] };
+
 // A different tab may have populated the cold account cache while this tab was at the identity provider.
 export function guestDraftForLogin(key: string, revision: string | null) {
   const storage = safeSessionStorage();
@@ -58,6 +60,10 @@ export function guestDraftForLogin(key: string, revision: string | null) {
     raw, text: draft.text as string,
     returnTo: draft.returnTo as string | undefined,
     composer: draft.composer as string | undefined,
+    // Other editors' unsent text. The retry record keeps text only, so their selections stay behind.
+    parked: Array.isArray(draft.parked) ? (draft.parked as RecoveredText[])
+      .filter(item => typeof item?.text === 'string' && item.text)
+      .map(({ text, returnTo, composer }) => ({ text, returnTo, composer })) : undefined,
   };
 }
 

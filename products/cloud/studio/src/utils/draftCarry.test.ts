@@ -415,6 +415,16 @@ describe('draft carry write-back on the merged host', () => {
     expect(JSON.parse(session().getItem(GUEST)!).text).toBe('Make a pixel art platformer');
   });
 
+  it('carries text waiting for another editor and rewrites its return path', () => {
+    addMeta();
+    const host = fillOldHost();
+    const waiting = { composer: 'home', text: 'Make a poster' };
+    host.sessionStorage.setItem(GUEST, JSON.stringify(guestDraft({ parked: [{ ...waiting, returnTo: '/studio/explore', autoSend: true }] })));
+    land(`/studio/explore#og_carry=${collectDraftCarry(host).value}`);
+    applyDraftCarry({ now: NOW });
+    expect(JSON.parse(session().getItem(GUEST)!).parked).toEqual([{ ...waiting, returnTo: '/explore' }]);
+  });
+
   it('skips an expired pending draft and a pending draft without an idempotency key', () => {
     addMeta();
     const host = oldHost();

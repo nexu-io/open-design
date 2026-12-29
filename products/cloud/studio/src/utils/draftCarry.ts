@@ -163,8 +163,12 @@ function mergeValue(key: string, carried: string, context: MergeContext): string
       const carriedAt = savedAt(draft);
       if (currentAt === null || carriedAt === null || currentAt >= carriedAt) return null;
     }
-    const { autoResume: _ignored, autoSend: _send, ...rest } = draft;
-    const rewritten = rest.returnTo === undefined ? rest : { ...rest, returnTo: mergedHostReturnTo(rest.returnTo, base) };
+    const rewrite = ({ autoResume: _ignored, autoSend: _send, ...rest }: JsonRecord) =>
+      rest.returnTo === undefined ? rest : { ...rest, returnTo: mergedHostReturnTo(rest.returnTo, base) };
+    const rewritten = rewrite(draft);
+    if (Array.isArray(draft.parked)) {
+      rewritten.parked = draft.parked.filter(item => item && typeof item === 'object').map(item => rewrite(item as JsonRecord));
+    }
     return JSON.stringify(rewritten);
   }
   if (key === CARRY_STUDIO_DRAFTS_KEY) {

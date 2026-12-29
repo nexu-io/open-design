@@ -128,6 +128,16 @@ it.each<Box>(['HomeLanding', 'ExploreYearEndArcadeHero', 'HomePromptBox'])('keep
   expect(open).not.toHaveBeenCalled();
 });
 
+it('keeps an Agent draft typed before the Home text through sign-in', async () => {
+  saveGuestSendDraft(true, JSON.stringify({ composer: 'agent', text: 'write a novel', returnTo: '/agent' }));
+  await leave('HomeLanding');
+  await completeRedirect();
+  expect((await mount('HomeLanding')).value).toBe(text);
+  expect((await reload('HomeLanding')).value).toBe(text);
+  history.replaceState(null, '', '/agent');
+  expect(consumeGuestDraft('agent')?.text).toBe('write a novel');
+});
+
 it('rejects a different account on return', async () => {
   await leave('HomeLanding');
   await completeRedirect({ scope: { ...signedIn, userId: 'other' } });
