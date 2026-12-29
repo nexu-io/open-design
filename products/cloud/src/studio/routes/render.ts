@@ -32,7 +32,7 @@ import {
 } from '../etag.ts';
 import { assertValidUuid, loadProjectOrThrow } from '../../services/project-files-service.ts';
 import { projectVersionFiles } from '../../db/schema/project-files.ts';
-import { validateGifOptions } from '../../services/export-options.ts';
+import { exportCompositionPath, validateGifOptions } from '../../services/export-options.ts';
 import { checkExportCooldown } from '../../services/export-cooldown.ts';
 import { loadExportArchives, type ExportArchiveStatus } from '../../services/export-archive.ts';
 import {
@@ -207,7 +207,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
       telemetryOptOut?: boolean;
     };
 
-    const compositionPath =
+    const requestedComposition =
       typeof body.compositionPath === 'string' && body.compositionPath.trim()
         ? body.compositionPath.trim()
         : typeof body.composition === 'string' && body.composition.trim()
@@ -266,6 +266,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
       if (replayed) return replayed;
     }
 
+    const compositionPath = format === 'gif' ? exportCompositionPath(format, requestedComposition) : requestedComposition;
     if (format === 'gif') {
       const [entry] = await deps.db.select({ sizeBytes: projectVersionFiles.sizeBytes })
         .from(projectVersionFiles)

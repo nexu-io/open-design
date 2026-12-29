@@ -7,7 +7,6 @@ import {
   STUDIO_MANIFESTS,
   isSha256Hex,
   isUuid,
-  projectPath,
   validateStableRequestId,
 } from '../../shared/project-validation.ts';
 import { normalizeClientApp, normalizeWorkspaceType, sanitizeV2EntityId } from '../../tracking/v2/contract.ts';
@@ -20,7 +19,7 @@ import { CloudError, revisionConflict } from '../contracts/errors.ts';
 import type { JobCancelEvent, JobProgressEvent, ProjectEvent } from '../contracts/events.ts';
 import type { JobState } from '../contracts/jobs.ts';
 import type { StoragePort } from '../contracts/storage.ts';
-import { validateGifOptions } from './export-options.ts';
+import { exportCompositionPath, validateGifOptions } from './export-options.ts';
 import { checkExportCooldown } from './export-cooldown.ts';
 import { freezeProjectSnapshot } from './project-snapshot.ts';
 import type { Database } from '../db/client.ts';
@@ -314,18 +313,7 @@ export class ExportService {
 
     if (opts.settings) validateGifOptions(format, opts.settings);
 
-    let compositionPath = 'index.html';
-    if (opts.compositionPath !== undefined && opts.compositionPath.trim() !== '') {
-      try {
-        compositionPath = projectPath(opts.compositionPath.trim());
-      } catch (error) {
-        throw new CloudError(
-          'INVALID_PATH',
-          error instanceof Error ? error.message : 'Invalid compositionPath',
-          { status: 400 },
-        );
-      }
-    }
+    const compositionPath = exportCompositionPath(format, opts.compositionPath);
 
     let validatedExpected: ExportExpectation | undefined;
     if (opts.expected !== undefined) {

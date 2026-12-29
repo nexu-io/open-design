@@ -51,7 +51,7 @@ export async function checkExportCooldown(db: DbExecutor, target: {
     retryable: true,
     details: {
       scope: user ? 'user' : 'version',
-      retryAfterSeconds: Math.ceil((Math.max(version, user) - now) / 1000),
+      retryAfterSeconds: Math.ceil(((user || version) - now) / 1000),
       ...(!user && { versionId: target.versionId, revision: target.revision }),
     },
   });

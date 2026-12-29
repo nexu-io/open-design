@@ -100,6 +100,27 @@ export function registerExportCooldownCases(createEnv: typeof createStudioTestEn
       assert.equal((await post('studio')).status, 200);
     });
 
+    it('expires the user cooldown before a longer version cooldown', async t => {
+      t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+      const { post, seed } = await setup();
+      for (let i = 0; i < 7; i++) seed(590 - i, { project_id: randomUUID() });
+      seed(30);
+      seed(20);
+      seed(10);
+
+      const user = await post('studio');
+      assert.equal(user.status, 429);
+      assert.equal((await user.json()).details.scope, 'user');
+      assert.equal(user.headers.get('Retry-After'), '10');
+
+      t.mock.timers.tick(10_000);
+      assert.equal((await post('studio', { format: 'mp4' })).status, 200);
+      const version = await post('studio');
+      assert.equal(version.status, 429);
+      assert.equal((await version.json()).details.scope, 'version');
+      assert.equal(version.headers.get('Retry-After'), '560');
+    });
+
     it('resets both streaks on success, and keeps idempotent receipts available during cooldown', async () => {
       const { env, post, seed } = await setup();
       for (let i = 1; i <= 10; i++) seed(i + 30);
@@ -115,6 +136,17 @@ export function registerExportCooldownCases(createEnv: typeof createStudioTestEn
       assert.equal(env.enqueued.length, 1);
     });
 
+    it('uses the validated relative GIF path for lookup and dispatch', async () => {
+      const { env, post } = await setup();
+      for (const route of ['studio', 'exports', 'render'] as const) {
+        const response = await post(route, { compositionPath: './index.html' });
+        assert.equal(response.status, route === 'studio' ? 200 : 202);
+        const job = env.enqueued.at(-1);
+        assert.ok(job);
+        assert.equal((job.payload as { compositionPath: string }).compositionPath, 'index.html');
+      }
+    });
+
     it('rejects invalid GIF options and missing or empty compositions before submission', async () => {
       const { env, post } = await setup();
       for (const options of [{ gifLoop: -1 }, { gifLoop: 65536 }, { gifLoop: 1.1 }, { gifLoop: '1' },
@@ -126,8 +158,10 @@ export function registerExportCooldownCases(createEnv: typeof createStudioTestEn
         assert.equal((await post(route, { gifLoop: -1 })).status, 400);
         assert.equal((await post(route, { format: 'mp4', gifLoop: 0 })).status, 400);
         assert.equal((await post(route, { composition: 'missing.html' })).status, 400);
+        assert.equal((await post(route, { compositionPath: './../index.html' })).status, 400);
       }
       env.pgClient.rows('project_version_files')[0].size_bytes = 0;
+      assert.equal((await post('studio', { compositionPath: './index.html' })).status, 400);
       assert.equal((await post('studio')).status, 400);
       assert.equal(env.enqueued.length, 0);
       assert.equal(env.pgClient.rows('jobs').length, 0);

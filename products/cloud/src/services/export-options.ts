@@ -1,5 +1,17 @@
 import { validGifFps, validGifLoop } from '../../shared/gif-export.ts';
+import { projectPath } from '../../shared/project-validation.ts';
 import { CloudError } from '../contracts/errors.ts';
+
+export function exportCompositionPath(format: string, path?: string): string {
+  try {
+    const entry = path?.trim() || 'index.html';
+    return projectPath(format === 'gif' && entry.startsWith('./') ? entry.slice(2) : entry);
+  } catch (error) {
+    throw new CloudError('INVALID_PATH', error instanceof Error ? error.message : 'Invalid compositionPath', {
+      status: 400, applied: false,
+    });
+  }
+}
 
 export function validateGifOptions(format: string, options: Record<string, unknown>): void {
   const { gifLoop, fps } = options;
