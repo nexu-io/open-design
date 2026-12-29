@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react';
 import { shouldStreamCloudExport } from '../utils/exportDownload';
 import { publicUrl } from '../utils/publicBase';
-import { downloadGameFile } from './gameDownload';
+import { downloadGameFile, parseDispositionFilename } from './gameDownload';
 import type { SuperAgentArtifact } from '../../../shared/super-agent';
 import { gameFetch, gameResourceUrl } from '../gameHostBoundary/api';
 
@@ -66,10 +66,12 @@ export async function handleMotionExportDownload(
   if (link.getAttribute('aria-busy') === 'true') return;
   link.setAttribute('aria-busy', 'true');
   try {
-    const name = link.download || (/\.(mp4|mov|webm|gif)$/i.test(title) ? title : title + '.mp4');
     const url = publicUrl(link.getAttribute('href')!);
     const response = await gameFetch(url, { method: 'HEAD', redirect: 'error', cache: 'no-store' });
     if (!response.ok) return onError();
+    const name = link.download
+      || parseDispositionFilename(response.headers.get('content-disposition') ?? '')
+      || (/\.(mp4|mov|webm|gif)$/i.test(title) ? title : title + '.mp4');
     downloadGameFile(url, name);
   } catch {
     onError();

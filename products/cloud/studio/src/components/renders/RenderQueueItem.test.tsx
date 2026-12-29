@@ -317,6 +317,44 @@ describe('export task recovery', () => {
 });
 
 describe('cloud export delivery', () => {
+  it('renders the download error in Chinese', async () => {
+    const { I18nProvider, ensureLocaleNamespaces } = await import('../../i18n/I18n');
+    await ensureLocaleNamespaces('zh-CN', ['core']);
+    const { setCachedCloudDisklessMode } = await import('../../utils/cloudRuntime');
+    setCachedCloudDisklessMode(true);
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(electronUA);
+    try {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 404 }));
+      act(() => root.render(<I18nProvider initialLocale="zh-CN"><RenderQueueItem job={job} projectId="demo" onDelete={onDelete} onCancel={onCancel} /></I18nProvider>));
+      await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="下载 j1.gif"]')!.click());
+      expect(document.querySelector('.hf-toast-viewport')?.textContent).toContain('下载失败，请重试。');
+    } finally {
+      setCachedCloudDisklessMode(null);
+    }
+  });
+
+  it('keeps a missing desktop export unavailable until the streaming HEAD succeeds', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(electronUA);
+    const { setCachedCloudDisklessMode } = await import('../../utils/cloudRuntime');
+    setCachedCloudDisklessMode(true);
+    try {
+      const url = '/api/render/native-1/download?projectId=demo&delivery=stream';
+      const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async input =>
+        new Response(null, { status: input === url ? 404 : 200 }));
+      render();
+      await act(async () => download().click());
+      expect(download().disabled).toBe(true);
+      await act(async () => button('Recheck file').click());
+      expect(fetch).toHaveBeenLastCalledWith(url, expect.objectContaining({ method: 'HEAD' }));
+      expect(download().disabled).toBe(true);
+      fetch.mockResolvedValue(new Response(null));
+      await act(async () => button('Recheck file').click());
+      expect(download().disabled).toBe(false);
+    } finally {
+      setCachedCloudDisklessMode(null);
+    }
+  });
+
   it.each(browserUAs)('keeps the web preview check and direct download link in $client', async ({ ua }) => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ua);
     const { setCachedCloudDisklessMode } = await import('../../utils/cloudRuntime');
