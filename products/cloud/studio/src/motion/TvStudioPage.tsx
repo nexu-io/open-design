@@ -16,6 +16,7 @@ import { useI18n } from '../i18n/I18n';
 import { useIsKnownCloudGuest } from '../utils/cloudRuntime';
 import { useAccountSummary } from './AccountSettings';
 import { buildLoginUrl, navigateToHostedLogin } from './accountLogin';
+import { useUnsentContent } from './unsentContent';
 import { useAgentRuntimes } from './useAgentRuntimes';
 import './tvStudio.css';
 
@@ -79,6 +80,8 @@ export function TvStudioPage({
   );
   const activeWriteAccess = account?.activeWorkspace?.effectiveWriteAccess ?? null;
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const unsentSources = useRef(new Set<string>());
+  useUnsentContent(() => unsentSources.current.size > 0);
   const activeRef = useRef(active);
   const wasActiveRef = useRef(active);
   activeRef.current = active;
@@ -169,6 +172,8 @@ export function TvStudioPage({
       if (event.source !== frameRef.current?.contentWindow) return;
       const payload = event.data as {
         type?: unknown;
+        source?: unknown;
+        unsent?: unknown;
         path?: unknown;
         returnPath?: unknown;
         hookId?: unknown;
@@ -177,6 +182,12 @@ export function TvStudioPage({
         canvasId?: unknown;
       } | null;
       if (!payload) return;
+      if (payload.type === 'opentv:draft') {
+        if (typeof payload.source !== 'string') return;
+        if (payload.unsent === true) unsentSources.current.add(payload.source);
+        else unsentSources.current.delete(payload.source);
+        return;
+      }
       if (payload.type === 'opentv:auth-required') {
         if (activeRef.current) {
           const sub = typeof payload.returnPath === 'string' ? normalizeTvSubPath(payload.returnPath) : '/';

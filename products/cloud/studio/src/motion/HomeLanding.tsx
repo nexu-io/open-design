@@ -58,11 +58,12 @@ function AgentCard({ cloudMode, homeBriefRef, onSubmit }: { cloudMode: boolean; 
   useEffect(() => {
     if (prevHomeBriefRef.current !== homeBriefRef) {
       prevHomeBriefRef.current = homeBriefRef;
-      setDraftState(homeBriefRef?.current || '');
+      // First sign-in replaces the ref. Only restore a pending brief still valid for this account and route.
+      setDraftState(homeBriefRef?.current || readInitialPendingBrief(cloudMode));
       return;
     }
     if (homeBriefRef) homeBriefRef.current = draft;
-  }, [homeBriefRef, draft]);
+  }, [homeBriefRef, draft, cloudMode]);
   usePendingBriefAutoResume({
     enabled: cloudMode, chrome, draft, page: 'explore', studio: 'super_agent', viewKeyPrefix: 'home_brief_autosend',
     onResume: (prompt, key) => { setDraft(''); onSubmit(homeBriefHandoff(prompt, key)); },

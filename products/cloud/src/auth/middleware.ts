@@ -1,5 +1,6 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { cloudMcpPostAuthorizationInstructions } from '../../shared/integration.ts';
+import type { PublicBase } from '../../shared/public-base.ts';
 import {
   hasMinRole,
   hasScope,
@@ -21,13 +22,14 @@ import {
 } from './amr-identity.ts';
 import { createDevTenantProvisioner, verifyDevPat } from './dev-auth.ts';
 import {
+  activeOAuthContext,
   buildOAuth21Config,
   isOAuthAccessToken,
   verifyOAuthAccessToken,
   type OAuth21Config,
 } from './oauth21.ts';
 import type { OidcService } from './oidc.ts';
-import { isPatToken, verifyPat } from './pat.ts';
+import { activePatContext, isPatToken, verifyPat } from './pat.ts';
 import { resolvePreviewTokenSecret } from './preview-token.ts';
 import { isPilotTurnGrantLive } from './pilot-turn-grants.ts';
 import { isPilotTurnToken, verifyPilotTurnToken, type PilotTurnClaims } from './pilot-turn-token.ts';
@@ -50,6 +52,7 @@ export type AuthEnv = {
     isSynthetic?: boolean;
     previewStudioOrigin?: string;
     previewAssetBase?: string;
+    mergedSiteBase?: PublicBase;
     csrfTokenHash?: string;
     sessionTokenHash?: string;
   };
@@ -300,6 +303,25 @@ async function resolvePilotTurnAuth(
       turnId: claims.turnId,
     },
   };
+}
+
+/** Recheck the issuing connection for a server-issued, single-use upload grant. */
+export async function recheckUploadConnection(
+  deps: AuthMiddlewareDeps, method: 'pat' | 'oauth_bearer', tokenId: string,
+): Promise<AuthContext | null> {
+  const options = { authMode: deps.config.AUTH_MODE, cache: deps.cache };
+  let auth: AuthContext | null;
+  if (method === 'pat') {
+    if (!deps.config.PAT_AUTH_ENABLED) return null;
+    const pat = await deps.store.findActivePatById(tokenId);
+    auth = pat && await activePatContext(deps.store, pat, options);
+  } else {
+    const oauth = await deps.store.findActiveOAuthTokenById(tokenId);
+    auth = oauth && await activeOAuthContext(deps.store, oauth, {
+      ...options, expectedResource: (deps.oauth21 ?? buildOAuth21Config(deps.config)).resourceUrl,
+    });
+  }
+  return auth && finalizeAuthContext(deps, auth, 'mcp');
 }
 
 async function finalizeAuthContext(

@@ -1,4 +1,5 @@
 import { captureChatSubmission } from '../motion/chatOwner';
+import { htmlCommunityAvailable } from '../utils/htmlCommunityAvailable';
 import type { ExploreCampaign } from '../motion/campaignAttribution';
 import { Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { DeferredHomeTemplateGallery } from './DeferredHomeTemplateGallery';
@@ -35,6 +36,8 @@ import {
   TV_HANDOFF_MAX_TOTAL_BYTES,
   TV_HANDOFF_UPLOAD_TIMEOUT_MS,
 } from '../../../shared/tv-studio-host';
+import { hasTvDraft } from '../../../shared/tv-draft-storage';
+import { safeLocalStorage } from '../utils/safeStorage';
 import type { SuperAgentContextTag, SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { useAccountSummary } from '../motion/AccountSettings';
 import { uploadSuperAgentFile } from '../super-agent/superAgentClient';
@@ -69,6 +72,7 @@ import {
 import { KeepAliveSlot } from './KeepAliveOutlet';
 import { useWorkspaceKeepAlive } from './useKeepAliveRetain';
 import { RouteLoadingFallback, RouteSurface, RouteViewportSettings } from './RouteViewportSettings';
+import { HtmlCommunityRoutes } from './HtmlCommunityRoutes';
 import { resolveActiveWorkspaceRoute } from './routeRegistry';
 import type { ProductDomain } from '@openmotion/observability/browser';
 import { useCloudFeatureEnabled, useExternalAgentSetupAvailable } from '../utils/cloudFeatures';
@@ -130,6 +134,7 @@ export type RouteViewportProps = {
   returnToExplore: () => void;
   returnToSuperAgent: () => void;
   selectAssetRoute: (assetId: string | null, assetVersion: string | null) => void;
+  onNotify?: (message: string, variant?: 'info' | 'error') => void;
 };
 
 export function RouteViewport({
@@ -181,6 +186,7 @@ export function RouteViewport({
   returnToExplore,
   returnToSuperAgent,
   selectAssetRoute,
+  onNotify,
 }: RouteViewportProps) {
   const gameStudioEnabled = useCloudFeatureEnabled('gameStudio');
   const opentvCloudEnabled = useCloudFeatureEnabled('opentvCloud');
@@ -306,6 +312,8 @@ export function RouteViewport({
     brief: { current: null }, template: { current: null },
   }), [assetLibraryEpoch]);
   useUnsentContent(() => Boolean(homeBriefRef.current.trim()) || Boolean(adsDraft.brief.current?.heroUrl.trim()) || [...skillBriefs.current.values()].some(hasSkillBriefContent));
+  // Film & Drama saves its text, which the user can leave behind without opening that page again.
+  useUnsentContent(() => opentvCloudEnabled && hasTvDraft(safeLocalStorage()));
   const designProjectCompanionActive = Boolean(designStudioCloudActive && page.designProject);
   const unifiedSuperAgentActive = superAgentActive || gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive;
   const handleSuperAgentChatIdChange = useStableSuperAgentChatIdChange({
@@ -430,6 +438,9 @@ export function RouteViewport({
         </RouteSurface>
       </KeepAliveSlot>
 
+      {htmlCommunityAvailable() && (page.htmlCommunity || page.profile) && !templatesPage && !settings && (
+        <HtmlCommunityRoutes page={page} locale={locale} navigatePage={navigatePage} openMcp={openMcp} onNotify={onNotify} />
+      )}
       {((workflowsEnabled && page.scenarioHub) || adsStudioActive) && !templatesPage && !settings && (
         <div className="om-explore-host om-route-surface">
           <RouteSurface surface="scenario_hub">
@@ -849,6 +860,8 @@ export function RouteViewport({
       >
         <RouteSurface surface="tv" keepAlive domain="opentv" routeTemplate={!tvStudioActive ? '/studios/tv' : undefined}>
           <LazyTvStudioPage
+            // The embedded app keeps drafts in memory, so it must not outlive the account.
+            key={assetLibraryEpoch}
             active={tvStudioActive}
             subPath={tvCanvasCompanionActive ? '/' : (page.tvPath ?? null)}
             onSubPathChange={nextPath => navigatePage({ tvPath: nextPath }, true)}

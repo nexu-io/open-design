@@ -22,7 +22,7 @@ export type GuestSendDraft = {
   text: string;
   example: boolean;
   gameTemplate: GameCard | null;
-  attachments?: SuperAgentResourceAttachment[];
+  attachments?: readonly SuperAgentResourceAttachment[];
   templateAttachment?: SuperAgentResourceAttachment;
   instantHandoffRestore?: boolean;
   hiddenInstructions?: string;
@@ -141,7 +141,7 @@ export function consumeGuestSendDraft(): GuestSendDraft | null {
     if (!saved || (saved.returnTo && !matchesAuthReturnPath(saved.returnTo))) return null;
     writeStorage('session', GUEST_SEND_DRAFT_KEY, null);
     if (typeof saved.text !== 'string') return null;
-    saved.attachments = publicAttachments(saved.attachments);
+    if (saved.attachments) saved.attachments = publicAttachments(saved.attachments);
     if (saved.templateAttachment) saved.templateAttachment = publicAttachments([saved.templateAttachment])[0];
     return saved;
   } catch (error) {

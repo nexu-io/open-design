@@ -635,6 +635,7 @@ test('Hero Visual workflowChannel enforces single-poster scope in bound, compact
   assert.match(templateInput, /generate ONLY 1 publication-ready raster PNG\/JPG hero visual poster/i);
   assert.match(templateInput, /verified product difference/);
   assert.match(templateInput, /copy hidden/i);
+  assert.match(templateInput, /extract only the real product/i);
   assert.doesNotMatch(templateInput, /Promo video: standalone AIGC MP4|pdp-banner\.png|selling-point callout poster/i);
 
   // 4. Explicit all-channel request (bound and template-only) keeps full multi-asset kit including video intact.
@@ -663,6 +664,19 @@ test('Hero Visual workflowChannel enforces single-poster scope in bound, compact
   });
   assert.match(fullTemplateCtx, /"format":\s*"aigc-image-set"/);
   assert.match(fullTemplateCtx, /"format":\s*"aigc-video"/);
+  assert.match(fullTemplateCtx, /Fact & URL redline/i);
+  assert.match(fullTemplateCtx, /without generating substitute\/generic campaign artwork/i);
+
+  // Template compact fallback (oversized title forcing compactPayload) still keeps the product-URL screenshot redline.
+  const compactTemplateCtx = buildPilotWorkflowTemplateContext({
+    scenario: { ...scenario, title: 'T'.repeat(2800) },
+    designStudioEnabled: true,
+    workflowChannel: 'quick-hero',
+  });
+  assert.ok(Buffer.byteLength(compactTemplateCtx, 'utf8') <= WORKFLOW_CONTEXT_MAX_BYTES);
+  assert.match(compactTemplateCtx, /Anti-bot & honesty redline/i);
+  assert.match(compactTemplateCtx, /otherwise, if a product URL is blocked/i);
+  assert.match(compactTemplateCtx, /ask for a product screenshot\/photo/i);
 
   // 5. Invalid workflowChannel values are rejected by both turn validation and Pilot attachment resolution.
   assert.throws(
