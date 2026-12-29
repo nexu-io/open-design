@@ -50,6 +50,16 @@ export interface CreateRunEntry {
   readonly actorSnapshot: StoredActorSnapshot;
 }
 
+export class WorkflowRunConflictError extends Error {
+  readonly code: string;
+
+  constructor(message: string, code = 'INVALID_RUN_STATE') {
+    super(message);
+    this.name = 'WorkflowRunConflictError';
+    this.code = code;
+  }
+}
+
 export interface UpdateRunProgressPatch {
   readonly status?: WorkflowAppRunStatus;
   readonly currentStep?: string;
@@ -57,7 +67,9 @@ export interface UpdateRunProgressPatch {
   readonly state?: WorkflowAppRunState;
   readonly errorMessage?: string | null;
   readonly creditsCharged?: number;
+  readonly expectedStatus?: WorkflowAppRunStatus;
   readonly expectedLeaseOwner?: string;
+  readonly requireUnleased?: boolean;
   readonly releaseLease?: boolean;
 }
 
@@ -398,9 +410,15 @@ export function createPgWorkflowAppsStore(pool: Pool): WorkflowAppsStore {
         sets.push('lease_owner = NULL', 'lease_until = NULL');
       }
       let where = 'workspace_id = $1 AND run_id = $2';
+      if (patch.expectedStatus) {
+        where += ` AND status = $${idx++}`;
+        params.push(patch.expectedStatus);
+      }
       if (patch.expectedLeaseOwner) {
-        where += ` AND lease_owner = $${idx++}`;
+        where += ` AND lease_owner = $${idx++} AND status != 'cancelled'`;
         params.push(patch.expectedLeaseOwner);
+      } else if (patch.requireUnleased) {
+        where += ' AND lease_owner IS NULL';
       }
       const res = await pool.query(
         `UPDATE workflow_app_runs SET ${sets.join(', ')} WHERE ${where} RETURNING *`,
@@ -427,6 +445,7 @@ export function createPgWorkflowAppsStore(pool: Pool): WorkflowAppsStore {
         currentStep: 'shots',
         state: nextState,
         errorMessage: null,
+        expectedStatus: 'awaiting_confirmation',
         releaseLease: true,
       });
     },
@@ -434,16 +453,28 @@ export function createPgWorkflowAppsStore(pool: Pool): WorkflowAppsStore {
     async mutateRunForRequeue(actor, appSlug, runId, nextStep, mutate, mutateInput) {
       const existing = await this.getRun(actor, appSlug, runId);
       if (!existing) return null;
+      if (existing.status === 'cancelled') {
+        throw new WorkflowRunConflictError('Cannot requeue a cancelled run');
+      }
+      if (existing.status === 'queued' || existing.status === 'running') {
+        throw new WorkflowRunConflictError('Run is currently active; wait for it to finish or cancel first');
+      }
       const nextState = mutate(existing);
       const nextInput = mutateInput ? mutateInput(existing) : undefined;
-      return this.updateRunProgress(actor.workspaceId, runId, {
+      const updated = await this.updateRunProgress(actor.workspaceId, runId, {
         status: 'queued',
         currentStep: nextStep,
         ...(nextInput ? { input: nextInput } : {}),
         state: nextState,
         errorMessage: null,
+        expectedStatus: existing.status,
+        requireUnleased: true,
         releaseLease: true,
       });
+      if (!updated) {
+        throw new WorkflowRunConflictError('Run state changed concurrently; refresh and retry');
+      }
+      return updated;
     },
 
     async cancelRun(actor, appSlug, runId) {
@@ -643,7 +674,11 @@ export function createMemoryWorkflowAppsStore(): WorkflowAppsStore {
     async updateRunProgress(workspaceId, runId, patch) {
       const row = runs.get(keyOf(workspaceId, runId));
       if (!row) return null;
-      if (patch.expectedLeaseOwner && row.leaseOwner !== patch.expectedLeaseOwner) return null;
+      if (patch.expectedStatus && row.run.status !== patch.expectedStatus) return null;
+      if (patch.expectedLeaseOwner && (row.leaseOwner !== patch.expectedLeaseOwner || row.run.status === 'cancelled')) {
+        return null;
+      }
+      if (patch.requireUnleased && row.leaseOwner !== null) return null;
       const now = Date.now();
       row.run = {
         ...row.run,
@@ -679,21 +714,35 @@ export function createMemoryWorkflowAppsStore(): WorkflowAppsStore {
           ),
         },
         errorMessage: null,
+        expectedStatus: 'awaiting_confirmation',
         releaseLease: true,
       });
     },
     async mutateRunForRequeue(actor, appSlug, runId, nextStep, mutate, mutateInput) {
       const existing = await this.getRun(actor, appSlug, runId);
       if (!existing) return null;
+      if (existing.status === 'cancelled') {
+        throw new WorkflowRunConflictError('Cannot requeue a cancelled run');
+      }
+      if (existing.status === 'queued' || existing.status === 'running') {
+        throw new WorkflowRunConflictError('Run is currently active; wait for it to finish or cancel first');
+      }
+      const nextState = mutate(existing);
       const nextInput = mutateInput ? mutateInput(existing) : undefined;
-      return this.updateRunProgress(actor.workspaceId, runId, {
+      const updated = await this.updateRunProgress(actor.workspaceId, runId, {
         status: 'queued',
         currentStep: nextStep,
         ...(nextInput ? { input: nextInput } : {}),
-        state: mutate(existing),
+        state: nextState,
         errorMessage: null,
+        expectedStatus: existing.status,
+        requireUnleased: true,
         releaseLease: true,
       });
+      if (!updated) {
+        throw new WorkflowRunConflictError('Run state changed concurrently; refresh and retry');
+      }
+      return updated;
     },
     async cancelRun(actor, appSlug, runId) {
       const row = runs.get(keyOf(actor.workspaceId, runId));

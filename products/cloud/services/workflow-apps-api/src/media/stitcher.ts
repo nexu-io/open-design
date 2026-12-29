@@ -220,7 +220,11 @@ function buildNormalizeArgs(paths: readonly string[], metas: readonly ClipMeta[]
   return args;
 }
 
-export function createStandaloneStitcher(storage: WorkflowObjectStorage): VideoStitchPort {
+export function createStandaloneStitcher(
+  storage: WorkflowObjectStorage,
+  options?: { readonly allowMockFallback?: boolean },
+): VideoStitchPort {
+  const allowMockFallback = options?.allowMockFallback === true;
   return {
     async stitch({ workspaceId, runId, clips, srt }) {
       const sorted = [...clips].sort((a, b) => a.index - b.index);
@@ -252,10 +256,13 @@ export function createStandaloneStitcher(storage: WorkflowObjectStorage): VideoS
         await writeFile(srtPath, srt, 'utf8');
 
         const metas: ClipMeta[] = [];
-        for (const p of clipPaths) {
-          const meta = await probeClip(p, env);
+        for (let i = 0; i < clipPaths.length; i += 1) {
+          const meta = await probeClip(clipPaths[i], env);
           if (!meta) {
-            // Mock/non-real clip bytes: pass through first clip in mock mode without failing
+            if (!allowMockFallback) {
+              throw new Error(`Cannot stitch video: failed to probe media stream for shot ${sorted[i].index}`);
+            }
+            // Explicit mock-mode pass-through for stub MP4 bytes in offline tests
             cleanBuf = sorted[0].buffer;
             finalBuf = cleanBuf;
             await storage.putObject(cleanKey, cleanBuf, 'video/mp4');

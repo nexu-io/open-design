@@ -67,6 +67,20 @@ export async function startApiServer() {
     redisUrl: config.redisUrl,
     requirePostgres: config.authMode !== 'dev',
   });
+  const inlineRunner = config.inlineWorker
+    ? new StandaloneWorkflowRunner({
+        store,
+        storage,
+        amr,
+        stitcher: createStandaloneStitcher(storage, { allowMockFallback: config.modelGatewayMode === 'mock' }),
+        defaultLlmModel: config.defaultLlmModel,
+        concurrencyLimit: config.concurrencyLimit,
+        metrics,
+        pollIntervalMs: config.workerPollIntervalMs,
+        idleIntervalMs: config.workerIdleIntervalMs,
+      })
+    : null;
+
   const { app, uiMounted } = createWorkflowAppsHttpApp({
     store,
     storage,
@@ -77,6 +91,7 @@ export async function startApiServer() {
     readiness,
     metrics,
     webDistDir: config.webDistDir,
+    onRunCancelled: inlineRunner ? (wsId, runId) => inlineRunner.abortRun(wsId, runId) : undefined,
   });
 
   const httpServer = serve({ fetch: app.fetch, hostname: config.bindHost, port: config.port });
@@ -90,21 +105,7 @@ export async function startApiServer() {
   });
   metricsServer.listen(config.metricsPort, config.metricsHost);
 
-  let stopWorker: (() => Promise<void>) | null = null;
-  if (config.inlineWorker) {
-    const runner = new StandaloneWorkflowRunner({
-      store,
-      storage,
-      amr,
-      stitcher: createStandaloneStitcher(storage),
-      defaultLlmModel: config.defaultLlmModel,
-      concurrencyLimit: config.concurrencyLimit,
-      metrics,
-      pollIntervalMs: config.workerPollIntervalMs,
-      idleIntervalMs: config.workerIdleIntervalMs,
-    });
-    stopWorker = runner.startLoop();
-  }
+  const stopWorker = inlineRunner ? inlineRunner.startLoop() : null;
 
   console.log(
     JSON.stringify({

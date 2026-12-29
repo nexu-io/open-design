@@ -4,12 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import {
+  AmrUpstreamError,
   createAmrClient,
   createDevSessionResolver,
   createHostSessionResolver,
   createMockAmrClient,
   detectMediaMimeType,
   verifySameOriginCsrf,
+  type CloudAmrClient,
 } from '@open-design/cloud-amr-kit';
 import { WORKFLOW_APPS_API_PREFIX, WORKFLOW_APPS_UI_PREFIX } from '@open-design/workflow-apps-contracts';
 import { createWorkflowAppsHttpApp } from '../src/app.ts';
@@ -117,6 +119,12 @@ describe('cloud-amr-kit: session resolver & direct AMR client', () => {
             headers: { 'content-type': 'video/mp4' },
           });
         }
+        if (href.endsWith('/api/v1/media/videos/tasks/vid_cancel_9') && init?.method === 'DELETE') {
+          return new Response(null, { status: 204 });
+        }
+        if (href.endsWith('/api/v1/media/images/tasks/img_cancel_9') && init?.method === 'DELETE') {
+          return new Response(null, { status: 404 });
+        }
         return Response.json({}, { status: 404 });
       }) as typeof fetch,
     });
@@ -130,7 +138,11 @@ describe('cloud-amr-kit: session resolver & direct AMR client', () => {
     assert.equal(nested.assetUrl, 'https://cdn.test/v.mp4');
     const downloaded = await client.downloadVideoContent(actor, 'vid_stream');
     assert.equal(downloaded.bytes.byteLength, 8);
-    assert.equal(seenUrls.length, 7);
+    await client.cancelTask(actor, 'video', 'vid_cancel_9');
+    await client.cancelTask(actor, 'image', 'img_cancel_9');
+    assert.equal(seenUrls.length, 9);
+    assert.ok(seenUrls.includes('DELETE http://amr-api.internal:8080/api/v1/media/videos/tasks/vid_cancel_9'));
+    assert.ok(seenUrls.includes('DELETE http://amr-api.internal:8080/api/v1/media/images/tasks/img_cancel_9'));
   });
 });
 
@@ -142,7 +154,7 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
       const store = createMemoryWorkflowAppsStore();
       const storage = createMemoryObjectStorage();
       const amr = createMockAmrClient();
-      const stitcher = createStandaloneStitcher(storage);
+      const stitcher = createStandaloneStitcher(storage, { allowMockFallback: true });
       const runner = new StandaloneWorkflowRunner({
         store,
         storage,
@@ -433,5 +445,481 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
     assert.ok(updateQuery, 'Expected UPDATE workflow_app_runs query');
     assert.match(updateQuery.sql, /\binput = \$\d+/);
     assert.doesNotMatch(updateQuery.sql, /\binput_json\b/);
+  });
+
+  it('cancels in-flight AMR tasks and fences worker writes without overwriting cancelled status', async () => {
+    const store = createMemoryWorkflowAppsStore();
+    const storage = createMemoryObjectStorage();
+    const baseAmr = createMockAmrClient();
+    const cancelledTasks: Array<{ kind: string; taskId: string }> = [];
+    let submitVideoCount = 0;
+    let videoSubmittedResolve: (() => void) | null = null;
+    const videoSubmitted = new Promise<void>((resolve) => {
+      videoSubmittedResolve = resolve;
+    });
+
+    const amr: CloudAmrClient = {
+      ...baseAmr,
+      async submitVideo() {
+        submitVideoCount += 1;
+        videoSubmittedResolve?.();
+        return { taskId: 'vid_live_cancel_1', status: 'running', progress: 10 };
+      },
+      async inspectVideoTask(_actor, taskId) {
+        return { taskId, status: 'running', progress: 25 };
+      },
+      async cancelTask(_actor, kind, taskId) {
+        cancelledTasks.push({ kind, taskId });
+      },
+    };
+
+    const runner = new StandaloneWorkflowRunner({
+      store,
+      storage,
+      amr,
+      stitcher: createStandaloneStitcher(storage, { allowMockFallback: true }),
+      mediaPollDelayMs: 25,
+    });
+    const { app } = createWorkflowAppsHttpApp({
+      store,
+      storage,
+      amr,
+      sessionResolver: createDevSessionResolver(),
+      allowedOrigins: ['https://apps.open-design.test'],
+      concurrencyLimit: 3,
+      readiness: {
+        async checkReady() {
+          return { ok: true, checks: { postgres: true } };
+        },
+        async close() {},
+      },
+      onRunCancelled: (wsId, id) => runner.abortRun(wsId, id),
+    });
+
+    const submitRes = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'auto',
+        items: [{ title: 'Cancel Mid-Flight', script: 'Host: Stop this render!' }],
+      }),
+    });
+    assert.equal(submitRes.status, 201);
+    const { runs } = (await submitRes.json()) as { runs: Array<{ runId: string; workspaceId: string; userId: string }> };
+    const { runId, workspaceId, userId } = runs[0];
+
+    const workerDone = runner.tickOnce();
+    await videoSubmitted;
+    // Allow persistChain to record mediaJobId before cancelling
+    await new Promise((r) => setTimeout(r, 15));
+
+    const cancelRes = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/cancel`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test' },
+    });
+    assert.equal(cancelRes.status, 200);
+    await workerDone;
+
+    assert.equal(submitVideoCount, 1);
+    assert.ok(
+      cancelledTasks.some((c) => c.kind === 'video' && c.taskId === 'vid_live_cancel_1'),
+      'Expected DELETE cancelTask on in-flight AMR video job',
+    );
+    const after = (await (await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}`)).json()) as {
+      run: { status: string; currentStep: string };
+    };
+    assert.equal(after.run.status, 'cancelled', 'Worker must not overwrite cancelled state');
+  });
+
+  it('prevents duplicate video charges after a lost/timed-out submit response and only falls back on 400/422 param rejection', async () => {
+    const store = createMemoryWorkflowAppsStore();
+    const storage = createMemoryObjectStorage();
+    const baseAmr = createMockAmrClient();
+    const submittedKeys: string[] = [];
+
+    // Case 1: upstream accepts & bills, but HTTP response times out -> must NOT submit :fb duplicate!
+    const timeoutAmr: CloudAmrClient = {
+      ...baseAmr,
+      async submitVideo(_actor, idempotencyKey) {
+        submittedKeys.push(idempotencyKey);
+        const err = new Error('The operation was aborted due to timeout');
+        err.name = 'TimeoutError';
+        throw err;
+      },
+    };
+    const runner1 = new StandaloneWorkflowRunner({
+      store,
+      storage,
+      amr: timeoutAmr,
+      stitcher: createStandaloneStitcher(storage, { allowMockFallback: true }),
+      mediaPollDelayMs: 5,
+    });
+    const { app: app1 } = createWorkflowAppsHttpApp({
+      store,
+      storage,
+      amr: timeoutAmr,
+      sessionResolver: createDevSessionResolver(),
+      allowedOrigins: ['https://apps.open-design.test'],
+      concurrencyLimit: 3,
+      readiness: { async checkReady() { return { ok: true, checks: { postgres: true } }; }, async close() {} },
+    });
+
+    const submitRes1 = await app1.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({ mode: 'auto', items: [{ title: 'Timeout Test', script: 'Host: Hello' }] }),
+    });
+    const { runs: runs1 } = (await submitRes1.json()) as { runs: Array<{ runId: string }> };
+    assert.equal(await runner1.tickOnce(), true);
+    assert.equal(submittedKeys.length, 1, 'Lost response must not trigger a second paid submission with a new key');
+    assert.doesNotMatch(submittedKeys[0], /:fb$/);
+    const failed1 = (await (await app1.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runs1[0].runId}`)).json()) as {
+      run: { status: string };
+    };
+    assert.equal(failed1.run.status, 'failed');
+
+    // Case 2: definitive HTTP 400 rejecting reference role -> allowed to retry once as first_frame without ratio
+    const fallbackPayloads: Array<{ key: string; payload: Record<string, unknown> }> = [];
+    const rejectRefAmr: CloudAmrClient = {
+      ...baseAmr,
+      async submitVideo(_actor, idempotencyKey, payload) {
+        fallbackPayloads.push({ key: idempotencyKey, payload });
+        if (fallbackPayloads.length === 1) {
+          throw new AmrUpstreamError(400, 'INVALID_PARAMETER', 'reference role is not supported for this model');
+        }
+        return { taskId: 'vid_fb_ok', status: 'succeeded', progress: 100, assetUrl: 'mock://video/fb', mimeType: 'video/mp4' };
+      },
+    };
+    const store2 = createMemoryWorkflowAppsStore();
+    const storage2 = createMemoryObjectStorage();
+    const runner2 = new StandaloneWorkflowRunner({
+      store: store2,
+      storage: storage2,
+      amr: rejectRefAmr,
+      stitcher: createStandaloneStitcher(storage2, { allowMockFallback: true }),
+      mediaPollDelayMs: 5,
+    });
+    const { app: app2 } = createWorkflowAppsHttpApp({
+      store: store2,
+      storage: storage2,
+      amr: rejectRefAmr,
+      sessionResolver: createDevSessionResolver(),
+      allowedOrigins: ['https://apps.open-design.test'],
+      concurrencyLimit: 3,
+      readiness: { async checkReady() { return { ok: true, checks: { postgres: true } }; }, async close() {} },
+    });
+    const submitRes2 = await app2.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({ mode: 'auto', items: [{ title: 'Fallback Test', script: 'Host: Hello' }] }),
+    });
+    const { runs: runs2 } = (await submitRes2.json()) as { runs: Array<{ runId: string }> };
+    assert.equal(await runner2.tickOnce(), true);
+    assert.equal(fallbackPayloads.length, 2);
+    assert.equal((fallbackPayloads[1].payload.images as Array<{ role: string }>)[0].role, 'first_frame');
+    assert.equal(fallbackPayloads[1].payload.ratio, undefined);
+    const ok2 = (await (await app2.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runs2[0].runId}`)).json()) as {
+      run: { status: string };
+    };
+    assert.equal(ok2.run.status, 'succeeded');
+  });
+
+  it('requires turnaround approval before video generation and rejects restitch or invalid/active requeues', async () => {
+    const store = createMemoryWorkflowAppsStore();
+    const storage = createMemoryObjectStorage();
+    const baseAmr = createMockAmrClient();
+    let videoSubmitCount = 0;
+    const amr: CloudAmrClient = {
+      ...baseAmr,
+      async submitVideo(actor, key, payload) {
+        videoSubmitCount += 1;
+        return baseAmr.submitVideo(actor, key, payload);
+      },
+    };
+    const runner = new StandaloneWorkflowRunner({
+      store,
+      storage,
+      amr,
+      stitcher: createStandaloneStitcher(storage, { allowMockFallback: true }),
+      mediaPollDelayMs: 5,
+    });
+    const { app } = createWorkflowAppsHttpApp({
+      store,
+      storage,
+      amr,
+      sessionResolver: createDevSessionResolver(),
+      allowedOrigins: ['https://apps.open-design.test'],
+      concurrencyLimit: 3,
+      readiness: { async checkReady() { return { ok: true, checks: { postgres: true } }; }, async close() {} },
+    });
+
+    const submitRes = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({ mode: 'confirm_turnaround', items: [{ title: 'Approval Gate', script: 'Host: Hi' }] }),
+    });
+    const { runs } = (await submitRes.json()) as { runs: Array<{ runId: string; workspaceId: string; userId: string }> };
+    const { runId, workspaceId, userId } = runs[0];
+
+    // Advance to awaiting_confirmation
+    assert.equal(await runner.tickOnce(), true);
+
+    // Reroll shot & retry-stitch MUST be rejected with 409 while awaiting confirmation
+    const rerollBlocked = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/shots/1/reroll`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(rerollBlocked.status, 409);
+
+    const restitchBlocked = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/retry-stitch`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(restitchBlocked.status, 409);
+
+    // Even if DB row were forcefully queued at shots without confirmedAt, worker must pause without submitting video
+    assert.ok(await store.updateRunProgress(workspaceId, runId, { status: 'queued', currentStep: 'shots' }));
+    assert.equal(await runner.tickOnce(), true);
+    assert.equal(videoSubmitCount, 0, 'Worker must never submit video jobs for unconfirmed confirm_turnaround run');
+    const paused = (await (await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}`)).json()) as {
+      run: { status: string };
+    };
+    assert.equal(paused.run.status, 'awaiting_confirmation');
+
+    // Confirm and complete run, then verify non-existent shot index and missing-clip restitch are rejected
+    const confirmRes = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/confirm`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(confirmRes.status, 200);
+    // Requeue while actively queued must return 409
+    const activeRequeue = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/reroll-cast`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(activeRequeue.status, 409);
+
+    assert.equal(await runner.tickOnce(), true);
+    assert.equal(videoSubmitCount, 1);
+
+    // Non-existent shot index returns 409
+    const missingShot = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/shots/9/reroll`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(missingShot.status, 409);
+
+    // Simulate a failed shot and verify restitch is rejected with 409 and submits no videos
+    const current = await store.getRun({ workspaceId, userId }, 'drama-ad', runId);
+    assert.ok(current);
+    assert.ok(
+      await store.updateRunProgress(workspaceId, runId, {
+        status: 'failed',
+        currentStep: 'shots',
+        state: {
+          ...current.state,
+          shots: (current.state.shots ?? []).map((s) => ({ ...s, status: 'failed' })),
+        },
+      }),
+    );
+    const restitchMissingClips = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/retry-stitch`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(restitchMissingClips.status, 409);
+    assert.equal(videoSubmitCount, 1);
+
+    // Real stitcher (default allowMockFallback=false) must fail on unprobeable stub bytes instead of publishing clip #1
+    const strictStitcher = createStandaloneStitcher(storage);
+    await assert.rejects(
+      () =>
+        strictStitcher.stitch({
+          workspaceId,
+          runId: 'strict_run',
+          clips: [{ index: 1, buffer: Buffer.from('not-a-real-mp4') }],
+          srt: '',
+        }),
+      /failed to probe media stream/,
+    );
+  });
+
+  it('parses live ADR 0005 /api/v1/media/models rows (model, kind, capability envelope) for both UI and worker', async () => {
+    const capturedVideoPayloads: Record<string, unknown>[] = [];
+    const client = createAmrClient({
+      apiInternalUrl: 'http://amr-api.internal:8080',
+      linkInternalUrl: 'http://amr-link.internal:8080',
+      internalToken: 'amr-secret-token',
+      fetchImpl: (async (url, init) => {
+        const href = String(url);
+        if (href.endsWith('/api/v1/media/models')) {
+          return Response.json({
+            models: [
+              {
+                model: 'seedream-5.0-flash',
+                kind: 'image',
+                display_name: 'Seedream 5.0 Flash (Live)',
+                enabled: true,
+                capabilities: {
+                  edits: true,
+                  max_input_images: 10,
+                  profiles: { generations: [{ aspect_ratio: '3:2', resolution: '2K' }] },
+                },
+              },
+              {
+                model: 'magi-2-live',
+                kind: 'video',
+                display_name: 'Magi 2 Live Flagship',
+                enabled: true,
+                capabilities: {
+                  max_input_images: 4,
+                  durations: { values: [5, 8], default: 5 },
+                  ratios: { values: ['9:16', '16:9'], default: '9:16' },
+                  audio: { toggleable: true },
+                },
+              },
+              {
+                model: 'disabled-video',
+                kind: 'video',
+                display_name: 'Disabled Video',
+                enabled: false,
+                capabilities: { durations: { values: [5], default: 5 } },
+              },
+              {
+                model: 'tripo-3.0',
+                kind: '3d_generations',
+                display_name: 'Tripo 3D',
+                enabled: true,
+                capabilities: {},
+              },
+            ],
+          });
+        }
+        if (href.endsWith('/v1/chat/completions')) {
+          return Response.json({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    title: 'Live Catalog Test',
+                    visualStyle: 'Cinematic',
+                    turnaroundPrompt: '3:2 studio turnaround',
+                    characters: [{ name: 'Host', appearance: 'Young host', wardrobe: 'Jacket' }],
+                    beats: [
+                      {
+                        index: 1,
+                        durationSec: 7,
+                        camera: 'MCU',
+                        action: 'Speaks',
+                        dialogue: 'Host: Testing live catalog!',
+                        lines: [{ speaker: 'Host', text: 'Testing live catalog!', startSec: 0.1 }],
+                        visualPrompt: 'MCU host speaking.',
+                      },
+                    ],
+                  }),
+                },
+              },
+            ],
+          });
+        }
+        if (href.endsWith('/api/v1/media/images/generations')) {
+          return Response.json({
+            task_id: 'img_live_1',
+            status: 'succeeded',
+            b64_json: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+          });
+        }
+        if (href.endsWith('/api/v1/media/uploads')) {
+          return Response.json({ asset_id: 'amr_live_ref_1', upload_url: 'https://s3.test/live-put' });
+        }
+        if (href === 'https://s3.test/live-put') return new Response('', { status: 200 });
+        if (href.endsWith('/commit')) return Response.json({ ok: true });
+        if (href.endsWith('/api/v1/media/videos/tasks') && init?.method === 'POST') {
+          capturedVideoPayloads.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+          return Response.json({ task_id: 'vid_live_1', status: 'succeeded', video_url: 'https://cdn.test/live.mp4' });
+        }
+        if (href === 'https://cdn.test/live.mp4') {
+          return new Response(new Uint8Array([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]), {
+            status: 200,
+            headers: { 'content-type': 'video/mp4' },
+          });
+        }
+        if (href.endsWith('/api/v1/media/videos/tasks/vid_cancel_9') && init?.method === 'DELETE') {
+          return new Response(null, { status: 204 });
+        }
+        if (href.endsWith('/api/v1/media/images/tasks/img_cancel_9') && init?.method === 'DELETE') {
+          return new Response(null, { status: 404 });
+        }
+        return Response.json({}, { status: 404 });
+      }) as typeof fetch,
+    });
+
+    const store = createMemoryWorkflowAppsStore();
+    const storage = createMemoryObjectStorage();
+    const runner = new StandaloneWorkflowRunner({
+      store,
+      storage,
+      amr: client,
+      stitcher: createStandaloneStitcher(storage, { allowMockFallback: true }),
+      mediaPollDelayMs: 5,
+    });
+    const { app } = createWorkflowAppsHttpApp({
+      store,
+      storage,
+      amr: client,
+      sessionResolver: createDevSessionResolver(),
+      allowedOrigins: ['https://apps.open-design.test'],
+      concurrencyLimit: 3,
+      readiness: { async checkReady() { return { ok: true, checks: { postgres: true } }; }, async close() {} },
+    });
+
+    // 1. UI route returns the live image & video models with parsed capabilities, excluding disabled & 3d models
+    const modelsRes = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/models`);
+    assert.equal(modelsRes.status, 200);
+    const { models } = (await modelsRes.json()) as {
+      models: Array<{
+        modelId: string;
+        label: string;
+        modality: string;
+        supportedDurations?: number[];
+        supportedRatios?: string[];
+        defaultDurationSec?: number;
+        maxInputImages?: number;
+        supportsAudioToggle?: boolean;
+      }>;
+    };
+    assert.equal(models.length, 2);
+    const liveVideo = models.find((m) => m.modelId === 'magi-2-live');
+    assert.ok(liveVideo);
+    assert.equal(liveVideo.label, 'Magi 2 Live Flagship');
+    assert.equal(liveVideo.modality, 'video');
+    assert.deepEqual(liveVideo.supportedDurations, [5, 8]);
+    assert.equal(liveVideo.defaultDurationSec, 5);
+    assert.deepEqual(liveVideo.supportedRatios, ['9:16', '16:9']);
+    assert.equal(liveVideo.maxInputImages, 4);
+    assert.equal(liveVideo.supportsAudioToggle, true);
+
+    // 2. Worker snaps beat duration (7s -> 8s from advertised [5, 8]), uses reference role, and sends generate_audio
+    const submitRes = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'auto',
+        videoModel: 'magi-2-live',
+        items: [{ title: 'Live Model Run', script: 'Host: Testing live catalog!' }],
+      }),
+    });
+    assert.equal(submitRes.status, 201);
+    assert.equal(await runner.tickOnce(), true);
+    assert.equal(capturedVideoPayloads.length, 1);
+    assert.equal(capturedVideoPayloads[0].model, 'magi-2-live');
+    assert.equal(capturedVideoPayloads[0].duration, 8, 'Worker must snap 7s beat to advertised [5, 8] -> 8s');
+    assert.equal(capturedVideoPayloads[0].generate_audio, true);
+    assert.equal((capturedVideoPayloads[0].images as Array<{ role: string }>)[0].role, 'reference');
   });
 });

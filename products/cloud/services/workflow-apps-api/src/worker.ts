@@ -48,7 +48,7 @@ export async function startWorkerProcess() {
     store,
     storage,
     amr,
-    stitcher: createStandaloneStitcher(storage),
+    stitcher: createStandaloneStitcher(storage, { allowMockFallback: config.modelGatewayMode === 'mock' }),
     workerId: process.env.WORKFLOW_APPS_WORKER_ID?.trim() || os.hostname(),
     defaultLlmModel: config.defaultLlmModel,
     concurrencyLimit: config.concurrencyLimit,

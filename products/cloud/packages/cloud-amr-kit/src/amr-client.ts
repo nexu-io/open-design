@@ -76,6 +76,7 @@ export interface CloudAmrClient {
     payload: Record<string, unknown>,
   ): Promise<AmrMediaTaskResult>;
   inspectVideoTask(actor: AmrAttribution, taskId: string): Promise<AmrMediaTaskResult>;
+  cancelTask(actor: AmrAttribution, kind: 'image' | 'video', taskId: string): Promise<void>;
   downloadVideoContent(actor: AmrAttribution, taskId: string): Promise<{ bytes: Buffer; mimeType: string }>;
   downloadBinary(url: string): Promise<{ bytes: Buffer; mimeType: string }>;
 }
@@ -175,8 +176,20 @@ function parseMediaTaskPayload(raw: Record<string, unknown>, rawStatus?: number)
     (typeof raw.message === 'string' && rawState === 'failed' && raw.message.trim()) ||
     undefined;
 
-  if (rawState === 'failed' || rawState === 'error' || rawState === 'cancelled') {
-    return { taskId, status: 'failed', progress, errorMessage: errorMessage ?? 'Generation failed', rawStatus };
+  if (
+    rawState === 'failed' ||
+    rawState === 'error' ||
+    rawState === 'cancelled' ||
+    rawState === 'canceled' ||
+    rawState === 'expired'
+  ) {
+    const fallbackMsg =
+      rawState === 'cancelled' || rawState === 'canceled'
+        ? 'Generation cancelled'
+        : rawState === 'expired'
+          ? 'Generation expired'
+          : 'Generation failed';
+    return { taskId, status: 'failed', progress, errorMessage: errorMessage ?? fallbackMsg, rawStatus };
   }
   if (assetUrl || b64Json || rawState === 'succeeded' || rawState === 'completed' || rawState === 'done') {
     return { taskId, status: 'succeeded', progress: 100, assetUrl, b64Json, mimeType, rawStatus };
@@ -189,60 +202,143 @@ function parseMediaTaskPayload(raw: Record<string, unknown>, rawStatus?: number)
   };
 }
 
+function extractNumericValues(raw: unknown): number[] {
+  const arr = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as Record<string, unknown>).values)
+      ? ((raw as Record<string, unknown>).values as unknown[])
+      : [];
+  return [...new Set(arr.map((v) => Number(v)).filter((n) => Number.isFinite(n) && n > 0))].sort((a, b) => a - b);
+}
+
+function extractStringValues(raw: unknown): string[] {
+  const arr = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as Record<string, unknown>).values)
+      ? ((raw as Record<string, unknown>).values as unknown[])
+      : [];
+  return [...new Set(arr.filter((v): v is string => typeof v === 'string').map((v) => v.trim()).filter(Boolean))];
+}
+
+function extractProfileRatios(profiles: unknown): string[] {
+  if (!profiles || typeof profiles !== 'object') return [];
+  const p = profiles as Record<string, unknown>;
+  const group = p.generations ?? p.edits;
+  if (!Array.isArray(group)) return [];
+  const ratios: string[] = [];
+  for (const entry of group) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry as Record<string, unknown>;
+    const ratio =
+      (typeof rec.aspect_ratio === 'string' && rec.aspect_ratio.trim()) ||
+      (typeof rec.ratio === 'string' && rec.ratio.trim()) ||
+      '';
+    if (ratio) ratios.push(ratio);
+  }
+  return [...new Set(ratios)];
+}
+
 function normalizeCatalogModel(raw: unknown): AmrCatalogModel | null {
   if (!raw || typeof raw !== 'object') return null;
   const item = raw as Record<string, unknown>;
+  if (item.enabled === false || item.available === false) return null;
   const modelId =
+    (typeof item.model === 'string' && item.model.trim()) ||
     (typeof item.model_id === 'string' && item.model_id.trim()) ||
     (typeof item.id === 'string' && item.id.trim()) ||
     '';
   if (!modelId) return null;
+
+  const rawKind = typeof item.kind === 'string' ? item.kind.trim().toLowerCase() : '';
   const rawModality = typeof item.modality === 'string' ? item.modality.trim().toLowerCase() : '';
-  const modality: AmrCatalogModel['modality'] =
-    rawModality === 'image' || rawModality === 'video' || rawModality === 'audio' || rawModality === 'text'
-      ? rawModality
-      : /seedream|banana|imagen|flux|image/i.test(modelId)
-        ? 'image'
-        : 'video';
+  let modality: AmrCatalogModel['modality'] | null = null;
+  if (rawKind) {
+    if (rawKind === 'image') modality = 'image';
+    else if (rawKind === 'video') modality = 'video';
+    else if (rawKind === 'audio' || rawKind.startsWith('audio_')) modality = 'audio';
+    else if (rawKind === 'text' || rawKind === 'chat') modality = 'text';
+    else return null;
+  } else if (rawModality === 'image' || rawModality === 'video' || rawModality === 'audio' || rawModality === 'text') {
+    modality = rawModality;
+  } else {
+    modality = /seedream|banana|imagen|flux|image/i.test(modelId) ? 'image' : 'video';
+  }
 
-  const caps = (item.capabilities && typeof item.capabilities === 'object'
-    ? item.capabilities
-    : item.parameters && typeof item.parameters === 'object'
-      ? item.parameters
-      : {}) as Record<string, unknown>;
+  const caps = (
+    item.capabilities && typeof item.capabilities === 'object'
+      ? item.capabilities
+      : item.parameters && typeof item.parameters === 'object'
+        ? item.parameters
+        : {}
+  ) as Record<string, unknown>;
 
-  const rawDurations = Array.isArray(caps.durations)
-    ? caps.durations
-    : Array.isArray(item.supported_durations)
-      ? item.supported_durations
-      : [];
-  const supportedDurations = rawDurations
-    .map((v) => Number(v))
-    .filter((n) => Number.isFinite(n) && n > 0);
+  const supportedDurations = (() => {
+    const fromCaps = extractNumericValues(caps.durations);
+    if (fromCaps.length > 0) return fromCaps;
+    return extractNumericValues(item.supported_durations);
+  })();
 
-  const rawRatios = Array.isArray(caps.aspect_ratios)
-    ? caps.aspect_ratios
-    : Array.isArray(item.aspect_ratios)
-      ? item.aspect_ratios
-      : [];
-  const supportedRatios = rawRatios.filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+  const durationsObj = caps.durations && typeof caps.durations === 'object' && !Array.isArray(caps.durations)
+    ? (caps.durations as Record<string, unknown>)
+    : undefined;
+  const defaultDurationSec =
+    typeof durationsObj?.default === 'number' && Number.isFinite(durationsObj.default)
+      ? durationsObj.default
+      : typeof item.default_duration === 'number' && Number.isFinite(item.default_duration)
+        ? item.default_duration
+        : undefined;
 
+  const supportedRatios = (() => {
+    const fromRatios = extractStringValues(caps.ratios);
+    if (fromRatios.length > 0) return fromRatios;
+    const fromAspectRatios = extractStringValues(caps.aspect_ratios);
+    if (fromAspectRatios.length > 0) return fromAspectRatios;
+    const fromTop = extractStringValues(item.aspect_ratios);
+    if (fromTop.length > 0) return fromTop;
+    return extractProfileRatios(caps.profiles);
+  })();
+
+  const maxInputImages =
+    typeof caps.max_input_images === 'number' && Number.isFinite(caps.max_input_images) && caps.max_input_images >= 0
+      ? caps.max_input_images
+      : typeof item.max_input_images === 'number' && Number.isFinite(item.max_input_images) && item.max_input_images >= 0
+        ? item.max_input_images
+        : undefined;
+
+  const audioCap = caps.audio && typeof caps.audio === 'object' ? (caps.audio as Record<string, unknown>) : undefined;
+  const audioExplicitlyLocked =
+    caps.generate_audio === false ||
+    audioCap?.mode === 'always_on' ||
+    audioCap?.locked === true ||
+    audioCap?.toggleable === false;
   const supportsAudioToggle =
-    Boolean(caps.generate_audio) ||
-    Boolean(item.supports_audio_toggle) ||
-    /seedance-2-[56]/i.test(modelId);
+    !audioExplicitlyLocked &&
+    (Boolean(caps.generate_audio) ||
+      audioCap?.toggleable === true ||
+      Boolean(item.supports_audio_toggle) ||
+      /seedance-2-[56]/i.test(modelId));
+
+  const label =
+    (typeof item.display_name === 'string' && item.display_name.trim()) ||
+    (typeof item.label === 'string' && item.label.trim()) ||
+    (typeof item.name === 'string' && item.name.trim()) ||
+    modelId;
+  const description =
+    (typeof item.llm_description === 'string' && item.llm_description.trim()) ||
+    (typeof item.description === 'string' && item.description.trim()) ||
+    undefined;
 
   return {
     id: `opendesign:${modelId}`,
     modelId,
-    label: (typeof item.label === 'string' && item.label.trim()) || (typeof item.name === 'string' && item.name.trim()) || modelId,
+    label,
     modality,
-    ...(typeof item.description === 'string' ? { description: item.description } : {}),
-    ...(typeof item.max_input_images === 'number' ? { maxInputImages: item.max_input_images } : {}),
+    ...(description ? { description } : {}),
+    ...(maxInputImages !== undefined ? { maxInputImages } : {}),
     supportsAudioToggle,
     ...(supportedDurations.length > 0 ? { supportedDurations } : {}),
     ...(supportedRatios.length > 0 ? { supportedRatios } : {}),
-    ...(typeof item.default_duration === 'number' ? { defaultDurationSec: item.default_duration } : {}),
+    ...(defaultDurationSec !== undefined ? { defaultDurationSec } : {}),
   };
 }
 
@@ -439,6 +535,26 @@ export function createAmrClient(options: AmrClientOptions): CloudAmrClient {
       return parseMediaTaskPayload((await response.json()) as Record<string, unknown>, response.status);
     },
 
+    async cancelTask(actor, kind, taskId) {
+      const cleanId = taskId.trim();
+      if (!cleanId) return;
+      const basePath = kind === 'video' ? VIDEO_TASKS_PATH : IMAGE_TASKS_PATH;
+      const response = await fetchImpl(new URL(`${basePath}/${encodeURIComponent(cleanId)}`, apiBase), {
+        method: 'DELETE',
+        redirect: 'error',
+        signal: AbortSignal.timeout(10_000),
+        headers: buildHeaders(actor),
+      });
+      // 404/409/410 indicate the upstream task already finished or expired.
+      if (response.ok || response.status === 404 || response.status === 409 || response.status === 410) {
+        void response.body?.cancel().catch(() => {
+          // fail-open: drain cancellation response body cleanly.
+        });
+        return;
+      }
+      throw await parseErrorResponse(response);
+    },
+
     async downloadVideoContent(actor, taskId) {
       const response = await fetchImpl(
         new URL(`${VIDEO_TASKS_PATH}/${encodeURIComponent(taskId)}/content`, apiBase),
@@ -568,6 +684,7 @@ export function createMockAmrClient(): CloudAmrClient {
     async inspectVideoTask(_actor, taskId) {
       return { taskId, status: 'succeeded', progress: 100, assetUrl: `mock://video/${taskId}`, mimeType: 'video/mp4' };
     },
+    async cancelTask() {},
     async downloadVideoContent() {
       return { bytes: Buffer.from(MOCK_MP4_BYTES), mimeType: 'video/mp4' };
     },

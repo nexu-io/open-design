@@ -626,7 +626,7 @@ export function App() {
               }
               onRerollShot={(run, shotIndex, retryAllFailed) =>
                 void api
-                  .rerollShot(slug, run.runId, shotIndex, retryAllFailed, videoModelId || undefined)
+                  .rerollShot(slug, run.runId, shotIndex, retryAllFailed)
                   .then(() => {
                     notify(t('Queued shot reroll.'));
                     return loadAll();

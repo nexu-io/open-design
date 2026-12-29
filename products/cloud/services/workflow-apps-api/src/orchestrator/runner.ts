@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { AmrAttribution, AmrCatalogModel, CloudAmrClient } from '@open-design/cloud-amr-kit';
+import {
+  AmrUpstreamError,
+  type AmrAttribution,
+  type AmrCatalogModel,
+  type CloudAmrClient,
+} from '@open-design/cloud-amr-kit';
 import {
   DEFAULT_DRAMA_AD_CONFIG,
   MAX_DRAMA_VIDEO_PROMPT_LENGTH,
@@ -21,9 +26,62 @@ import type { WorkflowAppsMetrics } from '../metrics.ts';
 import type { WorkflowObjectStorage } from '../storage/s3.ts';
 import { loadStandaloneDirectorSkill, planDramaScriptViaAmr } from './planner.ts';
 
+class RunCancelledError extends Error {
+  constructor(message = 'Workflow run was cancelled or lease was lost') {
+    super(message);
+    this.name = 'RunCancelledError';
+  }
+}
+
 function artifactUrl(slug: string, runId: string, slot: string): string {
   return workflowAppsStandaloneApiPath(
     `/${encodeURIComponent(slug)}/runs/${encodeURIComponent(runId)}/artifacts/${encodeURIComponent(slot)}`,
+  );
+}
+
+/**
+ * Only switch from `reference` + `ratio` to `first_frame` (and a new idempotency key)
+ * when AMR returns a definitive 400/422 rejection of reference or ratio parameters.
+ * Never change payload or idempotency key on timeouts, network drops, or 5xx responses
+ * where upstream may already have accepted and billed the original submission.
+ */
+export function isDefinitiveReferenceOrRatioRejection(err: unknown): boolean {
+  if (!(err instanceof AmrUpstreamError)) return false;
+  if (err.status !== 400 && err.status !== 422) return false;
+  const detail = `${err.code} ${err.message}`;
+  return /(?:reference|first_frame|role|ratio|aspect_ratio|images|unsupported|invalid_parameter|invalid_request|validation)/i.test(
+    detail,
+  );
+}
+
+/** Best-effort cancellation of all non-terminal AMR media tasks tracked on a run. */
+export async function cancelInFlightAmrJobs(
+  amr: Pick<CloudAmrClient, 'cancelTask'>,
+  actor: AmrAttribution,
+  run: WorkflowAppRunRecord,
+): Promise<void> {
+  const jobs = new Map<string, 'image' | 'video'>();
+  const turnaround = run.state.turnaround;
+  if (turnaround?.mediaJobId && turnaround.status !== 'succeeded' && turnaround.status !== 'failed') {
+    jobs.set(turnaround.mediaJobId, 'image');
+  }
+  for (const shot of run.state.shots ?? []) {
+    if (shot.mediaJobId && shot.status !== 'succeeded' && shot.status !== 'failed') {
+      jobs.set(shot.mediaJobId, 'video');
+    }
+  }
+  for (const trace of run.state.traces) {
+    if (trace.mediaJobId && (trace.status === 'queued' || trace.status === 'running')) {
+      const kind = trace.operation === 'atomic_image' ? 'image' : 'video';
+      if (!jobs.has(trace.mediaJobId)) jobs.set(trace.mediaJobId, kind);
+    }
+  }
+  await Promise.all(
+    [...jobs.entries()].map(([taskId, kind]) =>
+      amr.cancelTask(actor, kind, taskId).catch(() => {
+        // fail-open: cancellation of already-terminal upstream jobs should not fail run cancel.
+      }),
+    ),
   );
 }
 
@@ -102,6 +160,7 @@ export class StandaloneWorkflowRunner {
   readonly #deps: StandaloneRunnerDeps;
   readonly #workerId: string;
   readonly #leaseMs: number;
+  readonly #activeControllers = new Map<string, AbortController>();
   #stopped = false;
   #loopPromise: Promise<void> | null = null;
 
@@ -109,6 +168,11 @@ export class StandaloneWorkflowRunner {
     this.#deps = deps;
     this.#workerId = deps.workerId ?? `wf-worker-${randomUUID().slice(0, 8)}`;
     this.#leaseMs = deps.leaseMs ?? 180_000;
+  }
+
+  /** Immediately wake/abort an in-process worker execution when a run is cancelled. */
+  abortRun(workspaceId: string, runId: string): void {
+    this.#activeControllers.get(`${workspaceId}:${runId}`)?.abort();
   }
 
   startLoop(): () => Promise<void> {
@@ -143,10 +207,16 @@ export class StandaloneWorkflowRunner {
     );
     if (!claimed) return false;
     const { run, actorSnapshot } = claimed;
+    const runKey = `${run.workspaceId}:${run.runId}`;
+    const controller = new AbortController();
+    this.#activeControllers.set(runKey, controller);
 
     const heartbeat = setInterval(() => {
       void this.#deps.store
         .renewRunLease(run.workspaceId, run.runId, this.#workerId, this.#leaseMs)
+        .then((renewed) => {
+          if (!renewed) controller.abort();
+        })
         .catch(() => {
           // fail-open: lease expiration is enforced on the next state write.
         });
@@ -160,21 +230,27 @@ export class StandaloneWorkflowRunner {
       }
       const actor = this.toAttribution(run, actorSnapshot);
       if (app.orchestratorKind === 'drama_ad') {
-        await this.executeDramaAdRun(app, run, actor);
+        await this.executeDramaAdRun(app, run, actor, controller.signal);
       } else {
-        await this.executeAtomicChainRun(app, run, actor);
+        await this.executeAtomicChainRun(app, run, actor, controller.signal);
       }
     } catch (err) {
+      if (err instanceof RunCancelledError || controller.signal.aborted) {
+        return true;
+      }
       const message = err instanceof Error ? err.message : String(err);
-      await this.#deps.store.updateRunProgress(run.workspaceId, run.runId, {
+      const updated = await this.#deps.store.updateRunProgress(run.workspaceId, run.runId, {
         status: 'failed',
         errorMessage: message.slice(0, 1000),
         expectedLeaseOwner: this.#workerId,
         releaseLease: true,
       });
-      this.#deps.metrics?.runsCompletedTotal.inc({ slug: run.appSlug, status: 'failed' });
+      if (updated) {
+        this.#deps.metrics?.runsCompletedTotal.inc({ slug: run.appSlug, status: 'failed' });
+      }
     } finally {
       clearInterval(heartbeat);
+      this.#activeControllers.delete(runKey);
     }
     return true;
   }
@@ -186,6 +262,22 @@ export class StandaloneWorkflowRunner {
       role: snap?.role || 'owner',
       appUserId: snap?.appUserId || run.userId,
     };
+  }
+
+  private async isRunActive(run: WorkflowAppRunRecord, signal?: AbortSignal): Promise<boolean> {
+    if (signal?.aborted) return false;
+    const latest = await this.#deps.store.getRun(
+      { workspaceId: run.workspaceId, userId: run.userId },
+      run.appSlug,
+      run.runId,
+    );
+    return Boolean(latest && latest.status === 'running');
+  }
+
+  private async assertRunActive(run: WorkflowAppRunRecord, signal?: AbortSignal): Promise<void> {
+    if (!(await this.isRunActive(run, signal))) {
+      throw new RunCancelledError();
+    }
   }
 
   private async saveProgress(
@@ -203,14 +295,25 @@ export class StandaloneWorkflowRunner {
       expectedLeaseOwner: this.#workerId,
     });
     if (!updated) {
-      throw new Error('Workflow run lease lost or run was cancelled');
+      throw new RunCancelledError();
+    }
+  }
+
+  private async sleepInterruptible(ms: number, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) throw new RunCancelledError();
+    try {
+      await delay(ms, undefined, signal ? { signal } : undefined);
+    } catch {
+      throw new RunCancelledError();
     }
   }
 
   private async pollUntilSettled(
+    run: WorkflowAppRunRecord,
     actor: AmrAttribution,
     kind: 'image' | 'video',
     initial: Awaited<ReturnType<CloudAmrClient['submitImage']>>,
+    signal?: AbortSignal,
     maxWaitMs = 600_000,
   ) {
     let current = initial;
@@ -218,8 +321,20 @@ export class StandaloneWorkflowRunner {
     const sleepMs = this.#deps.mediaPollDelayMs ?? 3_000;
     while (current.status === 'queued' || current.status === 'running') {
       if (!current.taskId) throw new Error(`AMR ${kind} task did not return a task_id`);
+      if (!(await this.isRunActive(run, signal))) {
+        await this.#deps.amr.cancelTask(actor, kind, current.taskId).catch(() => {
+          // fail-open: best-effort upstream cancel when run is cancelled mid-poll.
+        });
+        throw new RunCancelledError();
+      }
       if (Date.now() > deadline) throw new Error(`Timed out waiting for AMR ${kind} task ${current.taskId}`);
-      await delay(sleepMs);
+      await this.sleepInterruptible(sleepMs, signal);
+      if (!(await this.isRunActive(run, signal))) {
+        await this.#deps.amr.cancelTask(actor, kind, current.taskId).catch(() => {
+          // fail-open: best-effort upstream cancel after sleep when run is cancelled.
+        });
+        throw new RunCancelledError();
+      }
       current =
         kind === 'image'
           ? await this.#deps.amr.inspectImageTask(actor, current.taskId)
@@ -235,6 +350,7 @@ export class StandaloneWorkflowRunner {
     app: WorkflowAppDefinition,
     run: WorkflowAppRunRecord,
     actor: AmrAttribution,
+    signal: AbortSignal,
   ): Promise<void> {
     const cfg = app.config.dramaAd ?? DEFAULT_DRAMA_AD_CONFIG;
     const preset = findDramaAdModelPreset(run.input.modelPresetId);
@@ -265,6 +381,7 @@ export class StandaloneWorkflowRunner {
 
     // 1. Plan via AMR Chat Completions + AI Director Skill
     if (!state.plan) {
+      await this.assertRunActive(run, signal);
       const startedAt = new Date().toISOString();
       setStep('plan', 'running', { startedAt });
       await this.saveProgress(run, { currentStep: 'plan', state });
@@ -277,6 +394,7 @@ export class StandaloneWorkflowRunner {
         modelOverride: this.#deps.defaultLlmModel || cfg.llmModel,
         idempotencyKey: `${run.runId}:plan`,
       });
+      await this.assertRunActive(run, signal);
 
       const srtKey = `workflow-apps/${run.workspaceId}/${run.runId}/subtitles.srt`;
       await this.#deps.storage.putObject(srtKey, Buffer.from(plan.srt, 'utf8'), 'text/plain; charset=utf-8');
@@ -322,6 +440,7 @@ export class StandaloneWorkflowRunner {
     // 2. Character Turnaround Reference Sheet
     const needsTurnaround = !state.turnaround || state.turnaround.status !== 'succeeded';
     if (needsTurnaround) {
+      await this.assertRunActive(run, signal);
       const version = state.turnaround?.version ?? 1;
       const startedAt = new Date().toISOString();
       const basePrompt = state.plan!.turnaroundPrompt || cfg.turnaroundPromptPrefix;
@@ -347,7 +466,22 @@ export class StandaloneWorkflowRunner {
         prompt,
         aspect_ratio: '3:2',
       });
-      const settled = await this.pollUntilSettled(actor, 'image', submitted);
+      if (submitted.taskId && (submitted.status === 'queued' || submitted.status === 'running')) {
+        state = {
+          ...state,
+          turnaround: { ...state.turnaround!, mediaJobId: submitted.taskId },
+        };
+        try {
+          await this.saveProgress(run, { currentStep: 'turnaround', state });
+        } catch (err) {
+          if (err instanceof RunCancelledError) {
+            await this.#deps.amr.cancelTask(actor, 'image', submitted.taskId).catch(() => {});
+          }
+          throw err;
+        }
+      }
+      const settled = await this.pollUntilSettled(run, actor, 'image', submitted, signal);
+      await this.assertRunActive(run, signal);
       const { bytes, mimeType } = await resolveTaskBinary(this.#deps.amr, actor, 'image', settled, 'image/png');
       const turnaroundKey = `workflow-apps/${run.workspaceId}/${run.runId}/turnaround_v${version}.png`;
       await this.#deps.storage.putObject(turnaroundKey, bytes, mimeType);
@@ -396,23 +530,26 @@ export class StandaloneWorkflowRunner {
         ],
       };
       setStep('turnaround', 'succeeded', { finishedAt: nowIso, summary: `Turnaround V${version} ready` });
-
-      if (run.mode === 'confirm_turnaround' && !state.turnaround?.confirmedAt) {
-        setStep('confirm_turnaround', 'awaiting_confirmation', { startedAt: nowIso });
-        await this.saveProgress(run, {
-          status: 'awaiting_confirmation',
-          currentStep: 'confirm_turnaround',
-          state,
-          releaseLease: true,
-        });
-        return;
-      }
-      await this.saveProgress(run, { currentStep: 'shots', state });
     }
 
-    // 3. Concurrent 9:16 Video Shots with Reference Sheet + Native Audio
+    // Independent worker-side approval gate: never enter video generation or stitch
+    // for a confirm_turnaround run until the turnaround has been explicitly confirmed.
+    if (run.mode === 'confirm_turnaround' && !state.turnaround?.confirmedAt) {
+      const nowIso = new Date().toISOString();
+      setStep('confirm_turnaround', 'awaiting_confirmation', { startedAt: nowIso });
+      await this.saveProgress(run, {
+        status: 'awaiting_confirmation',
+        currentStep: 'confirm_turnaround',
+        state,
+        releaseLease: true,
+      });
+      return;
+    }
+
+    // 3. Concurrent Video Shots with Reference Sheet + Native Audio
     const plan = state.plan!;
     const skill = loadStandaloneDirectorSkill();
+    const aspectRatio = run.input.aspectRatio || cfg.aspectRatio || '9:16';
     const preferredVideoModelId = run.input.videoModel?.trim() || preset.modelId || cfg.videoModel;
     const liveVideoModels = liveModels.filter((m) => m.modality === 'video');
     const matchedVideo =
@@ -420,6 +557,17 @@ export class StandaloneWorkflowRunner {
         .map((id) => liveVideoModels.find((m) => m.modelId === id))
         .find((m): m is AmrCatalogModel => Boolean(m)) ?? liveVideoModels[0];
     const resolvedVideoModelId = matchedVideo?.modelId ?? preferredVideoModelId;
+
+    // Restitch must never trigger paid video clip generation for missing/failed clips.
+    if (run.currentStep === 'stitch') {
+      const existingShots = state.shots ?? [];
+      if (
+        existingShots.length === 0 ||
+        existingShots.some((s) => s.status !== 'succeeded' || !state.outputs[s.slot]?.storageKey)
+      ) {
+        throw new Error('Cannot restitch: all video clips must be completed before stitching');
+      }
+    }
 
     let shots: WorkflowAppShotState[] =
       state.shots && state.shots.length > 0
@@ -439,6 +587,7 @@ export class StandaloneWorkflowRunner {
 
     const pendingShots = shots.filter((s) => s.status !== 'succeeded');
     if (pendingShots.length > 0) {
+      await this.assertRunActive(run, signal);
       const startedAt = new Date().toISOString();
       setStep('shots', 'running', { startedAt });
 
@@ -463,24 +612,36 @@ export class StandaloneWorkflowRunner {
 
       await this.saveProgress(run, { currentStep: 'shots', state: { ...state, shots } });
 
-      const shotResults = await Promise.all(
-        shots.map(async (shot): Promise<{ shot: WorkflowAppShotState; artifact?: WorkflowAppArtifactRecord; error?: string }> => {
-          if (shot.status === 'succeeded') return { shot };
-          const compiledPrompt = compileDramaAdVideoPromptWithSkill(
-            { plan, shot, script: run.input.script, maxLength: MAX_DRAMA_VIDEO_PROMPT_LENGTH },
-            skill,
-          );
-          const duration = snapDuration(shot.durationSec, matchedVideo);
-          const buildPayload = (role: 'reference' | 'first_frame', includeRatio: boolean) => ({
-            model: resolvedVideoModelId,
-            prompt: compiledPrompt,
-            duration,
-            ...(includeRatio ? { ratio: cfg.aspectRatio || '9:16' } : {}),
-            ...(matchedVideo?.supportsAudioToggle ? { generate_audio: true } : {}),
-            ...(amrRefAssetId ? { images: [{ asset_id: amrRefAssetId, role }] } : {}),
-          });
+      // Persist submitted shot task IDs serially so a concurrent POST /cancel always finds in-flight AMR tasks.
+      let persistChain: Promise<void> = Promise.resolve();
+      const recordSubmittedShotTask = (shotIndex: number, taskId: string): Promise<void> => {
+        persistChain = persistChain.then(async () => {
+          shots = shots.map((s) => (s.index === shotIndex ? { ...s, status: 'running', mediaJobId: taskId } : s));
+          state = { ...state, shots };
+          await this.saveProgress(run, { currentStep: 'shots', state });
+        });
+        return persistChain;
+      };
 
+      const shotResults = await Promise.all(
+        shots.map(async (shot): Promise<{ shot: WorkflowAppShotState; artifact?: WorkflowAppArtifactRecord; error?: string; cancelled?: boolean }> => {
+          if (shot.status === 'succeeded') return { shot };
           try {
+            await this.assertRunActive(run, signal);
+            const compiledPrompt = compileDramaAdVideoPromptWithSkill(
+              { plan, shot, script: run.input.script, aspectRatio, maxLength: MAX_DRAMA_VIDEO_PROMPT_LENGTH },
+              skill,
+            );
+            const duration = snapDuration(shot.durationSec, matchedVideo);
+            const buildPayload = (role: 'reference' | 'first_frame', includeRatio: boolean) => ({
+              model: resolvedVideoModelId,
+              prompt: compiledPrompt,
+              duration,
+              ...(includeRatio ? { ratio: aspectRatio } : {}),
+              ...(matchedVideo?.supportsAudioToggle ? { generate_audio: true } : {}),
+              ...(amrRefAssetId ? { images: [{ asset_id: amrRefAssetId, role }] } : {}),
+            });
+
             let submitted;
             try {
               submitted = await this.#deps.amr.submitVideo(
@@ -489,8 +650,10 @@ export class StandaloneWorkflowRunner {
                 buildPayload(refRole, refRole === 'reference'),
               );
             } catch (firstErr) {
-              // Retry once with first_frame without ratio if upstream rejected reference+ratio
-              if (amrRefAssetId && refRole === 'reference') {
+              // Retry with first_frame without ratio ONLY after a definitive 400/422 rejection of
+              // reference/ratio parameters — never after a timeout or 5xx where AMR may have billed.
+              if (amrRefAssetId && refRole === 'reference' && isDefinitiveReferenceOrRatioRejection(firstErr)) {
+                await this.assertRunActive(run, signal);
                 submitted = await this.#deps.amr.submitVideo(
                   actor,
                   `${run.runId}:${shot.slot}:v${shot.version}:fb`,
@@ -500,7 +663,18 @@ export class StandaloneWorkflowRunner {
                 throw firstErr;
               }
             }
-            const settled = await this.pollUntilSettled(actor, 'video', submitted);
+            if (submitted.taskId && (submitted.status === 'queued' || submitted.status === 'running')) {
+              try {
+                await recordSubmittedShotTask(shot.index, submitted.taskId);
+              } catch (persistErr) {
+                if (persistErr instanceof RunCancelledError) {
+                  await this.#deps.amr.cancelTask(actor, 'video', submitted.taskId).catch(() => {});
+                }
+                throw persistErr;
+              }
+            }
+            const settled = await this.pollUntilSettled(run, actor, 'video', submitted, signal);
+            await this.assertRunActive(run, signal);
             const { bytes, mimeType } = await resolveTaskBinary(this.#deps.amr, actor, 'video', settled, 'video/mp4');
             const clipKey = `workflow-apps/${run.workspaceId}/${run.runId}/${shot.slot}_v${shot.version}.mp4`;
             await this.#deps.storage.putObject(clipKey, bytes, mimeType);
@@ -525,6 +699,9 @@ export class StandaloneWorkflowRunner {
             };
             return { shot: nextShot, artifact };
           } catch (shotErr) {
+            if (shotErr instanceof RunCancelledError || signal.aborted) {
+              return { shot, cancelled: true };
+            }
             const msg = shotErr instanceof Error ? shotErr.message : String(shotErr);
             return {
               shot: { ...shot, status: 'failed', error: msg.slice(0, 500) },
@@ -533,6 +710,10 @@ export class StandaloneWorkflowRunner {
           }
         }),
       );
+
+      if (shotResults.some((r) => r.cancelled) || !(await this.isRunActive(run, signal))) {
+        throw new RunCancelledError();
+      }
 
       shots = shotResults.map((r) => r.shot);
       const outputs: Record<string, WorkflowAppArtifactRecord> = { ...state.outputs };
@@ -565,6 +746,7 @@ export class StandaloneWorkflowRunner {
     }
 
     // 4. FFmpeg Concat + Burned-in CJK Subtitles
+    await this.assertRunActive(run, signal);
     const stitchStarted = new Date().toISOString();
     setStep('stitch', 'running', { startedAt: stitchStarted });
     await this.saveProgress(run, { currentStep: 'stitch', state });
@@ -584,6 +766,7 @@ export class StandaloneWorkflowRunner {
       clips: clipBuffers,
       srt: plan.srt,
     });
+    await this.assertRunActive(run, signal);
     this.#deps.metrics?.subtitleBurnTotal.inc({ outcome: stitched.burnedSubtitles ? 'burned' : 'clean_fallback' });
 
     const finishedAt = new Date().toISOString();
@@ -628,6 +811,7 @@ export class StandaloneWorkflowRunner {
     app: WorkflowAppDefinition,
     run: WorkflowAppRunRecord,
     actor: AmrAttribution,
+    signal: AbortSignal,
   ): Promise<void> {
     const specs = app.config.steps ?? [];
     if (specs.length === 0) throw new Error(`Workflow app "${app.slug}" has no steps`);
@@ -644,6 +828,7 @@ export class StandaloneWorkflowRunner {
       if (spec.kind !== 'image' && spec.kind !== 'video') {
         throw new Error(`Unsupported atomic_chain step kind "${spec.kind}"`);
       }
+      await this.assertRunActive(run, signal);
       const startedAt = new Date().toISOString();
       state = {
         ...state,
@@ -674,7 +859,34 @@ export class StandaloneWorkflowRunner {
               ...(spec.aspectRatio ? { ratio: spec.aspectRatio } : {}),
               ...(refAssetId ? { images: [{ asset_id: refAssetId, role: 'reference' }] } : {}),
             });
-      const settled = await this.pollUntilSettled(actor, spec.kind, submitted);
+      if (submitted.taskId && (submitted.status === 'queued' || submitted.status === 'running')) {
+        state = {
+          ...state,
+          traces: [
+            ...state.traces,
+            {
+              id: `trace_${spec.id}_${Date.now()}`,
+              stepId: spec.id,
+              operation: spec.kind === 'image' ? 'atomic_image' : 'atomic_video',
+              model: spec.model || (spec.kind === 'image' ? 'seedream-5.0-flash' : 'doubao-seedance-2-6-261215'),
+              requestId: `${run.runId}:${spec.id}`,
+              status: 'running',
+              startedAt,
+              mediaJobId: submitted.taskId,
+            },
+          ],
+        };
+        try {
+          await this.saveProgress(run, { currentStep: spec.id, state });
+        } catch (err) {
+          if (err instanceof RunCancelledError) {
+            await this.#deps.amr.cancelTask(actor, spec.kind, submitted.taskId).catch(() => {});
+          }
+          throw err;
+        }
+      }
+      const settled = await this.pollUntilSettled(run, actor, spec.kind, submitted, signal);
+      await this.assertRunActive(run, signal);
       const { bytes, mimeType } = await resolveTaskBinary(
         this.#deps.amr,
         actor,
@@ -705,6 +917,9 @@ export class StandaloneWorkflowRunner {
           },
         },
         steps: state.steps.map((s) => (s.id === spec.id ? { ...s, status: 'succeeded', finishedAt } : s)),
+        traces: state.traces.map((t) =>
+          t.stepId === spec.id && t.mediaJobId === settled.taskId ? { ...t, status: 'succeeded', finishedAt } : t,
+        ),
       };
       await this.saveProgress(run, { currentStep: spec.id, state });
     }

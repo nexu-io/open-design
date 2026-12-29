@@ -21,9 +21,9 @@ import {
   type WorkflowAppQueueScope,
   type WorkflowAppRunMode,
 } from '@open-design/workflow-apps-contracts';
-import { actorToSnapshot, type WorkflowAppsStore } from '../db/store.ts';
+import { actorToSnapshot, WorkflowRunConflictError, type WorkflowAppsStore } from '../db/store.ts';
 import type { WorkflowAppsMetrics } from '../metrics.ts';
-import { buildInitialRunState } from '../orchestrator/runner.ts';
+import { buildInitialRunState, cancelInFlightAmrJobs } from '../orchestrator/runner.ts';
 import type { WorkflowObjectStorage } from '../storage/s3.ts';
 
 export interface AppsEnv {
@@ -94,6 +94,7 @@ export function mountWorkflowAppsRoutes(
     readonly allowedOrigins: readonly string[];
     readonly concurrencyLimit: number;
     readonly metrics?: WorkflowAppsMetrics;
+    readonly onRunCancelled?: (workspaceId: string, runId: string) => void;
   },
 ): void {
   const authMiddleware: MiddlewareHandler<AppsEnv> = async (c, next) => {
@@ -370,24 +371,57 @@ export function mountWorkflowAppsRoutes(
     if (blocked) return blocked;
     const actor = c.get('actor');
     const body = await readJsonBody<{ feedback?: string }>(c);
-    const updated = await deps.store.mutateRunForRequeue(
-      actor,
-      c.req.param('slug'),
-      c.req.param('runId'),
-      'turnaround',
-      (run) => ({
-        ...run.state,
-        turnaround: {
-          version: (run.state.turnaround?.version ?? 0) + 1,
-          prompt: run.state.turnaround?.prompt ?? '',
-          status: 'pending',
-          feedback: body?.feedback?.trim() || undefined,
-          versions: run.state.turnaround?.versions ?? [],
+    try {
+      const updated = await deps.store.mutateRunForRequeue(
+        actor,
+        c.req.param('slug'),
+        c.req.param('runId'),
+        'turnaround',
+        (run) => {
+          if (!run.state.plan) {
+            throw new WorkflowRunConflictError('Storyboard plan is not ready for cast reroll');
+          }
+          const preservedOutputs = Object.fromEntries(
+            Object.entries(run.state.outputs).filter(
+              ([slot]) => slot !== 'turnaround' && slot !== 'clean' && slot !== 'final' && !slot.startsWith('shot_'),
+            ),
+          );
+          return {
+            ...run.state,
+            shots: undefined,
+            outputs: preservedOutputs,
+            steps: run.state.steps.map((s) => {
+              if (s.id === 'turnaround' || s.id === 'shots' || s.id === 'stitch') {
+                return { ...s, status: 'pending', error: undefined, finishedAt: undefined };
+              }
+              if (s.id === 'confirm_turnaround') {
+                return {
+                  ...s,
+                  status: run.mode === 'confirm_turnaround' ? 'pending' : 'skipped',
+                  error: undefined,
+                  finishedAt: undefined,
+                };
+              }
+              return s;
+            }),
+            turnaround: {
+              version: (run.state.turnaround?.version ?? 0) + 1,
+              prompt: run.state.turnaround?.prompt ?? '',
+              status: 'pending',
+              feedback: body?.feedback?.trim() || undefined,
+              versions: run.state.turnaround?.versions ?? [],
+            },
+          };
         },
-      }),
-    );
-    if (!updated) return c.json({ code: 'NOT_FOUND', error: 'Run not found' }, 404);
-    return c.json({ run: updated });
+      );
+      if (!updated) return c.json({ code: 'NOT_FOUND', error: 'Run not found' }, 404);
+      return c.json({ run: updated });
+    } catch (err) {
+      if (err instanceof WorkflowRunConflictError) {
+        return c.json({ code: err.code, error: err.message }, 409);
+      }
+      throw err;
+    }
   });
 
   sub.post('/:slug/runs/:runId/shots/:index/reroll', bodyLimit({ maxSize: 64 * 1024, onError: tooLarge }), async (c) => {
@@ -396,43 +430,103 @@ export function mountWorkflowAppsRoutes(
     const actor = c.get('actor');
     const shotIndex = Number.parseInt(c.req.param('index'), 10);
     const body = await readJsonBody<{ retryAllFailed?: boolean; videoModel?: string }>(c);
+    const retryAllFailed = body?.retryAllFailed === true;
+    if (!retryAllFailed && (!Number.isInteger(shotIndex) || shotIndex < 1 || shotIndex > 12)) {
+      return c.json({ code: 'BAD_REQUEST', error: 'shot index must be an integer between 1 and 12' }, 400);
+    }
     const nextVideoModel = typeof body?.videoModel === 'string' && body.videoModel.trim() ? body.videoModel.trim() : undefined;
-    const updated = await deps.store.mutateRunForRequeue(
-      actor,
-      c.req.param('slug'),
-      c.req.param('runId'),
-      'shots',
-      (run) => ({
-        ...run.state,
-        shots: (run.state.shots ?? []).map((shot) => {
-          const shouldReroll = body?.retryAllFailed ? shot.status === 'failed' : shot.index === shotIndex;
-          return shouldReroll
-            ? { ...shot, version: shot.version + 1, status: 'pending', error: undefined, progress: 0 }
-            : shot;
-        }),
-      }),
-      nextVideoModel ? (run) => ({ ...run.input, videoModel: nextVideoModel }) : undefined,
-    );
-    if (!updated) return c.json({ code: 'NOT_FOUND', error: 'Run not found' }, 404);
-    return c.json({ run: updated });
+    try {
+      const updated = await deps.store.mutateRunForRequeue(
+        actor,
+        c.req.param('slug'),
+        c.req.param('runId'),
+        'shots',
+        (run) => {
+          if (run.status === 'awaiting_confirmation' || (run.mode === 'confirm_turnaround' && !run.state.turnaround?.confirmedAt)) {
+            throw new WorkflowRunConflictError('Turnaround sheet must be confirmed before rerolling shots');
+          }
+          const existingShots = run.state.shots ?? [];
+          if (existingShots.length === 0) {
+            throw new WorkflowRunConflictError('No video shots exist yet for this run');
+          }
+          const targets = existingShots.filter((shot) => (retryAllFailed ? shot.status === 'failed' : shot.index === shotIndex));
+          if (targets.length === 0) {
+            throw new WorkflowRunConflictError(
+              retryAllFailed ? 'No failed shots available to retry' : `Shot ${shotIndex} not found in this run`,
+            );
+          }
+          const rerolledSlots = new Set(targets.map((s) => s.slot));
+          const preservedOutputs = Object.fromEntries(
+            Object.entries(run.state.outputs).filter(
+              ([slot]) => slot !== 'clean' && slot !== 'final' && !rerolledSlots.has(slot),
+            ),
+          );
+          return {
+            ...run.state,
+            outputs: preservedOutputs,
+            steps: run.state.steps.map((s) =>
+              s.id === 'shots' || s.id === 'stitch' ? { ...s, status: 'pending', error: undefined, finishedAt: undefined } : s,
+            ),
+            shots: existingShots.map((shot) =>
+              rerolledSlots.has(shot.slot)
+                ? { ...shot, version: shot.version + 1, status: 'pending', mediaJobId: undefined, error: undefined, progress: 0 }
+                : shot,
+            ),
+          };
+        },
+        nextVideoModel ? (run) => ({ ...run.input, videoModel: nextVideoModel }) : undefined,
+      );
+      if (!updated) return c.json({ code: 'NOT_FOUND', error: 'Run not found' }, 404);
+      return c.json({ run: updated });
+    } catch (err) {
+      if (err instanceof WorkflowRunConflictError) {
+        return c.json({ code: err.code, error: err.message }, 409);
+      }
+      throw err;
+    }
   });
 
   sub.post('/:slug/runs/:runId/retry-stitch', bodyLimit({ maxSize: 16 * 1024, onError: tooLarge }), async (c) => {
     const blocked = authorize(c, writeBillable);
     if (blocked) return blocked;
     const actor = c.get('actor');
-    const updated = await deps.store.mutateRunForRequeue(
-      actor,
-      c.req.param('slug'),
-      c.req.param('runId'),
-      'stitch',
-      (run) => ({
-        ...run.state,
-        steps: run.state.steps.map((s) => (s.id === 'stitch' ? { ...s, status: 'pending', error: undefined } : s)),
-      }),
-    );
-    if (!updated) return c.json({ code: 'NOT_FOUND', error: 'Run not found' }, 404);
-    return c.json({ run: updated });
+    try {
+      const updated = await deps.store.mutateRunForRequeue(
+        actor,
+        c.req.param('slug'),
+        c.req.param('runId'),
+        'stitch',
+        (run) => {
+          if (run.status === 'awaiting_confirmation' || (run.mode === 'confirm_turnaround' && !run.state.turnaround?.confirmedAt)) {
+            throw new WorkflowRunConflictError('Turnaround sheet must be confirmed before restitching');
+          }
+          const shots = run.state.shots ?? [];
+          if (
+            shots.length === 0 ||
+            shots.some((s) => s.status !== 'succeeded' || !run.state.outputs[s.slot]?.storageKey)
+          ) {
+            throw new WorkflowRunConflictError('All video clips must be completed before restitching');
+          }
+          const preservedOutputs = Object.fromEntries(
+            Object.entries(run.state.outputs).filter(([slot]) => slot !== 'clean' && slot !== 'final'),
+          );
+          return {
+            ...run.state,
+            outputs: preservedOutputs,
+            steps: run.state.steps.map((s) =>
+              s.id === 'stitch' ? { ...s, status: 'pending', error: undefined, finishedAt: undefined } : s,
+            ),
+          };
+        },
+      );
+      if (!updated) return c.json({ code: 'NOT_FOUND', error: 'Run not found' }, 404);
+      return c.json({ run: updated });
+    } catch (err) {
+      if (err instanceof WorkflowRunConflictError) {
+        return c.json({ code: err.code, error: err.message }, 409);
+      }
+      throw err;
+    }
   });
 
   sub.post('/:slug/runs/:runId/clone', bodyLimit({ maxSize: 64 * 1024, onError: tooLarge }), async (c) => {
@@ -483,8 +577,12 @@ export function mountWorkflowAppsRoutes(
     const blocked = authorize(c, writeMeta);
     if (blocked) return blocked;
     const actor = c.get('actor');
-    const cancelled = await deps.store.cancelRun(actor, c.req.param('slug'), c.req.param('runId'));
+    const slug = c.req.param('slug');
+    const runId = c.req.param('runId');
+    const cancelled = await deps.store.cancelRun(actor, slug, runId);
     if (!cancelled) return c.json({ code: 'NOT_FOUND', error: 'Run not found or already finished' }, 404);
+    deps.onRunCancelled?.(actor.workspaceId, runId);
+    await cancelInFlightAmrJobs(deps.amr, actor, cancelled);
     return c.json({ run: cancelled });
   });
 

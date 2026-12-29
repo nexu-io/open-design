@@ -17,6 +17,7 @@ export interface WorkflowAppsAppDeps {
   readonly readiness: ReadinessProbes;
   readonly metrics?: WorkflowAppsMetrics;
   readonly webDistDir?: string;
+  readonly onRunCancelled?: (workspaceId: string, runId: string) => void;
 }
 
 export function createWorkflowAppsHttpApp(deps: WorkflowAppsAppDeps): {
@@ -59,6 +60,7 @@ export function createWorkflowAppsHttpApp(deps: WorkflowAppsAppDeps): {
     allowedOrigins: deps.allowedOrigins,
     concurrencyLimit: deps.concurrencyLimit,
     metrics: deps.metrics,
+    onRunCancelled: deps.onRunCancelled,
   });
 
   const ui = mountSelfHostedUi(app as unknown as Hono, deps.webDistDir);
