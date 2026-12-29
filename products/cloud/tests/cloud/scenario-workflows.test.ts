@@ -5,7 +5,9 @@ import { Readable } from 'node:stream';
 import { Hono } from 'hono';
 import { apiUrl } from '../../shared/api-paths.ts';
 import type { AuthEnv } from '../../src/auth/index.ts';
-import { registerScenarioBundleRoutes } from '../../src/entrypoints/cloud-scenarios.ts';
+import { registerScenarioBundleRoutes, runCloudScenario } from '../../src/entrypoints/cloud-scenarios.ts';
+import { createCloudTracking } from '../../src/cloud-tracking.ts';
+import { WorkUsableMilestoneService } from '../../src/services/work-usable-milestones.ts';
 import type {
   ScenarioBundleDownload,
   ScenarioBundleStore,
@@ -543,4 +545,224 @@ test('cloud scenario bundle download-link caps JSON body at 64 KB and rejects ma
   const okBody = await okRes.json();
   assert.equal(okBody.runId, runId);
   assert.ok(okBody.signedDownloadUrl);
+});
+
+test('runCloudScenario emits authoritative OpenDesign 2.0 work_created (deduped on replay) and export_finished (success & failure)', async () => {
+  const store = createInMemoryScenarioStore();
+  const captured: Array<Record<string, unknown>> = [];
+  const dropped: Array<{ reason: string; detail: unknown }> = [];
+  const posthogFetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as { batch?: Array<Record<string, unknown>> };
+    if (Array.isArray(body.batch)) {
+      captured.push(...body.batch);
+    }
+    return new Response(JSON.stringify({ status: 1 }), { status: 200 });
+  }) as typeof fetch;
+
+  const cloudTracking = createCloudTracking(
+    '2.0.0-test',
+    {
+      APP_TRACKING_ENABLED: '1',
+      APP_TRACKING_ENV: 'test',
+      APP_POSTHOG_TOKEN: ['phc', 'scenariotest1234'].join('_'),
+    },
+    {
+      posthogFetch,
+      onDroppedEvent: (reason, detail) => dropped.push({ reason, detail }),
+    },
+  );
+  const milestones = new WorkUsableMilestoneService(null);
+  const samplePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+  const sampleSha = createHash('sha256').update(samplePng).digest('hex');
+  const assetId = randomUUID();
+  const versionId = randomUUID();
+
+  const auth = {
+    workspaceId: randomUUID(),
+    externalWorkspaceId: 'ext_ws_123',
+    workspaceType: 'personal' as const,
+    userId: randomUUID(),
+    appUserId: 'usr_marketing_1',
+    email: 'creator@example.com',
+    role: 'owner' as const,
+    scopes: ['assets:read', 'assets:write', 'projects:read', 'projects:write'] as const,
+    authMode: 'oidc' as const,
+    authMethod: 'session_cookie' as const,
+    entry: 'web' as const,
+  };
+  const deps = {
+    scenarioStores: { forOwner: () => store },
+    db: {} as never,
+    storage: createMemoryStoragePort(),
+    config: {
+      APP_DATA_DIR: '/nonexistent/cloud-diskless-scenarios',
+      APP_PUBLIC_ORIGIN: 'https://apps.open-design.example',
+      SESSION_SECRET: 'test-signing-secret',
+    } as never,
+    assets: {
+      getAsset: async () => ({
+        asset: { id: assetId, name: 'Hero shot', modality: 'image' },
+        version: { id: versionId, name: 'v1' },
+      }),
+      getAssetVersionMetadata: async () => ({
+        sha256: sampleSha,
+        filename: 'hero.png',
+      }),
+      openAssetVersionFile: async () => ({
+        body: Readable.from([samplePng]),
+        metadata: { filename: 'hero.png' },
+      }),
+    } as never,
+    workspace: { getCatalog: async () => ({ projects: [], sessions: [] }) } as never,
+    catalog: {} as never,
+    cloudTracking,
+    workUsableMilestones: milestones,
+    archives: {} as never,
+  };
+
+  // 1. Create design-full-chain run + replay with identical requestId -> exactly one work_created(work_type=design)
+  const createReqId = 'req-v2-create-1';
+  const created = await runCloudScenario(
+    deps,
+    auth,
+    {
+      command: 'create',
+      requestId: createReqId,
+      scenarioId: 'design-full-chain',
+      title: 'Landing Page Kit',
+      brief: { productName: 'Solis', idea: 'Launch kit' },
+      locale: 'en',
+    },
+    async () => ({}),
+    () => ({ previewUrl: '' }),
+  );
+  const createdRun = created.run as ScenarioRun;
+  await runCloudScenario(
+    deps,
+    auth,
+    {
+      command: 'create',
+      requestId: createReqId,
+      scenarioId: 'design-full-chain',
+      title: 'Landing Page Kit',
+      brief: { productName: 'Solis', idea: 'Launch kit' },
+      locale: 'en',
+    },
+    async () => ({}),
+    () => ({ previewUrl: '' }),
+  );
+
+  // 2. Attach an asset and export ZIP bundle -> export_finished(outcome=success, format=source_zip)
+  await runCloudScenario(
+    deps,
+    auth,
+    {
+      command: 'add_pool',
+      runId: createdRun.id,
+      expectedRevision: createdRun.revision,
+      requestId: 'req-v2-pool-1',
+      items: [{ kind: 'image', label: 'Hero shot', ref: { type: 'asset', assetId, versionId } }],
+    },
+    async () => ({}),
+    () => ({ previewUrl: '' }),
+  );
+  const exported = await runCloudScenario(
+    deps,
+    auth,
+    {
+      command: 'export',
+      runId: createdRun.id,
+      requestId: 'req-v2-export-ok',
+      locale: 'en',
+    },
+    async () => ({}),
+    () => ({ previewUrl: '' }),
+  );
+  const bundle = exported.bundle as { bundleId: string; runId: string };
+
+  // 3. Export failure on nonexistent run -> export_finished(outcome=failure, failure_stage=validation, failure_code=invalid_project)
+  await assert.rejects(
+    runCloudScenario(
+      deps,
+      auth,
+      {
+        command: 'export',
+        runId: randomUUID(),
+        requestId: 'req-v2-export-fail',
+        locale: 'en',
+      },
+      async () => ({}),
+      () => ({ previewUrl: '' }),
+    ),
+  );
+
+  // 4. Export failure on bundle LIMIT_EXCEEDED -> HTTP 400 INVALID_ARGUMENT + validation/invalid_project/user
+  const { BundleBuildError } = await import(
+    new URL('../../gateway/scenario-bundle.ts', import.meta.url).href
+  );
+  const { isCloudError } = await import('../../src/contracts/errors.ts');
+  const limitStore: ScenarioRecordStore = {
+    ...store,
+    bundles: {
+      ...store.bundles!,
+      async saveBundle() {
+        throw new BundleBuildError('LIMIT_EXCEEDED', 'Scenario bundle exceeds 500 MB limit');
+      },
+    },
+  };
+  await assert.rejects(
+    runCloudScenario(
+      { ...deps, scenarioStores: { forOwner: () => limitStore } },
+      auth,
+      {
+        command: 'export',
+        runId: createdRun.id,
+        requestId: 'req-v2-export-limit',
+        locale: 'en',
+      },
+      async () => ({}),
+      () => ({ previewUrl: '' }),
+    ),
+    (err: unknown) => isCloudError(err) && err.code === 'INVALID_ARGUMENT' && err.status === 400,
+  );
+
+  await cloudTracking.flush();
+  await cloudTracking.shutdown();
+
+  assert.deepEqual(dropped, []);
+  const workCreatedEvents = captured.filter(evt => evt.event === 'work_created');
+  assert.equal(workCreatedEvents.length, 1);
+  const workCreatedProps = workCreatedEvents[0]!.properties as Record<string, unknown>;
+  assert.equal(workCreatedProps.work_id, createdRun.id);
+  assert.equal(workCreatedProps.studio, 'motion');
+  assert.equal(workCreatedProps.work_type, 'design');
+  assert.equal(workCreatedProps.create_mode, 'brief');
+  assert.equal(workCreatedProps.caller, 'user');
+  assert.equal(workCreatedProps.trace_id, createReqId);
+
+  const exportEvents = captured.filter(evt => evt.event === 'export_finished');
+  assert.equal(exportEvents.length, 3);
+  const successExport = exportEvents.find(evt => (evt.properties as Record<string, unknown>).outcome === 'success')!;
+  assert.equal((successExport.properties as Record<string, unknown>).export_id, bundle.bundleId);
+  assert.equal((successExport.properties as Record<string, unknown>).work_id, createdRun.id);
+  assert.equal((successExport.properties as Record<string, unknown>).format, 'source_zip');
+  assert.equal((successExport.properties as Record<string, unknown>).studio, 'motion');
+  assert.equal((successExport.properties as Record<string, unknown>).work_type, 'design');
+  assert.equal((successExport.properties as Record<string, unknown>).trace_id, 'req-v2-export-ok');
+
+  const failExport = exportEvents.find(evt => (evt.properties as Record<string, unknown>).trace_id === 'req-v2-export-fail')!;
+  assert.equal((failExport.properties as Record<string, unknown>).outcome, 'failure');
+  assert.equal((failExport.properties as Record<string, unknown>).format, 'source_zip');
+  assert.equal((failExport.properties as Record<string, unknown>).failure_stage, 'validation');
+  assert.equal((failExport.properties as Record<string, unknown>).failure_code, 'invalid_project');
+  assert.equal((failExport.properties as Record<string, unknown>).failure_category, 'user');
+
+  const limitExport = exportEvents.find(evt => (evt.properties as Record<string, unknown>).trace_id === 'req-v2-export-limit')!;
+  assert.equal((limitExport.properties as Record<string, unknown>).outcome, 'failure');
+  assert.equal((limitExport.properties as Record<string, unknown>).work_id, createdRun.id);
+  assert.equal((limitExport.properties as Record<string, unknown>).work_type, 'design');
+  assert.equal((limitExport.properties as Record<string, unknown>).format, 'source_zip');
+  assert.equal((limitExport.properties as Record<string, unknown>).failure_stage, 'validation');
+  assert.equal((limitExport.properties as Record<string, unknown>).failure_code, 'invalid_project');
+  assert.equal((limitExport.properties as Record<string, unknown>).failure_category, 'user');
 });

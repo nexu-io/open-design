@@ -42,7 +42,7 @@ describe('Round-2 Tracking v2 coverage (Ads, onboarding, templates & navigation)
   });
 
   it('bridges Ads Studio recreate modal view and template clicks to v2 events without duplicating page_viewed', async () => {
-    reportAdsRecreateModalShown('ad_tpl_coffee_01', 'image');
+    reportAdsRecreateModalShown('ad_tpl_coffee_01', { modality: 'image' });
     reportAdsClick('ads_templates', 'open_template', {
       templateId: 'ad_tpl_coffee_01',
       filterValue: 'product-launch',

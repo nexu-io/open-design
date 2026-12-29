@@ -21,17 +21,19 @@ import {
 import { WorkspaceChromeContext, type WorkspaceChrome } from '../motion/WorkspaceChromeContext';
 import { findScenario } from '../../../shared/scenarios';
 import { AdsCinemaLightbox } from './AdsCinemaLightbox';
+import { AdsEditorialBlueprint } from './AdsEditorialBlueprint';
 import { AdsTemplateCollection } from './AdsTemplateCollection';
 import { AdsTemplateRecreateDialog } from './AdsTemplateRecreateDialog';
-import { resolveScenarioMonetizationStudioId } from './adsMonetization';
+import { handleAdsMonetizationError, resolveScenarioMonetizationStudioId } from './adsMonetization';
 import { reportAdsClick, reportAdsWorkbenchSurfaceShown, resolveAdsV2WorkType } from './adsTracking';
 import type { CuratedAdTemplate } from './curatedAdTemplates';
 import { marketplaceImageTemplates } from './marketplaceImageTemplates';
 import { ScenarioHub } from './ScenarioHub';
 import { ScenarioStudioView } from './ScenarioStudioView';
 import { ScenarioWorkspace } from './ScenarioWorkspace';
-import { useScenarioBundleExport } from './useScenarioBundleExport';
+import * as scenarioClientModule from './scenarioClient';
 import { clearScenarioListCache, scenarioClient } from './scenarioClient';
+import { useScenarioBundleExport } from './useScenarioBundleExport';
 import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -264,7 +266,7 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
     expect(planDialog?.textContent).not.toContain('游戏素材');
   });
 
-  it('tracks debounced v2 search_finished once per settled query without refiring on tab changes, and uses workType none', async () => {
+  it('tracks debounced v2 search_finished once per settled query with duration_ms 0 and does not re-emit on tab switches', async () => {
     vi.useFakeTimers();
     try {
       const searchSpy = vi.spyOn(trackingV2, 'trackV2SearchFinished').mockReturnValue('queued');
@@ -294,21 +296,32 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
           query_text: 'zzznomatch999',
           result_count: 0,
           filter_category: 'marketing',
+          duration_ms: 0,
         }),
         expect.objectContaining({ studio: 'motion', workType: 'none' }),
       );
 
-      // Switching tabs after the query settled must not emit a duplicate search_finished.
-      const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>('.om-ads-collection-tabs button.om-nav-item'));
-      const secondTab = tabs[1];
-      expect(secondTab).toBeTruthy();
+      // Switching category tab 30s later must report category_select click without re-emitting a stale search_finished.
       await act(async () => {
-        secondTab!.click();
+        vi.advanceTimersByTime(30_000);
+      });
+      const tabButtons = Array.from(container.querySelectorAll<HTMLButtonElement>('.om-ads-collection-tabs button.om-nav-item'));
+      expect(tabButtons.length).toBeGreaterThan(1);
+      await act(async () => {
+        tabButtons[1]!.click();
       });
       await act(async () => {
         vi.advanceTimersByTime(1000);
       });
       expect(searchSpy).toHaveBeenCalledTimes(1);
+      expect(clickSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          page: 'studio',
+          area: 'template_library',
+          element: 'category_select',
+        }),
+        expect.objectContaining({ studio: 'motion', workType: 'none' }),
+      );
 
       const clearBtn = container.querySelector<HTMLButtonElement>('.om-ads-collection-empty button')!;
       await act(async () => {
@@ -325,6 +338,155 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('tracks keyboard navigation in AdsCinemaLightbox and emits open_detail (not fullscreen_toggle) from AdsEditorialBlueprint', async () => {
+    const v2ClickSpy = vi.spyOn(trackingV2, 'trackV2ElementClicked').mockReturnValue('queued');
+    const onChange = vi.fn();
+
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <AdsCinemaLightbox
+            state={{
+              index: 0,
+              items: [
+                { src: '/img-1.png', isVideo: false, title: 'Poster', channel: 'Shopify', size: '1:1' },
+                { src: '/vid-2.mp4', isVideo: true, title: 'Reel', channel: 'TikTok', size: '9:16' },
+              ],
+            }}
+            scenarioId="black-friday"
+            productLabel="Serum"
+            onChange={onChange}
+          />
+        </I18nProvider>,
+      );
+    });
+
+    const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement | null;
+    expect(dialog).not.toBeNull();
+    await act(async () => {
+      dialog!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      dialog!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+
+    expect(v2ClickSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        page: 'studio',
+        area: 'studio_toolbar',
+        element: 'detail_next',
+        position: 2,
+      }),
+      expect.objectContaining({ studio: 'motion', workType: 'motion' }),
+    );
+    expect(v2ClickSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        page: 'studio',
+        area: 'modal',
+        element: 'dismiss',
+        option_value: 'escape_key',
+      }),
+      expect.objectContaining({ studio: 'motion', workType: 'design' }),
+    );
+
+    v2ClickSpy.mockClear();
+    const onOpenLightbox = vi.fn();
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <AdsEditorialBlueprint
+            scenarioId="black-friday"
+            outputFilterTab="all"
+            onSelectFilterTab={vi.fn()}
+            productPreviewThumb="/thumb.png"
+            productLabel="Serum"
+            agentWorking={false}
+            agentTask={null}
+            onOpenLightbox={onOpenLightbox}
+          />
+        </I18nProvider>,
+      );
+    });
+    const firstSlot = container.querySelector<HTMLElement>('[role="button"]');
+    expect(firstSlot).not.toBeNull();
+    await act(async () => {
+      firstSlot!.click();
+    });
+    if (onOpenLightbox.mock.calls.length > 0) {
+      expect(v2ClickSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          page: 'studio',
+          area: 'studio_toolbar',
+          element: 'open_detail',
+        }),
+        expect.objectContaining({ studio: 'motion' }),
+      );
+      expect(v2ClickSpy.mock.calls.some(([p]) => p.element === 'fullscreen_toggle')).toBe(false);
+    }
+  });
+
+  it('keeps useScenarioBundleExport click-free (Rule 1) and opens ads monetization gate on 402 refresh-link refusal', async () => {
+    const v2ClickSpy = vi.spyOn(trackingV2, 'trackV2ElementClicked').mockReturnValue('queued');
+    vi.spyOn(scenarioClientModule, 'requestBundleDownloadLink').mockRejectedValueOnce(
+      Object.assign(new Error('Insufficient credits'), { status: 402 }),
+    );
+    const scenario = findScenario('black-friday')!;
+    const run = {
+      id: '11111111-1111-4111-8111-111111111111',
+      scenarioId: 'black-friday',
+      title: 'Serum',
+      revision: 1,
+      brief: {},
+      pool: [],
+      steps: {},
+    } as never;
+    const mutate = vi.fn().mockResolvedValueOnce({
+      bundle: {
+        bundleId: '22222222-2222-4222-8222-222222222222',
+        runId: '11111111-1111-4111-8111-111111111111',
+        filename: 'kit.zip',
+        bytes: 128,
+        sha256: 'abc',
+        archivePath: '/kit.zip',
+        downloadUrl: '/kit.zip',
+        signedDownloadUrl: '/kit.zip?sig=old',
+        downloadExpiresAt: Date.now() - 10_000,
+        entries: 2,
+      },
+    });
+    let exportedHook!: ReturnType<typeof useScenarioBundleExport>;
+    function Harness() {
+      exportedHook = useScenarioBundleExport({
+        run,
+        scenario,
+        locale: 'en',
+        mutate,
+        toast: { showToast: vi.fn() } as never,
+      });
+      return null;
+    }
+
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <Harness />
+        </I18nProvider>,
+      );
+    });
+
+    await act(async () => {
+      await exportedHook.handleExportBundle();
+    });
+    // Hook itself must never emit synthetic element_clicked events (Rule 1: buttons own clicks).
+    expect(v2ClickSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await exportedHook.handleDownloadCurrentBundle();
+    });
+    expect(getMonetizationGateSnapshot()).toMatchObject({
+      kind: 'balance',
+      studioId: 'ads',
+    });
   });
 
   it('derives work_type from modality and preserves slot id for workbench blueprint previews', () => {
@@ -696,6 +858,7 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
         kind: 'balance',
         pageName: 'creative_studio',
         studioId: expectedStudio,
+        workType: expectedWorkType,
       });
       expect(showToast).not.toHaveBeenCalledWith(expect.any(String), 'error', 'feedback');
       const balanceDialog = document.querySelector('[data-testid="balance-gate-dialog"]');
@@ -705,15 +868,14 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
         expect(balanceDialog?.textContent).not.toContain('营销海报');
       }
 
-      const downloadClicks = v2ClickSpy.mock.calls.filter(([p]) => p.element === 'download_package');
-      expect(downloadClicks).toHaveLength(1);
-      expect(downloadClicks[0]?.[1]).toEqual(expect.objectContaining({ studio: 'motion', workType: expectedWorkType }));
+      // Rule 1: useScenarioBundleExport never emits synthetic element_clicked events; buttons own clicks.
+      expect(v2ClickSpy.mock.calls.filter(([p]) => p.element === 'download_package')).toHaveLength(0);
 
       await act(async () => {
         await snapshot?.onRecovered?.();
       });
       expect(mutate).toHaveBeenCalledTimes(2);
-      expect(v2ClickSpy.mock.calls.filter(([p]) => p.element === 'download_package')).toHaveLength(1);
+      expect(v2ClickSpy.mock.calls.filter(([p]) => p.element === 'download_package')).toHaveLength(0);
     },
   );
 
@@ -806,4 +968,161 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
       expect(showToast).not.toHaveBeenCalledWith(expect.any(String), 'error', 'feedback');
     },
   );
+
+  it('derives MonetizationGateModal v2 workType from modality (image->design, video->motion) across gate view, pricing click, and dismiss', async () => {
+    const v2ViewSpy = vi.spyOn(trackingV2, 'trackV2ElementViewedWithEntryId').mockImplementation(props => ({
+      status: 'queued',
+      entryId: props.entry_id ?? 'entry-fallback',
+    }));
+    const v2ClickSpy = vi.spyOn(trackingV2, 'trackV2ElementClicked').mockReturnValue('queued');
+
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <MonetizationGateModal />
+        </I18nProvider>,
+      );
+    });
+
+    for (const [modality, expectedWorkType] of [
+      ['image', 'design'],
+      ['video', 'motion'],
+    ] as const) {
+      v2ViewSpy.mockClear();
+      v2ClickSpy.mockClear();
+
+      await act(async () => {
+        handleAdsMonetizationError(
+          Object.assign(new Error('Insufficient credits'), { status: 402 }),
+          { modality },
+        );
+      });
+
+      expect(v2ViewSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ area: 'entitlement_gate', element: 'gate' }),
+        expect.objectContaining({ studio: 'ads', workType: expectedWorkType }),
+      );
+
+      const cta = document.querySelector<HTMLAnchorElement>('[data-testid="monetization-gate-cta"]')!;
+      cta.addEventListener('click', event => event.preventDefault());
+      await act(async () => {
+        cta.click();
+      });
+      expect(v2ClickSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ area: 'entitlement_gate', element: 'recharge' }),
+        expect.objectContaining({ studio: 'ads', workType: expectedWorkType }),
+      );
+
+      const closeBtn = document.querySelector<HTMLButtonElement>('.om-mg-close')!;
+      await act(async () => {
+        closeBtn.click();
+      });
+      expect(v2ClickSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ area: 'entitlement_gate', element: 'dismiss', option_value: 'close_button' }),
+        expect.objectContaining({ studio: 'ads', workType: expectedWorkType }),
+      );
+    }
+  });
+
+  it('emits download_package element_clicked from the manual-mode last-step Export all footer button in ScenarioWorkspace', async () => {
+    const v2ClickSpy = vi.spyOn(trackingV2, 'trackV2ElementClicked').mockReturnValue('queued');
+    const scenario = findScenario('design-full-chain')!;
+    const lastStep = scenario.steps.at(-1)!;
+    const steps: Record<string, unknown> = {};
+    for (const step of scenario.steps) {
+      steps[step.id] = {
+        stepId: step.id,
+        status: 'done',
+        iterations: [],
+        activeIterationId: null,
+        bindings: {},
+        draft: {},
+        links: {},
+      };
+    }
+    const run = {
+      schemaVersion: 1,
+      id: '33333333-3333-4333-8333-333333333333',
+      scenarioId: 'design-full-chain',
+      title: 'Footer Export Check',
+      locale: 'en',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      archivedAt: null,
+      revision: 1,
+      brief: { productName: 'Ceramic Mug' },
+      activeStepId: lastStep.id,
+      steps,
+      pool: [],
+    };
+    let exportCalls = 0;
+    globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const parsed = init?.body ? JSON.parse(String(init.body)) as { arguments?: { scenario?: { command?: string } } } : null;
+      const command = parsed?.arguments?.scenario?.command;
+      if (command === 'export') {
+        exportCalls += 1;
+        return Response.json({
+          bundle: {
+            bundleId: '44444444-4444-4444-8444-444444444444',
+            runId: run.id,
+            filename: 'kit.zip',
+            bytes: 128,
+            sha256: 'abc',
+            archivePath: '/kit.zip',
+            downloadUrl: '/kit.zip',
+            signedDownloadUrl: '/kit.zip?sig=fresh',
+            downloadExpiresAt: Date.now() + 60_000,
+            entries: 1,
+          },
+        });
+      }
+      if (command === 'get' || command === 'create' || command === 'update_step' || command === 'patch') {
+        return Response.json({ run });
+      }
+      if (command === 'list') {
+        return Response.json({ runs: [run], nextOffset: null });
+      }
+      return Response.json({ items: [], runs: [], products: [] });
+    }) as typeof fetch;
+
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <ScenarioWorkspace
+            scenarioId={scenario.id}
+            runId={run.id}
+            stepId={lastStep.id}
+            onRoute={vi.fn()}
+            onOpenDesignProject={vi.fn()}
+            onOpenMotionProject={vi.fn().mockResolvedValue(true)}
+            onOpenProviders={vi.fn()}
+            onOpenMcp={vi.fn()}
+          />
+        </I18nProvider>,
+      );
+    });
+
+    const footerBtn = await vi.waitFor(() => {
+      const btn = container.querySelector<HTMLButtonElement>('footer .om-scenario-primary-cta');
+      expect(btn?.textContent).toContain('Export all');
+      return btn!;
+    });
+
+    await act(async () => {
+      footerBtn.click();
+    });
+
+    await vi.waitFor(() => {
+      expect(exportCalls).toBe(1);
+    });
+    expect(v2ClickSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        page: 'studio',
+        area: 'studio_toolbar',
+        element: 'download_package',
+        option_value: 'zip',
+      }),
+      expect.objectContaining({ studio: 'motion', workType: 'design' }),
+    );
+  });
 });

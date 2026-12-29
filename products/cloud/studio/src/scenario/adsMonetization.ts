@@ -1,7 +1,9 @@
+import type { V2WorkType } from '../../../tracking/v2/enums';
 import {
   handleMonetizationGateError,
   type MonetizationGateRequest,
 } from '../motion/monetization/monetizationGateBus';
+import { resolveAdsV2WorkType } from './adsTracking';
 
 export type ScenarioMonetizationStudioId = 'design' | 'motion' | 'ads';
 
@@ -29,18 +31,24 @@ export function handleAdsMonetizationError(
     designEntry?: boolean;
     studioId?: ScenarioMonetizationStudioId;
     modality?: MonetizationGateRequest['modality'];
+    workType?: V2WorkType;
     provider?: string | null;
     openModal?: boolean;
     onRetry?: () => void | Promise<unknown>;
   } = {},
 ): boolean {
   const studioId = options.studioId ?? resolveScenarioMonetizationStudioId(options.sceneId, options.designEntry);
+  const resolvedWorkType = options.workType ?? resolveAdsV2WorkType({
+    ...(options.modality && options.modality !== 'all' ? { modality: options.modality } : {}),
+    sceneId: options.sceneId,
+  });
   const gate = handleMonetizationGateError(
     error,
     {
       pageName: 'creative_studio',
       studioId,
       modality: options.modality ?? 'all',
+      ...(resolvedWorkType !== 'none' ? { workType: resolvedWorkType } : {}),
       provider: options.provider,
       onRecovered: options.onRetry,
     },

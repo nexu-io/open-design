@@ -32,6 +32,7 @@ import {
   defaultGateHookId,
   gateTemplateContextExtras,
   gateTemplateTrackingIds,
+  gateV2Context,
   notifyEntitlementStateChanged,
   openMonetizationGate,
   readPreviewGateFromSearch,
@@ -298,7 +299,7 @@ export function MonetizationGateModal() {
         entry_id: resolvedEntryIdRef.current,
         ...templateTrackingIds(gate),
       },
-      { studio: gate.studioId, viewKey },
+      { ...gateV2Context(gate), viewKey },
     );
     const effectiveEntryId =
       v2Result.status === 'duplicate' && v2Result.entryId ? v2Result.entryId : resolvedEntryIdRef.current;
@@ -644,7 +645,7 @@ export function MonetizationGateModal() {
         hook_id: normalizeHookId(hookId),
         entry_id: activeEntryId,
       },
-      { studio: gate?.studioId },
+      gateV2Context(gate),
     );
     checkoutOpenedRef.current = false;
     setCheckoutOpened(false);
@@ -676,7 +677,7 @@ export function MonetizationGateModal() {
         hook_id: normalizeHookId(hookId),
         entry_id: activeEntryId,
       },
-      { studio: gate?.studioId },
+      gateV2Context(gate),
     );
     const liveAccount = hostedAccount ?? getHostedSubscriptionAccount();
     if (isMediaTopUp) {

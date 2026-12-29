@@ -40,6 +40,7 @@ import { buildSuperAgentHandoff } from '../../../shared/capability-hub';
 import { startBackgroundSuperAgentTask } from '../super-agent/backgroundSuperAgentTask';
 import { resolveScenarioMonetizationStudioId } from './adsMonetization';
 import { buildScenarioHandoffPromptAndTitle } from './scenarioLaunch';
+import { reportAdsClick, resolveAdsV2WorkType } from './adsTracking';
 import { ScenarioStudioView } from './ScenarioStudioView';
 import { ScenarioAgentModeView } from './ScenarioAgentModeView';
 import { AssetPoolPanel, type PoolPickRequest } from './AssetPoolPanel';
@@ -586,7 +587,7 @@ export function ScenarioWorkspace({
         chrome?.openInSuperAgent?.(payload);
         return null;
       } catch (error) {
-        if (!handleMonetizationGateError(error, { pageName: 'creative_studio', studioId: scenarioStudioId, modality: 'all' })) toast.showToast(error instanceof Error && error.message ? error.message : t('Could not start Super Agent'), 'error', 'feedback');
+        if (!handleMonetizationGateError(error, { pageName: 'creative_studio', studioId: scenarioStudioId, modality: 'all', workType: resolveAdsV2WorkType({ sceneId: scenario.id }) })) toast.showToast(error instanceof Error && error.message ? error.message : t('Could not start Super Agent'), 'error', 'feedback');
         return null;
       }
     },
@@ -1554,7 +1555,7 @@ export function ScenarioWorkspace({
                     className="om-scenario-primary-cta"
                     loading={exportingBundle}
                     icon={<RiDownload2Line size={15} />}
-                    onClick={() => void handleExportBundle()}
+                    onClick={() => { reportAdsClick('ads_workbench', 'download_package', { sceneId: scenario.id, filterValue: 'zip' }); void handleExportBundle(); }}
                   >
                     {t('Export all')}
                   </Button>
@@ -1653,15 +1654,11 @@ export function ScenarioWorkspace({
         onNewRun={handleNewRun}
         onHistoryMutated={loadScenarioRuns}
         onActiveRunChanged={(action, _updatedRunId, nextFallbackId) => {
-          if (action === 'renamed') {
-            void refresh();
-          } else if (action === 'archived') {
+          if (action === 'renamed') void refresh();
+          else if (action === 'archived') {
             setRunHistoryOpen(false);
-            if (nextFallbackId) {
-              onRoute({ run: nextFallbackId, step: null }, false);
-            } else {
-              onOpenHub();
-            }
+            if (nextFallbackId) onRoute({ run: nextFallbackId, step: null }, false);
+            else onOpenHub();
           }
         }}
         toast={stepToast}

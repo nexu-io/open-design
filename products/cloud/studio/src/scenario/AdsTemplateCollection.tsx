@@ -136,12 +136,7 @@ export function AdsTemplateCollection({
 
   const [industry, setIndustry] = useState<KitIndustryCategoryId>('all');
   const [query, setQuery] = useState('');
-  const searchStartedAtRef = useRef<number>(Date.now());
-  const lastTrackedSearchRef = useRef<string>('');
-  const handleQueryChange = useCallback((next: string) => {
-    searchStartedAtRef.current = Date.now();
-    setQuery(next);
-  }, []);
+  const lastTrackedQueryRef = useRef<string>('');
   const [recreateTarget, setRecreateTarget] = useState<{
     template: CuratedAdTemplate;
     aspect: string;
@@ -281,19 +276,15 @@ export function AdsTemplateCollection({
 
   useEffect(() => {
     if (!normalizedQuery) {
-      lastTrackedSearchRef.current = '';
+      lastTrackedQueryRef.current = '';
       return;
     }
     if (!active) return;
-    if (lastTrackedSearchRef.current === normalizedQuery) return;
-    const startedAt = searchStartedAtRef.current;
+    if (lastTrackedQueryRef.current === normalizedQuery) return;
     const timer = window.setTimeout(() => {
-      lastTrackedSearchRef.current = normalizedQuery;
-      reportAdsTemplateSearch(
-        latestQueryRef.current.trim(),
-        latestResultCountRef.current,
-        Math.max(0, Date.now() - startedAt),
-      );
+      lastTrackedQueryRef.current = normalizedQuery;
+      // Local synchronous catalog filtering settles immediately; avoid counting debounce or idle time.
+      reportAdsTemplateSearch(latestQueryRef.current.trim(), latestResultCountRef.current, 0);
     }, 400);
     return () => window.clearTimeout(timer);
   }, [active, normalizedQuery]);
@@ -489,7 +480,7 @@ export function AdsTemplateCollection({
               className="om-ads-template-search"
               label={t('Search templates or category…')}
               value={query}
-              onChange={handleQueryChange}
+              onChange={setQuery}
             />
           </div>
         </div>

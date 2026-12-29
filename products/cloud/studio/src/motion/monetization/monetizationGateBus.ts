@@ -19,6 +19,7 @@ import type { EntitlementHookId } from '../../../../tracking/events.ts';
 import { buildCloudSubscriptionUrl, getHostedSubscriptionAccount, type HostedSubscriptionAccount } from '../accountOffer';
 import type { CloudAccountSummary, CloudWorkspaceSummary } from '../cloudAccountTypes';
 import { readGenerationJobErrorCode } from '../../../../shared/failure-card-gate';
+import type { V2WorkType } from '../../../../tracking/v2/enums.ts';
 import type { Fields } from '../reporting';
 import * as trackingV2 from '../trackingV2';
 import { notifyProvidersChanged } from '../useProviderDirectory';
@@ -30,6 +31,7 @@ export interface MonetizationGateRequest {
   kind: MonetizationGateKind;
   pageName?: NonNullable<Fields<'surface_view'>['page_name']>;
   studioId?: string;
+  workType?: V2WorkType;
   modality?: 'image' | 'video' | 'audio' | 'all';
   /** Optional attribution carried from the triggering card/touchpoint so entry_id and hook_id stay unbroken. */
   entryId?: string;
@@ -60,7 +62,7 @@ export interface MonetizationGateRequest {
 
 export type MonetizationGateContext = Pick<
   MonetizationGateRequest,
-  'pageName' | 'studioId' | 'modality' | 'entryId' | 'hookId' | 'gameId' | 'templateId' | 'hubId' | 'skillId' | 'subGate' | 'placementId' | 'activeCount' | 'limitCount' | 'onRecovered'
+  'pageName' | 'studioId' | 'workType' | 'modality' | 'entryId' | 'hookId' | 'gameId' | 'templateId' | 'hubId' | 'skillId' | 'subGate' | 'placementId' | 'activeCount' | 'limitCount' | 'onRecovered'
 > & {
   /** Route provider ID (e.g. `account`, `opendesign`, `fal`). Non-OpenDesign BYOK providers never open an OpenDesign paywall. */
   provider?: string | null;
@@ -87,6 +89,24 @@ export function failureCardHookId(gate: Pick<MonetizationGateRequest, 'kind' | '
   if (gate.kind === 'concurrency') return 'failure_card_concurrency';
   if (gate.kind === 'resolution') return 'studio_res_gate';
   return gate.reason === 'billing_past_due' ? 'failure_card_billing_attention' : 'failure_card_topup';
+}
+
+export function resolveGateWorkType(
+  gate: Pick<MonetizationGateRequest, 'workType' | 'modality' | 'studioId'> | null | undefined,
+): V2WorkType | undefined {
+  if (gate?.workType) return gate.workType;
+  if (gate?.studioId === 'game') return undefined;
+  if (gate?.modality === 'image') return 'design';
+  if (gate?.modality === 'video') return 'motion';
+  if (gate?.modality === 'audio') return 'other';
+  return undefined;
+}
+
+export function gateV2Context(
+  gate: Pick<MonetizationGateRequest, 'workType' | 'modality' | 'studioId'> | null | undefined,
+): { studio: string | undefined; workType?: V2WorkType } {
+  const workType = resolveGateWorkType(gate);
+  return { studio: gate?.studioId, ...(workType ? { workType } : {}) };
 }
 
 /** Broadcasts that local provider catalog and account summary caches should refresh their entitlement state. */
@@ -180,6 +200,7 @@ export function detectMonetizationGateFromError(
     pageName: context.pageName ?? 'creative_studio',
     studioId: context.studioId ?? resolveDefaultGateStudioId(),
     ...(classified.kind === 'plan' ? { hookId: defaultGateHookId('plan') } : {}),
+    ...(context.workType !== undefined ? { workType: context.workType } : {}),
     ...(context.modality !== undefined ? { modality: context.modality } : {}),
     ...(context.entryId !== undefined ? { entryId: context.entryId } : {}),
     ...(context.hookId !== undefined ? { hookId: context.hookId } : {}),
