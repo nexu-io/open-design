@@ -12,8 +12,6 @@
     background-color: var(--motion-hover);
     color: var(--motion-strong);
 
-    &.om-sa-settings-trigger[data-active] { color: var(--motion-accent); }
-
     /* The tab wrapper paints the whole tab, including its close affordance. */
     &.om-sa-viewer-tab-btn {
       background-color: light-dark(var(--motion-hover), transparent);

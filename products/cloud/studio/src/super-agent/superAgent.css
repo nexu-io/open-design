@@ -2250,10 +2250,6 @@ button.om-sa-stream-title:hover:not(:disabled) {
   color: var(--motion-strong);
 }
 
-.om-sa-settings-trigger[data-active] {
-  background: color-mix(in srgb, var(--motion-text) 5%, transparent);
-}
-
 .om-sa-composer-divider {
   width: 1px;
   height: 16px;
@@ -2424,7 +2420,6 @@ button.om-sa-stream-title:hover:not(:disabled) {
 
 /* Keep Super Agent floating menus opaque over hero cards and ambient gradients (OPEND-6659). */
 :root[data-motion-ui] .hf-od-floating-surface.om-sa-model-popover,
-:root[data-motion-ui] .hf-od-floating-surface.om-sa-settings-popover,
 :root[data-motion-ui] .hf-od-floating-surface.om-sa-mode-popover {
   background: var(--motion-floating-surface);
   background-image: none;
@@ -13293,7 +13288,6 @@ button.om-sa-stream-title:hover:not(:disabled) {
   }
 }
 
-.om-sa-settings-trigger,
 .om-sa-game-showcase-card,
 .om-sa-approval,
 .om-sa-thinking {
