@@ -17,7 +17,16 @@ export function stripLoginAttribution(target: URL) {
 
 /** Sign-in can drop or rewrite campaign parameters. They never identify the page that owns a draft. */
 function withoutAttribution(target: URL) {
+  // Sign-in clears a fragment with campaign data. Matching must still keep the project it names.
+  const fragment = target.hash.slice(1);
+  const split = fragment.indexOf('?');
+  const query = new URLSearchParams(fragment.slice(split + 1));
+  const keys = [...new Set(query.keys())].filter(key => attribution.test(key));
+  keys.forEach(key => query.delete(key));
   stripLoginAttribution(target);
+  if (split >= 0 || keys.length) {
+    target.hash = [fragment.slice(0, Math.max(split, 0)), query.toString()].filter(Boolean).join('?');
+  }
   // Removing a parameter re-encodes the rest. Encode both sides the same way.
   target.search = target.searchParams.toString();
   return target;

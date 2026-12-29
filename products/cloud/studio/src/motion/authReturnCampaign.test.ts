@@ -58,3 +58,13 @@ it('still separates pages that differ in more than their campaign', () => {
   expect(matchesAuthReturnPath('/agent?utm_source=a')).toBe(false);
   expect(matchesAuthReturnPath('/agent/chat-1?mode=image&utm_source=a')).toBe(false);
 });
+
+it('keeps projects in the fragment separate when it also carries a campaign', () => {
+  open('/agent#project/alpha?file=one&utm_source=a');
+  expect(matchesAuthReturnPath('/agent#project/alpha?file=one&utm_source=b')).toBe(true);
+  expect(matchesAuthReturnPath('/agent#project/alpha?file=one')).toBe(true);
+  expect(matchesAuthReturnPath('/agent#project/beta?file=one&utm_source=a')).toBe(false);
+  expect(matchesAuthReturnPath('/agent#project/alpha?file=two&utm_source=a')).toBe(false);
+  open('/agent#utm_source=a');
+  expect(matchesAuthReturnPath('/agent')).toBe(true);
+});
