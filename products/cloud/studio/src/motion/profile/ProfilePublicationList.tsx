@@ -339,7 +339,7 @@ function ProfileItemCard({
                   </MenuItem>
                 )}
                 {fullShareUrl && /^https?:\/\//i.test(fullShareUrl) && (
-                  <MenuItem icon={<RemixIcon name="share-forward-line" size={14} />} onClick={() => window.open(buildShareOnXUrl(fullShareUrl, item.title), '_blank', 'noopener,noreferrer')}>
+                  <MenuItem icon={<RemixIcon name="share-forward-line" size={14} />} onClick={() => window.open(buildShareOnXUrl(fullShareUrl, t('Check out "{title}" on OpenDesign Explore', { title: item.title })), '_blank', 'noopener,noreferrer')}>
                     {t('Share on X')}
                   </MenuItem>
                 )}
@@ -387,7 +387,7 @@ function ProfileItemCard({
         {confirmPublic && isOwned && canSubmit && (
           <Dialog.Root open onOpenChange={setConfirmPublic}>
             <Dialog.Portal>
-              <Dialog.Backdrop className="om-design-dialog-backdrop" />
+              <Dialog.Backdrop className="om-design-dialog-backdrop om-html-dialog-backdrop" />
               <Dialog.Popup className="om-profile-qr-dialog">
                 <Dialog.Title className="m-0 text-sm font-bold text-text-0">{t('Make public and submit')}</Dialog.Title>
                 <Dialog.Description className="m-0 break-words text-sm text-text-muted">{item.title}</Dialog.Description>

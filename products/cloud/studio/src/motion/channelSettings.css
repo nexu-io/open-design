@@ -30,16 +30,18 @@
   position: fixed;
   inset: var(--om-desktop-safe-top, 0px) 0 0 0;
   z-index: 120;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  /* Anchor the picker at the same position as a centered 560px form. */
+  grid-template-rows: max(0px, 50% - 280px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  place-items: start center;
   padding: var(--motion-space-24);
   background: var(--motion-scrim);
-  backdrop-filter: blur(6px);
   box-sizing: border-box;
 }
 
 .om-channels-modal {
+  grid-row: 2;
   display: flex;
   flex-direction: column;
   width: min(740px, 100%);
@@ -85,6 +87,34 @@
   box-sizing: border-box;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .om-channel-platform-panel {
+    transition: height var(--motion-duration-fast) var(--motion-ease-out);
+  }
+
+  .om-channel-platform-content {
+    transition: opacity var(--motion-duration-fast) var(--motion-ease-out),
+      translate var(--motion-duration-fast) var(--motion-ease-out);
+  }
+
+  @starting-style {
+    .om-channel-platform-content {
+      opacity: 0.5;
+      translate: 0 var(--motion-space-4);
+    }
+  }
+}
+
+.om-channel-platform-panel {
+  flex: none;
+  overflow: clip;
+  overflow-clip-margin: var(--motion-space-4);
+}
+
+.om-channel-platform-content {
+  display: flow-root;
+}
+
 .om-channels-modal-body .om-settings-section {
   margin: 0;
 }
@@ -92,14 +122,6 @@
 @media (max-width: 640px) {
   .om-channels-modal-backdrop {
     padding: var(--motion-space-12);
-  }
-
-  .om-channels-modal-header {
-    padding: var(--motion-space-12) var(--motion-space-16);
-  }
-
-  .om-channels-modal-body {
-    padding: var(--motion-space-16);
   }
 }
 
@@ -868,6 +890,15 @@
   border: 0;
   border-radius: var(--motion-radius-lg);
   background: color-mix(in srgb, var(--motion-accent) 10%, var(--motion-panel));
+}
+
+.om-channel-start-guide {
+  overflow-wrap: anywhere;
+}
+
+.om-channel-start-guide .om-channel-owner-claim-actions {
+  max-width: 100%;
+  flex-wrap: wrap;
 }
 
 .om-channel-owner-claim-copy {

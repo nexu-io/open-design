@@ -217,7 +217,7 @@ export function HtmlCommunityHero({
       {mcpModalOpen && (
         <Dialog.Root open onOpenChange={next => { if (!next) onCloseMcpModal(); }}>
           <Dialog.Portal>
-            <Dialog.Backdrop className="om-design-dialog-backdrop" />
+            <Dialog.Backdrop className="om-design-dialog-backdrop om-html-dialog-backdrop" />
             <Dialog.Popup className="om-html-mcp-dialog" aria-label={t('Agent MCP & CLI')}>
               <div className="flex shrink-0 items-center justify-between gap-2">
                 <div className="grid gap-0.5">
