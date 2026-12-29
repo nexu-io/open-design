@@ -900,3 +900,106 @@ it('uses explicit same-instance V8 OOM evidence before runtime signal capture', 
     expect(JSON.stringify(body)).not.toContain('987654');
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+describe('standalone Tracert startup & exit telemetry', () => {
+  it('delivers Collector v1 envelopes in dual-write mode and pure-Tracert mode without PostHog', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ schema_version: 1, results: [] }), { status: 200 }));
+    const onCaptured = vi.fn();
+
+    await captureStartupFailure(
+      {
+        posthogKey: 'phc_test',
+        posthogHost: 'https://posthog.invalid',
+        tracertSpmA: '2',
+        tracertEndpoint: 'https://collector.invalid/t/events',
+        distinctId: 'install-1',
+        event: 'packaged_runtime_failed',
+        properties: { failure_kind: 'daemon-start', app_version: '0.27.4' },
+      },
+      { fetchImpl, insertId: '11111111-1111-4111-8111-111111111111', onCaptured },
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(onCaptured).toHaveBeenCalledTimes(1);
+    const urls = fetchImpl.mock.calls.map(([url]) => String(url));
+    expect(urls).toContain('https://posthog.invalid/capture/');
+    expect(urls).toContain('https://collector.invalid/t/events');
+
+    const tracertCall = fetchImpl.mock.calls.find(([url]) => String(url) === 'https://collector.invalid/t/events')!;
+    const tracertBody = JSON.parse((tracertCall[1] as RequestInit).body as string);
+    expect(tracertBody).toMatchObject({
+      schema_version: 1,
+      spmA: '2',
+      batch: [
+        {
+          schema_version: 1,
+          type: 'capture',
+          id: '11111111-1111-4111-8111-111111111111',
+          event: 'packaged_runtime_failed',
+          event_version: 1,
+          identity: {
+            anonymous_id: 'install-1',
+            device_id: 'install-1',
+            user_id: null,
+          },
+          context: {
+            sdk: { name: 'open-design-packaged', version: '1', behavior_version: '1' },
+            app_version: '0.27.4',
+          },
+          properties: {
+            failure_kind: 'daemon-start',
+            device_id: 'install-1',
+          },
+        },
+      ],
+    });
+
+    // Pure-Tracert mode (no posthogKey) sends only to Tracert and normalizes non-UUID insertId.
+    fetchImpl.mockClear();
+    onCaptured.mockClear();
+    await captureStartupFailure(
+      {
+        posthogKey: null,
+        posthogHost: null,
+        tracertSpmA: '2',
+        tracertEndpoint: 'https://collector.invalid/t/events',
+        distinctId: 'install-2',
+        event: 'packaged_runtime_failed',
+        properties: { failure_kind: 'status-timeout', app_version: '0.27.4' },
+      },
+      { fetchImpl, insertId: 'launch-1:failure', onCaptured },
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(String(fetchImpl.mock.calls[0]![0])).toBe('https://collector.invalid/t/events');
+    expect(onCaptured).toHaveBeenCalledTimes(1);
+    const pureBody = JSON.parse((fetchImpl.mock.calls[0]![1] as RequestInit).body as string);
+    expect(pureBody.batch[0].id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(pureBody.batch[0].properties.event_id).toBe('launch-1:failure');
+
+    // Oversized crash payload (> 16 KiB) is truncated to fit Collector v1 EVENT_BYTES.
+    fetchImpl.mockClear();
+    await captureStartupFailure(
+      {
+        posthogKey: null,
+        posthogHost: null,
+        tracertSpmA: '2',
+        tracertEndpoint: 'https://collector.invalid/t/events',
+        distinctId: 'install-3',
+        event: 'packaged_runtime_failed',
+        properties: {
+          failure_kind: 'daemon-start',
+          app_version: '0.27.4',
+          daemon_log_tail: 'L'.repeat(4000),
+          error_stack: 'S'.repeat(4000),
+          error_message: 'M'.repeat(4000),
+          extra_blob_1: 'A'.repeat(4000),
+          extra_blob_2: 'B'.repeat(4000),
+        },
+      },
+      { fetchImpl, insertId: 'launch-2:failure' },
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const trimmedBody = JSON.parse((fetchImpl.mock.calls[0]![1] as RequestInit).body as string);
+    expect(Buffer.byteLength(JSON.stringify(trimmedBody.batch[0]), 'utf8')).toBeLessThanOrEqual(16_384);
+    expect(trimmedBody.batch[0].properties._tracert_truncated).toBe(true);
+  });
+});

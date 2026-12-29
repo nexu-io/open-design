@@ -5,9 +5,9 @@ import { setRuntimeAmrConsoleOrigin } from '../../src/runtime/amr-guidance';
 afterEach(()=>{vi.unstubAllGlobals();setRuntimeAmrConsoleOrigin(null);});
 describe('AMR web account handoff',()=>{
   it('sends only approved console target paths and keeps workspace/billing intent',async()=>{
-    setRuntimeAmrConsoleOrigin('https://feature.example.invalid/cloud');
-    const fetch=vi.fn(async()=>Response.json({url:'https://feature.example.invalid/cloud/login?intentId=trusted'}));vi.stubGlobal('fetch',fetch);
-    const url=await prepareAmrWebUrl('https://feature.example.invalid/cloud/dashboard?workspaceId=ws-a&billing=plan');
+    setRuntimeAmrConsoleOrigin('https://test-console.example.invalid/cloud');
+    const fetch=vi.fn(async()=>Response.json({url:'https://test-console.example.invalid/cloud/login?intentId=trusted'}));vi.stubGlobal('fetch',fetch);
+    const url=await prepareAmrWebUrl('https://test-console.example.invalid/cloud/dashboard?workspaceId=ws-a&billing=plan');
     expect(url).toContain('intentId=trusted');expect(fetch).toHaveBeenCalledWith('/api/amr/web-intent',expect.objectContaining({body:JSON.stringify({target:'/dashboard?workspaceId=ws-a&billing=plan'})}));
   });
   it('does not turn unrelated external links into account intents',async()=>{const fetch=vi.fn();vi.stubGlobal('fetch',fetch);expect(amrWebTarget('https://other.example/dashboard')).toBeNull();await expect(prepareAmrWebUrl('https://open-design.ai/pricing')).resolves.toBe('https://open-design.ai/pricing');expect(fetch).not.toHaveBeenCalled();});

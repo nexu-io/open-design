@@ -1,9 +1,9 @@
 import { resolveAmrProfile } from './vela-profile.js';
 
 type EnvMap = NodeJS.ProcessEnv | Record<string, string | undefined>;
-type ShareViewerProfile = 'prod' | 'test' | 'feature-test' | 'local';
+type ShareViewerProfile = 'prod' | 'test' | 'local';
 
-const KNOWN_PROFILES = new Set<ShareViewerProfile>(['prod', 'test', 'feature-test', 'local']);
+const KNOWN_PROFILES = new Set<ShareViewerProfile>(['prod', 'test', 'local']);
 
 function parseViewerMap(raw: string | undefined): { valid: true; values: Record<string, unknown> } | { valid: false } | undefined {
   if (raw === undefined || raw.trim() === '') return undefined;

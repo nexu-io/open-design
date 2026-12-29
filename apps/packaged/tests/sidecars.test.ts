@@ -747,59 +747,53 @@ it('passes the original desktop attempt/session to the daemon before it starts',
       velaWebUrls: {
         prod: 'https://prod.example.invalid',
         test: 'https://test.example.invalid',
-        'feature-test': 'https://feature.example.invalid',
+        local: 'http://localhost:5173',
       },
     });
     expect(JSON.parse(env.OD_VELA_WEB_URLS ?? '{}')).toEqual({
       prod: 'https://prod.example.invalid',
       test: 'https://test.example.invalid',
-      'feature-test': 'https://feature.example.invalid',
+      local: 'http://localhost:5173',
     });
   });
 
-  it.each(['feature-test', 'test'] as const)(
-    'enables the vela-cli workspace-team transport for a %s build with an injected vela web origin',
-    (amrProfile) => {
-      const env = buildPackagedDaemonSpawnEnv(fakePaths(), {
-        appVersion: null,
-        amrProfile,
-        daemonCliEntry: null,
-        legacyDataDir: null,
-        requireDesktopAuth: true,
-        velaWebUrl: 'https://vela.example.invalid',
-      });
-      expect(env.OPEN_DESIGN_AMR_PROFILE).toBe(amrProfile);
-      expect(env.OD_WORKSPACE_CONTEXT_SOURCE).toBe('vela');
-      expect(env.OD_TEAM_PROJECTS_TRANSPORT).toBe('vela-cli');
-      expect(env.OD_COLLAB_TRANSPORT).toBe('vela-cli');
-      expect(env.OD_RESOURCE_TRANSPORT).toBe('vela-cli');
-      expect(env.OD_VELA_WEB_URL).toBe('https://vela.example.invalid');
-    },
-  );
+  it('enables the vela-cli workspace-team transport for a test build with an injected vela web origin', () => {
+    const env = buildPackagedDaemonSpawnEnv(fakePaths(), {
+      appVersion: null,
+      amrProfile: 'test',
+      daemonCliEntry: null,
+      legacyDataDir: null,
+      requireDesktopAuth: true,
+      velaWebUrl: 'https://vela.example.invalid',
+    });
+    expect(env.OPEN_DESIGN_AMR_PROFILE).toBe('test');
+    expect(env.OD_WORKSPACE_CONTEXT_SOURCE).toBe('vela');
+    expect(env.OD_TEAM_PROJECTS_TRANSPORT).toBe('vela-cli');
+    expect(env.OD_COLLAB_TRANSPORT).toBe('vela-cli');
+    expect(env.OD_RESOURCE_TRANSPORT).toBe('vela-cli');
+    expect(env.OD_VELA_WEB_URL).toBe('https://vela.example.invalid');
+  });
 
   // The gate is profile AND origin. A build whose CI secret was never
   // configured must degrade to "workspace-team dormant" rather than turn the
   // transports on against an unknown backend.
-  it.each(['feature-test', 'test'] as const)(
-    'leaves the workspace-team transport off for a %s build with no injected vela web origin',
-    (amrProfile) => {
-      for (const velaWebUrl of [undefined, null, '', '   ']) {
-        const env = buildPackagedDaemonSpawnEnv(fakePaths(), {
-          appVersion: null,
-          amrProfile,
-          daemonCliEntry: null,
-          legacyDataDir: null,
-          requireDesktopAuth: true,
-          velaWebUrl,
-        });
-        expect('OD_WORKSPACE_CONTEXT_SOURCE' in env).toBe(false);
-        expect('OD_TEAM_PROJECTS_TRANSPORT' in env).toBe(false);
-        expect('OD_COLLAB_TRANSPORT' in env).toBe(false);
-        expect('OD_RESOURCE_TRANSPORT' in env).toBe(false);
-        expect('OD_VELA_WEB_URL' in env).toBe(false);
-      }
-    },
-  );
+  it('leaves the workspace-team transport off for a test build with no injected vela web origin', () => {
+    for (const velaWebUrl of [undefined, null, '', '   ']) {
+      const env = buildPackagedDaemonSpawnEnv(fakePaths(), {
+        appVersion: null,
+        amrProfile: 'test',
+        daemonCliEntry: null,
+        legacyDataDir: null,
+        requireDesktopAuth: true,
+        velaWebUrl,
+      });
+      expect('OD_WORKSPACE_CONTEXT_SOURCE' in env).toBe(false);
+      expect('OD_TEAM_PROJECTS_TRANSPORT' in env).toBe(false);
+      expect('OD_COLLAB_TRANSPORT' in env).toBe(false);
+      expect('OD_RESOURCE_TRANSPORT' in env).toBe(false);
+      expect('OD_VELA_WEB_URL' in env).toBe(false);
+    }
+  });
 
   it('leaves the workspace-team transport off for builds without a workspace-team backend', () => {
     for (const amrProfile of ['prod', 'local', null] as const) {
@@ -896,9 +890,26 @@ it('passes the original desktop attempt/session to the daemon before it starts',
       requireDesktopAuth: true,
       posthogKey: null,
       posthogHost: null,
+      tracertSpmA: null,
+      tracertEndpoint: null,
     });
     expect(env.POSTHOG_KEY).toBeUndefined();
     expect(env.POSTHOG_HOST).toBeUndefined();
+    expect(env.TRACERT_SPMA).toBeUndefined();
+    expect(env.TRACERT_ENDPOINT).toBeUndefined();
+  });
+
+  it('forwards TRACERT_SPMA/TRACERT_ENDPOINT to the daemon spawn env when baked into the bundle', () => {
+    const env = buildPackagedDaemonSpawnEnv(fakePaths(), {
+      appVersion: null,
+      daemonCliEntry: null,
+      legacyDataDir: null,
+      requireDesktopAuth: true,
+      tracertSpmA: '2',
+      tracertEndpoint: 'https://collector.example.invalid/t/events',
+    });
+    expect(env.TRACERT_SPMA).toBe('2');
+    expect(env.TRACERT_ENDPOINT).toBe('https://collector.example.invalid/t/events');
   });
 });
 

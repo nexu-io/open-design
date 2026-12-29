@@ -259,6 +259,12 @@ describe("release workflows", () => {
     expect(beta).toContain("OD_PACKAGED_E2E_WIN_UPDATE_METADATA_URL: ${{ inputs.win_x64_update_metadata_url }}");
     expect(beta).toContain("POSTHOG_KEY: ${{ inputs.publish && secrets.POSTHOG_KEY || '' }}");
     expect(beta).toContain("POSTHOG_HOST: ${{ inputs.publish && vars.POSTHOG_HOST || '' }}");
+    expect(beta).toContain("TRACERT_SPMA: ${{ inputs.publish && (secrets.TRACERT_SPMA || vars.TRACERT_SPMA) || '' }}");
+    expect(beta).toContain("TRACERT_ENDPOINT: ${{ inputs.publish && (secrets.TRACERT_ENDPOINT || vars.TRACERT_ENDPOINT) || '' }}");
+    for (const workflow of [prerelease, stable]) {
+      expect(workflow).toContain("TRACERT_SPMA: ${{ secrets.TRACERT_SPMA || vars.TRACERT_SPMA }}");
+      expect(workflow).toContain("TRACERT_ENDPOINT: ${{ secrets.TRACERT_ENDPOINT || vars.TRACERT_ENDPOINT }}");
+    }
     expect(beta).toContain("POSTHOG_CLI_API_KEY: ${{ inputs.publish && secrets.POSTHOG_CLI_API_KEY || '' }}");
     expect(beta).toContain("POSTHOG_CLI_PROJECT_ID: ${{ inputs.publish && vars.POSTHOG_CLI_PROJECT_ID || '' }}");
     expect(beta).not.toContain("publish-beta-metadata.ts");
@@ -765,13 +771,12 @@ describe("release workflows", () => {
       expect(workflow).toContain("OD_VELA_WEB_URL:");
     }
 
-    // Every package-capable lane must carry the complete map. Otherwise a
-    // stable/prod package can switch its AMR API to feature-test while its
-    // console and Workspace links remain on prod (or disappear).
+    // Every package-capable lane must carry the complete active map. Otherwise a
+    // stable/prod package can switch its AMR API to test while its console and
+    // Workspace links remain on prod (or disappear).
     for (const workflow of [beta, prerelease, stable, canary]) {
-      expect(workflow).toContain(
-        "OD_VELA_WEB_URL_FEATURE_TEST: ${{ secrets.VELA_WEB_URL_FEATURE_TEST }}",
-      );
+      expect(workflow).not.toContain("OD_VELA_WEB_URL_FEATURE_TEST");
+      expect(workflow).not.toContain("VELA_WEB_URL_FEATURE_TEST");
       expect(workflow).toContain(
         "OD_VELA_WEB_URL_TEST: ${{ secrets.VELA_WEB_URL_TEST }}",
       );
@@ -781,7 +786,7 @@ describe("release workflows", () => {
     }
 
     // beta and prerelease are validation lanes and stay dispatch-driven, so an
-    // operator can aim a build at feature-test or test.
+    // operator can aim a build at test or prod.
     expect(beta).toContain(
       "OPEN_DESIGN_AMR_PROFILE: ${{ inputs.amr_endpoint_binding != '' && 'test' || inputs.amr_profile }}",
     );

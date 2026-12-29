@@ -4388,7 +4388,7 @@ describe('SettingsDialog execution settings Local CLI interactions', () => {
         return new Response(
           JSON.stringify({
             loggedIn: true,
-            profile: 'feature-test',
+            profile: 'test',
             user: { id: 'user-1', email: 'signed-in@example.com', name: 'Signed In User' },
             account: { plan: 'plus', balanceUsd: '18.7931' },
             configPath: '/Users/test/.amr/config.json',
@@ -4403,7 +4403,7 @@ describe('SettingsDialog execution settings Local CLI interactions', () => {
         return new Response(
           JSON.stringify({
             status: 'available',
-            profile: 'feature-test',
+            profile: 'test',
             user: { id: 'user-1', email: 'signed-in@example.com' },
             balanceUsd: '138.63',
             updatedAt: '2026-07-21T08:00:00.000Z',
@@ -4458,7 +4458,7 @@ describe('SettingsDialog execution settings Local CLI interactions', () => {
         return new Response(
           JSON.stringify({
             loggedIn: true,
-            profile: 'feature-test',
+            profile: 'test',
             user: { id: 'user-1', email: 'signed-in@example.com' },
             account: { plan: 'plus', balanceUsd: '18.7931' },
             configPath: '/Users/test/.amr/config.json',
@@ -4471,7 +4471,7 @@ describe('SettingsDialog execution settings Local CLI interactions', () => {
         return new Response(
           JSON.stringify({
             status: 'available',
-            profile: 'feature-test',
+            profile: 'test',
             user: { id: 'user-1', email: 'signed-in@example.com' },
             balanceUsd: '138.63',
             updatedAt: '2026-07-21T08:00:00.000Z',

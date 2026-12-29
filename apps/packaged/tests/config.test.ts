@@ -30,8 +30,8 @@ describe('resolvePackagedNamespaceBaseRoot', () => {
 });
 
 describe('resolvePackagedAmrProfile', () => {
-  it('accepts a whitespace-trimmed feature-test profile', () => {
-    expect(resolvePackagedAmrProfile(' feature-test ')).toBe('feature-test');
+  it('accepts a whitespace-trimmed test profile', () => {
+    expect(resolvePackagedAmrProfile(' test ')).toBe('test');
   });
 
   it('maps empty values to null', () => {
@@ -39,9 +39,12 @@ describe('resolvePackagedAmrProfile', () => {
     expect(resolvePackagedAmrProfile('   ')).toBeNull();
   });
 
-  it('rejects unsupported profiles', () => {
+  it('rejects unsupported and retired profiles', () => {
     expect(() => resolvePackagedAmrProfile('staging')).toThrow(
-      'unsupported packaged AMR profile; expected prod, test, feature-test, or local: staging',
+      'unsupported packaged AMR profile; expected prod, test, or local: staging',
+    );
+    expect(() => resolvePackagedAmrProfile('feature-test')).toThrow(
+      'unsupported packaged AMR profile; expected prod, test, or local: feature-test',
     );
   });
 });

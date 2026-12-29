@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "contractId": "legacy-handoff-v1",
+  "source": {
+    "repository": "nexu-io/open-design",
+    "branch": "main",
+    "commitSha": "10d1412092580a9d57a48a20ef1bd57c1094a634",
+    "legacyVersion": "0.27.4",
+    "extractedFrom": [
+      "tools/pack/src/win/constants.ts",
+      "tools/pack/src/win/identity.ts",
+      "tools/pack/src/win/paths.ts",
+      "tools/pack/src/win/custom-installer.ts",
+      "tools/pack/src/mac/identity.ts",
+      "packages/release/src/index.ts",
+      "packages/sidecar-proto/src/index.ts"
+    ]
+  },
+  "integrity": {
+    "bidirectionalSyncBranches": ["main", "next"],
+    "verificationAlgorithm": "sha256",
+    "policy": "Both main and next MUST carry byte-identical contracts/legacy-handoff-v1.json verified by CI SHA-256 parity."
+  },
+  "unifiedTarget": {
+    "minReleaseVersion": "1.0.0",
+    "productName": "Open Design",
+    "appId": "io.open-design.desktop",
+    "neverMutateLegacyDataDir": true,
+    "neverReadLegacyElectronProfile": true
+  },
+  "crossGenerationLocks": {
+    "instanceLockId": "opendesign-instance-v1",
+    "windowsNamedPipePrefix": "\\\\.\\pipe\\opendesign-instance-v1-",
+    "macosLockFileName": "instance-v1.lock",
+    "installRootLockRelativePath": "runtime/app.lock"
+  },
+  "handoffReceipt": {
+    "fileName": "handoff-receipt.json",
+    "allowedStates": ["prepared", "completed"],
+    "authoritativeForFilesystemPaths": false,
+    "forbidPlaintextCredentials": true,
+    "requiredMetadataFields": [
+      "migrationBatchId",
+      "totalLegacyProjects",
+      "migratedCount",
+      "skippedSummary",
+      "state"
+    ]
+  },
+  "windows": {
+    "stableNamespace": "release-stable-win",
+    "uninstallRegistryHive": "HKCU",
+    "uninstallRegistryKey": "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Open Design-release-stable-win",
+    "usesGuidUninstallKey": false,
+    "appPathsKey": "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\Open Design.exe",
+    "defaultInstallDir": "$LOCALAPPDATA\\Programs\\Open Design",
+    "exeName": "Open Design.exe",
+    "shortcutName": "Open Design.lnk",
+    "uninstallerName": "Uninstall Open Design.exe",
+    "productUserDataRoot": "$APPDATA\\Open Design",
+    "ghostUpdateSlotsToClean": [
+      "launcher\\channels\\stable\\namespaces\\release-stable-win\\versions",
+      "launcher\\channels\\stable\\namespaces\\release-stable-win\\updates\\releases",
+      "$APPDATA\\Open Design\\namespaces\\release-stable-win\\updates"
+    ],
+    "preserveDirectories": ["data"],
+    "nsisAntiDllPlantingMinVersion": "3.10"
+  },
+  "macos": {
+    "stableNamespace": "release-stable",
+    "intelNamespace": "release-stable-intel",
+    "appleTeamId": "236R69AWW2",
+    "appBundleName": "Open Design.app",
+    "executableName": "Open Design",
+    "systemApplicationsPath": "/Applications/Open Design.app",
+    "userApplicationsPath": "~/Applications/Open Design.app",
+    "homebrewCask": "open-design",
+    "forbidBrewZapGuidance": true,
+    "pkgPostinstallConsoleFallbackUsers": [
+      "",
+      "root",
+      "loginwindow",
+      "_windowserver"
+    ],
+    "pkgPostinstallFallbackGroup": "admin",
+    "pkgPostinstallFallbackMode": "g+w"
+  }
+}

@@ -120,6 +120,9 @@ importers:
       '@opentelemetry/api':
         specifier: 1.9.1
         version: 1.9.1
+      '@powerformer/tracert':
+        specifier: 0.12.0
+        version: 0.12.0
       acorn:
         specifier: 8.15.0
         version: 8.15.0
@@ -333,6 +336,9 @@ importers:
       '@open-design/sidecar-proto':
         specifier: workspace:*
         version: link:../../packages/sidecar-proto
+      '@powerformer/tracert':
+        specifier: 0.12.0
+        version: 0.12.0
       '@xterm/addon-fit':
         specifier: 0.10.0
         version: 0.10.0(@xterm/xterm@5.5.0)
@@ -2663,6 +2669,9 @@ packages:
 
   '@posthog/types@1.374.2':
     resolution: {integrity: sha512-ZghQSFMi+HFJNPvPjBoyY/jWQ+q6mSQVtWQxOHMSbBidUZjsyYbxYxBFbHy2qWLNe4mEpX+Wqir2Q4I/4AVvJQ==}
+
+  '@powerformer/tracert@0.12.0':
+    resolution: {integrity: sha512-wn441BxVmOY5Wpcul6QSfEGSimAwVdbUl8xRlht3p+W3S/iDUXAQdRjiJtgLpZrw8/JOrY1lbWe0XpIVL2cFdA==}
 
   '@powerformer/vela-cli-darwin-arm64@0.1.15':
     resolution: {integrity: sha512-OzSiqH9VUoFYQqV+5XVITp8dQ94iInvv/er00q2512RK6X+Ik57G+pzxMWTaLx2M8l7PKWskEds06K4pt96Rdg==}
@@ -6766,6 +6775,9 @@ packages:
   web-vitals@5.2.0:
     resolution: {integrity: sha512-i2z98bEmaCqSDiHEDu+gHl/dmR4Q+TxFmG3/13KkMO+o8UxQzCqWaDRCiLgEa41nlO4VpXSI0ASa1xWmO9sBlA==}
 
+  web-vitals@6.2.3:
+    resolution: {integrity: sha512-Dmy+vdO1UPMqXiAtZSNayhl4f794Bxfd94W4HIj2HlYtczEQfEOon969memlcpcHrTuOKLa5baFjX7WbgmOq+A==}
+
   webdriver-bidi-protocol@0.4.2:
     resolution: {integrity: sha512-VSV+fzfChirL3e7jay2yUC7B4HQCGtEWEg/MSSQbK+qWbqeGlRLlXTzPpYr3XGUvbpDHumWZBJxgesg4N7dbtA==}
 
@@ -8503,6 +8515,10 @@ snapshots:
       '@posthog/types': 1.374.2
 
   '@posthog/types@1.374.2': {}
+
+  '@powerformer/tracert@0.12.0':
+    dependencies:
+      web-vitals: 6.2.3
 
   '@powerformer/vela-cli-darwin-arm64@0.1.15':
     optional: true
@@ -13030,6 +13046,8 @@ snapshots:
   web-streams-polyfill@4.0.0-beta.3: {}
 
   web-vitals@5.2.0: {}
+
+  web-vitals@6.2.3: {}
 
   webdriver-bidi-protocol@0.4.2: {}
 

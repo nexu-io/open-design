@@ -14,17 +14,11 @@ type EnvMap = NodeJS.ProcessEnv | Record<string, string | undefined>;
 // page at `/` and hands `/cloud*` and `/amr*` to a test-only path proxy; the
 // legacy hostname is no longer a mapped test route and is scheduled for
 // decommissioning, so it must not be relied on for a compatibility redirect.
-//
-// feature-test is deliberately absent: this repository ships publicly and that
-// deployment's hostname is internal. It is supplied at packaging time through
-// OD_VELA_WEB_URLS / OD_VELA_WEB_URL, so an un-injected build resolves nothing
-// for it and the client falls back to the public console instead of guessing.
 export const DEFAULT_VELA_CONSOLE_ORIGIN = 'https://open-design.ai/cloud';
 
 export const DEFAULT_VELA_LINK_URLS = {
   prod: 'https://amr-link.open-design.ai',
   test: 'https://vela-link.powerformer.net',
-  'feature-test': 'https://amr-feature-link.powerformer.net',
   local: 'http://localhost:18081',
 };
 
@@ -47,7 +41,7 @@ function originsByProfile(env: EnvMap): Record<string, string> {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
     const result: Record<string, string> = {};
-    for (const profile of ['prod', 'test', 'feature-test', 'local'] as const) {
+    for (const profile of ['prod', 'test', 'local'] as const) {
       const origin = normalizedOrigin((parsed as Record<string, unknown>)[profile]);
       if (origin) result[profile] = origin;
     }

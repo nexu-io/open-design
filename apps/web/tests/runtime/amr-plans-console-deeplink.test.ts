@@ -3,7 +3,7 @@
  * 而不是写死的生产 Pricing。
  *
  * 这条测试存在的理由是一个具体的事故形状:`amrPlansUrlForProfile(_profile)` 的
- * 参数曾经带下划线前缀、刻意不用,于是 test / local / feature-test 的包**一律**跳
+ * 参数曾经带下划线前缀、刻意不用,于是 test / local 的包**一律**跳
  * 生产 `https://open-design.ai/pricing/` —— 而那一页选中套餐会带着 plan + interval
  * 回生产 Vela 直接结账。所以这里钉的不只是「链接对不对」,而是
  * **两个 profile 必须解析到不同的 origin**:只要还有人把 profile 参数忽略掉,
@@ -63,11 +63,11 @@ describe('升级按钮的落点:console 的套餐页', () => {
    * 复用现成的那条,不另造第二份。
    */
   it('复用 daemon 报的 runtime console origin', () => {
-    expect(amrPlansUrlForProfile('feature-test')).toBe(
-      `${DEFAULT_AMR_RECHARGE_URL}&billing=plan`,
+    expect(amrPlansUrlForProfile('test')).toBe(
+      'https://open-design.powerformer.net/cloud/dashboard?source=open_design&billing=plan',
     );
     setRuntimeAmrConsoleOrigin(RUNTIME_CONSOLE_ORIGIN);
-    expect(amrPlansUrlForProfile('feature-test')).toBe(
+    expect(amrPlansUrlForProfile('test')).toBe(
       `${RUNTIME_CONSOLE_ORIGIN}/dashboard?source=open_design&billing=plan`,
     );
   });
@@ -84,7 +84,7 @@ describe('升级按钮的落点:console 的套餐页', () => {
 
   it('工作区版带上 workspaceId,并且用同一个意图', () => {
     setRuntimeAmrConsoleOrigin(RUNTIME_CONSOLE_ORIGIN);
-    const url = amrPlansUrlForWorkspace('feature-test', ' workspace-a ');
+    const url = amrPlansUrlForWorkspace('test', ' workspace-a ');
     expect(url).not.toBeNull();
     const parsed = new URL(url!);
     expect(parsed.origin).toBe(RUNTIME_CONSOLE_ORIGIN);
@@ -94,7 +94,7 @@ describe('升级按钮的落点:console 的套餐页', () => {
   });
 
   it('没有工作区身份时仍然失败关闭', () => {
-    expect(amrPlansUrlForWorkspace('feature-test', null)).toBeNull();
-    expect(amrPlansUrlForWorkspace('feature-test', '   ')).toBeNull();
+    expect(amrPlansUrlForWorkspace('test', null)).toBeNull();
+    expect(amrPlansUrlForWorkspace('test', '   ')).toBeNull();
   });
 });

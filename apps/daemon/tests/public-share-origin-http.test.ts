@@ -22,7 +22,7 @@ function assertJsonObject(value: unknown): asserts value is Record<string, unkno
 const cases: Array<{ name: string; env: NodeJS.ProcessEnv; configuredEnv: Record<string, string>; available: boolean; failUpload?: boolean }> = [
   { name: 'upload fails without origin', env: {}, configuredEnv: {}, available: false, failUpload: true },
   { name: 'unconfigured', env: {}, configuredEnv: {}, available: false },
-  { name: 'unmapped feature-test', env: { OPEN_DESIGN_AMR_PROFILE: 'prod', OD_SHARE_VIEWER_URL: 'https://prod.example.test' }, configuredEnv: { OPEN_DESIGN_AMR_PROFILE: 'feature-test' }, available: false },
+  { name: 'unmapped test', env: { OPEN_DESIGN_AMR_PROFILE: 'prod', OD_SHARE_VIEWER_URL: 'https://prod.example.test' }, configuredEnv: { OPEN_DESIGN_AMR_PROFILE: 'test' }, available: false },
   // The console origin is not a Viewer origin: legacy configuration alone never yields a share link.
   { name: 'legacy console only', env: { OD_VELA_WEB_URL: 'https://viewer.example.test/cloud' }, configuredEnv: {}, available: false },
   { name: 'invalid', env: { OD_SHARE_VIEWER_URL: 'https://user:password@invalid.example.test' }, configuredEnv: {}, available: false },

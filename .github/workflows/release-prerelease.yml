@@ -13,7 +13,7 @@ on:
         type: string
         default: ""
       amr_profile:
-        description: "Optional AMR profile baked into the build (test or feature-test point the packaged app at that profile's Vela backend and enable the workspace-team transport). Empty leaves the default (prod)."
+        description: "Optional AMR profile baked into the build (test points the packaged app at the test Vela backend and enables the workspace-team transport). Empty leaves the default (prod)."
         required: false
         type: string
         default: ""
@@ -73,7 +73,7 @@ on:
         type: string
         default: ""
       amr_profile:
-        description: "Optional AMR profile baked into the build (test or feature-test enable the workspace-team transport by pointing at that profile's Vela backend). Empty leaves the default (prod)."
+        description: "Optional AMR profile baked into the build (test enables the workspace-team transport by pointing at the test Vela backend). Empty leaves the default (prod)."
         required: false
         type: string
         default: ""
@@ -180,6 +180,8 @@ env:
   # leave the user's machine, /api/analytics/config returns enabled=false).
   POSTHOG_KEY: ${{ secrets.POSTHOG_KEY }}
   POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
+  TRACERT_SPMA: ${{ secrets.TRACERT_SPMA || vars.TRACERT_SPMA }}
+  TRACERT_ENDPOINT: ${{ secrets.TRACERT_ENDPOINT || vars.TRACERT_ENDPOINT }}
   # PostHog Error tracking sourcemap upload. Personal API key (phx_...) and
   # project ID let tools-pack's web-sourcemaps step ship browser sourcemaps
   # to PostHog after `next build` and before the .map files are stripped
@@ -201,11 +203,9 @@ env:
   #
   # Origins stay in repository secrets rather than literals: the non-prod AMR
   # environments are internal deployments and this repository is public.
-  # Secrets read here: VELA_WEB_URL_FEATURE_TEST, VELA_WEB_URL_TEST,
-  # VELA_WEB_URL_PROD.
+  # Secrets read here: VELA_WEB_URL_TEST, VELA_WEB_URL_PROD.
   OPEN_DESIGN_AMR_PROFILE: ${{ inputs.amr_profile }}
-  OD_VELA_WEB_URL: ${{ inputs.amr_profile == 'feature-test' && secrets.VELA_WEB_URL_FEATURE_TEST || inputs.amr_profile == 'test' && secrets.VELA_WEB_URL_TEST || inputs.amr_profile == 'prod' && secrets.VELA_WEB_URL_PROD || '' }}
-  OD_VELA_WEB_URL_FEATURE_TEST: ${{ secrets.VELA_WEB_URL_FEATURE_TEST }}
+  OD_VELA_WEB_URL: ${{ inputs.amr_profile == 'test' && secrets.VELA_WEB_URL_TEST || inputs.amr_profile == 'prod' && secrets.VELA_WEB_URL_PROD || '' }}
   OD_VELA_WEB_URL_TEST: ${{ secrets.VELA_WEB_URL_TEST }}
   OD_VELA_WEB_URL_PROD: ${{ secrets.VELA_WEB_URL_PROD }}
 jobs:

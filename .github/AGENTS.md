@@ -21,6 +21,14 @@ Before changing GitHub automation, read the current versions of:
 
 If the change affects cross-workflow behavior, update the topology tests instead of relying only on workflow YAML review.
 
+## CI runner selection
+
+The resolver starts on `ubuntu-24.04`. An unset or unrecognized
+`OD_CI_RUNNER_MODE` uses `economic` (GitHub-hosted Ubuntu and Windows).
+Only an explicit `nexu` selects the private Linux pool for eligible workloads.
+Fork PRs always use `economic`. Keep `visual_hot` on `ubuntu-24.04` in every
+mode so PR screenshots match the baseline image and Playwright worker cap.
+
 ## Architecture
 
 GitHub automation uses two layers.

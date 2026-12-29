@@ -6,11 +6,13 @@ import { resolveToolPackConfig, WORKSPACE_ROOT } from "@/config/index.js";
 const savedTelemetryRelayUrl = process.env.OPEN_DESIGN_TELEMETRY_RELAY_URL;
 const savedPosthogKey = process.env.POSTHOG_KEY;
 const savedPosthogHost = process.env.POSTHOG_HOST;
+const savedTracertSpmA = process.env.TRACERT_SPMA;
+const savedTracertEndpoint = process.env.TRACERT_ENDPOINT;
 const savedAmrProfile = process.env.OPEN_DESIGN_AMR_PROFILE;
 const savedVelaWebUrl = process.env.OD_VELA_WEB_URL;
 const savedVelaWebUrlProd = process.env.OD_VELA_WEB_URL_PROD;
 const savedVelaWebUrlTest = process.env.OD_VELA_WEB_URL_TEST;
-const savedVelaWebUrlFeatureTest = process.env.OD_VELA_WEB_URL_FEATURE_TEST;
+const savedVelaWebUrlLocal = process.env.OD_VELA_WEB_URL_LOCAL;
 
 afterEach(() => {
   if (savedVelaWebUrl == null) {
@@ -22,8 +24,8 @@ afterEach(() => {
   else process.env.OD_VELA_WEB_URL_PROD = savedVelaWebUrlProd;
   if (savedVelaWebUrlTest == null) delete process.env.OD_VELA_WEB_URL_TEST;
   else process.env.OD_VELA_WEB_URL_TEST = savedVelaWebUrlTest;
-  if (savedVelaWebUrlFeatureTest == null) delete process.env.OD_VELA_WEB_URL_FEATURE_TEST;
-  else process.env.OD_VELA_WEB_URL_FEATURE_TEST = savedVelaWebUrlFeatureTest;
+  if (savedVelaWebUrlLocal == null) delete process.env.OD_VELA_WEB_URL_LOCAL;
+  else process.env.OD_VELA_WEB_URL_LOCAL = savedVelaWebUrlLocal;
   if (savedTelemetryRelayUrl == null) {
     delete process.env.OPEN_DESIGN_TELEMETRY_RELAY_URL;
   } else {
@@ -39,6 +41,16 @@ afterEach(() => {
   } else {
     process.env.POSTHOG_HOST = savedPosthogHost;
   }
+  if (savedTracertSpmA == null) {
+    delete process.env.TRACERT_SPMA;
+  } else {
+    process.env.TRACERT_SPMA = savedTracertSpmA;
+  }
+  if (savedTracertEndpoint == null) {
+    delete process.env.TRACERT_ENDPOINT;
+  } else {
+    process.env.TRACERT_ENDPOINT = savedTracertEndpoint;
+  }
   if (savedAmrProfile == null) {
     delete process.env.OPEN_DESIGN_AMR_PROFILE;
   } else {
@@ -48,15 +60,19 @@ afterEach(() => {
 
 describe("resolveToolPackConfig AMR profile", () => {
   it("bakes OPEN_DESIGN_AMR_PROFILE into packaged config when set at build time", () => {
-    process.env.OPEN_DESIGN_AMR_PROFILE = "feature-test";
+    process.env.OPEN_DESIGN_AMR_PROFILE = "test";
     const config = resolveToolPackConfig("mac", { namespace: "amr-profile-test" });
-    expect(config.amrProfile).toBe("feature-test");
+    expect(config.amrProfile).toBe("test");
   });
 
-  it("rejects unsupported AMR profiles before packaging", () => {
+  it("rejects unsupported and retired AMR profiles before packaging", () => {
     process.env.OPEN_DESIGN_AMR_PROFILE = "staging";
     expect(() => resolveToolPackConfig("mac")).toThrow(
-      /OPEN_DESIGN_AMR_PROFILE must be prod, test, feature-test, or local/,
+      /OPEN_DESIGN_AMR_PROFILE must be prod, test, or local/,
+    );
+    process.env.OPEN_DESIGN_AMR_PROFILE = "feature-test";
+    expect(() => resolveToolPackConfig("mac")).toThrow(
+      /OPEN_DESIGN_AMR_PROFILE must be prod, test, or local/,
     );
   });
 });
@@ -193,6 +209,34 @@ describe("resolveToolPackConfig PostHog analytics", () => {
   });
 });
 
+describe("resolveToolPackConfig Tracert analytics", () => {
+  it("bakes TRACERT_SPMA and TRACERT_ENDPOINT into packaged config when set", () => {
+    process.env.TRACERT_SPMA = "2";
+    process.env.TRACERT_ENDPOINT = "https://collector.example.invalid/t/events///";
+    const config = resolveToolPackConfig("mac", { namespace: "tracert-test" });
+    expect(config.tracertSpmA).toBe("2");
+    expect(config.tracertEndpoint).toBe("https://collector.example.invalid/t/events");
+  });
+
+  it("omits Tracert config for fork builds without env vars", () => {
+    delete process.env.TRACERT_SPMA;
+    delete process.env.TRACERT_ENDPOINT;
+    const config = resolveToolPackConfig("mac", { namespace: "tracert-test" });
+    expect(config.tracertSpmA).toBeUndefined();
+    expect(config.tracertEndpoint).toBeUndefined();
+  });
+
+  it("rejects TRACERT_SPMA with whitespace and invalid TRACERT_ENDPOINT URLs", () => {
+    process.env.TRACERT_SPMA = "site 2";
+    expect(() => resolveToolPackConfig("mac")).toThrow(/TRACERT_SPMA contains whitespace/);
+    process.env.TRACERT_SPMA = "2";
+    process.env.TRACERT_ENDPOINT = "not-a-url";
+    expect(() => resolveToolPackConfig("mac")).toThrow(/TRACERT_ENDPOINT must be an absolute URL/);
+    process.env.TRACERT_ENDPOINT = "https://collector.example.invalid/t/events?foo=bar";
+    expect(() => resolveToolPackConfig("mac")).toThrow(/TRACERT_ENDPOINT must not include query or hash/);
+  });
+});
+
 // The vela web origin of an internal (non-public) environment must never be a
 // literal in this public repository. It is injected at packaging time from a CI
 // secret keyed by AMR profile, exactly like POSTHOG_KEY, and flows on into
@@ -201,12 +245,12 @@ describe("resolveToolPackConfig vela web origin", () => {
   it("bakes every supplied profile origin for runtime environment switching", () => {
     process.env.OD_VELA_WEB_URL_PROD = "https://prod.example.invalid";
     process.env.OD_VELA_WEB_URL_TEST = "https://test.example.invalid/";
-    process.env.OD_VELA_WEB_URL_FEATURE_TEST = "https://feature.example.invalid";
+    process.env.OD_VELA_WEB_URL_LOCAL = "http://localhost:5173";
     const config = resolveToolPackConfig("mac", { namespace: "vela-web-test" });
     expect(config.velaWebUrls).toEqual({
       prod: "https://prod.example.invalid",
       test: "https://test.example.invalid",
-      "feature-test": "https://feature.example.invalid",
+      local: "http://localhost:5173",
     });
   });
 

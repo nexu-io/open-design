@@ -92,7 +92,7 @@ it('SAFE-004 no CLI env: both quota links follow the daemon status snapshot and 
   const mounted = render(shell(status));
   await openQuota();
   expectLinks(origin);
-  mounted.rerender(shell({ ...status, profile: 'feature-test', consoleOrigin: 'https://next.example.invalid' }));
+  mounted.rerender(shell({ ...status, profile: 'test', consoleOrigin: 'https://next.example.invalid' }));
   await openQuota();
   expectLinks('https://next.example.invalid');
 });
@@ -117,7 +117,7 @@ function projectQuota(snapshot: VelaLoginStatus | null) {
   /></I18nProvider>;
 }
 
-it.each(['local', 'test', 'feature-test'])('SAFE-004 project wrapper keeps %s quota links on the daemon origin', async profile => {
+it.each(['local', 'test'])('SAFE-004 project wrapper keeps %s quota links on the daemon origin', async profile => {
   render(projectQuota({ ...status, profile }));
   await openQuota();
   expectLinks(origin);
@@ -127,7 +127,7 @@ it('SAFE-004 project wrapper follows daemon status updates and keeps prod pinned
   const mounted = render(projectQuota(status));
   await openQuota();
   expectLinks(origin);
-  mounted.rerender(projectQuota({ ...status, profile: 'feature-test', consoleOrigin: 'https://next.example.invalid' }));
+  mounted.rerender(projectQuota({ ...status, profile: 'test', consoleOrigin: 'https://next.example.invalid' }));
   await openQuota();
   expectLinks('https://next.example.invalid');
   mounted.rerender(projectQuota({ ...status, profile: 'prod' }));

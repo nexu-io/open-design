@@ -43,12 +43,14 @@ import {
   type InputAggregationTrial,
   type ClientMetricProps,
   type AnalyticsClientType,
+  type AnalyticsTracertConfig,
 } from '@open-design/contracts/analytics';
 import { isResolvedAppVersion } from './app-version';
 import { scrubExceptionList, scrubFilePath } from './scrub';
 import { InputAggregation } from './input-aggregation';
 import { openInputAggregationStore } from './input-aggregation-store';
 import { inputAggregationSender, inputTelemetryCapture } from './input-aggregation-transport';
+import { sendWebTracertSafetyEvent } from './tracert';
 
 export type BrowserOsName =
   | 'Mac OS X'
@@ -100,8 +102,9 @@ export function detectBrowserOsName(): BrowserOsName {
 }
 
 interface ExceptionTrackingContext {
-  apiKey: string;
-  host: string;
+  apiKey?: string | null;
+  host?: string | null;
+  tracert?: AnalyticsTracertConfig | null;
   distinctId: string;
   clientType: AnalyticsClientType;
   osName: BrowserOsName;
@@ -154,6 +157,10 @@ export function registerInputCollectorFlush(flush: () => void): () => void {
 
 function ensureInputAggregation(): InputAggregation | null {
   if (typeof window === 'undefined' || window.location.pathname === '/desktop-pet' || !context || holdsMetricsForIdentity()) return null;
+  if (!context.host || !context.apiKey) {
+    void inputAggregation?.instance.setMode('paused');
+    return null;
+  }
   const trial = parseInputAggregationTrial(context.inputAggregation, context.host, context.apiKey);
   if (!trial) {
     void inputAggregation?.instance.setMode('paused');
@@ -193,7 +200,9 @@ function ensureInputAggregation(): InputAggregation | null {
         const instance = inputAggregation?.instance;
         if (!instance) return;
         void instance.tick().then(() => {
-          const trial = context && parseInputAggregationTrial(context.inputAggregation, context.host, context.apiKey);
+          const trial = context?.host && context?.apiKey
+            ? parseInputAggregationTrial(context.inputAggregation, context.host, context.apiKey)
+            : null;
           if (!trial) return;
           const status = instance.diagnostics();
           const key = `${instance.pageId}:${trial.revision}:${status.mode}:${status.stopped_reason}:${status.persistence_ready}`;
@@ -218,7 +227,9 @@ function ensureInputAggregation(): InputAggregation | null {
 /** A missing/invalid runtime configuration pauses only summaries; original safety events keep flowing. */
 export function patchInputAggregationTrial(value: unknown): void {
   if (!context) return;
-  const next = parseInputAggregationTrial(value, context.host, context.apiKey);
+  const next = context.host && context.apiKey
+    ? parseInputAggregationTrial(value, context.host, context.apiKey)
+    : null;
   if (JSON.stringify(next) === JSON.stringify(context.inputAggregation ?? null)) return;
   flushInputCollector?.();
   context = { ...context, inputAggregation: next };
@@ -512,9 +523,10 @@ export function checkpointInputResponsiveness(properties: Record<string, unknown
   const common = telemetryParams({ ...tagged, $insert_id: properties.event_id }, new Date().toISOString());
   const metric = parseClientMetricEvent('client_input_responsiveness', { ...tagged, ...common });
   if (!metric) return false;
-  const destination = `${context.host.replace(/\/+$/, '')}/i/v0/e/`, key = context.apiKey;
+  const destination = context.host && context.apiKey ? `${context.host.replace(/\/+$/, '')}/i/v0/e/` : null;
+  const key = context.apiKey;
   void aggregation.checkpointSource(metric, final).then(saved => {
-    if (!saved && final && !aggregation.ownsSource(common.event_id)) sendSafetyPayload(destination, { api_key: key, ...inputTelemetryCapture({ event: 'client_input_responsiveness',
+    if (!saved && final && !aggregation.ownsSource(common.event_id) && destination && key) sendSafetyPayload(destination, { api_key: key, ...inputTelemetryCapture({ event: 'client_input_responsiveness',
       properties: metric as ClientMetricProps<'client_input_responsiveness'> }) });
   });
   return true;
@@ -522,7 +534,7 @@ export function checkpointInputResponsiveness(properties: Record<string, unknown
 
 function dispatch(item: BufferedSafetyEvent): void {
   if (context == null) return;
-  const trial = item.eventName === 'client_input_responsiveness'
+  const trial = item.eventName === 'client_input_responsiveness' && context.host && context.apiKey
     ? parseInputAggregationTrial(context.inputAggregation, context.host, context.apiKey) : null;
   const original = trial ? { ...item.body.properties, input_trial_id: trial.trial_id, input_trial_revision: trial.revision,
     ...(inputAggregation ? { aggregation_page_id: inputAggregation.instance.pageId } : {}) } : item.body.properties;
@@ -530,22 +542,39 @@ function dispatch(item: BufferedSafetyEvent): void {
   const metric = isClientMetricEventName(item.eventName)
     ? parseClientMetricEvent(item.eventName, { ...original, ...common }) : null;
   if (isClientMetricEventName(item.eventName) && !metric) return;
-  const payload = {
-    api_key: context.apiKey,
-    event: item.eventName,
-    distinct_id: common.device_id ?? context.distinctId,
-    properties: metric ? { ...metric, $insert_id: common.event_id } : {
-      ...item.body.properties,
-      $lib: 'web/error-tracking',
-      $os: context.osName,
-      ...(context.sessionId ? { session_id: context.sessionId } : {}),
-      ...common,
-      ui_version: common.app_version,
-      $insert_id: common.event_id,
-    },
-    timestamp: common.occurred_at,
+  const resolvedDistinctId = common.device_id ?? context.distinctId;
+  const eventProperties: Record<string, unknown> = metric ? { ...metric, $insert_id: common.event_id } : {
+    ...item.body.properties,
+    $lib: 'web/error-tracking',
+    $os: context.osName,
+    ...(context.sessionId ? { session_id: context.sessionId } : {}),
+    ...common,
+    ui_version: common.app_version,
+    $insert_id: common.event_id,
   };
-  const destination = `${context.host.replace(/\/+$/, '')}/i/v0/e/`;
+  const hasPosthog = Boolean(context.apiKey && context.host);
+  const destination = hasPosthog ? `${context.host!.replace(/\/+$/, '')}/i/v0/e/` : null;
+  const payload = hasPosthog ? {
+    api_key: context.apiKey!,
+    event: item.eventName,
+    distinct_id: resolvedDistinctId,
+    properties: eventProperties,
+    timestamp: common.occurred_at,
+  } : null;
+  if (context.tracert) {
+    sendWebTracertSafetyEvent({
+      tracert: context.tracert,
+      event: item.eventName,
+      distinctId: resolvedDistinctId,
+      sessionId: context.sessionId ?? context.appSessionId ?? null,
+      appVersion: common.app_version ?? context.appVersion ?? null,
+      telemetryEnv: context.telemetryEnv,
+      insertId: common.event_id,
+      timestamp: common.occurred_at,
+      properties: eventProperties,
+    });
+  }
+  if (!payload || !destination) return;
   const send = (properties = payload.properties) => sendSafetyPayload(destination, { ...payload, properties });
   if (metric && item.eventName === 'client_input_responsiveness') {
     const aggregation = ensureInputAggregation();

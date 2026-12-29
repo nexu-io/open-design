@@ -226,6 +226,7 @@ export function registerTelemetryRoutes(app: Express, deps: RegisterTelemetryRou
         env: baseline.env,
         key: baseline.key,
         host: baseline.host,
+        tracert: baseline.tracert ?? null,
         installationId,
         inputAggregation: baseline.host && baseline.key && installationId
           ? await readInputAggregationTrial(dataDir, baseline.host, baseline.key) : null,
@@ -236,6 +237,7 @@ export function registerTelemetryRoutes(app: Express, deps: RegisterTelemetryRou
         env: baseline.env,
         key: baseline.key,
         host: baseline.host,
+        tracert: baseline.tracert ?? null,
         installationId: null,
         inputAggregation: null,
       });
@@ -423,7 +425,7 @@ export function registerTelemetryRoutes(app: Express, deps: RegisterTelemetryRou
     }
   })();
 
-  const stockCollector = readPublicConfigResponse().key
+  const stockCollector = readPublicConfigResponse().enabled
     ? startStockTelemetryCollector({
         dataDir,
         send: async (journal, signal) => captureStockAnalyticsBatch({

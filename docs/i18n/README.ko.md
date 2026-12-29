@@ -1,5 +1,9 @@
 <h1 align="center">OpenDesign: 최초의 협업형 AI 디자인 에이전트 워크스페이스</h1>
 
+> [!TIP]
+> **☁️ 로컬 설치 없이 바로 시작 — 브라우저에서 [OpenDesign Cloud](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_ko) 를 사용해 보세요.**
+> CLI 설치나 API 키 설정 없이 AI 에이전트와 웹·프로토타입·모션 영상·게임을 바로 제작할 수 있습니다. **[클라우드 스튜디오 열기 →](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_ko)**
+
 > 🎬 **[OpenTV에서 Seedance 2.6 첫 공개 · 웹 요금제로 최대 90% 절약](https://open-design.ai/ko/pricing/?utm_source=github&utm_medium=referral&utm_campaign=seedance_26_launch&utm_content=readme_od_top_ko)** — 월간·연간 Pro 이상 회원은 7일간 Seedance 2.6 동영상을 반값에 생성할 수 있습니다. 웹에서 Ultra 연간 요금제(첫해 월 400달러)의 멀티모달 크레딧을 모두 사용하면 720p 동영상은 공식 요금보다 최대 90% 저렴합니다. [연간 결제 시 최대 60% 할인](https://open-design.ai/ko/pricing/?utm_source=github&utm_medium=referral&utm_campaign=seedance_26_launch&utm_content=readme_od_top_plans_ko)
 >
 > ✨ **[GitHub 스타 100K 기념 — OpenDesign Go 크레딧 2배](https://open-design.ai/pricing/)** — **첫 달 8달러로 지원되는 Design Plan 모델에서 매월 최대 140달러 상당의 크레딧**을 이용하세요. GPT-6 Luna, DeepSeek V4.1 Flash, GLM-5.3 Flash-X, MiMo V2.6 Flash 등 10개 이상의 모델에서 사용할 수 있습니다. 모든 개인 플랜에는 Codex, Claude Code, DSH, OpenCode 등에서 사용할 수 있는 API 액세스가 포함됩니다.
@@ -11,7 +15,7 @@
 <p align="center">
   <a href="https://open-design.ai/">웹사이트</a> ·
   <a href="https://open-design.ai/">다운로드</a> ·
-  <a href="https://open-design.ai/cloud/">OpenDesign Cloud</a> ·
+  <a href="https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_nav_ko">OpenDesign Cloud</a> ·
   <a href="https://discord.gg/mHAjSMV6gz">Discord</a> ·
   <a href="https://x.com/OpenDesignHQ">@OpenDesignHQ 팔로우</a>
 </p>

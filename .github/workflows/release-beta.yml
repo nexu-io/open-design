@@ -49,7 +49,7 @@ on:
         type: string
         default: ""
       amr_profile:
-        description: "Optional AMR profile baked into the build (e.g. feature-test to point the packaged app at that profile's AMR backend and enable the workspace-team transport). Empty leaves the default (prod)."
+        description: "Optional AMR profile baked into the build (e.g. test to point the packaged app at that profile's AMR backend and enable the workspace-team transport). Empty leaves the default (prod)."
         required: false
         type: string
         default: ""
@@ -327,6 +327,8 @@ env:
   OPEN_DESIGN_TELEMETRY_RELAY_URL: ${{ vars.OPEN_DESIGN_TELEMETRY_RELAY_URL }}
   POSTHOG_KEY: ${{ inputs.publish && secrets.POSTHOG_KEY || '' }}
   POSTHOG_HOST: ${{ inputs.publish && vars.POSTHOG_HOST || '' }}
+  TRACERT_SPMA: ${{ inputs.publish && (secrets.TRACERT_SPMA || vars.TRACERT_SPMA) || '' }}
+  TRACERT_ENDPOINT: ${{ inputs.publish && (secrets.TRACERT_ENDPOINT || vars.TRACERT_ENDPOINT) || '' }}
   POSTHOG_CLI_API_KEY: ${{ inputs.publish && secrets.POSTHOG_CLI_API_KEY || '' }}
   POSTHOG_CLI_PROJECT_ID: ${{ inputs.publish && vars.POSTHOG_CLI_PROJECT_ID || '' }}
   # Vela web console origin for the AMR profile this build targets. Held in a
@@ -341,13 +343,11 @@ env:
   # dormant rather than pointed at an unknown backend. An empty profile defaults
   # to prod and receives the prod origin, matching resolveAmrProfile.
   #
-  # OD_VELA_WEB_URL preserves the build's startup profile. The three explicit
-  # values are also baked into the package as a profile map, so the hidden
-  # runtime environment switcher can move data AND console links together.
-  # Secrets read here: VELA_WEB_URL_FEATURE_TEST, VELA_WEB_URL_TEST,
-  # VELA_WEB_URL_PROD.
-  OD_VELA_WEB_URL: ${{ inputs.amr_profile == 'feature-test' && secrets.VELA_WEB_URL_FEATURE_TEST || inputs.amr_profile == 'test' && secrets.VELA_WEB_URL_TEST || (inputs.amr_profile == 'prod' || inputs.amr_profile == '') && secrets.VELA_WEB_URL_PROD || '' }}
-  OD_VELA_WEB_URL_FEATURE_TEST: ${{ secrets.VELA_WEB_URL_FEATURE_TEST }}
+  # OD_VELA_WEB_URL preserves the build's startup profile. The explicit values
+  # are also baked into the package as a profile map, so the hidden runtime
+  # environment switcher can move data AND console links together.
+  # Secrets read here: VELA_WEB_URL_TEST, VELA_WEB_URL_PROD.
+  OD_VELA_WEB_URL: ${{ inputs.amr_profile == 'test' && secrets.VELA_WEB_URL_TEST || (inputs.amr_profile == 'prod' || inputs.amr_profile == '') && secrets.VELA_WEB_URL_PROD || '' }}
   OD_VELA_WEB_URL_TEST: ${{ secrets.VELA_WEB_URL_TEST }}
   OD_VELA_WEB_URL_PROD: ${{ secrets.VELA_WEB_URL_PROD }}
   RELEASE_BRANCH: ${{ inputs.ref != '' && inputs.ref || github.ref_name }}
@@ -582,7 +582,7 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           # Bake the AMR profile (tools-pack reads OPEN_DESIGN_AMR_PROFILE) so a
-          # feature-test dispatch produces a packaged app that targets that
+          # test dispatch produces a packaged app that targets that
           # profile's AMR backend and enables the workspace-team transport. The
           # matching console origin arrives via the workflow-level
           # OD_VELA_WEB_URL. Empty = default (prod) — the normal beta pipeline is
@@ -660,7 +660,7 @@ jobs:
 
       - name: Upload mac_arm64 DMG for manual distribution
         # Only when NOT publishing to the release feed: this is the downloadable
-        # artifact for a manual dispatch (e.g. a signed feature-test build handed
+        # artifact for a manual dispatch (e.g. a signed test build handed
         # to teammates). The normal publish=true release pipeline is unchanged.
         if: ${{ !cancelled() && !inputs.publish }}
         uses: actions/upload-artifact@v7
@@ -1023,7 +1023,7 @@ jobs:
 
       - name: Upload mac_x64 DMG for manual distribution
         # Only when NOT publishing to the release feed: this is the downloadable
-        # artifact for a manual dispatch (e.g. a signed feature-test build handed
+        # artifact for a manual dispatch (e.g. a signed test build handed
         # to teammates). The normal publish=true release pipeline is unchanged.
         if: ${{ !cancelled() && !inputs.publish }}
         uses: actions/upload-artifact@v7
@@ -1271,12 +1271,12 @@ jobs:
           OD_PACKAGED_E2E_WIN_UPDATE_METADATA_URL: ${{ inputs.win_x64_update_metadata_url }}
           OD_PACKAGED_E2E_WIN_UPDATE_VERSION: ${{ inputs.win_x64_update_target_version }}
           # Bake the AMR profile (tools-pack reads OPEN_DESIGN_AMR_PROFILE) so a
-          # feature-test dispatch produces a packaged app that targets that
+          # test dispatch produces a packaged app that targets that
           # profile's AMR backend and enables the workspace-team transport. Empty
           # = default (prod) — the normal beta pipeline is unaffected. Mirrors the
           # mac_arm64 build step above; this was missing here, so every win_x64
           # dogfood build silently fell back to prod and could not sign in to a
-          # feature-test AMR environment.
+          # test AMR environment.
           OPEN_DESIGN_AMR_PROFILE: ${{ inputs.amr_endpoint_binding != '' && 'test' || inputs.amr_profile }}
         run: |
           $ErrorActionPreference = "Stop"

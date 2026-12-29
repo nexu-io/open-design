@@ -497,7 +497,7 @@ No. `package.json#engines` specifies `node: "~24"`, which is the only supported 
 
 ## Environment-consistent product links and localization
 
-User confirmed 2026-10-30: client links to the AMR console, including subscription, reset-card, invitation and billing actions, must follow the current authenticated runtime environment. Use the runtime profile and its associated console origin; do not hard-code production or rely on a stale origin. Preserve the existing production-origin safety boundary. Test local, test/feature-test and production routing, including profile or account changes.
+User confirmed 2026-10-30: client links to the AMR console, including subscription, reset-card, invitation and billing actions, must follow the current authenticated runtime environment. Use the runtime profile and its associated console origin; do not hard-code production or rely on a stale origin. Preserve the existing production-origin safety boundary. Test local, test and production routing, including profile or account changes.
 
 For user-facing features, check all supported UI languages across the entry, module, dialog, states, actions and errors. Translate missing copy, preserve interpolation placeholders and check wrapping and right-to-left layout. Tests must cover language selection and relevant states; do not treat English fallback as localization.
 
