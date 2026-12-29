@@ -202,6 +202,26 @@ it.each(['personal-agent/turns?locale=en', 'personal-agent/sessions/chat/action?
   },
 );
 
+it.each(['personal-agent/turns?locale=en', 'personal-agent/sessions/chat/action?locale=en'])(
+  'holds Odi writes to %s while the click owner is being verified', async path => {
+    const { gatewayRequest } = await import('../motion/gatewayClient');
+    const { beginPrivateOwnerVerification, setPrivateSwrIdentity } = await import('../motion/swrCache');
+    const fetch = vi.fn(async () => Response.json({}));
+    vi.stubGlobal('fetch', fetch);
+    bind('first', 'shared');
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+    try {
+      const sending = gatewayRequest(path, 'POST', {}, { submission: captureChatSubmission() });
+      beginPrivateOwnerVerification();
+      await expect(sending).rejects.toMatchObject({ name: 'AbortError' });
+      await expect(gatewayRequest(path, 'POST', {})).rejects.toMatchObject({ name: 'AbortError' });
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      setPrivateSwrIdentity(null);
+    }
+  },
+);
+
 it.each(['design', 'tv'] as const)('keeps the %s companion owner even without an automatic turn', async mode => {
   bind('first', 'shared');
   queueSuperAgentHandoff({ mode, prompt: '', autoSend: false, initialArtifact: { id: 'project' } });
