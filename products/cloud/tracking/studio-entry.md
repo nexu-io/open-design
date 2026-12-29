@@ -4,7 +4,7 @@ Use the existing client v2 stream to compare visible choices, explicit selection
 
 | Surface | Action | Measurement and negative control |
 | --- | --- | --- |
-| Design deck | View a module | `design_studio/design_module_select` viewed at 50% visibility. Positions 1–9 follow `DESIGN_DECK_ITEMS` in order (prototype, image, mobile_app, deck, web_clone, live_artifact, document, poster, webgl). |
+| Design deck | View a module | `design_studio/design_module_select` viewed at 50% visibility. Positions follow `DESIGN_DECK_ITEMS` in order (prototype, image, mobile_app, deck, poster, web_clone, live_artifact, webgl, document). |
 | Design deck | Change module | Existing click on the same area and element with position and module. Exclude initial selection and reselects. Separate composer selectors by area. |
 | Design library | Manually change filter | Existing `template_library/filter` click. Programmatic filter sync from a module is silent. |
 | Motion | Toggle a scene | One `composer/scene_select` or `scene_clear` click with the toggled scene and one-based position. This does not fill a draft. |

@@ -1009,7 +1009,7 @@ export function RouteViewport({
                 previewsEnabled={!connectionsOpen}
                 briefs={skillBriefs.current}
                 onCreate={openStudioFromPage}
-                key={page.specialty?.id ?? 'skills'}
+                key={`${accountEpoch}:${page.specialty?.id ?? 'skills'}`}
                 studio={page.specialty ?? undefined}
                 onExplore={returnToExplore}
                 onClose={skillsOpen ? closeSkills : undefined}

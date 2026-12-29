@@ -1,7 +1,7 @@
 import { FeaturedModelPreview, SeedanceCover } from './FeaturedModelPreview';
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
 import { Button } from 'open-design-ui/button';
-import { useEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { currentProductId } from '../../../shared/product-identity';
 import { isKnownCloudGuest, useCloudDisklessMode } from '../utils/cloudRuntime';
@@ -49,11 +49,17 @@ function AgentCard({ cloudMode, homeBriefRef, onSubmit }: { cloudMode: boolean; 
   const { t } = useI18n();
   const chrome = useOptionalWorkspaceChrome();
   const [draft, setDraftState] = useState(() => homeBriefRef?.current || readInitialPendingBrief(cloudMode));
+  const prevHomeBriefRef = useRef(homeBriefRef);
   const setDraft = (next: string) => {
     if (homeBriefRef) homeBriefRef.current = next;
     setDraftState(next);
   };
   useEffect(() => {
+    if (prevHomeBriefRef.current !== homeBriefRef) {
+      prevHomeBriefRef.current = homeBriefRef;
+      setDraftState(homeBriefRef?.current || '');
+      return;
+    }
     if (homeBriefRef) homeBriefRef.current = draft;
   }, [homeBriefRef, draft]);
   usePendingBriefAutoResume({
