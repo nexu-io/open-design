@@ -1,0 +1,33 @@
+{
+  "name": "@open-design/workflow-apps-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"import('node:fs').then(fs=>{fs.cpSync('migrations','dist/migrations',{recursive:true});})\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "migrate": "node dist/services/workflow-apps-api/src/db/migrate.js",
+    "start": "node dist/services/workflow-apps-api/src/server.js",
+    "start:worker": "node dist/services/workflow-apps-api/src/worker.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1050.0",
+    "@hono/node-server": "^1.14.4",
+    "@open-design/cloud-amr-kit": "file:../../packages/cloud-amr-kit",
+    "@open-design/workflow-apps-contracts": "file:../../packages/workflow-apps-contracts",
+    "fflate": "^0.8.2",
+    "hono": "^4.7.10",
+    "ioredis": "5.10.0",
+    "pg": "8.20.0",
+    "prom-client": "15.1.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.1",
+    "@types/pg": "8.18.0",
+    "typescript": "5.9.3"
+  }
+}

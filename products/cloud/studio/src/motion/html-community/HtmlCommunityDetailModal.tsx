@@ -494,7 +494,7 @@ export function HtmlCommunityDetailModal({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Backdrop className="om-design-dialog-backdrop" />
+        <Dialog.Backdrop className="om-design-dialog-backdrop om-html-dialog-backdrop" />
         <Dialog.Popup
           className="om-html-detail-popup"
           data-fullscreen-stage={isStageFullscreen || undefined}

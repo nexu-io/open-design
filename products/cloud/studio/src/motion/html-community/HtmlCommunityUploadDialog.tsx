@@ -453,7 +453,7 @@ export function HtmlCommunityUploadDialog({
   return (
     <Dialog.Root open={open} onOpenChange={next => { if (!next && !submitting) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="om-design-dialog-backdrop" />
+        <Dialog.Backdrop className="om-design-dialog-backdrop om-html-dialog-backdrop" />
         <Dialog.Popup className="om-html-dialog-popup om-html-upload-popup" data-step={step} aria-label={t('Share Your Creation')}>
           <div className="om-html-upload-top">
             <div className="om-html-upload-header">

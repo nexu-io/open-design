@@ -21,6 +21,8 @@ import {
   htmlCommunityStats,
   htmlCommunitySubmissions,
 } from '../../db/schema/html-community.ts';
+import { users } from '../../db/schema/auth.ts';
+import { gameWebPublications } from '../../db/schema/game-publications.ts';
 import { htmlReviewCards } from '../../db/schema/html-review.ts';
 import type { HtmlCommunityStorePort } from './ports.ts';
 
@@ -138,6 +140,17 @@ function createStoreOnExecutor(exec: DbExecutor, inTransaction: boolean): HtmlCo
         .orderBy(desc(htmlCommunitySubmissions.updatedAt))
         .limit(safeLimit);
       return rows.map(rowToItem);
+    },
+
+    async findPublicationOwner(slug) {
+      if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(slug)) return null;
+      // Submissions belong to the account ID when there is one, as in resolveHtmlCloudViewer.
+      const [row] = await exec
+        .select({ owner: sql<string>`coalesce(${users.appUserId}, ${users.id}::text)` })
+        .from(gameWebPublications)
+        .innerJoin(users, eq(users.id, gameWebPublications.ownerId))
+        .where(and(eq(gameWebPublications.slug, slug), eq(gameWebPublications.status, 'published')));
+      return row?.owner ?? null;
     },
 
     async getSubmissionsByIds(ids) {

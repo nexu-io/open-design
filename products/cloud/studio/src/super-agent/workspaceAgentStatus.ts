@@ -1,3 +1,4 @@
+import { cloudModelStatus } from './cloudModelStatus';
 import { PILOT_RUNTIME_ID, type AgentRuntimeDirectory, type AgentRuntimeInfo } from '../../../shared/agent-runtimes';
 import type { Translate } from '../i18n/I18n';
 import type { AgentSelection } from './ConversationStream';
@@ -11,13 +12,7 @@ export function workspaceAgentStatus(
       return { label: t('Cloud models'), detail: t('Loading cloud models…'), ready: false, count: 0, loading: true };
     }
     const pilotRuntime = availableRuntimes.find(rt => rt.id === PILOT_RUNTIME_ID);
-    const readyAgents = pilotRuntime && pilotRuntime.status === 'online'
-      ? pilotRuntime.agents.filter(item => item.installed && item.auth !== 'signed-out')
-      : [];
-    const modelCount = readyAgents.reduce((total, agent) => total + agent.models.length, 0);
-    return modelCount > 0
-      ? { label: t('Cloud models'), detail: t('{count} models available', { count: modelCount }), ready: true, count: readyAgents.length, loading: false }
-      : { label: t('Cloud models'), detail: t('Cloud models are temporarily unavailable.'), ready: false, count: 0, loading: false };
+    return cloudModelStatus(pilotRuntime, t);
   }
   if (!agentsLoaded) {
     return { label: t('Local Agents'), detail: t('Checking Agent runtimes…'), ready: false, count: 0, loading: true };
@@ -30,11 +25,7 @@ export function workspaceAgentStatus(
     : [];
 
   if (targetRuntime?.id === PILOT_RUNTIME_ID || runtimesDir?.deploymentMode === 'cloud') {
-    // The cloud has one runtime (Pilot); report its models rather than Agents and machines (OPEND-5964).
-    const modelCount = readyAgents.reduce((total, agent) => total + agent.models.length, 0);
-    return modelCount > 0
-      ? { label: t('Cloud models'), detail: t('{count} models available', { count: modelCount }), ready: true, count: readyAgents.length, loading: false }
-      : { label: t('Cloud models'), detail: t('Cloud models are temporarily unavailable.'), ready: false, count: 0, loading: false };
+    return cloudModelStatus(targetRuntime, t);
   }
   if (readyOnlineRuntimes.length > 0 && readyAgents.length > 0) {
     const activeFirst = [

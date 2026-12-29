@@ -122,7 +122,8 @@ import type { TvStageQuoteFocusPayload } from './TvStageQuoteCard';
 import { fetchTvProjectOverview } from './useComposerResources';
 import { readSuperAgentPromptLink, withoutSuperAgentPromptLink } from './superAgentPromptLink';
 import { applySuperAgentHandoffFallback, isUnauthorizedError, openSuperAgentGuestSignIn } from './superAgentGuestHandoff';
-import { communityGames, gameApi, gameRemixIntent, gameTrialPath, loadBundledGames, mergeGameInteraction, prefetchPublicTrialFrame, recordsGamePlay, rememberInstruction } from '../motion/game/gameCatalogRuntime';
+import { gameTrialPath } from '../motion/game/gameCardMeta';
+import { gameRemixIntent } from '../motion/game/gameRemixIntent';
 import { openEntitlementModal } from '../motion/entitlementModalBus';
 import { handleMonetizationGateError } from '../motion/monetization/monetizationGateBus';
 import { getCachedCloudDisklessMode, isKnownCloudGuest, useCloudAccountEpoch, useCloudDisklessMode, useIsKnownCloudGuest } from '../utils/cloudRuntime';
@@ -3847,7 +3848,9 @@ export function SuperAgentWorkspace({
 
   const handlePlayGame = useCallback(async (game: GameCard, options?: { skipFeedSync?: boolean; leaderboardOrigin?: LeaderboardOrigin; requestedPin?: string }) => {
     void ArtifactBrowserPane.preload().catch(() => {});
-    prefetchPublicTrialFrame(game);
+    void import('../motion/game/gameCatalogRuntime').then(runtime => runtime.prefetchPublicTrialFrame(game)).catch(() => {
+      // fail-open: the viewer also resolves its own entry.
+    });
     playedGamesRef.current.set(game.id, game);
     if (!activeChat) {
       setRequestedMineGame(game.source === 'mine' ? game : null);
@@ -3952,12 +3955,13 @@ export function SuperAgentWorkspace({
     setRequestedMineGame(game.source === 'mine' ? game : null);
     playedGamesRef.current.set(game.id, game);
     // Cloud mode records community plays as well; the local service keeps its own games only.
-    if (recordsGamePlay(game, isCloudMode)) {
-      void gameApi
-        .play(game.id, game.source)
-        .then(next => updateGameRecord(mergeGameInteraction(game, next)))
-        .catch(() => {});
-    }
+    void import('../motion/game/gameCatalogRuntime').then(async ({ gameApi, mergeGameInteraction, recordsGamePlay }) => {
+      if (recordsGamePlay(game, isCloudMode)) {
+        updateGameRecord(mergeGameInteraction(game, await gameApi.play(game.id, game.source)));
+      }
+    }).catch(() => {
+      // fail-open: play statistics are optional for navigation.
+    });
     const displayTitle = localizedGameTitle(game, locale);
     const patch = toGameArtifact(game, displayTitle);
     const artifactId = patch.id || `game:${game.id}`;
@@ -4370,6 +4374,14 @@ export function SuperAgentWorkspace({
     if (isMultiplayerGameArtifact(artifact) || remixingTrial.current) return;
     const gameId = artifact.projectId || (artifact.id.startsWith('game:') ? artifact.id.slice('game:'.length).split('@')[0] : '');
     if (gameId && isExternalEmbedRemixBlocked(gameId)) return;
+    let runtime: typeof import('../motion/game/gameCatalogRuntime');
+    try {
+      runtime = await import('../motion/game/gameCatalogRuntime');
+    } catch {
+      showToast(t('Could not load games'), 'error', 'feedback');
+      return;
+    }
+    const { communityGames, gameApi, loadBundledGames, rememberInstruction } = runtime;
     let game: GameCard | null = previewGame
       ?? (gameId ? playedGamesRef.current.get(gameId) ?? getExternalPlayableGameById(gameId) ?? null : null)
       ?? communityGames.find(item => item.id === gameId) ?? null;
@@ -5041,9 +5053,9 @@ export function SuperAgentWorkspace({
           if (onOpenGameStudio) {
             onOpenGameStudio(projectId);
           } else {
-            void gameApi.lookup(projectId).then(found => {
+            void import('../motion/game/gameCatalogRuntime').then(({ gameApi }) => gameApi.lookup(projectId)).then(found => {
               if (found) void handlePlayGame(found);
-            }).catch(() => {});
+            }).catch(() => { showToast(t('Could not load games'), 'error', 'feedback'); });
           }
           if (sidebarAsDrawer) setSidebarOpen(false);
         }}

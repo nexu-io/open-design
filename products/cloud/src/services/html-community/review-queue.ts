@@ -41,6 +41,7 @@ export async function applyReviewAction(db: Database, service: HtmlCommunityServ
     const result: ReviewResult | null = refresh ? null : {
       decision: updated && input.decision !== 'refresh' ? input.decision : 'expired',
       actorId: input.actorId, at: updated?.updatedAt ?? Date.now(),
+      ...(updated && { work: { title: updated.title, authorName: updated.authorName, category: updated.category } }),
     };
     await tx.update(cards).set(asUpdate(cards, {
       status: 'ready', attempts: 0, nextAttemptAt: sql`now()`, result,
