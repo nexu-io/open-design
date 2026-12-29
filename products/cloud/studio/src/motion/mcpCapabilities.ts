@@ -43,7 +43,7 @@ const exploreTemplateWorkflow = 'Open a template in Explore to inspect its proje
 export const hostedMediaQuote = {
   capability: 'media-quote', tools: [externalMediaTools[0].name], title: 'Check the price before generating',
   prompt: mediaQuotePrompt,
-  help: 'With media:generate access you can check image, video and audio prices without spending or reserving quota. If the quote is unavailable or expires, check the model settings and ask again.',
+  help: 'With media:generate access, your Agent can check image, video and audio prices without spending or reserving quota. It should show you the price and wait for your approval before generating. Expiry or changes require a new quote and approval. If you see quote_unavailable, the price is unknown. Stop and check the settings. Generation may still cost money.',
 };
 
 /** Scenarios compose existing tools; keep atomic tool discovery unique above. */

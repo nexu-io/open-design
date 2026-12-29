@@ -1,21 +1,51 @@
 import { z } from 'zod';
 import type { Model } from '../../shared/gateway.ts';
-import { defaultVideoAudioEnabled, resolveGenerationParameters } from '../../shared/generation-options.ts';
+import { isSfxModel } from '../../shared/audio-kind.ts';
+import { musicWireParameters, resolveGenerationParameters } from '../../shared/generation-options.ts';
 import { CloudError } from '../contracts/errors.ts';
 import { buildImageWireParameters } from './amr-image-parameters.ts';
 import { GatewayError, type GatewayCallContext, type PlatformModelGateway } from './model-gateway.ts';
 
 const creditsPerUsd = 10_000;
+const positiveInteger = z.number().int().positive().safe();
 const paidQuote = z.object({
   exact: z.boolean(),
   is_estimate: z.boolean().optional(),
   range: z.literal(false).optional(),
-  credits: z.number().int().positive().safe(),
+  credits: positiveInteger,
+  min_credits: positiveInteger.optional(),
+  max_credits: positiveInteger.optional(),
+  waiver_applied: z.literal(false).optional(),
   workspace_id: z.string().optional(),
   model: z.string().optional(),
   quote_expires_at: z.iso.datetime({ offset: true }).optional(),
   quote_id: z.string().trim().min(1).max(128).optional(),
-});
+}).refine(quote => [quote.min_credits, quote.max_credits].every(bound => bound === undefined || bound === quote.credits));
+
+// Only price fields represented by the estimate protocol or known to leave its units unchanged.
+// Validate resolved defaults too. In particular, raw asset IDs must never stand in for pinned inputs.
+const text = z.string().trim().min(1);
+const quoteParameters = {
+  image: z.strictObject({
+    n: z.literal(1).optional(),
+    size: text.optional(),
+    output: z.strictObject({ aspect_ratio: text, resolution: text }).optional(),
+    quality: text.optional(),
+    web_search: z.boolean().optional(),
+    thinking_level: z.enum(['minimal', 'low', 'medium', 'high']).optional(),
+  }),
+  video: z.strictObject({
+    duration: positiveInteger.optional(),
+    resolution: text.optional(),
+    ratio: text.optional(),
+    generate_audio: z.boolean().optional(),
+    // Estimates have no dynamic range field and default to SDR.
+    dynamic_range: z.string().trim().toLowerCase().pipe(z.literal('sdr')).optional(),
+  }),
+  speech: z.strictObject({ voice: text }),
+  music: z.union([z.strictObject({ duration: positiveInteger }), z.strictObject({ music_length_ms: positiveInteger })]),
+  sfx: z.strictObject({ duration_seconds: positiveInteger.max(30) }),
+};
 
 export function quoteUnavailable(error?: unknown) {
   const status = error instanceof GatewayError ? error.status : undefined;
@@ -43,36 +73,42 @@ function pricingSpec(input: MediaQuoteInput, parameters: Record<string, unknown>
   const { model, references, prompt, mode } = input;
   const spec: Record<string, unknown> = { model: model.modelId };
   if (model.modality === 'audio') {
-    if (mode === 'text-to-speech') spec.input_characters = Array.from(prompt).length;
-    else {
-      const seconds = parameters.duration_seconds ?? parameters.duration;
-      const millis = parameters.music_length_ms ?? (typeof seconds === 'number' ? Math.round(seconds * 1000) : undefined);
-      if (millis !== undefined) spec.audio_duration_millis = millis;
-    }
+    const kind = mode === 'text-to-speech' ? 'speech' : isSfxModel(model) ? 'sfx' : 'music';
+    if (references.length || mode !== model.mode || !quoteParameters[kind].safeParse(parameters).success) throw quoteUnavailable();
+    if (kind === 'speech') spec.input_characters = Array.from(prompt).length;
+    else if (kind === 'sfx') spec.audio_duration_millis = Number(parameters.duration_seconds) * 1000;
+    else spec.audio_duration_millis = musicWireParameters(parameters).music_length_ms;
     return spec;
   }
 
-  // Uploaded video duration is unknown before submission. Never price it as text-only.
-  if (parameters.videos !== undefined || references.some(ref => ref.modality !== 'image')) throw quoteUnavailable();
-  const images = references.length || (Array.isArray(parameters.images) ? parameters.images.length : 0);
-  spec.input_images = images;
+  if (references.some(ref => ref.modality !== 'image') ||
+      (model.maxInputImages !== undefined && references.length > model.maxInputImages)) throw quoteUnavailable();
+  spec.input_images = references.length;
   if (model.modality === 'video') {
+    if (!quoteParameters.video.safeParse(parameters).success) throw quoteUnavailable();
     spec.has_video_input = false;
-    if (parameters.duration === -1) throw quoteUnavailable();
-    spec.audio = (parameters.generate_audio ?? defaultVideoAudioEnabled(model)) ? 'on' : 'off';
+    if (parameters.generate_audio !== undefined) {
+      // A rejected toggle can trigger a retry without duration or resolution.
+      if (model.nativeOptions?.supports_audio_toggle === false) throw quoteUnavailable();
+      spec.audio = parameters.generate_audio ? 'on' : 'off';
+    }
     if (parameters.duration !== undefined) spec.duration = parameters.duration;
     if (parameters.resolution !== undefined) spec.resolution = parameters.resolution;
-    if (typeof parameters.ratio === 'string' && !/^(?:auto|adaptive)$/i.test(parameters.ratio)) spec.ratio = parameters.ratio;
+    if (typeof parameters.ratio === 'string') {
+      const frame = references.some(ref => ref.role === 'first_frame' || ref.role === 'last_frame')
+        || (references.length === 1 && !references[0].role);
+      if (!frame || !/^(?:auto|adaptive)$/i.test(parameters.ratio.trim())) spec.ratio = parameters.ratio;
+    }
   } else {
-    const output = buildImageWireParameters(parameters).output as { resolution?: string; aspect_ratio?: string } | undefined;
-    const resolution = output?.resolution ?? parameters.size;
-    const ratio = output?.aspect_ratio;
-    spec.operation = images ? 'edits' : 'generations';
+    const wire = quoteParameters.image.safeParse(buildImageWireParameters(parameters)).data;
+    if (!wire) throw quoteUnavailable();
+    const resolution = wire.output?.resolution ?? wire.size;
+    spec.operation = references.length ? 'edits' : 'generations';
     if (resolution !== undefined) Object.assign(spec, { resolution, size: resolution });
-    if (ratio !== undefined) spec.ratio = ratio;
-    if (parameters.quality !== undefined) spec.quality = parameters.quality;
-    if (parameters.web_search === true || parameters.enable_web_search === true) spec.web_search = true;
-    if (parameters.high_thinking === true || String(parameters.thinking_level).trim().toLowerCase() === 'high') spec.high_thinking = true;
+    if (wire.output) spec.ratio = wire.output.aspect_ratio;
+    if (wire.quality !== undefined) spec.quality = wire.quality;
+    if (wire.web_search === true) spec.web_search = true;
+    if (wire.thinking_level === 'high') spec.high_thinking = true;
   }
   return spec;
 }
@@ -84,13 +120,18 @@ export async function quoteMediaGeneration(
 ) {
   const { model, mode, references } = input;
   if (!ctx.externalWorkspaceId || !gateway.estimateMedia) throw quoteUnavailable();
-  const parameters = resolveGenerationParameters(model, input.parameters, references);
+  let parameters: Record<string, unknown>;
+  try {
+    parameters = resolveGenerationParameters(model, input.parameters, references);
+  } catch {
+    throw quoteUnavailable();
+  }
   const quantity = parameters.n ?? parameters.num_images ?? 1;
   if (typeof quantity !== 'number' || !Number.isSafeInteger(quantity) || quantity < 1 ||
       (parameters.n !== undefined && parameters.num_images !== undefined && parameters.n !== parameters.num_images)) {
     throw new CloudError('INVALID_ARGUMENT', 'Use a single positive integer output count.', { status: 400, applied: false });
   }
-  // AMR estimates one output. Multiplying would repeat per-request extras and rounding.
+  // Hosted MCP limits quotes to one output. Never multiply per-request extras or rounding.
   if (quantity !== 1) throw quoteUnavailable();
   const spec = pricingSpec(input, parameters);
   let raw: unknown;

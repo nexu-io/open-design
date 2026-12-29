@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { it } from 'node:test';
+import { createLogger } from '../../src/infra/logger.ts';
+import { OpenDesignModelGateway } from '../../src/services/opendesign-adapter.ts';
+import { processMediaGenerateJob } from '../../src/workers/media-generate.ts';
 import { createPat } from '../../src/auth/index.ts';
 import { DEFAULT_PAT_SCOPES, type PatScope } from '../../src/contracts/auth.ts';
 import { GatewayError, type GatewayCallContext } from '../../src/services/model-gateway.ts';
@@ -46,6 +49,63 @@ export async function verifyMediaDiscovery(
 export function registerMediaQuoteCases(createFixture: typeof createApiFixture, product: string, connectClient: typeof connectMcp) {
   const connect = connectActor.bind(null, connectClient);
   const fixture = () => createFixture({ config: { APP_PRODUCT: product, AUTH_MODE: 'oidc' } });
+
+  for (const [name, parameters, supported] of [
+    ['HDR', { duration: 5, resolution: '4k', dynamic_range: 'hdr' }, false],
+    ['mixed-case HDR', { duration: 5, resolution: '4k', dynamic_range: ' HdR ' }, false],
+    ['SDR', { duration: 5, resolution: '4k', dynamic_range: ' SdR ' }, true],
+    ['disabled audio toggle off', { duration: 4, resolution: '720p', generate_audio: false }, false],
+    ['disabled audio toggle on', { duration: 4, resolution: '720p', generate_audio: true }, false],
+    ['omitted audio toggle', { duration: 4, resolution: '720p' }, true],
+    ['draft', { duration: 5, draft: true }, false],
+    ['unknown option', { duration: 5, future_tier: 'premium' }, false],
+  ] as const) {
+    it('MCP quote matches upstream video requests for ' + name, async t => {
+      const prices: unknown[] = [];
+      const submissions: unknown[] = [];
+      const origin = 'https://media.example.test';
+      const model = 'happywan-prime';
+      const gateway = new OpenDesignModelGateway({ apiUrl: origin, linkUrl: origin, fetcher: async (url, init) => {
+        if (new URL(String(url)).pathname.endsWith('/media/models')) return Response.json({ models: [{ model, kind: 'video', capabilities: {
+          durations: { values: [4, 5], default: 5 }, resolutions: { values: ['720p', '1080p', '4k'], default: '1080p' },
+          supports_audio_toggle: false,
+        } }] });
+        const body = JSON.parse(String(init?.body));
+        if (String(url).endsWith('/media/pricing/estimate')) {
+          prices.push(body);
+          return Response.json({ credits: 50, exact: true });
+        }
+        assert.equal(url, origin + '/api/v1/media/videos/tasks');
+        submissions.push(body);
+        if ('generate_audio' in body) return Response.json({
+          error: 'invalid_request', issues: [{ path: 'generate_audio', message: 'unsupported generate_audio for model' }],
+        }, { status: 400 });
+        return Response.json({ task_id: 'video-1' });
+      } });
+      const f = fixture();
+      const actor = await connect(f, 'team-a');
+      t.mock.method(f.gateway, 'listMediaModels', gateway.listMediaModels.bind(gateway));
+      Object.assign(f.gateway, { estimateMedia: gateway.estimateMedia.bind(gateway) });
+      const args = { ...video, model: 'opendesign:' + model, parameters };
+      const result = await actor.quote(args);
+      // Exercise the independent generation path, including the worker and its unlocked retry.
+      const generated = await actor.generate(args);
+      assert.ok(!generated.isError, JSON.stringify(generated));
+      const { jobId, job } = generated.structuredContent;
+      t.mock.method(gateway, 'pollTask', async () => ({ remoteTaskId: 'video-1', status: 'cancelled' }));
+      await processMediaGenerateJob({
+        db: f.db, storage: f.storage, library: f.library, eventBus: f.eventBus, gateway,
+        logger: createLogger({ level: 'error' }), workerId: 'quote-test', generateThumbnailBuffer: async () => null,
+      }, 'generate_media', { jobId: jobId ?? job.id, workspaceId: actor.workspaceId });
+      const base = { model, prompt: args.prompt };
+      assert.deepEqual(submissions, [{ ...base, ...parameters }, ...('generate_audio' in parameters ? [base] : [])]);
+      assert.deepEqual(prices, supported ? [{
+        mode: 'exact', model, input_images: 0, has_video_input: false, duration: parameters.duration, resolution: parameters.resolution,
+      }] : []);
+      if (supported) assert.equal(result.structuredContent.totalUsd, 0.005);
+      else assert.equal(result.structuredContent.error.code, 'quote_unavailable');
+    });
+  }
 
   it('MCP quote normalizes the same image, video and audio as generation without jobs, reservations or provider submissions', async t => {
     const f = fixture();

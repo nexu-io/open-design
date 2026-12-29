@@ -114,3 +114,93 @@ test('metered pricing distinguishes the upstream estimate from an exact total an
   await assert.rejects(quoteMediaGeneration({ estimateMedia: async () => ({ exact: false, is_estimate: true }) }, ctx, image),
     (error: unknown) => error instanceof CloudError && error.details?.legacyCode === 'quote_unavailable');
 });
+
+for (const [name, extra] of Object.entries({
+  'different bounds': { min_credits: 1, max_credits: 99 }, 'inverted bounds': { min_credits: 124, max_credits: 122 },
+  'wrong lower bound': { min_credits: 1 }, 'wrong upper bound': { max_credits: 125 }, 'waived price': { waiver_applied: true },
+})) {
+  test('rejects a positive price with ' + name, async () => {
+    const gateway = new OpenDesignModelGateway({ apiUrl: origin, linkUrl: origin, fetcher: async () => Response.json({ ...quote, ...extra }) });
+    await assert.rejects(quoteMediaGeneration(gateway, ctx, image),
+      (error: unknown) => error instanceof CloudError && error.details?.legacyCode === 'quote_unavailable');
+  });
+}
+
+for (const [id, mode, endpoint, parameters] of [
+  ['mock-image-1', 'text-to-image', 'images/edits', { images: ['raw-1', 'raw-2'] }],
+  ['mock-image-1', 'text-to-image', 'images/generations', { mask_asset_id: 'raw' }],
+  ['mock-image-1', 'text-to-image', 'images/generations', { frame_count: 8 }],
+  ['mock-image-1', 'text-to-image', 'images/generations', { enable_web_search: true }],
+  ['mock-image-1', 'text-to-image', 'images/generations', { high_thinking: true }],
+  ['mock-image-1', 'text-to-image', 'images/generations', { future_tier: 'premium' }],
+  ['mock-video-1', 'image-to-video', 'videos/tasks', { images: [{ asset_id: 'raw' }] }],
+  ['mock-video-1', 'text-to-video', 'videos/tasks', { audios: [{ asset_id: 'raw' }] }],
+  ['mock-video-1', 'text-to-video', 'videos/tasks', { dynamic_range: 'future' }],
+  ['mock-music-1', 'text-to-audio', 'audio/music', { future_tier: 'premium' }],
+  ['mock-speech-1', 'text-to-speech', 'audio/speech', { voice: 'v', speed: 0.5 }],
+] as const) {
+  test('refuses unpriced generation fields on ' + endpoint + ' ' + Object.keys(parameters).join(', '), async () => {
+    const data = input(id, parameters);
+    const prices: unknown[] = [];
+    const submissions: unknown[] = [];
+    const gateway = new OpenDesignModelGateway({ apiUrl: origin, linkUrl: origin, fetcher: async (url, init) => {
+      const body = JSON.parse(String(init?.body));
+      if (String(url).endsWith('/pricing/estimate')) {
+        prices.push(body);
+        return Response.json({ exact: true, credits: 50 });
+      }
+      assert.equal(url, origin + '/api/v1/media/' + endpoint);
+      submissions.push(body);
+      return Response.json({ task_id: 'task-1' });
+    } });
+    await gateway.submitTask(ctx, { ...data, jobId: 'job', inputs: [], modelId: id, modality: data.model.modality, mode });
+    const base = { model: id, prompt: data.prompt };
+    assert.deepEqual(submissions, [mode === 'text-to-speech'
+      ? { model: id, voice: 'v', parameters: { speed: 0.5, text: data.prompt } }
+      : mode === 'text-to-audio' ? { model: id, parameters: { ...parameters, prompt: data.prompt } }
+      : { ...base, ...parameters }]);
+    await assert.rejects(quoteMediaGeneration(gateway, ctx, data),
+      (error: unknown) => error instanceof CloudError && error.details?.legacyCode === 'quote_unavailable');
+    assert.deepEqual(prices, []);
+  });
+}
+
+test('prices only pinned image edits and the flags sent by image generation', async () => {
+  const requests: unknown[] = [];
+  const gateway = new OpenDesignModelGateway({ apiUrl: origin, linkUrl: origin, fetcher: async (url, init) => {
+    requests.push([String(url).split('/media/')[1], JSON.parse(String(init?.body))]);
+    return Response.json({ ...quote, waiver_applied: false, min_credits: 123, max_credits: 123, task_id: 'task-1' });
+  } });
+  const data = input('mock-image-1', { output: { aspect_ratio: '1:1', resolution: '1K' }, thinking_level: 'high', web_search: true });
+  await quoteMediaGeneration(gateway, ctx, { ...data, references: [{ modality: 'image' }] });
+  await gateway.submitTask(ctx, { ...data, modelId: data.model.modelId, jobId: 'job', inputs: [{ remoteAssetId: 'uploaded' }],
+    modality: 'image', mode: 'text-to-image' });
+  assert.deepEqual(requests, [
+    ['pricing/estimate', { mode: 'exact', model: 'mock-image-1', input_images: 1, operation: 'edits', size: '1K', resolution: '1K',
+      ratio: '1:1', high_thinking: true, web_search: true }],
+    ['images/edits', { model: 'mock-image-1', prompt: data.prompt, images: ['uploaded'], ...data.parameters }],
+  ]);
+});
+
+test('rejects unpriced defaults, nested options and ambiguous usage before pricing', async () => {
+  const video = input('mock-video-1');
+  const sound = input('mock-music-1');
+  const sfx = { ...sound, model: { ...sound.model, audioKind: 'sfx' as const } };
+  const gateway = { estimateMedia: async () => quote };
+  for (const request of [
+    { ...image, model: { ...image.model, defaults: { frame_count: 8 } } },
+    input('mock-image-1', { output: { aspect_ratio: '1:1', resolution: '1K', future_tier: true } }),
+    input('mock-image-1', { thinking_level: ' HIGH ' }),
+    input('mock-image-1', { web_search: 'true' }),
+    { ...video, model: { ...video.model, defaults: { generate_audio: false }, nativeOptions: { supports_audio_toggle: false } } },
+    { ...video, references: [{ modality: 'image' }, { modality: 'image' }] },
+    { ...sound, mode: 'text-to-speech' },
+    { ...sfx, parameters: { duration_seconds: 1.5 } },
+    { ...sfx, parameters: { duration_seconds: 3, loop: true } },
+  ]) {
+    let calls = 0;
+    await assert.rejects(quoteMediaGeneration({ estimateMedia: async () => { calls++; return gateway.estimateMedia(); } }, ctx, request),
+      (error: unknown) => error instanceof CloudError && error.details?.legacyCode === 'quote_unavailable');
+    assert.equal(calls, 0);
+  }
+});
