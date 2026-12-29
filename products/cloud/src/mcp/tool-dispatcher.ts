@@ -150,6 +150,7 @@ export interface McpDomainPorts extends AccountPlanSource {
   gamePublication?: import('../services/game-web-publish.ts').GameWebPublishService;
   htmlAgent?: HtmlAgentPorts;
   htmlCommunity?: import('../services/html-community/service.ts').HtmlCommunityService;
+  localMotion?: ReturnType<typeof import('../services/local-agent-turns.ts').createLocalMotionProjects>;
   componentFiles?: MotionComponentFiles;
   projects?: {
     getProject(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
@@ -691,6 +692,11 @@ export class McpToolDispatcher {
           return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
         }
 
+        if (localTurn && argsObj.studio === 'motion' && argsObj.projectId === undefined && argsObj.id === undefined
+          && argsObj.action !== 'create' && argsObj.action !== 'list') {
+          const projectId = await this.ports.localMotion?.active(claims);
+          if (projectId) argsObj = { ...argsObj, projectId };
+        }
         assertNotSandboxMountedFileTool(name, argsObj);
         if (name === 'opendesign_file_read' || name === 'opendesign_file_write') {
           validateInput(definition.inputSchema, normalizeMotionKernelArgs(name, argsObj));
@@ -752,6 +758,10 @@ export class McpToolDispatcher {
             clientName: ctx.clientName ?? ctx.clientInfo?.name,
             ...(ctx.synthetic ? { synthetic: true } : {}),
           });
+          if (localTurn && prepared.write) {
+            const projectId = rawResult.projectId ?? motionInput.projectId;
+            if (typeof projectId === 'string') await this.ports.localMotion?.bind(claims, projectId);
+          }
           if (
             typeof rawResult.projectId === 'string'
             && typeof rawResult.sessionId === 'string'

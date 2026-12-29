@@ -6281,8 +6281,13 @@ export class SuperAgentConversations {
       releaseControl = await this.attachChatControl(id, holdToken);
       const chat = await this.readChat(id, true);
       if (isReplay(chat, input.requestId, requestHash)) return this.get(id);
-      // The previous client-owned turn cannot be resumed as a gateway turn.
-      if (chat.localTurn) delete chat.localTurn;
+      if (chat.localTurn) {
+        // Preserve the session sequence and mounts. A fresh Pilot session receives the intervening history.
+        if (chat.localTurn.deviceHash) chat.localAgentDeviceHash = chat.localTurn.deviceHash;
+        delete chat.threadId;
+        delete chat.threadUsage;
+        delete chat.localTurn;
+      }
       // Mirror same-replica steer: if the remote holder processed our stop and Pilot did not
       // confirm stopping within the confirm window, reject before appending the follow-up message.
       if (remoteStopAcked && deploymentMode() === 'cloud' && chat.remote?.activeInput) {

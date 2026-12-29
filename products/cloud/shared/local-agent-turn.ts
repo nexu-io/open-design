@@ -3,6 +3,9 @@ import type { SuperAgentApproval, SuperAgentChat, SuperAgentMessage, SuperAgentR
 
 export class LocalTurnSequenceGap extends Error {}
 export const LOCAL_AGENT_ENGINES = ['codex'] as const;
+export const LOCAL_ATTACHMENT_KINDS = [
+  'motion-project', 'game-project', 'design-project', 'asset', 'file', 'skill', 'motion-template',
+] as const;
 export const LOCAL_TURN_PREFIX = 'local-';
 export type LocalAgentStart = {
   chatId: string;
@@ -24,6 +27,8 @@ export type LocalTurn = {
   leaseExpiresAt: number;
   deviceHash?: string;
   attemptHash?: string;
+  sessionHash?: string;
+  motionProjectId?: string;
   inputHash?: string;
   historyCursor?: number;
   localFilesChanged?: boolean;
@@ -52,7 +57,8 @@ export function agentTextMessage(
 /** Fold a contiguous batch into an owned copy of the conversation. Replays never append a delta twice. */
 export function applyLocalTurnEvents(chat: SuperAgentChat, events: LocalTurnEvent[], now = Date.now()): SuperAgentChat {
   const current = chat.localTurn;
-  if (!current || current.status !== 'running') return chat;
+  if (!current || (current.status !== 'running' && current.status !== 'completed')) return chat;
+  const completed = current.status === 'completed';
   const turn = { ...current };
   const messages = [...chat.messages];
   const activity = { ...chat.turnActivity, phase: chat.turnActivity?.phase ?? 'connecting',
@@ -68,6 +74,11 @@ export function applyLocalTurnEvents(chat: SuperAgentChat, events: LocalTurnEven
       if (turnId === turn.turnId && seq <= turn.seq) continue;
       throw new LocalTurnSequenceGap('Missing local turn events');
     }
+    // Only answer data can arrive after completion. Never restore activity, approvals or a lease.
+    if (completed && event.type !== 'message.delta' && event.type !== 'message.complete'
+      && event.type !== 'turn.completed' && event.type !== 'usage.update') {
+      throw new LocalTurnSequenceGap('Invalid event after completion');
+    }
     turn.seq = seq;
     switch (event.type) {
       case 'thread.started':
@@ -76,7 +87,11 @@ export function applyLocalTurnEvents(chat: SuperAgentChat, events: LocalTurnEven
       case 'message.delta':
       case 'message.complete': {
         const id = `${turnId}:message:${event.messageId ?? '@' + (turn.messageIndex ?? 0)}`;
-        upsert(id, previous => agentTextMessage(id, event, previous, now));
+        upsert(id, previous => {
+          const message = agentTextMessage(id, event, previous, now);
+          if (completed) message.status = 'completed';
+          return message;
+        });
         activity.phase = event.type === 'message.delta' ? 'streaming' : 'thinking';
         if (!event.messageId && event.type === 'message.complete') turn.messageIndex = (turn.messageIndex ?? 0) + 1;
         break;
@@ -143,6 +158,10 @@ export function applyLocalTurnEvents(chat: SuperAgentChat, events: LocalTurnEven
       case 'context.compacted':
         break;
     }
+  }
+  if (completed) {
+    return { ...chat, localTurn: turn, messages, updatedAt: now, modelDurationMs: result.modelDurationMs,
+      lastTurnUsage: activity.usage ?? chat.lastTurnUsage };
   }
   if (turn.pendingApprovals?.length) activity.phase = 'waiting_approval';
   result.state = turn.pendingApprovals?.length ? 'waiting' : 'running';

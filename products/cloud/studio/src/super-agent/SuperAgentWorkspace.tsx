@@ -3,7 +3,7 @@ import { DraftRecoveryContext } from '../../../packages/opendesign-studio/src/co
 import { Checkbox } from 'open-design-ui/checkbox';
 import { useDesignDraftRecovery } from '../opendesign/useDesignDraftRecovery';
 import { workspaceAgentStatus } from './workspaceAgentStatus';
-import { useLocalAgent } from './useLocalAgent';
+import { assertLocalAttachments, useLocalAgent } from './useLocalAgent';
 import { artifactKindFromContentType } from './artifactContentType';
 import { mergeSocialHandoffAttachments } from './socialTemplateComposer';
 import { SessionActionsInViewer } from '../contexts/SessionActions';
@@ -2436,6 +2436,7 @@ export function SuperAgentWorkspace({
       if (localAgent.running) return false;
       if (localAgent.selected) {
         if (activeChatRunning) return false;
+        assertLocalAttachments(outgoingAttachments);
         const target = await ensureChatCreated({ intent: modeChatIntent(meta?.mode), initialArtifact: meta?.initialArtifact });
         meta?.onTargetChat?.(target.id);
         await localAgent.start({ chatId: target.id, requestId, prompt: text, attachments: outgoingAttachments });

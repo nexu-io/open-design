@@ -468,7 +468,7 @@ type CloudGameCreateCall = Parameters<PilotGamesPort['createGame']>[1];
 type CloudDesignCreateCall = Parameters<NonNullable<PilotGamesPort['createDesign']>>[1];
 import { createArchivesRouter, emitMotionArchiveExportFinished } from '../routes/archives.ts';
 import { mountLocalAgentTurns } from '../routes/local-agent-turns.ts';
-import { cloudTurnAuth, createLocalAgentTurns } from '../services/local-agent-turns.ts';
+import { cloudTurnAuth, createLocalAgentTurns, createLocalMotionProjects } from '../services/local-agent-turns.ts';
 import { mountCloudBridgeRoutes } from '../routes/cloud-bridge.ts';
 import { mountAssetRoutes } from '../routes/assets.ts';
 import { injectServerProductLibraryMeta, mountStudioProductRoutes } from '../routes/studio-products.ts';
@@ -1974,6 +1974,7 @@ export function createMcpDomainPorts(deps: {
   };
 
   return {
+    localMotion: createLocalMotionProjects(deps.db),
     componentFiles: deps.files,
     projects: {
       async getProject(auth, args) {

@@ -1,3 +1,4 @@
+import { AssetNamesService } from '../../src/services/asset-names-service.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -13,14 +14,20 @@ import { mountLocalAgentTurns } from '../../src/routes/local-agent-turns.ts';
 import { createPgConversationStores } from '../../src/services/agent-conversations.ts';
 import { createPgPilotTurnStores } from '../../src/services/agent-turns.ts';
 import { createLocalAgentTurns } from '../../src/services/local-agent-turns.ts';
-import { makeConfig, rpc } from './mcp-pilot-turn.fixture.ts';
+import { createMcpDomainPorts } from '../../src/entrypoints/api.ts';
+import { WorkspaceService } from '../../src/services/workspace-service.ts';
+import { ProjectFilesService } from '../../src/services/project-files-service.ts';
+import { findActiveMotionAgentTurn } from '../../src/services/agent-turns.ts';
+import type { SuperAgentChat } from '../../shared/super-agent.ts';
+import { InMemoryStorage } from './worker-media-fixtures.ts';
+import { callTool, makeConfig, rpc } from './mcp-pilot-turn.fixture.ts';
 
 test('client-owned turns default off', () => {
   assert.equal(makeConfig().APP_LOCAL_AGENT_ENABLED, false);
 });
 
 test('local turns across replicas bind browser sessions, accounts, leases and scoped MCP tokens',
-  { skip: !runtimeEnv.source.OPENMOTION_TEST_DATABASE_URL }, async () => {
+  { skip: !runtimeEnv.source.OPENMOTION_TEST_DATABASE_URL }, async t => {
     const connectionString = runtimeEnv.source.OPENMOTION_TEST_DATABASE_URL!;
     await runMigrations({ connectionString });
     const { db, pool, close } = createDbHandle({ connectionString });
@@ -33,6 +40,16 @@ test('local turns across replicas bind browser sessions, accounts, leases and sc
     const chatId = randomUUID();
     const pending = { requestId: randomUUID(), engine: 'codex', prompt: 'Write index.html' };
     const base = '/cloud-api/super-agent/chats/' + chatId + '/local-turns';
+    const storage = new InMemoryStorage();
+    const files = new ProjectFilesService({ db, storage, historyCoalesceWindowMs: 0 });
+    const workspace = new WorkspaceService({ db, storage, files });
+    const ports = createMcpDomainPorts({
+      db, storage, config, files, workspace, authStore: store, runtimeRoot: process.cwd(),
+      queues: {} as never, history: {} as never, catalog: {} as never, assets: {} as never,
+      exports: {} as never, workRounds: {} as never, assetNames: new AssetNamesService({ db, files }), archives: {} as never,
+      importAssets: {} as never, gateway: {} as never, mediaJobs: {} as never,
+    });
+    const reload = async () => (await createPgConversationStores(db).forOwner(a).chats.read(chatId))!.chat as unknown as SuperAgentChat;
     function replica() {
       const turns = createLocalAgentTurns(db, store, config);
       const auth = { config, store, isPilotTurnActive: turns.isActive };
@@ -43,7 +60,7 @@ test('local turns across replicas bind browser sessions, accounts, leases and sc
       });
       mountLocalAgentTurns(app, createAuthMiddleware(auth), turns);
       app.route('/', createMcpHttpRoutes({
-        auth, config, dispatcher: new McpToolDispatcher(config, {}), sessionStore: new InMemoryMcpSessionStore(),
+        auth, config, dispatcher: new McpToolDispatcher(config, ports), sessionStore: new InMemoryMcpSessionStore(),
       }));
       return { app, turns };
     }
@@ -56,7 +73,7 @@ test('local turns across replicas bind browser sessions, accounts, leases and sc
         headers: { Origin: config.APP_PUBLIC_ORIGIN, Cookie: 'om_session=' + session.token, 'Content-Type': 'application/json', ...overrides },
       });
       assert.equal(res.status, expected, path || 'start');
-      return await res.json() as { historyCursor: number; turnId: string; ackSeq: number; mcp?: { token: string }; status: string };
+      return await res.json() as { context?: { project?: { id: string } }; historyCursor: number; turnId: string; ackSeq: number; mcp?: { token: string }; status: string };
     };
     const list = (token: string) => rpc(second.app, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, { Authorization: 'Bearer ' + token });
     try {
@@ -147,11 +164,103 @@ test('local turns across replicas bind browser sessions, accounts, leases and sc
       const finished = await post(second, device, endpoint + '/finish', finish);
       assert.ok(finished.historyCursor > grant.historyCursor);
       assert.equal((await post(first, device, endpoint + '/finish', finish)).historyCursor, finished.historyCursor);
+      const delayed = [{ turnId: grant.turnId, seq: 2, event: { type: 'turn.completed' } }];
+      await post(first, device, endpoint + '/events', { attemptId: randomUUID(), events: delayed }, 409);
+      await post(first, device, endpoint + '/events', { attemptId, events: [{ ...delayed[0], turnId: foreign.turnId }] }, 409);
       const followUp = { ...desktop, requestId: randomUUID(), attemptId: randomUUID() };
       await post(second, device, '', { ...followUp, deviceId: randomUUID() }, 409);
       const continued = await post(first, device, '', followUp);
       assert.equal(continued.historyCursor, finished.historyCursor);
       await post(first, device, '/' + continued.turnId + '/finish', { ...finish, attemptId: followUp.attemptId });
+
+      await t.test('Motion creation and follow-up writes select the project and lock it across replicas', async () => {
+        const start = () => post(first, alice, '', { ...pending, requestId: randomUUID() });
+        const created = await start();
+        const token = created.mcp!.token;
+        const tools = (await (await list(token)).json() as { result: { tools: {
+          name: string; description: string; inputSchema: { properties: { studio?: { enum: string[] } } };
+        }[] } }).result.tools;
+        for (const tool of tools.filter(tool => /^opendesign_(project|file)_/.test(tool.name))) {
+          assert.deepEqual(tool.inputSchema.properties.studio?.enum, ['motion']);
+          assert.doesNotMatch(tool.description, /Game|Design|TV/);
+        }
+        assert.match(tools.find(tool => tool.name === 'openmotion_assets_use')!.description, /signed in/);
+        const rejected = await callTool(second.app, token, 'opendesign_project_write', { studio: 'game', action: 'create' });
+        assert.equal(rejected.result.isError, true);
+        await post(first, alice, '/' + created.turnId + '/events', { events: [{
+          turnId: created.turnId, seq: 1, event: { type: 'artifact.upsert', artifact: { projectId: randomUUID() } },
+        }] });
+        assert.equal((await reload()).artifacts.length, 0);
+        const create = await callTool(second.app, token, 'opendesign_project_write', {
+          studio: 'motion', action: 'create', requestId: randomUUID(), requirements: 'A sunrise', title: 'Sunrise',
+        });
+        assert.ok(!create.result.isError, create.result.structuredContent.error?.message);
+        const { projectId, revision, version } = create.result.structuredContent;
+        assert.equal(typeof projectId, 'string');
+        const lock = () => findActiveMotionAgentTurn(db, workspaceId, projectId as string);
+        assert.deepEqual(await lock(), { chatId, state: 'running' });
+        await post(first, alice, '/' + created.turnId + '/finish', { status: 'completed' });
+        assert.equal(await lock(), null);
+        const chat = await reload();
+        await assert.rejects(ports.localMotion!.bind({ ...a, chatId, turnId: created.turnId }, projectId as string),
+          (error: unknown) => error instanceof CloudError && error.status === 404);
+        assert.equal(chat.artifacts.length, 1);
+        assert.equal(chat.artifacts[0].projectId, projectId);
+        assert.equal(chat.artifacts[0].title, 'Sunrise');
+        assert.equal(chat.activeArtifactId, chat.artifacts[0].id);
+        assert.equal(chat.localTurn?.motionProjectId, projectId);
+        assert.equal((await createPgConversationStores(db).forOwner(b).chats.read(chatId))!.chat.activeArtifactId, undefined);
+        const edit = await start();
+        assert.equal(edit.context?.project?.id, projectId);
+        const inventory = await callTool(second.app, edit.mcp!.token, 'opendesign_file_read', {});
+        assert.ok(!inventory.result.isError, inventory.result.structuredContent.error?.message);
+        const write = await callTool(second.app, edit.mcp!.token, 'opendesign_file_write', {
+          action: 'write', expectedRevision: revision, expectedVersionId: (version as { versionId: string }).versionId,
+          files: [{ path: 'index.html', content: '<html><body>Sunrise</body></html>' }],
+        });
+        assert.ok(!write.result.isError, write.result.structuredContent.error?.message);
+        assert.equal(write.result.structuredContent.projectId, projectId);
+        assert.notEqual(write.result.structuredContent.revision, revision);
+        assert.deepEqual(await lock(), { chatId, state: 'running' });
+        const updated = await reload();
+        assert.equal(updated.artifacts.length, 1);
+        assert.equal(updated.artifacts[0].revision, write.result.structuredContent.revision);
+        assert.equal(updated.localTurn?.motionProjectId, projectId);
+        await post(second, alice, '/' + edit.turnId + '/finish', { status: 'completed' });
+      });
+
+      for (const late of [false, true]) {
+        await t.test('completed answer survives reload when final message arrives ' + (late ? 'after' : 'before') + ' finish', async () => {
+          const { turnId } = await post(first, alice, '', { ...pending, requestId: randomUUID() });
+          const url = '/' + turnId;
+          const send = (seq: number, event: object) => ({ events: [{ turnId, seq, event }] });
+          await post(first, alice, url + '/events', send(1, { type: 'message.delta', delta: 'I changed' }));
+          const final = send(2, { type: 'message.complete', text: 'I changed the sky.' });
+          const complete = () => post(second, alice, url + '/finish', { status: 'completed' });
+          if (late) {
+            await complete();
+            await post(second, otherDevice, url + '/events', final, 404);
+            await post(second, bob, url + '/events', final, 404);
+            await post(second, alice, url + '/events', send(3, final.events[0].event), 409);
+            await post(second, alice, url + '/events', send(2, { type: 'approval.requested', approvalId: 'x', kind: 'file', summary: 'x' }), 409);
+          }
+          const delivered = await post(first, alice, url + '/events', final);
+          assert.equal(delivered.status, late ? 'completed' : 'running');
+          assert.equal((await complete()).ackSeq, 2);
+          const retry = await post(second, alice, url + '/events', final);
+          assert.equal(retry.ackSeq, 2);
+          assert.equal(retry.status, 'completed');
+          assert.equal(retry.mcp, undefined);
+          const chat = await reload();
+          assert.equal(chat.messages.at(-1)?.text, 'I changed the sky.');
+          assert.equal(chat.messages.at(-1)?.status, 'completed');
+          assert.equal(chat.state, 'idle');
+          assert.equal(chat.localTurn?.status, 'completed');
+          assert.equal(chat.turnActivity, undefined);
+          await post(second, alice, url + '/renew', {}, 404);
+          await post(second, alice, path + '/events', batch, 404);
+        });
+      }
 
       const logout = await post(second, alice, '', { ...pending, requestId: randomUUID() });
       await store.revokeSessionById(alice.sessionId);

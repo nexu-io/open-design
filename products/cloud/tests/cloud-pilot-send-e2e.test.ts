@@ -1849,3 +1849,44 @@ test('cloud turn: opendesign_present promotes a validated building Shelf-backed 
     await new Promise<void>(resolve => pilot.server.close(() => resolve()));
   }
 }));
+
+test('switching Pilot to Codex and back sends the intervening answer in a fresh session and keeps device ownership', () => fixture(async store => {
+  const saved = { ...process.env };
+  const pilot = startPilot(async () => {});
+  await new Promise<void>(resolve => pilot.server.listen(0, '127.0.0.1', resolve));
+  const service = new SuperAgentConversations(store);
+  try {
+    process.env.APP_DEPLOYMENT_MODE = 'cloud';
+    process.env.PILOT_URLS = `http://127.0.0.1:${(pilot.server.address() as AddressInfo).port}`;
+    process.env.PILOT_TICKET = 'test-ticket';
+    const runtime = {
+      origin: 'http://127.0.0.1:4173', phase1: () => { throw new Error('not used'); },
+      pilotAccess: testPilotAccess(createPilotClient()!),
+    };
+    const chat = await service.create({});
+    await service.start(chat.id, { requestId: 'first', text: 'Pick a color' }, runtime);
+    const first = await service.waitForChat(chat.id);
+    assert.equal(first.state, 'idle', first.error);
+    const file = await service.file(chat.id);
+    const stored: SuperAgentChat = JSON.parse(await readFile(file, 'utf8'));
+    stored.localTurn = { engine: 'codex', turnId: 'local-test', requestId: 'local', seq: 1,
+      status: 'completed', deviceHash: 'original-device-hash', leaseExpiresAt: Date.now() };
+    stored.messages.push(
+      { role: 'user', id: 'local-user', text: 'Which shade?', createdAt: Date.now() },
+      { role: 'assistant', id: 'local-answer', text: 'Codex chose turquoise', status: 'completed', createdAt: Date.now() },
+    );
+    await writeFile(file, JSON.stringify(stored));
+    await service.start(chat.id, { requestId: 'return', text: 'Use that shade' }, runtime);
+    const done = await service.waitForChat(chat.id);
+    assert.equal(done.state, 'idle', done.error);
+    assert.equal(pilot.received.length, 2);
+    assert.notEqual(pilot.received[1].sessionId, pilot.received[0].sessionId);
+    assert.match(pilot.received[1].text, /Codex chose turquoise/);
+    assert.equal(done.localAgentDeviceHash, 'original-device-hash');
+    assert.equal(done.localTurn, undefined);
+  } finally {
+    await service.close();
+    process.env = saved;
+    await new Promise<void>(resolve => pilot.server.close(() => resolve()));
+  }
+}));

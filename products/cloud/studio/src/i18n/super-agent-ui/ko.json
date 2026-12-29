@@ -137,6 +137,7 @@
   "Could not preview resource": "리소스를 미리 볼 수 없습니다",
   "Could not read file": "파일을 읽을 수 없습니다",
   "Could not rename conversation": "대화 이름을 바꿀 수 없습니다",
+  "Some attachments are unsupported by local Codex. Remove them or switch to Pilot.": "로컬 Codex에서 지원하지 않는 첨부 파일이 있습니다. 삭제하거나 Pilot으로 전환하세요.",
   "Local Agent unavailable": "로컬 에이전트를 사용할 수 없습니다",
   "Codex is running in another conversation on this device.": "이 기기의 다른 대화에서 Codex가 실행 중입니다.",
   "Could not start Super Agent": "Super Agent를 시작할 수 없습니다",

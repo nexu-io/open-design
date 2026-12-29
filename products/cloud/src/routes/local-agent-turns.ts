@@ -1,7 +1,7 @@
 import type { Hono, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
-import { LOCAL_AGENT_ENGINES } from '../../shared/local-agent-turn.ts';
+import { LOCAL_AGENT_ENGINES, LOCAL_ATTACHMENT_KINDS } from '../../shared/local-agent-turn.ts';
 import type { AuthEnv } from '../auth/middleware.ts';
 import { hasMinRole, hasScope, isWorkspaceWritable } from '../contracts/auth.ts';
 import { CloudError } from '../contracts/errors.ts';
@@ -49,7 +49,7 @@ const start = z.object({
   engine: z.enum(LOCAL_AGENT_ENGINES), requestId: id, prompt: text.refine(v => v.trim().length > 0).optional(),
   model: id.optional(), reasoning: id.optional(),
   attachments: z.array(z.object({
-    kind: z.enum(['motion-project', 'game-project', 'design-project', 'asset', 'file', 'skill', 'motion-template']),
+    kind: z.enum(LOCAL_ATTACHMENT_KINDS),
     id, title: z.string().max(512), versionId: id.optional(), assetId: id.optional(),
   })).max(32).optional(),
 }).strict().refine(input => Boolean(input.attemptId) === Boolean(input.deviceId)

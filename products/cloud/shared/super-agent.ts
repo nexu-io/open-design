@@ -1062,6 +1062,8 @@ export const SUPER_AGENT_TURN_TIMEOUT_MS = 30 * 60_000;
 export type SuperAgentChat = {
   /** Client-owned execution state. Credentials and session identities never enter a conversation. */
   localTurn?: import('./local-agent-turn.ts').LocalTurn;
+  /** Device binding outlives the most recent local turn when Pilot takes over. */
+  localAgentDeviceHash?: string;
   id: string;
   title: string;
   titleCustomized?: boolean;

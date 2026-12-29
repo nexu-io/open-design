@@ -137,6 +137,7 @@
   "Could not preview resource": "无法预览该资源",
   "Could not read file": "无法读取文件",
   "Could not rename conversation": "无法重命名会话",
+  "Some attachments are unsupported by local Codex. Remove them or switch to Pilot.": "本地 Codex 不支持部分附件。请移除这些附件或切换到 Pilot。",
   "Local Agent unavailable": "本地 Agent 不可用",
   "Codex is running in another conversation on this device.": "这台设备上的 Codex 正在另一个对话中运行。",
   "Could not start Super Agent": "无法启动 Super Agent",

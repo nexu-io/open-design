@@ -137,6 +137,7 @@
   "Could not preview resource": "Could not preview resource",
   "Could not read file": "Could not read file",
   "Could not rename conversation": "Could not rename conversation",
+  "Some attachments are unsupported by local Codex. Remove them or switch to Pilot.": "Certains fichiers joints ne sont pas pris en charge par Codex en local. Retirez-les ou passez à Pilot.",
   "Local Agent unavailable": "Agent local indisponible",
   "Codex is running in another conversation on this device.": "Codex est en cours d’exécution dans une autre conversation sur cet appareil.",
   "Could not start Super Agent": "Could not start Super Agent",

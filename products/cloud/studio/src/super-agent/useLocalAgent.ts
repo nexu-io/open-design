@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  LOCAL_AGENT_ENGINES, LOCAL_TURN_PREFIX, LocalTurnSequenceGap, applyLocalTurnEvents,
+  LOCAL_AGENT_ENGINES, LOCAL_ATTACHMENT_KINDS, LOCAL_TURN_PREFIX, LocalTurnSequenceGap, applyLocalTurnEvents,
   type LocalAgentStart, type LocalTurnEvent,
 } from '../../../shared/local-agent-turn';
 import type { SuperAgentChat } from '../../../shared/super-agent';
@@ -22,8 +22,17 @@ declare global {
   interface Window { odLocalAgentV1?: DocumentAgent }
 }
 
+export function assertLocalAttachments(attachments: LocalAgentStart['attachments']) {
+  // The desktop bridge accepts at most 16 items and restricts optional asset/version identifiers.
+  const validRef = (value?: string) => value === undefined || /^[a-zA-Z0-9_-]{1,128}$/.test(value);
+  if (attachments && (attachments.length > 16 || attachments.some(a => !LOCAL_ATTACHMENT_KINDS.some(kind => kind === a.kind)
+    || !a.id || a.id.length > 200 || a.title.length > 512 || !validRef(a.versionId) || !validRef(a.assetId)))) {
+    throw new Error('Some attachments are unsupported by local Codex. Remove them or switch to Pilot.');
+  }
+}
+
 async function invoke<T>(host: DocumentAgent, method: string, input: Record<string, unknown>) {
-  if (host !== window.odLocalAgentV1) throw new Error('Local Agent unavailable');
+  if (method !== 'stop' && host !== window.odLocalAgentV1) throw new Error('Local Agent unavailable');
   const result = await host.invoke(method === 'host.info' ? method : capability + '.' + method, input);
   if (!result?.ok) {
     throw new Error(result?.error?.code === 'LOCAL_AGENT_BUSY'
@@ -67,31 +76,34 @@ export function useLocalAgent(
   const host = useDocumentAgent(cloud && isCloudFeatureEnabled('localAgentV1', true));
   const [choice, setChoice] = useState<{ owner: string; chatId?: string; selected: boolean }>();
   const [overlay, setOverlay] = useState<{ owner: string; chat: SuperAgentChat }>();
-  const currentOwner = useRef(owner);
-  currentOwner.current = owner;
+  const currentOwner = useRef<string | undefined>(owner);
+  currentOwner.current = cloud ? owner : undefined;
   const snapshot = useRef(chat);
   snapshot.current = chat;
   const chatId = chat?.id;
   const running = chat?.localTurn?.status === 'running';
   const turnId = running ? chat?.localTurn?.turnId : undefined;
-  const owned = useRef<Address | undefined>(undefined);
+  const owned = useRef<{ address: Address; host: DocumentAgent } | undefined>(undefined);
+  const [syncing, setSyncing] = useState<Address>();
   const [attached, setAttached] = useState<string>();
   const [pending, setPending] = useState<Pending | null>(null);
   const poll = useRef<(() => Promise<void>) | undefined>(undefined);
   const lastOwner = useRef(owner);
   useEffect(() => {
-    if (owner === lastOwner.current) return;
+    if (cloud && owner === lastOwner.current) return;
     lastOwner.current = owner;
-    if (owned.current && host) void invoke(host, 'stop', owned.current).catch(error => console.warn('Local stop failed', error.name));
+    if (owned.current) void invoke(owned.current.host, 'stop', owned.current.address).catch(error => console.warn('Local stop failed', error.name));
     owned.current = undefined;
+    setSyncing(undefined);
     setChoice(undefined);
     setOverlay(undefined);
     setPending(null);
     setAttached(undefined);
-  }, [owner, host]);
+  }, [owner, cloud]);
 
   useEffect(() => {
     if (!chatId || !turnId) return;
+    setSyncing(value => value?.turnId === turnId ? undefined : value);
     const address = { chatId, turnId };
     let disposed = false;
     let loading = false;
@@ -106,7 +118,7 @@ export function useLocalAgent(
         if (!valid()) return;
         apply(conversation);
         if (conversation.localTurn?.turnId !== turnId || conversation.localTurn?.status !== 'running') {
-          if (owned.current?.turnId === turnId) owned.current = undefined;
+          if (owned.current?.address.turnId === turnId) owned.current = undefined;
         } else if (conversation.localTurn.seq >= live.localTurn!.seq) live = conversation;
       } catch {
         if (valid()) setAttached(undefined);
@@ -117,9 +129,11 @@ export function useLocalAgent(
     function merge(events: LocalTurnEvent[]) {
       if (!valid()) return;
       try {
+        const before = live.localTurn!.seq;
         live = applyLocalTurnEvents(live, events);
         setOverlay({ owner, chat: live });
-        for (const { event } of events) {
+        for (const { seq, event } of events) {
+          if (seq <= before) continue;
           if (event.type === 'approval.requested') setPending(event);
           if (event.type === 'approval.resolved') setPending(value => value?.approvalId === event.approvalId ? null : value);
           if (event.type === 'turn.completed' || event.type === 'turn.failed') void refresh();
@@ -137,10 +151,11 @@ export function useLocalAgent(
           const afterSeq = live.localTurn!.seq;
           const data = await invoke<Replay>(host, 'replay', { ...address, afterSeq });
           if (!valid() || !Array.isArray(data?.events)) return;
-          owned.current = address;
+          owned.current = { address, host };
           setAttached(address.turnId);
           merge(data.events);
-          if (data.pending !== undefined) setPending(data.pending);
+          const replaySeq = Math.max(data.ackSeq, data.events.at(-1)?.seq ?? 0);
+          if (data.pending !== undefined && replaySeq >= live.localTurn!.seq) setPending(data.pending);
           if (data.events.length < 8 || live.localTurn!.seq <= afterSeq) break;
         }
       } catch {
@@ -168,8 +183,22 @@ export function useLocalAgent(
   const select = (selected: boolean) => setChoice({ owner, chatId, selected });
   const picker = host ? { selected, select, readOnly } : undefined;
 
+  async function synchronize(address: Address) {
+    const { conversation } = await getSuperAgentChat(address.chatId, { fresh: true });
+    if (currentOwner.current !== owner || owned.current?.address.turnId !== address.turnId) return;
+    const matches = conversation.localTurn?.turnId === address.turnId;
+    if (matches || !snapshot.current) apply(conversation);
+    if (!matches) return;
+    if (conversation.localTurn?.status !== 'running') owned.current = undefined;
+    setSyncing(undefined);
+  }
+  useVisibilityPolling(() => syncing && synchronize(syncing), {
+    enabled: Boolean(syncing && cloud), intervalMs: 1500, immediate: false, resetKey: syncing?.turnId,
+  });
+
   async function start(input: LocalAgentStart) {
-    if (!host || owner !== currentOwner.current || running) throw new Error('Local Agent unavailable');
+    if (!host || owner !== currentOwner.current || running || (syncing && syncing.chatId === chatId)) throw new Error('Local Agent unavailable');
+    setChoice({ owner, chatId: input.chatId, selected: true });
     const attachments = input.attachments?.map(({ kind, id, title, versionId, assetId }) => ({ kind, id, title, versionId, assetId }));
     const result = await invoke<{ turnId: string }>(host, 'start', { ...input, engine: 'codex', attachments });
     if (!result?.turnId?.startsWith(LOCAL_TURN_PREFIX)) throw new Error('Local Agent unavailable');
@@ -178,11 +207,11 @@ export function useLocalAgent(
       await invoke(host, 'stop', address);
       return;
     }
-    owned.current = address;
+    owned.current = { address, host };
     setAttached(address.turnId);
-    setChoice({ owner, chatId: input.chatId, selected: true });
-    const { conversation } = await getSuperAgentChat(input.chatId, { fresh: true });
-    if (owner === currentOwner.current) apply(conversation);
+    // The host has accepted this request. Snapshot lag must never restore the draft or resubmit the turn.
+    setSyncing(address);
+    await synchronize(address).catch(() => { /* Visibility polling retries the read. */ });
   }
 
   async function control(method: 'stop' | 'approve', details: Record<string, unknown> = {}) {
@@ -196,7 +225,7 @@ export function useLocalAgent(
   const view = overlay?.owner === owner && turnId && overlay.chat.localTurn?.turnId === turnId
     && overlay.chat.localTurn.seq >= chat!.localTurn!.seq ? overlay.chat : chat;
   return {
-    picker, selected, running, start, control,
+    picker, selected, running: running || Boolean(syncing && syncing.chatId === chatId), start, control,
     chat: running && view ? { ...view, approvals: readOnly || !pending ? []
       : [{ id: pending.approvalId, kind: pending.kind, title: 'Codex', detail: pending.summary, singleUse: true }] } : chat,
   };

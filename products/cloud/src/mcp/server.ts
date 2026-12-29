@@ -131,6 +131,39 @@ const mediaToolDefinitions = externalMediaTools.map(({ name, description, action
   return { ...tool, description, inputSchema: actions.includes('estimate') ? withQuoteAction(inputSchema) : inputSchema, annotations };
 });
 
+// Only the project/file subset is Motion-specific. Catalog and workspace asset reads retain their own scopes.
+const motionTools = new Map([
+  ['opendesign_project_read', { description: 'List Motion projects, get metadata and files, or list versions.', actions: ['list', 'get', 'versions'] }],
+  ['opendesign_project_write', { description: 'Create a Motion project with requestId and requirements, update metadata, duplicate, archive, restore or restore a version.', actions: ['create', 'update_meta', 'duplicate', 'archive', 'restore', 'restore_version'] }],
+  ['opendesign_file_read', { description: 'List Motion files or read a UTF-8 file by relative path with optional offset and length.' }],
+  ['opendesign_file_write', { description: 'Write Motion project files with expectedRevision and expectedVersionId. Use a unique requestId per edit.' }],
+]);
+const localTools = [
+  ...pilotTurnTools().filter(tool => motionTools.has(tool.name) || tool.name === 'opendesign_catalog' || tool.name === 'opendesign_asset_read')
+    .map(tool => {
+      const motion = motionTools.get(tool.name);
+      if (!motion) return tool;
+      const schema = tool.inputSchema;
+      return {
+        ...tool,
+        description: motion.description + ' Studio defaults to motion. Omit projectId to use the active Motion project.',
+        inputSchema: {
+          ...schema,
+          required: (schema.required as string[]).filter(key => key !== 'studio' && key !== 'projectId'),
+          properties: {
+            ...(schema.properties as Record<string, unknown>), studio: { enum: ['motion'], default: 'motion' },
+            ...(motion.actions ? { action: { enum: motion.actions } } : {}),
+          },
+        },
+      };
+    }),
+  ...mediaToolDefinitions.map(tool => ({
+    ...tool,
+    description: tool.description.replace('Download from this server using the same bearer token.',
+      'Turn credentials are for MCP only. Open the file URL in a browser signed in to this workspace.'),
+  })),
+];
+
 function discoverExternalTools(auth: AuthContext, htmlAgent: boolean) {
   if (!hasScope(auth, 'mcp:tools')) return [];
   const assetsRead = hasScope(auth, 'assets:read');
@@ -174,10 +207,8 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
   // Assets, Presentation, and Publish). The conversation's project table decides which games/designs those tools may
   // touch (OPEND-6489). Pilot owns the 4 built-in media/job tools (`opendesign_discover`, `opendesign_capability_run`,
   // `opendesign_job_read`, `opendesign_job_write`), which are strictly excluded here to avoid `mcp__app__*` collisions.
-  const localTools = ['opendesign_catalog', 'opendesign_project_read', 'opendesign_project_write',
-    'opendesign_file_read', 'opendesign_file_write', 'opendesign_asset_read'];
   const tools = localTurn
-    ? [...pilotTurnTools().filter(tool => localTools.includes(tool.name)), ...mediaToolDefinitions]
+    ? localTools
     : options.hostedOpenGame
       ? discoverExternalTools(options.auth, htmlAgent)
       : pilotTurn
@@ -258,9 +289,11 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
     const gameTool = options.hostedOpenGame && externalGameTools.find(tool => tool.name === request.params.name);
     const billingTool = options.hostedOpenGame && externalBillingTools.find(tool => tool.name === request.params.name);
     const localMedia = localTurn && mediaToolDefinitions.some(tool => tool.name === request.params.name);
-    if (localTurn && !localMedia && (!localTools.includes(request.params.name)
-      || (name !== 'opendesign_catalog' && name !== 'opendesign_asset_read' && args.studio !== 'motion'))) {
-      return formatErrorResult(new CloudError('NOT_FOUND', 'Tool unavailable in this local turn.', { applied: false }));
+    if (localTurn && !localMedia) {
+      if (motionTools.has(name) && args.studio === undefined) args = { ...args, studio: 'motion' };
+      if (!localTools.some(tool => tool.name === request.params.name) || (motionTools.has(name) && args.studio !== 'motion')) {
+        return formatErrorResult(new CloudError('NOT_FOUND', 'Tool unavailable in this local turn.', { applied: false }));
+      }
     }
     if (options.hostedOpenGame || localMedia) {
       const hostedToolName = request.params.name;

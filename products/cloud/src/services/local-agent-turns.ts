@@ -16,6 +16,7 @@ import { CloudError } from '../contracts/errors.ts';
 import { PILOT_TURN_HOLD_TTL_MS } from '../contracts/pilot-turns.ts';
 import type { Database } from '../db/client.ts';
 import { agentTurns } from '../db/schema/agent-turns.ts';
+import { projects } from '../db/schema/projects.ts';
 import { authSessions } from '../db/schema/auth.ts';
 import type { AppConfig } from '../infra/config.ts';
 import { createPgConversationStores } from './agent-conversations.ts';
@@ -46,6 +47,15 @@ function conflict(message: string, ackSeq?: number): never {
   throw new CloudError('REQUEST_ID_CONFLICT', message, { status: 409, details: { ackSeq } });
 }
 
+function foldEvents(chat: SuperAgentChat, events: LocalTurnEvent[], now: number) {
+  try {
+    return applyLocalTurnEvents(chat, events, now);
+  } catch (error) {
+    if (error instanceof LocalTurnSequenceGap) conflict('Resend the missing events in sequence.', chat.localTurn?.seq);
+    throw error;
+  }
+}
+
 async function bundledSkills() {
   const { skills } = await buildSkillPackage(undefined, undefined, { instructions: null });
   return skills.flatMap(skill => skill.files.filter(file => file.path.endsWith('/SKILL.md'))
@@ -64,6 +74,48 @@ function turnContext(chat: SuperAgentChat, userMessageId: string) {
   }
   const project = chat.artifacts.find(a => a.id === chat.activeArtifactId && a.projectId);
   return { messages, ...(project ? { project: { kind: project.kind, id: project.projectId, title: project.title } } : {}) };
+}
+
+/** Only a successful Motion operation can bind a project. Client event payloads never authorize a binding. */
+export function createLocalMotionProjects(db: Database) {
+  async function project(claims: PilotTurnClaims, writtenId?: string) {
+    return db.transaction(async tx => {
+      const [lease] = await tx.select({ holder: agentTurns.holder }).from(agentTurns)
+        .where(and(row(claims), live)).for('update');
+      const prefix = turnHolderValue(holder, claims.turnId + ':');
+      if (!lease?.holder?.startsWith(prefix)) missing();
+      const { chats } = createPgConversationStores(tx, options).forOwner({
+        workspaceId: claims.workspaceId, userId: claims.userId,
+      });
+      const found = await chats.read(claims.chatId);
+      if (!found) missing();
+      const chat = found.chat as unknown as SuperAgentChat;
+      const turn = chat.localTurn;
+      if (turn?.turnId !== claims.turnId || turn.status !== 'running') missing();
+      if (!writtenId) return chat.artifacts.find(a => a.id === chat.activeArtifactId && a.kind === 'motion-project')?.projectId;
+      const [record] = await tx.select({
+        title: projects.title, sessionId: projects.sessionId, revision: projects.revision, versionId: projects.currentVersionId,
+      }).from(projects).where(and(eq(projects.workspaceId, claims.workspaceId), eq(projects.id, writtenId)));
+      if (!record) missing();
+      const now = Date.now();
+      let artifact = chat.artifacts.find(a => a.kind === 'motion-project' && a.projectId === writtenId);
+      if (!artifact) {
+        artifact = { id: 'motion:' + writtenId, kind: 'motion-project', projectId: writtenId, subtitle: 'Motion Studio',
+          title: record.title, createdAt: now, updatedAt: now };
+        chat.artifacts.push(artifact);
+      }
+      Object.assign(artifact, record, { versionId: record.versionId ?? undefined, updatedAt: now });
+      chat.activeArtifactId = artifact.id;
+      turn.motionProjectId = writtenId;
+      chat.updatedAt = now;
+      await chats.save(chat, { version: found.version, turn: claims.turnId + ':' + lease.holder.slice(prefix.length) });
+      return writtenId;
+    });
+  }
+  return {
+    active: (claims: PilotTurnClaims) => project(claims),
+    bind: (claims: PilotTurnClaims, projectId: string) => project(claims, projectId),
+  };
 }
 
 /** The durable holder contains a session row ID, never a browser credential. Any replica can check it. */
@@ -121,7 +173,8 @@ export function createLocalAgentTurns(db: Database, store: AuthStore, config: Ap
       const current = chat.localTurn;
       const now = Date.now();
       const starting = op.kind === 'start' && current?.requestId !== op.input.requestId;
-      if (op.kind === 'start' && current?.deviceHash && current.deviceHash !== deviceHash) {
+      const boundDevice = current?.deviceHash ?? chat.localAgentDeviceHash;
+      if (op.kind === 'start' && boundDevice && boundDevice !== deviceHash) {
         conflict('This conversation belongs to another device.');
       }
       if (op.kind === 'start' && starting) {
@@ -135,7 +188,7 @@ export function createLocalAgentTurns(db: Database, store: AuthStore, config: Ap
         const { engine, requestId, prompt = '', attachments } = op.input;
         chat.localTurn = {
           turnId, engine, requestId, seq: 0, status: 'running', leaseExpiresAt: now + leaseMs,
-          deviceHash, attemptHash, inputHash, historyCursor: found.version,
+          deviceHash, attemptHash, inputHash, historyCursor: found.version, sessionHash: sha256Hex(fence(turnId)),
         };
         chat.messages.push({ id: userMessageId, role: 'user', text: prompt, attachments, createdAt: now });
         if (prompt && !chat.titleCustomized && !chat.turnCount) chat.title = prompt.trim().slice(0, 80);
@@ -154,22 +207,27 @@ export function createLocalAgentTurns(db: Database, store: AuthStore, config: Ap
           conflict('Request ID was used with different input.');
         }
         if (current.status !== 'running') {
+          if (current.sessionHash && current.sessionHash !== sha256Hex(fence(current.turnId))) missing();
           if (op.kind === 'finish' && current.status === op.status) return { chat, fresh: false };
           if (op.kind === 'start') return { chat, fresh: false };
-          conflict('This turn has ended.', current.seq);
+          // Finish releases the lease immediately. A delayed answer can only amend the same completed
+          // snapshot, under its original browser session and attempt, never a subsequent gateway turn.
+          if (op.kind !== 'events' || current.status !== 'completed') conflict('This turn has ended.', current.seq);
+          if (!current.sessionHash) missing();
+          if (lease?.holder || lease?.grant || chat.state !== 'idle') {
+            conflict('Conversation changed.', current.seq);
+          }
+          chat = foldEvents(chat, op.events, now);
+          if (chat.localTurn!.seq === current.seq) return { chat, fresh: false };
+          chat.localTurn!.historyCursor = found.version + 1;
+          await chats.save(chat, { version: found.version });
+          return { chat, fresh: false };
         }
         const token = fence(current.turnId);
         if (lease?.holder !== turnHolderValue(holder, token)) missing();
         if (!lease.live || current.leaseExpiresAt <= now) conflict('Local turn expired. Send a new message.', current.seq);
         if (op.kind === 'events') {
-          try {
-            chat = applyLocalTurnEvents(chat, op.events, now);
-          } catch (error) {
-            if (error instanceof LocalTurnSequenceGap) {
-              conflict('Resend the missing events in sequence.', current.seq);
-            }
-            throw error;
-          }
+          chat = foldEvents(chat, op.events, now);
           if (chat.localTurn?.seq === current.seq) return { chat, fresh: false };
         } else if (op.kind === 'finish') {
           if (op.localFilesChanged !== undefined) current.localFilesChanged = op.localFilesChanged;
