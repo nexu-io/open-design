@@ -9771,15 +9771,10 @@ it('queues follow-ups with attachments and supports Edit backfill, Send Now, and
       expect(container.querySelector('button[aria-label="Stop"]')).toBeTruthy();
     }, { timeout: 5000 });
 
-    // Composer never renders Steer/Queue toggle pill; Agent settings popover only holds approval & settings links
+    // Composer never renders Steer/Queue toggle pill or Approval Mode trigger
     expect(container.querySelector('.om-sa-followup-pill')).toBeNull();
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Agent settings"]')!.click());
-    await flush();
-    const popoverText = document.querySelector('.om-sa-settings-popover')?.textContent ?? '';
-    expect(popoverText).not.toContain('Follow-up behavior');
-    expect(popoverText).not.toContain('Queue after current run');
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Agent settings"]')!.click());
-    await flush();
+    expect(container.querySelector('.om-sa-settings-trigger')).toBeNull();
+    expect(container.querySelector('button[aria-label="Agent settings"]')).toBeNull();
 
     // Follow-up behavior is configured via Settings and picked up reactively without a composer pill
     await act(async () => setFollowUpBehavior('queue'));

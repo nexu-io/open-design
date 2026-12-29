@@ -13,6 +13,26 @@ type Context = { viewKey?: string; traceId?: string; studio?: string; workType?:
 
 export const isTrackingV2Protocol = () => Boolean(activeTracking());
 
+function permittedVisit() {
+  const active = activeTracking();
+  try {
+    if (active?.readAttribution?.().enabled === true) return active;
+  } catch {
+    // fail-open: A disconnected attribution bridge must not interrupt the composer.
+  }
+  if (active) active.visitId = undefined;
+  return undefined;
+}
+
+export const isTrackingV2Active = () => Boolean(permittedVisit());
+
+// The shared composer needs an in-memory scope only. The shell owns wire IDs.
+export function getV2VisitId() {
+  const active = permittedVisit();
+  if (!active) return undefined;
+  return active.visitId ??= generateRandomUuid();
+}
+
 export function getV2ActivePageContext() {
   if (!isTrackingV2Protocol()) return null;
   const { route, basePath } = getGameHost();
