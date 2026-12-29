@@ -2,7 +2,7 @@ import { projectArtifact } from '../../shared/session.ts';
 import { Hono, type Context } from 'hono';
 import { formatRedirectHostLabel } from '../auth/oauth21.ts';
 import type { AuthStore } from '../auth/store.ts';
-import { resolveAuthClientAppRaw, type AuthContext, type PatScope, type WorkspaceRole } from '../contracts/auth.ts';
+import type { AuthContext, PatScope, WorkspaceRole } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { ProjectType } from '../db/schema/projects.ts';
 import type { ActiveProjectAgentTurn } from '../services/agent-turns.ts';
@@ -10,13 +10,16 @@ import type { AssetNamesService } from '../services/asset-names-service.ts';
 import type { CatalogPort } from '../services/catalog-service.ts';
 import type { ExportService } from '../services/export-service.ts';
 import type { ProjectArchiveService } from '../services/project-archive-service.ts';
-import { createOrCloneProject, formatProjectCreationHttpResponse } from '../services/project-creation.ts';
+import {
+  createOrCloneProject,
+  emitMotionDuplicateWorkCreated,
+  formatProjectCreationHttpResponse,
+} from '../services/project-creation.ts';
 import type { ProjectFilesService } from '../services/project-files-service.ts';
 import type { VersionHistoryService } from '../services/version-history-service.ts';
 import type { WorkRoundsService } from '../services/work-rounds-service.ts';
 import type { CloudTrackingHandle } from '../cloud-tracking.ts';
 import type { WorkUsableMilestoneService } from '../services/work-usable-milestones.ts';
-import { normalizeClientApp, sanitizeV2EntityId } from '../../tracking/v2/contract.ts';
 import { assertNoActiveMotionAgentTurn, PROJECT_AGENT_ACTIVE_MESSAGE } from '../studio/agent-turn-lock.ts';
 import type { V2Caller } from '../../tracking/v2/enums.ts';
 import type { WorkspaceService } from '../services/workspace-service.ts';
@@ -413,51 +416,16 @@ export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables
           : auth.authMethod === 'oauth_bearer' || auth.entry === 'mcp'
             ? 'external_client'
             : 'user';
-      const clientApp =
-        caller === 'external_client'
-          ? normalizeClientApp(resolveAuthClientAppRaw(auth)).clientApp
-          : undefined;
-      const accountId = auth.appUserId ?? auth.userId;
-      const sourceWorkId = sanitizeV2EntityId(sourceId);
-      const refShareId =
-        typeof body.refShareId === 'string'
-          ? sanitizeV2EntityId(body.refShareId.trim() || undefined)
-          : undefined;
-      const createMode = sourceWorkId ? 'remix' : 'blank';
-
-      void deps.workUsableMilestones
-        ?.recordWorkCreated({
-          workId: duplicated.projectId,
-          workType: 'motion',
-          studio: 'motion',
-          authorAccountId: accountId,
-          workspaceId: auth.externalWorkspaceId ?? null,
-          createMode,
-          sourceWorkId: sourceWorkId ?? null,
-        })
-        .catch(() => {});
-
-      deps.cloudTracking?.trackWorkCreated(
-        {
-          accountId,
-          workspaceId: auth.externalWorkspaceId ?? null,
-          workspaceType: auth.workspaceType ?? 'personal',
-          email: auth.email ?? null,
-          studio: 'motion',
-          workType: 'motion',
-          surface: caller === 'external_client' ? 'external_mcp' : 'cloud_web',
-          traceId: sanitizeV2EntityId(body.requestId) ?? duplicated.projectId,
-        },
-        {
-          work_id: duplicated.projectId,
-          create_mode: createMode,
-          ...(createMode === 'remix' && sourceWorkId ? { source_work_id: sourceWorkId } : {}),
-          ...(refShareId ? { ref_share_id: refShareId } : {}),
-          ...(duplicated.sessionId ? { chat_id: duplicated.sessionId } : {}),
-          caller,
-          ...(clientApp ? { client_app: clientApp } : {}),
-        },
-      );
+      emitMotionDuplicateWorkCreated(deps, auth, {
+        projectId: duplicated.projectId,
+        sessionId: duplicated.sessionId,
+        sourceWorkId: sourceId,
+        templateId: duplicated.templateId,
+        refShareId: typeof body.refShareId === 'string' ? body.refShareId.trim() || undefined : undefined,
+        requestId: body.requestId,
+        caller,
+        surface: caller === 'external_client' ? 'external_mcp' : 'cloud_web',
+      });
     }
     return c.json(duplicated, duplicated.replayed ? 200 : 201);
   });

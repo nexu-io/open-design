@@ -51,8 +51,30 @@ export function reportLibraryShown(context: Pick<ListContext, 'libraryViewId'> =
   send('surface_view', { ...studio, area: 'template_library', element: 'library', ...contextIds(context) });
 }
 /** The denominator for a card's click-through rate. The caller decides when a card was really seen and reports it once per result set. */
-export function reportCardShown(template: Template, position: number, context: ListContext, placement: Extract<Placement, 'catalog' | 'black_friday'> = 'catalog') {
-  send('surface_view', { ...studio, area: 'template_card', element: 'card', ...templateId(template), ...resource(template), placement, position, ...list(context) });
+export function reportCardShown(
+  template: Template,
+  position: number,
+  context: ListContext,
+  placement: Extract<Placement, 'catalog' | 'black_friday'> = 'catalog',
+  options?: { legacy?: boolean },
+) {
+  const tid = templateId(template).template_id;
+  const v2Status = tid
+    ? trackV2ElementViewed(
+        {
+          page: 'explore',
+          area: 'template_library',
+          element: 'card',
+          template_id: tid,
+          ...(position >= 1 ? { position } : {}),
+        },
+        motion,
+      )
+    : undefined;
+  if (options?.legacy !== false) {
+    send('surface_view', { ...studio, area: 'template_card', element: 'card', ...templateId(template), ...resource(template), placement, position, ...list(context) });
+  }
+  return v2Status;
 }
 /** A gallery card or a related-template thumbnail was opened. */
 export function reportCardOpened(template: Template, placement: Extract<Placement, 'catalog' | 'related' | 'black_friday'>, position: number, context: ListContext, source?: Template, view?: DetailView) {
@@ -83,9 +105,31 @@ export function reportGuideShown(template: Template, view: DetailView | undefine
 export function reportRelatedShown(source: Template, count: number, view: DetailView | undefined) {
   send('surface_view', { ...studio, area: 'template_related', element: 'related', ...templateId(source), result_count: count, ...detail(view) });
 }
-export function reportRelatedCardShown(template: Template, position: number, source: Template, view: DetailView | undefined) {
-  send('surface_view', { ...studio, area: 'template_card', element: 'card', placement: 'related', position,
-    ...templateId(template), ...resource(template), ...slugField('source_template_id', source.id), ...detail(view) });
+export function reportRelatedCardShown(
+  template: Template,
+  position: number,
+  source: Template,
+  view: DetailView | undefined,
+  options?: { legacy?: boolean },
+) {
+  const tid = templateId(template).template_id;
+  const v2Status = tid
+    ? trackV2ElementViewed(
+        {
+          page: 'template_detail',
+          area: 'template_library',
+          element: 'card',
+          template_id: tid,
+          ...(position >= 1 ? { position } : {}),
+        },
+        motion,
+      )
+    : undefined;
+  if (options?.legacy !== false) {
+    send('surface_view', { ...studio, area: 'template_card', element: 'card', placement: 'related', position,
+      ...templateId(template), ...resource(template), ...slugField('source_template_id', source.id), ...detail(view) });
+  }
+  return v2Status;
 }
 export function reportProjectResult(template: Template, operationId: string, attemptId: string,
   stage: Fields<'template_project_result'>['stage'], outcome: Fields<'template_project_result'>['outcome'], view: DetailView | undefined, projectId?: string) {

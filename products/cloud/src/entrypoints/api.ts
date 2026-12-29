@@ -491,7 +491,7 @@ import {
 } from '../services/model-gateway.ts';
 import { bindCloudBridgeMediaObserver, delegatedCloudBridgeMediaObserver, type CloudBridgeMediaObserver } from '../services/cloud-media-observer.ts';
 import { ProjectArchiveService } from '../services/project-archive-service.ts';
-import { createOrCloneProject } from '../services/project-creation.ts';
+import { createOrCloneProject, emitMotionDuplicateWorkCreated } from '../services/project-creation.ts';
 import {
   ProjectFilesService,
   normalizeSafeProjectPath,
@@ -2439,48 +2439,15 @@ export function createMcpDomainPorts(deps: {
           });
           if (!dup.replayed) {
             const caller: V2Caller = auth.authMethod === 'pilot_turn' ? 'own_agent' : 'external_client';
-            const clientApp =
-              caller === 'external_client'
-                ? normalizeClientApp(resolveAuthClientAppRaw(auth, meta?.clientName)).clientApp
-                : undefined;
-            const accountId = auth.appUserId ?? auth.userId;
-            const sourceWorkId = sanitizeV2EntityId(projectId);
-            const createMode = sourceWorkId ? 'remix' : 'blank';
-
-            void deps.workUsableMilestones
-              ?.recordWorkCreated({
-                workId: dup.projectId,
-                workType: 'motion',
-                studio: 'motion',
-                authorAccountId: accountId,
-                workspaceId: auth.externalWorkspaceId ?? null,
-                createMode,
-                sourceWorkId: sourceWorkId ?? null,
-              })
-              .catch(() => {});
-
-            deps.cloudTracking?.trackWorkCreated(
-              {
-                accountId,
-                workspaceId: auth.externalWorkspaceId ?? null,
-                workspaceType: auth.workspaceType ?? 'personal',
-                email: auth.email ?? null,
-                studio: 'motion',
-                workType: 'motion',
-                surface: caller === 'own_agent' ? 'cloud_web' : 'external_mcp',
-                traceId:
-                  typeof args.requestId === 'string' && args.requestId.trim()
-                    ? args.requestId.trim()
-                    : dup.projectId,
-              },
-              {
-                work_id: dup.projectId,
-                create_mode: createMode,
-                ...(sourceWorkId ? { source_work_id: sourceWorkId } : {}),
-                caller,
-                ...(clientApp ? { client_app: clientApp } : {}),
-              },
-            );
+            emitMotionDuplicateWorkCreated(deps, auth, {
+              projectId: dup.projectId,
+              sourceWorkId: projectId,
+              templateId: dup.templateId,
+              requestId: typeof args.requestId === 'string' ? args.requestId : undefined,
+              caller,
+              surface: caller === 'own_agent' ? 'cloud_web' : 'external_mcp',
+              clientName: meta?.clientName,
+            });
           }
           return dup as unknown as Record<string, unknown>;
         }

@@ -189,6 +189,8 @@ export type GameCard = {
   /** Community games open on the creator's own site and cannot be remixed here. */
   external?: { url: string; author: string; postUrl: string; model: string; embeddable: boolean };
   remixOf: string | null;
+  /** Root catalog/community template id inherited across remix generations (cleared on cleanScaffold). */
+  rootTemplateId?: string | null;
   /** The selected publication of the template copied into this workspace. */
   remixOfPublicationId?: string;
   /** Shelf receipt for this owned game when its cloud copy completed. */

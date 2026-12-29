@@ -2,7 +2,7 @@
 // page_name=creative_studio with studio_id=game, like the other creative studios. Titles, briefs, prompts,
 // instructions and links never leave the browser; only catalogue ids, UUIDs and fixed categories do.
 import type { GameCard } from '../../../../shared/game-contract';
-import { sanitizeSnakeEnum, sanitizeV2EntityId } from '../../../../tracking/v2/contract.ts';
+import { V2_UUID_RE, sanitizeSnakeEnum, sanitizeV2EntityId } from '../../../../tracking/v2/contract.ts';
 import { V2_FILTER_CATEGORIES, type V2Area, type V2Element, type V2FilterCategory, type V2Page, type V2Studio, type V2WorkType } from '../../../../tracking/v2/enums.ts';
 import { rememberActiveTemplateAttribution } from '../entitlementAttribution';
 import { newTrackingId, optionId, searchKeyword, send, slugField, type Fields } from '../reporting';
@@ -117,15 +117,28 @@ const v2ClickAreas: Record<GameArea, V2Area> = {
   game_share_guide: 'game_share_guide',
 };
 
+function gameTemplateId(game?: GameCard | string | null, workId?: string): string | undefined {
+  if (!game || typeof game === 'string') return undefined;
+  if (game.source === 'mine') {
+    const root = game.rootTemplateId ?? game.remixOf;
+    return root && gameId.test(root) && !V2_UUID_RE.test(root)
+      ? sanitizeV2EntityId(root)
+      : undefined;
+  }
+  return workId;
+}
+
 function gameElementProps(area: V2Area, element: V2Element, game?: GameCard | string | null, option?: string, position?: number) {
   const rawId = typeof game === 'string' ? game : game?.id;
   const workId = rawId && gameId.test(rawId) ? sanitizeV2EntityId(rawId) : undefined;
+  const templateId = gameTemplateId(game, workId);
   const optionValue = sanitizeSnakeEnum(option);
   return {
     page: 'studio' as const,
     area,
     element,
     ...(workId ? { work_id: workId } : {}),
+    ...(templateId ? { template_id: templateId } : {}),
     ...(optionValue ? { option_value: optionValue } : {}),
     ...(position !== undefined && Number.isInteger(position) && position > 0 ? { position } : {}),
   };

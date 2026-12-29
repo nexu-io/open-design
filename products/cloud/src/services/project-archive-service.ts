@@ -31,7 +31,7 @@ import {
   loadProjectOrThrow,
   type ProjectFilesService,
 } from './project-files-service.ts';
-import type { InitialProjectFile, WorkspaceService } from './workspace-service.ts';
+import type { CreatedProjectResult, InitialProjectFile, WorkspaceService } from './workspace-service.ts';
 
 const ARCHIVE_MANIFEST_NAME = 'openmotion-projects.json';
 const ARCHIVE_SCHEMA_VERSION = 1;
@@ -993,7 +993,7 @@ export class ProjectArchiveService {
     ctx: AuthContext,
     projectId: string,
     input: { requestId?: string; title?: string; selectActive?: boolean } = {},
-  ) {
+  ): Promise<CreatedProjectResult & { readonly templateId?: string | null }> {
     const source = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, { allowTrashed: false, auth: ctx });
     const sourceFiles = await this.files.listFiles(ctx, source.id, { allowTrashed: false });
 
@@ -1025,7 +1025,7 @@ export class ProjectArchiveService {
       initialFiles,
       requestId: input.requestId,
       selectActive: input.selectActive ?? false,
-    });
+    }).then((created) => (source.templateId ? { ...created, templateId: source.templateId } : created));
   }
 
   /** Answer `HEAD /motion-api/project-archives/:archiveId/file` directly without redirecting HEAD. */

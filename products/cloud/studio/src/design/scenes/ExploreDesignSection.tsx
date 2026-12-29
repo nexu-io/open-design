@@ -8,7 +8,8 @@ import { useI18n } from '../../i18n/I18n';
 import { currentReturnToPath } from '../../motion/authRecoveryStore';
 import { isCloudWebMode, openEntitlementModal, type EntitlementGateReason } from '../../motion/entitlementModalBus';
 import { reportCreativeClick } from '../../motion/exploreTracking';
-import { trackV2ElementClicked } from '../../motion/trackingV2';
+import { trackV2ElementClicked, trackV2ElementViewed } from '../../motion/trackingV2';
+import { useTemplateImpressions } from '../../motion/useTemplateImpressions';
 import { sanitizeSnakeEnum, sanitizeV2EntityId } from '../../../../tracking/v2/contract.ts';
 import { useIntegrationInfo } from '../../motion/useIntegrationInfo';
 import { useCloudAccountEpoch, useIsKnownCloudGuest } from '../../utils/cloudRuntime';
@@ -40,7 +41,32 @@ export const ExploreDesignSection = memo(function ExploreDesignSection({
   const [previewIdx, setPreviewIdx] = useState<number | null>(null);
   const [remixing, setRemixing] = useState(false);
   const previewTrigger = useRef<HTMLButtonElement>(null);
+  const templateGridRef = useRef<HTMLDivElement>(null);
   const loadedEpochRef = useRef<number | null>(null);
+  const visibleTemplates = templates.slice(0, 8);
+  const visibleTemplateIdsKey = visibleTemplates.map(tpl => tpl.id).join('|');
+  useTemplateImpressions(
+    templateGridRef,
+    visibleTemplateIdsKey,
+    active && previewIdx === null && visibleTemplates.length > 0,
+    visibleTemplateIdsKey,
+    (id) => {
+      const index = visibleTemplates.findIndex(tpl => tpl.id === id);
+      const cleanId = index >= 0 ? sanitizeV2EntityId(id) : undefined;
+      if (!cleanId) return true;
+      const status = trackV2ElementViewed(
+        {
+          page: 'explore',
+          area: 'explore_collection',
+          element: 'card',
+          template_id: cleanId,
+          position: index + 1,
+        },
+        { studio: 'design', workType: 'design' },
+      );
+      return status !== 'full';
+    },
+  );
 
   useEffect(() => {
     if (loadedEpochRef.current === accountEpoch) return;
@@ -187,11 +213,11 @@ export const ExploreDesignSection = memo(function ExploreDesignSection({
       {templates.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <span className="om-design-muted">{t('Design templates')}</span>
-          <div className="om-design-grid">
-            {templates.slice(0, 8).map((tpl, idx) => {
+          <div ref={templateGridRef} className="om-design-grid">
+            {visibleTemplates.map((tpl, idx) => {
               const scen = findDesignScenario(tpl.scenario);
               return (
-                <article key={tpl.id} className="om-design-card om-design-gallery-card" data-design-template={tpl.id} onClick={event => {
+                <article key={tpl.id} className="om-design-card om-design-gallery-card" data-design-template={tpl.id} data-template-id={tpl.id} onClick={event => {
                   if (event.target instanceof Element && event.target.closest('button')) return;
                   event.currentTarget.querySelector<HTMLButtonElement>('.om-design-card-open')?.click();
                 }}>

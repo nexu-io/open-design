@@ -151,11 +151,12 @@ function RelatedTemplateShelf({ templates, currentTemplate, detailView, onSelect
       reportRelatedShown(currentTemplate, visible.length, detailView);
     }
     const key = `${detailView.id}:${id}`;
-    if (!seen.current.has(key)) {
-      seen.current.add(key);
-      reportRelatedCardShown(visible[index], index + 1, currentTemplate, detailView);
-    }
-    return true;
+    const legacySent = seen.current.has(key);
+    if (!legacySent) seen.current.add(key);
+    const status = legacySent
+      ? reportRelatedCardShown(visible[index], index + 1, currentTemplate, detailView, { legacy: false })
+      : reportRelatedCardShown(visible[index], index + 1, currentTemplate, detailView);
+    return status !== 'full';
   });
   const matches = currentTemplate ? visible.map(item => relatedTemplateMatches(currentTemplate, item)) : [];
   const purpose = matches[0]?.purposes.find(value => matches.every(item => item.purposes.includes(value)));

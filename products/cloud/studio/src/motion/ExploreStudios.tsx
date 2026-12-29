@@ -358,12 +358,13 @@ function FeaturedStudios({ onOpenGame, onSkill, onNavigate, onChooseStudio }: {
     game: featuredGames.map((game, index) => <StoryCard key={game.id}
       title={localizedGameTitle(game, locale)} poster={coverUrl(game) ?? ''} labels={[t(genreLabels[game.genre], undefined, 'game genre')]} coverCaption tryGame
       onClick={() => {
+        const gameEntityId = sanitizeV2EntityId(game.id);
         trackV2ElementClicked(
           {
             page: 'explore',
             area: 'explore_collection',
             element: 'open',
-            work_id: sanitizeV2EntityId(game.id),
+            ...(gameEntityId ? { work_id: gameEntityId, template_id: gameEntityId } : {}),
             position: index + 1,
             option_value: 'featured_studios',
           },

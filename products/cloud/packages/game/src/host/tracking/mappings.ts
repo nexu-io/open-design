@@ -10,7 +10,7 @@ export default [
     from: "studio/src/motion/trackingV2.ts",
     to: "./trackingV2.ts",
     exports: [
-      "getV2ActivePageContext", "isTrackingV2Protocol", "readV2ShareReferral", "trackV2ElementClicked",
+      "getV2ActivePageContext", "isTrackingV2Protocol", "onTrackingV2Activated", "readV2ShareReferral", "trackV2ElementClicked",
       "trackV2ElementViewed", "trackV2ElementViewedWithEntryId", "trackV2SearchFinished", "trackV2WorkLoadFinished",
     ],
   },

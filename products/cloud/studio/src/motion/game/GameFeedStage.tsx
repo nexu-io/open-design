@@ -1113,17 +1113,12 @@ export function GameFeedStage({
         const signInToRemix = isCloudMode && !isSignedIn ? () => {
           const hookId = 'template_use';
           const entryId = newTrackingId();
-          trackV2ElementClicked(
-            {
-              page: 'explore',
-              area: 'game_gallery',
-              element: 'sign_in',
-              work_id: game.id,
-              hook_id: 'onboarding_signin',
-              entry_id: entryId,
-            },
-            { studio: 'game', workType: 'game' },
-          );
+          const gid = sanitizeV2EntityId(game.id);
+          trackV2ElementClicked({
+            page: 'explore', area: 'game_gallery', element: 'sign_in',
+            ...(gid ? { work_id: gid, template_id: gid } : {}),
+            hook_id: 'onboarding_signin', entry_id: entryId,
+          }, { studio: 'game', workType: 'game' });
           sendMotionReport('ui_click', { page_name: 'creative_studio', area: 'game_detail', element: 'sign_in', studio_id: 'game', hook_id: hookId, entry_id: entryId });
           void startAccountLogin({ hookId, entryId, studioId: 'game' }).catch(() => toast.showToast(t('Could not update account'), 'error'));
         } : undefined;

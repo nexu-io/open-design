@@ -842,7 +842,7 @@ export function GameStudio({
   const opened = rawOpened && isCloudMode && rawOpened === trialCard
     ? applyCloudInteractionPatches([rawOpened], cloudInteractions)[0]!
     : rawOpened;
-  const openedId = opened?.id, openedSource = opened?.source, openedRemixOf = opened?.remixOf;
+  const openedId = opened?.id, openedSource = opened?.source, openedRemixOf = opened?.rootTemplateId ?? opened?.remixOf;
   const { openCloudGameSignInModal } = usePendingGameRemix({
     cloud, deferred, guestNeedsSignIn, signedIn: account?.state === 'signed-in',
     opened, all, externalPlayableGames, studioMountedRef, remix,
