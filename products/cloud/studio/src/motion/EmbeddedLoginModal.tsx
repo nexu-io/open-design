@@ -76,7 +76,8 @@ function isResumableAuthAction(props: EntitlementPromoModalProps): boolean {
   if (props.pendingRedirectDraft?.action === 'create_game') return false;
   return isAutoResumeDraftAction(props.pendingRedirectDraft)
     || props.hookId === 'studio_generate'
-    || props.hookId === 'template_use';
+    || props.hookId === 'template_use'
+    || props.hookId === 'odi_signin';
 }
 
 function preserveDraft(
@@ -351,7 +352,12 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
     if (keepAuto) saveInteraction();
     // The hosted login route independently invalidates the embedded and One Tap attempts.
     recordAuthReturnExpectation({ returnTo, hookId: props.hookId, action: props.pendingRedirectDraft?.action });
-    window.location.assign(publicUrl(buildLoginUrl(returnTo, { hookId: props.hookId, entryId: props.entryId })));
+    window.location.assign(publicUrl(buildLoginUrl(returnTo, {
+      hookId: props.hookId,
+      entryId: props.entryId,
+      studio: props.attribution?.studioId,
+      workType: props.attribution?.workType,
+    })));
   };
   const authenticated = async (options: { viaGoogle?: boolean } = {}) => {
     if (closed.current || committed.current) return;

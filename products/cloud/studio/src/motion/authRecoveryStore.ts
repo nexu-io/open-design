@@ -16,6 +16,7 @@ export { PENDING_DRAFT_TTL_MS, STUDIO_DRAFTS_STORAGE_KEY };
 export const HAD_AUTH_SESSION_KEY = 'openmotion.auth.had-session.v1';
 export const AUTH_RECOVERY_EVENT = 'motion:auth-recovery';
 export const AUTH_PENDING_DRAFT_CHANGED_EVENT = 'motion:auth-pending-draft-changed';
+export const AUTH_INTENT_CANCELLED_EVENT = 'motion:auth-intent-cancelled';
 
 function notifyAuthPendingDraftChanged(): void {
   if (typeof window === 'undefined') return;
@@ -411,7 +412,7 @@ export function consumeAuthCancelledFromUrl(): boolean {
     }
   } catch {
     // Leave the cancellation visible if storage cannot be safely disarmed.
-    cancelAuthPendingIntent();
+    cancelAuthPendingIntent({ preserveOdiIntent: true });
     return true;
   }
   url.searchParams.delete('auth_cancelled');
@@ -421,7 +422,7 @@ export function consumeAuthCancelledFromUrl(): boolean {
   } catch {
     // Ignore history API restrictions in embedded frames.
   }
-  cancelAuthPendingIntent();
+  cancelAuthPendingIntent({ preserveOdiIntent: true });
   return true;
 }
 
@@ -448,11 +449,25 @@ export function disarmGuestSendDraftAutoSend(): void {
  * A later, unrelated sign-in must never auto-submit or auto-create a project, while
  * user-entered drafts stay available for a manual resume.
  */
-export function cancelAuthPendingIntent(): void {
+export function cancelAuthPendingIntent(options?: { readonly preserveOdiIntent?: boolean }): void {
   clearAuthReturnExpectation();
   revokeGuestAction();
   clearGuestStudioAutoSubmit();
   disarmGuestSendDraftAutoSend();
+  if (!options?.preserveOdiIntent) {
+    try {
+      safeSessionStorage()?.removeItem(ODI_LOGIN_INTENT_KEY);
+    } catch {
+      // fail-open: ignore restricted session storage.
+    }
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new Event(AUTH_INTENT_CANCELLED_EVENT));
+    } catch {
+      // Ignore event dispatch failures.
+    }
+  }
   const existing = readAuthPendingDraft();
   if (!existing) return;
   if (existing.instruction?.trim() || existing.homeDraftSnapshot?.trim()) {

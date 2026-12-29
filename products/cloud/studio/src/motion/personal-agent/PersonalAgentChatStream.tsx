@@ -8,6 +8,8 @@ import type {
 } from '../../../../shared/personal-agent';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { campaignRechargeUrl } from '../campaignAttribution';
+import type { TurnBillingNotice } from './usePersonalAgentActions';
 import { ChannelPlatformIcon } from '../ChannelPlatformIcon';
 import { OdiMiniIcon, PersonalAgentAvatar, type AgentExpression } from '../PersonalAgentAvatar';
 import { SettingsLoading } from '../settingsPrimitives';
@@ -25,6 +27,7 @@ type PersonalAgentChatStreamProps = {
   loading: boolean;
   hasState: boolean;
   messages: PersonalAgentMessage[];
+  billingNotice: TurnBillingNotice | null;
   pendingUserText: string | null;
   pendingReplyTo: PersonalAgentMessageReplyRef | null;
   pendingBaselineCount: number;
@@ -63,6 +66,7 @@ export function PersonalAgentChatStream({
   loading,
   hasState,
   messages,
+  billingNotice,
   pendingUserText,
   pendingReplyTo,
   pendingBaselineCount,
@@ -106,12 +110,15 @@ export function PersonalAgentChatStream({
   );
 
   const showTyping = sending && !!pendingUserText;
-  const latestReply = showTyping ? -1 : messages.findLastIndex(message => message.role === 'assistant');
-  const isEmpty = !(loading && !hasState) && messages.length === 0 && !pendingUserText;
+  const latestReply = showTyping || Boolean(billingNotice) ? -1 : messages.findLastIndex(message => message.role === 'assistant');
+  const isEmpty = !(loading && !hasState) && messages.length === 0 && !pendingUserText && !billingNotice;
+  const rechargeUrl = (entryId: string, persistAuthContext = false) =>
+    campaignRechargeUrl('balance_gate', entryId, { studioId: 'odi', persistAuthContext });
 
   return (
     <div
       className="om-pa-stream-scroll"
+      data-billing-notice={billingNotice?.kind}
       data-empty={isEmpty ? 'true' : undefined}
       ref={streamRef}
       role="log"
@@ -260,6 +267,42 @@ export function PersonalAgentChatStream({
               );
             })}
           </>
+        )}
+        {billingNotice && (
+          <div className="om-pa-msg-row" data-role="assistant">
+            <div className="om-pa-msg-stage" data-role="assistant">
+              <span className="om-pa-msg-avatar-slot" aria-hidden="true">
+                <OdiMiniIcon size={24} mood="waiting" />
+              </span>
+              <div className="om-pa-msg-bubble-wrap" data-role="assistant">
+                <article className="om-pa-msg" data-role="assistant">
+                  <div className="om-pa-link-row">
+                    <span>
+                      {billingNotice.kind === 'balance'
+                        ? t('Not enough credits to send this message.')
+                        : t('Daily limit reached. Try again tomorrow.')}
+                      {billingNotice.kind === 'balance' && billingNotice.hasDraft && (
+                        <> {t('Your draft is still here. Top up and send it again.')}</>
+                      )}
+                    </span>
+                    {billingNotice.kind === 'balance' && (
+                      <a
+                        className="om-pa-link-chip"
+                        data-tone="primary"
+                        href={rechargeUrl(billingNotice.entryId)}
+                        onClick={(event) => { event.currentTarget.href = rechargeUrl(billingNotice.entryId, true); }}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {t('Top up credits')}
+                        <RemixIcon name="external-link-line" size={12} />
+                      </a>
+                    )}
+                  </div>
+                </article>
+              </div>
+            </div>
+          </div>
         )}
         {showTyping && (
           <>

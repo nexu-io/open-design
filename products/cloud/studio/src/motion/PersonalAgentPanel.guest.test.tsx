@@ -7,11 +7,13 @@ import { makeSnapshot } from './personalAgentFixtures';
 import { I18nProvider } from '../i18n/I18n';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import { resetAccountSummaryCacheForTest, syncHostedAccountAfterSignIn } from './AccountSettings';
+import { cancelAuthPendingIntent, consumeAuthCancelledFromUrl, ODI_LOGIN_INTENT_KEY } from './authRecoveryStore';
+import { ChannelSettings } from './ChannelSettings';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from './entitlementModalBus';
-import { consumeAuthCancelledFromUrl } from './authRecoveryStore';
+import { STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
 import { PersonalAgentPanel } from './PersonalAgentPanel';
 import { clearPrivateSwrCache, dispatchPrivateAccountChanged } from './swrCache';
-import { resetTrackingV2ForTests } from './trackingV2';
+import { configureTrackingV2, flushTrackingV2, resetTrackingV2ForTests } from './trackingV2';
 import { setNativeValue, jsonResponse, flushMicrotasks } from './personalAgent.test-utils';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -237,6 +239,237 @@ describe('Odi guest sign-in recovery', () => {
       if (slack && !cancelledReturn) expect(connect).toHaveBeenCalledWith('slack');
     } finally {
       history.replaceState(null, '', originalUrl);
+      unsubscribe();
+    }
+  });
+
+  it('clears persisted odi login intent after in-place sign-in, disarms on cancelAuthPendingIntent, and blocks cross-account replay', async () => {
+    document.head.append(
+      Object.assign(document.createElement('meta'), { name: 'openmotion-runtime', content: 'cloud-diskless' }),
+      Object.assign(document.createElement('meta'), { name: 'openmotion-auth', content: 'guest' }),
+    );
+    const snapshot = makeSnapshot();
+    const posts: string[] = [];
+    const requests: EntitlementModalRequest[] = [];
+    const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes(apiUrl('account/summary'))) return jsonResponse({
+        authenticated: true, authMode: 'oidc',
+        user: { id: 'user_1', email: 'odi@example.test', displayName: 'Odi User' },
+        activeWorkspace: { id: 'ws_1', slug: 'ws-1', name: 'Workspace', role: 'owner' },
+      });
+      if (url.includes(apiUrl('personal-agent/turns'))) {
+        posts.push(JSON.parse(String(init?.body)).text);
+        return jsonResponse({ state: snapshot });
+      }
+      return jsonResponse(snapshot);
+    }));
+    const renderPanel = async () => {
+      await act(async () => {
+        root.render(<I18nProvider initialLocale="en"><PersonalAgentPanel channels={[]} /></I18nProvider>);
+      });
+      await flushMicrotasks();
+    };
+    try {
+      await renderPanel();
+      const editor = container.querySelector<HTMLTextAreaElement>('.om-pa-composer textarea')!;
+      await act(async () => { setNativeValue(editor, 'Send once only'); });
+      await act(async () => { container.querySelector<HTMLButtonElement>('button.om-pa-send-circle')!.click(); });
+      const confirmBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'Sign in')!;
+      await act(async () => { confirmBtn.click(); });
+      expect(requests).toHaveLength(1);
+      requests[0]!.onBeforeAuthRedirect?.();
+      expect(sessionStorage.getItem(ODI_LOGIN_INTENT_KEY)).not.toBeNull();
+      await act(async () => { await syncHostedAccountAfterSignIn(); dispatchPrivateAccountChanged(false); });
+      await flushMicrotasks();
+      expect(posts).toEqual(['Send once only']);
+      expect(sessionStorage.getItem(ODI_LOGIN_INTENT_KEY)).toBeNull();
+
+      await act(async () => { root.render(null); });
+      await renderPanel();
+      expect(posts).toEqual(['Send once only']);
+
+      await act(async () => { root.render(null); });
+      resetAccountSummaryCacheForTest();
+      setCloudAuthHint('guest');
+      await renderPanel();
+      const editor2 = container.querySelector<HTMLTextAreaElement>('.om-pa-composer textarea')!;
+      await act(async () => { setNativeValue(editor2, 'Cancelled intent'); });
+      await act(async () => { container.querySelector<HTMLButtonElement>('button.om-pa-send-circle')!.click(); });
+      const confirmBtn2 = Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'Sign in')!;
+      await act(async () => { confirmBtn2.click(); });
+      expect(requests).toHaveLength(2);
+      requests[1]!.onBeforeAuthRedirect?.();
+      expect(sessionStorage.getItem(ODI_LOGIN_INTENT_KEY)).not.toBeNull();
+      await act(async () => { cancelAuthPendingIntent(); });
+      expect(sessionStorage.getItem(ODI_LOGIN_INTENT_KEY)).toBeNull();
+      await act(async () => { await syncHostedAccountAfterSignIn(); dispatchPrivateAccountChanged(false); });
+      await flushMicrotasks();
+      expect(posts).toEqual(['Send once only']);
+
+      await act(async () => { root.render(null); });
+      sessionStorage.setItem(ODI_LOGIN_INTENT_KEY, JSON.stringify({
+        action: 'send',
+        draft: 'User A draft',
+        returnTo: `${location.pathname}${location.search}${location.hash}` || '/',
+        expires: Date.now() + 60_000,
+        logoutRev: 'rev-user-a',
+      }));
+      localStorage.setItem(STUDIO_LOGOUT_REVISION, 'rev-user-b');
+      await renderPanel();
+      expect(posts).toEqual(['Send once only']);
+      expect(sessionStorage.getItem(ODI_LOGIN_INTENT_KEY)).toBeNull();
+    } finally {
+      localStorage.removeItem(STUDIO_LOGOUT_REVISION);
+      sessionStorage.removeItem(ODI_LOGIN_INTENT_KEY);
+      unsubscribe();
+    }
+  });
+
+  it('propagates odi_signin entry_id into openEntitlementModal without double-tracking and skips click tracking when modal is cancelled', async () => {
+    const trackedEvents: Array<Record<string, unknown>> = [];
+    configureTrackingV2({
+      protocol: 'v2',
+      enabled: true,
+      env: 'test',
+      appVersion: '1.0.0',
+      appCommit: 'abcdef1',
+    });
+    setCachedCloudDisklessMode(true);
+    setCloudAuthHint('guest');
+    const requests: EntitlementModalRequest[] = [];
+    const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith(apiUrl('tracking')) && (init?.method ?? 'GET').toUpperCase() === 'POST') {
+        const parsed = JSON.parse(String(init?.body ?? '{}')) as { events?: Array<Record<string, unknown>> };
+        trackedEvents.push(...(parsed.events ?? []));
+        return jsonResponse({ ok: true });
+      }
+      return jsonResponse({});
+    }));
+    try {
+      await act(async () => {
+        root.render(<I18nProvider initialLocale="en"><PersonalAgentPanel channels={[]} /></I18nProvider>);
+      });
+      await flushMicrotasks();
+      const editor = container.querySelector<HTMLTextAreaElement>('.om-pa-composer textarea')!;
+      await act(async () => { setNativeValue(editor, 'Check tracking handoff'); });
+
+      await act(async () => { container.querySelector<HTMLButtonElement>('button.om-pa-send-circle')!.click(); });
+      const cancelBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'Cancel')!;
+      await act(async () => { cancelBtn.click(); });
+      await flushTrackingV2();
+      expect(trackedEvents.filter(e => e.event_name === 'element_clicked')).toHaveLength(0);
+      expect(requests).toHaveLength(0);
+
+      await act(async () => { container.querySelector<HTMLButtonElement>('button.om-pa-send-circle')!.click(); });
+      const signInBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'Sign in')!;
+      await act(async () => { signInBtn.click(); });
+      expect(await flushTrackingV2()).toBe('accepted');
+
+      const clicked = trackedEvents.filter(
+        e => e.event_name === 'element_clicked' && (e.properties as Record<string, unknown>)?.hook_id === 'odi_signin',
+      );
+      expect(clicked).toHaveLength(1);
+      const entryId = (clicked[0]!.properties as Record<string, unknown>).entry_id as string;
+      expect(entryId).toBeTruthy();
+      expect(requests).toHaveLength(1);
+      expect(requests[0]).toMatchObject({
+        mode: 'guest',
+        hookId: 'odi_signin',
+        entryId,
+        signInClickTracked: true,
+        attribution: { studioId: 'odi', workType: 'none', signInClickReported: true },
+      });
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('waits for GET /channels to settle before resuming a post-sign-in channel modal action', async () => {
+    document.head.append(
+      Object.assign(document.createElement('meta'), { name: 'openmotion-runtime', content: 'cloud-diskless' }),
+      Object.assign(document.createElement('meta'), { name: 'openmotion-auth', content: 'guest' }),
+    );
+    const snapshot = makeSnapshot();
+    let signedIn = false;
+    let resolveChannels: ((response: Response) => void) | null = null;
+    const requests: EntitlementModalRequest[] = [];
+    const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes(apiUrl('account/summary'))) {
+        return jsonResponse(signedIn ? {
+          authenticated: true, authMode: 'oidc',
+          user: { id: 'user_1', email: 'odi@example.test', displayName: 'Odi User' },
+          activeWorkspace: { id: 'ws_1', slug: 'ws-1', name: 'Workspace', role: 'owner' },
+        } : { authenticated: false, authMode: 'oidc' });
+      }
+      if (!signedIn) return jsonResponse({ code: 'UNAUTHORIZED', errorCode: 'auth_required', error: 'Auth required' }, 401);
+      if (url.includes(apiUrl('channels'))) {
+        return await new Promise<Response>(resolve => { resolveChannels = resolve; });
+      }
+      return jsonResponse(snapshot);
+    }));
+    try {
+      await act(async () => {
+        root.render(<I18nProvider initialLocale="en"><ChannelSettings view="personal-agent" /></I18nProvider>);
+      });
+      await flushMicrotasks();
+
+      const slackBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('.om-pa-im-platform-btn'))
+        .find(btn => btn.textContent?.includes('Slack'))!;
+      await act(async () => { slackBtn.click(); });
+      const signInBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'Sign in')!;
+      await act(async () => { signInBtn.click(); });
+      expect(requests).toHaveLength(1);
+
+      signedIn = true;
+      await act(async () => { await syncHostedAccountAfterSignIn(); dispatchPrivateAccountChanged(false); });
+      await flushMicrotasks();
+      expect(container.querySelector('.om-channels-modal')).toBeNull();
+      expect(resolveChannels).not.toBeNull();
+
+      await act(async () => {
+        resolveChannels!(jsonResponse({
+          channels: [{
+            id: 'ch_slack_1',
+            workspaceId: 'ws_1',
+            ownerId: 'user_1',
+            platform: 'slack',
+            transport: 'slack_socket_mode',
+            name: 'Existing Slack Bot',
+            enabled: true,
+            status: 'connected',
+            lastError: null,
+            lastConnectedAt: '2026-04-01T10:00:00.000Z',
+            lastEventAt: null,
+            createdAt: '2026-04-01T10:00:00.000Z',
+            updatedAt: '2026-04-01T10:00:00.000Z',
+            hasWebhookSecret: false,
+            webhookUrl: '',
+            botIdentity: null,
+            credentials: { configuredFields: ['botToken', 'appToken'] },
+            config: {
+              accessPolicy: 'pairing',
+              allowedSenders: [],
+              allowedGroups: [],
+              groupRequireMention: true,
+              allowWebDeploy: true,
+              paidMediaPolicy: 'auto',
+            },
+          }],
+        }));
+      });
+      await flushMicrotasks();
+
+      const modal = container.querySelector('.om-channels-modal');
+      expect(modal).not.toBeNull();
+      expect(modal?.textContent).toContain('Existing Slack Bot');
+      expect(modal?.querySelector('form')).toBeNull();
+    } finally {
       unsubscribe();
     }
   });

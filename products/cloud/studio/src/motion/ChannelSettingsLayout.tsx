@@ -17,6 +17,7 @@ type Props = {
   channelsModalOpen: boolean;
   channelsModalRef: MutableRefObject<HTMLDivElement | null>;
   loading: boolean;
+  channelsReady: boolean;
   authRequired: boolean;
   loadError: string | null;
   formOpen: boolean;
@@ -35,13 +36,13 @@ type Props = {
 
 export function ChannelSettingsLayout({
   t, view, channels, selectedPlatform, selectedPlatformChannels, channelsModalOpen, channelsModalRef,
-  loading, authRequired, loadError, formOpen, activeWorkspaceName, pairingHandoffBanner, toastViewport, renderPlatformTiles, renderSavedCard, editorElement,
+  loading, channelsReady, authRequired, loadError, formOpen, activeWorkspaceName, pairingHandoffBanner, toastViewport, renderPlatformTiles, renderSavedCard, editorElement,
   openChannelsModal, closeChannelsModal, loadChannels, handleSignIn, openCreateForm,
 }: Props) {
   if (view === 'personal-agent') {
     return (
       <div className="om-channels-page" data-view="personal-agent">
-        <PersonalAgentPanel channels={channels} channelsReady={!authRequired} onOpenChannels={() => openChannelsModal()} onConnectPlatform={(platform) => openChannelsModal(platform)} />
+        <PersonalAgentPanel channels={channels} channelsReady={channelsReady} onOpenChannels={() => openChannelsModal()} onConnectPlatform={(platform) => openChannelsModal(platform)} />
         {channelsModalOpen && (
           <div className="om-channels-modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) closeChannelsModal(); }}>
             <div ref={channelsModalRef} role="dialog" aria-modal="true" aria-label={t('Channels')} tabIndex={-1} className="om-channels-modal">

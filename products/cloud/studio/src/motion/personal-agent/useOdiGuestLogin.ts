@@ -8,9 +8,19 @@ import { isDesktopApp, startDesktopBrowserLogin } from '../../utils/platformHost
 import { isEmbeddedAuthEnabled } from '../../utils/cloudRuntime';
 import { hostedPopupApi } from '../../utils/hostedPopup';
 import { buildLoginUrl } from '../accountLogin';
-import { currentReturnToPath, matchesAuthReturnPath, ODI_LOGIN_INTENT_KEY as key } from '../authRecoveryStore';
+import {
+  AUTH_INTENT_CANCELLED_EVENT,
+  currentReturnToPath,
+  matchesAuthReturnPath,
+  ODI_LOGIN_INTENT_KEY,
+} from '../authRecoveryStore';
 import { hasEntitlementModalListeners, openEntitlementModal } from '../entitlementModalBus';
-import { isPrivateAccountSignOutDispatch, subscribePrivateAccountChanged } from '../swrCache';
+import { STUDIO_LOGOUT_REVISION } from '../privateAccountStorage';
+import {
+  isPrivateAccountSignOutDispatch,
+  subscribePrivateAccountChanged,
+  subscribePrivateStorageInvalidation,
+} from '../swrCache';
 
 export type GuestSettings = { name?: string; persona?: string; proactivePushEnabled?: boolean };
 
@@ -33,7 +43,16 @@ function isDrawerIntent(value: unknown): value is DrawerIntent {
 }
 
 type Action = DrawerIntent | 'send' | 'channels' | ChannelPlatform | null;
-type Intent = { action: Action; draft: string; returnTo: string; expires: number; cancelled?: boolean };
+type Intent = { action: Action; draft: string; returnTo: string; expires: number; cancelled?: boolean; logoutRev?: string };
+const key = ODI_LOGIN_INTENT_KEY;
+
+function currentLogoutRevision(): string {
+  try {
+    return readStorage('local', STUDIO_LOGOUT_REVISION) ?? '';
+  } catch {
+    return '';
+  }
+}
 
 function save(intent: Intent | null) {
   try {
@@ -50,6 +69,7 @@ function readRedirect(): Intent | null {
     writeStorage('session', key, null);
     const value = JSON.parse(raw) as Intent;
     if (typeof value.returnTo !== 'string' || !matchesAuthReturnPath(value.returnTo) || !(value.expires > Date.now()) || typeof value.draft !== 'string') return null;
+    if ((value.logoutRev ?? '') !== currentLogoutRevision()) return null;
     if (isDrawerIntent(value.action) || value.action === null || value.action === 'send' || value.action === 'channels'
       || CHANNEL_PLATFORM_CATALOG.some(item => item.id === value.action)) return value;
   } catch {
@@ -105,21 +125,30 @@ export function useOdiGuestLogin({
     setPrompt(null);
     pending.current = null;
     redirected.current = false;
+    save(null);
   }, []);
 
   useEffect(() => {
     const onPageShow = (event: PageTransitionEvent) => {
       if (!event.persisted || !pending.current) return;
       cancel();
-      save(null);
     };
-    const unsubscribe = subscribePrivateAccountChanged(() => {
+    const onIntentCancelled = () => {
+      cancel();
+    };
+    const unsubscribeAccount = subscribePrivateAccountChanged(() => {
       if (isPrivateAccountSignOutDispatch()) cancel();
     });
+    const unsubscribeStorage = subscribePrivateStorageInvalidation((leavingAccount) => {
+      if (leavingAccount) cancel();
+    });
     window.addEventListener('pageshow', onPageShow);
+    window.addEventListener(AUTH_INTENT_CANCELLED_EVENT, onIntentCancelled);
     return () => {
-      unsubscribe();
+      unsubscribeAccount();
+      unsubscribeStorage();
       window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener(AUTH_INTENT_CANCELLED_EVENT, onIntentCancelled);
     };
   }, [cancel]);
 
@@ -149,7 +178,13 @@ export function useOdiGuestLogin({
 
   function signIn(action: Action = null) {
     const returnTo = currentReturnToPath();
-    const intent = { action, draft, returnTo, expires: Date.now() + 10 * 60_000 };
+    const intent: Intent = {
+      action,
+      draft,
+      returnTo,
+      expires: Date.now() + 10 * 60_000,
+      logoutRev: currentLogoutRevision(),
+    };
     if (!onSignIn && !isDesktopApp() && !hostedPopupApi && !isEmbeddedAuthEnabled()) {
       setPrompt(intent);
       return;
@@ -179,23 +214,23 @@ export function useOdiGuestLogin({
     if (hasEntitlementModalListeners()) {
       openEntitlementModal({
         mode: 'guest',
-        hookId: 'studio_generate',
+        hookId: 'odi_signin',
         entryId,
         signInClickTracked: true,
-        attribution: { studioId: 'odi', workType: 'none' },
+        attribution: { studioId: 'odi', workType: 'none', signInClickReported: true },
         returnTo,
         // The local Studio proxy only supports loopback callbacks for full-page sign-in.
         preferPopup: !import.meta.env.DEV || Boolean(hostedPopupApi || isEmbeddedAuthEnabled()),
         onBeforeAuthRedirect: () => { if (pending.current === intent) save(intent); },
+        onAuthSuccess: () => { save(null); },
         onAuthCancel: () => {
           if (pending.current !== intent) return;
           cancel();
-          save(null);
         },
-      });
+      }, { signInClickReported: true });
       return;
     }
-    const loginUrl = buildLoginUrl(returnTo, { hookId: 'odi_signin', entryId, studio: 'odi' });
+    const loginUrl = buildLoginUrl(returnTo, { hookId: 'odi_signin', entryId, studio: 'odi', workType: 'none' });
     if (isDesktopApp()) {
       void startDesktopBrowserLogin({ loginUrl, returnTo });
       return;

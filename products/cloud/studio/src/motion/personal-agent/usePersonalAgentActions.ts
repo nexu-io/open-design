@@ -18,6 +18,8 @@ import type {
   PersonalAgentStateSnapshot,
   PersonalAgentTurnResponse,
 } from '../../../../shared/personal-agent';
+import type { CloudApiError } from '../gatewayClient';
+import { newCampaignEntryId } from '../campaignAttribution';
 import { isUpstreamServiceAuthError } from '../authRecoveryStore';
 import { trackV2ElementClicked } from '../trackingV2';
 import type { DrawerTab } from './PersonalAgentDrawer';
@@ -60,6 +62,7 @@ type UsePersonalAgentActionsArgs = {
   setReplyTarget: Dispatch<SetStateAction<PersonalAgentMessageReplyRef | null>>;
   sending: boolean;
   setSending: Dispatch<SetStateAction<boolean>>;
+  setBillingNotice: Dispatch<SetStateAction<TurnBillingNotice | null>>;
   setPendingUserText: Dispatch<SetStateAction<string | null>>;
   setPendingReplyTo: Dispatch<SetStateAction<PersonalAgentMessageReplyRef | null>>;
   setPendingBaselineCount: Dispatch<SetStateAction<number>>;
@@ -85,6 +88,24 @@ type UsePersonalAgentActionsArgs = {
   handleManageChannels: () => void;
 };
 
+export type TurnBillingNotice = { kind: 'balance'; entryId: string; hasDraft: boolean } | { kind: 'daily' };
+
+function turnBillingNotice(err: unknown, hasDraft: boolean): TurnBillingNotice | null {
+  const error = err as CloudApiError | null;
+  if (!error || error.status === 401 || (error.status ?? 0) >= 500) return null;
+  // Odi wraps both a depleted balance and a daily limit in QUOTA_EXCEEDED.
+  const reason = error.details?.errorCode ?? error.errorCode ?? error.code;
+  const billingCode = error.details?.billingCode;
+  if (reason === 'BILLING_DAILY_LIMIT_EXCEEDED' || billingCode === 'usage_limit_exceeded') {
+    return { kind: 'daily' };
+  }
+  if (reason === 'BILLING_INSUFFICIENT_CREDITS' || billingCode === 'insufficient_balance'
+    || reason === 'insufficient_balance' || (error.status === 402 && error.code === 'QUOTA_EXCEEDED')) {
+    return { kind: 'balance', entryId: newCampaignEntryId(), hasDraft };
+  }
+  return null;
+}
+
 export function usePersonalAgentActions({
   odiRequest,
   applySnapshot,
@@ -107,6 +128,7 @@ export function usePersonalAgentActions({
   setReplyTarget,
   sending,
   setSending,
+  setBillingNotice,
   setPendingUserText,
   setPendingReplyTo,
   setPendingBaselineCount,
@@ -229,6 +251,7 @@ export function usePersonalAgentActions({
     setPendingBaselineCount(state?.messages.length ?? 0);
     const activeReply = overrideText ? null : replyTarget;
     setSending(true);
+    setBillingNotice(null);
     setPendingUserText(text);
     setPendingReplyTo(activeReply);
     const previousDraft = overrideText ? null : composerText;
@@ -291,8 +314,11 @@ export function usePersonalAgentActions({
       if (activeReply) setReplyTarget(activeReply);
       setReaction({ mood: 'concerned' });
       const status = (err as { status?: number } | null)?.status;
+      const notice = turnBillingNotice(err, previousDraft !== null);
       if (status === 401 && !isUpstreamServiceAuthError(err)) {
         onAuthRequired?.();
+      } else if (notice) {
+        setBillingNotice(notice);
       } else {
         showToast(err instanceof Error ? err.message : t('Failed to send message.'), 'error');
       }

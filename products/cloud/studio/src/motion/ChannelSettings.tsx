@@ -73,6 +73,7 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
   const editorContainerRef = useRef<HTMLDivElement | null>(null);
   const [editorScrollSeq, setEditorScrollSeq] = useState(0);
   const [channels, setChannels] = useState<ChannelSummary[]>([]);
+  const [channelsLoaded, setChannelsLoaded] = useState(false);
   const [loading, setLoading] = useState(!initialGuest);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [authRequired, setAuthRequired] = useState(initialGuest);
@@ -140,11 +141,13 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
   }, []);
   const handleWorkspaceSignedOut = useCallback(() => {
     setLoading(false);
+    setChannelsLoaded(false);
   }, []);
   const handleWorkspaceReset = useCallback((blocked: boolean) => {
     if (!blocked) {
       setAuthRequired(false);
       setLoading(true);
+      setChannelsLoaded(false);
     }
   }, []);
   const handleWorkspaceReload = useCallback(() => {
@@ -153,6 +156,7 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
   const resetWorkspaceScopedState = useCallback(() => {
     pairingsSeqRef.current += 1;
     setChannels([]);
+    setChannelsLoaded(false);
     setLoadError(null);
     setFormError(null);
     setFormErrorMeta(null);
@@ -245,6 +249,7 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
           ? data.channels.filter((item) => isSupportedPlatform(item.platform))
           : [];
         setChannels(list);
+        setChannelsLoaded(true);
         setSavedTestErrors((prev) => pruneRecoveredSavedTestErrors(prev, list));
         setAuthRequired(false);
         setLoadError(null);
@@ -262,6 +267,7 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
           handleAuthRequired();
         } else if (!opts?.silent) {
           setAuthRequired(false);
+          setChannelsLoaded(true);
           setLoadError(err instanceof Error ? err.message : tRef.current('Could not load channels.'));
         }
         if (opts?.throwOnError) {
@@ -841,7 +847,7 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
   });
   const selectModalPlatform = (platform: ChannelPlatform, options?: { trackConnectCta?: boolean }) => {
     setSelectedPlatform(platform);
-    if (channels.some((item) => item.platform === platform)) {
+    if (channels.some((item) => item.platform === platform) || (loadError && channels.length === 0)) {
       closeForm();
     } else {
       openCreateForm(platform, options);
@@ -953,6 +959,7 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
     channelsModalOpen={channelsModalOpen}
     channelsModalRef={channelsModalRef}
     loading={loading}
+    channelsReady={!authRequired && !loading && channelsLoaded}
     authRequired={authRequired}
     loadError={loadError}
     formOpen={formOpen}
