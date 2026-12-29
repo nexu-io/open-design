@@ -3735,7 +3735,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
           },
         }
       : {}) },
-    { cloudTracking, logger },
+    { cloudTracking, logger, authCache },
   );
 
   const templateGames = new BuiltinTemplateGameSource({
