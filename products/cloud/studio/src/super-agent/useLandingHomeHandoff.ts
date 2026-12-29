@@ -81,7 +81,7 @@ async function uploadHandoffFiles(
 async function readHostedAccountIdentity(): Promise<HostedAccountIdentity | 'signed-out' | 'incomplete' | null> {
   try {
     // A cached summary can outlive a session or workspace change in another tab.
-    const account = await readHostedAccountSummary(false, false);
+    const account = await readHostedAccountSummary(false, 'isolated');
     if (account.state === 'signed-out') return 'signed-out';
     if (account.state !== 'signed-in') return null;
     const appUserId = account.appUserId?.trim();
@@ -152,7 +152,7 @@ function useStudioLandingHomeHandoff({
   const pendingModelDispatchRef = useRef<PendingModelDispatch | null>(null);
   const retryQueuedRef = useRef(false);
   const [retryTick, setRetryTick] = useState(0);
-  const retry = useRef<{ id: string; timer?: number } | null>(null);
+  const retry = useRef<{ id: string; count: number; timer?: number } | null>(null);
   const claimedRef = useRef<{
     id: string;
     owner: HostedAccountIdentity | null;
@@ -171,6 +171,7 @@ function useStudioLandingHomeHandoff({
     return () => {
       mounted.current = false;
       window.clearTimeout(retry.current?.timer);
+      retry.current = null;
     };
   }, []);
 
@@ -181,11 +182,25 @@ function useStudioLandingHomeHandoff({
     if (retryQueuedRef.current) {
       retryQueuedRef.current = false;
       setRetryTick(tick => tick + 1);
-    } else if (retry.current?.id !== id) {
-      retry.current = { id, timer: window.setTimeout(() => setRetryTick(tick => tick + 1), 1000) };
-    } else if (guestRead.current?.id === id) {
-      latestRef.current.onNotice?.(accountUnverified);
+      return;
     }
+    if (retry.current?.id !== id) {
+      window.clearTimeout(retry.current?.timer);
+      retry.current = { id, count: 0 };
+    }
+    const pending = retry.current;
+    // Keep the single retry for an unverified guest login. Other transient reads can retry twice.
+    const verifyingGuest = guestRead.current?.id === id;
+    if (pending.count >= (verifyingGuest ? 1 : 2)) {
+      if (verifyingGuest) latestRef.current.onNotice?.(accountUnverified);
+      return;
+    }
+    if (pending.timer !== undefined) return;
+    pending.count++;
+    pending.timer = window.setTimeout(() => {
+      pending.timer = undefined;
+      setRetryTick(tick => tick + 1);
+    }, 1000);
   }, []);
 
   // Always read the latest readiness state inside async steps so mid-flight updates

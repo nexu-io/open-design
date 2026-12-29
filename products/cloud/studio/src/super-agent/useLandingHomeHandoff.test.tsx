@@ -270,6 +270,43 @@ describe('useLandingHomeHandoff', () => {
     expect(mocks.holdSuperAgentHandoff).not.toHaveBeenCalled();
   });
 
+  it.each(['account', 'storage'])('retries the same authenticated draft after two transient %s failures', async source => {
+    vi.useFakeTimers();
+    try {
+      mockDraft('authenticated').rolloutAutoSend = false;
+      const read = source === 'account' ? mocks.readHostedAccountSummary : mocks.readLandingHomeHandoff;
+      const unavailable = source === 'account' ? { state: 'unavailable' } : 'unavailable';
+      read.mockResolvedValueOnce(unavailable).mockResolvedValueOnce(unavailable);
+      const { applyPendingHandoff } = await renderLanding();
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(mocks.claimLandingHomeHandoff).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      expect(applyPendingHandoff).toHaveBeenCalledTimes(1);
+      expect(mocks.uploadSuperAgentFile).toHaveBeenCalledTimes(1);
+      expect(mocks.holdSuperAgentHandoff).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        prompt: 'private', autoSend: false,
+      }));
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each(['authenticated', 'guest'])('bounds timed retries for an unavailable %s account', async owner => {
+    vi.useFakeTimers();
+    try {
+      if (owner === 'guest') saveGuestDraft();
+      else mockDraft(owner);
+      mocks.readHostedAccountSummary.mockResolvedValue({ state: 'unavailable' });
+      const { onNotice } = await renderLanding();
+      for (let i = 0; i < 4; i++) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      }
+      expect(mocks.readHostedAccountSummary).toHaveBeenCalledTimes(owner === 'guest' ? 2 : 3);
+      if (owner === 'guest') expect(onNotice).toHaveBeenCalledWith(expect.stringContaining('verify your account'));
+      expect(mocks.claimLandingHomeHandoff).not.toHaveBeenCalled();
+      expect(mocks.deleteLandingHomeHandoff).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('reports a lone expired pointer once without reading a draft', async () => {
     mocks.currentHref = 'https://open-design.ai/studio/agent';
     safeSessionStorage()?.setItem(LANDING_HOME_HANDOFF_POINTER_KEY, JSON.stringify({ id: 'old', createdAt: Date.now() - 900_000 }));
@@ -596,7 +633,7 @@ describe('useLandingHomeHandoff', () => {
         expect(mocks.holdSuperAgentHandoff).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ autoSend: false }));
       } else expect(mocks.holdSuperAgentHandoff).not.toHaveBeenCalled();
       expect(mocks.uploadSuperAgentFile).toHaveBeenCalledTimes(1);
-      if (scenario === 'silent') expect(mocks.readHostedAccountSummary.mock.calls.every(args => args[1] === false)).toBe(true);
+      if (scenario === 'silent') expect(mocks.readHostedAccountSummary.mock.calls).toEqual([[false, 'isolated'], [false, 'isolated']]);
     } finally { vi.useRealTimers(); }
   });
 
