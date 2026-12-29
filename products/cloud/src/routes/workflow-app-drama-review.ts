@@ -26,13 +26,15 @@ export function parseReviewEdit(body: Record<string, unknown>): DramaReviewImage
     visualRequirements: body.feedback, visualReferences: body.references,
   });
   const mode = body.mode;
-  if (mode !== undefined && mode !== 'adjust' && mode !== 'regenerate' && mode !== 'reference') {
+  const order = { target, version, action, feedback, references, confirmed: true } as const;
+  if (mode === undefined) return order;
+  if (mode !== 'adjust' && mode !== 'regenerate' && mode !== 'reference') {
     invalid('Select an image editing mode.');
   }
   if (mode === 'adjust' && !feedback) invalid('Describe what to change in this image.');
   if (mode === 'reference' && !references?.length) invalid('Choose at least one new reference image.');
   if (mode === 'regenerate' && references?.length) invalid('Use reference generation to attach new images.');
-  return { target, version, action, feedback, references, confirmed: true, ...(mode && { mode }) };
+  return { ...order, mode };
 }
 
 export function parseReviewVersions(value: unknown): DramaReviewVersions | undefined {
