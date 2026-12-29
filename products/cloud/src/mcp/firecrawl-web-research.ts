@@ -595,7 +595,7 @@ export async function executeFirecrawlWebResearch(
     ...(includeImages ? { images } : {}),
     hint:
       results.length > 0 || images.length > 0
-        ? 'Public web search results returned. Verify facts across sources; for real-product marketing visuals, if you still do not have a verified real product photo, stop and ask the user to upload a product photo or page screenshot rather than inventing visuals.'
+        ? 'Public web search results returned (short snippets only). When you need full page details, verification against a blocked URL, or real page images (ogImage/imageUrls), call opendesign_web_research(action="scrape", url=<resultUrl>) on the top 1-2 most relevant public results and confirm the scraped page matches the exact target before using its facts or images. For real-product marketing visuals, if no verified real product photo is obtained, stop and ask the user for a photo or screenshot.'
         : 'No public web results matched this query. If falling back from a blocked URL, try simplifying to literal URL identifiers once; otherwise do not fabricate facts and ask the user for a screenshot or key details.',
   };
 }
