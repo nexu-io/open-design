@@ -174,7 +174,8 @@ describe('Studio document CSP frame-src allowlist', () => {
 
     const script = (await response.text()).match(/<script>([\s\S]+)<\/script>/)![1]!;
     for (const origin of [studio, merged]) {
-      const parent = {};
+      const announced: object[] = [];
+      const parent = { postMessage: (value: object) => announced.push(value) };
       const messages: string[] = [];
       const writes: string[] = [];
       const port = {
@@ -188,6 +189,7 @@ describe('Studio document CSP frame-src allowlist', () => {
         addEventListener: listeners.set.bind(listeners), removeEventListener: listeners.delete.bind(listeners),
         document: { open() {}, write: (value: string) => writes.push(value), close() {} },
       });
+      assert.deepEqual(JSON.parse(JSON.stringify(announced)), [{ type: 'od:preview-runner', id: 'frame-id' }]);
       const connect = (source: object, sender: string) => listeners.get('message')?.({
         source, origin: sender, data: 'od:preview-connect', ports: [port],
       });

@@ -2020,8 +2020,13 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
       }
     }
   }
+  function interactiveRestarting() {
+    setFrameLoaded(false);
+    restoringSlide.current = activeSlideIndexRef.current > 0;
+  }
   const { runner, failed } = useDesignPreviewRunner(
-    iframeRef, interactivePreview ? effectiveSrcDoc : undefined, reloadSeq, interactiveLoaded,
+    iframeRef, interactivePreview ? effectiveSrcDoc : undefined, reloadSeq,
+    interactiveLoaded, interactiveRestarting,
   );
   if (failed) return <div role="alert">{t('fileViewer.versions.previewFailed')}</div>;
   if (effectiveSrcDoc === undefined) {

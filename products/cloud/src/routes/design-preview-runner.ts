@@ -12,6 +12,7 @@ export function designPreviewRunner(studios: string[], head: boolean): Response 
 <script>
 (() => {
   const allowed = ${JSON.stringify(allowed)};
+  const id = location.hash.slice(1);
   function connect({ source, origin, data, ports }) {
     if (window === parent || source !== parent || !allowed.includes(origin)) return;
     if (data !== 'od:preview-connect' || ports.length !== 1) return;
@@ -29,11 +30,13 @@ export function designPreviewRunner(studios: string[], head: boolean): Response 
       document.close();
     };
     // Keep the runner identifier out of project routers and slide anchors.
-    const id = location.hash.slice(1);
     history.replaceState(null, '', location.href.split('#')[0]);
     port.postMessage(id);
   }
   addEventListener('message', connect);
+  // A project that reloads itself lands here again, without its identifier.
+  // frame-ancestors limits who can be the parent.
+  if (window !== parent) parent.postMessage({ type: 'od:preview-runner', id }, '*');
 })();
 </script>`, {
     headers: {

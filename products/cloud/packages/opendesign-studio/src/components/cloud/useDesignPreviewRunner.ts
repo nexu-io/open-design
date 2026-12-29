@@ -6,19 +6,22 @@ export function useDesignPreviewRunner(
   html: string | undefined,
   reloadSeq: number,
   onLoaded: () => void,
+  onRestart: () => void,
 ) {
   const origin = html !== undefined && typeof document !== 'undefined'
     ? document.querySelector<HTMLMetaElement>('meta[name="openmotion-preview-origin"]')?.content
     : undefined;
   // A new browsing context per effective document. A fragment-only navigation in
   // an existing frame would leave the previous project's scripts running.
+  const [restarts, setRestarts] = useState(0);
   const runner = useMemo(() => {
     if (!origin || html === undefined) return;
     const id = crypto.randomUUID();
     return { id, src: origin + DESIGN_RUNNER_PATH + '#' + id };
-  }, [origin, html, reloadSeq]);
+  }, [origin, html, reloadSeq, restarts]);
   const [failed, setFailed] = useState<string>();
   const loaded = useEffectEvent(onLoaded);
+  const restarting = useEffectEvent(onRestart);
 
   useLayoutEffect(() => {
     const element = frame.current;
@@ -43,8 +46,19 @@ export function useDesignPreviewRunner(
       };
       port1.postMessage(html);
     };
+    // When the project reloads itself, the frame returns to an empty runner that
+    // no longer has this identifier. Mount a new frame, as a reload would.
+    const restart = (event: MessageEvent) => {
+      if (event.source !== element.contentWindow || event.origin !== 'null') return;
+      if (event.data?.type !== 'od:preview-runner' || event.data.id === runner.id) return;
+      window.removeEventListener('message', restart);
+      restarting();
+      setRestarts(n => n + 1);
+    };
+    window.addEventListener('message', restart);
     element.addEventListener('load', connect, { once: true });
     return () => {
+      window.removeEventListener('message', restart);
       element.removeEventListener('load', connect);
       window.clearTimeout(timeout);
       port1.close();

@@ -856,7 +856,22 @@ describe('OPEND-7989 source edit, externalRevision sync, reload, and version his
       expect(frame.hasAttribute('srcdoc')).toBe(false);
       expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
       await renderWorkspace('1:100', 1);
-      expect(container.querySelector('iframe')!.src).not.toBe(frame.src);
+      const reopened = container.querySelector('iframe')!;
+      expect(reopened.src).not.toBe(frame.src);
+
+      // The project reloads itself: its frame reports an empty runner without the identifier.
+      const report = async (id: string, source: Window | null, origin = 'null') => act(async () => {
+        window.dispatchEvent(new MessageEvent('message', { data: { type: 'od:preview-runner', id }, source, origin }));
+      });
+      await report(new URL(reopened.src).hash.slice(1), reopened.contentWindow);
+      await report('', window);
+      await report('', reopened.contentWindow, 'https://untrusted.example.org');
+      expect(container.querySelector('iframe')).toBe(reopened);
+      await report('', reopened.contentWindow);
+      const restarted = container.querySelector('iframe')!;
+      expect(restarted).not.toBe(reopened);
+      expect(restarted.src).toMatch(/design-preview-runner\.html#[a-f0-9-]+$/);
+      expect(restarted.src).not.toBe(reopened.src);
       const comments = container.querySelector<HTMLButtonElement>('button[aria-label="Comments"]')!;
       await act(async () => comments.click());
       await flushUi();
