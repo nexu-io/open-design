@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  assertBetaRun,
   buildBetaCard,
   parseBetaManifest,
   resolveBetaOutcome,
@@ -14,6 +15,8 @@ import {
 const version = "1.0.0-beta.5";
 const manifest = { platforms: ["apple", "windows"], version };
 const run = (conclusion: string): BetaRun => ({
+  attempt: 1,
+  branch: "next-beta-publish",
   conclusion,
   headSha: "0123456789abcdef0123456789abcdef01234567",
   path: ".github/workflows/next-beta-publish.yml",
@@ -66,6 +69,22 @@ describe("next desktop beta notification", () => {
     expect(resolveBetaOutcome(run("cancelled"), [job("publish", "skipped")])).toBe("cancelled");
     expect(resolveBetaOutcome(run("cancelled"), [job("publish", "success")])).toBe("unverified");
     expect(resolveBetaOutcome(run("startup_failure"), [])).toBe("failed");
+  });
+
+  it("still reports a failure when the packaged commit has no usable manifest", () => {
+    const text = JSON.stringify(buildBetaCard({
+      assets: [], jobs: [job("draft", "failure")], manifest: null, run: run("failure"),
+    }));
+    expect(text).toContain("新客户端 打包失败");
+    expect(text).toContain("发布清单缺失或格式不对");
+    expect(text).toContain("https://github.example/jobs/draft");
+  });
+
+  it("refuses runs whose conclusion does not describe the packages", () => {
+    expect(() => assertBetaRun(run("success"))).not.toThrow();
+    expect(() => assertBetaRun({ ...run("success"), attempt: 2 })).toThrow("rerun");
+    expect(() => assertBetaRun({ ...run("success"), branch: "next" })).toThrow("not a desktop beta");
+    expect(() => assertBetaRun({ ...run("success"), status: "waiting" })).toThrow("not finished");
   });
 
   it("rejects a manifest whose version is not a beta", () => {

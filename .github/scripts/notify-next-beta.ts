@@ -14,6 +14,7 @@ import {
 
 const REPOSITORY = "nexu-io/open-design";
 const WORKFLOW_PATH = ".github/workflows/next-beta-publish.yml";
+const PUBLISH_BRANCH = "next-beta-publish";
 const MANIFEST_PATH = "packaging/release/beta.json";
 
 const TARGETS = [
@@ -23,6 +24,8 @@ const TARGETS = [
 ] as const;
 
 export type BetaRun = {
+  attempt: number;
+  branch: string;
   conclusion: string | null;
   headSha: string;
   path: string;
@@ -51,11 +54,11 @@ export function resolveBetaOutcome(run: BetaRun, jobs: readonly BetaJob[]): Beta
   return run.conclusion === "cancelled" ? "cancelled" : "failed";
 }
 
-const HEADERS: Record<BetaOutcome, { template: string; title: (version: string) => string }> = {
-  cancelled: { template: "grey", title: (version) => `新客户端 ${version} 打包已取消` },
-  failed: { template: "red", title: (version) => `新客户端 ${version} 打包失败` },
-  published: { template: "green", title: (version) => `新客户端 ${version} 已发布` },
-  unverified: { template: "orange", title: (version) => `新客户端 ${version} 已公开，但发布后检查没通过` },
+const HEADERS: Record<BetaOutcome, { template: string; title: (name: string) => string }> = {
+  cancelled: { template: "grey", title: (name) => `${name} 打包已取消` },
+  failed: { template: "red", title: (name) => `${name} 打包失败` },
+  published: { template: "green", title: (name) => `${name} 已发布` },
+  unverified: { template: "orange", title: (name) => `${name} 已公开，但发布后检查没通过` },
 };
 
 const SUMMARIES: Record<BetaOutcome, string> = {
@@ -72,19 +75,22 @@ function link(label: string, url: string): string {
 export function buildBetaCard(input: {
   assets: readonly BetaAsset[];
   jobs: readonly BetaJob[];
-  manifest: BetaManifest;
+  /** Null when the packaged commit has no usable manifest, which fails the run at `draft`. */
+  manifest: BetaManifest | null;
   run: BetaRun;
 }): FeishuCard {
   const { assets, jobs, manifest, run } = input;
   const outcome = resolveBetaOutcome(run, jobs);
-  const targets = TARGETS.filter(({ group }) => manifest.platforms.includes(group));
+  const targets = TARGETS.filter(({ group }) => manifest?.platforms.includes(group));
   const lines = [
     SUMMARIES[outcome],
-    `**平台**：${targets.map(({ label }) => label).join("、") || "未填写"}`,
+    manifest === null
+      ? "**版本**：没读到，发布清单缺失或格式不对"
+      : `**平台**：${targets.map(({ label }) => label).join("、") || "未填写"}`,
     `**提交**：${link(run.headSha.slice(0, 10), `https://github.com/${REPOSITORY}/commit/${run.headSha}`)}`,
   ];
 
-  if (outcome === "published" || outcome === "unverified") {
+  if (manifest !== null && (outcome === "published" || outcome === "unverified")) {
     const downloads = targets.map(({ extension, label, target }) => {
       const name = `OpenDesign-${manifest.version}-${target}${extension}`;
       const asset = assets.find((candidate) => candidate.name === name);
@@ -103,7 +109,7 @@ export function buildBetaCard(input: {
   const header = HEADERS[outcome];
   return {
     config: { wide_screen_mode: true },
-    header: { template: header.template, title: { tag: "plain_text", content: header.title(manifest.version) } },
+    header: { template: header.template, title: { tag: "plain_text", content: header.title(manifest === null ? "新客户端" : `新客户端 ${manifest.version}`) } },
     elements: [{ tag: "div", text: { tag: "lark_md", content: lines.join("\n") } }],
   };
 }
@@ -121,24 +127,46 @@ async function github(path: string, options: { accept?: string; allowMissing?: b
   return await response.text();
 }
 
+/** Packaging jobs only run on the first attempt, so a later attempt says nothing about the packages. */
+export function assertBetaRun(run: BetaRun): void {
+  if (run.path !== WORKFLOW_PATH || run.branch !== PUBLISH_BRANCH) {
+    throw new Error("not a desktop beta packaging run");
+  }
+  if (run.status !== "completed") throw new Error("the packaging run has not finished");
+  if (run.attempt !== 1) throw new Error("the packaging run was rerun, so its conclusion no longer describes the packages");
+}
+
+function readBetaManifest(source: string | null): BetaManifest | null {
+  if (source === null) return null;
+  try {
+    return parseBetaManifest(source);
+  } catch (error) {
+    console.warn(`::warning::${MANIFEST_PATH} is unusable: ${error instanceof Error ? error.message : String(error)}`);
+    return null;
+  }
+}
+
 async function loadBetaCard(runId: string): Promise<FeishuCard> {
   const raw = JSON.parse((await github(`actions/runs/${runId}`))!) as {
-    conclusion: string | null; head_sha: string; html_url: string; path: string; status: string;
+    conclusion: string | null; head_branch: string; head_sha: string; html_url: string; path: string;
+    run_attempt: number; status: string;
   };
   const run: BetaRun = {
-    conclusion: raw.conclusion, headSha: raw.head_sha, path: raw.path, status: raw.status, url: raw.html_url,
+    attempt: raw.run_attempt, branch: raw.head_branch, conclusion: raw.conclusion, headSha: raw.head_sha,
+    path: raw.path, status: raw.status, url: raw.html_url,
   };
-  if (run.path !== WORKFLOW_PATH) throw new Error(`run ${runId} is not a desktop beta packaging run`);
-  if (run.status !== "completed") throw new Error(`run ${runId} has not finished`);
+  assertBetaRun(run);
 
   const [jobList, manifestSource] = await Promise.all([
     github(`actions/runs/${runId}/attempts/1/jobs?per_page=100`),
-    github(`contents/${MANIFEST_PATH}?ref=${run.headSha}`, { accept: "application/vnd.github.raw+json" }),
+    github(`contents/${MANIFEST_PATH}?ref=${run.headSha}`, { accept: "application/vnd.github.raw+json", allowMissing: true }),
   ]);
   const jobs = (JSON.parse(jobList!) as { jobs: { conclusion: string | null; html_url: string; name: string }[] })
     .jobs.map((job) => ({ conclusion: job.conclusion, name: job.name, url: job.html_url }));
-  const manifest = parseBetaManifest(manifestSource!);
-  const release = await github(`releases/tags/desktop-next-v${manifest.version}`, { allowMissing: true });
+  const manifest = readBetaManifest(manifestSource);
+  const release = manifest === null
+    ? null
+    : await github(`releases/tags/desktop-next-v${manifest.version}`, { allowMissing: true });
   const assets = release === null
     ? []
     : (JSON.parse(release) as { assets: { browser_download_url: string; name: string }[] })
