@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { createCloudTracking } from '../../src/cloud-tracking.ts';
 import { serializeJob } from '../../src/entrypoints/media-job-response.ts';
+import { buildMediaSubmitRequest } from '../../src/services/media-submit-request.ts';
 import { GatewayError, type GatewaySubmitInput } from '../../src/services/model-gateway.ts';
 import { OpenDesignModelGateway } from '../../src/services/opendesign-adapter.ts';
 import { createVelaCloudClient } from '../../src/services/vela-cloud-client.ts';
@@ -180,5 +181,48 @@ for (const code of ['request_state_unknown', 'unexpected_business_code', undefin
       return true;
     });
     assert.deepEqual(calls, code === 'request_state_unknown' ? ['submit', 'recover'] : code ? ['submit', 'guidance'] : ['submit']);
+  });
+}
+
+for (const modelId of ['elevenlabs-v3', 'byteplus-tts-2']) {
+  it(`keeps the legacy ${modelId} voice on SDK preflight and submit only when omitted`, async () => {
+    const model = {
+      id: `opendesign:${modelId}`, modelId, provider: 'opendesign', label: modelId,
+      modality: 'audio', mode: 'text-to-speech', source: 'live',
+    } as const;
+    const speech = {
+      jobId: JID, modality: 'audio', mode: 'text-to-speech', modelId, prompt: 'Hello', inputs: [],
+    } as const;
+    const defaults = { voice: 'saved-voice', speed: 1.2 };
+    const legacy = buildMediaSubmitRequest({ ...speech, parameters: {} }, model, false);
+    assert.equal(typeof legacy.payload.voice, 'string');
+    for (const [parameters, saved, expected] of [
+      [{}, undefined, legacy.payload.voice],
+      [{}, defaults, defaults.voice],
+      [{ voice: 'explicit-voice' }, defaults, 'explicit-voice'],
+    ] as const) {
+      const calls: string[] = [];
+      const gateway = new OpenDesignModelGateway({
+        ...options,
+        velaClient: () => ({
+          async prepare() { assert.fail('Unexpected prepare'); },
+          async preflight(envelope) {
+            calls.push(envelope.operation);
+            assert.deepEqual(envelope.request, { model: modelId, voice: expected, parameters: { text: speech.prompt } });
+            return { ok: true, prepared: { ...envelope, rule_version: 'v1' } };
+          },
+          async submitPrepared(prepared) {
+            calls.push('submit');
+            assert.equal(prepared.request.voice, expected);
+            return { taskId: 'accepted' };
+          },
+        }),
+      });
+      await gateway.submitTask(ctx, { ...speech, parameters, model: { ...model, defaults: saved } });
+      assert.deepEqual(calls, ['audio.speech', 'submit']);
+    }
+    for (const voice of ['', ' ', null, 42]) {
+      assert.throws(() => buildMediaSubmitRequest({ ...speech, parameters: { voice } }, model, true), /provider voice ID/);
+    }
   });
 }
