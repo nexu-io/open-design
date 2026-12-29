@@ -764,7 +764,6 @@ function GameTilePoster({
       if (node && cover && node.complete && node.naturalWidth > 0) {
         onSettled?.(cover, 'loaded');
         setState('loaded');
-        return;
       }
       return register?.(node);
     },
@@ -779,7 +778,7 @@ function GameTilePoster({
   return <>
     {state === 'loading' && <Skeleton className="om-gallery-poster-skeleton" animated={false} />}
     <img
-      ref={state === 'loading' ? attachImg : undefined}
+      ref={attachImg}
       src={cover}
       alt=""
       loading="lazy"
