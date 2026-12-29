@@ -1,5 +1,7 @@
 import { imageToolReferenceRanges } from '../../shared/capability-registry.ts';
 import { compactModelParameterSummary, imageToolModel } from '../../shared/generation-options.ts';
+import { externalMediaTools } from '../../shared/external-media-mcp.ts';
+import { LOCAL_TURN_PREFIX } from '../../shared/local-agent-turn.ts';
 import { requireToolScopes } from './tool-scopes.ts';
 import { dispatchExternalSocialCatalogTool, type SocialCatalogMcpPort } from './social-template-catalog.ts';
 import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts'; const [externalSocialCatalogTool] = externalCatalogTools;
@@ -443,11 +445,12 @@ export class McpToolDispatcher {
     const callId = randomUUID();
     const name: string = publicToolName(rawToolName);
     const pilotTurn = ctx.auth.authMethod === 'pilot_turn' ? ctx.auth.pilotTurn : undefined;
+    const localMedia = pilotTurn?.turnId.startsWith(LOCAL_TURN_PREFIX) && externalMediaTools.some(tool => tool.name === name);
     const rawArgsObj = isArgumentObject(rawArgs) ? { ...rawArgs } : {};
-    let argsObj = pilotTurn ? inferPilotToolStudio(name, rawArgsObj) : rawArgsObj;
+    let argsObj = pilotTurn && !localMedia ? inferPilotToolStudio(name, rawArgsObj) : rawArgsObj;
     let accepted = false;
     const externalTool = ctx.externalGame?.definition;
-    const definition = pilotTurn ? pilotTurnToolsByName.get(name)
+    const definition = pilotTurn && !localMedia ? pilotTurnToolsByName.get(name)
       : externalTool?.name === name ? externalTool : name === externalSocialCatalogTool.name ? externalSocialCatalogTool : this.phase1ByName.get(name);
     // Studio's manual phase-one bridge checks project locks against the original arguments.
     const agentCall = pilotTurn || ctx.auth.entry === 'mcp' || ctx.externalGame;
@@ -597,7 +600,7 @@ export class McpToolDispatcher {
     };
     const isAssetsUseTool = name === assetUseTool.name || name === 'openmotion_assets';
     const isMediaUseTool = name === 'openmotion_media_use';
-    const externalMediaCall = ctx.auth.entry === 'mcp' && ctx.auth.authMethod !== 'pilot_turn'
+    const externalMediaCall = ctx.auth.entry === 'mcp' && (localMedia || ctx.auth.authMethod !== 'pilot_turn')
       && (isAssetsUseTool || isMediaUseTool) && (argsObj.action === 'generate' || argsObj.action === 'status');
     const requestedModality =
       argsObj.modality === 'image' || argsObj.modality === 'video' || argsObj.modality === 'audio'
@@ -628,10 +631,7 @@ export class McpToolDispatcher {
       };
     };
     const execute = async (): Promise<McpToolCallResponse> => {
-      // Cloud Pilot turns run strictly against the unified OpenDesign Kernel v2 surface (`opendesign_*`):
-      // Game operations run against the Shelf revision Pilot committed (OPEND-6188/OPEND-6489), Motion operations
-      // run against workspace project/export services, and Catalog queries serve read-only Motion/Design/Game catalogs.
-      if (pilotTurn) {
+      if (pilotTurn && !localMedia) {
         if (!definition) {
           throw new CloudError('NOT_FOUND', `MCP_TOOL_NOT_EXPOSED: ${rawToolName}`, {
             status: 404,
@@ -1168,7 +1168,7 @@ export class McpToolDispatcher {
     try {
       if (inputSchema) {
         const normalized = normalizeToolArguments(name, inputSchema, rawArgs);
-        argsObj = pilotTurn ? inferPilotToolStudio(name, normalized) : normalized;
+        argsObj = pilotTurn && !localMedia ? inferPilotToolStudio(name, normalized) : normalized;
       }
       return await runWithMcpToolTimeout(
         name,

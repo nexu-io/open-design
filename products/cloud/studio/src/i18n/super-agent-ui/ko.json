@@ -137,6 +137,8 @@
   "Could not preview resource": "리소스를 미리 볼 수 없습니다",
   "Could not read file": "파일을 읽을 수 없습니다",
   "Could not rename conversation": "대화 이름을 바꿀 수 없습니다",
+  "Local Agent unavailable": "로컬 에이전트를 사용할 수 없습니다",
+  "Codex is running in another conversation on this device.": "이 기기의 다른 대화에서 Codex가 실행 중입니다.",
   "Could not start Super Agent": "Super Agent를 시작할 수 없습니다",
   "Could not stop Agent": "Agent를 중지할 수 없습니다",
   "Could not update approval mode": "승인 모드를 변경할 수 없습니다",

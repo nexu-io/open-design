@@ -137,6 +137,8 @@
   "Could not preview resource": "无法预览该资源",
   "Could not read file": "无法读取文件",
   "Could not rename conversation": "无法重命名会话",
+  "Local Agent unavailable": "本地 Agent 不可用",
+  "Codex is running in another conversation on this device.": "这台设备上的 Codex 正在另一个对话中运行。",
   "Could not start Super Agent": "无法启动 Super Agent",
   "Could not stop Agent": "无法停止 Agent",
   "Could not update approval mode": "无法更新审批模式",

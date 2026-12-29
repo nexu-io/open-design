@@ -1056,13 +1056,12 @@ export type SuperAgentRemoteState = {
   workflowOutputsUnsettledBaseline?: { projectId?: string; revision?: string; empty?: boolean; requestId?: string };
 };
 
-/**
- * Hard per-turn limit for a Super Agent run; the gateway stops the turn (keeping saved files) when it elapses.
- * The cloud server configures its own limit for Pilot turns (`PILOT_TURN_TIMEOUT_MINUTES`).
- */
+/** Gateway limit. The cloud sets a separate PILOT_TURN_TIMEOUT_MINUTES limit for hosted turns. */
 export const SUPER_AGENT_TURN_TIMEOUT_MS = 30 * 60_000;
 
 export type SuperAgentChat = {
+  /** Client-owned execution state. Credentials and session identities never enter a conversation. */
+  localTurn?: import('./local-agent-turn.ts').LocalTurn;
   id: string;
   title: string;
   titleCustomized?: boolean;

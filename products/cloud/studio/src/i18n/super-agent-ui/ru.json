@@ -137,6 +137,8 @@
   "Could not preview resource": "Could not preview resource",
   "Could not read file": "Could not read file",
   "Could not rename conversation": "Could not rename conversation",
+  "Local Agent unavailable": "Локальный агент недоступен",
+  "Codex is running in another conversation on this device.": "На этом устройстве Codex уже работает в другом чате.",
   "Could not start Super Agent": "Could not start Super Agent",
   "Could not stop Agent": "Could not stop Agent",
   "Could not update approval mode": "Could not update approval mode",

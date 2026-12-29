@@ -243,6 +243,7 @@ const rawConfigSchema = z.object({
   APP_GAME_SHELL_ENABLED: booleanEnv.default(false),
   // OpenGame defaults to the Game shell setting unless the Motion mount is configured separately.
   APP_MOTION_LANE_ENABLED: booleanEnv.optional(),
+  APP_LOCAL_AGENT_ENABLED: booleanEnv.default(false),
   APP_GAME_ARCHIVE_IMPORT_ENABLED: booleanEnv.default(false),
   // Serving under another host's path prefix; every switch stays off while APP_MERGED_SITE_ORIGIN is unset.
   ...mergedSiteEnvSchema,
@@ -355,6 +356,7 @@ function cloudInput(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     PORT: runtime.raw('port'),
     APP_DATA_DIR: runtime.get('dataDir'),
     APP_PILOT_ALLOW_EVAL_SKILL_OVERRIDE: runtime.raw('pilotAllowEvalSkillOverride'),
+    APP_LOCAL_AGENT_ENABLED: runtime.raw('localAgentEnabled'),
     APP_GAME_ARCHIVE_IMPORT_ENABLED: runtime.raw('gameArchiveImportEnabled'),
     APP_TRACERT_SPM_A: runtime.get('tracertSpmA'),
     APP_TRACERT_ENDPOINT: runtime.get('tracertEndpoint'),

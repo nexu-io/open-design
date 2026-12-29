@@ -476,7 +476,12 @@ export async function deleteSuperAgentChat(id: string) {
   chatCache.delete(id);
   inflightChats.delete(id);
   invalidateChatListCache();
-  return saRequest<{ deleted: boolean }>(`/chats/${encodeURIComponent(id)}`, 'DELETE');
+  const result = await saRequest<{ deleted: boolean }>(`/chats/${encodeURIComponent(id)}`, 'DELETE');
+  if (result?.deleted && getCachedCloudDisklessMode() && isCloudFeatureEnabled('localAgentV1', true)) {
+    // The desktop reconciles missed deletions when the next authorized document opens.
+    void window.odLocalAgentV1?.invoke('localAgent.v1.forget', { chatId: id }).catch(() => {});
+  }
+  return result;
 }
 
 export async function startSuperAgentTurn(id: string, input: SuperAgentTurnInput) {

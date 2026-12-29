@@ -313,7 +313,7 @@ export function ConversationStream({
   onOpenSidebar,
   onToggleViewer,
   onRenameChat,
-  onChangeSelection,
+  onChangeSelection, localAgent,
   onChangePermissionMode,
   onSend,
   onRunInstantStarter,
@@ -442,6 +442,7 @@ export function ConversationStream({
   onToggleViewer: () => void;
   onRenameChat: (title: string) => Promise<void> | void;
   onChangeSelection: (next: AgentSelection) => void;
+  localAgent?: import('./useLocalAgent').LocalAgentChoice;
   onChangePermissionMode: (next: SuperAgentPermissionMode) => void;
   onSend: (
     text: string,
@@ -986,12 +987,9 @@ export function ConversationStream({
     }
   }, []);
 
-  const activeRuntime = useMemo(() => {
-    if (!runtimes?.length) return undefined;
-    return runtimes.find(rt => rt.id === selection.runtimeId)
-      ?? runtimes.find(rt => rt.status === 'online')
-      ?? runtimes[0];
-  }, [runtimes, selection.runtimeId]);
+  const activeRuntime = useMemo(() => runtimes?.find(rt => rt.id === selection.runtimeId)
+    ?? runtimes?.find(rt => rt.status === 'online') ?? runtimes?.[0], [runtimes, selection.runtimeId]);
+  const localRunning = chat?.localTurn?.status === 'running';
 
   const cloud = useCloudDisklessMode() || activeRuntime?.id === PILOT_RUNTIME_ID;
   const effectiveAgents = activeRuntime ? activeRuntime.agents : agents;
@@ -1423,7 +1421,7 @@ export function ConversationStream({
     selectedStarterId, hasRunner: Boolean(onRunInstantStarter), exampleDraft: exampleDraftRef.current, text, studio: starterStudio, locale, t,
   });
   const signInToSend = !sessionRetry && cloudGuest && !editingQueuedId && !instantStarterMatch;
-  const canSubmit = !sessionRetry && hasDraft && !signInToSend && !waitingForBriefRuntime && !sending && !effectivePendingSubmission && !uploading && !stopping && !scaffoldingGame && !hasPendingApproval && !loading && (Boolean(editingQueuedId) || Boolean(instantStarterMatch) || isInstantPreviewMode || runnableEngines.length > 0);
+  const canSubmit = !localRunning && !sessionRetry && hasDraft && !signInToSend && !waitingForBriefRuntime && !sending && !effectivePendingSubmission && !uploading && !stopping && !scaffoldingGame && !hasPendingApproval && !loading && (Boolean(editingQueuedId) || Boolean(instantStarterMatch) || isInstantPreviewMode || localAgent?.selected || runnableEngines.length > 0);
   const [startingSignIn, setStartingSignIn] = useState(false);
   const cloudGuestRef = useRef(cloudGuest); cloudGuestRef.current = cloudGuest;
   const guestSignInIntentRef = useRef<string | null>(null);
@@ -3198,7 +3196,8 @@ export function ConversationStream({
       onGuestPick={cloudGuest ? startSignInToSend : undefined}
       open={modelMenuOpen}
       onOpenChange={setModelMenuOpen}
-      disabled={sending || modelSwitching || (activeRuntime?.id !== PILOT_RUNTIME_ID && busy)}
+      disabled={sending || modelSwitching || localRunning || (activeRuntime?.id !== PILOT_RUNTIME_ID && busy)}
+      localAgent={localAgent}
       selection={selection}
       compact={compactAgentPicker}
       activeAgent={activeAgent}
@@ -4687,7 +4686,7 @@ export function ConversationStream({
                   data-stop
                   aria-label={t('Stop')}
                   aria-busy={stopping || undefined}
-                  disabled={sending || stopping}
+                  disabled={sending || stopping || (localRunning && (!localAgent || localAgent.readOnly))}
                   onClick={onStop}
                 >
                   <RiCheckboxBlankFill size={14} />

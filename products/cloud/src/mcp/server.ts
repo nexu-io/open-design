@@ -1,6 +1,7 @@
 import { publicToolName } from '../../shared/public-names.mjs';
 import { publishApprovalMcpResult, publishApprovalRetry } from '../../shared/mcp-publish-approval.ts';
 import { externalBillingTools, externalMediaTools } from '../../shared/external-media-mcp.ts';
+import { LOCAL_TURN_PREFIX } from '../../shared/local-agent-turn.ts';
 import { externalGameTools } from '../../shared/external-game-mcp.ts';
 import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts'; const [externalSocialCatalogTool] = externalCatalogTools;
 import { assetUseTool } from '../../shared/cloud-asset-tools.ts';
@@ -164,7 +165,12 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
   // touch (OPEND-6489). Pilot owns the 4 built-in media/job tools (`opendesign_discover`, `opendesign_capability_run`,
   // `opendesign_job_read`, `opendesign_job_write`), which are strictly excluded here to avoid `mcp__app__*` collisions.
   const pilotTurn = options.auth.authMethod === 'pilot_turn' ? options.auth.pilotTurn : undefined;
-  const tools = options.hostedOpenGame
+  const localTurn = pilotTurn?.turnId.startsWith(LOCAL_TURN_PREFIX);
+  const localTools = ['opendesign_catalog', 'opendesign_project_read', 'opendesign_project_write',
+    'opendesign_file_read', 'opendesign_file_write', 'opendesign_asset_read'];
+  const tools = localTurn
+    ? [...pilotTurnTools().filter(tool => localTools.includes(tool.name)), ...mediaToolDefinitions]
+    : options.hostedOpenGame
     ? discoverExternalTools(options.auth)
     : pilotTurn
       ? pilotTurnTools(registry.tools)
@@ -173,7 +179,9 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
           ...(hasScope(options.auth, 'assets:read') ? externalBillingTools : []),
         ];
   const envLine = `Connected cloud server origin: ${options.publicOrigin.replace(/\/+$/, '')} (workspace: ${options.auth.workspaceId}, auth: ${options.auth.authMode}).`;
-  const instructions = (pilotTurn
+  const instructions = (localTurn
+    ? [envLine, 'Use Motion project and file tools for cloud edits. Media requests use the workspace credit balance.']
+    : pilotTurn
     ? [
         envLine,
         'Motion tools read Skills and templates and create, edit, preview and export Motion video projects in this workspace.',
@@ -240,7 +248,12 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
     }
     const gameTool = options.hostedOpenGame && externalGameTools.find(tool => tool.name === request.params.name);
     const billingTool = options.hostedOpenGame && externalBillingTools.find(tool => tool.name === request.params.name);
-    if (options.hostedOpenGame) {
+    const localMedia = localTurn && mediaToolDefinitions.some(tool => tool.name === request.params.name);
+    if (localTurn && !localMedia && (!localTools.includes(request.params.name)
+      || (name !== 'opendesign_catalog' && name !== 'opendesign_asset_read' && args.studio !== 'motion'))) {
+      return formatErrorResult(new CloudError('NOT_FOUND', 'Tool unavailable in this local turn.', { applied: false }));
+    }
+    if (options.hostedOpenGame || localMedia) {
       const hostedToolName = request.params.name;
       const validatedTool = mediaToolDefinitions.find(entry => entry.name === hostedToolName)
         ?? (hostedToolName === externalSocialCatalogTool.name ? externalSocialCatalogTool : undefined);

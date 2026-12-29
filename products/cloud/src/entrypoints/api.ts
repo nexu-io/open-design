@@ -447,6 +447,8 @@ type CloudGameToolCall = Parameters<PilotGamesPort['callGameTool']>[1];
 type CloudGameCreateCall = Parameters<PilotGamesPort['createGame']>[1];
 type CloudDesignCreateCall = Parameters<NonNullable<PilotGamesPort['createDesign']>>[1];
 import { createArchivesRouter, emitMotionArchiveExportFinished } from '../routes/archives.ts';
+import { mountLocalAgentTurns } from '../routes/local-agent-turns.ts';
+import { cloudTurnAuth, createLocalAgentTurns } from '../services/local-agent-turns.ts';
 import { mountCloudBridgeRoutes } from '../routes/cloud-bridge.ts';
 import { mountAssetRoutes } from '../routes/assets.ts';
 import { injectServerProductLibraryMeta, mountStudioProductRoutes } from '../routes/studio-products.ts';
@@ -3854,6 +3856,8 @@ export function createApiApp(deps: CreateApiAppDeps): {
 
   bindCloudBridgeMediaObserver({ enabled: config.MODEL_GATEWAY_MODE === 'opendesign' && config.AUTH_MODE === 'oidc', authStore, amrIdentity, gateway });
 
+  const localTurns = config.APP_LOCAL_AGENT_ENABLED && config.APP_DEPLOYMENT_MODE === 'cloud' && isCloudBridgeEnabled(config)
+    ? createLocalAgentTurns(db, authStore, config) : undefined;
   const authDeps: AuthMiddlewareDeps = {
     config,
     store: authStore,
@@ -3862,13 +3866,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     oauth21,
     amrIdentity,
     requireBearerOnDevMcp: deps.requireBearerOnDevMcp,
-    // Pilot turn tokens need the cloud bridge to confirm the turn is running; without it they are rejected.
-    ...(isCloudBridgeEnabled(config)
-      ? {
-          isPilotTurnActive: async (claims: PilotTurnClaims) => (await loadCloudBridge(config, authStore)).isPilotTurnActive(claims),
-          stopPilotTurn: async (claims: PilotTurnClaims, reason: string) => (await loadCloudBridge(config, authStore)).stopPilotTurn(claims, reason),
-        }
-      : {}),
+    ...(isCloudBridgeEnabled(config) ? cloudTurnAuth(() => loadCloudBridge(config, authStore), authStore, localTurns) : {}),
   };
   const rawAuthMiddleware = createAuthMiddleware(authDeps);
   const authMiddleware = async (c: Context<AuthEnv>, next: () => Promise<void>) =>
@@ -6014,6 +6012,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   app.get('/cloud-api/agent-runtimes', optionalGameAuth(authMiddleware), publicAgentRuntimes);
   app.get('/motion-api/agent-runtimes', optionalGameAuth(authMiddleware), publicAgentRuntimes);
   void warmCloudModels().catch(() => {});
+  if (localTurns) mountLocalAgentTurns(app, authMiddleware, localTurns);
   mountCloudBridgeRoutes(app, authMiddleware, guardedCloudBridge,
     cloudBridgeEnabled && config.objectStorageConfigured && deps.chatTickets ? {
       tickets: deps.chatTickets, origin: appOriginUrl.origin, storage,
@@ -6457,6 +6456,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       const enabledCloudFeatures = [
         'gameStudio',
         ...(designStudioEnabled ? ['designStudio'] : []),
+        ...(localTurns ? ['localAgentV1'] : []),
         ...(externalOpenDesignConfigured(config) ? ['opendesignCloud'] : []),
         ...(externalOpenTvConfigured(config) ? ['opentvCloud'] : []),
       ].join(',');

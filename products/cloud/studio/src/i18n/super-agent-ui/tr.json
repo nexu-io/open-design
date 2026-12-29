@@ -137,6 +137,8 @@
   "Could not preview resource": "Could not preview resource",
   "Could not read file": "Could not read file",
   "Could not rename conversation": "Could not rename conversation",
+  "Local Agent unavailable": "Yerel Agent kullanılamıyor",
+  "Codex is running in another conversation on this device.": "Codex bu cihazda başka bir sohbette çalışıyor.",
   "Could not start Super Agent": "Could not start Super Agent",
   "Could not stop Agent": "Could not stop Agent",
   "Could not update approval mode": "Could not update approval mode",

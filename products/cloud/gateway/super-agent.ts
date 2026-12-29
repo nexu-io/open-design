@@ -268,6 +268,7 @@ import {
   recordMotionExportRequest, resolveMotionExportToolArtifact,
   type ScopedStreamSubscriber,
 } from './cloud/motion-deliverables.ts';
+import { agentTextMessage, settleLocalTurn } from '../shared/local-agent-turn.ts';
 import {
   applyChatPatch,
   chatStreamUpdate,
@@ -3927,7 +3928,9 @@ export class SuperAgentConversations {
       const ownedElsewhere = !this.starting.has(id) && !this.steering.has(id)
         ? await this.turns.heldElsewhere(id)
         : true;
-      if (!ownedElsewhere && !pilotTurnResumable(chat)) {
+      if (!ownedElsewhere && chat.localTurn?.status === 'running') {
+        settleLocalTurn(chat, 'interrupted');
+      } else if (!ownedElsewhere && !pilotTurnResumable(chat)) {
         chat.state = 'failed';
         chat.error = 'Agent session was interrupted. Send a message to continue.';
         chat.errorCode = 'INTERRUPTED';
@@ -6278,6 +6281,8 @@ export class SuperAgentConversations {
       releaseControl = await this.attachChatControl(id, holdToken);
       const chat = await this.readChat(id, true);
       if (isReplay(chat, input.requestId, requestHash)) return this.get(id);
+      // The previous client-owned turn cannot be resumed as a gateway turn.
+      if (chat.localTurn) delete chat.localTurn;
       // Mirror same-replica steer: if the remote holder processed our stop and Pilot did not
       // confirm stopping within the confirm window, reject before appending the follow-up message.
       if (remoteStopAcked && deploymentMode() === 'cloud' && chat.remote?.activeInput) {
@@ -9738,17 +9743,9 @@ export class SuperAgentConversations {
         active.stage = 'turn';
         const msgId = ev.messageId || fallbackMsgId;
         const existing = active.chat.messages.find(m => m.id === msgId);
-        const current = existing?.text ?? '';
         const phase = normalizeSuperAgentMessagePhase(ev.phase) ?? existing?.phase;
         this.updateActivity(active, { phase: 'streaming' }, false);
-        this.pushMessage(active, {
-          id: msgId,
-          role: 'assistant',
-          text: current + (ev.delta ?? ''),
-          createdAt: existing?.createdAt ?? Date.now(),
-          status: 'streaming',
-          ...(phase ? { phase } : {}),
-        });
+        this.pushMessage(active, agentTextMessage(msgId, { ...ev, phase }, existing));
       } else if (ev.type === 'message.complete') {
         active.stage = 'turn';
         const msgId = ev.messageId || fallbackMsgId;
@@ -9760,14 +9757,7 @@ export class SuperAgentConversations {
         const nextPhaseAfterMessage = streamingSettled
           ? (hasRunningTurnTool(active.chat) ? 'tool' : 'thinking')
           : undefined;
-        this.pushMessage(active, {
-          id: msgId,
-          role: 'assistant',
-          text: ev.text ?? '',
-          createdAt: existing?.createdAt ?? Date.now(),
-          status: 'completed',
-          ...(phase ? { phase } : {}),
-        }, !nextPhaseAfterMessage);
+        this.pushMessage(active, agentTextMessage(msgId, { ...ev, phase }, existing), !nextPhaseAfterMessage);
         if (nextPhaseAfterMessage) {
           this.updateActivity(active, { phase: nextPhaseAfterMessage }, true);
         }

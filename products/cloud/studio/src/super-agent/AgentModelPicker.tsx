@@ -1,3 +1,4 @@
+import { AgentRuntimeChoices } from './AgentRuntimeChoices';
 import { Button } from 'open-design-ui/button';
 import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { activeSignupGrant } from '../../../shared/signup-grant';
@@ -9,7 +10,6 @@ import { Popover } from '../components/ui/Popover';
 import { Skeleton } from '../components/ui/Skeleton';
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
 import { formatReasoningLabel, matchSupportedReasoning, resolveReasoningForModel } from './agentModelReasoning';
 import { LockedChatModels } from './LockedChatModels';
 import { chatModelPreviews, matchesChatModel } from './chatModelPreviews';
@@ -118,7 +118,7 @@ export function AgentModelPicker({
   browsingEngine,
   inspectingEngine,
   onBrowseEngine,
-  onChangeSelection,
+  onChangeSelection, localAgent,
   onOpenRuntimeSettings,
   onOpenAgentSettings,
   modelLocked,
@@ -147,6 +147,7 @@ export function AgentModelPicker({
   inspectingEngine: SuperAgentEngine | null;
   onBrowseEngine: (engine: SuperAgentEngine) => void;
   onChangeSelection: (next: AgentSelection) => void;
+  localAgent?: import('./useLocalAgent').LocalAgentChoice;
   onOpenRuntimeSettings?: () => void;
   onOpenAgentSettings: () => void;
   /** False when the current conversation runs without media tools (for example coding mode). */
@@ -227,13 +228,13 @@ export function AgentModelPicker({
   };
   const cloudHasResolvedModel = Boolean(selectedModelMeta || (selection.model && selection.model !== 'default'));
   const activeProviderRef = { id: activeAgent?.icon ?? (cloud ? 'cloud' : selection.engine), custom: false };
-  const triggerPrimaryLabel = selectedModelMeta?.label
+  const triggerPrimaryLabel = localAgent?.selected ? `${t('Local Agent')} · Codex` : selectedModelMeta?.label
     ?? (selection.model !== 'default'
       ? selection.model
       : cloud
         ? (runtimesLoading ? t('Loading cloud models…') : t('Cloud models'))
         : (activeAgent?.label ?? selection.engine));
-  const triggerSecondaryLabel = activeReasoningMatched
+  const triggerSecondaryLabel = localAgent?.selected ? null : activeReasoningMatched
     ? formatReasoningLabel(activeReasoningMatched, t)
     : cloud
       ? null
@@ -287,6 +288,7 @@ export function AgentModelPicker({
         )
       : 'default';
 
+    localAgent?.select(false);
     onChangeSelection({
       ...currentRuntimePatch,
       engine: choice.id,
@@ -310,6 +312,7 @@ export function AgentModelPicker({
   }, [engineChoices]);
 
   const selectThinkingLevel = (engine: SuperAgentEngine, modelId: string, level: string) => {
+    localAgent?.select(false);
     onChangeSelection({
       ...currentRuntimePatch,
       engine,
@@ -332,7 +335,7 @@ export function AgentModelPicker({
   const mixedPlans = !onGuestPick && previews.some(model => model.minPlan !== footerPlan);
   const showYearEnd = campaign && !locked.length && !query && runtimeOnline && activeRailChoice?.ready;
   const markMixedPlanCheckoutReturn = useCheckoutReturnRefresh('creative_studio', 'model_picker_upgrade', { studioId, modality: 'all' }, { enabled: mixedPlans && !isUltra && !isTeamNonOwner && !cloudWeb });
-  const canBookmarkCurrent = Boolean(!query && currentEngineChoice?.ready && selectedModelMeta);
+  const canBookmarkCurrent = Boolean(!localAgent?.selected && !query && currentEngineChoice?.ready && selectedModelMeta);
 
   // Favorites / Cross-agent model entries when viewing Favorites tab
   const favoriteRows = useMemo(() => {
@@ -384,7 +387,7 @@ export function AgentModelPicker({
 
   const hasThinkingColumn = Boolean(thinkingTarget);
   const compactTrigger = compact && !noRunnableAgent;
-  const ready = runtimeOnline && currentEngineChoice?.ready;
+  const ready = localAgent?.selected || (runtimeOnline && currentEngineChoice?.ready);
   const triggerTitle = modelLocked ? t('Start a new conversation to use another model')
     : cloud ? triggerPrimaryLabel : noRunnableAgent ? t('Connect Agent') : [
     engineLabel,
@@ -414,7 +417,7 @@ export function AgentModelPicker({
           data-unavailable={noRunnableAgent || undefined}
         >
           {compactTrigger && <span className="om-sa-status-dot" data-ready={ready || undefined} aria-hidden="true" />}
-          {noRunnableAgent ? (
+          {localAgent?.selected ? <RiComputerLine size={14} /> : noRunnableAgent ? (
             <span className="om-sa-model-avatar" aria-hidden="true"><RiPlugLine size={14} /></span>
           ) : cloud && !cloudHasResolvedModel ? (
             <span className="om-sa-model-avatar" data-engine={selection.engine} aria-hidden="true">
@@ -444,47 +447,17 @@ export function AgentModelPicker({
       }
     >
       <div className="om-sa-model-menu" data-has-thinking={hasThinkingColumn || undefined}>
-        {!cloud && runtimes && (runtimes.length > 1 || (activeRuntime && activeRuntime.kind !== 'local-direct')) && (
-          <div className="om-sa-runtime-pills" role="group" aria-label={t('Execution runtime')}>
-            {runtimes.map(rt => {
-              const isRtActive = activeRuntime?.id === rt.id;
-              const icon = rt.kind === 'local-bridge' ? 'link' : rt.kind === 'remote-service' ? 'plug-line' : 'computer-line';
-              return (
-                <Button
-                  key={rt.id}
-                  variant="plain"
-                  type="button"
-                  className="om-sa-runtime-pill"
-                  aria-pressed={isRtActive}
-                  data-active={isRtActive || undefined}
-                  disabled={rt.status === 'disabled'}
-                  onClick={() => {
-                    const nextEngine = rt.runnableAgentIds.includes(selection.engine)
-                      ? selection.engine
-                      : rt.runnableAgentIds[0] ?? rt.agents[0]?.id ?? selection.engine;
-                    onBrowseEngine(nextEngine);
-                    setActiveTab(nextEngine);
-                    onChangeSelection({
-                      runtimeId: rt.id,
-                      engine: nextEngine,
-                      model: 'default',
-                      reasoning: 'default',
-                    });
-                  }}
-                >
-                  <RemixIcon name={icon} size={13} />
-                  <span>{t(rt.name)}</span>
-                  <span
-                    className="om-sa-runtime-pill-dot"
-                    data-online={rt.status === 'online' || undefined}
-                    aria-hidden="true"
-                  />
-                </Button>
-              );
-            })}
-          </div>
-        )}
-
+        <AgentRuntimeChoices
+          localAgent={localAgent} runtimes={cloud ? undefined : runtimes} activeRuntime={activeRuntime}
+          selectRuntime={rt => {
+            const engine = rt.runnableAgentIds.includes(selection.engine)
+              ? selection.engine : rt.runnableAgentIds[0] ?? rt.agents[0]?.id ?? selection.engine;
+            onBrowseEngine(engine);
+            setActiveTab(engine);
+            onChangeSelection({ runtimeId: rt.id, engine, model: 'default', reasoning: 'default' });
+          }}
+          close={() => onOpenChange(false)}
+        />
         <div className="om-sa-model-grid" data-has-thinking={hasThinkingColumn || undefined} data-single-agent={cloud || undefined}>
           {/* Left rail: Favorites + Installed Agents */}
           {!cloud && <div className="om-sa-model-rail" role="tablist" aria-label={t('Local Agent')}>
@@ -583,7 +556,7 @@ export function AgentModelPicker({
                   </div>
                 ) : (
                   favoriteRows.map(({ choice, model }) => {
-                    const isSelected = selection.engine === choice.id && selection.model === model.id;
+                    const isSelected = !localAgent?.selected && selection.engine === choice.id && selection.model === model.id;
                     const isFav = favoriteSet.has(favoriteKey(choice.id, model.id));
                     const providerRef = { id: choice.agent?.icon ?? choice.id, custom: false };
                     const hasReasoning = Boolean(model.reasoning?.length);
@@ -648,7 +621,7 @@ export function AgentModelPicker({
               const isDefaultSelected = selection.engine === choice.id && selection.model === 'default';
               const showDefaultRow = !cloud && (!query || choice.label.toLowerCase().includes(query) || 'default'.includes(query));
               const hasCustomSelected =
-                !query
+                !localAgent?.selected && !query
                 && selection.engine === choice.id
                 && selection.model !== 'default'
                 && !allModels.some(m => m.id === selection.model) && !locked.some(m => m.id === selection.model);
@@ -778,7 +751,7 @@ export function AgentModelPicker({
                       )}
 
                       {models.map((model, index) => {
-                        const isSelected = selection.engine === choice.id && selection.model === model.id;
+                        const isSelected = !localAgent?.selected && selection.engine === choice.id && selection.model === model.id;
                         const isFav = isBookmarked(model);
                         const hasReasoning = Boolean(model.reasoning?.length);
                         return (

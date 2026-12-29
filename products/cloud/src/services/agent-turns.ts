@@ -9,7 +9,7 @@ import {
   type PilotTurnStores,
   type StoredPilotGrant,
 } from '../contracts/pilot-turns.ts';
-import type { Database } from '../db/client.ts';
+import type { Database, DbExecutor } from '../db/client.ts';
 import { asInsert, asUpdate } from '../db/helpers.ts';
 import { agentChatMessages, agentChats } from '../db/schema/agent-conversations.ts';
 import { agentTurns } from '../db/schema/agent-turns.ts';
@@ -176,7 +176,7 @@ type GrantKeyConfig = Pick<AppConfig, 'PILOT_GRANT_ENCRYPTION_KEY' | 'AUTH_MODE'
  * replica is seen and picked up by another. `holder` names this process; tests pass one per simulated process.
  */
 export function createPgPilotTurnStores(
-  db: Database,
+  db: DbExecutor,
   config: GrantKeyConfig,
   options: { holder?: string } = {},
 ): PilotTurnStores {

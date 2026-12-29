@@ -12,7 +12,7 @@ import {
   type StoredUpload,
   type VersionedChat,
 } from '../contracts/agent-conversations.ts';
-import type { Database } from '../db/client.ts';
+import type { DbExecutor } from '../db/client.ts';
 import { asInsert, asUpdate } from '../db/helpers.ts';
 import { agentChatMessages, agentChats, agentPreferences, agentUploads } from '../db/schema/agent-conversations.ts';
 import { agentTurns } from '../db/schema/agent-turns.ts';
@@ -85,7 +85,7 @@ interface KnownMessage {
  * A message keeps its position while the messages around it change, so dropping the oldest message rewrites no
  * other. `holder` names this process; `createPgPilotTurnStores` must be given the same name.
  */
-export function createPgConversationStores(db: Database, options: { holder?: string } = {}): ConversationStoresByOwner {
+export function createPgConversationStores(db: DbExecutor, options: { holder?: string } = {}): ConversationStoresByOwner {
   const holder = options.holder ?? PROCESS_TURN_HOLDER;
   if (holder.includes('#')) throw new Error('Turn holder name must not contain "#"');
   /** Per conversation, each message as this process last read or saved it. */
