@@ -8,6 +8,8 @@ import { designPreviewBody, designPreviewHeaders } from '../design-projects.ts';
 import { buildStudioDocumentSecurityHeaders } from '../src/entrypoints/api.ts';
 import { designPreviewBase } from '../src/auth/design-preview-token.ts';
 import { preparePreviewFonts } from '../src/studio/engine/preview-font-budget.ts';
+import { HTML_PASTE_PREVIEW_BYTES, HTML_PASTE_PREVIEW_PATH } from '../shared/html-paste-preview.ts';
+import { htmlPastePreview } from '../src/routes/html-community/paste-preview.ts';
 import { motionGuidePreview } from '../src/routes/motion-guide-preview.ts';
 
 const app = 'https://studio.example.test';
@@ -15,17 +17,21 @@ const preview = 'https://preview.example.test';
 const guide = 'https://r.open-design.ai/files/' + 'a'.repeat(64);
 const deck = new URL('../library/design/templates/html-ppt-zhangzara-soft-editorial/', import.meta.url);
 
+const studioBuild = {
+  bundle: true, write: false, jsx: 'automatic', format: 'esm', loader: { '.css': 'empty', '.module.css': 'empty', '.svg': 'dataurl' },
+  plugins: [{ name: 'english-only', setup(builder) {
+    builder.onResolve({ filter: /^virtual:openmotion-i18n/ }, ({ path }) => ({ path, namespace: 'english' }));
+    builder.onLoad({ filter: /.*/, namespace: 'english' }, () => ({
+      contents: 'export const knownMessageDeltas = [], legacyZhReverse = {}; export default {};',
+    }));
+  } }],
+  define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{"DEV":false}', 'import.meta.glob': 'emptyGlob' },
+  banner: { js: 'const emptyGlob = () => ({});' },
+};
+
 test('enforced Studio CSP leaves the design deck and Motion guide interactive in opaque frames', { timeout: 45000 }, async () => {
   const { outputFiles } = await build({
-    bundle: true, write: false, jsx: 'automatic', format: 'esm', loader: { '.css': 'empty', '.module.css': 'empty', '.svg': 'dataurl' },
-    plugins: [{ name: 'english-only', setup(builder) {
-      builder.onResolve({ filter: /^virtual:openmotion-i18n/ }, ({ path }) => ({ path, namespace: 'english' }));
-      builder.onLoad({ filter: /.*/, namespace: 'english' }, () => ({
-        contents: 'export const knownMessageDeltas = [], legacyZhReverse = {}; export default {};',
-      }));
-    } }],
-    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{"DEV":false}', 'import.meta.glob': 'emptyGlob' },
-    banner: { js: 'const emptyGlob = () => ({});' },
+    ...studioBuild,
     stdin: { loader: 'tsx', resolveDir: process.cwd(), contents: `
       import { createRoot } from 'react-dom/client';
       import { DesignProjectEditor } from './studio/src/design/DesignProjectEditor';
@@ -157,5 +163,149 @@ test('renders capture text identically with font network access blocked after em
     const offline = await render(capture, true);
     assert.deepEqual(requests, [], source);
     assert.ok(baseline.equals(offline), source);
+  }
+});
+
+test('paste preview runs the sample in an opaque frame and stays static without isolation', { timeout: 45000 }, async t => {
+  const { outputFiles } = await build({
+    ...studioBuild,
+    stdin: { loader: 'tsx', resolveDir: process.cwd(), contents: `
+      import { createRoot } from 'react-dom/client';
+      import { HtmlCommunityUploadDialog } from './studio/src/motion/html-community/HtmlCommunityUploadDialog';
+      import { I18nProvider } from './studio/src/i18n/I18n';
+      createRoot(document.body).render(<I18nProvider><HtmlCommunityUploadDialog open /></I18nProvider>);
+    ` },
+  });
+  const community = new URL('../studio/src/motion/html-community/htmlCommunity.css', import.meta.url);
+  const styles = [...(await readFile(community, 'utf8')).matchAll(/@import "([^"]+)"/g)].map(match => new URL(match[1], community));
+  const css = (await Promise.all(['packages/design-system/tokens.css', 'packages/design-system/studio/tokens.css',
+    ...styles].map(file => readFile(file, 'utf8')))).join('\n');
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(8000);
+  const unexpected = [];
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.origin === app && url.pathname === '/') {
+      const origin = url.search ? '' : preview;
+      return route.fulfill({
+        headers: buildStudioDocumentSecurityHeaders({ appOrigin: app, previewOrigin: origin, enforce: true }),
+        contentType: 'text/html', body: `<!doctype html><html data-motion-ui data-motion-studio>
+          ${origin ? `<meta name="openmotion-preview-origin" content="${origin}">` : ''}
+          <style>${css}</style><script type="module" src="/studio.js"></script><body>`,
+      });
+    }
+    if (url.href === app + '/studio.js') return route.fulfill({ contentType: 'text/javascript', body: outputFiles[0].text });
+    if (url.origin === app && url.pathname.endsWith('/workspace-projects')) return route.fulfill({ json: { projects: [] } });
+    if (url.href === preview + HTML_PASTE_PREVIEW_PATH && route.request().method() === 'GET') {
+      const relay = htmlPastePreview(preview, [app], false);
+      return route.fulfill({ headers: Object.fromEntries(relay.headers), body: await relay.text() });
+    }
+    unexpected.push(url.pathname);
+    return route.abort();
+  });
+  // Race the real handshake with an opaque origin and the wrong source window.
+  await page.addInitScript(origin => {
+    if (window !== top) return;
+    document.addEventListener('load', event => {
+      if (!event.target.matches?.('iframe[data-variant="paste"]')) return;
+      const data = { type: 'html-paste:ready', challenge: crypto.randomUUID() };
+      const source = event.target.contentWindow;
+      dispatchEvent(new MessageEvent('message', { origin: 'null', source, data }));
+      dispatchEvent(new MessageEvent('message', { origin, source: window, data }));
+    }, true);
+  }, preview);
+  const pane = page.frameLocator('.om-html-paste-preview-stage iframe');
+  for (const isolated of [true, false]) {
+    await page.goto(app + (isolated ? '/' : '/?local'));
+    await page.getByRole('button', { name: 'Paste HTML' }).click();
+    await page.getByRole('button', { name: 'Load sample page' }).click();
+    const content = isolated ? pane.frameLocator('iframe') : pane;
+    const count = content.locator('#count');
+    assert.equal(await count.textContent(), 'Clicks: 0');
+    assert.equal(await count.evaluate(() => self.origin), 'null');
+    const blocked = await count.evaluate(() => {
+      const reads = [() => document.cookie, () => localStorage, () => parent.document, () => top.document];
+      return reads.map(read => {
+        try { read(); return false; } catch (error) { return error.name === 'SecurityError'; }
+      });
+    });
+    assert.deepEqual(blocked, [true, true, true, true]);
+    if (isolated) {
+      const sample = content.getByRole('button', { name: 'Tap to test' });
+      assert.ok(await sample.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+      await sample.click();
+      assert.equal(await count.textContent(), 'Clicks: 1');
+      await page.locator('.om-html-paste-editor').fill('<button onclick="this.textContent=42">Edited</button>');
+      await content.getByText('Edited').click();
+      await content.getByText('42').waitFor();
+      await page.locator('.om-html-paste-editor').fill(`<main>Checking</main><script>
+        fetch('https://outside.example.test/blocked').catch(() => document.body.textContent = 'Blocked');
+      </script>`);
+      await content.getByText('Blocked').waitFor();
+    } else {
+      await content.locator('#btn').evaluate(button => button.click());
+      assert.equal(await count.textContent(), 'Clicks: 0');
+    }
+  }
+  assert.deepEqual(unexpected, []);
+});
+
+test('paste relay rejects wrong senders, pre-handshake messages, replays and oversized UTF-8', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const url = preview + HTML_PASTE_PREVIEW_PATH;
+  await page.route('**/*', async route => {
+    if (route.request().url() === app + '/') return route.fulfill({
+      contentType: 'text/html', body: `<iframe src="${url}"></iframe>`,
+    });
+    if (route.request().url() !== url) return route.abort();
+    const relay = htmlPastePreview(preview, [app], false);
+    return route.fulfill({ headers: Object.fromEntries(relay.headers), body: await relay.text() });
+  });
+  for (const oversized of [false, true]) {
+    await page.goto(app);
+    const relay = page.frame({ url });
+    assert.ok(relay);
+    await page.evaluate(origin => {
+      window.replies = [];
+      addEventListener('message', event => {
+        if (event.origin === origin && event.source === frames[0]) window.replies.push(event.data);
+      });
+    }, preview);
+    await relay.evaluate(studio => {
+      const init = { type: 'html-paste:init' };
+      const send = (data, origin = studio, source = parent) =>
+        dispatchEvent(new MessageEvent('message', { source, origin, data }));
+      send({ type: 'html-paste:render', html: 'too soon' });
+      send(init, 'null');
+      send(init, studio + '.invalid');
+      send(init, studio, window);
+      // postMessage preserves order between the same two windows.
+      parent.postMessage('before', studio);
+      send(init);
+      send(init);
+      parent.postMessage('after', studio);
+    }, app);
+    await page.waitForFunction(() => window.replies.includes('after'));
+    const replies = await page.evaluate(() => window.replies);
+    assert.deepEqual(replies.map(reply => reply.type ?? reply), ['before', 'html-paste:ready', 'after']);
+    const rendered = await relay.evaluate(({ studio, challenge, limit, oversized }) => {
+      const frame = document.querySelector('iframe');
+      const send = (data, origin = studio, source = parent) =>
+        dispatchEvent(new MessageEvent('message', { source, origin, data }));
+      const valid = { type: 'html-paste:render', challenge, html: 'first' };
+      send(valid, 'null');
+      send(valid, 'https://other.example.test');
+      send(valid, studio, window);
+      send({ ...valid, challenge: 'wrong' });
+      const before = frame.srcdoc;
+      send(oversized ? { ...valid, html: 'é'.repeat(limit / 2 + 1) } : valid);
+      send({ ...valid, html: 'replay' });
+      return { before, after: frame.srcdoc.slice(0, 20) };
+    }, { studio: app, challenge: replies[1].challenge, limit: HTML_PASTE_PREVIEW_BYTES, oversized });
+    assert.deepEqual(rendered, { before: '', after: oversized ? '' : 'first' });
   }
 });
