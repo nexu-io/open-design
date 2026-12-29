@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import {
@@ -13,6 +13,7 @@ import { Select } from '../../components/ui/Select';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { useVisibleDrawerTab } from './useVisibleDrawerTab';
 import { localizeScheduleTask } from './personalAgentHelpers';
 
 type ScheduleFilterTab = 'suggested' | 'active' | 'paused' | 'completed';
@@ -77,16 +78,7 @@ export function PersonalAgentSchedulesView({
   const [submitting, setSubmitting] = useState(false);
   const filtersRef = useRef<HTMLDivElement>(null);
 
-  useLayoutEffect(() => {
-    const filters = filtersRef.current;
-    if (!filters || filters.scrollWidth <= filters.clientWidth) return;
-    const selected = filters.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (!selected) return;
-    const bounds = filters.getBoundingClientRect();
-    const tab = selected.getBoundingClientRect();
-    if (tab.left < bounds.left) filters.scrollLeft += tab.left - bounds.left;
-    else if (tab.right > bounds.right) filters.scrollLeft += tab.right - bounds.right;
-  }, [filterTab, activeCount, pausedCount, completedCount]);
+  useVisibleDrawerTab(filtersRef, filterTab);
 
   const addedPresetIds = useMemo(
     () => new Set(schedules.map((s) => s.presetId).filter((x): x is string => Boolean(x))),

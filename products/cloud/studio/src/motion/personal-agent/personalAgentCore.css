@@ -15,7 +15,7 @@
 .om-pa-stage {
   --om-pa-composer-max-width: 620px;
   position: relative;
-  container-type: inline-size;
+  container-type: size;
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -23,7 +23,7 @@
   height: 100%;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  overflow: auto;
 }
 
 /* In-flow Odi header above the clipped stream so scrolled cards never bleed behind it */
@@ -234,6 +234,40 @@
   }
 }
 
+@container (max-height: 360px) {
+  .om-pa-stage .om-pa-topbar {
+    min-height: var(--motion-space-44);
+    padding-block: 0;
+  }
+
+  .om-pa-topbar:not([data-compact='true']) {
+    justify-content: space-between;
+    align-items: center;
+    padding-inline: var(--motion-space-12);
+  }
+
+  .om-pa-topbar-actions {
+    position: static;
+  }
+
+  .om-pa-identity-stack {
+    flex-direction: row;
+    flex: 1 1 auto;
+    max-width: none;
+  }
+
+  :root[data-motion-ui][data-motion-studio] .om-pa-topbar .om-pa-dot-orb {
+    width: var(--motion-control);
+    height: var(--motion-control);
+  }
+
+  .om-pa-stage .om-pa-stream-scroll {
+    min-height: var(--motion-space-48);
+    padding-block: var(--motion-space-4);
+    mask-image: none;
+  }
+}
+
 .om-pa-drawer-trigger-wrap {
   position: relative;
   display: inline-flex;
@@ -316,10 +350,9 @@
   flex: 1 1 0%;
   min-height: 0;
   overflow-y: auto;
-  --pa-dock-clearance: 124px;
-  padding: var(--motion-space-16) var(--motion-space-20) var(--pa-dock-clearance);
+  padding: var(--motion-space-16) var(--motion-space-20) var(--motion-space-24);
   scroll-padding-top: var(--motion-space-16);
-  scroll-padding-bottom: var(--pa-dock-clearance);
+  scroll-padding-bottom: var(--motion-space-24);
   scrollbar-width: none;
   box-sizing: border-box;
   mask-image: linear-gradient(
@@ -1059,12 +1092,10 @@
   background: color-mix(in srgb, var(--motion-text) 10%, var(--motion-inset));
 }
 
-/* Bottom centered floating dock with transparent click-through flanks */
+/* Reserve the actual dock height, including task, reply and attachment rows. */
 .om-pa-dock {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  position: relative;
+  flex-shrink: 0;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -1256,4 +1287,27 @@
   max-width: var(--om-pa-composer-max-width);
   margin: 0 auto;
   pointer-events: auto;
+}
+
+@container (max-height: 360px) {
+  .om-pa-dock {
+    gap: var(--motion-space-2);
+    padding-bottom: var(--motion-space-4);
+  }
+
+  .om-pa-reply-bar {
+    margin: 0;
+    padding-block: 0;
+    min-width: 0;
+  }
+
+  .om-pa-reply-bar-copy {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--motion-space-6);
+  }
+
+  .om-pa-reply-bar-label {
+    flex-shrink: 0;
+  }
 }

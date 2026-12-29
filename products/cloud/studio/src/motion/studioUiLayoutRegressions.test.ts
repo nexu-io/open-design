@@ -256,6 +256,10 @@ describe('Studio UI layout regressions', () => {
     const compactRule = odiCss.match(/^\.om-pa-topbar\[data-compact='true'\]\s*\{([^}]*)\}/m)?.[1] ?? '';
     expect(compactRule).toContain('justify-content: flex-end;');
 
+    const dockRule = odiCss.match(/^\.om-pa-dock\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(dockRule).toContain('position: relative;');
+    expect(dockRule).toContain('flex-shrink: 0;');
+
     const streamRule = odiCss.match(/^\.om-pa-stream-scroll\s*\{([^}]*)\}/m)?.[1] ?? '';
     expect(streamRule).toContain('overflow-y: auto;');
     expect(streamRule).not.toContain('padding: 112px');

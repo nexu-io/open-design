@@ -171,6 +171,7 @@
 }
 
 .om-pa-sched-copy {
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: var(--motion-space-5);
@@ -1258,7 +1259,7 @@
   gap: var(--motion-space-8);
 }
 
-@container (max-width: 440px) {
+@container (max-width: 600px) {
   .om-pa-im-grid {
     grid-template-columns: 1fr;
   }
