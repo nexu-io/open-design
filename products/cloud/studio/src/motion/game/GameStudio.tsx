@@ -1,4 +1,5 @@
 import { SectionErrorBoundary } from '../../components/SectionErrorBoundary';
+import { StageFilterSearch } from '../../components/ui/StageFilterSearch';
 import { Modal } from 'open-design-ui/modal';
 import { Alert } from 'open-design-ui/alert';
 import { Button } from 'open-design-ui/button';
@@ -544,7 +545,7 @@ export function GameStudio({
     const scroller = root.current;
     if (!sentinel || !scroller) return;
     const syncStuck = () => {
-      const next = sentinel.getBoundingClientRect().top <= scroller.getBoundingClientRect().top + 1;
+      const next = scroller.scrollTop > 0 && sentinel.getBoundingClientRect().top <= scroller.getBoundingClientRect().top + 1;
       setFiltersStuck(prev => (prev === next ? prev : next));
     };
     syncStuck();
@@ -1050,39 +1051,41 @@ export function GameStudio({
             <Button variant="plain" role="tab" className="om-game-genre-chip" aria-selected={category === 'portrait'} onClick={() => { if (category !== 'portrait') reportGameClick('game_market', 'category_select', null, optionFilter('portrait')); setCategory('portrait'); }}><RiSmartphoneLine size={15} />{t('Portrait')}</Button>
           </div>
           <span className="om-game-selects">
-            <Input
-              size="default"
-              className="om-game-search"
-              prefix={<RiSearchLine size={15} className="text-text-muted" />}
-              suffix={query ? (
-                <Button
-                  variant="plain"
-                  className="om-game-search-clear"
-                  aria-label={t('Clear')}
-                  onMouseDown={event => event.preventDefault()}
-                  onClick={() => commitSearchQuery('')}
-                >
-                  <RiCloseLine size={12} />
-                </Button>
-              ) : undefined}
-              value={query}
-              placeholder={t('Search')}
-              aria-label={t('Search games')}
-              onFocus={() => reportGameClick('game_market', 'search_focus')}
-              onBlur={event => {
-                const nextFocus = event.relatedTarget as Element | null;
-                if (nextFocus?.closest('.om-game-search-clear')) return;
-                flushSettledSearch();
-              }}
-              onKeyDown={event => {
-                if (event.key === 'Enter' && !event.nativeEvent.isComposing && !searchComposingRef.current) {
+            <StageFilterSearch pinned={filtersStuck} label={t('Search games')} value={query} onClear={() => commitSearchQuery('')}>
+              <Input
+                size="default"
+                className="om-game-search"
+                prefix={<RiSearchLine size={15} className="text-text-muted" />}
+                suffix={query ? (
+                  <Button
+                    variant="plain"
+                    className="om-game-search-clear"
+                    aria-label={t('Clear')}
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={() => commitSearchQuery('')}
+                  >
+                    <RiCloseLine size={12} />
+                  </Button>
+                ) : undefined}
+                value={query}
+                placeholder={t('Search')}
+                aria-label={t('Search games')}
+                onFocus={() => reportGameClick('game_market', 'search_focus')}
+                onBlur={event => {
+                  const nextFocus = event.relatedTarget as Element | null;
+                  if (nextFocus?.closest('.om-game-search-clear')) return;
                   flushSettledSearch();
-                }
-              }}
-              onCompositionStart={() => { searchComposingRef.current = true; setSearchComposing(true); }}
-              onCompositionEnd={event => commitSearchQuery(event.currentTarget.value)}
-              onChange={event => applySearchQuery(event.target.value)}
-            />
+                }}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing && !searchComposingRef.current) {
+                    flushSettledSearch();
+                  }
+                }}
+                onCompositionStart={() => { searchComposingRef.current = true; setSearchComposing(true); }}
+                onCompositionEnd={event => commitSearchQuery(event.currentTarget.value)}
+                onChange={event => applySearchQuery(event.target.value)}
+              />
+            </StageFilterSearch>
             <label className="om-field"><RiSortDesc size={15} /><select value={sort} aria-label={t('Sort')} onChange={event => { reportGameClick('game_market', 'sort_option', null, optionFilter(event.target.value)); setSort(event.target.value as Sort); }}>
               <option value="relevance">{t('Relevance')}</option><option value="plays">{t('Most played')}</option><option value="newest">{t('Newest')}</option></select></label>
             <Button variant="plain" type="button" className="om-game-surprise-btn" onClick={openSurpriseGame}>

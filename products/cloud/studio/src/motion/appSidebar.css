@@ -828,7 +828,7 @@ button.om-app-brand {
 .om-app-stage-body .om-super-agent-host:not([hidden]) .om-super-agent:not([data-viewer-open]) .om-sa-stream[data-mode]:not(:has(.om-sa-home)):not(:has(.om-sa-mode-showcase)),
 .om-app-stage-body .om-assets-host:not([hidden]) .om-assets-page:is([data-image-dock="true"], [data-create-video-layout]) .om-assets-library,
 .om-app-stage-body .om-assets-host:not(.om-creative-workspace):not([hidden]) .om-assets-page:not([data-image-dock="true"]):not([data-create-video-layout]),
-.om-app-stage-body .om-creative-workspace:not(:has(.om-assets-page:is([data-image-dock="true"], [data-create-video-layout]))),
+.om-app-stage-body .om-creative-workspace:not(:has(.om-assets-page:is([data-image-dock="true"], [data-create-video-layout]), .om-design-template-page)),
 .om-app-stage-body .om-settings-center .om-settings-main,
 .om-app-stage-body .om-channels-standalone-main,
 .om-app-stage-body :is(.om-design-shell:not([data-embedded]), .om-gallery-surface[data-workspace-gallery], .om-skills-page),
@@ -852,9 +852,9 @@ button.om-app-brand {
 .om-app-stage-body .om-super-agent-host:not([hidden]) .om-super-agent:not([data-viewer-open]) .om-sa-stream[data-mode] .om-sa-messages:has(.om-sa-mode-showcase) {
   padding-block-start: calc(var(--stage-inset, 0px) + var(--sa-messages-pad-y));
 }
-/* Keep Create's scroll viewport below the floating controls, including its sticky search and tabs. */
-.om-super-agent-host:not([hidden]) .om-sa-messages:has(.om-sa-home) {
-  margin-block-start: var(--stage-inset, 0px);
+/* Some studio landings render an empty conversation header above the scrollport. */
+.om-sa-stream:has(.om-sa-mode-showcase [data-stage-filters]) > .om-sa-stream-head:not(:has(> :not(:empty))) {
+  display: none;
 }
 
 /* Blend the full-width top header seamlessly into the first screen (transparent at scroll 0),
@@ -869,6 +869,7 @@ button.om-app-brand {
     .om-game-scroll,
     .om-mcp-page:not([data-in-settings])
   ):not([hidden], [hidden] *),
+  .om-super-agent-host:not([hidden]) .om-sa-messages:has(.om-sa-home),
   .om-app-stage-body:has(> :is(.om-stage-top-right-bar, .om-app-collapsed-bar:not([data-under-top-nav]))) .om-super-agent-host:not([hidden]) .om-super-agent:not([data-viewer-open]) .om-sa-stream[data-mode] .om-sa-messages:has(.om-sa-mode-showcase) {
     scroll-timeline: --stage-scroll;
   }
@@ -898,6 +899,11 @@ button.om-app-brand {
     align-items: center;
     z-index: 5;
   }
+  /* A short result set must not pull a pinned search field back down the page. */
+  :is(.om-sa-showcase-panel, .om-sa-game-template-panel, .om-explore-shelf, .om-design-template-section, .om-ads-collection):has(> [data-stage-filters]) {
+    min-height: 100dvh;
+    align-content: start;
+  }
   .om-app-stage-body [data-stage-filters][data-stage-pinned] {
     flex-wrap: nowrap;
     padding-inline: var(--filters-start) var(--filters-end);
@@ -909,7 +915,7 @@ button.om-app-brand {
   [data-stage-filters][data-stage-pinned]::before {
     content: "";
     position: absolute;
-    inset-block: 0;
+    inset-block: calc(-1 * var(--stage-inset)) 0;
     left: var(--glass-start);
     width: var(--glass-width);
     pointer-events: none;
@@ -921,14 +927,15 @@ button.om-app-brand {
     width: auto;
     align-self: stretch;
   }
-  .om-app-stage-body .om-sa-showcase-bar[data-stage-pinned] {
+  .om-app-stage-body .om-sa-stream[data-mode='game'] .om-sa-showcase-bar[data-stage-pinned] {
     padding-inline: max(16px, var(--filters-start)) max(16px, var(--filters-end));
   }
   .om-app-stage-body [data-stage-pinned] > :is(.om-home-template-tabs, .om-chip-rail, .om-category-strip) {
     flex: 1 1 0;
     min-width: 0;
   }
-  .om-app-stage-body [data-stage-pinned] > :is(.om-sa-game-bar-controls, .om-motion-shelf-controls) {
+  .om-app-stage-body [data-stage-pinned] > :is(.om-sa-game-bar-controls, .om-sa-design-bar-controls, .om-motion-shelf-controls),
+  .om-app-stage-body [data-stage-pinned] .om-ads-collection-tools {
     /* Keep a usable category rail even when search and sorting cannot fit. */
     flex: 0 1 auto;
     max-width: max(48%, 100% - 112px);
@@ -939,15 +946,15 @@ button.om-app-brand {
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .om-app-stage-body [data-stage-pinned] > :is(.om-sa-game-bar-controls, .om-motion-shelf-controls) > * {
+  .om-app-stage-body [data-stage-pinned] > :is(.om-sa-game-bar-controls, .om-sa-design-bar-controls, .om-motion-shelf-controls) > *,
+  .om-app-stage-body [data-stage-pinned] .om-ads-collection-tools > * {
     flex-shrink: 0;
   }
-  .om-app-stage-body [data-stage-pinned] :is(.om-sa-game-search, .om-search-field) {
-    flex: none;
-    width: clamp(96px, 12cqi, 184px);
-    min-width: 0;
+  @container app-stage (max-width: 740px) {
+    .om-app-stage-body [data-stage-pinned] :is(.om-sa-game-bar-controls, .om-ads-collection-tools, .om-sa-design-bar-controls):has(.om-stage-search-field) {
+      max-width: max(48%, 100% - 76px);
+    }
   }
-  [data-stage-pinned] .om-sa-game-sort { width: 104px; }
   .om-app-collapsed-bar > * {
     pointer-events: auto;
   }
@@ -958,6 +965,33 @@ button.om-app-brand {
       backdrop-filter: var(--stage-filter);
     }
   }
+}
+
+.om-stage-search-field {
+  position: relative;
+  flex: none;
+  width: clamp(128px, 18cqi, 224px);
+  container: stage-search / inline-size;
+}
+@container app-stage (max-width: 740px) {
+  .om-stage-search-field { width: 100px; }
+}
+@container stage-search (max-width: 124px) {
+  .om-stage-search-field [data-slot="input-prefix"] { display: none; }
+}
+.om-app-stage-body .om-stage-search-field > :is(.om-sa-game-search, .om-search-field, .om-game-search) {
+  width: 100%;
+  min-width: 0;
+  padding-inline-end: var(--motion-control);
+}
+.om-stage-search-close {
+  position: absolute;
+  inset-inline-end: var(--motion-space-4);
+  top: 50%;
+  transform: translateY(-50%);
+}
+.om-stage-search-field [data-slot="input-suffix"] {
+  display: none;
 }
 
 /* Manus-style borderless persistent top header floating over the page surface */
@@ -1023,7 +1057,7 @@ button.om-app-brand {
   gap: var(--motion-space-4);
 }
 
-.om-app-collapsed-bar-right .om-app-collapsed-actions {
+.om-app-collapsed-bar-right :is(.om-app-collapsed-actions, .om-app-overlay-cluster) {
   gap: var(--motion-space-8);
 }
 

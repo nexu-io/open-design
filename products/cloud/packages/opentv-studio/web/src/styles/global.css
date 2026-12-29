@@ -1037,6 +1037,70 @@ select optgroup {
   flex-direction: column;
 }
 
+/* The host controls float above this scrollport. Let the mode switcher scroll away. */
+.otv-home-shell--embedded .otv-home-main:has([data-stage-filters])::before {
+  content: '';
+  display: block;
+  position: sticky;
+  top: calc(-1 * var(--od-space-16));
+  height: var(--tv-header-height);
+  margin: calc(-1 * var(--od-space-16)) calc(-1 * var(--od-space-20)) var(--od-space-16);
+  z-index: 3;
+  pointer-events: none;
+  background: var(--otv-stage-glass);
+  backdrop-filter: blur(18px) saturate(105%);
+}
+
+.otv-home-shell--embedded :is(.otv-home-templates, .otv-featured-section, .otv-ig-stack:has(> .otv-ig-filter-bar)) {
+  min-height: 100dvh;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.otv-home-shell--embedded :is(.otv-featured-toolbar, .otv-ig-filter-bar) {
+  position: sticky;
+  top: var(--filters-top, calc(-1 * var(--od-space-16)));
+  z-index: 4;
+  min-height: var(--tv-header-height, var(--od-space-48));
+  min-width: 0;
+  align-self: start;
+}
+
+.otv-home-shell--embedded :is(.otv-featured-toolbar, .otv-ig-filter-bar)[data-stage-pinned] {
+  flex-wrap: nowrap;
+  padding: 0 var(--filters-end) 0 var(--filters-start);
+  background: transparent;
+  border: 0;
+}
+
+.otv-home-shell--embedded .otv-featured-toolbar:not([data-stage-filters]),
+.otv-home-shell--embedded .otv-ig-filter-bar:not([data-stage-filters]) {
+  background: var(--otv-stage-glass);
+  backdrop-filter: blur(18px) saturate(105%);
+}
+
+.otv-home-shell--embedded :is(.otv-featured-tabs, .otv-ig-categories) {
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-inline: contain;
+}
+
+.otv-home-shell--embedded :is(.otv-featured-tabs, .otv-ig-categories, .otv-ig-filter-controls, .otv-featured-mode-filters) > button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.otv-home-shell--embedded :is(.otv-featured-mode-filters, .otv-ig-filter-controls) {
+  flex: none;
+  flex-wrap: nowrap;
+  max-width: max(50%, 100% - 84px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
 .otv-studio-subnav {
   flex: none;
   display: grid;
@@ -4109,6 +4173,16 @@ svg.otv-subtle {
   overflow: hidden;
   border-radius: var(--otv-radius-md);
   color: var(--od-neutral-n0);
+}
+
+.otv-featured-cover-skeleton {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.otv-featured-cover-skeleton ~ .otv-featured-poster:not(:hover, :focus-visible) .otv-featured-play {
+  visibility: hidden;
 }
 
 .otv-featured-poster {

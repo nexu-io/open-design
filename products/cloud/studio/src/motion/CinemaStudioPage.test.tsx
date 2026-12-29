@@ -12,12 +12,14 @@ describe('CinemaStudioPage', () => {
 
   afterEach(() => {
     act(() => root?.unmount());
+    vi.unstubAllGlobals();
     container?.remove();
     root = null;
     container = null;
   });
 
   it('stacks Cinema template card metadata vertically without the two-column gallery body grid', () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);

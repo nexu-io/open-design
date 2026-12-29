@@ -241,7 +241,13 @@ test('Chinese featured image picks keep the original IDs and hand off the locali
     const poster = card.querySelector('img')!.getAttribute('src');
     const { id } = nanoCatalog.aestheticTemplates.find(item => item.imageUrl === poster)!;
     const prompt = prompts[id as keyof typeof prompts];
-    await act(async () => card.click());
+    const callsBeforeClick = onNavigate.mock.calls.length;
+    await act(async () => {
+      card.click();
+      // The first selection loads the localized catalog asynchronously in useNanoPrompts.
+      await vi.dynamicImportSettled();
+    });
+    expect(onNavigate).toHaveBeenCalledTimes(callsBeforeClick + 1);
     expect(onNavigate.mock.lastCall?.[1]).toMatchObject({
       prompt, guideExample: { prompt, poster }, source: { templateId: id, initialPrompt: prompt, promptEdited: false },
     });
@@ -414,7 +420,8 @@ test('Recommended search shows a skeleton until the local catalog can rule out m
   const pending = Promise.withResolvers<GameCard[]>();
   bundle.mockReturnValue(pending.promise);
   service.mockRejectedValue(new Error('offline'));
-  const input = host.querySelector<HTMLInputElement>('input')!;
+  await click('button[aria-label="Search templates"]');
+  const input = host.querySelector<HTMLInputElement>('input[aria-label="Search templates"]')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'missing-game-name');
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -426,7 +433,9 @@ test('Recommended search shows a skeleton until the local catalog can rule out m
 });
 
 test('search narrows recommendations and Escape restores the groups', async () => {
-  const input = host.querySelector<HTMLInputElement>('input')!;
+  expect(host.querySelector('input[aria-label="Search templates"]')).toBeNull();
+  await click('button[aria-label="Search templates"]');
+  const input = host.querySelector<HTMLInputElement>('input[aria-label="Search templates"]')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Film 11');
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -435,6 +444,7 @@ test('search narrows recommendations and Escape restores the groups', async () =
   expect(group('motion').querySelectorAll('article')).toHaveLength(1);
   expect(group('motion').textContent).toContain('Film 11');
   await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+  expect(host.querySelector('input[aria-label="Search templates"]')).toBeNull();
   expect(group('motion').querySelectorAll('article')).toHaveLength(8);
   expect(group('deck')).not.toBeNull();
 });
@@ -605,7 +615,9 @@ test('zero-result search hides failed Motion retry shelf and offers Clear search
       <HomeTemplateGallery active onOpenGame={onOpenGame} onOpenProject={onOpenProject} onNavigate={onNavigate} onTryPrompt={onTryPrompt} />
     </I18nProvider>,
   ));
-  const input = host.querySelector<HTMLInputElement>('input[type="search"], input[aria-label="Search templates"]')!;
+  await click('button[aria-label="Search templates"]');
+  const input = host.querySelector<HTMLInputElement>('input[aria-label="Search templates"]')!;
+  expect(document.activeElement).toBe(input);
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   await act(async () => {
     setter.call(input, '海报pppt');

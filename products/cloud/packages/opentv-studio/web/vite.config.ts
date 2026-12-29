@@ -4,7 +4,8 @@ import { withApiEnvironment } from '../../../packages/opentv-shared/api-environm
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
-import { defineConfig, normalizePath } from 'vite';
+import { defineConfig, normalizePath, type IndexHtmlTransformContext } from 'vite';
+import { OPENTV_API_PREFIX, OPENTV_APP_PREFIX } from '../../opentv-contracts/index.ts';
 import { storagePrefix } from './src/store/preferences.ts';
 import { DEFAULT_OPENTV_PORT } from '../../../packages/opentv-shared/ports.ts';
 import {
@@ -17,11 +18,37 @@ const rootDir = __dirname;
 const apiDir = normalizePath(path.resolve(rootDir, 'src/api')) + '/';
 const sharedDir = path.resolve(__dirname, '../../../packages/opentv-shared');
 
+// main.tsx starts these three imports together for the Studio home. Discover their
+// static dependencies from the final build, without loading canvas or other routes.
+function homeImports(bundle: IndexHtmlTransformContext['bundle']): string[] {
+  const pages = ['layouts/RootLayout', 'components/home/HomeShell', 'pages/HomePage']
+    .map(name => `src/${name}.tsx`);
+  if (!bundle) return pages;
+
+  function visit(file: string, seen: Set<string>) {
+    const chunk = bundle?.[file];
+    if (seen.has(file) || chunk?.type !== 'chunk') return;
+    seen.add(file);
+    chunk.viteMetadata?.importedCss.forEach(css => seen.add(css));
+    chunk.imports.forEach(dep => visit(dep, seen));
+  }
+  const entry = new Set<string>();
+  const home = new Set<string>();
+  const roots = new Set(pages.map(page => normalizePath(path.resolve(rootDir, page))));
+  for (const chunk of Object.values(bundle)) {
+    if (chunk.type !== 'chunk') continue;
+    if (chunk.isEntry) visit(chunk.fileName, entry);
+    if (chunk.moduleIds.some(id => roots.has(id))) visit(chunk.fileName, home);
+  }
+  return [...home].filter(file => !entry.has(file));
+}
+
 const isTest = process.env.OPENTV_TEST_MODE === '1' || !!process.env.NODE_TEST_CONTEXT || process.env.NODE_ENV === 'test';
 const apiPort = process.env.OPENTV_PORT || process.env.PORT || DEFAULT_OPENTV_PORT;
 const apiOrigin = `http://127.0.0.1:${apiPort}`;
 
 const buildEnv = process.env;
+const embeddedBuild = buildEnv.OPENTV_WEB_BASE === `${OPENTV_APP_PREFIX}/`;
 const hasUnifiedSourcemapEnv = Boolean(
   buildEnv.STUDIO_SOURCEMAP?.trim() || buildEnv.SENTRY_DEBUG_IDS?.trim(),
 );
@@ -39,11 +66,24 @@ export default defineConfig({
   // importing file so the same immutable build works under either public base.
   experimental: {
     renderBuiltUrl(_filename, { hostType }) {
-      if (process.env.OPENTV_WEB_BASE === '/opentv-app/' && hostType !== 'html') return { relative: true };
+      if (embeddedBuild && hostType !== 'html') return { relative: true };
     },
   },
   plugins: [
     react(),
+    {
+      name: 'opentv:embedded-home-preload',
+      transformIndexHtml: {
+        order: 'post',
+        handler(html, { bundle }) {
+          const modules = embeddedBuild ? homeImports(bundle) : [];
+          return html
+            .replace('__OPENTV_HOME_MODULES__', () => JSON.stringify(modules).replaceAll('<', '\\u003c'))
+            .replace('<!-- OPENTV_GUEST_FEATURES -->',
+              `<link rel="preload" as="fetch" crossorigin href="${OPENTV_API_PREFIX}/public/features">`);
+        },
+      },
+    },
     ...(opentvBuildObs.injectDebugIds ? createSentryVitePlugins(buildEnv) : []),
     {
       name: 'opentv:brand',
@@ -121,6 +161,13 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           const normalized = id.replace(/\\/g, '/');
+          if (embeddedBuild) {
+            // Load the shared layout in one request. Pin the entry and the SSE
+            // visibility helper so the lazy layout cannot pull them into a cycle.
+            if (normalized.endsWith('/web/src/utils/pageVisibility.ts')) return 'opentv-api';
+            if (normalized.endsWith('/web/src/main.tsx')) return 'studio-entry';
+            if (normalized.endsWith('/web/src/layouts/RootLayout.tsx')) return 'studio-layout';
+          }
           // Keep Vite's preload helper in the eager React vendor chunk so lazy chunks
           // with internal dynamic imports (such as @powerformer/lens) never get eagerly preloaded.
           if (normalized.includes('vite/preload-helper')) {

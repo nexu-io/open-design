@@ -810,6 +810,20 @@
 .om-sume-templates-section .om-ads-collection-bar {
   min-height: 32px;
   gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.om-ads-collection-nav[data-stage-filters] {
+  justify-content: center;
+}
+.om-ads-collection-nav[data-stage-pinned] .om-ads-collection-bar {
+  flex-wrap: nowrap;
+  gap: var(--motion-space-8);
+}
+.om-ads-collection-nav[data-stage-pinned] .om-ads-collection-tabs {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .om-sume-templates-section .om-ads-collection-tabs {

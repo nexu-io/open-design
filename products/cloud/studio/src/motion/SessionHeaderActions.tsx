@@ -10,7 +10,7 @@ type Props = Pick<ComponentProps<typeof ApplicationAccountMenu>, 'settings' | 'o
 export function SessionHeaderActions({ trackingPage, onOpenMcp, ...account }: Props) {
   return (
     <div className="om-session-actions">
-      <PricingEntry trackingPage={trackingPage} layout="header" />
+      <PricingEntry trackingPage={trackingPage} layout="header" inlineOffer />
       {onOpenMcp && (
         <Button variant="plain" className="om-header-action om-game-mcp" onClick={onOpenMcp}>MCP</Button>
       )}

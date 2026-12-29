@@ -282,9 +282,6 @@ export function HomeTopNav({
     {gamesEnabled && <Button variant="plain" type="button" className="om-home-topnav-link" aria-current={onCommunityActive ? 'page' : undefined} onClick={() => { setMoreOpen(false); click('nav_more', 'community', compactNav); writeWorkspaceHistory(communityTarget()); }}>
       {t('Community', undefined, 'home nav')}
     </Button>}
-    <Button variant="plain" type="button" className="om-home-topnav-link" aria-current={onMcpActive ? 'page' : undefined} onClick={() => { setMoreOpen(false); click('nav_mcp', 'mcp', compactNav); onOpenPage('mcp'); }}>
-      MCP
-    </Button>
     <Button variant="plain" type="button" className="om-home-topnav-link" aria-current={onPlugins ? 'page' : undefined} onClick={() => { setMoreOpen(false); click('nav_more', 'plugins', compactNav); onOpenPage('plugins'); }}>
       {t('Plugins')}
     </Button>
@@ -347,7 +344,7 @@ export function HomeTopNav({
         {compactNav ? (
           <Popover open={moreOpen} onOpenChange={setMoreOpen} align="end" aria-label={t('More')}
             trigger={<Button variant="plain" type="button" className="om-home-topnav-link om-home-topnav-more"
-              aria-current={onCommunityActive || onMcpActive || onPlugins ? 'page' : undefined}>
+              aria-current={onCommunityActive || onPlugins ? 'page' : undefined}>
               {t('More')}<RiArrowDownSLine size={14} />
             </Button>}>
             <div className="om-home-topnav-more-links">{secondaryLinks}</div>
@@ -362,8 +359,12 @@ export function HomeTopNav({
             onOpenMotionProject, onOpenGame, onOpenBrandKit, onOpenMcp, onOpenScenario, onOpenScenarioHub, onNotify,
           })}
         />
-        <TopBarRouterLink trackingPage={trackingPage} />
         <TopBarGitHubLink trackingPage={trackingPage} />
+        <TopBarRouterLink trackingPage={trackingPage} />
+        <Button variant="plain" type="button" className="om-header-action" aria-current={onMcpActive ? 'page' : undefined}
+          onClick={() => { click('nav_mcp', 'mcp'); onOpenPage('mcp'); }}>
+          MCP
+        </Button>
         <PricingEntry trackingPage={trackingPage} layout="header" />
         <ApplicationAccountMenu variant="header" settings={settings} openSettings={openSettings} trackingPage={trackingPage} />
         <DesktopWindowControls />

@@ -25,7 +25,7 @@ import { getDesktopBridge, isDesktopApp, openExternalUrl, useDesktopChrome } fro
 import { lazyWithChunkReload } from '../utils/chunkReload';
 import { ApplicationAccountMenu } from './ApplicationChrome';
 import { SettingsDialog } from './settingsPrimitives';
-import { HelpMenu, TopBarGitHubLink, TopBarRouterLink } from './AppsCornerEntries';
+import { HelpMenu, TopBarGitHubLink, TopBarMcpButton, TopBarRouterLink } from './AppsCornerEntries';
 import { SidebarUpgradeCard } from './SidebarUpgradeCard';
 import { PricingEntry } from './PricingEntry';
 import { AudioNavMenu, ImageMegaMenu, VideoMegaMenu } from './workspaceFeatureImports';
@@ -46,8 +46,7 @@ import { trackV2ElementClicked } from './trackingV2';
 import { mapCreativePageToV2Page } from '../router/routeRegistry';
 import { useV2RouteContext } from '../router/V2RouteContext';
 import { sanitizeSnakeEnum, sanitizeV2EntityId } from '../../../tracking/v2/contract.ts';
-import { McpClientAvatar } from './McpClientAvatar';
-import { mcpClients, supportsLocalConnection, type McpClient } from './mcpClients';
+import type { McpClient } from './mcpClients';
 import type { SoundTabId } from './soundTabs';
 import { SuperAgentNavMenu } from './SuperAgentNavMenu';
 import { useMediaCatalog } from './useMediaCatalog';
@@ -72,7 +71,7 @@ import './sidebarFlyout.css';
 import './appSidebarMotion.css';
 import { RiArrowDownSLine, RiArrowRightSLine, RiArrowRightUpLine, RiCheckboxBlankLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiEyeOffLine, RiGamepadLine, RiMore2Line, RiPokerDiamondsFill, RiPokerDiamondsLine, RiSideBarLine, RiStackLine, RiSubtractLine } from 'open-design-ui/icons';
 
-type SidebarFlyoutId = 'agent' | 'image' | 'video' | 'audio' | 'studios' | 'mcp';
+type SidebarFlyoutId = 'agent' | 'image' | 'video' | 'audio' | 'studios';
 
 const loadImageMegaMenu = cachedMenuLoader(() => import('./ImageMegaMenu').then(module => ({ default: module.ImageMegaMenu })));
 const loadVideoMegaMenu = cachedMenuLoader(() => import('./VideoMegaMenu').then(module => ({ default: module.VideoMegaMenu })));
@@ -1105,29 +1104,6 @@ export function AppSidebar({
         </div>
       );
     }
-    if (id === 'mcp') {
-      return (
-        <>
-          <h2 lang="en">Generate with Open Design MCP</h2>
-          <div className="om-mcp-client-grid">
-            {mcpClients.filter(supportsLocalConnection).map(client => (
-              <Button
-                variant="plain"
-                className="om-nav-item"
-                key={client.id}
-                onClick={() => {
-                  reportCreativeClick(trackingPage, 'creative_nav', 'select_client', { navTarget: 'mcp', inOverflow: false, client: client.id });
-                  navigateAndClose(() => onOpenPage('mcp', client.id));
-                }}
-              >
-                <McpClientAvatar client={client} />
-                <span>{t(client.name)}</span>
-              </Button>
-            ))}
-          </div>
-        </>
-      );
-    }
     return null;
   };
 
@@ -1137,7 +1113,6 @@ export function AppSidebar({
     video: { label: `${t(mediaLabels.video)} · ${t('Scenes')}`, className: 'om-creative-menu om-creative-mega om-creative-menu-video' },
     audio: { label: `${t(mediaLabels.audio)} · ${t('Scenes')}`, className: 'om-creative-menu om-creative-mega om-creative-menu-audio' },
     studios: { label: t('Studios'), className: 'om-sidebar-studios-flyout' },
-    mcp: { label: 'Generate with Open Design MCP', className: 'om-creative-client-menu' },
   };
 
   const studioItemProps = (studio: CreativeStudio, position: number, active: boolean) => {
@@ -1188,26 +1163,6 @@ export function AppSidebar({
         document.body,
       )
     : null;
-
-  const renderMcpNavButton = (className: string, closeFlyoutOnEnter = false) => (
-    <Button
-      variant="plain"
-      type="button"
-      className={className}
-      ref={navView('nav_mcp')}
-      data-active={currentPage === 'mcp' || settings === 'mcp' || undefined}
-      aria-current={currentPage === 'mcp' || settings === 'mcp' ? 'page' : undefined}
-      onPointerEnter={() => { if (closeFlyoutOnEnter) scheduleCloseFlyout(70); prefetchStudioTarget('mcp'); }}
-      onFocus={() => prefetchStudioTarget('mcp')}
-      onClick={() => {
-        reportCreativeClick(trackingPage, 'creative_nav', 'nav_mcp', { navTarget: 'mcp', inOverflow: false }, undefined, { rail: routeCtx });
-        navigateAndClose(() => onOpenPage('mcp'));
-      }}
-    >
-      <SidebarHoverIcon name="plug-line" filled={currentPage === 'mcp' || settings === 'mcp'} />
-      <span className="om-app-sidebar-item-label">MCP</span>
-    </Button>
-  );
 
   return (
     <aside
@@ -1400,7 +1355,6 @@ export function AppSidebar({
               <SidebarHoverIcon name="folder-open-line" filled={assetsOpen || settings === 'brand-kit'} />
               <span className="om-app-sidebar-item-label">{t('Library')}</span>
             </Button>
-            {workspaceOnly && renderMcpNavButton('om-app-sidebar-item', true)}
           </div>
 
           {workspaceOnly && (
@@ -1599,27 +1553,6 @@ export function AppSidebar({
 
             {!orderedStudios.some(studio => studio.id === 'tv') && shortDramaEntry}
 
-            <div
-              className="om-app-sidebar-split"
-              data-active={currentPage === 'mcp' || undefined}
-              data-open={openFlyout === 'mcp' || undefined}
-              onPointerEnter={event => scheduleOpenFlyout('mcp', event.currentTarget)}
-            >
-              {renderMcpNavButton('om-app-sidebar-item om-app-sidebar-split-main')}
-              {!inDrawer && (
-                <Button
-                  variant="plain"
-                  type="button"
-                  className="om-app-sidebar-split-trigger"
-                  aria-label="Generate with Open Design MCP"
-                  aria-expanded={openFlyout === 'mcp'}
-                  aria-controls={openFlyout === 'mcp' ? 'om-sidebar-flyout-mcp' : undefined}
-                  onClick={event => toggleFlyoutClick('mcp', event.currentTarget.parentElement, event.currentTarget, event.detail === 0)}
-                >
-                  <RiArrowRightSLine size={14} />
-                </Button>
-              )}
-            </div>
             {EXTERNAL_PRODUCT_LINKS.map((link, index) => {
               const href = externalProductHref(link, locale);
               const hint = t('Open {value0} in a new tab', { value0: link.label });
@@ -1731,6 +1664,7 @@ export function AppSidebar({
 }
 
 export function AppCollapsedTopBar({
+  onOpenPage,
   mediaTabs,
   onNewTask,
   triggerHost,
@@ -1779,6 +1713,7 @@ export function AppCollapsedTopBar({
   | 'onOpenMotionProject'
   | 'onOpenGame'
   | 'onOpenBrandKit'
+  | 'onOpenPage'
   | 'onOpenMcp'
   | 'onNotify'
   | 'destination'
@@ -1887,8 +1822,9 @@ export function AppCollapsedTopBar({
           <div className={isOverlay ? 'om-app-overlay-cluster' : 'om-app-collapsed-actions'}>
             {sidebarCollapsed && (
               <div className="om-app-header-links">
-                <TopBarRouterLink trackingPage={trackingPage} />
                 <TopBarGitHubLink trackingPage={trackingPage} />
+                <TopBarRouterLink trackingPage={trackingPage} />
+                <TopBarMcpButton trackingPage={trackingPage} active={currentPage === 'mcp'} onOpen={() => onOpenPage('mcp')} />
                 <PricingEntry trackingPage={trackingPage} layout="header" />
               </div>
             )}

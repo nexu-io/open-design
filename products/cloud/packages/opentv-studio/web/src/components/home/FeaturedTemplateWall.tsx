@@ -38,6 +38,7 @@ import {
 } from './templateHelpers';
 import { requestSuperAgentHandoff } from './superAgentHandoff';
 import { isStudioEmbed } from '../../utils/studioEmbed';
+import { stageFilterBar } from '../../../../../../shared/stage-filter-bar.ts';
 import { cloudEnabled, isCloudGuest, requestHostAuth } from '../../api/cloud';
 
 interface FeaturedTemplateWallProps {
@@ -487,7 +488,7 @@ export function FeaturedTemplateWall({
           </Button>
         </div>
       )}
-      <div className="otv-featured-toolbar">
+      <div ref={isStudioEmbed() ? stageFilterBar : undefined} className="otv-featured-toolbar" data-pin-on-overlap="">
         <div className="otv-featured-tabs">
           {visibleCategories.map((tab) => (
             <Button

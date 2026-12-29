@@ -79,7 +79,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
   }, [scope, resolved, studioEmbed, mounted, attempt]);
 
   if (resolved && ready === scope) return children;
-  if (!error) return <div aria-busy="true" />;
+  if (!error) return <div className="otv-home-pending" aria-busy="true" />;
   return <div className="otv-app">
     <p role="alert">{scope.id || studioEmbed ? t.cloud.unavailable : t.cloud.workspace}</p>
     {mounted ? <Button onClick={() => retry(attempt + 1)}>{t.app.refresh}</Button> :

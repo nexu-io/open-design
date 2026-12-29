@@ -411,11 +411,14 @@ describe('Cloud Phase 1 feature gates', () => {
     expect(container.querySelector('#mcp-title')).not.toBeNull();
     expect(container.querySelector('.om-app-sidebar')).not.toBeNull();
     expect(container.querySelector('.om-home-topnav')).toBeNull();
-    const mcpNavBtn = [...container.querySelectorAll<HTMLButtonElement>('.om-app-sidebar button')].find(
-      btn => btn.getAttribute('aria-label') === 'MCP' || btn.textContent?.trim() === 'MCP',
-    ) ?? null;
-    expect(mcpNavBtn).not.toBeNull();
-    expect(mcpNavBtn?.getAttribute('data-active')).toBe('true');
+    expect(container.querySelector('.om-app-sidebar-nav')!.textContent).not.toContain('MCP');
+    const mcpNavBtn = container.querySelector('.om-stage-top-right-bar .om-header-mcp');
+    expect(mcpNavBtn?.textContent).toBe('MCP');
+    if (path === '/settings/mcp') {
+      expect(container.querySelector('.om-settings-sections [aria-current="page"]')?.textContent).toContain('MCP');
+    } else {
+      expect(mcpNavBtn?.getAttribute('aria-current')).toBe('page');
+    }
     expect(container.querySelector('.om-app-sidebar [data-studio="motion"]')?.getAttribute('data-active')).toBeNull();
   });
 

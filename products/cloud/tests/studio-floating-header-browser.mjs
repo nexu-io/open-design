@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import sharp from 'sharp';
 import gameManifest from '../packages/game/open-design.json' with { type: 'json' };
 import { runtimeProductTag } from '../shared/product-identity.ts';
 
@@ -26,6 +27,7 @@ async function openStudio(t, path, guest = false) {
       return route.fulfill({ contentType: 'text/html', body: '<button style="position:absolute;bottom:12px;right:12px">Sound</button>' });
     }
     if (site !== origin) return route.abort();
+    if (pathname === '/motion-api/github-stars') return route.fulfill({ json: { stars: 113987 } });
     if (pathname === new URL(path, origin).pathname) return route.fulfill({ contentType: 'text/html', body: html });
     if (pathname.startsWith('/editor-assets/') || pathname.startsWith('/design-system/')) {
       const file = pathname.startsWith('/editor-assets/') ? new URL('.' + pathname, studio)
@@ -47,24 +49,113 @@ async function openStudio(t, path, guest = false) {
     }
     return route.fulfill({ json: { items: [], games: [], counts: {}, total: 0, projects: [], sessions: [], agents: [], conversations: [], runtimes: [] } });
   });
-  await page.goto(origin + path);
+  await page.goto(origin + path, { waitUntil: 'domcontentloaded' });
   return page;
 }
 
-test('Create keeps template search and categories together below the stage header', async t => {
+test('Create shows GitHub stars on hover without moving the MCP shortcut', async t => {
   const page = await openStudio(t, '/agent', true);
-  const input = page.locator('.om-home-template-search input');
-  await input.waitFor();
-  await page.locator('.om-sa-messages').evaluate(el => { el.scrollTop = el.scrollHeight; });
-  await page.locator('.om-sa-dock-slot[data-position="compact"]').waitFor();
-  const header = await page.locator('.om-stage-top-right-bar').boundingBox();
-  for (const el of [input, page.locator('.om-home-template-tabs')]) {
-    const rect = await el.boundingBox();
-    assert.ok(rect.y >= header.y + header.height, 'The header must not obscure either row of gallery controls');
+  const bar = page.locator('.om-stage-top-right-bar');
+  const github = bar.locator('.motion-github-link');
+  const mcp = bar.getByRole('button', { name: 'MCP', exact: true });
+  await mcp.waitFor();
+  assert.equal(await page.locator('.om-app-sidebar').getByRole('button', { name: 'MCP', exact: true }).count(), 0);
+  const count = github.locator('[data-milestone]');
+  await count.waitFor({ state: 'attached' });
+  assert.equal(await count.isVisible(), false);
+  const token = bar.locator('[data-testid="topbar-router-link"]');
+  const pricing = bar.locator('a[data-campaign]');
+  const account = bar.getByRole('button', { name: 'Sign in', exact: true });
+  await account.waitFor();
+  const positions = () => Promise.all([github, token, mcp, pricing, account].map(el => el.boundingBox()));
+  const before = await positions();
+  for (const [index, rect] of before.slice(1).entries()) {
+    assert.equal(rect.x - before[index].x - before[index].width, 8);
   }
-  await input.click();
+  await github.hover();
+  await count.waitFor();
+  assert.equal(await github.innerText(), '113K+');
+  assert.deepEqual((await positions()).slice(1), before.slice(1));
+  await mcp.hover();
+  await count.waitFor({ state: 'hidden' });
+  await mcp.click();
+  await page.waitForURL(url => url.pathname.startsWith('/mcp-setup'));
+});
+
+test('Create keeps the MCP shortcut in the header on small screens', async t => {
+  const page = await openStudio(t, '/agent', true);
+  await page.setViewportSize({ width: 390, height: 800 });
+  const mcp = page.locator('.om-app-collapsed-bar').getByRole('button', { name: 'MCP', exact: true });
+  await mcp.click();
+  await page.waitForURL(url => url.pathname.startsWith('/mcp-setup'));
+});
+
+test('Create lighting continues across the floating header', async t => {
+  const page = await openStudio(t, '/agent', true);
+  await page.locator('.om-home-template-tabs').waitFor();
+  const { x, y, width, height } = await page.locator('.om-stage-top-right-bar').boundingBox();
+  const scroller = await page.locator('.om-sa-messages').boundingBox();
+  assert.equal(scroller.y, y);
+  // Sample both sides of the header boundary, clear of the action buttons.
+  const clip = { x: Math.round(x + width * 0.32), y: Math.round(y + height) - 1, width: 1, height: 2 };
+  const pixels = await sharp(await page.screenshot({ clip })).removeAlpha().raw().toBuffer();
+  assert.ok(pixels.subarray(0, 3).every((value, i) => Math.abs(value - pixels[i + 3]) <= 3), 'Visible seam below the header');
+});
+
+test('Create pins the template filters and expandable search beside the header actions', async t => {
+  const page = await openStudio(t, '/agent', true);
+  const toolbar = page.locator('.om-home-template-toolbar');
+  const trigger = toolbar.getByRole('button', { name: 'Search templates', exact: true });
+  const input = toolbar.getByRole('textbox', { name: 'Search templates' });
+  await trigger.waitFor();
+  assert.equal(await input.count(), 0);
+  const header = page.locator('.om-stage-top-right-bar');
+  const github = header.locator('.motion-github-link');
+  const scroller = page.locator('.om-sa-messages');
+  // The search trigger should stay clickable even halfway through joining the header.
+  await scroller.evaluate(el => {
+    const row = el.querySelector('.om-home-template-toolbar').getBoundingClientRect();
+    el.scrollTop += row.top - el.getBoundingClientRect().top - row.height / 2;
+  });
+  await page.locator('.om-home-template-toolbar[data-stage-pinned]').waitFor();
+  await trigger.click({ trial: true });
+  const entering = await trigger.boundingBox();
+  assert.equal((await github.boundingBox()).x - entering.x - entering.width, 16);
+  await scroller.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await page.locator('.om-sa-dock-slot[data-position="compact"]').waitFor();
+  const bounds = await header.boundingBox();
+  const heading = await page.locator('.om-home-template-heading').boundingBox();
+  assert.ok(heading.y + heading.height <= bounds.y + 1);
+  assert.match(await toolbar.evaluate(el => getComputedStyle(el, '::before').backdropFilter), /blur/);
+  const checkRow = async el => {
+    const rect = await el.boundingBox();
+    assert.ok(rect.y >= bounds.y && rect.y + rect.height <= bounds.y + bounds.height);
+    const gap = (await github.boundingBox()).x - rect.x - rect.width;
+    assert.ok(gap >= 16);
+    return gap;
+  };
+  await checkRow(toolbar.locator('.om-category-strip'));
+  assert.equal(await checkRow(trigger), 16);
+  await github.hover();
+  await github.locator('[data-milestone]').waitFor();
+  assert.equal(await checkRow(trigger), 16);
+  await page.mouse.move(0, 0);
+  await github.locator('[data-milestone]').waitFor({ state: 'hidden' });
+  await trigger.click();
+  assert.equal(await checkRow(toolbar.locator('.om-home-template-search-box')), 16);
+  assert.ok(await input.evaluate(el => document.activeElement === el));
   await page.keyboard.type('game');
   assert.equal(await input.inputValue(), 'game');
+  await page.keyboard.press('Escape');
+  await trigger.waitFor();
+  await trigger.click();
+  const close = toolbar.getByRole('button', { name: 'Close', exact: true });
+  await close.hover();
+  await page.getByRole('tooltip').filter({ hasText: 'Close' }).waitFor();
+  await close.click();
+  await trigger.waitFor();
+  await toolbar.getByRole('tab').nth(1).click();
+  assert.equal(await checkRow(trigger), 16);
 });
 
 test('Scrolling Create dismisses the model menu before the trigger reaches the header', async t => {

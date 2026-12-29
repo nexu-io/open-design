@@ -192,12 +192,6 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
     <div className={`otv-home-shell${studioEmbed ? ' otv-home-shell--embedded' : ''}`} data-testid="home-shell">
       {homeToastCss && <LazyStyle id="otv-home-toast" css={homeToastCss} />}
       {homeMotionCss && <LazyStyle id="otv-home-motion" css={homeMotionCss} />}
-      {studioEmbed && (
-        <nav className="otv-studio-subnav" aria-label={t.app.home}>
-          <div className="otv-studio-modes">{creationModes.map(studioLink)}</div>
-          {studioLinks.length > 0 && <div className="otv-studio-links">{studioLinks.map(studioLink)}</div>}
-        </nav>
-      )}
       {!hostChrome && !studioEmbed && (
       <aside className="otv-home-sidebar">
         <div className="otv-sidebar-scroll">
@@ -525,6 +519,14 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
         className="otv-home-main"
         style={hostChrome ? { padding: 'var(--od-space-16) var(--od-space-20)' } : undefined}
       >
+        {studioEmbed && (
+          <nav className="otv-studio-subnav" aria-label={t.app.home}
+            style={hostChrome ? { marginBlock: 'calc(-1 * var(--od-space-16)) var(--od-space-16)' } : undefined}
+          >
+            <div className="otv-studio-modes">{creationModes.map(studioLink)}</div>
+            {studioLinks.length > 0 && <div className="otv-studio-links">{studioLinks.map(studioLink)}</div>}
+          </nav>
+        )}
         <div className="otv-home-container">
           {!isCloud() && hostChrome && matchedTab === 'home' && (
             <div style={{ alignSelf: 'flex-end' }}>

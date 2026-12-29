@@ -310,12 +310,12 @@ it('localizes the banner and the Pricing label in every supported language', () 
     // Signed out (the account request fails here): the entry is the localized Pricing label.
     const pricing = [...container.querySelectorAll('a[href*="pricing"]')].at(-1)!;
     expect(pricing.textContent).toContain(messages.Pricing);
-    expect(pricing.textContent).toContain(messages['60% off']);
-    expect(pricing.getAttribute('aria-label')).toBe(messages['{label} · Year-End up to 60% off'].replace('{label}', messages.Pricing));
+    expect(pricing.textContent).toContain(messages['Up to 60% off']);
+    expect(pricing.getAttribute('aria-label')).toBe(`${messages.Pricing} · ${messages['Up to 60% off']}`);
   }
   act(() => root.render(<I18nProvider key="en" initialLocale="en"><PricingEntry trackingPage="studio" /></I18nProvider>));
   expect(container.textContent).toContain('Pricing');
-  expect(container.textContent).toContain('60% off');
+  expect(container.textContent).toContain('Up to 60% off');
 });
 
 it('drops the Pricing badge and campaign fields when the campaign ends while the page stays open', async () => {
@@ -523,7 +523,7 @@ it('reads Upgrade once the visitor is signed in below Ultra, and hides the Year-
     const link = container.querySelector('a')!;
     expect(link.textContent).toContain('升级');
     expect(link.textContent).toContain('4 折');
-    expect(link.getAttribute('aria-label')).toBe('升级 · 年终特惠低至 4 折');
+    expect(link.getAttribute('aria-label')).toBe('升级 · 低至 4 折');
     await act(async () => { root.render(<I18nProvider key={`${plan}-en`} initialLocale="en"><PricingEntry trackingPage="explore" /></I18nProvider>); });
     expect(container.querySelector('a')!.textContent).toContain('Upgrade');
     expect(container.querySelector('a')!.textContent).toContain('60% off');

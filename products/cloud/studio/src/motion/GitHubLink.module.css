@@ -4,6 +4,7 @@
 :global([data-theme="paper"]) .link:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--motion-text) 11%, transparent); color: var(--motion-strong); }
 .link svg { flex: none; width: 15px; height: 15px; }
 .count { font-variant-numeric: tabular-nums; }
+.link:not(:hover, :focus-visible) .count[data-milestone] { display: none; }
 @container (max-width: 480px) {
   :global(.motion-studio-header-centered) .count { display: none; }
 }

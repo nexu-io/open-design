@@ -813,13 +813,6 @@
 }
 .om-page-back-row { padding: var(--motion-space-12); }
 .om-studio-back, .om-back-to-explore { flex: none; }
-.om-creative-client-menu { width: min(420px, calc(100vw - var(--motion-space-24))); max-height: min(var(--available-height), 72dvh); overflow: auto; }
-.om-creative-client-menu h2 { margin: 0; padding: var(--motion-space-4) var(--motion-space-8) var(--motion-space-12); color: var(--motion-strong); font-size: var(--motion-text-heading); font-weight: var(--motion-weight-semibold); }
-[data-motion-studio] :is(.om-mcp-client-grid, .om-mcp-client-tabs) .om-mcp-generic-icon { background: var(--motion-brand-surface); color: var(--motion-neutral-n7); border-color: color-mix(in srgb, var(--motion-border) 55%, transparent); }
-.om-mcp-client-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--motion-space-4) var(--motion-space-8); }
-[data-motion-studio] .om-mcp-client-grid .om-nav-item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--motion-space-10); padding: var(--motion-space-6) var(--motion-space-8); white-space: normal; text-align: start; overflow-wrap: anywhere; }
-[data-motion-studio] .om-mcp-client-grid .om-avatar { width: var(--motion-space-40); height: var(--motion-space-40); }
-[data-motion-studio] .om-mcp-client-grid .om-provider-avatar:is([data-provider="codex"], [data-provider="openai-codex"]) img { width: 88%; height: 88%; }
 .om-creative-menu h2 { padding: var(--motion-space-4) var(--motion-space-10); }
 .om-creative-model-list { display: grid; grid-auto-rows: max-content; align-content: start; gap: var(--motion-space-2); overflow: auto; max-height: min(320px, 40dvh); overscroll-behavior: contain; }
 .om-creative-model-list > p { padding: var(--motion-space-8); }
@@ -830,7 +823,7 @@
 .om-creative-option strong { font-weight: var(--motion-weight-medium); overflow-wrap: anywhere; }
 .om-creative-option small { font-size: var(--motion-text-xs); }
 @container (max-width: 560px) {
-  .om-app-header-links { display: none; }
+  :root[data-motion-ui] .om-app-header-links > :not(.om-header-mcp) { display: none; }
   .om-app-header-actions { gap: var(--motion-space-2); }
 }
 @media (max-width: 420px) {

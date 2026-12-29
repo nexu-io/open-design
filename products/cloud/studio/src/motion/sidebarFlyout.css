@@ -159,11 +159,6 @@
   padding: var(--motion-space-16);
 }
 
-.om-sidebar-flyout-panel.om-creative-client-menu {
-  width: min(440px, calc(100vw - 268px));
-  padding: var(--motion-space-16);
-}
-
 .om-sidebar-flyout-panel.om-sidebar-studios-flyout {
   width: min(300px, calc(100vw - 268px));
   padding: var(--motion-space-12);

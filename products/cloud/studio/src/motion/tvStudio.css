@@ -18,6 +18,15 @@
   padding-block-start: var(--stage-inset, 0px);
 }
 
+/* The TV scrollport supplies the same clearance while its categories share the header. */
+.om-app-stage-body .om-tv-studio-host:not([hidden]):has(.om-tv-studio-frame[data-tv-filters]) {
+  padding-block-start: 0;
+}
+
+.om-app-stage-body:has(.om-tv-studio-host:not([hidden]) [data-tv-filters-pinned]) > .om-app-collapsed-bar .om-app-collapsed-bar-left > :is(.om-app-collapsed-divider, .om-app-collapsed-title, .om-app-brand) {
+  display: none;
+}
+
 .om-tv-studio-host[hidden] {
   display: none;
 }

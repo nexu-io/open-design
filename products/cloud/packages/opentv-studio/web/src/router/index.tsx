@@ -73,6 +73,7 @@ function RootRouteErrorBoundary() {
 export const appRoutes: RouteObject[] = [
   {
     path: '/',
+    hydrateFallbackElement: <div className="otv-home-pending" aria-busy="true" />,
     lazy: async () => ({
       Component: (await loadModuleWithRetry(() => import('../layouts/RootLayout'))).RootLayout,
     }),

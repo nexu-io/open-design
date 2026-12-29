@@ -372,12 +372,20 @@
   background: linear-gradient(90deg, var(--motion-video-ink) 33%, var(--motion-video-overlay) 54%, transparent 84%);
 }
 .om-cinema-home .om-discovery-hero-copy { padding-block: var(--motion-space-24); }
-.om-studio-template-shelf header.om-cinema-templates-header {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: var(--motion-space-12);
+.om-cinema-home .om-studio-template-shelf { grid-template-columns: minmax(0, 1fr); }
+/* The full-width cinema route scrolls below the global navigation. */
+.om-cinema-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  min-width: 0;
+  padding-block: var(--motion-space-8);
+  background: var(--motion-stage-glass);
+  backdrop-filter: blur(18px) saturate(105%);
+}
+.om-cinema-toolbar[data-stage-filters] {
+  background: transparent;
+  backdrop-filter: none;
 }
 .om-cinema-template-count {
   display: inline-flex;
@@ -396,7 +404,7 @@
 }
 .om-cinema-filter-bar {
   display: flex;
-  flex-wrap: wrap;
+  width: max-content;
   align-items: center;
   gap: var(--motion-space-8);
 }
@@ -567,12 +575,12 @@
   .om-shelf-toolbar > .om-category-strip { flex: 1 1 100%; }
 }
 .om-shelf-toolbar > .om-motion-shelf-controls { flex: 0 0 auto; flex-wrap: nowrap; min-width: 0; gap: var(--motion-space-8); }
-.om-motion-shelf-controls > .om-search-field { flex: 0 1 12rem; width: 12rem; min-width: 8rem; }
+.om-motion-shelf-controls > .contents > .om-search-field { flex: 0 1 12rem; width: 12rem; min-width: 8rem; }
 @container discovery (max-width: 960px) {
   .om-shelf-toolbar:has(> .om-motion-shelf-controls) { flex-wrap: wrap; }
   .om-shelf-toolbar:has(> .om-motion-shelf-controls) > .om-category-strip { flex: 1 1 100%; }
   .om-shelf-toolbar > .om-motion-shelf-controls { flex: 1 1 100%; flex-wrap: wrap; }
-  .om-motion-shelf-controls > .om-search-field { flex: 1 1 12rem; width: auto; }
+  .om-motion-shelf-controls > .contents > .om-search-field { flex: 1 1 12rem; width: auto; }
 }
 .om-feed-topics { margin-bottom: var(--motion-space-16); }
 /* Keep Studio collection rows complete across every container width. */

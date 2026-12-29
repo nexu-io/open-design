@@ -1,5 +1,6 @@
 import RiPlayFill from 'open-design-ui/icons/play-fill';
 import { Button, buttonClasses, buttonSizes } from 'open-design-ui/button';
+import { SkeletonBlock } from 'open-design-ui/skeleton';
 import { useAppStore } from '../../store/useAppStore';
 import { useI18n } from '../../store/useI18n';
 import { TemplateCoverImage } from './TemplateCoverImage';
@@ -40,7 +41,13 @@ export function FeaturedTemplateCard({
     <article className="otv-featured-card" data-has-sample={hasSample} data-mode={mode}>
       <div className="otv-featured-cover" style={{ background: posterGradient }}>
         {coverImage ? (
-          <TemplateCoverImage src={coverImage} objectPosition={coverPosition} loading={coverLoading} fallback={fallback} />
+          <TemplateCoverImage
+            src={coverImage}
+            objectPosition={coverPosition}
+            loading={coverLoading}
+            placeholder={<SkeletonBlock className="otv-featured-cover-skeleton" animation={coverLoading === 'eager'} />}
+            fallback={fallback}
+          />
         ) : fallback}
         <Button
           type="button"

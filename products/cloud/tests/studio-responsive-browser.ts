@@ -427,7 +427,7 @@ test('Studio controls fit their resizable generator and timeline panes', { timeo
       await page.goto(url.href, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('.om-creator-pane .om-asset-direct > button.om-button', { visible: true });
       await page.evaluate(() => document.fonts.ready);
-      for (const menuLabel of ['Image · Scenes', 'Video · Scenes', 'Audio · Scenes', 'Generate with Open Design MCP']) {
+      for (const menuLabel of ['Image · Scenes', 'Video · Scenes', 'Audio · Scenes']) {
         const split = '.om-creative-split:has(> [aria-label="' + menuLabel + '"])';
         const popup = '[role="dialog"][aria-label="' + menuLabel + '"]';
         await page.hover(split + ' > .om-nav-row-link');
@@ -438,7 +438,7 @@ test('Studio controls fit their resizable generator and timeline panes', { timeo
         assert.ok(await page.$eval(popup, el => el.matches(':hover')), 'The menu stays open when moving from the label into it');
       }
       await page.mouse.move(5, 750);
-      await page.waitForSelector('.om-creative-client-menu', { hidden: true });
+      await page.waitForSelector('[role="dialog"][aria-label="Audio · Scenes"]', { hidden: true });
       assert.equal(new URL(page.url()).pathname, '/cinema/text-to-video', 'Hovering a destination preserves the current Studio');
       const divider = await page.waitForSelector('.om-creator-pane [role="separator"]');
       for (const [key, width] of [['Home', 310], ['End', 650]] as const) {

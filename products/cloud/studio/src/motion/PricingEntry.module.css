@@ -106,11 +106,11 @@
   color: var(--motion-chrome-icon);
 }
 
-.trigger[data-campaign="year-end"] .icon {
+:is(.header, .trigger)[data-campaign="year-end"] .icon {
   color: var(--motion-creation-home-accent);
 }
 
-:global([data-theme="paper"]) .trigger[data-campaign="year-end"] .icon {
+:global([data-theme="paper"]) :is(.header, .trigger)[data-campaign="year-end"] .icon {
   color: var(--motion-success);
 }
 
@@ -186,4 +186,30 @@
   :global(.om-session-actions) .trigger:not(.sidebar) .label {
     display: inline;
   }
+}
+
+.header {
+  position: relative;
+}
+.header .badge {
+  position: absolute;
+  top: calc(100% - 5px);
+  left: 50%;
+  transform: translateX(-50%) skewX(-11deg);
+  box-sizing: border-box;
+  min-width: 55px;
+  height: 14px;
+  padding: 0 var(--motion-space-4);
+  background: linear-gradient(100deg, var(--motion-yearend-arcade-violet), var(--motion-yearend-arcade-neon));
+  border-radius: var(--motion-radius-xs);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 20%, transparent);
+  pointer-events: auto;
+}
+.header .badgeText {
+  font-family: inherit;
+  color: var(--motion-yearend-arcade-white);
+  font-size: var(--motion-text-xs);
+  letter-spacing: 0.15px;
+  font-weight: 900;
+  -webkit-text-stroke: 0.28px currentColor;
 }
