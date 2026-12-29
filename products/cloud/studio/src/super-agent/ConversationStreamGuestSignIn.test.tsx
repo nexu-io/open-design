@@ -15,11 +15,13 @@ import type { GameCard } from '../../../shared/game-contract';
 import * as trackingV2 from '../motion/trackingV2';
 import { captureGuestComposerEvents, captureGuestEvents } from '../motion/guestComposerTrackingTestUtils';
 import { EntitlementModalHost, preloadEntitlementPromoModal } from '../motion/EntitlementModalHost';
-import { ConversationStream, type AgentSelection } from './ConversationStream';
+import { preloadConversationPromptEditor } from './DeferredPromptEditor';
+import { preloadModeResourceShowcase, ConversationStream, type AgentSelection, type DraftStudio } from './ConversationStream';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { setPrivateSwrIdentity } from '../motion/swrCache';
 import { completeRedirect, prepareRedirect, startRedirect } from '../../tests/guestLoginTestHarness';
+import { consumeGuestDraft } from '../utils/guestDraftStore';
 import { safeLocalStorage } from '../utils/safeStorage';
 import { typeInComposer } from './motionComposer.test-utils';
 
@@ -43,6 +45,8 @@ let seedId = 1;
 const flush = async () => {
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 };
+
+await Promise.all([preloadModeResourceShowcase(), preloadConversationPromptEditor()]);
 
 beforeEach(() => {
   (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
@@ -75,7 +79,17 @@ const template = (id: string, title: string): GameCard => ({
 function render(
   promptText?: string,
   gameTemplate?: GameCard,
-  overrides?: { draftOwner?: string; attachments?: SuperAgentResourceAttachment[]; suppressed?: boolean; runtimes?: AgentRuntimeInfo[]; selection?: AgentSelection; key?: number; mode?: 'game' | 'image' | 'motion' | null },
+  overrides?: {
+    draftOwner?: string;
+    attachments?: SuperAgentResourceAttachment[];
+    suppressed?: boolean;
+    runtimes?: AgentRuntimeInfo[];
+    selection?: AgentSelection;
+    key?: number;
+    mode?: 'game' | 'image' | 'motion' | 'design' | null;
+    active?: boolean;
+    studio?: DraftStudio;
+  },
 ) {
   const id = seedId++;
   const onSend = vi.fn(async () => true);
@@ -90,7 +104,9 @@ function render(
         <V2RouteContext.Provider value={route}>
         <ConversationStream
           key={overrides?.key ?? id}
-          active
+          active={overrides?.active ?? true}
+          draftStudio={overrides?.studio ?? null}
+          {...(overrides?.studio ? { composerScopeKey: ['create', 'game', 'motion', 'design'].indexOf(overrides.studio) } : {})}
           chat={null}
           draftOwner={overrides?.draftOwner}
           requestedMode={overrides?.mode === undefined ? 'game' : overrides.mode}
@@ -352,6 +368,122 @@ it('puts the saved prompt back once and forgets it', async () => {
   await flush();
   expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
   expect(container!.textContent).toContain('Make a game like Turbo Kart');
+});
+
+it('keeps carried-over text through refreshes after sign-in, until sign-out', async () => {
+  sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ text: 'Plan a launch video', example: false, gameTemplate: null }));
+  cloudState.guest = false;
+  for (let refresh = 0; refresh < 2; refresh++) {
+    const { onSend } = render(undefined, undefined, { mode: null });
+    await flush();
+    expect(container!.textContent).toContain('Plan a launch video');
+    expect(onSend).not.toHaveBeenCalled();
+    hidePage();
+    expect(JSON.parse(readStorage('session', DRAFT_KEY)!)).toMatchObject({ text: 'Plan a launch video' });
+    act(() => { root!.unmount(); });
+    root = createRoot(container!);
+  }
+  render(undefined, undefined, { mode: null });
+  await flush();
+  writeStorage('local', 'om:studio-logout-revision', 'signed-out');
+  hidePage();
+  expect(readStorage('session', DRAFT_KEY)).toBeNull();
+});
+
+it('keeps text typed before an in-place sign-in through a refresh', async () => {
+  render('Typed as a guest', undefined, { key: 1 });
+  await flush();
+  cloudState.guest = false;
+  render(undefined, undefined, { key: 1 });
+  await flush();
+  hidePage();
+  expect(JSON.parse(readStorage('session', DRAFT_KEY)!)).toMatchObject({ text: 'Typed as a guest' });
+});
+
+it('keeps a guest prompt when the visitor opens another page before signing in', async () => {
+  history.replaceState(null, '', '/agent');
+  try {
+    render('Write a novel', undefined, { key: 1, mode: null });
+    await flush();
+    // Moving inside the app changes the address first and fires no pagehide.
+    history.replaceState(null, '', '/design');
+    render(undefined, undefined, { key: 1, mode: null, active: false });
+    await flush();
+    expect(JSON.parse(readStorage('session', DRAFT_KEY)!)).toMatchObject({ text: 'Write a novel', composer: 'agent', returnTo: '/agent' });
+    // Coming back finds the same editor, so nothing stale stays behind.
+    history.replaceState(null, '', '/agent');
+    render(undefined, undefined, { key: 1, mode: null });
+    await flush();
+    expect(container!.textContent).toContain('Write a novel');
+    expect(readStorage('session', DRAFT_KEY)).toBeNull();
+    history.replaceState(null, '', '/design');
+    act(() => { root!.unmount(); });
+    root = createRoot(container!);
+    cloudState.guest = false;
+    history.replaceState(null, '', '/agent');
+    render(undefined, undefined, { mode: null });
+    await flush();
+    expect(container!.textContent).toContain('Write a novel');
+  } finally {
+    history.replaceState(null, '', '/');
+  }
+});
+
+it('keeps the text of each studio sharing the editor through sign-in', async () => {
+  const pages = { create: '/agent', design: '/design', game: '/studios/game' } as const;
+  type Page = keyof typeof pages;
+  const show = async (page: Page) => {
+    history.replaceState(null, '', pages[page]);
+    render(undefined, undefined, { key: 1, studio: page, mode: page === 'create' ? null : page });
+    await flush();
+  };
+  const type = async (text: string) => {
+    await typeInComposer(editor(), text);
+    await flush();
+  };
+  const reload = async (page: Page) => {
+    hidePage();
+    act(() => { root!.unmount(); });
+    root = createRoot(container!);
+    await show(page);
+  };
+  try {
+    await show('create');
+    await type('Write a novel');
+    await show('design');
+    expect(editor().textContent).not.toContain('Write a novel');
+    await type('Portfolio site');
+    await show('game');
+    await type('Kart racing');
+    await show('create');
+    expect(editor().textContent).toContain('Write a novel');
+    await show('design');
+    expect(editor().textContent).toContain('Portfolio site');
+    cloudState.guest = false;
+    // Two reloads: the sign-in return, then a refresh.
+    for (let count = 0; count < 2; count++) {
+      await reload('design');
+      expect(editor().textContent).toContain('Portfolio site');
+    }
+    await show('create');
+    expect(editor().textContent).toContain('Write a novel');
+    expect(editor().textContent).not.toContain('Portfolio site');
+    await show('game');
+    expect(editor().textContent).toContain('Kart racing');
+    writeStorage('local', 'om:studio-logout-revision', 'signed-out');
+    await reload('create');
+    expect(editor().textContent).not.toContain('Write a novel');
+  } finally {
+    history.replaceState(null, '', '/');
+  }
+});
+
+it('does not store text that was typed while already signed in', async () => {
+  cloudState.guest = false;
+  render('Typed after sign-in');
+  await flush();
+  hidePage();
+  expect(readStorage('session', DRAFT_KEY)).toBeNull();
 });
 
 it('keeps a live standalone prompt when embedded login completes in place', async () => {
@@ -1102,5 +1234,21 @@ it.each(['text', 'mode', 'attachment', 'template', 'unchanged'])('checks %s whil
     else expect(onSend).not.toHaveBeenCalled();
   } finally {
     unsubscribe();
+  }
+});
+
+it.each([
+  ['/agent', null], ['/studios/game', 'game'], ['/agent?mode=motion', 'motion'],
+] as const)('keeps the still-mounted %s composer out of Design on pagehide', async (path, mode) => {
+  history.replaceState(null, '', path);
+  try {
+    render('Main composer only', undefined, { mode });
+    await flush();
+    history.replaceState(null, '', '/design');
+    hidePage();
+    expect(consumeGuestDraft('design')).toBeNull();
+    expect(JSON.parse(readStorage('session', DRAFT_KEY)!)).toMatchObject({ text: 'Main composer only', composer: 'agent' });
+  } finally {
+    history.replaceState(null, '', '/');
   }
 });

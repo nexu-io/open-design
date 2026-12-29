@@ -22,7 +22,7 @@ import { gameFetch } from '../gameHostBoundary/api';
 import { getGameRoot } from '../gameHostBoundary/chrome';
 import { captureStorageScope } from '../gameHostBoundary/storage';
 import { Button } from 'open-design-ui/button';
-import { RiAddLine, RiArrowDownSLine, RiArrowLeftLine, RiArrowRightLine, RiArrowRightUpLine, RiArrowUpLine, RiCheckboxBlankFill, RiClapperboardLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiEyeLine, RiFileCopyLine, RiFolderLine, RiGitForkLine, RiLayoutColumnLine, RiLayoutLine, RiLoader4Line, RiLockLine, RiMovieLine, RiPlugLine, RiRefreshLine, RiRobotLine, RiShieldCheckLine, RiSideBarLine, RiSparklingLine, RiUpload2Line } from 'open-design-ui/icons';
+import { RiAddLine, RiArrowDownSLine, RiArrowLeftLine, RiArrowRightLine, RiArrowUpLine, RiCheckboxBlankFill, RiClapperboardLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiEyeLine, RiFileCopyLine, RiFolderLine, RiGitForkLine, RiLayoutColumnLine, RiLayoutLine, RiLoader4Line, RiLockLine, RiMovieLine, RiPlugLine, RiRefreshLine, RiShieldCheckLine, RiSideBarLine, RiSparklingLine, RiUpload2Line } from 'open-design-ui/icons';
 import { Suspense, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { PILOT_AGENT_ID, PILOT_RUNTIME_ID, type AgentRuntimeInfo } from '../../../shared/agent-runtimes';
 import { designRoutes, findDesignScenario } from '../../../shared/design-project';
@@ -80,8 +80,8 @@ import {
   type ComposerMentionMenuSource,
   type MentionMenuCategory,
 } from './ComposerMentionMenu';
+import { DeferredPromptEditor } from './DeferredPromptEditor';
 import {
-  ConversationPromptEditor,
   type ComposerMentionTrigger,
   type ConversationPromptEditorHandle,
   type ComposerSnapshot,
@@ -101,7 +101,8 @@ import {
 import { isInstantStarterChat, type InstantStarterHandoff, type InstantStarterMatch, type InstantStarterRunOrigin } from './instantStarterPool';
 import { buildInstantSignInDraftSnapshot, resolveEligibleInstantStarterMatch, resolveInstantSignInContext, restoreSavedGuestDraft, prepareComposerSignIn, trackRandomInspirationPick, trackStarterPromptTabAccept, tryRunInstantStarterSubmit, trySubmitInstantStarterChoiceCard, useStarterPromptViewTracking, type InstantHandoffExtras } from './instantStarterComposer';
 import guideHandUrl from '../motion/game/art/guide-hand.webp';
-import { communityRemixPrompt, composeBrief, gameApi, gameRemixIntent, firstSendRequestId, isPlayableRemixDraft, genreLabels, genrePlaceholders, rememberInstruction, settingLabels, styleLabels } from '../motion/game/gameCatalogRuntime';
+import { composeBrief, genreLabels, genrePlaceholders, settingLabels, styleLabels } from '../motion/game/gameCardMeta';
+import { gameRemixIntent } from '../motion/game/gameRemixIntent';
 import {
   buildGameBriefUserPrompt,
   buildGameContextTags,
@@ -121,7 +122,7 @@ import { gatewayRequest } from '../motion/gatewayClient';
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
 import { inspectBridgeAgent, notifyRuntimesChanged } from '../motion/useAgentRuntimes';
 import { notifyAgentsChanged } from '../motion/useLocalAgents';
-import { AgentLaunchDialog } from '../motion/AgentSettings';
+import { findSuperAgentMode } from './creationModes';
 import { WorkspaceBack } from '../motion/WorkspaceBack';
 import { resolvePickerStudioId } from './chatStudioId';
 import { AgentModelPicker } from './AgentModelPicker';
@@ -136,10 +137,18 @@ import { hostAppLabel } from '../../../shared/host-default-agent';
 import { compactDirLabel, isInternalManagedStorageDir } from './changedFilePaths';
 import type { AccountHandoffResume } from './useAccountHandoff';
 import type { SuperAgentTurnFeedbackSubmit } from './ExecutionTimeline';
-import { preloadableLazyWithChunkReload } from '../utils/chunkReload';
+import { warmModule } from '../utils/chunkLoadRecovery';
+import { lazyWithChunkReload, preloadableLazyWithChunkReload } from '../utils/chunkReload';
 import { loadApprovalCardComponent, loadExecutionTimelineComponent } from './executionTimelinePreload';
 import { buildOptimisticDisplayChat, type SuperAgentPendingSubmission } from './optimisticHandoff';
 
+const AgentLaunchDialog = lazyWithChunkReload(() =>
+  import('../motion/AgentSettings').then(module => ({ default: module.AgentLaunchDialog })),
+);
+const ModeResourceShowcase = preloadableLazyWithChunkReload(() =>
+  import('./ModeResourceShowcase').then(module => ({ default: module.ModeResourceShowcase })),
+);
+export const preloadModeResourceShowcase = ModeResourceShowcase.preload;
 const LazyExecutionTimeline = preloadableLazyWithChunkReload(loadExecutionTimelineComponent);
 const LazyApprovalCard = preloadableLazyWithChunkReload(loadApprovalCardComponent);
 
@@ -151,8 +160,6 @@ import {
   type ResourceCategoryTab,
 } from './ResourcePickerDialog';
 import {
-  findSuperAgentMode,
-  ModeResourceShowcase,
   type PickPromptMeta,
   type SuperAgentCreationModeId,
 } from './ModeResourceShowcase';
@@ -861,8 +868,27 @@ export function ConversationStream({
     host.className = 'om-sa-composer-placement';
     return host;
   });
+  const restorePlacement = useRef<(() => void) | null>(null);
   const mountComposer = useCallback((node: HTMLDivElement | null) => {
-    if (node) node.appendChild(composerHost);
+    if (node) {
+      node.appendChild(composerHost);
+      restorePlacement.current?.();
+      restorePlacement.current = null;
+      return;
+    }
+    // React detaches the fallback slot before mounting the loaded showcase.
+    // Moving a portal host disconnects its selection even though the editor survives.
+    const field = document.activeElement;
+    if (!(field instanceof HTMLElement) || !composerHost.contains(field)) return;
+    const selection = window.getSelection();
+    const { anchorNode, anchorOffset = 0, focusNode, focusOffset = 0 } = selection ?? {};
+    restorePlacement.current = () => {
+      if (!field.isConnected || (document.activeElement !== document.body && document.activeElement !== field)) return;
+      field.focus({ preventScroll: true });
+      if (anchorNode && focusNode && field.contains(anchorNode) && field.contains(focusNode)) {
+        selection?.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+      }
+    };
   }, [composerHost]);
   useEffect(() => () => composerHost.remove(), [composerHost]);
   const focusEditor = useCallback(() => composerRef.current?.focus(), []);
@@ -958,8 +984,8 @@ export function ConversationStream({
   const runtimeOnline = !activeRuntime || (activeRuntime.status !== 'offline' && activeRuntime.status !== 'disabled');
 
   const runnableEngines = useMemo(
-    () => (runtimeOnline ? effectiveAgents.filter(item => item.installed && item.auth !== 'signed-out') : []),
-    [effectiveAgents, runtimeOnline],
+    () => (runtimeOnline && !activeRuntime?.emptyModelGrant ? effectiveAgents.filter(item => item.installed && item.auth !== 'signed-out') : []),
+    [activeRuntime?.emptyModelGrant, effectiveAgents, runtimeOnline],
   );
   const activeAgent = effectiveAgents.find(item => item.id === selection.engine) ?? effectiveAgents[0];
   // In the cloud there is one Agent, so the model is what tells conversations apart (OPEND-5964).
@@ -1179,13 +1205,16 @@ export function ConversationStream({
     editedOptionKeys.current = new Set(snapshot.editedKeys);
   };
 
-  const studioDrafts = useRef(new Map<DraftStudio, ComposerDraft & {
+  // Route IDs survive a round trip. Scope keys only identify a single visit.
+  type DraftKey = DraftStudio | `chat:${string}`;
+  const draftKey: DraftKey | null = activeUploadChatId ? `chat:${activeUploadChatId}` : draftStudio;
+  const studioDrafts = useRef(new Map<DraftKey, ComposerDraft & {
     sampleKey: string | null;
     request: typeof pendingDraftRequestIdRef.current;
     firstSend: typeof firstSendRef.current;
   }>());
   const resolvedDraftAccountUserId = resolveDraftAccountUserId(draftOwner, draftAccountUserId);
-  const previousDraft = useRef({ draftStudio, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments });
+  const previousDraft = useRef({ draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments });
   const pendingStarter = useRef<HomeStarter | null>(null);
   const applyHomeStarter = ({ mode, designModule, options }: HomeStarter) => {
     enterMode(mode, designModule, options, [
@@ -1216,7 +1245,7 @@ export function ConversationStream({
   // previous commit, since a new handoff can supply its own resources with the route.
   useLayoutEffect(() => {
     const previous = previousDraft.current;
-    previousDraft.current = { draftStudio, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments };
+    previousDraft.current = { draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments };
     if (previous.effectiveScopeKey === effectiveScopeKey && previous.draftOwner === draftOwner) return;
     const drafts = studioDrafts.current;
     const starter = pendingStarter.current;
@@ -1234,19 +1263,20 @@ export function ConversationStream({
         },
       });
       drafts.clear();
-    } else if (previous.draftStudio === draftStudio) {
+    } else if (previous.draftKey === draftKey) {
       return;
-    } else if (previous.draftStudio) {
+    } else if (previous.draftKey && !editingQueuedId) {
       const content = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
-      drafts.set(previous.draftStudio, {
-        ...captureComposerDraft(content, previous.attachments),
+      const snapshot = captureComposerDraft(content, previous.attachments);
+      if (!previous.draftKey.startsWith('chat:') || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, {
+        ...snapshot,
         sampleKey: autoSampleKeyRef.current,
         request: pendingDraftRequestIdRef.current,
         firstSend: firstSendRef.current,
       });
     }
-    const saved = draftStudio ? drafts.get(draftStudio) : undefined;
-    if (draftStudio) drafts.delete(draftStudio);
+    const saved = draftKey ? drafts.get(draftKey) : undefined;
+    if (draftKey) drafts.delete(draftKey);
     pendingGameBrief.current = null;
     pendingDraftRequestIdRef.current = null;
     firstSendRef.current = null;
@@ -1255,7 +1285,7 @@ export function ConversationStream({
     setMentionMenuOpen(false);
     dismissRemixGlow();
     // A fresh handoff is authoritative, and an existing conversation owns its own editor within the same owner.
-    if ((!draftStudio && previous.draftOwner === draftOwner) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
+    if ((!draftStudio && !saved && previous.draftOwner === draftOwner) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
     restoredStudioRef.current = true;
     pendingDraftRequestIdRef.current = saved?.request ?? null;
     firstSendRef.current = saved?.firstSend ?? null;
@@ -1413,7 +1443,7 @@ export function ConversationStream({
     appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl, ...options,
   });
   const { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, verifyingLogin } = useGuestSendDraftLifecycle({
-    active, cloudGuest, awaitingCloudIdentity, hasMessages: Boolean(chat?.messages.length),
+    active, cloudGuest, awaitingCloudIdentity, hasMessages: Boolean(chat?.messages.length), draftStudio,
     canSubmit, submittingRef, identity: guestDraftIdentity, activeModeId: activeMode?.id, gameTemplateId: modeOptionsRef.current.gameTemplate?.id,
     routeCtx, getPageHideSnapshot: () => buildGuestDraftSnapshot({ autoSend: false }),
     onAutoSubmit: () => handleSubmitRef.current(),
@@ -1690,8 +1720,11 @@ export function ConversationStream({
   });
 
   // Restoring a draft is independent of the login permission checked at submit time.
+  // A studio switch first swaps the editor's content; look for that studio's draft after it settles.
+  const [settledStudio, setSettledStudio] = useState(draftStudio);
+  useEffect(() => setSettledStudio(draftStudio), [draftStudio]);
   useEffect(() => {
-    if (!active || awaitingCloudIdentity || verifyingLogin || isInstantPreviewMode) return;
+    if (!active || settledStudio !== draftStudio || awaitingCloudIdentity || verifyingLogin || isInstantPreviewMode) return;
     if (cloudGuest && guestSignInIntentRef.current) return;
     const saved = consumeGuestSendDraft();
     if (!saved) return;
@@ -1705,7 +1738,7 @@ export function ConversationStream({
     applyRestoredGuestDraft(saved);
     onGuestDraftRestored(saved);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- embedded sign-in changes guest state without remounting
-  }, [active, cloudGuest, awaitingCloudIdentity, verifyingLogin, gameDraftReady, isInstantPreviewMode]);
+  }, [active, draftStudio, settledStudio, cloudGuest, awaitingCloudIdentity, verifyingLogin, gameDraftReady, isInstantPreviewMode]);
 
   const isExplicitProjectTemplate = (item: SuperAgentResourceAttachment) =>
     item.kind === 'design-template' || item.kind === 'motion-template' || item.kind === 'social-template';
@@ -2179,6 +2212,7 @@ export function ConversationStream({
       if (remixCopy) {
         let instruction = '';
         try {
+          const { gameApi, rememberInstruction } = await import('../motion/game/gameCatalogRuntime');
           instruction = (await gameApi.handoff(remixCopy.id)).agentInstruction;
           rememberInstruction(remixCopy.id, instruction);
         } catch {
@@ -2276,14 +2310,22 @@ export function ConversationStream({
       // game itself, with the composer's options in its turn context. Local agents also scaffold community remixes.
       const isLocalTemplateRemix = Boolean(selectedGameTemplate && !selectedGameTemplate.external);
       // A new game's first send keeps one request ID across retries and sign-in, so it starts one conversation.
+      let gameRuntime: typeof import('../motion/game/gameCatalogRuntime') | undefined;
       let gameFirstSendId: string | undefined;
       if (canScaffoldGame) {
+        try {
+          gameRuntime = await import('../motion/game/gameCatalogRuntime');
+        } catch {
+          if (mountedRef.current && effectiveScopeKeyRef.current === scopeAtStart) onError(t('Could not load games'));
+          return;
+        }
+        if (!mountedRef.current || effectiveScopeKeyRef.current !== scopeAtStart) return;
         const firstSendKey = JSON.stringify([snapText.trim(), activeModeOptions, outgoingSegments, cappedAttachments]);
         if (submittedBrief?.text === snapText.trim()) firstSendRef.current = { key: firstSendKey, id: submittedBrief.requestId };
-        gameFirstSendId = firstSendRequestId(firstSendRef, firstSendKey);
+        gameFirstSendId = gameRuntime.firstSendRequestId(firstSendRef, firstSendKey);
       }
       if (
-        canScaffoldGame
+        gameRuntime
         && !isExplicitNoCreateAdvisoryPrompt(snapText)
         && (getCachedCloudDisklessMode()
           ? isLocalTemplateRemix
@@ -2327,6 +2369,7 @@ export function ConversationStream({
             hasPrompt: Boolean(snapText.trim()),
           },
         };
+        const { gameApi, communityRemixPrompt, rememberInstruction, isPlayableRemixDraft } = gameRuntime;
         const createRoute = selectedTemplate ? 'remix' as const : 'brief' as const;
         try {
           const localRemixOverrides = selectedTemplate && !selectedTemplate.external
@@ -2535,8 +2578,8 @@ export function ConversationStream({
         .join('\n')
         || (hasBrowserAnnotation ? t('Update the page based on the attached browser preview annotations.') : '');
       // A community game is never copied: in the cloud its remix brief goes to the Agent with the user's message.
-      const communityRemix = canScaffoldGame && getCachedCloudDisklessMode() && selectedGameTemplate?.external
-        ? communityRemixPrompt(selectedGameTemplate)
+      const communityRemix = gameRuntime && getCachedCloudDisklessMode() && selectedGameTemplate?.external
+        ? gameRuntime.communityRemixPrompt(selectedGameTemplate)
         : '';
       const cloudGameFirstSendId = getCachedCloudDisklessMode() ? gameFirstSendId : undefined;
       const selectedSocialTemplate = findSocialTemplateAttachment(cappedAttachments);
@@ -3520,6 +3563,7 @@ export function ConversationStream({
                   )}
                 </div>
               ) : activeMode ? (
+            <Suspense fallback={landingComposer}>
             <ModeResourceShowcase
               active={active}
               browseGameTemplates={browseGameTemplates}
@@ -3593,10 +3637,12 @@ export function ConversationStream({
               onOpenMotionEditor={onOpenMotionEditor}
               motionEditorDisabled={motionEditorDisabled}
             />
+            </Suspense>
           ) : (
             <CreationHome
               active={active}
               templates={homeTemplates}
+              onModeIntent={() => { void warmModule(() => import('./ModeResourceShowcase')); }}
               onHomePrompt={applyHomeExample}
               composer={landingComposer}
               examples={isHomeComposer && showPromptStarters && (
@@ -3772,18 +3818,20 @@ export function ConversationStream({
             );
           })()}
           {signInDialogAgent && (
-            <AgentLaunchDialog
-              choice={{ agent: signInDialogAgent.id, model: 'default' }}
-              agent={signInDialogAgent}
-              action="login"
-              onClose={() => {
-                const agentId = signInDialogAgent.id;
-                setSignInAgentId(null);
-                void gatewayRequest(`settings/agents/${agentId}/inspect`, 'POST', {})
-                  .catch(() => undefined)
-                  .finally(() => notifyAgentsChanged());
-              }}
-            />
+            <Suspense fallback={null}>
+              <AgentLaunchDialog
+                choice={{ agent: signInDialogAgent.id, model: 'default' }}
+                agent={signInDialogAgent}
+                action="login"
+                onClose={() => {
+                  const agentId = signInDialogAgent.id;
+                  setSignInAgentId(null);
+                  void gatewayRequest(`settings/agents/${agentId}/inspect`, 'POST', {})
+                    .catch(() => undefined)
+                    .finally(() => notifyAgentsChanged());
+                }}
+              />
+            </Suspense>
           )}
           </>
             )}
@@ -4411,8 +4459,9 @@ export function ConversationStream({
             )}
             <div className="om-sa-prompt-row">
               {starterTemplateLabel && templateChip}
-              <ConversationPromptEditor
+              <DeferredPromptEditor
                 ref={composerRef}
+                eager={!isHomeComposer || attachments.length > 0 || dragging}
                 ariaLabel={t('Message Super Agent')}
                 placeholder={(() => {
                   if (hasPendingApproval) return t('Confirm or decline the pending action above to continue…');
