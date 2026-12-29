@@ -1027,18 +1027,6 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       }
       catch { /* Keep invalid JSON or conflicting parameters in the local editor until corrected. */ }
     }} />;
-  const submitErrorNotice = submitError && (
-    <div className="om-composer-submit-error" role="alert">
-      <div className="om-composer-submit-error-head">
-        <RiErrorWarningLine size={16} />
-        <p>{submitError}</p>
-      </div>
-      <div className="om-composer-submit-error-actions">
-        <Button variant="plain" className="om-nav-item" disabled={busy} onClick={() => void submit()}>{t('Retry')}</Button>
-        <Button variant="plain" className="om-nav-item" onClick={() => setSubmitError(null)}>{t('Dismiss')}</Button>
-      </div>
-    </div>
-  );
   const imageBillingNotice = imageWorkspace && selected?.modality === 'image' && !hostedGuest
     && (selected.provider === 'account' || (cloudWeb && unifiedCloudOnly && selected.provider === 'opendesign'))
     && !grantOnly && !currentGrantModel && !exhaustedGrant && !accountNotIncluded

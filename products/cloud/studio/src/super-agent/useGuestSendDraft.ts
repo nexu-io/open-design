@@ -148,7 +148,12 @@ export function useGuestSendDraftLifecycle(params: {
   }, [cloudGuest]);
   const latestStudio = useRef(draftStudio);
   latestStudio.current = draftStudio;
-  useGuestDraftBackup(active, content, () => (cloudGuest
+  // Text written before a sign-out in this tab belongs to the previous visitor.
+  const writtenRevision = useRef(mountRevision);
+  useEffect(() => {
+    if (cloudGuest) writtenRevision.current = logoutRevision();
+  }, [cloudGuest, content]);
+  useGuestDraftBackup(active, content, () => ((cloudGuest && writtenRevision.current !== undefined && writtenRevision.current === logoutRevision())
     || (carried.current && !hasMessages && mountRevision !== undefined && mountRevision === logoutRevision()))
     // Media modes without a studio hand their live text to the next page.
     && (draftStudio !== null || latestStudio.current === null)

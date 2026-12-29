@@ -1407,7 +1407,7 @@ it('does not back up text still on screen after an account signs out', async () 
 it('does not replace a sign-in draft when the page unloads', async () => {
   render('A later edit');
   await flush();
-  const pending = JSON.stringify({ text: 'Sent with sign-in', autoSend: true, idempotencyKey: 'pending', returnTo: '/' });
+  const pending = JSON.stringify({ composer: 'agent', modeId: 'game', text: 'Sent with sign-in', autoSend: true, idempotencyKey: 'pending', returnTo: '/' });
   writeStorage('session', DRAFT_KEY, pending);
   leavePage();
   expect(readStorage('session', DRAFT_KEY)).toBe(pending);
