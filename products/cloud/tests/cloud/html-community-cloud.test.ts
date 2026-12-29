@@ -839,7 +839,9 @@ test('new links and changed destinations still need a manual review', async t =>
   const h = await createHarness();
   t.after(h.cleanup);
   const { submission } = await h.service.uploadAndDeploy(freeOwner, { ...bundle, visibility: 'unlisted' });
-  const shareUrl = `${h.shareOrigin}/share/html/other/`;
+  const { shareUrl } = (await h.service.uploadAndDeploy(freeOwner, {
+    ...bundle, title: 'Other', htmlContent: '<!doctype html><title>Other</title><main>Another chart</main>', visibility: 'unlisted',
+  })).submission;
   for (const submissionId of [undefined, submission.id]) {
     const linked = await h.service.createSubmission(freeOwner, { submissionId, title: 'Orbit', shareUrl });
     assert.equal(linked.submission.preflight?.ok, false);
