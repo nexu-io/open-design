@@ -7,7 +7,6 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { parseTraceparent } from '@powerformer/lens/node';
 import {
-  DEFAULT_MAX_ERRORS_PER_SESSION,
   initBrowserObservability,
   resetBrowserObservabilityForTests,
   type SentryBrowserSdkLike,
@@ -1035,7 +1034,7 @@ describe('Cloud Node Lens P0 correlation + P1 OTLP/HTTP JSON traces -> Tempo', (
     assert.equal(errorServerSpan.events?.some((e) => e.name === 'exception'), true);
   });
 
-  it('reproduces all OpenGame Sentry redaction, preview-drop, and tightened 15-error session cap rules via pinned @powerformer/lens sentryPlugin', async (t) => {
+  it('reproduces all OpenGame Sentry redaction, preview-drop, and daily error limit rules via pinned @powerformer/lens sentryPlugin', async (t) => {
     resetBrowserObservabilityForTests();
     t.after(() => resetBrowserObservabilityForTests());
 
@@ -1132,8 +1131,8 @@ describe('Cloud Node Lens P0 correlation + P1 OTLP/HTTP JSON traces -> Tempo', (
       null,
     );
 
-    // 4. Enforces tightened 15-error per-session cap (1 error already accepted above -> 14 more accepted, 16th dropped)
-    for (let i = 0; i < DEFAULT_MAX_ERRORS_PER_SESSION - 1; i++) {
+    // 4. Lens accepts 12 ordinary errors per UTC day (1 already accepted above, so 11 more, then drops)
+    for (let i = 0; i < 11; i++) {
       assert.notEqual(beforeSend({ message: `err-${i}` }), null, `expected error ${i + 2} to be allowed`);
     }
     assert.equal(beforeSend({ message: 'err-overflow' }), null);

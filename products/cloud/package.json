@@ -107,7 +107,7 @@
     "@hyperframes/studio-server": "0.9.7",
     "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
     "@modelcontextprotocol/server": "2.4.0",
-    "@powerformer/lens": "0.1.11",
+    "@powerformer/lens": "0.1.12",
     "@powerformer/vela-cli": "0.1.13",
     "@zumer/snapdom": "3.8.1",
     "acorn": "8.19.0",
