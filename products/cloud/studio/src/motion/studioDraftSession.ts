@@ -10,6 +10,7 @@ import { getPrivateSwrIdentity, subscribePrivateStorageInvalidation } from './sw
 
 export const STUDIO_DRAFTS_STORAGE_KEY = CARRY_STUDIO_DRAFTS_KEY;
 export const GUEST_STUDIO_AUTOSUBMIT_KEY = 'om:guest-studio-autosubmit';
+export const PENDING_DRAFT_TTL_MS = 30 * 60_000;
 const listeners = new Set<() => void>();
 
 export function subscribeStudioDraftReset(listener: () => void, onDeparture: () => void) {

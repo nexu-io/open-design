@@ -20,6 +20,7 @@
  * not used. Kinds the cloud Agent cannot use are refused, so nothing the user attached is silently dropped.
  */
 import type { AttachmentRef } from '@powerformer-internal/pilot-sdk';
+import { renderSocialTemplateAttachmentEntry } from './controlled-output.ts';
 import { sanitizeBrowserAnnotation } from '../../../shared/preview-bridge.ts';
 import { isUuid } from '../../../shared/project-validation.ts';
 import type { ScenarioRun } from '../../../shared/scenario-runs.ts';
@@ -48,8 +49,8 @@ const MODEL_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'imag
 
 /** The attachment kinds a cloud turn accepts; a game attachment only picks the turn's game. */
 const CLOUD_ATTACHMENT_KINDS = new Set([
-  'file', 'folder', 'browser-annotation', 'game-project', 'design-project', 'motion-project', 'tv-project', 'asset', 'skill', 'motion-template',
-  'design-template', 'design-skill', 'brand-kit', 'workflow',
+  'file', 'folder', 'browser-annotation', 'game-project', 'design-project', 'motion-project', 'tv-project', 'asset', 'skill',
+  'motion-template', 'social-template', 'design-template', 'design-skill', 'brand-kit', 'workflow',
 ]);
 
 export const ATTACHMENTS_TAG = 'opendesign_turn_attachments';
@@ -77,7 +78,7 @@ export type ShelfLocation = { projectId: string; path: string };
  * The catalog entries a turn can attach: a Motion or design Skill, a Motion or design template to start a project from,
  * or a design system (a catalog Brand Kit).
  */
-export type CatalogKind = 'skill' | 'motion-template' | 'design-template' | 'design-skill' | 'design-system';
+export type CatalogKind = 'skill' | 'motion-template' | 'social-template' | 'design-template' | 'design-skill' | 'design-system';
 
 /** A catalog Brand Kit's attachment ID prefix; the user's own Brand Kits have no catalog prefix. */
 const CATALOG_BRAND_KIT = 'catalog:';
@@ -314,8 +315,7 @@ export function libraryAttachmentPath(assetId: string, versionId: string, filena
 /** The catalog entry an attachment names, or undefined when it names none. */
 function catalogOf(attachment: SuperAgentResourceAttachment): { kind: CatalogKind; id: string | undefined } | undefined {
   switch (attachment.kind) {
-    case 'skill':
-    case 'motion-template':
+    case 'skill': case 'motion-template': case 'social-template':
     case 'design-template':
     case 'design-skill':
       return { kind: attachment.kind, id: attachment.id };
@@ -605,7 +605,7 @@ function render(resolved: Resolved[], placed: Placed, max: number): string {
           ? { type: 'design-skill', skillId: item.id, title: item.title, ...(item.scenario ? { scenario: item.scenario } : {}) }
           : item.type === 'design-system'
             ? { type: 'design-system', designSystemId: item.id, title: item.title }
-            : { type: item.type, templateId: item.id, title: item.title };
+            : item.type === 'social-template' ? renderSocialTemplateAttachmentEntry(item.id, item.title) : { type: item.type, templateId: item.id, title: item.title };
     }
     const shot = item.screenshot ? placedFields(item.screenshot, placed) : null;
     return annotationEntry(item.attachment, max, shot && Object.keys(shot).length ? shot : null, {

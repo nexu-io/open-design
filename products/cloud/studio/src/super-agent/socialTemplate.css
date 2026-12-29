@@ -1,0 +1,9 @@
+.om-sa-social-upload-chip {
+  cursor: pointer;
+  background: color-mix(in srgb, var(--motion-accent) 10%, var(--motion-inset));
+  color: var(--motion-strong);
+}
+
+.om-sa-social-upload-chip:hover {
+  background: color-mix(in srgb, var(--motion-accent) 15%, var(--motion-inset));
+}

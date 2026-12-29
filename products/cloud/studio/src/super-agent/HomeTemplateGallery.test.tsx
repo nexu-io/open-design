@@ -13,10 +13,13 @@ import { mediaEditorDestination } from '../motion/studioDestinations';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import { bundledGames, coverUrl, gameApi } from '../motion/game/gameCatalog';
 import { clearFeaturedGameCacheForTest, featuredGameIds, HomeTemplateGallery, selectRecommendedGames } from './HomeTemplateGallery';
+import type { SocialTemplateCard } from '../../../shared/social-templates';
+import { consumeSuperAgentHandoff } from '../motion/superAgentHandoff';
 
 const catalog = Array.from({ length: 12 }, (_, i) => ({
   id: 'motion-' + i, title: 'Film ' + i, tags: [], description: '', previewUrl: '/film-' + i + '.mp4',
 }));
+let socialCatalog: SocialTemplateCard[] = [];
 const game = { id: 'race', title: 'Race', genre: 'racing', cover: '/race.webp' };
 const media = { id: 'leaf', title: 'Leaf', poster: '/leaf.webp', prompt: 'A leaf in sunlight' };
 const openLibrary = vi.fn();
@@ -27,6 +30,9 @@ const onNavigate = vi.fn();
 let mockMotionState: { catalog?: typeof catalog; failed: boolean; retry?: ReturnType<typeof vi.fn> } = { catalog, failed: false };
 vi.mock('../motion/WorkspaceChromeContext', () => ({ useWorkspaceChrome: () => ({ openLibrary }) }));
 vi.mock('../motion/useCoveredTemplates', () => ({ useCoveredTemplates: () => mockMotionState }));
+vi.mock('./useSocialTemplates', () => ({
+  useSocialTemplates: () => ({ catalog: socialCatalog, firstPage: null, failed: false, retry: vi.fn() }),
+}));
 vi.mock('../motion/game/useGameGallery', () => ({
   useGameGallery: (_enabled: boolean, _category: string, query: string) => ({ page: { games: query ? [] : [game] } }),
 }));
@@ -76,6 +82,8 @@ afterEach(() => {
   mockMotionState = { catalog, failed: false };
   act(() => root.unmount());
   host.remove();
+  socialCatalog = [];
+  consumeSuperAgentHandoff();
   clearFeaturedGameCacheForTest();
   setCloudAuthHint(null);
   setCachedCloudDisklessMode(null);
@@ -539,4 +547,78 @@ test('hydrates missing featured games via cloudCard when cloud builds prune bund
   } finally {
     bundledGames.splice(0, bundledGames.length, ...originalBundled);
   }
+});
+
+test('Viral on Social tab appears after Slides, previews video in dialog, and queues a structured template handoff', async () => {
+  socialCatalog = [{
+    id: 'surprise-unboxing',
+    title: 'Surprise Unboxing',
+    tagline: 'Pet unboxing surprise reveal',
+    summary: 'Upload one pet photo for a 13s vertical unboxing clip.',
+    category: 'social-viral',
+    studio: 'video',
+    badge: 'Pets',
+    estimatedDurationLabel: '13s',
+    tags: ['pet', 'unboxing'],
+    aspectRatio: '9:16',
+    coverUrl: 'https://r.open-design.ai/files/' + 'a'.repeat(64),
+    previewVideoUrl: 'https://r.open-design.ai/files/' + 'b'.repeat(64),
+    featured: true,
+    sortOrder: 4,
+    inputForm: {
+      ctaLabel: 'Make this video',
+      submitHint: 'Upload a front-facing photo of your pet after entering chat.',
+      fields: [
+        { key: 'petPhoto', label: 'Upload pet photo', type: 'image', required: true },
+        { key: 'note', label: 'Extra twist', type: 'text', required: false, placeholder: 'Add a birthday hat' },
+      ],
+    },
+  }];
+
+  await act(async () => root.render(null));
+  await act(async () => root.render(
+    <I18nProvider initialLocale="en">
+      <HomeTemplateGallery active onOpenGame={onOpenGame} onOpenProject={onOpenProject} onNavigate={onNavigate} />
+    </I18nProvider>,
+  ));
+
+  expect([...host.querySelectorAll<HTMLElement>('[role="tab"]')].map(node => node.dataset.tabId))
+    .toEqual(['recommended', 'game', 'image', 'video', 'motion', 'mobile-app', 'prototype', 'deck', 'social']);
+
+  await click('[data-tab-id="social"]');
+  const card = group('social').querySelector<HTMLButtonElement>('[data-social-template-id="surprise-unboxing"]')!;
+  expect(card).not.toBeNull();
+  await act(async () => card.click());
+
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  expect(dialog).not.toBeNull();
+  expect(dialog.querySelector('video')?.getAttribute('src')).toBe(socialCatalog[0]!.previewVideoUrl);
+  expect(dialog.textContent).toContain('Surprise Unboxing');
+  expect(dialog.textContent).toContain('13s');
+
+  const textarea = dialog.querySelector<HTMLTextAreaElement>('textarea')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, 'Make the gift a squeaky duck');
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => {
+    dialog.querySelector<HTMLButtonElement>('.om-hub-lightbox-cta')!.click();
+  });
+
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  const handoff = consumeSuperAgentHandoff();
+  expect(handoff).not.toBeNull();
+  expect(handoff!.autoSend).toBe(false);
+  expect(handoff!.newChat).toBe(false);
+  expect(handoff!.preserveExistingText).toBe(true);
+  expect(handoff!.prompt).toBe('Make the gift a squeaky duck');
+  expect(handoff!.attachments).toEqual([
+    expect.objectContaining({
+      kind: 'social-template',
+      id: 'surprise-unboxing',
+      title: 'Surprise Unboxing',
+      uploadLabel: 'Upload pet photo',
+      submitHint: 'Upload a front-facing photo of your pet after entering chat.',
+    }),
+  ]);
 });

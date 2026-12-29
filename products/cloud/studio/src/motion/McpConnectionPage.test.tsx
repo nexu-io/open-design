@@ -14,6 +14,7 @@ import { mcpGalleryCards } from './mcpGallery';
 import { mcpCapabilities } from './mcpCapabilities';
 import { externalGameTools } from '../../../shared/external-game-mcp';
 import { externalMediaTools } from '../../../shared/external-media-mcp';
+import { externalCatalogTools } from '../../../shared/external-social-catalog-mcp';
 import { buildCloudIntegrationInfo, containerIntegration, gameRemixInstruction, manualConnection, setupPrompt, type IntegrationInfo } from '../../../shared/integration';
 
 // Reporting is covered separately. Its lazy initialization/retries must not
@@ -445,7 +446,7 @@ describe('hosted OpenDesign MCP onboarding', () => {
     expect(faq?.textContent).toContain('Your private Studio preview stays available');
     expect(faq?.textContent).toContain('merge your edits with the latest changes');
     expect([...faq!.querySelectorAll('dt code')].map(node => node.textContent).sort()).toEqual(
-      [...externalGameTools, ...externalMediaTools].map(tool => tool.name).sort(),
+      [...externalGameTools, ...externalMediaTools, ...externalCatalogTools].map(tool => tool.name).sort(),
     );
     for (const unrelated of ['Costs & local permissions', 'Prepare a platform version', 'Name project assets', 'openmotion_get_project']) {
       expect(document.body.textContent).not.toContain(unrelated);

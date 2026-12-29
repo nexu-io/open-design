@@ -44,6 +44,7 @@ export type QueuedAutoSendHandoff = {
 export type SuperAgentDraftSeed = {
   id: number;
   text: string;
+  preserveExistingText?: boolean;
   requestId?: string;
   gameBriefRequestId?: string;
   remix?: boolean;
@@ -62,6 +63,7 @@ export function buildHandoffDraftSeed(
   return {
     id,
     text: payload.prompt,
+    ...(payload.preserveExistingText ? { preserveExistingText: true } : {}),
     ...(payload.requestId ? { requestId: payload.requestId } : {}),
     ...(includeGameBrief && payload.gameBriefRequestId ? { gameBriefRequestId: payload.gameBriefRequestId } : {}),
     ...(payload.hiddenInstructions ? { hiddenInstructions: payload.hiddenInstructions } : {}),

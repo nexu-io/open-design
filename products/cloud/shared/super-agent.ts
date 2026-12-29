@@ -261,7 +261,7 @@ export type SuperAgentResourceKind =
   | 'folder'
   | 'chat'
   | 'brand-kit'
-  | 'motion-template'
+  | 'motion-template' | 'social-template'
   | 'design-template'
   | 'skill'
   | 'design-skill'
@@ -362,7 +362,7 @@ export type SuperAgentResourceAttachment = {
   assetId?: string;
   versionId?: string;
   scenario?: string;
-  previewUrl?: string;
+  previewUrl?: string; uploadLabel?: string; submitHint?: string;
   swatches?: string[];
   tags?: string[];
   filePath?: string;
@@ -1132,6 +1132,8 @@ export type SuperAgentChat = {
   };
   /** Explicit handoff metadata when this chat took over an external MCP workspace artifact. */
   externalHandoff?: SuperAgentExternalHandoff;
+  /** Originating public share link ID (`share_id`) carried from `?od_ref_share` or attribution cookies for v2 `work_created.ref_share_id`. */
+  refShareId?: string;
   requestReceipts?: { requestId: string; inputHash: string }[];
   /** Cloud deployments only: the conversation's state on Pilot. */
   remote?: SuperAgentRemoteState;
@@ -2609,7 +2611,7 @@ export function detectIntentFromPrompt(
     const first = attachments[0];
     if (first.kind === 'game-project') return 'game';
     if (first.kind === 'tv-project') return 'tv';
-    if (first.kind === 'motion-project' || first.kind === 'motion-template' || first.modality === 'video') return 'video';
+    if (first.kind === 'motion-project' || first.kind === 'motion-template' || first.kind === 'social-template' || first.modality === 'video') return 'video';
     if (first.modality === 'image') return 'image';
     if (first.modality === 'audio') return 'audio';
     if (first.kind === 'brand-kit') return 'brand';

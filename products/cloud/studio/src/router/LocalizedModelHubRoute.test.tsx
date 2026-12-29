@@ -65,6 +65,7 @@ it('replaces old and aliased NB3 URLs without losing query, hash, history state 
     history.replaceState(null, '', router.state.location.pathname + search + hash);
     expect(readAuthPendingDraft()).toEqual(draft);
     expect(matchesAuthReturnPath(draft.returnTo)).toBe(true);
+    expect(matchesAuthReturnPath('/models/hub/nano-banana-3' + search + hash)).toBe(true);
     expect(matchesAuthReturnPath('/model-hub/happywan' + search + hash)).toBe(false);
     expect(matchesAuthReturnPath('/en/models/nano-banana-3' + search + hash)).toBe(false);
     expect(matchesAuthReturnPath('/model-hub/nano-banana-3?different=1' + hash)).toBe(false);

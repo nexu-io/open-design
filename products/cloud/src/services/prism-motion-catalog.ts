@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { CloudError } from '../contracts/errors.ts';
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import {
+  parsePrismLocalePayload,
+  verifyPrismManifestPaths,
+  type PrismEnvelopeSourceIdentity,
+} from './prism-delivery.ts';
 import { isSha256Hex, isUuid, projectPath } from '../../shared/project-validation.ts';
 import { boundedMediaBody, cmsUrl } from '../../shared/repository-media.ts';
 import { maxLfsAssetBytes } from '../../shared/repository-template-catalog.ts';
@@ -79,62 +83,6 @@ const publication = identity.extend({
   })),
 });
 
-type PrismManifest = z.infer<typeof manifestSchema>;
-type PrismManifestEntry = PrismManifest['contents'][number];
-type EnvelopeSourceIdentity = { publicationId: string; generation: number };
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function parseLocalePayload(
-  body: Buffer,
-  manifest: PrismManifest,
-  entry: PrismManifestEntry,
-  sharedEnvelopeSource: { value?: EnvelopeSourceIdentity },
-): unknown {
-  const parsed: unknown = JSON.parse(body.toString('utf8'));
-  if (manifest.localeVersion !== undefined || (isPlainObject(parsed) && Object.hasOwn(parsed, 'localeVersion'))) {
-    const envelope = localeEnvelopeSchema.parse(parsed);
-    assert(isPlainObject(parsed) && Object.hasOwn(parsed, 'content'), 'Prism locale envelope missing content');
-    assert.equal(envelope.resourceId, manifest.resourceId, 'Prism locale resource mismatch');
-    assert.equal(envelope.environment, manifest.environment, 'Prism locale environment mismatch');
-    assert.equal(envelope.channel, manifest.channel, 'Prism locale channel mismatch');
-    assert.equal(envelope.versionId, manifest.versionId, 'Prism locale versionId mismatch');
-    assert.equal(envelope.version, manifest.version, 'Prism locale version mismatch');
-    assert.equal(envelope.defaultLocale, manifest.defaultLocale, 'Prism locale defaultLocale mismatch');
-    if (manifest.versionRevision !== undefined) {
-      assert.equal(envelope.versionRevision, manifest.versionRevision, 'Prism locale versionRevision mismatch');
-    }
-    if (manifest.schemaId !== undefined) {
-      assert.equal(envelope.schemaId, manifest.schemaId, 'Prism locale schemaId mismatch');
-    }
-    if (manifest.schemaVersion !== undefined) {
-      assert.equal(envelope.schemaVersion, manifest.schemaVersion, 'Prism locale schemaVersion mismatch');
-    }
-    assert.equal(envelope.locale, entry.locale, 'Prism locale mismatch');
-    // Rollback manifests advance channel generation/publicationId while pointing to immutable version files
-    // written under an earlier publication of the exact same (versionId, version, versionRevision) snapshot.
-    if (envelope.generation === manifest.generation) {
-      assert.equal(envelope.publicationId, manifest.publicationId, 'Prism locale publication mismatch');
-    } else {
-      assert(envelope.generation < manifest.generation, 'Prism locale generation mismatch');
-      assert.notEqual(envelope.publicationId, manifest.publicationId, 'Prism locale generation mismatch');
-    }
-    const existingSource = sharedEnvelopeSource.value;
-    if (existingSource) {
-      assert.equal(envelope.publicationId, existingSource.publicationId, 'Prism locale publication mismatch across locales');
-      assert.equal(envelope.generation, existingSource.generation, 'Prism locale generation mismatch across locales');
-    } else {
-      sharedEnvelopeSource.value = { publicationId: envelope.publicationId, generation: envelope.generation };
-    }
-    return envelope.content;
-  }
-  assert.equal(body.length, entry.byteLength, 'Prism locale length mismatch');
-  assert.equal(createHash('sha256').update(body).digest('hex'), entry.sha256, 'Prism locale SHA-256 mismatch');
-  return parsed;
-}
-
 function projectFiles(template: z.infer<typeof entry>): PreparedCatalogFile[] {
   const paths = new Set<string>();
   const files = template.files.map(file => {
@@ -204,27 +152,11 @@ async function readPublication(
     const response = await fetchImpl(origin + channelPath + '/manifest.json', options);
     const bytes = await boundedMediaBody(response, 128 * 1024);
     const manifest = manifestSchema.parse(JSON.parse(bytes.toString('utf8')));
-    assert.equal(manifest.environment, environment, 'Unexpected Prism environment');
-    // Legacy version labels can differ from their public URL address. Follow only this resource's canonical path.
-    const versionPrefix = channelPath + '/versions/';
-    const address = decodeURIComponent(manifest.mainUrl.split('/')[6] ?? '');
-    assert(/^[A-Za-z0-9][A-Za-z0-9._+-]{0,511}$/.test(address), 'Invalid Prism version address');
-    const versionPath = versionPrefix + encodeURIComponent(address);
-    assert.equal(manifest.mainUrl, versionPath + '/main.json', 'Invalid Prism version path');
-    const locales = new Set<string>();
-    let totalBytes = 0;
-    for (const entry of manifest.contents) {
-      assert(!locales.has(entry.locale.toLowerCase()), 'Duplicate manifest locale');
-      locales.add(entry.locale.toLowerCase());
-      assert.equal(entry.contentUrl, `${versionPath}/${entry.locale}.json`, 'Invalid Prism locale path');
-      totalBytes += entry.byteLength;
-    }
-    assert(manifest.contents.some(entry => entry.locale === manifest.defaultLocale), 'Default locale missing from manifest');
-    assert(totalBytes <= maxPublicationBytes, 'Prism publication exceeds maximum bytes');
+    verifyPrismManifestPaths(manifest, environment, channelPath, maxPublicationBytes);
 
     if (cached?.[0]?.catalogVersion === `prism:${environment}:${manifest.publicationId}`) return cached;
     const content: Record<string, unknown> = {};
-    const sharedEnvelopeSource: { value?: EnvelopeSourceIdentity } = {};
+    const sharedEnvelopeSource: { value?: PrismEnvelopeSourceIdentity } = {};
     let downloadedBytes = 0;
     const pending = manifest.contents.values();
     async function readLocales() {
@@ -257,7 +189,7 @@ async function readPublication(
           throw error;
         }
         assert(downloadedBytes <= maxPublicationBytes, 'Prism publication exceeds maximum bytes');
-        content[entry.locale] = parseLocalePayload(body, manifest, entry, sharedEnvelopeSource);
+        content[entry.locale] = parsePrismLocalePayload(body, manifest, entry, localeEnvelopeSchema, sharedEnvelopeSource);
       }
     }
     await Promise.all(Array.from({ length: Math.min(4, manifest.contents.length) }, readLocales));

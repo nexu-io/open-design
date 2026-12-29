@@ -1994,5 +1994,10 @@
   "Interactive 3D WebGL Hero Canvas": "インタラクティブ3D WebGLヒーローキャンバス",
   "Loading interactive 3D WebGL hero template…": "3D WebGLヒーローテンプレートを読み込んでいます…",
   "Your **Interactive 3D WebGL Canvas** is live on the right—move your pointer across the stage to test the real-time shader response, then tune colors and motion for your brand.": "右側に**インタラクティブ3D WebGLキャンバス**を表示しました。ポインターを動かしてリアルタイムのシェーダー反応を試し、ブランドに合わせて色と動きを調整できます。",
-  "Customize this interactive 3D WebGL scene with my brand colors, headline, and motion feel.": "このインタラクティブ3D WebGLシーンを自分のブランドカラー・見出し・モーション感に合わせてカスタマイズしてください。"
+  "Customize this interactive 3D WebGL scene with my brand colors, headline, and motion feel.": "このインタラクティブ3D WebGLシーンを自分のブランドカラー・見出し・モーション感に合わせてカスタマイズしてください。",
+  "Viral on Social": "SNSバズ動画",
+  "Social template": "SNSテンプレート",
+  "Creative notes (optional)": "クリエイティブメモ（任意）",
+  "Leave blank to follow the template, or describe your twist": "空欄のままならそのまま再現、アレンジしたい内容も書けます",
+  "Create a video using the “{title}” template.": "「{title}」テンプレートを使って動画を作成してください。"
 }

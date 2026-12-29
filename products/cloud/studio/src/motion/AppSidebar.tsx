@@ -69,7 +69,7 @@ import { useSidebarHoverPill } from './useSidebarHoverPill';
 import './appSidebar.css';
 import './sidebarFlyout.css';
 import './appSidebarMotion.css';
-import { RiArrowDownSLine, RiArrowRightSLine, RiArrowRightUpLine, RiBox3Line, RiCheckboxBlankLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiEyeOffLine, RiGamepadLine, RiMore2Line, RiPokerDiamondsFill, RiPokerDiamondsLine, RiSideBarLine, RiStackLine, RiSubtractLine } from 'open-design-ui/icons';
+import { RiArrowDownSLine, RiArrowRightSLine, RiArrowRightUpLine, RiCheckboxBlankLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiEyeOffLine, RiGamepadLine, RiMore2Line, RiPokerDiamondsFill, RiPokerDiamondsLine, RiSideBarLine, RiStackLine, RiSubtractLine } from 'open-design-ui/icons';
 
 type SidebarFlyoutId = 'agent' | 'image' | 'video' | 'audio' | 'studios' | 'mcp';
 
@@ -867,7 +867,6 @@ export function AppSidebar({
   };
 
   const mediaStudios = creativeStudios.filter((studio): studio is MediaStudio => studio.surface === 'media');
-  const threeDStudio = creativeStudios.find(studio => studio.id === '3d');
   const orderedStudios = SIDEBAR_STUDIO_ORDER
     .filter(id => (gamesEnabled || id !== 'game') && (openAdsEnabled || id !== 'ads') && (designEnabled || id !== 'design') && (opentvCloudEnabled || id !== 'tv'))
     .map(id => creativeStudios.find(studio => studio.id === id))
@@ -967,7 +966,6 @@ export function AppSidebar({
   const routeCtx = useV2RouteContext({ page: mapCreativePageToV2Page(trackingPage) });
   const navView = useNavigationViews(routeCtx, 'workspace_rail', visible);
   // Reserve distinct impression positions after the existing studios, even when the drawer list is folded.
-  const threeDPosition = orderedStudios.length + 1;
   const workspaceStudioEntries = buildWorkspaceStudioEntries(
     workspacePrimaryStudios,
     Boolean(onOpenShortDrama) && !workspacePrimaryStudios.some(studio => studio.id === 'tv'),
@@ -975,7 +973,7 @@ export function AppSidebar({
   const shortDramaWorkspacePosition = workspaceStudioEntries.findIndex(entry => entry.kind === 'short-drama') + 1;
   const shortDramaPosition = workspaceOnly
     ? (shortDramaWorkspacePosition || workspacePrimaryStudios.length + 1)
-    : threeDPosition + (threeDStudio ? 1 : 0);
+    : orderedStudios.length + 1;
   const shortDramaEntry = onOpenShortDrama && (
     <Button
       key="short-drama"
@@ -1524,20 +1522,6 @@ export function AppSidebar({
                 </div>
               );
             })}
-
-            {threeDStudio && (
-              <Button
-                variant="plain"
-                type="button"
-                className="om-app-sidebar-item"
-                {...studioItemProps(threeDStudio, threeDPosition, isStudioActive(threeDStudio))}
-              >
-                <span className="om-app-sidebar-item-icon" aria-hidden="true">
-                  <RiBox3Line size={16} />
-                </span>
-                <span className="om-app-sidebar-item-label">3D</span>
-              </Button>
-            )}
           </div>
 
           <div className="om-app-sidebar-section" role="group" aria-label={t('Workspace')}>

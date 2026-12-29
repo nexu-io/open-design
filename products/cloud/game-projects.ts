@@ -3175,7 +3175,9 @@ export class GameProjects {
   private emitWorkCreated(id: string, rawRefShareId: unknown, now: string) {
     const bridge = getCloudTrackingBridge(this.root);
     if (!bridge) return;
-    const refShareId = typeof rawRefShareId === 'string' ? sanitizeV2EntityId(rawRefShareId) : undefined;
+    const refShareId = sanitizeV2EntityId(
+      typeof rawRefShareId === 'string' ? rawRefShareId : bridge.actor.refShareId,
+    );
     void Promise.resolve(bridge.hooks.onWorkCreated(bridge.actor, {
       workId: id,
       workType: 'game',
@@ -3611,11 +3613,14 @@ export class GameProjects {
       });
       const bridge = getCloudTrackingBridge(this.root);
       if (bridge) {
+        const importRefShareId = sanitizeV2EntityId(bridge.actor.refShareId);
         void Promise.resolve(bridge.hooks.onWorkCreated(bridge.actor, {
           workId: id,
           workType: 'game',
           studio: 'game',
           createMode: 'import',
+          ...(importRefShareId ? { refShareId: importRefShareId } : {}),
+          ...(bridge.actor.chatId ? { chatId: bridge.actor.chatId } : {}),
           caller: bridge.actor.caller ?? 'user',
           ...(bridge.actor.clientApp ? { clientApp: bridge.actor.clientApp } : {}),
           createdAt: new Date(now),
@@ -4090,13 +4095,14 @@ export class GameProjects {
     const bridge = getCloudTrackingBridge(this.root);
     if (bridge && committed?.game?.id) {
       const isUserRemix = location?.source === 'mine';
+      const effectiveRefShareId = refShareId ?? sanitizeV2EntityId(bridge.actor.refShareId);
       void Promise.resolve(bridge.hooks.onWorkCreated(bridge.actor, {
         workId: committed.game.id,
         workType: 'game',
         studio: 'game',
         createMode: isUserRemix ? 'remix' : 'template',
         ...(isUserRemix ? { sourceWorkId: id } : { templateId: id }),
-        ...(refShareId ? { refShareId } : {}),
+        ...(effectiveRefShareId ? { refShareId: effectiveRefShareId } : {}),
         ...(bridge.actor.chatId ? { chatId: bridge.actor.chatId } : {}),
         caller: bridge.actor.caller ?? 'user',
         ...(bridge.actor.clientApp ? { clientApp: bridge.actor.clientApp } : {}),

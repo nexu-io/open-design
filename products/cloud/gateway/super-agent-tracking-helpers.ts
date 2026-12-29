@@ -3,7 +3,7 @@ import { canonicalV2TurnId } from '../tracking/v2/contract.ts';
 import { getCloudTrackingBridge, runWithCloudTrackingActor } from './cloud-tracking-context.ts';
 
 interface SuperAgentTurnActorSource {
-  readonly chat: { readonly id: string };
+  readonly chat: { readonly id: string; readonly refShareId?: string };
   readonly v2Actor?: CloudTrackingBridgeActor;
   readonly v2TurnId?: string;
   readonly v2TraceId?: string;
@@ -30,6 +30,7 @@ export function buildSuperAgentTurnTrackingActor(
     ...resolvedBase,
     caller: 'own_agent',
     chatId: active.chat.id,
+    ...(active.chat.refShareId ? { refShareId: active.chat.refShareId } : {}),
     ...(turnId ? { turnId } : {}),
     traceId: active.v2TraceId ?? turnId ?? resolvedBase.traceId ?? active.chat.id,
   };

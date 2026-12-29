@@ -297,7 +297,7 @@ describe('Streamable HTTP /mcp Multi-Replica Sessions, 23 Tools, Security & 10 M
       'opendesign_file_write', 'opendesign_studio_action', 'opendesign_verify', 'opendesign_present'] as const;
     const listed = (await rpc('tools/list', {})).tools;
     assert.deepEqual(listed.map((tool: { name: string }) => tool.name), [
-      'openmotion_media_use', 'openmotion_assets_use', projects, create, files, write, studioAction, verify, present,
+      'openmotion_media_use', 'openmotion_assets_use', projects, create, files, write, studioAction, verify, present, 'opendesign_catalog',
     ]);
     assert.equal(listed.find((tool: { name: string }) => tool.name === 'openmotion_media_use')?.annotations.readOnlyHint, true);
     const assetsTool = listed.find((tool: { name: string }) => tool.name === 'openmotion_assets_use');
@@ -307,10 +307,10 @@ describe('Streamable HTTP /mcp Multi-Replica Sessions, 23 Tools, Security & 10 M
       assert.equal(listed.find((tool: { name: string }) => tool.name === name)?.annotations.destructiveHint, true);
     }
     const namesFor = async (actor: AuthContext) => (await rpc('tools/list', {}, actor)).tools.map((tool: { name: string }) => tool.name);
-    assert.deepEqual(await namesFor({ ...auth, scopes: ['mcp:tools', 'projects:read'] }), [projects, files, studioAction, verify, present]);
+    assert.deepEqual(await namesFor({ ...auth, scopes: ['mcp:tools', 'projects:read'] }), [projects, files, studioAction, verify, present, 'opendesign_catalog']);
     assert.deepEqual(await namesFor({ ...auth, scopes: ['mcp:tools', 'projects:write'] }), [create, write, studioAction, present]);
     assert.deepEqual(await namesFor({ ...auth, scopes: ['mcp:tools', 'media:generate'] }), ['openmotion_assets_use']);
-    assert.deepEqual(await namesFor({ ...auth, role: 'viewer' }), ['openmotion_media_use', 'openmotion_assets_use', projects, files, studioAction, verify, present]);
+    assert.deepEqual(await namesFor({ ...auth, role: 'viewer' }), ['openmotion_media_use', 'openmotion_assets_use', projects, files, studioAction, verify, present, 'opendesign_catalog']);
     assert.deepEqual(await namesFor({ ...auth, scopes: ['projects:read'] }), []);
 
     const list = { studio: 'game', action: 'list' };

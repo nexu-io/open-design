@@ -37,6 +37,8 @@ export interface CloudTrackingBridgeActor {
   readonly clientApp?: V2ClientApp;
   readonly chatId?: string;
   readonly turnId?: string;
+  /** Originating public share ID propagated from the active Super Agent chat for `work_created.ref_share_id`. */
+  readonly refShareId?: string;
   /** Overrides studio attribution for Super Agent turn events started for Odi/Channels turns. */
   readonly studio?: V2Studio;
   /**

@@ -23,7 +23,7 @@ export function billingReturnPage(path: string | undefined): string | undefined 
     !isSpaRoutePath(rawPath) || isPricingRedirectPath(rawPath) || /^\/(?:404|plugins)(?:\/|$)/.test(rawPath)) return;
 
   const localized = parseLocalizedModelHubPath(rawPath);
-  const pathname = localized ? `/models/hub/${localized.slug}` : rawPath;
+  const pathname = localized ? `/model-hub/${localized.slug}` : rawPath;
   const query = new URLSearchParams(withoutFragment.slice(encodedPath.length));
   const safe = new URLSearchParams();
   for (const key of navigationKeys) {

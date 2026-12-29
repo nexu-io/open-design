@@ -3,10 +3,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl } from '../../../shared/api-paths';
-import {
-  DEFAULT_PERSONAL_AGENT_PERSONA,
-  type PersonalAgentStateSnapshot,
-} from '../../../shared/personal-agent';
+import { DEFAULT_PERSONAL_AGENT_PERSONA } from '../../../shared/personal-agent';
+import { makeSnapshot } from './personalAgentFixtures';
 import { I18nProvider } from '../i18n/I18n';
 import {
   dispatchCloudSignOutAccountChanged,
@@ -18,6 +16,7 @@ import {
   resetAccountSummaryCacheForTest,
   syncHostedAccountAfterSignIn,
 } from './AccountSettings';
+import { setNativeValue, jsonResponse, flushMicrotasks } from './personalAgent.test-utils';
 import { PersonalAgentPanel } from './PersonalAgentPanel';
 import { clearPrivateSwrCache, dispatchPrivateAccountChanged, setPrivateSwrIdentity } from './swrCache';
 import { configureTrackingV2, flushTrackingV2, resetTrackingV2ForTests } from './trackingV2';
@@ -35,124 +34,6 @@ type RecordedFetchCall = {
   rawBody: BodyInit | null | undefined;
   body: Record<string, unknown> | undefined;
 };
-
-function makeSnapshot(): PersonalAgentStateSnapshot {
-  const now = '2026-04-01T10:00:00.000Z';
-  return {
-    profile: {
-      name: 'Odi',
-      persona: 'Proactive creative collaborator.',
-      activeWorkerChatId: 'chat_active_1',
-      proactivePushEnabled: true,
-      paused: false,
-      compactedDigest: null,
-      compactedThroughMessageId: null,
-      compactedMessageCount: 0,
-      compactionCount: 0,
-      lastCompactedAt: null,
-      updatedAt: now,
-    },
-    messages: [
-      {
-        id: 'msg_1',
-        role: 'assistant',
-        text: 'Welcome to Odi cloud workspace.',
-        source: { kind: 'web' },
-        proactive: false,
-        createdAt: now,
-      },
-    ],
-    memories: [
-      {
-        id: 'mem_1',
-        scope: 'user_profile',
-        key: 'style',
-        content: 'Prefer concise updates',
-        origin: 'auto',
-        updatedAt: now,
-      },
-    ],
-    memoryDigest: 'Prefer concise updates',
-    memoryLimits: {
-      userProfileMaxChars: 1200,
-      workingMemoryMaxChars: 2400,
-      userProfileUsedChars: 22,
-      workingMemoryUsedChars: 0,
-    },
-    sessions: [
-      {
-        chatId: 'chat_active_1',
-        title: 'Launch Campaign Poster',
-        state: 'running',
-        pendingApprovalCount: 1,
-        artifactCount: 0,
-        lastMessagePreview: 'Waiting for approval',
-        updatedAt: now,
-      },
-    ],
-    activities: [
-      {
-        id: 'act_1',
-        kind: 'session',
-        chatId: 'chat_active_1',
-        title: 'Launch Campaign Poster',
-        summary: 'Approve brand asset generation',
-        status: 'waiting',
-        createdAt: now,
-        updatedAt: now,
-      },
-    ],
-    schedules: [],
-    briefs: [
-      {
-        id: 'brief_1',
-        kind: 'approval',
-        badge: 'Needs approval',
-        title: 'Approve Launch Campaign Poster',
-        body: 'Ready to run the next rendering pass.',
-        chatId: 'chat_active_1',
-        actionLabel: 'Open task',
-        actionKind: 'open',
-      },
-    ],
-    workspaceSummary: {
-      activeSessions: 1,
-      runningSessions: 1,
-      totalArtifacts: 0,
-      pendingApprovals: 1,
-      activeSchedules: 0,
-      unreadProactiveCount: 0,
-    },
-    contextStatus: {
-      totalMessages: 1,
-      archivedMessages: 0,
-      activeWindowMessages: 1,
-      uncompactedMessages: 1,
-      compactedThroughMessageId: null,
-      compactedMessageCount: 0,
-      compactionCount: 0,
-      lastCompactedAt: null,
-      hasMoreOlderMessages: false,
-      estimatedActiveTokens: 32,
-      latestCompaction: null,
-    },
-  };
-}
-
-function setNativeValue(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
-  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-  const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
-  setter?.call(el, value);
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-  el.dispatchEvent(new Event('change', { bubbles: true }));
-}
-
-function jsonResponse(payload: unknown, status = 200): Response {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 let container: HTMLDivElement;
 let root: Root;
@@ -177,14 +58,6 @@ afterEach(() => {
   resetTrackingV2ForTests();
   vi.restoreAllMocks();
 });
-
-async function flushMicrotasks() {
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-}
 
 describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
   it('shows the Odi avatar on the first reply of a group and dismisses a nested popup before the drawer', async () => {
@@ -896,7 +769,7 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
     expect(container.textContent).not.toContain('Proactive updates');
   });
 
-  it('provides an explicit Sign in action and disables unauthenticated turn submission when signed out (OPEND-8908)', async () => {
+  it('lets guests draft locally and gates channel and send actions (OPEND-8908)', async () => {
     const calls: RecordedFetchCall[] = [];
     const onSignIn = vi.fn();
     vi.stubGlobal(
@@ -925,35 +798,19 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
     });
     await flushMicrotasks();
 
-    const errorBar = container.querySelector('.om-pa-error-bar');
-    expect(errorBar?.textContent).toContain('Sign in to use your Personal Agent.');
-    const signInBannerBtn = errorBar?.querySelector<HTMLButtonElement>('.om-pa-action-btn');
-    expect(signInBannerBtn?.textContent).toContain('Sign in');
-    expect(container.querySelector('.om-pa-channel-banner')).toBeNull();
-
-    const composer = container.querySelector<HTMLTextAreaElement>('.om-pa-composer textarea');
-    expect(composer?.disabled).toBe(true);
-
-    await act(async () => {
-      signInBannerBtn!.click();
-    });
+    expect(container.querySelector('.om-pa-error-bar')).toBeNull();
+    const editor = container.querySelector<HTMLTextAreaElement>('.om-pa-composer textarea')!;
+    const send = container.querySelector<HTMLButtonElement>('.om-pa-send-circle')!;
+    expect(editor.disabled).toBe(false);
+    expect(send.disabled).toBe(true);
+    expect(send.getAttribute('aria-label')).toBe('Send');
+    await act(async () => { setNativeValue(editor, 'Make a poster'); });
+    expect(onSignIn).not.toHaveBeenCalled();
+    await act(async () => { container.querySelector<HTMLButtonElement>('.om-pa-im-platform-btn')!.click(); });
     expect(onSignIn).toHaveBeenCalledTimes(1);
-
-    const platformBtn = container.querySelector<HTMLButtonElement>('.om-pa-im-platform-btn');
-    expect(platformBtn).not.toBeNull();
-    await act(async () => {
-      platformBtn!.click();
-    });
+    await act(async () => { send.click(); });
     expect(onSignIn).toHaveBeenCalledTimes(2);
-
-    const sendBtn = container.querySelector<HTMLButtonElement>('button.om-pa-send-circle');
-    expect(sendBtn).not.toBeNull();
-    expect(sendBtn!.disabled).toBe(false);
-    await act(async () => {
-      sendBtn!.click();
-    });
-    expect(onSignIn).toHaveBeenCalledTimes(3);
-
+    expect(editor.value).toBe('Make a poster');
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
   });
 
@@ -1007,8 +864,8 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
     await flushMicrotasks();
 
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
-    expect(container.querySelector('.om-pa-error-bar')?.textContent).toContain('Sign in to use your Personal Agent.');
-    expect(composer.disabled).toBe(true);
+    expect(container.querySelector('.om-pa-error-bar')).toBeNull();
+    expect(composer.disabled).toBe(false);
     expect(composer.value).toBe('/new');
     expect(container.querySelector('.om-pa-slash-menu')).toBeNull();
 
@@ -1142,16 +999,16 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
       return jsonResponse(snapshot);
     }));
 
-    // 1. Cold guest mount: locked on first paint (no rotating prompt flicker), 0 API calls across timers + stray event.
+    // Guest drafts are local and must not start polling.
     await act(async () => { root.render(<I18nProvider initialLocale="zh-CN"><PersonalAgentPanel channels={[]} /></I18nProvider>); });
     const composer = () => container.querySelector<HTMLTextAreaElement>('.om-pa-composer textarea');
-    expect(composer()?.disabled).toBe(true);
-    expect(composer()?.placeholder).not.toMatch(/按回车填入|Enter to fill/);
-    expect(container.querySelector('.om-pa-error-bar')).not.toBeNull();
+    expect(composer()?.disabled).toBe(false);
+    expect(composer()?.placeholder).toMatch(/Tab 填入|Tab to fill/);
+    expect(container.querySelector('.om-pa-error-bar')).toBeNull();
     await act(async () => { await vi.advanceTimersByTimeAsync(20_000); dispatchPrivateAccountChanged(false); await vi.advanceTimersByTimeAsync(10_000); });
     expect(odiCalls()).toHaveLength(0);
 
-    // 2. Sign in -> single personal-agent GET unlocks composer.
+    // Sign-in starts one initial load.
     signedIn = true;
     await act(async () => { expect((await syncHostedAccountAfterSignIn())?.state).toBe('signed-in'); dispatchPrivateAccountChanged(false); });
     await flushMicrotasks();
@@ -1164,7 +1021,7 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
     await act(async () => { markHostedAccountSignedOut(); dispatchCloudSignOutAccountChanged(); });
     await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
     expect(odiCalls()).toHaveLength(afterSignInCount);
-    expect(composer()?.disabled).toBe(true);
+    expect(composer()?.disabled).toBe(false);
 
     // 4. Re-sign-in then unmount (leaving /odi) -> clears polling timers cleanly.
     signedIn = true;
@@ -1197,8 +1054,8 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
     await act(async () => { setCloudAuthHint('guest'); });
     await flushMicrotasks();
     expect(calls.filter((u) => u.includes(apiUrl('personal-agent')))).toHaveLength(0);
-    expect(container.querySelector('.om-pa-error-bar')).not.toBeNull();
-    expect(composer?.disabled).toBe(true);
+    expect(container.querySelector('.om-pa-error-bar')).toBeNull();
+    expect(composer?.disabled).toBe(false);
   });
 
   it('auto-recovers via polling after a transient initial 503 failure while keeping unauthenticated 401 responses non-polling', async () => {
@@ -1258,7 +1115,7 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
     });
     await flushMicrotasks();
     expect(requestCount).toBe(1);
-    expect(container.querySelector('.om-pa-error-bar')?.textContent).toContain('Sign in to use your Personal Agent.');
+    expect(container.querySelector('.om-pa-error-bar')).toBeNull();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(20_000);
@@ -1303,7 +1160,8 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
     });
     await flushMicrotasks();
 
-    const signInBtn = container.querySelector<HTMLButtonElement>('.om-pa-error-bar button')!;
+    await act(async () => setNativeValue(container.querySelector<HTMLTextAreaElement>('.om-pa-composer textarea')!, 'Draft'));
+    const signInBtn = container.querySelector<HTMLButtonElement>('.om-pa-send-circle')!;
     await act(async () => { signInBtn.click(); });
     expect(await flushTrackingV2()).toBe('accepted');
     expect(onSignIn).toHaveBeenCalledTimes(1);

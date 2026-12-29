@@ -1,7 +1,14 @@
-import type { CreativeStudio, StudioScene } from '../../../shared/studio-catalog';
+import { findTechniqueStudio, type CreativeStudio, type StudioScene } from '../../../shared/studio-catalog';
 import { parseTvStudioWorkspaceSubPath } from '../../../shared/tv-studio-host';
 import { resolveStudioEntryPatch, type StudioRouteFlags } from './studioEntryRouting';
 import type { DesignSceneTarget, ExploreFilters, WorkspacePage, WorkspacePagePatch } from './workspacePageRouting';
+
+export function resolveScenarioHubPatch(openAdsEnabled: boolean, exploreFilters: ExploreFilters): WorkspacePagePatch {
+  const adsStudio = openAdsEnabled ? findTechniqueStudio('ads') : undefined;
+  return adsStudio
+    ? { specialty: adsStudio, skill: null, settings: null, assets: false, skills: false, templates: false, ...exploreFilters }
+    : { scenarioHub: true, scenarioCategory: null, templates: false, ...exploreFilters };
+}
 
 export function resolveChooseStudioCanonicalPatch(
   entry: CreativeStudio,

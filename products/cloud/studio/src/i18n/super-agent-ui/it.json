@@ -2000,5 +2000,10 @@
   "Interactive 3D WebGL Hero Canvas": "Canvas hero 3D WebGL interattivo",
   "Loading interactive 3D WebGL hero template…": "Caricamento del modello hero 3D WebGL interattivo…",
   "Your **Interactive 3D WebGL Canvas** is live on the right—move your pointer across the stage to test the real-time shader response, then tune colors and motion for your brand.": "Il tuo **Canvas 3D WebGL Interattivo** è attivo a destra: muovi il puntatore per testare lo shader in tempo reale e regola colori e movimento.",
-  "Customize this interactive 3D WebGL scene with my brand colors, headline, and motion feel.": "Personalizza questa scena 3D WebGL interattiva con i colori del mio brand, il titolo e lo stile di movimento."
+  "Customize this interactive 3D WebGL scene with my brand colors, headline, and motion feel.": "Personalizza questa scena 3D WebGL interattiva con i colori del mio brand, il titolo e lo stile di movimento.",
+  "Viral on Social": "Virali sui social",
+  "Social template": "Modello social",
+  "Creative notes (optional)": "Note creative (opzionale)",
+  "Leave blank to follow the template, or describe your twist": "Lascia vuoto per seguire il modello o descrivi la tua variante",
+  "Create a video using the “{title}” template.": "Crea un video usando il modello «{title}»."
 }

@@ -73,6 +73,7 @@ export function resourceImagePreviewUrl(
   }
   switch (item.kind) {
     case 'motion-template':
+    case 'social-template':
     case 'game-project':
     case 'design-skill':
     case 'browser-annotation':
@@ -153,7 +154,7 @@ export function resourceIcon(
     return item.kind === 'model' ? 'robot-line' : 'image-line';
   }
   if (item.kind === 'brand-kit') return 'palette-line';
-  if (item.kind === 'motion-template') return 'film-line';
+  if (item.kind === 'motion-template' || item.kind === 'social-template') return 'film-line';
   if (item.kind === 'design-template' || item.kind === 'design-project') {
     return findDesignScenario(item.scenario)?.icon ?? (item.kind === 'design-template' ? 'layout-line' : 'code-s-slash-line');
   }
@@ -172,6 +173,7 @@ export function resourceKindLabel(kind: SuperAgentResourceKind): string {
     case 'chat': return 'Conversation';
     case 'brand-kit': return 'Brand Kit';
     case 'motion-template': return 'Motion template';
+    case 'social-template': return 'Social template';
     case 'design-template': return 'Design template';
     case 'skill': return 'Creative skill';
     case 'design-skill': return 'Design skill';
@@ -198,7 +200,7 @@ export function resourceDisplaySubtitle({ kind, subtitle, scenario, modality, si
   }
   if (kind === 'folder' || kind === 'chat') return subtitle ? t(subtitle) : undefined;
   if (!subtitle) return undefined;
-  if (kind === 'model' || kind === 'browser-annotation' || kind === 'motion-template') return subtitle;
+  if (kind === 'model' || kind === 'browser-annotation' || kind === 'motion-template' || kind === 'social-template') return subtitle;
   if (kind === 'asset') {
     if (subtitle === 'upload') return t('Local upload');
     if (subtitle === 'generated') return t('AI generated');

@@ -63,6 +63,7 @@ Open **MCP · Connect Agent** in Studio to connect an external client to the hos
 | `opendesign_studio_action` | Run cloud TV Studio actions (`studio="tv"`): `canvas_author` (zero-spend node/edge authoring), `stage_produce` (`dryRun=true` quote preview or human-confirmed `quoteId`), `adapt_drama`, and `interactive_story` when enabled. |
 | `opendesign_verify` | Run read-only TV Studio audits (`studio="tv"`, `verifier="canvas_audit"` or `"interactive_audit"`) before paid production. |
 | `opendesign_present` | Use `studio="game"` or `"design"`, `target="share"`, and `projectId` to manage a public link. Supply `versionId` only for `action="publish"`. The other actions are `status`, `stop`, and `resume`. |
+| `opendesign_catalog` | Read-only `list`, `search`, or `get` for `kind="templates"`, `studio="motion"`, `category="social-viral"`. External clients receive public template metadata only (`recipeAccess="public_only"`). |
 | `openmotion_media_use` | `inspect`, `reference`, `models` |
 | `openmotion_assets_use` | `generate`, `jobs`, `status`, `get`, `read`, `cancel`, `retry_save`, `resume` |
 

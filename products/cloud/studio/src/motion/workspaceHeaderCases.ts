@@ -105,7 +105,7 @@ export function registerWorkspaceHeaderCases(getFixture: () => HeaderFixture) {
     return observers;
   }
 
-  it('distinguishes the fifth studio after switching from desktop to the drawer', async () => {
+  it('distinguishes the fourth studio after switching from desktop to the drawer', async () => {
     const { mount, click } = getFixture();
     const observers = observeRail();
     const tracking = await import('./trackingV2');
@@ -119,7 +119,7 @@ export function registerWorkspaceHeaderCases(getFixture: () => HeaderFixture) {
     history.replaceState(null, '', '/studios/game');
     await mount();
     const desktop = [...document.querySelectorAll<HTMLElement>('.om-app-sidebar-item')]
-      .find(node => node.textContent?.includes('Game Studio'))!;
+      .find(node => node.textContent?.includes('Design Studio'))!;
     observers.get(desktop)!(1);
     vi.stubGlobal('innerWidth', 700);
     narrow.matches = true;
@@ -128,28 +128,26 @@ export function registerWorkspaceHeaderCases(getFixture: () => HeaderFixture) {
     const expand = [...document.querySelectorAll<HTMLButtonElement>('button.om-app-sidebar-item')]
       .find(node => node.querySelector('.om-app-sidebar-item-label')?.textContent === 'Studios')!;
     if (expand.getAttribute('aria-expanded') === 'false') await act(async () => expand.click());
-    const drawer = document.querySelectorAll('.om-app-sidebar-subitem-wrap .om-app-sidebar-subitem')[4]!;
+    const drawer = document.querySelectorAll('.om-app-sidebar-subitem-wrap .om-app-sidebar-subitem')[3]!;
     observers.get(drawer)!(1);
-    const keys = view.mock.calls.filter(([props]) => props.element === 'nav_studio' && props.position === 5)
+    const keys = view.mock.calls.filter(([props]) => props.element === 'nav_studio' && props.position === 4)
       .map(([, ctx]) => ctx?.viewKey);
-    expect(keys).toEqual(['nav_studio_5_game', 'nav_studio_5_cinema']);
+    expect(keys).toEqual(['nav_studio_4_design', 'nav_studio_4_game']);
   });
 
   it.each([
     [1280, 'Film & Drama', 'tv', 'nav_studio', 2, false],
     [700, 'Film & Drama', 'tv', 'nav_studio', 2, false],
-    [700, '3D', '3d', 'nav_studio', 9, false, '/studios/game'],
-    [700, '3D', '3d', 'nav_studio', 9, false, '/short-drama'],
     [700, 'Nano Banana 3', 'nano3', 'open_external', 1, false],
     [700, 'HappyWan', 'happywan', 'open_external', 2, true],
-  ] as const)('attributes visible rail impressions and clicks for %s px / %s (case %#)', async (width, label, target, element, position, middle, path = '/studios/game') => {
+  ] as const)('attributes visible rail impressions and clicks for %s px / %s (case %#)', async (width, label, target, element, position, middle) => {
     const { mount, click } = getFixture();
     vi.stubGlobal('innerWidth', width);
     const tracking = await import('./trackingV2');
     const view = vi.spyOn(tracking, 'trackV2ElementViewed').mockReturnValue('queued');
     const clicked = vi.spyOn(tracking, 'trackV2ElementClicked').mockReturnValue('queued');
     const observers = observeRail();
-    history.replaceState(null, '', path);
+    history.replaceState(null, '', '/studios/game');
     await mount();
     if (width === 700) await click('Open sidebar');
     const entry = [...document.querySelectorAll<HTMLElement>('.om-app-sidebar .om-app-sidebar-item')]
@@ -162,7 +160,6 @@ export function registerWorkspaceHeaderCases(getFixture: () => HeaderFixture) {
     expect(view).toHaveBeenCalledTimes(1);
     const props = view.mock.calls[0]![0];
     expect(props).toMatchObject({ area: 'workspace_rail', element, position });
-    if (path === '/short-drama') expect(props).toMatchObject({ page: 'studio', scene: 'video' });
     const key = element === 'nav_studio' ? `${element}_${position}_${target}` : `${element}_${position}`;
     expect(view.mock.calls[0]![1]).toMatchObject({ viewKey: key });
     clicked.mockClear();

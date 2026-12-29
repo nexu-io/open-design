@@ -13,6 +13,8 @@ export type PilotCatalog = {
   skill(id: string): Promise<{ title: string; technique?: string; repository?: string } | null>;
   /** A Motion template by its ID; null when there is none. */
   template(id: string): Promise<{ title: string } | null>;
+  /** A published Prism social-viral template by its ID; null when missing or delisted. */
+  socialTemplate?(id: string): Promise<{ title: string } | null>;
 };
 
 let catalog: PilotCatalog | undefined;
