@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080e18">
+  <title>Phantom Shooter</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./src/config.js"></script>
+  <script defer src="./src/game.js"></script>
+  <script defer src="./src/renderer.js"></script>
+  <script defer src="./src/audio.js"></script>
+  <script defer src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" aria-label="Phantom Shooter">
+    <canvas id="field" tabindex="0" aria-label="Playfield. Hold and drag to aim, then release to fire. With a keyboard, use the arrow keys to aim and Space to fire."></canvas>
+    <div class="screen-edge" aria-hidden="true"></div>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="title">
+      <header class="wordmark"><span class="insignia" aria-hidden="true"></span> PHANTOM DIVISION</header>
+      <div class="hero">
+        <p class="eyebrow"><span></span> COVERT OPERATIONS</p>
+        <h1 id="title">PHANTOM<br><em>SHOOTER</em></h1>
+        <p class="hero-copy">Own the angle. Clear the rooftop.</p>
+      </div>
+      <div class="brief">
+        <label class="stage-picker" for="stage">
+          <span class="stage-number" id="stage-number" aria-hidden="true">01</span>
+          <span class="stage-field">
+            <span class="eyebrow">Select mission</span>
+            <select id="stage" aria-label="Select mission"></select>
+          </span>
+          <span class="chevron" aria-hidden="true"></span>
+        </label>
+        <button id="play" class="primary" type="button">PLAY <span class="play-icon" aria-hidden="true"></span></button>
+        <p class="control-hint">Hold and drag to aim <b>·</b> Release to fire</p>
+      </div>
+    </section>
+
+    <section id="hud" aria-label="Mission status" hidden>
+      <header class="mission">
+        <p id="mission-number" class="eyebrow"></p>
+        <h2 id="mission-title"></h2>
+      </header>
+      <div class="telemetry">
+        <div><span class="eyebrow">Score</span><strong id="score">0000</strong></div>
+        <div><span class="eyebrow">Targets</span><strong id="remaining">03</strong></div>
+        <div><span class="eyebrow">Rounds</span><strong id="ammo">06</strong></div>
+      </div>
+      <p id="guidance" class="guidance"></p>
+    </section>
+
+    <button id="pause" class="icon-button pause" type="button" aria-label="Pause" title="Pause" hidden><span aria-hidden="true"></span></button>
+    <button id="sound" class="icon-button sound" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound"><span aria-hidden="true"></span></button>
+
+    <section id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="modal-panel">
+        <p id="modal-label" class="eyebrow"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-summary"></p>
+        <button id="modal-primary" class="primary" type="button"></button>
+        <button id="modal-title-screen" class="secondary" type="button">Mission select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

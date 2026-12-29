@@ -1,0 +1,80 @@
+{
+  "id": "merge-cards-vintage",
+  "title": "Merge Cards Vintage",
+  "description": "Merge Cards Vintage is a card puzzle with an old-fashioned feel where you place and merge cards on the board. Combine matching cards to build higher values, manage your space, and push your score upward. A little planning keeps the table tidy and the combos growing.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/d47d7a90486063bc9535b2b2445ee4aa9a36da33a956d31cece94418e87d22e4",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow the on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "复古纸牌合成",
+      "description": "《复古纸牌合成》是一款充满怀旧韵味的纸牌益智游戏，你需要在牌桌上摆放并合并纸牌。组合相同牌面以打造更高数值，妥善管理空间并不断推高分数；稍加规划就能让牌桌保持整洁，连击分数节节攀升。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "マージカード・ヴィンテージ",
+      "description": "Merge Cards Vintageは、クラシカルな雰囲気の中でカードを並べて合体させるカードパズル。同じカードを合わせてランクを上げ、スペースをやりくりしながらスコアを伸ばそう。ちょっとした先読みでテーブルをすっきり保ち、コンボを育てられます。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "머지 카드 빈티지",
+      "description": "Merge Cards Vintage는 고전적인 감성이 담긴 카드 배치·병합 퍼즐입니다. 같은 카드를 합쳐 더 높은 숫자로 키우고, 공간을 조절하며 점수를 끌어올려 보세요. 조금만 미리 계획해도 테이블을 깔끔하게 유지하며 콤보를 이어갈 수 있습니다.",
+      "controls": "탭하거나 스와이프하여 조작하고, 화면의 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Merge Cards Vintage",
+      "description": "Merge Cards Vintage ist ein Kartenpuzzle mit klassischem Retro-Charme, bei dem du Karten auf dem Tisch platzierst und verschmilzt. Kombiniere gleiche Karten zu höheren Werten, halte deinen Platz im Blick und schraube deinen Punktestand nach oben. Mit etwas Planung bleibt der Tisch aufgeräumt und die Kombos wachsen.",
+      "controls": "Tippe oder wische zum Spielen und folge den Anweisungen auf dem Bildschirm."
+    },
+    "fr": {
+      "title": "Merge Cards Vintage",
+      "description": "Merge Cards Vintage est un puzzle de cartes au charme rétro où vous placez et fusionnez des cartes sur le plateau. Associez les cartes identiques pour obtenir des valeurs plus élevées, gérez votre espace et faites grimper votre score. Un peu d'anticipation garde la table nette et fait grandir les combos.",
+      "controls": "Touchez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Винтажное слияние карт",
+      "description": "Merge Cards Vintage — карточная головоломка в тёплом ретро-стиле, где вы выкладываете и объединяете карты на столе. Соединяйте одинаковые номиналы, повышайте их ценность, следите за свободным местом и наращивайте счёт. Небольшой расчёт поможет сохранить порядок на столе и развивать серии комбинаций.",
+      "controls": "Нажимайте или проводите пальцем по экрану и следуйте внутриигровым подсказкам."
+    },
+    "es": {
+      "title": "Merge Cards Vintage",
+      "description": "Merge Cards Vintage es un rompecabezas de cartas con aire clásico en el que colocas y fusionas cartas sobre el tablero. Combina cartas iguales para alcanzar valores mayores, gestiona tu espacio y haz subir tu puntuación. Un poco de planificación mantiene la mesa despejada y los combos en aumento.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Merge Cards Vintage",
+      "description": "Merge Cards Vintage é um quebra-cabeça de cartas com charme retrô em que você posiciona e funde cartas no tabuleiro. Combine cartas iguais para alcançar valores maiores, administre seu espaço e faça sua pontuação subir. Um pouco de planejamento mantém a mesa organizada e os combos crescendo.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Merge Cards Vintage",
+      "description": "Merge Cards Vintage è un rompicapo di carte dal gusto rétro in cui posizioni e fondi carte sul tavolo. Combina carte uguali per ottenere valori più alti, gestisci lo spazio e fai salire il punteggio. Un pizzico di pianificazione tiene il tavolo in ordine e fa crescere le combo.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Klasik Kart Birleştirme",
+      "description": "Merge Cards Vintage, tahta üzerine kart yerleştirip birleştirdiğiniz nostaljik havalı bir kart bulmacasıdır. Daha yüksek değerler oluşturmak için eşleşen kartları birleştirin, alanınızı yönetin ve puanınızı yukarı taşıyın. Biraz planlama masayı düzenli tutar ve komboları büyütür.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri takip edin."
+    }
+  }
+}

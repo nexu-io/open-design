@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "backpack-hero",
+    "title": "Backpack Hero"
+  },
+  "files": [
+    {
+      "path": "assets/archer.webp",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "060598eaf0af074f9825656c06bc9c6efa6e74bffb1a0ae86735d8abfb2946d1"
+    },
+    {
+      "path": "assets/axe.webp",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "72bca23c485a8c6e1d355f417282c76ce3a59360bd8ba8e5f4c125c0406fbb8b"
+    },
+    {
+      "path": "assets/battlemage.webp",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f6a67cdfdaba6b7f25ad9d7613e6d6b4ba112a78cdc0053987740c2e6a6b91b1"
+    },
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f8c5d7485f5db10b766e1e4cbb7a13afef8b4bd3debac805206f280b2379203d"
+    },
+    {
+      "path": "assets/bow.webp",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "11e4074877c75c47ed1e7258c7b505e425ab542422dc5d9c234618a9783d0a31"
+    },
+    {
+      "path": "assets/dagger.webp",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "50636d3f92e480a53c0aede772ceab6fc587236cab772ce0f5bc26a80ffa6cc3"
+    },
+    {
+      "path": "assets/dragon.webp",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "54cbee090f9173d9e2be326cfbba30f60cfb5d43803eda61eedf646eee54131c"
+    },
+    {
+      "path": "assets/goblin.webp",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "d8c14459e2cc7568fc1e2817c56e88e5a8d5794934efc6a7d4caee49a3c866ad"
+    },
+    {
+      "path": "assets/golem.webp",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d4fecd60f3c698a6c55ac19fdb3ed7167fc332af4268c20347ed310ebb77f34"
+    },
+    {
+      "path": "assets/knight.webp",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0fb42689f9b0dc152d99b509934dc9590a2ec9f64aa0ce5f9dfe17ce245f2ea6"
+    },
+    {
+      "path": "assets/orc.webp",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "ba972abdb1915bdd680bf7f4b811ae50fe42428d893cf0a126f1a6c52bb4ce7a"
+    },
+    {
+      "path": "assets/potion.webp",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "8ad692a184045f2a551ea502ddf17e9ea0920f6cd2038812a76117655cf8ab16"
+    },
+    {
+      "path": "assets/ranger.webp",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0a311596b2165928fe7cce6df53f62110aaf5b4e491fcb5bc3ddb5e6456909bc"
+    },
+    {
+      "path": "assets/shield.webp",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "ef070c02ea0f1175afc98980117a93acfadb4161b3971feda76c833969cca198"
+    },
+    {
+      "path": "assets/slime.webp",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "22e9e3f63b96b165b95f40344404526af034e2846327ff229ef5ed94c4a19334"
+    },
+    {
+      "path": "assets/sword.webp",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "198a7d59d9d71e1af14bff68ee7e43ae553e9b32216e4b69d228ad52be4540fa"
+    },
+    {
+      "path": "assets/wand.webp",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c2b3d9eb97b530f19d37fcc9a609535dcdbcffea20fd1759538e2979dc8ad36c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1031805f4802cc4d511c1b0128eadf6551f422b4389d37e83b98c3538aa533bf"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "caab301a64bb234955309cbaaf582506b20c6b56acc67c574504de0528eea289"
+    },
+    {
+      "path": "src/arena.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9ecaf537f07a66d36281250cfc36bb4c3b8249c3b66e18c3220a91b4ec9fcd02"
+    },
+    {
+      "path": "src/art.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d67bc3387b11c5b48bc8fce8e82626cc6d2e8749709115ec7cba62aac9cb7f94"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fad7157cbc0146f66e7a79f61c7b0138c3d34cb12b8b372cd5e568af047ff1f6"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8e619869a17930296b12ada5d2505093f936758148074d8836e95424c96798d3"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e7add8ad8ad07870d345abc60fbe77edd07c79cad4b0794d09f6e820bf9a3798"
+    },
+    {
+      "path": "src/inventory.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "007d369d6a2ae3210ecfb91e09447186e56d79b5399c1f64e74981363d0f0e22"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b2d5c7c6736cb80c4212078c256900e79308a0a08cc23c9b847d287d9850dca0"
+    },
+    {
+      "path": "src/paint.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eb1a884959178801d6aa0041833ce933dcfecbaf755eed2bb18cb8dd3fd316ae"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c6555b62540eaaa11960dc1a77f78eedc3080f4769a8237752559dbca7845fbf"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "66db2325f7de4c8b45862486e2e04ba90ac478a52cc14d420121c44d41720108"
+    }
+  ]
+}

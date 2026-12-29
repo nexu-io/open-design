@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "frontline-assault-2d",
+    "title": "Frontline Defense TD"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "80767e64d11deedd6a19b10f1cfb023a253363d3ab5c5f6a8a5a3f5e4c68d062"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b65e4aa00228ce465d3d7c5253696fa6159cfb7aef84af535506882f0ff1f6f5"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "024f8a71e4926156f1b81a5482f237bc049e59459f624319a86823ca30eb97bb"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dbd941487e82318886811477f1e52f4ddc282cffc74832d9b81a6a063215bb89"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "074c113ebef671a06697865e7e008af5803c28b293a0096d303ed44ce4b110a4"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b359a533b0b69aca559667a6dd673be56c1ece45a2a5ce024763c95ebf4747ca"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "57ff18b7f6312f6ecc6c129efce6c98ecb06512453dac45f4d8c2b4e824512cf"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cf2bb1be5b5660f95874534b81ac1a09730001ec03fd4af08e88c086ad724d71"
+    }
+  ]
+}

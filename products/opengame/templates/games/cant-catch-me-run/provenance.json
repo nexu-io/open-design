@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "cant-catch-me-run",
+    "title": "Can't Catch Me!"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c56759ca35f94f18229a8b8662b9321d0b636444aff54ce74eed8f633037525c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c022b4b8cb1c445951a7ced9eba51085ff3482963de82d2e155c285588ea0551"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "77a9a499e5d58e129b80592096779eb27da387c153b43f3d50b4d7530305e332"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "db7acbff38886214f4ca44a7483da45c6932af80ba004460b5ecafb1482fd88d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1763760f5c25d0af41c5af8867565bd0e8c0d5dbf1e3a22c2a110a0001fcb74b"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4db04ffa59ebd5bc7da3c184aac340cee8739aa313b1d0de019147b05f4c3465"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "782b75735d02fb06b684d92fe35dc70a88f19acdd19f3f68085df8564872370f"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9556710b091701dbe5f7e0739f226a6c7922ca6a21641472d4ddbfb67bc635c0"
+    }
+  ]
+}

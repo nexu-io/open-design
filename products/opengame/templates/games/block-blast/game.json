@@ -1,0 +1,89 @@
+{
+  "id": "block-blast",
+  "title": "Block Blast: Board Sweeper",
+  "description": "\"Just one more piece\" — snap wild polyominoes into an 8x8 grid and detonate multi-line combos that scratch every perfectionist itch.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag shapes from the tray onto the 8x8 board. Fill complete rows or columns to blast them clear and chain combos.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-24T00:00:00.000Z",
+  "updatedAt": "2026-11-24T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "方块爆破：清屏狂魔",
+      "description": "「再放一块我就睡」——8×8 棋盘上的极致解压连消！把奇形怪状的彩块严丝合缝塞进空位，多行多列同时引爆那一秒，强迫症直接原地升天。",
+      "controls": "拖住底部方块放进棋盘，填满任意一行或一列即刻清屏爆破，连续消除触发暴击高分！"
+    },
+    "ja": {
+      "title": "ブロックバースト：クリアスイーパー",
+      "description": "「あと一つだけ」——8×8のグリッドに多種多様なポリオミノを巧みに配置し、複数行で連鎖爆発を起こして、完璧主義者の欲求を存分に満たしてあげよう。",
+      "controls": "トレイから8x8のボード上に図形をドラッグしてください。行や列をすべて埋め尽くすと即座に爆破され、連鎖コンボが発動します。"
+    },
+    "ko": {
+      "title": "블록 폭발: 화면 정리 마스터",
+      "description": "“단 한 조각만 더…” 8×8 그리드에 기이한 모양의 폴리오미노들을 끼워 맞추고, 여러 줄과 열을 동시에 폭발시켜 완벽주의자들의 갈망을 충족시켜 보세요.",
+      "controls": "트레이에서 8x8 크기의 보드로 도형들을 끌어올려서 특정 행이나 열을 채우면 즉시 폭발시켜 제거할 수 있으며, 연속으로 같은 도형들을 제거하면 큰 점수를 얻을 수 있습니다."
+    },
+    "de": {
+      "title": "Block Blast: Bildschirmreiniger",
+      "description": "„Nur noch ein einziges Teil“ – drängen Sie die vielfältig geformten Bauklötze geschickt in ein 8×8-Gitter und zünden Sie mehrreihige Kombinationen an, die jeden Perfektionisten in Ekstase versetzen.",
+      "controls": "Ziehen Sie die Formen vom Tray auf das 8x8-Brett. Füllen Sie vollständige Reihen oder Spalten aus, um sie sofort zu zerstören, und lösen Sie so Kettenreaktionen aus – für noch mehr Punkte und spezielle Boni!"
+    },
+    "fr": {
+      "title": "Block Blast : Le démon du nettoyage d'écran",
+      "description": "“Juste un dernier morceau…” Disposez les polyominoes de manière chaotique sur un gril de 8x8 et déclenchez des combinaisons à plusieurs lignes qui satisferont les exigences les plus rigoureuses des perfectionnistes.",
+      "controls": "Faites glisser les formes depuis le plateau dans le damier de 8x8. Remplissez des lignes ou des colonnes entières pour les faire exploser et déclencher des combinaisons en chaîne."
+    },
+    "ru": {
+      "title": "Взрыв блоков",
+      "description": "“Ещё всего один кусочек…” — расставьте необычные формы полиоминосов по 8x8 клеточной сетке и вызовите многократные комбинации взрывов, которые удовлетворят жажду совершенства у каждого.",
+      "controls": "Перетащите фигуры из набора на 8x8 игровую доску. Заполните целые строки или столбцы, чтобы мгновенно уничтожить их, и создавайте последовательные комбинации для получения более высоких баллов!"
+    },
+    "es": {
+      "title": "Bloqueo Explosivo: Limpia Pantalla Feroz",
+      "description": "“Solo falta uno más…” Ajusta los poliominoes de formas irregulares en una cuadrícula de 8x8 y desata combinaciones que explotan en múltiples filas, satisfaciendo hasta los deseos más exigentes de los perfeccionistas.",
+      "controls": "Arrastra las formas desde la bandeja hasta el tablero de 8x8. Llena filas o columnas completas para hacerlas estallar inmediatamente y genera combinaciones en cadena para obtener puntos adicionales."
+    },
+    "pt-br": {
+      "title": "Block Blast: Limpador de Tela",
+      "description": "“Apenas mais um pedaço” — encaixe os poliomínios de formas irreconhecíveis com precisão em uma grade de 8x8 e desencadeie combinações que atendam a todos os anseios dos perfeccionistas.",
+      "controls": "Arraste os shapes da bandeja para o tabuleiro de 8x8. Preencha linhas ou colunas completas para explodi-los e gerar combinações consecutivas."
+    },
+    "it": {
+      "title": "Block Blast: Il Demone della Pianura Liscia",
+      "description": "“Solo un altro pezzo…” Inserisci con precisione i poliomini di forme strane in una griglia 8x8 e attiva combinazioni a più righe che soddisferanno ogni esigenza di perfezionismo.",
+      "controls": "Trascina i blocchi dal riquadro di selezione sulla scacchiera 8x8. Riempie righe o colonne intere per farle esplodere e ottenere punti extra attraverso combinazioni consecutive."
+    },
+    "tr": {
+      "title": "Kare Patlatma: Ekran Temizleme Canavarı",
+      "description": "“Sadece bir parça daha…” — 8×8 kareli bu oyunda tuhaf şekilli renkli blokları yerlerine yerleştirin ve her mükemmeliyetçinin beklentisini karşılayacak çok satırlı kombinasyonları patlatın!",
+      "controls": "Penceredeki şekilleri 8x8 boyutundaki tahtaya sürükleyin. Tam satırları veya sütunları doldurarak onları temizleyin ve ardışık kombinasyonlar oluşturarak büyük skorlar elde edin!"
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "mechanic-board-card",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

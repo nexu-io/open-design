@@ -1,0 +1,157 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: #151211;
+  color: #fbebca;
+  --paper: #fbebca;
+  --quiet: #d9bc91;
+  --gold: #eec488;
+  --line: #956443;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+body {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 40%, #523328 0%, #271c18 46%, #151211 76%);
+  overscroll-behavior: none;
+}
+[hidden] { display: none !important; }
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+button:focus-visible, select:focus-visible { outline: 2px solid #ffe1a6; outline-offset: 2px; }
+p, h1, h2 { margin: 0; }
+#stage {
+  width: min(100vw, 61dvh);
+  height: min(100dvh, 216vw);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  container-type: inline-size;
+  background: #261913;
+  box-shadow: 0 0 70px #0c0909cc, 0 0 0 1px #79523a80;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#court, #title-screen, #game-screen, .scrim { position: absolute; inset: 0; width: 100%; height: 100%; }
+#court { display: block; touch-action: none; }
+.masthead, .hud-heading { display: flex; align-items: center; gap: 9px; }
+.masthead {
+  position: absolute;
+  top: 4%; left: 7.7%; padding: 6px 9px 6px 6px;
+  border: 1px solid #ba845b70; border-radius: 7px;
+  background: #271815b8; color: var(--gold); font-size: clamp(11px, 3cqw, 15px); font-weight: 750;
+}
+.masthead small, .hud-heading small { display: block; margin-top: 1px; color: var(--quiet); font-size: 8px; letter-spacing: .12em; }
+.crest {
+  display: grid; place-items: center; width: 28px; aspect-ratio: 1; flex: none;
+  border: 1px solid #e8a267a0; border-radius: 5px; background: linear-gradient(#b13d2c, #682318);
+  box-shadow: inset 0 1px #ffcd8b85, 0 2px 4px #14080580;
+  font-weight: 800; font-family: "Songti SC", SimSun, serif; color: #ffe2ac;
+}
+.title-copy { position: absolute; top: 45%; left: 4%; right: 4%; text-align: center; }
+.eyebrow { font-size: clamp(9px, 2.65cqw, 12px); color: var(--gold); font-weight: 750; letter-spacing: .18em; }
+.title-copy .eyebrow { display: flex; justify-content: center; align-items: center; gap: 11px; }
+.title-copy .eyebrow::before, .title-copy .eyebrow::after {
+  content: ""; width: 28px; height: 1px; background: linear-gradient(90deg, transparent, #d8a568);
+}
+.title-copy .eyebrow::after { transform: scaleX(-1); }
+h1 {
+  margin-top: .08em; white-space: nowrap; font: 900 clamp(32px, 13.2cqw, 62px)/1.23 "Songti SC", STSong, SimSun, serif;
+  color: #ffe8b6; text-shadow: 0 2px #85452d, 0 5px 18px #110806;
+}
+.subtitle { margin-top: 3px; color: var(--gold); font-size: clamp(9px, 2.7cqw, 13px); font-weight: 800; letter-spacing: .25em; }
+.intro { margin-top: clamp(5px, 2cqw, 10px); color: #e6cda6; font-size: clamp(11px, 3.35cqw, 14px); }
+.setup {
+  position: absolute; inset: 65% 7.7% auto; padding: clamp(8px, 3cqw, 14px);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 9px;
+  border-radius: 14px; border: 1px solid #a8734d90; background: linear-gradient(145deg, #40251bf2, #241714eb);
+  box-shadow: inset 0 1px #ebba8330, 0 8px 25px #110a09a0;
+}
+.choice { display: grid; gap: 4px; min-width: 0; }
+.choice label { font-size: 10px; color: var(--quiet); font-weight: 750; letter-spacing: .14em; }
+.choice select {
+  appearance: none; width: 100%; height: clamp(27px, 9cqw, 39px); padding: 0 22px 0 8px;
+  border: 1px solid #8b5d42; border-radius: 6px; background-color: #291b17;
+  background-image: linear-gradient(45deg, transparent 50%, #dfb67b 50%), linear-gradient(135deg, #dfb67b 50%, transparent 50%);
+  background-position: calc(100% - 12px) 52%, calc(100% - 8px) 52%; background-repeat: no-repeat; background-size: 4px 4px;
+  font-size: clamp(10px, 3.1cqw, 14px); cursor: pointer;
+}
+.primary {
+  display: flex; min-height: clamp(38px, 12cqw, 54px); align-items: center; justify-content: center; gap: 10px;
+  width: 100%; padding: 5px 12px; border: 1px solid #e3a370; border-radius: 8px;
+  background: linear-gradient(#b94a32, #8a2a20 53%, #6d231b); color: #fff0cb; font-weight: 850;
+  box-shadow: inset 0 1px #ffd0959c, inset 0 -3px #45160fb0, 0 4px 10px #17080799;
+}
+.setup .primary, .record { grid-column: 1 / -1; }
+.primary strong { font-size: clamp(15px, 4.6cqw, 21px); letter-spacing: .08em; }
+.primary span { color: #ffcf99; font-size: 9px; letter-spacing: .16em; }
+.primary:hover { background: linear-gradient(#cb593c, #a03327 55%, #7b291d); }
+.primary:active { box-shadow: inset 0 2px 6px #44160fc0; }
+.record { color: var(--quiet); font-size: clamp(9px, 2.8cqw, 12px); text-align: center; }
+.court-hud { position: absolute; inset: 2% 7.7% auto; pointer-events: none; }
+.hud-heading { color: var(--gold); font-size: clamp(12px, 3.8cqw, 16px); }
+.hud-heading small { font-size: 10px; }
+.score-strip {
+  position: absolute; right: 0; top: 32px; display: flex; align-items: center; gap: 9px;
+  color: var(--quiet); font-size: clamp(10px, 3cqw, 13px); font-variant-numeric: tabular-nums;
+}
+.score-strip b { color: #fff2d0; margin-left: 2px; }
+.resolve { letter-spacing: .12em; color: #ffbb78; }
+.dossier { position: absolute; top: 10.5%; left: 8.8%; right: 8.8%; padding-right: 42px; }
+.dossier h2 { font: 850 clamp(23px, 7.6cqw, 34px)/1.1 "Songti SC", STSong, SimSun, serif; margin: 2px 0 5px; }
+.dossier > p:last-of-type { color: #f0d8b4; font-size: clamp(11px, 3.25cqw, 14px); line-height: 1.45; }
+.office-seal {
+  position: absolute; right: 0; top: 11px; border: 2px double #e08968; border-radius: 3px;
+  transform: rotate(8deg); padding: 2px; color: #f39b78; font: 750 clamp(9px, 2.85cqw, 13px)/1.04 "Songti SC", SimSun, serif;
+}
+.board-caption, .rack-caption {
+  position: absolute; left: 8%; right: 8%; display: flex; justify-content: space-between; align-items: center;
+  font-weight: 750; font-size: clamp(10px, 3cqw, 13px); letter-spacing: .06em;
+}
+.board-caption { top: 24.55%; color: #6a402a; }
+.board-caption b { color: #5f4935; font-variant-numeric: tabular-nums; }
+.rack-caption { top: 66.6%; color: var(--gold); }
+.rack-caption span + span { color: var(--quiet); font-weight: 500; }
+.notice {
+  position: absolute; top: 62.72%; left: 8%; right: 8%; font-size: clamp(9px, 2.9cqw, 12px);
+  color: #67432e; text-align: center; font-weight: 650; pointer-events: none;
+}
+.notice[data-error="true"] { color: #a02c1d; }
+#board-input, #hand-input { position: absolute; inset: 0; pointer-events: none; }
+.tile-control { position: absolute; padding: 0; pointer-events: auto; border: 0; border-radius: 6px; background: transparent; touch-action: manipulation; }
+.tile-control:hover { background: #fff0c222; }
+.tile-control:disabled { pointer-events: none; }
+.court-tools { position: absolute; top: 89.2%; left: 8%; right: 8%; display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; }
+.court-tools button, .return {
+  min-height: clamp(30px, 9cqw, 40px); padding: 0 6px; border: 1px solid #8b5c41; border-radius: 7px;
+  background: #39251e; color: #f4d4a3; font-weight: 700; font-size: clamp(10px, 3.3cqw, 14px);
+}
+.court-tools button:hover, .return:hover { background: #523424; }
+.court-tools button:disabled { opacity: .57; }
+.scrim { display: grid; place-items: center; background: #110c0bd9; padding: 7%; }
+.ruling {
+  width: 100%; max-width: 340px; text-align: center; position: relative; padding: 24px 16px 16px;
+  border: 1px solid #c98d56; border-radius: 14px; background: linear-gradient(145deg, #542c20, #2e2019 64%);
+  box-shadow: inset 0 1px #ebba8350, 0 14px 35px #100908c0;
+}
+.ruling-stamp {
+  display: grid; place-items: center; width: 68px; height: 68px; margin: 0 auto 16px; transform: rotate(-9deg);
+  border: 4px double #f7aa76; border-radius: 7px; background: #a53927; color: #ffe0a7;
+  font: 850 36px "Songti SC", STSong, SimSun, serif; box-shadow: 0 3px 16px #1b0e0a80;
+}
+.ruling h2 { margin: 4px 0 8px; font: 800 clamp(26px, 9cqw, 40px) "Songti SC", STSong, SimSun, serif; }
+#ruling-story { line-height: 1.5; color: #f0d8b4; font-size: clamp(12px, 3.6cqw, 15px); }
+#ruling-score { margin: 8px 0 14px; color: var(--gold); font-size: clamp(11px, 3.4cqw, 15px); }
+.ruling .return { margin-top: 8px; width: 100%; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-height: 570px) {
+  .setup { gap: 4px; }
+  .intro { margin-top: 3px; }
+  .court-tools { top: 90%; }
+  .court-tools button { min-height: 25px; }
+  .hud-heading .crest { width: 22px; }
+  .score-strip { top: 15px; }
+}

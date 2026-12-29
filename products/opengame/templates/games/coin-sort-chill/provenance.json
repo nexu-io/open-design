@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "coin-sort-chill",
+    "title": "Coin Sort Chill"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "af156f76ce176d4a7505f74ea66234794c65e756e08da69b651566a69e1906ed"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "42e2a5c7744a86ca407b60854856f0c0c4ecddb1874299a35da41eca7b3e8ffb"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5ef46caba1fc132c14501e7d3029095fdbc0c29759b1e44652b5353703d29ee6"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1c74bd9f7689da931203ae1c9dee8eb6d2aa3e763ff81057a711425d537ab8f5"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d1f25f73613bd0ab930e5541144a88653a5d1b805f69e854b5f411babf6ebbc9"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c46fc9a184678722b67ee8d3dab0f379db0d8a275c8d99292acac11d61e948d7"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "df09c0963fa677eedeaa508590e2b20d634135bb26dba93d2fbc5690024bad5b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e57696218361e44b912df76843257dc0013e49df27ded5d52308c47671d33542"
+    }
+  ]
+}

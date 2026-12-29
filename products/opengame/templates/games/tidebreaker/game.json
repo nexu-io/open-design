@@ -1,0 +1,220 @@
+{
+  "id": "tidebreaker",
+  "title": "Tidebreaker",
+  "description": "Race a speedboat through a storm-lashed archipelago. Jump wave crests, dodge reefs and reach at least six of eight checkpoints before the tide runs out.",
+  "genre": "racing",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "A / D or arrows steer · W accelerates · S brakes · Space jumps · Mouse: hold and steer · Touch: drag to steer or use buttons · P / Esc pause · R restart",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-20T00:00:00.000Z",
+  "updatedAt": "2026-11-20T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "破潮者",
+      "description": "驾驶快艇穿越风暴群岛。跃过浪尖、避开暗礁，在倒计时结束前通过八个检查点中的至少六个。",
+      "controls": "A / D 或左右方向键转向 · W 加速 · S 减速 · 空格跳浪 · 鼠标按住移动转向 · 触屏拖动或使用按钮 · P / Esc 暂停 · R 重开"
+    },
+    "ja": {
+      "title": "波を切り裂く者",
+      "description": "嵐の群島でスピードボートを操り、波を跳び、岩礁を避け、時間内に8か所中6か所以上のチェックポイントへ到達しよう。",
+      "controls": "A／D／矢印で操舵、W 加速、S ブレーキ、Space ジャンプ。マウス長押しやタッチドラッグ、画面ボタンにも対応。P／Esc 一時停止、R 再開。"
+    },
+    "ko": {
+      "title": "파도를 가르는 자",
+      "description": "폭풍우 섬 사이에서 쾌속정을 몰고 파도를 뛰어넘고 암초를 피해 시간 안에 여덟 체크포인트 중 여섯 곳 이상에 도달하세요.",
+      "controls": "A/D/방향키 조향, W 가속, S 제동, Space 점프. 마우스 누르기와 터치 드래그·화면 버튼 지원. P/Esc 일시 정지, R 재시작."
+    },
+    "de": {
+      "title": "Wellenbrecher",
+      "description": "Rase mit dem Schnellboot durch stürmische Inseln, springe über Wellen, meide Riffe und erreiche rechtzeitig mindestens sechs von acht Kontrollpunkten.",
+      "controls": "A/D/Pfeile lenken, W Gas, S Bremse, Space springen. Maus halten und lenken oder Touch ziehen/Tasten. P/Esc Pause, R Neustart."
+    },
+    "fr": {
+      "title": "Brise-vagues",
+      "description": "Pilotez un hors-bord entre des îles sous la tempête. Sautez les vagues, évitez les récifs et atteignez au moins six des huit points avant la fin du temps.",
+      "controls": "A/D/flèches : diriger ; W : accélérer ; S : freiner ; Space : sauter. Souris maintenue ou glisser/boutons tactiles. P/Esc : pause ; R : recommencer."
+    },
+    "ru": {
+      "title": "Волнорез",
+      "description": "Ведите катер через штормовой архипелаг. Прыгайте на волнах, избегайте рифов и пройдите минимум шесть из восьми точек до конца времени.",
+      "controls": "A/D/стрелки: курс; W: газ; S: тормоз; Space: прыжок. Удержание мыши или сенсорное перетаскивание/кнопки. P/Esc: пауза; R: заново."
+    },
+    "es": {
+      "title": "Rompeolas",
+      "description": "Pilota una lancha por un archipiélago tormentoso. Salta olas, evita arrecifes y alcanza al menos seis de ocho puntos antes de que termine el tiempo.",
+      "controls": "A/D/flechas: girar; W: acelerar; S: frenar; Space: saltar. Ratón mantenido o arrastrar/botones táctiles. P/Esc: pausa; R: reiniciar."
+    },
+    "pt-br": {
+      "title": "Quebra-ondas",
+      "description": "Pilote uma lancha por ilhas em tempestade. Salte ondas, evite recifes e alcance ao menos seis de oito pontos antes do tempo acabar.",
+      "controls": "A/D/setas: virar; W: acelerar; S: frear; Space: saltar. Mouse mantido ou arrastar/botões por toque. P/Esc: pausa; R: reiniciar."
+    },
+    "it": {
+      "title": "Frangionde",
+      "description": "Guida un motoscafo tra isole in tempesta. Salta le onde, evita le scogliere e raggiungi almeno sei punti su otto prima della fine del tempo.",
+      "controls": "A/D/frecce: sterza; W: accelera; S: frena; Space: salta. Mouse tenuto o trascinamento/pulsanti touch. P/Esc: pausa; R: ricomincia."
+    },
+    "tr": {
+      "title": "Dalgakıran",
+      "description": "Fırtınalı adalarda sürat teknesi sürün. Dalgalardan zıplayın, resiflerden kaçın ve süre bitmeden sekiz kontrol noktasından en az altısına ulaşın.",
+      "controls": "A/D/oklar: yön; W: hızlan; S: fren; Space: zıpla. Fareyi tutarak veya dokunup sürükleyerek/düğmelerle yönetin. P/Esc: duraklat; R: yeniden başlat."
+    }
+  },
+  "orientation": "landscape",
+  "remix": {
+    "skins": [
+      {
+        "id": "original",
+        "name": "Storm islands",
+        "thumb": "themes/original.webp",
+        "hero": "assets/speedboat.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Duck boat",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Racing canoe",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "ice",
+        "name": "Polar sea",
+        "thumb": "themes/ice.webp",
+        "hero": "skins/ice/assets/speedboat.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Duck boat",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Racing canoe",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "tropic",
+        "name": "Tropical lagoon",
+        "thumb": "themes/tropic.webp",
+        "hero": "skins/tropic/assets/speedboat.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Duck boat",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Racing canoe",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "sunset",
+        "name": "Sunset harbor",
+        "thumb": "themes/sunset.webp",
+        "hero": "skins/sunset/assets/speedboat.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Duck boat",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Racing canoe",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      }
+    ],
+    "params": [
+      {
+        "id": "time",
+        "label": "Time limit",
+        "unit": "s",
+        "min": 30,
+        "max": 120,
+        "step": 5,
+        "default": 65
+      },
+      {
+        "id": "speed",
+        "label": "Boat speed",
+        "unit": "×",
+        "min": 0.6,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "steer",
+        "label": "Steering",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      }
+    ],
+    "heroAsset": "speedboat",
+    "heroNoun": "boat",
+    "heroAi": {
+      "enabled": true,
+      "view": "rear",
+      "subject": "vehicle"
+    },
+    "themeAi": {
+      "enabled": true,
+      "parts": [
+        {
+          "asset": "archipelago",
+          "role": "scene",
+          "file": "assets/archipelago.webp",
+          "width": 800,
+          "height": 450,
+          "describe": "A water course seen from above that a boat races across: open water with small islands and waves"
+        },
+        {
+          "asset": "speedboat",
+          "role": "hero",
+          "file": "assets/speedboat.webp",
+          "width": 248,
+          "height": 430,
+          "view": "top-down",
+          "subject": "vehicle",
+          "describe": "The fast boat the player steers, bow pointing up"
+        }
+      ]
+    }
+  },
+  "genreId": "racing",
+  "tagIds": [
+    "platform-web",
+    "genre-racing",
+    "mechanic-action-arcade",
+    "mechanic-runner-parkour",
+    "format-3d",
+    "format-landscape",
+    "format-reskinnable"
+  ],
+  "badges": [
+    "hot"
+  ]
+}

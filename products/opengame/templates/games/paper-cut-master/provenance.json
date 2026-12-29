@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "paper-cut-master",
+    "title": "Paper Cut Master"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "6ab50cc2170b4a9426bf482f4e2225915e72cfb44cafd2d6e23bcd32cd7416c9"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9bfe978d27463706a348a3462c9c8130667f7440a002d15235a408ed2e5c29c9"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0a0e03450cfb6d6151334899a9199406af22abdd96f7a125f8b50c3f3ae9abaa"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "046f2d8396002e4a171b1b98b1fd3a5d81a5a0549e7e3e51a745149c7059d03a"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aee1a61ebb7cbc1500afdf416026b8197142bd086187d4ea9108835c7b3d81f4"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a7e6824b0f8691c6c96a9a8fe5571004e81a92039e316655f6f5ddcd0315a74a"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7cdb2a781db8d47865910418007916d34aae7e9998582032e2fc56d5f8621a88"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fbcd70ff635576b9afb04e7fa271f78abeece6da4ecc67e899621e19c8582972"
+    }
+  ]
+}

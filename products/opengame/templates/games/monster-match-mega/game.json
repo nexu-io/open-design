@@ -1,0 +1,80 @@
+{
+  "id": "monster-match-mega",
+  "title": "Monster Pop Arcade",
+  "description": "Colorful multi-mode monster matching collection—switch between pop, connect, and classic arcade puzzle modes in one lively pack!",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Choose a puzzle mode from the lobby, then tap or swipe matching tiles to chain combos and clear each board.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "怪兽大消除合集",
+      "description": "欢乐多合一《怪兽大消除集合》：一包畅玩翻牌消除、连连看、消灭星星、跳动方块等多种萌趣消除模式！",
+      "controls": "在大厅选择想玩的消除模式，点击或滑动匹配同款图标触发连消拿高分。"
+    },
+    "ja": {
+      "title": "モンスター大消去コレクション",
+      "description": "ポップ・二角取り・星消しなど多彩なパズルモードが1つに集結！気分に合わせて可愛いモンスター消除を遊び尽くそう。",
+      "controls": "ロビーから好きなパズルモードを選び、同じ絵柄をタップやスワイプで次々連鎖消去しよう。"
+    },
+    "ko": {
+      "title": "몬스터 팝 아케이드 모음집",
+      "description": "팝 매치, 짝맞추기, 별 터뜨리기 등 다양한 몬스터 퍼즐 모드를 한 번에 즐기는 알찬 종합 아케이드 팩!",
+      "controls": "로비에서 원하는 퍼즐 모드를 선택한 뒤 같은 타일을 탭하거나 스와이프해 콤보를 이어가세요."
+    },
+    "es": {
+      "title": "Colección Monster Pop",
+      "description": "Colorida colección de puzles de monstruos con varios modos: alterna entre explotar, conectar y retos clásicos en un solo juego.",
+      "controls": "Elige un modo en el menú y toca o desliza fichas iguales para encadenar combos y despejar el tablero."
+    },
+    "fr": {
+      "title": "Compilation Monster Pop",
+      "description": "Collection colorée multi-modes : passez librement entre pop, paires, étoiles et casse-têtes arcade dans un seul jeu !",
+      "controls": "Choisissez un mode depuis l'accueil, puis touchez ou glissez les tuiles assorties pour enchaîner les combos."
+    },
+    "de": {
+      "title": "Monster-Pop Arcade-Mix",
+      "description": "Bunte Multi-Modus-Monstersammlung – wechsle frei zwischen Pop-, Verbindungs- und klassischen Arcade-Puzzles in einem Paket!",
+      "controls": "Wähle einen Modus in der Lobby und tippe oder wische gleiche Kacheln für starke Kombos."
+    },
+    "pt-br": {
+      "title": "Coleção Monster Pop",
+      "description": "Coletânea colorida com vários modos de monstros: alterne entre estourar, conectar e clássicos arcade em um só pacote!",
+      "controls": "Escolha um modo no menu e toque ou deslize peças iguais para encadear combos e limpar o tabuleiro."
+    },
+    "ru": {
+      "title": "Сборник Монстр-Поп",
+      "description": "Яркая коллекция головоломок с монстриками: переключайтесь между поп-матчем, соединением пар и классическими аркадами!",
+      "controls": "Выберите режим в меню и нажимайте или сдвигайте одинаковые плитки, собирая комбо."
+    },
+    "it": {
+      "title": "Collezione Monster Pop",
+      "description": "Vivace raccolta multi-modalità con mostriciattoli: passa tra scoppia-stelle, collega-coppie e classici arcade in un solo pacchetto!",
+      "controls": "Scegli una modalità dalla lobby, poi tocca o scorri tessere uguali per creare combo e ripulire la griglia."
+    },
+    "tr": {
+      "title": "Canavar Patlatma Koleksiyonu",
+      "description": "Renkli çok modlu canavar eşleştirme paketi: tek oyunda patlatma, eşleştirme ve klasik arcade modları arasında geçiş yapın!",
+      "controls": "Lobiden bir bulmaca modu seçin, ardından kombo yapmak için eşleşen taşlara dokunun veya kaydırın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-anime"
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "mahjong-kong-pop",
+    "title": "Mahjong Kong Pop"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3fcfd6817b0c976a641f77198cb841f3d0eb8ec980d75d8f6d9189f1e109653c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b8b66af64fb9f350cec254e989dd1d79f073f2ab1ff9df12a1e2549c45d4618b"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5c157152e21015f38c6a35fd2271488e6de3873009261f265af06d6e2a079a48"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "491e2fb13530fe893d7a5b8f2f2c02a42795c9c9b9032d6752d42e28ad218316"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "21385d66242fabb96dc45c68836b3b3018662d4be51144adac16ba19ae830693"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6d38ee717013ed6407b2e0fbf4d9de4f705a311de16156410d21aede3d5efd84"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "53afdfcf81cdf455d01e013dc0d0b9cf3df1f520294d6532966cfb71635dc3b2"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e8d737152e40ea0979447a4d8be7253ed00279d6602a14255800ce48065b11b9"
+    }
+  ]
+}

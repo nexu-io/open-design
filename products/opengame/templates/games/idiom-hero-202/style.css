@@ -1,0 +1,163 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #f8e8c3;
+  background: #081918;
+  font-synthesis: none;
+  --gold: #edcb84;
+  --muted: #c6bc9c;
+  --line: #edcb8444;
+}
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+[hidden] { display: none !important; }
+button, select { font: inherit; }
+button { cursor: pointer; color: inherit; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid #fff0ad; outline-offset: 3px; }
+h1, h2, h3, p { margin: 0; }
+#game { position: relative; height: 100%; height: 100dvh; overflow: hidden; isolation: isolate; }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.screen {
+  position: relative;
+  width: min(100%, 470px);
+  height: 100%;
+  margin-inline: auto;
+  padding: max(22px, env(safe-area-inset-top)) clamp(18px, 6vw, 32px) max(20px, env(safe-area-inset-bottom));
+}
+#title { display: flex; flex-direction: column; }
+.masthead { display: flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 700; letter-spacing: .22em; }
+.masthead small { display: block; margin-top: 3px; font-size: 8px; font-weight: 650; letter-spacing: .23em; color: var(--gold); }
+.seal {
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #eeae7388;
+  border-radius: 8px 3px 7px 3px;
+  background: linear-gradient(145deg, #b65337, #711e1c);
+  box-shadow: inset 0 0 0 3px #53272075, 0 4px 14px #080b0ab0;
+  color: #ffe5af;
+  font-family: "Songti SC", SimSun, Georgia, serif;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+#hero-art { flex: 1 1 auto; min-height: 106px; }
+.title-copy { text-align: center; text-shadow: 0 4px 18px #031110; }
+.ornament { display: flex; align-items: center; justify-content: center; gap: 13px; color: var(--gold); font-size: 11px; font-weight: 700; letter-spacing: .22em; }
+.ornament::before, .ornament::after { content: ""; width: 37px; height: 1px; background: var(--line); }
+.title-copy h1 {
+  margin: 5px 0 1px;
+  color: #ffe5a7;
+  font: 900 clamp(46px, 14.4vw, 74px)/1.13 "Songti SC", SimSun, Georgia, serif;
+  letter-spacing: .075em;
+  padding-left: .075em;
+  white-space: nowrap;
+  text-shadow: 0 2px #c08446, 0 5px 0 #1c241b, 0 9px 23px #071413;
+}
+.edition { margin-top: 9px; color: #efcc85; font-size: 13px; font-weight: 750; letter-spacing: .27em; }
+.edition b { color: #fae9bb; }
+.tagline { margin-top: 14px; color: #f3debd; font-size: 14px; letter-spacing: .11em; }
+.title-actions { display: grid; gap: 10px; margin-top: clamp(20px, 4.3vh, 38px); }
+.stage-select, .primary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding-inline: 15px;
+}
+.stage-select { background: #0c2322df; box-shadow: 0 6px 14px #040e0e54; }
+.stage-select > span:first-child { flex: none; color: #e2c892; font-size: 12px; }
+.stage-select select {
+  appearance: none; color: #fff0c7; background: transparent; border: 0; min-height: 49px;
+  flex: 1; min-width: 0; padding: 0 22px 0 8px; text-align: right; font-size: 14px; cursor: pointer;
+}
+.stage-select option { background: #142923; }
+.chevron { position: absolute; pointer-events: none; right: 16px; top: 20px; width: 7px; height: 7px; border: solid var(--gold); border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.primary {
+  background: linear-gradient(180deg, #ffe9ae, #e7ab61 67%, #d78e47);
+  color: #362318;
+  border-color: #ffe2a1;
+  box-shadow: inset 0 1px #fff4d3, 0 4px #794824, 0 8px 22px #040b09a6;
+  font-weight: 850;
+  font-size: 18px;
+  letter-spacing: .14em;
+}
+.primary span[lang] { font-size: 10px; letter-spacing: .19em; }
+@media (hover: hover) { .primary:hover { filter: brightness(1.10); } }
+.primary:active { transform: translateY(2px); }
+#progress { color: #ded1aa; font-size: 12px; text-align: center; letter-spacing: .09em; margin-top: 7px; }
+#playfield { display: flex; flex-direction: column; gap: 12px; padding-top: max(55px, calc(env(safe-area-inset-top) + 45px)); }
+.level-header { display: flex; align-items: end; justify-content: space-between; gap: 10px; }
+#chapter, .score span { color: var(--gold); font-size: 11px; letter-spacing: .17em; }
+#level-name { margin-top: 5px; font: 900 clamp(23px, 7vw, 31px)/1.15 "Songti SC", SimSun, Georgia, serif; letter-spacing: .11em; }
+.score { display: grid; justify-items: end; }
+.score strong { color: #ffe6a5; font: 700 24px/1.22 Georgia, serif; font-variant-numeric: tabular-nums; }
+.meters { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; color: #ded3ab; font-size: 11px; letter-spacing: .08em; }
+.meter-track { width: 100%; height: 3px; border-radius: 4px; background: #fde4a725; overflow: hidden; }
+#meter-fill { display: block; width: 0%; height: 100%; background: linear-gradient(90deg,#34947b,#edcb84); transition: width .24s ease-out; }
+#board { flex: 1; min-height: 0; position: relative; }
+#board-controls { position: absolute; inset: 0; }
+.cell-target { position: absolute; background: transparent; border: 0; padding: 0; border-radius: 5px; touch-action: manipulation; }
+.tray { flex: none; padding: 11px 10px 10px; border: 1px solid var(--line); border-radius: 10px; background: #092220e8; box-shadow: 0 6px 20px #04121195, inset 0 1px #f2deb420; }
+.tray-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 5px; margin: 0 2px 8px; }
+.tray-heading h3 { font-size: 13px; white-space: nowrap; letter-spacing: .13em; }
+#instruction { color: #dfc591; text-align: right; font-size: 11px; }
+#bank { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.glyph {
+  min-width: 0;
+  height: clamp(32px, 5.65vh, 47px);
+  padding: 0;
+  border: 1px solid #ffe6b0;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #ffedc4, #dfbd82 86%, #c19259);
+  box-shadow: inset 0 1px #fff8e8, 0 2px #775935;
+  color: #352a21;
+  font: 850 clamp(18px, 5.7vw, 25px)/1 "Songti SC", SimSun, Georgia, serif;
+  touch-action: manipulation;
+}
+.glyph:disabled { opacity: .25; }
+.glyph:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+.tools { display: flex; justify-content: space-between; gap: 8px; }
+.tools button, .secondary {
+  min-height: 38px; border: 1px solid var(--line); border-radius: 7px; padding: 0 12px;
+  background: #0c2522e8; color: #f3d9a3; font-size: 12px; letter-spacing: .08em;
+}
+.tools button:disabled { opacity: .55; }
+#overlay { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; background: #04100ed4; padding: 20px; }
+.dialog {
+  width: min(100%, 330px); display: grid; gap: 13px; justify-items: center; text-align: center;
+  padding: 25px; background: linear-gradient(140deg, #1d4035, #091f1e 70%);
+  border: 1px solid #c8a067; border-radius: 15px; box-shadow: 0 16px 45px #020c0acc;
+}
+.dialog .seal { width: 54px; height: 54px; font-size: 22px; }
+.dialog h2 { color: #ffe5a9; font: 900 32px/1.2 "Songti SC", SimSun, Georgia, serif; }
+.dialog p { color: #dfd0a7; font-size: 13px; line-height: 1.65; }
+.dialog .primary { justify-content: center; width: 100%; margin-top: 4px; }
+.dialog .secondary { width: 100%; }
+@media (max-height: 690px) {
+  .screen { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  #playfield { gap: 8px; }
+  .tools button { min-height: 34px; }
+  .tray { padding: 8px; }
+}
+@media (max-height: 520px) {
+  #hero-art { min-height: 0; }
+  .title-copy h1 { font-size: 42px; }
+  .title-actions { margin-top: 12px; }
+  .tagline { margin-top: 6px; }
+  .stage-select, .primary { min-height: 40px; }
+  .stage-select select { min-height: 38px; }
+  .chevron { top: 14px; }
+  #playfield { padding-top: 14px; }
+  #playfield { gap: 5px; }
+  .glyph { height: 27px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+}

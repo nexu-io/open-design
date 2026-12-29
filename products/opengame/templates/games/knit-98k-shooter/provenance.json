@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "knit-98k-shooter",
+    "title": "Knit a 98K"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "fd4e5acc4775217baaa1eb7403eb7f1c60e94ea368517df1647cd3db5aea4638"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d1ade9d0edc29b579a6ebd5f582118e80bdf6ced4f819ae3cfbe31c9550aaa2d"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "584abc044f7f1791bcf618248ba86e5534bc36ab7981083f1fc68b67302e33c9"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "265f8662f12b0ecf2bd7f59fc0fb2d755ddb9e00041d63a3cd2eb109879774dc"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "73a8d5d0fcca6671defeee99911e55699c5a75250e6e222a03a92194d9532511"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2112437885bd061ddc7689c7c9ba59d823ebbb5f4b070a2851a58eec34c106dc"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e1a646547639f84594c7c38ca0402547eb293ce221a06598da9868d4f910f3f5"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4d4bfe12a848ef0150bb42b64f90dd16962ae8887198303f6de14618d98d0cbb"
+    }
+  ]
+}

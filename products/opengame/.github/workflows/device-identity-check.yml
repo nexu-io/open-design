@@ -1,0 +1,46 @@
+name: Native device identity
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+    paths:
+      - '.github/workflows/device-identity-check.yml'
+      - 'tracking/**'
+      - 'shared/tracking.ts'
+      - 'tests/tracking-device*.test.ts'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/device-identity-check.yml'
+      - 'tracking/**'
+      - 'shared/tracking.ts'
+      - 'tests/tracking-device*.test.ts'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: device-identity-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  native:
+    if: github.event.pull_request.draft != true
+    name: Device identity (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04","windows-2025","macos-26"]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+      - name: Verify native reads and identity stability without external ingestion
+        run: node --experimental-strip-types --test tests/tracking-device-platform.test.ts

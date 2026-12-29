@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "fragile-glass-dash",
+    "title": "Fragile Glass Dash"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9670ab216ad31c3da1d0cda5d141805a81c5f15543f433eb98707fb6f8e27a71"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2018ff0ec56897da9b2162d0ffceb7767f672a6143e4038922367ae13f767bf6"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "08237bea5c8bb6ba527993980fdd8c24971474321aa84be27b32fce9aa6bfbe0"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b1c3ad8c74189fab6bd3d1c88bc6a1adf009dc5967d05e1580b505980538efe3"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f09c3aba85847efec65c9958d033b79b897171dc4e10ca6517c28b0932acbc04"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c26cb060e2f266104410de9e426e61f57e970a3742018b8bcf9e6930c7e8bbe5"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d1a270e2eb9e70ac11845ca533873943f6700464e108841f1d0646c16783787c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b3297d26a65749cdb4fe7c94ba2f5f3001dfbcec7dc52cf33673e3d2b26b81c9"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fc7a8fd57c22d5330d0df35d4953a6b1a9c0bf2fbba4d77cf3280f6e0770ab0e"
+    }
+  ]
+}

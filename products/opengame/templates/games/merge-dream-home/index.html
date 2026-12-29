@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#233f35">
+  <title>Merge Dream Home</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="Merge Dream Home" data-phase="ready">
+    <canvas id="scene" aria-label="Merge board. Use arrow keys to move and Enter to pick up or place a tile." tabindex="0"></canvas>
+    <header class="topbar">
+      <div class="brand"><span class="house-mark" aria-hidden="true"></span> Dream Home</div>
+      <div id="game-tools" hidden>
+        <button id="pause" class="round" aria-label="Pause"><span class="pause-mark"></span></button>
+        <button id="sound" class="round" aria-label="Mute sound" aria-pressed="false"><span class="sound-mark"></span></button>
+      </div>
+    </header>
+
+    <section id="work" hidden aria-label="Renovation">
+      <div class="room">
+        <div><p class="eyebrow" id="chapter"></p><h1 id="room-name"></h1></div>
+        <div class="points"><span class="diamond"></span><strong id="score">0</strong><span>PTS</span></div>
+      </div>
+      <section class="order" aria-label="Current order">
+        <canvas id="order-icon" width="104" height="104" aria-hidden="true"></canvas>
+        <div class="ticket">
+          <p class="eyebrow" id="order-number"></p>
+          <h2 id="order-name"></h2>
+          <p id="order-item"></p>
+        </div>
+        <button id="deliver" type="button">Deliver</button>
+      </section>
+      <p id="hint" class="hint" aria-live="polite">Drag identical items together</p>
+      <div id="supplies" class="supplies" aria-label="Supplies"></div>
+    </section>
+
+    <section id="menu" class="panel title-panel" aria-labelledby="title">
+      <p class="eyebrow edition"><span></span> The villa renovation <span></span></p>
+      <h1 id="title">Merge<br><em>Dream Home</em></h1>
+      <p class="tagline">A little merging. A lovely makeover.</p>
+      <label class="stage-picker" for="stage"><span class="eyebrow">Chapter</span><select id="stage"></select></label>
+      <button class="primary" id="play" type="button">PLAY <span aria-hidden="true">›</span></button>
+    </section>
+
+    <section id="dialog" class="panel result-panel" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <p class="eyebrow" id="result-kicker"></p>
+      <h2 id="result-title"></h2>
+      <p id="result-copy"></p>
+      <button id="continue" class="primary" type="button"></button>
+      <button id="retry" class="secondary" type="button">Restart chapter</button>
+      <button id="home" class="secondary" type="button">Chapter select</button>
+    </section>
+    <p id="announcement" class="sr-only" aria-live="polite"></p>
+  </main>
+</body>
+</html>

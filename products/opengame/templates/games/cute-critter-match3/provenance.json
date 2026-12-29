@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "cute-critter-match3",
+    "title": "Cute Critter Match"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c6970190ebef12b07fa20c9a14be134d455d79a65372f4f8d84bac2ddbc304ae"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f73a5a7f3f8adb5b51a2844f81838311db13dcc8adb9ae20a56c7778677c8ca2"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7f6c50c0c66ddffbf301686a2210142c47e158285a56813f3a666950b78b2a6a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9c8658f2cf3bb4967193658da09bf6c55c1ccb9b8aa173e3bfe0bd14a782404e"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cd0c94852409e29d8c195d17f034d19194eb8a5d71aae235d7cf4b83a33107ed"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e047f377e933eb37576597df73460fed00c2b417fdbbbc8e03208fc4c81e64dc"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "00743ab1c87752e60188159291f42c30cc18dc01a944617ffab4e6d91c106f20"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "49c06ce5d04395063852c4dc958bfeb0381ad33606f21bb4e8514b4b97402e2b"
+    }
+  ]
+}

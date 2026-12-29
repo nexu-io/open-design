@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080e1c">
+  <title>Bullet Bros</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" aria-label="Bullet Bros">
+    <section class="deck" aria-label="Ricochet arena">
+      <canvas id="arena" width="960" height="540" tabindex="0" aria-label="Aim and fire in the arena" aria-describedby="controls"></canvas>
+      <header class="top">
+        <div class="wordmark"><span class="mark" aria-hidden="true"></span> BULLET BROS</div>
+        <div class="mission" id="mission"></div>
+      </header>
+      <aside class="briefing" id="briefing" aria-labelledby="headline">
+        <p class="eyebrow" id="eyebrow">RICOCHET TRIALS</p>
+        <h1 id="headline"><span>BULLET</span><span>BROS</span></h1>
+        <p class="summary" id="summary">Shoot. Bounce. Clear the room.</p>
+        <div class="brief-actions">
+          <label class="stage-picker" id="stage-picker">
+            <span>STAGE</span><strong id="stage-number" aria-hidden="true">01</strong><i class="chevron" aria-hidden="true"></i>
+            <select id="stage" aria-label="Stage"></select>
+          </label>
+          <button type="button" class="primary" id="primary">PLAY <i class="chevron" aria-hidden="true"></i></button>
+          <button type="button" class="secondary" id="alternate" hidden></button>
+        </div>
+      </aside>
+      <footer class="hud">
+        <div class="readout"><span>ROUNDS</span><strong id="rounds"></strong><span class="pips" id="pips" aria-hidden="true"></span></div>
+        <div class="readout targets"><span>TARGETS</span><strong id="targets"></strong></div>
+        <div class="readout score"><span>SCORE</span><strong id="score">00000</strong></div>
+        <div class="utilities">
+          <button class="icon-button" type="button" id="sound" aria-label="Mute sound" title="Mute sound">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path class="waves" d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/><path class="muted" d="m16 10 5 5m0-5-5 5"/></svg>
+          </button>
+          <button class="icon-button" type="button" id="pause" aria-label="Pause" title="Pause" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg>
+          </button>
+        </div>
+      </footer>
+    </section>
+    <section class="instructions" id="controls">
+      <p id="hint"></p>
+      <p class="input-help">Tap a target or swipe to fire <span class="keyboard-help"> <span aria-hidden="true">/</span> <kbd>←</kbd> <kbd>→</kbd> aim <span aria-hidden="true">/</span> <kbd>Space</kbd> fire</span></p>
+    </section>
+    <p id="announcement" class="sr-only" role="status"></p>
+  </main>
+</body>
+</html>

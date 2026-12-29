@@ -1,0 +1,156 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #18382c;
+  background: #152c23;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 28%, #45694c, #172e25 57%, #0e211b);
+  overscroll-behavior: none;
+}
+button, select { font: inherit; }
+button, select, canvas { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; border: 0; }
+button:focus-visible, select:focus-visible, canvas:focus-visible {
+  outline: 2px solid #ffe192;
+  outline-offset: 3px;
+}
+.garden {
+  position: relative;
+  width: min(100vw, 56.25dvh);
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  isolation: isolate;
+  container-type: inline-size;
+  box-shadow: 0 20px 75px #071812bb;
+  background: #233f2d;
+}
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+[data-phase="playing"] canvas { cursor: pointer; }
+.title, .play-ui, .result { position: absolute; inset: 0; }
+.title, .play-ui { pointer-events: none; }
+button, select { pointer-events: auto; }
+.title-heading {
+  position: absolute;
+  top: 7.2%;
+  width: 100%;
+  text-align: center;
+  color: #fff8df;
+  text-shadow: 0 3px 16px #0c2318d9;
+}
+.eyebrow {
+  margin: 0;
+  text-transform: uppercase;
+  font-size: 2.55cqw;
+  letter-spacing: .24em;
+  font-weight: 750;
+}
+.title-heading .eyebrow { display: flex; align-items: center; justify-content: center; gap: 3cqw; }
+.title-heading .eyebrow span { width: 6cqw; height: 1px; background: #ffe3a3a0; }
+h1, h2 { font-family: Georgia, 'Times New Roman', serif; font-weight: 500; margin: 0; }
+h1 { font-size: 17cqw; line-height: .94; letter-spacing: -.067em; margin: 3.8cqw 0 2.9cqw; }
+h1 em { display: block; font-size: .65em; letter-spacing: -.045em; color: #ffe1a0; }
+.title-translation { margin: 0; font-size: 3cqw; letter-spacing: .26em; padding-left: .26em; }
+.launch-card {
+  position: absolute;
+  inset: auto 5.15% 3.4%;
+  padding: 4.4cqw;
+  border-radius: 6cqw;
+  background: linear-gradient(145deg, #fff9e5f7, #f2ead4ef);
+  box-shadow: 0 10px 35px #091d15a0, inset 0 1px #fff;
+}
+.launch-card label {
+  display: block;
+  color: #486152;
+  text-transform: uppercase;
+  letter-spacing: .18em;
+  font-size: 2.45cqw;
+  font-weight: 800;
+  margin: 0 0 2cqw;
+}
+.stage-picker { display: grid; grid-template-columns: 11cqw minmax(0, 1fr) 11cqw; gap: 1.6cqw; }
+.stage-picker select, .arrow {
+  min-width: 0;
+  height: 10.5cqw;
+  border: 0;
+  border-radius: 2.6cqw;
+  color: #264839;
+  background: #e6e7d2;
+}
+.stage-picker select { padding: 0 2cqw; font-size: 3.35cqw; font-weight: 700; }
+.arrow { font-size: 6cqw; line-height: 1; padding: 0 0 .7cqw; }
+.arrow:disabled { opacity: .42; cursor: default; }
+.primary {
+  width: 100%;
+  height: 12cqw;
+  border-radius: 3cqw;
+  position: relative;
+  margin-top: 2.7cqw;
+  background: linear-gradient(#2c7154, #1d513d);
+  box-shadow: inset 0 1px #90b489, 0 4px 8px #203d3033;
+  color: #fff8df;
+  font-weight: 800;
+  font-size: 3.5cqw;
+  letter-spacing: .13em;
+}
+.primary span { position: absolute; right: 4cqw; font-size: 1.5em; line-height: .9; }
+button:not(:disabled):hover { filter: brightness(1.1); }
+button:not(:disabled):active { filter: brightness(.94); }
+.launch-foot {
+  display: flex; justify-content: space-between; gap: 1cqw;
+  margin: 2.8cqw 0 0; font-size: 2.55cqw; color: #495c4f; font-weight: 650;
+}
+.play-heading { position: absolute; top: 8.1%; left: 6%; right: 6%; color: #fff8e1; }
+.play-heading .eyebrow { color: #ffe2a3; }
+.play-heading h2 { font-size: 8.5cqw; line-height: 1.12; margin-top: 1cqw; letter-spacing: -.04em; }
+.utilities { position: absolute; right: 0; bottom: 0; display: flex; gap: 1.5cqw; }
+.utility {
+  display: grid; place-items: center; padding: 0; width: 10cqw; height: 10cqw;
+  border-radius: 50%; color: #fff3d7; background: #14382bdc; box-shadow: inset 0 1px #e1d69c42;
+}
+.utility svg { width: 5cqw; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#sound[aria-pressed="true"] svg { opacity: .45; }
+.goals {
+  position: absolute; top: 19.1%; left: 5.15%; right: 5.15%;
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: center;
+  min-height: 16.2cqw; border-radius: 4cqw;
+  background: linear-gradient(135deg,#fff8dd,#f0e6c6);
+  box-shadow: 0 5px 14px #0b221e63, inset 0 1px #fff;
+  text-align: center;
+}
+.goals div + div { border-left: 1px solid #97753e38; }
+.goals span { display: block; color: #4e6252; font-size: 2.75cqw; font-weight: 700; }
+.goals strong { display: block; margin-top: .3cqw; font-size: 5.5cqw; line-height: 1.1; font-weight: 750; }
+.goals strong[data-met="true"] { color: #24714b; }
+.garden-label {
+  position: absolute; top: 30.2%; left: 7.8%; right: 7.8%; display: flex; justify-content: space-between;
+  font-size: 2.65cqw; letter-spacing: .13em; text-transform: uppercase; color: #f1e7c4; font-weight: 750;
+}
+.play-footer { position: absolute; inset: auto 5.15% 2.7%; text-align: center; color: #fff3d5; }
+#hint { margin: 0 auto 1.5cqw; min-height: 8cqw; font-size: 3.4cqw; line-height: 1.32; max-width: 75cqw; }
+.pick {
+  min-height: 11cqw; width: 100%; border-radius: 3.5cqw; padding: 1cqw 2cqw;
+  background: #f6d98b; color: #263d28; font-size: 3.4cqw; font-weight: 780; box-shadow: 0 4px 10px #10251a82;
+}
+.pick:disabled { background: #365342; color: #f3e8cc; cursor: default; }
+.result {
+  display: grid; place-items: center; padding: 7cqw; background: #102b21b8;
+}
+.result-card {
+  width: 100%; border-radius: 6cqw; padding: 7cqw 6cqw 5cqw;
+  background: linear-gradient(145deg, #fff9df, #ece2c6);
+  box-shadow: 0 15px 70px #10231c; text-align: center;
+}
+.result h2 { font-size: 11cqw; letter-spacing: -.055em; margin: 2.3cqw 0; }
+#result-detail { margin: 0 0 2.1cqw; font-size: 3.6cqw; line-height: 1.5; color: #4e6252; }
+.quiet { display: block; margin: 1.7cqw auto 0; padding: 2cqw 3cqw; color: #244938; background: transparent; font-size: 3.45cqw; font-weight: 750; }
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: filter 140ms ease; }
+  .result-card { animation: arrive 230ms ease-out; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+}

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e7e6f3">
+  <title>Cube Chain 2048</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" id="cabinet" data-phase="ready">
+    <canvas id="world" tabindex="-1" aria-label="Cube Chain 2048 playing field. Use arrow keys to aim and Space to launch."></canvas>
+    <div id="effects" class="effects" aria-hidden="true"></div>
+
+    <header class="top">
+      <div class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span> CUBE CHAIN</div>
+      <div class="toolbar">
+        <button id="sound" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="false" title="Sound"><span class="sound-icon" aria-hidden="true"></span></button>
+        <button id="pause" class="icon-button" type="button" aria-label="Pause game" title="Pause"><span class="pause-icon" aria-hidden="true"></span></button>
+      </div>
+    </header>
+
+    <section class="hero" aria-labelledby="title">
+      <h1 id="title">Cube Chain <strong>2048</strong></h1>
+      <p>Aim, bounce, and chain your way to 2048.</p>
+    </section>
+
+    <section class="hud" aria-label="Round stats">
+      <div class="stage-line"><span id="stage-number"></span><span class="stage-rule"></span><span id="stage-name"></span></div>
+      <div class="scorebar">
+        <div><span>Score</span><b id="score">0</b></div>
+        <div><span>Target</span><b id="goal">8</b></div>
+        <div><span>Shots left</span><b id="shots">8</b></div>
+      </div>
+    </section>
+
+    <section class="dock start-panel" aria-label="Start a stage">
+      <div class="stage-picker">
+        <label for="stage-select">Stage</label>
+        <select id="stage-select"></select>
+      </div>
+      <button type="button" id="play" class="primary">PLAY <span class="play-icon" aria-hidden="true"></span></button>
+      <p class="tip"><span class="drag-icon" aria-hidden="true">↔</span> Drag to aim · Release to launch</p>
+    </section>
+
+    <section class="dock game-panel" aria-label="Launch controls">
+      <div class="next"><span class="next-cube" id="next-cube">4</span><span>Next cube</span></div>
+      <p id="shot-hint" class="tip">Drag to aim · Release to launch</p>
+      <button type="button" id="fire" class="launch-button" aria-label="Launch cube" title="Launch cube (Space)"><span class="play-icon" aria-hidden="true"></span></button>
+    </section>
+
+    <div class="modal" id="dialog" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="result">
+        <p class="result-stage" id="result-stage"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <div class="recap" id="recap"><div><span>Score</span><b id="result-score"></b></div><div><span>Best chain</span><b id="result-chain"></b></div></div>
+        <button class="primary" id="result-action" type="button"></button>
+        <button class="text-button" id="stage-menu" type="button">Stage select</button>
+      </div>
+    </div>
+    <p class="error" id="error" hidden>3D graphics are unavailable on this device.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

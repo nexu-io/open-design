@@ -1,0 +1,89 @@
+{
+  "id": "word-tower-defense",
+  "title": "Ink Word Defense",
+  "description": "Deploy and upgrade ink-calligraphy defense towers across a scroll battlefield to hold back escalating waves of shadowy invaders.",
+  "genre": "strategy",
+  "style": "minimal",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap build tiles to place and upgrade word towers along the winding lane, and spend earned gold to strengthen your defense.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "文字塔防",
+      "description": "极简国风创意文字塔防：在卷轴战场上排兵布阵、构筑特色文字炮塔并合成升级，迎战一波波文字军团入侵。",
+      "controls": "点击地图空位建造并升级各类文字防御塔，合理搭配技能与阵型抵御全部波次进攻。"
+    },
+    "ja": {
+      "title": "文字タワー防衛",
+      "description": "巻物の戦場にインクで書かれた防御塔を配置し、アップグレードして、次々と襲来する影の侵略者たちを食い止めよう。",
+      "controls": "曲がりくねった通路沿いにテキストタワーを配置・アップグレードするために建設用タイルをタップし、獲得したゴールドを使って防御力を強化しましょう。"
+    },
+    "ko": {
+      "title": "문자탑 방어",
+      "description": "스크롤 전장에 먹물로 만든 서체 타워들을 배치하고 업그레이드하여 점점 거세지는 그림자 침략자들의 공격을 막아내세요.",
+      "controls": "구불구불한 길을 따라 글자 타워를 배치하고 업그레이드하기 위해 건설 타일을 탭하세요. 획득한 골드를 사용하여 방어력을 강화하세요."
+    },
+    "de": {
+      "title": "Buchstaben-Turmverteidigung",
+      "description": "Bereitigen Sie Schrifttürme der Tintenkaligraphie auf einem Rollenfeld zum Einsatz und verbessern Sie diese kontinuierlich, um die anstiegenden Wellen schattenhafter Eindringlinge aufzuhalten.",
+      "controls": "Tippe auf Bauteile, um Wörtertürme entlang der gewundenen Route zu platzieren und aufzurüsten, und verwende das verdiente Gold, um deine Verteidigung zu stärken."
+    },
+    "fr": {
+      "title": "Défense des tours de calligraphie en encre",
+      "description": "Déployez et améliorez des tours de défense en calligraphie d'encre sur un champ de bataille en rouleau pour repousser les vagues croissantes d'invasseurs ténébreux.",
+      "controls": "Cliquez sur les tuiles de construction pour placer et améliorer les tours de défense textuelles le long du chemin sinueux, et utilisez l’or gagné pour renforcer votre défense."
+    },
+    "ru": {
+      "title": "Башни защиты от текстов",
+      "description": "Размещайте и улучшайте оборонительные башни, созданные из чернильных букв, на поле битвы в виде свитков, чтобы сдерживать нарастающие волны теневых захватчиков.",
+      "controls": "Нажимайте на плитки для размещения и улучшения текстовых башен вдоль извилистой тропинки, а заработанные золотые монеты используйте для укрепления своей обороны."
+    },
+    "es": {
+      "title": "Torres de Defensa de Caligrafía",
+      "description": "Despliega y actualiza torres de defensa hechas de caligrafía de tinta a lo largo de un campo de batalla en forma de rollo para contener las crecientes oleadas de invasores sombríos.",
+      "controls": "Haz clic en las piezas de construcción para colocar y mejorar las torres de defensa de palabras a lo largo del camino sinuoso, y utiliza el oro obtenido para fortalecer tu defensa."
+    },
+    "pt-br": {
+      "title": "Torres de Defesa de Caligrafia",
+      "description": "Desplegue e aprimore torres de defesa feitas de caligrafia tinta em um campo de batalha em forma de rolo para conter as ondas crescentes de invasores sombrios.",
+      "controls": "Clique nas peças disponíveis no mapa para construir e aprimorar as torres de defesa de letras ao longo do caminho sinuoso, e gaste o ouro obtido para fortalecer sua defesa."
+    },
+    "it": {
+      "title": "Torri di difesa con caratteri cinesi",
+      "description": "Disponi e potenzia le torri di difesa realizzate con caratteri calligrafici su un campo di battaglia in formato rotolo, per respingere le ondate sempre più numerose di invasori oscuri.",
+      "controls": "Tocca le tessere di costruzione per posizionare e potenziare le torri difensive lungo il percorso tortuoso, e utilizza l’oro guadagnato per rafforzare le tue difese."
+    },
+    "tr": {
+      "title": "Kalemle Savunma Kulesi",
+      "description": "Karanlık istilacı dalgalarını püskürtmek için bir rol yapma savaş alanı üzerine mürekkep kaligrafisiyle yapılmış savunma kuleleri yerleştirin ve geliştirin.",
+      "controls": "Kıvrımlı yolda çeşitli kelime savunma kuleleri yerleştirmek ve yükseltmek için tuşlara tıklayın; kazandığınız altını kullanarak savunmanızı güçlendirin."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-match-merge",
+    "mechanic-roguelike-td",
+    "mechanic-word-trivia",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

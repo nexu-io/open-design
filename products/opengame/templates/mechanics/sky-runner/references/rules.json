@@ -1,0 +1,41 @@
+{
+  "source": {
+    "game": "sky-runner",
+    "revision": "5a802fb81efcc3a3e99ae7c39167579f6a0b327f",
+    "file": "templates/games/sky-runner/index.html",
+    "anchors": [
+      "input",
+      "hitLimit",
+      "update"
+    ],
+    "notes": "Settlement helpers in logic.js: runnerPoints, spawnPhase, runnerOutcome."
+  },
+  "state": [
+    "lane",
+    "items",
+    "hits",
+    "invuln",
+    "boost",
+    "elapsed",
+    "coins"
+  ],
+  "branches": [
+    "Coins add ten points to floored distance. Boost lasts four seconds.",
+    "Traffic starts at five seconds and becomes denser at 15 seconds.",
+    "A lane-matched object resolves at depth 0.88; a block costs one shield outside invulnerability."
+  ],
+  "events": {
+    "itemResolved": [
+      "lane",
+      "type",
+      "hits",
+      "coins"
+    ],
+    "runEnded": [
+      "distance",
+      "result"
+    ]
+  },
+  "ends": "Survive until the timer expires. Spending the last shield takes priority over finishing.",
+  "host": "The host owns input, timing and rendering. Event names describe the mechanic integration points."
+}

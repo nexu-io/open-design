@@ -1,0 +1,54 @@
+{
+  "name": "@opendesignai/game",
+  "version": "0.1.0-alpha.2",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "files": ["dist", "src", "open-design.json", "product.json"],
+  "exports": {
+    "./App": "./dist/App.js",
+    "./open-design.json": "./open-design.json"
+  },
+  "scripts": {
+    "dev": "vite --config vite.dev.config.ts",
+    "probe:workspace": "node fixtures/probe.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "npm run typecheck && vite build && node build/declarations.mjs && npm run check:dist",
+    "build:hosted": "npm run typecheck && vite build --mode hosted && node check-hosted.mjs",
+    "check:dist": "node check-dist.mjs",
+    "check:platform": "node build/check-platform.mjs",
+    "measure:cold": "node fixtures/cold-mount.mjs",
+    "prepack": "node -e \"throw new Error('Pack the built product with npm pack ./out/npm')\"",
+    "pretest": "npm run build",
+    "test": "node --test audit.test.mjs package.test.mjs host.test.mjs \"src/host/**/*.test.mjs\""
+  },
+  "peerDependencies": {
+    "@opendesignai/contracts": "0.1.0-alpha.5",
+    "@opendesignai/shell-sdk": "0.1.0-alpha.5",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router": "^8.5.0"
+  },
+  "devDependencies": {
+    "@opendesignai/contracts": "0.1.0-alpha.5",
+    "@opendesignai/dev-runtime": "0.1.0-alpha.3",
+    "@opendesignai/shell-sdk": "0.1.0-alpha.5",
+    "@types/node": "22.19.1",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.3.1",
+    "happy-dom": "21.0.4",
+    "hono": "4.13.23",
+    "lightningcss": "1.33.0",
+    "postcss": "8.5.34",
+    "postcss-selector-parser": "7.1.7",
+    "postcss-value-parser": "4.2.0",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
+    "react-router": "8.5.3",
+    "rolldown": "1.3.4",
+    "semver": "7.8.6",
+    "typescript": "5.9.3",
+    "vite": "8.4.1"
+  }
+}

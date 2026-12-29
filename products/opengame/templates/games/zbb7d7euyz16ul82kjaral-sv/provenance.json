@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "zbb7d7euyz16ul82kjaral-sv",
+    "title": "Stacking"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1f912a7dd5d96f7c1780370a7006e12e972e4dd90dd9617c113520cf7120cadc"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b952739bbdf65712ba53700aa55ce38303fdce1ef73f5d9de3185a3ae585efb8"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "facaf4142902ae8336b60ec5234bfd7c426c5af54b773ce7559dc6892baa7255"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6bfab0302b580016c74f9ae2b4ce2ad08aa94586e7697766a5a69b8fdbb16136"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aa1de1cd860664b06d47a5c566f0970ede7385bdecc1e8b9a5c2edc1dd58eb2c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "60a6276587e321d41e0435f4d06169c0fee0a76d4223b318a9c5b8cdd130f242"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "941e6a96183d21a9c1ef52f7d9ef50c767cedf6fe16ebd127b2ba8eabd26e701"
+    }
+  ]
+}

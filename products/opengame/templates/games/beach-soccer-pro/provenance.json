@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "beach-soccer-pro",
+    "title": "Beach Soccer Pro"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "85e9a36c18b2a2c6b45f99aec6e926aa712807287da32320a6ee6edde8c1cc5a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2a01061b38f5df8f8bc6ef163f1586aa36dc9d667ceeb3d49a292264f4e5051c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c5f91f1cc60fa83c3f5f0b8266ffbdea615dfeee668e9a44f622e5e574048fca"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1050602813c2368557ab69e1c8aa0861968b7746e6515aade0741bc57460dfde"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e38a3fc29b9ec9d1aa69ee6eb3df44b819e4243aec15f4bfe76567d02960eecb"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9404955c541b41f4de9dbea95de128c9ef47f30d021d4e7ffd07981660a3f264"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a38286a570817e61975776598a60b159513c0add25352ae84f64b2f94a4297d1"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9e791213cae59a7f593bff8eef441ae268b8234eea1d8476a024426b0136da1f"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "39858d6d1bda2d1efa9bc2bad6633cfcb6c8ddae649c0e970e8f4d82f665e136"
+    }
+  ]
+}

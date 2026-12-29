@@ -1,0 +1,81 @@
+{
+  "id": "crazy-ball-bubble3d",
+  "title": "Crash Ball Pop 3D",
+  "description": "Vibrant 3D physics bubble-shooter—launch glossy colored orbs into tumbling chains and trigger explosive color collapses!",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to aim your 3D launcher and release to fire matching colored balls into clusters.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "3D 崩溃彩球泡泡龙",
+      "description": "立体炫酷《3D 崩溃彩球》：发射质感拉满的 3D 彩球精准击中同色球阵，触发多米诺骨牌式雪崩大消除！",
+      "controls": "滑动瞄准发射方向，松手射出彩球击中同色球群引发连锁爆破。"
+    },
+    "ja": {
+      "title": "クラッシュボールポップ 3D",
+      "description": "きらめく3Dクリスタル球を打ち込む爽快物理バブルシューター！同色クラスターに当てて雪崩式の大爆破を起こそう。",
+      "controls": "ドラッグで3Dランチャーの狙いを定め、指を離して同じ色の球群へ発射しよう。"
+    },
+    "ko": {
+      "title": "크래시 볼 팝 3D",
+      "description": "영롱한 3D 물리 버블 슈터! 광택 나는 컬러 구체로 같은 색 무리를 명중시켜 폭발적인 연쇄 붕괴를 일으키세요.",
+      "controls": "드래그로 3D 발사대를 조준하고 손을 떼 같은 색 구체를 발사하세요."
+    },
+    "es": {
+      "title": "Choque de Esferas 3D",
+      "description": "Vibrante lanzador de burbujas 3D con física: dispara esferas brillantes contra cadenas coloridas y provoca derrumbes explosivos.",
+      "controls": "Arrastra para apuntar tu lanzador 3D y suelta para disparar esferas del mismo color."
+    },
+    "fr": {
+      "title": "Crash Ball Pop 3D",
+      "description": "Jeu de tir aux bulles 3D lumineux : lancez des sphères irisées dans des grappes colorées pour déclencher des avalanches explosives.",
+      "controls": "Glissez pour viser avec le lanceur 3D et relâchez pour tirer des billes assorties."
+    },
+    "de": {
+      "title": "Crash Ball Pop 3D",
+      "description": "Lebendiger 3D-Physik-Bubbleshooter – schieße glänzende Farbkugeln in wirbelnde Ketten für explosive Farblawinen!",
+      "controls": "Ziehe zum Zielen mit dem 3D-Werfer und lass los, um passende Farbkugeln in Gruppen zu feuern."
+    },
+    "pt-br": {
+      "title": "Crash Ball Pop 3D",
+      "description": "Vibrante atirador de bolhas 3D com física: dispare esferas brilhantes em grupos coloridos para provocar avalanches explosivas!",
+      "controls": "Arraste para mirar o lançador 3D e solte para disparar esferas da mesma cor."
+    },
+    "ru": {
+      "title": "3D Взрыв Цветных Шаров",
+      "description": "Яркий 3D-шутер с физикой пузырей: запускайте глянцевые цветные сферы в скопления и вызывайте лавинные взрывы!",
+      "controls": "Тяните для прицеливания 3D-пушки и отпускайте, чтобы выстрелить в шары того же цвета."
+    },
+    "it": {
+      "title": "Crash Ball Pop 3D",
+      "description": "Vivace spara-bolle 3D con fisica: lancia lucide sfere colorate contro grappoli iridescenti e scatena crolli esplosivi!",
+      "controls": "Trascina per mirare col lanciatore 3D e rilascia per lanciare sfere dello stesso colore."
+    },
+    "tr": {
+      "title": "Çarpışan Toplar 3D",
+      "description": "Canlı 3D fiziksel balon nişancısı: parlak renkli küreleri kümelerin içine fırlatın ve patlayıcı renk çığları başlatın!",
+      "controls": "3D fırlatıcınızla nişan almak için sürükleyin ve eşleşen renkli toplara ateş etmek için bırakın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-shooting-fps",
+    "mechanic-sports-ball",
+    "format-3d"
+  ],
+  "genreId": "puzzle"
+}

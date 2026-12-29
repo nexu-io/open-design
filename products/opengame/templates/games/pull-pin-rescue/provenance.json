@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "pull-pin-rescue",
+    "title": "Pull the Pin Rescue"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "90ce544045332f77ae4d06950f060e2826fcb40ab71a89d22f6a626ca4cc6c39"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "61fcd429cd074d52b5b459129556e604241a8e3e1359ca7a17c178e23d97ca8b"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "411312ea2e006aca1f6871c38fd48fcdae1dfe203ec73767c762fca3073b5c69"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d0dc90e50b53d51de235e945c4918b1cc22afd2fc60df1c3e7cd38abeca698a3"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1c8038ac1933bf8b8f156ecc1b02ddf8d2c335f20c9a11a0aa28b828c08644cb"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f121487bf4ee98295052d9d8c8fb4cbe8e07a5ad17f0192d7a56c21aa57c22c3"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "285cdfad3dc63dabb886451647588f4d79b478c339b438c34a49cde3baeca85a"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "14a3b0c6b36d89a376258a1b8d9da00cbd09749bda228789539e1d3297c1d1cb"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a55816c600cfcabe626dbce15c9271b68f608daf3ef0d24a05f476e6e8432d58"
+    }
+  ]
+}

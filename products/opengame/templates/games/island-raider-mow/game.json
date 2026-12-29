@@ -1,0 +1,80 @@
+{
+  "id": "island-raider-mow",
+  "title": "Island Raider Horde",
+  "description": "Blast across tropical beaches in roguelite horde survival—kite raiders, stack rapid-fire weapons, and clear massive waves.",
+  "genre": "shooter",
+  "genreId": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag the virtual joystick to dodge enemy squads while auto-firing; pick roguelike weapon perks on each level-up.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "海岛肉鸽割草",
+      "description": "热带海岛肉鸽割草射击：单手摇杆走位拉扯海岛敌潮，不断拾取经验三选一进化火力清屏割草。",
+      "controls": "按住屏幕拖动摇杆走位躲避攻击，武器自动开火，升级后挑选强力技能卡。"
+    },
+    "ja": {
+      "title": "アイランド・レイダー無双",
+      "description": "常夏のビーチで海賊の大群を蹴散らすローグライク・シューティング！武器を重ねて画面いっぱいの敵を一掃しよう。",
+      "controls": "仮想スティックをドラッグして敵弾を避けつつオート射撃。レベルアップごとに強力な武器カードを選択しよう。"
+    },
+    "ko": {
+      "title": "아일랜드 레이더 호드",
+      "description": "열대 해변을 누비며 몰려오는 해적 무리를 쓸어버리는 로그라이트 생존 슈팅! 화력을 중첩해 대규모 웨이브를 돌파하세요.",
+      "controls": "가상 조이스틱을 드래그해 이동하며 자동 사격하고, 레벨업마다 로그라이크 무기 특전을 선택하세요."
+    },
+    "es": {
+      "title": "Horda de Saqueadores",
+      "description": "Ábrete paso a tiros por playas tropicales en este roguelite de supervivencia: esquiva piratas, acumula armas y barre oleadas masivas.",
+      "controls": "Arrastra el joystick virtual para esquivar mientras disparas automáticamente; elige ventajas roguelike al subir de nivel."
+    },
+    "fr": {
+      "title": "Horde des Pillards d'Île",
+      "description": "Frayez-vous un chemin sur des plages tropicales dans ce jeu de survie roguelite : esquivez les pillards et décimez des vagues entières.",
+      "controls": "Glissez le joystick virtuel pour esquiver tout en tirant automatiquement ; choisissez des bonus d'armes à chaque niveau."
+    },
+    "de": {
+      "title": "Inselräuber-Horde",
+      "description": "Ballere dich im Roguelite-Überlebenskampf über tropische Strände – weiche Räubern aus, stapel Schnellfeuerwaffen und räume ganze Wellen ab.",
+      "controls": "Ziehe den virtuellen Joystick zum Ausweichen, während automatisch gefeuert wird; wähle bei jedem Stufenaufstieg neue Waffen-Perks."
+    },
+    "pt-br": {
+      "title": "Horda dos Saqueadores da Ilha",
+      "description": "Dispare por praias tropicais neste roguelite de sobrevivência: desvie dos invasores, acumule armas rápidas e limpe ondas gigantes.",
+      "controls": "Arraste o joystick virtual para esquivar enquanto atira automaticamente; escolha melhorias de armas a cada nível."
+    },
+    "ru": {
+      "title": "Орда Островных Рейдеров",
+      "description": "Пробивайтесь по тропическим пляжам в рогалике на выживание: уходите от налётчиков, собирайте пушки и сметайте огромные волны врагов.",
+      "controls": "Двигайтесь виртуальным джойстиком при автострельбе и выбирайте новые усиления оружия с каждым уровнем."
+    },
+    "it": {
+      "title": "Orda dei Predoni dell'Isola",
+      "description": "Spara tra spiagge tropicali in questo roguelite di sopravvivenza: schiva i predoni, accumula armi rapide e spazza via enormi ondate.",
+      "controls": "Trascina il joystick virtuale per schivare mentre spari in automatico; scegli potenziamenti roguelike a ogni livello."
+    },
+    "tr": {
+      "title": "Ada Akıncı Sürüsü",
+      "description": "Bu roguelite hayatta kalma nişancısında tropik plajlarda savaşın; akıncılardan kaçın, silahları biriktirin ve devasa dalgaları temizleyin.",
+      "controls": "Otomatik ateş ederken düşmanlardan kaçmak için sanal kolu sürükleyin; her seviyede yeni silah yükseltmesi seçin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-shooting-fps",
+    "format-anime"
+  ]
+}

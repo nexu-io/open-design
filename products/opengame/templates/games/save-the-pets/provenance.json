@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "save-the-pets",
+    "title": "Save the Pets"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "41ab01e0005623d4f3aa98a313a3b7965578fd02337bc5b94400acbc9c3a55ac"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3c528d647d047cd22d6e03ad7801bc527ac9659db1d36274f6c3bcc11c754315"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0c9e2802e9b0f55cca7a4da3d517079fb7d289acb328aa2263fea642ae0b8742"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7ad8778c87d298d0544a9895d659057f9ad310c8aafd8e0c74ecbe74f1f03348"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ca63d4f9177efcbf01c30074e67e19683974e6d8f43690df0e2e7daf7ab25ef4"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "99dbb23ab1e7080509fcb982d48e243e1cee1b9b2fb027ee56083fb9acce1384"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bbeb703169dd716b298676887ad3ae9d4a3a917074305b357fec4e6b90017c72"
+    },
+    {
+      "path": "src/vendor/three.module.min.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3769efe5fffd751461fca6f4ba9f30fafbbc3f13838927396e25edd98bd7886a"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5560ba7acf448114d4dc9b216ea66dcf6b965131d7cc1a642e07080b663d6603"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+.comment {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px;
+  border-radius: var(--share-radius-md);
+  font-size: 13px;
+  color: var(--share-color-body);
+}
+/* Board V1「评论列表」: the selected row carries the rail's own grey. */
+.comment[data-selected] {
+  background: #ededed;
+}
+.rowAction {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.rowAction:focus-visible {
+  outline: 2px solid #202020;
+  outline-offset: 2px;
+}
+.comment:has(.rowAction) .header,
+.comment:has(.rowAction) .body {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+.comment:has(.rowAction) .body button {
+  position: relative;
+  z-index: 3;
+  pointer-events: auto;
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Keep the complete timestamp clear of the floating detail card's close control. */
+.detail .header {
+  padding-right: 28px;
+}
+/* 20px round avatar at weight 500, no border and no shadow, colored by the
+   shared author-key palette. The size is the product ruling's, which
+   supersedes D150's 24px on the board. */
+.avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 500;
+}
+/* C5: the relative time sits right next to the name on the same line, not
+   pushed to the row's far edge. Only `name` shrinks (never grows) so a long
+   name truncates with ellipsis while the timestamp stays fully visible and
+   adjacent to it; the row's remaining space stays empty after the time. */
+.name {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--share-color-ink);
+}
+.timestamp {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  color: var(--share-color-muted);
+  font-size: 12px;
+}
+/* Board V1's measured 32 body indent, kept as drawn: with the ruling's 20px
+   avatar the row's own avatar+gap is 28, and the board's value wins. */
+.body {
+  padding-left: 32px;
+}
+/* Keep the measured three-line clamp, changing only its list typography. */
+.comment [data-expanded] {
+  line-height: 1.55;
+}
+
+/* Native row selection remains separate from the nested text expander. */
+.select {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.select:focus-visible {
+  outline: 2px solid #202020;
+  outline-offset: 2px;
+}
+
+.comment output[data-old-version-comment] {
+  display: block;
+  margin-top: 4px;
+  color: #848484;
+  font-size: 12px;
+}

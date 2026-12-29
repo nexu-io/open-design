@@ -1,0 +1,87 @@
+{
+  "id": "power-ludo-chess",
+  "title": "Power-Up Ludo",
+  "description": "Supercharge classic Aeroplane Chess with explosive power-up cards, turbo boosts, and shield skills for wildly unpredictable tabletop comebacks.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Roll the dice, deploy special power cards, and move your fleet around the board first to win.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "飞行棋大招版",
+      "description": "爽快升级桌游飞行棋大招版：在经典摇骰起飞基础上加入酷炫道具大招，逆风翻盘轰飞对手棋子欢乐加倍！",
+      "controls": "点击摇骰子移动飞机，巧用加速护盾等大招卡片抢先全员抵达终点夺冠。"
+    },
+    "ja": {
+      "title": "フライングチェス パワーアップ版",
+      "description": "爆発的なパワーアップカード、ターボブースト、シールドスキルを搭載したスーパーチャージ版のクラシックなエアプレーンチェスで、予測不可能なタブルトップゲーム体験を楽しもう。",
+      "controls": "サイコロを振って特殊パワーカードを使い、他より先に艦隊をボード上で動かして勝利を手に入れよう。"
+    },
+    "ko": {
+      "title": "비행기 체스 대책판",
+      "description": "폭발적인 파워업 카드, 터보 부스트 기능, 그리고 방어 스킬을 활용해 클래식한 에어플레인 체스를 훨씬 더 예측 불가능하고 흥미진진한 게임으로 탈바꿈시키세요.",
+      "controls": "주사위를 굴려 특수 카드를 사용하고, 먼저 함대를 보드 위에서 이동시켜 승리를 거두세요."
+    },
+    "de": {
+      "title": "Power-Up Ludo Deluxe",
+      "description": "Stärken Sie das klassische Flugzeugschach mit explosiven Power-Up-Karten, Turbo-Boosts und Schildfähigkeiten – für völlig unvorhersehbare Comebacks am Spielbrett!",
+      "controls": "Würfeln Sie, setzen Sie spezielle Fähigkeitskarten ein und bewegen Sie Ihre Flotte als Erster über das Spielfeld, um zu gewinnen."
+    },
+    "fr": {
+      "title": "Ludo avec pouvoirs spéciaux",
+      "description": "Dynamisez le classique Jeu des Échecs Aériens avec des cartes d’amélioration explosives, des boosts de vitesse et des capacités de protection pour des retours inattendus et spectaculaires sur la table de jeu.",
+      "controls": "Jetez les dés, utilisez les cartes de pouvoirs spéciales et déplacez votre flotte le premier sur le plateau pour gagner."
+    },
+    "ru": {
+      "title": "Усиленная версия лудо",
+      "description": "Усилите классическую настольную игру “Летающие шахматы” взрывными картами с бонусами, ускорениями и защитными способностями – так вы сможете осуществить непредсказуемые контратаки и одержать победу!",
+      "controls": "Покатайте кости, используйте специальные карты с усиливающими эффектами и первыми перемещайте свой флот по доске, чтобы одержать победу."
+    },
+    "es": {
+      "title": "Power-Up Ludo Edición Avanzada",
+      "description": "Potencieza al clásico Aeroplane Chess con cartas de potenciación explosivas, mejoras rápidas y habilidades de escudo para lograr remontadas completamente impredecibles en el tablero.",
+      "controls": "Lanza los dados, utiliza las cartas de poder especiales y mueve tu flota primero por el tablero para ganar."
+    },
+    "pt-br": {
+      "title": "Ludo com Poderes Especiais",
+      "description": "Dê um up-grade poderoso ao clássico Jogo de Xadrez de Avião com cartas de poder explosivas, acelerações turbo e habilidades de escudo, para reviravoltas inesperadas na mesa de jogo!",
+      "controls": "Jogue os dados, use as cartas de poder especial e mova sua frota primeiro no tabuleiro para ganhar."
+    },
+    "it": {
+      "title": "Ludo con potenziamenti speciali",
+      "description": "Potenzia al massimo il classico gioco da tavolo “Aeroplane Chess” con carte potenziatrici esplosive, effetti turbo e abilità difensive: permettono rimonte inaspettati e aumentano il divertimento durante le partite!",
+      "controls": "Lancia i dadi, usa le carte con abilità speciali e muovi la tua flotta per prima sul tabellone per vincere."
+    },
+    "tr": {
+      "title": "Uçak Satranç Büyük Hareketler Versiyonu",
+      "description": "Klasik Uçak Satranç oyununu, patlayıcı güç kartları, hız artırıcı özellikler ve kalkan yetenekleriyle destekleyerek, sonuçları tamamen öngörülemeyen heyecanlı maçlar yaşayın.",
+      "controls": "Zar atın, özel güç kartlarını kullanın ve filonuzu ilk siz tahtanın üzerinde hareket ettirerek zaferi kazanın."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-strategy",
+    "mechanic-board-card",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

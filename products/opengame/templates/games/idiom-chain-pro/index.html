@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173d34">
+  <title>Idiom Chain Pro · 经典成语接龙</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <canvas id="canvas" aria-hidden="true"></canvas>
+  <main id="stage" aria-label="经典成语接龙">
+    <section id="title" class="layer" aria-labelledby="game-title">
+      <div class="hero">
+        <p class="series"><span class="seal" aria-hidden="true">印</span> IDIOM CHAIN PRO</p>
+        <h1 id="game-title">经典成语接龙</h1>
+        <p class="hero-copy">一字承前，四字成章</p>
+      </div>
+      <div class="setup">
+        <label class="stage-select"><span>选关</span><select id="level" aria-label="选择关卡"></select></label>
+        <div class="mode" role="group" aria-label="游戏模式">
+          <button data-mode="practice" type="button">雅练</button>
+          <button data-mode="challenge" type="button">限时</button>
+        </div>
+        <button id="play" class="primary" data-action="start" type="button">开始接龙 <span lang="en">PLAY</span><i aria-hidden="true"></i></button>
+        <p id="mode-note"></p>
+      </div>
+    </section>
+    <section id="playfield" class="layer" aria-label="接龙棋盘" hidden>
+      <header class="game-header">
+        <p id="chapter"></p><h2 id="chapter-name"></h2>
+      </header>
+      <div class="stats" aria-label="本局数据">
+        <div><span>得分</span><strong id="score"></strong></div>
+        <div><span>已填</span><strong id="progress"></strong></div>
+        <div><span id="pace-label"></span><strong id="pace"></strong></div>
+      </div>
+      <p id="clue" aria-live="polite"></p>
+      <div id="cells" class="hit-layer" role="group" aria-label="空白格"></div>
+      <div class="tray-label"><span>候选字</span><span>点字填入亮起的空格</span></div>
+      <div id="candidates" class="hit-layer" role="group" aria-label="候选字"></div>
+      <div class="game-footer">
+        <button type="button" data-action="pause">暂停</button>
+        <span id="attempts" hidden></span>
+        <button type="button" id="sound" aria-pressed="true">声音开</button>
+      </div>
+    </section>
+    <section id="result" class="layer result" aria-labelledby="result-title" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <p id="result-kicker"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-summary"></p>
+        <dl id="dictionary" tabindex="0" aria-label="本关成语释义"></dl>
+        <button id="proceed" class="primary" type="button"></button>
+        <button class="quiet" type="button" data-action="title">返回选关</button>
+      </div>
+    </section>
+    <p id="announcement" class="sr-only" aria-live="polite"></p>
+  </main>
+</body>
+</html>

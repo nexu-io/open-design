@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#092a21">
+  <title>Golf</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="shell" data-phase="ready">
+    <canvas id="course" aria-label="Golf course. Tap toward the cup or drag back and release to putt."></canvas>
+    <header class="masthead">
+      <div class="wordmark"><span class="crest" aria-hidden="true"><i></i></span><span>PALM COAST<small>GOLF CLUB</small></span></div>
+      <button id="sound" class="quiet sound" type="button" aria-label="Mute sound" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span></button>
+    </header>
+
+    <section id="menu" class="menu" aria-labelledby="title">
+      <p class="eyebrow"><span></span> THE ISLAND OPEN</p>
+      <h1 id="title">Golf<span>.</span></h1>
+      <p class="intro">A nine-hole escape.<br>Find your line and sink the putt.</p>
+      <div class="stage-picker">
+        <label for="stage">SELECT A HOLE</label>
+        <select id="stage"></select>
+      </div>
+      <button id="play" class="primary" type="button">PLAY <span class="play-arrow" aria-hidden="true"></span></button>
+    </section>
+
+    <div class="course-tag" aria-hidden="true"><span class="tag-index" id="preview-number">01</span><div><span class="tag-label">ON THE TEE</span><strong id="preview-name">First Light</strong></div><span id="preview-par" class="tag-par">PAR 2</span></div>
+
+    <section id="hud" class="hud" aria-label="Scorecard" hidden>
+      <div class="hole-readout"><span id="hole-label">HOLE 01 / 09</span><strong id="hole-name">First Light</strong></div>
+      <div class="stats"><div><span>PAR</span><strong id="par">2</strong></div><div><span>STROKES</span><strong id="strokes">0 / 5</strong></div><div><span>SCORE</span><strong id="score">0</strong></div></div>
+      <button id="pause" class="quiet pause" type="button" aria-label="Pause game"><span aria-hidden="true"></span></button>
+    </section>
+
+    <footer class="footer">
+      <div class="hint" id="hint"><span class="hint-mark" aria-hidden="true"></span><span id="hint-text">Tap to putt · Drag back for power</span></div>
+      <div class="power" id="power" hidden><span>POWER</span><div><i id="power-fill"></i></div></div>
+      <div class="footer-label">PALM COAST <span></span> EST. 1986</div>
+    </footer>
+
+    <section id="overlay" class="overlay" aria-labelledby="result-title" hidden>
+      <div class="scorecard">
+        <p class="eyebrow"><span></span><span id="result-label"></span></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail" class="intro"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <button id="retry" class="quiet text-button" type="button">Replay hole</button>
+        <button id="back" class="quiet text-button" type="button">Hole select</button>
+      </div>
+    </section>
+  </main>
+  <script src="./src/config.js" defer></script>
+  <script src="./src/game.js" defer></script>
+  <script src="./src/renderer.js" defer></script>
+  <script src="./src/audio.js" defer></script>
+  <script src="./src/main.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#102f31">
+  <title>Fruit Bubble Pop</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game-shell" aria-label="Fruit Bubble Pop">
+    <canvas id="playfield" aria-label="Bubble shooter. Drag to aim, then release to shoot. Keyboard: arrows to aim, Space to shoot, X to swap." tabindex="-1"></canvas>
+
+    <header id="hud" class="hud" hidden>
+      <div class="hud-block"><span>Score</span><strong id="score">0</strong></div>
+      <div class="hud-stage"><span id="stage-number"></span><strong id="stage-name"></strong></div>
+      <div class="hud-block hud-best"><span>Best</span><strong id="best">0</strong></div>
+    </header>
+
+    <div id="dock" class="dock" hidden>
+      <button type="button" id="pause" class="icon-button" aria-label="Pause" title="Pause">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg>
+      </button>
+      <div class="pressure"><span>Canopy</span><div id="pressure-pips"></div></div>
+      <button type="button" id="audio" class="icon-button" aria-label="Mute sound" title="Mute sound">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l4 4V6l-4 4z"/><path id="sound-waves" d="M16 9a4 4 0 010 6m3-9a8 8 0 010 12"/><path id="sound-off" d="m16 10 5 5m0-5-5 5" hidden/></svg>
+      </button>
+    </div>
+
+    <button type="button" id="swap" class="swap" aria-label="Swap current and next fruit" hidden>
+      <span class="swap-label">Next</span>
+      <span class="swap-art" aria-hidden="true"></span>
+      <span class="swap-action">⇄ Swap</span>
+    </button>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <h1 id="game-title"><span>Fruit Bubble</span><strong>Pop<span>!</span></strong></h1>
+        <p>Bank a shot. Drop a whole bunch.</p>
+      </div>
+      <div class="start-panel">
+        <label for="stage-picker">Choose a stage</label>
+        <div class="select-wrap"><select id="stage-picker"></select></div>
+        <button type="button" id="play" class="primary">Play <span aria-hidden="true">▸</span></button>
+      </div>
+      <p class="title-tip">Drag to aim <i></i> Release to shoot <i></i> Match 3 fruit</p>
+    </section>
+
+    <section id="overlay" class="overlay" role="dialog" aria-labelledby="overlay-title" hidden>
+      <div class="result-panel">
+        <p id="overlay-kicker" class="kicker"></p>
+        <h2 id="overlay-title" tabindex="-1"></h2>
+        <p id="overlay-description"></p>
+        <div id="result-score" class="result-score" hidden>
+          <div><span>Score</span><strong id="final-score"></strong></div>
+          <div><span>Fruit dropped</span><strong id="final-drops"></strong></div>
+        </div>
+        <button type="button" id="continue" class="primary"></button>
+        <div class="result-actions">
+          <button type="button" id="retry">Retry</button>
+          <button type="button" id="stages">Stage select</button>
+        </div>
+      </div>
+    </section>
+    <p id="announcement" class="sr-only" role="status"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

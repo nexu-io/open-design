@@ -1,0 +1,89 @@
+{
+  "id": "pill-syringe-sort",
+  "title": "Pill & Syringe Sort",
+  "description": "Sort vibrant medicine capsules into color-matched syringes with crisp liquid-sort logic—quirky medical visuals meet ultra-clean puzzle satisfaction.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap a syringe to pick up its top capsules, then tap a matching or empty syringe to transfer them.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "药丸与针管",
+      "description": "创意爆款分类排序药丸与针管：把五彩小药丸按颜色精准装入对应透明针管，脑洞题材配经典排序超解压！",
+      "controls": "点击针管取出顶部彩色药丸，再点击同色或空针管归类装满即可过关。"
+    },
+    "ja": {
+      "title": "薬丸と注射器",
+      "description": "色とりどりの小さな薬カプセルを、鮮明な液体分類ロジックを駆使して色合いの合う注射器に正確に入れましょう。奇想天外な医療系ビジュアルと、クリーンで爽快なパズルゲームが融合した一品です！",
+      "controls": "注射器をタップして上部のカプセルを取り出し、同じ色の注射器や空の注射器をタップしてそれらを移動させましょう。"
+    },
+    "ko": {
+      "title": "알약과 주사기",
+      "description": "생생한 색상의 약캡슐들을 색상에 맞는 투명한 주사기에 정확하게 분류하세요. 빠르고 정확한 분류 과정과 독특한 의료 관련 그래픽이 결합되어 매우 신선하고 만족스러운 퍼즐 경험을 선사합니다.",
+      "controls": "시린지를 탭하여 맨 위에 있는 캡슐을 집어올린 다음, 같은 색상의 시린지나 빈 시린지를 탭하여 그 캡슐들을 옮겨 담으면 클리어됩니다."
+    },
+    "de": {
+      "title": "Pillen und Spritzen sortieren",
+      "description": "Sortieren Sie leuchtende Medikamentenkapseln nach ihrer Farbe in passende, durchsichtige Spritzen – eine originelle medizinische Darstellung kombiniert sich mit einem äußerst unterhaltsamen Puzzle-Erlebnis.",
+      "controls": "Tippen Sie auf eine Spritze, um die oberen farbigen Kapseln zu entnehmen, und tippen Sie anschließend auf eine gleichfarbige oder leere Spritze, um sie dort abzulegen."
+    },
+    "fr": {
+      "title": "Pilules et seringues",
+      "description": "Triez avec créativité des capsules médicinales colorées dans des seringues transparentes correspondantes, en utilisant une logique de tri précise et fluide : des visuels médicaux originaux associés à des puzzles ultra-fins pour un plaisir de jeu inégalé !",
+      "controls": "Cliquez sur une seringue pour en extraire les capsules colorées situées en haut, puis cliquez sur une seringue de la même couleur ou une seringue vide pour les transférer."
+    },
+    "ru": {
+      "title": "Таблетки и шприцы",
+      "description": "Сортируйте яркие медицинские капсулы по цвету в соответствующие прозрачные шприцы, используя логичные алгоритмы сортировки жидкостей — необычные медицинские элементы в сочетании с классическими головоломками обеспечивают истинное удовольствие от процесса сортировки!",
+      "controls": "Нажмите на шприц, чтобы снять с него верхние капсулы цвета, затем нажмите на соответствующий по цвету шприц или пустой шприц, чтобы перенести эти капсулы в нужное место."
+    },
+    "es": {
+      "title": "Píldoras y jeringas",
+      "description": "Clasifica cápsulas medicinales vibrantes en jeringas transparentes que coinciden en color, utilizando una lógica de clasificación rápida y precisa: imágenes médicas originales unidas a un puzle de extremadamente alta calidad que te llenará de satisfacción.",
+      "controls": "Toca la jeringa para recoger las cápsulas de colores en su parte superior, y luego toca otra jeringa del mismo color o una vacía para transferirlas."
+    },
+    "pt-br": {
+      "title": "Pílula e Seringa",
+      "description": "Classifique cápsulas medicinais vibrantes em seringas de cores correspondentes, utilizando uma lógica de classificação rápida e precisa — visuais médicos inusitados combinados com quebra-cabeças ultra-fáceis de resolver!",
+      "controls": "Toque na seringa para retirar as cápsulas coloridas na parte superior, e então toque em uma seringa da mesma cor ou em uma vazia para transferi-las."
+    },
+    "it": {
+      "title": "Pillole e Siringhe",
+      "description": "Ordina con precisione le vivaci capsule mediche nelle siringhe di colore corrispondente, utilizzando una logica di selezione del liquido estremamente precisa: immagini mediche originali si uniscono a puzzle estremamente rinfrescanti e stimolanti!",
+      "controls": "Tocca una siringa per raccogliere le capsule colorate presenti sulla sua parte superiore, quindi tocca una siringa dello stesso colore o una siringa vuota per trasferirle."
+    },
+    "tr": {
+      "title": "Hap ve Şırınga Sıralama",
+      "description": "Canlı renklerdeki ilaç kapsüllerini, renklerine uygun şeffaf enjektörlere hassas bir şekilde yerleştirin; ilginç tıbbi görseller, son derece temiz ve zevkli bir bulmaca deneyimi sunar.",
+      "controls": "Üstündeki renkli hapları almak için bir şırınga üzerine tıklayın; ardından bunları taşımak için aynı renkteki veya boş bir şırınga üzerine tıklayın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-parking-sort",
+    "mechanic-organizing-unpack",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

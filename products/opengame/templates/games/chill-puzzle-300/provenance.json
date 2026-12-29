@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "chill-puzzle-300",
+    "title": "300 Relax Puzzles"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f85879cf8c281b545c7fb0cd1459ef9a8dd64cefbdc7440689b5c42eb596e2e4"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "25fde39e64f21a088cce435e86b2d429df91fc9ca7c6c26c4ae5553c61569921"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "547ac1396eb2787a4c0a732111f232c4f4b96ee526fd2dc41789eb81b8a1ff9c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2889b534901e1ccbdb391ee7c152ee03d000d8562ba6940b616f4923223d63a1"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "91b8fa2b2e4217e759ee1be4c3429c9721f56e89f54c3b35e4035c233242374c"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "69f59147349bc07f6e0888d1d1d107db545576cf67acd0835d22d4bc937fd671"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c63bba801a3a0e5b12a338db311e5e1aefea435c4df397fbc953a0417162385e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5c46a6621d2ddaa78f3ae2cf9c5a7e36ed483b53f4d7bf9667ef6ddd028dfd5d"
+    }
+  ]
+}

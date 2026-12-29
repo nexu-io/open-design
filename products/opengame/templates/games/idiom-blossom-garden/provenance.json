@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "idiom-blossom-garden",
+    "title": "Idiom Blossom Garden"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "149081a0a7950b0e86d5f21c986d6acaf94660640342b31fb647bbbecff4566a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "671cd0cfed3511c52ad4258ca9192eae3f76eb1b9f4c3455e6355ed6e528eb29"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ad0bd023f0324eacb761301638a3f59e813b05487f00350a5eb924df4dd847f7"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ecd771d455287e35b1c0f0b17121314818ba1eb513e8c2ad655654a40a3bb189"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e146ffb7420fa890d09db5fd50915f9c032de753f61d5e4182b827e01855a45d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cb6619b69ca29cc716fd18ebd182649dca2bf749cfe2395a41d006a7e39520e3"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9751727698225a8b2ebb7c71c268637de1d6a452cd2a7d62e874375cea613ced"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e5511b007b242d3dcab551e52ca3ecf66cdb73f4c1e154cbd03ba0872164af35"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "31723e7135a92dd18ba30ed2b9fdb4b91a04c4ed8828331143c207a3175dcb29"
+    }
+  ]
+}

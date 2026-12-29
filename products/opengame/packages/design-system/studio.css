@@ -1,0 +1,3 @@
+/* Shared Studio presentation. Application layout and business behavior stay in Studio. */
+@import "./studio-shell.css";
+@import "./studio-editor.css";

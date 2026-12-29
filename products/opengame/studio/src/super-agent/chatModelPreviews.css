@@ -1,0 +1,7 @@
+.om-sa-model-row[data-locked] .om-sa-model-option-text strong {
+  color: var(--motion-muted);
+}
+
+.om-sa-model-row[data-locked] .om-sa-model-tag {
+  margin-inline-start: auto;
+}

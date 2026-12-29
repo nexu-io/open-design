@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "pinball-bricks-2999",
+    "title": "Pinball Bricks 2999"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1ccc52367e03316c56bae067ace66eb9d2df3e9d4773a497f0b296274c8e9bfe"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b8c23b09ae0a495172f9fb0f43427eff48679ba547456be94aceddea7875975c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a858648a240c599e747feb984caa241847490a205ece3a184fc52b839c18d113"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9a32202b51552b1ea829e4eddf0b8634e639d298eed6e93d2f8a7a18ce4a1311"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aaa43de26b70c088b5e7238be89a981b1e93a3871058cde14d6119bf826451b9"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5b38e185f9eb968f919514e20240f93dd4d46a0ad922d706bab685727e88e750"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f5eb7623b260f1e7a7a764e26b5bb8e3b6331bcfabbc63d03e00c1521484187b"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "890a7aac49c636252edd643ed2906c3e691c1065819e4cfe72459097c87abf6f"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "09f05a8237106fc454f0eacda88d0dd5836b7ce7e08888ffc739b299c9a2171c"
+    }
+  ]
+}

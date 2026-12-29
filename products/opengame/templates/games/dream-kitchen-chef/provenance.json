@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "dream-kitchen-chef",
+    "title": "Dream Kitchen Chef"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a1032f4b859ae49be48aa87c6cbb4a53c5baf22fae521797c595c6768b028013"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "87c4da8b0bd7caa4ac0c922b7e889d3fa2649f8f0322295dbf713ec911db24d8"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e7d44e80c0f36b6b0cfb0c9629309f9289699b0d65f079ff37bc7acf36ebac49"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "53320a7787e2be0e74d544b61a4d0afec4fde97f6d7d6aafa39cbe15959f9a7d"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eceb840bdf81a97d92164742ee3dff2f027ae09d1ba5fd3de5f0907748eae0bb"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "81a4d101fabd8dd3b28e69c11a70bde52ec73239e899ace39e0eb36634081eb0"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e711e4f1edbc20ad5e7d73d422efd46bfb8e2b0b2beef4773c899152931c6055"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0a70475afe7fc90478c721e0577a15965540c8d6403890fd35e5118507cd0084"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ca644b35269c4d77e835669d9ee0870a1de0d041b00eef0b03f810f05da50385"
+    }
+  ]
+}

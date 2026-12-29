@@ -1,0 +1,71 @@
+{
+  "douyin": {
+    "collection": "@iconify-json/logos@1.2.20",
+    "icon": "tiktok-icon",
+    "note": "Shared musical-note mark; Douyin is the Chinese platform."
+  },
+  "tiktok": {
+    "collection": "@iconify-json/logos@1.2.20",
+    "icon": "tiktok-icon"
+  },
+  "reels": {
+    "collection": "@iconify-json/logos@1.2.20",
+    "icon": "instagram-icon"
+  },
+  "xiaohongshu": {
+    "collection": "simple-icons@16.38.0",
+    "icon": "xiaohongshu",
+    "fill": "#FF2442"
+  },
+  "bilibili": {
+    "collection": "simple-icons@16.38.0",
+    "icon": "bilibili",
+    "fill": "#00A1D6"
+  },
+  "shorts": {
+    "collection": "simple-icons@16.38.0",
+    "icon": "youtubeshorts",
+    "fill": "#FF0000"
+  },
+  "wechat": {
+    "collection": "remixicon@4.9.1",
+    "icon": "wechat-channels-fill",
+    "fill": "#FA9D3B"
+  },
+  "wechat-minigame": {
+    "collection": "remixicon@4.9.1",
+    "icon": "mini-program-fill",
+    "fill": "#07C160",
+    "note": "WeChat Mini Program mark, for publishing a WeChat Mini Game."
+  },
+  "x": {
+    "collection": "simple-icons@16.38.0",
+    "icon": "x",
+    "fill": "#000000",
+    "note": "Identifies posts shared on X (formerly Twitter)."
+  },
+  "qq": {
+    "collection": "remixicon@4.9.1",
+    "icon": "qq-fill",
+    "fill": "#12B7F5",
+    "note": "QQ Mini Game destination."
+  },
+  "telegram": {
+    "collection": "remixicon@4.9.1",
+    "icon": "telegram-fill",
+    "fill": "#26A5E4",
+    "note": "Telegram Mini App destination."
+  },
+  "google-ads": {
+    "collection": "@iconify-json/logos@1.2.20",
+    "icon": "google-ads"
+  },
+  "unity": {
+    "collection": "@iconify-json/logos@1.2.20",
+    "icon": "unity"
+  },
+  "meta": {
+    "collection": "@iconify-json/logos@1.2.20",
+    "icon": "meta-icon"
+  }
+}

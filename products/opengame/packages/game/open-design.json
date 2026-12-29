@@ -1,0 +1,219 @@
+{
+  "$schema": "https://unpkg.com/@opendesignai/contracts@0.1.0-alpha.5/schema/product-manifest.v1.json",
+  "specVersion": "1",
+  "name": "game",
+  "title": "OpenGame",
+  "version": "0.1.0-alpha.2",
+  "od": {
+    "kind": "product",
+    "capabilities": [
+      "session@1",
+      "storage@1",
+      "chrome@1",
+      "i18n@1"
+    ],
+    "optionalCapabilities": [
+      "projects@1",
+      "billing@1",
+      "tracking@1",
+      "models@1"
+    ],
+    "tracking": {
+      "product": "opengame"
+    },
+    "app": {
+      "mount": {
+        "expose": "./App",
+        "version": "1"
+      },
+      "nav": [
+        {
+          "path": "/",
+          "label": "Game Studio",
+          "label_i18n": {
+            "zh-CN": "游戏工作室",
+            "ja": "ゲームスタジオ",
+            "ko": "게임 스튜디오",
+            "de": "Spielestudio",
+            "fr": "Studio de jeux",
+            "ru": "Игровая студия",
+            "es": "Estudio de juegos",
+            "pt-BR": "Estúdio de jogos",
+            "it": "Studio giochi",
+            "tr": "Oyun Stüdyosu"
+          }
+        }
+      ]
+    },
+    "storage": {
+      "schemaVersion": 1,
+      "legacyKeys": [
+        {
+          "legacy": "om.game-feed.next-tip.v1",
+          "key": "feed.next-tip.v1",
+          "area": "local"
+        },
+        {
+          "legacy": "om.game-feed.audio.v1",
+          "key": "feed.audio.v1",
+          "area": "local"
+        },
+        {
+          "legacy": "om.game-feed.reactions.v1",
+          "key": "feed.reactions.v1",
+          "area": "local"
+        },
+        {
+          "legacy": "om.game-feed.reactions.v2:*",
+          "key": "feed.reactions.v2:*",
+          "area": "local"
+        },
+        {
+          "legacy": "openmotion.game.community.visitedPending",
+          "key": "community.visited-pending",
+          "area": "local"
+        },
+        {
+          "legacy": "openmotion.game.community.seenIds",
+          "key": "community.seen-ids",
+          "area": "local"
+        },
+        {
+          "legacy": "openmotion.game.community.following",
+          "key": "community.following",
+          "area": "local"
+        },
+        {
+          "legacy": "openmotion.game.community.liked",
+          "key": "community.liked",
+          "area": "local"
+        },
+        {
+          "legacy": "openmotion.game.community.reactions",
+          "key": "community.reactions",
+          "area": "local"
+        },
+        {
+          "legacy": "openmotion.game.community.followedTopics",
+          "key": "community.followed-topics",
+          "area": "local"
+        },
+        {
+          "legacy": "openmotion.game.community.migrated",
+          "key": "community.migrated",
+          "area": "local"
+        },
+        {
+          "legacy": "og.remix-flow.copies.v2",
+          "key": "remix.copy.v2",
+          "area": "local"
+        },
+        {
+          "legacy": "og.remix-flow.copies.v2:*",
+          "key": "remix.copy.v2:*",
+          "area": "local"
+        },
+        {
+          "legacy": "og.remix-flow.ai-themes.v1",
+          "key": "remix.ai-themes.v1",
+          "area": "local"
+        },
+        {
+          "legacy": "og.remix-flow.ai-themes.v1:*",
+          "key": "remix.ai-themes.v1:*",
+          "area": "local"
+        },
+        {
+          "legacy": "og.remix-flow.strip.v1",
+          "key": "remix.strip.v1",
+          "area": "local"
+        },
+        {
+          "legacy": "opengame.share-guide.seen.v1",
+          "key": "share-guide.seen.v1",
+          "area": "local"
+        },
+        {
+          "legacy": "opengame.build-wait.v1",
+          "key": "build-wait.v1",
+          "area": "local"
+        },
+        {
+          "legacy": "opengame.build-wait.v1:*",
+          "key": "build-wait.v1:*",
+          "area": "local"
+        },
+        {
+          "legacy": "om.superAgent.favoriteModels.v1",
+          "key": "agent.favorite-models.v1",
+          "area": "local"
+        },
+        {
+          "legacy": "om.superAgent.agentMemory.v1",
+          "key": "agent.memory.v1",
+          "area": "local"
+        },
+        {
+          "legacy": "motion.super-agent.read-result.*",
+          "key": "agent.read-result:*",
+          "area": "local"
+        },
+        {
+          "legacy": "openmotion.assets.has-my-games",
+          "key": "assets.has-my-games",
+          "area": "session"
+        },
+        {
+          "legacy": "om.game-feed.nudge-dismissed.v1",
+          "key": "feed.nudge-dismissed.v1",
+          "area": "session"
+        },
+        {
+          "legacy": "om.game-feed.seed.v1",
+          "key": "feed.seed.v1",
+          "area": "session"
+        },
+        {
+          "legacy": "openmotion.game.community.openTab",
+          "key": "community.open-tab",
+          "area": "session"
+        },
+        {
+          "legacy": "openmotion.game.community.openTarget",
+          "key": "community.open-target",
+          "area": "session"
+        },
+        {
+          "legacy": "og.remix-flow.session.v3",
+          "key": "remix.session.v3",
+          "area": "session"
+        },
+        {
+          "legacy": "og.remix-flow.session.v3:*",
+          "key": "remix.session.v3:*",
+          "area": "session"
+        },
+        {
+          "legacy": "openmotion.launchHostAgent",
+          "key": "agent.launch-host",
+          "area": "session"
+        },
+        {
+          "legacy": "motion.super-agent.viewed-presentation.*",
+          "key": "agent.viewed-presentation:*",
+          "area": "session"
+        },
+        {
+          "legacy": "om:sa-guest-send-draft",
+          "key": "agent.guest-send-draft",
+          "area": "session"
+        },
+        {
+          "legacy": "motion.super-agent.viewer-choice.*",
+          "key": "agent.viewer-choice:*",
+          "area": "session"
+        }
+      ]
+    }
+  }
+}

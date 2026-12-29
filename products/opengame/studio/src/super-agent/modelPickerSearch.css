@@ -1,0 +1,77 @@
+.om-sa-model-search {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  height: var(--motion-control);
+  min-height: var(--motion-control);
+  margin: var(--motion-space-8) var(--motion-space-8) var(--motion-space-2);
+  padding: 0 var(--motion-space-10);
+  border: 0;
+  border-radius: var(--motion-radius-md);
+  background: var(--od-inset);
+  color: var(--motion-muted);
+  flex: 0 0 auto;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-model-search:hover {
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+}
+
+.om-sa-model-search:focus-within {
+  background: color-mix(in srgb, var(--motion-text) 10%, transparent);
+}
+
+.om-sa-model-search > svg {
+  flex: 0 0 auto;
+  color: var(--motion-muted);
+  transition: color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-model-search:focus-within > svg {
+  color: var(--motion-text);
+}
+
+.om-sa-model-search input,
+[data-motion-studio] .om-sa-model-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--motion-text);
+  font-size: var(--motion-text-sm);
+  outline: none;
+  box-shadow: none;
+}
+
+.om-sa-model-search input:focus,
+.om-sa-model-search input:focus-visible,
+[data-motion-studio] .om-sa-model-search input:focus,
+[data-motion-studio] .om-sa-model-search input:focus-visible {
+  outline: none;
+  box-shadow: none;
+  border: 0;
+}
+
+.om-sa-model-search input::placeholder {
+  color: var(--motion-muted);
+}
+
+.om-sa-model-search-clear {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background: transparent;
+  color: var(--motion-muted);
+}
+
+.om-sa-model-search-clear:hover {
+  background: var(--motion-hover);
+  color: var(--motion-text);
+}

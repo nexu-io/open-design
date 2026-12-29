@@ -1,0 +1,80 @@
+{
+  "id": "ping-pong-2pg",
+  "title": "Ping Pong 2pg",
+  "description": "Ping Pong 2pg, a playable HTML5 game template.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/06b89cece76755e38e526652f2ea2c39c5dcfce33b158c4fa6d60500f555e685",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "双人乒乓球",
+      "description": "《双人乒乓球》，一款可直接试玩的 HTML5 游戏模板。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ピンポン 2pg",
+      "description": "そのまま気軽に遊べる、プレイ可能なHTML5卓球ゲームテンプレートです。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "핑퐁 2pg",
+      "description": "바로 플레이해 볼 수 있는 HTML5 탁구 게임 템플릿입니다.",
+      "controls": "터치하거나 스와이프해 조작하며 화면 안내에 따라 플레이합니다."
+    },
+    "de": {
+      "title": "Ping Pong 2pg",
+      "description": "Ping Pong 2pg, eine direkt spielbare HTML5-Spielvorlage.",
+      "controls": "Zum Spielen tippen oder wischen und den Hinweisen auf dem Bildschirm folgen."
+    },
+    "fr": {
+      "title": "Ping Pong 2pg",
+      "description": "Ping Pong 2pg, un modèle de jeu HTML5 prêt à jouer.",
+      "controls": "Touchez ou glissez pour jouer et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Пинг-понг 2pg",
+      "description": "Ping Pong 2pg — готовый к игре HTML5-шаблон настольного тенниса.",
+      "controls": "Нажимайте или проводите по экрану и следуйте игровым подсказкам."
+    },
+    "es": {
+      "title": "Ping Pong 2pg",
+      "description": "Ping Pong 2pg, una plantilla de juego HTML5 lista para jugar.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Ping Pong 2pg",
+      "description": "Ping Pong 2pg, um modelo de jogo HTML5 pronto para jogar.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Ping Pong 2pg",
+      "description": "Ping Pong 2pg, un modello di gioco HTML5 subito giocabile.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Ping Pong 2pg",
+      "description": "Ping Pong 2pg, doğrudan oynanabilir bir HTML5 oyun şablonudur.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri izleyin."
+    }
+  }
+}

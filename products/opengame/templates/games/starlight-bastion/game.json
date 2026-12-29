@@ -1,0 +1,235 @@
+{
+  "id": "starlight-bastion",
+  "title": "Starlight Bastion",
+  "description": "Defend a luminous crystal against five waves of voxel invaders. Move, aim and hold the line; between waves, choose the upgrade that keeps your small world alive.",
+  "genre": "shooter",
+  "style": "voxel",
+  "setting": "space",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "WASD / arrows move · Mouse aims + hold click fires · Space auto-aims + fires · Touch: drag to move + auto-fire · FIRE button auto-aims · 1–3 choose upgrades · P / Esc pause · R restart",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-20T00:00:00.000Z",
+  "updatedAt": "2026-11-20T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "星辉堡垒",
+      "description": "守护发光的晶核，击退五波体素敌人。边移动边瞄准射击，每波结束后选择升级，让这座小小的堡垒继续闪耀。",
+      "controls": "WASD / 方向键移动 · 鼠标瞄准并按住左键射击 · 空格自动瞄准射击 · 触屏拖动移动并自动开火 · FIRE 按钮自动瞄准射击 · 1–3 选择升级 · P / Esc 暂停 · R 重开"
+    },
+    "ja": {
+      "title": "星明かりの砦",
+      "description": "光る水晶をボクセルの侵略者5波から守ろう。移動と照準で戦線を保ち、波の間に強化を選ぼう。",
+      "controls": "WASD／矢印で移動、マウス照準・長押し射撃、Space 自動照準・射撃。タッチドラッグで移動と自動射撃、FIRE で自動照準。1–3 強化選択、P／Esc 一時停止、R 再開。"
+    },
+    "ko": {
+      "title": "별빛 요새",
+      "description": "빛나는 수정을 복셀 침략자 다섯 차례의 공격에서 지키세요. 이동하고 조준하며 전선을 유지하고 공격 사이에 업그레이드를 고르세요.",
+      "controls": "WASD/방향키 이동, 마우스 조준·클릭 유지 사격, Space 자동 조준·사격. 터치 드래그 이동·자동 사격, FIRE 자동 조준. 1–3 업그레이드, P/Esc 일시 정지, R 재시작."
+    },
+    "de": {
+      "title": "Sternenbastion",
+      "description": "Verteidige einen leuchtenden Kristall gegen fünf Wellen von Voxel-Angreifern. Bewege dich, ziele und wähle zwischen den Wellen Verbesserungen.",
+      "controls": "WASD/Pfeile bewegen, Maus zielen und Klick halten feuern, Space automatisch zielen/feuern. Touch ziehen für Bewegung/Feuer, FIRE automatisch zielen. 1–3 Verbesserungen, P/Esc Pause, R Neustart."
+    },
+    "fr": {
+      "title": "Bastion des étoiles",
+      "description": "Défendez un cristal lumineux contre cinq vagues d’envahisseurs en voxels. Déplacez-vous, visez et choisissez des améliorations entre les vagues.",
+      "controls": "WASD/flèches : déplacer ; souris : viser, clic maintenu : tirer ; Space : visée/tir auto. Toucher : glisser et tir auto ; FIRE : visée auto ; 1–3 : améliorations. P/Esc : pause ; R : recommencer."
+    },
+    "ru": {
+      "title": "Звёздный бастион",
+      "description": "Защитите сияющий кристалл от пяти волн воксельных захватчиков. Двигайтесь, цельтесь и выбирайте улучшения между волнами.",
+      "controls": "WASD/стрелки: движение; мышь: прицел и удержание клика для огня; Space: автоматически. Сенсорное перетаскивание: движение и автоогонь; FIRE: автонаведение; 1–3: улучшения. P/Esc: пауза; R: заново."
+    },
+    "es": {
+      "title": "Bastión estelar",
+      "description": "Defiende un cristal luminoso de cinco oleadas de invasores vóxel. Muévete, apunta y elige mejoras entre oleadas.",
+      "controls": "WASD/flechas: mover; ratón: apuntar, clic mantenido: disparar; Space: automático. Arrastrar táctil: mover y disparar; FIRE: autoapuntar; 1–3: mejoras. P/Esc: pausa; R: reiniciar."
+    },
+    "pt-br": {
+      "title": "Bastião estelar",
+      "description": "Defenda um cristal luminoso de cinco ondas de invasores voxel. Mova-se, mire e escolha melhorias entre as ondas.",
+      "controls": "WASD/setas: mover; mouse: mirar e segurar clique para atirar; Space: automático. Toque: arrastar e tiro auto; FIRE: mira auto; 1–3: melhorias. P/Esc: pausa; R: reiniciar."
+    },
+    "it": {
+      "title": "Bastione stellare",
+      "description": "Difendi un cristallo luminoso da cinque ondate di invasori voxel. Muoviti, mira e scegli potenziamenti tra le ondate.",
+      "controls": "WASD/frecce: muovi; mouse: mira e clic tenuto per sparare; Space: automatico. Tocco: trascina e fuoco auto; FIRE: mira auto; 1–3: potenziamenti. P/Esc: pausa; R: ricomincia."
+    },
+    "tr": {
+      "title": "Yıldız kalesi",
+      "description": "Parlayan kristali beş dalga voksel istilacıdan koruyun. Hareket edin, nişan alın ve dalgalar arasında geliştirme seçin.",
+      "controls": "WASD/oklar: hareket; fare: nişan ve basılı tıkla ateş; Space: otomatik. Dokunarak sürükle: hareket ve ateş; FIRE: otomatik nişan; 1–3: geliştirmeler. P/Esc: duraklat; R: yeniden başlat."
+    }
+  },
+  "orientation": "landscape",
+  "remix": {
+    "skins": [
+      {
+        "id": "original",
+        "name": "Starlight crystal",
+        "thumb": "themes/original.webp",
+        "hero": "assets/hero.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Silver knight",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Star mage",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "forest",
+        "name": "Forest tree",
+        "thumb": "themes/forest.webp",
+        "hero": "assets/hero.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Silver knight",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Star mage",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "lava",
+        "name": "Lava core",
+        "thumb": "themes/lava.webp",
+        "hero": "assets/hero.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Silver knight",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Star mage",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "ice",
+        "name": "Ice crystal",
+        "thumb": "themes/ice.webp",
+        "hero": "assets/hero.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Silver knight",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Star mage",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      }
+    ],
+    "params": [
+      {
+        "id": "move",
+        "label": "Move speed",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "fire",
+        "label": "Fire rate",
+        "unit": "×",
+        "min": 0.5,
+        "max": 3,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "enemy",
+        "label": "Enemy speed",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "spawn",
+        "label": "Enemy rate",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      }
+    ],
+    "heroAsset": "hero",
+    "heroAi": {
+      "enabled": true,
+      "view": "top-down"
+    },
+    "themeAi": {
+      "enabled": true,
+      "parts": [
+        {
+          "asset": "arena",
+          "role": "scene",
+          "file": "assets/arena.webp",
+          "width": 800,
+          "height": 450,
+          "fit": "cover",
+          "view": "top-down",
+          "describe": "A round arena seen from above at a slight angle, where a guard defends a glowing core in the middle against creatures coming from all sides"
+        },
+        {
+          "asset": "crystal",
+          "role": "prop",
+          "file": "assets/crystal.webp",
+          "width": 202,
+          "height": 370,
+          "view": "front",
+          "subject": "object",
+          "describe": "The glowing core the guard protects, standing upright on a small base"
+        },
+        {
+          "asset": "hero",
+          "role": "hero",
+          "file": "assets/hero.webp",
+          "width": 128,
+          "height": 152,
+          "view": "top-down",
+          "describe": "The guard the player moves around the arena, seen from above"
+        }
+      ]
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-word-trivia",
+    "mechanic-shooting-fps",
+    "format-voxel",
+    "format-landscape",
+    "format-reskinnable"
+  ]
+}

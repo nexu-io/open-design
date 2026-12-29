@@ -1,0 +1,87 @@
+{
+  "id": "hanzi-brain-spot",
+  "title": "Hanzi Brain Spot",
+  "description": "Dissect Chinese characters, spot hilarious visual puns, and solve clever wordplay stages inspired by viral Hanzi brain-teaser hits.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap strokes, radicals, or hidden scene clues to solve each clever Chinese character riddle.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "汉字脑洞找茬",
+      "description": "抖音全民爆火汉字脑洞找茬：拆字寻宝、看图找梗、文字谐音脑洞大开，每一关都让人拍案叫绝！",
+      "controls": "点击拆解汉字笔画偏旁或寻找画面隐藏文字线索，脑洞大开破解每一关谜题。"
+    },
+    "ja": {
+      "title": "漢字のアイデアを使ったミスマッチ探し",
+      "description": "漢字を分解し、面白い視覚的な言葉遊びを見つけ出し、SNSで話題を呼んだ漢字クイズからインスピレーションを得た賢い問題を解いていきましょう。",
+      "controls": "各々の巧妙にできた漢字の謎を解くには、筆画や部首をタップしたり、画面に隠されたヒントを探したりしてください。"
+    },
+    "ko": {
+      "title": "한자 브레인 스팟",
+      "description": "한자 퍼즐 게임에서 영감을 받은 스테이지들에서 한자를 분석하고, 웃기는 시각적 언어유희를 찾아내며, 영리한 단어 놀이를 풀어보세요.",
+      "controls": "각각의 재치 있는 한자 수수께끼를 풀기 위해 획, 부수를 탭하거나 화면에 숨겨진 단서를 찾아보세요."
+    },
+    "de": {
+      "title": "Chinesische Zeichenrätsel",
+      "description": "Analysieren Sie chinesische Schriftzeichen, entdecken Sie lustige visuelle Wortspiele und lösen Sie raffinierte Wortspiel-Level, die von viralen chinesischen Denkspielen inspiriert sind.",
+      "controls": "Tippen Sie Striche, Radikale oder versteckte Hinweise in den Bildern an, um jedes raffinierte Rätsel mit chinesischen Schriftzeichen zu lösen."
+    },
+    "fr": {
+      "title": "Défis de caractères chinois",
+      "description": "Découpez les caractères chinois, repérez des jeux de mots visuels hilarants, et résolvez des niveaux astucieux inspirés des jeux de culture chinoise qui ont connu un succès viral.",
+      "controls": "Cliquez sur les traits, les radicaux ou les indices cachés dans les images pour résoudre chaque énigme sur les caractères chinois."
+    },
+    "ru": {
+      "title": "Загадки китайских иероглифов",
+      "description": "Разбирайте китайские иероглифы, находите смешные визуальные игры слов и решайте умные головоломки, вдохновленные популярными китайскими загадками.",
+      "controls": "Нажимайте на штрихи, радикалы или скрытые подсказки на изображениях, чтобы решить каждую умную загадку китайских иероглифов."
+    },
+    "es": {
+      "title": "Retos de caracteres chinos",
+      "description": "Análiza los caracteres chinos, descubre divertidos juegos de palabras visuales y resuelve niveles ingeniosos inspirados en los populares rompecabezas con caracteres chinos.",
+      "controls": "Haz clic en los trazos, los radicales o las pistas ocultas en las imágenes para resolver cada acertijo relacionado con los caracteres chinos."
+    },
+    "pt-br": {
+      "title": "Desafios de caracteres chineses",
+      "description": "Disseche caracteres chineses, descubra piadas visuais hilárias e resolva desafios linguísticos inteligentes, inspirados nos populares quebra-cabeças com caracteres chineses.",
+      "controls": "Clique nos traços, radicais ou pistas ocultas nas imagens para resolver cada charada inteligente com caracteres chineses."
+    },
+    "it": {
+      "title": "Enigmi di caratteri cinesi",
+      "description": "Analizza i caratteri cinesi, scopri divertenti giochi di parole visivi e risolvi livelli creati ispirandosi ai popolari enigmi sui caratteri cinesi diventati virali su TikTok.",
+      "controls": "Tocca i tratti, i radicali o le indizi nascosti nelle immagini per risolvere ogni astuto enigma legato ai caratteri cinesi."
+    },
+    "tr": {
+      "title": "Çince Karakter Bulmacaları",
+      "description": "Çince karakterleri analiz edin, komik görsel oyunları fark edin ve viral olan bu Çince bulmacalardan ilham alınarak tasarlanmış zekice kelime oyunlarından oluşan seviyeleri çözün.",
+      "controls": "Her zekice hazırlanmış Çince karakter bulmacasını çözmek için fırça darbelerine, köklere veya ekranın gizli ipuçlarına tıklayın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-word-trivia",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "pull-pin-rescue",
+  "title": "Pull the Pin Rescue",
+  "description": "Slide golden pins in the smartest order to extinguish flames, neutralize monsters, drop treasure safely, and pull our heroine out of danger.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or pull pins in the right sequence so hazards cancel out and the character reaches safety.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "拔针帮她脱险",
+      "description": "买量点击率王者拔针帮她脱险：仔细思考插销拔出顺序，用水灭岩浆、用机关消灭怪物，顺利救出被困小姐姐！",
+      "controls": "点击拔出正确的金属插销，巧妙引导水流化解陷阱怪物，帮主角顺利脱险。"
+    },
+    "ja": {
+      "title": "ピンを抜いて彼女を助け出そう",
+      "description": "最も賢明な順番でゴールデンピンを滑らせて炎を消し、モンスターを倒し、宝物を安全に降ろし、ヒロインを危険から救い出そう。",
+      "controls": "正しい順番でピンをタップまたは引いて危険を解除し、キャラクターが安全な場所に到達できるようにしてください。"
+    },
+    "ko": {
+      "title": "바늘 뽑아 그녀를 구해내다",
+      "description": "가장 현명한 순서대로 황금색 핀들을 끼워 불길을 끄고, 몬스터들을 제거하며, 보물을 안전하게 내려놓고, 우리의 여주인공을 위험에서 구해내세요.",
+      "controls": "올바른 순서대로 핀을 누르거나 당겨 위험 요소들을 해제하고 캐릭터가 안전한 곳에 도착하게 하세요."
+    },
+    "de": {
+      "title": "Nadel ziehen, um sie in Sicherheit zu bringen",
+      "description": "Schieben Sie die goldenen Spieße in der cleversten Reihenfolge ein, um die Flammen zu löschen, die Monster zu neutralisieren, das Schatzvermögen sicher abzulegen und unsere Heldin aus der Gefahr zu retten!",
+      "controls": "Tippen oder ziehen Sie die Metallstifte in der richtigen Reihenfolge, damit die Gefahren beseitigt werden und der Charakter in Sicherheit gelangt."
+    },
+    "fr": {
+      "title": "Retirez l'aiguille pour la sauver",
+      "description": "Insérez les broches dorées dans le bon ordre pour éteindre les flammes, neutraliser les monstres, faire tomber le trésor en toute sécurité et sortir notre héroïne du danger.",
+      "controls": "Cliquez ou tirez sur les broches dans le bon ordre pour que les dangers soient neutralisés et que le personnage atteigne la sécurité."
+    },
+    "ru": {
+      "title": "Вытащи иглу, чтобы спасти её",
+      "description": "Вставьте золотые штифты в наиболее разумном порядке, чтобы потушить пламя, нейтрализовать монстров, безопасно спустить сокровища и вытащить нашу героиню из опасности.",
+      "controls": "Нажимайте или вытягивайте металлические штифты в правильном порядке, чтобы устранить опасности и помочь персонажу добраться до безопасного места."
+    },
+    "es": {
+      "title": "Saca las agujas para salvarla",
+      "description": "Introduce los pinzas doradas en el orden más inteligente para apagar las llamas, neutralizar a los monstruos, depositar el tesoro de manera segura y rescatar a nuestra heroína del peligro.",
+      "controls": "Haz clic o tira de los pinzas en el orden correcto para que los peligros se anulen y el personaje llegue a salvo."
+    },
+    "pt-br": {
+      "title": "Puxar o Pino para Salvá-la",
+      "description": "Deslize os pinos dourados na ordem mais inteligente para apagar as chamas, neutralizar os monstros, deixar o tesouro cair em segurança e tirar nossa heroína do perigo.",
+      "controls": "Clique ou puxe os pinos na sequência correta para que os perigos sejam anulados e o personagem chegue em segurança."
+    },
+    "it": {
+      "title": "Tira il pin per salvarla",
+      "description": "Inserisci gli spilli dorati nell’ordine giusto per spegnere le fiamme, neutralizzare i mostri, far cadere il tesoro in sicurezza e salvare la nostra eroina dal pericolo.",
+      "controls": "Tocca o tira i pin nella sequenza corretta in modo che i pericoli vengano annullati e il personaggio raggiunga la sicurezza."
+    },
+    "tr": {
+      "title": "İğneyi Çekip Onu Tehlikeden Kurtar",
+      "description": "Alevleri söndürmek, canavarları etkisiz hale getirmek, hazineyi güvenle indirmek ve kahramanımızı tehlikeden kurtarmak için altın pimleri en akıllıca sırayla yerleştirin.",
+      "controls": "Doğru sırayla pinlere tıklayın veya çekin; böylece tehlikeler ortadan kalkacak ve karakter güvenli bir yere ulaşacaktır."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

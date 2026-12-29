@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "d8i0gq4ce6kc739mbsv0-sv",
+    "title": "Sword Action"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "43ba92d67596e4454a72af3f23102b32dff24bf931750ffcc7e5f140531a31f3"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "736d2ac95be6747dba025c257eead2a174cc299472285b2ae88bdd8f30dbdc18"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e260f03e999cfc29bd8d15037ffdd8e37307af51c41edf986f9051ef8916bcba"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9d601fcbad394536c75cf2b64c3bb3e04834c717f0e08efd3dfd421d406be8e3"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cf04ee8be164c79eb9128897eaaa3e4e33616e87dc394a9288826b48978796aa"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "969556160e82e8b0c4dba1ef003e6cc2f99172c3f554864f9a2517853697e90d"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6e5a701dfcefc9418a3f7b6bf62c1725fcbd58d3efc3335257c0403ce5aa5ef0"
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+rules:
+  # L0: Zero-tolerance dangerous primitives
+  - id: opengame-forbid-node-vm
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: "Do not use node:vm (not a security sandbox). Use QuickJS WASM or an isolated subprocess."
+    pattern-either:
+      # Semgrep matches module-only imports against all static import bindings.
+      - pattern: "import 'node:vm'"
+      - pattern: "import 'vm'"
+      - pattern: "import('node:vm')"
+      - pattern: "import('vm')"
+      - pattern: "require('node:vm')"
+      - pattern: "require('vm')"
+
+  - id: opengame-forbid-shell-true
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: "Do not pass shell: true to child_process calls; use explicit argument arrays."
+    pattern-either:
+      - pattern: "$FN($CMD, $ARGS, { ..., shell: true, ... })"
+      - pattern: "$FN($CMD, { ..., shell: true, ... })"
+
+  - id: opengame-forbid-sql-raw
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: "Do not use sql.raw(); use parameterized Drizzle queries or explicit allowlists."
+    pattern: "sql.raw(...)"
+
+  # L1: Browser sandbox and worker secret isolation
+  - id: opengame-forbid-browser-no-sandbox
+    languages: [typescript, javascript]
+    severity: ERROR
+    paths:
+      exclude:
+        - "scripts/check-security.ts"
+        - "tests/**"
+        - "**/*.test.*"
+    message: "Do not hardcode --no-sandbox / --disable-setuid-sandbox; use launchDesignHeadlessBrowser."
+    pattern-regex: "--(no-sandbox|disable-setuid-sandbox)"
+
+  - id: opengame-forbid-worker-full-env-inherit
+    languages: [typescript, javascript]
+    severity: ERROR
+    paths:
+      include:
+        - "src/workers/**"
+    message: "Worker subprocesses must strip host secrets via buildRenderSubprocessEnv instead of inheriting process.env."
+    pattern-either:
+      - pattern: "spawn($CMD, $ARGS, { ..., env: process.env, ... })"
+      - pattern: "execFile($CMD, $ARGS, { ..., env: process.env, ... })"
+      - pattern: |
+          spawn($CMD, $ARGS, { ..., env: { ...process.env, ... }, ... })
+      - pattern: |
+          execFile($CMD, $ARGS, { ..., env: { ...process.env, ... }, ... })
+
+  # L1: Untrusted media parsing
+  - id: opengame-require-sharp-pixel-limit
+    languages: [typescript, javascript]
+    severity: ERROR
+    paths:
+      exclude:
+        - "tests/**"
+        - "**/*.test.*"
+    message: "sharp(input) must pass limitInputPixels to prevent image decompression bombs / OOM."
+    patterns:
+      - pattern: "sharp($INPUT)"
+      - pattern-not: "sharp({ ... })"
+      - pattern-not: "sharp($INPUT, { ..., limitInputPixels: ..., ... })"
+
+  # L1: Error sanitization and iframe sandbox hygiene
+  - id: opengame-forbid-500-raw-error-message
+    languages: [typescript, javascript]
+    severity: ERROR
+    paths:
+      include:
+        - "src/**"
+    message: "Do not return raw error.message on HTTP 500 responses; sanitize or delegate to root app.onError."
+    pattern-either:
+      - pattern: "$C.json({ ..., error: $ERR.message, ... }, 500)"
+      - pattern: "$C.json({ ..., message: $ERR.message, ... }, 500)"
+
+  - id: opengame-forbid-same-origin-sandbox-iframe
+    languages: [typescript, javascript, html]
+    severity: ERROR
+    paths:
+      exclude:
+        - "tests/**"
+        - "**/*.test.*"
+        - "studio/src/render/isolatedBrowserExport.ts"
+    message: "Avoid combining allow-scripts and allow-same-origin on same-origin iframes (defeats sandbox isolation)."
+    pattern-regex: "sandbox=[\"'][^\"']*(allow-scripts[^\"']*allow-same-origin|allow-same-origin[^\"']*allow-scripts)[^\"']*[\"']"

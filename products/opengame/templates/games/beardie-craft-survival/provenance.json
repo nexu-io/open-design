@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "beardie-craft-survival",
+    "title": "Beardie Craft Survival"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a1032f4b859ae49be48aa87c6cbb4a53c5baf22fae521797c595c6768b028013"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ca1fec03aac190e50cadeb72e9c03ee004d82652cfdcb4817bd67bca44a8e046"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "77b7510486d77b7ffb80ac3744492649a44c5d87feb15f08032c3dfc677c6e0f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fe39c5f6c25f14239d269b08a707547b6b10f1870d05089f3939e619608202b4"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4be75a673a6afaf1d3eb9a51cf8882624cda615e439c26c5fcb97acfbe342a21"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "356599173339af911c0f778e5351b26647a30111f2ef09a8c3aa32d1eaa38664"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a06ed949d7fee1d09b0108ea8191ca252de4aacf6cf8a3515824d97c324c3adb"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2a2f4cdc14483904855573aaf5a533e494eef7090273accc3cb07c7e84988d8e"
+    }
+  ]
+}

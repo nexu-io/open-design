@@ -1,0 +1,81 @@
+{
+  "id": "monster-tile-sheep",
+  "title": "Critter Tile Battle",
+  "description": "Match layered animal tiles into triples to power up cute critter attacks and knock out cheeky cartoon monsters!",
+  "genre": "strategy",
+  "genreId": "strategy",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap three matching animal tiles to clear them and launch combo attacks against the monster boss.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "动物消除打怪兽",
+      "description": "萌系策略《动物消除打怪兽》：点击凑齐三个相同萌宠方块触发消除攻击，一波连击轰飞捣蛋大怪兽！",
+      "controls": "点击表层可拾取的相同动物方块凑齐三消，积攒伤害击败怪兽。"
+    },
+    "ja": {
+      "title": "アニマルタイル・モンスター戦",
+      "description": "動物タイルを3つ揃えてパワーチャージ！可愛い仲間たちの連携攻撃でやんちゃなモンスターボスを吹き飛ばそう。",
+      "controls": "同じ動物タイルを3枚タップして消し、コンボ攻撃を叩き込んでモンスターを撃破しよう。"
+    },
+    "ko": {
+      "title": "크리터 타일 몬스터 배틀",
+      "description": "층층이 쌓인 동물 타일을 3개씩 매치해 귀여운 공격 스킬을 충전하고 장난꾸러기 몬스터 보스를 물리치세요!",
+      "controls": "같은 동물 타일 3개를 탭해 지우고 콤보 공격을 날려 몬스터를 격퇴하세요."
+    },
+    "es": {
+      "title": "Batalla de Fichas de Criaturas",
+      "description": "Empareja fichas de animales en tríos para cargar tiernos ataques y derribar a traviesos monstruos de mazmorra.",
+      "controls": "Toca tres fichas iguales de animales para despejarlas y lanzar combos de ataque contra el jefe monstruo."
+    },
+    "fr": {
+      "title": "Bataille de Tuiles Créatures",
+      "description": "Associez des tuiles animales en trios pour charger vos attaques et terrasser des monstres espiègles en combat !",
+      "controls": "Touchez trois tuiles identiques pour les éliminer et déclencher des attaques combo sur le boss."
+    },
+    "de": {
+      "title": "Tierchen-Kachel-Kampf",
+      "description": "Kombiniere geschichtete Tierkacheln zu Drillingen, um süße Heldenangriffe aufzuladen und freche Cartoon-Monster auszuknocken!",
+      "controls": "Tippe drei gleiche Tierkacheln an, um sie zu lösen und Kombo-Angriffe gegen den Monsterboss zu feuern."
+    },
+    "pt-br": {
+      "title": "Batalha de Peças de Criaturas",
+      "description": "Combine peças de animais em trios para carregar ataques fofos e derrubar monstros travessos na arena!",
+      "controls": "Toque em três peças iguais de animais para limpar e disparar combos contra o chefe monstro."
+    },
+    "ru": {
+      "title": "Битва Плиток с Монстрами",
+      "description": "Собирайте тройки многослойных плиток со зверятами, заряжайте милые атаки и сокрушайте озорных монстров!",
+      "controls": "Нажимайте на три одинаковые плитки с животными, чтобы обрушить комбо-атаки на босса."
+    },
+    "it": {
+      "title": "Battaglia Tessere Creature",
+      "description": "Abbina tessere animali in tris per caricare teneri attacchi e sconfiggere dispettosi mostri da dungeon!",
+      "controls": "Tocca tre tessere animali uguali per eliminarle e scatenare attacchi combo contro il boss."
+    },
+    "tr": {
+      "title": "Canavarlı Taş Savaşı",
+      "description": "Sevimli saldırıları güçlendirmek ve yaramaz canavarları devirmek için katmanlı hayvan taşlarını üçlü eşleştirin!",
+      "controls": "Temizlemek ve canavar patrona kombo saldırılar yapmak için üç aynı hayvan taşına dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-strategy",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "mechanic-rpg-idle",
+    "format-anime"
+  ]
+}

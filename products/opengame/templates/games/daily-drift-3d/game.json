@@ -1,0 +1,88 @@
+{
+  "id": "daily-drift-3d",
+  "title": "Daily Drift 3D",
+  "description": "Weave through sunlit 3D street courses, hit glowing turbo boost pads, merge and upgrade sleek sports cars, and leave rival racers in your slipstream.",
+  "genre": "racing",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Hold and drag left or right to steer across lanes, hit boost pads, dodge traffic, and sprint to first place.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "天天飙车 3D",
+      "description": "超爽 3D 街机极速狂飙：单手滑动变道踩满氮气加速带，贴身超车甩开对手，合成解锁更猛超跑冲刺冠军！",
+      "controls": "按住屏幕左右滑动控制赛车变道与漂移，踩加速带氮气冲刺超越所有对手。"
+    },
+    "ja": {
+      "title": "天天飙車 3D",
+      "description": "太陽の光が差し込む3Dのストリートコースを駆け抜け、光り輝くターボブーストパッドを利用し、スタイリッシュなスポーツカーを組み合わせてアップグレードし、ライバルレーサーを自分の後ろ流に巻き込もう。",
+      "controls": "左右にスクリーンを長押しして車線を変更し、ブーストパッドを踏んで障害物を回避し、トップを目指して疾走しましょう。"
+    },
+    "ko": {
+      "title": "매일의 레이싱 3D",
+      "description": "햇살이 비치는 3D 거리 코스를 누비며 빛나는 터보 부스트 패드를 이용해 가속하세요. 세련된 스포츠카들을 합성하고 업그레이드하여 경쟁자들을 뒤처지게 만드세요.",
+      "controls": "왼쪽이나 오른쪽을 길게 누르고 드래그하면 차선을 변경하거나 드리프트할 수 있습니다. 부스트 패드를 밟아 속도를 올려 모든 경쟁자를 제치고 1위를 차지하세요."
+    },
+    "de": {
+      "title": "Tägliches Rennfahren 3D",
+      "description": "Durch die sonnendurchfluteten 3D-Straßenkurse schlängeln, die leuchtenden Turbo-Boost-Pads nutzen, edle Sportwagen verschmelzen und upgraden – und deine Konkurrenten einfach hinter dir zurücklassen.",
+      "controls": "Halten Sie die Taste gedrückt und schieben Sie nach links oder rechts, um die Spur zu wechseln, treten Sie auf die Beschleunigungspads, umgehen Sie den Verkehr und sprinten Sie zum ersten Platz."
+    },
+    "fr": {
+      "title": "Course quotidienne 3D",
+      "description": "Faites votre chemin à travers des circuits de rue 3D baignés de lumière, frappez les zones de turbo-boost lumineuses, fusionnez et améliorez des voitures de sport élégantes, et laissez vos rivaux derrière vous dans votre sillage.",
+      "controls": "Tenez et faites glisser l'écran vers la gauche ou la droite pour changer de voie et effectuer des dérapages, appuyez sur les zones de poussée pour accélérer et dépasser tous vos rivaux."
+    },
+    "ru": {
+      "title": "Ежедневные гонки на машинах 3D",
+      "description": "Проезжайте по солнечным 3D улицам, нажимайте на светящиеся площадки для турбонаддува, сливайтесь с другими автомобилями и улучшайте свои спортивные машины, оставляя соперников позади себя.",
+      "controls": "Держите клавишу и проводите ею влево или вправо, чтобы менять полосы движения; нажимайте на площадки для ускорения, избегайте препятствий и стремитесь к первому месту."
+    },
+    "es": {
+      "title": "Carreras Diarias 3D",
+      "description": "Deslízate por circuitos urbanos 3D iluminados por el sol, roza los puntos de aceleración turbo brillantes, fusiona y actualiza coches deportivos elegantes, y deja a tus rivales detrás de ti en la estela de tu paso.",
+      "controls": "Mantén presionado el botón y desliza el teléfono hacia la izquierda o la derecha para cambiar de carril y realizar maniobras de derrapaje; presiona los botones de aceleración para superar a todos los competidores en un sprint hacia la primera posición."
+    },
+    "pt-br": {
+      "title": "Corrida Diária 3D",
+      "description": "Desvie-se pelas pistas 3D iluminadas pelo sol, atinja os pontos de aceleração turbo brilhantes, combine e aprimore carros esportivos deslumbrantes, e deixe seus rivais de corrida para trás em sua esteira de ar.",
+      "controls": "Segure e arraste para a esquerda ou para a direita para mudar de faixa, ataque os pontos de aceleração, desvie do tráfego e corra para chegar em primeiro lugar."
+    },
+    "it": {
+      "title": "Piloti in 3D ogni giorno",
+      "description": "Infilati tra i circuiti urbani 3D illuminati dal sole, colpisci i dispositivi di potenziamento turbo luminosi, fonde e potenzia auto sportive eleganti, e lascia che i tuoi rivali corrispondenti vengano trascinati dal tuo flusso d’aria.",
+      "controls": "Tieni premuto lo schermo e sposta il dito a sinistra o a destra per cambiare corsia, premi i pulsanti di accelerazione per superare tutti gli avversari in una folata di potenza."
+    },
+    "tr": {
+      "title": "Günlük Yarış 3D",
+      "description": "Güneş ışığıyla aydınlatılmış 3D sokak yarış pistlerinde ilerleyin, parlayan turbo destek noktalarından faydalanın, hızlı spor arabalarını birleştirip geliştirin ve rakip yarışçıları geride bırakın.",
+      "controls": "Sola veya sağa doğru ekrani basılı tutarak şerit değiştirin, hızlandırma pedallarına basın, trafiğin arasından sıyrılın ve birinci sıraya ulaşmak için hızla ilerleyin."
+    }
+  },
+  "genreId": "racing",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-racing",
+    "mechanic-match-merge",
+    "mechanic-action-arcade",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

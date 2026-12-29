@@ -1,0 +1,80 @@
+{
+  "id": "bullet-bros",
+  "title": "Bullet Bros",
+  "description": "Shoot, bounce and clear each room. Tap or swipe to play.",
+  "genre": "shooter",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/f524180a718652c07bee9768242b9f1741f19a78e42947ab984c336877e5660f",
+  "entry": "index.html",
+  "controls": "Tap, swipe or use arrow keys. Follow the in-game hints.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "format-2d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "子弹兄弟",
+      "description": "开火射击、利用反弹消灭敌人，清空每一间房间。",
+      "controls": "点击/滑动/方向键操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ブレット・ブロス",
+      "description": "撃って跳ねて、各部屋の敵をすべて一掃しよう。タップまたはスワイプでプレイ。",
+      "controls": "タップ、スワイプ、または矢印キーで操作します。ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "불릿 브로스",
+      "description": "총을 쏘고 튕기며 각 방의 적들을 모두 처치하세요. 탭하거나 스와이프하여 플레이하세요.",
+      "controls": "탭, 스와이프 또는 방향키로 조작하세요. 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Bullet Bros",
+      "description": "Schieße, springe und räume jeden Raum frei. Zum Spielen tippen oder wischen.",
+      "controls": "Tippen, wischen oder Pfeiltasten nutzen. Den Hinweisen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Bullet Bros",
+      "description": "Tirez, rebondissez et nettoyez chaque salle. Touchez ou glissez pour jouer.",
+      "controls": "Touchez, glissez ou utilisez les flèches du clavier. Suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Bullet Bros",
+      "description": "Стреляйте, отскакивайте и зачищайте каждую комнату. Нажимайте или смахивайте, чтобы играть.",
+      "controls": "Нажимайте, смахивайте или используйте клавиши со стрелками. Следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Bullet Bros",
+      "description": "Dispara, rebota y despeja cada sala. Toca o desliza para jugar.",
+      "controls": "Toca, desliza o usa las flechas del teclado. Sigue las indicaciones del juego."
+    },
+    "pt-br": {
+      "title": "Bullet Bros",
+      "description": "Atire, faça ricochetes e limpe cada sala. Toque ou deslize para jogar.",
+      "controls": "Toque, deslize ou use as setas do teclado. Siga as instruções na tela."
+    },
+    "it": {
+      "title": "Bullet Bros",
+      "description": "Spara, fai rimbalzare i colpi e ripulisci ogni stanza. Tocca o scorri per giocare.",
+      "controls": "Tocca, scorri o usa i tasti freccia. Segui i suggerimenti sullo schermo."
+    },
+    "tr": {
+      "title": "Bullet Bros",
+      "description": "Ateş edin, mermileri sektirin ve her odayı temizleyin. Oynamak için dokunun veya kaydırın.",
+      "controls": "Dokunun, kaydırın veya ok tuşlarını kullanın. Oyun içi ipuçlarını takip edin."
+    }
+  }
+}

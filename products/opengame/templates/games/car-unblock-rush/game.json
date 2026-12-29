@@ -1,0 +1,81 @@
+{
+  "id": "car-unblock-rush",
+  "title": "Parking Unblock Rush",
+  "description": "Untangle gridlocked parking lots in crisp brain-teasing puzzles—slide blocking cars in the right order to clear the exit.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to drive in the arrow’s direction, or swipe forward or backward along the lane. Clear all 12 lots and aim for three stars.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "挪车冲冲冲",
+      "description": "在挤满车辆的停车场里巧妙理清顺序，逐一滑动挡路车辆，让所有小车顺利驶出停车场。",
+      "controls": "沿车头或车尾方向滑动每辆停放的小车，直到所有车辆顺利开出。"
+    },
+    "ja": {
+      "title": "パーキング脱出ラッシュ",
+      "description": "ぎっしり詰まった駐車場を鮮やかに解きほぐす爽快脳トレパズル！正しい順番で車を動かして全車スッキリ脱出させよう。",
+      "controls": "車を進行方向にスワイプして移動させ、道を空けてすべての車を出口へ送り出そう。"
+    },
+    "ko": {
+      "title": "주차장 탈출 러시",
+      "description": "꽉 막힌 주차장을 깔끔하게 풀어내는 두뇌 퍼즐! 올바른 순서로 차를 빼내 모든 차량을 시원하게 탈출시키세요.",
+      "controls": "각 차량을 차선 방향으로 밀어 길을 열고 주차장의 모든 차를 내보내세요."
+    },
+    "de": {
+      "title": "Parkplatz-Ausbruch Rush",
+      "description": "Entwirre verstopfte Parkplätze in knackigen Denksport-Levels – schiebe blockierende Autos in der richtigen Reihenfolge zur Ausfahrt.",
+      "controls": "Wische jedes geparkte Auto entlang seiner Spur vor oder zurück, bis alle Fahrzeuge frei herausfahren."
+    },
+    "fr": {
+      "title": "Déblocage Parking Rush",
+      "description": "Démêlez des parkings congestionnés dans des casse-têtes malins : faites glisser les voitures dans le bon ordre pour libérer la sortie.",
+      "controls": "Glissez chaque véhicule en avant ou en arrière sur sa voie jusqu'à vider tout le parking."
+    },
+    "ru": {
+      "title": "Разъезд на Парковке",
+      "description": "Распутайте переполненные парковки в увлекательных головоломках: выводите машины в верном порядке, освобождая выезд.",
+      "controls": "Сдвигайте автомобили вперёд и назад по их полосам, пока парковка полностью не опустеет."
+    },
+    "es": {
+      "title": "Desatasco Parking Rush",
+      "description": "Resuelve estacionamientos colapsados en ágiles acertijos: desliza los autos bloqueados en el orden correcto para liberar la salida.",
+      "controls": "Desliza cada auto hacia adelante o atrás por su carril hasta que todos escapen sin chocar."
+    },
+    "pt-br": {
+      "title": "Desbloqueio Parking Rush",
+      "description": "Desembarace estacionamentos lotados em quebra-cabeças inteligentes: deslize os carros na ordem certa até liberar a saída.",
+      "controls": "Deslize cada carro para frente ou para trás na sua faixa até que todos saiam sem bater."
+    },
+    "it": {
+      "title": "Sblocca Parcheggio Rush",
+      "description": "Risolvi parcheggi bloccati in rompicapi brillanti: fai scorrere le auto nell'ordine giusto per liberare l'uscita.",
+      "controls": "Scorri ogni auto avanti o indietro lungo la sua corsia finché tutti i veicoli non escono fluidamente."
+    },
+    "tr": {
+      "title": "Otopark Açma Telaşı",
+      "description": "Sıkışmış otoparkları zekice çözün; çıkışı açmak için engelleyen arabaları doğru sırayla kaydırın.",
+      "controls": "Tüm araçlar rahatça çıkana kadar her arabayı şeridi boyunca ileri veya geri kaydırın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-parking-sort",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-anime"
+  ]
+}

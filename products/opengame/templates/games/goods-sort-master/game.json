@@ -1,0 +1,89 @@
+{
+  "id": "goods-sort-master",
+  "title": "Shelf Match Master",
+  "description": "Organize bustling boutique supermarket shelves by dragging snacks, drinks, and plushies into neat matching trios before the clock winds down.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag goods between shelf slots to line up three identical items on the same shelf and clear them in combos.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "货柜消除大师",
+      "description": "海内外爆款货架整理三消：在琳琅满目的多层货柜中挪动零食、饮品与潮玩，凑齐三个同款连击清空整排货架。",
+      "controls": "拖动任意商品到空位货架，同一格凑齐三个完全相同的商品即可自动消除，连消触发高倍加分。"
+    },
+    "ja": {
+      "title": "カート消しマスター",
+      "description": "時間がなくなる前に、スナック、飲み物、ぬいぐるみを動かして整然と3つずつ並べ、賑やかなブティックスーパーの棚を整理しましょう。",
+      "controls": "棚のスロット間で商品をドラッグして、同じ棚上に完全に同じ商品を3つ並べて一気に消去しましょう。連続して消去すると高倍のボーナスが獲得できます。"
+    },
+    "ko": {
+      "title": "카트 매치 마스터",
+      "description": "시간이 다 되기 전에 간식, 음료, 인형들을 깔끔하게 세 개씩 모아 같은 종류끼리 매칭시켜 붐비는 부티크 슈퍼마켓의 진열대를 정리해 보세요.",
+      "controls": "선반 슬롯 사이에서 상품을 이동시켜 같은 선반에 완전히 같은 상품 세 개를 맞춰 놓고 연속으로 제거하세요. 연속 제거 시 더 많은 점수를 얻을 수 있습니다."
+    },
+    "de": {
+      "title": "Kisten-Abschluss-Meister",
+      "description": "Organisieren Sie die überfüllten Regale des Boutiquen-Supermarktes, indem Sie Snacks, Getränke und Plüschtiere in ordentliche, aufeinander abgestimmte Gruppen sortieren, bevor die Zeit abläuft.",
+      "controls": "Verschieben Sie Waren zwischen den Regalfächern, bis drei identische Artikel auf demselben Regal zusammenkommen, und beseitigen Sie diese anschließend in Kombinationen."
+    },
+    "fr": {
+      "title": "Maître de l'Élimination de Casiers",
+      "description": "Organisez les étagères bondées des supermarchés en déplaçant snacks, boissons et peluches pour former de jolies trios identiques avant que l’heure ne soit écoulée.",
+      "controls": "Déplacez les articles entre les emplacements des étagères afin de rassembler trois articles identiques sur la même étagère et de les éliminer en combinations."
+    },
+    "ru": {
+      "title": "Мастер уборки на полках",
+      "description": "Упорядочьте заполненные полки бутикового супермаркета, перетаскивая закуски, напитки и игрушки в аккуратные группы по три предмета, пока не истечет время.",
+      "controls": "Перетаскивайте товары между полками, чтобы на одной и той же полке собралось три одинаковых предмета, после чего их можно будет автоматически удалить. Чем больше таких комбинаций вы сделаете, тем выше будет ваш балл."
+    },
+    "es": {
+      "title": "Maestro de Eliminación de Estanterías",
+      "description": "Organiza los estantes del supermercado con productos variados arrastrando bocadillos, bebidas y peluches hasta formar grupos de tres artículos idénticos, antes de que se agote el tiempo.",
+      "controls": "Arrastra los productos entre huecos. Junta tres iguales en la misma balda para eliminarlos y encadenar combos."
+    },
+    "pt-br": {
+      "title": "Mestre da Eliminação de Gôndolas",
+      "description": "Organize as prateleiras do supermercado butique lotado arrastando lanches, bebidas e pelúcias até formar grupos de três itens idênticos, antes que o tempo acabe.",
+      "controls": "Arraste os produtos entre as posições dos estantes para formar três itens idênticos na mesma prateleira e elimine-os em sequências. Cada sequência bem-sucedida garante pontos extras em dobro."
+    },
+    "it": {
+      "title": "Maestro dell'Eliminazione di Casse",
+      "description": "Organizza gli scaffali del tuo vivace supermercato “boutique”: trascina snack, bevande e peluche in gruppi di tre, in modo che combacino perfettamente, prima che scada il tempo.",
+      "controls": "Trascina gli articoli tra gli spazi disponibili sugli scaffali per raggrupparne tre identici nello stesso spazio e eliminarli in combinazioni; più combinazioni effettuate, maggiori saranno i punti bonus ottenuti."
+    },
+    "tr": {
+      "title": "Kasa Temizleme Ustası",
+      "description": "Saat bitmeden önce atıştırmalıkları, içecekleri ve oyuncakları düzenli gruplar halinde sürükleyerek hareketli butik süpermarket raflarını düzenleyin.",
+      "controls": "Ürünleri rafların boş alanlarına sürükleyerek aynı rafta üç adet tıpatıp aynı ürünü bir araya getirin ve bunları kombinasyonlar halinde temizleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-parking-sort",
+    "mechanic-organizing-unpack",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

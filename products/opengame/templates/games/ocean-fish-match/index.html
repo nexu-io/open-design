@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#062536">
+  <title>Ocean Fish Match</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="aquarium" aria-label="Ocean Fish Match">
+    <canvas id="ocean" aria-label="Reef playfield. Use the arrow keys to move and Enter to select tiles." tabindex="-1"></canvas>
+    <div class="toolbar">
+      <button id="sound" class="pill" type="button" aria-pressed="false">Sound on</button>
+      <button id="pause" class="pill" type="button" hidden>Pause</button>
+    </div>
+    <section id="title" class="title-screen" aria-labelledby="title-name">
+      <div class="title-content">
+        <canvas id="mascots" width="660" height="310" aria-hidden="true"></canvas>
+        <p class="kicker">A REEF PUZZLE</p>
+        <h1 id="title-name"><span>Ocean Fish</span><strong>Match</strong></h1>
+        <p class="tagline">Make a splash beneath the waves.</p>
+        <div class="stage-picker">
+          <label for="stage">Stage</label>
+          <select id="stage"></select>
+        </div>
+        <button id="play" class="primary" type="button">Play <span aria-hidden="true">›</span></button>
+      </div>
+      <p class="title-tip">Swipe or tap to match three of a kind.</p>
+    </section>
+    <section id="playfield" aria-label="Stage controls" hidden>
+      <div class="stage-heading">
+        <p id="stage-number" class="kicker"></p>
+        <h2 id="stage-name"></h2>
+      </div>
+      <div class="meters">
+        <div class="meter"><span>Moves</span><strong id="moves"></strong></div>
+        <div class="meter goal-meter"><span>Collect</span><div id="goals"></div></div>
+        <div class="meter"><span>Score</span><strong id="score"></strong></div>
+      </div>
+      <div id="board-space"></div>
+      <div class="play-footer">
+        <button id="pulse" class="pulse" type="button" disabled>
+          <span class="pulse-orb" aria-hidden="true"></span>
+          <span><strong>Bubble Pulse</strong><small id="charge"></small></span>
+          <span class="charge-track" aria-hidden="true"><span id="charge-fill"></span></span>
+        </button>
+        <p id="play-tip" aria-live="polite"></p>
+      </div>
+    </section>
+    <section id="overlay" class="overlay" aria-labelledby="result-title" hidden>
+      <div class="dialog">
+        <span id="result-icon" class="result-orb" aria-hidden="true"></span>
+        <p id="result-stage" class="kicker"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <button id="back" class="secondary" type="button">Stage select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

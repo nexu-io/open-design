@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "blossom-bloom-match",
+    "title": "Blossom Bloom Match"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0ce8ae2dd38652de8e4dd2b7b88b65a4d2c69b2d15c6eba92bcf3c6da33bfd4d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d949f4920f8046d069654715c8516f23cba3bd837e7c7fc751c199d081fbfa6e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dcd7a95b94433cf7937a65114c87ebabd2555ee3f16856558a8285e4a59ece5c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "44ec76655080c701e3e45833d3c9314adc535617a975d9e66662ae2b276d03af"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c11b0aa81e75a2a4e0358e9cf33bd3df615b55de96ea85fc143c02ce6139ddb7"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9fc042da77f3fd4aac24dfc8a7f65ccf3e43b6b9aeaeec33144b74cb9caa7f7b"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a209a328ade3919ebd60883fc697e0c843635131d3fd813ca9391ab421543d4c"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c10381e640d54bbcb5af7b6731c1a86b53c688d17495c5ef0ecf238cbc867c37"
+    }
+  ]
+}

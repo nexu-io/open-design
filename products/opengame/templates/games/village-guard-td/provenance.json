@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "village-guard-td",
+    "title": "Village Guard TD"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2af969da084da8568c3453eb05354917896dc98e5df439c34d38b08fc84683de"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4768b15315a364bbb71603e64267e6319a1cd6bb76683390bc092570e090b34c"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b2c5fd43ef3389300120026f849627e8729bbee1d202642568d6101f083a5bb3"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b35d44bc4f77d4bb84855273ac3f4ec3d8f4bf774328435fc70c4d147df1079a"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ecf36e392e13ce1214ea822a20a51227df51b3469f6220831962510a10e26e57"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "84aac7252020ff17a48f7bdca8fd6e7641588b079210b2cc8ff43efd80adb5ff"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e55074caec599a6471a46a91276b75a4389f6927a3830114823892d371195b94"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4fc150d38970f3618ca820ecf2ee4d699038c445a5d39314c1cd3595e75ee2ae"
+    }
+  ]
+}

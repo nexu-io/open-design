@@ -1,0 +1,80 @@
+{
+  "id": "smash-room",
+  "title": "Smash Room",
+  "description": "Smash everything in the room with various tools to relieve stress.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/ea4dbc1a67cfb1ed013442cc03aad5966d80c1665c540ea63bc157c7d8672d9c",
+  "entry": "index.html",
+  "controls": "Tap, swipe, or use arrow keys. Follow the in-game prompts to play.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "format-3d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "解压砸物房",
+      "description": "用各种方式砸碎房间里的物品，释放压力。",
+      "controls": "点击/滑动/方向键操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "スマッシュルーム",
+      "description": "多彩な道具を使って部屋中の物を思いきり壊し、ストレスを解消しよう。",
+      "controls": "タップまたはスワイプで操作します。ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "스매시 룸",
+      "description": "다양한 도구로 방 안의 모든 물건을 부수며 스트레스를 날려버리세요.",
+      "controls": "탭하거나 스와이프하여 조작하세요. 게임 내 안내에 따라 플레이하세요."
+    },
+    "es": {
+      "title": "Sala de Destrucción",
+      "description": "Destroza todo en la habitación con distintas herramientas para liberar estrés.",
+      "controls": "Toca, desliza o usa las flechas del teclado. Sigue las indicaciones del juego."
+    },
+    "fr": {
+      "title": "Salle de Casse",
+      "description": "Cassez tout dans la pièce avec divers outils pour relâcher la pression.",
+      "controls": "Touchez, glissez ou utilisez les flèches du clavier. Suivez les indications à l'écran."
+    },
+    "de": {
+      "title": "Smash Room",
+      "description": "Zertrümmere mit verschiedenen Werkzeugen alles im Raum und baue Stress ab.",
+      "controls": "Tippen oder wischen zum Spielen. Den Hinweisen im Spiel folgen."
+    },
+    "pt-br": {
+      "title": "Smash Room",
+      "description": "Quebre tudo na sala com várias ferramentas para aliviar o estresse.",
+      "controls": "Toque, deslize ou use as setas do teclado. Siga as instruções na tela."
+    },
+    "ru": {
+      "title": "Комната разрушений",
+      "description": "Крушите всё в комнате разными инструментами, чтобы снять стресс.",
+      "controls": "Нажимайте, смахивайте или используйте клавиши со стрелками. Следуйте подсказкам в игре."
+    },
+    "it": {
+      "title": "Smash Room",
+      "description": "Spacca tutto nella stanza con vari attrezzi per scaricare lo stress.",
+      "controls": "Tocca, scorri o usa i tasti freccia. Segui i suggerimenti sullo schermo."
+    },
+    "tr": {
+      "title": "Smash Room",
+      "description": "Stres atmak için odadaki her şeyi farklı araçlarla parçalayın.",
+      "controls": "Dokunun, kaydırın veya ok tuşlarını kullanın. Oyun içi ipuçlarını takip edin."
+    }
+  }
+}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10121b">
+  <meta name="description" content="Drift through destructible arenas, dodge mortar fire, and clear ten sectors in Tank Drift Ace.">
+  <title>Tank Drift Ace</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-phase="ready" aria-label="Tank Drift Ace">
+    <canvas id="field" aria-label="Tank battlefield. Drag to drive, or use WASD or the arrow keys."></canvas>
+
+    <section id="title" class="layer" aria-labelledby="game-title">
+      <header class="identity">
+        <p class="eyebrow"><span class="pip"></span> Armored operations</p>
+        <h1 id="game-title"><span>Tank</span><span>Drift Ace</span></h1>
+        <p class="subtitle" lang="zh-CN">我坦克开得贼溜</p>
+      </header>
+      <div class="launch">
+        <div class="mission">
+          <label for="stage">Select sector</label>
+          <span id="stage-index" class="stage-index" aria-hidden="true"></span>
+          <div class="select-frame"><select id="stage"></select><i class="chevron" aria-hidden="true"></i></div>
+          <p id="stage-brief"></p>
+        </div>
+        <button id="play" class="primary" type="button">Play <i class="triangle" aria-hidden="true"></i></button>
+        <p class="hint"><span class="target-icon" aria-hidden="true"></span> Drag to drive <b></b> Auto aim &amp; fire</p>
+      </div>
+    </section>
+
+    <section id="hud" class="layer" aria-label="Battle status" hidden>
+      <header class="telemetry">
+        <p id="sector-label" class="eyebrow"></p>
+        <div class="scoreline"><span id="score">000000</span><span id="combo" class="combo"></span></div>
+      </header>
+      <div class="battle-controls">
+        <button id="pause" class="utility" type="button" aria-label="Pause"><i class="pause-icon" aria-hidden="true"></i></button>
+        <div class="readout">
+          <div class="armor" id="armor" role="meter" aria-label="Armor" aria-valuemin="0"></div>
+          <p id="wave-label"></p>
+        </div>
+        <button id="sound" class="utility" type="button" aria-label="Mute audio" aria-pressed="false"><i class="sound-icon" aria-hidden="true"></i></button>
+      </div>
+    </section>
+
+    <section id="intermission" class="layer intermission" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p id="result-sector" class="eyebrow"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <button id="menu" class="text-button" type="button">Sector select</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

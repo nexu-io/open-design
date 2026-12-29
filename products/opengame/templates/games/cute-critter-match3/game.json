@@ -1,0 +1,80 @@
+{
+  "id": "cute-critter-match3",
+  "title": "Cute Critter Match",
+  "description": "Swap adorable pastel critters to trigger sparkling cascades, stripe boosters, and rainbow bombs across sunny levels.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Swipe two adjacent animal tiles to match three or more in a line and hit each stage's goal.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "萌宠可爱三消",
+      "description": "软萌治愈《可爱三消》：交换相邻Q萌小动物触发连锁炸裂消除，合成直线特效与彩虹魔球轻松过关！",
+      "controls": "滑动交换相邻两个萌宠方块，连成三个及以上同款即可消除。"
+    },
+    "ja": {
+      "title": "キュートアニマル三消",
+      "description": "パステルカラーの可愛い動物たちを入れ替えて連鎖爆発！ストライプやレインボーボムで爽快クリアしよう。",
+      "controls": "隣り合う動物タイルをスワイプして3つ以上揃え、各ステージの目標を達成しよう。"
+    },
+    "ko": {
+      "title": "귀요미 동물 3매치",
+      "description": "파스텔 톤 귀여운 동물들을 맞바꿔 화려한 연쇄 폭발과 무지개 폭탄 콤보를 터뜨리는 힐링 3매치 퍼즐!",
+      "controls": "인접한 동물 타일 두 개를 스와이프해 3개 이상 일렬로 맞춰 목표를 달성하세요."
+    },
+    "es": {
+      "title": "Match de Animalitos Tiernos",
+      "description": "Intercambia adorables animalitos pastel para desatar cascadas brillantes, cohetes y bombas arcoíris por niveles soleados.",
+      "controls": "Desliza dos fichas vecinas para alinear tres o más iguales y completar el objetivo de cada nivel."
+    },
+    "fr": {
+      "title": "Match d'Animaux Mignons",
+      "description": "Échangez d'adorables petits animaux pastel pour déclencher cascades scintillantes et bombes arc-en-ciel.",
+      "controls": "Glissez deux tuiles adjacentes pour aligner trois animaux identiques ou plus et remplir l'objectif."
+    },
+    "de": {
+      "title": "Süßes Tierchen-Match",
+      "description": "Tausche niedliche Pastell-Tierchen für funkelnde Kaskaden, Streifen-Booster und Regenbogenbomben in sonnigen Levels.",
+      "controls": "Wische zwei benachbarte Tierkacheln, um drei oder mehr in einer Reihe zu kombinieren und das Ziel zu erreichen."
+    },
+    "pt-br": {
+      "title": "Match de Bichinhos Fofos",
+      "description": "Troque bichinhos pastéis adoráveis para ativar cascatas brilhantes, bombas arco-íris e combos em fases ensolaradas.",
+      "controls": "Deslize duas peças vizinhas para alinhar três ou mais iguais e cumprir a meta da fase."
+    },
+    "ru": {
+      "title": "Милые Зверята: Три в Ряд",
+      "description": "Меняйте местами очаровательных пастельных зверят ради ярких каскадов, полосатых бустеров и радужных бомб.",
+      "controls": "Проводите между соседними плитками, чтобы собрать три и более в ряд и выполнить цель уровня."
+    },
+    "it": {
+      "title": "Match Animaletti Teneri",
+      "description": "Scambia adorabili animaletti pastello per innescare cascate scintillanti, razzi e bombe arcobaleno in livelli solari.",
+      "controls": "Scorri due tessere vicine per allinearne tre o più uguali e completare l'obiettivo del livello."
+    },
+    "tr": {
+      "title": "Sevimli Dostlar Eşleştir",
+      "description": "Güneşli bölümlerde parıltılı şelaleler ve gökkuşağı bombaları için sevimli pastel hayvanları eşleştirin.",
+      "controls": "Üç veya daha fazlasını sıralamak ve bölüm hedefini tamamlamak için komşu iki taşı kaydırın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-sports-ball",
+    "format-anime"
+  ],
+  "genreId": "puzzle"
+}

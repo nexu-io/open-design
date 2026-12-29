@@ -1,0 +1,87 @@
+{
+  "id": "flappy-pixel-bird",
+  "title": "Flappy Pixel Bird",
+  "description": "Tap with split-second rhythm to flap a plump pixel bird between endless green warp pipes—simple to start, impossibly addictive to master.",
+  "genre": "platformer",
+  "style": "pixel",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap anywhere on screen (or press Space) to flap upward and thread cleanly through every pipe gap.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "像素鸟大冒险",
+      "description": "现象级魔性手残测试像素鸟 Flappy Bird：轻轻一点扇动翅膀穿过绿色水管缝隙，简单到一秒上手却让人狂飙胜负欲！",
+      "controls": "轻点屏幕（或按空格键）控制小鸟扑腾上升，精准穿过每一道水管缺口冲击高分。"
+    },
+    "ja": {
+      "title": "ピクセルバードの大冒険",
+      "description": "一瞬のタイミングでタップして、果肉たっぷりのピクセルバードを果てしない緑色のワープパイプの隙間を飛ばしましょう。始めるのは簡単ですが、マスターするともはややめられなくなるほど中毒性があります。",
+      "controls": "画面の任意の場所をタップする（またはスペースキーを押す）と、小鳥が上に飛び上がり、すべてのパイプの隙間を正確に通り抜けて高得点を目指します。"
+    },
+    "ko": {
+      "title": "픽셀 버드 대모험",
+      "description": "초박한 리듬에 맞춰 털복숭이 픽셀 새를 조종해 끝없이 이어지는 녹색 파이프 구멍 사이를 날려보세요. 시작은 간단하지만, 마스터하려면 정말 중독성이 강합니다.",
+      "controls": "화면의 어느 곳이나 탭하거나 스페이스바를 눌러 새끼를 위로 퍼덕이며 모든 파이프 틈을 정확히 통과하세요."
+    },
+    "de": {
+      "title": "Pixel Bird Abenteuer",
+      "description": "Tippe mit blitzschneller Reaktion, um einen pummeligen Pixelvogel durch endlose grüne Rohrleitungen zu steuern – einfach zu beginnen, aber unglaublich suchtgefährdend, wenn man es meistern will.",
+      "controls": "Tippen Sie einfach irgendwo auf dem Bildschirm (oder drücken Sie die Leertaste), um den Vogel nach oben flattern zu lassen und damit präzise durch jede Lücke in den Rohren zu schlüpfen – so erreichen Sie hohe Punktzahlen."
+    },
+    "fr": {
+      "title": "Aventure du petit oiseau en pixels",
+      "description": "Tapotez avec une précision millisecondeuse pour faire battre des ailes à ce petit oiseau pixelisé entre d’innombrables tuyaux verts. Simple à commencer, mais incroyablement addictif à maîtriser.",
+      "controls": "Tapotez n’importe où sur l’écran (ou appuyez sur Espace) pour faire battre des ailes au petit oiseau et le faire passer proprement à travers chaque ouverture des tuyaux."
+    },
+    "ru": {
+      "title": "Приключения пиксельного птица",
+      "description": "Нажимайте с молниеносной точностью, чтобы махать крыльями пухленькой пиксельной птицы между бесконечными зелеными трубами — игра проста в освоении, но вызывает невероятное пристрастие.",
+      "controls": "Нажмите в любом месте экрана (или просто нажмите пробел), чтобы птица взмахнула крыльями и точно пролетела через каждый проем в трубах, набирая высокий балл."
+    },
+    "es": {
+      "title": "Gran Aventura del Pájaro Pixel",
+      "description": "Toca con un ritmo de milisegundos para hacer que un pajarito de píxeles regordete aletee a través de interminables tuberías verdes. Es fácil de empezar, pero extremadamente adictivo una vez que lo dominas.",
+      "controls": "Toca cualquier parte de la pantalla (o presiona el espacio) para que el pajarito batan alas y ascienda, pasando con precisión por cada abertura de las tuberías y así obtener una alta puntuación."
+    },
+    "pt-br": {
+      "title": "A Grande Aventura do Pássaro Pixel",
+      "description": "Toque com ritmo imediato para fazer o pássaro de pixels bater as asas e passar por entre os tubos verdes intermináveis — fácil de começar, mas extremamente viciante quando se domina.",
+      "controls": "Toque em qualquer lugar na tela (ou pressione a tecla Espaço) para fazer o pássaro bater as asas e subir, passando com precisão por cada abertura dos canos."
+    },
+    "it": {
+      "title": "Le grandi avventure del piumaggio pixel",
+      "description": "Tocca con un ritmo millisecondario per far muovere questo paffuto uccellino pixelato tra infinite tubature verdi: facile da iniziare, ma incredibilmente irresistibile una volta padroneggiato.",
+      "controls": "Tocca qualsiasi punto dello schermo (o premi lo spazio) per far muovere il piccolo uccello verso l’alto e farlo passare con precisione attraverso ogni apertura dei tubi, così da ottenere il punteggio più alto."
+    },
+    "tr": {
+      "title": "Pixel Kuşun Büyük Macerası",
+      "description": "Saniyeler içinde ritmik bir şekilde dokunarak, sonsuz sayıdaki yeşil boru deliklerinin arasından tombul bir piksel kuşunu uçurun; başlaması kolay, ancak ustalaşması inanılmaz derecede bağımlılık yaratır.",
+      "controls": "Ekrandaki herhangi bir yere dokunun (veya Boşluk tuşuna basın) ve kuşun yukarı doğru kanat çırparak her boru deliğinden sorunsuzca geçmesini sağlayın."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-platformer",
+    "mechanic-runner-parkour",
+    "format-pixel",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

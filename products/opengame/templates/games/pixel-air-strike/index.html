@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101723">
+  <title>Pixel Air Strike</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" aria-label="Pixel Air Strike">
+    <canvas id="field" aria-label="Portrait air combat playfield"></canvas>
+    <div class="frame" aria-hidden="true"></div>
+
+    <header class="identity" id="identity">
+      <span class="crest" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>AUTO<br><b>FIRE</b></span>
+    </header>
+
+    <section id="hud" class="hud" aria-label="Flight status" hidden>
+      <div class="score-block"><span>SCORE</span><strong id="score">000000</strong></div>
+      <div class="hud-line">
+        <span id="flight-stage">01 / 10</span>
+        <div class="meters">
+          <div id="hull" class="hull" aria-label="3 hull remaining"><i></i><i></i><i></i></div>
+          <div class="power"><span>FIRE</span><b id="power">1</b></div>
+        </div>
+      </div>
+      <div class="progress" aria-hidden="true"><i id="progress"></i></div>
+    </section>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="headline">
+        <div class="kicker"><i></i> ARCADE SHOOT ’EM UP <i></i></div>
+        <h1 id="game-title"><span>PIXEL</span><strong>AIR STRIKE</strong></h1>
+        <p>Drag to steer. Grab stars to boost firepower.</p>
+      </div>
+      <div class="briefing">
+        <div class="mode-picker" aria-label="Game mode">
+          <button id="campaign" type="button" aria-pressed="true">Missions</button>
+          <button id="endless" type="button" aria-pressed="false">Endless</button>
+        </div>
+        <div class="stage-picker">
+          <button id="stage-prev" class="arrow previous" type="button" aria-label="Previous stage"><i></i></button>
+          <div class="stage-label" aria-live="polite"><small id="stage-number">STAGE 01 / 10</small><strong id="stage-name">Dawn Patrol</strong></div>
+          <button id="stage-next" class="arrow" type="button" aria-label="Next stage"><i></i></button>
+        </div>
+        <button id="play" class="launch" type="button"><i aria-hidden="true"></i> PLAY</button>
+      </div>
+    </section>
+
+    <section id="result-screen" class="result-screen" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <small id="result-kicker"></small>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button id="result-primary" class="launch" type="button"></button>
+        <button id="retry" class="subtle" type="button">Retry stage</button>
+        <button id="menu" class="subtle" type="button">Flight menu</button>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="footer-left">
+        <button id="mute" class="icon-button" type="button" aria-label="Mute audio" aria-pressed="false"><i class="speaker" aria-hidden="true"></i></button>
+        <button id="pause" class="icon-button" type="button" aria-label="Pause game" hidden><i class="pause-icon" aria-hidden="true"></i></button>
+      </div>
+      <div class="record"><span>BEST</span><b id="best">000000</b></div>
+    </footer>
+  </main>
+</body>
+</html>

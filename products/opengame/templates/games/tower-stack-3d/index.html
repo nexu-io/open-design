@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#d2e9f3">
+  <title>Tower Stack 3D</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-phase="ready">
+    <canvas id="scene" aria-label="3D tower and sliding slab"></canvas>
+    <div class="atmosphere" aria-hidden="true"></div>
+    <nav class="toolbar" aria-label="Game controls">
+      <button class="tool" id="audio" type="button" aria-label="Mute sound" aria-pressed="false"><i class="sound-icon" aria-hidden="true"></i></button>
+      <button class="tool" type="button" data-action="pause" id="pause" aria-label="Pause game" hidden><i class="pause-icon" aria-hidden="true"></i></button>
+    </nav>
+
+    <section id="title-screen" aria-labelledby="game-title">
+      <header class="wordmark">
+        <h1 id="game-title">Tower Stack <span>3D</span></h1>
+        <p>Time your taps. Build to the sky.</p>
+      </header>
+      <div class="dock title-dock">
+        <div class="stage-picker">
+          <div>
+            <label for="stages">Stage <span id="stage-number">01 / 10</span></label>
+            <div class="select-wrap"><select id="stages"></select></div>
+          </div>
+          <div class="stage-goal"><strong id="stage-goal">6</strong><span>Floors</span></div>
+        </div>
+        <button class="primary" data-action="start" type="button">Play <i class="play-icon" aria-hidden="true"></i></button>
+      </div>
+    </section>
+
+    <section id="run-screen" aria-label="Current run" hidden>
+      <header class="run-heading">
+        <p id="run-stage"></p>
+        <output id="score" aria-label="Score">0</output>
+        <p class="best">Best <span id="best">0</span></p>
+      </header>
+      <div id="feedback" class="feedback" aria-hidden="true"></div>
+      <div class="dock run-dock">
+        <div class="progress-caption"><span id="run-hint">Tap when the slabs line up</span><strong id="floor-label"></strong></div>
+        <div id="progress" class="progress" role="progressbar" aria-label="Floors placed" aria-valuemin="0"></div>
+        <p class="keyboard-hint">Tap anywhere or press Space</p>
+      </div>
+    </section>
+
+    <section id="end-screen" aria-labelledby="end-title" hidden>
+      <div class="end-panel">
+        <p class="end-label" id="end-label"></p>
+        <h2 id="end-title" tabindex="-1"></h2>
+        <p id="end-summary"></p>
+        <button class="primary" id="end-action" type="button"></button>
+        <button class="secondary" id="another-stage" data-action="title" type="button">Choose stage</button>
+      </div>
+    </section>
+    <p id="render-error" role="status" hidden>3D graphics are unavailable. Enable WebGL and reload to see the tower.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

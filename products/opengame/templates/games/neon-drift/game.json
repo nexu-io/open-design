@@ -1,0 +1,226 @@
+{
+  "id": "neon-drift",
+  "title": "Neon Drift",
+  "description": "Take a painted neon night drive on a rain-slick elevated highway. Weave through traffic, recharge your boost and chase a new distance record.",
+  "genre": "racing",
+  "style": "3d",
+  "setting": "cyberpunk",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Left / Right or A / D steer · Up / W / Space boost · click / tap left or right to steer · touch BOOST · P / Esc pause · R restart",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-20T00:00:00.000Z",
+  "updatedAt": "2026-11-20T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "霓虹漂移",
+      "description": "雨夜高架上的霓虹夜驰。穿梭车流、蓄满加速，刷新你的最远距离。",
+      "controls": "← → 或 A / D 转向 · ↑ / W / 空格加速 · 点击屏幕左右两侧转向 · 触屏 BOOST 加速 · P / Esc 暂停 · R 重开"
+    },
+    "ja": {
+      "title": "ネオンドリフト",
+      "description": "雨に濡れたネオンの高架道路で車を避け、ブーストを補充し、走行距離の記録を更新しよう。",
+      "controls": "左右矢印／A／D または左右のクリック・タップで操舵。上矢印／W／Space または BOOST で加速。P／Esc 一時停止、R 再開。"
+    },
+    "ko": {
+      "title": "네온 드리프트",
+      "description": "비에 젖은 네온 고가도로에서 교통을 피하고 부스트를 충전하며 주행 거리 기록에 도전하세요.",
+      "controls": "좌우 방향키/A/D 또는 좌우 클릭·탭 조향. 위 방향키/W/Space 또는 BOOST 가속. P/Esc 일시 정지, R 재시작."
+    },
+    "de": {
+      "title": "Neon-Drift",
+      "description": "Fahre durch eine gemalte Neon-Nacht auf nasser Hochstraße. Weiche Verkehr aus, lade den Boost und jage einen neuen Streckenrekord.",
+      "controls": "Links/rechts oder A/D lenken; links/rechts klicken oder tippen. Oben/W/Space oder BOOST beschleunigen. P/Esc Pause, R Neustart."
+    },
+    "fr": {
+      "title": "Dérapage néon",
+      "description": "Conduisez sur une autoroute surélevée mouillée aux néons. Évitez le trafic, rechargez le boost et battez votre record de distance.",
+      "controls": "Gauche/droite ou A/D : diriger ; clic/toucher gauche ou droit. Haut/W/Space ou BOOST : accélérer. P/Esc : pause ; R : recommencer."
+    },
+    "ru": {
+      "title": "Неоновый дрифт",
+      "description": "Прокатитесь по мокрой неоновой эстакаде. Объезжайте машины, заряжайте ускорение и побейте рекорд дальности.",
+      "controls": "Влево/вправо или A/D, клик/касание по сторонам: поворот. Вверх/W/Space или BOOST: ускорение. P/Esc: пауза; R: заново."
+    },
+    "es": {
+      "title": "Derrape neón",
+      "description": "Conduce por una autopista elevada mojada de neón. Esquiva tráfico, recarga impulso y supera tu récord de distancia.",
+      "controls": "Izquierda/derecha o A/D, o clic/toque lateral: girar. Arriba/W/Space o BOOST: impulso. P/Esc: pausa; R: reiniciar."
+    },
+    "pt-br": {
+      "title": "Drift neon",
+      "description": "Dirija numa rodovia elevada molhada e iluminada por neon. Desvie do trânsito, recarregue o impulso e bata seu recorde de distância.",
+      "controls": "Setas laterais/A/D ou clique/toque dos lados: virar. Cima/W/Space ou BOOST: impulso. P/Esc: pausa; R: reiniciar."
+    },
+    "it": {
+      "title": "Deriva al neon",
+      "description": "Guida su un’autostrada sopraelevata bagnata al neon. Evita il traffico, ricarica il turbo e supera il record di distanza.",
+      "controls": "Sinistra/destra o A/D, oppure clic/tocco laterale: sterza. Su/W/Space o BOOST: turbo. P/Esc: pausa; R: ricomincia."
+    },
+    "tr": {
+      "title": "Neon drift",
+      "description": "Yağmurlu neon otoyolda gece sürüşüne çıkın. Trafikten sıyrılın, hız desteğini doldurun ve mesafe rekorunu kırın.",
+      "controls": "Sol/sağ veya A/D, yanlara tıklama/dokunma: yön. Yukarı/W/Space veya BOOST: hız desteği. P/Esc: duraklat; R: yeniden başlat."
+    }
+  },
+  "orientation": "landscape",
+  "remix": {
+    "skins": [
+      {
+        "id": "original",
+        "name": "Neon highway",
+        "thumb": "themes/original.webp",
+        "hero": "assets/player-car.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Pink convertible",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Gold hypercar",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "rally",
+        "name": "Desert rally",
+        "thumb": "themes/rally.webp",
+        "hero": "skins/rally/assets/player-car.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Pink convertible",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Gold hypercar",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "snow",
+        "name": "Snowy night",
+        "thumb": "themes/snow.webp",
+        "hero": "skins/snow/assets/player-car.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Pink convertible",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Gold hypercar",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "toy",
+        "name": "Toy cars",
+        "thumb": "themes/toy.webp",
+        "hero": "skins/toy/assets/player-car.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Pink convertible",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Gold hypercar",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      }
+    ],
+    "params": [
+      {
+        "id": "speed",
+        "label": "Car speed",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "traffic",
+        "label": "Traffic",
+        "unit": "×",
+        "min": 0.5,
+        "max": 3,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "steer",
+        "label": "Steering",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "recharge",
+        "label": "Boost recharge",
+        "unit": "×",
+        "min": 0.5,
+        "max": 3,
+        "step": 0.1,
+        "default": 1
+      }
+    ],
+    "heroAsset": "player-car",
+    "heroNoun": "car",
+    "heroAi": {
+      "enabled": true,
+      "view": "rear",
+      "subject": "vehicle"
+    },
+    "themeAi": {
+      "enabled": true,
+      "parts": [
+        {
+          "asset": "skyline",
+          "role": "scene",
+          "file": "assets/skyline.webp",
+          "width": 800,
+          "height": 450,
+          "describe": "The skyline above a night highway, seen straight ahead from the road: city lights and sky, with the horizon near the bottom edge"
+        },
+        {
+          "asset": "player-car",
+          "role": "hero",
+          "file": "assets/player-car.webp",
+          "width": 360,
+          "height": 248,
+          "view": "rear",
+          "subject": "vehicle",
+          "describe": "The player's car seen from behind on the highway"
+        }
+      ]
+    }
+  },
+  "genreId": "racing",
+  "tagIds": [
+    "platform-web",
+    "genre-racing",
+    "mechanic-parking-sort",
+    "mechanic-action-arcade",
+    "format-3d",
+    "format-landscape",
+    "format-reskinnable"
+  ]
+}

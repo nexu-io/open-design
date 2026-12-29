@@ -1,0 +1,79 @@
+{
+  "id": "water-pour-bottles",
+  "title": "Color Pour Bottles",
+  "description": "Soothing liquid-sorting brain teaser—pour vivid colored potions between glass flasks until every bottle holds one pure hue.",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap a bottle to pick it up, then tap another bottle with matching top color or empty space to pour.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "炫彩倒水小游戏",
+      "description": "极度治愈色彩排序《倒水小游戏》：倾倒玻璃瓶中的缤纷液体，巧妙规划空瓶把每种颜色归类装满！",
+      "controls": "先点选源水瓶，再点击顶部同色或有空位的目标瓶即可倾倒分类。"
+    },
+    "ja": {
+      "title": "カラーポーション仕分け",
+      "description": "ガラス瓶のカラフルな液体を美しく仕分ける極上の脳トレ！各ボトルを1色に揃えてスッキリクリアしよう。",
+      "controls": "注ぎ元のボトルをタップし、次に同じ色が上にある瓶または空き瓶をタップして注ぎ分けよう。"
+    },
+    "ko": {
+      "title": "컬러 물약 병 정렬",
+      "description": "눈과 마음이 편안해지는 액체 분류 두뇌 퍼즐! 모든 유리병이 한 가지 순수한 색으로 채워질 때까지 색을 옮겨 담으세요.",
+      "controls": "병을 탭해 들어 올린 뒤 위쪽 색이 같거나 빈 공간이 있는 다른 병을 탭해 부으세요."
+    },
+    "es": {
+      "title": "Botellas de Colores",
+      "description": "Relajante acertijo de líquidos: vierte pociones de vivos colores entre frascos de vidrio hasta que cada botella tenga un solo tono.",
+      "controls": "Toca una botella para levantarla y luego otra con el mismo color superior o espacio libre para verter."
+    },
+    "fr": {
+      "title": "Tri de Flacons Colorés",
+      "description": "Casse-tête apaisant de tri liquide : versez des potions éclatantes entre flacons jusqu'à obtenir une couleur pure par bouteille.",
+      "controls": "Touchez un flacon puis un autre présentant la même couleur au sommet ou un espace libre pour verser."
+    },
+    "de": {
+      "title": "Farbtrank-Sortierflaschen",
+      "description": "Beruhigendes Flüssigkeitssortier-Rätsel – gieße leuchtende Zaubertränke zwischen Glasflaschen um, bis jede Flasche nur eine reine Farbe hält.",
+      "controls": "Tippe eine Flasche zum Anheben an und dann eine andere mit gleicher oberer Farbe oder freiem Platz zum Gießen."
+    },
+    "pt-br": {
+      "title": "Garrafas de Cores",
+      "description": "Quebra-cabeça relaxante de líquidos: despeje poções coloridas entre frascos até cada garrafa conter apenas uma cor pura.",
+      "controls": "Toque em uma garrafa e depois em outra com a mesma cor no topo ou espaço vazio para despejar."
+    },
+    "ru": {
+      "title": "Сортировка Цветных Колб",
+      "description": "Успокаивающая головоломка с жидкостями: переливайте яркие зелья между колбами, пока в каждой не останется один чистый цвет.",
+      "controls": "Нажмите на колбу, затем на другую с таким же верхним цветом или свободным местом для переливания."
+    },
+    "it": {
+      "title": "Bottiglie di Colori",
+      "description": "Rilassante rompicapo di liquidi: versa vivaci pozioni colorate tra fiale di vetro finché ogni bottiglia contiene una sola tinta pura.",
+      "controls": "Tocca una bottiglia per sollevarla e poi un'altra con lo stesso colore in cima o spazio libero per versare."
+    },
+    "tr": {
+      "title": "Renkli Şişe Sıralama",
+      "description": "Dinlendirici sıvı sıralama bulmacası: her şişede tek bir saf renk kalana kadar canlı iksirleri cam şişeler arasında aktarın.",
+      "controls": "Bir şişeye dokunup kaldırın, ardından üst rengi eşleşen veya boş yeri olan başka bir şişeye dökün."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-parking-sort",
+    "format-2d"
+  ]
+}

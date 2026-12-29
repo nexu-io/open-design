@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e9ead5">
+  <title>Classic Sudoku Pro</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <main class="shell">
+    <header class="masthead">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span>Classic Sudoku <strong>Pro</strong></span>
+    </header>
+
+    <section id="table" class="table" aria-label="Sudoku game" inert>
+      <div class="board-column">
+        <div class="board-heading">
+          <div><p id="difficulty" class="eyebrow"></p><h1 id="stage-name"></h1></div>
+          <div id="stage-count" class="stage-count"></div>
+        </div>
+        <div id="board" class="board" role="group" tabindex="0" aria-label="Sudoku board" aria-describedby="keyboard-help"></div>
+        <p id="keyboard-help" class="sr-only">Use the arrow keys to move, numbers to enter a digit, N for notes, and Backspace to erase.</p>
+      </div>
+
+      <div class="console">
+        <div class="stats">
+          <div><span>Time</span><strong id="time">0:00</strong></div>
+          <div><span>Score</span><strong id="score">0</strong></div>
+          <div><span>Mistakes</span><strong id="mistakes">0 / 3</strong></div>
+        </div>
+        <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
+        <div id="digits" class="digits" aria-label="Number pad"></div>
+        <div class="tools" aria-label="Puzzle tools">
+          <button type="button" data-action="notes" aria-pressed="false"><span class="tool-icon pencil" aria-hidden="true"></span>Notes</button>
+          <button type="button" data-action="erase"><span class="tool-icon eraser" aria-hidden="true"></span>Erase</button>
+          <button type="button" data-action="undo"><span class="tool-icon undo" aria-hidden="true"></span>Undo</button>
+          <button type="button" data-action="hint"><span class="tool-icon hint" aria-hidden="true"></span><span id="hint-label">Hint</span></button>
+        </div>
+        <div class="controls">
+          <button type="button" data-action="pause">Pause</button>
+          <button type="button" data-action="sound" aria-pressed="true">Sound on</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+    <div class="glass">
+      <div class="crest" aria-hidden="true"><span></span><span>9</span><span></span><span>4</span><span></span><span>2</span><span></span><span>7</span><span></span></div>
+      <p id="overlay-kicker" class="eyebrow" hidden></p>
+      <h2 id="overlay-title">Sudoku<span>.</span></h2>
+      <p id="overlay-copy" class="overlay-copy">Ten puzzles from breezy to expert.</p>
+      <div id="stage-picker" class="stage-picker">
+        <label for="stage">Choose a stage</label>
+        <select id="stage"></select>
+      </div>
+      <button id="primary" class="primary" type="button" data-action="start">Play <span aria-hidden="true">→</span></button>
+      <button id="secondary" class="secondary" type="button" data-action="menu" hidden>Stage select</button>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

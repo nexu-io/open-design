@@ -1,0 +1,88 @@
+{
+  "id": "sweet-princess-dress",
+  "title": "Sweet Princess Dress-Up",
+  "description": "Style adorable anime princesses with hundreds of hairstyles, sparkling gowns, ribbons, and pastel accessories to win dazzling fashion showdowns.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap wardrobe tabs to mix and match hairstyles, dresses, shoes, and accessories for your princess.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "甜心公主换装记",
+      "description": "高颜值少女心爆棚甜心公主换装记：海量华丽礼服、梦幻发型与闪耀配饰自由搭配，打造专属二次元人气小公主！",
+      "controls": "点击右侧衣橱分类自由挑选发型、裙装与精致饰品，搭配出最闪耀的公主造型。"
+    },
+    "ja": {
+      "title": "スイートプリンセスドレスアップ",
+      "description": "数百種類のヘアスタイル、キラキラと輝くドレス、リボン、パステルカラーのアクセサリーを使って、可愛らしいアニメプリンセス風のスタイルを作り上げ、華やかなファッション対決に勝ち抜きましょう。",
+      "controls": "プリンセスのために、ウォードローブのタブをタップしてヘアスタイル、ドレス、靴、アクセサリーを自由に組み合わせてください。"
+    },
+    "ko": {
+      "title": "달콤한 공주의 의상대회",
+      "description": "수백 가지 헤어스타일, 반짝이는 드레스, 리본, 파스텔 색상의 액세서리를 활용해 귀여운 애니메이션 공주 스타일을 연출하고 화려한 패션 대결에서 승리하세요.",
+      "controls": "공주님을 위해 헤어스타일, 드레스, 신발, 액세서리를 자유롭게 조합해 보세요. 워드로브의 탭을 탭해 다양한 아이템을 선택하십시오."
+    },
+    "de": {
+      "title": "Prinzessin zum Einkleiden",
+      "description": "Stylen Sie niedliche Anime-Prinzessinnen mit Hunderten von Frisuren, glänzenden Kleidern, Bändern und pastellfarbenen Accessoires und gewinnen Sie atemberaubende Modekämpfe.",
+      "controls": "Tippen Sie auf die Registerkarten im Kleiderschrank, um Frisuren, Kleider, Schuhe und Accessoires für Ihre Prinzessin zu kombinieren."
+    },
+    "fr": {
+      "title": "Habille la princesse",
+      "description": "Décorez-vous avec des styles adorables de princesses d'anime, au choix parmi des centaines de coiffures, de robes scintillantes, de rubans et d'accessoires pastel, pour remporter des duels de mode éblouissants.",
+      "controls": "Cliquez sur les onglets du dressing pour mixer et associer coiffures, robes, chaussures et accessoires et créer ainsi le look de princesse le plus éblouissant pour votre princesse."
+    },
+    "ru": {
+      "title": "Наряди принцессу",
+      "description": "Стилизуйте себя под очаровательных аниме-принцесс с помощью сотен вариантов причесок, блестящих платьев, лент и pastelовых аксессуаров, чтобы победить в захватывающих фэшн-соревнованиях.",
+      "controls": "Нажимайте на вкладки гардероба, чтобы комбинировать прически, платья, обувь и аксессуары и создать для своей принцессы самый элегантный образ."
+    },
+    "es": {
+      "title": "Viste a la princesa",
+      "description": "Estila a adorables princesas de anime con cientos de peinados, vestidos deslumbrantes, cintas y accesorios en tonos pastel para ganar espectaculares enfrentamientos de moda.",
+      "controls": "Haz clic en las pestañas del armario para combinar peinados, vestidos, zapatos y accesorios y crear así el atuendo más deslumbrante para tu princesa."
+    },
+    "pt-br": {
+      "title": "Vista a princesa",
+      "description": "Estilize princesas de anime adoráveis com centenas de penteados, vestidos deslumbrantes, laços e acessórios em tons pastel para vencer competições de moda incríveis.",
+      "controls": "Clique nas abas do armário para combinar penteados, vestidos, sapatos e acessórios e criar o visual mais deslumbrante para sua princesa."
+    },
+    "it": {
+      "title": "Vesti la principessa",
+      "description": "Stylistica adorabile da principesse anime: centinaia di acconciature, abiti scintillanti, nastri e accessori in tonalità pastello per vincere sfide di moda mozzafiato.",
+      "controls": "Fai clic sulle voci del armadio per abbinare acconciature, gonne, scarpe e accessori e creare così il look più splendido per la tua principessa."
+    },
+    "tr": {
+      "title": "Prensesi Giydir",
+      "description": "Yüzlerce saç modeli, ışıltılı elbiseler, kurdeleler ve pastel renkli aksesuarlarla sevimli anime prenseslerini stilize edin ve göz kamaştırıcı moda yarışmalarında zafer kazanın.",
+      "controls": "Prensesiniz için saç stilleri, elbiseler, ayakkabılar ve aksesuarları bir araya getirmek için gardırop seçeneklerine tıklayın."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-organizing-unpack",
+    "mechanic-simulation",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

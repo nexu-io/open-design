@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#062e40">
+  <title>Catch the Big Fish</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <svg class="icon-library" aria-hidden="true">
+    <symbol id="sound-on" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></symbol>
+    <symbol id="sound-off" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM16 10l5 5m0-5-5 5"/></symbol>
+    <symbol id="pause-icon" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14"/></symbol>
+    <symbol id="play-icon" viewBox="0 0 24 24"><path class="solid" d="M8 5a1 1 0 0 0-1.5.9v12.2a1 1 0 0 0 1.5.9l11-6.1a1 1 0 0 0 0-1.8z"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="star-icon" viewBox="0 0 24 24"><path class="solid" d="M12 2.5 15 9l7.1.8-5.2 4.9 1.5 7-6.4-3.5-6.4 3.5 1.5-7L1.9 9.8 9 9z"/></symbol>
+    <symbol id="clock-icon" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></symbol>
+    <symbol id="reef-icon" viewBox="0 0 24 24"><path d="M12 21V4m0 11 6-5V6m-6 11-6-5V8m12 8 3-3M6 17l-3-3M8 21h8"/></symbol>
+  </svg>
+  <main id="stage" class="stage" data-phase="title" aria-label="Catch the Big Fish">
+    <canvas id="ocean" aria-label="3D sea creature heap"></canvas>
+    <div class="ocean-grade"></div>
+    <div id="effects" class="effects" aria-hidden="true"></div>
+
+    <div class="utility">
+      <button id="sound" type="button" aria-label="Mute sound" class="icon-button"><svg><use href="#sound-on"/></svg></button>
+      <button id="pause" type="button" aria-label="Pause game" class="icon-button" hidden><svg><use href="#pause-icon"/></svg></button>
+    </div>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="title">
+      <div class="genre"><span></span> 3D MATCH PUZZLE <span></span></div>
+      <div class="title-panel">
+        <h1 id="title"><span>Catch the</span>Big Fish</h1>
+        <p>Find three of a kind.<br>Clear the reef before time runs out.</p>
+        <label class="stage-picker">
+          <svg><use href="#reef-icon"/></svg>
+          <span class="picker-caption">STAGE</span>
+          <select id="level" aria-label="Choose stage"></select>
+          <svg class="chevron"><use href="#chevron"/></svg>
+        </label>
+        <button id="start" class="primary" type="button"><svg><use href="#play-icon"/></svg> Play</button>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Round progress" hidden>
+      <div class="round-name"><span id="stage-number"></span><strong id="stage-name"></strong></div>
+      <div class="metrics">
+        <div class="metric"><span>SCORE</span><strong id="score">0</strong></div>
+        <div class="timer" id="timer"><span><svg><use href="#clock-icon"/></svg><strong id="time"></strong></span><div class="time-track"><i id="time-fill"></i></div></div>
+        <div class="metric metric-right"><span>MATCHES</span><strong id="matches"></strong></div>
+      </div>
+    </section>
+
+    <div id="combo" class="combo" aria-hidden="true" hidden><svg><use href="#star-icon"/></svg><span></span></div>
+    <div id="keyboard-pick" class="keyboard-pick" aria-hidden="true" hidden></div>
+
+    <footer id="catch-tray" class="catch-tray" hidden>
+      <div class="tray-heading"><strong>Catch tray</strong><span id="tray-count"></span></div>
+      <div id="slots" class="slots" aria-label="Catch tray"></div>
+      <p>Match three of a kind to free up space.</p>
+    </footer>
+
+    <section id="dialog" class="overlay" aria-label="Round menu" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <div id="stars" class="stars" aria-label="Stars earned" hidden>
+          <svg><use href="#star-icon"/></svg><svg><use href="#star-icon"/></svg><svg><use href="#star-icon"/></svg>
+        </div>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-copy"></p>
+        <button id="dialog-main" type="button" class="primary"></button>
+        <button id="dialog-restart" type="button" class="secondary">Restart stage</button>
+        <button id="dialog-stages" type="button" class="secondary">Stage select</button>
+      </div>
+    </section>
+    <div id="announcement" class="sr-only" role="status"></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

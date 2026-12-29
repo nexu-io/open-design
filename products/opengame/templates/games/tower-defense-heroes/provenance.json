@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "tower-defense-heroes",
+    "title": "Tower Defense Heroes"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "797a9e84d85d5f65f7a073f89038f84847d4837520827d6bae2dad45e8ce5e38"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "07334817d747c7d009c055472c77ee1fe96ba6b6344892fb46c4483c13dc9f31"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7430e14c8f2777f63064f264a1243785e613525cb6b8d04ade5c432ac5c9e21f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "31ee9631992e54e6bc4ab521bf025ba5dfb923707ddce730433c6b55a1a0ea1e"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1f839eccc3f7e74e79c1b16f1f6a94b62b234728820d912afb8efd2a9b7a197e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "80bd4e5545fb7c61e46407affcb63540a9b9b7ccd9a4152ca9a0d322514f0967"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4baa5db10732452534e6282e4dd40aa899628ca54f02dcdef375d40dd2491efd"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1371dbdc6d45b22c85bdb98bf6b72229eba186fce574c4687c8671a149b6546b"
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "tower-stack-3d",
+  "title": "Tower Stack 3D",
+  "description": "Time every tap to stack sliding neon 3D slabs sky-high—slice away overhangs with razor precision or chain perfect snaps to expand your towering skyscraper.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap anywhere at the exact moment the moving slab aligns with the tower beneath it to lock it cleanly in place.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "3D 叠高楼",
+      "description": "极简魔性节奏堆塔神作：看准时机一键定格滑行方块，切掉多余边角或触发完美重合冲击直插云霄的摩天高塔！",
+      "controls": "当移动方块与下方高塔重合瞬间点击屏幕即可落下堆叠，连续完美对齐可触发连击特效。"
+    },
+    "ja": {
+      "title": "3Dタワースタック",
+      "description": "タップのタイミングを見計らって、ネオン色の3Dブロックを空高く積み上げよう。余分な部分を鋭く切り落としたり、完璧に重ね合わせて摩天楼をさらに高く築き上げよう！",
+      "controls": "移動するブロックが下にあるタワーと正確に重なった瞬間に画面をタップすると、きれいにその位置に固定されます。連続して正確に合わせると連携効果が発動します。"
+    },
+    "ko": {
+      "title": "3D 타워 스택",
+      "description": "매번 탭을 누를 때마다 네온 빛으로 빛나는 3D 블록들을 하늘 높이 쌓아 올리세요. 날카로운 정확성으로 불필요한 부분들을 제거하거나 완벽한 조합을 이용해 더 높은 마천루를 만들어 보세요.",
+      "controls": "이동하는 판이 아래에 있는 타워와 정확히 일치하는 순간 어디든 탭하면 깔끔하게 제자리에 고정됩니다."
+    },
+    "de": {
+      "title": "3D Türme stapeln",
+      "description": "Abstimmen Sie jeden Tipp genau auf das richtige Moment, um neonfarbene 3D-Platten in den Himmel zu stapeln – schneiden Sie Überhänge mit äußerster Präzision weg oder auslösen Sie perfekte Kombinationen, um Ihre gewaltige Wolkenkratzer zu erweitern.",
+      "controls": "Tippen Sie genau in dem Moment irgendwo auf dem Bildschirm, in dem sich der bewegliche Block mit der darunterliegenden Türme überschneidet, um ihn sauber an seinem Platz zu befestigen."
+    },
+    "fr": {
+      "title": "Tour de construction 3D",
+      "description": "Calibrez chaque tapotement pour empiler des plaques néon 3D qui glissent jusqu’au ciel : coupez avec une précision extrême les excroissances superflues, ou provoquez des collisions parfaites pour agrandir votre gratte-ciel imposant.",
+      "controls": "Appuyez n’importe où au moment exact où la plaque mobile aligne avec la tour en dessous d’elle pour la poser en place de manière parfaitement stable."
+    },
+    "ru": {
+      "title": "3D Строительство Небоскрёбов",
+      "description": "Используйте каждый клик, чтобы складывать скользящие неоновые 3D плиты на огромную высоту — с точностью мастера срезайте выступы или создавайте идеальные соединения, чтобы построить свой величественный небоскреб!",
+      "controls": "Нажмите в любом месте экрана именно в тот момент, когда движущийся блок совпадает с нижней башней, чтобы он аккуратно зафиксировался на месте."
+    },
+    "es": {
+      "title": "Edificio en 3D",
+      "description": "Ajusta cada golpe con precisión para apilar los bloques de neón 3D y elevarlos hasta lo más alto del cielo; corta las partes sobresalientes con una precisión mortal o encaja los bloques de manera perfecta para expandir tu rascacielos imponente.",
+      "controls": "Toca en cualquier lugar en el preciso instante en que la losa en movimiento se alinee con la torre que se encuentra debajo para que se posicione de manera firme y sin errores."
+    },
+    "pt-br": {
+      "title": "3D Torre Empilhada",
+      "description": "Aproveite cada toque para empilhar blocos de néon 3D que deslizam até o alto do céu! Corte as partes excedentes com precisão mortal ou combine os blocos com perfeição para construir arranha-céus imponentes.",
+      "controls": "Toque em qualquer lugar no exato momento em que a placa móvel se alinhar com a torre abaixo dela, para que ela seja fixada corretamente no lugar."
+    },
+    "it": {
+      "title": "3D Costruzione di Torri",
+      "description": "Colpisci al momento giusto per accumulare lastre 3D di neon che si muovono verso l’alto; taglia via le parti in eccesso con precisione millimetrica, o sincronizza i movimenti in modo perfetto per far crescere ancora di più il tuo grattacielo.",
+      "controls": "Tocca qualsiasi punto esattamente nel momento in cui la lastra mobile si allinea con la torre sottostante, per posizionarla correttamente."
+    },
+    "tr": {
+      "title": "3D Yüksek Binalar İnşa Etme",
+      "description": "Her dokunuşunuzu zamanlayarak kayan neon 3D blokları gökyüzüne yükseltin; fazlalıkları ince bir hassasiyetle kesin veya mükemmel bir şekilde birleştirerek gökdeleninizi genişletin.",
+      "controls": "Hareketli blok altındaki kuleyle tam olarak hizalandığı anda ekranı tıklayarak onu yerine düzgünce yerleştirin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

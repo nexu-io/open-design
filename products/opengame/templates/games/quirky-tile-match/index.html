@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ede4f5">
+  <title>Quirky Tile Stack</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="app" data-phase="title">
+    <canvas id="scene" aria-label="Quirky Tile Stack game board"></canvas>
+
+    <header class="masthead">
+      <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>QUIRKY<span class="brand-quiet"> / </span>STACK</span>
+    </header>
+
+    <section id="home" class="home" aria-labelledby="game-title">
+      <div class="home-title">
+        <h1 id="game-title"><span>Quirky</span><em>Tile Stack</em></h1>
+      </div>
+      <div id="hero" class="hero" aria-hidden="true"></div>
+      <div class="start-card">
+        <p class="tagline">Pick free tiles. Match three. Keep your tray clear.</p>
+        <div class="stage-picker">
+          <label for="stage">STAGE</label>
+          <select id="stage" aria-label="Choose stage"></select>
+          <span class="select-mark" aria-hidden="true"></span>
+        </div>
+        <button class="primary play" data-action="start">PLAY <span class="play-mark" aria-hidden="true"></span></button>
+      </div>
+    </section>
+
+    <section id="game-ui" class="game-ui" aria-label="Game controls" hidden>
+      <div class="stage-head">
+        <div>
+          <p id="stage-number" class="kicker"></p>
+          <h2 id="stage-name"></h2>
+        </div>
+        <div class="score-card">
+          <span class="kicker">SCORE</span>
+          <strong id="score">0</strong>
+        </div>
+      </div>
+      <div class="progress" id="progress" role="progressbar" aria-label="Tiles cleared" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0"><i></i></div>
+      <div id="board-area" class="board-area" aria-label="Exposed tiles" role="group"></div>
+      <div class="tray-area">
+        <div class="tray-head"><span>YOUR TRAY</span><span id="tray-count">0 / 7</span></div>
+        <div id="tray" class="tray" aria-hidden="true"></div>
+      </div>
+      <div class="boosts">
+        <button data-action="shuffle" class="tool"><span class="tool-icon" data-icon="shuffle"></span>Shuffle <b id="shuffle-count"></b></button>
+        <button data-action="undo" class="tool"><span class="tool-icon" data-icon="undo"></span>Undo <b id="undo-count"></b></button>
+        <button data-action="pause" class="tool icon-only" aria-label="Pause" title="Pause"><span class="tool-icon" data-icon="pause"></span></button>
+        <button data-action="mute" class="tool icon-only sound" aria-label="Mute sound" title="Mute sound"><span class="tool-icon" data-icon="sound"></span></button>
+      </div>
+    </section>
+
+    <div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1" hidden>
+      <div class="modal-card">
+        <p id="modal-kicker" class="kicker"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-copy"></p>
+        <button id="modal-primary" class="primary"></button>
+        <button id="modal-retry" class="secondary" data-action="restart">Restart stage</button>
+        <button class="secondary" data-action="title">Stage select</button>
+      </div>
+    </div>
+    <p id="announcement" class="sr-only" aria-live="polite"></p>
+  </main>
+</body>
+</html>

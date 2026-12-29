@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e9e6d9">
+  <meta name="description" content="Assemble nine charming miniature 3D dioramas, one sculpted piece at a time.">
+  <link rel="icon" href="data:,">
+  <title>Model Jigsaw</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-phase="ready" aria-label="Model Jigsaw">
+    <canvas id="world" aria-label="3D model. Drag the empty scene to rotate."></canvas>
+    <div class="wash" aria-hidden="true"></div>
+    <div id="composition" aria-hidden="true"></div>
+    <div class="studio" aria-label="Miniature Workshop">
+      <span class="studio-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span>Miniature<br>Workshop</span>
+    </div>
+
+    <section class="title-content ready-only" aria-labelledby="title">
+      <p class="overline"><span></span> THE DIORAMA COLLECTION</p>
+      <h1 id="title">Model<br><em>Jigsaw<span>.</span></em></h1>
+      <p class="intro">Little worlds, piece by piece.</p>
+    </section>
+    <div class="exhibit-note ready-only" aria-hidden="true"><span></span> THE WORKBENCH <span></span></div>
+
+    <section class="start-card ready-only" aria-label="Choose a diorama">
+      <div class="stage-line">
+        <label class="stage-field" for="stage">
+          <span id="stage-count" class="eyebrow"></span>
+          <strong id="stage-name"></strong>
+          <select id="stage" aria-label="Choose a stage"></select>
+        </label>
+        <div class="stage-nav">
+          <button id="previous" class="arrow" aria-label="Previous stage">‹</button>
+          <button id="forward" class="arrow" aria-label="Next stage">›</button>
+        </div>
+      </div>
+      <button id="play" class="primary"><i class="play-icon" aria-hidden="true"></i>Play</button>
+    </section>
+
+    <header class="game-head active-only">
+      <div class="game-heading">
+        <p class="eyebrow" id="phase-stage"></p>
+        <h2 id="playing-name"></h2>
+      </div>
+      <div class="meter">
+        <div><span>ASSEMBLED</span><strong id="piece-count"></strong></div>
+        <div class="meter-track" role="progressbar" aria-label="Pieces assembled" aria-valuemin="0"><i id="progress"></i></div>
+      </div>
+    </header>
+
+    <div class="scene-tools active-only">
+      <div class="scene-score"><span class="eyebrow">SCORE</span><strong id="score">0</strong></div>
+      <div class="orbit">
+        <button id="turn-left" aria-label="Rotate left" title="Rotate left">↶</button>
+        <button id="turn-right" aria-label="Rotate right" title="Rotate right">↷</button>
+      </div>
+    </div>
+    <div id="slots" class="active-only"></div>
+    <canvas id="effects" aria-hidden="true"></canvas>
+
+    <section class="tray active-only" aria-label="Parts tray">
+      <div class="tray-head">
+        <div><span class="eyebrow">PARTS TRAY</span><p id="instruction">Drag a piece to its matching slot.</p></div>
+        <div class="tray-tools">
+          <button id="sound" aria-label="Mute sound" aria-pressed="false" title="Sound"><i class="sound-icon" aria-hidden="true"></i></button>
+          <button id="pause" aria-label="Pause game" title="Pause"><i class="pause-icon" aria-hidden="true"></i></button>
+        </div>
+      </div>
+      <div id="pieces"></div>
+    </section>
+    <img id="drag-piece" alt="" hidden>
+    <p id="announcement" class="sr-only" aria-live="polite"></p>
+
+    <section id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="modal-inner">
+        <p id="modal-kicker" class="eyebrow"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-copy"></p>
+        <button class="primary" id="modal-main"></button>
+        <div class="modal-links">
+          <button id="replay">Restart</button>
+          <button id="menu">Stage select</button>
+        </div>
+      </div>
+    </section>
+    <p id="error" role="alert" hidden>3D rendering is unavailable. Open this template in a WebGL 2 browser to play.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

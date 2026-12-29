@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080e19">
+  <title>Big Hero Squad</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" class="game" data-phase="ready" aria-label="Big Hero Squad">
+    <div class="field"><canvas id="arena" width="1280" height="720" aria-label="Squad battlefield. Drag or use WASD or arrow keys to move."></canvas></div>
+    <section id="title" class="title" aria-labelledby="game-title">
+      <p class="eyebrow"><span class="insignia" aria-hidden="true"></span> AEGIS DEFENSE COMMAND</p>
+      <h1 id="game-title">BIG HERO<br><em>SQUAD</em></h1>
+      <p class="intro">Lead three powered heroes. Break the machine siege before the city falls.</p>
+      <div class="briefing">
+        <label for="stage">Mission select</label>
+        <select id="stage"></select>
+        <p id="brief"></p>
+      </div>
+      <button id="play" class="primary" type="button">PLAY <span aria-hidden="true"></span></button>
+      <p class="hint">Drag / WASD to move <i></i> Auto-fire <i></i> Space for ultimate</p>
+    </section>
+    <div class="roster" aria-label="Squad roster">
+      <div><span class="roster-mark volt"></span><b>Volt</b><small>Plasma lead</small></div>
+      <div><span class="roster-mark prism"></span><b>Prism</b><small>Beam striker</small></div>
+      <div><span class="roster-mark bulwark"></span><b>Bulwark</b><small>Shield guard</small></div>
+    </div>
+    <section id="hud" class="hud" aria-label="Mission status" hidden>
+      <div class="mission"><span id="sector"></span><strong id="mission-name"></strong><div class="progress"><i id="wave-fill"></i></div><small id="wave"></small></div>
+      <div class="score"><span>SCORE</span><strong id="score"></strong></div>
+      <div class="integrity"><span>SQUAD INTEGRITY</span><div id="armor"></div></div>
+    </section>
+    <div id="combat-controls" class="combat-controls" hidden>
+      <div class="tools">
+        <button id="pause" type="button" aria-label="Pause mission" title="Pause (Esc)"><span class="pause-icon" aria-hidden="true"></span></button>
+        <button id="sound" type="button" aria-pressed="false" aria-label="Mute audio">SFX ON</button>
+      </div>
+      <button id="ultimate" class="ultimate" type="button" aria-label="Squad ultimate" disabled>
+        <span class="charge" id="charge"></span><b>SQUAD ULTIMATE</b><small id="charge-text"></small>
+      </button>
+    </div>
+    <section id="overlay" class="overlay" aria-labelledby="outcome" hidden>
+      <div class="result">
+        <p id="outcome-tag" class="eyebrow"></p>
+        <h2 id="outcome" tabindex="-1"></h2>
+        <p id="recap"></p>
+        <div class="result-actions">
+          <button id="primary-result" class="primary" type="button"></button>
+          <button id="retry" type="button">Replay</button>
+          <button id="menu" type="button">Mission select</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

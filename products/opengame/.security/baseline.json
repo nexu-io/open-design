@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "description": "Pre-existing L1 security gate findings tracked for progressive remediation. L0 rules cannot be baselined. Never increase counts; ratchet down via `npm run security:check -- --update-baseline` after fixing debt.",
+  "counts": {
+    "forbid-500-raw-error-message": {
+      "src/routes/archives.ts": 1,
+      "src/routes/assets.ts": 1,
+      "src/routes/exports.ts": 1,
+      "src/routes/projects.ts": 1,
+      "src/routes/sessions.ts": 1
+    },
+    "forbid-browser-no-sandbox": {
+      "src/workers/filmstrip-renderer.ts": 2
+    },
+    "forbid-deploy-latest-tag": {
+      "deploy/k8s/api-deployment.yaml": 1,
+      "deploy/k8s/catalog-sync-job.yaml": 1,
+      "deploy/k8s/migrate-job.yaml": 1,
+      "deploy/k8s/tracking-label-cronjob.yaml": 1,
+      "deploy/k8s/tracking-reconcile-cronjob.yaml": 1,
+      "deploy/k8s/worker-media-deployment.yaml": 1,
+      "deploy/k8s/worker-render-deployment.yaml": 1
+    },
+    "forbid-worker-direct-game-projects-import": {
+      "src/workers/game-trailer-record.ts": 1,
+      "src/workers/scoped-trailer.ts": 1
+    },
+    "require-ffmpeg-protocol-whitelist": {
+      "gateway/asset-probe.ts": 1,
+      "gateway/transcription.ts": 1
+    },
+    "require-sharp-pixel-limit": {
+      "gateway/glb-optimize.ts": 1,
+      "src/workers/filmstrip-renderer.ts": 1,
+      "src/workers/media-ingest.ts": 2,
+      "src/workers/render-export.ts": 1
+    }
+  }
+}

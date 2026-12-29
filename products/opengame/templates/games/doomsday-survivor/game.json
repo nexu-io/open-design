@@ -1,0 +1,89 @@
+{
+  "id": "doomsday-survivor",
+  "title": "Doomsday Survivor",
+  "description": "Weave through swarms of urban zombies with one-finger joystick movement, auto-firing evolving weapons, bombs, and magnets in intense roguelite survival.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag anywhere on screen to move your agent with the virtual joystick; weapons fire automatically while you dodge swarms and pick level-up skills.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "末日特工队",
+      "description": "高爽感单手肉鸽清屏割草：虚拟摇杆走位躲避尸潮，自动释放进化武器、清屏炸弹与吸铁石，满屏收割超解压。",
+      "controls": "按住屏幕任意位置滑动虚拟摇杆移动特工，角色自动攻击敌人，拾取经验宝石升级选择强力割草技能。"
+    },
+    "ja": {
+      "title": "デスデイ・スペシャルチーム",
+      "description": "激しいローグライトスタイルのサバイバルゲームで、指一本でジョイスティックを操作し、進化した武器や爆弾、磁石を自動で発射しながら、都市に溢れるゾンビの群れをかいくぐっていこう。",
+      "controls": "画面の任意の場所をドラッグすると、仮想ジョイスティックを使ってエージェントを移動させることができます。群れをかわしながら武器を自動で発射し、経験値の宝石を拾ってスキルをアップグレードしたり、強力な戦術スキルを選択したりできます。"
+    },
+    "ko": {
+      "title": "멸망의 특공대",
+      "description": "강렬한 로그라이트 생존 게임에서 한 손으로 조이스틱을 조작하여 도시 전역의 좀비 무리를 헤치며, 자동으로 진화하는 무기와 폭탄, 자석을 사용해 적들을 제거하세요.",
+      "controls": "화면의 어느 곳이나 드래그하여 가상 조이스틱으로 요원을 이동시키세요. 적들을 피하며 경험 보주를 수집하여 스킬을 업그레이드하면 무기가 자동으로 발사됩니다."
+    },
+    "de": {
+      "title": "Apokalyptische Spezialeinheit",
+      "description": "Schlängle dich durch Schwärme von urbanen Zombies, indem du mit dem Joystick mit nur einem Finger bewegst – automatisch abfeuernde, sich weiterentwickelnde Waffen, Bomben und Magnete helfen dir dabei, in diesem intensiven Roguelite-Überlebensspiel alle Gegner zu besiegen.",
+      "controls": "Draggen Sie den virtuellen Joystick an beliebiger Stelle auf dem Bildschirm, um Ihren Agenten zu bewegen. Waffen feuern automatisch, während Sie Schwärmen von Gegnern ausweichen und Fähigkeiten zum Levelaufstieg auswählen."
+    },
+    "fr": {
+      "title": "Équipe des Survivants du Jugement Dernier",
+      "description": "Faites votre chemin à travers des hordes de zombies urbains en utilisant simplement le joystick d'un seul doigt ; vos armes évoluées, bombes et aimants sont déclenchés automatiquement dans ce jeu de survie intense au format roguelite.",
+      "controls": "Faites glisser le joystick virtuel sur n'importe quelle partie de l'écran pour déplacer votre agent. Les armes tirent automatiquement tandis que vous esquivez les attaques et sélectionnez des compétences pour progresser dans le jeu."
+    },
+    "ru": {
+      "title": "Команда спасателей в последний день",
+      "description": "Пробирайтесь сквозь толпы городских зомби, используя однопалочный джойстик для маневрирования, автоматически стреляйте эволюционирующим оружием, бомбами и магнитами в этом интенсивном рогалайт-симуляторе выживания.",
+      "controls": "Просто проведите виртуальным джойстиком по любой точке экрана, чтобы переместить своего агента. Оружие автоматически стреляет, пока вы уклоняетесь от врагов и выбираете навыки для получения опыта и улучшения своих способностей."
+    },
+    "es": {
+      "title": "Equipo de Agentes del Día del Juicio Final",
+      "description": "Deslízate entre enjambres de zombis urbanos con movimientos del joystick con un solo dedo, mientras las armas en evolución, las bombas y los imanes se disparan automáticamente en esta intensa experiencia de supervivencia al estilo roguelite.",
+      "controls": "Arrastra cualquier punto de la pantalla para mover a tu agente con el joystick virtual; las armas disparan automáticamente mientras esquivas a los enemigos y eliges habilidades para subir de nivel."
+    },
+    "pt-br": {
+      "title": "Equipe de Agentes do Apocalipse",
+      "description": "Desvie-se de hordas de zumbis urbanos com movimentos simples do joystick, disparando automaticamente armas em evolução, bombas e ímãs nesse intenso jogo de sobrevivência no estilo roguelite.",
+      "controls": "Arraste em qualquer lugar na tela para mover seu agente com o joystick virtual; as armas disparam automaticamente enquanto você desvia dos inimigos e seleciona habilidades para subir de nível."
+    },
+    "it": {
+      "title": "Squadra di Agenti del Giorno del Giudizio",
+      "description": "In questo intenso gioco survival di tipo roguelite, muoviti tra le orde di zombi urbani utilizzando il joystick con un solo dito; le armi evolutive, le bombe e i magneti vengono sparati automaticamente per eliminare tutti gli avversari in quattro livelli.",
+      "controls": "Trascina qualsiasi punto dello schermo per muovere il tuo agente utilizzando il joystick virtuale: le armi sparano automaticamente mentre schivi le minacce e selezioni le abilità necessarie per avanzare di livello."
+    },
+    "tr": {
+      "title": "Kıyamet Özel Kuvvetleri",
+      "description": "Yoğun bir roguelite hayatta kalma deneyiminde, tek parmaklı joystick hareketleriyle şehirdeki zombi sürülerinin arasından ilerleyin; otomatik olarak ateşlenen evrimleşmiş silahlar, bombalar ve mıknatısları kullanarak düşmanları yok edin.",
+      "controls": "Ekranın herhangi bir yerine dokunarak sanal çubuğu kullanarak ajanınızı hareket ettirin; düşman sürülerinden kaçarken silahlar otomatik olarak ateşlenir ve seviye atlayarak güçlü yetenekler edinebilirsiniz."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-organizing-unpack",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

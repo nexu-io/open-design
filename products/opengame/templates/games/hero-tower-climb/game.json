@@ -1,0 +1,89 @@
+{
+  "id": "hero-tower-climb",
+  "title": "Hero Tower Climb",
+  "description": "Outcalculate every floor in viral number-battle tower puzzles—drag your knight to defeat weaker monsters, absorb their power, and slay the top boss.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag your hero into enemy rooms with lower power numbers to absorb their strength and clear the entire tower.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "勇者爬塔",
+      "description": "买量顶流数字战力策略勇者爬塔：精算每层怪物战力，拖动勇者先吃弱怪疯狂叠加战力数值，一路横扫屠龙登顶！",
+      "controls": "拖动勇者进入战力比自己低的房间消灭怪物叠加数值，步步变强击败顶层大 Boss。"
+    },
+    "ja": {
+      "title": "勇者のタワー登り",
+      "description": "バイラル数値戦力戦略の塔クライムゲーム「勇者爬塔」で、各フロアのモンスターの戦力を精算し、騎士を動かして弱いモンスターを倒し、その力を吸収して最終ボスを討ち取ろう！",
+      "controls": "自分の勇者を戦力が低い敵の部屋にドラッグしてその力を吸収し、塔全体のモンスターを倒していきましょう。"
+    },
+    "ko": {
+      "title": "용사의 타워 등반",
+      "description": "바이럴 수치 전투 타워 퍼즐에서 모든 층의 적들을 정확히 계산하고, 당신의 기사를 이끌고 약한 몬스터들을 물리쳐 그들의 힘을 흡수한 뒤 최종 보스를 물리치세요.",
+      "controls": "자신의 영웅을 전투력이 낮은 적의 방으로 끌고 가 그들의 힘을 흡수하여 타워 전체의 몬스터를 처치하세요."
+    },
+    "de": {
+      "title": "Helden-Turm-Erklimmung",
+      "description": "Übertreffe bei den rätselhaften Zahlenkämpfen in jedem Stockwerk deine Gegner – führe deinen Ritter an, um schwächere Monster zu besiegen, ihre Kraft aufzunehmen und schließlich den finalen Boss zu vernichten.",
+      "controls": "Draggen Sie Ihren Helden in feindliche Räume mit niedrigerer Stärke, um deren Kräfte aufzunehmen und so den gesamten Turm zu säubern."
+    },
+    "fr": {
+      "title": "Héros en escalade de tour",
+      "description": "Dépassez toutes les attentes à chaque étage dans ces puzzles de bataille numérique viral : faites avancer votre chevalier pour vaincre les monstres plus faibles, absorbez leur puissance et affrontez enfin le boss final.",
+      "controls": "Faites glisser votre héros dans les pièces ennemies où les forces sont inférieures aux vôtres afin d’absorber leur puissance et de nettoyer toute la tour."
+    },
+    "ru": {
+      "title": "Герой, взбирающийся по башне",
+      "description": "Превзойдите все этажи в этих захватывающих головоломках с элементами числовых битв: перемещайте своего рыцаря, чтобы побеждать более слабых монстров, поглощать их силу и в итоге одолеть главного злодея.",
+      "controls": "Перетащите своего героя в комнаты врагов с более низким уровнем силы, чтобы поглотить их мощь и очистить весь башенный комплекс."
+    },
+    "es": {
+      "title": "El valiente que escala la torre",
+      "description": "Supera en cálculos a todos los enemigos en cada nivel de estos desafiantes rompecabezas de batalla numérica: lleva a tu caballero a derrotar a los monstruos más débiles, absorbe su poder y luego elimina al jefe final.",
+      "controls": "Arrastra a tu héroe a habitaciones enemigas con índices de poder más bajos para absorber su fuerza y así limpiar toda la torre."
+    },
+    "pt-br": {
+      "title": "Herói Escalando a Torre",
+      "description": "Calcule com precisão cada andar nesses quebra-cabeças de batalha numérica viral: leve seu cavaleiro para derrotar monstros mais fracos, absorva seu poder e então elimine o chefe final.",
+      "controls": "Arraste seu herói para quartos inimigos com números de força mais baixos para absorver sua força e limpar toda a torre."
+    },
+    "it": {
+      "title": "Eroe che scala la torre",
+      "description": "Supera ogni livello nei puzzle strategici di battaglia numerica: muovi il tuo cavaliere per sconfiggere i mostri più deboli, assorbi il loro potere e poi affronta il boss finale.",
+      "controls": "Trascina il tuo eroe nelle stanze nemiche con valori di potenza inferiori per assorbirne la forza e pulire l’intera torre."
+    },
+    "tr": {
+      "title": "Kahraman Kule Tırmanışı",
+      "description": "Virüs gibi yayılan bu sayısal savaş bulmacalarında her kattaki düşmanları analiz edin; zayıf canavarları yenmek için şövalyenizi kullanın, onların gücünü emin ve en sonunda zirvedeki büyük patronu yok edin.",
+      "controls": "Kahramanınızı daha zayıf düşman odalarına sürükleyerek onların gücünü emin ve tüm kuleyi temizleyin."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-strategy",
+    "mechanic-puzzle-casual",
+    "mechanic-rpg-idle",
+    "mechanic-slg-sim",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,41 @@
+# @title: Royal Aegis Shield
+# @desc: Curved kite tower shield with bent ergonomic profile, raised metallic rim, cross crest, and glowing core gem
+# @movable:
+# @param shield_h = 1.48 | 1.0..1.9 | Shield height (m)
+# @param bend_deg = 26 | 0..45 | Horizontal curvature (deg)
+shield_h = 1.48
+bend_deg = 26
+
+# Kite shield curved body using deform("bend")
+body = extrude2d([
+  (0.0, 0.0), (0.34, shield_h*0.28), (0.48, shield_h*0.64),
+  (0.44, shield_h*0.92), (0.0, shield_h),
+  (-0.44, shield_h*0.92), (-0.48, shield_h*0.64), (-0.34, shield_h*0.28)
+], -0.035, 0.035) | rot(90, 0, 0) | deform("bend", axis=x, angle=bend_deg, subdivs=4) | align_z0(0)
+  | mat("primary", color=(0.88, 0.90, 0.93), metallic=0.40, roughness=0.34)
+
+# Raised metallic border frame (inner kite cut out via extrude2d holes!)
+frame = extrude2d(
+  [(0.0, 0.0), (0.36, shield_h*0.28), (0.51, shield_h*0.64), (0.47, shield_h*0.93), (0.0, shield_h+0.02), (-0.47, shield_h*0.93), (-0.51, shield_h*0.64), (-0.36, shield_h*0.28)],
+  -0.052, 0.052,
+  holes=[[(0.0, 0.11), (0.27, shield_h*0.32), (0.40, shield_h*0.64), (0.36, shield_h*0.86), (0.0, shield_h-0.09), (-0.36, shield_h*0.86), (-0.40, shield_h*0.64), (-0.27, shield_h*0.32)]]
+) | rot(90, 0, 0) | deform("bend", axis=x, angle=bend_deg, subdivs=4) | align_z0(0)
+  | mat("trim", color=(0.88, 0.70, 0.28), metallic=0.88, roughness=0.25)
+
+# Raised heraldic cross emblem
+emblem = (box(0.11, 0.08, shield_h*0.72) | move(0, -0.025, shield_h*0.54))
+  | add(box(0.68, 0.08, 0.11) | move(0, -0.025, shield_h*0.64))
+  | deform("bend", axis=x, angle=bend_deg, subdivs=4)
+  | mat("accent", color=(0.94, 0.36, 0.16), metallic=0.35, roughness=0.30)
+
+# Back grip handle
+handle = arc_tube(center=(0, 0.05, shield_h*0.56), rx=0.14, rz=0.14, start=-90, end=90, r=0.028) | rot(0, 0, 90)
+  | mat("secondary", color=(0.28, 0.24, 0.24), metallic=0.20, roughness=0.72)
+
+# Glowing center boss gem
+boss = loft([
+  (-0.08, [(0.005,0),(0,0.005),(-0.005,0),(0,-0.005)]),
+  ( 0.00, [(0.11,0),(0,0.14),(-0.11,0),(0,-0.14)]),
+  ( 0.08, [(0.005,0),(0,0.005),(-0.005,0),(0,-0.005)])
+]) | rot(90, 0, 0) | move(0, -0.06, shield_h*0.64)
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.12)

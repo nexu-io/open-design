@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#141831">
+  <title>Crash Ball Pop 3D</title>
+  <link rel="icon" type="image/webp" href="./cover.webp">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="machine" id="machine" data-phase="ready">
+    <canvas id="scene" tabindex="-1" aria-label="Bubble shooter playfield" aria-keyshortcuts="ArrowLeft ArrowRight Space Escape"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="floats" id="floats" aria-hidden="true"></div>
+
+    <div class="hud" id="hud" hidden>
+      <div class="hud-top">
+        <span id="hud-stage" class="caption"></span>
+        <strong id="score">0</strong>
+        <span class="caption">Score</span>
+      </div>
+      <div class="hud-foot">
+        <div class="meter">
+          <div class="meter-label"><span>Shots left</span><strong id="shots">0</strong></div>
+          <div class="notches" id="notches" aria-label="Shots before the ceiling lowers"></div>
+        </div>
+        <p class="play-hint" id="play-hint">Drag to aim · Release to fire</p>
+        <div class="meter next">
+          <span>Next</span><span class="color-chip" id="next-chip" aria-hidden="true"></span>
+          <span class="sr-only" id="next-name"></span>
+        </div>
+      </div>
+    </div>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="title">
+      <header class="masthead">
+        <h1 id="title">Crash Ball<span>Pop <i>3D</i></span></h1>
+        <p class="tagline">Match three. Drop the rest.</p>
+      </header>
+      <div class="title-actions">
+        <div class="stage-picker" aria-label="Stage selector">
+          <button type="button" class="arrow" id="previous" aria-label="Previous stage"><span aria-hidden="true"></span></button>
+          <div class="stage-copy" aria-live="polite">
+            <span class="caption" id="stage-number">Stage 01 / 10</span>
+            <strong id="stage-name">First Crush</strong>
+          </div>
+          <button type="button" class="arrow forward" id="following" aria-label="Next stage"><span aria-hidden="true"></span></button>
+        </div>
+        <button type="button" class="primary" id="play"><span class="play-mark" aria-hidden="true"></span>Play</button>
+      </div>
+    </section>
+
+    <div class="result-scrim" id="result-scrim" hidden>
+      <section class="result" aria-labelledby="result-title">
+        <span class="caption" id="result-stage"></span>
+        <h2 id="result-title"></h2>
+        <p class="result-score" id="result-score"></p>
+        <button type="button" class="primary" id="result-action"></button>
+        <button type="button" class="secondary" id="home">Stage select</button>
+      </section>
+    </div>
+
+    <button type="button" class="utility pause" id="pause" aria-label="Pause game" hidden><span class="pause-mark" aria-hidden="true"></span></button>
+    <button type="button" class="utility sound" id="sound" aria-label="Mute sound" aria-pressed="false"><span class="sound-mark" aria-hidden="true"></span></button>
+    <p class="error" id="error" hidden>3D graphics are unavailable on this device.</p>
+  </main>
+</body>
+</html>

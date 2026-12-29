@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "noEmit": true,
+    "erasableSyntaxOnly": true,
+    "target": "es2024",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "allowImportingTsExtensions": true,
+    "allowJs": true,
+    "checkJs": false,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "types": ["node"]
+  },
+  "include": [
+    "*.ts",
+    "src/**/*.ts",
+    "shared/**/*.ts",
+    "packages/opengame-sdk/src/**/*.ts",
+    "gateway/**/*.ts",
+    "tracking/**/*.ts",
+    "scripts/**/*.ts",
+    "packages/design-system/*.js",
+    "packages/motion-package/*.mjs",
+    "packages/observability/config.ts",
+    "packages/observability/sanitize.ts",
+    "packages/observability/index.ts"
+  ]
+}

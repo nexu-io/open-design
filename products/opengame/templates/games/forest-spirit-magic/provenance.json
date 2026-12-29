@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "forest-spirit-magic",
+    "title": "Forest Spirit Magic"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b5ae20f9fe5423d63ba3c77ac527a04b2d2b60d2b8ddd4c12b7c1a0c51ccf493"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "6be5ea8addbb4cfc7de523bdbfa146f8a47706c6fb95651f63f2fbed0c3a6a0a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "85034e0f9f192e1b4a21fe001b59c698735ef37de720b4a1c25e9cafd13e48a2"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3e153b5855d2b08f94498f080613d47f60a6564252600ec2d9c51f52c2fc967b"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9bfda6aa12b1022cac5984b9932ee24e36324fccf5266ff8fc6f270f0b469116"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0ffd5c1aa2f118b4fd683cedbb09b015df742f01c0bbdb818af0eff1cce3de1c"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1d17ccfe3dc3f6d569d2f093e15266259bf690997355f5b8774a72debb0ee944"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ef1199040322bdde44a5a2b533991bc76284837c57f8018e2edc242070b4aeda"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5992a754d53c15d091b176a1819107af460dd21ee6ee8da68976b5b8a29325b6"
+    }
+  ]
+}

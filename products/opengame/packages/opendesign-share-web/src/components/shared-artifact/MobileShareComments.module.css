@@ -1,0 +1,114 @@
+.entry {
+  position: absolute;
+  z-index: 6;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #fdfefe;
+  box-shadow: 0 2px 8px #0000000c;
+  color: #494949;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.entry svg {
+  width: 15px;
+  height: 15px;
+}
+.entry span {
+  font-size: 11px;
+  font-weight: 500;
+  color: #848484;
+}
+.sheet {
+  margin: 0;
+  width: auto;
+  position: absolute;
+  z-index: 20;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 62%;
+  max-height: calc(100% - 32px);
+  padding: 8px env(safe-area-inset-right) max(16px, env(safe-area-inset-bottom))
+    env(safe-area-inset-left);
+  background: #fdfefe;
+  border: 1px solid #e9eaeb;
+  border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -6px 24px #0000000a;
+  overflow: hidden;
+}
+.sheet[data-share-mobile-sheet="detail"] {
+  height: auto;
+  min-height: min(190px, 75%);
+}
+.sheet[data-share-mobile-sheet="empty"] {
+  height: 40%;
+}
+.grab {
+  width: 32px;
+  height: 4px;
+  flex-shrink: 0;
+  margin: 0 auto 6px;
+  border-radius: 999px;
+  background: #d9dadb;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  flex-shrink: 0;
+  padding: 0 16px;
+  color: #202020;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.header button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  font-size: 24px;
+  cursor: pointer;
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 12px;
+}
+.note {
+  margin: 0;
+  padding: 12px 20px 0;
+  text-align: center;
+  color: #848484;
+  font-size: 11px;
+  line-height: 18px;
+  flex-shrink: 0;
+}
+
+.header > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.header svg {
+  width: 15px;
+  height: 15px;
+}
+.header small {
+  color: #848484;
+  font-weight: 500;
+}

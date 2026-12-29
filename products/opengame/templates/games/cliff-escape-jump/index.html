@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14131d">
+  <title>Cliff Escape Run</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="cabinet" aria-label="Cliff Escape Run">
+    <canvas id="world" aria-label="Cliff path. Tap the playfield or press Space to turn and jump."></canvas>
+    <header class="masthead" id="masthead"><span class="mark" aria-hidden="true"></span><span>CLIFF ESCAPE<br><small>峭壁极限逃亡</small></span></header>
+    <section class="hero" id="hero" aria-labelledby="title">
+      <h1 id="title">Cliff Escape<br><em>Run</em></h1>
+      <p>Read the ridge. Run the edge.</p>
+    </section>
+    <section class="menu" id="menu" aria-label="Start a run">
+      <label class="route" for="route">
+        <span class="route-icon" aria-hidden="true"></span>
+        <span class="route-copy"><span class="eyebrow">ROUTE</span><select id="route" aria-label="Route"></select></span>
+        <span class="chevron" aria-hidden="true"></span>
+      </label>
+      <button class="primary" id="play" type="button">PLAY <span class="play-icon" aria-hidden="true"></span></button>
+      <p class="instruction"><span class="keycap" aria-hidden="true"></span>Tap or press Space at the glowing edge.</p>
+    </section>
+    <section class="hud" id="hud" aria-label="Run stats" hidden>
+      <span class="eyebrow" id="stage-name"></span>
+      <strong id="score">0000</strong>
+      <div id="progress" class="progress" role="progressbar" aria-label="Route progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+    </section>
+    <div class="cue" id="cue" hidden><span id="cue-label"></span></div>
+    <section class="result" id="result" aria-labelledby="result-title" hidden>
+      <span class="eyebrow" id="result-kicker"></span>
+      <h2 id="result-title"></h2>
+      <p id="result-copy"></p>
+      <button class="primary" id="result-action" type="button"></button>
+      <button class="secondary" id="retry" type="button" hidden>Replay route</button>
+      <button class="secondary" id="routes" type="button">Choose route</button>
+    </section>
+    <footer class="utilities">
+      <button type="button" id="pause" aria-label="Pause" title="Pause" hidden><span class="pause-icon" aria-hidden="true"></span></button>
+      <button type="button" id="sound" aria-label="Mute sound" title="Mute sound" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span></button>
+    </footer>
+  </main>
+</body>
+</html>

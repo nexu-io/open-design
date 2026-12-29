@@ -1,0 +1,29 @@
+/* ◇ BB research-origin board, approved for implementation by D150. */
+.badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 2px 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: #262626;
+  color: #bcbcbc;
+  box-shadow: 0 2px 6px #0000000c;
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.open {
+  margin-left: 3px;
+  color: #87ea5c;
+  font-size: 11px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.open:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}

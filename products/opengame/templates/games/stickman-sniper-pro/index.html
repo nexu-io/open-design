@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1018">
+  <title>Stickman Sniper Pro</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Stickman Sniper Pro">
+    <div class="scene">
+      <canvas id="field" aria-label="Playfield. Move the pointer or use the arrow keys to aim. Release the pointer or press Space to fire."></canvas>
+    </div>
+
+    <header class="brand" aria-label="Nightwatch Operations">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span>NIGHTWATCH <small>OPERATIONS</small></span>
+    </header>
+
+    <section id="title" class="title">
+      <div class="title-copy">
+        <p class="eyebrow"><span></span> THE ROOFTOP FILES</p>
+        <h1>STICKMAN<br><em>SNIPER PRO</em></h1>
+        <p class="subtitle">Ten assignments across a city after dark.<br>Read the brief. Make every shot count.</p>
+      </div>
+      <div class="launch">
+        <label for="stage">MISSION SELECT</label>
+        <div class="launch-row">
+          <select id="stage"></select>
+          <button id="play" class="primary">PLAY <span aria-hidden="true">▸</span></button>
+        </div>
+        <p id="preview-brief" class="preview-brief"></p>
+      </div>
+      <div class="title-footer"><span>FIELD MANUAL</span> Drag to aim · Release to fire</div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Mission information" hidden>
+      <div class="brief">
+        <div class="eyebrow" id="mission-label"></div>
+        <h2 id="mission-name"></h2>
+        <p id="mission-brief"></p>
+      </div>
+      <div class="telemetry">
+        <div><span>MARKS</span><strong id="marks"></strong></div>
+        <div><span>ROUNDS</span><strong id="rounds"></strong></div>
+        <div><span>TIME</span><strong id="timer"></strong></div>
+      </div>
+      <div class="action-bar">
+        <div class="score"><span>SCORE</span><strong id="score"></strong></div>
+        <p>Drag to aim · Release to fire</p>
+        <div class="mission-controls">
+          <button id="mute" type="button" aria-label="Mute sound" aria-pressed="false">SOUND ON</button>
+          <button id="pause" type="button">PAUSE</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="debrief" class="debrief" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p class="eyebrow" id="result-label"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <div class="result-actions">
+          <button id="menu" type="button">MISSIONS</button>
+          <button id="continue" class="primary" type="button"></button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

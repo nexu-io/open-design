@@ -1,0 +1,87 @@
+{
+  "id": "fruit-bubble-pop",
+  "title": "Fruit Bubble Pop",
+  "description": "Bank crisp shots off side walls to pop vibrant clusters of glossy fruit bubbles—drop whole hanging sections at once for juicy cascade scores.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to aim the dotted bounce guide and release to shoot fruit bubbles into matching color clusters.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "水果泡泡龙",
+      "description": "经典全民休闲水果泡泡龙：拉线借助墙壁反弹精准射出彩色水果泡泡，打断顶部支点整片掉落爽翻天！",
+      "controls": "按住拖动虚线瞄准目标颜色泡泡，松手发射凑齐三个及以上同色消除。"
+    },
+    "ja": {
+      "title": "フルーツバブルパンプ",
+      "description": "サイドウォールに当てて鮮やかな果実バブルを弾き飛ばし、吊るされた果実バブルの塊を一気に落としてスコアを稼ごう！",
+      "controls": "点線で示されたガイドをドラッグして目標の色のバブルを狙い、手を離して同じ色のバブルを3つ以上集めて消しましょう。"
+    },
+    "ko": {
+      "title": "과일 버블 롤",
+      "description": "측면 벽에 공을 부딪혀 생생한 색상의 과일 버블들을 터뜨리세요. 매달려 있는 과일들을 한 번에 떨어뜨려 보다 많은 점수를 얻어보세요!",
+      "controls": "점선으로 표시된 유도선을 드래그하여 색상이 일치하는 거품을 조준한 후 놓아주면 해당 색상의 거품들을 제거할 수 있습니다."
+    },
+    "de": {
+      "title": "Fruchtblasen platzen lassen",
+      "description": "Abprallen Sie die Bälle geschickt von den Seitenwänden, um leuchtende Cluster aus glänzenden Fruchtbällen zu zerstören – lassen Sie ganze hängende Bereiche auf einmal herunterfallen, um so besonders viele Punkte zu sammeln!",
+      "controls": "Ziehen Sie, um die gepunktete Anzeige zu bewegen und das Ziel anzuspeisen, und lassen Sie los, um Fruchtblasen in gleichfarbige Gruppen zu schießen."
+    },
+    "fr": {
+      "title": "Bulles de fruits",
+      "description": "Réalisez des tirs précis en rebondissant contre les parois latérales pour faire éclater des grappes de bulles de fruits colorées. Faites tomber d’un coup des sections entières pour obtenir de gros points en cascade !",
+      "controls": "Tenez enfoncé pour viser les bulles de couleur ciblées avec la ligne pointillée, puis lâchez pour tirer et éliminer les bulles de fruits qui forment des groupes de la même couleur."
+    },
+    "ru": {
+      "title": "Фруктовые пузырьки",
+      "description": "Эффективно наносите точные удары по боковым стенкам, чтобы разбивать яркие клубки блестящих фруктовых пузырьков; одновременно сбрасывайте целые подвешенные участки, чтобы получить максимальное количество очков!",
+      "controls": "Удерживая нажатой линию со стрелками, наведите её на пузырь нужного цвета, затем отпустите кнопку – пузырь будет выпущен и станет частью группы одинакового цвета. Для успешного уничтожения необходимо собрать три или более пузыря одного цвета на одном уровне."
+    },
+    "es": {
+      "title": "Burbujas de frutas",
+      "description": "Dispara con precisión desde las paredes laterales para hacer estallar espléndidos grupos de burbujas de frutas brillantes; haz que se derrumben secciones enteras de forma simultánea para obtener puntos abundantes en forma de cascada.",
+      "controls": "Arrastra para apuntar con la guía de línea punteada y suelta para disparar las burbujas de frutas hacia grupos del mismo color."
+    },
+    "pt-br": {
+      "title": "Bolhas de frutas",
+      "description": "Dispare tiros precisos contra as paredes laterais para estourar grupos vibrantes de bolhas de frutas coloridas; faça com que seções inteiras caiam de uma só vez para conseguir pontos extras!",
+      "controls": "Arraste para mirar no alvo, marcado por uma linha pontilhada, e solte para lançar as bolhas de frutas contra grupos da mesma cor."
+    },
+    "it": {
+      "title": "Bolle di frutta",
+      "description": "Colpisci con precisione le pareti laterali per far esplodere i vivaci gruppi di bolle di frutta lucide; fai cadere intere sezioni sospese contemporaneamente per ottenere punti extra!",
+      "controls": "Trascina per mirare alla bolla del colore target, poi rilascia per sparare le bolle di frutta verso i gruppi del colore corrispondente."
+    },
+    "tr": {
+      "title": "Meyve Baloncukları",
+      "description": "Yan duvarlara sert şutlar atarak parlak renkli meyve baloncuklarını patlatın; asılı duran bölümleri bir anda düşürerek bol puan kazanın!",
+      "controls": "Noktalı rehber çizgiyi sürükleyerek hedefi belirleyin ve bırakarak aynı renkteki baloncukları vurun."
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "mechanic-match-merge",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

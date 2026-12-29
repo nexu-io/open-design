@@ -1,0 +1,88 @@
+{
+  "id": "meme-spotter-king",
+  "title": "Meme Spotter King",
+  "description": "Conquer 30 laugh-out-loud viral meme stages—drag props, reveal hidden secrets, and uncover absurd plot twists in classic Douyin puzzle fashion.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap suspicious spots or drag scene props onto characters to uncover all hidden meme clues.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "玩梗找茬王 30 关",
+      "description": "抖音热榜爆款玩梗找茬王 30 关：30 关名场面热梗拉满，点击拖拽道具触发隐藏剧情，笑到停不下来！",
+      "controls": "点击画面可疑处或拖动道具触发神奇互动，找齐本关全部热梗线索通关。"
+    },
+    "ja": {
+      "title": "ネタ探し王",
+      "description": "30の笑いを誘うバイラルミームステージを制覇しよう！アイテムをドラッグして隠された秘密を明かし、古典的な抖音パズルスタイルで突拍子もないプロットの展開を体験しよう。",
+      "controls": "画面の疑わしい場所をタップしたり、シーン内のアイテムをキャラクターの上にドラッグして、隠されたミームの手がかりをすべて見つけ出しましょう。"
+    },
+    "ko": {
+      "title": "밈 찾기 대회 30단계",
+      "description": "30개의 웃음을 자아내는 바이럴 밈 스테이지를 정복해 보세요! 소품을 드래그하여 숨겨진 비밀을 밝혀내고, 고전적인 두윈 퍼즐 스타일로 황당무계한 전개를 발견해 보세요.",
+      "controls": "의심스러운 부분을 탭하거나 장면 속 소품을 캐릭터 위로 드래그하여 숨겨진 모든 밈 단서를 찾아내세요."
+    },
+    "de": {
+      "title": "Meister der Meme-Suche",
+      "description": "Erobere 30 lächerliche, viral verbreitete Memestufen – ziehe Gegenstände hin und her, entdecke versteckte Geheimnisse und lerne klassisch-douyin-mäßig über absurde Handlungswendungen Bescheid.",
+      "controls": "Tippen Sie auf verdächtige Stellen oder ziehen Sie Requisiten auf Charaktere, um alle versteckten Meme-Hinweise zu entdecken."
+    },
+    "fr": {
+      "title": "Le roi des mèmes cachés",
+      "description": "Conquérissez 30 niveaux remplis de memes viraux qui vous feront éclater de rire : utilisez des objets amusants, découvrez des secrets cachés et surprenez-vous avec des rebondissements absurdes, dans le style typique des puzzles de Douyin.",
+      "controls": "Cliquez sur les zones suspectes de l’écran ou faites glisser les objets présents dans la scène sur les personnages pour découvrir tous les indices liés aux memes cachés."
+    },
+    "ru": {
+      "title": "Король поиска мемов",
+      "description": "Покорите 30 уровней, наполненных смешными мемами и неожиданными поворотами сюжета — используйте предметы на уровнях, раскрывайте скрытые секреты и наслаждайтесь классическими головоломками в стиле Douyin!",
+      "controls": "Нажмите на подозрительные участки экрана или перетащите предметы на персонажей, чтобы обнаружить все скрытые намеки на мемы и пройти уровень."
+    },
+    "es": {
+      "title": "Rey de los memes ocultos",
+      "description": "Conquista 30 niveles llenos de memes virales que te harán reír a carcajadas: arrastra objetos, descubre secretos ocultos y revela giros de trama absurdos al estilo de los clásicos puzzles de Douyin.",
+      "controls": "Toca las zonas sospechosas o arrastra los objetos de la escena sobre los personajes para descubrir todas las pistas relacionadas con los memes ocultos."
+    },
+    "pt-br": {
+      "title": "Rei dos memes escondidos",
+      "description": "Conquiste 30 fases cheias de memes virais que vão fazer você rir até chorar — arraste objetos, descubra segredos escondidos e surpreenda-se com reviravoltas absurdas no estilo clássico dos quebra-cabeças do Douyin.",
+      "controls": "Toque em pontos suspeitos ou arraste objetos da cena sobre os personagens para descobrir todas as pistas dos memes escondidos."
+    },
+    "it": {
+      "title": "Il re dei meme nascosti",
+      "description": "Conquista 30 livelli pieni di meme virali che faranno ridere a crepapelle: usa gli oggetti disponibili, scopri segreti nascosti e svela colpi di scena assurdi nel tipico stile dei puzzle di Douyin.",
+      "controls": "Tocca i punti sospetti o trascina gli oggetti presenti nella scena sui personaggi per scoprire tutti gli indizi legati ai meme nascosti."
+    },
+    "tr": {
+      "title": "Gizli Mizah Avcısı",
+      "description": "Klasik Douyin bulmaca tarzında, 30 kahkaha garantili viral meme aşamasını fethedin; objeleri sürükleyerek gizli sırları ortaya çıkarın ve saçma sapan olay örgüsü dönüşlerini keşfedin!",
+      "controls": "Tüm gizli meme ipuçlarını bulmak için şüpheli noktalara tıklayın veya sahnedeki nesneleri karakterlerin üzerine sürükleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "mechanic-word-trivia",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

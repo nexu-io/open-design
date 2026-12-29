@@ -1,0 +1,82 @@
+{
+  "id": "rooftop-roast",
+  "title": "Rooftop Roast",
+  "description": "Fly a tiny drone over a city block, collect five coffee beans and land on the café roof to win a free coffee. A promo game any local business can rebrand by editing one SHOP object.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Arrows / WASD fly · Q E or Shift / Space climb and descend · touch stick and ▲ ▼ on phones · P / Esc pause · R restart",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-23T00:00:00.000Z",
+  "updatedAt": "2026-11-23T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "屋顶咖啡",
+      "description": "驾驶小无人机飞过街区，收齐 5 颗咖啡豆，降落在咖啡店屋顶就能兑换一杯咖啡。改一个 SHOP 配置，就能换成任何本地小店的推广小游戏。",
+      "controls": "方向键 / WASD 飞行 · Q E 或 Shift / 空格 升降 · 手机用摇杆和 ▲ ▼ · P / Esc 暂停 · R 重开"
+    },
+    "ja": {
+      "title": "屋上カフェ",
+      "description": "小型ドローンで街を飛び、コーヒー豆を5個集めてカフェの屋上に着陸しよう。SHOP オブジェクトの編集で店舗向けに改編できる販促ゲーム。",
+      "controls": "矢印／WASD で飛行、Q／E または Shift／Space で上昇・下降。スマートフォンはスティックと▲▼。P／Esc 一時停止、R 再開。"
+    },
+    "ko": {
+      "title": "옥상 카페",
+      "description": "작은 드론으로 도시를 날아 원두 다섯 개를 모으고 카페 옥상에 착륙해 무료 커피를 얻으세요. SHOP 객체 하나로 상점에 맞게 바꾸는 홍보 게임입니다.",
+      "controls": "방향키/WASD 비행, Q/E 또는 Shift/Space 상승·하강. 휴대폰은 스틱과 ▲▼. P/Esc 일시 정지, R 재시작."
+    },
+    "de": {
+      "title": "Dachcafé",
+      "description": "Fliege eine kleine Drohne, sammle fünf Kaffeebohnen und lande auf dem Café-Dach für einen Gratiskaffee. Ein Werbespiel, das lokale Läden über ein SHOP-Objekt anpassen können.",
+      "controls": "Pfeile/WASD fliegen, Q/E oder Shift/Space steigen/sinken. Mobil: Steuerknüppel und ▲▼. P/Esc Pause, R Neustart."
+    },
+    "fr": {
+      "title": "Café sur les toits",
+      "description": "Pilotez un petit drone, récoltez cinq grains de café et atterrissez sur le toit du café pour une boisson gratuite. Un jeu promotionnel personnalisable via un objet SHOP.",
+      "controls": "Flèches/WASD : voler ; Q/E ou Shift/Space : monter/descendre. Sur mobile : joystick et ▲▼. P/Esc : pause ; R : recommencer."
+    },
+    "ru": {
+      "title": "Кафе на крыше",
+      "description": "Летайте на дроне по кварталу, соберите пять кофейных зёрен и сядьте на крышу кафе за бесплатным кофе. Рекламную игру можно адаптировать через один объект SHOP.",
+      "controls": "Стрелки/WASD: полёт; Q/E или Shift/Space: вверх/вниз. На телефоне — джойстик и ▲▼. P/Esc: пауза; R: заново."
+    },
+    "es": {
+      "title": "Café en la azotea",
+      "description": "Vuela un pequeño dron, recoge cinco granos de café y aterriza en el tejado de la cafetería para ganar un café. Juego promocional adaptable editando un objeto SHOP.",
+      "controls": "Flechas/WASD: volar; Q/E o Shift/Space: subir/bajar. Móvil: palanca y ▲▼. P/Esc: pausa; R: reiniciar."
+    },
+    "pt-br": {
+      "title": "Café no terraço",
+      "description": "Voe um pequeno drone, colete cinco grãos de café e pouse no telhado do café para ganhar uma bebida. Um jogo promocional adaptável pelo objeto SHOP.",
+      "controls": "Setas/WASD: voar; Q/E ou Shift/Space: subir/descer. Celular: direcional e ▲▼. P/Esc: pausa; R: reiniciar."
+    },
+    "it": {
+      "title": "Caffè sul tetto",
+      "description": "Vola con un piccolo drone, raccogli cinque chicchi e atterra sul tetto del bar per un caffè gratis. Un gioco promozionale personalizzabile modificando un oggetto SHOP.",
+      "controls": "Frecce/WASD: vola; Q/E o Shift/Space: sali/scendi. Telefono: leva e ▲▼. P/Esc: pausa; R: ricomincia."
+    },
+    "tr": {
+      "title": "Çatı kafesi",
+      "description": "Küçük bir dronla şehirde uçun, beş kahve çekirdeği toplayın ve ücretsiz kahve için kafenin çatısına inin. Tek bir SHOP nesnesiyle yerel işletmeye uyarlanabilen tanıtım oyunu.",
+      "controls": "Oklar/WASD: uç; Q/E veya Shift/Space: yüksel/alçal. Telefonda çubuk ve ▲▼. P/Esc: duraklat; R: yeniden başlat."
+    }
+  },
+  "orientation": "landscape",
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-web",
+    "genre-simulation",
+    "mechanic-simulation",
+    "mechanic-puzzle-casual",
+    "mechanic-runner-parkour",
+    "format-2d",
+    "format-landscape"
+  ]
+}

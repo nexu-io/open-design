@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1021">
+  <title>Flappy Pixel Bird</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" class="cabinet" data-phase="title" aria-label="Flappy Pixel Bird arcade">
+    <canvas id="flight" aria-label="Flight course. Tap or press Space to flap."></canvas>
+    <header class="topline">
+      <div class="brand"><i aria-hidden="true"></i> PIXEL ARCADE</div>
+      <div class="hud" id="hud" hidden>
+        <div><span id="route-label">STAGE 01</span><strong id="score">00</strong></div>
+        <div class="hud-side"><span>GATES</span><strong id="goal">/ 05</strong></div>
+      </div>
+    </header>
+
+    <section id="menu" class="panel start" aria-labelledby="title">
+      <h1 id="title">Flappy<br><span>Pixel Bird</span></h1>
+      <p class="tagline">Find your rhythm. Thread the gates.</p>
+      <label class="route">
+        <span>COURSE</span>
+        <select id="course" aria-label="Choose a course"></select>
+      </label>
+      <button id="play" class="primary" type="button"><i class="triangle" aria-hidden="true"></i> Play</button>
+    </section>
+
+    <section id="result" class="panel result" aria-labelledby="result-title" hidden>
+      <p id="result-label" class="result-label"></p>
+      <h2 id="result-title"></h2>
+      <p id="result-note" class="tagline"></p>
+      <button id="result-action" class="primary" type="button"></button>
+      <button id="courses" class="secondary" type="button">Choose course</button>
+    </section>
+
+    <footer class="bottomline">
+      <p><span class="tap">Tap</span><span class="space">Space</span> to flap</p>
+      <div class="tools">
+        <button id="sound" class="tool" type="button" aria-label="Mute sound" aria-pressed="false">
+          <i class="speaker" aria-hidden="true"></i><i class="sound-line" aria-hidden="true"></i>
+        </button>
+        <button id="pause" class="tool" type="button" aria-label="Pause game" hidden><i class="pause-icon" aria-hidden="true"></i></button>
+      </div>
+    </footer>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

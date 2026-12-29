@@ -1,0 +1,87 @@
+{
+  "id": "wooden-puzzle-pack",
+  "title": "Wooden Puzzle Pack",
+  "description": "Enjoy a warm handcrafted wooden tabletop collection featuring classic block-fit, sliding, and logic brain-teasers all in one cozy package.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Choose a wooden tabletop puzzle from the menu and drag pieces into place to clear each stage.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "木头益智合集",
+      "description": "高级木质质感多合一木头益智合集：集合拼块、华容道等多款耐玩经典桌游，温润手感一套玩个够！",
+      "controls": "选择喜欢的木质益智模式，拖动木块严丝合缝完成拼接或滑块通关。"
+    },
+    "ja": {
+      "title": "木製パズルコレクション",
+      "description": "温かみのある手作りの木製ボードゲームコレクションをお楽しみください。クラシックなブロック組み合わせゲーム、スライド式ゲーム、ロジックパズルなどが一つに詰まった、居心地の良いパッケージです。",
+      "controls": "メニューからお好みの木製パズルを選び、ピースを適切な位置にドラッグして各ステージをクリアしてください。"
+    },
+    "ko": {
+      "title": "나무 퍼즐 모음집",
+      "description": "고전적인 조각 맞추기, 슬라이딩 게임, 논리 퍼즐 등이 모두 포함된 이 따뜻하고 수제로 만들어진 목재 테이블톱 게임 컬렉션을 만나보세요.",
+      "controls": "메뉴에서 원하는 목재 테이블톱 퍼즐을 선택한 후, 조각들을 제자리에 끌어다 놓아 각 레벨을 클리어하세요."
+    },
+    "de": {
+      "title": "Holz-Puzzlesammlung",
+      "description": "Entdecken Sie eine warmherzige, handgefertigte Sammlung aus Holzspielen – klassische Baukastenspiele, Schiebespiele und Logikrätsel in einem bequemen Paket.",
+      "controls": "Wählen Sie aus dem Menü ein Holzbaupuzzle aus und schieben Sie die Teile an die richtigen Positionen, um jede Etappe zu absolvieren."
+    },
+    "fr": {
+      "title": "Collection de puzzles en bois",
+      "description": "Découvrez une collection de jeux de société en bois, faits main et au toucher chaleureux, qui réunit des classiques tels que les puzzles en blocs, les jeux de glisse et les jeux de logique, tout dans un seul et même ensemble pratique.",
+      "controls": "Choisissez un puzzle sur table en bois dans le menu, puis faites glisser les pièces à leur place pour réussir chaque étape."
+    },
+    "ru": {
+      "title": "Деревянный набор головоломок",
+      "description": "Насладитесь этой уютной коллекцией деревянных настольных игр, в которой классические игры на соединение блоков, скольжение элементов и логические головоломки объединены в одном наборе.",
+      "controls": "Выберите понравившуюся деревянную головоломку из меню и переместите детали в нужные места, чтобы пройти каждый уровень."
+    },
+    "es": {
+      "title": "Colección de Puzzles de Madera",
+      "description": "Disfrute de una cálida colección de juegos de mesa hechos a mano en madera, que reúne clásicos juegos de ensamblaje, de deslizamiento y de lógica, todo en un mismo y acogedor conjunto.",
+      "controls": "Elige un rompecabezas de mesa de madera de entre los disponibles en el menú y arrastra las piezas en su lugar para superar cada nivel."
+    },
+    "pt-br": {
+      "title": "Coleção de Quebra-Cabeças de Madeira",
+      "description": "Desfrute de uma coleção de jogos de mesa feitos à mão, com materiais de madeira de alta qualidade, que reúne quebra-cabeças clássicos do tipo “encaixe de peças”, jogos de deslizamento e quebra-cabeças lógicos, tudo em um único e aconchegante pacote.",
+      "controls": "Escolha um quebra-cabeça de mesa de madeira no menu e arraste as peças no lugar certo para completar cada fase."
+    },
+    "it": {
+      "title": "Collezione di Puzzle in Legno",
+      "description": "Godetevi una collezione di giochi da tavolo realizzati a mano in legno, che unisce elementi classici come i puzzle a blocchi, i giochi di movimento e i giochi di logica in un unico e accogliente pacchetto.",
+      "controls": "Scegli un puzzle da tavolo in legno dal menu e trascina i pezzi nei loro posti giusti per superare ogni livello."
+    },
+    "tr": {
+      "title": "Ahşap Zeka Bulmacaları Koleksiyonu",
+      "description": "Klasik blok yerleştirme oyunları, kaydırma mekanizmaları ve mantık tabanlı zeka oyunlarını bir araya getiren, sıcak ve el yapımı bir ahşap masaüstü koleksiyonunun keyfini çıkarın.",
+      "controls": "Menüden istediğiniz ahşap masaüstü bulmacasını seçin ve her aşamayı geçmek için parçaları yerlerine sürükleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

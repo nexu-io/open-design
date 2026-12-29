@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101628">
+  <title>One Stroke Dots</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game">
+    <canvas id="canvas" aria-label="Puzzle board. Drag from the glowing start tile, or use the arrow keys."></canvas>
+    <header class="brand"><span class="brand-mark" aria-hidden="true"></span><span>ONE STROKE<span class="brand-accent">.</span></span></header>
+
+    <section id="title" class="title view" aria-labelledby="game-title">
+      <div class="title-copy">
+        <h1 id="game-title">One Stroke<br><em>Dots.</em></h1>
+        <p>One line. Every tile.</p>
+      </div>
+      <div id="hero-art" aria-hidden="true"></div>
+      <div class="launch-panel">
+        <div class="selectors">
+          <label>Mode<select id="mode"><option value="story">Journey</option><option value="archive">Archive</option></select></label>
+          <label>Stage<select id="stage"></select></label>
+        </div>
+        <button class="primary" data-action="start">Play <span aria-hidden="true">→</span></button>
+      </div>
+      <p class="title-help">Drag from the lit tile and connect every square.</p>
+    </section>
+
+    <section id="play" class="play view" aria-labelledby="stage-title" hidden>
+      <div class="stage-header">
+        <div class="stage-intro">
+          <p id="chapter" class="eyebrow"></p>
+          <div id="best" class="best"></div>
+        </div>
+        <h2 id="stage-title"></h2>
+        <div class="meter-row">
+          <div id="meter" class="meter" role="progressbar" aria-label="Tiles connected" aria-valuemin="0"><span id="meter-fill"></span></div>
+          <output id="coverage"></output>
+        </div>
+      </div>
+      <div id="playfield" aria-hidden="true"></div>
+      <div class="play-footer">
+        <p id="tip"></p>
+        <div class="tools">
+          <button class="quiet" data-action="title">Stages</button>
+          <button class="quiet" data-action="pause">Pause</button>
+          <button class="quiet" id="sound" aria-pressed="true">Sound on</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="result-panel">
+        <p class="eyebrow" id="overlay-label"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button class="primary" id="overlay-main"></button>
+        <button class="quiet" id="overlay-alt"></button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#183d32">
+  <title>Mahjong Kong Pop</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="stage" aria-label="Mahjong Kong Pop">
+    <canvas id="table" aria-label="Mahjong tiles. Use arrow keys to move, Enter to select, and C to clear a meld." tabindex="-1"></canvas>
+
+    <section id="title" class="title">
+      <div class="worldmark"><span lang="zh">牌</span><div>THE JADE TABLE<small>MAHJONG PUZZLE</small></div></div>
+      <header class="masthead">
+        <p lang="zh">麻將 · 吃碰槓</p>
+        <h1>Mahjong<br><em>Kong Pop</em></h1>
+      </header>
+      <div class="start-panel">
+        <p>Build melds, chain combos, clear the table.</p>
+        <label class="stage-choice"><span>Stage</span><select id="stage-select" aria-label="Choose a stage"></select></label>
+        <button class="primary play" data-action="start">Play <span aria-hidden="true">▶</span></button>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Game controls" hidden>
+      <header class="round-header">
+        <p id="stage-name"></p>
+        <div class="toolbar">
+          <button class="tool" data-action="pause" aria-label="Pause" title="Pause (Esc)"><span class="pause-icon" aria-hidden="true"></span></button>
+          <button class="tool" id="sound" data-action="mute" aria-label="Mute sound" aria-pressed="false" title="Mute sound"><span aria-hidden="true">Sound</span></button>
+        </div>
+      </header>
+      <div class="round-stats">
+        <div><small>Score</small><strong id="score">0</strong></div>
+        <div class="chain"><small>Combo</small><strong id="combo">×1</strong></div>
+        <div class="clock"><small>Time left</small><strong id="time">0:00</strong></div>
+        <div class="timer-track"><i id="timer-fill"></i></div>
+      </div>
+      <div class="hand">
+        <p id="guide">Select three tiles to form a meld.</p>
+        <div class="hand-row">
+          <div id="picked" class="picked" aria-label="Selected tiles"><i></i><i></i><i></i><i></i></div>
+          <button class="primary meld" data-action="commit" id="meld" disabled>Meld</button>
+        </div>
+        <div class="hand-tools">
+          <button data-action="hint" id="hint">Hint</button>
+          <button data-action="undo" id="undo">Undo</button>
+          <button data-action="clear" id="clear">Deselect</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="overlay" id="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="result-card">
+        <div class="result-seal" id="overlay-seal" lang="zh" aria-hidden="true"></div>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button class="primary" id="overlay-main"></button>
+        <button class="secondary" id="overlay-extra"></button>
+        <button class="secondary" data-action="menu">Stage select</button>
+      </div>
+    </section>
+
+    <p id="live" class="sr-only" role="status" aria-live="polite"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

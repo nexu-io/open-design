@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "crazy-crowd-brawl",
+    "title": "Crazy Crowd Brawl"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1c2d30a145c26129de5a5a857b1120fdd47fccb7653dca215e6ed788b20707cd"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "ca8f2e5ee0bbcb9b25288c4c5ec77992703a0d50b68fb02922cfac1aaea2502c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6ac7a2fe3e834c9fde553abf2a06ea85388cdb441d37a9b61f545ab21fec5c93"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "be9fa0bba1692af19e9ac8b65e177074d7b69a870b621bff2b20c6dda470102b"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "26c90a2414f1d0aaed87297eb14a1ecab7a5f7cf8600f65c860781d70799f6a5"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f84372583b1eb2a6949b82c1b8e0839a02c28b06892960d599f2439d1a546ad3"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ae50cb50251f06623fb69d0eacc5458e7557039c97cc7ee0605d3033bc235ae8"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "56c3f2a1ba931f63579020a170a075c9c9b4d026f9865d1c1df6906e6caf01a8"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b0b179c50e70af4f49a94cf58a5bf4ba326c6520668eb647b3ce85320929a19d"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "sheep-run-dash",
+    "title": "Fluffy Sheep Dash"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "22a20e8f091f652d3165edb1692a0976d68a79940145273f970ec66556439b10"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "fb966f5e676bb3cad8b03b2d6cea3a2813e8a8813a68e89449797c24c93d8a48"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a2c66be69e0b891fbc9e64cbe7edfd03324e745204138074acee57b5215ec85d"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b24d8b237557736a0eec11bbc6ce284b324854f9311db40ea51b9bac83b3ef24"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "42b9994b192ece3faf12c009e227e323b059f93e094166651dd51af4f5c5e9b5"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c4aff4aa44b1a23a5cb1391bf286445693dcd9a769bc032e860bfc939ea7fa68"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c845b1f48c0fe02def08123b8cbf941f4ec859a3a696adf6c66c1523685bcfb1"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "829b3a6fda5aa872fbbe89c66867a65da5105b83b53543226ad064675d4d9c3a"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d30c6ff34f34a0d39f4e8ae04f95e1b69d918b59f12ab985d2ac4a07be2f41a1"
+    }
+  ]
+}

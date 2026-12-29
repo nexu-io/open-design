@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "battle-cars-arena",
+    "title": "Battle Cars Arena"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "61063210ca415c88d705e6067b2c62bd7049e0e9ac37f68cbbfabeb42b538b44"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "75a9fb969ad1e470465bd57687af1ed01865f2de30c70277f9af415c96260bf2"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cd88633630a7bd6a3eb7e6f278a21009fb30a3d9ddcf99567d37af477da13cbb"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5ef8f6bc54fe7411ebd1a21ff4e94e86da61f56608bf8872a6a0fa0904038e48"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8a329363873e219d970b4d129021cb8cd818bc0b1718e5091fb1a5ae2b6bf66d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a59bbacfa30c1844d82c3da3662c6d46d4efe60be63ec3cd1c66cdcbcc194b4a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d7c8fa846b8b3a81c129a448a65916a75ebbee34efb8d4464cda00739d259c25"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4f0bec9d7c10a18ef7dd40ea9b4ca69849661f0f4131a887b79631835324d2d0"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dc288fd29540e02ebb19d800e87c7a66ed446cb30a61614705f9d1cc7aa3d4aa"
+    }
+  ]
+}

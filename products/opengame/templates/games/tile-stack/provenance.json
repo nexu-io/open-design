@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "tile-stack",
+    "title": "Tile Stack: Can You Beat Lv.2?"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "d1f71da4503c3786b2fd978b5f32c533ae58411aef3ab2b9b1bd28acf6041755"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2c56f9cd4451fb1daaecac9499b33f8eac3c7986ca3eb3f878d26cfc635cc024"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "272d2a0613707d9344f148afaa60d8100ec12f7a4aa29849cd0f356d153050ed"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5103b4e7d9df252d6996ace55f0e8b5bb90b56ca9eb326ac1c231f78e2237df1"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "21ded5101caef1b9b0ffd341181c34ae56416ef961e518eabec34138aff855ce"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0ac05bd9317e29606b394b5160d526f1a5761eed97be060481ef60237befd26d"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ebf5abf448a4bcd33ba756283431919a79379ce7341c64f620b8ba2bed206d24"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8681000741c03cb31d63498a33981daf0213f361d56e5e2be58cee64232f5a07"
+    }
+  ]
+}

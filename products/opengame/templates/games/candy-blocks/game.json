@@ -1,0 +1,80 @@
+{
+  "id": "candy-blocks",
+  "title": "Candy Blocks",
+  "description": "Candy Blocks is a sweet block puzzle where the board fills with colorful treats. Match up groups of identical candy blocks to clear them off the grid and finish each level before the space runs out. Fresh sweets keep dropping in, so line up bigger groups to earn points and keep the board tidy.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/f8e521a87302cf146831312773e74371304318a797632cf5bb20160f43e041de",
+  "entry": "index.html",
+  "controls": "Click or swipe to match candy blocks and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "糖果方块消消乐",
+      "description": "《糖果方块消消乐》是一款画风甜美的方块益智游戏，棋盘上会不断出现五彩缤纷的糖果。匹配成组相同糖果即可将其消除，在空间被填满前完成关卡目标。新的糖果会持续掉落，尽量连出更大的组合来赢取高分并保持盘面整洁。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "キャンディ・ブロックス",
+      "description": "カラフルなお菓子が盤面いっぱいに並ぶスイートなブロックパズル。同じキャンディの塊をつなげて消し、スペースがなくなる前に各ステージをクリアしよう。上から新しいお菓子が次々降ってくるので、大きなグループを狙って高得点を稼ぎましょう。",
+      "controls": "クリックまたはスワイプでブロックを操作し、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "캔디 블록스",
+      "description": "알록달록한 사탕이 보드를 가득 채우는 달콤한 블록 퍼즐입니다. 같은 모양의 캔디 블록을 짝지어 없애며 공간이 차기 전에 각 스테이지를 클리어하세요. 더 큰 묶음을 만들수록 높은 점수와 쾌적한 보드 정리가 가능합니다.",
+      "controls": "클릭 또는 스와이프로 블록을 맞추고, 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Candy Blocks",
+      "description": "Ein zuckersüßes Blockpuzzle voller bunter Leckereien. Kombiniere Gruppen gleicher Süßigkeiten, um sie vom Spielfeld zu räumen, bevor der Platz ausgeht. Bilde möglichst große Ketten für extra Punkte und behalte die Übersicht.",
+      "controls": "Zum Kombinieren klicken oder wischen und den Hinweisen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Candy Blocks",
+      "description": "Un jeu de puzzle gourmand rempli de friandises colorées. Associez des groupes de bonbons identiques pour les effacer de la grille avant de manquer de place. Enchaînez les gros combos pour marquer un maximum de points et garder le plateau dégagé.",
+      "controls": "Cliquez ou glissez pour associer les bonbons et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Конфетные блоки",
+      "description": "Яркая сладкая головоломка с разноцветными конфетами. Собирайте группы одинаковых сладостей, чтобы очистить поле до того, как закончится место. Составляйте крупные комбинации и набирайте максимум очков!",
+      "controls": "Нажимайте или проводите по экрану, чтобы собирать блоки, и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Candy Blocks",
+      "description": "Un dulce rompecabezas de bloques lleno de golosinas de colores. Combina grupos de caramelos idénticos para despejar el tablero antes de quedarte sin espacio y forma grandes cadenas para sumar más puntos.",
+      "controls": "Haz clic o desliza para combinar los bloques y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Candy Blocks",
+      "description": "Um doce quebra-cabeça de blocos repleto de guloseimas coloridas. Combine grupos de doces iguais para limpar o tabuleiro antes que falte espaço e forme conjuntos maiores para marcar ainda mais pontos.",
+      "controls": "Clique ou deslize para combinar os doces e siga as instruções do jogo."
+    },
+    "it": {
+      "title": "Candy Blocks",
+      "description": "Un dolcissimo puzzle a blocchi ricco di caramelle colorate. Abbina gruppi di dolcetti identici per liberare la griglia prima che finisca lo spazio e crea grandi combinazioni per accumulare più punti.",
+      "controls": "Clicca o trascina per abbinare i blocchi e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Candy Blocks",
+      "description": "Tahtayı rengarenk şekerlemelerle dolduran tatlı bir blok bulmacası. Alan dolmadan aynı şeker gruplarını eşleştirerek temizle, büyük gruplar kurup yüksek puanlar topla.",
+      "controls": "Blokları eşleştirmek için tıkla veya kaydır, oyun içi yönlendirmeleri takip et."
+    }
+  }
+}

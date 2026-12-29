@@ -1,0 +1,86 @@
+{
+  "id": "stickman-sniper-pro",
+  "title": "Stickman Sniper Pro",
+  "description": "Peer through a steady sniper scope across rooftop and city missions—read target briefs, line up clean headshots, and take down every mark.",
+  "genre": "shooter",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to aim your sniper scope crosshair onto the mission target, then tap or release to fire a precision shot.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "火柴人狙击大师",
+      "description": "经典高能横版火柴人狙击暗杀：阅读悬赏情报、开倍镜稳准锁定目标要害，一枪毙命完成全套特工任务！",
+      "controls": "拖动屏幕移动狙击镜准星瞄准目标头部，找准时机点击开火一击必杀。"
+    },
+    "ja": {
+      "title": "マッチョッキーナイフスナイパーマスター",
+      "description": "屋上や都市を舞台にしたミッションで、安定したスナイパースコープを通して標的を観察しよう。ターゲットの情報を確認し、正確に頭部を狙って一撃で仕留め、すべての標的を倒してしまおう。",
+      "controls": "ミッションのターゲットにスナイパースコープの照準を合わせてドラッグし、タップまたは離すと精密射撃が行われます。"
+    },
+    "ko": {
+      "title": "매치맨 스나이퍼 마스터",
+      "description": "옥상이나 도시를 배경으로 한 미션에서 정확한 저격경을 통해 목표물을 조준하세요. 목표 정보를 꼼꼼히 확인한 후 정확히 머리를 조준하여 모든 적을 제거하세요.",
+      "controls": "스나이퍼 조준경의 크로스헤어를 미션 목표물에 맞추도록 화면을 드래그한 후, 탭하거나 손을 떼어 정확히 사격하세요."
+    },
+    "de": {
+      "title": "Strichmännchen-Scharfschütze",
+      "description": "Schauen Sie durch das präzise Zielfernrohr bei Aufgaben auf Dächern und in der Stadt – lesen Sie die Zielinformationen, zielen Sie genau auf die Kopfregionen und erledigen Sie alle Aufträge mit einem einzigen Schuss!",
+      "controls": "Ziehen Sie, um den Zielfernrohr-Sucher auf das Ziel zu richten, und tippen Sie dann oder lassen Sie los, um einen präzisen Schuss abzufeuern."
+    },
+    "fr": {
+      "title": "Tireur d’élite en bâtonnets",
+      "description": "Regardez à travers la lunette de visée précise lors des missions en territoire urbain ou sur les toits : consultez les renseignements sur vos cibles, visez soigneusement les points vitaux et éliminez chaque adversaire.",
+      "controls": "Faites glisser votre écran pour aligner la mire de votre viseur de sniper sur la cible de la mission, puis tappez ou relâchez pour tirer une balle précise."
+    },
+    "ru": {
+      "title": "Снайпер-стикмен",
+      "description": "Наблюдайте за целями через прицел снайпера с высоты крыш или в городских миссиях — ознакомьтесь с деталями задания, точно наносите удары в голову и уничтожайте всех противников.",
+      "controls": "Протяните экран, чтобы навести прицел снайперской винтовки на цель миссии, затем нажмите или отпустите кнопку, чтобы сделать точный выстрел."
+    },
+    "es": {
+      "title": "Francotirador de palitos",
+      "description": "Observa a tus objetivos a través de un potente visor de francotirador mientras llevas a cabo misiones en azoteas y en la ciudad: lee los informes detallados de los objetivos, apunta con precisión a sus puntos vitales y elimina a cada uno de ellos.",
+      "controls": "Arrastra la pantalla para enfocar la mira de tu rifle de francotirador en la cabeza del objetivo de la misión, y luego pulsa o suelta el botón para disparar un tiro preciso."
+    },
+    "pt-br": {
+      "title": "Atirador de palito",
+      "description": "Espreite através de um visor de precisão enquanto realiza missões em telhados e pela cidade: leia as informações sobre os alvos, aponte com precisão para acertos certeiros na cabeça e elimine todos os inimigos.",
+      "controls": "Arraste para direcionar a mira do seu telescópio de precisão até o alvo da missão e, em seguida, toque ou solte o botão para disparar um tiro certeiro."
+    },
+    "it": {
+      "title": "Cecchino stilizzato",
+      "description": "Osserva i tuoi obiettivi attraverso il mirino di un preciso fucile da cecchino, durante missioni che si svolgono su tetti e in città: leggi le informazioni sui bersagli, mira con precisione alle parti vitali e elimina ogni nemico.",
+      "controls": "Trascina lo schermo per posizionare il mirino del fucile da cecchino sul bersaglio assegnato dalla missione, quindi tocca lo schermo per sparare un colpo preciso."
+    },
+    "tr": {
+      "title": "Çöp Adam Keskin Nişancı",
+      "description": "Çatılar ve şehir manzaraları üzerinden keskin nişancı tüfeğiyle hedefleri izleyin; hedef bilgilerini okuyun, isabetli vuruşlar yaparak tüm hedefleri etkisiz hale getirin.",
+      "controls": "Saldırı hedefinin kafasına nişan almak için keskin nişancı tüfeğinin nişangahını ekranda sürükleyin, ardından nişan alıp ateşlemek için dokunun veya bırakın."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-2d",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "id": "boba-tea-adventure",
+  "title": "Boba Tea Adventure",
+  "description": "Mix chewy pearls, creamy milk tea, and colorful toppings across fast-paced beverage orders—serve eager customers and unlock trendy new boba recipes.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap ingredients and cup stations to craft customer orders quickly and clear each lively shop stage.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "奶茶大冒险",
+      "description": "超治愈爆款奶茶店闯关冒险：调配波霸珍珠、芝士奶盖与缤纷果茶，手速爆表服务排队顾客解锁全套网红爆款配方！",
+      "controls": "点击选择茶底、珍珠与配料调制顾客指定的奶茶饮品，快速出餐完成关卡目标。"
+    },
+    "ja": {
+      "title": "ミルクティー大冒険",
+      "description": "スピーディーな飲料の注文に合わせて、もちもちの珍珠、クリーミーなミルクティー、カラフルなトッピングを混ぜ合わせよう。待ち望むお客様に提供し、トレンディな新しいボバレシピを解禁しよう！",
+      "controls": "材料とカップセットをタップして、お客様の注文に合わせたミルクティーを素早く作り、各ステージの目標を達成しましょう。"
+    },
+    "ko": {
+      "title": "바바티어 어드벤처",
+      "description": "빠른 속도로 주문되는 음료들 사이에서 쫄깃한 보바 펄, 크리미한 밀크티, 다채로운 토핑들을 조합하세요. 열성적인 고객들에게 음료를 제공하고, 최신 트렌디한 보바 레시피들을 해금해 보세요!",
+      "controls": "재료와 음료 제조 스테이션을 탭하여 고객의 주문을 빠르게 완성하고 각 레벨의 목표를 달성하세요."
+    },
+    "de": {
+      "title": "Boba-Tee-Abenteuer",
+      "description": "Mischen Sie saftige Perlen, cremigen Milchtee sowie bunte Toppings inmitten von schnellen Getränkebestellungen – bedienen Sie die ungeduldigen Kunden und entdecken Sie trendige neue Rezepte für Boba-Tee!",
+      "controls": "Tippen Sie die Zutaten sowie die Becherstationen an, um die Bestellungen der Kunden schnell zuzubereiten und so jede spannende Levelstufe zu meistern."
+    },
+    "fr": {
+      "title": "Aventure au thé au lait de boba",
+      "description": "Mélangez des perles tendres, du thé au lait crémeux et des garnitures colorées pour préparer rapidement des boissons sur commande ; servez les clients impatients et déverrouillez de nouvelles recettes de boba à la mode !",
+      "controls": "Cliquez sur les ingrédients et les stations de préparation pour réaliser rapidement les commandes des clients et réussir chaque étape de ce jeu dynamique."
+    },
+    "ru": {
+      "title": "Приключение с боба-чаем",
+      "description": "Смешивайте жевательные шарики, кремовый молочный чай и разноцветные топпинги под давлением срочных заказов на напитки — обслуживайте нетерпеливых клиентов и раскрывайте новые модные рецепты боба-чая!",
+      "controls": "Нажимайте на ингредиенты и элементы интерфейса, чтобы быстро приготовить заказы клиентов и пройти каждый этап игры в этом оживленном магазине."
+    },
+    "es": {
+      "title": "Gran Aventura del Té de Boba",
+      "description": "Mezcla perlas gelatinosas, té de leche cremoso y toppinges coloridos mientras atiendes rápidamente a los clientes; sirve a los clientes ansiosos y descubre nuevas y tendientes recetas de boba.",
+      "controls": "Haz clic en los ingredientes y las estaciones de preparación de tazas para preparar rápidamente los pedidos de los clientes y superar cada nivel de este animado juego."
+    },
+    "pt-br": {
+      "title": "Aventura do Chá de Boba",
+      "description": "Misture pérolas macias, chá de leite cremoso e coberturas coloridas enquanto atende rapidamente aos pedidos de bebidas – atenda os clientes ansiosos e desbloqueie novas receitas de boba super populares!",
+      "controls": "Clique nas opções de ingredientes e estações de xícara para preparar rapidamente os pedidos dos clientes e completar cada fase desta animada loja."
+    },
+    "it": {
+      "title": "Avventura del Tè al Latte",
+      "description": "Mescola perle morbide, tè al latte cremoso e topping colorati mentre gestisci con rapidità le ordinazioni di bevande: servi i clienti impazienti e sblocca nuove e alla moda ricette di boba!",
+      "controls": "Tocca gli ingredienti e le postazioni per le tazze per preparare rapidamente i drink richiesti dai clienti e superare così ogni livello di questo vivace negozio."
+    },
+    "tr": {
+      "title": "Boba Çayı Macerası",
+      "description": "Hızlı tempolu içecek siparişleri sırasında çiğnenebilir incileri, kremalı süt çayını ve renkli üst malzemeleri bir araya getirin; sabırsız müşterilere hızlıca servis yapın ve trend yeni boba tariflerinin kilidini açın!",
+      "controls": "Müşterilerin siparişlerini hızlıca hazırlamak ve her bir etapı tamamlamak için malzemelere ve bardak hazırlama istasyonlarına tıklayın."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-runner-parkour",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

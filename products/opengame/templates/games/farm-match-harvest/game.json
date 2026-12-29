@@ -1,0 +1,88 @@
+{
+  "id": "farm-match-harvest",
+  "title": "Farm Match Harvest",
+  "description": "Swap ripe carrots, pumpkins, and sunny apples across idyllic countryside grids—unleash harvest boosters to complete every cozy farm goal.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Swap adjacent crops to match three or more in a line and collect all target farm harvests.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "农场消消消",
+      "description": "清新田园风三消农场消消消：滑动交换饱满果蔬触发丰收连锁爆破，解锁特效道具完成每日农场订单！",
+      "controls": "滑动交换相邻农作物凑齐三个及以上消除，集齐目标果蔬轻松通关。"
+    },
+    "ja": {
+      "title": "ファームマッチハーベスト",
+      "description": "牧歌的な田園風景のグリッド上で、熟したニンジン、カボチャ、日当たりの良いリンゴをスワイプして交換しましょう。収穫を促進するアイテムを活用して、あらゆる農場ミッションを達成しましょう。",
+      "controls": "隣接する農作物をスワップして3つ以上を一直線に並べ、目標とする農産物をすべて集めてクリアしましょう。"
+    },
+    "ko": {
+      "title": "농장 맞추기",
+      "description": "평화로운 시골 풍경의 그리드 위에서 잘 익은 당근, 호박, 햇살 가득한 사과들을 교환하세요. 수확을 가속화해 주는 보너스들을 활용하여 다양한 농장 목표들을 완수해 보세요.",
+      "controls": "인접한 작물들을 교환하여 한 줄에 세 개 이상을 맞추고 목표로 하는 모든 농작물을 수확하세요."
+    },
+    "de": {
+      "title": "Erntepaare",
+      "description": "Tauschen Sie reife Karotten, Kürbisse und sonnige Äpfel auf den idyllischen Feldern aus – aktivieren Sie Ernteverstärker, um jedes gemütliche Farmziel zu erreichen.",
+      "controls": "Tauschen Sie benachbarte Feldfrüchte aus, um drei oder mehr Stück in einer Reihe zu bilden, und sammeln Sie so alle gewünschten Ernten ein."
+    },
+    "fr": {
+      "title": "Paires à la ferme",
+      "description": "Échangez des carottes mûres, des citrouilles et des pommes dorées sur les grilles d’un paysage rural idyllique : activez des boosters de récolte pour atteindre chaque objectif de votre ferme chaleureuse.",
+      "controls": "Échangez les cultures adjacentes pour former des groupes de trois ou plus en ligne et collectez toutes les récoltes ciblées pour réussir le niveau."
+    },
+    "ru": {
+      "title": "Парочки на ферме",
+      "description": "Перемещайте спелые морковь, тыквы и солнечные яблоки по идиллической сельской сетке — активируйте усиливающие эффекты, чтобы достичь любой поставленной цели на вашей уютной ферме.",
+      "controls": "Сменяйте соседние культуры, чтобы собрать три или более единиц в одной линии, и соберите все необходимые урожаи, чтобы легко пройти уровень."
+    },
+    "es": {
+      "title": "Parejas de la cosecha",
+      "description": "Intercambia zanahorias maduras, calabazas y manzanas doradas a través de las grillas de este idílico entorno rural. Activa los potenciadores de cosecha para cumplir con cada uno de los objetivos de esta acogedora granja.",
+      "controls": "Intercambia las cultivos adyacentes para formar grupos de tres o más en una misma línea y recoge todas las cosechas objetivo."
+    },
+    "pt-br": {
+      "title": "Pares da colheita",
+      "description": "Troque cenouras maduras, abóboras e maçãs brilhantes pelas grades da charmosa paisagem rural – libere potentes recursos de colheita para cumprir todos os objetivos do seu encantador fazenda.",
+      "controls": "Troque as culturas adjacentes para formar três ou mais elementos na mesma linha e colete todas as colheitas desejadas para completar o jogo com facilidade."
+    },
+    "it": {
+      "title": "Coppie nel raccolto",
+      "description": "Sostituisci carote mature, zucche e mele dorate all’interno di un ambiente rurale idilliaco: attiva i potenziatori della raccolta per raggiungere ogni obiettivo del tuo agricolo tranquillo e accogliente.",
+      "controls": "Sostituisci le colture adiacenti in modo da formare tre o più elementi consecutivi e raccogli tutte le colture target per completare il livello."
+    },
+    "tr": {
+      "title": "Hasat Eşleştirmesi",
+      "description": "Tatlı bir kırsal manzara arka planında olgun havuçları, balkabakları ve güneşli elmaları kaydırarak değiştirin; her bir sıcak tarım hedefini tamamlamak için hasat güçlendiricilerini kullanın.",
+      "controls": "Bitişik tarım ürünlerini değiştirerek bir çizgide üç veya daha fazlasını eşleştirin ve hedef olan tüm tarım ürünlerini toplayın."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-match-merge",
+    "mechanic-simulation",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

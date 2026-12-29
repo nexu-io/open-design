@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142d25">
+  <title>Whack-a-Mole Arcade · 欢乐打地鼠</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="cabinet" class="cabinet" data-phase="ready">
+    <div class="viewport">
+      <canvas id="field" aria-label="Meadow with nine burrows. Use keys 1 through 9 to swing at a burrow."></canvas>
+    </div>
+    <section class="panel" id="menu" aria-labelledby="title">
+      <p class="eyebrow"><span></span> MEADOW MIDWAY</p>
+      <h1 id="title">Whack-a-Mole <strong>Arcade</strong></h1>
+      <p class="intro">Bop the helmeted moles and chain hits to trigger Fever.</p>
+      <label for="stage">Choose stage</label>
+      <select id="stage"></select>
+      <button id="play" class="primary" type="button">Play <span aria-hidden="true">▶</span></button>
+      <div class="guide" aria-label="Target guide">
+        <div><canvas width="80" height="68" data-target="mole" aria-hidden="true"></canvas>Bop</div>
+        <div><canvas width="80" height="68" data-target="critter" aria-hidden="true"></canvas>Spare</div>
+        <div><canvas width="80" height="68" data-target="bomb" aria-hidden="true"></canvas>Avoid</div>
+      </div>
+    </section>
+    <section class="panel" id="hud" aria-label="Round status" hidden>
+      <p class="eyebrow"><span></span> <span id="stage-name"></span></p>
+      <div class="scores">
+        <div><span class="caption">Score</span><strong id="score">0</strong></div>
+        <div><span class="caption">Target</span><strong id="target">0</strong></div>
+      </div>
+      <div class="meter"><div class="meter-label"><span>Time left</span><strong id="time">0s</strong></div><progress id="clock" aria-label="Time remaining" max="1" value="1"></progress></div>
+      <div class="meter"><div class="meter-label"><span id="combo">Combo 0</span><strong id="fever-label">Fever</strong></div><progress id="fever" aria-label="Fever" max="1" value="0"></progress></div>
+      <div class="controls">
+        <button id="pause" type="button">Pause</button>
+        <button id="sound" type="button" aria-pressed="true">Sound on</button>
+      </div>
+      <p class="hint">Tap a mole or use keys 1–9.</p>
+    </section>
+    <section class="panel result" id="result" aria-labelledby="result-title" hidden>
+      <p class="eyebrow"><span></span> <span id="result-stage"></span></p>
+      <h2 id="result-title"></h2>
+      <p id="result-copy"></p>
+      <button id="continue" class="primary" type="button"></button>
+      <button id="replay" type="button">Replay stage</button>
+      <button id="stages" type="button">Stage select</button>
+    </section>
+  </main>
+</body>
+</html>

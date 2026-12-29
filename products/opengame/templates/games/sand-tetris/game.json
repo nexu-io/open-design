@@ -1,0 +1,89 @@
+{
+  "id": "sand-tetris",
+  "title": "Sandfall Blocks",
+  "description": "Drop vibrant blocks that shatter into flowing grains of colored sand on impact—connect a single color edge-to-edge to trigger huge cascading clears.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag one of the three sand blocks at the bottom into the playfield; bridge left-to-right with one sand color to clear it.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "流沙俄罗斯方块",
+      "description": "极致解压的物理落沙消除：方块落地瞬间化作流动的细沙堆叠，只要同色沙层连通左右两边即可整片爽快消除。",
+      "controls": "从底部拖出彩色方块松手下落，利用流沙自然滑落的特性让同色沙子贯通左右两侧即可连消得分。"
+    },
+    "ja": {
+      "title": "流砂ルービックス",
+      "description": "鮮やかなブロックを落とすと、衝突の瞬間に色とりどりの砂粒に変わります。同じ色の砂層を左右につなげるだけで、一気に大量のブロックを消すことができるのです。",
+      "controls": "下部にある3つの砂ブロックのうち1つをプレイフィールドにドラッグし、同じ色の砂ブロックで左右をつなげて道を作り、障害物をクリアしましょう。"
+    },
+    "ko": {
+      "title": "류사 러시아 블록스",
+      "description": "충돌 시 생생한 색상의 블록들이 흐르는 모래알로 변해 떨어집니다. 같은 색상의 모래층을 양쪽으로 연결하면 대규모로 연쇄적으로 제거할 수 있습니다.",
+      "controls": "바닥에 있는 세 개의 모래 블록 중 하나를 플레이 필드로 끌어온 뒤, 같은 색상의 모래를 이용해 왼쪽과 오른쪽으로 다리를 만들어 모든 장애물을 제거하세요."
+    },
+    "de": {
+      "title": "Sandfall Tetris",
+      "description": "Lass lebendige Blöcke fallen, die beim Aufprall in fließende, farbige Sandkörner zerfallen. Verbinde Sandkörner derselben Farbe von einer Seite zur anderen, um eine massive, kaskadierende Beseitigung der Blöcke auszulösen.",
+      "controls": "Ziehen Sie einen der drei Sandblöcke am Boden auf das Spielfeld und bauen Sie mit derselben Sandfarbe eine Brücke von links nach rechts, um den Bereich zu räumen."
+    },
+    "fr": {
+      "title": "Tétris dans le sable mouvant",
+      "description": "Lâchez des blocs énergiques qui se brisent en grains de sable coloré au moment du choc ; connectez des couches de même couleur d’un bord à l’autre pour déclencher des effets de nettoyage en chaîne.",
+      "controls": "Tirez l'un des trois blocs de sable en bas vers le terrain de jeu ; créez un pont d'un seul couleur de sable de gauche à droite pour le nettoyer."
+    },
+    "ru": {
+      "title": "Песчаные блоки Русских кубиков",
+      "description": "Опускайте яркие блоки, которые при ударе превращаются в потоки цветного песка; соедините однотонные слои песка с обеих сторон, чтобы вызвать мощную последовательную очистку экрана.",
+      "controls": "Перетащите один из трех песчаных блоков, находящихся внизу, на игровое поле; соедините их слева направо так, чтобы они были одного и того же цвета, и таким образом очистите игровое пространство."
+    },
+    "es": {
+      "title": "Bloques en la arena movediza",
+      "description": "Lanza bloques vibrantes que se desintegran en granos de arena coloreada al impactar con el suelo; conecta bloques del mismo color de un extremo al otro para desencadenar eliminaciones en cadena de gran efecto.",
+      "controls": "Arrastra uno de los tres bloques de arena que se encuentran en la parte inferior hacia el campo de juego; crea un puente de arena del lado izquierdo al derecho del mismo color para despejar el camino."
+    },
+    "pt-br": {
+      "title": "Tetris Areia Flutuante",
+      "description": "Solte blocos vibrantes que se desintegram em grãos de areia colorida ao impacto; conecte camadas da mesma cor de uma extremidade à outra para desencadear eliminações em cascata.",
+      "controls": "Arraste um dos três blocos de areia na parte inferior para o campo de jogo; cruze-os de esquerda para direita usando a mesma cor de areia para limpá-lo e conseguir pontos."
+    },
+    "it": {
+      "title": "Tetris nella sabbia mobile",
+      "description": "Lascia cadere blocchi vivaci che, al momento dell’impatto, si frantumano in granelli di sabbia colorata che scorrono liberamente. Collega i blocchi dello stesso colore da un’estremità all’altra per scatenare potenti sequenze di eliminazioni consecutive.",
+      "controls": "Trascina uno dei tre blocchi di sabbia presenti in basso sul campo di gioco; crea un ponte da sinistra a destra utilizzando lo stesso colore della sabbia per liberare il percorso."
+    },
+    "tr": {
+      "title": "Akıntılı Kum Rusya Blokları",
+      "description": "Çarpıştıklarında renkli kum tanelerine dönüşen canlı blokları bırakın; aynı renkteki kum tabakalarını yan yana birleştirerek büyük temizlik etkileri yaratın.",
+      "controls": "Alt taraftaki üç kum bloklarından birini oyun alanına sürükleyin; aynı renkteki kumları soldan sağa doğru bir köprü oluşturarak tüm engelleri temizleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b211e">
+  <title>Chess Game</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <canvas id="scene" tabindex="0" role="application" aria-label="Chessboard"></canvas>
+  <main id="shell">
+    <div id="board-measure" aria-hidden="true"></div>
+    <header class="brand" aria-label="The Jade Room">
+      <span class="crest" aria-hidden="true"></span>
+      <span>THE JADE ROOM</span>
+    </header>
+
+    <section id="title" class="title" aria-labelledby="title-name">
+      <div class="title-copy">
+        <h1 id="title-name">Chess<span> Game</span></h1>
+        <p>Every move matters.</p>
+      </div>
+      <div id="setup" class="panel setup">
+        <div class="modes" role="group" aria-label="Game mode">
+          <button type="button" data-mode="stage" aria-pressed="true">Challenges</button>
+          <button type="button" data-mode="ai" aria-pressed="false">Versus AI</button>
+          <button type="button" data-mode="local" aria-pressed="false">Local 2P</button>
+        </div>
+        <label id="option-row" for="option">
+          <span id="option-label">Stage</span>
+          <select id="option"></select>
+        </label>
+        <p id="setup-note"></p>
+        <button type="button" id="play" class="primary">Play <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <section id="match" hidden aria-label="Match">
+      <div class="match-heading">
+        <p id="match-mode" class="eyebrow"></p>
+        <h2 id="match-name"></h2>
+        <p id="objective"></p>
+      </div>
+      <div id="opponent" class="seat">
+        <div class="seal jade" aria-hidden="true"></div>
+        <div><strong id="jade-name">Jade</strong><small id="jade-captures"></small></div>
+        <span id="jade-turn" class="turn"></span>
+      </div>
+      <div id="player" class="seat">
+        <div class="seal ivory" aria-hidden="true"></div>
+        <div><strong>Ivory</strong><small id="ivory-captures"></small></div>
+        <span id="ivory-turn" class="turn"></span>
+      </div>
+      <div class="panel match-panel">
+        <div class="match-info"><p id="status" aria-live="polite"></p><strong id="score" title="Score"></strong></div>
+        <p id="history" aria-label="Recent moves"></p>
+        <div class="utilities">
+          <button type="button" id="pause">Pause</button>
+          <button type="button" id="sound" aria-pressed="true">Sound on</button>
+          <button type="button" id="menu">Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="overlay" class="overlay" hidden>
+      <section class="panel modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-copy">
+        <p id="dialog-tag" class="eyebrow"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-copy"></p>
+        <div id="promotion" class="promotion" hidden>
+          <button type="button" data-piece="q">Queen</button><button type="button" data-piece="r">Rook</button>
+          <button type="button" data-piece="b">Bishop</button><button type="button" data-piece="n">Knight</button>
+        </div>
+        <button type="button" id="dialog-main" class="primary"></button>
+        <button type="button" id="dialog-menu">Main menu</button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# @title: Ward Key
+# @desc: An upright key with an open lozenge bow, fluted stem and a stepped asymmetric ward.
+# @movable:
+# @param stem_h = 0.72 | 0.55..1.1 | Stem length (m)
+stem_h = 0.72
+
+ward = extrude2d([(-0.085, 0), (0.25, 0), (0.25, 0.105), (0.16, 0.105), (0.16, 0.177), (0.25, 0.177), (0.25, 0.271), (0.078, 0.271), (0.078, stem_h), (-0.085, stem_h)], -0.065, 0.065) | rot(90, 0, 0)
+  | mat("primary", color=(0.88,0.75,0.50), roughness=0.66)
+bow = pipe(0.264, 0.124, 0.124) | scale(0.98, 1.18, 1) | rot(90, 0, 0) | move(0, 0, stem_h + 0.25)
+  | mat("primary", color=(0.88,0.75,0.50), roughness=0.66)
+bow_facets = (pipe(0.229, 0.151, 0.022) | scale(0.98, 1.18, 1) | rot(90, 0, 0) | move(0, -0.068, stem_h + 0.25))
+  | add(pipe(0.229, 0.151, 0.022) | scale(0.98, 1.18, 1) | rot(90, 0, 0) | move(0, 0.068, stem_h + 0.25))
+  | mat("accent", color=(0.97,0.59,0.25), roughness=0.46)
+stem_collars = (box(0.22, 0.156, 0.048) | bevel("all", 0.018) | move(0, 0, stem_h * 0.43))
+  | add(box(0.22, 0.156, 0.048) | bevel("all", 0.018) | move(0, 0, stem_h * 0.6))
+  | add(box(0.22, 0.156, 0.048) | bevel("all", 0.018) | move(0, 0, stem_h * 0.86))
+  | add(box(0.22, 0.156, 0.048) | bevel("all", 0.018) | move(0, 0, stem_h * 1))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+bow_rivets = (cyl(0.047, 0.026, segs=10, axis=y) | move(0, -0.077, stem_h + 0.478))
+  | add(cyl(0.047, 0.026, segs=10, axis=y) | move(0, 0.077, stem_h + 0.478))
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)

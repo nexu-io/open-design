@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101827">
+  <title>Gunner Rooster · 枪弹雄鸡</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Gunner Rooster">
+    <canvas id="field" width="400" height="712" aria-label="Side-scrolling shooter playfield"></canvas>
+
+    <div class="hud" id="hud" hidden>
+      <div class="hud-card"><span class="micro">Score</span><strong id="score">000000</strong></div>
+      <div class="hud-card"><span class="micro">Plumes</span><strong id="feathers">0</strong></div>
+      <div class="hud-card hull" aria-label="Health"><span class="micro">Hull</span><span id="health" class="health"></span></div>
+    </div>
+
+    <div class="mission-line" id="mission-line" hidden>
+      <button type="button" id="pause" class="icon-button" aria-label="Pause"><span class="pause-glyph" aria-hidden="true"></span></button>
+      <div class="mission-label"><span class="micro" id="stage-number"></span><strong id="stage-name"></strong></div>
+      <div class="combo" id="combo" hidden></div>
+    </div>
+    <div class="progress" id="progress" hidden><i id="progress-fill"></i></div>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="title">
+      <div class="title-lockup">
+        <h1 id="title"><span>Gunner</span><span>Rooster</span></h1>
+        <p class="subtitle" lang="zh-CN">枪弹雄鸡</p>
+      </div>
+      <div class="launch">
+        <div class="stage-picker" aria-label="Stage selection">
+          <button type="button" id="previous" class="icon-button" aria-label="Previous stage">‹</button>
+          <div class="selection" aria-live="polite"><span class="micro" id="selection-number"></span><strong id="selection-name"></strong></div>
+          <button type="button" id="next" class="icon-button" aria-label="Next stage">›</button>
+        </div>
+        <button type="button" class="primary" id="play">Play <span aria-hidden="true" class="triangle"></span></button>
+      </div>
+    </section>
+
+    <section class="result-screen" id="result-screen" aria-labelledby="result-heading" hidden>
+      <div class="result-card">
+        <p class="micro" id="result-kicker"></p>
+        <h2 id="result-heading"></h2>
+        <p id="result-copy"></p>
+        <button type="button" class="primary" id="result-action"></button>
+        <button type="button" class="secondary" id="return-title">Stage select</button>
+      </div>
+    </section>
+
+    <div class="controls" id="controls" aria-label="Game controls" hidden>
+      <div class="control-group">
+        <button type="button" data-control="left" aria-label="Move left"><span class="arrow left" aria-hidden="true"></span></button>
+        <button type="button" data-control="right" aria-label="Move right"><span class="arrow right" aria-hidden="true"></span></button>
+      </div>
+      <div class="control-group">
+        <button type="button" data-control="jump" aria-label="Jump"><span class="arrow up" aria-hidden="true"></span><small>Jump</small></button>
+        <button type="button" data-control="fire" aria-label="Fire"><span class="sight" aria-hidden="true"></span><small>Fire</small></button>
+      </div>
+    </div>
+    <div class="keyboard-guide" id="keyboard-guide" hidden>← → Move <span>·</span> Space Jump <span>·</span> X Fire</div>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

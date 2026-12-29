@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070d19">
+  <title>Line Draw Cash</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" data-phase="title" aria-label="Line Draw Cash">
+    <canvas id="scene" aria-label="Ball and drawing field"></canvas>
+
+    <header class="hud">
+      <div class="masthead">
+        <span class="brand-mark" aria-hidden="true"><i></i></span>
+        <strong>Line Draw Cash</strong>
+      </div>
+      <div class="ledger" id="ledger" hidden>
+        <div class="wallet">
+          <span class="eyebrow">BALANCE</span>
+          <strong id="cash">$0</strong>
+        </div>
+        <div class="objective">
+          <div class="objective-row"><span id="stage-label"></span><strong id="timer">0:45</strong></div>
+          <div class="progress" id="progress" role="progressbar" aria-label="Stage goal" aria-valuemin="0" aria-valuemax="96" aria-valuenow="0"><div id="progress-fill"></div></div>
+          <div class="objective-row"><span id="earned">$0 / $96</span><span class="lives" id="lives" aria-label="5 balls left"></span></div>
+        </div>
+      </div>
+    </header>
+
+    <div class="field" id="field" aria-hidden="true">
+      <div id="hint" class="hint" hidden>Tap for a flat rail · Drag to set the angle</div>
+    </div>
+
+    <section class="title-view" id="title-view" aria-labelledby="title">
+      <div class="title-art" aria-hidden="true"></div>
+      <div class="title-copy">
+        <h1 id="title">LINE DRAW<br><em>CASH</em></h1>
+        <p>Draw a rail. Catch the ball. Cash in.</p>
+      </div>
+      <div class="title-controls">
+        <label for="stages" class="stage-picker">
+          <span class="eyebrow">STAGE</span>
+          <span class="select-wrap"><select id="stages" aria-label="Choose stage"></select></span>
+          <span id="stage-target" class="stage-target"></span>
+        </label>
+        <button type="button" class="primary" id="play"><span class="play-mark" aria-hidden="true"></span>Play</button>
+      </div>
+    </section>
+
+    <footer class="dock">
+      <section class="shop" id="shop" aria-label="Upgrades" hidden>
+        <div class="shop-title"><span class="eyebrow">UPGRADES</span><span id="active-rails"></span></div>
+        <div class="upgrades" id="upgrades"></div>
+      </section>
+      <div class="utility">
+        <button type="button" id="audio" class="utility-button" aria-pressed="true"><span class="speaker" aria-hidden="true"></span><span id="sound-label">Sound on</span></button>
+        <span class="utility-note" id="utility-note"></span>
+        <button type="button" id="pause" class="utility-button" hidden><span class="pause-mark" aria-hidden="true"></span>Pause</button>
+      </div>
+    </footer>
+
+    <div class="veil" id="veil" hidden>
+      <section class="summary" id="summary" role="dialog" aria-modal="true" aria-labelledby="summary-title" tabindex="-1">
+        <span class="eyebrow" id="summary-kicker"></span>
+        <h2 id="summary-title"></h2>
+        <p id="summary-detail"></p>
+        <div class="summary-numbers">
+          <div><span class="eyebrow">EARNED</span><strong id="summary-earned"></strong></div>
+          <div><span class="eyebrow">BEST CHAIN</span><strong id="summary-combo"></strong></div>
+        </div>
+        <button type="button" class="primary" id="summary-action"></button>
+        <button type="button" class="text-button" id="stage-menu">Stage select</button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

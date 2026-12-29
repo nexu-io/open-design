@@ -1,0 +1,84 @@
+{
+  "cases": [
+    {
+      "id": "matching-swap",
+      "label": "Swap into a row and earn 120 points",
+      "labelZh": "换出一排三连并获得 120 分",
+      "actions": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ],
+        2,
+        0,
+        []
+      ],
+      "expected": {
+        "moves": 1,
+        "score": 120,
+        "result": null,
+        "swappedCells": [0, 1]
+      },
+      "detail": "Swap into a row and earn 120 points.",
+      "detailZh": "换出一排三连并获得 120 分。"
+    },
+    {
+      "id": "reverted-swap",
+      "label": "Undo a swap that creates no match",
+      "labelZh": "换不出连线时还原且不扣步数",
+      "actions": [
+        [
+          0,
+          5
+        ],
+        [
+          0,
+          6
+        ],
+        2,
+        0,
+        []
+      ],
+      "expected": {
+        "moves": 2,
+        "score": 0,
+        "result": null,
+        "swappedCells": [1, 2]
+      },
+      "detail": "Undo a swap that creates no match.",
+      "detailZh": "换不出连线时还原且不扣步数。"
+    },
+    {
+      "id": "last-move-cascade",
+      "label": "A cascade on the last move wins before the move limit settles",
+      "labelZh": "最后一步的连锁先结算，达标仍获胜",
+      "actions": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ],
+        1,
+        1840,
+        [
+          3
+        ]
+      ],
+      "expected": {
+        "moves": 0,
+        "score": 2200,
+        "result": "win",
+        "swappedCells": [0, 1]
+      },
+      "detail": "A cascade on the last move wins before the move limit settles.",
+      "detailZh": "最后一步的连锁先结算，达标仍获胜。"
+    }
+  ]
+}

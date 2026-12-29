@@ -1,0 +1,110 @@
+.om-sa-composer {
+  position: relative;
+  width: 100%;
+  max-width: var(--sa-composer-max-width);
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-10);
+  padding: var(--motion-space-14) var(--motion-space-16) var(--motion-space-10);
+  border-radius: var(--motion-radius-xl);
+  border: 1px solid var(--motion-border-subtle);
+  background: var(--design-card);
+  box-shadow: var(--motion-shadow-sm);
+  transition:
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
+    box-shadow var(--motion-duration-fast) var(--motion-ease-out),
+    background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+/* The chat footer shares its right edge with floating Help until a viewer opens. */
+@media (min-width: 768px) {
+  .om-application[data-host-chrome="false"] .om-super-agent:not([data-viewer-open]) .om-sa-stream > .om-sa-composer-placement .om-sa-composer-wrap {
+    padding-inline: var(--motion-space-64);
+  }
+}
+
+.om-sa-composer-editor-shell {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.om-sa-composer-editor {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  max-height: min(200px, 30dvh);
+  overflow-y: auto;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--motion-text);
+  font: inherit;
+  font-size: var(--motion-text-body);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.om-sa-composer-editor:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+.om-sa-composer-paragraph {
+  margin: 0;
+}
+
+.om-sa-composer-placeholder {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: light-dark(
+    var(--motion-placeholder),
+    color-mix(in srgb, var(--motion-neutral-n7) 75%, var(--motion-neutral-n8))
+  );
+  font: inherit;
+  font-size: var(--motion-text-body);
+  line-height: 1.55;
+  user-select: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Motion uses PromptInput's panel and tools slot. Suppress its plain-text field
+   and default actions so only the rich composer receives input or submits. */
+.om-sa-motion-prompt[data-slot='prompt-input'] {
+  --tw-ring-color: var(--od-outline-border);
+  position: relative;
+  isolation: isolate;
+  max-width: var(--sa-composer-max-width);
+  border-color: var(--od-outline-border);
+  border-radius: var(--r6);
+  background: var(--od-bg);
+}
+
+.om-sa-motion-tabs + .om-sa-dock-slot .om-sa-motion-prompt {
+  border-width: 1px;
+
+  & > div {
+    padding: var(--motion-space-16);
+    border-radius: calc(var(--r6) - 1px);
+  }
+}
+
+.om-sa-motion-prompt > div > textarea,
+.om-sa-motion-prompt > div > div > .om-sa-composer + div {
+  display: none;
+}
+
+.om-sa-motion-prompt .om-sa-composer[data-motion-integrated] {
+  max-width: none;
+}
+
+.om-sa-motion-prompt > div > div > .om-sa-composer[data-motion-integrated]:not([data-approval-pending], [data-editing-queued]) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}

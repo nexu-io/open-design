@@ -1,0 +1,102 @@
+{
+  "id": "bear-dash-runner",
+  "title": "Bear Dash Runner",
+  "description": "Help an energetic little bear race across scenic forest bridges—bounce off mushrooms, collect sweet honey jars, and outrun mischievous bees.",
+  "genre": "platformer",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to jump over logs and gaps while grabbing honey jars and speed boosts along the trail.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "小熊快跑",
+      "description": "治愈卡通横版跑酷小熊快跑：陪萌萌小熊在阳光森林一路狂奔跳跃，狂吃蜂蜜罐躲避障碍停不下来！",
+      "controls": "点击屏幕控制小熊跳跃闪避森林路障，收集香甜蜂蜜刷新跑酷得分。"
+    },
+    "ja": {
+      "title": "クマちゃん、速く走って！",
+      "description": "元気いっぱいの小熊が風景美しい森の橋を駆け抜けるのを助けましょう。キノコから跳ね返りながら、甘いはちみつの瓶を集め、いたずら好きなミツバチたちをかわして走り続けましょう。",
+      "controls": "木の幹や隙間をタップしてジャンプし、道中で蜂蜜の瓶やスピードアップアイテムを集めながら進んでいきましょう。"
+    },
+    "ko": {
+      "title": "곰이 달려요",
+      "description": "에너지 넘치는 작은 곰이 아름다운 숲속의 다리들을 건너며 달리도록 도와주세요. 버섯들을 튕기며 달려가 달콤한 꿀병을 모으고, 장난기 많은 벌들을 따돌려야 해요.",
+      "controls": "나무 통나무와 틈을 뛰어넘으며 화살통과 속도 부스터를 줍고 길을 따라 달려가세요."
+    },
+    "de": {
+      "title": "Bärchen, los!",
+      "description": "Helfen Sie einem energischen kleinen Bären, über malerische Waldbrücken zu rennen – springen Sie von Pilzen ab, sammeln Sie süße Honiggläser und überholen Sie die frechen Bienen.",
+      "controls": "Tippen Sie auf dem Bildschirm, um über Baumstämme und Lücken zu springen und unterwegs Honiggläser sowie Geschwindigkeitsboosts zu sammeln."
+    },
+    "fr": {
+      "title": "Petit Ours, cours vite",
+      "description": "Aidez un petit ours énergique à courir sur des ponts forestiers pittoresques : rebondissez sur les champignons, ramassez des pots de miel sucré et distançez-vous des abeilles espiègles.",
+      "controls": "Tappez sur l'écran pour sauter par-dessus les troncs et les crevasses tout en ramassant les pots de miel et les boosters de vitesse le long du chemin."
+    },
+    "ru": {
+      "title": "Маленький медведь бежит",
+      "description": "Помогите энергичному маленькому медведю пробежать по живописным лесным мостам, отскакивать от грибов, собирать сладкие банки меда и обгонять озорных пчел.",
+      "controls": "Нажимайте на экран, чтобы прыгать через бревна и промежутки между деревьями, а также собирать банки меда и ускорители, расположенные по пути."
+    },
+    "es": {
+      "title": "Pequeño Oso, Corre Rápido",
+      "description": "Ayude a un pequeño oso lleno de energía a correr a través de hermosos puentes forestales: reboten en los hongos, recojan los dulces tarros de miel y superen a las traviesas abejas.",
+      "controls": "Toca la pantalla para saltar sobre troncos y huecos, mientras recolectas frascos de miel y potenciadores de velocidad a lo largo del camino."
+    },
+    "pt-br": {
+      "title": "Urso Corre Rápido",
+      "description": "Ajude um ursinho energético a correr pelas pontes da floresta pitoresca: salte sobre cogumelos, colete potes de mel delicioso e escape das abelhas travessas.",
+      "controls": "Toque na tela para pular sobre troncos e buracos, enquanto coleta potes de mel e aumentos de velocidade ao longo do caminho."
+    },
+    "it": {
+      "title": "Orso veloce",
+      "description": "Aiuta un piccolo orso energico a correre attraverso ponti situati in un bellissimo bosco: rimbalza sui funghi, raccogli vasetti di miele dolce e supera le api dispettose.",
+      "controls": "Tocca lo schermo per saltare oltre tronchi e crepe, raccogliendo intanto vasi di miele e potenziamenti di velocità lungo il percorso."
+    },
+    "tr": {
+      "title": "Küçük Ayı Hızla Koşsun",
+      "description": "Enerjik bir küçük ayının, manzaralı orman köprüleri üzerinde koşmasına yardım edin; mantarlardan sıçrayın, tatlı bal kavanozlarını toplayın ve yaramaz arıları geçin!",
+      "controls": "Yol boyunca bal kavanozlarını toplayıp hız artışları elde ederken, odunların ve boşlukların üzerinden atlamak için ekrana dokunun."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-action-arcade",
+    "mechanic-runner-parkour",
+    "format-anime",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ],
+  "ads": {
+    "placements": [
+      {
+        "id": "revive",
+        "kind": "rewarded",
+        "label": "Watch ad to revive with 2 hearts and shield"
+      },
+      {
+        "id": "stage_clear",
+        "kind": "interstitial",
+        "label": "Interstitial between stages",
+        "minIntervalSec": 90
+      }
+    ]
+  }
+}

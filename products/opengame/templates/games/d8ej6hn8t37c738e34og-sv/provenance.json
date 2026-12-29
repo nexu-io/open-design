@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "d8ej6hn8t37c738e34og-sv",
+    "title": "Claim It"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aea3b016516d9005bda26c4bdd4b74ea10dba42ff51e485dcc1103397e513fc2"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9b10d82121be31b1a4e26edd9d5679beba0291f0719c32394d7c8719eb3f822d"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "209de26f1e2a9dc6ca865247a1a7e703f699a0db929c2f4b635c8e71f52c0ee7"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "29c2f06deeafa5ebf266b0f27770e8497395f9a633bf8bb34ff525f0ebc1ed00"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2d90bb7e51395240da9a80ec80b5d5e1cb2c557fd8657a11175f7f92247d80db"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "033e40f16293e0a88203280248782c247149be97eb02309a7e6bee42eb5ff8d5"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "beaea79ecaa2d9ad4c9824f868020637ad997a76f42515da777315a447f0051b"
+    }
+  ]
+}

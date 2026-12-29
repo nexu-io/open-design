@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100e1c">
+  <title>Livestream Tycoon · 我要开直播</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="studio" aria-label="Livestream Tycoon">
+    <canvas id="world" aria-hidden="true"></canvas>
+    <header class="masthead">
+      <div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div><strong>Streamroom</strong><small>CREATOR STUDIO</small></div>
+    </header>
+
+    <section class="broadcast" id="broadcast" aria-label="Studio camera">
+      <div class="broadcast-top">
+        <span class="live"><i></i><span id="live-label">PREVIEW</span></span>
+        <span class="audience" id="audience" hidden></span>
+      </div>
+      <div class="broadcast-bottom">
+        <div class="host"><strong id="host-name">Mika Chen</strong><span id="host-role">Studio host</span></div>
+        <div class="chat" id="chat" hidden><span id="chat-user"></span><span id="chat-text"></span></div>
+      </div>
+    </section>
+
+    <section class="dashboard" id="dashboard" aria-label="Broadcast controls" hidden>
+      <section class="mission" aria-label="Stage goal">
+        <div class="mission-top"><div><small id="stage-number"></small><h2 id="stage-name"></h2></div><span class="clock" id="clock"></span></div>
+        <div class="goal"><span>Gift goal</span><strong id="goal-count"></strong></div>
+        <progress id="goal-bar" max="1" value="0" aria-label="Gift goal progress"></progress>
+      </section>
+
+      <div class="actions">
+        <button class="stream primary" id="stream" type="button"><i aria-hidden="true" class="signal"></i><span><strong>Tap to stream</strong><small id="tap-value"></small></span></button>
+        <button class="collect" id="collect" type="button" disabled><i aria-hidden="true" class="gift-icon"></i><span><small>Collect gifts</small><strong id="gift-value"></strong></span></button>
+      </div>
+
+      <section class="upgrades" aria-labelledby="upgrade-title">
+        <div class="section-head"><h2 id="upgrade-title">Studio upgrades</h2><span>Wallet <strong id="wallet"></strong></span></div>
+        <div class="shop" id="shop"></div>
+      </section>
+
+      <footer class="controls">
+        <button type="button" id="pause">Pause</button>
+        <span id="status" role="status"></span>
+        <button type="button" id="sound" aria-pressed="true">Sound on</button>
+      </footer>
+    </section>
+
+    <section class="overlay" id="title-panel" aria-labelledby="game-title">
+      <div class="title-content">
+        <p class="eyebrow"><i></i> THE CREATOR SIM</p>
+        <h1 id="game-title">Livestream <em>Tycoon</em></h1>
+        <p class="pitch">Build your studio. Go live. Turn an audience into an empire.</p>
+        <label for="stage-select">Choose a stage</label>
+        <select id="stage-select"></select>
+        <button id="play" class="primary play" type="button">Play <span aria-hidden="true">▶</span></button>
+      </div>
+    </section>
+
+    <div class="scrim" id="result-panel" hidden>
+      <section class="result" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <p class="eyebrow" id="result-kicker"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button id="result-primary" class="primary" type="button"></button>
+        <div class="result-links"><button id="retry" type="button">Restart</button><button id="stages" type="button">Stage select</button></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

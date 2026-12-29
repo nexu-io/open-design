@@ -1,0 +1,47 @@
+@import "../../design-system/studio/application.css" layer(game-home-controls);
+@import "../../../studio/src/super-agent/composerInput.css";
+@import "../../design-system/studio/feedback.css";
+
+[data-game-home] {
+  overflow: auto;
+  padding: var(--motion-space-24);
+  min-height: 0;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+}
+[data-game-home] > section {
+  width: min(100%, var(--sa-composer-max-width, 52.5rem));
+  display: grid;
+  min-width: 0;
+  gap: var(--motion-space-16);
+  justify-items: center;
+}
+[data-game-home] h1 {
+  font-size: var(--motion-creation-home-title-size);
+  text-align: center;
+  font-weight: var(--motion-weight-step-650);
+}
+[data-game-home] .om-sa-composer {
+  box-sizing: border-box;
+  min-width: 0;
+}
+[data-game-home] .om-sa-composer:focus-within {
+  border-color: var(--motion-border);
+}
+.game-home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--motion-space-8);
+}
+[data-game-home] .om-button {
+  border-radius: var(--motion-radius-full);
+}
+[data-game-home] .om-button:not([data-primary]) {
+  border: 0;
+  background: transparent;
+}
+[data-game-home] .om-button:not([data-primary]):hover {
+  background: var(--motion-hover);
+}

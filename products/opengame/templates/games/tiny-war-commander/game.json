@@ -1,0 +1,88 @@
+{
+  "id": "tiny-war-commander",
+  "title": "Tiny War Commander",
+  "description": "Lead chibi blue squads, jeeps, and mini-tanks across tactical island battlefields to outnumber red garrisons and capture every enemy flag.",
+  "genre": "strategy",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to lead your commander and squads across the battlefield, recruit reinforcements, and capture enemy strongholds.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "战场小指挥",
+      "description": "超上头微型玩具兵团对战：带领蓝色小兵、吉普车和迷你坦克冲锋占点，扩编军团一路推平红方堡垒！",
+      "controls": "拖动屏幕指挥小队走位、抢占资源点并召唤增援部队攻克敌方据点。"
+    },
+    "ja": {
+      "title": "戦場の小さな指揮官",
+      "description": "戦術的な島上戦場でチビブルーの部隊、ジープ、ミニタンクを率いて、赤軍の守備隊よりも多数を形成し、敵の旗印をすべて奪取しよう。",
+      "controls": "画面をドラッグして指揮官や部隊を戦場に移動させ、増援部隊を招集し、敵の要塞を占領しましょう。"
+    },
+    "ko": {
+      "title": "전장 소지휘관",
+      "description": "전술적인 섬 전장에서 초소형 블루 부대, 지프, 미니 탱크를 이끌고 적 수비대를 압도하며 모든 적 깃발을 점령하세요.",
+      "controls": "화면을 드래그하여 지휘관과 부대를 전장으로 이동시키고, 지원군을 모집하여 적의 요새를 점령하세요."
+    },
+    "de": {
+      "title": "Kleiner Schlachtfeldkommandant",
+      "description": "Führe blaue Squads, Jeeps und Mini-Tanks über taktische Inselgefechtsfelder, überwältige die gegnerischen Truppen und erobere jede feindliche Flagge.",
+      "controls": "Ziehen Sie den Bildschirm, um Ihren Kommandanten und Ihre Trupps über das Schlachtfeld zu führen, Verstärkung zu rekrutieren und feindliche Stützpunkte einzunehmen."
+    },
+    "fr": {
+      "title": "Petit Commandant de Combat",
+      "description": "Dirigez des escouades bleues, des jeeps et des mini-tanks sur les champs de bataille tactiques de type île pour surpasser en nombre les garnisons rouges et capturer chaque drapeau ennemi.",
+      "controls": "Faites glisser votre écran pour diriger votre commandant et vos escouades sur le champ de bataille, recrutez des renforts et capturez les positions ennemies."
+    },
+    "ru": {
+      "title": "Маленький командир на поле боя",
+      "description": "Руководите маленькими синими отрядами, джипами и мини-танками в тактических боевых ситуациях на островах, чтобы превзойти по численности красные гарнизоны и захватить каждый вражеский флаг.",
+      "controls": "Перетаскивайте экран, чтобы направлять своего командира и отряды по полю боя, набирайте подкрепления и захватывайте вражеские опорные пункты."
+    },
+    "es": {
+      "title": "Pequeño Comandante de Batalla",
+      "description": "Lidera escuadrones azules, jeeps y mini-tanques a través de campos de batalla tácticos en islas, para superar en número a las guarniciones rojas y capturar todas las banderas enemigas.",
+      "controls": "Arrastra la pantalla para guiar a tu comandante y a tus escuadrones a través del campo de batalla, recluta refuerzos y captura las fortalezas enemigas."
+    },
+    "pt-br": {
+      "title": "Pequeno Comandante de Batalha",
+      "description": "Lide com esquadrões azuis, jipes e mini-tanques em campos de batalha táticos para superar em número as guarnições vermelhas e capturar todas as bandeiras inimigas.",
+      "controls": "Arraste para guiar seu comandante e suas tropas pelo campo de batalha, recrute reforços e capture as fortalezas inimigas."
+    },
+    "it": {
+      "title": "Piccolo Comandante di Battaglia",
+      "description": "Guida squadre blu composte da personaggi in stile “chibi”, jeep e mini-tank attraverso i campi di battaglia tattici per superare numericamente le guarnigioni nere e catturare ogni bandiera nemica.",
+      "controls": "Trascina lo schermo per guidare il tuo comandante e le tue truppe attraverso il campo di battaglia, recluta rinforzi e cattura le fortezze nemiche."
+    },
+    "tr": {
+      "title": "Savaş Alanında Küçük Komutan",
+      "description": "Mavi birlikleri, cipleri ve mini tankları taktiksel adaların savaş alanlarında kullanarak kırmızı birliklerin sayısını geçin ve her düşman bayrağını ele geçirin.",
+      "controls": "Komutanınızı ve birliklerinizi savaş alanında yönlendirmek, takviye kuvvetler çağırmak ve düşman üslerini ele geçirmek için ekrani sürükleyin."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-slg-sim",
+    "mechanic-shooting-fps",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

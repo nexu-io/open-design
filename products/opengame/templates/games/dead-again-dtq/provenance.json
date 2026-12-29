@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "dead-again-dtq",
+    "title": "Dead Again"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0504ee47590ad84c32febac445a0119864682961d95089369aa2670ee126d815"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fd33e647da897636e90c78582188bd78b32682032ff77f253b26ba35ff35cefd"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "71eb9cacf82e748e8dccfb8543168052a41100ef0e98a957532aa154d4add15d"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e33ce668812de2bd97acc833867b8144145f89ca3c4cc5c6ebea696f1d15fcd6"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "26f346329310b62cfca25504b4d9fbf31073d4fa6307c03ef0f3b752f079459a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "06b9e26f5555757e9be549f7a9d3bc92a56e0eea67bbdbd217d5a63ecdf90a8b"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "87b8189980dd10693f9dbc7eb1a6fa28ba1bc7858c92ef8c6c5f1e68ca8f2487"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d32693a036a28730dba2ca768a6457795a460131361260fddb685f0a20d55288"
+    }
+  ]
+}

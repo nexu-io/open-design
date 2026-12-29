@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2b1c45">
+  <meta name="description" content="Clear colorful candy clusters before the next batch fills the board.">
+  <title>Candy Blocks</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Candy Blocks playfield" aria-describedby="guide"></canvas>
+  <main id="stage" aria-label="Candy Blocks">
+    <header class="cabinet-header">
+      <span class="brand"><i aria-hidden="true"></i> Candy Blocks</span>
+      <span id="stage-tag" class="stage-tag" hidden></span>
+    </header>
+
+    <section id="hud" aria-label="Stage progress" hidden>
+      <div class="scoreline">
+        <div><span class="label">Score</span><strong id="score">0</strong></div>
+        <div><span class="label">Target</span><strong id="target">620</strong></div>
+      </div>
+      <div id="progress" class="progress" role="progressbar" aria-label="Score target"><i></i></div>
+      <div id="drop-hud" class="drop-hud">
+        <span class="label">Next drop</span>
+        <div class="timer"><i id="timer-fill"></i></div>
+        <span id="drop-time">7s</span>
+      </div>
+    </section>
+
+    <footer id="controls" hidden>
+      <p id="guide">Tap or swipe onto a group of 2+ matching candies.</p>
+      <div class="control-row">
+        <button id="pause" class="quiet" type="button"><span class="pause-icon" aria-hidden="true"></span>Pause</button>
+        <button id="sound" class="quiet" type="button" aria-label="Mute audio" aria-pressed="false">Sound on</button>
+      </div>
+    </footer>
+
+    <section id="title-screen" class="panel title-panel" aria-labelledby="title">
+      <canvas id="hero" width="660" height="246" aria-hidden="true"></canvas>
+      <h1 id="title"><span>Candy</span><span>Blocks</span></h1>
+      <p class="tagline">Clear candy clusters.<br>Make room for the next batch.</p>
+      <label for="stage-select" class="label select-label">Choose a stage</label>
+      <div class="select-wrap"><select id="stage-select"></select><i aria-hidden="true"></i></div>
+      <button id="play" class="primary" type="button"><i class="play-icon" aria-hidden="true"></i>Play</button>
+    </section>
+
+    <section id="outcome" class="panel outcome-panel" aria-labelledby="outcome-title" hidden>
+      <p id="outcome-label" class="label"></p>
+      <h2 id="outcome-title"></h2>
+      <p id="outcome-description"></p>
+      <div id="result-score" class="result-score" hidden><strong></strong><span class="label">Score</span></div>
+      <button id="outcome-main" class="primary" type="button"></button>
+      <button id="outcome-menu" class="quiet" type="button">Stage menu</button>
+    </section>
+    <p id="announcement" class="sr-only" aria-live="polite"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

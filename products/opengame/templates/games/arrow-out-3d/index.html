@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e6e4ec">
+  <meta name="description" content="Find the open path in twelve rotating 3D block sculptures.">
+  <link rel="icon" href="data:,">
+  <title>Arrow Out 3D</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" data-phase="title" aria-label="Arrow Out 3D">
+    <canvas id="puzzle" aria-label="3D arrow block puzzle. Drag to rotate, tap a block to release it."></canvas>
+
+    <header class="topbar">
+      <span class="identity" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><path d="m16 3 11 6.5v13L16 29 5 22.5v-13ZM5 9.5 16 16l11-6.5M16 16v13m-7-9 4-4m-3 0h3v3"/></svg>
+        Arrow Out 3D
+      </span>
+      <button class="menu-button" data-action="levels" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z"/></svg>Levels</button>
+    </header>
+
+    <section class="intro" aria-labelledby="title">
+      <h1 id="title">Arrow Out <span>3D</span></h1>
+      <p>Turn the puzzle. Set every block free.</p>
+    </section>
+
+    <section class="hud" aria-label="Puzzle status" hidden>
+      <div class="level-info">
+        <p class="eyebrow" id="level-label">Level 01 / 12</p>
+        <h2 id="level-name">Cube</h2>
+      </div>
+      <div class="metrics">
+        <div><span>Blocks</span><strong id="remaining">08</strong></div>
+        <div><span>Score</span><strong id="score">000</strong></div>
+        <div><span>Lives</span><strong id="lives">05</strong></div>
+      </div>
+      <div class="progress" id="progress" role="progressbar" aria-label="Blocks cleared"><span></span></div>
+    </section>
+
+    <div class="stage">
+      <span class="combo" id="combo" hidden></span>
+      <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
+    </div>
+
+    <section class="start-panel" aria-labelledby="selector-label">
+      <div class="selector-heading">
+        <h2 id="selector-label">Choose a sculpture</h2>
+        <span id="piece-count"></span>
+      </div>
+      <div class="level-grid" id="level-grid" role="group" aria-labelledby="selector-label"></div>
+      <button class="primary" data-action="start">
+        <span id="play-label">Play Cube</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+      </button>
+    </section>
+
+    <section class="controls" aria-label="Puzzle controls" hidden>
+      <button data-action="undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5-5 5 5 5M3 10h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
+      <button data-action="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 15a6 6 0 1 1 8 0l-1 1v2H9v-2zM10 21h4"/></svg>Hint</button>
+      <button data-action="restart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>Restart</button>
+      <button data-action="mute" aria-pressed="false" aria-label="Mute sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM17 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg><span id="sound-label">Sound</span></button>
+    </section>
+
+    <footer class="gestures" aria-hidden="true">
+      <span>Drag to orbit</span><i></i><span>Tap to release</span>
+    </footer>
+
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="result-title" aria-describedby="result-detail" hidden>
+      <div class="result-card">
+        <p class="eyebrow" id="result-label"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button class="reward-cta" id="reward-lives" type="button" hidden>Watch ad · +3 Lives</button>
+        <button class="primary" id="result-button">
+          <span id="result-action"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+        </button>
+        <p class="ad-hint" id="ad-hint" role="status" hidden></p>
+        <button class="result-levels" data-action="levels">Choose a level</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

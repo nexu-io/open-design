@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "idiom-chain-pro",
+    "title": "Idiom Chain Pro"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "636871ac62cf734196fa4773478de170c90cac8b5d3fdf238d34f865ec102b02"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3a06043fbf7f39288e0a3bf9dde34cdf967616c900d6dfc7eb922a29dae18395"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b4fadd230958b548cbc89fbbe4cb3b3c67a898f94c1e1dabfb42e7abb5ec375a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "25b0f65e70bda2fe651452e0a3b8ea05b2b6b751374316ed21cc5bb9e0ca5d8a"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1b5bba6cf0e306a922221740ae177ead0e480be0327a99f610db99a8aaa73f8f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e1ece17457dfa739de6a6d71c8a3f1f6f7c9babd167c8fecec24f05e9595407c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aa2fda37efa5c0b3ce1a3e714311d7772f459254ddbb55e98f767f9bd9fbfbda"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1a81680c12e42b95164701f0adc39d2fce9ee702b41756cd749a07f377140454"
+    }
+  ]
+}

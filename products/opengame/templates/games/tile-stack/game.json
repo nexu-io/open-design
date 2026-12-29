@@ -1,0 +1,88 @@
+{
+  "id": "tile-stack",
+  "title": "Tile Stack: Can You Beat Lv.2?",
+  "description": "Easy to learn on Stage 1, devilishly layered from Stage 2 onward — clear the strawberry hamster's stacked farm tiles using Undo, Pop-out and Shuffle.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap unblocked tiles into the 7-slot tray to clear triples. Save Undo, Pop-out and Shuffle for tight layers.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-24T00:00:00.000Z",
+  "updatedAt": "2026-11-24T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "叠叠消：第2关算你狠",
+      "description": "草莓仓鼠喊你来破关！第 1 关三秒学会，第 2 关起层层叠叠暗藏杀机——到底能闯到第几关？移出、撤回、洗牌三大法宝全给你配齐了。",
+      "controls": "点击亮起的可选卡牌放进底部 7 格槽，凑齐 3 张同图案消除；卡壳别慌，底部移出、撤回、洗牌随便秀操作！"
+    },
+    "ja": {
+      "title": "タイルスタック：第2ステージ、お前にかなうか？",
+      "description": "第1ステージでは簡単に習得できますが、第2ステージからは段階的に難易度が上がります。「元に戻す」「ポップアウト」「シャッフル」という3つの便利な機能を使って、イチゴハムスターが積み上げた農場のタイルをすべてクリアしましょう。",
+      "controls": "ブロックが解除されたタイルを7つ並ぶトレイにタップして同じ柄のタイルを3枚揃えて消去しましょう。層が密になったときは「保存」「元に戻す」「ポップアウト」「シャッフル」の機能を活用してください。"
+    },
+    "ko": {
+      "title": "타일 스택: 2단계, 넌 강해!",
+      "description": "1단계에서는 쉽게 익힐 수 있지만, 2단계부터는 점점 더 복잡해집니다. ‘undo’, ‘pop-out’, ‘shuffle’이라는 세 가지 강력한 도구를 사용하여 딸기 hamster가 쌓아둔 농장 타일들을 모두 제거해 보세요.",
+      "controls": "잠금이 해제된 타일을 7개의 슬롯에 놓아 같은 무늬의 타일 3개를 맞춰 제거하세요. 타일이 걸릴 경우 걱정 마세요, 하단에서 타일을 꺼내거나 다시 넣거나 섞어서 쉽게 해결할 수 있습니다!"
+    },
+    "de": {
+      "title": "Kachelstapel: Schaffst du Level 2?",
+      "description": "In Stage 1 leicht zu lernen, ab Stage 2 jedoch äußerst vielschichtig und knifflig – meistere die gestapelten Farmfliesen des Erdbeerhamsters mit den Funktionen „Rückgängig machen“, „Auflösen“ und „Umschichten“.",
+      "controls": "Klicken Sie auf die freigeschalteten Karten und legen Sie sie in das 7-fache Fach am unteren Rand, um Dreiergruppen zu beseitigen. Speichern Sie Funktionen wie „Rückgängig machen“, „Auflösen“ und „Mischen“ auf, wenn die Schichten dicht beieinander liegen."
+    },
+    "fr": {
+      "title": "Tuiles empilées : à toi le niveau 2 !",
+      "description": "Le niveau 1 explique les règles. Dès le niveau 2, les tuiles s’empilent ! Vide la ferme du hamster avec les coups de pouce pour annuler, retirer une tuile ou mélanger.",
+      "controls": "Insérez les tuiles non bloquées dans la traye à 7 fentes pour éliminer les groupes de trois tuiles identiques. Conservez les fonctionnalités « Enregistrer », « Annuler », « Afficher » et « Mélanger » pour gérer efficacement les couches de tuiles compactées."
+    },
+    "ru": {
+      "title": "Стопки плиток: пройдёшь уровень 2?",
+      "description": "Освой правила на уровне 1 и разбирай всё более сложные стопки с уровня 2. Очисти ферму клубничного хомяка: отменяй ходы, вытаскивай плитки и перемешивай их.",
+      "controls": "Нажмите на разблокированные карты и поместите их в 7-слотную панель, чтобы устранить группы из трёх одинаковых карт. Функции «Сохранить», «Отменить», «Выделение» и «Перетасовка» будут полезны при работе с плотно расположенными слоями карт."
+    },
+    "es": {
+      "title": "Pilas de fichas: ¿superas el nivel 2?",
+      "description": "Aprende en el nivel 1 y enfréntate a varias capas desde el nivel 2. Despeja las fichas de la granja del hámster con las ayudas de deshacer, retirar y barajar.",
+      "controls": "Coloca las fichas que no estén bloqueadas en la bandeja de 7 espacios para eliminar combinaciones de tres fichas del mismo diseño. Guarda las funciones “Deshacer”, “Mostrar” y “Barajar” para cuando las capas de fichas estén muy compactadas."
+    },
+    "pt-br": {
+      "title": "Pilhas de peças: consegue passar da fase 2?",
+      "description": "Aprenda na fase 1 e encare pilhas mais difíceis a partir da fase 2. Limpe a fazenda do hamster com as ajudas para desfazer, retirar uma peça ou embaralhar.",
+      "controls": "Coloque as peças desbloqueadas na bandeja com 7 espaços para formar grupos de três e eliminá-las. Use as funções “Salvar”, “Desfazer”, “Exibir” e “Baralhar” quando as camadas estiverem muito compactadas."
+    },
+    "it": {
+      "title": "Pile di tessere: superi il livello 2?",
+      "description": "Impara le regole al livello 1 e affronta pile più intricate dal livello 2. Libera la fattoria del criceto usando gli aiuti per annullare, rimuovere una tessera o mescolare.",
+      "controls": "Tocca le carte non bloccate e inseriscile nella piastra con 7 spazi per eliminare i gruppi di tre carte dello stesso disegno. Per superare le situazioni difficili, utilizza le funzioni Salva, Annulla, Mostra e Mescola a seconda delle necessità."
+    },
+    "tr": {
+      "title": "Taş Yığını: 2. Bölümü Geçebilir misin?",
+      "description": "1. aşamada öğrenmesi kolay; 2. aşamadan itibaren ise inanılmaz derecede karmaşık. “Geri Al”, “Açılır Pencere” ve “Karıştır” gibi üç büyük aracı kullanarak çilek hamsterinin üst üste yerleştirdiği tarla tahtalarını temizleyin.",
+      "controls": "Açık olan kartları 7 yuvalı sepete yerleştirerek aynı desenli üç kartları temizleyin. Zor durumlarda “Yeniden Düzenle”, “Açılır Pencere” ve “Karıştır” özelliklerinden istediğinizi kullanın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "hot",
+    "top-earning"
+  ]
+}

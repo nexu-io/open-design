@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Lead blue squads, jeeps, and mini-tanks to capture every enemy flag.">
+  <meta name="theme-color" content="#10282c">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <title>Tiny War Commander</title>
+</head>
+<body>
+  <main class="theater" aria-label="Tiny War Commander">
+    <canvas id="battlefield" aria-label="Island battlefield. Drag to move, or use the arrow keys."></canvas>
+    <div id="map-overlay" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <header class="masthead">
+        <p class="eyebrow"><span class="mark" aria-hidden="true"></span> ISLAND OPERATIONS</p>
+        <h1 id="game-title">Tiny War<br><em>Commander</em></h1>
+        <p class="subtitle" lang="zh-Hans">战场小指挥</p>
+      </header>
+
+      <div class="dispatch">
+        <div class="dispatch-heading">
+          <span id="mission-index" class="mission-index">01</span>
+          <div class="mission-copy">
+            <p id="mission-sector" class="eyebrow">DRIFTWOOD CAY</p>
+            <h2 id="mission-name">First Landing</h2>
+          </div>
+          <span id="mission-flags" class="objective-count"><i class="flag-icon" aria-hidden="true"></i> 2 flags</span>
+        </div>
+        <div class="selectors">
+          <label>STAGE<select id="stage"></select></label>
+          <label>MODE<select id="mode"></select></label>
+        </div>
+        <button class="primary" id="play" type="button"><span class="play-icon" aria-hidden="true"></span> PLAY</button>
+        <p class="guide">Drag to lead. Collect gold drops. Take every flag.</p>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Mission status" hidden>
+      <div id="hud-stage" class="eyebrow"></div>
+      <div class="readouts">
+        <div><span>FLAGS</span><strong id="flag-count">0/2</strong></div>
+        <div><span>SQUAD</span><strong id="squad-count">4</strong></div>
+        <div><span>SCORE</span><strong id="score">0</strong></div>
+      </div>
+      <div class="vital"><span>COMMANDER</span><progress id="health" aria-label="Commander health" max="100" value="100"></progress></div>
+    </section>
+
+    <div id="game-controls" class="game-controls" hidden>
+      <p id="instruction">Drag to move · Collect gold drops</p>
+      <div class="utility">
+        <button id="sound" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="false"><span class="speaker-icon" aria-hidden="true"></span></button>
+        <button id="pause" class="icon-button" type="button" aria-label="Pause game"><span class="pause-icon" aria-hidden="true"></span></button>
+      </div>
+    </div>
+
+    <section id="status-screen" class="status-screen" aria-labelledby="status-title" hidden>
+      <div class="status-card">
+        <p id="status-kicker" class="eyebrow"></p>
+        <h2 id="status-title"></h2>
+        <p id="status-summary"></p>
+        <button id="status-action" class="primary" type="button"></button>
+        <div class="status-actions">
+          <button id="retry" class="secondary" type="button">Restart</button>
+          <button id="briefing" class="secondary" type="button">Stage select</button>
+        </div>
+      </div>
+    </section>
+
+    <p id="render-error" class="render-error" role="alert" hidden>3D graphics are unavailable on this device.</p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+# @title: Charge Cell
+# @desc: A portable energy cartridge with recessed glowing level bars, insulating ribs and a keyed terminal.
+# @movable:
+# @param cell_h = 0.91 | 0.68..1.22 | Cartridge height (m)
+cell_h = 0.91
+
+shell = box(0.6, 0.47, cell_h - 0.09) | bevel("all", 0.072) | move(0, 0, cell_h / 2)
+  | mat("primary", color=(0.83,0.85,0.88), roughness=0.66)
+caps = (box(0.64, 0.5, 0.13) | bevel("all", 0.042) | move(0, 0, 0.065))
+  | add(box(0.64, 0.5, 0.13) | bevel("all", 0.042) | move(0, 0, cell_h - 0.085))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+terminal = box(0.22, 0.2, 0.115) | bevel("all", 0.034) | move(0, 0, cell_h + 0.016)
+  | mat("accent", color=(0.97,0.59,0.25), roughness=0.46)
+insulator = box(0.34, 0.3, 0.07) | bevel("all", 0.024) | move(0, 0, cell_h - 0.015)
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+level_window = box(0.31, 0.049, cell_h * 0.60) | bevel("all", 0.02) | move(0, -0.231, cell_h * 0.48)
+  | mat("glass", color=(0.29,0.56,0.64), metallic=0.24, roughness=0.24)
+charge_bars = (box(0.21, 0.039, 0.055) | bevel("all", 0.013) | move(0, -0.255, cell_h * 0.29))
+  | add(box(0.21, 0.039, 0.055) | bevel("all", 0.013) | move(0, -0.255, cell_h * 0.42))
+  | add(box(0.21, 0.039, 0.055) | bevel("all", 0.013) | move(0, -0.255, cell_h * 0.55))
+  | add(box(0.21, 0.039, 0.055) | bevel("all", 0.013) | move(0, -0.255, cell_h * 0.68))
+  | mat("emissive", color=(0.42,0.87,0.94), emissive=(0.20,0.55,0.62), roughness=0.36)
+ribs = (box(0.07, 0.29, 0.046) | bevel("all", 0.016) | move(-0.3, 0, cell_h * 0.31))
+  | add(box(0.07, 0.29, 0.046) | bevel("all", 0.016) | move(-0.3, 0, cell_h * 0.44))
+  | add(box(0.07, 0.29, 0.046) | bevel("all", 0.016) | move(-0.3, 0, cell_h * 0.57))
+  | add(box(0.07, 0.29, 0.046) | bevel("all", 0.016) | move(-0.3, 0, cell_h * 0.7))
+  | add(box(0.07, 0.29, 0.046) | bevel("all", 0.016) | move(0.3, 0, cell_h * 0.31))
+  | add(box(0.07, 0.29, 0.046) | bevel("all", 0.016) | move(0.3, 0, cell_h * 0.44))
+  | add(box(0.07, 0.29, 0.046) | bevel("all", 0.016) | move(0.3, 0, cell_h * 0.57))
+  | add(box(0.07, 0.29, 0.046) | bevel("all", 0.016) | move(0.3, 0, cell_h * 0.7))
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)

@@ -1,0 +1,41 @@
+{
+  "source": {
+    "game": "lantern-hop",
+    "revision": "5a802fb81efcc3a3e99ae7c39167579f6a0b327f",
+    "file": "templates/games/lantern-hop/index.html",
+    "anchors": [
+      "addRoof",
+      "jump",
+      "action",
+      "update"
+    ]
+  },
+  "state": [
+    "fox.y",
+    "fox.vy",
+    "jumps",
+    "hold",
+    "scroll",
+    "collected"
+  ],
+  "branches": [
+    "At most two jumps are available until landing.",
+    "Holding jump lowers gravity only during ascent.",
+    "Land only on downward crossing with horizontal overlap; landing resets the jump counter."
+  ],
+  "events": {
+    "foxJumped": [
+      "jumps",
+      "vy"
+    ],
+    "roofLanded": [
+      "scroll",
+      "jumps"
+    ],
+    "lanternCollected": [
+      "collected"
+    ]
+  },
+  "ends": "The endless run ends when the fox falls below the scene.",
+  "host": "The host owns input, timing and rendering. Event names describe the mechanic integration points."
+}

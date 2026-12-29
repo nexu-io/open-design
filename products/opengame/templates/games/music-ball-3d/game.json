@@ -1,0 +1,88 @@
+{
+  "id": "music-ball-3d",
+  "title": "3D Music Ball Hop",
+  "description": "Bounce a glowing rhythm orb across floating neon tiles to the beat—glide smoothly left and right to nail every center landing and keep the melody soaring.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Press and drag left or right to guide the bouncing ball onto every glowing rhythm tile in sync with the beat.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "3D 音乐球",
+      "description": "超火动感电音节奏 3D 音乐球：跟随节拍单指滑动控制炫光小球精准踩点跳跃，沉浸式踩节拍爽到停不下来！",
+      "controls": "按住左右拖动控制弹跳光球稳稳落到每一块发光音符砖块上，连击飙分。"
+    },
+    "ja": {
+      "title": "3D音楽ボール",
+      "description": "浮かぶネオンタイルの上で、光り輝くリズムオーブをビートに合わせて弾きながら、左右にスムーズに移動して正確に中央に着地させ、メロディを高らかに続けていきましょう。",
+      "controls": "左右に押してドラッグすると、弾むボールがビートに合わせて各発光するリズムタイルの上に正確に落ちます。連続して操作すると得点がアップします。"
+    },
+    "ko": {
+      "title": "3D 음악공",
+      "description": "빛나는 리듬 구체를 떠다니는 네온 타일 위에서 박자에 맞춰 날려보세요. 왼쪽과 오른쪽으로 부드럽게 이동하며 모든 지점에 정확히 착지시켜 멜로디가 계속 울려 퍼지도록 하세요.",
+      "controls": "왼쪽이나 오른쪽을 누르고 드래그하여 튀는 공을 비트에 맞춰 모든 빛나는 리듬 타일 위에 정확히 올려놓으세요."
+    },
+    "de": {
+      "title": "3D Musikball",
+      "description": "Lass eine leuchtende Rhythmuskugel im Takt über die schwebenden Neonfliesen springen – gleite geschmeidig nach links und rechts, um jeden Landepunkt genau zu treffen und so die Melodie weiterhin in Schwung zu halten!",
+      "controls": "Drücken Sie und ziehen Sie nach links oder rechts, um den springenden Ball synchron zum Rhythmus auf jede leuchtende Tonfliese zu lenken."
+    },
+    "fr": {
+      "title": "Balle musicale 3D",
+      "description": "Faites rebondir une boule de rythme lumineuse sur des dalles de néon flottantes au rythme de la musique : glissez doucement de gauche à droite pour atterrir précisément au centre de chaque plateforme et faire continuer à monter la mélodie.",
+      "controls": "Appuyez et faites glisser vers la gauche ou la droite pour diriger la balle rebondissante afin qu’elle atterrisse sur chaque carreau de rythme lumineux en phase avec le tempo."
+    },
+    "ru": {
+      "title": "3D Музыкальный шар",
+      "description": "Отскакивайте светящийся ритмический шар по плавающим неоновым плиткам в такт музыке – плавно двигайтесь влево и вправо, чтобы точно приземляться в центре каждой плитки и помогать мелодии продолжать звучать!",
+      "controls": "Нажимайте и перетаскивайте влево или вправо, чтобы направлять прыгающий шар на каждый светящийся ритмический блок в унисон с ритмом музыки."
+    },
+    "es": {
+      "title": "3D Bola de Música",
+      "description": "Haz rebotar una esfera luminosa al ritmo de la música a través de los azulejos de neón flotantes; deslízala suavemente hacia la izquierda y hacia la derecha para aterrizar exactamente en el centro de cada objetivo y así mantener la melodía en movimiento.",
+      "controls": "Presiona y arrastra hacia la izquierda o derecha para guiar la pelota que rebota y hacer que aterrice con precisión sobre cada baldosa de ritmo iluminada, al compás de la música."
+    },
+    "pt-br": {
+      "title": "3D Bola de Música",
+      "description": "Faça a bola de ritmo brilhante saltar sobre os azulejos de néon flutuantes ao som da música. Deslize suavemente para a esquerda e para a direita para acertar todas as posições corretas e manter a melodia em alta!",
+      "controls": "Pressione e arraste para a esquerda ou para a direita para guiar a bola saltitante até cada tijolo de ritmo iluminado, sincronizando-a com o ritmo da música."
+    },
+    "it": {
+      "title": "Palla Musicale 3D",
+      "description": "Manda una sfera luminosa a seguire il ritmo della musica, facendola rimbalzare su piastrelle al neon galleggianti: muovila con fluidità a destra e a sinistra per atterrare perfettamente nel punto giusto e far sì che la melodia continui a crescere di intensità.",
+      "controls": "Premi e trascina a sinistra o a destra per guidare la palla che rimbalza e farla atterrare su ogni piastrella luminosa che segue il ritmo della musica, così da guadagnare punti velocemente."
+    },
+    "tr": {
+      "title": "3D Müzik Topu",
+      "description": "Parlayan ritim küresini yüzen neon karolukların üzerinde ritme uygun şekilde sürükleyin; her inişi tam isabetle yaparak melodinin yükselmeye devam etmesini sağlayın. Soluca sağa pürüzsüzce kayarak ritmi mükemmel bir şekilde takip edin!",
+      "controls": "Sola veya sağa basıp sürükleyerek zıplayan topu, ritmin temposuna uygun şekilde her bir parlayan not taşı üzerine yerleştirin ve hızlıca puan kazanın."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-runner-parkour",
+    "mechanic-sports-ball",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

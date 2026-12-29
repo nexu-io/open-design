@@ -1,0 +1,87 @@
+{
+  "id": "barehand-fish-catch",
+  "title": "Barehand Fish Catch",
+  "description": "Time your lightning-fast grab in crystal-clear river streams to catch darting trout, crabs, and golden koi barehanded for massive combo hauls.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap at the exact moment a fish swims into your reach zone to snatch it cleanly from the stream.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "徒手抓鱼",
+      "description": "魔性手速解压徒手抓鱼：盯紧溪水里游来游去的肥鱼与锦鲤，瞅准时机快准狠一把抓起爽感爆棚！",
+      "controls": "看准游鱼进入抓捕区域的瞬间迅速点击出手，连抓稀有大鱼冲击高分。"
+    },
+    "ja": {
+      "title": "素手で魚つかみ",
+      "description": "澄んだ川の中で、素早い手つきでトラウトやカニ、ゴールデンコイを素手で捕まえ、大量のコンボ報酬をゲットしよう！",
+      "controls": "魚が捕獲エリアに入ってくる瞬間にタップをして、流れの中からスムーズに捕まえましょう。"
+    },
+    "ko": {
+      "title": "맨손 물고기 잡기",
+      "description": "맑은 강물 속에서 빠르게 움직이는 송어, 게, 황금색 코이를 맨손으로 정확히 잡아서 큰 보상을 얻어보세요.",
+      "controls": "물고기가 당신의 포획 구역으로 들어오는 바로 그 순간을 누르면 강물에서 깨끗하게 잡을 수 있습니다."
+    },
+    "de": {
+      "title": "Fischfang mit bloßen Händen",
+      "description": "Zeit deine blitzschnelle Griffe in klaren Flussbächen ab – fange so flinke Forellen, Krabben und goldene Koi mit bloßen Händen und erziel so enorme Erfolge in Kombinationen.",
+      "controls": "Tippen Sie genau in dem Moment, in dem ein Fisch in Ihre Fangzone schwimmt, schnell zu, um ihn sauber aus dem Fluss zu fangen."
+    },
+    "fr": {
+      "title": "Pêche à mains nues",
+      "description": "Chronométrez votre prise foudroyante dans les cours d’eau cristallins pour attraper au vol les truites, les crabes et les koi dorés à mains nues, et réaliser ainsi de gros combos gagnants.",
+      "controls": "Cliquez au moment exact où un poisson pénètre dans votre zone de capture pour le saisir proprement dans le courant."
+    },
+    "ru": {
+      "title": "Рыбалка голыми руками",
+      "description": "Выполняйте молниеносные движения в кристально чистых ручьях, чтобы схватить прыгающих форель, крабов и золотых карпов голыми руками и получить огромную прибыль от комбинированных уловов.",
+      "controls": "Нажмите именно в тот момент, когда рыба попадает в зону вашей досягаемости, чтобы ловко схватить её из потока."
+    },
+    "es": {
+      "title": "Pesca con las manos",
+      "description": "Ajusta con precisión tu movimiento veloz como el rayo en los arroyos de aguas cristalinas para atrapar con las manos desnudas a las truchas, los cangrejos y los koi dorados que nadan velozmente, y así obtener grandes combinaciones de capturas.",
+      "controls": "Pulse justo en el instante en que un pez entra en tu zona de alcance para atraparlo rápidamente y sin problemas del curso del agua."
+    },
+    "pt-br": {
+      "title": "Pescaria com as mãos",
+      "description": "Aproveite sua agilidade incrível nos riachos cristalinos para capturar trutas, caranguejos e koi dourados com as mãos nuas, e consiga grandes combinações de prêmios!",
+      "controls": "Clique no exato momento em que o peixe entrar na sua zona de alcance para capturá-lo com precisão. Assim, você conseguirá pontos altos ao capturar peixes grandes."
+    },
+    "it": {
+      "title": "Pesca a mani nude",
+      "description": "Coadapta la tua velocità fulminea e afferra a mani nude i tritoni, i granchi e i koi dorati che nuotano nelle acque limpide dei fiumi, per ottenere ricche combinazioni di prede.",
+      "controls": "Tocca esattamente nel momento in cui un pesce entra nella tua zona di raggiungibilità per afferrarlo con precisione dal corso d’acqua."
+    },
+    "tr": {
+      "title": "Çıplak Elle Balık Avı",
+      "description": "Berrak nehir akıntılarında yüzen alabalıkları, yengeçleri ve altın renkli koi balıklarını anında yakalayarak büyük kazançlar elde edin.",
+      "controls": "Bir balığın yakalama alanınıza girdiği anda hemen tıklayarak onu akıntıdan kolayca yakalayın."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-organizing-unpack",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

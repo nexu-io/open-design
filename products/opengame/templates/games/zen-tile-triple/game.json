@@ -1,0 +1,79 @@
+{
+  "id": "zen-tile-triple",
+  "title": "Zen Tile Triple",
+  "description": "Clean international edition of layered triple-tile matching—crisp iconography, fluid animations, and smart brain-teasing stacks.",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap exposed tiles to match triples in your 7-slot bar and clear every stacked layer.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "极简英文叠层三消",
+      "description": "清新国际版叠层三消《Zen Tile Triple》：干净利落图标与顺滑动画，随时随地来一场纯正脑力清盘战！",
+      "controls": "点击表层亮起方块凑齐三个相同图案消除，清空场上全部方块即胜。"
+    },
+    "ja": {
+      "title": "ゼン・タイルトリプル",
+      "description": "洗練されたグローバル版の3つ揃え重ねタイルパズル！くっきり見やすい絵柄と滑らかな手触りで奥深い盤面に挑もう。",
+      "controls": "表に出ているタイルをタップして7枠バーで3つ揃え、すべての層を消し切ろう。"
+    },
+    "ko": {
+      "title": "젠 타일 트리플",
+      "description": "깔끔한 글로벌 에디션의 층층이 트리플 매치! 선명한 아이콘과 부드러운 애니메이션으로 두뇌 스택 퍼즐을 즐겨 보세요.",
+      "controls": "드러난 타일을 탭해 7칸 바에서 3개씩 매치하며 쌓인 모든 층을 클리어하세요."
+    },
+    "es": {
+      "title": "Zen Tríos de Fichas",
+      "description": "Edición internacional depurada del puzle de tríos por capas: iconos nítidos, animaciones fluidas y pilas desafiantes.",
+      "controls": "Toca fichas visibles para juntar tríos en tu barra de 7 huecos y despejar cada capa."
+    },
+    "fr": {
+      "title": "Zen Tuiles Triples",
+      "description": "Édition internationale épurée du jeu de tuiles empilées : icônes nettes, animations fluides et empilements malins.",
+      "controls": "Touchez les tuiles accessibles pour aligner des trios dans la barre de 7 emplacements et vider les couches."
+    },
+    "de": {
+      "title": "Zen-Kachel Dreiermatch",
+      "description": "Klare internationale Edition des geschichteten Dreier-Kachelpuzzles – gestochen scharfe Symbole, flüssige Animationen und knifflige Stapel.",
+      "controls": "Tippe freie Kacheln an, um Drillinge in deiner 7-Feld-Leiste zu bilden und alle Schichten abzuräumen."
+    },
+    "pt-br": {
+      "title": "Zen Peças Triplas",
+      "description": "Edição internacional limpa do quebra-cabeça de trios em camadas: ícones nítidos, animações fluidas e pilhas inteligentes.",
+      "controls": "Toque nas peças visíveis para formar trios na barra de 7 espaços e limpar todas as camadas."
+    },
+    "ru": {
+      "title": "Дзен Плитки: Тройки",
+      "description": "Лаконичное международное издание многослойной головоломки: чёткие значки, плавная анимация и хитрые стопки.",
+      "controls": "Нажимайте на открытые плитки, собирая тройки в панели из 7 ячеек, чтобы разобрать все слои."
+    },
+    "it": {
+      "title": "Zen Tessere Triple",
+      "description": "Pulita edizione internazionale del puzzle a tessere sovrapposte: icone nitide, animazioni fluide e sfide di logica avvincenti.",
+      "controls": "Tocca le tessere esposte per formare tris nella barra da 7 slot e ripulire ogni strato."
+    },
+    "tr": {
+      "title": "Zen Üçlü Taşlar",
+      "description": "Katmanlı üçlü taş eşleştirmenin temiz uluslararası sürümü: net simgeler, akıcı animasyonlar ve zekice yığınlar.",
+      "controls": "7 yuvalı çubukta üçlüler eşleştirmek ve tüm katmanları temizlemek için açık taşlara dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-2d"
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "red-dot-clash",
+    "title": "Red Dot Clash"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1c2d30a145c26129de5a5a857b1120fdd47fccb7653dca215e6ed788b20707cd"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "e0e7e78d6a58ad301582f4c74b9fafd93b3228f57acf6ee5637041f6d1281ca4"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "65ce7b5bdfdffe7afecc4e85a2eccd23895cd37448b33f8eaea6f55964f40f19"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "86cd8d7219c19525d33671743183351ced71cd71212c154e71c292c11ee9b457"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bdc0378ccd53c31faebbb3c1b4e803f350a8ebcb5006c8e4cfc06d3917eb5100"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9c77b950822e7d937cd073b5e0c911ceff80d63a4039073f8ac5212e9c52a3b2"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "06ebe8ede6a792a66852663b03a54711e8b1d9a2fbe90959e09e7721852e759e"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5160fce285bdb66aca172534c2dd836148cf28431db13277b6d04cebf7563028"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e8c6cbf64e0f0fdac65595538fb98ff68e26a03e074993e166c86540610261c4"
+    }
+  ]
+}

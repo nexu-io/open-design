@@ -1,0 +1,87 @@
+{
+  "id": "ocean-fish-match",
+  "title": "Ocean Fish Match",
+  "description": "Dive into a vibrant coral reef aquarium to match charming tropical sea tiles, unleash bubble boosters, and climb through relaxing underwater stages.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap Start to dive in, then match identical underwater sea creatures and tiles to clear each coral reef stage.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "萌鱼海洋消除",
+      "description": "蔚蓝海底珊瑚礁主题消除：伴随灵动可爱的卡通热带鱼群，连消海洋元素触发炫彩泡泡特效，轻松闯关。",
+      "controls": "点击开始游戏进入海底关卡，点击或滑动匹配相同海洋图案完成每关消除目标。"
+    },
+    "ja": {
+      "title": "モンフィッシュ オーシャン マッチ",
+      "description": "色とりどりのサンゴ礁の水族館にダイブし、魅力的な熱帯魚たちと一緒に海洋の要素をマッチさせ、バブルブースターを解放し、リラックスできる水中ステージをクリアしていきましょう。",
+      "controls": "「スタート」をタップして海底ステージに入り、同じ海生生物やタイルをマッチさせて各ステージのサンゴ礁をクリアしてください。"
+    },
+    "ko": {
+      "title": "바다 물고기 짝맞추기",
+      "description": "생동감 넘치는 산호초 수족관 속으로 뛰어들어 매력적인 열대 해양 타일들을 매칭시키고, 버블 부스터를 활용해 재미있는 미션들을 완수해 보세요.",
+      "controls": "'시작'을 탭하면 바다 속 세계로 들어가세요. 같은 수중 생물이나 타일을 매칭하여 각 산호초 레벨의 목표를 완료하세요."
+    },
+    "de": {
+      "title": "Süße Fische – Meeresspiel",
+      "description": "Tauchen Sie ein in ein lebendiges Korallenriff-Aquarium und kombinieren Sie charmante tropische Meeressteine, aktivieren Sie Blasenboosters und durchqueren Sie entspannende Unterwasserszenarien.",
+      "controls": "Tippen Sie „Start“, um in die Unterwasserwelt einzutauchen, und passen Sie identische Meereslebewesen sowie Steine an, um jede Ebene der Korallenriff-Spiele zu bewältigen."
+    },
+    "fr": {
+      "title": "Pêche aux poissons mignons : Match 3D",
+      "description": "Plongez dans un aquarium de récif corallien vibrant pour associer des tuiles marines tropicales charmantes, déclencher des boosters de bulles et parcourir des niveaux sous-marins relaxants.",
+      "controls": "Cliquez sur « Démarer » pour plonger dans l’univers sous-marin, puis alignez des créatures marines ou des tessons identiques pour réussir chaque niveau et nettoyer les récifs coralliens."
+    },
+    "ru": {
+      "title": "Милые рыбки: Океанский рядовой",
+      "description": "Погрузитесь в мир яркого кораллового рифа и собирайте очаровательные тропические морские элементы, активируйте взрывные эффекты в виде пузырьков и преодолевайте расслабляющие подводные уровни.",
+      "controls": "Нажмите «Начать», чтобы отправиться в подводный мир, затем совпадайте одинаковых подводных существ и плиток, чтобы пройти каждый уровень."
+    },
+    "es": {
+      "title": "Eliminación de Peces Adorables en el Océano",
+      "description": "Sumérgete en un vibrante acuario de arrecifes de coral y combine encantadoras piezas tropicales marinas para activar potenciadores de burbujas y superar relajantes niveles submarinos.",
+      "controls": "Haz clic en “Iniciar” para comenzar la aventura en los fondos marinos. Luego, conecta las criaturas marinas y los azulejos que tengan el mismo diseño para eliminar los objetivos en cada nivel."
+    },
+    "pt-br": {
+      "title": "Peixes Adoráveis: Jogo de Eliminação no Mar",
+      "description": "Mergulhe em um aquário vibrante de recife de coral e combine as encantadoras peças temáticas do mar tropical. Ative os potentes boosters de bolhas e desvie-se com facilidade pelos relaxantes cenários subaquáticos.",
+      "controls": "Clique em “Iniciar” para entrar no cenário submarino e, em seguida, combine criaturas marinhas e peças idênticas para eliminar todos os objetivos em cada fase."
+    },
+    "it": {
+      "title": "Eliminazione di Pesci Carini nell'Oceano",
+      "description": "Immergiti in un vivace acquario di barriere coralline e abbina incantevoli tessere marine tropicali per attivare potenziatori di bolle e superare tranquillamente le avvincenti fasi sottomarine.",
+      "controls": "Tocca “Inizia” per immergerti, poi abbina creature marine e tessere identiche per eliminare gli obiettivi in ogni livello."
+    },
+    "tr": {
+      "title": "Okyanusta Balık Eşleştirme",
+      "description": "Canlı bir mercan resifi akvaryumuna dalarak büyüleyici tropikal deniz taşlarını eşleştirin, renkli balon efektlerini tetikleyin ve rahatlatıcı su altı seviyelerini geçerek ilerleyin.",
+      "controls": "Başlamak için “Başlat”a tıklayın, ardından aynı su altı canlılarını ve desenlerini eşleştirerek her mercan resifi aşamasını geçin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

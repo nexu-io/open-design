@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict';
+import {spawn, spawnSync} from 'node:child_process';
+import {mkdtemp, mkdir, readFile, readdir, writeFile, stat, realpath, copyFile} from 'node:fs/promises';
+import path from 'node:path';
+import {tmpdir} from 'node:os';
+import {createInterface} from 'node:readline';
+import {createServer} from 'node:net';
+import {createHash} from 'node:crypto';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {catalogUrl, publication, contents} from './prism-fixture.ts';
+const archive=process.argv[2];assert.ok(path.isAbsolute(archive));
+const work=await realpath(await mkdtemp(path.join(tmpdir(),'om-phase1-package-')));
+const evidence=process.argv[3]?path.resolve(process.argv[3]):path.join(work,'evidence');await mkdir(evidence,{recursive:true});
+const extracted=path.join(work,'extracted');await mkdir(extracted);
+const extraction=spawnSync('unzip',['-q',archive,'-d',extracted],{encoding:'utf8'});
+assert.equal(extraction.status,0,extraction.error?.message??extraction.stderr);
+const root=path.join(extracted,'openmotion'),data=path.join(work,'user-data');
+const expected=JSON.parse(await readFile(path.join(root,'shared/mcp-profiles.json'),'utf8')).phase1.tools;
+const {packagedSkills}=await import(pathToFileURL(path.join(root,'shared/workflow.ts')).href);
+assert.deepEqual((await readdir(path.join(root,'skills'))).sort(),[...packagedSkills].sort());
+const standaloneLibrary=path.join(work,'standalone-library');
+const librarySkills=['openmotion-brandkit','openmotion-presenter-story','openmotion-design-remix','openmotion-ad-script','openmotion-adaptive-layout','openmotion-ai-assistant-tour','openmotion-archive-collage','openmotion-article-illustrations','openmotion-aurora-gradient','openmotion-before-after','openmotion-bilingual-captions','openmotion-bold-type-poster','openmotion-bubble-field','openmotion-caption-styling','openmotion-card-carousel','openmotion-cards-and-text','openmotion-chalk-blueprint','openmotion-cinematic-logo','openmotion-clay-explainer','openmotion-color-pop-poster','openmotion-content-cover','openmotion-coral-title-cards','openmotion-corner-frames','openmotion-dark-premium-poster','openmotion-design-styles','openmotion-digital-human-presenter','openmotion-doc-promo','openmotion-echo-stack-type','openmotion-edit-to-script','openmotion-editorial-explainer','openmotion-editorial-poster','openmotion-editorial-webinar','openmotion-electric-impact-type','openmotion-felt-stop-motion','openmotion-flat-beat','openmotion-flat-card-explainer','openmotion-flat-lay-product','openmotion-folder-pop','openmotion-footage-to-handpainted','openmotion-giant-flip-type','openmotion-glitch-logo-sting','openmotion-growth-teardown','openmotion-hand-drawn-explainer','openmotion-hidden-feature-demo','openmotion-highlighter-notes','openmotion-in-hand-product','openmotion-ink-ribbon','openmotion-isometric-card-flight','openmotion-juicy-splash-poster','openmotion-light-shadow-product','openmotion-liquid-blob','openmotion-liquid-glass-logo','openmotion-liquid-logo','openmotion-livestream-clips','openmotion-magnet-particles','openmotion-manifesto-pop','openmotion-monochrome-magazine','openmotion-motion-graphic-placement','openmotion-multi-clips-to-reels','openmotion-multicam-edit','openmotion-mystery-box-reveal','openmotion-neon-outline-type','openmotion-nova-intro','openmotion-one-bit-dither','openmotion-orange-unfiltered','openmotion-paper-collage-explainer','openmotion-paper-diorama','openmotion-paper-map-journey','openmotion-paper-stop-motion','openmotion-pastel-flat-2d','openmotion-pixel-art-explainer','openmotion-pop-style','openmotion-premium-halo','openmotion-push-in-type','openmotion-quantum-particles','openmotion-red-pen-archive','openmotion-relight-reveal','openmotion-retro-flat-scene','openmotion-retro-print-poster','openmotion-ring-mask-reveal','openmotion-runway-rebel','openmotion-shortlist-shorts','openmotion-shot-breakdown','openmotion-shutter-bands','openmotion-smooth-wipes','openmotion-spec-sheet','openmotion-splash-float-product','openmotion-split-slot-type','openmotion-step-by-step-tutorial','openmotion-sticker-bounce','openmotion-sticker-peel','openmotion-storyboard-to-motion','openmotion-storybook-myth','openmotion-surreal-3d-poster','openmotion-talking-head-recreation','openmotion-time-freeze','openmotion-translucent-glass','openmotion-velocity-lines','openmotion-video-dubbing','openmotion-website-launch','openmotion-whiteboard-doodle','openmotion-whiteboard-marker','openmotion-wireframe-style','openmotion-sale-carousel','openmotion-sale-countdown','openmotion-sale-promo'];
+assert.deepEqual((await readdir(path.join(root,'library/skills'))).sort(),[...librarySkills].sort());
+for(const canonical of librarySkills){
+ const installed=spawnSync(process.execPath,[path.join(root,'scripts/install-library-skill.mjs'),canonical,standaloneLibrary],{encoding:'utf8',cwd:tmpdir()});
+ assert.equal(installed.status,0,installed.stderr);
+ assert.equal(await readFile(path.join(standaloneLibrary,canonical,'SKILL.md'),'utf8'),await readFile(path.join(root,'library/skills',canonical,'SKILL.md'),'utf8'));
+}
+const remix=spawnSync(process.execPath,[path.join(standaloneLibrary,'openmotion-design-remix/scripts/materialize.mjs'),'wireframe-portal-title','remix',path.join(work,'library-remix')],{encoding:'utf8',cwd:tmpdir()});
+assert.equal(remix.status,0,remix.stderr);
+assert.equal(JSON.parse(await readFile(path.join(root,'shared/mcp-release.json'))).profile,'phase1');
+await assert.rejects(stat(path.join(root,'node_modules')),{code:'ENOENT'});
+const version=JSON.parse(await readFile(path.join(root,'package.json'))).version;
+const sock=createServer();await new Promise(resolve=>sock.listen(Number(process.env.PLAYWRIGHT_WEB_PORT||0),'127.0.0.1',resolve));const port=sock.address().port;await new Promise(resolve=>sock.close(resolve));
+// A deterministic published catalog, injected only into this isolated package test.
+const catalogFixture=path.join(work,'prism-fixture.mjs');
+await writeFile(catalogFixture, `const original=globalThis.fetch; const publication=${JSON.stringify(publication())}; const contents=${JSON.stringify(contents)};
+globalThis.fetch=async (input,init)=>{const url=String(input);if(url===${JSON.stringify(catalogUrl)})return Response.json(publication,{headers:{etag:'"fixture"'}});const file=publication.content['zh-CN'].templates[0].files.find(f=>f.url===url);return file?new Response(contents[file.path]):original(input,init);};`);
+const child=spawn(process.execPath,['--experimental-strip-types',path.join(root,'mcp.ts')],{cwd:tmpdir(),env:{...process.env,NODE_OPTIONS:[process.env.NODE_OPTIONS,'--import='+catalogFixture].filter(Boolean).join(' '),APP_DATA_DIR:data,PORT:String(port),FAL_KEY:'fixture-dry-run-only'},stdio:['pipe','pipe','pipe']});
+let stderr='',counter=0;const pending=new Map(), calledTools=new Set(), calls=[];child.stderr.on('data',d=>stderr+=d);
+createInterface({input:child.stdout}).on('line',line=>{try{const item=JSON.parse(line);const slot=pending.get(item.id);if(slot){clearTimeout(slot.timer);pending.delete(item.id);item.error?slot.reject(Error(JSON.stringify(item.error))):slot.resolve(item.result);}}catch(e){stderr+='\nNON-JSON STDOUT '+line;}});
+function rpc(method,params={}){return new Promise((resolve,reject)=>{const id=++counter;const timer=setTimeout(()=>reject(Error('RPC TIMEOUT '+method)),300000);pending.set(id,{resolve,reject,timer});child.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');});}
+async function tool(name,args){const response=await rpc('tools/call',{name,arguments:args});calls.push({name,arguments:args,result:response.structuredContent,isError:Boolean(response.isError)});assert.ok(!response.isError,JSON.stringify(response));calledTools.add(name);return response.structuredContent;}
+async function waitJob(projectId,jobId,terminal){const deadline=Date.now()+120000;for(;;){const result=(await tool('openmotion_get_project',{projectId,exportJobId:jobId})).exportJob;assert.notEqual(result.state,'failed',JSON.stringify(result));if(terminal(result))return result;assert.ok(Date.now()<deadline,JSON.stringify(result));await new Promise(r=>setTimeout(r,250));}}
+let owned;let report;
+try{
+ const init=await rpc('initialize',{protocolVersion:'2025-11-25'});assert.equal(init.serverInfo.version,version);
+ const modernMeta={'io.modelcontextprotocol/protocolVersion':'2026-07-28',
+   'io.modelcontextprotocol/clientInfo':{name:'package-test',version:'1'},'io.modelcontextprotocol/clientCapabilities':{}};
+ const discovery=await rpc('server/discover',{_meta:modernMeta});assert.equal(discovery.serverInfo.version,version);
+ const modernNames=(await rpc('tools/list',{_meta:modernMeta})).tools.map(t=>t.name);
+ assert.deepEqual(modernNames,expected);
+ const names=(await rpc('tools/list')).tools.map(t=>t.name);assert.deepEqual(names,expected);
+ await tool('openmotion_media_use',{action:'inspect'});
+ // Capture startup ownership before later Tool calls reuse the service.
+ owned=JSON.parse(await readFile(path.join(data,'preview.json')));assert.ok(owned.pid>0);
+ const inline=await rpc('resources/read',{uri:'ui://openmotion/inline-video/v2/player.html'});assert.deepEqual(inline.contents[0]._meta.ui.csp.resourceDomains,['data:','blob:']);assert.ok(inline.contents[0].text.includes('openmotion_get_project'));
+ const hidden=await rpc('tools/call',{name:'openmotion_write_files',arguments:{}});assert.equal(hidden.isError,true);assert.equal(hidden.structuredContent.error.code,'MCP_TOOL_NOT_EXPOSED');
+ const prototype=await rpc('tools/call',{name:'openmotion_get_project',arguments:JSON.parse('{"__proto__":true}')});assert.equal(prototype.isError,true);assert.equal(prototype.structuredContent.error.code,'INVALID_ARGUMENT');
+ const guidance=await rpc('resources/read',{uri:'openmotion://workflow/production/start'});assert.ok(guidance.contents[0].text.includes('openmotion-video/workflows/production.md'));
+ const p=await tool('openmotion_create_project',{requestId:'create',projectType:'natural_language',title:'ZIP smoke',requirements:'真实原生文件、音轨、版本恢复和MP4导出'});
+ assert.equal((await tool('openmotion_create_project',{requestId:'create',projectType:'natural_language',title:'ZIP smoke',requirements:'真实原生文件、音轨、版本恢复和MP4导出'})).projectId,p.projectId);
+ const guide=await rpc('resources/read',{uri:'openmotion://engine/SKILL.md'});assert.ok(guide.contents[0].text.length>100);
+ const runtimeKey=createHash('sha256').update(await readFile(path.join(root,'package-lock.json'))).digest('hex').slice(0,16);
+ assert.equal(await readFile(path.join(data,'runtime',runtimeKey,'ready'),'utf8'),runtimeKey);
+ const fontSource=fileURLToPath(new URL('./fixtures/fonts/orbitron.ttf',import.meta.url));
+ const fontLicense=fileURLToPath(new URL('./fixtures/fonts/OFL.txt',import.meta.url));
+ const fontImport=await tool('openmotion_import_assets',{projectId:p.projectId,requestId:'font-import',items:[{itemId:'orbitron',sourcePath:fontSource,licensePath:fontLicense}]});
+ assert.equal(fontImport.status,'completed');assert.equal(fontImport.items[0].font.family,'Orbitron');assert.equal(fontImport.items[0].font.weight,'400 900');
+ assert.match(fontImport.items[0].fontFaceCss,/font-weight: 400 900/);
+ assert.deepEqual(await readFile(path.join(p.project.directory,fontImport.items[0].path)),await readFile(fontSource));
+ assert.deepEqual(await readFile(path.join(p.project.directory,fontImport.items[0].license.path)),await readFile(fontLicense));
+ const catalog=await tool('openmotion_list_templates',{});assert.ok(path.isAbsolute(catalog.indexPath));assert.equal('items' in catalog,false);assert.match(await readFile(catalog.indexPath,'utf8'),/test-motion-1/);
+ const template=await tool('openmotion_get_template',{templateId:'test-motion-1'});assert.equal(template.catalogVersion,catalog.catalogVersion);assert.equal(template.instructions,contents['TEMPLATE.md']);
+ const skillIndex=await tool('openmotion_list_skills',{});assert.ok(path.isAbsolute(skillIndex.indexPath));assert.equal(skillIndex.total,librarySkills.length);assert.match(await readFile(skillIndex.indexPath,'utf8'),/"skillId":"openmotion-design-remix"/);
+ const skill=await tool('openmotion_get_skill',{skillId:'openmotion-design-remix'});assert.equal(skill.instructions,await readFile(path.join(root,'library/skills/openmotion-design-remix/SKILL.md'),'utf8'));assert.ok(skill.files.includes('SKILL.md'));
+ const wav=path.join(work,'tone.wav');assert.equal(spawnSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=duration=1',wav]).status,0);
+ const wavSha256=createHash('sha256').update(await readFile(wav)).digest('hex');
+ const assetInput={action:'import',requestId:'asset-import',sourcePath:wav,name:'Packaged tone'};
+ const libraryAsset=(await tool('openmotion_assets_use',assetInput)).asset;
+ assert.equal((await tool('openmotion_assets',assetInput)).asset.id,libraryAsset.id);
+ assert.equal(libraryAsset.modality,'audio');assert.equal(libraryAsset.versions.length,1);assert.equal(libraryAsset.versions[0].sha256,wavSha256);
+ assert.ok(libraryAsset.currentVersionId===libraryAsset.versions[0].id);
+ const read=await rpc('tools/call',{name:'openmotion_assets_use',arguments:{action:'read',assetId:libraryAsset.id,versionId:libraryAsset.currentVersionId,duration:0.25}});
+ assert.ok(!read.isError,JSON.stringify(read));assert.equal(read.structuredContent.versionId,libraryAsset.currentVersionId);assert.ok(read.content.some(item=>item.type==='audio'&&item.mimeType==='audio/wav'&&Buffer.from(item.data,'base64').subarray(0,4).toString()==='RIFF'));assert.ok(!('content' in read.structuredContent));
+ calls.push({name:'openmotion_assets_use',arguments:{action:'read',assetId:libraryAsset.id,versionId:libraryAsset.currentVersionId},result:read.structuredContent,contentTypes:read.content.map(item=>item.type)});
+ const png=path.join(work,'read.png');assert.equal(spawnSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=red:s=32x24','-frames:v','1',png]).status,0);
+ const picture=(await tool('openmotion_assets_use',{action:'import',requestId:'picture',sourcePath:png})).asset;
+ const pictureRead=await rpc('tools/call',{name:'openmotion_assets_use',arguments:{action:'read',assetId:picture.id,versionId:picture.currentVersionId}});assert.ok(!pictureRead.isError,JSON.stringify(pictureRead));assert.ok(pictureRead.content.some(item=>item.type==='image'&&item.mimeType==='image/png'&&Buffer.from(item.data,'base64').subarray(1,4).toString()==='PNG'));assert.equal(pictureRead.structuredContent.previews[0].width,32);
+ calls.push({name:'openmotion_assets_use',arguments:{action:'read',assetId:picture.id,versionId:picture.currentVersionId},result:pictureRead.structuredContent,contentTypes:pictureRead.content.map(item=>item.type)});
+ assert.equal((await tool('openmotion_assets',{action:'get',assetId:libraryAsset.id,versionId:libraryAsset.currentVersionId})).version.sha256,wavSha256);
+ assert.ok((await tool('openmotion_assets',{action:'list',modality:'audio'})).assets.some(asset=>asset.id===libraryAsset.id));
+ const capDiscover=await tool('openmotion_capability_discover',{action:'list',modality:'image'});assert.ok(capDiscover.capabilities.some(c=>c.id==='text-to-image'));
+ const capDryRun=await tool('openmotion_capability_run',{capabilityId:'text-to-image',prompt:'Packaged smoke dry-run',dryRun:true});assert.equal(capDryRun.dryRun,true);assert.ok(typeof capDryRun.selectedModel==='string'&&capDryRun.selectedModel.length>0);
+ const capJobs=await tool('openmotion_job_manage',{action:'list'});assert.ok(Array.isArray(capJobs.jobs));
+ assert.ok((await tool('openmotion_asset_manage',{action:'list',modality:'audio'})).assets.some(asset=>asset.id===libraryAsset.id));
+ const capPictureRead=await rpc('tools/call',{name:'openmotion_asset_manage',arguments:{action:'read',assetId:picture.id,versionId:picture.currentVersionId}});assert.ok(!capPictureRead.isError,JSON.stringify(capPictureRead));assert.ok(capPictureRead.content.some(item=>item.type==='image'&&item.mimeType==='image/png'));
+ const imported=await tool('openmotion_import_assets',{projectId:p.projectId,requestId:'import',items:[{itemId:'audio',sourcePath:wav}]});assert.equal(imported.status,'completed');
+ const html=`<!doctype html><html><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><style>body{margin:0}#main{position:relative;width:320px;height:180px;overflow:hidden;background:#d3e7ae}#box{position:absolute;top:60px;left:20px;width:40px;height:40px;background:#203021}</style></head><body><div id="main" data-composition-id="main" data-start="0" data-duration="1" data-width="320" data-height="180" data-fps="10"><div id="box"></div><audio id="tone" class="clip" src="${imported.items[0].path}" data-start="0" data-duration="1" data-track-index="1" data-volume="0.3"></audio></div><script>const tl=gsap.timeline({paused:true});tl.fromTo('#box',{x:0},{x:200,duration:1,ease:'none'},0);window.__timelines={main:tl};</script></body></html>`;
+ const original=await tool('openmotion_edit_project',{projectId:p.projectId,requestId:'film',expectedRevision:imported.revision,expectedVersionId:imported.version.versionId,files:[{path:'index.html',content:html}]});
+ const later=await tool('openmotion_edit_project',{projectId:p.projectId,requestId:'later',expectedRevision:original.revision,expectedVersionId:original.version.versionId,files:[{path:'note.txt',content:'later version retained'}]});
+ const restored=await tool('openmotion_restore_version',{projectId:p.projectId,requestId:'restore',versionId:original.version.versionId,expectedRevision:later.revision,expectedVersionId:later.version.versionId});
+ assert.equal(restored.revision,original.revision);assert.ok(restored.version.versionNumber>later.version.versionNumber);
+ assert.ok((await tool('openmotion_list_versions',{projectId:p.projectId})).versions.some(v=>v.versionId===later.version.versionId));
+ const fromLibrary=await tool('openmotion_assets',{action:'import_to_project',projectId:p.projectId,requestId:'asset-project-import',assetId:libraryAsset.id,versionId:libraryAsset.currentVersionId});
+ assert.equal(fromLibrary.status,'completed');assert.ok(fromLibrary.revision!==restored.revision);
+ assert.equal(fromLibrary.items[0].sha256,wavSha256);
+ const beforePreview=await tool('openmotion_get_project',{projectId:p.projectId});
+ const preview=await tool('openmotion_open_preview',{projectId:p.projectId,expectedRevision:beforePreview.revision,expectedVersionId:beforePreview.currentVersionId});assert.equal((await fetch(preview.previewUrl)).status,200);assert.equal(preview.previewHandoff.versionId,preview.currentVersionId);
+ const current=await tool('openmotion_get_project',{projectId:p.projectId});
+ const sourceLocation=await tool('openmotion_manage_project',{action:'info',projectId:p.projectId});
+ const currentSource=await readFile(path.join(sourceLocation.path,'index.html'));
+ const projectZip=await tool('openmotion_project_archive',{action:'export',projectIds:[p.projectId],requestId:'project-zip',expectedRevisions:{[p.projectId]:current.revision}});
+ assert.equal(createHash('sha256').update(await readFile(projectZip.archivePath)).digest('hex'),projectZip.sha256);
+ const projectZipImport=await tool('openmotion_project_archive',{action:'import',sourcePath:projectZip.archivePath,requestId:'reimport-project-zip'});
+ const archivedProject=projectZipImport.projects[0];
+ assert.notEqual(archivedProject.projectId,p.projectId);
+ const archivedLocation=await tool('openmotion_manage_project',{action:'info',projectId:archivedProject.projectId});
+ assert.deepEqual(await readFile(path.join(archivedLocation.path,'index.html')),currentSource);
+ assert.equal(createHash('sha256').update(await readFile(path.join(archivedLocation.path,imported.items[0].path))).digest('hex'),wavSha256);
+ const archivedCopy=await tool('openmotion_manage_project',{action:'duplicate',projectId:archivedProject.projectId,requestId:'duplicate-archive-project'});
+ assert.notEqual(archivedCopy.projectId,archivedProject.projectId);
+ await tool('openmotion_manage_project',{action:'trash',projectId:archivedCopy.projectId,requestId:'trash-archive-project'});
+ assert.equal((await tool('openmotion_manage_project',{action:'restore',projectId:archivedCopy.projectId,requestId:'restore-archive-project'})).trashed,false);
+ const frame=await tool('openmotion_open_preview',{action:'begin',mode:'modify',projectId:p.projectId,requestId:'inline-round'});
+ const exported=await tool('openmotion_export_request',{projectId:p.projectId,workId:frame.inlineWork.id,requestId:'export',expectedRevision:current.revision,versionId:current.currentVersionId,audio:'required'});
+ const completed=await waitJob(p.projectId,exported.job.id,j=>j.state==='completed');assert.equal(completed.verification.status,'passed',JSON.stringify(completed.verification));
+ assert.ok((await stat(completed.path)).size>1000);assert.equal((await fetch(completed.downloadUrl)).status,200);
+ const media=await rpc('tools/call',{name:'openmotion_get_project',arguments:{projectId:p.projectId,workId:frame.inlineWork.id,includeVideo:true}});assert.ok(!media.isError);assert.equal(media.structuredContent.inlineWork.playable,true);assert.equal(media.structuredContent.inlineWork.versionId,completed.versionId);assert.equal(createHash('sha256').update(Buffer.from(media._meta.inlineVideo.video.split(',')[1],'base64')).digest('hex'),completed.verification.sha256);assert.ok(!media.content[0].text.includes('base64'));
+ const frames=spawnSync('ffmpeg',['-v','error','-i',completed.path,'-map','0:v:0','-an','-vf','select=eq(n\\,0)+eq(n\\,5)','-fps_mode','passthrough','-f','framemd5','-'],{encoding:'utf8',timeout:30000});assert.equal(frames.status,0,frames.stderr);const hashes=frames.stdout.split('\n').filter(l=>l&&!l.startsWith('#')).map(l=>l.split(',').at(-1).trim());assert.equal(hashes.length,2);assert.notEqual(hashes[0],hashes[1]);
+ const queued=await tool('openmotion_export_request',{projectId:p.projectId,requestId:'cancel-export',expectedRevision:current.revision,versionId:current.currentVersionId,audio:'required'});
+ await tool('openmotion_export_cancel',{projectId:p.projectId,requestId:'cancel',jobId:queued.job.id});assert.equal((await waitJob(p.projectId,queued.job.id,j=>j.state==='cancelled')).state,'cancelled');
+ assert.equal((await tool('openmotion_get_project',{projectId:p.projectId,exportJobId:completed.id})).exportJob.state,'completed');
+ const designScenarios=await tool('openmotion_design_catalog',{action:'list_scenarios'});assert.equal(designScenarios.scenarios.length,8);
+ const designCreated=await tool('openmotion_design_project',{action:'create',requestId:'design-smoke',scenario:'prototype',title:'Design smoke'});
+ const designEdited=await tool('openmotion_design_edit',{action:'write',projectId:designCreated.project.id,requestId:'design-edit-1',expectedRevision:designCreated.project.revision,files:[{path:'index.html',content:'<!doctype html><html><body><h1>Packaged Design</h1></body></html>'}],summary:'Smoke edit'});
+ assert.equal(designEdited.version.label,'v2');
+ const designComment=await tool('openmotion_design_comments',{action:'create',projectId:designCreated.project.id,requestId:'design-comment-1',expectedRevision:designEdited.project.revision,text:'Check contrast',anchor:{filePath:'index.html',viewport:{id:'desktop',width:1280,height:800},element:{selector:'h1',tagName:'h1',label:'Packaged Design',box:{x:10,y:10,width:200,height:40}}}});
+ assert.equal(designComment.comment.status,'open');
+ // Author a game in a blank draft using the packaged arcade example as a known playable fixture.
+ const game=await tool('openmotion_game_create',{prompt:'Packaged smoke: one-button space dodge',multiplayer:false,genre:'casual',style:'minimal',setting:'space'});
+ const gameId=game.game.id;assert.match(game.agentInstruction,new RegExp(gameId));
+ assert.equal((await tool('openmotion_game_get',{id:gameId})).status,'draft');
+ await tool('openmotion_game_set_status',{id:gameId,status:'building'});
+ const gamePage=await tool('openmotion_game_read_file',{id:gameId,path:'index.html'});assert.ok(gamePage.content.length>100);
+ assert.doesNotMatch(gamePage.content, /<script|<canvas/i);
+ const gameFiles = await Promise.all(['index.html', 'logic.js', 'client.js', 'style.css', 'assets/icon.svg'].map(async file => ({
+   path: file, content: await readFile(path.join(root, 'templates/game-kits/arcade-2d', file), 'utf8'),
+ })));
+ await tool('openmotion_game_write_files',{id:gameId,files:gameFiles});
+ await tool('openmotion_game_update_meta',{id:gameId,title:'Packaged smoke',description:'One-button dodge used by the packaged smoke test.',controls:'Space or tap'});
+ const gameSim=await tool('openmotion_game_simulate',{id:gameId,players:1,scripts:'reference',maxTicks:3000});assert.ok(gameSim,'simulate returned no result');
+ const gamePlay=await tool('openmotion_game_playtest',{id:gameId,clients:1,durationMs:1500});assert.ok(Array.isArray(gamePlay.clients),JSON.stringify(gamePlay).slice(0,400));
+ await tool('openmotion_game_capture_cover',{id:gameId});
+ assert.equal((await tool('openmotion_game_validate',{id:gameId})).passed,true);
+ await tool('openmotion_game_set_status',{id:gameId,status:'ready'});
+ assert.equal((await tool('openmotion_game_publish',{id:gameId})).game.status,'published');
+ const gameTrailer=await tool('openmotion_game_trailer',{id:gameId,action:'start'});assert.ok(gameTrailer.status);
+ assert.ok((await tool('openmotion_game_trailer',{id:gameId,action:'status'})).status);
+ const wechat=await tool('openmotion_game_wechat',{id:gameId,action:'status'});assert.equal(wechat.gameId,gameId);assert.ok(Array.isArray(wechat.steps)&&wechat.steps.length===12,JSON.stringify(wechat).slice(0,400));assert.equal(wechat.current,'account');
+ assert.deepEqual([...calledTools].sort(),[...expected].sort(),'E2E must successfully call every public Tool');
+ await copyFile(completed.path,path.join(evidence,'export.mp4'));
+ report={status:'passed',executionEnvironment:process.env.CI?'ci':'local',version:init.serverInfo.version,archive,archiveSHA256:createHash('sha256').update(await readFile(archive)).digest('hex'),work,root,data,tools:names,skills:(await readdir(path.join(root,'skills'))).sort(),checks:{inlineUiPackaged:true,inlineMediaVersionAndHash:true,mediaOmittedFromModelText:true,isolatedExtraction:true,noWorktreeNodeModules:true,freshLockedRuntimeInstall:true,fontImportWithLicense:true,allPublicToolsCalled:true,hiddenCallsRejected:true,pinnedGuideResource:true,creationReplay:true,libraryImportReplay:true,pinnedLibraryProjectImport:true,realAttachment:true,restoreRetainsLaterVersions:true,studioPreview:true,verifiedAudioMP4:true,actualMotionFrames:true,cancelledExport:true,historicalCompletedResult:true},export:{id:completed.id,path:completed.path,downloadUrl:completed.downloadUrl,verification:completed.verification},notRun:['independent_player_audio_review','four_hosts_model_turn','other_platforms','publish']};
+ await writeFile(path.join(evidence,'packaged-smoke-result.json'),JSON.stringify(report,null,2));console.log(JSON.stringify({status:report.status,version:report.version,tools:names.length,skills:report.skills.length,archiveSHA256:report.archiveSHA256,work}));
+}catch(error){await writeFile(path.join(evidence,'packaged-smoke-failure.log'),String(error.stack)+'\n'+stderr);throw error;}
+finally{
+ child.stdin.end();for(const item of pending.values())clearTimeout(item.timer);
+ if(owned?.pid){const health=await fetch(`http://127.0.0.1:${owned.port}/api/health`).then(r=>r.json()).catch(()=>null);if(health?.version===version&&path.resolve(health.dataDirectory)===path.resolve(data))process.kill(owned.pid,'SIGTERM');}
+ await writeFile(path.join(evidence,'tool-calls.json'),JSON.stringify(calls,null,2));
+ await copyFile(path.join(data,'preview.log'),path.join(evidence,'preview.log')).catch(error=>{if(error.code!=='ENOENT')throw error;});
+ await writeFile(path.join(evidence,'packaged-mcp-stderr.log'),stderr);
+}

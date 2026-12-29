@@ -1,0 +1,124 @@
+/* Shared Studio shell and standalone presentation rules. */
+.motion-asset-stage {
+  background: radial-gradient(ellipse at 50% 44%, var(--motion-asset-stage-center), var(--motion-asset-stage-edge) 90%);
+}
+
+.motion-asset-stage .motion-color-checkerboard {
+  --checker-light: color-mix(in srgb, var(--motion-asset-stage-center) 76%, var(--motion-asset-stage-edge));
+  --checker-dark: color-mix(in srgb, var(--motion-asset-stage-center) 42%, var(--motion-asset-stage-edge));
+  background-size: var(--motion-space-24) var(--motion-space-24);
+}
+
+/* Asset geometry is shared; currentColor follows the application's selected theme. */
+.motion-brand-lockup {
+  display: inline-block;
+  flex: none;
+  height: var(--motion-space-24);
+  aspect-ratio: 141.625 / 24;
+  vertical-align: middle;
+  background: currentColor;
+  mask: url("../brand/openmotion-logo.svg") center / contain no-repeat;
+}
+
+.motion-brand-lockup:where([data-brand="editor"]) {
+  color: var(--motion-strong);
+  aspect-ratio: 1705 / 291;
+  mask-image: url("../opendesign-dark.svg");
+}
+
+/* Shared placement feedback: crisp target geometry and a readable live readout. */
+.motion-placement-outline {
+  border: 2px solid var(--motion-accent);
+  border-radius: var(--motion-radius-sm);
+  background: var(--motion-accent-soft);
+}
+.motion-placement-label {
+  position: absolute;
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  padding: var(--motion-space-4) var(--motion-space-8);
+  border: 1px solid var(--motion-border);
+  border-radius: var(--motion-radius-sm);
+  background: var(--motion-raised);
+  color: var(--motion-strong);
+  box-shadow: var(--motion-shadow-sm);
+  font-size: var(--motion-text-xs);
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  overflow: hidden;
+}
+.motion-placement-label strong { font-family: var(--motion-font-mono); font-weight: var(--motion-weight-medium); font-variant-numeric: tabular-nums; }
+.motion-placement-label[data-snapped] { border-color: var(--motion-accent); }
+@container (max-width: 700px) {
+  .motion-brand-lockup--responsive {
+    aspect-ratio: 1;
+    mask-image: url("../brand/loading-mark.svg");
+  }
+}
+
+/* Unified solid full-cover editor opening gate (bundled in shell CSS so frame 1 is always styled). */
+.motion-editor-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: var(--motion-space-24);
+  background: var(--motion-bg);
+  color: var(--motion-text);
+  user-select: none;
+  opacity: 1;
+  transition: opacity var(--motion-duration-normal) var(--motion-ease-out);
+}
+.motion-editor-cover[data-visible="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+.motion-editor-cover-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--motion-space-16);
+  text-align: center;
+}
+.motion-editor-cover-mark {
+  display: block;
+  width: var(--motion-space-40);
+  height: var(--motion-space-40);
+  background: var(--motion-accent);
+  -webkit-mask: url("../brand/loading-mark.svg") center / contain no-repeat;
+  mask: url("../brand/loading-mark.svg") center / contain no-repeat;
+}
+.motion-editor-cover-label {
+  margin: 0;
+  color: var(--motion-muted);
+  font: var(--motion-text-sm)/var(--motion-leading-body) var(--motion-font-sans);
+}
+.motion-editor-cover-escape {
+  position: absolute;
+  top: calc(100% + var(--motion-space-16));
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  animation: motion-opening-fade-in var(--motion-duration-normal) var(--motion-ease-out) both;
+}
+@keyframes motion-opening-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-editor-cover {
+    transition: none;
+  }
+  .motion-editor-cover-escape {
+    animation: none;
+  }
+}

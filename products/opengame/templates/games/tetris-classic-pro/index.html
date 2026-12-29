@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080b16">
+  <title>Prism Drop</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <main class="cabinet" aria-label="Prism Drop arcade game">
+    <header class="masthead">
+      <div class="wordmark"><i class="brand-mark" aria-hidden="true"></i> PRISM<span>DROP</span></div>
+      <span class="edition">ARCADE SERIES</span>
+    </header>
+
+    <section class="dashboard" aria-label="Score and next piece">
+      <div class="reading"><span class="label">SCORE</span><strong id="score">000000</strong></div>
+      <div class="reading"><span class="label">LINES</span><strong id="lines">00 <small id="goal">/ 04</small></strong></div>
+      <div class="next"><span class="label">NEXT</span><canvas id="preview" width="132" height="84" role="img" aria-label="Upcoming piece"></canvas></div>
+    </section>
+
+    <section id="well" class="well" aria-label="Playfield">
+      <div class="rail"><span id="stage-label">01 / FIRST LIGHT</span><span><i></i><b id="phase-label">STANDBY</b></span></div>
+      <div id="overlay" class="overlay">
+        <div class="panel">
+          <canvas id="insignia" width="256" height="164" aria-hidden="true"></canvas>
+          <p class="eyebrow" id="eyebrow">THE SPECTRUM CIRCUIT</p>
+          <h1 id="headline">PRISM<br><em>DROP</em></h1>
+          <p id="summary">Stack light. Clear the spectrum.</p>
+          <div id="setup" class="setup">
+            <div class="modes" aria-label="Game mode">
+              <button type="button" data-mode="circuit" aria-pressed="true">Circuit</button>
+              <button type="button" data-mode="endless" aria-pressed="false">Endless</button>
+            </div>
+            <label class="stage-picker" id="picker"><span class="label">STAGE</span><select id="stages" aria-label="Stage"></select></label>
+          </div>
+          <button type="button" class="primary" id="primary">PLAY <i class="icon play" aria-hidden="true"></i></button>
+          <button type="button" class="secondary" id="menu" hidden>Main menu</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="controller" aria-label="Game controls">
+      <button type="button" data-action="left" aria-label="Move left" aria-keyshortcuts="ArrowLeft" title="Move left · Left arrow"><i class="icon left" aria-hidden="true"></i><span>LEFT</span></button>
+      <button type="button" data-action="right" aria-label="Move right" aria-keyshortcuts="ArrowRight" title="Move right · Right arrow"><i class="icon right" aria-hidden="true"></i><span>RIGHT</span></button>
+      <button type="button" data-action="rotate" aria-label="Rotate" aria-keyshortcuts="ArrowUp" title="Rotate · Up arrow"><i class="icon rotate" aria-hidden="true"></i><span>ROTATE</span></button>
+      <button type="button" data-action="drop" aria-label="Hard drop" aria-keyshortcuts="Space" title="Hard drop · Space"><i class="icon drop" aria-hidden="true"></i><span>DROP</span></button>
+    </section>
+
+    <footer class="footer">
+      <button type="button" id="mute" aria-pressed="false">SOUND ON</button>
+      <span id="best">BEST 000000</span>
+      <button type="button" id="pause" disabled>PAUSE</button>
+    </footer>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

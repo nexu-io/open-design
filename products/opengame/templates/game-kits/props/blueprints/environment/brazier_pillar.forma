@@ -1,0 +1,32 @@
+# @title: Sacred Flame Brazier Pillar
+# @desc: Classical fluted landmark column topped with a lathed iron fire bowl and twisted glowing flame crystal
+# @movable: flame_core
+# @param pillar_h = 2.60 | 1.6..3.8 | Column shaft height (m)
+pillar_h = 2.60
+
+# Stepped classical plinth + capital + fluted shaft
+base_and_cap = (box(1.18, 1.18, 0.28, z0=0) | bevel("top_rim", 0.05))
+  | add(cyl(0.50, 0.22, segs=16, z0=0.26) | bevel("top_rim", 0.04))
+  | add(cyl(0.54, 0.22, segs=16, z0=pillar_h - 0.22) | bevel("bottom_rim", 0.04))
+  | add(box(1.12, 1.12, 0.22, z0=pillar_h) | bevel("top_rim", 0.04))
+  | mat("secondary", color=(0.34, 0.38, 0.45), metallic=0.06, roughness=0.78)
+
+_flute = cyl(0.06, pillar_h - 0.56, segs=8) | move(0.38, 0, pillar_h*0.5)
+shaft = cyl(0.39, pillar_h - 0.44, segs=16, z0=0.44) | cut(_flute | radial(8, r=0, axis=z))
+  | mat("primary", color=(0.86, 0.85, 0.81), metallic=0.04, roughness=0.76)
+
+# Lathed metal brazier bowl + ring handles
+bowl = revolve([
+  (0.0, 0.0), (0.30, 0.0), (0.34, 0.10), (0.64, 0.32),
+  (0.72, 0.48), (0.64, 0.52), (0.54, 0.38), (0.28, 0.18), (0.0, 0.18)
+], segs=20) | move(0, 0, pillar_h + 0.22)
+  | mat("trim", color=(0.88, 0.70, 0.28), metallic=0.86, roughness=0.28)
+
+# Twisted stylized sacred flame crystal
+flame_core = loft([
+  (0.0, [(0.02,0),(0,0.02),(-0.02,0),(0,-0.02)]),
+  (0.28, [(0.34,0),(0.17,0.30),(-0.17,0.30),(-0.34,0),(-0.17,-0.30),(0.17,-0.30)]),
+  (0.68, [(0.20,0),(0.10,0.17),(-0.10,0.17),(-0.20,0),(-0.10,-0.17),(0.10,-0.17)]),
+  (1.08, [(0.015,0),(0,0.015),(-0.015,0),(0,-0.015)])
+]) | deform("twist", axis=z, angle=65, subdivs=6) | move(0, 0, pillar_h + 0.46)
+  | mat("emissive", color=(0.98, 0.55, 0.16), metallic=0.05, roughness=0.12)

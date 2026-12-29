@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "air-hockey-2pg",
+    "title": "Air Hockey"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "200185e31669bb5d63983d3929a233c48507d3f810839d50fb58b8f80778a7ca"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "05fd9c6138d2379fdc8dd6a1cfd0bdcb97360f4dcd05751491d092e701902cf5"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8a18947c5a4bf3e2b17488f038e94a09d65a983061093cc7e4217007b1891670"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "51ffa1a98618ba13bd64c2b793aac1c9236fca4ce6301b4e21052b7a1f667d45"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "49980ecc1c488511018bdb922041550155999161ecd1bcb2a6cf81d0e9bc8c98"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "787d1b1c3f86bf554e4719990233b167e4af69e43df76a5b719377c13abd9008"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3a57e37eedb703dd35f5b98f0fb3d7ff2d99399724776dc6e9c2d41cf072da90"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fc8054ba1fa2244d888d8ce59c499cce6c1eeea0359ad875651e956010fa2387"
+    }
+  ]
+}

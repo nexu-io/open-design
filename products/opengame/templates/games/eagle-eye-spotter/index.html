@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111a2c">
+  <title>Eagle Eye Spotter</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" aria-label="Eagle Eye Spotter">
+    <canvas id="canvas" aria-label="Illustrated investigation scene"></canvas>
+    <div class="interface">
+      <header class="top">
+        <div class="brand"><span class="lens-icon" aria-hidden="true"></span><span>THE ANOMALY<br>BUREAU</span></div>
+        <div id="readouts" class="readouts" hidden>
+          <div><span>TIME LEFT</span><strong id="time">0:00</strong></div>
+          <div><span>SCORE</span><strong id="score">0</strong></div>
+          <div><span>FOUND</span><strong id="count">0 / 0</strong></div>
+          <div id="timer-track" class="timer-track"><i id="timer-fill"></i></div>
+        </div>
+      </header>
+
+      <section class="playfield" id="playfield" aria-labelledby="scene-name">
+        <div class="scene-heading"><span id="case-number"></span><h2 id="scene-name"></h2></div>
+        <div id="scene" class="scene" tabindex="0" role="group"
+          aria-label="Search the illustrated scene. Use arrow keys to move the cursor and Enter to investigate."></div>
+        <div class="scene-caption"><span id="era"></span><span id="scene-status" aria-live="polite"></span></div>
+      </section>
+
+      <section id="evidence" class="evidence" aria-labelledby="evidence-title">
+        <div class="evidence-heading"><h2 id="evidence-title">Evidence checklist</h2><span id="evidence-count"></span></div>
+        <ul id="clues"></ul>
+      </section>
+      <footer id="toolbar" class="toolbar">
+        <button id="pause" type="button">Pause</button>
+        <span id="case-mode"></span>
+        <button id="sound" type="button" aria-pressed="true">Sound on</button>
+      </footer>
+    </div>
+
+    <section id="overlay" class="overlay" aria-labelledby="overlay-title">
+      <div class="briefing">
+        <p id="overlay-kicker" class="kicker">TIME ANOMALY DIVISION</p>
+        <h1 id="overlay-title">Eagle Eye<br>Spotter<span>.</span></h1>
+        <p id="overlay-copy">Tap the out-of-place objects before time runs out.</p>
+        <div id="selectors" class="selectors">
+          <label>Case<select id="level" aria-label="Case"></select></label>
+          <label>Mode<select id="mode" aria-label="Mode"></select></label>
+        </div>
+        <div class="overlay-actions">
+          <button id="primary" class="primary" type="button">Play</button>
+          <button id="secondary" type="button" hidden>Case files</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

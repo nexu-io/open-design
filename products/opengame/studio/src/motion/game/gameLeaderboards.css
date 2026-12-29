@@ -1,0 +1,639 @@
+/* Leaderboards tab: unified 3-view hub (Market pulse / Playable & Remix / Blue-ocean opportunities)
+   rendered inside one clean borderless tonal panel with 2-column scannable rows, ribbon Top-3 rank
+   badges, single-layer row hover, and exact --motion-control parity. */
+.om-game-boards {
+  display: grid;
+  gap: var(--motion-space-14);
+  min-width: 0;
+}
+
+.om-game-boards-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-10);
+  min-width: 0;
+  padding-block: var(--motion-space-4);
+}
+
+.om-game-boards-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--motion-space-6);
+  min-width: 0;
+}
+
+.om-game-boards-view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+}
+
+.om-game-boards-region {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+[data-motion-studio] .om-game-boards-region > .om-game-region-select {
+  width: auto;
+  min-width: 132px;
+  height: var(--motion-control);
+  min-height: var(--motion-control);
+  padding-block: 0;
+  box-sizing: border-box;
+  font-size: var(--motion-text-sm);
+}
+
+.om-game-board {
+  position: relative;
+  display: grid;
+  gap: var(--motion-space-14);
+  min-width: 0;
+  padding: var(--motion-space-20);
+  border: 0;
+  border-radius: var(--motion-radius-xl);
+  background: var(--motion-panel);
+}
+
+.om-game-board-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-12);
+  min-width: 0;
+}
+
+.om-game-board-heading {
+  display: grid;
+  gap: var(--motion-space-4);
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.om-game-board-header h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  margin: 0;
+  color: var(--motion-strong);
+  font-size: var(--motion-text-heading);
+  font-weight: var(--motion-weight-bold);
+  line-height: var(--motion-leading-tight);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.om-game-board-header h3 svg {
+  flex-shrink: 0;
+  color: var(--motion-accent);
+}
+
+.om-game-board-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--motion-space-6);
+  min-width: 0;
+}
+
+.om-game-boards-subchip {
+  display: inline-flex;
+  align-items: center;
+  height: var(--motion-control-sm);
+  padding: 0 var(--motion-space-12);
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background: color-mix(in srgb, var(--motion-text) 6%, transparent);
+  color: var(--motion-text);
+  font: inherit;
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-game-boards-subchip:hover {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 12%, transparent), var(--motion-hover));
+}
+
+.om-game-boards-subchip[aria-pressed='true'] {
+  background: var(--motion-action);
+  color: var(--motion-on-action);
+}
+
+.om-game-boards-subchip:focus-visible {
+  outline: 1px solid var(--motion-accent);
+  outline-offset: 2px;
+}
+
+/* Each ranked board has its own column. Chips jump to columns outside the viewport. */
+.om-game-boards-spread {
+  display: grid;
+  gap: var(--motion-space-12);
+  min-width: 0;
+  container: om-game-boards / inline-size;
+}
+
+.om-game-boards-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--motion-space-6);
+  min-width: 0;
+}
+
+.om-game-boards-scroll {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max(340px, calc((100% - 2 * var(--motion-space-14)) / 3));
+  align-items: start;
+  gap: var(--motion-space-14);
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  padding-block-end: var(--motion-space-4);
+}
+
+.om-game-boards-scroll > .om-game-board {
+  align-content: start;
+  padding: var(--motion-space-16) var(--motion-space-12);
+  scroll-snap-align: start;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .om-game-boards-scroll { scroll-behavior: smooth; }
+}
+
+/* Spread rows read like a store chart: large cover, big rank numerals, no ribbon; the actions appear
+   on hover or keyboard focus (always on touch screens and while the pointing-hand cue is shown). */
+.om-game-boards-scroll .om-game-board-row {
+  position: relative;
+  min-height: 88px;
+}
+
+.om-game-boards-scroll .om-game-board-main {
+  grid-template-columns: var(--motion-space-40) var(--motion-space-64) minmax(0, 1fr);
+  gap: var(--motion-space-12);
+}
+
+.om-game-boards-scroll .om-game-board-thumb {
+  width: var(--motion-space-64);
+  height: var(--motion-space-64);
+  border-radius: var(--motion-radius-xl);
+}
+
+.om-game-boards-scroll .om-game-board-rank,
+.om-game-boards-scroll .om-game-board-row[data-top] .om-game-board-rank {
+  width: auto;
+  height: auto;
+  padding: 0;
+  clip-path: none;
+  background: none;
+  color: var(--motion-dim);
+  font-size: var(--motion-text-step-22);
+  font-weight: var(--motion-weight-bold);
+}
+
+.om-game-boards-scroll .om-game-board-row[data-top] .om-game-board-rank {
+  color: var(--motion-strong);
+  font-size: var(--motion-text-step-30);
+}
+
+.om-game-boards-scroll .om-game-board-rank::before {
+  content: none;
+}
+
+.om-game-boards-scroll .om-game-board-action-wrap {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-game-boards-scroll .om-game-board-row:hover .om-game-board-action-wrap,
+.om-game-boards-scroll .om-game-board-row:focus-within .om-game-board-action-wrap,
+.om-game-boards-scroll .om-game-board-row[data-guided-row] .om-game-board-action-wrap {
+  position: relative;
+  inset-inline-end: auto;
+  top: auto;
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .om-game-boards-scroll .om-game-board-action-wrap {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* The market pulse keeps its own two-column list, so it spans two column widths at the end of the row. */
+.om-game-boards-pulse {
+  grid-column: span 2;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+/* Too narrow for two columns side by side: the pulse takes one column, so its header can come
+   fully into view and report its impression. */
+@container om-game-boards (max-width: 760px) {
+  .om-game-boards-pulse {
+    grid-column: auto;
+  }
+}
+
+.om-game-boards-scroll .om-game-board-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Narrow columns: the crowding badge drops under the title and the two opportunity actions stack. */
+.om-game-boards-scroll .om-game-opp-title-line {
+  flex-wrap: wrap;
+  row-gap: var(--motion-space-2);
+}
+
+.om-game-boards-scroll .om-game-opp-title-line > strong {
+  flex-basis: 100%;
+}
+
+.om-game-boards-scroll .om-game-board-action-wrap {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--motion-space-4);
+}
+
+.om-game-board-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: var(--motion-space-6) var(--motion-space-14);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.om-game-board-list > li {
+  min-width: 0;
+}
+
+.om-game-board-row {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-10);
+  width: 100%;
+  min-height: 68px;
+  padding: var(--motion-space-8) var(--motion-space-10);
+  border: 0;
+  border-radius: var(--motion-radius-lg);
+  background: transparent;
+  overflow: hidden;
+  box-sizing: border-box;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-game-board-row[data-guided-row] {
+  position: relative;
+  z-index: 3;
+  overflow: visible;
+}
+
+.om-game-board-row:hover {
+  background: var(--motion-hover);
+}
+
+.om-game-board-main {
+  display: grid;
+  grid-template-columns: var(--motion-space-24) var(--motion-space-48) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--motion-space-10);
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--motion-radius-md);
+  background: transparent;
+  color: var(--motion-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.om-game-board-main:hover,
+.om-game-board-main:active {
+  background: transparent;
+}
+
+.om-game-board-main:focus-visible {
+  outline: 1px solid var(--motion-accent);
+  outline-offset: 2px;
+}
+
+.om-game-board-rank {
+  display: grid;
+  place-items: center;
+  width: var(--motion-space-20);
+  justify-self: center;
+  color: var(--motion-dim);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.om-game-board-row[data-top] .om-game-board-rank {
+  height: var(--motion-space-24);
+  padding-block-end: var(--motion-space-4);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 85%, 0 100%);
+  background: var(--motion-action);
+  color: var(--motion-on-action);
+  font-weight: var(--motion-weight-bold);
+}
+
+.om-game-board-row[data-top] .om-game-board-rank[data-rank='1'] {
+  position: relative;
+  isolation: isolate;
+  background: var(--motion-game-hero-coin);
+  color: var(--motion-neutral-n11);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .om-game-board-rank[data-rank='1']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(115deg, transparent 24%, color-mix(in srgb, var(--motion-neutral-n0) 45%, transparent) 50%, transparent 76%);
+    animation: om-game-board-rank-shine 1.8s var(--motion-ease-standard) infinite;
+  }
+}
+
+@keyframes om-game-board-rank-shine {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+.om-game-board-thumb {
+  width: var(--motion-space-48);
+  height: var(--motion-space-48);
+  overflow: hidden;
+  border-radius: var(--motion-radius-lg);
+  background: var(--motion-inset);
+  flex-shrink: 0;
+}
+
+.om-game-board-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.om-game-board-thumb-placeholder {
+  display: grid;
+  height: 100%;
+  place-items: center;
+}
+
+.om-game-board-thumb-placeholder::before {
+  content: '';
+  width: var(--motion-space-18);
+  height: var(--motion-space-18);
+  background: color-mix(in srgb, var(--motion-muted) 38%, var(--motion-inset));
+  mask: url('../../../../packages/design-system/brand/loading-mark.svg') center / contain no-repeat;
+}
+
+.om-game-board-name {
+  display: grid;
+  min-width: 0;
+  gap: var(--motion-space-4);
+  line-height: var(--motion-leading-tight);
+}
+
+.om-game-board-name strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--motion-strong);
+  font-size: var(--motion-text-body);
+  font-weight: var(--motion-weight-bold);
+}
+
+.om-game-board-meta {
+  display: flex;
+  gap: var(--motion-space-4);
+  min-width: 0;
+}
+
+.om-game-board-meta > span {
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--motion-space-2) var(--motion-space-6);
+  border-radius: var(--motion-radius-full);
+  background: light-dark(var(--motion-raised), color-mix(in srgb, var(--motion-text) 8%, transparent));
+  color: var(--motion-muted);
+  font-size: var(--motion-text-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.om-game-board-meta > .om-game-board-metric {
+  flex-shrink: 0;
+  max-width: 62%;
+  font-variant-numeric: tabular-nums;
+}
+
+.om-game-opp-title-line {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  min-width: 0;
+}
+
+.om-game-opp-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--motion-space-6);
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-inset);
+  color: var(--motion-muted);
+  font-size: var(--motion-text-step-10);
+  font-weight: var(--motion-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.om-game-opp-badge[data-crowding='opportunity'] {
+  background: var(--motion-accent-soft);
+  color: var(--motion-accent);
+}
+
+.om-game-opp-badge[data-crowding='balanced'] {
+  background: var(--motion-warning-soft);
+  color: var(--motion-warning);
+}
+
+.om-game-board-action-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  flex-shrink: 0;
+}
+
+.om-game-board-secondary-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-4);
+  height: var(--motion-control-sm);
+  padding: 0 var(--motion-space-10);
+  border: 0;
+  border-radius: var(--motion-radius-lg);
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+  color: var(--motion-strong);
+  font: inherit;
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-semibold);
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-game-board-secondary-action:hover {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 14%, transparent), var(--motion-hover));
+}
+
+.om-game-board-secondary-action:focus-visible {
+  outline: 1px solid var(--motion-accent);
+  outline-offset: 2px;
+}
+
+.om-game-board-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-4);
+  height: var(--motion-control-sm);
+  min-inline-size: var(--motion-space-64);
+  padding: 0 var(--motion-space-10);
+  border: 0;
+  border-radius: var(--motion-radius-lg);
+  background: var(--motion-action);
+  color: var(--motion-on-action);
+  font: inherit;
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-semibold);
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-game-board-action:enabled:hover:not([data-guided]) {
+  background: var(--motion-action-hover);
+}
+
+.om-game-board-action:focus-visible {
+  outline: 1px solid var(--motion-accent);
+  outline-offset: 2px;
+}
+
+:root[data-motion-ui][data-motion-studio] .om-game-board-action:disabled {
+  background: var(--motion-action);
+  color: var(--motion-on-action);
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.om-game-board-action[data-guided] {
+  background: color-mix(in srgb, var(--motion-accent) 18%, var(--motion-inset));
+  color: var(--motion-accent);
+  animation: om-game-board-cta-pulse 1.05s var(--motion-ease-out) 4;
+}
+
+.om-game-board-guide-hand {
+  position: absolute;
+  inset-inline-end: -6px;
+  top: 64%;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 31px;
+  height: 40px;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: 20% 10%;
+  animation: om-game-board-hand-fade 4.6s var(--motion-ease-out) forwards, om-game-board-hand-nudge 1.05s var(--motion-ease-out) 4;
+}
+
+.om-game-board-guide-hand img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@keyframes om-game-board-hand-fade {
+  0% { opacity: 0; }
+  8%, 88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes om-game-board-hand-nudge {
+  0%, 100% { transform: translate3d(5px, 6px, 0) scale(1); }
+  50% { transform: translate3d(-4px, -4px, 0) scale(0.95); }
+}
+
+@keyframes om-game-board-cta-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+@container sa-stream (max-width: 860px) {
+  .om-game-board-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .om-game-board {
+    padding: var(--motion-space-14);
+  }
+  .om-game-board-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-game-board-row,
+  .om-game-boards-subchip,
+  .om-game-board-secondary-action,
+  .om-game-board-action {
+    transition: none;
+  }
+  .om-game-board-action[data-guided],
+  .om-game-board-guide-hand {
+    animation: none;
+  }
+}
+
+/* Spread columns: rank 1 is a plain gold numeral, like ranks 2–3, without the coin badge or shine. */
+.om-game-boards-scroll .om-game-board-row[data-top] .om-game-board-rank[data-rank='1'] {
+  background: none;
+  color: var(--motion-game-hero-coin);
+}
+
+.om-game-boards-scroll .om-game-board-rank[data-rank='1']::before {
+  content: none;
+  animation: none;
+}

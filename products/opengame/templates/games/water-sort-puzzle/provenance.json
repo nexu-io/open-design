@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "water-sort-puzzle",
+    "title": "Chroma Pour Lab"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "567f695ef779c3afce8f8d88830e50f95f0167a6f605911dd72d893bbf264c13"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5168905c9261782c1f53d238097bbf7cc7272621ea89d8172f1bbc047bfc2fea"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c0f495001e784c2126db2eec2993cfdfa9332800777b3c6a594bc4a05fe007d9"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4ea64f77ea7d43c19d59e3462f11e8e6374461acb963e52056764c4c1868de24"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c6e45224a0659858f261f745cb0e798c2a3344bc6ec67da149d50ef06779173e"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "02a72df249bc9a2737e3a6becd4fb0b7c1150d86c2f1dd4fb9a6bd316cd2c03c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "886e09c3cfa8e4014f2413c5d16681ae6117d142ff39244411db2d6b5d323a82"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b12f3d6f84418d3c9a7ffc1c682fa8213d938ff5b3a5dd9421a22f11e5c43cd5"
+    }
+  ]
+}

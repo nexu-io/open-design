@@ -1,0 +1,74 @@
+{
+  "parameters": {
+    "time": {
+      "label": "Shift time",
+      "unit": "s",
+      "min": 30,
+      "max": 180,
+      "step": 5,
+      "default": 90
+    },
+    "run": {
+      "label": "Run speed",
+      "unit": "×",
+      "min": 0.6,
+      "max": 1.8,
+      "step": 0.1,
+      "default": 1
+    },
+    "jump": {
+      "label": "Jump power",
+      "unit": "×",
+      "min": 0.7,
+      "max": 1.4,
+      "step": 0.05,
+      "default": 1
+    },
+    "gravity": {
+      "label": "Gravity",
+      "unit": "×",
+      "min": 0.6,
+      "max": 1.4,
+      "step": 0.05,
+      "default": 1
+    }
+  },
+  "presets": {
+    "chill": {
+      "label": "Chill",
+      "labelZh": "轻松爽玩",
+      "description": "Extend the shift and make higher jumps easier.",
+      "descriptionZh": "值班时间更长，更容易跳上高屋顶。",
+      "parameters": {
+        "time": 115,
+        "run": 1.1,
+        "jump": 1.15,
+        "gravity": 0.85
+      }
+    },
+    "standard": {
+      "label": "Standard",
+      "labelZh": "原版平衡",
+      "description": "Use the template’s default settings.",
+      "descriptionZh": "使用模板的默认数值。",
+      "parameters": {
+        "time": 90,
+        "run": 1,
+        "jump": 1,
+        "gravity": 1
+      }
+    },
+    "hardcore": {
+      "label": "Hardcore",
+      "labelZh": "爆款虐心",
+      "description": "Use tighter jumps with a shorter shift.",
+      "descriptionZh": "值班时间更短，跳跃余量更小。",
+      "parameters": {
+        "time": 55,
+        "run": 0.9,
+        "jump": 0.95,
+        "gravity": 1.05
+      }
+    }
+  }
+}

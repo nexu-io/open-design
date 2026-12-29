@@ -1,0 +1,89 @@
+{
+  "id": "hero-guard-td",
+  "title": "Hero Guard Defense",
+  "description": "Command heroic castle defenders and stack roguelike skill cards to crush waves of raiding monsters storming your fortress gate.",
+  "genre": "strategy",
+  "style": "3d",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap skill upgrades, build defensive fortifications, and guide your hero to defend the fortress against escalating enemy waves.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "英雄守卫战",
+      "description": "高燃中世纪城门塔防守卫：指挥英勇骑士与箭塔军团正面迎敌，每波三选一狂叠肉鸽大招守住最后防线！",
+      "controls": "点击升级城防与英雄技能，三选一搭配超强肉鸽流派击溃所有进攻波次。"
+    },
+    "ja": {
+      "title": "英雄守衛戦",
+      "description": "勇猛な城門防衛軍を指揮し、ローグライク式のスキルカードを積み重ねながら、要塞の門を襲うモンスターの波を撃破しよう！",
+      "controls": "スキルアップをタップし、防御施設を構築し、ヒーローを導いて増援してくる敵軍の波を防衛しましょう。"
+    },
+    "ko": {
+      "title": "영웅 수호전",
+      "description": "영웅적인 성문 수호자들을 지휘하며 로그라이크 스킬 카드를 조합하여 당신의 요새 문을 공격하는 몬스터들의 물결을 물리치세요!",
+      "controls": "스킬 업그레이드를 활용하고 방어 시설을 구축하여 영웅과 함께 증가하는 적의 공격을 막아내세요."
+    },
+    "de": {
+      "title": "Heldenverteidigungskampf",
+      "description": "Befehle heldenhafte Burgenverteidiger und kombiniere roguelike-Fähigkeitskarten, um Wellen von angreifenden Monstern zu besiegen, die deine Festungstore überrennen.",
+      "controls": "Aktiviere Fähigkeitsupgrades, baue Verteidigungsanlagen auf und führe deinen Helden an, die Festung gegen die zunehmend starken feindlichen Angriffswellen zu verteidigen."
+    },
+    "fr": {
+      "title": "Bataille de la Défense Héroïque",
+      "description": "Dirigez des défenseurs héroïques du château et assemblez des cartes de compétences de type roguelike pour repousser les vagues de monstres envahisseurs qui assaillent la porte de votre forteresse.",
+      "controls": "Cliquez pour améliorer les compétences de votre héros, construisez des fortifications défensives et guidez-le dans la défense de la forteresse face aux vagues d’attaques de l’ennemi de plus en plus puissantes."
+    },
+    "ru": {
+      "title": "Битва героев-стражей",
+      "description": "Командуйте героическими защитниками замка и использовайте карты с навыками в стиле рогуле, чтобы разгромить волны монстров, атакующих ворота вашей крепости.",
+      "controls": "Нажимайте, чтобы улучшить навыки героя и строить оборонительные укрепления, а затем направляйте своего героя на защиту крепости от нарастающих волн врага."
+    },
+    "es": {
+      "title": "Batalla de Defensa de los Héroes",
+      "description": "Comanda a los valientes defensores del castillo y acumula cartas de habilidades al estilo roguelike para derrotar a las oleadas de monstruos invasores que asaltan las puertas de tu fortaleza.",
+      "controls": "Haz clic para mejorar las habilidades y construir fortificaciones defensivas; guía a tu héroe para que defienda la fortaleza contra las crecientes oleadas enemigas."
+    },
+    "pt-br": {
+      "title": "Heróis na Defesa",
+      "description": "Comande defensores heroicos do castelo e acumule cartas de habilidade no estilo roguelike para derrotar as ondas de monstros invasores que atacam o portão da sua fortaleza.",
+      "controls": "Clique para atualizar as habilidades e construir fortificações defensivas; guie seu herói para defender a fortaleza contra as ondas crescentes de ataques inimigos."
+    },
+    "it": {
+      "title": "Eroe della Difesa",
+      "description": "Comanda i valorosi difensori del castello e accumula carte abilità in stile roguelike per respingere ondate di mostri invasori che assalgono le porte della tua fortezza.",
+      "controls": "Fai clic per migliorare le abilità dei tuoi eroi e costruire fortificazioni difensive, poi guida i tuoi eroi nella difesa della fortezza contro le ondate sempre più numerose di nemici."
+    },
+    "tr": {
+      "title": "Kahraman Muhafızları Savaşı",
+      "description": "Kahraman kale savunmacılarını yönlendirin ve roguelike tarzındaki yetenek kartlarını biriktirerek kale kapınıza saldıran canavar dalgalarını yok edin!",
+      "controls": "Beceri yükseltmelerine tıklayın, savunma tesisleri inşa edin ve kahramanınızı, artan düşman dalgalarına karşı kaleyi savunması için yönlendirin."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-slg-sim",
+    "mechanic-shooting-fps",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

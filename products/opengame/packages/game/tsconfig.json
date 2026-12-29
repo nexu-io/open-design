@@ -1,0 +1,16 @@
+{
+  "extends": "../../studio/tsconfig.json",
+  "compilerOptions": {
+    "resolveJsonModule": true,
+    "lib": ["dom", "dom.iterable", "dom.asynciterable", "esnext"],
+    "paths": {
+      "react": ["../../node_modules/@types/react/index.d.ts"],
+      "react/*": ["../../node_modules/@types/react/*"],
+      "react-dom": ["../../node_modules/@types/react-dom/index.d.ts"],
+      "react-dom/*": ["../../node_modules/@types/react-dom/*"],
+      "@openmotion/observability": ["../observability/index.ts"],
+      "@openmotion/observability/*": ["../observability/*.ts"]
+    }
+  },
+  "include": ["src", "build", "fixtures", "vite*.ts", "../../studio/src/**/*.d.ts"]
+}

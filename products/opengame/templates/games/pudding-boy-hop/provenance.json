@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "pudding-boy-hop",
+    "title": "Pudding Boy Hop"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "6ca752ddc6ada26f85de300cd484cc95e36881e3afa3ebda70098c5fd768bf81"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "759e9f03e334f10a809015c4e9d940810fae961309571d4b546ed64ce0d6efcc"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "38ffc2f746fbbe79e4462da95582d497eec96559101fdc60ae5453cf84bfd877"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0f182e5a789642993fb64294dbec57fed7b85630ae0b712841aaab7dfb67efbe"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "558bf6162c59e9c6de55ceed70a177f1e549b6457a66a74970b0ec982dff2c8f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "71c34fd73c7bb0cb7b0a9b93b925ac33289fc4dbd290ecda4f1e0d1468e6b51f"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d6fba4c41889f98db9efb0743a0d76b0df4401ec274dc2fcd53e0299587a1c60"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1f287674247dba96fa5032040061e133ed557b995fdd1ea8c2f32ca6b2191888"
+    }
+  ]
+}

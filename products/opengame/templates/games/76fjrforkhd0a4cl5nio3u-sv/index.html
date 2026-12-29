@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142d23">
+  <title>Golfing</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <canvas id="course" tabindex="-1" aria-label="Mini-golf course. Drag back from the ball to aim and release to shoot. With the keyboard, use the arrow keys to aim and adjust power, then press Space to shoot."></canvas>
+  <main id="game" aria-label="Golfing">
+    <header class="hud" id="hud" hidden>
+      <div class="hole-label"><span id="holeNumber"></span><h1 id="holeName"></h1></div>
+      <div class="hud-stats">
+        <div><span>PAR</span><strong id="par">0</strong></div>
+        <div><span>STROKES</span><strong id="strokes">0</strong></div>
+        <div><span>TOTAL</span><strong id="total">0</strong></div>
+        <div><span>CLEARED</span><strong id="cleared">0</strong></div>
+        <div><span>BEST RUN</span><strong id="best">0</strong></div>
+      </div>
+    </header>
+
+    <section id="title" class="panel title-panel" aria-labelledby="titleHeading">
+      <p class="eyebrow"><span class="pin" aria-hidden="true"></span> ENDLESS MINI GOLF</p>
+      <h1 id="titleHeading">Golfing<span>.</span></h1>
+      <p class="subtitle">Ten handcrafted holes. A fresh layout each lap.</p>
+      <div class="picks">
+        <label>MODE<select id="mode"><option value="endless">Endless</option><option value="course">10-hole course</option></select></label>
+        <label>STARTING HOLE<select id="stage"></select></label>
+      </div>
+      <button id="play" type="button" class="primary">Play <span aria-hidden="true">→</span></button>
+      <p class="instructions">Pull back from the ball and release to putt.</p>
+    </section>
+
+    <footer id="controls" class="controls" hidden>
+      <p id="hint" class="hint" aria-live="polite"></p>
+      <div class="toolbar">
+        <button id="pause" type="button" aria-label="Pause game" title="Pause game"><span class="pause-icon" aria-hidden="true"></span></button>
+        <div id="power" class="power" role="meter" aria-label="Shot power" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span>POWER</span><div class="power-track"><div id="powerFill"></div></div>
+        </div>
+        <button id="sound" type="button" aria-label="Mute sound" title="Mute sound" aria-pressed="false"><span class="speaker-icon" aria-hidden="true"></span></button>
+      </div>
+    </footer>
+
+    <section id="overlay" class="panel overlay" role="dialog" aria-modal="true" aria-labelledby="cardTitle" hidden>
+      <p id="cardLabel" class="eyebrow"></p>
+      <h2 id="cardTitle"></h2>
+      <p id="cardText" class="subtitle"></p>
+      <dl id="cardStats" class="score-stats"></dl>
+      <button id="cardPrimary" type="button" class="primary"></button>
+      <div class="card-actions">
+        <button id="cardSecondary" type="button" class="quiet">Restart run</button>
+        <button id="menu" type="button" class="quiet">Main menu</button>
+      </div>
+    </section>
+    <p id="loading" class="loading" role="status">Preparing the course…</p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,81 @@
+{
+  "id": "balloon-pop-frenzy",
+  "title": "Balloon Pop Frenzy",
+  "description": "Pop clusters of buoyant floating balloons in crisp chain combos—trigger rainbow blasts before balloons drift off screen.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap groups of matching balloons to burst them and chain combo multipliers.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "气球大消除",
+      "description": "轻松解压《气球大消除》：点击引爆成串五彩气球，触发连环爆破特效与彩虹道具，爽快清屏停不下来！",
+      "controls": "点击同色相邻气球即可成片消除，善用特效气球赢取高分。"
+    },
+    "ja": {
+      "title": "バルーンポップ・フレンジー",
+      "description": "色とりどりの風船を連鎖ポップで一気に弾け飛ばす爽快パズル！レインボーボムで画面いっぱいにコンボを決めよう。",
+      "controls": "同じ色の隣接風船をタップしてまとめて割り、コンボ倍率をどんどん伸ばそう。"
+    },
+    "ko": {
+      "title": "벌룬 팝 프렌지",
+      "description": "둥실 떠다니는 알록달록 풍선 무리를 연쇄 콤보로 시원하게 터뜨리고 무지개 폭발로 고득점을 노리세요!",
+      "controls": "같은 색 풍선 무리를 탭해 터뜨리고 콤보 배율을 쌓아 올리세요."
+    },
+    "es": {
+      "title": "Frenesí Explota Globos",
+      "description": "Revienta racimos de globos flotantes en combos en cadena y desata explosiones arcoíris antes de que escapen.",
+      "controls": "Toca grupos de globos iguales para explotarlos y multiplicar tu puntuación en cadena."
+    },
+    "fr": {
+      "title": "Frénésie Éclate-Ballons",
+      "description": "Éclatez des grappes de ballons colorés en réactions en chaîne et déclenchez des explosions arc-en-ciel avant qu'ils ne s'envolent.",
+      "controls": "Touchez les groupes de ballons de même couleur pour les faire éclater et enchaîner les combos."
+    },
+    "de": {
+      "title": "Ballon-Pop Rausch",
+      "description": "Lass bunte schwebende Ballongruppen in Kettenreaktionen platzen und zünde Regenbogen-Explosionen, bevor sie davonfliegen.",
+      "controls": "Tippe auf Gruppen gleichfarbiger Ballons, um sie zerplatzen zu lassen und Kombo-Multiplikatoren zu stapeln."
+    },
+    "pt-br": {
+      "title": "Frenesi Estoura Balões",
+      "description": "Estoure conjuntos de balões coloridos em combos em cadeia e ative explosões arco-íris antes que fujam da tela.",
+      "controls": "Toque em grupos de balões da mesma cor para estourá-los e acumular multiplicadores."
+    },
+    "ru": {
+      "title": "Бум Воздушных Шаров",
+      "description": "Лопайте связки ярких парящих шаров цепными комбо и запускайте радужные взрывы, пока шары не улетели.",
+      "controls": "Нажимайте на группы одноцветных шаров, чтобы лопать их и накапливать множители комбо."
+    },
+    "it": {
+      "title": "Frenesia Scoppia Palloni",
+      "description": "Fai scoppiare grappoli di palloncini colorati in combo a catena e attiva esplosioni arcobaleno prima che volino via.",
+      "controls": "Tocca gruppi di palloncini dello stesso colore per farli esplodere e moltiplicare il punteggio."
+    },
+    "tr": {
+      "title": "Balon Patlatma Çılgınlığı",
+      "description": "Uçuşan renkli balon kümelerini zincirleme kombolarla patlatın ve uçup gitmeden gökkuşağı patlamaları tetikleyin.",
+      "controls": "Patlatmak ve kombo çarpanları biriktirmek için aynı renkli balon gruplarına dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "mechanic-action-arcade",
+    "format-anime"
+  ],
+  "genreId": "puzzle"
+}

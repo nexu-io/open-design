@@ -1,0 +1,87 @@
+{
+  "id": "duck-king-arena",
+  "title": "Duck King Arena",
+  "description": "Waddle into a hilarious cartoon showdown—train, gear up, and battle quirky rival ducks to claim the golden crown of the pond.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap action buttons and upgrades to train your duck fighter and defeat every challenger.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "最强鸭王",
+      "description": "爆笑魔性竞技最强鸭王：武装你的战斗鸭一路过关斩将、爆锤奇葩对手鸭，霸气登顶池塘最强鸭王宝座！",
+      "controls": "升级强化战斗鸭装备与招式，点击出击击败各路对手冲击最强鸭王。"
+    },
+    "ja": {
+      "title": "最強ダックキング",
+      "description": "愉快でカートゥーン風の対決に突入しよう！装備を整え、個性的なライバルダックたちと戦い、池で一番のダック王の栄冠を手に入れよう！",
+      "controls": "アクションボタンをタップして装備や技をアップグレードし、ダックファイターを鍛え上げてすべての挑戦者を打ち負かしましょう。"
+    },
+    "ko": {
+      "title": "최강 오리왕",
+      "description": "웃음이 넘치는 만화 같은 대결에 뛰어들어라! 준비를 하고 기발한 적 오리들과 싸워 연못의 황금 왕관을 차지해 보세요.",
+      "controls": "액션 버튼을 탭하고 장비를 업그레이드하여 당신의 오리 전사를 훈련시켜 모든 적들을 물리치세요."
+    },
+    "de": {
+      "title": "Der stärkste Entenkönig",
+      "description": "Machen Sie sich auf einen lustigen Zeichentrick-Kampf gefasst – trainieren Sie, rüsten Sie sich aus und besiegen Sie verrückte Konkurrenten-Ducks, um die goldene Krone des Teiches zu erobern!",
+      "controls": "Tippe auf die Aktionstasten und verbessere deine Ausrüstung sowie deine Fähigkeiten, um deinen Kampfdackel zu trainieren und alle Gegner zu besiegen."
+    },
+    "fr": {
+      "title": "Le Roi Canard le Plus Fort",
+      "description": "Plongez dans un affrontement cartoon hilarant : préparez-vous et combattez contre des rivaux aux comportements excentriques pour remporter la couronne d’or du bassin.",
+      "controls": "Appuyez sur les boutons d'action et améliorez votre équipement ainsi que vos attaques pour entraîner votre canard combattant et vaincre tous vos adversaires."
+    },
+    "ru": {
+      "title": "Самый сильный король уток",
+      "description": "Присоединяйтесь к смешному мультяшному противостоянию! Натренируйтесь, соберите все необходимое снаряжение и сражайтесь с необычными соперниками-утками, чтобы завоевать золотую корону самого сильного утка пруда!",
+      "controls": "Нажимайте на кнопки действий и проводите улучшения, чтобы тренировать своего персонажа-утку и побеждать всех соперников."
+    },
+    "es": {
+      "title": "El Rey Pato Más Fuerte",
+      "description": "Entra en un enfrentamiento cómico y lleno de humor: entrena, prepárate y lucha contra rivales peculiares para reclamar la corona dorada del estanque.",
+      "controls": "Toca los botones de acción y realiza las actualizaciones necesarias para entrenar a tu pato luchador y derrotar a todos los oponentes."
+    },
+    "pt-br": {
+      "title": "O Rei Pato Mais Forte",
+      "description": "Entre em uma disputa cômica e cheia de humor em estilo desenho animado: treine, prepare-se e lute contra rivais peculiares para conquistar a coroa dourada do lago.",
+      "controls": "Toque nos botões de ação e faça upgrades para treinar seu pato guerreiro e derrotar todos os adversários."
+    },
+    "it": {
+      "title": "Il Re Anatra più Forte",
+      "description": "Entra in un divertentissimo scontro cartoonistico: preparati e combatti contro strani rivali anatre per conquistare la corona d’oro del laghetto.",
+      "controls": "Tocca i pulsanti di azione e effettua gli upgrade per allenare il tuo combattente anatra e sconfiggere tutti gli avversari."
+    },
+    "tr": {
+      "title": "En Güçlü Ördek Kral",
+      "description": "Havalı bir çizgi film tarzı mücadeleye katılın; hazırlanın ve göletin altın taçını ele geçirmek için tuhaf rakip ördeklerle savaşın!",
+      "controls": "Hareket butonlarına tıklayın ve ekipmanlarınızı yükselterek ördek savaşçınızı geliştirin; böylece tüm rakipleri yenerek en güçlü Ördek Kralı olun."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-action-arcade",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

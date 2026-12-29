@@ -1,0 +1,217 @@
+{
+  "id": "glyph-garden",
+  "title": "Glyph Garden",
+  "description": "Trade petals. Trigger cascading blooms. Reach 2,200 points in 24 moves to wake the forgotten moon garden.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Click two adjacent blooms or swipe to swap · arrows select, Space / Enter confirm · P / Esc pause · R restart",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-20T00:00:00.000Z",
+  "updatedAt": "2026-11-20T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "符花庭园",
+      "description": "在月色下交换花朵，凑齐三朵触发消除，让连锁绽放唤醒沉睡的魔法花园。24 步内获得 2200 分即可通关。",
+      "controls": "点击相邻花朵或滑动交换 · 方向键选择，空格 / 回车确认 · P / Esc 暂停 · R 重开"
+    },
+    "ja": {
+      "title": "文字の庭",
+      "description": "花びらを交換して連鎖を起こし、24手で2,200点を獲得して月の庭を目覚めさせよう。",
+      "controls": "隣り合う花を2つクリック、またはスワイプで交換。矢印で選択、Space／Enter で決定。P／Esc で一時停止、R で再開。"
+    },
+    "ko": {
+      "title": "문자의 정원",
+      "description": "꽃잎을 교환해 연쇄 개화를 만들고 24번의 이동으로 2,200점을 얻어 달의 정원을 깨우세요.",
+      "controls": "인접한 꽃 두 개를 클릭하거나 스와이프해 교환합니다. 방향키 선택, Space/Enter 확인. P/Esc 일시 정지, R 재시작."
+    },
+    "de": {
+      "title": "Zeichengarten",
+      "description": "Tausche Blüten, löse Kettenreaktionen aus und erziele 2.200 Punkte in 24 Zügen, um den Mondgarten zu wecken.",
+      "controls": "Benachbarte Blüten anklicken oder wischen. Pfeile wählen, Space/Enter bestätigen. P/Esc Pause, R Neustart."
+    },
+    "fr": {
+      "title": "Jardin des glyphes",
+      "description": "Échangez les fleurs, déclenchez des cascades et atteignez 2 200 points en 24 coups pour réveiller le jardin lunaire oublié.",
+      "controls": "Cliquez deux fleurs voisines ou balayez pour échanger. Flèches : choisir ; Space/Enter : confirmer. P/Esc : pause ; R : recommencer."
+    },
+    "ru": {
+      "title": "Сад символов",
+      "description": "Меняйте цветы местами, запускайте каскады и наберите 2200 очков за 24 хода, чтобы разбудить лунный сад.",
+      "controls": "Нажмите два соседних цветка или проведите для обмена. Стрелки: выбор; Space/Enter: подтвердить. P/Esc: пауза; R: заново."
+    },
+    "es": {
+      "title": "Jardín de glifos",
+      "description": "Intercambia flores, provoca cascadas y consigue 2.200 puntos en 24 movimientos para despertar el jardín lunar.",
+      "controls": "Haz clic en dos flores vecinas o desliza para intercambiar. Flechas: elegir; Space/Enter: confirmar. P/Esc: pausa; R: reiniciar."
+    },
+    "pt-br": {
+      "title": "Jardim de glifos",
+      "description": "Troque flores, provoque cascatas e alcance 2.200 pontos em 24 movimentos para despertar o jardim lunar.",
+      "controls": "Clique em duas flores vizinhas ou deslize para trocar. Setas: selecionar; Space/Enter: confirmar. P/Esc: pausa; R: reiniciar."
+    },
+    "it": {
+      "title": "Giardino dei glifi",
+      "description": "Scambia fiori, crea cascate e raggiungi 2.200 punti in 24 mosse per risvegliare il giardino lunare.",
+      "controls": "Clicca due fiori vicini o scorri per scambiare. Frecce: scegli; Space/Enter: conferma. P/Esc: pausa; R: ricomincia."
+    },
+    "tr": {
+      "title": "Glif bahçesi",
+      "description": "Çiçekleri değiştirip zincir patlamalar oluşturun; unutulmuş ay bahçesini uyandırmak için 24 hamlede 2.200 puana ulaşın.",
+      "controls": "Komşu iki çiçeğe tıklayın veya kaydırın. Oklar: seç; Space/Enter: onayla. P/Esc: duraklat; R: yeniden başlat."
+    }
+  },
+  "orientation": "landscape",
+  "remix": {
+    "skins": [
+      {
+        "id": "original",
+        "name": "Moon garden",
+        "thumb": "themes/original.webp",
+        "hero": "assets/hero.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Sunflower",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Sakura",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "gems",
+        "name": "Gem cave",
+        "thumb": "themes/gems.webp",
+        "hero": "skins/gems/assets/hero.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Sunflower",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Sakura",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "sea",
+        "name": "Seashells",
+        "thumb": "themes/sea.webp",
+        "hero": "skins/sea/assets/hero.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Sunflower",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Sakura",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "bakery",
+        "name": "Sweet shop",
+        "thumb": "themes/bakery.webp",
+        "hero": "skins/bakery/assets/hero.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Sunflower",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Sakura",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      }
+    ],
+    "params": [
+      {
+        "id": "moves",
+        "label": "Moves",
+        "unit": "",
+        "min": 10,
+        "max": 60,
+        "step": 1,
+        "default": 24
+      },
+      {
+        "id": "target",
+        "label": "Target score",
+        "unit": "",
+        "min": 1000,
+        "max": 4000,
+        "step": 100,
+        "default": 2200
+      },
+      {
+        "id": "points",
+        "label": "Points per match",
+        "unit": "×",
+        "min": 0.5,
+        "max": 3,
+        "step": 0.1,
+        "default": 1
+      }
+    ],
+    "heroAsset": "hero",
+    "heroNoun": "flower",
+    "heroAi": {
+      "enabled": true,
+      "view": "front",
+      "subject": "object"
+    },
+    "themeAi": {
+      "enabled": true,
+      "parts": [
+        {
+          "asset": "garden",
+          "role": "scene",
+          "file": "assets/garden.webp",
+          "width": 800,
+          "height": 450,
+          "fit": "cover",
+          "describe": "The backdrop around a match-three board: a calm garden or room scene, quieter on the right half where the board sits"
+        },
+        {
+          "asset": "hero",
+          "role": "hero",
+          "file": "assets/hero.webp",
+          "width": 128,
+          "height": 128,
+          "view": "front",
+          "subject": "object",
+          "describe": "One round tile piece of the match-three board, a single glossy object filling a square"
+        }
+      ]
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "format-anime",
+    "format-landscape",
+    "format-reskinnable"
+  ]
+}

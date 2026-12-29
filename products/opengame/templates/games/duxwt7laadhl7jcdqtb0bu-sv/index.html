@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#060a15">
+  <title>Ears Are Buzzing</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Ears Are Buzzing">
+    <canvas id="orbit" aria-label="Orbital core. Hold to charge, release in the marked band, tap to change color, double tap to add a particle."></canvas>
+
+    <header class="masthead">
+      <span class="wordmark"><i aria-hidden="true"></i> CORE RESONANCE</span>
+      <div id="game-tools" class="tools">
+        <button id="sound" type="button" aria-pressed="false">Sound off</button>
+        <button id="pause" type="button" hidden>Pause</button>
+      </div>
+    </header>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="title">
+      <div class="title-copy">
+        <p class="eyebrow">An orbital sound toy</p>
+        <h1 id="title">Ears Are<br><em>Buzzing</em></h1>
+        <p class="tagline">Charge the core. Release in the bright band.</p>
+      </div>
+      <div class="launch">
+        <label for="stage">SELECT STAGE</label>
+        <select id="stage"></select>
+        <button id="play" class="primary" type="button">PLAY <span aria-hidden="true">→</span></button>
+        <p class="hint">Tap to recolor <b>·</b> Double tap to add a particle</p>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Stage telemetry" hidden>
+      <div class="mission">
+        <div><p class="eyebrow" id="stage-index"></p><h2 id="stage-name"></h2></div>
+        <div class="clock"><span>TIME</span><strong id="time"></strong></div>
+      </div>
+      <div class="progress"><span id="pulses"></span><span id="score"></span></div>
+      <div id="signal" class="signal" role="status"></div>
+      <div class="flight">
+        <dl class="metrics">
+          <div><dt>VELOCITY</dt><dd id="speed"></dd></div>
+          <div><dt>ENERGY</dt><dd id="energy"></dd></div>
+          <div><dt>PARTICLES</dt><dd id="count"></dd></div>
+        </dl>
+        <div id="gauge" class="gauge" role="meter" aria-label="Core energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <i id="band"></i><b id="needle"></b>
+        </div>
+        <p id="hint" class="hint"></p>
+      </div>
+    </section>
+
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" aria-describedby="overlay-detail" hidden>
+      <div class="sheet">
+        <p id="overlay-label" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button id="continue" class="primary" type="button"><span id="continue-label"></span><span aria-hidden="true">→</span></button>
+        <div class="sheet-actions">
+          <button id="restart" type="button">Restart stage</button>
+          <button id="menu" type="button">Stage select</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="boot" class="boot" role="status">Warming the core…</div>
+  </main>
+  <script>
+    setTimeout(() => {
+      const boot = document.getElementById('boot');
+      if (boot.hidden) return;
+      const message = document.createElement('p');
+      const retry = document.createElement('button');
+      message.textContent = 'The core took too long to start.';
+      retry.textContent = 'Reload game';
+      retry.className = 'primary';
+      retry.addEventListener('click', () => location.reload());
+      const panel = document.createElement('div');
+      panel.className = 'sheet';
+      panel.append(message, retry);
+      boot.replaceChildren(panel);
+    }, 5000);
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

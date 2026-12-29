@@ -1,0 +1,80 @@
+{
+  "id": "plinky",
+  "title": "Plinky",
+  "description": "A satisfying idle Plinko game where you drop balls through a field of pegs to earn money. Watch them bounce and land in slots with different rewards, then use your earnings to purchase upgrades and multiply your profits.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/9b368544266cbd03a6ccdc312145569f65cb828887a55c658ab41063566e71b8",
+  "entry": "index.html",
+  "controls": "Tap to drop balls and buy upgrades; follow on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "解压弹珠机",
+      "description": "一款令人解压的放置弹珠机游戏，将小球投入密集钉阵即可轻松赚取金币。看着弹珠一路弹跳落入不同奖励槽位，再用所得收益购买升级，让你的利润成倍增长。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "プリンキー",
+      "description": "ピンが並ぶフィールドにボールを落としてお金を稼ぐ、心地よい放置系プリンコゲームです。ボールが跳ねてさまざまな報酬スロットに落ちる様子を眺めながら、得た収益でアップグレードを購入して利益をどんどん増やしましょう。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "플링키",
+      "description": "못이 박힌 보드 위로 공을 떨어뜨려 돈을 버는 쾌감 넘치는 방치형 플링코 게임입니다. 공이 통통 튀어 다양한 보상 슬롯에 들어가는 모습을 지켜보며, 번 돈으로 업그레이드를 구매해 수익을 몇 배로 불려 보세요.",
+      "controls": "터치하거나 스와이프해 조작하며 화면 안내에 따라 플레이합니다."
+    },
+    "de": {
+      "title": "Plinky",
+      "description": "Ein entspannendes Idle-Plinko-Spiel, bei dem du Kugeln durch ein Feld voller Stifte fallen lässt, um Geld zu verdienen. Beobachte, wie sie abprallen und in verschiedenen Gewinnfächern landen, und nutze deine Einnahmen für Upgrades, die deine Profite vervielfachen.",
+      "controls": "Zum Spielen tippen oder wischen und den Anweisungen auf dem Bildschirm folgen."
+    },
+    "fr": {
+      "title": "Plinky",
+      "description": "Un jeu Plinko idle satisfaisant où vous lâchez des billes à travers un champ de picots pour gagner de l'argent. Regardez-les rebondir jusqu'aux emplacements de récompense, puis utilisez vos gains pour acheter des améliorations et multiplier vos profits.",
+      "controls": "Touchez ou glissez pour jouer et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Plinky",
+      "description": "Приятная idle-игра в стиле Плинко, где вы сбрасываете шарики через поле с колышками и зарабатываете деньги. Наблюдайте, как они отскакивают в ячейки с разными наградами, а затем тратьте доход на улучшения и умножайте прибыль.",
+      "controls": "Нажимайте или проводите по экрану и следуйте игровым подсказкам."
+    },
+    "es": {
+      "title": "Plinky",
+      "description": "Un satisfactorio juego idle de Plinko en el que lanzas bolas por un campo de clavijas para ganar dinero. Obsérvalas rebotar y caer en casillas con distintas recompensas, y usa tus ganancias para comprar mejoras y multiplicar tus beneficios.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Plinky",
+      "description": "Um jogo idle de Plinko super satisfatório em que você solta bolas por um campo de pinos para ganhar dinheiro. Veja as bolas quicarem até caírem em espaços com diferentes recompensas e use seus ganhos para comprar melhorias e multiplicar os lucros.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Plinky",
+      "description": "Un appagante gioco idle Plinko in cui lasci cadere palline attraverso un campo di pioli per guadagnare denaro. Guardale rimbalzare fino a finire negli slot con ricompense diverse, poi usa i guadagni per acquistare potenziamenti e moltiplicare i profitti.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Plinky",
+      "description": "Para kazanmak için çivilerle dolu alana toplar bıraktığınız tatmin edici bir idle Plinko oyunu. Topların sekip farklı ödül yuvalarına düşmesini izleyin ve kazancınızı yükseltmeler satın alıp kârınızı katlamak için kullanın.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri izleyin."
+    }
+  }
+}

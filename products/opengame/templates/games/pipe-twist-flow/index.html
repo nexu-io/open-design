@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#c0d8ce">
+  <title>Pipe Twist Flow · 转个水管</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <canvas id="backdrop" aria-hidden="true"></canvas>
+  <main class="machine" aria-labelledby="game-title">
+    <header class="intro">
+      <div class="wordmark"><span class="brand-mark" aria-hidden="true"></span> WATERWORKS</div>
+      <h1 id="game-title">Pipe Twist <em>Flow</em></h1>
+      <p class="intro-copy">Turn the pipes. Seal every joint.<br class="wide-only"> Get the water flowing.</p>
+
+      <div class="readout" aria-label="Stage statistics">
+        <div class="metric"><span class="caption">Moves</span><strong id="moves">00</strong></div>
+        <div class="metric"><span class="caption">Score</span><strong id="score">0000</strong></div>
+        <div class="metric supply"><span class="caption" id="supply-label">Flow</span><strong id="supply">00%</strong></div>
+        <div class="meter" aria-hidden="true"><span id="meter"></span></div>
+      </div>
+
+      <div class="controls">
+        <button id="sound" class="quiet" type="button" aria-pressed="false" aria-label="Mute sound"><i class="sound-icon" aria-hidden="true"></i><span>Sound on</span></button>
+        <button id="pause" class="quiet" type="button" aria-keyshortcuts="Escape" hidden><i class="pause-icon" aria-hidden="true"></i>Pause</button>
+      </div>
+    </header>
+
+    <section class="cabinet" aria-label="Pipe circuit console">
+      <header class="cabinet-head">
+        <div>
+          <p class="caption">Stage <span id="stage-number">01</span> / <span id="stage-count">10</span></p>
+          <h2 id="stage-name">First Flow</h2>
+        </div>
+        <span id="status" class="status" role="status" data-status="idle">Standby</span>
+      </header>
+
+      <div class="playfield">
+        <canvas id="board" tabindex="0" aria-label="Pipe grid. Tap a pipe to turn it. With a keyboard, use arrow keys to select and Space to turn."></canvas>
+        <div class="overlay" id="overlay">
+          <div class="sheet">
+            <h2 id="sheet-title">Start a circuit</h2>
+            <p id="sheet-copy" hidden></p>
+            <div id="selectors">
+              <label class="caption" for="stage-picker">Stage
+                <select id="stage-picker"></select>
+              </label>
+              <label class="caption" for="mode-picker">Mode
+                <select id="mode-picker"></select>
+              </label>
+            </div>
+            <button id="primary" class="primary" type="button"><span>Play</span><i aria-hidden="true"></i></button>
+            <div class="secondary" id="secondary" hidden>
+              <button type="button" data-action="restart">Restart</button>
+              <button type="button" data-action="menu">Stage select</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="cabinet-foot">
+        <span><i class="legend-source" aria-hidden="true"></i> Source</span>
+        <span><i class="legend-outlet" aria-hidden="true"></i> Outlet</span>
+        <span id="tip">Tap to turn 90°</span>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>

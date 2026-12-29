@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "memory-cards-2pg",
+    "title": "Memory Cards 2pg"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "71fbeb94ab859fd65426e54595aa52a68707726892cb38123b731afed88f4631"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ffac9f53e90b75ced5adb5a3c6eddb66eec53ab2d1a95458888bd9af1e840d08"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "46c008aaa3455f394fa02fdf21d75ca6b5149439404bbc98de06bf5e861c2139"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7fcbc0f3a770f637d34f0b4ec0824d50e6817aaa9aedf91651e306233242f014"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "30b386107fafe6256b90ff7798600114bc58c1efedc2eb90dce656742a0bf7e9"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "01df0dfa647c2873515ce9f4882fe38f9ef341c02efd93183f4c5fa587c7e78e"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0331bff4b3a437b13e7affaab4b08e4f00151911fd105677c2e8da213dfba9e1"
+    }
+  ]
+}

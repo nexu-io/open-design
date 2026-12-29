@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101e35">
+  <title>Snow Dash Runner</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" data-phase="title" aria-label="Snow Dash Runner">
+    <canvas id="scene" width="1280" height="720" aria-label="Ski course. Press Space or tap to jump. Hold in the air to backflip."></canvas>
+    <div class="shade" aria-hidden="true"></div>
+
+    <div class="trailmark" aria-hidden="true">
+      <span class="trail-icon"><i></i></span>
+      <span>SNOW DASH<small>ALPINE RUN SERIES</small></span>
+    </div>
+
+    <section id="title" class="title-screen" aria-labelledby="game-title">
+      <p class="eyebrow"><span></span> THE ALPINE CIRCUIT</p>
+      <h1 id="game-title">SNOW DASH<em>RUNNER</em></h1>
+      <p class="intro">Carve the slopes, throw backflips and outrun the avalanche.</p>
+      <div class="setup">
+        <label class="stage-control">STAGE
+          <select id="stage" aria-label="Stage"></select>
+        </label>
+        <button class="primary" id="play" type="button"><span class="play-icon"></span>PLAY</button>
+      </div>
+      <p class="stage-note" id="stage-note"></p>
+    </section>
+
+    <div id="hud" class="hud" hidden>
+      <div class="readout"><span>STAGE</span><strong id="stage-number"></strong></div>
+      <div class="readout"><span>SCORE</span><strong id="score"></strong></div>
+      <div class="meters">
+        <div class="meter-row"><span>COURSE</span><progress id="progress" max="1" value="0" aria-label="Course progress"></progress><b id="distance"></b></div>
+        <div class="meter-row"><span>AVALANCHE</span><progress class="danger" id="danger" max="1" value="0" aria-label="Avalanche proximity"></progress></div>
+      </div>
+    </div>
+
+    <section id="outcome" class="outcome" aria-labelledby="outcome-title" hidden>
+      <p class="eyebrow" id="outcome-kicker"></p>
+      <h2 id="outcome-title"></h2>
+      <p id="outcome-detail"></p>
+      <div class="outcome-actions">
+        <button class="primary" id="outcome-primary" type="button"></button>
+        <button class="secondary" id="courses" type="button">STAGES</button>
+      </div>
+    </section>
+
+    <div class="touch-guide" aria-hidden="true"><strong>TAP TO JUMP</strong><span>Hold in the air to backflip</span></div>
+    <footer class="footer">
+      <div class="controls"><span><kbd>SPACE / TAP</kbd> Jump</span><span><kbd>HOLD</kbd> Backflip</span></div>
+      <div class="tools">
+        <button type="button" id="sound" class="secondary" aria-pressed="false">Sound on</button>
+        <button type="button" id="pause" class="secondary" hidden>Pause</button>
+      </div>
+    </footer>
+  </main>
+</body>
+</html>

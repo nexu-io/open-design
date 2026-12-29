@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "cargo-train-puzzle",
+    "title": "Cargo Train Puzzle"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "8f625ff78e82326388e8fcea4d5b73ed0123d1629abfaa634e08625a4c2faaef"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1684fad44578e2bf26a045474f9581747ab797dfd139b351269a33781bf82b46"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "efca6c9fe946e76c0a5153f0434d4d6da0542f47a422b33014da5abc20a134de"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eff52e527231d9d6751cd9488cd99f4cac944909c2248f691262c9033a06b23f"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f078cc3baa57c5f4b293944864c704f1ddff0432783941c22a99803de1300c26"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "592aa7fb66819f018dd5ecf3dbe625eda4a31eb9577b75658e68e223cf055f09"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "02509a18bb5852158f7c9eea3638390cf35507f81e5a6598cef01e213018b2a8"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c9cd2f2d797a08249deda5c9b42010ce8e8b1f7cc291e21a8b71baf4573cd0c7"
+    }
+  ]
+}

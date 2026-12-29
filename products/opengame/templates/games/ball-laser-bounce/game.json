@@ -1,0 +1,89 @@
+{
+  "id": "ball-laser-bounce",
+  "title": "Ball Laser Bounce",
+  "description": "Line up dazzling ricochet angles to launch plasma balls and slicing laser beams across geometric blocks in explosive neon chain reactions.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "cyberpunk",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Press and drag to aim your shot angle, then release to fire bouncing balls and trigger laser blasts across the board.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "球球与激光",
+      "description": "炫酷霓虹物理弹球激光消砖块：找准刁钻反弹角度发射满屏弹球，触发激光连环扫射一口气清屏超解压！",
+      "controls": "按住拖动瞄准发射角度后松手射出弹球，利用多次弹射与激光机关击碎所有方块。"
+    },
+    "ja": {
+      "title": "ボールとレーザー",
+      "description": "眩しい反射角度を調整してプラズマボールを発射し、幾何学的なブロック群にレーザービームを照射しましょう。爆発的なネオン効果と連鎖反応によって、一気に画面をクリアできます！",
+      "controls": "射角を調整するには押しながらドラッグし、離すと弾球が発射され、何度も弾き返りながらレーザーでボード上のすべてのブロックを破壊できます。"
+    },
+    "ko": {
+      "title": "구구와 레이저",
+      "description": "화려한 반사 각도를 조절하여 플라즈마 공과 레이저 빔을 발사해 기하학적인 블록들을 파괴하세요. 이때 폭발적인 네온 연쇄 반응이 일어나며, 화면 전체를 순식간에 정리할 수 있습니다.",
+      "controls": "발사 각도를 조절하기 위해 버튼을 누른 상태에서 드래그한 후 놓으면, 튕기는 공을 발사하여 보드 전체에 레이저 공격을 가할 수 있습니다."
+    },
+    "de": {
+      "title": "Ball und Laser",
+      "description": "Stellen Sie brillante Rückprallwinkel ein, um Plasmakugeln und scharfe Laserstrahlen durch geometrische Blöcke zu schießen – in explosiven Neon-Kettenreaktionen wird so der Bildschirm in Rekordzeit gereinigt!",
+      "controls": "Drücken und ziehen Sie, um den Winkel Ihrer Schussrichtung einzustellen, und lassen Sie dann los, um springende Bälle abzufeuern und Laserblitze über das Spielfeld zu senden."
+    },
+    "fr": {
+      "title": "Billes et Lasers",
+      "description": "Définissez avec précision des angles de réflexion spectaculaires pour lancer des boules de plasma et des faisceaux laser qui tranchent les blocs géométriques, déclenchant ainsi des réactions en chaîne explosives et néonées.",
+      "controls": "Appuyez et faites glisser pour ajuster l'angle de tir, puis relâchez pour envoyer des balles qui rebondissent et déclencher des explosions laser sur tout le plateau."
+    },
+    "ru": {
+      "title": "Мячики и лазеры",
+      "description": "Найдите идеальные углы отскока, чтобы запускать плазменные шары и лазерные лучи, которые пронзают геометрические блоки, вызывая взрывные неоновые цепные реакции.",
+      "controls": "Нажмите и удерживайте клавишу, чтобы отрегулировать угол выстрела, затем отпустите её – боллы вылетят и будут отскакивать, разбивая все квадратики, в то время как лазерные импульсы поражают их на всей площадке."
+    },
+    "es": {
+      "title": "Pelotas y Láseres",
+      "description": "Alinea ángulos de rebote deslumbrantes para lanzar bolas de plasma y haces que los haces láser corten bloques geométricos en explosivas reacciones en cadena de neón.",
+      "controls": "Presiona y arrastra para ajustar el ángulo de disparo, luego suelta para lanzar las bolas que rebotarán y activar los disparos láser que destruirán todos los bloques en el tablero."
+    },
+    "pt-br": {
+      "title": "Bola e Laser",
+      "description": "Alinhe ângulos de rebatidas deslumbrantes para lançar bolas de plasma e feixes de laser que cortam os blocos geométricos, desencadeando reações em cadeia explosivas em um ambiente neon vibrante!",
+      "controls": "Pressione e arraste para ajustar o ângulo do tiro, depois solte para lançar as bolas que ricochetam e acionar os disparos de laser por todo o tabuleiro."
+    },
+    "it": {
+      "title": "Palle e Laser",
+      "description": "Allinea angoli di rimbalzo mozzafiato per lanciare palle di plasma e fasci laser che tagliano i blocchi geometrici, innescando reazioni a catena esplosive in un ambiente al neon davvero spettacolare!",
+      "controls": "Premi e trascina per impostare l’angolo di tiro, poi rilascia per far partire le palle che rimbalzeranno e attivare i raggi laser che distruggeranno tutti i blocchi sul tabellone."
+    },
+    "tr": {
+      "title": "Toplar ve Lazerler",
+      "description": "Parlak yansıma açılarını belirleyerek plazma topları fırlatın ve lazer ışınlarını geometrik blokların üzerinde hareket ettirin; böylece patlayıcı neon zincir reaksiyonlarıyla ekranı temizleyin!",
+      "controls": "Atış açınızı ayarlamak için basıp sürükleyin, ardından bırakarak zıplayan topları fırlatın ve lazer patlamalarıyla tüm kareleri yok edin."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "mechanic-sports-ball",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

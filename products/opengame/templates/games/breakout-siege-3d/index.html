@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1722">
+  <title>Breakout Siege 3D</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="operation" aria-label="Breakout Siege 3D">
+    <canvas id="battlefield" aria-label="Battlefield"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div id="popups" aria-hidden="true"></div>
+    <div id="joystick" class="joystick" aria-hidden="true"><i></i></div>
+
+    <header id="hud" class="hud" hidden>
+      <div class="mission">
+        <div class="mission-line"><span id="hud-zone"></span><span id="hud-wave"></span></div>
+        <div class="integrity" role="progressbar" aria-label="Armor integrity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="health-fill"></i></div>
+        <div class="mission-line secondary"><span id="hud-health"></span><span id="hud-score"></span></div>
+      </div>
+      <button id="pause" class="icon-button" type="button" aria-label="Pause" title="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg></button>
+    </header>
+
+    <section id="title-screen" class="screen title-screen">
+      <div class="title-content">
+        <div class="operation-tag"><i></i> SIEGE PROTOCOL</div>
+        <h1>BREAKOUT<br><em>SIEGE</em> <span>3D</span></h1>
+        <p class="lede">Hold the line. Break the siege.</p>
+        <fieldset class="zone-picker">
+          <legend>Battle zone</legend>
+          <div id="zones" class="zones"></div>
+        </fieldset>
+        <button id="play" class="primary" type="button">PLAY <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+        <p class="title-controls">Drag or WASD to move <b></b> Auto-fire</p>
+      </div>
+    </section>
+
+    <section id="briefing" class="screen briefing" aria-labelledby="brief-title" hidden>
+      <div class="panel">
+        <div id="brief-kicker" class="operation-tag"><i></i><span></span></div>
+        <h2 id="brief-title"></h2>
+        <p id="brief-detail"></p>
+        <div id="upgrades" class="upgrades"></div>
+        <div id="brief-actions" class="brief-actions">
+          <button id="continue" class="primary" type="button"></button>
+          <button id="secondary-action" class="quiet" type="button"></button>
+        </div>
+      </div>
+    </section>
+
+    <div id="wave-notice" class="wave-notice" aria-hidden="true"><span></span><strong></strong></div>
+    <footer class="toolbar">
+      <button id="mute" class="icon-button" type="button" aria-label="Mute" aria-pressed="false" title="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l4-4v14l-4-4H4zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/><path class="mute-slash" d="m4 4 16 16"/></svg></button>
+      <div id="loadout" class="loadout" hidden><span id="hud-weapon"></span><small id="hud-progress"></small></div>
+      <button id="dash" class="icon-button dash" type="button" aria-label="Dodge" title="Dodge (Space)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 3-7 10h6l-1 8 7-10h-6z"/></svg><span>DODGE</span></button>
+    </footer>
+
+    <p id="render-error" class="render-error" hidden>WebGL 2 is required to render the battlefield.</p>
+  </main>
+  <script type="module">
+    import * as THREE from './vendor/three.module.min.js';
+    import { boot } from './src/main.js';
+    boot(THREE);
+  </script>
+</body>
+</html>

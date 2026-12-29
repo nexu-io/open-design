@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1415">
+  <title>Tank Factory Merge</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Tank Factory Merge" data-phase="title">
+    <canvas id="field" tabindex="0" aria-label="Tank board. Use the arrow keys to choose a slot, Enter to pick up or place a tank, Escape to clear your selection, and F for supplies."></canvas>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="title">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>IRONLINE<br><small>ARMORED WORKS</small></span></div>
+      <div class="masthead">
+        <div class="eyebrow"><span></span> FACTORY DEFENSE</div>
+        <h1 id="title">TANK FACTORY<br><em>MERGE</em></h1>
+      </div>
+      <div class="model-tag"><span></span><div>MK. IV<br><b>RAILGUN</b></div></div>
+      <div class="title-controls">
+        <div class="operation">
+          <label for="stage"><i></i> SELECT OPERATION</label>
+          <div class="stage-select">
+            <div><strong id="stage-name">Foundry Gate</strong><span id="stage-caption">01 / 10</span></div>
+            <span class="chevron" aria-hidden="true"></span>
+            <select id="stage" aria-label="Select operation"></select>
+          </div>
+        </div>
+        <button class="primary" id="play"><span class="play-icon" aria-hidden="true"></span> PLAY <span class="action-arrow" aria-hidden="true"></span></button>
+        <p>Merge matching tanks. Deploy to the front.</p>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Battle controls" hidden>
+      <div class="mission"><span id="operation-number"></span><strong id="operation-name"></strong></div>
+      <div class="telemetry">
+        <div><span>BASE ARMOR</span><strong><i class="armor-icon"></i><b id="armor"></b></strong></div>
+        <div><span>WAVE</span><strong id="wave"></strong></div>
+        <div><span>SCORE</span><strong id="score"></strong></div>
+      </div>
+      <div class="hud-buttons">
+        <button id="sound" class="icon-button" aria-label="Mute sound" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span></button>
+        <button id="pause" class="icon-button" aria-label="Pause"><span class="pause-icon" aria-hidden="true"></span></button>
+      </div>
+      <button id="supply" class="supply"><span class="supply-icon" aria-hidden="true"></span> <span id="supply-label">Fabricate</span><strong id="supply-price"></strong></button>
+      <p id="hint" class="hint"></p>
+    </section>
+
+    <section id="overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="result-card">
+        <p id="overlay-kicker" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-summary"></p>
+        <button id="overlay-primary" class="primary"></button>
+        <button id="overlay-menu" class="quiet">Operations</button>
+      </div>
+    </section>
+    <p id="announcement" class="sr-only" role="status"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

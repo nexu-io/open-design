@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142f40">
+  <title>Jump Jump 3D | 跳一跳 3D</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" class="game" aria-label="Jump Jump 3D">
+    <canvas id="world" class="world" aria-label="Floating platform course"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div id="popups" class="popups" aria-hidden="true"></div>
+
+    <section id="ready" class="screen ready" aria-labelledby="title">
+      <header class="title-lockup">
+        <div class="emblem" aria-hidden="true"><i></i><i></i><i></i></div>
+        <h1 id="title"><span>JUMP</span> <span>JUMP</span> <small>3D</small></h1>
+        <p>Charge your jump. Hit the bullseye.</p>
+      </header>
+      <div class="launch-panel glass">
+        <div class="course-row">
+          <div class="course-glyph" aria-hidden="true"><i></i></div>
+          <label for="level-select"><span class="caption">Choose a stage</span>
+            <select id="level-select"></select>
+          </label>
+        </div>
+        <button id="play" class="primary" type="button"><i class="play-icon" aria-hidden="true"></i> PLAY</button>
+        <p class="how-to">Hold to charge <span></span> Release to jump</p>
+      </div>
+    </section>
+
+    <section id="hud" class="screen hud" aria-label="Game status" hidden>
+      <div class="scoreboard">
+        <div class="score-badge glass"><span class="caption">Score</span><strong id="score">0</strong></div>
+        <button id="pause" class="pause glass" type="button" aria-label="Pause game"><i aria-hidden="true"></i></button>
+      </div>
+      <div class="stage-progress">
+        <div class="stage-label"><span id="stage-name"></span><span id="stage-count"></span></div>
+        <div id="stage-pips" class="stage-pips" aria-hidden="true"></div>
+      </div>
+      <div id="combo" class="combo glass" hidden></div>
+      <div class="power-panel glass">
+        <div class="power-label"><span id="power-label">PRESS &amp; HOLD</span><span id="power-percent"></span></div>
+        <div id="power-track" class="power-track" aria-hidden="true">
+          <div id="power-fill"></div><i id="power-target"></i>
+        </div>
+        <p id="power-hint">Release at the marker</p>
+      </div>
+    </section>
+
+    <section id="dialog" class="screen dialog" aria-labelledby="dialog-title" hidden>
+      <div class="dialog-card glass">
+        <p id="dialog-kicker" class="caption"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-score"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <button id="stages" class="secondary" type="button">Choose a stage</button>
+      </div>
+    </section>
+    <p id="render-error" class="render-error glass" hidden>3D graphics could not start. Enable WebGL and reload to play.</p>
+  </main>
+</body>
+</html>

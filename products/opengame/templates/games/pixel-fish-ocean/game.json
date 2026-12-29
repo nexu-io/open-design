@@ -1,0 +1,87 @@
+{
+  "id": "pixel-fish-ocean",
+  "title": "Pixel Fish Ocean",
+  "description": "Swim through charming pixel reefs as a plucky little fish—dodge hungry predators, gobble plankton gems, and evolve larger fins.",
+  "genre": "casual",
+  "style": "pixel",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or drag to swim smoothly through ocean currents, collect food, and dodge bigger fish.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "像素鱼大冒险",
+      "description": "复古萌系像素海底世界像素鱼：操控小像素鱼穿梭珊瑚礁吃食成长、躲开大鱼追捕刷新深海得分！",
+      "controls": "点击或滑动控制像素小鱼上下游动觅食成长，避开危险大鱼刷新高分。"
+    },
+    "ja": {
+      "title": "ピクセルフィッシュの大冒険",
+      "description": "勇敢な小さな魚として、魅力的なピクセルでできたサンゴ礁を泳ぎ回りなさい。空腹の捕食者を避け、プランクトンを食べて成長し、より大きなヒレを手に入れましょう。",
+      "controls": "タップまたはドラッグして海流の中をスムーズに泳ぎ、食料を集め、大きな魚を避けながら成長しましょう。"
+    },
+    "ko": {
+      "title": "픽셀 피시 어드벤처",
+      "description": "용감한 작은 물고기가 되어 매력적인 8비트 산호초를 헤엄쳐 다니며, 굶주린 포식자들을 피하고 플랑크톤을 먹으며 점점 더 큰 지느러미를 갖추며 진화해 나가세요!",
+      "controls": "탭하거나 드래그하여 해류를 따라 부드럽게 헤엄치며 먹이를 수집하고 더 큰 물고기를 피해 높은 점수를 얻으세요."
+    },
+    "de": {
+      "title": "Pixel-Fisch-Abenteuer",
+      "description": "Schwimme durch charmante Pixelriffe als mutiges kleines Fischchen – weiche hungrigen Raubtieren aus, fresse Plankton und entwickle größere Flossen, um höhere Punktzahlen im tiefen Meer zu erzielen!",
+      "controls": "Tippen oder ziehen Sie, um sich geschmeidig durch die Meeresströmungen zu bewegen, Nahrung zu sammeln und größere Fische zu meiden."
+    },
+    "fr": {
+      "title": "Aventure des poissons en pixels",
+      "description": "Nagez à travers des récifs sous-marins en pixels charmants en tant que petit poisson courageux : esquivez les prédateurs affamés, gobez des gemmes de plancton et développez des nageoires plus grandes au fil de votre évolution.",
+      "controls": "Tappez ou faites glisser pour nager en toute fluidité au fil des courants marins, collecter de la nourriture et esquiver les poissons plus gros."
+    },
+    "ru": {
+      "title": "Приключения пиксельной рыбки",
+      "description": "Плывите среди очаровательных пиксельных рифов в роли смелой маленькой рыбки: уклоняйтесь от голодных хищников, съедайте планктон и развивайте свои плавники, чтобы стать больше!",
+      "controls": "Нажимайте или проводите пальцем, чтобы плавно двигаться вместе с течениями океана, собирать пищу и избегать более крупных рыб."
+    },
+    "es": {
+      "title": "Gran Aventura de los Pececillos Pixel",
+      "description": "Nade a través de encantadores arrecifes de píxeles como un valiente pececito: esquiva a los depredadores hambrientos, devora los “tesoros” de plancton y evoluciona para obtener aletas más grandes.",
+      "controls": "Toca o arrastra para nadar suavemente a través de las corrientes oceánicas, recolectar alimento y esquivar a los peces más grandes."
+    },
+    "pt-br": {
+      "title": "A Grande Aventura dos Peixes Pixelizados",
+      "description": "Nade pelas encantadoras recifes de pixels como um corajoso peixinho pequeno: desvie-se de predadores famintos, devore as “joias” de plâncton e desenvolva barbatanas maiores ao longo do caminho.",
+      "controls": "Toque ou arraste para nadar suavemente pelas correntes oceânicas, coletar comida e evitar peixes maiores."
+    },
+    "it": {
+      "title": "Avventura dei Pesci Pixel",
+      "description": "Nuota tra incantevoli barriere coralline come un coraggioso piccolo pesce: schiva i predatori affamati, raccogli i “gemelli” di plancton e sviluppa pinne più grandi.",
+      "controls": "Tocca o trascina per muoverti con fluidità attraverso le correnti oceaniche, raccogli il cibo e evita i pesci più grandi per ottenere un punteggio più alto."
+    },
+    "tr": {
+      "title": "Pixel Balıkların Büyük Macerası",
+      "description": "Cesur küçük bir balık olarak büyüleyici piksel resiflerinde yüzmek; aç yırtıcılardan kaçınmak, planktonları yemek ve daha büyük yüzgeçlere sahip olmak için evrimleşmek!",
+      "controls": "Tıklayın veya sürükleyin; okyanus akıntıları arasında pürüzsüzce yüzmek, yiyecek toplamak ve daha büyük balıklardan kaçınmak için."
+    }
+  },
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-arcade",
+    "mechanic-action-arcade",
+    "format-pixel",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

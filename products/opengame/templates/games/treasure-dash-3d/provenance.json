@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "treasure-dash-3d",
+    "title": "Treasure Dash 3D"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0e747f0ae61a8c3a38694afcc2733b9234f4c96ce2d0f230d206502004d0c570"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "dc63a731b54a6cdd63f59c570f743e813c6bb5084efbf0c39ad1597f71663260"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4df53b659f2e85597918127ea3985f18299a080c87619b93111228c0e7896d34"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9b9509a22045ad1c01080a92c4ba7e14a325075718da6391a75da0e4062f5f84"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e041f06763f5d5520c810b8ed65b1a51bf37b47308bc64a0ae65b9d18697a80b"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "004a825c270cbcb681e09447e776769393dae418f36a4f4a57c089cee4d85b30"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1bf2742f5b9f3a43b21b07c57de02c0cf5e915cf724aed835eeb7e675243dbff"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "19f186f3e48e69899f4f8384a0a62178cc9e146e361332c5500aa594280afc47"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "49fd40bd2a1c2e6afd3cfc6551551a6ff2b75a6e9a6ec512e8c45b2d023c13db"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

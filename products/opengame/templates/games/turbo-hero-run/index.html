@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101f19">
+  <title>Turbo Hero Sprint</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="shell" id="shell" data-phase="ready">
+    <div class="stage">
+      <canvas id="track" aria-label="Three-lane forest sprint track"></canvas>
+      <div class="hud" id="hud" hidden>
+        <div class="run-id"><span id="run-name"></span><strong id="score">000000</strong></div>
+        <div class="progress">
+          <div class="progress-label"><span>FINISH</span><span id="distance"></span></div>
+          <progress id="progress" max="1" value="0" aria-label="Track progress"></progress>
+        </div>
+        <div class="vitals"><span id="hearts" aria-label="Integrity"></span><span id="turbo">TURBO READY</span></div>
+      </div>
+      <div class="tools">
+        <button id="sound" class="utility" aria-label="Mute sound" aria-pressed="false"><span class="speaker" aria-hidden="true"></span></button>
+        <button id="pause" class="utility" aria-label="Pause game" hidden><span class="pause-icon" aria-hidden="true"></span></button>
+      </div>
+    </div>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="game-title">
+      <div class="title-content">
+        <div class="wordmark"><i aria-hidden="true"></i>疯跑英雄</div>
+        <h1 id="game-title"><span>TURBO HERO</span><em>SPRINT</em></h1>
+        <p class="intro">Smash crates, grab boosts, and race to the finish.</p>
+        <div class="start-controls">
+          <label class="picker"><span>SELECT STAGE</span><select id="stage-choice" aria-label="Select stage"></select></label>
+          <button class="action" id="start">PLAY <span class="play-icon" aria-hidden="true"></span></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="result" id="result" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p class="result-stage" id="result-stage"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-text"></p>
+        <div class="result-actions">
+          <button class="action" id="result-main"></button>
+          <button class="secondary" id="retry">Retry</button>
+          <button class="secondary" id="stages">Stages</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="guide" id="guide">
+      <span><b>↑</b><b>↓</b> Switch lanes</span>
+      <span><b>SPACE</b> Jump</span>
+      <span><b>SHIFT</b> Slide</span>
+      <span><b>→</b> Boost</span>
+    </div>
+    <div class="touch-guide">
+      <span>Swipe up / down to change lanes</span>
+      <span>Right to jump · left to slide · tap to boost</span>
+    </div>
+  </main>
+</body>
+</html>

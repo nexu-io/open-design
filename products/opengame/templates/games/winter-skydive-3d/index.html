@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101a32">
+  <title>Winter Skydive 3D</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-phase="ready" aria-label="Winter Skydive 3D">
+    <canvas id="flight" aria-label="Alpine skydive course. Drag or use the arrow keys to steer."></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div id="effects" aria-hidden="true"></div>
+
+    <section id="title-screen" aria-labelledby="title-heading">
+      <header class="title-copy">
+        <div class="series"><i aria-hidden="true"></i> Alpine Circuit</div>
+        <h1 id="title-heading">Winter<br>Skydive<span>3D</span></h1>
+        <p>Thread the rings. Stick the landing.</p>
+      </header>
+      <div class="viewfinder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="launch">
+        <div class="stage-top"><label for="stage-select">Drop zone</label><span id="stage-count"></span></div>
+        <div class="stage-picker">
+          <button type="button" class="nav-arrow" id="previous" aria-label="Previous stage"><i></i></button>
+          <div class="stage-name">
+            <strong id="route-name"></strong><span id="route-grade"></span>
+            <select id="stage-select" aria-label="Select drop zone"></select>
+          </div>
+          <button type="button" class="nav-arrow" id="next" aria-label="Next stage"><i></i></button>
+        </div>
+        <button type="button" class="primary" data-action="start" id="play">Play <i class="play-icon" aria-hidden="true"></i></button>
+        <div class="launch-foot"><span>Drag to steer</span><button type="button" class="quiet sound" aria-pressed="false">Sound on</button></div>
+      </div>
+    </section>
+
+    <section id="flight-hud" aria-label="Flight instruments" hidden>
+      <div class="scoreboard">
+        <span class="eyebrow" id="current-route"></span>
+        <strong id="score">0</strong>
+        <span class="ring-count" id="ring-score"></span>
+        <div class="ring-track" id="ring-track" aria-hidden="true"></div>
+      </div>
+      <div class="instrument" aria-label="Altitude">
+        <div class="alt-line" aria-hidden="true"><i id="alt-fill"></i></div>
+        <strong id="altitude"></strong>
+        <span>ALT</span>
+      </div>
+      <div class="approach" id="approach" aria-hidden="true" hidden><i><b id="pad-dot"></b></i><span>Landing pad</span></div>
+      <div class="flight-footer">
+        <div><span class="eyebrow" id="flight-mode">Freefall</span><p id="flight-hint">Drag to steer</p></div>
+        <button type="button" data-action="pause" class="quiet pause" aria-label="Pause" id="pause"><i aria-hidden="true"></i></button>
+      </div>
+    </section>
+
+    <section id="end-screen" aria-labelledby="end-title" hidden>
+      <div class="results">
+        <span class="eyebrow" id="end-label"></span>
+        <h2 id="end-title" tabindex="-1"></h2>
+        <p id="end-message"></p>
+        <dl id="result-stats">
+          <div><dt>Score</dt><dd id="final-score"></dd></div>
+          <div><dt>Best</dt><dd id="best-score"></dd></div>
+          <div><dt>Rings</dt><dd id="final-rings"></dd></div>
+        </dl>
+        <button type="button" class="primary" id="result-primary"></button>
+        <div class="result-actions">
+          <button type="button" class="quiet" data-action="menu">Drop zones</button>
+          <button type="button" class="quiet" id="result-secondary"></button>
+          <button type="button" class="quiet sound" aria-pressed="false">Sound on</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="graphics-error" role="alert" hidden>This device could not start 3D graphics. Enable WebGL 2 and reload to play.</div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

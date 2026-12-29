@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#172c28">
+  <title>Find the Cow</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+
+  <main class="frame">
+    <section id="title-view" class="title-view" aria-labelledby="game-title">
+      <header class="fieldbook">
+        <span class="book-icon" aria-hidden="true"></span>
+        <span id="completion">0 / 9 fields cleared</span>
+      </header>
+      <div id="mascot-space" aria-hidden="true"></div>
+      <div class="title-card">
+        <h1 id="game-title">Find the <em>Cow</em></h1>
+        <p class="subtitle" lang="zh-CN">找牛大作战</p>
+        <p class="premise">One cow per row, column, and colored field.<br>Give every cow a square of breathing room.</p>
+        <div class="pickers">
+          <label>FIELD<select id="stage-select" aria-label="Field"></select></label>
+          <label>MODE<select id="mode-select" aria-label="Mode">
+            <option value="meadow">Meadow</option>
+            <option value="rodeo">Three strikes</option>
+          </select></label>
+        </div>
+        <button class="primary" data-action="start">Play <span class="play-icon" aria-hidden="true"></span></button>
+      </div>
+    </section>
+
+    <section id="game-view" class="game-view" aria-labelledby="stage-name" hidden>
+      <header class="game-header">
+        <div>
+          <p id="stage-number" class="eyebrow"></p>
+          <h2 id="stage-name"></h2>
+        </div>
+        <button type="button" class="icon-button" data-action="pause" aria-label="Pause" title="Pause (Esc)">
+          <span class="pause-icon" aria-hidden="true"></span>
+        </button>
+      </header>
+      <div class="stats" aria-label="Stage statistics">
+        <div><span>Cows settled</span><strong id="cows-value">0 / 4</strong></div>
+        <div><span>Score</span><strong id="score-value">000</strong></div>
+        <div><span id="metric-label">Time</span><strong id="metric-value">0:00</strong></div>
+      </div>
+
+      <div id="board-space" role="group" tabindex="0" aria-label="Puzzle grid. Use arrow keys to move, Space to use your tool, C to place a cow, and X to mark a square." aria-describedby="rules">
+        <span id="cell-readout" class="visually-hidden" aria-live="polite"></span>
+      </div>
+
+      <div class="controls" id="board-controls">
+        <button type="button" class="tool" data-tool="cow" aria-pressed="true"><span class="cow-icon" aria-hidden="true"></span>Cow</button>
+        <button type="button" class="tool" data-tool="mark" aria-pressed="false"><span class="mark-icon" aria-hidden="true"></span>Mark</button>
+        <button type="button" data-action="undo"><span class="control-glyph" aria-hidden="true">↶</span>Undo</button>
+        <button type="button" data-action="hint"><span class="control-glyph hint-icon" aria-hidden="true">✧</span><span id="hint-label">Hint · 3</span></button>
+      </div>
+      <p id="rules" class="rules">One cow per row, column and colored field. No touching, even at corners.</p>
+      <p id="feedback" class="feedback" role="status"></p>
+    </section>
+  </main>
+
+  <div id="overlay" class="overlay" hidden>
+    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-copy" tabindex="-1">
+      <span id="dialog-symbol" class="dialog-symbol" aria-hidden="true"></span>
+      <h2 id="dialog-title"></h2>
+      <p id="dialog-copy"></p>
+      <button class="primary" id="dialog-primary" data-action="resume"></button>
+      <div class="dialog-actions">
+        <button data-action="restart" id="dialog-restart">Restart</button>
+        <button data-action="title">Fields</button>
+        <button id="sound" data-action="sound" aria-pressed="false">Sound on</button>
+      </div>
+    </section>
+  </div>
+  <noscript>Enable JavaScript to play Find the Cow.</noscript>
+</body>
+</html>

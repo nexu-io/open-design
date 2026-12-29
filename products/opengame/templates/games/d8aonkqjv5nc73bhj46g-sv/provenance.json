@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "d8aonkqjv5nc73bhj46g-sv",
+    "title": "Beeware"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "24d7f54e7df632607eea5fce176fbbe0f60624634934493ef3be7f0976eb2b76"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "aca5a3d26d69673fe79df9e17294784e76929697978ebd6ba67ac913f34ac352"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a054ba93dfd792a34edbd77b9fab980cdde518f868054507abf300c71f97c31e"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0af47ebba08991a6b4326e04b927e04812dc305de1ba50360e03c4e1a3d0f7a9"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0319d21d830a136e126f75a24e5d0ffe679f86e60757f64b7ed898994b43ad36"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "50f972314e413e459355c06aeaad16e1b26d2aecd048af3e90faaebd0de72666"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bf55cfb39adb8def24359f1d141cbe58e7ee0d4b912fba32f0e056353a037af2"
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "id": "idle-big-boss",
+  "title": "Idle Big Boss",
+  "description": "Grow a sprawling business empire with effortless idle taps—open shops, hire managers to automate cash flow, and scale from street vendor to billionaire tycoon.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to launch businesses, upgrade storefronts, hire managers, and collect booming cash stacks.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "放置大老板",
+      "description": "超上头模拟经营放置大老板：开连锁店铺、雇佣金牌店长自动收钱，挂机躺赢一路买楼扩产变身亿万大老板！",
+      "controls": "点击开设并升级各类商铺、招募经理自动创收，轻松挂机扩张商业版图。"
+    },
+    "ja": {
+      "title": "放置ビッグボス",
+      "description": "手軽なタップ操作だけで広大なビジネス帝国を築き上げよう。店舗をオープンし、マネージャーを雇って資金繰りを自動化し、屋台商から億万長者へと成長していこう。",
+      "controls": "タップするだけで事業を始めたり、店舗をアップグレードしたり、マネージャーを雇ったりして、どんどんお金を稼いでいきましょう。"
+    },
+    "ko": {
+      "title": "배치 대보스",
+      "description": "간단한 터치만으로 거대한 사업 제국을 건설해 보세요. 가게를 열고 매니저를 고용하여 자금 흐름을 자동화하면, 길거리 상인에서부터 억만장자 기업가로 성장할 수 있습니다.",
+      "controls": "탭하여 사업을 시작하고, 매장을 업그레이드하며, 매니저를 고용하여 수익을 창출하고, 막대한 현금을 모으세요."
+    },
+    "de": {
+      "title": "Platzieren Sie den großen Boss",
+      "description": "Erbauen Sie ein ausuferndes Geschäftsimperium, indem Sie einfach nur mit den Fingern tippen: Eröffnen Sie Geschäfte, stellen Sie Manager ein, um den Geldfluss zu automatisieren, und entwickeln Sie Ihr Unternehmen vom Straßenhändler zum Milliardär.",
+      "controls": "Tippen Sie, um Geschäfte zu eröffnen und zu upgraden, Manager einzustellen und reichlich Geld zu verdienen."
+    },
+    "fr": {
+      "title": "Placez le Grand Patron",
+      "description": "Développez un vaste empire commercial en tapotant simplement sur l'écran : ouvrez des magasins, embauchez des managers pour automatiser les flux de trésorerie, et évoluez d'un vendeur de rue à un milliardaire.",
+      "controls": "Cliquez pour lancer des activités commerciales, améliorer vos vitrines, embaucher des gestionnaires et accumuler des revenus considérables."
+    },
+    "ru": {
+      "title": "Размещение большого босса",
+      "description": "Развивайте величественную империю бизнеса, делая всего несколько простых движений – открывайте магазины, нанимайте менеджеров, чтобы автоматизировать оборот средств, и превращайтесь из уличного торговца в миллиардера.",
+      "controls": "Нажмите, чтобы открыть и обновить магазины, нанять менеджеров и получать огромные доходы."
+    },
+    "es": {
+      "title": "Coloca al Gran Jefe",
+      "description": "Desarrolle un vasto imperio empresarial con solo unos pocos toques sencillos: abra tiendas, contrate gerentes para automatizar los flujos de efectivo y crezca desde ser un vendedor ambulante hasta convertirse en un multimillonario.",
+      "controls": "Toca para abrir y mejorar tiendas, contratar gerentes y generar ingresos de manera automática, así como expandir tu imperio comercial mientras descansas."
+    },
+    "pt-br": {
+      "title": "Coloque o Grande Chefe",
+      "description": "Construa um vasto império empresarial com apenas alguns toques simples: abra lojas, contrate gerentes para automatizar o fluxo de caixa e evolua de vendedor ambulante a magnata bilionário.",
+      "controls": "Toque para abrir e aprimorar lojas, contratar gerentes e acumular uma quantidade crescente de dinheiro."
+    },
+    "it": {
+      "title": "Metti in piedi il grande capo",
+      "description": "Costruisci un vasto impero commerciale con semplici tocchi sullo schermo: apri negozi, assumi manager per automatizzare i flussi di denaro e cresci da venditore ambulante a miliardario.",
+      "controls": "Tocca per avviare attività commerciali, migliorare i negozi, assumere manager e accumulare ingenti somme di denaro."
+    },
+    "tr": {
+      "title": "Büyük Patronu Yerleştir",
+      "description": "Hiç çaba harcamadan, basit dokunuşlarla geniş bir iş imparatorluğu kurun; dükkanlar açın, nakit akışını otomatikleştirmek için yöneticiler işe alın ve bir sokak satıcısından milyarder bir iş adamına yükselin.",
+      "controls": "Tıklayarak işletmeler açın, mağazalarınızı yükseltin, yöneticiler işe alın ve bolca para kazanın."
+    }
+  },
+  "genreId": "rpg",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-rpg",
+    "mechanic-simulation",
+    "mechanic-rpg-idle",
+    "mechanic-runner-parkour",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

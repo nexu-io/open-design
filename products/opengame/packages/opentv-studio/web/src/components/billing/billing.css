@@ -1,0 +1,8 @@
+.tv-pricing :is(select,input) {
+  color: var(--otv-text-1);
+  background: var(--otv-surface-1);
+  border: 1px solid var(--otv-border);
+  border-radius: var(--od-radius-md);
+  padding: var(--od-space-6) var(--od-space-10);
+}
+.tv-language { font: inherit; font-size: var(--od-text-sm); color: var(--otv-text-1); background: var(--otv-shell-bg); border: 0; padding: var(--od-space-4); cursor: pointer; }

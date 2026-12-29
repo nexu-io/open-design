@@ -1,0 +1,80 @@
+{
+  "id": "voxel-space-3d",
+  "title": "Voxel Space 3D",
+  "description": "Explore and craft inside a colorful 3D voxel sandbox world—rotate the camera, place bright blocks, and shape imaginative miniature scenes.",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "voxel",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to orbit the 3D voxel scene and tap blocks to build, clear, or explore the colorful world.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "3D 像素空间探索",
+      "description": "创意 3D 体素像素空间：自由旋转观察立体方块世界，随心拼搭、消除探索充满惊喜的体素微缩景观。",
+      "controls": "拖动旋转 3D 视角，点击体素方块进行建造、交互或完成空间挑战。"
+    },
+    "ja": {
+      "title": "ボクセルスペース 3D",
+      "description": "カラフルな3Dボクセル空間を自由に探索＆クラフト！視点を回しながら鮮やかなブロックを積み上げ、自分だけのミニチュア世界を作ろう。",
+      "controls": "ドラッグで3D視点を回転させ、ブロックをタップして設置・削除・探索を楽しもう。"
+    },
+    "ko": {
+      "title": "복셀 스페이스 3D",
+      "description": "다채로운 3D 복셀 샌드박스 세계를 탐험하고 꾸며 보세요! 카메라를 회전시키며 밝은 블록을 놓아 나만의 미니어처 풍경을 완성하세요.",
+      "controls": "드래그로 3D 복셀 시점을 회전하고 블록을 탭해 건설하거나 탐험하세요."
+    },
+    "es": {
+      "title": "Espacio Vóxel 3D",
+      "description": "Explora y crea dentro de un colorido mundo sandbox vóxel 3D: gira la cámara, coloca bloques brillantes y da forma a escenas en miniatura.",
+      "controls": "Arrastra para rotar la escena 3D y toca los bloques para construir, despejar o explorar."
+    },
+    "fr": {
+      "title": "Espace Voxel 3D",
+      "description": "Explorez et créez dans un univers bac à sable voxel 3D coloré : tournez la caméra, placez des blocs et façonnez des décors miniatures.",
+      "controls": "Glissez pour faire pivoter la scène 3D et touchez les blocs pour construire, retirer ou explorer."
+    },
+    "de": {
+      "title": "Voxel-Raum 3D",
+      "description": "Erkunde und gestalte eine farbenfrohe 3D-Voxel-Sandbox – drehe die Kamera, platziere helle Blöcke und erschaffe fantasievolle Miniaturwelten.",
+      "controls": "Ziehe, um die 3D-Voxel-Szene zu drehen, und tippe auf Blöcke zum Bauen, Abbauen oder Entdecken."
+    },
+    "pt-br": {
+      "title": "Espaço Voxel 3D",
+      "description": "Explore e crie em um mundo sandbox voxel 3D colorido: gire a câmera, posicione blocos vibrantes e monte cenários em miniatura.",
+      "controls": "Arraste para girar a cena 3D e toque nos blocos para construir, remover ou explorar o mundo."
+    },
+    "ru": {
+      "title": "Воксельный Мир 3D",
+      "description": "Исследуйте и творите в яркой 3D-песочнице из вокселей: вращайте камеру, ставьте цветные блоки и создавайте миниатюрные миры.",
+      "controls": "Перетаскивайте для вращения 3D-камеры и нажимайте на блоки, чтобы строить, убирать или исследовать."
+    },
+    "it": {
+      "title": "Spazio Voxel 3D",
+      "description": "Esplora e crea in un vivace mondo sandbox voxel 3D: ruota la visuale, posiziona blocchi luminosi e modella scenari in miniatura.",
+      "controls": "Trascina per ruotare la scena voxel 3D e tocca i blocchi per costruire, rimuovere o esplorare."
+    },
+    "tr": {
+      "title": "Voksel Uzay 3D",
+      "description": "Renkli bir 3D voksel sanal dünyasında keşfedin ve üretin; kamerayı döndürün, parlak bloklar yerleştirin ve minyatür sahneler kurun.",
+      "controls": "3D voksel sahnesini döndürmek için sürükleyin; inşa etmek, temizlemek veya keşfetmek için bloklara dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-voxel"
+  ]
+}

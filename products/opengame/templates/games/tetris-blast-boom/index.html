@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#042936">
+  <meta name="description" content="A portrait block puzzle. Fill rows and columns to set off chain blasts across ten stages.">
+  <title>Tetris Blast Boom</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" aria-label="Tetris Blast Boom">
+    <canvas id="playfield" tabindex="0" aria-label="Block puzzle playfield" aria-describedby="play-help">
+      This game requires an HTML5 canvas.
+    </canvas>
+
+    <section id="title-screen" aria-labelledby="game-title">
+      <div class="title-content">
+        <p class="eyebrow kicker">8 × 8 BLOCK PUZZLE</p>
+        <h1 id="game-title"><span>Tetris</span><strong>Blast Boom</strong></h1>
+        <p class="tagline">Fill a line. Set off a chain.</p>
+        <div class="start-panel">
+          <label class="stage-control">
+            <span class="eyebrow">Stage</span>
+            <select id="stage-select" aria-label="Stage"></select>
+          </label>
+          <button id="play" class="primary" type="button"><i class="play-icon" aria-hidden="true"></i>Play</button>
+        </div>
+      </div>
+      <p class="title-note"><span id="stage-progress">10 stages</span> <i aria-hidden="true"></i> No timer</p>
+    </section>
+
+    <section id="hud" aria-label="Stage and score" hidden>
+      <div class="stage-readout">
+        <p id="stage-number" class="eyebrow"></p>
+        <h2 id="stage-name"></h2>
+      </div>
+      <div class="score-readout">
+        <p class="eyebrow">Score</p>
+        <p id="score">0</p>
+      </div>
+      <div class="goal">
+        <span class="eyebrow">Line goal</span>
+        <div id="goal-meter" role="progressbar" aria-label="Lines cleared" aria-valuemin="0"></div>
+        <span id="line-count"></span>
+      </div>
+    </section>
+
+    <p id="tray-label" class="eyebrow" hidden>Next blocks <span>Drag onto the grid</span></p>
+    <p id="play-help" class="sr-only">Drag a block onto the grid, or select a block and tap the board. On a keyboard, use 1, 2 or 3 to pick a block, the arrow keys to move, and Enter to place. Escape cancels your selection or pauses the game.</p>
+    <div id="announcement" class="sr-only" role="status"></div>
+
+    <div class="controls">
+      <button id="sound" class="quiet" type="button" aria-label="Mute sound" aria-pressed="false">
+        <i class="sound-icon" aria-hidden="true"></i><span>Sound</span>
+      </button>
+      <button id="pause" class="quiet" type="button" hidden>
+        <i class="pause-icon" aria-hidden="true"></i><span>Pause</span>
+      </button>
+    </div>
+
+    <section id="overlay" aria-labelledby="overlay-title" role="dialog" aria-modal="true" hidden>
+      <div class="result-panel">
+        <p id="overlay-kicker" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button id="overlay-primary" class="primary" type="button"></button>
+        <div class="result-actions">
+          <button id="overlay-retry" class="quiet" type="button">Restart</button>
+          <button id="overlay-menu" class="quiet" type="button">Stage select</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

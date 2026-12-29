@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Salsa Nights</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        font-family: Arial, sans-serif;
+        overflow: hidden;
+      }
+      main {
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+
+      main {
+        background: #ff6539;
+        color: #291141;
+        gap: 100px;
+      }
+      h1 {
+        font: bold 255px/0.8 Georgia;
+        letter-spacing: -18px;
+        transform: rotate(-9deg);
+      }
+      .disc {
+        display: grid;
+        place-items: center;
+        width: 690px;
+        height: 690px;
+        border-radius: 50%;
+        background: repeating-radial-gradient(#201535 0 8px, #37294b 9px 11px);
+        box-shadow: 0 40px #401e50;
+      }
+      i {
+        position: absolute;
+        width: 180px;
+        height: 420px;
+        background: #ffcfeb;
+        border-radius: 100%;
+        transform: rotate(calc(var(--n) * 45deg)) translateY(-260px);
+      }
+      b {
+        position: absolute;
+        display: grid;
+        place-items: center;
+        background: #faff6e;
+        border-radius: 50%;
+        width: 245px;
+        height: 245px;
+        font-size: 126px;
+      }
+      p {
+        font: bold 52px Arial;
+        letter-spacing: 5px;
+        border-block: 5px solid;
+        padding: 28px;
+      }
+    </style>
+  </head>
+  <body>
+    <main
+      id="stage"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="10"
+      data-fps="30"
+      data-width="1080"
+      data-height="1920"
+    >
+      <h1>Salsa!</h1>
+      <div class="disc">
+        <i style="--n: 0"></i>
+        <i style="--n: 1"></i>
+        <i style="--n: 2"></i>
+        <i style="--n: 3"></i>
+        <i style="--n: 4"></i>
+        <i style="--n: 5"></i>
+        <i style="--n: 6"></i>
+        <i style="--n: 7"></i>
+        <b>✳</b>
+      </div>
+      <p>FRI 08 PM · DANCE CLUB</p>
+    </main>
+    <script>
+      const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } });
+
+      tl.from('.disc', { scale: 0, rotation: -120, duration: 0.85, ease: 'back.out' }, 0)
+        .from('i', { scale: 0, stagger: 0.08 }, 0.35)
+        .to('.disc', { rotation: '+=360', duration: 9, ease: 'none' }, 0.85)
+        .from('h1', { y: -400, rotation: 16 }, 0.4)
+        .from('p', { y: 450 }, 1.35)
+        .to(
+          'i',
+          { scale: 0.73, stagger: 0.035, duration: 0.3, repeat: 12, yoyo: true, ease: 'sine.inOut' },
+          1.2,
+        )
+        .to('h1', { scale: 1.12, repeat: 14, yoyo: true, duration: 0.5 }, 1.5);
+
+      tl.to('#stage', { opacity: 0, duration: 0.35 }, 10 - 0.35);
+      window.__timelines = { main: tl };
+    </script>
+  </body>
+</html>

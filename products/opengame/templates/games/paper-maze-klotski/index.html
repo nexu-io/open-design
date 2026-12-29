@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101a2b">
+  <meta name="description" content="Slide ornate paper blocks to guide a traveler through ten storybook realms.">
+  <title>Paper Maze Klotski</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" id="game" data-phase="ready">
+    <canvas id="scene" aria-label="Sliding puzzle" aria-describedby="controls"></canvas>
+    <p id="controls" class="sr-only">Drag a tile to slide it. Guide the gold traveler to the gate at the bottom. With the keyboard, focus the board, use Space to cycle tiles and the arrow keys to move.</p>
+    <header class="masthead" id="masthead">
+      <p class="eyebrow"><span></span> THE FOLDED REALMS <span></span></p>
+      <h1>Paper Maze <em>Klotski</em></h1>
+      <p class="subtitle" lang="zh">纸中迷境华容道</p>
+    </header>
+    <header class="playhead" id="playhead" hidden>
+      <p class="eyebrow" id="chapter"></p>
+      <h2 id="stage-title"></h2>
+      <dl class="stats">
+        <div><dt>Moves</dt><dd id="moves">0</dd></div>
+        <div><dt>Par</dt><dd id="par">0</dd></div>
+        <div><dt>Score</dt><dd id="score">0</dd></div>
+      </dl>
+    </header>
+    <div class="board-slot" id="board-slot" aria-hidden="true"></div>
+    <section class="panel title-panel" id="title-panel" aria-label="Stage selection">
+      <div class="stage-picker">
+        <button id="previous" class="icon arrow" aria-label="Previous stage"><span></span></button>
+        <div class="stage-choice">
+          <p class="eyebrow" id="stage-number" aria-hidden="true"></p>
+          <p class="stage-name" id="stage-name" aria-hidden="true"></p>
+          <select id="stage-select" aria-label="Choose a stage"></select>
+        </div>
+        <button id="next" class="icon arrow arrow-next" aria-label="Next stage"><span></span></button>
+      </div>
+      <button class="primary" id="play"><span class="play-mark" aria-hidden="true"></span> PLAY</button>
+    </section>
+    <section class="play-panel" id="play-panel" aria-label="Puzzle controls" hidden>
+      <p id="objective">Slide the golden traveler to the gate.</p>
+      <div class="tools">
+        <button id="undo">Undo</button>
+        <button id="restart">Restart</button>
+        <button id="pause">Pause</button>
+      </div>
+    </section>
+    <footer class="footer">
+      <span id="footer-label">SLIDE · UNFOLD · ESCAPE</span>
+      <button class="icon sound" id="sound" aria-label="Mute sound" title="Mute sound"><span aria-hidden="true"></span></button>
+    </footer>
+    <div id="overlay" class="overlay" hidden>
+      <section class="panel dialog" aria-labelledby="dialog-title" aria-modal="true" role="dialog">
+        <div class="seal" aria-hidden="true"><i></i></div>
+        <p class="eyebrow" id="dialog-label"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-detail"></p>
+        <button class="primary" id="continue"></button>
+        <div class="tools">
+          <button id="replay">Restart</button>
+          <button id="chapters">Choose stage</button>
+        </div>
+      </section>
+    </div>
+    <p id="live" class="sr-only" role="status"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

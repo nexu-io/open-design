@@ -1,0 +1,87 @@
+{
+  "id": "stay-in-the-bowl",
+  "title": "Stay in the Bowl",
+  "description": "Juggle tumbling marbles, candies, and quirky shapes inside a tilting ceramic bowl—keep every piece balanced inside until the timer ticks down.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to aim each drop gently into the bowl so nothing spills over the rim.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "别离开碗",
+      "description": "魔性脑洞物理平衡别离开碗：精准把控落点把各式搞怪物品全装进小碗里，倒计时结束一颗不掉才算赢！",
+      "controls": "调整上方物品位置轻轻投放进碗中，保持堆叠平衡直到倒计时结束不溢出。"
+    },
+    "ja": {
+      "title": "ボウルから離れないで",
+      "description": "傾くセラミックのボウルの中で、転がるビー玉やキャンディ、変わった形をしたアイテムをジャグルしましょう。タイマーがゼロになるまで、すべてのアイテムをバランス良く保ちながら操作してください。",
+      "controls": "各々の物体をドラッグして慎重にボウルの中に置き、カウントダウンが終わるまで積み重ねが崩れないように注意してください。"
+    },
+    "ko": {
+      "title": "그릇에서 벗어나지 마세요",
+      "description": "기울어지는 도자기 그릇 안에서 구슬, 사탕, 그리고 기이한 모양의 물건들을 저글링하세요. 타이머가 종료될 때까지 모든 물건들이 균형을 유지하도록 하세요.",
+      "controls": "각 물품을 드래그하여 조심스럽게 그릇 안에 넣어서 가장자리를 넘치지 않도록 하세요."
+    },
+    "de": {
+      "title": "Verlass den Topf nicht",
+      "description": "Balancieren Sie rollende Kugeln, Bonbons sowie seltsam geformte Gegenstände in einer schief stehenden Keramikschüssel – halten Sie alle Objekte bis zum Ablauf der Zeituhr in Balance!",
+      "controls": "Ziehen Sie die jeweilige Menge sanft in die Schüssel, um genau zu zielen – achten Sie darauf, dass nichts über den Rand läuft."
+    },
+    "fr": {
+      "title": "Ne quittez pas la bolle",
+      "description": "Faites des jongles avec des billes qui roulent, des bonbons et toutes sortes d’objets originaux à l’intérieur d’une boule en céramique inclinable : maintenez tous ces objets en équilibre jusqu’à l’expiration du délai imparti.",
+      "controls": "Faites glisser chaque goutte délicatement vers le bol en ajustant la position des objets en haut, afin que rien ne déborde du bord pendant la durée du décompte."
+    },
+    "ru": {
+      "title": "Не выходи из миски",
+      "description": "Играйте в жонглирование катящимися шариками, конфетами и странными предметами внутри наклонной керамической миски — поддерживайте равновесие всех элементов, пока не истечет время.",
+      "controls": "Перетащите предметы, чтобы точно направить каждую каплю в чашу; следите, чтобы ничего не вылилось за её край."
+    },
+    "es": {
+      "title": "No salgas de la taza",
+      "description": "Haga malabarismos con bolas que ruedan, dulces y objetos de formas extrañas dentro de un tazón de cerámica inclinable: mantenga todo equilibrado hasta que finalice el tiempo.",
+      "controls": "Arrastra para apuntar y deja caer cada pieza suavemente en el cuenco sin que nada se salga."
+    },
+    "pt-br": {
+      "title": "Não saia da tigela",
+      "description": "Faça malabarismos com bolas de gude, doces e objetos de formas estranhas dentro de uma tigela de cerâmica inclinável: mantenha todos eles equilibrados até que o cronômetro acabe.",
+      "controls": "Arraste cada gota cuidadosamente até dentro da tigela para que nada transborde pelas bordas."
+    },
+    "it": {
+      "title": "Non lasciare la ciotola",
+      "description": "Gioca a fare il giocoliere con biglie che rotolano, caramelle e oggetti di forme bizzarre all’interno di una ciotola di ceramica inclinabile: mantieni tutti gli oggetti in equilibrio fino a quando il cronometro non si aziona.",
+      "controls": "Trascina delicatamente ogni goccia verso il centro della ciotola per posizionarla con precisione, assicurandoti che nulla trabocchi oltre il bordo."
+    },
+    "tr": {
+      "title": "Kaseyi Terk Etme",
+      "description": "Eğimli bir seramik kase içinde yuvarlanan bilyeleri, şekerlemeleri ve tuhaf şekillerdeki nesneleri havada tutun; zaman sayacı bitene kadar hepsinin dengede kalmasını sağlayın.",
+      "controls": "Her bir damlayı kaseye dikkatlice sürükleyerek yerleştirin; böylece hiçbir şey kenardan dışarı akmasın."
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "mechanic-word-trivia",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

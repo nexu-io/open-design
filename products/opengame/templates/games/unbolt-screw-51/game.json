@@ -1,0 +1,88 @@
+{
+  "id": "unbolt-screw-51",
+  "title": "Screw Unbolt 51",
+  "description": "Tackle 51 escalating mechanical unbolting puzzles—relocate bolts smartly without jamming holes so every interlocked plate drops clear.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap any bolt and move it to an empty socket to free overlapping plates and clear the puzzle.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "拆螺丝 51 关",
+      "description": "经典烧脑物理拆解拆螺丝 51 关：精挑细选 51 个层层递进的拧螺丝挑战，步步为营拆光铁板越玩越停不下来！",
+      "controls": "点击螺丝移至空位孔洞，逐层释放交错叠加的金属板直至全部掉落通关。"
+    },
+    "ja": {
+      "title": "ネジ外し 51 ゲート",
+      "description": "51の段階を追う、難易度が徐々に上がる機械式ネジ外しパズルに挑戦しましょう。穴を詰まらせることなく賢くネジを動かし、互いに連結されたプレートをすべて無事に落としていきましょう。",
+      "controls": "どのボルトでもタップして空いているソケットに移動させると、重なり合っている金属板が次第に外れてパズルが解けていきます。"
+    },
+    "ko": {
+      "title": "나사 풀기 51 관",
+      "description": "51개의 점점 어려워지는 기계식 나사 풀기 퍼즐에 도전해 보세요. 구멍이 막히지 않도록 나사를 영리하게 조작하여 서로 연결된 판들이 모두 깨끗하게 떨어지도록 해야 합니다.",
+      "controls": "어떤 볼트든 클릭하여 빈 소켓으로 이동시키면 겹쳐진 금속판들이 분리되어 퍼즐이 해결됩니다."
+    },
+    "de": {
+      "title": "Schrauben lösen 51 Tür",
+      "description": "Beträtte 51 aufsteigende, mechanische Schraubenlösungsrätsel – bewege die Schrauben geschickt, ohne die Löcher zu verstopfen, damit jede miteinander verbundene Platte problemlos herunterfällt.",
+      "controls": "Tippen Sie auf einen beliebigen Bolzen und bewegen Sie ihn in eine leere Öffnung, um überlappende Metallplatten zu lösen und das Rätsel zu lösen."
+    },
+    "fr": {
+      "title": "Dévisser les vis 51",
+      "description": "Affrontez 51 puzzles physiques de dévissage de plus en plus complexes : déplacez les vis avec habileté afin de ne pas boucher les orifices, afin que chaque plaque emboîtée puisse tomber librement.",
+      "controls": "Cliquez sur n'importe quel boulon et déplacez-le dans une ouverture vide pour libérer les plaques superposées et résoudre le puzzle."
+    },
+    "ru": {
+      "title": "Разбор гаек 51: Открытие",
+      "description": "Решите 51 уровень всё более сложных физических головоломок на тему разборки и винтовки: умело перемещайте винты, не забивая отверстия, чтобы каждая соединённая между собой пластина свободно опустилась вниз.",
+      "controls": "Нажмите на любой болт и переместите его в свободное отверстие, чтобы снять накладные металлические пластины и решить головоломку."
+    },
+    "es": {
+      "title": "Desenroscar Tornillos 51 Cerrado",
+      "description": "Enfréntate a 51 desafíos mecánicos cada vez más complejos donde debes desenroscar los tornillos de manera inteligente, evitando bloquear los orificios, para que cada placa interconectada caiga sin problemas.",
+      "controls": "Haz clic en cualquier tornillo y muévelo hacia un orificio vacío para liberar las placas superpuestas y resolver el puzle."
+    },
+    "pt-br": {
+      "title": "Desparafusar 51 Aberto",
+      "description": "Enfrente 51 quebra-cabeças mecânicos progressivos que exigem a remoção inteligente dos parafusos, sem bloquear os orifícios, para que cada placa interligada caia corretamente.",
+      "controls": "Clique em qualquer parafuso e mova-o para um orifício vazio a fim de liberar as placas sobrepostas e resolver o quebra-cabeça."
+    },
+    "it": {
+      "title": "Svitare Viti 51 Chiusura",
+      "description": "Affronta 51 enigmi meccanici sempre più complessi che richiedono lo smontaggio dei bulloni: sposta i bulloni con abilità, evitando di intasare gli fori, in modo che ogni piastra incernierata cada senza ostacoli.",
+      "controls": "Tocca qualsiasi bullone e spostalo in una cavità libera per far cadere le piastre sovrapposte e risolvere il puzzle."
+    },
+    "tr": {
+      "title": "Screw Çözme 51 Kapısı",
+      "description": "51 adet giderek zorlaşan mekanik vidalama bulmacasıyla karşılaşın; delikleri tıkamadan vidaları akıllıca yerleştirin ki tüm birbirine kenetlenmiş plakalar düzgün bir şekilde düşsün.",
+      "controls": "Herhangi bir cıvataya tıklayın ve onu boş bir yuva deliğine taşıyın; böylece üst üste binmiş metal plakalar serbest kalır ve bulmaca çözülmüş olur."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-screw-puzzle",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

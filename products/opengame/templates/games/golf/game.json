@@ -1,0 +1,80 @@
+{
+  "id": "golf",
+  "title": "Golf",
+  "description": "Golf, a playable HTML5 game template.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/9bfbf45865a57feacd884c23cd6e8ba1c26a11ffd32f623ea014e5cc5a0e40e5",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow the on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "高尔夫",
+      "description": "《高尔夫》，一款可直接游玩的 HTML5 游戏模板。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ゴルフ",
+      "description": "すぐにプレイできるHTML5ゲームテンプレート「ゴルフ」。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "골프",
+      "description": "바로 플레이할 수 있는 HTML5 게임 템플릿, 골프입니다.",
+      "controls": "탭하거나 스와이프하여 조작하고, 화면의 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Golf",
+      "description": "Golf – eine direkt spielbare HTML5-Spielvorlage.",
+      "controls": "Tippe oder wische zum Spielen und folge den Anweisungen auf dem Bildschirm."
+    },
+    "fr": {
+      "title": "Golf",
+      "description": "Golf, un modèle de jeu HTML5 jouable immédiatement.",
+      "controls": "Touchez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Гольф",
+      "description": "Гольф — готовый к игре HTML5-шаблон.",
+      "controls": "Нажимайте или проводите пальцем по экрану и следуйте внутриигровым подсказкам."
+    },
+    "es": {
+      "title": "Golf",
+      "description": "Golf, una plantilla de juego HTML5 lista para jugar.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Golfe",
+      "description": "Golfe, um modelo de jogo HTML5 pronto para jogar.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Golf",
+      "description": "Golf, un modello di gioco HTML5 subito giocabile.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Golf",
+      "description": "Doğrudan oynanabilir bir HTML5 oyun şablonu: Golf.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri takip edin."
+    }
+  }
+}

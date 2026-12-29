@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "xiangqi-endgame-pro",
+    "title": "Xiangqi Endgame Puzzles"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "392c37d73c02c6cc9fca50af142b79bcb2db2bfa7fb505efd3d4544a78d6c641"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2c9fb63f17e5376b4c6f223c05e23970ebe1a262289bee07d45041a16fcc24dd"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b8f629921acaac0181831cd82b7716edbd6bdce1f69879bd3a5a8ab18c705209"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ee322b562f31c21d8c73f34e584ab360b91be593cb3e6b4457326e3d65cec7a8"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "42433bd99b05a2421a08169a290c7554daddd32d4f9618d8a33cd7a53bdb7bef"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ad409c94c10386394aeafe97d3952c0c1130ede30860c8b0a1d27c42ae7ad2ee"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6a8b26523d8454a7670c4131ad078228ac9be96500492013df90538f872d8f23"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5c7c09054e2786a53f69c0dd0f32f34f61e54cbde175248ff169c884274fc461"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "87bf3fad8428e6981373c491a679b77b4736e059dd640d761e2ed5cabdd4e87c"
+    }
+  ]
+}

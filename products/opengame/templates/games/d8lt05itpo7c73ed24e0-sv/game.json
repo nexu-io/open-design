@@ -1,0 +1,80 @@
+{
+  "id": "d8lt05itpo7c73ed24e0-sv",
+  "title": "Amama",
+  "description": "A Vite browser canvas endless runner: press/touch/hold or Space to make a pink cube fly upward, release to fall, collect coin/decor sprites for score bonuses, and avoid ground spikes/ground collision as speed increases. UI has score/status/best cards, canvas, and restart button; best score is localStorage-only. Visuals use neon dark gradients, parallax streaks, glowing player, remote CDN sprites, simple WebAudio tones. Score submitter only logs final score.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/f81552e3100e48e33131789d8782a3a51200bebf232c566bd637393a431df2cc",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "阿玛玛霓虹飞行",
+      "description": "一款霓虹渐变风格的无尽横版跑酷小游戏：长按屏幕或空格键让粉色发光方块向上飞起，松开则向下坠落，收集沿途金币与装饰道具赢取加分，并在速度不断加快的过程中躲避地面尖刺与碰撞。界面配有视差流光背景、得分与最高分卡片、本地最高分记录以及重开按钮。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "Amama",
+      "description": "ネオン輝くダーク空間を飛ぶエンドレスランナー。長押しやスペースキーでピンクのキューブを上昇させ、離して降下しながらコインやボーナスを獲得しよう。加速し続けるスピードの中、地面やトゲを避けてハイスコア更新を目指す爽快アクションです。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "Amama",
+      "description": "네온 빛 어둠 속을 날아오르는 무한 러너 게임입니다. 화면을 누르거나 스페이스바를 길게 눌러 분홍색 큐브를 띄우고, 손을 떼어 하강하며 코인과 보너스 아이템을 모으세요. 점점 빨라지는 속도 속에서 바닥 가시를 피해 최고 점수에 도전하세요.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Amama",
+      "description": "Ein Endless-Runner in dunkler Neon-Optik: Halte gedrückt oder drücke die Leertaste, um den pinken Würfel steigen zu lassen, lass zum Sinken los, sammle Münzen sowie Bonus-Sprites und weiche bei steigendem Tempo Stacheln und dem Boden aus.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Amama",
+      "description": "Un endless runner à l'esthétique néon sombre : maintenez le toucher ou la barre d'espace pour faire voler un cube rose, relâchez pour descendre, collectez pièces et bonus et évitez les piques au sol à mesure que la vitesse augmente.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Amama",
+      "description": "Бесконечный неоновый раннер: зажмите экран или пробел, чтобы розовый куб взлетел, отпустите для снижения, собирайте монеты и бонусы и уклоняйтесь от шипов и пола по мере ускорения. Стильная графика с параллаксом, звуковые эффекты и локальный рекорд.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Amama",
+      "description": "Un endless runner de estilo neón oscuro: mantén pulsado o presiona Espacio para elevar un cubo rosa, suelta para caer, recoge monedas y bonificaciones y esquiva los pinchos del suelo mientras aumenta la velocidad.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Amama",
+      "description": "Um endless runner com visual neon sombrio: segure o toque ou a tecla Espaço para fazer o cubo rosa subir, solte para descer, colete moedas e bônus e desvie dos espinhos e do chão conforme a velocidade aumenta.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Amama",
+      "description": "Un endless runner dal look neon scuro: tieni premuto o usa Spazio per far salire il cubo rosa, rilascia per scendere, raccogli monete e bonus ed evita spine e terreno mentre la velocità cresce.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Amama",
+      "description": "Neon karanlık temalı sonsuz koşu oyunu: Pembe küpü yükseltmek için basılı tutun veya Boşluk tuşuna basın, alçalmak için bırakın; hız arttıkça yerdeki dikenlerden kaçınırken para ve bonusları toplayın.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

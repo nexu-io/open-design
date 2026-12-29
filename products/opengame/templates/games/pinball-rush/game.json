@@ -1,0 +1,80 @@
+{
+  "id": "pinball-rush",
+  "title": "Pinball Rush",
+  "description": "Pinball Rush is an arcade pinball game where you use the flippers to keep the ball in play. Bounce it off bumpers and targets to rack up points, catch rebounds, and avoid letting the ball slip past your paddles. Aim for the highest score on the table.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/93dded59cea0f4f91f277069f53ed35feffbce0de9844f0e772d7fb1a2b3db8b",
+  "entry": "index.html",
+  "controls": "Tap or swipe to control the flippers and follow on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "弹球冲刺",
+      "description": "《弹球冲刺》是一款街机弹珠台游戏，你需要操控挡板让弹珠持续在台上滚动弹射。借由撞击缓冲柱与得分靶不断累积分数，接住反弹弹珠并防止它从挡板间漏出，向着台面最高分全力冲刺。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ピンボール・ラッシュ",
+      "description": "『ピンボール・ラッシュ』は、フリッパーを操作してボールを落とさずに打ち返し続けるアーケードピンボールゲームです。バンパーやターゲットに当てて得点を稼ぎ、跳ね返りをうまく拾ってパドルの隙間から落ちないよう粘りましょう。テーブル最高スコアを目指してください。",
+      "controls": "タップまたはスワイプでフリッパーを操作し、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "핀볼 러시",
+      "description": "핀볼 러시는 플리퍼를 조작해 공이 떨어지지 않도록 계속 쳐내는 아케이드 핀볼 게임입니다. 범퍼와 타깃에 공을 튕겨 점수를 쌓고, 리바운드를 놓치지 않게 받아치며 패들 사이로 빠지지 않도록 막아 보세요. 테이블 최고 점수에 도전하세요.",
+      "controls": "터치하거나 스와이프해 플리퍼를 조작하고 화면 안내에 따라 플레이합니다."
+    },
+    "de": {
+      "title": "Pinball Rush",
+      "description": "Pinball Rush ist ein Arcade-Flipperspiel, bei dem du die Flipperfinger nutzt, um die Kugel im Spiel zu halten. Lass sie von Bumpern und Zielen abprallen, sammle Punkte, fange Abpraller ab und verhindere, dass sie zwischen den Schlägern durchrutscht. Knacke den Highscore am Tisch!",
+      "controls": "Zum Spielen tippen oder wischen und den Anweisungen auf dem Bildschirm folgen."
+    },
+    "fr": {
+      "title": "Pinball Rush",
+      "description": "Pinball Rush est un jeu de flipper d'arcade où vous actionnez les batteurs pour garder la bille en jeu. Faites-la rebondir sur les bumpers et les cibles afin d'accumuler des points, rattrapez les rebonds et ne la laissez pas passer entre vos palettes. Visez le meilleur score sur la table.",
+      "controls": "Touchez ou glissez pour actionner les batteurs et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Pinball Rush",
+      "description": "Pinball Rush — аркадный пинбол, где нужно управлять флипперами и удерживать шарик в игре. Отбивайте его в бамперы и мишени для набора очков, ловите отскоки и не дайте шарику проскочить мимо лапок. Поставьте новый рекорд на столе!",
+      "controls": "Нажимайте или проводите по экрану для управления и следуйте подсказкам."
+    },
+    "es": {
+      "title": "Pinball Rush",
+      "description": "Pinball Rush es un juego arcade de pinball en el que usas los flippers para mantener la bola en juego. Hazla rebotar en parachoques y dianas para sumar puntos, atrapa los rebotes y evita que se cuele por debajo de tus paletas. Busca la puntuación más alta de la mesa.",
+      "controls": "Toca o desliza para controlar los flippers y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Pinball Rush",
+      "description": "Pinball Rush é um jogo de pinball arcade em que você usa as palhetas para manter a bola em jogo. Rebata nos para-choques e alvos para somar pontos, controle os rebotes e evite que a bola passe por baixo. Mire na maior pontuação da mesa.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Pinball Rush",
+      "description": "Pinball Rush è un flipper arcade in cui usi le alette per tenere la pallina in gioco. Fallo rimbalzare su bumper e bersagli per accumulare punti, recupera i rimbalzi ed evita che scivoli oltre le palette. Punta al punteggio più alto sul tavolo.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Pinball Rush",
+      "description": "Pinball Rush, topu oyunda tutmak için paletleri kullandığınız bir arcade langırt oyunudur. Puan toplamak için topu tamponlara ve hedeflere sektirin, geri sekmeleri yakalayın ve topun paletlerin arasından kaçmasına izin vermeyin. Masadaki en yüksek skoru hedefleyin.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri izleyin."
+    }
+  }
+}

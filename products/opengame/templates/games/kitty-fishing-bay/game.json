@@ -1,0 +1,79 @@
+{
+  "id": "kitty-fishing-bay",
+  "title": "Kitty Fishing Bay",
+  "description": "Cast your line with an adorable cat captain from a sunny wooden boat—reel in rare tropical fish and chase deeper ocean records.",
+  "genre": "casual",
+  "genreId": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to drop your fishing hook deep into the sea, then drag left and right to snag prized fish while reeling back up.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "小猫悠闲钓鱼",
+      "description": "经典萌系《小猫钓鱼》：坐上阳光小船抛竿入海，灵活控制鱼钩深度钓起满仓珍稀热带鱼，刷新深海钓鱼纪录！",
+      "controls": "点击开始抛竿下沉，左右拖动屏幕控制鱼钩轨迹捞起高分鱼群。"
+    },
+    "ja": {
+      "title": "こねこ船長ののんびり釣り",
+      "description": "可愛い猫船長と太陽輝く海へ出航！深い海へ釣り糸を垂らし、色鮮やかなレア魚をどんどん釣り上げよう。",
+      "controls": "タップで釣り針を海に落とし、巻き上げ時に左右へドラッグして高得点のお魚を引っ掛けよう。"
+    },
+    "ko": {
+      "title": "아기 고양이 낚시만",
+      "description": "귀여운 고양이 선장과 함께 햇살 가득한 바다로 낚시하러 떠나세요! 깊은 바다 속 희귀 열대어를 낚아 최고 기록에 도전하세요.",
+      "controls": "탭하여 낚싯바늘을 바다 깊이 내리고 끌어올릴 때 좌우로 드래그해 물고기를 낚아 올리세요."
+    },
+    "es": {
+      "title": "Bahía de Pesca del Gatito",
+      "description": "Lanza el anzuelo con un adorable capitán gatuno desde tu barca soleada: pesca peces tropicales raros y bate récords.",
+      "controls": "Toca para soltar el anzuelo al fondo del mar y desliza a izquierda y derecha al subir para atrapar peces."
+    },
+    "fr": {
+      "title": "Baie de Pêche du Chaton",
+      "description": "Lancez votre ligne avec un adorable capitaine chat depuis sa barque ensoleillée et remontez de rares poissons tropicaux.",
+      "controls": "Touchez pour plonger votre hameçon, puis glissez à gauche et à droite en remontant pour ferrer vos prises."
+    },
+    "de": {
+      "title": "Kätzchen-Angelbucht",
+      "description": "Wirf mit einem niedlichen Katzenkapitän die Angel aus – ziehe seltene Tropenfische an Bord und stelle Tiefenrekorde auf.",
+      "controls": "Tippe zum Auswerfen des Hakens und ziehe beim Einholen nach links und rechts, um wertvolle Fische zu fangen."
+    },
+    "pt-br": {
+      "title": "Baía de Pesca do Gatinho",
+      "description": "Lance a linha com um adorável gato capitão no seu barco ensolarado: fisgue peixes tropicais raros e bata recordes.",
+      "controls": "Toque para mergulhar o anzol no mar e arraste para os lados ao recolher para fisgar os melhores peixes."
+    },
+    "ru": {
+      "title": "Рыбалка Котёнка в Бухте",
+      "description": "Забрасывайте удочку вместе с очаровательным котом-капитаном: вылавливайте редких тропических рыб и бейте рекорды глубины.",
+      "controls": "Нажмите, чтобы опустить крючок в море, и двигайте влево-вправо при подъёме, чтобы подцепить рыбу."
+    },
+    "it": {
+      "title": "Baia di Pesca del Gattino",
+      "description": "Getta l'amo con un adorabile gattino capitano dalla tua barchetta: pesca pesci tropicali rari e batti ogni record di profondità.",
+      "controls": "Tocca per calare l'amo in mare, poi trascina a destra e sinistra mentre risali per catturare i pesci migliori."
+    },
+    "tr": {
+      "title": "Minik Kedi Balık Koyu",
+      "description": "Güneşli tekneden sevimli kedi kaptanla oltanızı atın; nadir tropik balıklar yakalayın ve derinlik rekorları kırın.",
+      "controls": "Oltayı denize indirmek için dokunun, yukarı çekerken değerli balıkları yakalamak için sola ve sağa sürükleyin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-casual",
+    "mechanic-simulation",
+    "format-anime"
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "id": "gourmet-piggy-feast",
+  "title": "Gourmet Piggy Feast",
+  "description": "Help a cheerful foodie piggy catch sizzling delicacies, upgrade street-food recipes, and run a joyful culinary festival.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or drag to serve dishes, collect falling treats, and unlock delicious upgrades.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "旺旺食神猪",
+      "description": "萌趣美食经营《旺旺食神猪》：帮贪吃食神小猪烹制收集满汉美味、升级特色摊位，开启欢乐美食狂欢！",
+      "controls": "点击或滑动收集美食并升级餐品配方，赚取金币解锁更多美味菜肴。"
+    },
+    "ja": {
+      "title": "グルメ子豚の満腹フェスタ",
+      "description": "食いしん坊なシェフ子豚と一緒に絶品グルメを集めて屋台レシピを強化し、賑やかな美食フェスを盛り上げよう！",
+      "controls": "タップやドラッグで料理を振る舞い、ごちそうを集めて新しいメニューや屋台をアップグレードしよう。"
+    },
+    "ko": {
+      "title": "미식가 꼬마돼지 잔치",
+      "description": "유쾌한 미식가 꼬마돼지를 도와 먹음직스러운 요리를 대접하고 길거리 음식 레시피를 업그레이드하세요!",
+      "controls": "탭하거나 드래그해 요리를 서빙하고 맛있는 간식을 모아 새 레시피를 해금하세요."
+    },
+    "es": {
+      "title": "Festín del Cerdito Gourmet",
+      "description": "Ayuda a un alegre cerdito gourmet a servir platos deliciosos, mejorar recetas callejeras y montar un festival culinario.",
+      "controls": "Toca o arrastra para servir comidas, recoger manjares y desbloquear mejoras gastronómicas."
+    },
+    "fr": {
+      "title": "Festin du Cochon Gourmet",
+      "description": "Aidez un joyeux cochon gourmet à préparer des mets savoureux, améliorer ses recettes et animer un festival culinaire.",
+      "controls": "Touchez ou glissez pour servir les plats, récolter des friandises et débloquer de délicieuses améliorations."
+    },
+    "de": {
+      "title": "Gourmet-Schweinchen Fest",
+      "description": "Hilf einem fröhlichen Feinschmecker-Schweinchen dabei, Köstlichkeiten zu servieren, Rezepte zu verbessern und ein Straßenfest zu feiern.",
+      "controls": "Tippe oder ziehe, um Gerichte zu servieren, Leckereien einzusammeln und köstliche Upgrades freizuschalten."
+    },
+    "pt-br": {
+      "title": "Banquete do Porquinho Gourmet",
+      "description": "Ajude um porquinho gourmet animado a servir pratos deliciosos, aprimorar receitas de rua e comandar um festival culinário.",
+      "controls": "Toque ou arraste para servir pratos, coletar delícias e liberar melhorias saborosas."
+    },
+    "ru": {
+      "title": "Пир Поросёнка-Гурмана",
+      "description": "Помогите весёлому поросёнку-гурману подавать аппетитные угощения, улучшать рецепты и устроить настоящий кулинарный праздник.",
+      "controls": "Нажимайте или перетаскивайте, чтобы подавать блюда, собирать лакомства и открывать улучшения."
+    },
+    "it": {
+      "title": "Festa del Maialino Gourmet",
+      "description": "Aiuta un allegro maialino buongustaio a servire piatti succulenti, potenziare ricette e organizzare un festoso festival culinario.",
+      "controls": "Tocca o trascina per servire i piatti, raccogliere prelibatezze e sbloccare gustosi potenziamenti."
+    },
+    "tr": {
+      "title": "Gurme Domuzcuk Şöleni",
+      "description": "Neşeli gurme domuzcuğun nefis yemekler sunmasına, sokak lezzetlerini geliştirmesine ve yemek festivali düzenlemesine yardım edin.",
+      "controls": "Yemek servisi yapmak, lezzetleri toplamak ve yeni geliştirmeler açmak için dokunun veya sürükleyin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-simulation",
+    "mechanic-simulation",
+    "format-anime"
+  ],
+  "genreId": "simulation"
+}

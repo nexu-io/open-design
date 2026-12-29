@@ -1,0 +1,218 @@
+/* Plugins page layout, compact MCP product cards, frameless Skill cards, and bottom Skills CTA. */
+.om-plugins-page {
+  background: var(--motion-workspace);
+}
+
+.om-plugins-main {
+  padding-block-end: var(--motion-space-40);
+}
+
+.om-plugins-section {
+  display: grid;
+  gap: var(--motion-space-16);
+  margin-block-start: var(--motion-space-28);
+}
+
+.om-plugins-section:first-of-type {
+  margin-block-start: var(--motion-space-20);
+}
+
+.om-plugins-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--motion-space-12);
+}
+
+.om-plugins-section-header h2 {
+  margin: 0;
+  font-size: var(--motion-text-title);
+  line-height: var(--motion-leading-tight);
+  color: var(--motion-strong);
+  font-weight: var(--motion-weight-semibold);
+}
+
+/* ── Featured skills: 3-column frameless 16:9 media cards with flush bottom hover surface ── */
+[data-motion-studio] .om-plugins-skills-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px 20px;
+  align-items: start;
+}
+
+@container (max-width: 1059px) {
+  [data-motion-studio] .om-plugins-skills-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 679px) {
+  [data-motion-studio] .om-plugins-skills-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+[data-motion-studio] .om-plugins-skills-grid .om-skill-gallery-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--motion-radius-lg);
+  overflow: visible;
+  text-align: start;
+  cursor: pointer;
+}
+
+[data-motion-studio] .om-plugins-skills-grid .om-skill-gallery-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -12px 0;
+  border-radius: var(--motion-radius-lg);
+  background: var(--motion-raised);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 160ms ease;
+}
+
+[data-motion-studio] .om-plugins-skills-grid .om-skill-gallery-card:hover,
+[data-motion-studio] .om-plugins-skills-grid .om-skill-gallery-card:focus-visible {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+[data-motion-studio] .om-plugins-skills-grid .om-skill-gallery-card:hover::before,
+[data-motion-studio] .om-plugins-skills-grid .om-skill-gallery-card:focus-visible::before {
+  opacity: 1;
+}
+
+[data-motion-studio] .om-plugins-skills-grid .om-skill-card-demo {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  flex: none;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--motion-radius-lg);
+  overflow: hidden;
+  border: none;
+  background: var(--motion-panel);
+}
+
+[data-motion-studio] .om-plugins-skills-grid .om-skill-card-demo img,
+[data-motion-studio] .om-plugins-skills-grid .om-skill-card-demo video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+[data-motion-studio] .om-plugins-skills-grid .om-skill-card-meta {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 0 8px;
+  min-width: 0;
+}
+
+[data-motion-studio] .om-plugins-skills-grid .om-skill-card-heading {
+  width: 100%;
+}
+
+[data-motion-studio] .om-plugins-skills-grid .om-skill-card-heading strong {
+  font-size: var(--motion-text-heading);
+  line-height: 1.35;
+  font-weight: var(--motion-weight-semibold);
+  transition: color 160ms ease;
+}
+
+[data-motion-studio] .om-plugins-skills-grid .om-skill-gallery-card:hover .om-skill-card-heading strong,
+[data-motion-studio] .om-plugins-skills-grid .om-skill-gallery-card:focus-visible .om-skill-card-heading strong {
+  color: color-mix(in srgb, var(--motion-accent) 72%, var(--motion-strong));
+}
+
+[data-motion-studio] .om-plugins-skills-grid .om-skill-card-purpose {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  -webkit-box-orient: unset;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Bottom centered "View all skills" pill CTA ── */
+.om-plugins-skills-footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: var(--motion-space-28);
+  padding-bottom: var(--motion-space-12);
+}
+
+[data-motion-studio] .om-plugins-all-skills-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-8);
+  height: 42px;
+  padding: 0 24px;
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-action);
+  border: 1px solid var(--motion-action);
+  box-shadow: var(--motion-shadow-sm);
+  color: var(--motion-on-action);
+  font-size: var(--motion-text-body);
+  font-weight: var(--motion-weight-semibold);
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-motion-studio] .om-plugins-all-skills-cta:hover,
+[data-motion-studio] .om-plugins-all-skills-cta:focus-visible {
+  background: var(--motion-action-hover);
+  border-color: var(--motion-action-hover);
+  box-shadow: var(--motion-shadow-md);
+  color: var(--motion-on-action);
+  transform: translateY(-1px);
+}
+
+.om-plugins-all-skills-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-45deg);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.om-plugins-all-skills-cta:hover .om-plugins-all-skills-arrow {
+  transform: rotate(-45deg) translateX(2px);
+}
+
+@container app-stage (max-width: 880px) {
+  .om-plugins-page:has(.om-skill-detail:not([hidden])) .om-plugins-main {
+    display: none;
+  }
+}

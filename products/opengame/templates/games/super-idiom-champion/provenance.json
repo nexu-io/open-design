@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "super-idiom-champion",
+    "title": "Super Idiom Champion"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f8738fa48313fac235b48fcab68a640195b41a8ee9f51901e5958abbfa300a41"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63c880da5ccd5088f71ac1b8b941c1071b24102dd98435d062122645babf6341"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e6af544d8561715d3a909c8ae89f3e9d7c106f4a49ed61a8a3d2f1ca5c833c68"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "28abf7ce82966424989a89fb32e7f5ac4ccd44c37cb907332a81a4e252e327b0"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "76cb09f5d62b01c0b77cd907a72c482c353628637545ef96dcc17452face5f21"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a3b75628f90e7dd47d348c99ed468d104f6f5c1fe8bb18928e5b28a7a7137251"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "850cab068ed12bb3e8dc6190145e2217940a9f40ea7df80a6f38af336c903bd4"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7c2a88790ea67658ff0ced52f3561bdd8bad7493ef0afe88ab3272232b3df4d0"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c2b3ddb2878ca13da0f39306c702837be3ff32b26b23976809f047177cbb8670"
+    }
+  ]
+}

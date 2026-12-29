@@ -1,0 +1,63 @@
+name: Security Gate
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - 'README.md'
+      - 'README.zh-CN.md'
+      - 'README.ja.md'
+      - 'README.REVERSE-ENGINEERING.md'
+      - 'docs/README.md'
+      - 'docs/README.zh-CN.md'
+      - 'docs/README.ja.md'
+      - 'templates/games/**/cover.webp'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-gate-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  security-policy-gate:
+    name: "Security Policy & Regression Gate"
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Run repository security policy gate
+        run: node --experimental-strip-types scripts/check-security.ts
+      - name: Run security gate self-tests
+        run: node --experimental-strip-types --test tests/security-gate.test.ts
+
+  semgrep-diff-gate:
+    name: "Semgrep Security Rules (PR Diff)"
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container:
+      image: semgrep/semgrep:1.119.0
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 0
+          lfs: false
+          persist-credentials: false
+      - name: Run custom Semgrep security rules on PR diff
+        run: |
+          semgrep scan \
+            --config .security/semgrep-rules.yml \
+            --baseline-commit "origin/${{ github.base_ref }}" \
+            --error \
+            --metrics=off

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10161b">
+  <title>Target Range Pro</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="range" id="range">
+    <canvas id="board" width="1280" height="720" tabindex="-1" aria-label="Target range. Use arrow keys to aim and Space to shoot."></canvas>
+    <header class="brand" aria-hidden="true"><i class="brand-mark"></i><span>RANGE <b>PRO</b></span></header>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-content">
+        <p class="eyebrow"><i></i> PRECISION ARCADE</p>
+        <h1 id="game-title">TARGET<br>RANGE <em>PRO</em></h1>
+        <p class="pitch">Track moving bullseyes and chain ten-ring hits before your ammo runs out.</p>
+        <label class="stage-picker" for="stage">
+          <span>STAGE</span>
+          <select id="stage"></select>
+          <i aria-hidden="true"></i>
+        </label>
+        <p class="stage-note" id="stage-note"></p>
+        <button type="button" class="primary play" id="play">PLAY <i class="triangle" aria-hidden="true"></i></button>
+      </div>
+    </section>
+
+    <div id="game-hud" class="game-hud" hidden>
+      <div class="dashboard">
+        <div class="stat stage-stat"><span id="stage-index"></span><strong id="stage-name"></strong></div>
+        <div class="stat score-stat">
+          <span>SCORE / GOAL</span>
+          <strong><b id="score">0</b> <small>/ <span id="goal"></span></small></strong>
+          <div class="progress" aria-hidden="true"><i id="progress"></i></div>
+        </div>
+        <div class="stat ammo-stat">
+          <span>AMMO</span>
+          <strong id="ammo"></strong>
+          <div id="rounds" class="rounds" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="range-footer">
+        <div class="readout"><span id="streak">0</span> <span>TEN-RING STREAK</span></div>
+        <div class="controls">
+          <button type="button" id="sound-live" class="quiet" aria-pressed="true">Sound on</button>
+          <button type="button" id="pause" class="quiet">Pause</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="menu-footer" id="menu-footer">
+      <span><i></i> AIM WITH MOUSE <b>·</b> CLICK OR TAP TO FIRE</span>
+      <button type="button" id="sound-menu" class="quiet" aria-pressed="true">Sound on</button>
+    </footer>
+
+    <section id="overlay" class="overlay" aria-labelledby="result-title" role="dialog" aria-modal="true" hidden>
+      <div class="result">
+        <p class="eyebrow" id="result-stage"></p>
+        <h2 id="result-title"></h2>
+        <p class="result-copy" id="result-copy"></p>
+        <div class="result-actions">
+          <button type="button" id="result-main" class="primary"></button>
+          <button type="button" id="replay" class="quiet">Restart</button>
+          <button type="button" id="stage-list" class="quiet">Stages</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,88 @@
+{
+  "id": "breakout-siege-3d",
+  "title": "Breakout Siege 3D",
+  "description": "Hold the line against relentless waves of armored foes—upgrade tactical weapons, dodge incoming fire, and blast a path out of the encirclement.",
+  "genre": "shooter",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to move and aim your trooper while automatically firing at nearby enemies and collecting power-ups.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "激战突围",
+      "description": "硬核爽快 3D 射击激战突围：端起火力全开的武器冲破重重敌军包围，灵活走位点杀精英怪杀出一条血路！",
+      "controls": "拖动虚拟摇杆控制走位走射，收集战场增益道具击溃四面八方围攻的敌人。"
+    },
+    "ja": {
+      "title": "激戦突围",
+      "description": "容赦ない装甲敵の波に立ち向かいながら、戦術兵器を強化し、迫り来る攻撃を回避し、包囲網を突破する道を切り開け！",
+      "controls": "仮想ジョイスティックをドラッグして部隊を移動・狙い定め、近くの敵に自動的に攻撃を仕掛けながらアイテムも集めましょう。"
+    },
+    "ko": {
+      "title": "격전 탈출",
+      "description": "끊임없이 밀려오는 기갑 병력의 공격에 맞서 저항하세요. 전술적인 무기를 업그레이드하고 적의 공격을 피하며, 포위망을 뚫고 나가는 길을 만들어 내세요.",
+      "controls": "가상 조이스틱을 드래그하여 이동하고 조준하면서 근처의 적들을 자동으로 공격하고 버프 아이템을 수집하세요."
+    },
+    "de": {
+      "title": "Kampf um die Befreiung",
+      "description": "Halte standhaft gegen die unermüdlichen Wellen gepanzerter Feinde aus – verbessere deine taktischen Waffen, weiche heranfliegender Feuerbünden aus und bahne dir einen Weg aus der Umzingelung.",
+      "controls": "Ziehen Sie, um sich zu bewegen und Ihren Soldaten zu zielen – gleichzeitig feuert das System automatisch auf nahegelegene Feinde und sammelt Power-Ups ein."
+    },
+    "fr": {
+      "title": "Bataille acharnée pour la survie",
+      "description": "Tenez bon face aux vagues incessantes d’adversaires blindés : améliorez vos armes tactiques, esquivez les tirs ennemis et ouvrez-vous un chemin à travers l’encerclement.",
+      "controls": "Déplacez et visez votre soldat en tirant automatiquement sur les ennemis à proximité tout en collectant des objets puissants pour repousser les attaques de tous les côtés."
+    },
+    "ru": {
+      "title": "Ожесточенный штурм и прорыв",
+      "description": "Держите оборону против неумолимых волн бронированных врагов — улучшайте тактическое вооружение, уклоняйтесь от вражеского огня и пробивайтесь сквозь окружение.",
+      "controls": "Просто перетаскивайте виртуальный рычаг, чтобы перемещать своего солдата и наводить оружие, в то время как система автоматически стреляет по ближайшим врагам и собирает бонусные предметы."
+    },
+    "es": {
+      "title": "Lucha Desesperada por la Liberación",
+      "description": "Resista los incansables ataques de enemigos blindados: mejora tus armas tácticas, esquiva el fuego enemigo y abre un camino para escapar del cerco.",
+      "controls": "Arrastra para mover y apuntar a tus tropas mientras estas disparan automáticamente contra los enemigos cercanos y recolectan potenciadores."
+    },
+    "pt-br": {
+      "title": "Batalha Desesperada para Fuga",
+      "description": "Resista às ondas incessantes de inimigos blindados: aprimore suas armas táticas, evite o fogo inimigo e abra um caminho para sair do cerco.",
+      "controls": "Arraste para mover e mirar seu soldado, enquanto ele dispara automaticamente contra inimigos próximos e coleta itens que lhe dão vantagens."
+    },
+    "it": {
+      "title": "Assalto e fuga",
+      "description": "Resisti alle ondate incessanti di nemici corazzati: potenzia le tue armi tattiche, schiva il fuoco nemico e apri una strada per uscire dall’accerchiamento.",
+      "controls": "Trascina per muoverti e mirare il tuo soldato, che sparerà automaticamente contro i nemici nelle vicinanze e raccoglierà gli oggetti potenziatori."
+    },
+    "tr": {
+      "title": "Şiddetli Mücadele ve Kurtuluş",
+      "description": "Durmadan gelen zırhlı düşman dalgalarına karşı direnin; taktiksel silahlarınızı geliştirin, gelen ateşlerden kaçının ve kuşatmadan bir çıkış yolu açın.",
+      "controls": "Virtüel kolu sürükleyerek askerinizi hareket ettirip nişan alın; yakındaki düşmanlara otomatik olarak ateş ederken aynı zamanda güçlendirici eşyaları toplayın."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "hot",
+    "top-earning"
+  ]
+}

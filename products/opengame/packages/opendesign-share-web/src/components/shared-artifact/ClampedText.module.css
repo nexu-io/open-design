@@ -1,0 +1,36 @@
+.root {
+  min-width: 0;
+}
+.body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.body[data-expanded="true"] {
+  display: block;
+  -webkit-line-clamp: unset;
+}
+/* Board L1-L3: a plain text link, not a chrome button. Button's own
+   "text-link" variant already strips the default background/shadow; this
+   only needs the site-specific shape/color that variant intentionally
+   leaves to the caller. */
+.toggle {
+  display: inline-flex;
+  height: auto;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  gap: 0;
+  color: #5b7fbe;
+  font-size: 12px;
+  cursor: pointer;
+}
+.toggle:hover {
+  background: transparent;
+  color: #5b7fbe;
+}

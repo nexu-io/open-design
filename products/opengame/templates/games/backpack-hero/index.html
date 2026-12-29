@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#161410">
+  <title>Backpack Hero</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="stage" aria-label="Backpack Hero">
+    <canvas id="board" width="390" height="693" tabindex="0" aria-label="Battle arena, backpack and shop" aria-describedby="controls"></canvas>
+    <p id="controls" class="sr-only">Drag shop items into the backpack to buy them. Drop identical weapons of the same tier together to merge them. Drop bag tiles on an adjacent locked cell. Use the arrow keys to move the grid cursor, Enter to select or place, and keys 1 to 3 to select a shop item.</p>
+    <div class="toolbar">
+      <button id="sound" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="sound-on" d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/><path class="sound-off" d="m15 10 5 5m0-5-5 5"/></svg>
+      </button>
+      <button id="reset" class="icon-button" type="button" aria-label="Restart run" title="Restart run">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 1 1 1 7M5 5v5h5"/></svg>
+      </button>
+    </div>
+    <div class="actions">
+      <button id="refresh" class="refresh" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 0 1 14-4l2 2m0-5v5h-5M20 14a8 8 0 0 1-14 4l-2-2m0 5v-5h5"/></svg><span>Refresh</span><small>3</small></button>
+      <button id="battle" class="primary" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 4 1 11 11-3 3L5 8 4 4Zm11 16 5-5m-2 3 3 3M16 8l3-3 1-1-1 4-3 3m-6 5-2 3-3-3 3-2m1 6-5-5m2 3-3 3"/></svg><span>Battle</span></button>
+    </div>
+    <div id="overlay" class="overlay">
+      <section class="card" aria-labelledby="overlay-title">
+        <p id="overlay-kicker" class="kicker">THE RAID TRAIL</p>
+        <h1 id="overlay-title">Backpack Hero</h1>
+        <p id="overlay-copy">Pack your gear. Survive 15 raids.</p>
+        <div id="run-options" class="run-options">
+          <fieldset>
+            <legend>Choose a class</legend>
+            <div class="class-options" id="class-options"></div>
+          </fieldset>
+          <p id="class-perk" class="class-perk" aria-live="polite"></p>
+          <label class="difficulty" for="difficulty"><span>Difficulty</span><select id="difficulty"></select></label>
+        </div>
+        <button id="overlay-button" class="primary" type="button">PLAY<span aria-hidden="true">›</span></button>
+      </section>
+    </div>
+    <p id="announcement" class="sr-only" aria-live="polite"></p>
+  </main>
+</body>
+</html>

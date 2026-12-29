@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1715">
+  <title>Billiards Trick Shot</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="room" data-phase="title">
+    <canvas id="table" aria-label="3D pool table. Drag to aim, then pull the power slider and release."></canvas>
+    <div class="lighting" aria-hidden="true"></div>
+    <div id="effects" aria-hidden="true"></div>
+
+    <header class="masthead">
+      <div class="club-mark" aria-hidden="true"><span>8</span></div>
+      <div class="wordmark">THE BREAK ROOM<span>BILLIARDS CLUB</span></div>
+    </header>
+
+    <section id="title-screen" aria-labelledby="game-title">
+      <div class="hero">
+        <div class="eyebrow"><span></span> Precision pool</div>
+        <h1 id="game-title">Billiards<br><em>Trick Shot</em></h1>
+        <p>Read the angles. Find the cushion.<br>Clear the table in ten precision drills.</p>
+        <div class="launch">
+          <button class="primary" id="play" type="button"><span class="triangle" aria-hidden="true"></span> Play</button>
+          <label class="stage-picker">
+            <span>Choose drill</span>
+            <select id="stage" aria-label="Choose drill"></select>
+          </label>
+        </div>
+        <p class="drill-note" id="drill-note"></p>
+      </div>
+    </section>
+
+    <aside id="scoreboard" aria-label="Drill scoreboard" hidden>
+      <div class="stat drill-stat"><span>Drill <b id="drill-number"></b></span><strong id="drill"></strong></div>
+      <div class="stat"><span>Shots left</span><strong id="shots"></strong></div>
+      <div class="stat"><span>Score</span><strong id="score"></strong></div>
+      <div class="stat targets-stat"><span>On the table</span><div id="targets" class="targets"></div></div>
+    </aside>
+
+    <div id="controls" hidden>
+      <div class="coach">
+        <strong id="prompt">Aim the cue</strong>
+        <span id="tip"></span>
+      </div>
+      <div class="power">
+        <div class="power-caption"><span>Shot power</span><output id="amount">0%</output></div>
+        <div id="power" role="slider" tabindex="0" aria-label="Shot power" aria-orientation="horizontal"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-describedby="power-hint">
+          <span class="track"></span><span class="meter"></span><span class="thumb"></span>
+        </div>
+        <span class="power-hint" id="power-hint">Drag left to charge · Release to strike</span>
+      </div>
+      <button type="button" class="plain pause" id="pause" aria-label="Pause" title="Pause">
+        <span class="pause-icon" aria-hidden="true"></span> Pause
+      </button>
+    </div>
+
+    <footer class="footer">
+      <p id="title-hint"><span aria-hidden="true" class="footer-line"></span> Drag to aim <b>·</b> Pull back to shoot</p>
+      <button type="button" class="plain sound" id="sound" aria-pressed="false">Sound on</button>
+    </footer>
+
+    <section id="modal" class="veil" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="card">
+        <p class="eyebrow" id="modal-overline"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-message"></p>
+        <div class="modal-actions">
+          <button type="button" class="primary" id="modal-primary"></button>
+          <button type="button" class="plain" id="modal-retry">Restart</button>
+          <button type="button" class="plain" id="menu">Choose drill</button>
+        </div>
+      </div>
+    </section>
+    <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

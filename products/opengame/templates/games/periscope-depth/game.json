@@ -1,0 +1,80 @@
+{
+  "id": "periscope-depth",
+  "title": "Periscope Depth",
+  "description": "Raise the periscope, lead your torpedo onto a carrier on the horizon, then dive when a destroyer hears you and dodge depth charges on sonar. A whole submarine patrol in one HTML file.",
+  "genre": "shooter",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Left / Right or A / D turn the periscope · Space / click fire · S / Down dive · arrows steer on sonar · touch buttons on phones · P / Esc pause · R restart",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-23T00:00:00.000Z",
+  "updatedAt": "2026-11-23T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "潜望深渊",
+      "description": "升起潜望镜，给海平线上的航母算好提前量再发射鱼雷；被驱逐舰听到就立刻下潜，在声呐图里躲开深水炸弹。一个 HTML 文件里的完整潜艇巡航。",
+      "controls": "← → 或 A / D 转动潜望镜 · 空格 / 点击 发射 · S / ↓ 下潜 · 声呐里方向键移动 · 手机用屏幕按钮 · P / Esc 暂停 · R 重开"
+    },
+    "ja": {
+      "title": "潜望鏡の深淵",
+      "description": "潜望鏡で水平線の空母を狙い、魚雷を放とう。駆逐艦に察知されたら潜航し、ソナーで爆雷を避ける潜水艦哨戒。",
+      "controls": "左右矢印／A／D で潜望鏡、Space／クリックで発射、S／下矢印で潜航、矢印でソナー上の操舵。画面ボタンにも対応。P／Esc 一時停止、R 再開。"
+    },
+    "ko": {
+      "title": "잠망경 심연",
+      "description": "잠망경으로 수평선의 항공모함을 겨냥해 어뢰를 발사하세요. 구축함에 들키면 잠수하고 소나에서 폭뢰를 피하는 잠수함 순찰입니다.",
+      "controls": "좌우 방향키/A/D 잠망경 회전, Space/클릭 발사, S/아래 방향키 잠수, 방향키 소나 조향. 휴대폰 화면 버튼 지원. P/Esc 일시 정지, R 재시작."
+    },
+    "de": {
+      "title": "Periskoptiefe",
+      "description": "Ziele durchs Periskop mit Torpedos auf einen Flugzeugträger. Tauche bei einem Zerstörer ab und weiche auf dem Sonar Wasserbomben aus: eine ganze U-Boot-Patrouille.",
+      "controls": "Links/rechts oder A/D Periskop drehen, Space/Klick feuern, S/Unten tauchen, Pfeile auf Sonar steuern. Touch-Tasten. P/Esc Pause, R Neustart."
+    },
+    "fr": {
+      "title": "Profondeurs du périscope",
+      "description": "Visez un porte-avions au périscope, lancez une torpille puis plongez quand un destroyer vous repère. Évitez les grenades sous-marines au sonar.",
+      "controls": "Gauche/droite ou A/D : périscope ; Space/clic : tirer ; S/Bas : plonger ; flèches : diriger au sonar. Boutons tactiles. P/Esc : pause ; R : recommencer."
+    },
+    "ru": {
+      "title": "Глубины перископа",
+      "description": "Прицельтесь перископом в авианосец и пустите торпеду. Погрузитесь, когда эсминец услышит вас, и избегайте глубинных бомб по сонару.",
+      "controls": "Влево/вправо или A/D: перископ; Space/клик: огонь; S/Вниз: погружение; стрелки: курс на сонаре. Сенсорные кнопки. P/Esc: пауза; R: заново."
+    },
+    "es": {
+      "title": "Profundidades del periscopio",
+      "description": "Apunta con el periscopio a un portaaviones y lanza torpedos. Sumérgete al ser detectado por un destructor y evita cargas de profundidad con el sonar.",
+      "controls": "Izquierda/derecha o A/D: periscopio; Space/clic: disparar; S/Abajo: sumergir; flechas: dirigir en sonar. Botones táctiles. P/Esc: pausa; R: reiniciar."
+    },
+    "pt-br": {
+      "title": "Profundezas do periscópio",
+      "description": "Mire pelo periscópio e lance um torpedo num porta-aviões. Mergulhe ao ser ouvido por um destróier e desvie de cargas de profundidade pelo sonar.",
+      "controls": "Setas laterais/A/D: periscópio; Space/clique: atirar; S/Baixo: mergulhar; setas: dirigir no sonar. Botões por toque. P/Esc: pausa; R: reiniciar."
+    },
+    "it": {
+      "title": "Profondità del periscopio",
+      "description": "Mira a una portaerei col periscopio e lancia siluri. Immergiti quando un cacciatorpediniere ti sente e schiva le bombe di profondità sul sonar.",
+      "controls": "Sinistra/destra o A/D: periscopio; Space/clic: fuoco; S/Giù: immersione; frecce: guida sul sonar. Pulsanti touch. P/Esc: pausa; R: ricomincia."
+    },
+    "tr": {
+      "title": "Periskop derinlikleri",
+      "description": "Periskopla ufuktaki uçak gemisine torpido atın. Muhrip sizi duyunca dalın ve sonarda derinlik bombalarından kaçının.",
+      "controls": "Sol/sağ veya A/D: periskop; Space/tık: ateş; S/Aşağı: dal; oklar: sonarda yön. Dokunmatik düğmeler. P/Esc: duraklat; R: yeniden başlat."
+    }
+  },
+  "orientation": "landscape",
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-web",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-2d",
+    "format-landscape"
+  ]
+}

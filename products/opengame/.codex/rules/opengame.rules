@@ -1,0 +1,25 @@
+# Hand-maintained repository rules. Keep destructive push gating separate from od-harness output.
+
+prefix_rule(
+    pattern = ["git", "push", ["--force", "-f", "--mirror", "--all"]],
+    decision = "forbidden",
+    justification = "Destructive push options can overwrite or mirror remote history. Use a reviewed branch workflow.",
+    match = ["git push --force", "git push -f", "git push --mirror"],
+    not_match = ["git push", "git push -u origin HEAD", "git push origin feature/x"],
+)
+
+prefix_rule(
+    pattern = ["git", "push", ["--delete", "-d"]],
+    decision = "forbidden",
+    justification = "Deleting remote branches requires an explicit reviewed operation.",
+    match = ["git push --delete origin feature/x", "git push -d origin feature/x"],
+    not_match = ["git push origin feature/x", "git push -u origin HEAD"],
+)
+
+prefix_rule(
+    pattern = ["git", "push", "origin", ["main", "HEAD:main", "refs/heads/main", "cloud/main", "HEAD:cloud/main", "refs/heads/cloud/main", "feat/site-merge-1222", "HEAD:feat/site-merge-1222", "refs/heads/feat/site-merge-1222"]],
+    decision = "forbidden",
+    justification = "Protected branches must be changed through the approved server-side workflow.",
+    match = ["git push origin main", "git push origin HEAD:main", "git push origin refs/heads/main", "git push origin cloud/main", "git push origin HEAD:cloud/main", "git push origin refs/heads/cloud/main", "git push origin feat/site-merge-1222", "git push origin HEAD:feat/site-merge-1222", "git push origin refs/heads/feat/site-merge-1222"],
+    not_match = ["git push origin feature/x", "git push -u origin HEAD"],
+)

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "space-pinball-neon",
+    "title": "Space Pinball Neon"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "652fc2b8bcf4a5e0eda690d75b880b90bfcfb156bd8e8c1b07c86b5d02e9bb3a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "59e437d3e98b94af5121dd9e575dbae64250c555ba4f81c40dbdc4ffc07c9fbc"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ccd0447a8f164818e801a1543008b48adc02ded2e363a8128325d7c1f4c609f2"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7eacea68bbc7c70b1a9af9a717fcb8ae25a46e44feaa4135bc9fe8181cb85299"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0942b09181d31f4ca213f74b55c4b1d305ed40a72abbe0b91d7f9c146c5d6647"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "88f99fe5ebc43a095ae9a7c423203edf66755e88a1ca60caca9727b8bc7f5c26"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fc165d61dcb73596296a21bf4556555f5a871d64f99d5a6c7fc07b0bab6f28b0"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "259059934f179e0403cdbd3d33fc9ad1e5973fc23893950e343c81a0c78e8ed2"
+    }
+  ]
+}

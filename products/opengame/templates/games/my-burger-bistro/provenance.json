@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "my-burger-bistro",
+    "title": "My Burger Bistro"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "ed4733bb078db443c6d81e526ff8695fdafb31b839acac549330cb7408a12ca6"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "d2bb871a3a0246f62f7f24d97cb93108cc31edd1c64b4b9b38d47e232a83ae46"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6aca961183c6b7c76535b94333fcdc9b9154d9cd1eabcb7b9fc4b3042b71c81f"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "00209aa7e4a566a3237d05f7b04a02aa929eba260606f5591ae26db1c645698a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bcd1ecb04fc2e476a585fd925b53585089704d65326a4102cff30d239e16311c"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "55fd95f5055b0497f42dfce37addc2bbaf3445a04855f4f8025fba66a8905880"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "15a52d19b0c4274f98ccf26e8ef1c293049e948c19bc4fb6a14f70e3e6de07ef"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "778bf6e656de5abbfabfed99a6bc724b5be87491eb899cec3883d1d33ab8479d"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2bbb5e81bcda079c883aeb2297f00b8feeefec28e6e29ec8e1e6f2eadf90fbc9"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "license",
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "vendor/three.module.min.js",
+      "origin": "open-source-licensed",
+      "license": "MIT",
+      "category": "library",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+    }
+  ]
+}

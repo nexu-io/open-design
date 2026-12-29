@@ -1,0 +1,87 @@
+{
+  "id": "totoro-magic-tale",
+  "title": "Forest Spirit Magic",
+  "description": "Step into a whimsical enchanted forest—cast cozy spells, gather glowing acorns, and solve charming woodland puzzles with magical companions.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap magical tiles and forest companions to trigger combos and clear every enchanted stage.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "森林魔法物语",
+      "description": "吉卜力风治愈奇幻森林魔法物语：携手呆萌森林精灵施展魔法、收集闪亮松果与宝物，开启梦幻林间物语！",
+      "controls": "点击屏幕触发魔法消除与精灵技能，完成奇幻森林各关冒险目标。"
+    },
+    "ja": {
+      "title": "森の魔法物語",
+      "description": "幻想的で魔法に満ちた森の中へ足を踏み入れましょう。心地よい呪文をかけ、光り輝く松の実を集め、魔法の仲間たちと一緒に魅力的な森のパズルを解いていきましょう。",
+      "controls": "魔法のタイルや森の仲間たちをタップしてコンボを発動し、すべての魔法がかかったステージをクリアしましょう。"
+    },
+    "ko": {
+      "title": "숲속 마법 이야기",
+      "description": "마법에 젖은 상상력 넘치는 숲속으로 들어가보세요. 따뜻한 마법을 걸고 반짝이는 도토리를 수집하며, 마법적인 동반자들과 함께 매력적인 숲속 퍼즐들을 풀어보세요.",
+      "controls": "마법 타일과 숲속 친구들을 탭하여 콤보를 발동시켜 모든 마법이 걸린 스테이지를 클리어하세요."
+    },
+    "de": {
+      "title": "Märchen der Waldmagie",
+      "description": "Treten Sie in einen fantasievollen, verzauberten Wald ein – wirken Sie gemütliche Zauber, sammeln Sie leuchtende Eicheln und lösen Sie mit Ihren magischen Begleitern charmante Waldrätsel.",
+      "controls": "Tippe auf magische Felder und Waldbegleiter, um Kombinationen auszulösen und jede bezauberte Ebene zu bereinigen."
+    },
+    "fr": {
+      "title": "L'Histoire de la Magie Forestière",
+      "description": "Plongez dans une forêt magique et pleine de fantaisie : lancez des sorts chaleureux, ramassez des châtaignes scintillantes et résolvez des énigmes charmantes en compagnie de créatures magiques.",
+      "controls": "Cliquez sur les tuiles magiques et sur vos compagnons de la forêt pour déclencher des combinaisons et nettoyer chaque niveau ensorcelé."
+    },
+    "ru": {
+      "title": "История лесной магии",
+      "description": "Войдите в этот волшебный, полный фантазии лес и применяйте уютные заклинания, собирайте сверкающие орехи и решайте очаровательные загадки леса вместе со своими магическими спутниками.",
+      "controls": "Нажимайте на волшебные плитки и на спутников леса, чтобы активировать комбинации и пройти все уровни в этом волшебном лесу."
+    },
+    "es": {
+      "title": "Historia de Magia en el Bosque",
+      "description": "Adéntrate en un bosque encantado y lleno de fantasía: lance hechizos acogedores, recoja bellotas brillantes y resuelva encantadores rompecabezas forestales junto a sus compañeros mágicos.",
+      "controls": "Toca los azulejos mágicos y a los compañeros del bosque para activar combinaciones y despejar cada nivel encantado."
+    },
+    "pt-br": {
+      "title": "História da Magia da Floresta",
+      "description": "Entre em uma floresta encantada e cheia de fantasia: lance feitiços aconchegantes, colete pinhas brilhantes e resolva quebra-cabeças encantadores na companhia de companheiros mágicos.",
+      "controls": "Toque nos azulejos mágicos e nos companheiros da floresta para desencadear combinações e limpar todas as fases encantadas."
+    },
+    "it": {
+      "title": "Storie di Magia nella Foresta",
+      "description": "Immergiti in un fantastico bosco incantato: lancia incantesimi rassicuranti, raccogli ghiande luminose e risolvi enigmi incantevoli del bosco insieme ai tuoi compagni magici.",
+      "controls": "Tocca i piastrelle magiche e i compagni della foresta per attivare combinazioni e superare ogni livello incantato."
+    },
+    "tr": {
+      "title": "Orman Büyüsü Hikayesi",
+      "description": "Hayal gücüyle dolu bu büyülü ormana adım atın; sıcak ve samimi büyüler yapın, parlayan çam fıstıkları toplayın ve sihirli arkadaşlarınızla birlikte büyüleyici orman bulmacalarını çözün.",
+      "controls": "Büyülü kareleri ve orman arkadaşlarını tıklayarak kombinasyonlar oluşturun ve her bir büyülü seviyeyi temizleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

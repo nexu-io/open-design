@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1219">
+  <title>Frontline Defense TD</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" aria-label="Frontline Defense TD">
+    <canvas id="field" tabindex="0" aria-label="Battlefield. Use arrow keys to aim and Enter to deploy."></canvas>
+
+    <section id="briefing" aria-labelledby="title">
+      <header class="identity">
+        <div class="eyebrow"><span></span> SECTOR DEFENSE COMMAND <span></span></div>
+        <h1 id="title">FRONTLINE<br><em>DEFENSE <small>TD</small></em></h1>
+        <p>Five lanes. Twenty waves. Hold the line.</p>
+      </header>
+      <div class="mission">
+        <div class="mission-meta"><span>SELECT SECTOR</span><span id="stage-progress"></span></div>
+        <div class="stage-picker">
+          <button id="previous" class="step" type="button" aria-label="Previous sector">‹</button>
+          <div aria-live="polite"><strong id="stage-name"></strong><small id="wave-range"></small></div>
+          <button id="following" class="step" type="button" aria-label="Next sector">›</button>
+        </div>
+        <div id="sector-marks" aria-hidden="true"></div>
+        <div class="difficulty" role="group" aria-label="Difficulty">
+          <button type="button" data-mode="standard" aria-pressed="true">Standard</button>
+          <button type="button" data-mode="veteran" aria-pressed="false">Veteran</button>
+        </div>
+        <button id="play" class="primary" type="button">PLAY <span aria-hidden="true">▸</span></button>
+      </div>
+    </section>
+
+    <section id="battle" aria-label="Battle controls" hidden>
+      <header class="battle-header">
+        <button id="pause" type="button" class="pause" aria-label="Pause"><i></i></button>
+        <div class="battle-name"><span id="sector-number"></span><strong id="sector-name"></strong></div>
+        <div class="score"><span>SCORE</span><strong id="score">00000</strong></div>
+      </header>
+      <div class="telemetry">
+        <div class="meter"><span>SUPPLY</span><strong id="supply"></strong></div>
+        <div class="wave"><span id="wave-number"></span><strong id="wave-status"></strong><i><b id="wave-fill"></b></i></div>
+        <div class="meter health"><span>BASE</span><strong id="integrity"></strong></div>
+      </div>
+      <div class="loadout">
+        <div class="orders"><span id="orders" role="status"></span><span class="keys" aria-hidden="true">1–4</span></div>
+        <div id="cards" role="group" aria-label="Deployment and support cards"></div>
+      </div>
+    </section>
+
+    <div id="overlay" class="overlay" hidden>
+      <section class="report" aria-labelledby="report-title" role="dialog" aria-modal="true">
+        <div id="report-label" class="eyebrow"></div>
+        <h2 id="report-title"></h2>
+        <p id="report-detail"></p>
+        <button id="report-action" class="primary" type="button"></button>
+        <div class="report-controls">
+          <button id="retry" type="button">Restart</button>
+          <button id="sound" type="button" aria-pressed="false">Sound on</button>
+          <button id="sectors" type="button">Sectors</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

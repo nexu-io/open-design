@@ -1,0 +1,88 @@
+{
+  "id": "block-jigsaw-3d",
+  "title": "3D Block Jigsaw",
+  "description": "Fit colorful 3D polyomino blocks snugly into sculpted geometric trays with zero gaps—rotate your thinking and lock every satisfying click into place.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag 3D polyomino blocks from the dock into the puzzle frame so all pieces fill the tray completely with no overlaps.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "3D 方块拼图",
+      "description": "极度舒适的 3D 立体七巧板拼块：把糖果色异形立体方块严丝合缝塞进几何托盘，强迫症看了直呼解压。",
+      "controls": "拖动下方彩色 3D 方块放入棋盘空格，将全部区域严丝合缝填满即可过关。"
+    },
+    "ja": {
+      "title": "3Dブロックパズル",
+      "description": "カラフルな3D多面体ブロックを、隙間なく精巧に作られた幾何学的なトレイに収めましょう。思考を柔軟に働かせ、毎回の正確な配置で満足感を得てください。",
+      "controls": "ドックから3Dポリオミノブロックをパズルフレームにドラッグして、すべてのブロックが重なることなくトレイを完全に埋め尽くせばクリアです。"
+    },
+    "ko": {
+      "title": "3D 블록 퍼즐",
+      "description": "다채로운 3D 폴리오미노 블록들을 기하학적으로 디자인된 트레이에 단 한 칸의 틈도 없이 꼭 맞게 끼워 넣으세요. 창의적인 사고를 발휘하여 모든 블록을 제자리에 정확히 맞추어 보세요.",
+      "controls": "도크에서 3D 폴리오미노 블록들을 퍼즐 프레임 안으로 드래그하여 모든 조각들이 겹치지 않고 트레이를 완전히 채우세요."
+    },
+    "de": {
+      "title": "3D-Block-Puzzle",
+      "description": "Passende, farbenfrohe 3D-Polyomino-Blöcke passen perfekt in die geformten geometrischen Fächer – ohne den geringsten Spalt. Drehe deine Gedanken und sorge dafür, dass jedes Klicken genau an seinem Platz landet.",
+      "controls": "Draggen Sie die 3D-Polyomino-Blöcke vom Dock in das Puzzle-Feld, sodass alle Teile den Bereich vollständig ausfüllen, ohne sich zu überlappen."
+    },
+    "fr": {
+      "title": "3D Puzzle de Blocs",
+      "description": "Insérez les blocs polyomino 3D colorés dans les plateaux géométriques conçus pour eux, sans laisser le moindre espace vide. Façonnez votre façon de penser et assurez-vous que chaque pièce s’emboîte parfaitement à chaque clic.",
+      "controls": "Déplacez les blocs polyomino 3D depuis la zone de stockage dans le cadre du puzzle afin que toutes les pièces remplissent entièrement l'espace sans aucune superposition."
+    },
+    "ru": {
+      "title": "3D Пазл из блоков",
+      "description": "Удобно и аккуратно вставляйте разноцветные 3D полиоминочные блоки в специально изготовленные геометрические поддоны, не оставляя ни малейших зазоров — поверните свой мыслительный процесс и убедитесь, что каждый блок находится на своем месте после точного нажатия.",
+      "controls": "Перетащите 3D полиоминочные блоки из док-зоны в рамку пазла, чтобы все элементы плотно заполнили свои места, не перекрываясь друг с другом."
+    },
+    "es": {
+      "title": "3D Rompecabezas de Bloques",
+      "description": "Acomoda cómodamente los coloridos bloques poliomino 3D en las bandejas geométricas diseñadas al efecto, sin dejar ningún espacio libre; gira tu forma de pensar y asegúrate de que cada pieza encaje perfectamente en su lugar con cada clic satisfactorio.",
+      "controls": "Arrastra los bloques poliomino 3D desde el área de carga hasta el marco del rompecabezas, de modo que todas las piezas ocupen completamente el espacio sin solapamientos."
+    },
+    "pt-br": {
+      "title": "3D Quebra-Cabeças de Blocos",
+      "description": "Encaixe os blocos coloridos e tridimensionais de poliomino com perfeição nas bases geométricas desenhadas, sem deixar nenhum espaço vazio. Faça seus movimentos com inteligência e certeza, e cada encaixe será um prazer para você.",
+      "controls": "Arraste os blocos poliomino 3D da área de espera para dentro da estrutura do quebra-cabeça, de modo que todas as peças preencham completamente o espaço sem sobreposições."
+    },
+    "it": {
+      "title": "3D Puzzle di Blocchi",
+      "description": "Inserisci con precisione i colorati blocchi poligonomiali 3D nelle piattaforme geometriche sagomate, senza lasciare alcuno spazio vuoto: fai lavorare la tua mente e assicurati che ogni blocco si posizioni esattamente nel posto giusto, con un clic soddisfacente.",
+      "controls": "Trascina i blocchi poligonali 3D dal dock nella griglia del puzzle in modo che tutti i pezzi riempiano completamente lo spazio senza sovrapporsi."
+    },
+    "tr": {
+      "title": "3D Blok Bulmacası",
+      "description": "Renkli 3D poliyomino bloklarını, hiçbir boşluk bırakmadan geometrik şekilli tepsilere yerleştirin; düşünce yapınızı değiştirin ve her bir bloğu yerine oturttuğunuzda o memnuniyetli hissi yaşayın.",
+      "controls": "Rıhtımdan 3D poliominok blokları bulmaca alanına sürükleyin; böylece tüm parçalar üst üste gelmeden tepsiyi tamamen dolduracaktır."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#152c23">
+  <title>3D Physics Mahjong</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="3D Physics Mahjong">
+    <canvas id="table" aria-label="Mahjong table"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div id="effects" aria-hidden="true"></div>
+
+    <header id="hud" class="hud" hidden>
+      <div class="stage-heading">
+        <span id="stage-number" class="eyebrow"></span>
+        <h1 id="stage-name"></h1>
+      </div>
+      <div class="hud-row">
+        <div class="hud-actions">
+          <button id="mute" class="icon-button" data-action="mute" type="button" aria-label="Mute" aria-pressed="false"><span data-icon="sound"></span></button>
+          <button id="pause" class="icon-button" data-action="pause" type="button" aria-label="Pause"><span data-icon="pause"></span></button>
+        </div>
+        <div class="score" aria-label="Score"><span class="eyebrow">Score</span><strong id="score">0</strong></div>
+      </div>
+      <div id="progress" class="progress" role="progressbar" aria-label="Tiles cleared" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+    </header>
+
+    <section id="deck" class="deck" aria-label="Tray and power-ups" hidden>
+      <div class="tray-caption">
+        <span id="table-count"></span>
+        <span id="tray-count"></span>
+      </div>
+      <div class="tray-space" aria-hidden="true"></div>
+      <div class="tools">
+        <button type="button" data-action="undo"><span data-icon="undo"></span><b data-count="undo"></b><span>Undo</span></button>
+        <button type="button" data-action="shuffle"><span data-icon="shuffle"></span><b data-count="shuffle"></b><span>Shuffle</span></button>
+        <button type="button" data-action="flip"><span data-icon="flip"></span><b data-count="flip"></b><span>Flip</span></button>
+        <button type="button" data-action="clear"><span data-icon="clear"></span><b data-count="clear"></b><span>Clear</span></button>
+        <button type="button" data-action="hint"><span data-icon="hint"></span><b data-count="hint"></b><span>Hint</span></button>
+      </div>
+      <p id="tip" class="tip" aria-live="polite">Tap tiles to match three.</p>
+    </section>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-lockup">
+        <div class="title-kicker eyebrow"><span></span>3D Physics<span></span></div>
+        <h1 id="game-title">Mahjong</h1>
+        <p lang="zh-CN" class="chinese-title">物 理 麻 将</p>
+      </div>
+      <div class="title-panel">
+        <p>Match three. Clear the table.</p>
+        <div class="selectors">
+          <label class="stage-selector">
+            <span data-icon="layers"></span><select id="stage-select" aria-label="Stage"></select><span data-icon="down"></span>
+          </label>
+          <div class="modes" role="group" aria-label="Mode">
+            <button type="button" data-mode="classic" aria-pressed="true">Classic</button>
+            <button type="button" data-mode="zen" aria-pressed="false">Zen</button>
+          </div>
+        </div>
+        <button id="start" class="primary" type="button" data-action="start">Play <span data-icon="play"></span></button>
+        <button id="title-mute" class="title-mute" type="button" data-action="mute" aria-pressed="false"><span data-icon="sound"></span><span>Sound on</span></button>
+      </div>
+    </section>
+
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="dialog">
+        <div id="overlay-icon" class="dialog-icon"></div>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-text"></p>
+        <button id="overlay-primary" class="primary" type="button"></button>
+        <div class="secondary-actions">
+          <button id="overlay-restart" type="button" data-action="restart">Restart</button>
+          <button type="button" data-action="title">Stage select</button>
+        </div>
+      </div>
+    </section>
+    <div id="render-error" class="render-error" role="alert" hidden>WebGL is unavailable. Enable hardware acceleration to play.</div>
+  </main>
+  <script type="module">
+    import * as THREE from './vendor/three.module.min.js';
+    import { boot } from './src/main.js';
+    boot(THREE, './assets/bg.jpg');
+  </script>
+</body>
+</html>

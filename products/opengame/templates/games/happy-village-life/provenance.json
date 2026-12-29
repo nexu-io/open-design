@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "happy-village-life",
+    "title": "Happy Village Life"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c118b14f1426ab454f2f06ca51919fe2750c6f8debe50aca10a85c43d9865d71"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ab3a722082cf050a1298378923c14533b655d24d30750e9f922bb2a6c98bcbf7"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "864d6c352682a7a05058546350ed6055f81eccf5b5c2c04347f2179ac7301e74"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "928cc07311a51f6e557a0e2d95bb7e6d9b19627da913034f5fdf4d362128fc26"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f217c1fbc135c1ed9d2267c9d36820c34dda96c7f816c6f960ed0633ed411b89"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "24801ce98477bc38c9af7d8757d1eae1ff03767c2fae64a6def69fbbb8741431"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "791d040fb3f49fd4fd541730b6ddb9dd2dacdeeb35bb817fbe89d6fcd92db823"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f3b033e8f23601151c2e1b65168a1cd0ff2f45a7184a026676200d1620566937"
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "id": "dreadhead-parkour",
+  "title": "Dreadhead Parkour",
+  "description": "Dreadhead Parkour, a playable HTML5 game template.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/37a6ad1125ff28423a24344f91e22581c67bf15fbb8dab5c790cb43b52ff7849",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "脏辫小子跑酷",
+      "description": "《脏辫小子跑酷》，一款可直接游玩的 HTML5 游戏模板。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "Dreadhead Parkour",
+      "description": "「Dreadhead Parkour」は、すぐにブラウザで遊べるHTML5ゲームテンプレートです。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "Dreadhead Parkour",
+      "description": "Dreadhead Parkour은(는) 바로 플레이할 수 있는 HTML5 게임 템플릿입니다.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Dreadhead Parkour",
+      "description": "Dreadhead Parkour ist eine direkt spielbare HTML5-Spielvorlage.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Dreadhead Parkour",
+      "description": "Dreadhead Parkour est un modèle de jeu HTML5 prêt à être joué.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Dreadhead Parkour",
+      "description": "Dreadhead Parkour — готовый к запуску шаблон HTML5-игры.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Dreadhead Parkour",
+      "description": "Dreadhead Parkour es una plantilla de juego HTML5 lista para jugar.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Dreadhead Parkour",
+      "description": "Dreadhead Parkour é um modelo de jogo HTML5 pronto para jogar.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Dreadhead Parkour",
+      "description": "Dreadhead Parkour è un modello di gioco HTML5 subito giocabile.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Dreadhead Parkour",
+      "description": "Dreadhead Parkour, doğrudan oynanabilen bir HTML5 oyun şablonudur.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "necrofort",
+    "title": "Necrofort"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f8738fa48313fac235b48fcab68a640195b41a8ee9f51901e5958abbfa300a41"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dd3a94f665e6a34e04c55c92ee64f4f96eda2b8f85e0350e5cfcdf5171dbb177"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ec1d0db8d59553d71619a3eedcb346e6a13d21f2626e6fa5f2cac9343a053b6a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c43bb8d185f26b7cbc4c66ffc6a7726a1279812fe2a3126bf5f88bb891ce2201"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4fafa09e0d71ea13ba6a6b46b583335f70df47e541530efd776c94338c18d481"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d64840afa97214a409fe3076294c06a3820a77a41c309e94cbcdf557bfd85db5"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1177a53ffbb5248f1a54741c3146d6c8f69a270b7d12d8c48da6821574fdbd38"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2d13bea21d3bb6a2f6c8800644ad806335d353236209bf502375c53465a0c2a7"
+    }
+  ]
+}

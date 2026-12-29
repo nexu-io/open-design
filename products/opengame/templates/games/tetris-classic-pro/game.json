@@ -1,0 +1,88 @@
+{
+  "id": "tetris-classic-pro",
+  "title": "Classic Tetris Pro",
+  "description": "Rotate and drop crisp falling tetrominoes to clear four-line Tetrises in silky-smooth arcade physics—pure timeless block-stacking mastery.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap rotate, left, right, and drop buttons (or arrow keys) to fit falling blocks into complete horizontal lines.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "经典俄罗斯方块",
+      "description": "国民永恒益智经典俄罗斯方块：旋转落块严丝合缝码齐整行瞬间消除，丝滑手感随时来一局消磨时光！",
+      "controls": "点击左右移动、旋转与速降按钮将下落方块码齐整行即可消除得分。"
+    },
+    "ja": {
+      "title": "クラシックテトリス",
+      "description": "クリスピーに落ちてくるテトロミノを回転させて落とし、滑らかなアーケード物理演算の中で4列分のテトリスをクリアしよう。まさに時代を超えたブロック積み上げの極みだ。",
+      "controls": "回転、左右移動、落下ボタン（または矢印キー）をタップして、落ちてくるブロックを整然とした水平線上に並べて消して得点を稼いでください。"
+    },
+    "ko": {
+      "title": "클래식 테트리스",
+      "description": "매끄럽고 부드러운 아케이드 물리 엔진을 활용해 테트로미노를 회전시키며 떨어뜨려 4줄짜리 테트리스 블록들을 제거하세요. 이것이 바로 시간을 초월한 테트로미노 쌓기의 진수입니다.",
+      "controls": "회전, 왼쪽 이동, 오른쪽 이동, 낙하 버튼(또는 방향키)을 눌러 떨어지는 블록들을 수평선에 맞게 배치하면 점수를 얻을 수 있습니다."
+    },
+    "de": {
+      "title": "Klassisches Tetris",
+      "description": "Rotieren und fallen Sie die präzise fallenden Tetrominos, um in einer geschmeidig fließenden Arcade-Physik vier Reihen voller Tetris-Blöcke zu bilden und sie sofort zu entfernen – pure, zeitlose Meisterschaft im Aufstapeln von Blöcken. Spielen Sie jederzeit ein Spiel, um die Zeit zu vertreiben!",
+      "controls": "Tippen Sie die Schaltflächen für Drehen, Linksverschieben, Rechtsverschieben und Abwärtsstoß (oder Pfeiltasten), um fallende Blöcke in vollständige horizontale Reihen anzuordnen und so Punkte zu sammeln."
+    },
+    "fr": {
+      "title": "Classic Tetris",
+      "description": "Rotatez et faites tomber des tetrominoes avec précision pour nettoyer des lignes complètes de blocs dans un environnement physique fluide et agréable à utiliser — le summum de la maîtrise dans le jeu de construction de blocs.",
+      "controls": "Cliquez sur les boutons de rotation, de déplacement vers la gauche ou la droite, et de descente rapide (ou sur les touches directionnelles) pour aligner les blocs qui tombent en lignes horizontales complètes et ainsi marquer des points."
+    },
+    "ru": {
+      "title": "Классический Тетрис",
+      "description": "Поворачивайте и опускайте точно попадающие на свои места тетромино, чтобы убирать группы из четырех блоков под действием плавной и точной аркадной физики игры — это истинное мастерство построения рядов из блоков, вечно актуальное и увлекательное.",
+      "controls": "Нажимайте кнопки поворота, перемещения влево/вправо и опускания, чтобы сбросить падающие блоки в полные горизонтальные строки и набрать очки."
+    },
+    "es": {
+      "title": "Classic Tetris",
+      "description": "Rota y deja caer los tetrominós con precisión para eliminar filas completas de cuatro bloques, disfrutando de una física de arcade suave y fluida: la verdadera maestría en el juego de apilar bloques, a través del tiempo.",
+      "controls": "Haga clic en los botones de rotación, desplazamiento hacia la izquierda/derecha y descenso para alinear los bloques que caen en filas horizontales completas y así obtener puntos."
+    },
+    "pt-br": {
+      "title": "Classic Tetris",
+      "description": "Gire e solte os tetromínios com precisão para formar linhas completas de quatro peças cada, aproveitando a física suave e fluída dos jogos de arcade — a verdadeira essência da arte de empilhar blocos, atemporal e imbatível.",
+      "controls": "Toque nos botões de rotação, movimento para a esquerda, para a direita e queda (ou nas teclas de seta) para alinhar os blocos que estão caindo em linhas horizontais completas e assim pontuar."
+    },
+    "it": {
+      "title": "Classico Tetris",
+      "description": "Ruota e fai cadere i tetromini con precisione, eliminando le file composte da quattro pezzi grazie a una fisica di gioco fluida e impeccabile: il vero massimo dell’abilità nel comporre i blocchi, senza tempo e senza limiti.",
+      "controls": "Tocca i pulsanti di rotazione, spostamento a sinistra/destra e discesa rapida (o i tasti freccia) per allineare i blocchi in caduta in righe orizzontali complete e ottenere punti."
+    },
+    "tr": {
+      "title": "Klasik Tetris",
+      "description": "Pürüzsüz ve akıcı bir arcade fizik yapısı içinde döndürerek düşürdüğünüz tetrominolarla dört sıradaki blokları temizleyin; zamanı geçirmek için her an hazır bir oyun! Saf ve zamansız bir blok yerleştirme ustalığı…",
+      "controls": "Düşen blokları tam horizontal çizgiler halinde yerleştirmek için döndürme, sola/sağa hareket ve bırakma düğmelerine (veya ok tuşlarına) tıklayın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#193426">
+  <meta name="description" content="Swap ripe carrots, pumpkins, and sunny apples to fill harvest orders across ten cozy gardens.">
+  <title>Farm Match Harvest</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game-shell" id="shell" data-phase="title" aria-label="Farm Match Harvest">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div class="garden">
+      <header class="masthead">
+        <span class="brand"><span class="sprig" aria-hidden="true"></span> The Harvest Gardens</span>
+      </header>
+
+      <section class="hero" id="hero" aria-labelledby="title">
+        <div class="hero-flourish" aria-hidden="true"><i></i><span></span><i></i></div>
+        <h1 id="title"><span>Farm Match</span><em>Harvest</em></h1>
+        <p>Match crops and fill harvest orders.</p>
+      </section>
+
+      <section class="play-header" id="orders" aria-label="Harvest order" hidden>
+        <div class="stage-heading">
+          <div><span class="kicker" id="stage-number"></span><h2 id="stage-name"></h2></div>
+          <div class="game-tools">
+            <button class="icon-button" id="sound" type="button" aria-label="Mute sound" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path class="sound-waves" d="M16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/><path class="sound-off" d="m16 9 5 6m0-6-5 6"/></svg>
+            </button>
+            <button class="icon-button" id="pause" type="button" aria-label="Pause game">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6v12m6-12v12"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="order-strip">
+          <div class="score-zone"><span class="kicker">SCORE</span><strong id="score">0</strong></div>
+          <div class="order-zone"><span class="kicker">HARVEST ORDER</span><div id="goals" class="goals"></div></div>
+          <div class="moves-zone"><span class="kicker">MOVES</span><strong id="moves">0</strong></div>
+        </div>
+      </section>
+
+      <div id="field" class="field" tabindex="-1" role="group" aria-label="Crop board" aria-describedby="guide"></div>
+
+      <section class="stage-dock" id="stage-dock" aria-label="Choose a stage">
+        <div class="stage-picker">
+          <button class="step-button" id="previous" type="button" aria-label="Previous stage">‹</button>
+          <label class="stage-select">
+            <span id="picker-count" class="kicker"></span>
+            <strong id="picker-name"></strong>
+            <select id="stage-choice" aria-label="Choose stage"></select>
+          </label>
+          <button class="step-button" id="following" type="button" aria-label="Next stage">›</button>
+        </div>
+        <button class="primary" id="play" type="button"><span class="play-glyph" aria-hidden="true"></span> Play</button>
+      </section>
+
+      <section class="play-footer" id="play-footer" hidden>
+        <p id="guide">Swipe or tap two neighbors to match 3.</p>
+        <p id="callout" class="callout" role="status" aria-live="polite"></p>
+      </section>
+
+    </div>
+
+    <dialog id="modal" aria-labelledby="modal-title">
+      <div class="modal-card">
+        <div class="medallion" aria-hidden="true"><span class="sprig"></span></div>
+        <p class="kicker" id="modal-kicker"></p>
+        <h2 id="modal-title"></h2>
+        <p class="modal-copy" id="modal-copy"></p>
+        <button class="primary" id="modal-primary" type="button"></button>
+        <button class="secondary" id="modal-retry" type="button">Restart stage</button>
+        <button class="secondary" id="modal-menu" type="button">Stage select</button>
+      </div>
+    </dialog>
+  </main>
+  <script src="./src/main.js" type="module"></script>
+</body>
+</html>

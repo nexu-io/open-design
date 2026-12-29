@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "ultimate-stress-box",
+    "title": "Ultimate Stress Relief"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f8738fa48313fac235b48fcab68a640195b41a8ee9f51901e5958abbfa300a41"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a3982f48476f8487f4bc1ccf95c657378f064d35f235bc4c0f57ca9d1428c7e2"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6c4ebb17a9e56a3e0559075a0f6bce1ee6b1c048446030abbb55f270ab11e960"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "85435f451a694be8fbc3f8c9c79ee8b86af433342bfdda0021252c28ffa47dcf"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "01e91d1bc7d5eb2ccfe2cf8fb67be583ac3d9ea61b1d8764b13e784dc63dc5ac"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "512dd876f77fbebafbf7549700fe0cbc2901328d7acd2b2592e4bae740e0d5ba"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "49c94dfbfcf3d0a3b95c9e43142e6cf57dbd4def90eb981e9f1a2e1b40f63ba6"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b300134d237bf4df2f2bfe5ae9ca5cdc500895357572e554406b434217dcf659"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8b30ad2a0cc22825f7abf201adea902863ec0be0c13a7336e65d7322e947bd15"
+    }
+  ]
+}

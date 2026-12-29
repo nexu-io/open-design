@@ -1,0 +1,80 @@
+{
+  "id": "d8clo3vilsvc739fvhc0-sv",
+  "title": "Wash My Belly",
+  "description": "Built a single-screen touch/mouse dog bath mini-game. Players scrub over the dog through four phases-soap, rinse, towel, dryer-using emoji tools that follow the pointer. Canvas effects show mud removal, foam, water drops, wipes, warm air, sparks, phase bursts, sound effects, and looping music. Completion reveals a shiny clean dog with bowtie and \"Thank you! --Pibble\". White minimalist responsive layout; no scoring, menus, or external persistence.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/8797a384efeed6e7212a2d38edb3c88c3ac12e7fcdb4fcf6d6a332f97b7055be",
+  "entry": "index.html",
+  "controls": "Click, drag, or swipe over the dog to scrub through each bath phase.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "帮小狗洗肚皮",
+      "description": "一款单屏触控与鼠标互动的给小狗洗澡休闲小游戏。使用跟随指针的表情道具，按顺序完成抹肥皂、冲洗、擦干和吹风四个步骤，为小狗洗净泥巴。画面呈现去污、泡沫、水花、暖风、闪光与阶段庆祝特效，并配有轻松的音效与循环背景音乐；全部完成后，戴着领结、焕然一新的小狗会向你道谢。极简纯白画风，主打治愈放松的互动体验。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "おなかを洗って！",
+      "description": "ワンちゃんをピカピカにしてあげる癒やしのお風呂ミニゲーム。石けん・すすぎ・タオル・ドライヤーの4つの工程に沿って画面をなぞると、泥が落ちて泡や水しぶき、温風エフェクトが広がります。仕上げは蝶ネクタイをつけたピッカピカの姿と感謝のメッセージ！",
+      "controls": "マウスや指でワンちゃんの上をなぞって洗い、画面の案内に従って進めます。"
+    },
+    "ko": {
+      "title": "배를 씻겨주세요",
+      "description": "귀여운 강아지를 깨끗이 씻겨주는 원스크린 목욕 미니게임입니다. 비누칠, 헹구기, 수건 닦기, 드라이어 4단계에 맞춰 도구를 문지르면 진흙이 사라지고 거품, 물방울, 따뜻한 바람 효과가 펼쳐집니다. 마무리로 나비넥타이를 맨 보송보송한 강아지를 만나보세요!",
+      "controls": "마우스나 터치로 강아지 위를 문지르며 화면 안내에 따라 목욕 단계를 진행하세요."
+    },
+    "de": {
+      "title": "Wasch meinen Bauch",
+      "description": "Ein liebevolles Hunde-Badespiel für zwischendurch: Begleite deinen kleinen Vierbeiner durch vier Phasen – Einseifen, Abspülen, Abtrocknen und Föhnen. Wische mit dem passenden Werkzeug über den Schmutz und genieße Schaum, Spritzer und ein blitzblankes Ergebnis mit Fliege!",
+      "controls": "Mit Maus oder Finger über den Hund wischen, um die vier Pflegephasen abzuschließen."
+    },
+    "fr": {
+      "title": "Lave-moi le ventre",
+      "description": "Un mini-jeu tout doux où vous donnez le bain à un petit chien en quatre étapes : savonnage, rinçage, serviette et sèche-cheveux. Frottez la boue sous la mousse et les gouttes d'eau jusqu'à révéler un toutou étincelant avec son nœud papillon !",
+      "controls": "Frottez le chien avec la souris ou le doigt et suivez les étapes à l'écran."
+    },
+    "ru": {
+      "title": "Помой мне животик",
+      "description": "Уютная мини-игра по уходу за собачкой на одном экране. Пройдите четыре этапа — мыло, ополаскивание, полотенце и фен, — смывая грязь среди пены, капель и тёплого воздуха. В финале вас ждёт сияющий чистый пёсик с бабочкой и тёплым спасибо!",
+      "controls": "Водите мышью или пальцем по собачке, следуя подсказкам этапов на экране."
+    },
+    "es": {
+      "title": "Lávame la pancita",
+      "description": "Un tierno minijuego para bañar a un perrito en cuatro pasos: enjabonar, enjuagar, secar con toalla y usar el secador. Frota para quitar el barro entre espuma, gotas y aire cálido hasta dejarlo reluciente con su pajarita.",
+      "controls": "Arrastra el ratón o el dedo sobre el perrito para completar cada fase del baño."
+    },
+    "pt-br": {
+      "title": "Lava Minha Barriguinha",
+      "description": "Um minijogo relaxante para dar banho em um cachorrinho em quatro etapas: ensaboar, enxaguar, secar com toalha e passar o secador. Esfregue a sujeira entre espuma e gotinhas até revelar um cãozinho limpo e cheiroso de gravata borboleta!",
+      "controls": "Clique e arraste ou deslize sobre o cachorrinho para cumprir cada etapa do banho."
+    },
+    "it": {
+      "title": "Lavami il pancino",
+      "description": "Un tenero minigioco in cui fai il bagnetto a un cagnolino in quattro fasi: sapone, risciacquo, asciugamano e phon. Strofina via il fango tra schiuma, gocce d'acqua e aria calda fino a vederlo splendente con il suo papillon!",
+      "controls": "Trascina con il mouse o il dito sul cagnolino per completare ogni fase."
+    },
+    "tr": {
+      "title": "Göbeğimi Yıka",
+      "description": "Sevimli köpeği dört aşamada yıkadığın keyifli bir mini oyun: sabunla, durula, havluyla kurula ve kurutma makinesiyle kurut. Köpükler, su damlaları ve sıcak hava efektleriyle çamuru temizle, sonunda papyonlu tertemiz bir köpekle karşılaş!",
+      "controls": "Her banyo aşamasını tamamlamak için fare veya parmağınla köpeğin üzerinde gezdir."
+    }
+  }
+}

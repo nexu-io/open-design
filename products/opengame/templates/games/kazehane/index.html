@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#152c41">
+  <title>Kazehane: Skywing Bay</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game-shell" id="game" data-phase="ready">
+    <div class="scene">
+      <canvas id="bay" width="1280" height="720" aria-label="Skywing Bay platformer playfield"></canvas>
+    </div>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="game-name">
+      <div class="brand-line"><i class="wind-mark" aria-hidden="true"></i><span>Skywing Bay</span><span class="brand-jp" lang="ja">風羽屿</span></div>
+      <div class="title-content">
+        <div class="title-rule"><span></span> An ocean flight adventure</div>
+        <h1 id="game-name">Kazehane<span>Skywing Bay</span></h1>
+        <p class="intro">Catch the sea wind, collect wind seals, and fly through the far torii gate.</p>
+        <div class="ticket">
+          <div class="route-fields">
+            <label><span>Stage</span><select id="stage" aria-label="Stage"></select></label>
+            <label><span>Mode</span><select id="mode" aria-label="Mode"></select></label>
+          </div>
+          <p id="route-tip" class="route-tip"></p>
+          <button class="primary" id="play" data-action="start">Play <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+      <div class="scene-caption"><i class="wind-mark" aria-hidden="true"></i><div>THE OCEAN LINE<span>Above the tide, beyond the torii</span></div></div>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Flight status" hidden>
+      <div class="hud-main">
+        <div class="hud-route">
+          <span class="small-label" id="stage-number"></span>
+          <strong id="stage-title"></strong>
+        </div>
+        <div class="hud-stat"><span class="small-label">Seals</span><strong id="seals"></strong></div>
+        <div class="hud-stat" id="rift-stat" hidden><span class="small-label">Rifts</span><strong id="rifts"></strong></div>
+        <div class="hud-stat"><span class="small-label">Score</span><strong id="score"></strong></div>
+        <div class="hud-stat"><span class="small-label">Time</span><strong id="time"></strong></div>
+      </div>
+      <div class="flight-meter">
+        <div><span>Wings</span><progress id="wing-meter" max="100" value="100" aria-label="Wing energy"></progress></div>
+        <div><span>Rewind</span><progress id="rewind-meter" max="100" value="100" aria-label="Rewind charge"></progress></div>
+        <div class="lives" id="lives"></div>
+      </div>
+    </section>
+
+    <div class="flight-hint" id="flight-hint" hidden></div>
+
+    <div class="touch-controls" id="touch-controls" aria-label="Touch controls" hidden>
+      <div class="touch-move">
+        <button data-hold="up" aria-label="Rise or jump">↑</button>
+        <button data-hold="left" aria-label="Move left">←</button>
+        <button data-hold="down" aria-label="Dive">↓</button>
+        <button data-hold="right" aria-label="Move right">→</button>
+      </div>
+      <div class="touch-actions">
+        <button data-action="fly">Wings</button><button data-action="ride">Tram</button>
+        <button data-action="shatter">Rift</button><button data-hold="rewind">Rewind</button>
+      </div>
+    </div>
+
+    <footer class="game-footer">
+      <div class="key-guide" aria-label="Keyboard controls">
+        <span><kbd>WASD</kbd> Move</span><span><kbd>F</kbd> Fly</span><span><kbd>E</kbd> Tram</span>
+        <span><kbd>Tab</kbd> Shatter</span><span><kbd>R</kbd> Rewind</span><span class="mouse-guide">Mouse look</span>
+      </div>
+      <div class="utility">
+        <button id="mute" type="button" aria-pressed="false">Sound on</button>
+        <button id="pause" type="button" data-action="pause" hidden>Pause</button>
+      </div>
+    </footer>
+
+    <section class="dialog-shade" id="dialog-shade" aria-labelledby="dialog-title" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <span class="small-label" id="dialog-label"></span>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-copy"></p>
+        <button class="primary" id="dialog-main"></button>
+        <div class="dialog-secondary">
+          <button data-action="restart">Restart</button>
+          <button data-action="title">Stage select</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

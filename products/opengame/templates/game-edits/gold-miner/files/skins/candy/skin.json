@@ -1,0 +1,49 @@
+{
+ "id": "candy",
+ "name": "糖果乐园",
+ "text": {
+  "title": "糖果乐园",
+  "intro": "瞄准摇摆的糖果夹，点击屏幕或按空格键抓起金箔糖和软糖宝石！抓到巧克力块时可按 <b>E</b> 或右下角跳跳糖炸掉。",
+  "start": "开始挖糖",
+  "hudMoney": "糖果",
+  "bomb": "跳跳糖",
+  "bombEmoji": "🍭",
+  "loseTitle": "🍩 打烊时间到！",
+  "shopDyn": [
+   "🍭 跳跳糖 +1",
+   "抓到巧克力块时一键炸掉省时间"
+  ],
+  "shopStr": [
+   "🥛 能量牛奶",
+   "下一关拉取重物速度翻倍"
+  ],
+  "shopClo": [
+   "🍪 幸运曲奇",
+   "神秘礼盒必出高额糖果或跳跳糖"
+  ],
+  "shopDia": [
+   "💖 软糖糖霜",
+   "下一关所有软糖宝石价值升至 $900"
+  ]
+ },
+ "css": {
+  "page": "#3a1f2b",
+  "card-top": "#7a3b5a",
+  "card-bottom": "#4a2238",
+  "accent": "#ffb3d1",
+  "title": "#ffe08a",
+  "title-shadow": "#5a2540",
+  "card-text": "#fff5fa",
+  "body-text": "#ffe6f0",
+  "hud-bg": "rgba(74,34,56,.88)"
+ },
+ "color": {
+  "ropeDark": "#5a2540",
+  "ropeLight": "#fff1d0",
+  "hudBg": "rgba(74,34,56,0.82)",
+  "hudLine": "#ffb3d1",
+  "hudLabel": "#ffd9e8",
+  "hudValue": "#ffe08a",
+  "floatStroke": "#5a2540"
+ }
+}

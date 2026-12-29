@@ -1,0 +1,42 @@
+{
+  "name": "game",
+  "appId": "opengame-cloud",
+  "repo": "nexu-io/opengame",
+  "owner": [
+    "heggria"
+  ],
+  "aliases": {
+    "sourceProduct": "opengame",
+    "clientSource": "opengame-cloud",
+    "hostFamily": "opengame-cloud",
+    "od_origin": "opengame"
+  },
+  "tier": "L2",
+  "pin": {
+    "repo": "nexu-io/opengame",
+    "commit": "c7cfc740e3ef022e4346a1987ee37c52f3e07056",
+    "package": "@opendesignai/game",
+    "version": "0.1.0-alpha.2",
+    "integrity": "sha512-5wAEOERTH+eG/BK9p1D1wWHs73R6CykfSYiOron8TMO0PggZyt1nP8Szv+h4M7Ps6L18QbfaJpMrQHtffGsfhw=="
+  },
+  "delivery": "bundled",
+  "env": {
+    "local": {
+      "serviceUrl": "http://host.docker.internal:4174"
+    }
+  },
+  "session": {},
+  "legacyRoutes": [],
+  "smoke": {
+    "routes": [
+      "/studios/game",
+      "/studios/game/explore",
+      "/studios/game/editor/catch-goose-3d",
+      "/studios/game/play/catch-goose-3d"
+    ],
+    "firstLoadBudget": {
+      "gzip": 196608
+    }
+  },
+  "kase": {}
+}

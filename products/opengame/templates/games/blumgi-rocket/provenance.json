@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "blumgi-rocket",
+    "title": "Blumgi Rocket"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b56fc9674bbec98ca85ccd7dd7e9d1db47622f4615303554f3a65cc428c06aa5"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "585638a3700e2583c8544fb296fb281b43ac6cbd33b3cabb23a99ad0dc6af735"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3480abf5ce550941962cde51986a14ab224c9dbb3287f5e6379d3788e6da52e2"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "27b4b3abfd6e40e11d0adc999fa751231809078d301adbca960fb1fc2b2bdac3"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cc859e75dfa37e3a5e73e0493e9c1728fb90af5932461931b8e57a079696f7ef"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8847b1e117531d463dd43bb6d37f96a8fcc75c703f0b9300b3c4772ec963082c"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2b317702bb2c6bdef353e7a35215b5174178a2a591bb20bcbaf097c006ce2dc7"
+    }
+  ]
+}

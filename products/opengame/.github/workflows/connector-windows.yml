@@ -1,0 +1,56 @@
+name: Windows sign-in component
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - gateway/account*.ts
+      - scripts/prepare-account.ts
+      - package-lock.json
+      - .github/workflows/connector-windows.yml
+permissions:
+  contents: read
+concurrency:
+  group: connector-windows-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  connector:
+    if: github.event.pull_request.draft != true
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+          package-manager-cache: false
+      - if: github.event.pull_request.head.repo.full_name == github.repository && github.base_ref != 'main' && github.base_ref != 'cloud/main' && github.base_ref != 'pilot/mfe' && github.base_ref != 'feat/site-merge-1222' && github.base_ref != 'cloud/opendesign'
+        shell: bash
+        env:
+          OPENGAME_NPM_REGISTRY: ${{ vars.OPENGAME_NPM_REGISTRY }}
+        run: sh scripts/cloud-npm-ci.sh --include=optional
+      - name: Install the locked public connector on the hosted Windows runner
+        if: github.event.pull_request.head.repo.full_name != github.repository || github.base_ref == 'main' || github.base_ref == 'cloud/main' || github.base_ref == 'pilot/mfe' || github.base_ref == 'feat/site-merge-1222' || github.base_ref == 'cloud/opendesign'
+        shell: pwsh
+        run: |
+          $prefix = Join-Path $env:RUNNER_TEMP 'sign-in-component'
+          $version = node -p "require('./package-lock.json').packages['node_modules/@powerformer/vela-cli'].version"
+          npm install --prefix "$prefix" --include=optional --ignore-scripts --no-audit --no-fund "@powerformer/vela-cli@$version"
+      - run: npm run prepare:account
+        env:
+          NODE_PATH: ${{ runner.temp }}/sign-in-component/node_modules
+      - name: Repair a missing managed Windows executable
+        shell: pwsh
+        run: |
+          node --input-type=module -e "
+            import assert from 'node:assert/strict';
+            import { unlink } from 'node:fs/promises';
+            import path from 'node:path';
+            import { installConnector } from './gateway/account-connector.ts';
+            const root = path.join(process.env.RUNNER_TEMP, 'connector repair');
+            const binary = await installConnector(root);
+            assert.ok(binary.startsWith(root + path.sep));
+            await unlink(binary);
+            assert.equal(await installConnector(root), binary);"

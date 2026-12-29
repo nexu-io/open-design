@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#182c24">
+  <title>Idiom Tile Builder</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" id="game" data-phase="title">
+    <canvas id="canvas" tabindex="-1" aria-label="Idiom tile board" aria-describedby="board-instructions"></canvas>
+    <header class="masthead">
+      <span class="seal" lang="zh-Hans">字</span>
+      <div><strong>IDIOM GARDEN</strong><small lang="zh-Hans">成语字坊</small></div>
+    </header>
+
+    <section id="title" class="screen title-screen" aria-labelledby="title-heading">
+      <div class="hero">
+        <p class="eyebrow ornament" lang="zh-Hans">趣 味 成 语 拼 拼</p>
+        <h1 id="title-heading">Idiom Tile<br><em>Builder</em></h1>
+        <p>Find the phrase. Clear the garden.</p>
+      </div>
+      <div id="showcase" class="showcase" aria-hidden="true"></div>
+      <div class="launch">
+        <div class="stage-heading"><label for="stage">CHOOSE STAGE</label><span id="stage-count"></span></div>
+        <div class="stage-picker">
+          <button id="previous" aria-label="Previous stage" class="arrow previous"></button>
+          <div class="stage-field">
+            <select id="stage" aria-label="Choose stage"></select>
+            <div aria-hidden="true"><strong id="stage-name"></strong><small id="stage-detail"></small></div>
+          </div>
+          <button id="next" aria-label="Next stage" class="arrow"></button>
+        </div>
+        <div class="modes" role="group" aria-label="Play mode">
+          <button id="garden" aria-pressed="true">Garden</button>
+          <button id="timed" aria-pressed="false">Timed</button>
+        </div>
+        <button id="play" class="primary">PLAY <span class="play-mark" aria-hidden="true"></span></button>
+        <p class="instruction">Tap four characters in the right order.</p>
+      </div>
+    </section>
+
+    <section id="round" class="screen round-screen" aria-label="Puzzle round" hidden>
+      <div class="round-header">
+        <div class="eyebrow" id="round-label"></div>
+        <h2 id="round-name"></h2>
+        <div class="metrics">
+          <div><small>SCORE</small><strong id="score"></strong></div>
+          <div><small>IDIOMS</small><strong id="progress"></strong></div>
+          <div><small id="third-label"></small><strong id="third-value"></strong></div>
+        </div>
+        <div class="progress-track" aria-hidden="true"><span id="progress-fill"></span></div>
+      </div>
+      <div class="tray-area">
+        <div id="tray" class="tray" lang="zh-Hans" aria-label="Selected characters"></div>
+        <p id="feedback" role="status"></p>
+      </div>
+      <p id="board-instructions" class="sr-only">Use arrow keys to move between tiles and Enter or Space to select. Backspace undoes a selection.</p>
+      <div id="board" class="board" aria-hidden="true"></div>
+      <div class="actions">
+        <button id="pause">Pause</button>
+        <button id="undo">Undo</button>
+        <button id="hint">Hint <span id="hints"></span></button>
+      </div>
+    </section>
+
+    <section id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="modal-card">
+        <span id="modal-seal" class="seal" lang="zh-Hans"></span>
+        <p id="modal-label" class="eyebrow ornament"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-detail"></p>
+        <button id="modal-action" class="primary"></button>
+        <div class="modal-actions">
+          <button id="stages">Stage menu</button>
+          <button id="retry">Restart</button>
+        </div>
+      </div>
+    </section>
+    <footer class="footer">
+      <button id="sound" aria-label="Mute sound" aria-pressed="false" title="Mute sound">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l4 3V7l-4 3H4Z"/><path class="waves" d="M14 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/><path class="quiet" d="m15 10 4 4m0-4-4 4"/></svg>
+      </button>
+      <span id="footer-note"></span>
+    </footer>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

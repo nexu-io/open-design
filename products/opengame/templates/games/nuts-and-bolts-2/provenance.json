@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "nuts-and-bolts-2",
+    "title": "Nuts And Bolts 2"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c854d507ccbb46a67407e28a9b137e8faf2a9b89d5b4055042bf8efc0c71d6c2"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d2dccef2bda50ad59597dc0147f07ba054e25d8b3c3e1a8e5b1ad6c673bba6f0"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f8e7f72106186daa6391faf5bad616e21e5b4bf943780b61299cb7e75f55f6a0"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9d0d70a30f136631fd0a5247758642a2114ec992c6c0f9bd3e4f6c49e3149752"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0cde57376cdd8fd9edd139ff4c841038771c854f2fd1130c8b774ba904e75f7a"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bc404c844492d83efa3d871eb5dcb82a62516213727c133b2a1d787a34e147cb"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "586151fc595b3cb7f1c293ae6f3fcb7666591922b3920facadf1d68a4bcb96fc"
+    }
+  ]
+}

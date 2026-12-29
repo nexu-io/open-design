@@ -1,0 +1,88 @@
+{
+  "id": "star-frontier-war",
+  "title": "Star Frontier War",
+  "description": "Command an interstellar cruiser patrolling the galaxy rim—upgrade twin plasma turrets and blast alien fleets across deep-space sectors.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "space",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to pilot your starship, dodge cosmic plasma fire, and grab weapon power-ups.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "星河边境战记",
+      "description": "浩瀚星际弹幕空战星河边境：驾驶星舰守卫银河防线，强化等离子重炮扫荡外星舰队爽感拉满！",
+      "controls": "按住拖动战舰灵活闪避敌弹，拾取星际武装升级火力摧毁敌舰。"
+    },
+    "ja": {
+      "title": "星河边境戦記",
+      "description": "銀河の果てをパトロールする星間巡洋艦を指揮し、双子のプラズマ砲塔を強化して、深宇宙の各セクターで異星艦隊を撃破しよう。",
+      "controls": "星船をドラッグして操作し、宇宙プラズマの砲火を回避しながら武器の強化アイテムを拾い集めましょう。"
+    },
+    "ko": {
+      "title": "성하역경전기",
+      "description": "은하 가장자리를 순찰하는 은하간 순양함을 지휘하며, 쌍발 플라즈마 포탑을 업그레이드하여 깊은 우주 공간에서 외계 함대를 섬멸하세요.",
+      "controls": "별자리 전함을 드래그하여 조종하며 우주 플라즈마 공격을 피하고 무기 업그레이드 아이템을 획득하세요."
+    },
+    "de": {
+      "title": "Krieg an der Sternengrenze",
+      "description": "Befehlen Sie einen interstellaren Kreuzer, der am Rande der Galaxie patrouilliert – verbessern Sie die doppelten Plasmatorpedostellungen und zerstören Sie außerirdische Flotten in den Tiefenraumsektoren.",
+      "controls": "Ziehen Sie, um Ihr Raumschiff zu steuern, weichen Sie kosmischem Plasmabeschuss aus und sammeln Sie Waffen-Upgrades, um die Feindschiffe zu zerstören."
+    },
+    "fr": {
+      "title": "Guerre à la frontière stellaire",
+      "description": "Dirigez un croiseur interstellaire qui patrouille le bord de la galaxie : améliorez ses tourelles plasma jumelles et anéantissez les flottes extraterrestres dans les secteurs de l’espace profond.",
+      "controls": "Faites glisser votre vaisseau stellaire pour esquiver les tirs de plasma cosmique et ramassez des améliorations d'armement pour renforcer votre puissance de destruction."
+    },
+    "ru": {
+      "title": "Война на звёздном рубеже",
+      "description": "Командуйте межзвёздным крейсером, патрулирующим края галактики — улучшите двойные плазменные башни и уничтожайте инопланетные флоты в глубоком космосе.",
+      "controls": "Удерживая клавишу, управляйте своим звездолетом, избегайте ударов космического плазменного огня и собирайте усиливающие оружие предметы."
+    },
+    "es": {
+      "title": "Guerra en la frontera estelar",
+      "description": "Comanda un crucero interestelar que patrulla los bordes de la galaxia: actualiza sus dos torretas de plasma y destruye a las flotas alienígenas en los sectores del espacio profundo.",
+      "controls": "Arrastra para pilotar tu nave estelar, esquiva los disparos de plasma cósmico y recoge potenciadores de armas para mejorar tu ataque y destruir a los enemigos."
+    },
+    "pt-br": {
+      "title": "Guerra na fronteira estelar",
+      "description": "Comande um cruzador interstelar que patrulha a borda da galáxia: aprimore as torres de plasma duplas e destrua as frotas alienígenas em setores do espaço profundo.",
+      "controls": "Arraste para pilotar sua nave estelar, desvie-se dos disparos de plasma cósmico e colete power-ups de armas para aumentar seu poder de fogo e destruir os inimigos."
+    },
+    "it": {
+      "title": "Guerra alla frontiera stellare",
+      "description": "Comanda un incrociatore interstellare che pattuglia i confini della galassia: potenzia le due torrette a plasma e distruggi le flotte aliene nei settori dello spazio profondo.",
+      "controls": "Trascina per pilotare la tua nave stellare, schiva i proiettili di plasma cosmico e raccogli potenziamenti per le armi per distruggere le navi nemiche."
+    },
+    "tr": {
+      "title": "Yıldız Sınırında Savaş",
+      "description": "Galaksi kenarında devriye gezen bir yıldız gemisini yönetin; çift plazma taretlerini geliştirin ve derin uzay bölgelerinde yabancı filoları yok edin.",
+      "controls": "Yıldız geminizi yönlendirmek için sürükleyin, kozmik plazma ateşlerinden kaçının ve silah güçlendiricilerini toplayın."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-roguelike-td",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

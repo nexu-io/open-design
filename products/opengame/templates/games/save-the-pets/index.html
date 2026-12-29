@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#163e47">
+  <meta name="description" content="Pull pins and solve clever contraptions to bring every pet home.">
+  <title>Save the Pets | 救救萌宠</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" aria-label="Save the Pets">
+    <canvas id="world" aria-label="3D rescue contraption"></canvas>
+    <div id="pin-controls" aria-label="Contraption pins"></div>
+    <div id="effects" aria-hidden="true"></div>
+    <header id="hud" hidden>
+      <div class="stage-heading"><span id="stage-number"></span><h1 id="stage-name"></h1></div>
+      <div class="running-score"><span id="rescued"></span><span id="score"></span></div>
+    </header>
+    <div id="title-screen" class="screen">
+      <header class="title-heading">
+        <div class="title-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        <p class="eyebrow">A pull-pin puzzle</p>
+        <h1>Save the <em>Pets</em></h1>
+        <p class="title-copy">One clever pull. One little life saved.</p>
+      </header>
+      <div class="title-actions">
+        <label class="picker"><span>Stage</span><select id="stages" aria-label="Select stage"></select></label>
+        <button class="primary" id="play" type="button">Play <span class="play-icon" aria-hidden="true"></span></button>
+      </div>
+    </div>
+    <footer id="play-tools" hidden>
+      <p id="tip"></p>
+      <div class="toolbar">
+        <button type="button" id="pause">Pause</button>
+        <button type="button" id="restart">Retry</button>
+        <button type="button" id="sound" aria-pressed="false">Sound on</button>
+      </div>
+    </footer>
+    <div id="dialog" class="screen dialog" hidden>
+      <section class="result-card" role="dialog" aria-modal="true" aria-labelledby="result-title" aria-describedby="result-copy">
+        <p class="eyebrow" id="result-label"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button class="primary" id="result-main" type="button"></button>
+        <button class="secondary" id="result-alt" type="button"></button>
+      </section>
+    </div>
+    <p id="announcement" class="sr-only" role="status"></p>
+    <noscript>This game requires JavaScript.</noscript>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

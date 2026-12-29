@@ -1,0 +1,89 @@
+{
+  "id": "archero-bow-legend",
+  "title": "Archero Bow Legend",
+  "description": "Run, stop, and loose rapid-fire arrow volleys across roguelike dungeon rooms—stack ricochet, multishot, and fire arrows to conquer every boss.",
+  "genre": "shooter",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag to dodge projectiles and release to stand still and auto-fire arrows at the nearest enemy.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "弓箭手传说",
+      "description": "现象级动作肉鸽鼻祖弓箭手传说：移动走位躲弹幕、停步自动连射箭雨，叠加弹射多重箭一路通关打爆 Boss！",
+      "controls": "拖动摇杆走位躲避怪物攻击，松手停步即可自动向最近敌人射出箭雨，升级叠加神技。"
+    },
+    "ja": {
+      "title": "アーチャーの伝説",
+      "description": "ローグライクダンジョンの各フロアで走り回り、止まっては連射し、跳ね返る弾幕を利用してボスを倒そう。多重連射や弾き返し効果を駆使して、最後のボスまで突破しよう！",
+      "controls": "投射体を避けるにはレバーを引き、静止して最も近い敵に自動的に矢を射撃するにはレバーを放す。レベルアップするごとにこの技術が強化される。"
+    },
+    "ko": {
+      "title": "아처의 전설",
+      "description": "로그라이크 스타일의 던전에서 달리고, 멈추며 빠른 속도로 연속적인 화살을 발사하세요. 반사탄과 다단히트 공격, 그리고 여러 발의 화살을 연달아 쏘아 모든 보스를 물리치세요.",
+      "controls": "투사체를 피하려면 드래그하고, 멈추려면 손을 놓으면 됩니다. 그러면 자동으로 가장 가까운 적에게 화살을 발사합니다. 레벨업할수록 이 기능이 더욱 강력해집니다."
+    },
+    "de": {
+      "title": "Legende des Bogenschützen",
+      "description": "Laufen, anhalten und schnell Salven von Pfeilen abfeuern – durch geschicktes Manövrieren durchschussfeste Barrieren umgehen, mehrfach schießen und Pfeile abprallen lassen, um jeden Boss zu besiegen.",
+      "controls": "Ziehen Sie den Joystick, um Angriffen von Projektilen auszuweichen, und lassen Sie ihn los, um anzuhalten und automatisch Pfeile auf den nächstgelegenen Feind abzufeuern. Mit jedem Level werden zusätzliche Fähigkeiten freigeschaltet."
+    },
+    "fr": {
+      "title": "Légende de l'Archer",
+      "description": "Courrez, arrêtez-vous, et lancez des salves rapides d’arbalètes à travers les salles de donjons de type roguelike : accumulez les ricochets, effectuez des tirs multiples et lancez des flèches en rafale pour conquérir chaque boss.",
+      "controls": "Tirez sur la manette pour esquiver les projectiles, relâchez-la pour vous arrêter et tirer automatiquement des flèches sur l’ennemi le plus proche. Les compétences s’améliorent avec les niveaux."
+    },
+    "ru": {
+      "title": "Легенда об арчере",
+      "description": "Бегайте, останавливайтесь и выпускайте серии быстрых выстрелов по комнатам лабиринта в стиле roguelike: используйте отскоки снарядов, многократные выстрелы и комбинации атак, чтобы победить всех боссов.",
+      "controls": "Тяните рукоятку, чтобы уклоняться от снарядов, а отпустите её, чтобы остановиться и автоматически выпустить стрелы в ближайшего врага. По мере уровневого прогресса эта функция будет усовершенствоваться."
+    },
+    "es": {
+      "title": "La Leyenda del Arquero",
+      "description": "Corre, detente y dispara ráfagas de flechas con velocidad vertiginosa a través de las habitaciones de los calabozos de tipo roguelike: aprovecha los rebotes, dispara en múltiples ocasiones y lanza flechas en cadena para derrotar a cada jefe.",
+      "controls": "Arrastra el control para esquivar los proyectiles y suelta para detenerte y disparar automáticamente flechas hacia el enemigo más cercano. Las habilidades se acumulan con cada nivel."
+    },
+    "pt-br": {
+      "title": "Lenda do Arqueiro",
+      "description": "Corra, pare e dispare sequências rápidas de flechas pelas salas dos calabouços no estilo roguelike: aproveite os efeitos de rebote, dispare várias flechas de uma vez e use técnicas de disparo múltiplo para derrotar todos os bosses.",
+      "controls": "Arraste para se desviar de projéteis e solte para parar e atirar automaticamente flechas no inimigo mais próximo."
+    },
+    "it": {
+      "title": "Leggenda dell'Arciere",
+      "description": "Corri, fermaati e scatena rapidi voli di frecce nelle stanze dei dungeon in stile roguelike: sfrutta gli rimbalzi, i colpi multipli e le raffiche continue per sconfiggere ogni boss.",
+      "controls": "Trascina il joystick per evitare i proiettili e rilascialo per fermarti e scatenare automaticamente una pioggia di frecce contro il nemico più vicino. Gli upgrade aumentano le potenzialità di questa tecnica."
+    },
+    "tr": {
+      "title": "Okçu Efsanesi",
+      "description": "Roguelike tarzındaki zindan odalarında koşun, durun ve hızlı ateşli ok saldırıları düzenleyin; yansıyan okları, çoklu atışları ve ardı ardına gelen ok yağmurlarını kullanarak tüm boss’ları yenebilirsiniz.",
+      "controls": "Saldırılardan kaçınmak için çubuğu sürükleyin, durmak için bırakın; böylece en yakındaki düşmana otomatik olarak ok yağmuru başlatılır. Seviyeler atladıkça bu özellik daha da güçlenir."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-parking-sort",
+    "mechanic-roguelike-td",
+    "mechanic-shooting-fps",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

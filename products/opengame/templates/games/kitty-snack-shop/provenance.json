@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "kitty-snack-shop",
+    "title": "Kitty Snack Shop"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a1032f4b859ae49be48aa87c6cbb4a53c5baf22fae521797c595c6768b028013"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "124b51e896155c1c2a12f2bb6f8695e921a3feb79b5530a9683fd2d5a6b82dc0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "40faca877742e06d4bc495fc070fa54328c7bba561b43e68d3f60fe650e6e983"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eb9e4ba471a404cdc6baa3a01f41a36527f35b01f9166b64a8f52656825b67ba"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bbc244c12b41b51ccd814d3642a21f198d677616b86bbd8d4672c3f34b820ac2"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eba0be7dbeaaad588c2660bfb9f24ea34381be4f2b5c6cff3e8334c1dd159c98"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "920bc902fbdab4694105511819f3a97bf2633ea06213625997a78f83ee2a2794"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a7834fa127a597a5a3f407b7154d4511d08a8de05b7e72e05c5d2f96ad9b82e4"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ddc4cea3a909b77c94991fac76a388e9824946189d647ee2693865e31c01d677"
+    }
+  ]
+}

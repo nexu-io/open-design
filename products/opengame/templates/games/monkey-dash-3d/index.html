@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#112b22">
+  <title>Monkey Dash 3D</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" data-phase="title">
+    <div class="shell">
+      <div class="viewport">
+        <canvas aria-label="Monkey Dash 3D jungle track"></canvas>
+        <div class="vignette"></div>
+        <div id="popups" aria-hidden="true"></div>
+      </div>
+
+      <section class="title-panel" aria-label="Choose a stage">
+        <div class="trail-mark"><span aria-hidden="true"></span> Jungle expedition</div>
+        <h1><span>Monkey</span><span>Dash <small>3D</small></span></h1>
+        <div class="stage-picker">
+          <div class="stage-field">
+            <label for="stage">Stage <span id="stage-number">01 / 10</span></label>
+            <select id="stage"></select>
+          </div>
+          <button type="button" class="play" data-action="start">Play <span aria-hidden="true">▸</span></button>
+        </div>
+        <p class="tip" id="stage-tip"></p>
+      </section>
+
+      <section class="hud" aria-label="Run stats" hidden>
+        <div class="hud-main">
+          <div class="hud-stage"><span id="hud-stage-number"></span><strong id="hud-stage"></strong></div>
+          <div class="metrics">
+            <div><span>Score</span><strong id="score">0</strong></div>
+            <div><span>Bananas</span><strong id="bananas">0</strong></div>
+          </div>
+        </div>
+        <div class="progress" role="progressbar" aria-label="Course progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span id="progress-fill"></span>
+        </div>
+        <div class="run-actions">
+          <button class="small-button" id="pause-button" type="button" data-action="pause">Pause</button>
+        </div>
+        <div class="boost" id="boost" hidden>Speed boost</div>
+      </section>
+
+      <section class="result" aria-live="polite" hidden>
+        <div class="result-card">
+          <div class="trail-mark"><span aria-hidden="true"></span><span id="result-label"></span></div>
+          <h2 id="result-title"></h2>
+          <p id="result-note"></p>
+          <div class="result-actions">
+            <button type="button" class="play" id="result-primary"></button>
+            <button type="button" class="small-button" data-action="title">Stages</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="footer">
+        <button type="button" class="small-button" id="audio" aria-pressed="false">Sound on</button>
+        <div class="desktop-hint"><kbd>←</kbd><kbd>→</kbd> Change lane <kbd>Space</kbd> Jump</div>
+        <div class="touch-hint">Swipe to steer or jump</div>
+      </div>
+      <div class="touch-controls" aria-label="Touch controls">
+        <button type="button" class="small-button" data-action="left" aria-label="Move left">←</button>
+        <button type="button" class="small-button jump" data-action="jump">Jump</button>
+        <button type="button" class="small-button" data-action="right" aria-label="Move right">→</button>
+      </div>
+      <p class="render-error" role="alert" hidden>3D graphics are unavailable. Enable WebGL and reload to play.</p>
+    </div>
+  </main>
+</body>
+</html>

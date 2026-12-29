@@ -1,0 +1,80 @@
+{
+  "id": "air-hockey-2pg",
+  "title": "Air Hockey",
+  "description": "Air Hockey 2PG is a competitive air hockey game where players hit a puck across the table and score goals against an opponent.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/6779905262d8b0362bfc2031796922211a2f83d830be125b67db1b5bc8038276",
+  "entry": "index.html",
+  "controls": "Click, drag, or swipe to move your mallet and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "桌上冰球",
+      "description": "《桌上冰球》是一款竞技向桌上冰球游戏，玩家在球桌上击打冰球，与对手展开攻防并将球打入对方球门得分。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "エアホッケー",
+      "description": "テーブルの上でパックを打ち合い、相手のゴールを狙う対戦型エアホッケーゲーム。素早い反応と角度を読んだショットで白熱のラリーを制しましょう。",
+      "controls": "クリックまたはスワイプでマレットを操作し、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "에어 하키",
+      "description": "테이블 위에서 퍽을 빠르게 쳐내며 상대 골대에 골을 넣는 박진감 넘치는 에어 하키 대전 게임입니다. 날카로운 반사 신경과 각도 계산으로 승리를 쟁취하세요.",
+      "controls": "클릭하거나 스와이프해 말렛을 움직이고, 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Air-Hockey",
+      "description": "Ein rasantes Air-Hockey-Duell, bei dem du den Puck blitzschnell über das Spielfeld schießt und versuchst, den Gegner auszuspielen und Tore zu erzielen.",
+      "controls": "Zum Steuern des Schlägers klicken oder wischen und den Hinweisen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Air Hockey",
+      "description": "Un jeu d'air hockey compétitif où vous frappez le palet à toute vitesse sur la table pour déjouer votre adversaire et marquer un maximum de buts.",
+      "controls": "Cliquez ou glissez pour déplacer votre maillet et suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Аэрохоккей",
+      "description": "Динамичный соревновательный аэрохоккей: отбивайте шайбу через весь стол, просчитывайте отскоки и забивайте голы в ворота соперника.",
+      "controls": "Нажимайте или проводите по экрану, чтобы управлять битой, и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Air Hockey",
+      "description": "Un competitivo juego de hockey de mesa en el que golpeas el disco a toda velocidad para superar a tu rival y marcar goles en su portería.",
+      "controls": "Haz clic o desliza para mover tu mazo y sigue las indicaciones del juego."
+    },
+    "pt-br": {
+      "title": "Air Hockey",
+      "description": "Um jogo competitivo de hóquei de mesa onde você rebate o disco pela arena em alta velocidade para driblar o adversário e marcar gols.",
+      "controls": "Clique ou deslize para mover o rebatedor e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Air Hockey",
+      "description": "Un avvincente gioco competitivo di air hockey in cui colpisci il dischetto lungo il tavolo per segnare nella porta avversaria.",
+      "controls": "Clicca o trascina per muovere la manopola e segui le istruzioni a schermo."
+    },
+    "tr": {
+      "title": "Hava Hokeyi",
+      "description": "Diski masanın karşısına hızla gönderip rakibinin kalesine gol atmaya çalıştığın rekabetçi bir hava hokeyi oyunu.",
+      "controls": "Tıklayarak veya kaydırarak tokmağı hareket ettir ve oyun içi yönergeleri takip et."
+    }
+  }
+}

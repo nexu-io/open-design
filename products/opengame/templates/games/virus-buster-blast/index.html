@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080e20">
+  <title>Microbe Blaster</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="cabinet" aria-label="Microbe Blaster">
+    <canvas id="field" aria-label="Microbe Blaster playfield"></canvas>
+
+    <header id="hud" class="hud" hidden>
+      <div class="readouts">
+        <span id="wave" class="readout-label"></span>
+        <strong id="score" class="score">0</strong>
+        <div id="hull" class="hull" role="img" aria-label="Hull integrity"></div>
+      </div>
+      <div class="progress" id="progress" role="progressbar" aria-label="Wave progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+    </header>
+
+    <section id="title-screen" class="screen title-screen" aria-label="Start game">
+      <div class="title-block">
+        <p class="eyebrow">CONTAINMENT DIVISION</p>
+        <h1><span>MICROBE</span><em>BLASTER</em></h1>
+        <p class="tagline">Break the outbreak.</p>
+      </div>
+      <div class="launch">
+        <label for="stage-select">DEPLOYMENT STAGE</label>
+        <select id="stage-select"></select>
+        <button id="play" class="primary" type="button"><i class="triangle" aria-hidden="true"></i>PLAY</button>
+        <p class="hint">Drag to steer <b>·</b> Auto-fire engaged</p>
+      </div>
+    </section>
+
+    <section id="panel" class="screen panel-screen" aria-labelledby="panel-title" hidden>
+      <div class="panel">
+        <p id="panel-label" class="eyebrow"></p>
+        <h2 id="panel-title"></h2>
+        <p id="panel-copy"></p>
+        <div id="upgrades" class="upgrades" role="group" aria-label="Choose a weapon upgrade" hidden>
+          <button type="button" data-upgrade="cannon" aria-pressed="true"><strong>Twin cannons</strong><small>Fire faster and hit harder</small></button>
+          <button type="button" data-upgrade="side" aria-pressed="false"><strong>Side weapons</strong><small>Add homing volleys</small></button>
+        </div>
+        <button id="panel-action" class="primary" type="button"></button>
+        <button id="hangar" class="quiet" type="button">Stage select</button>
+      </div>
+    </section>
+
+    <button id="pause" class="icon pause" aria-label="Pause game" type="button" hidden><i></i></button>
+    <button id="sound" class="icon sound" aria-label="Mute sound" aria-pressed="false" type="button"><i></i></button>
+  </main>
+</body>
+</html>

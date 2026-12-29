@@ -1,0 +1,43 @@
+# @title: Twin-Bit Battle Axe
+# @desc: Heavy fantasy double-headed battle axe with curved crescent blades, collared haft, spear spike, and rune core
+# @movable:
+# @param haft_len = 2.05 | 1.4..2.6 | Haft length (m)
+# @param blade_span = 0.68 | 0.45..0.95 | Half blade span (m)
+haft_len = 2.05
+blade_span = 0.68
+
+# Turned haft with grip rings + pommel cap
+haft = revolve([
+  (0.0, 0.0), (0.065, 0.03), (0.075, 0.09), (0.046, 0.14),
+  (0.048, 0.36), (0.058, 0.40), (0.048, 0.44), (0.050, 0.95),
+  (0.062, 1.00), (0.052, 1.05), (0.056, haft_len - 0.18),
+  (0.085, haft_len - 0.12), (0.085, haft_len), (0.0, haft_len)
+], segs=16)
+  | mat("secondary", color=(0.30, 0.35, 0.44), metallic=0.15, roughness=0.72)
+
+# Crescent double axe heads (tapered lofted thickness from spine to cutting edge!)
+_bit_r = extrude2d([
+  (0.08, -0.14), (blade_span*0.42, -0.22), (blade_span*0.88, -0.46),
+  (blade_span, -0.18), (blade_span, 0.18), (blade_span*0.88, 0.46),
+  (blade_span*0.42, 0.22), (0.08, 0.14)
+], -0.042, 0.042) | bevel("top_rim", 0.025) | bevel("bottom_rim", 0.025) | rot(90, 0, 0) | move(0, 0, haft_len - 0.38)
+blades = _bit_r | add(_bit_r | mirror(x))
+  | mat("primary", color=(0.86, 0.89, 0.94), metallic=0.88, roughness=0.22)
+
+# Axe collar & spear top spike
+collar_and_spike = (box(0.24, 0.19, 0.42) | bevel("vertical", 0.04) | move(0, 0, haft_len - 0.38))
+  | add(loft([
+    (0.0, [(-0.07, 0), (0, 0.05), (0.07, 0), (0, -0.05)]),
+    (0.14, [(-0.09, 0), (0, 0.06), (0.09, 0), (0, -0.06)]),
+    (0.46, [(-0.005, 0), (0, 0.004), (0.005, 0), (0, -0.004)])
+  ]) | move(0, 0, haft_len))
+  | mat("trim", color=(0.88, 0.70, 0.28), metallic=0.86, roughness=0.25)
+
+# Decorative blade cheek plates
+_cheek = extrude2d([(0.12, -0.11), (blade_span*0.52, -0.18), (blade_span*0.58, 0.0), (blade_span*0.52, 0.18), (0.12, 0.11)], -0.056, 0.056) | rot(90, 0, 0) | move(0, 0, haft_len - 0.38)
+cheeks = _cheek | add(_cheek | mirror(x))
+  | mat("accent", color=(0.94, 0.36, 0.16), metallic=0.35, roughness=0.34)
+
+# Glowing rune core mounted in collar
+core = cyl(0.085, 0.22, segs=6, axis=y) | move(0, 0, haft_len - 0.38)
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.14)

@@ -1,0 +1,17 @@
+@keyframes odui-skeleton-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* Studio imports `open-design-ui/tokens.css` rather than `open-design-ui/theme.css`,
+ * so mirror the package's reduced-motion-safe shimmer keyframes for `SkeletonBlock`. */
+.skeleton[data-animation="true"] {
+  background-color: var(--od-skeleton-base);
+  background-image: linear-gradient(90deg, var(--od-skeleton-base) 25%, var(--od-skeleton-highlight) 37%, var(--od-skeleton-base) 63%);
+  background-size: 400% 100%;
+  animation: odui-skeleton-shimmer 1.4s cubic-bezier(0.34, 0.69, 0.1, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton[data-animation="true"] { animation: none; }
+}

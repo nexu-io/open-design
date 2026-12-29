@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "goods-sort-master",
+    "title": "Shelf Match Master"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "5fda7f70bc0784adf7033cb900c0fe66eeca90486ed1aaef69b41cd2ea1484f7"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b0ad5bbb98d9481f250b482ef54a3f353fa04fdbec57120a92f62bbee069d1c6"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6aa0af6b48b2dc1fd826acecef8621334b6617b25eafe07f818e388ca0a16cde"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d74d7da4fa1aa5a335f5bc7be13237f12065c57e3c7fbc7a6c42e665c07c0b87"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ceb80334a95b78347001e1daf4fc0bf1b69a4a7ccab75d9b419e2272a102aa5b"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "977ceb55f0802feac226dc39b26f44a0cd512aed09ae715a4eacdd95e0cccb22"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bc1a3624e74e41ae8ededd1962743fc74e16461a69552982f6753ada73602f61"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4528f627a66122299132e04101f1a5af055a8181d61aff85a0ba010c429ea3c9"
+    }
+  ]
+}

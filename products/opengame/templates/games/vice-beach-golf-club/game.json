@@ -1,0 +1,79 @@
+{
+  "id": "vice-beach-golf-club",
+  "title": "Vice Beach: Coastal Nine Golf",
+  "description": "Tee off along nine sunlit Miami-bay links holes! Hold Space to nail the gold sweet spot, curve drives over tidal inlets, and outplay three rivals under palm-fringed sunset skies.",
+  "genre": "casual",
+  "style": "ascii",
+  "setting": "retro",
+  "orientation": "landscape",
+  "multiplayer": false,
+  "status": "published",
+  "cover": "cover.webp",
+  "controls": "Drag / WASD or Arrows aim, Q/E or Scroll switch club, F shot type, hold & release Space to swing, Shift preview, R reset.",
+  "i18n": {
+    "zh-CN": {
+      "title": "罪恶海滩：滨海九洞高尔夫",
+      "description": "面朝碧海棕榈挥杆打满九洞！按住空格蓄力卡准金色完美区，一杆飞越海湾潮口、果岭精准推杆，还能随时和三位电脑对手同场比杆。",
+      "controls": "拖拽或 WASD/方向键瞄准，滚轮或 Q/E 换杆，F 切球路，按住空格蓄力松手击球，Shift 预览落点，右上角可切换中英文。"
+    },
+    "ja": {
+      "title": "罪悪ビーチ：コースタル・ナインホールズ・ゴルフ",
+      "description": "マイアミ・ベイの陽光あふれる9つのコースでティオフを始めよう！スペースキーを押しながらゴールドゾーンを狙い、潮汐の影響を受けるエリアを曲がりながら打ち抜き、ヤシの木に囲まれた夕日の空の下で3人のライバルを抑えて勝利を手に入れよう。",
+      "controls": "ドラッグまたはWASD/矢印キーで狙いを定め、Q/Eまたはスクロールキーでクラブを切り替え、Fキーでショットタイプを選択します。スペースキーを押したまま離すとスイングし、Shiftキーを押すと落ちる位置を予測できます。Rキーでリセットします。"
+    },
+    "ko": {
+      "title": "죄악의 해변: 해안가 아홉홀 골프",
+      "description": "마이애미 베이의 햇살이 가득한 9개 홀에서 골프를 시작해 보세요! 스페이스 키를 누르고 금색 최적 지점을 정확히 공략하며, 조수 간격을 넘어서는 커브 드라이브를 구사하고, 야자수가 늘어선 석양 아래에서 세 명의 컴퓨터 상대와 함께 경쟁해 보세요.",
+      "controls": "드래그하거나 WASD/방향키로 조준하고, Q/E 또는 스크롤 키로 채로 바꾸세요. F 키로 샷 타입을 선택하고, 스페이스키를 누른 상태에서 풀어주면 공을 칠 수 있습니다. Shift 키를 누르면 낙점을 미리 확인할 수 있으며, 오른쪽 상단에서는 한국어와 영어를 전환할 수 있습니다."
+    },
+    "de": {
+      "title": "Strandgolf: Neun Löcher",
+      "description": "Starten Sie Ihre Runde auf neun sonnendurchfluteten Links-Holen an der Bucht von Miami! Halten Sie die Leertaste gedrückt, um den perfekten Abschlagpunkt zu treffen – führen Sie Kurvenschläge über die Gezeitenmündungen und übertrumpfen Sie drei computergesteuerte Gegner unter einem Himmel, übersät mit Palmen und Sonnenuntergangen.",
+      "controls": "Zielen: ziehen, WASD oder Pfeiltasten. Schläger: Q/E oder Mausrad. Schlagart: F. Leertaste halten und loslassen, um zu schlagen. Vorschau: Umschalt. Zurücksetzen: R."
+    },
+    "fr": {
+      "title": "Golf côtier : neuf trous",
+      "description": "Démarrez votre partie sur neuf trous bordés de palmiers et baignés de lumière solaire à Miami Bay ! Appuyez sur la touche Espace pour viser le point idéal pour un coup parfait, effectuez des coups courbes qui survolent les estuaires et surpassez vos trois adversaires sous un ciel embrasé par le coucher du soleil.",
+      "controls": "Tirez ou utilisez les touches WASD/Directions pour viser, Q/E ou la molette de défilement pour changer de club, F pour sélectionner le type de coup, maintenez enfoncée la touche Espace puis relâchez-la pour frapper, Shift pour prévisualiser le point d’atterrissage, le coin supérieur droit permet de passer entre le français et l’anglais."
+    },
+    "ru": {
+      "title": "Прибрежный гольф: девять лунок",
+      "description": "Начинайте игру на девяти полях у берега залива Майами, озаренных солнцем! Нажимайте пробел, чтобы точно попасть в золотую зону попадания, выполняйте удары с наклоном, обходя приливные протоки, и побеждайте трех соперников под закатным небом, украшенным пальмами.",
+      "controls": "Приведите мяч в положение цели с помощью кнопок Drag, WASD или стрелок, измените тип удара с помощью клавиш Q/E или прокрутки мыши, нажмите и удерживайте пробел, чтобы накопить энергию для удара, затем отпустите клавишу; клавиша Shift позволяет предвидеть место падения мяча, а клавиша R — сбросить настройки."
+    },
+    "es": {
+      "title": "Golf costero: nueve hoyos",
+      "description": "¡Inicia tu ronda en nueve hoyos a orillas de la bahía de Miami, bañados por el sol! Mantén presionado el espacio para golpear con precisión el punto óptimo, lanza tus golpes con curvas que superen las entradas de marea y supera a tus tres rivales bajo un cielo atardecerado rodeado de palmeras.",
+      "controls": "Apunta arrastrando o con WASD o las flechas. Q/E o la rueda cambian el palo y F el tipo de golpe. Mantén y suelta Espacio para golpear. Mayús: vista previa. R: reiniciar."
+    },
+    "pt-br": {
+      "title": "Golfe na costa: nove buracos",
+      "description": "Comece sua jogada em nove buracos ao longo das praias ensolaradas da Baía de Miami! Mantenha pressionado o espaço para acertar o ponto ideal dourado, faça drives curvas sobre as entradas das marés e supere três rivais sob o céu ao entardecer, rodeado de palmeiras.",
+      "controls": "Arraste com WASD ou as setas para mirar, use Q/E ou rolar o cursor para trocar o taco, pressione F para escolher o tipo de golpe, segure e solte o espaço para executar o movimento, use Shift para visualizar o ponto de queda, e pressione o canto superior direito para alternar entre português e inglês."
+    },
+    "it": {
+      "title": "Golf sulla costa: nove buche",
+      "description": "Inizia il tuo percorso lungo nove buche situate sulla baia di Miami, avvolte dalla luce del sole! Premi il tasto Spazio per colpire perfettamente il punto ideale, esegui colpi curvi che superino gli ingressi delle maree e supera i tuoi tre avversari sotto il cielo al tramonto, incorniciato dalle palme.",
+      "controls": "Mira trascinando o con WASD o le frecce. Cambia mazza con Q/E o la rotella e tipo di colpo con F. Tieni premuto e rilascia Spazio per colpire. Maiusc: anteprima. R: ripristina."
+    },
+    "tr": {
+      "title": "Sahilde Dokuz Delikli Golf",
+      "description": "Miami Körfezi’nin güneş ışığıyla aydınlatılan dokuz deliğinde vuruş yapın! Alt tuşu basılı tutarak altın renkli ideal noktaya isabet edin, gelgitlerin etkisi altındaki bölgelerden dolambaçlı vuruşlar yapın ve palmiye ağaçlarıyla çevrili alacakaranlık gökyüzü altında üç rakibi geride bırakın.",
+      "controls": "Sürükleyin veya WASD/Yön Tuşları ile hedef alın, Q/E veya Kaydırma Tuşları ile sopayı değiştirin, F tuşuyla vuruş türünü seçin, Space tuşunu basılı tutup bırakarak vuruş yapın, Shift tuşuyla vuruş yönünü önceden görüntüleyin, sağ üst köşeden İngilizce veya Çince arasında geçiş yapın."
+    }
+  },
+  "createdAt": "2026-11-25T03:30:00.000Z",
+  "updatedAt": "2026-11-25T03:30:00.000Z",
+  "views": 0,
+  "plays": 0,
+  "remixes": 0,
+  "source": "template",
+  "genreId": "arcade",
+  "tagIds": [
+    "platform-web",
+    "genre-arcade",
+    "mechanic-sports-ball",
+    "format-2d",
+    "format-landscape"
+  ]
+}

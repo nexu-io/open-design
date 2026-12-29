@@ -1,0 +1,88 @@
+{
+  "id": "block-gem-clear",
+  "title": "Block Gem Clear",
+  "description": "Fit sparkling jewel polyominoes into an 8x8 board to shatter glowing lines and chain huge gemstone combos.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag jewel shapes onto open grid slots to complete full rows or columns and rack up combos.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "方块宝石消除",
+      "description": "璀璨宝石风方块宝石消除：拖拽闪耀宝石积木填满整行或整列瞬间粉碎，手感脆爽无限畅玩！",
+      "controls": "拖动宝石积木放进棋盘空位，填满整行或整列即可触发璀璨消除得分。"
+    },
+    "ja": {
+      "title": "ブロックジェムクリア",
+      "description": "8x8のボードにきらめく宝石の多連塊を配置し、光り輝く線を破壊し、巨大な宝石のコンボを作り出そう。",
+      "controls": "宝石の形を空いている格子にドラッグして行や列を埋め尽くせば、クリア消去で得点を稼げます。"
+    },
+    "ko": {
+      "title": "블록 보석 클리어",
+      "description": "8x8 크기의 보드에 반짝이는 보석 모양의 폴리오미노를 배치하여 빛나는 선들을 파괴하고 거대한 보석 조합을 만들어보세요.",
+      "controls": "보석 모양의 조각들을 빈 그리드 슬롯에 드래그하여 행이나 열을 완성하면 콤보 점수를 얻을 수 있습니다."
+    },
+    "de": {
+      "title": "Juwelenblöcke abräumen",
+      "description": "Richte funkelnde Juwel-Polyominoes auf einem 8x8-Brett an, um leuchtende Linien zu zerstören und riesige Juwel-Kombinationen zu formen.",
+      "controls": "Draggen Sie die Juwelformen in freie Lücken des Spielfeldes, um ganze Reihen oder Spalten zu füllen und so Punkte durch Kombinationen zu sammeln."
+    },
+    "fr": {
+      "title": "Blocs de gemmes",
+      "description": "Disposez les polyominoes aux joyaux scintillants sur un plateau de 8x8 pour briser les lignes lumineuses et créer de puissantes combinaisons de joyaux.",
+      "controls": "Déplacez les formes de gemmes dans les cases vides du gril pour remplir des lignes ou des colonnes entières et ainsi obtenir des combinaisons qui vous rapporteront des points."
+    },
+    "ru": {
+      "title": "Самоцветные блоки",
+      "description": "Расставьте сверкающие полиоминосы по 8x8 клеток игровой доски, чтобы разрушить светящиеся линии и сформировать мощные комбинации драгоценных камней.",
+      "controls": "Перетащите фигуры драгоценных камней в свободные ячейки сетки, чтобы заполнить целые строки или столбцы и набрать очки за комбинации."
+    },
+    "es": {
+      "title": "Bloques de gemas",
+      "description": "Coloca los brillantes poliominoes en un tablero de 8x8 para destruir las líneas luminosas y crear combinaciones de gemas poderosas.",
+      "controls": "Arrastra las formas de joyas en los espacios libres del tablero para completar filas o columnas y obtener puntos por combinaciones."
+    },
+    "pt-br": {
+      "title": "Blocos de gemas",
+      "description": "Encaixe os poliomínios de joias cintilantes em uma placa de 8x8 para destruir as linhas brilhantes e formar combinações poderosas de joias.",
+      "controls": "Arraste as formas das joias para os espaços vazios da grade para preencher linhas ou colunas inteiras e acumular pontos com combinações."
+    },
+    "it": {
+      "title": "Blocchi di gemme",
+      "description": "Inserisci i brillanti pezzi di puzzle nei quadratini di una griglia 8x8 per distruggere le linee luminose e creare potenti combinazioni di gemme.",
+      "controls": "Trascina le forme dei gioielli nei spazi liberi della griglia per completare righe o colonne intere e ottenere punti per i combinazioni realizzate."
+    },
+    "tr": {
+      "title": "Mücevher Blokları",
+      "description": "8x8 boyutundaki bu tahtaya parlayan mücevher şeklindeki poliominoları yerleştirin; parlayan çizgileri yok edin ve devasa mücevher kombinasyonları oluşturun.",
+      "controls": "Boş karelere mücevher şekillerini sürükleyerek tam satırları veya sütunları doldurun ve kombinasyonlar oluşturarak puan kazanın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

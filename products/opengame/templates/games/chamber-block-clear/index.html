@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <title>Chamber Block Clear</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="scene" aria-label="Chamber puzzle board. Use Q and E to select a jewel, then arrow keys to slide." tabindex="-1"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <main id="game" class="game" data-phase="title">
+    <header class="masthead">
+      <span class="hallmark" aria-hidden="true"><i></i></span>
+      <span>Chamber<br>Block Clear</span>
+    </header>
+
+    <section id="intro" class="intro" aria-labelledby="title">
+      <h1 id="title">Chamber<br><span>Block Clear</span></h1>
+      <p>Slide each jewel to its matching gate.</p>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Stage progress" hidden>
+      <div class="stage-label"><span id="stage-number"></span><h2 id="stage-name"></h2></div>
+      <div class="counters">
+        <div><span>Moves</span><strong id="moves">0</strong></div>
+        <div><span>Tiles left</span><strong id="tiles">0</strong></div>
+        <div><span>Score</span><strong id="score">0</strong></div>
+      </div>
+      <div class="progress" aria-hidden="true"><i id="progress-fill"></i></div>
+    </section>
+
+    <div id="board-slot" class="board-slot">
+      <div id="effects" class="effects" aria-hidden="true"></div>
+    </div>
+
+    <div id="lobby" class="lobby">
+      <button id="stage-picker" class="stage-picker" type="button" aria-haspopup="dialog" aria-controls="select-stage">
+        <span id="lobby-number" class="picker-number"></span>
+        <span class="picker-label"><span>Stage</span><strong id="lobby-name"></strong></span>
+        <i class="chevron" aria-hidden="true"></i>
+      </button>
+      <button id="play" class="primary" type="button"><i class="play-icon" aria-hidden="true"></i>Play</button>
+    </div>
+
+    <div id="tools" class="tools" hidden>
+      <span id="instruction">Drag to slide <b>·</b> One move per drag</span>
+      <div class="tool-actions">
+        <button id="retry" class="utility" type="button"><i class="retry-icon" aria-hidden="true"></i>Restart</button>
+        <button id="pause" class="utility" type="button"><i class="pause-icon" aria-hidden="true"></i>Pause</button>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <button id="sound" type="button" class="sound" aria-pressed="true"><i class="sound-icon" aria-hidden="true"></i><span>Sound on</span></button>
+      <span id="chapter-count">10 chambers</span>
+    </footer>
+  </main>
+
+  <dialog id="select-stage" aria-labelledby="select-heading">
+    <div class="dialog-heading">
+      <h2 id="select-heading">Choose a chamber</h2>
+      <button id="close-picker" class="close" type="button" aria-label="Close stage selector"></button>
+    </div>
+    <div id="stage-list" class="stage-list"></div>
+  </dialog>
+
+  <dialog id="outcome" aria-labelledby="outcome-title">
+    <span id="outcome-kicker" class="outcome-kicker"></span>
+    <h2 id="outcome-title"></h2>
+    <p id="outcome-detail"></p>
+    <button id="outcome-primary" class="primary" type="button"></button>
+    <button id="outcome-retry" class="utility" type="button">Restart stage</button>
+    <button id="outcome-menu" class="utility" type="button">Stage menu</button>
+  </dialog>
+  <p id="notice" class="notice" role="status" hidden></p>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

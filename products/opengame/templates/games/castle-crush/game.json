@@ -1,0 +1,82 @@
+{
+  "id": "castle-crush",
+  "title": "Castle Crush",
+  "description": "Launch three stones per stage, topple timber and stone towers and defeat every guard across four stages.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag back and down from the sling to aim, then release. Defeat every guard with three stones per stage.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-21T00:00:00.000Z",
+  "updatedAt": "2026-11-21T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "弹弓攻城",
+      "description": "拖动拉弓瞄准、松手投石，击倒木石城塔并清除全部守卫，每关三发，共四关。",
+      "controls": "从弹弓向后下方拖动瞄准，松手发射；每关只有三块石头，清除所有守卫过关。"
+    },
+    "ja": {
+      "title": "城砦崩し",
+      "description": "各ステージで3個の石を放ち、木と石の塔を崩して4ステージの衛兵をすべて倒そう。",
+      "controls": "パチンコを後ろ下へ引いて狙い、離して発射。各ステージ3個の石で全衛兵を倒します。"
+    },
+    "ko": {
+      "title": "새총 공성전",
+      "description": "스테이지마다 돌 세 개를 발사해 나무와 돌탑을 무너뜨리고 네 스테이지의 경비병을 모두 쓰러뜨리세요.",
+      "controls": "새총을 뒤쪽 아래로 당겨 조준한 뒤 놓으세요. 스테이지마다 돌 세 개로 모든 경비병을 처치합니다."
+    },
+    "de": {
+      "title": "Burgzerstörer",
+      "description": "Schleudere je Stufe drei Steine, zerstöre Holz- und Steintürme und besiege alle Wachen in vier Stufen.",
+      "controls": "Ziehe die Schleuder nach hinten und unten, ziele und lasse los. Pro Stufe bleiben drei Steine für alle Wachen."
+    },
+    "fr": {
+      "title": "Assaut du château",
+      "description": "Lancez trois pierres par niveau, renversez les tours de bois et de pierre et battez tous les gardes sur quatre niveaux.",
+      "controls": "Tirez la fronde vers l’arrière et le bas, visez et relâchez. Trois pierres par niveau pour tous les gardes."
+    },
+    "ru": {
+      "title": "Штурм замка",
+      "description": "Запускайте по три камня на этап, рушьте деревянные и каменные башни и победите всех стражей на четырёх этапах.",
+      "controls": "Потяните рогатку назад и вниз, прицельтесь и отпустите. На каждом этапе три камня для всех стражей."
+    },
+    "es": {
+      "title": "Asalto al castillo",
+      "description": "Lanza tres piedras por nivel, derriba torres de madera y piedra y derrota a todos los guardias en cuatro niveles.",
+      "controls": "Arrastra la honda hacia atrás y abajo para apuntar y suelta. Tienes tres piedras por nivel para todos los guardias."
+    },
+    "pt-br": {
+      "title": "Assalto ao castelo",
+      "description": "Lance três pedras por fase, derrube torres de madeira e pedra e vença todos os guardas em quatro fases.",
+      "controls": "Puxe o estilingue para trás e para baixo, mire e solte. Há três pedras por fase para derrotar todos os guardas."
+    },
+    "it": {
+      "title": "Assalto al castello",
+      "description": "Lancia tre pietre per livello, abbatti torri di legno e pietra e sconfiggi tutte le guardie in quattro livelli.",
+      "controls": "Trascina la fionda indietro e in basso, mira e rilascia. Tre pietre per livello per eliminare tutte le guardie."
+    },
+    "tr": {
+      "title": "Kale kuşatması",
+      "description": "Her bölümde üç taş atın, ahşap ve taş kuleleri yıkın ve dört bölümde tüm muhafızları yenin.",
+      "controls": "Sapanı geriye ve aşağı çekerek nişan alın, sonra bırakın. Her bölümde üç taşla tüm muhafızları yenin."
+    }
+  },
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "mechanic-roguelike-td",
+    "mechanic-slg-sim",
+    "format-anime",
+    "format-portrait"
+  ]
+}

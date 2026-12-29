@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#041821">
+  <meta name="description" content="Swim, feed and evolve through eight stages in this reef arcade game.">
+  <title>Apex Food Chain</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="machine" id="machine" aria-label="Apex Food Chain">
+    <canvas id="arena" width="400" height="711" tabindex="-1" aria-label="Arena. Drag or use arrow keys to swim. Press Space to dash."></canvas>
+
+    <div class="corner-controls">
+      <button id="mute" type="button" aria-label="Mute sound" aria-pressed="false">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 10v4h4l5 4V6l-5 4H4Z" fill="currentColor"/>
+          <path class="sound-waves" d="M16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          <path class="sound-slash" d="m16 10 4 4m0-4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <button id="pause" type="button" aria-label="Pause" hidden>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
+      </button>
+    </div>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <p class="eyebrow"><span class="spark"></span> SURVIVAL ARCADE</p>
+        <h1 id="game-title"><span>APEX</span> FOOD CHAIN</h1>
+        <p class="tagline">Swim small. Rule the reef.</p>
+      </div>
+      <div class="title-deck">
+        <div class="stage-row">
+          <span class="eyebrow">CHOOSE BIOME</span>
+          <button id="stage-select" class="stage-select" type="button" aria-label="Stage 1 of 8" aria-controls="stage-picker" aria-expanded="false"><span id="stage-label">STAGE 01 / 08</span><span class="stage-chevron" aria-hidden="true"></span></button>
+        </div>
+        <div id="stage-picker" class="stage-picker" role="group" aria-label="Choose stage" hidden></div>
+        <div id="biomes" class="biome-list" role="group" aria-label="Choose biome">
+          <button type="button" data-biome="0" aria-pressed="true"><span class="biome-dot reef"></span>Coral Reef</button>
+          <button type="button" data-biome="1" aria-pressed="false"><span class="biome-dot river"></span>Jungle River</button>
+          <button type="button" data-biome="2" aria-pressed="false"><span class="biome-dot abyss"></span>Deep Abyss</button>
+        </div>
+        <button id="play" class="primary" type="button"><span class="play-icon" aria-hidden="true"></span> PLAY</button>
+        <p class="instructions">Drag to swim <span>·</span> Eat smaller creatures</p>
+      </div>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Run statistics" hidden>
+      <div class="hud-top">
+        <div class="tier-banner">
+          <span class="tier-index" id="tier-index">01</span>
+          <div><p class="eyebrow" id="hud-stage">STAGE 01 / 08</p><p class="tier-name" id="tier-name">Reef Fry</p></div>
+        </div>
+        <div class="meter-label"><span id="xp-label">EVOLUTION</span><span id="xp-value">0 / 35 XP</span></div>
+        <div class="meter" id="xp-meter" role="progressbar" aria-label="Evolution experience" aria-valuemin="0" aria-valuemax="35" aria-valuenow="0"><span id="xp-fill"></span></div>
+        <div class="hud-detail">
+          <div id="health" class="health" role="img" aria-label="3 health"><i></i><i></i><i></i></div>
+          <div id="score" class="score">00000</div>
+        </div>
+      </div>
+      <p id="mission" class="mission" role="status" hidden></p>
+      <div class="hud-bottom">
+        <div class="hud-tip">
+          <span class="eyebrow" id="hud-biome">CORAL REEF</span>
+          <span id="hud-tip">Eat smaller creatures</span>
+        </div>
+        <button id="boost" class="boost" type="button" aria-label="Dash (Space)" title="Dash (Space)">
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 5 13h6l-1 9 9-12h-7l1-8Z"/></svg>
+          <span id="boost-label">DASH</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="overlay" id="result" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <span class="result-mark" aria-hidden="true"></span>
+        <p id="result-kicker" class="eyebrow"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button class="primary" id="result-primary" type="button"></button>
+        <div class="result-links">
+          <button type="button" id="result-restart">Restart</button>
+          <button type="button" id="result-title-screen">Main menu</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

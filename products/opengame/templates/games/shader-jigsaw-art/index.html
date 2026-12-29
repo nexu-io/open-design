@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b101c">
+  <title>Luminous Jigsaw Art</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Luminous Jigsaw Art">
+    <canvas id="canvas" tabindex="0" aria-label="Puzzle canvas" aria-describedby="controls"></canvas>
+    <p id="controls" class="sr-only">Drag a piece onto the painting. With the canvas focused, use left and right to choose a piece, Enter to lift it, arrows to move across the painting, and Enter to place it. Escape cancels a move or pauses.</p>
+
+    <header id="hud" hidden>
+      <p id="stage-number" class="eyebrow"></p>
+      <div class="hud-line"><h2 id="stage-name"></h2><span id="score" aria-label="Score">0</span></div>
+      <div class="progress-line"><progress id="progress" aria-label="Painting progress"></progress><span id="piece-count"></span></div>
+      <nav class="tools" aria-label="Puzzle options">
+        <button id="preview" type="button" aria-pressed="false">Show art</button>
+        <button id="pause" type="button">Pause</button>
+      </nav>
+    </header>
+
+    <section id="tray" aria-label="Piece tray" hidden>
+      <div class="tray-label"><span class="eyebrow">Piece tray</span><span id="remaining"></span></div>
+      <nav class="page-controls" aria-label="Piece trays">
+        <button id="previous" type="button" aria-label="Previous tray">‹</button>
+        <span id="page"></span>
+        <button id="next" type="button" aria-label="Next tray">›</button>
+      </nav>
+      <p id="tip">Drag a piece into the painting.</p>
+    </section>
+
+    <section id="title-screen" class="panel" aria-labelledby="title">
+      <p class="eyebrow collection">The light collection</p>
+      <h1 id="title">Luminous<br><em>Jigsaw Art</em></h1>
+      <div class="stage-field">
+        <label class="eyebrow" for="stage">Choose a painting</label>
+        <select id="stage"></select>
+      </div>
+      <div class="panel-actions">
+        <button id="play" type="button" class="primary">Play <span aria-hidden="true">→</span></button>
+        <button id="sound" type="button" aria-pressed="true">Sound on</button>
+      </div>
+    </section>
+
+    <section id="intermission" class="panel" aria-labelledby="outcome" hidden>
+      <p class="eyebrow" id="outcome-label"></p>
+      <h2 id="outcome"></h2>
+      <p id="summary"></p>
+      <div class="panel-actions">
+        <button id="continue" type="button" class="primary"></button>
+        <button id="gallery" type="button">Gallery</button>
+        <button id="restart" type="button">Restart</button>
+      </div>
+    </section>
+    <p id="announcement" role="status" class="sr-only"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

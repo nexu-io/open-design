@@ -1,0 +1,44 @@
+{
+  "source": {
+    "game": "skyline-courier",
+    "revision": "5a802fb81efcc3a3e99ae7c39167579f6a0b327f",
+    "file": "templates/games/skyline-courier/index.html",
+    "anchors": [
+      "roofs",
+      "reset",
+      "jump",
+      "update"
+    ]
+  },
+  "state": [
+    "player",
+    "remaining",
+    "delivered",
+    "coyote",
+    "wallGrace",
+    "wallDir",
+    "lock"
+  ],
+  "branches": [
+    "A buffered ground jump takes precedence over a wall kick.",
+    "A wall kick launches away from the wall and locks lateral control for 0.17 seconds.",
+    "Three collected parcels win immediately; a fall costs seven seconds before the timeout check."
+  ],
+  "events": {
+    "courierJumped": [
+      "vx",
+      "vy",
+      "lock"
+    ],
+    "parcelDelivered": [
+      "delivered",
+      "remaining"
+    ],
+    "courierRespawned": [
+      "delivered",
+      "remaining"
+    ]
+  },
+  "ends": "Deliver three parcels before the shift ends. A fall costs seven seconds and respawns the courier.",
+  "host": "The host owns input, timing and rendering. Event names describe the mechanic integration points."
+}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101419">
+  <title>Knit a 98K</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" aria-label="Knit a 98K">
+    <canvas id="field" aria-label="Game board and target range"></canvas>
+    <header class="masthead">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>THE YARN RANGE</span>
+    </header>
+    <section id="title" class="overlay">
+      <div class="title-copy">
+        <p class="eyebrow" lang="zh-CN">织个 98K</p>
+        <h1>Knit a <em>98K</em></h1>
+        <p class="subtitle">From loose yarn to bullseye.</p>
+      </div>
+      <div class="title-actions">
+        <label class="selector" for="stage">
+          <span class="eyebrow">STAGE</span>
+          <select id="stage" aria-label="Select stage"></select>
+        </label>
+        <button class="primary" data-action="start">PLAY <span aria-hidden="true">→</span></button>
+        <div class="title-foot">
+          <span>MERGE <b></b> CRAFT <b></b> AIM</span>
+          <button class="quiet sound" type="button" data-action="sound" aria-pressed="true">SOUND ON</button>
+        </div>
+      </div>
+    </section>
+    <section id="play" class="overlay" hidden>
+      <div class="mission">
+        <p class="eyebrow" id="mission-label"></p>
+        <h2 id="mission-title"></h2>
+        <p id="mission-note" aria-live="polite"></p>
+        <div class="readout">
+          <div><span>SCORE</span><strong id="score">0</strong></div>
+          <div><span id="counter-label"></span><strong id="counter"></strong></div>
+          <div><span id="third-label"></span><strong id="third"></strong></div>
+        </div>
+      </div>
+      <div id="tiles" class="tiles"></div>
+      <div class="play-actions">
+        <div id="craft" class="craft">
+          <button class="secondary" data-action="weave">WEAVE YARN <span>+</span></button>
+          <button class="primary" data-action="assemble">ASSEMBLE <span>→</span></button>
+        </div>
+        <p id="range-note" hidden>TAP A PATCH TO FIRE</p>
+        <div class="utility">
+          <button class="quiet" data-action="pause">PAUSE</button>
+          <button class="quiet sound" data-action="sound" aria-pressed="true">SOUND ON</button>
+        </div>
+      </div>
+    </section>
+    <section id="modal" class="overlay dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="result">
+        <p id="modal-label" class="eyebrow"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-text"></p>
+        <button id="continue" class="primary" data-action="resume">RESUME <span>→</span></button>
+        <div class="result-actions">
+          <button class="quiet" data-action="restart">RESTART</button>
+          <button class="quiet" data-action="title">STAGE MENU</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

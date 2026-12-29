@@ -1,0 +1,23 @@
+{
+  "name": "starter-dive",
+  "type": "hyperframes:example",
+  "title": "Wave Dive Club",
+  "description": "A vertical dive club reel with animated tour cards and a booking invitation.",
+  "dimensions": {
+    "width": 1080,
+    "height": 1920
+  },
+  "duration": 12,
+  "files": [
+    {
+      "path": "index.html",
+      "target": "index.html",
+      "type": "hyperframes:composition"
+    },
+    {
+      "path": "assets/dive.webp",
+      "target": "assets/dive.webp",
+      "type": "hyperframes:asset"
+    }
+  ]
+}

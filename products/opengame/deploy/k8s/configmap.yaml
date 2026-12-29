@@ -1,0 +1,126 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openmotion-config
+  namespace: openmotion
+  labels:
+    app.kubernetes.io/name: openmotion-config
+    app.kubernetes.io/part-of: openmotion
+# Service settings are read by src/infra/config.ts and shared/runtime-env.ts.
+data:
+  # Core service
+  NODE_ENV: "production"
+  APP_DEPLOYMENT_MODE: "cloud"
+  APP_PUBLIC_ORIGIN: "https://motion.example.com"
+  PREVIEW_PUBLIC_ORIGIN: "https://preview.openmotion.example.com"
+  # Merged host origin (e.g. "https://open-design.ai"); empty keeps every merged-site switch off.
+  APP_MERGED_SITE_ORIGIN: ""
+  PREVIEW_TOKEN_TTL_SEC: "900"
+  PORT: "4173"
+  BIND_HOST: "0.0.0.0"
+  WORKER_METRICS_PORT: "9090"
+  LOG_LEVEL: "info"
+
+  # An empty URL uses the hosted Community feed. Set to "off" for the bundled Community snapshot.
+  APP_COMMUNITY_FEED_URL: ""
+  APP_FEEDS_OFFLINE: "0"
+
+  # Database & Redis
+  PG_POOL_MAX: "20"
+  REDIS_CACHE_TTL_SEC: "3600"
+
+  # Object storage (S3 / Cloudflare R2 / RustFS / MinIO)
+  S3_ENDPOINT: "https://s3.example.com"
+  S3_PUBLIC_ENDPOINT: "https://s3.example.com"
+  S3_REGION: "auto"
+  S3_BUCKET: "openmotion"
+  S3_FORCE_PATH_STYLE: "false"
+  S3_PRESIGN_PUT_TTL_SEC: "900"
+  S3_PRESIGN_GET_TTL_SEC: "300"
+  S3_PRESIGN_CACHE_WINDOW_SEC: "3600"
+
+  # Auth & OIDC (production strictly requires AUTH_MODE=oidc)
+  # For OpenDesign / Vela Better Auth OIDC, set OIDC_ISSUER to "https://amr-api.open-design.ai/api/auth"
+  AUTH_MODE: "oidc"
+  ALLOW_INSECURE_DEV_AUTH: "false"
+  TRUST_PROXY_HOPS: "1"
+  OIDC_ISSUER: "https://auth.example.com"
+  OIDC_CLIENT_ID: "openmotion-web"
+  OIDC_CALLBACK_URL: "https://motion.example.com/auth/callback"
+  OIDC_SCOPES: "openid profile email"
+  OIDC_CLAIM_SUB: "sub"
+  OIDC_CLAIM_EMAIL: "email"
+  OIDC_CLAIM_NAME: "name"
+  OIDC_CLAIM_WORKSPACE: "workspace_id"
+
+  # Remote MCP OAuth 2.1 & body limit (10 MiB)
+  MCP_OAUTH_MODE: "proxy"
+  MCP_OAUTH_ISSUER: "https://motion.example.com"
+  MCP_MAX_BODY_BYTES: "10485760"
+
+  # Unified OpenDesign Model Gateway
+  MODEL_GATEWAY_MODE: "opendesign"
+  OPENDESIGN_API_URL: "https://amr-api.open-design.ai"
+  OPENDESIGN_LINK_URL: "https://amr-link.open-design.ai"
+  OPENDESIGN_CONSOLE_URL: "https://open-design.ai/cloud"
+  OPENDESIGN_PRICING_URL: "https://open-design.ai/pricing"
+  # Dedicated cluster-internal AMR service URL for One Tap S2S (challenge / exchange / handoff-ticket).
+  # Never falls back to public OPENDESIGN_API_URL. Matches AMR API Service in `nexu` namespace on port 18080.
+  OPENDESIGN_ONE_TAP_INTERNAL_URL: "http://amr-api.nexu.svc.cluster.local:18080"
+  # Cluster-internal AMR service URL for server-to-server internal APIs (Pilot auth & MCP 402 recovery).
+  AMR_API_INTERNAL_URL: "http://amr-api.nexu.svc.cluster.local:18080"
+  OPENDESIGN_ASR_URL: ""
+  OPENDESIGN_BILLING_RETURN_ENABLED: "false"
+  OPENDESIGN_BILLING_SYNC_ENABLED: "true"
+  # Declarative feature gates (all fail-closed by default; explicitly opt in per lane/environment)
+  PAT_AUTH_ENABLED: "false"
+  APP_PILOT_ALLOW_EVAL_SKILL_OVERRIDE: "false"
+  APP_GAME_ARCHIVE_IMPORT_ENABLED: "false"
+  APP_TV_ADVANCED_ACTIONS: "adapt_drama,interactive_story"
+  ALLOW_DOH_FAKEIP_FALLBACK: "false"
+
+  # Worker concurrency, history coalescing & CAS GC tuning (7-day Mark-and-Sweep grace)
+  MEDIA_CONCURRENCY: "20"
+  RENDER_CONCURRENCY: "1"
+  RENDER_CAPTURE_WORKERS: "auto"
+  BLOB_GC_GRACE_SECONDS: "604800"
+  HISTORY_COALESCE_WINDOW_MS: "4000"
+
+  # Catalog CAS sync
+  CATALOG_SYNC_FETCH_REMOTE: "true"
+
+  # Cloud web observability (Sentry DSN injected into Studio SPA HTML; empty = disabled)
+  SENTRY_WEB_DSN: ""
+  SENTRY_ENVIRONMENT: "production"
+  SENTRY_RELEASE: ""
+  SENTRY_TRACES_SAMPLE_RATE: "0"
+  SENTRY_ERROR_SAMPLE_RATE: ""
+
+  # Backend OTLP/HTTP trace export -> Tempo via refly-observability OTel Collector (empty = disabled)
+  # Cluster default: "http://otel-collector-opentelemetry-collector.refly-observability.svc:4318/v1/traces"
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ""
+  OTEL_TRACES_SAMPLE_RATE: "1"
+
+  # Cloud web & worker analytics (PostHog + optional Tracert; empty = disabled)
+  APP_TRACKING_ENABLED: "0"
+  # Optional explicit override: "production" | "test" | "development".
+  # When empty in NODE_ENV=production, inferred from APP_PUBLIC_ORIGIN against the production host allowlist:
+  # an allowlisted HTTPS host infers "production", other HTTPS hosts infer "test" with a startup warning.
+  # Fails closed when APP_PUBLIC_ORIGIN is missing or invalid, and for loopback, non-HTTPS, and placeholder
+  # example.com/org/net origins, so set this explicitly when a deployment runs on such an origin.
+  APP_TRACKING_ENV: ""
+  APP_TRACKING_PILOT_FIRST_FULL_DAY: ""
+  APP_TRACKING_PROD_HOSTS: ""
+  APP_TRACKING_COLD_ARCHIVE_ENABLED: "false"
+  APP_TRACKING_TEST_RUN_ID: ""
+  APP_TRACKING_INTERNAL_ACCOUNTS: ""
+  APP_TRACKING_INTERNAL_DEVICES: ""
+  APP_TRACKING_INTERNAL_EMAIL_DOMAINS: ""
+  APP_COMMIT: ""
+  APP_CLOUD_TRACKING_FULL: ""
+  APP_POSTHOG_TOKEN: ""
+  APP_POSTHOG_HOST: "https://us.i.posthog.com"
+  APP_TRACKING_INSTALLATION_ID: ""
+  APP_TRACERT_SPM_A: ""
+  APP_TRACERT_ENDPOINT: ""
+  PUBLIC_CLARITY_PROJECT_ID: ""

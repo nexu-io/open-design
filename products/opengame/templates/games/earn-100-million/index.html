@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100e20">
+  <title>Earn 100 Million</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Earn 100 Million">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <section id="title" class="title-screen" aria-label="Title screen">
+      <header class="masthead"><span class="brand-mark" aria-hidden="true">¥</span> MIDNIGHT EXCHANGE</header>
+      <div class="title-copy">
+        <p class="title-kicker" lang="zh-CN">挣他一个亿</p>
+        <h1><span>EARN</span>100 MILLION</h1>
+        <p class="tagline">Pocket change. Big moves.</p>
+      </div>
+      <div class="title-controls">
+        <label for="stage-select">STORY STAGE</label>
+        <select id="stage-select"></select>
+        <p id="stage-story"></p>
+        <button class="gold play" type="button" data-action="start">PLAY <span aria-hidden="true">▶</span></button>
+      </div>
+    </section>
+
+    <section id="desk" class="desk" aria-label="Trading desk" hidden>
+      <header class="desk-header">
+        <span id="chapter"></span>
+        <div class="utilities">
+          <button id="sound" type="button" data-action="sound" aria-pressed="true" aria-label="Sound">Sound on</button>
+          <button type="button" data-action="pause" aria-label="Pause">Ⅱ</button>
+        </div>
+      </header>
+      <div class="dashboard">
+        <div class="balance">
+          <div><span class="label">NET WORTH</span><strong id="worth"></strong></div>
+          <div class="day"><b id="day"></b><span id="deadline"></span></div>
+        </div>
+        <div class="goal-track" role="progressbar" aria-label="Stage target" aria-valuemin="0" aria-valuemax="100"><i id="goal-fill"></i></div>
+        <div class="balance-meta"><span id="wallet"></span><span id="target"></span></div>
+      </div>
+
+      <div class="bulletin"><span aria-hidden="true">◆</span><p id="notice" role="status"></p></div>
+      <div class="tabs" role="group" aria-label="Trading desk view">
+        <button type="button" id="market" data-action="market" aria-pressed="true">Market</button>
+        <button type="button" id="business" data-action="business" aria-pressed="false">Businesses</button>
+      </div>
+      <div class="list-heading"><span id="list-label">LIVE QUOTES</span><span id="list-meta"></span></div>
+      <div id="list" class="list" role="group" aria-label="Listings"></div>
+      <div class="ticket">
+        <div class="ticket-info"><strong id="pick"></strong><span id="ticket-note"></span></div>
+        <div id="amounts" class="amounts" role="group" aria-label="Trade quantity">
+          <button type="button" data-action="amount" data-amount="1" aria-pressed="false">1</button>
+          <button type="button" data-action="amount" data-amount="5" aria-pressed="false">5</button>
+          <button type="button" data-action="amount" data-amount="max" aria-pressed="true">Max</button>
+        </div>
+        <div class="trade-actions">
+          <button class="secondary" id="sell" type="button" data-action="sell">Sell</button>
+          <button class="gold" id="buy" type="button" data-action="buy">Buy</button>
+        </div>
+      </div>
+      <button class="next-day" id="advance" type="button" data-action="advance_day">Next day <span aria-hidden="true">→</span></button>
+    </section>
+
+    <dialog id="overlay" class="overlay" aria-labelledby="overlay-title">
+      <div class="dialog-card">
+        <p id="overlay-kicker"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-text"></p>
+        <button class="gold" id="overlay-action" type="button"></button>
+        <button class="secondary" type="button" data-action="title">Stage select</button>
+      </div>
+    </dialog>
+    <canvas id="effects" aria-hidden="true"></canvas>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

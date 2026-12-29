@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "stickman-bike",
+    "title": "Stickman Bike"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e712ee32c63192b75e676185dbdbd909bbd6b155fae91d27db47e522a74032e6"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "93c95f40cf00120bb11999062c8124eb5f747601f858a134a8df7a422c628b50"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8c198ba274189157b49264c8e11d6a0b2398c7c30bb104bbd54d91eca6e1b799"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8dbb0a6e0203d5b0aa3bc333cfa5aa0c1185352835b1ba23fa0811c0a85160b9"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "508eaf906df780ad91da8586722c4af2360bb97136a856f4f0c5d591d0f332cb"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "defd13fa7ebaa23164051886e24b04858f3564089ae14e514a9ce1236159e69d"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9c2480653bdac08479296b71adb62f0b16e61f2459aa76b6962cd04b4a517fd4"
+    }
+  ]
+}

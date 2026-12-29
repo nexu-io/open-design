@@ -1,0 +1,79 @@
+{
+  "id": "forest-spirit-magic",
+  "title": "Forest Spirit Magic",
+  "description": "Join an adorable woodland spirit on a cozy enchanted puzzle adventure—cast nature spells and clear colorful magic stages.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap or swipe glowing runes to trigger magical combos and complete each forest stage's goal.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "森林精灵魔法物语",
+      "description": "治愈系森林精灵魔法冒险：与呆萌森林守护灵一起释放自然魔法，挑战童话般的趣味奇幻关卡。",
+      "controls": "点击或滑动屏幕触发魔法连锁反应，达成每关目标解锁新森林章节。"
+    },
+    "ja": {
+      "title": "森の精霊魔法物語",
+      "description": "愛らしい森の精霊と一緒に自然魔法を操り、色鮮やかなおとぎ話ステージを攻略する癒やし系魔法パズル冒険。",
+      "controls": "画面をタップやスワイプして魔法の連鎖を起こし、各ステージの目標をクリアしよう。"
+    },
+    "ko": {
+      "title": "숲의 정령 마법 이야기",
+      "description": "사랑스러운 숲의 정령과 함께 자연 마법을 펼치며 동화 같은 환상 스테이지를 돌파하는 힐링 퍼즐 어드벤처.",
+      "controls": "반짝이는 룬을 탭하거나 스와이프해 마법 연쇄를 일으키고 각 숲 스테이지 목표를 달성하세요."
+    },
+    "es": {
+      "title": "Magia del Espíritu del Bosque",
+      "description": "Acompaña a un adorable espíritu del bosque en una mágica aventura de puzles: lanza hechizos naturales y supera niveles encantados.",
+      "controls": "Toca o desliza las runas brillantes para activar combos mágicos y completar cada etapa del bosque."
+    },
+    "fr": {
+      "title": "Magie de l'Esprit Sylvestre",
+      "description": "Rejoignez un adorable esprit des bois dans une aventure puzzle enchantée : lancez des sorts naturels et réussissez des niveaux féeriques.",
+      "controls": "Touchez ou glissez les runes lumineuses pour déclencher des combos magiques et atteindre l'objectif."
+    },
+    "de": {
+      "title": "Waldgeist-Magie",
+      "description": "Begleite einen niedlichen Waldgeist auf ein verzaubertes Rätselabenteuer – wirke Naturmagie und meistere farbenfrohe Zauberstufen.",
+      "controls": "Tippe oder wische über leuchtende Runen, um magische Kombos auszulösen und jedes Waldziel zu erfüllen."
+    },
+    "pt-br": {
+      "title": "Magia do Espírito da Floresta",
+      "description": "Acompanhe um adorável espírito da floresta em uma aventura mágica de quebra-cabeças: lance feitiços naturais e vença fases encantadas.",
+      "controls": "Toque ou deslize pelas runas brilhantes para ativar combos mágicos e cumprir a meta da fase."
+    },
+    "ru": {
+      "title": "Магия Лесного Духа",
+      "description": "Отправляйтесь с очаровательным лесным духом в уютное волшебное приключение: творите магию природы и проходите сказочные уровни.",
+      "controls": "Нажимайте или проводите по светящимся рунам для магических комбо и выполнения целей каждого этапа."
+    },
+    "it": {
+      "title": "Magia dello Spirito del Bosco",
+      "description": "Accompagna un adorabile spirito del bosco in una fiabesca avventura puzzle: lancia incantesimi naturali e supera livelli incantati.",
+      "controls": "Tocca o scorri le rune luminose per creare combo magiche e completare l'obiettivo di ogni fase."
+    },
+    "tr": {
+      "title": "Orman Ruhu Büyüsü",
+      "description": "Sevimli bir orman ruhuna büyülü bulmaca macerasında katılın; doğa büyüleri yapın ve renkli orman bölümlerini tamamlayın.",
+      "controls": "Büyülü kombolar tetiklemek ve her bölümün hedefini tamamlamak için parlayan rünlere dokunun veya kaydırın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-anime"
+  ],
+  "genreId": "puzzle"
+}

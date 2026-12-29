@@ -1,0 +1,81 @@
+{
+  "id": "candy-match3-engine",
+  "title": "Sweet Tile Match",
+  "description": "Silky Cocos 3.x match-3 puzzle packed with bouncy candy physics, vibrant bursts, and effortless one-finger swapping.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Swipe adjacent colorful tiles to line up three or more identical pieces and rack up combo chains.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "丝滑糖果消消乐",
+      "description": "丝滑流畅《糖果消消乐》：清脆弹跳动效与炫彩消除粒子，随手一划触发多重瀑布连消超解压！",
+      "controls": "滑动交换相邻两个图案连成三消或多消，持续累积连击高分。"
+    },
+    "ja": {
+      "title": "スイートタイル・マッチ",
+      "description": "ぷるんと弾む気持ちよさが魅力のなめらか3マッチ！指一本で爽快カスケード連鎖を決めて高得点を狙おう。",
+      "controls": "隣り合うカラフルなタイルをスワイプして3つ以上揃え、連続コンボを繋げよう。"
+    },
+    "ko": {
+      "title": "스위트 타일 3매치",
+      "description": "통통 튀는 탄력감과 화려한 폭발 이펙트가 돋보이는 매끄러운 원핑거 3매치 퍼즐!",
+      "controls": "인접한 컬러 타일을 스와이프해 3개 이상 맞춰 연쇄 콤보 점수를 쌓으세요."
+    },
+    "es": {
+      "title": "Match Dulce de Fichas",
+      "description": "Fluido puzle match-3 repleto de física elástica, estallidos vibrantes y cómodos deslizamientos con un solo dedo.",
+      "controls": "Desliza fichas coloridas vecinas para alinear tres o más iguales y encadenar rachas de combo."
+    },
+    "fr": {
+      "title": "Match Sucré Fluide",
+      "description": "Puzzle match-3 ultra-fluide aux rebonds gourmands, explosions colorées et gestes précis à un seul doigt.",
+      "controls": "Glissez deux tuiles adjacentes pour aligner trois pièces identiques ou plus et enchaîner les combos."
+    },
+    "de": {
+      "title": "Süßes Kachel-Match",
+      "description": "Seidenweiches Match-3-Puzzle voller federnder Bonbon-Physik, farbenfroher Explosionen und spielend leichtem Ein-Finger-Wischen.",
+      "controls": "Wische benachbarte bunte Kacheln, um drei oder mehr gleiche Teile zu verbinden und Kombos zu stapeln."
+    },
+    "pt-br": {
+      "title": "Match Doce de Peças",
+      "description": "Quebra-cabeça match-3 superfino com física elástica, explosões vibrantes e trocas fáceis com um único dedo.",
+      "controls": "Deslize peças vizinhas para alinhar três ou mais iguais e empilhar combos em sequência."
+    },
+    "ru": {
+      "title": "Сладкие Плитки: Три в Ряд",
+      "description": "Плавная головоломка «три в ряд» с упругой анимацией, яркими вспышками и лёгким управлением одним пальцем.",
+      "controls": "Сдвигайте соседние цветные плитки по три и более в ряд и собирайте серии комбо."
+    },
+    "it": {
+      "title": "Match Dolci Tessere",
+      "description": "Fluido rompicapo match-3 con fisica rimbalzante, esplosioni vivaci e scorrevolezza impeccabile a un solo dito.",
+      "controls": "Scorri tessere colorate adiacenti per allinearne tre o più identiche e accumulare catene combo."
+    },
+    "tr": {
+      "title": "Tatlı Taş Eşleştirme",
+      "description": "Zıplayan şeker fiziği, canlı patlamalar ve zahmetsiz tek parmak kaydırmayla ipeksi 3'lü eşleştirme bulmacası.",
+      "controls": "Üç veya daha fazla aynı parçayı hizalayıp kombolar biriktirmek için komşu taşları kaydırın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-anime"
+  ],
+  "genreId": "puzzle"
+}

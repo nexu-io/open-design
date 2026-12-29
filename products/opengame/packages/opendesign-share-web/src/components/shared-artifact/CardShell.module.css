@@ -1,0 +1,10 @@
+/* Shared borderless rounded card shell (V2): CommentFloatingCard's floating
+   composer/detail card and CopyCurrentLink's share-link popover. Background,
+   shadow, text color and line-height differ per call site and stay in each
+   one's own module. */
+.shell {
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--share-radius-lg);
+  font-size: 13px;
+}

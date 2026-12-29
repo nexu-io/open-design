@@ -1,0 +1,89 @@
+{
+  "id": "yarn-sort-color",
+  "title": "Yarn Sort Studio",
+  "description": "Sort cozy bundles of colorful wool yarn into matching trays of three to weave vibrant pixel-art tapestries stitch by stitch.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap yarn slots to pick up and transfer matching wool colors; complete sets of three to weave pixels onto the canvas.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "毛线排序填色",
+      "description": "超治愈 ASMR 毛线整理填色：把杂乱的彩色毛线按同色凑齐三根归槽，一针一线织出隐藏的像素画作。",
+      "controls": "点击底部毛线槽拾取并转移同色毛线，凑满一组自动为上方像素画填色，支持撤回与整理道具。"
+    },
+    "ja": {
+      "title": "毛糸並べて色付けしよう",
+      "description": "色とりどりの羊毛を3本ずつ同じ色のトレイに分類し、一針一針丁寧に編んで、鮮やかなピクセルアートのタペストリーを作り上げましょう。",
+      "controls": "毛糸スロットをタップして同じ色の毛糸を拾い取り、移動させてください。3つずつセットを揃えると、自動的に上のピクセル画像に色が塗られます。道具の取り消しや整理も可能です。"
+    },
+    "ko": {
+      "title": "실바늘 정렬 채색",
+      "description": "다양한 색상의 양모를 같은 색깔끼리 세 가닥씩 모아 트레이에 담은 뒤, 한 바늘 한 바늘로 정성스럽게 짜서 생생한 픽셀 아트 태피스트리를 완성해 보세요.",
+      "controls": "하단의 모직 슬롯을 탭하여 같은 색상의 모직을 집어 올려 이동시키세요. 세 개씩 모아서 상단의 픽셀에 채워넣으세요. 아이템은 언제든지 되돌리거나 정리할 수 있습니다."
+    },
+    "de": {
+      "title": "Wollsortier- und Ausmalspiel",
+      "description": "Ordne gemütliche Bündel aus bunten Wollgarnen in passende Schalen zu drei Fäden und nähe Stich für Stich lebendige Pixel-Mosaiken.",
+      "controls": "Tippen Sie auf die Wolleschlitze, um passende Wollfarben aufzunehmen und zu verschieben; füllen Sie Gruppen zu drei Stücken, um die Pixel auf der Leinwand zu färben. Rücknahme und Anordnung der Gegenstände sind ebenfalls möglich."
+    },
+    "fr": {
+      "title": "Tri et coloriage de laines",
+      "description": "Rangez des bouquets confortables de laines colorées dans des plateaux correspondants de trois fils chacun, puis tissez, point par point, de magnifiques tapisseries en pixel art.",
+      "controls": "Cliquez dans les fentes à laine pour saisir et transférer des laines de la même couleur ; assemblez trois éléments pour remplir automatiquement les pixels en haut de l’écran. Il est également possible de retirer ou de réorganiser les objets utilisés."
+    },
+    "ru": {
+      "title": "Сортировка и раскрашивание пряжи",
+      "description": "Сортируйте уютные пучки разноцветной пряжи по трём штукам в одни и те же поддончики и постепенно создавайте яркие пиксельные ткани, вяжущиеся нитка за ниткой.",
+      "controls": "Нажимайте на полоски для шерсти, чтобы собрать и переместить однотонные нити; собрав три нити одного цвета, автоматически заполните соответствующие пиксели на экране. Также доступны функции отмены действий и упорядочения используемых предметов."
+    },
+    "es": {
+      "title": "Clasificación y Coloreado de Lanas",
+      "description": "Organiza cómodamente los manojos de lana de colores en bandejas que contengan tres hilos del mismo tono y teje, puntada a puntada, exquisitas tapicerías en estilo pixel art.",
+      "controls": "Haz clic en los slots de lana para recoger y transferir lanas del mismo color; reúne tres piezas para completar un conjunto y así colorear los píxeles superiores. También es posible retirar o organizar los objetos utilizados."
+    },
+    "pt-br": {
+      "title": "Classificação e Coloração de Lã",
+      "description": "Organize pacotes aconchegantes de lã colorida em bandejas com três fios cada, e tecça, ponto a ponto, tapeçarias vibrantes em estilo pixel art.",
+      "controls": "Clique nos slots de lã para pegar e transferir lãs da mesma cor; complete grupos de três peças para preencher os pixels na tela."
+    },
+    "it": {
+      "title": "Ordina i gomitoli di lana e colora",
+      "description": "Ordina comodi mazzi di lana colorata in contenitori corrispondenti, composti da tre pezzi ciascuno, e intreccia, punto dopo punto, splendide tappezzerie realizzate con l’arte dei pixel.",
+      "controls": "Tocca le fessure per i filati per raccogliere e trasferire i filati dello stesso colore; completa gruppi di tre per disegnare i pixel sulla tela."
+    },
+    "tr": {
+      "title": "Yün Sıralama ve Boyama",
+      "description": "Renkli yün ipliklerini aynı renklerden üçerli gruplar halinde düzenleyin ve her bir ipliği kullanarak canlı piksel sanatı halıları örün.",
+      "controls": "Aynı renkteki yünleri almak ve taşımak için yün yuvalarına tıklayın; üç parçadan oluşan setleri tamamlayarak pikselleri tuval üzerine yerleştirin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-parking-sort",
+    "mechanic-organizing-unpack",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "star-escape-3d",
+  "title": "Star Escape 3D",
+  "description": "Pilot a sleek starship weaving through neon asteroid rings and orbital tunnels—dodge energy barriers at hyperspeed and chase cosmic distance records.",
+  "genre": "racing",
+  "style": "3d",
+  "setting": "space",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag left and right to bank your starship around space obstacles and collect energy boosts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "星际逃逸 3D",
+      "description": "科幻炫酷 3D 星际逃逸：驾驶星际战机穿梭霓虹陨石带与太空隧道，极速闪避激光障碍刷新光年纪录！",
+      "controls": "左右滑动操控飞船在太空赛道灵活闪避陨石与障碍，拾取加速能量冲刺高分。"
+    },
+    "ja": {
+      "title": "スターエスケープ 3D",
+      "description": "流線型の星間船を操縦し、ネオン色に輝く小惑星帯や軌道トンネルを縫うように進みながら、超高速でエネルギーバリアを回避し、宇宙空間での新記録を目指そう。",
+      "controls": "左右にスワイプして宇宙の障害物を避けながら、エネルギーを集めてスコアをアップさせましょう。"
+    },
+    "ko": {
+      "title": "스타 이스케이프 3D",
+      "description": "네온으로 빛나는 소행성 고리와 궤도 터널을 가로지르며 우아하게 비행하는 우주선을 조종하세요. 초고속으로 에너지 장벽을 피하며 우주적 거리 기록을 경신해 보세요!",
+      "controls": "왼쪽이나 오른쪽으로 스크롤하여 우주의 장애물을 피하며 가속 에너지를 수집하세요."
+    },
+    "de": {
+      "title": "Sternenflucht 3D",
+      "description": "Fliege ein elegantes Raumschiff, das sich durch neongelbe Asteroidenringe und Orbitaltunnel bewegt – weiche mit Hyperspeed Energiesperren aus und versuche, kosmische Entfernungsrekorde zu brechen.",
+      "controls": "Schieben Sie nach links und rechts, um Ihr Raumschiff um Raumhindernisse herum zu lenken und Energiesteigerungen zu sammeln."
+    },
+    "fr": {
+      "title": "Évasion stellaire 3D",
+      "description": "Pilotez un vaisseau spatial élégant qui se faufile entre les anneaux d’astéroïdes au néon et les tunnels orbitaux : esquivez les barrières énergétiques à vitesse hypersonique et battez des records de distance dans l’univers.",
+      "controls": "Faites glisser votre vaisseau vers la gauche ou la droite pour le faire dévier autour des obstacles spatiaux et collectez des boosts d’énergie pour améliorer vos performances."
+    },
+    "ru": {
+      "title": "Звёздный побег 3D",
+      "description": "Управляйте элегантным звездолетом, маневрирующим среди неоновых поясов астероидов и орбитальных туннелей; избегайте энергетических барьеров на сверхскорости и пытайтесь побить космические рекорды в скорости перемещения.",
+      "controls": "Перемещайте корабль влево и вправо, чтобы избегать препятствий в космосе, и собирайте ускоряющие источники для получения дополнительных баллов."
+    },
+    "es": {
+      "title": "Fuga estelar 3D",
+      "description": "Pilota una elegante nave estelar que se desplaza entre anillos de asteroides de neón y túneles orbitales; esquiva barreras de energía a hipervelocidad y busca superar los récords de distancia cósmica.",
+      "controls": "Desliza hacia la izquierda o la derecha para hacer girar tu nave espacial alrededor de los obstáculos en el espacio y recoge los impulsos de energía para obtener puntuaciones más altas."
+    },
+    "pt-br": {
+      "title": "Fuga estelar 3D",
+      "description": "Pilote uma nave espacial elegante que se desloca entre anéis de asteroides de néon e túneis orbitais; evite barreiras de energia em alta velocidade e tente bater recordes de distância cósmica.",
+      "controls": "Deslize para a esquerda e para a direita para manobrar sua nave espacial e evitar colisões com obstáculos no espaço, e colete potências adicionais de energia para aumentar sua pontuação."
+    },
+    "it": {
+      "title": "Fuga stellare 3D",
+      "description": "Pilota una navicella stellare affusolata che si muove tra anelli di asteroidi al neon e tunnel orbitali: schiva barriere energetiche ad alta velocità e cerca di battere i record di distanza cosmica.",
+      "controls": "Sposta a sinistra e a destra per guidare la tua nave spaziale attorno agli ostacoli nello spazio e raccogliere potenziamenti energetici."
+    },
+    "tr": {
+      "title": "Yıldızlardan Kaçış 3D",
+      "description": "Pilot, neon renkli asteroit halkaları ve yörünge tünelleri arasında ilerleyen şık bir yıldız gemisini kullanır; hipersüratte enerji engellerinden kaçınır ve kozmik mesafe rekorlarını kırmaya çalışır.",
+      "controls": "Yıldız geminizi uzaydaki engellerin etrafında sağa ve sola sürükleyerek manevra yapın ve hız artırıcı enerjileri toplayın."
+    }
+  },
+  "genreId": "racing",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-racing",
+    "mechanic-shooting-fps",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

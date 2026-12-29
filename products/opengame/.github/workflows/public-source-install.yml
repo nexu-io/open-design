@@ -1,0 +1,86 @@
+name: Public source install
+run-name: Public source install · ${{ github.event.pull_request.head.sha || github.sha }}
+
+# Proves that a public source checkout installs, builds and starts without the private
+# @powerformer-internal registry. The job has no environment, secrets or registry
+# credentials, like a user's machine. Product CI installs the SDKs separately.
+on:
+  pull_request:
+    paths: &public-install-paths
+      - package.json
+      - package-lock.json
+      - .npmrc
+      - preview.ts
+      - scripts/cloud-npm-ci.sh
+      - scripts/warp-npm-ci.mjs
+      - scripts/source-build-state.mjs
+      - gateway/cloud/internal-sdk.ts
+      - .github/workflows/public-source-install.yml
+  push:
+    branches: [main]
+    paths: *public-install-paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-source-install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Install, build and start without private registry access
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      APP_TELEMETRY: '0'
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Setup pinned Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+          package-manager-cache: false
+      - name: Install locked dependencies as a public user
+        run: |
+          npm ci --include=dev --no-audit --no-fund --cache "$RUNNER_TEMP/npm-cache"
+          # The private registry rejects anonymous requests, so npm must have skipped both optional SDKs.
+          for name in pilot-sdk shelf-sdk; do
+            if [ -e "node_modules/@powerformer-internal/$name/package.json" ]; then
+              echo "::error::@powerformer-internal/$name was installed; this job must run without private registry access."
+              exit 1
+            fi
+          done
+      - name: Build Studio
+        run: npm run build:studio
+      - name: Start the local server and probe it
+        env:
+          APP_DATA_DIR: ${{ runner.temp }}/public-install-data
+          APP_HEADLESS: '1'
+          APP_AUTO_UPDATE: '0'
+        run: |
+          mkdir -p "$APP_DATA_DIR"
+          npm start > "$RUNNER_TEMP/start.log" 2>&1 &
+          for _ in $(seq 1 90); do
+            [ -f "$APP_DATA_DIR/preview.json" ] && break
+            sleep 1
+          done
+          port=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).port)' "$APP_DATA_DIR/preview.json")
+          node --input-type=module -e '
+            const base = `http://127.0.0.1:${process.argv[1]}`;
+            const health = await (await fetch(`${base}/api/health`)).json();
+            if (health.service !== "motion-preview" || health.ready !== true) throw new Error(`Unexpected health: ${JSON.stringify(health)}`);
+            for (const route of ["/", "/explore", "/api/games", "/api/templates"]) {
+              const response = await fetch(base + route);
+              if (response.status !== 200) throw new Error(`${route} returned ${response.status}`);
+            }
+            console.log(`Local server ${health.version} is ready on port ${process.argv[1]} without the private SDKs.`);
+          ' "$port"
+      - name: Show server log
+        if: always()
+        run: |
+          pkill -f "preview.ts|editor-daemon.ts|server.ts" || true
+          tail -n 80 "$RUNNER_TEMP/start.log" 2>/dev/null || true

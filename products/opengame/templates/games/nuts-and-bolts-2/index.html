@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101923">
+  <title>Nuts And Bolts 2</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="machine" aria-label="Nuts And Bolts 2">
+    <canvas id="workbench" aria-label="Sliding puzzle board. Arrow keys choose a socket. Enter selects it."></canvas>
+
+    <section id="title-panel" class="layer" aria-labelledby="game-title">
+      <div class="marquee">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>MECHANICAL PUZZLES</span></div>
+        <h1 id="game-title" aria-label="Nuts And Bolts 2">Nuts <em>&amp;</em><br>Bolts <strong>2</strong></h1>
+        <p>Slide each part into its matching socket.</p>
+      </div>
+      <div class="start-deck">
+        <div class="stage-row">
+          <label for="stage-select">Stage</label>
+          <select id="stage-select" aria-label="Select starting stage"></select>
+          <span class="chevron" aria-hidden="true"></span>
+        </div>
+        <button id="play" class="primary" type="button">Play <span class="triangle" aria-hidden="true"></span></button>
+      </div>
+    </section>
+
+    <section id="play-panel" class="layer" aria-label="Stage controls" hidden>
+      <header class="readout">
+        <p class="stage-kicker" id="stage-number"></p>
+        <h2 id="stage-name"></h2>
+        <div class="gauges">
+          <div><span>Fitted</span><strong id="fitted"></strong></div>
+          <div><span>Moves left</span><strong id="remaining"></strong></div>
+          <div><span>Score</span><strong id="score"></strong></div>
+        </div>
+      </header>
+      <div class="play-deck">
+        <p id="instruction" aria-live="polite"></p>
+        <div class="game-controls">
+          <button id="pause" type="button"><span aria-hidden="true" class="pause-icon"></span>Pause</button>
+          <button id="restart" type="button"><span aria-hidden="true" class="reset-icon"></span>Restart</button>
+          <button id="sound" type="button" aria-pressed="true"><span aria-hidden="true" class="sound-icon"></span><span id="sound-label">Sound</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="dialog" class="dialog-layer" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+      <div class="dialog-card">
+        <p id="dialog-kicker" class="stage-kicker"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-detail"></p>
+        <button id="dialog-primary" type="button" class="primary"></button>
+        <button id="stages" type="button" class="secondary">Stage select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

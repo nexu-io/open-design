@@ -1,0 +1,63 @@
+{
+  "parameters": {
+    "time": {
+      "label": "Time per level",
+      "unit": "s",
+      "min": 8,
+      "max": 40,
+      "step": 1,
+      "default": 17
+    },
+    "fall": {
+      "label": "Fall speed",
+      "unit": "×",
+      "min": 0.5,
+      "max": 2,
+      "step": 0.1,
+      "default": 1
+    },
+    "lava": {
+      "label": "Lava amount",
+      "unit": "×",
+      "min": 0.5,
+      "max": 2,
+      "step": 0.1,
+      "default": 1
+    }
+  },
+  "presets": {
+    "chill": {
+      "label": "Chill",
+      "labelZh": "轻松爽玩",
+      "description": "Give each vault more time and reduce the lava load.",
+      "descriptionZh": "每关时间更长，熔岩更少。",
+      "parameters": {
+        "time": 24,
+        "fall": 1.2,
+        "lava": 0.7
+      }
+    },
+    "standard": {
+      "label": "Standard",
+      "labelZh": "原版平衡",
+      "description": "Use the template’s default settings.",
+      "descriptionZh": "使用模板的默认数值。",
+      "parameters": {
+        "time": 17,
+        "fall": 1,
+        "lava": 1
+      }
+    },
+    "hardcore": {
+      "label": "Hardcore",
+      "labelZh": "爆款虐心",
+      "description": "Cool more lava and deliver gold in a shorter window.",
+      "descriptionZh": "在更短时间内冷却更多熔岩并送下金币。",
+      "parameters": {
+        "time": 12,
+        "fall": 0.8,
+        "lava": 1.2
+      }
+    }
+  }
+}

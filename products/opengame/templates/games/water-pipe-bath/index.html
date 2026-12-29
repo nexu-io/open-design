@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#061b22">
+  <title>Pipe Flow Rescue</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="Pipe Flow Rescue">
+    <canvas id="field" tabindex="0" aria-label="Puzzle board. Use arrow keys to choose a tile and Enter to dig or rotate."></canvas>
+
+    <header class="brand">
+      <span class="brand-mark" aria-hidden="true"></span><span>Waterworks<br><small>Rescue service</small></span>
+    </header>
+
+    <section id="title" aria-labelledby="game-title">
+      <div class="masthead">
+        <p class="eyebrow"><i></i> A WATER ROUTING PUZZLE <i></i></p>
+        <h1 id="game-title">PIPE FLOW<span>RESCUE</span></h1>
+        <p class="tagline">Dig a channel. Turn the pipes. Fill the tub.</p>
+      </div>
+      <div class="launch">
+        <button id="play" class="primary" type="button"><i class="play-icon" aria-hidden="true"></i> Play</button>
+        <label class="stage-picker" for="stage"><span>Stage</span><select id="stage"></select></label>
+      </div>
+    </section>
+
+    <section id="hud" aria-label="Stage progress" hidden>
+      <div class="stage-heading">
+        <p id="stage-number" class="eyebrow"></p>
+        <h2 id="stage-name"></h2>
+      </div>
+      <div class="readouts">
+        <div class="tip" id="tip"></div>
+        <div class="meters">
+          <div><span>Moves</span><b id="moves">0</b></div>
+          <div class="fill-readout">
+            <span>Tub filled</span><b id="fill-label">0%</b>
+            <progress id="fill" aria-label="Tub filled" value="0" max="100"></progress>
+          </div>
+        </div>
+      </div>
+      <div class="play-controls">
+        <button id="release" class="primary" type="button"><i class="drop-icon" aria-hidden="true"></i><span id="release-label">Release water</span></button>
+      </div>
+    </section>
+
+    <nav class="tools" aria-label="Game controls">
+      <button id="sound" class="tool" type="button" aria-pressed="false" aria-label="Mute sound" title="Mute sound"><i class="sound-icon"></i></button>
+      <button id="restart" class="tool" type="button" aria-label="Restart stage" title="Restart stage" hidden><i class="restart-icon"></i></button>
+      <button id="pause" class="tool" type="button" aria-label="Pause" title="Pause" hidden><i class="pause-icon"></i></button>
+    </nav>
+    <p class="footer-label" id="footer-label">10 handcrafted stages</p>
+
+    <div id="modal" class="scrim" hidden>
+      <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="status-title">
+        <div id="stars" class="stars" aria-hidden="true"></div>
+        <p id="status-tag" class="eyebrow"></p>
+        <h2 id="status-title"></h2>
+        <p id="status-copy"></p>
+        <button id="status-main" class="primary" type="button"></button>
+        <button id="menu" class="secondary" type="button">Stage select</button>
+      </section>
+    </div>
+    <p id="announcement" class="sr-only" aria-live="polite"></p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "gem-voyage-match3",
+    "title": "Gem Voyage Match"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "07d4c79b9e8974cd645896aced34fef3498653dcd7ca48e9ff8986829dc67b6a"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "57006538b56c2d43424a113ec0ee412226be594c6aca56647b320331e4c34874"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d13eae2eb18215db23a3a969943cf6b47be6cd6acb1ffa8a11b2facd8b84bdaf"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "496d4cb183c8bbeb0a52c3b9720c48c4c9be01bb747fafa526f4ceee5e354bcb"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "55b52bef151a7ffd4dd44781c7c48b2e2c2cfe8ca9a21a7ba03a1867ba03a03a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "577baf3bb2f3b39e37f2c2645c0ed019d26dbbcb1c170cbff68d4188b3715155"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "89e1958d3f01eb504714048b4c78a96c125c0c0df023f97215a0011419646847"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fe1f31393f63de03289a73cf8b324651a1c8e8ab48791212979f11e2e2bec6b1"
+    }
+  ]
+}

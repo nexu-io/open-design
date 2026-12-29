@@ -1,0 +1,24 @@
+# @title: Training Target
+# @desc: A double-sided practice target with three concentric scoring zones and a braced floor stand.
+# @movable:
+# @param target_r = 0.55 | 0.40..0.75 | Target radius (m)
+target_r = 0.55
+
+feet = (box(0.19, 0.72, 0.14) | bevel("all", 0.04) | move(-0.32, 0, 0.07))
+  | add(box(0.19, 0.72, 0.14) | bevel("all", 0.04) | move(0.32, 0, 0.07))
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+frame = (box(0.11, 0.13, 1.08) | bevel("all", 0.025) | move(-0.32, 0, 0.59))
+  | add(box(0.11, 0.13, 1.08) | bevel("all", 0.025) | move(0.32, 0, 0.59))
+  | add(box(0.73, 0.15, 0.11) | bevel("all", 0.024) | move(0, 0, 0.28))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+target_face = cyl(target_r, 0.13, segs=32, axis=y) | move(0, 0, target_r + 0.64)
+  | mat("primary", color=(0.83,0.85,0.88), roughness=0.66)
+outer_ring = (pipe(target_r * 0.94, target_r * 0.77, 0.035) | rot(90, 0, 0) | move(0, -0.071, target_r + 0.64))
+  | add(pipe(target_r * 0.94, target_r * 0.77, 0.035) | rot(90, 0, 0) | move(0, 0.071, target_r + 0.64))
+  | mat("secondary", color=(0.34,0.39,0.46), roughness=0.74)
+scoring_ring = (pipe(target_r * 0.59, target_r * 0.40, 0.035) | rot(90, 0, 0) | move(0, -0.071, target_r + 0.64))
+  | add(pipe(target_r * 0.59, target_r * 0.40, 0.035) | rot(90, 0, 0) | move(0, 0.071, target_r + 0.64))
+  | mat("trim", color=(0.21,0.25,0.30), metallic=0.38, roughness=0.48)
+bullseye = (cyl(target_r * 0.23, 0.037, segs=16, axis=y) | move(0, -0.071, target_r + 0.64))
+  | add(cyl(target_r * 0.23, 0.037, segs=16, axis=y) | move(0, 0.071, target_r + 0.64))
+  | mat("accent", color=(0.97,0.59,0.25), roughness=0.46)

@@ -1,0 +1,19 @@
+/* Shared Studio shell & discovery presentation (loaded on first paint). */
+@import "./tokens.css";
+@import "./fonts.css";
+@import "./controls.css";
+@import "./material.css";
+@import "./studio/control-recipes.css";
+@import "./studio/adapter.css";
+@import "./studio/control-states.css";
+@import "./studio/feedback.css";
+@import "./studio/application.css";
+@import "./studio/primary-navigation.css";
+@import "./studio/mcp.css";
+@import "./studio/template-cards.css";
+@import "./studio/discovery.css";
+@import "./studio/media-detail.css";
+@import "./studio/formFields.css";
+@import "./studio/menuPanels.css";
+@import "./studio/disclosure.css";
+@import "./studio/shell-presentation.css";

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "lines98",
+    "title": "Lines 98"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1e7e81bff22b123d00c7669a2604f2627abd6eff8dd495c961dfaac958acc980"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2d18ec9abaa08b0df8aa99469c6cedbb3386edb5884f5906a365a4f477af43d1"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3744a70bdd149333d497c2630c0f4f41d7178c94785fe81a82ef919b505628bd"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "25109dce69f2ad4748d22467693be0dbb85da61a913bd3279b4001449f86d9bf"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "657d37e5f0a77032429c69e78e7f0f13fcf98fe1bea9221cad9a466128b0a0bc"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d64b3e3e47cf1740891376b7dff2e9f60db6e01bdf24f9ed49c5fe2897511830"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b17a2ed83abc49add4aa45ee548516bf9312991a7b350ff07e89e3ad947ca02f"
+    }
+  ]
+}

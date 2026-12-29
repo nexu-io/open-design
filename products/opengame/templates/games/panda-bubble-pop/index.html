@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d423a">
+  <title>Panda Bubble Pop</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Panda Bubble Pop">
+    <canvas id="scene" aria-label="Bubble playfield. Drag to aim and release to shoot. Keyboard: arrow keys to aim, Space to shoot, X to swap." tabindex="0"></canvas>
+
+    <section id="title" class="title" aria-labelledby="game-title">
+      <div class="title-heading">
+        <span class="crest" aria-hidden="true">✦</span>
+        <h1 id="game-title"><span>Panda</span><span>Bubble <em>Pop</em></span></h1>
+        <p>Bank bubbles. Rescue cubs.</p>
+      </div>
+      <div class="title-controls">
+        <label class="stage-picker">
+          <span>Stage</span>
+          <select id="stage" aria-label="Choose stage"></select>
+        </label>
+        <button id="play" class="primary" type="button">Play<span aria-hidden="true">▶</span></button>
+        <p class="hint"><i aria-hidden="true"></i> Drag to aim · Release to shoot</p>
+      </div>
+    </section>
+
+    <div id="hud" class="hud" hidden>
+      <div class="stats">
+        <div><span>Stage</span><strong id="level"></strong></div>
+        <div><span>Rescued</span><strong id="rescued"></strong></div>
+        <div><span>Score</span><strong id="score"></strong></div>
+      </div>
+      <div class="tools">
+        <button id="pause" class="tool" type="button" aria-label="Pause"><span class="pause-icon" aria-hidden="true"></span></button>
+        <div class="shots"><strong id="shots"></strong><span>Shots left</span></div>
+        <button id="swap" class="tool swap" type="button" aria-label="Swap current and next bubble"><span>Swap</span></button>
+      </div>
+    </div>
+
+    <section id="overlay" class="overlay" aria-labelledby="result-title" hidden>
+      <div class="result">
+        <span id="result-icon" class="crest" aria-hidden="true">✦</span>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button id="continue" class="primary" type="button"></button>
+        <button id="stages" class="secondary" type="button">Stage select</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

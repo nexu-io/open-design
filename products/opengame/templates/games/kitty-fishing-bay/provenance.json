@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "kitty-fishing-bay",
+    "title": "Kitty Fishing Bay"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3b236000c7b7092727f262d26142b9d16c72f457f15387e767733f563fd34910"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "4d8c7ea4baebffd8bb9de2b409678d8054526091e159c620767de738322a7ce5"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3a443f3115137774bae740c616fa1b5bfb88db1c84237de52b8116eb5a20d906"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c8406867b43f6ff19792b37b5a89fd6e0dd1c1a8844b334c4f17983a4a954be7"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ae518d1b7d6da882a8e5fcb6956bd0d5d760a191f740f46605e12d29a92ffc41"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bf9d357ee5a730a07220f85a17ba926da47419828b9b4d0412d7ae61a3c1d937"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "372245926559a80e175216a55614d8b38a6eff9d09e4769483fd512e9079075c"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1411edf4fe8da7a936033177a231d8478145a8c173a76be149fc4d525712ed47"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "76fd23dd26313ff9c74496c40eb3c7e4b552b67e58944a87a195798d7008dfa1"
+    }
+  ]
+}

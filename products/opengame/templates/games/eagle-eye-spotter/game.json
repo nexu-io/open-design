@@ -1,0 +1,87 @@
+{
+  "id": "eagle-eye-spotter",
+  "title": "Eagle Eye Spotter",
+  "description": "Zoom your detective eyes across busy comic scenes to catch sneaky time-travel bloopers, hidden Easter eggs, and absurd details before time runs out.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Scan the illustrated scene carefully and tap every suspicious or out-of-place detail to complete the checklist.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "我眼力超强",
+      "description": "抖音爆款眼力找茬神作我眼力超强：在满屏细节的魔性插画里揪出穿越穿帮与离谱隐藏彩蛋，专治大意眼花！",
+      "controls": "仔细观察趣味场景画面，点击揪出所有不合理或隐藏的穿帮细节即可过关。"
+    },
+    "ja": {
+      "title": "私の目はとても良いです",
+      "description": "時間がなくなる前に、賑やかなコミックシーンの中を探偵の目でよく見渡し、こっそりとしたタイムトラベルのミスや隠されたイースターエッグ、そして奇妙なディテールを見つけ出しましょう。",
+      "controls": "イラスト入りのシーンを注意深くスキャンし、不自然だったり場所に合わない細部をすべてタップしてチェックリストを完了させてください。"
+    },
+    "ko": {
+      "title": "내 시력은 최고야",
+      "description": "시간이 다 되기 전에, 붐비는 코믹 장면들 속에서 은밀히 숨겨진 시간 여행 관련 실수들, 숨겨진 이스터 에그들, 그리고 황당한 디테일들을 찾아내보세요. 여러분의 탐정 같은 눈길이 필요합니다!",
+      "controls": "일러스트가 포함된 장면을 자세히 살펴보고, 이상하거나 어울리지 않는 모든 디테일을 탭하여 체크리스트를 완료하세요."
+    },
+    "de": {
+      "title": "Meine Augen sind sehr scharf",
+      "description": "Schauen Sie mit Ihren „detektivischen Augen“ auf die lebhaften Comic-Szenen und entdecken Sie heimliche Zeitreise-Fehler, versteckte Ostereier sowie absurde Details, bevor die Zeit abläuft.",
+      "controls": "Scannen Sie die illustrierte Szene sorgfältig und tippen Sie auf jedes verdächtige oder fehl am Platz wirkende Detail, um die Checkliste abzuschließen."
+    },
+    "fr": {
+      "title": "Ma vue est incroyablement perçante",
+      "description": "Avec vos yeux de détective, scrutez les scènes de bande dessinée animées pour détecter les erreurs de voyage dans le temps, les œufs de Pâques cachés et les détails absurdes avant que le temps ne soit écoulé.",
+      "controls": "Examinez attentivement l’image de la scène illustrée, et touchez chaque détail suspect ou hors contexte pour compléter la liste de contrôle."
+    },
+    "ru": {
+      "title": "Мой зрительный нюх не подводит",
+      "description": "Расширьте свой “детективный взгляд” и обнаруживайте скрытые ошибки, связанные с путешествиями во времени, естественные и абсурдные детали на оживленных комикс-сценах, пока не истечет время.",
+      "controls": "Внимательно рассмотрите иллюстрированную сцену и нажмите на каждый подозрительный или неуместный элемент, чтобы завершить выполнение задания."
+    },
+    "es": {
+      "title": "Tengo una vista excepcional",
+      "description": "Apunta con tus ojos de detective en estas escenas de cómics llenas de acción y descubre errores ocultos relacionados con los viajes en el tiempo, huevos de Pascua disfrazados y detalles absurdos antes de que se agote el tiempo.",
+      "controls": "Observa atentamente la escena ilustrada y toca cada detalle sospechoso o que no encaje en su lugar para completar la lista de verificación."
+    },
+    "pt-br": {
+      "title": "Minha Visão é Incrível",
+      "description": "Aumente o zoom dos seus “olhos de detetive” nessas cenas de quadrinhos movimentadas e descubra erros de viagem no tempo, ovos de Páscoa escondidos e detalhes absurdos antes que o tempo acabe.",
+      "controls": "Examine atentamente a cena ilustrada e toque em cada detalhe suspeito ou fora de lugar para concluir a lista de verificação."
+    },
+    "it": {
+      "title": "Ho una vista eccezionale",
+      "description": "Usa i tuoi occhi da detective per esaminare attentamente le scene animate piene di dettagli e scoprire errori legati ai viaggi nel tempo, easter egg nascosti e dettagli assurdi, prima che scada il tempo.",
+      "controls": "Esamina attentamente l’immagine della scena illustrata e tocca ogni dettaglio sospetto o fuori luogo per completare la lista di controllo."
+    },
+    "tr": {
+      "title": "Gözlem Yeteneğim Çok Güçlü",
+      "description": "Süre tükenmeden önce, kalabalık çizgi roman sahnelerinde gizli zaman yolculuğu hatalarını, saklı Paskalya yumurtalarını ve saçma sapan detayları fark etmek için dedektif gözlerinizi kullanın.",
+      "controls": "İllüstre edilmiş sahneyi dikkatlice inceleyin ve kontrol listesini tamamlamak için şüpheli veya yerinde olmayan her detaya dokunun."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

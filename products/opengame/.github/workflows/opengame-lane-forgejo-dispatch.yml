@@ -1,0 +1,31 @@
+name: OpenGame lane build notice
+
+# Forgejo polls main (and cloud/main during cutover). Cloudflare challenges API requests from
+# GitHub-hosted runners.
+on:
+  push:
+    branches: [main, cloud/main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Unused. Run the OpenGame watcher in Forgejo to poll immediately.'
+        type: string
+        required: false
+
+permissions: {}
+
+jobs:
+  notice:
+    if: github.repository == 'nexu-io/opengame'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - name: Explain trigger direction
+        run: |
+          cat <<'MSG'
+          Forgejo checks cloud/main for OpenGame lane builds every five minutes.
+          To check immediately, run "Watch OpenGame cloud/main" on infra/apps main.
+          MSG

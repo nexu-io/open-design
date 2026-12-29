@@ -1,0 +1,5 @@
+{
+  "project": { "onOpenMotionProject": true },
+  "editor": { "onOpenMotionEditor": true },
+  "workspace": { "onOpenGameStudio": true }
+}

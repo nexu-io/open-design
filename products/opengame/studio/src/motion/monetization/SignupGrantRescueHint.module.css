@@ -1,0 +1,58 @@
+.hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-8);
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: var(--motion-space-6);
+  padding: var(--motion-space-6) var(--motion-space-10);
+  border: 1px solid light-dark(
+    color-mix(in srgb, var(--motion-accent) 20%, var(--motion-border-subtle)),
+    color-mix(in srgb, var(--motion-success) 20%, transparent)
+  );
+  border-radius: var(--motion-radius-md);
+  background: light-dark(
+    color-mix(in srgb, var(--motion-accent) 8%, var(--motion-raised)),
+    color-mix(in srgb, var(--motion-success) 12%, transparent)
+  );
+  color: light-dark(var(--motion-accent), var(--motion-success));
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-semibold);
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.hint.hint:hover:not(:disabled) {
+  background: light-dark(
+    color-mix(in srgb, var(--motion-accent) 14%, var(--motion-raised)),
+    color-mix(in srgb, var(--motion-success) 20%, transparent)
+  );
+  border-color: light-dark(
+    color-mix(in srgb, var(--motion-accent) 20%, var(--motion-border)),
+    color-mix(in srgb, var(--motion-success) 20%, transparent)
+  );
+  color: light-dark(var(--motion-accent-hover), var(--motion-strong));
+}
+
+.hint:focus-visible {
+  outline: 2px solid var(--motion-focus);
+  outline-offset: 2px;
+}
+
+.lead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  min-width: 0;
+}
+
+.icon {
+  flex: none;
+}

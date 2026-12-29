@@ -1,0 +1,255 @@
+.otv-source-row:has(.otv-media-stack) {
+  --media-tile-size: 80px;
+  --media-inset: 0px;
+  display: grid;
+  grid-template-columns: 86px 86px minmax(0, 1fr);
+}
+
+.otv-source-actions:has(.otv-media-stack) {
+  display: contents;
+}
+
+.otv-script-slot .otv-script-remove {
+  position: absolute;
+  inset: -5px -5px auto auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--otv-surface-1);
+  border: 1px solid var(--otv-border);
+}
+
+.otv-source-row:has(.otv-media-stack) .otv-source-text {
+  grid-area: 1 / 3;
+}
+
+@container home-main (max-width: 510px) {
+  .otv-source-row:has(.otv-media-stack) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --media-tile-size: 64px;
+  }
+  .otv-source-row:has(.otv-media-stack) .otv-source-text {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .otv-media-stack:not([data-has-items]) { width: 100%; }
+  .otv-script-slot:has(small) .otv-source-tile { height: 64px; flex-direction: column; }
+}
+
+/* The tray can overlap the editor, but only one tile reserves text space. */
+.otv-media-stack {
+  grid-area: 1 / 2 / 2 / -1;
+  justify-self: start;
+  min-width: 0;
+  z-index: 1;
+  display: flex;
+  position: relative;
+  align-items: center;
+  max-width: calc(100% - var(--media-inset));
+  margin-inline-start: var(--media-inset);
+}
+
+.otv-media-stack[data-has-items] {
+  background: var(--otv-composer-bg);
+  box-shadow: 0 0 var(--od-space-8) var(--od-space-4) var(--otv-composer-bg);
+}
+
+/* Fade the covered line instead of cutting a glyph at the edge of the tray. */
+.otv-media-stack[data-has-items]::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 100%;
+  width: var(--od-space-20);
+  background: linear-gradient(to right, var(--otv-composer-bg) 35%, transparent);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.otv-media-stack[data-open]::after {
+  opacity: 1;
+}
+
+/* Scroll only the thumbnails so the add action and the prompt remain accessible. */
+.otv-media-stack-list {
+  display: flex;
+  margin: calc(-1 * var(--od-space-12)) calc(-1 * var(--od-space-10));
+  padding: var(--od-space-12) var(--od-space-10);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+
+.otv-media-stack-item,
+.otv-media-stack .otv-media-stack-add {
+  flex: none;
+  position: relative;
+  width: var(--media-tile-size);
+  height: var(--media-tile-size);
+}
+
+.otv-media-stack .otv-media-stack-thumb,
+.otv-media-stack .otv-media-stack-add,
+.otv-media-stack .otv-media-stack-remove {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  cursor: pointer;
+  color: var(--otv-text-2);
+}
+
+.otv-media-stack .otv-media-stack-add {
+  border-radius: var(--otv-radius-md);
+  background: color-mix(in srgb, var(--otv-text-1) 10%, transparent);
+  border: 1px dashed var(--otv-border);
+}
+
+
+
+.otv-media-stack .otv-media-stack-add:hover:enabled {
+  background: var(--otv-nav-selected);
+  color: var(--otv-text-1);
+}
+
+.otv-media-stack .otv-media-stack-add:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.otv-media-stack .otv-media-stack-thumb {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--otv-radius-md);
+  background: var(--otv-surface-1);
+  border: 1.5px solid var(--otv-text-2);
+  box-shadow: var(--otv-shadow-sm);
+}
+
+.otv-media-stack-thumb :is(img, video) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Only uploaded media tilts. The empty and expanded upload cards stay upright. */
+.otv-media-stack-item:nth-child(odd) { rotate: -5deg; }
+.otv-media-stack-item:nth-child(even) { rotate: 4deg; }
+
+.otv-media-stack-item + .otv-media-stack-item {
+  margin-inline-start: calc(-1 * var(--media-tile-size));
+}
+
+.otv-media-stack[data-open] .otv-media-stack-item + .otv-media-stack-item,
+.otv-media-stack[data-open] .otv-media-stack-add {
+  margin-inline-start: var(--od-space-8);
+}
+
+.otv-media-stack[data-has-items] .otv-media-stack-add {
+  align-self: end;
+  z-index: 1;
+}
+
+.otv-media-stack:not([data-open]) .otv-media-stack-item:nth-last-of-type(3) {
+  rotate: -10deg;
+}
+
+.otv-media-stack:not([data-open]) .otv-media-stack-item:nth-last-of-type(2) {
+  rotate: -6deg;
+}
+
+.otv-media-stack:not([data-open]) .otv-media-stack-item:last-of-type {
+  rotate: 3deg;
+}
+
+.otv-media-stack[data-has-items] .otv-media-stack-item:only-of-type {
+  rotate: none;
+}
+
+.otv-media-stack[data-has-items]:not([data-open]) .otv-media-stack-add,
+.otv-media-stack .otv-media-stack-remove {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--otv-surface-1);
+  border: 1px solid var(--otv-border);
+  color: var(--otv-text-1);
+  box-shadow: var(--otv-shadow-sm);
+}
+
+.otv-media-stack[data-has-items]:not([data-open]) .otv-media-stack-add {
+  margin-inline-start: calc(-1 * (var(--od-space-24) + var(--od-space-2)));
+  translate: 6px 6px;
+}
+
+.otv-media-stack .otv-media-stack-remove {
+  position: absolute;
+  inset-inline-end: -7px;
+  top: -7px;
+  width: 18px;
+  height: 18px;
+}
+
+@media (hover: hover) {
+  .otv-media-stack-item:not(:hover, :focus-within) .otv-media-stack-remove {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.otv-media-stack[data-open] .otv-media-stack-item:is(:hover, :focus-within) {
+  z-index: 1;
+  translate: 0 -2px;
+}
+
+.otv-media-stack-preview {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  max-width: min(200px, 75vw);
+  border-radius: var(--otv-radius-md);
+  background: var(--otv-surface-1);
+  color: var(--otv-text-1);
+  box-shadow: var(--otv-shadow-lg);
+}
+
+.otv-media-stack-preview :is(img, video) {
+  width: 100%;
+  max-height: min(180px, 28dvh);
+  object-fit: contain;
+}
+
+.otv-media-stack-preview span {
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--od-space-6) var(--od-space-10);
+  font-size: var(--od-text-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .otv-media-stack {
+    --spread: 240ms ease-out;
+  }
+  .otv-media-stack[data-has-items]::after {
+    transition: opacity var(--spread);
+  }
+  .otv-media-stack-item {
+    transition: margin-inline-start var(--spread), rotate var(--spread),
+      translate 120ms ease-out;
+  }
+  .otv-media-stack[data-has-items] .otv-media-stack-add {
+    transition: margin-inline-start var(--spread), translate var(--spread),
+      width var(--spread), height var(--spread), border-radius var(--spread),
+      background-color 120ms ease-out;
+  }
+
+  /* Only the front three thumbnails are mounted while collapsed. */
+  @starting-style {
+    .otv-media-stack[data-open] .otv-media-stack-item + .otv-media-stack-item {
+      margin-inline-start: calc(-1 * var(--media-tile-size));
+    }
+  }
+}

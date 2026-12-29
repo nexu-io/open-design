@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17112c">
+  <title>Meme Spotter King</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" aria-label="Meme Spotter King">
+    <canvas id="scene" width="390" height="694" tabindex="0" aria-label="Puzzle scene. Use arrows to browse clues and props, Enter to use the selected item, or Escape to cancel a held prop."></canvas>
+
+    <section id="menu" class="overlay" aria-labelledby="title">
+      <p class="masthead">THE ABSURDITY ARCHIVE</p>
+      <div class="title-card">
+        <p class="eyebrow">THE 30-CASE COLLECTION</p>
+        <h1 id="title">Meme Spotter<br><em>King</em></h1>
+        <p class="subtitle" lang="zh">玩梗找茬王</p>
+        <p id="case-preview" class="pitch">The Overtime Latte</p>
+        <div class="choices">
+          <label>Chapter<select id="chapter"></select></label>
+          <label>Case<select id="case"></select></label>
+        </div>
+        <div class="menu-actions">
+          <label>Mode<select id="mode"><option value="story">Story</option><option value="sprint">Sprint</option></select></label>
+          <button id="play" class="primary">PLAY <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="hud" class="overlay" aria-label="Case information" hidden>
+      <header>
+        <p id="case-number" class="eyebrow"></p>
+        <h2 id="case-title"></h2>
+        <div class="readout"><span id="progress"></span><span id="score"></span><span id="timer"></span></div>
+        <div id="track" aria-hidden="true"></div>
+      </header>
+      <p id="prompt"></p>
+      <footer>
+        <button id="pause">Pause</button>
+        <button id="hint">Hint</button>
+        <button id="sound" aria-pressed="true">Sound on</button>
+      </footer>
+    </section>
+
+    <section id="dialog" class="overlay dialog" aria-labelledby="outcome" hidden>
+      <div class="dialog-card">
+        <p id="outcome-label" class="eyebrow"></p>
+        <h2 id="outcome"></h2>
+        <p id="summary"></p>
+        <button id="continue" class="primary"></button>
+        <div class="dialog-actions"><button id="retry">Replay case</button><button id="home">Case menu</button></div>
+      </div>
+    </section>
+    <output id="announcement" class="sr-only" aria-live="polite"></output>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

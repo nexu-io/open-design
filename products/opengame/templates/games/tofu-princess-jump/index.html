@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#30223d">
+  <title>Tofu Princess Jump</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Tofu Princess Jump">
+    <canvas id="game" aria-label="Tofu Princess Jump playfield"></canvas>
+
+    <section id="title" class="title-screen" aria-labelledby="wordmark">
+      <header class="wordmark">
+        <div class="seal"><span></span><b lang="zh">豆腐公主</b><span></span></div>
+        <h1 id="wordmark">Tofu Princess <em>Jump</em></h1>
+        <p>One tap higher</p>
+      </header>
+
+      <div class="launch sheet">
+        <label for="stage">Choose a course</label>
+        <div class="stage-row">
+          <button id="previous" class="square" type="button" aria-label="Previous course">‹</button>
+          <div class="stage-pick">
+            <span id="stage-index" class="stage-index" aria-hidden="true"></span>
+            <select id="stage"></select>
+          </div>
+          <button id="following" class="square" type="button" aria-label="Next course">›</button>
+        </div>
+        <button id="play" class="primary"><span class="play-icon" aria-hidden="true"></span> Play</button>
+        <p id="course-detail" class="caption"></p>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Game score" hidden>
+      <div class="scoreboard">
+        <span>Score</span>
+        <strong id="score">0</strong>
+        <div class="progress" id="progress" aria-hidden="true"><i></i></div>
+        <small id="objective"></small>
+      </div>
+      <p id="hint" class="hint"></p>
+      <button id="pause" class="square pause" aria-label="Pause game"><span></span></button>
+    </section>
+
+    <section id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="message-title" hidden>
+      <div class="result sheet">
+        <p id="message-kicker" class="kicker"></p>
+        <h2 id="message-title"></h2>
+        <p id="message-detail" class="result-detail"></p>
+        <div id="result-stats" class="result-stats">
+          <div><span>Score</span><strong id="final-score"></strong></div>
+          <div><span>Best combo</span><strong id="final-combo"></strong></div>
+        </div>
+        <button id="continue" class="primary"></button>
+        <button id="retry" class="secondary">Retry course</button>
+        <button id="courses" class="secondary">Course select</button>
+      </div>
+    </section>
+
+    <button id="sound" class="square sound" type="button" aria-label="Mute sound" aria-pressed="false">
+      <span class="speaker" aria-hidden="true"></span>
+    </button>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

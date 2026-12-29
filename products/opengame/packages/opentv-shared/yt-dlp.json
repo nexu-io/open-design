@@ -1,0 +1,54 @@
+{
+  "version": "2026.12.12",
+  "notices": {
+    "size": 245018,
+    "sha256": "510233b06ab5222b087d3384ac82ee3f369fde9991fb71e08175d88b72383584"
+  },
+  "pyinstaller": {
+    "version": "6.22.3",
+    "size": 32604,
+    "sha256": "0598064c7d2718e38d7914a7d08343b2fa008e3bea9ebba2aa7a6ffa5900dd64"
+  },
+  "darwinDesktop": {
+    "name": "yt-dlp_macos.zip",
+    "size": 55660414,
+    "sha256": "29148ce37b511c90c7df1972b0c42746b20eef22dfc307224a1364ca3b5e1991",
+    "pythonVersion": "3.15",
+    "libraryCount": 103
+  },
+  "darwin": {
+    "name": "yt-dlp_macos",
+    "size": 37929376,
+    "sha256": "1f5896e8d8f6a29c97ce1b9831923284cbe852d086a52b9d7286065e5bbed619"
+  },
+  "win32": {
+    "name": "yt-dlp.exe",
+    "size": 23676803,
+    "sha256": "4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6"
+  },
+  "linux": {
+    "name": "yt-dlp_linux",
+    "size": 41443808,
+    "sha256": "57fb976d662123be366065e364f0f4a8924007c2988c7b1ca3b309201333cc7a"
+  },
+  "win32Arm64": {
+    "name": "yt-dlp_arm64.exe",
+    "size": 22899179,
+    "sha256": "3d672ebda85418e572033f6239c9f93f1c93b0db4f85460a84e62333e3e2a229"
+  },
+  "linuxArm64": {
+    "name": "yt-dlp_linux_aarch64",
+    "size": 40853744,
+    "sha256": "13bfe554bc33a4c476a57f95484ddc3003a67d57381002ce2193005b84cbb81a"
+  },
+  "musl": {
+    "name": "yt-dlp_musllinux",
+    "size": 41543576,
+    "sha256": "ef3fa2279d4376927febe79aecae088d51b5ee45497c026f7cde650d3f0afbdc"
+  },
+  "muslArm64": {
+    "name": "yt-dlp_musllinux_aarch64",
+    "size": 40733016,
+    "sha256": "d9378bb91b2c318c166a5779cddc18a2e388652d8153d651726153e2635cbc7e"
+  }
+}

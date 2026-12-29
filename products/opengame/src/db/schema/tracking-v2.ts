@@ -1,0 +1,128 @@
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
+
+export const workUsableMilestones = pgTable(
+  'work_usable_milestones',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    workId: varchar('work_id', { length: 128 }).notNull(),
+    workType: varchar('work_type', { length: 32 }).notNull(),
+    usableSeq: integer('usable_seq').notNull(),
+    dedupKey: varchar('dedup_key', { length: 200 }).notNull(),
+    verification: varchar('verification', { length: 32 }).notNull(),
+    hasManualEdit: boolean('has_manual_edit'),
+    chatId: varchar('chat_id', { length: 128 }),
+    turnId: varchar('turn_id', { length: 128 }),
+    sinceCreatedMs: bigint('since_created_ms', { mode: 'number' }).notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uq_work_usable_milestones_seq').on(t.workId, t.usableSeq),
+    uniqueIndex('uq_work_usable_milestones_dedup').on(t.workId, t.dedupKey),
+    index('idx_work_usable_milestones_work').on(t.workId),
+  ],
+);
+
+export const workFeedback = pgTable(
+  'work_feedback',
+  {
+    feedbackId: varchar('feedback_id', { length: 128 }).primaryKey(),
+    latestSubmissionId: varchar('latest_submission_id', { length: 128 }).notNull(),
+    feedbackScene: varchar('feedback_scene', { length: 16 }).notNull(),
+    action: varchar('action', { length: 16 }).notNull(),
+    rating: varchar('rating', { length: 16 }),
+    score: integer('score'),
+    reasonTags: text('reason_tags').array(),
+    hasNote: boolean('has_note').notNull().default(false),
+    /** Stored ONLY in first-party DB; never emitted to analytics. */
+    note: text('note'),
+    workId: varchar('work_id', { length: 128 }),
+    workType: varchar('work_type', { length: 32 }).notNull().default('none'),
+    chatId: varchar('chat_id', { length: 128 }),
+    turnId: varchar('turn_id', { length: 128 }),
+    exportId: varchar('export_id', { length: 128 }),
+    accountId: varchar('account_id', { length: 128 }),
+    workspaceId: varchar('workspace_id', { length: 128 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_work_feedback_work').on(t.workId),
+    index('idx_work_feedback_turn').on(t.turnId),
+    check('chk_work_feedback_scene', sql`${t.feedbackScene} IN ('turn', 'export', 'work')`),
+    check('chk_work_feedback_action', sql`${t.action} IN ('rate', 'update', 'clear')`),
+  ],
+);
+
+export const trackingWorks = pgTable(
+  'tracking_works',
+  {
+    workId: varchar('work_id', { length: 128 }).primaryKey(),
+    workType: varchar('work_type', { length: 32 }).notNull(),
+    studio: varchar('studio', { length: 32 }).notNull(),
+    authorAccountId: varchar('author_account_id', { length: 128 }),
+    workspaceId: varchar('workspace_id', { length: 128 }),
+    createMode: varchar('create_mode', { length: 32 }).notNull(),
+    templateId: varchar('template_id', { length: 128 }),
+    sourceWorkId: varchar('source_work_id', { length: 128 }),
+    workSubCategory: varchar('work_sub_category', { length: 64 }),
+    firstUsableAt: timestamp('first_usable_at', { withTimezone: true }),
+    usableCount: integer('usable_count').notNull().default(0),
+    hasManualEdit: boolean('has_manual_edit').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_tracking_works_author').on(t.authorAccountId),
+    index('idx_tracking_works_workspace').on(t.workspaceId),
+    index('idx_tracking_works_created').on(t.createdAt),
+    index('idx_tracking_works_created_work').on(t.createdAt.desc(), t.workId.desc()),
+    index('idx_tracking_works_updated_work').on(t.updatedAt.asc(), t.workId.asc()),
+  ],
+);
+
+export const trackingTurnRuns = pgTable(
+  'tracking_turn_runs',
+  {
+    turnId: varchar('turn_id', { length: 128 }).primaryKey(),
+    chatId: varchar('chat_id', { length: 128 }).notNull(),
+    workId: varchar('work_id', { length: 128 }),
+    workType: varchar('work_type', { length: 32 }).notNull().default('none'),
+    studio: varchar('studio', { length: 32 }).notNull().default('none'),
+    turnIndex: integer('turn_index').notNull().default(1),
+    accountId: varchar('account_id', { length: 128 }),
+    workspaceId: varchar('workspace_id', { length: 128 }),
+    workspaceType: varchar('workspace_type', { length: 16 }).notNull().default('personal'),
+    traceId: varchar('trace_id', { length: 128 }).notNull(),
+    isWorkUsableBeforeTurn: boolean('is_work_usable_before_turn').notNull().default(false),
+    attachmentCount: integer('attachment_count').notNull().default(0),
+    attachmentKinds: text('attachment_kinds').array(),
+    status: varchar('status', { length: 16 }).notNull().default('running'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }).notNull().defaultNow(),
+    settledAt: timestamp('settled_at', { withTimezone: true }),
+    pilotExternal: boolean('pilot_external'),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    deliveryKinds: text('delivery_kinds').array(),
+    declaredKinds: text('declared_kinds').array(),
+    confirmedKinds: text('confirmed_kinds').array(),
+  },
+  (t) => [
+    index('idx_tracking_turn_runs_status_hb').on(t.status, t.heartbeatAt),
+    index('idx_tracking_turn_runs_chat').on(t.chatId),
+    index('idx_tracking_turn_runs_settled').on(t.settledAt).where(sql`${t.settledAt} IS NOT NULL`),
+    check('chk_tracking_turn_runs_status', sql`${t.status} IN ('running', 'settled', 'lost')`),
+  ],
+);

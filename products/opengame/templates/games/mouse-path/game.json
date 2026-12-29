@@ -1,0 +1,80 @@
+{
+  "id": "mouse-path",
+  "title": "Mouse Path",
+  "description": "Mouse Path is a connection puzzle where you link paths or matching elements to complete each level. Trace the routes that connect the right points, keep your lines from crossing or blocking each other, and cover the board correctly to clear the stage. Later levels demand sharper thinking.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/a6542974774903b59a13fbaaa6e01a06f432c0f3fa4e4dc8ac4e2e1b4d84c7d5",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow the on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "小鼠寻路",
+      "description": "《小鼠寻路》是一款连线益智游戏，你需要连接路径或匹配元素来完成每一关。沿着正确端点画出路线，避免线条互相交叉或阻挡，完整且正确地覆盖棋盘即可通关；越往后的关卡越考验敏锐的思考能力。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "マウスパス",
+      "description": "Mouse Pathは、道や同じ要素をつないで各ステージをクリアしていくコネクトパズル。正しい地点を結ぶルートをたどり、線同士が交差したり進路をふさいだりしないように盤面を埋め尽くそう。先のレベルほど鋭いひらめきが求められます。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "마우스 패스",
+      "description": "Mouse Path는 경로를 잇거나 같은 요소를 연결해 각 레벨을 완수하는 퍼즐 게임입니다. 알맞은 지점을 연결하는 길을 따라가되 선이 교차하거나 서로 막지 않도록 주의하며 보드를 빈틈없이 채워 보세요. 단계가 올라갈수록 더 날카로운 사고력이 필요합니다.",
+      "controls": "탭하거나 스와이프하여 조작하고, 화면의 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Mauspfad",
+      "description": "Mouse Path ist ein Verbindungspuzzle, bei dem du Wege ziehst oder passende Elemente verknüpfst, um jedes Level abzuschließen. Verfolge die richtigen Routen, vermeide gekreuzte oder blockierte Linien und fülle das Spielfeld korrekt aus. Höhere Levels verlangen messerscharfes Mitdenken.",
+      "controls": "Tippe oder wische zum Spielen und folge den Anweisungen auf dem Bildschirm."
+    },
+    "fr": {
+      "title": "Mouse Path",
+      "description": "Mouse Path est un jeu de réflexion par connexion où vous reliez des itinéraires ou des éléments correspondants pour boucler chaque niveau. Tracez les bons trajets sans que vos lignes ne se croisent ou ne se bloquent et couvrez correctement le plateau. Les niveaux avancés exigent une réflexion encore plus fine.",
+      "controls": "Touchez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Мышиная тропа",
+      "description": "Mouse Path — головоломка на соединение маршрутов и парных элементов. Прокладывайте пути между нужными точками, не допускайте пересечения или блокировки линий и полностью закрывайте поле, чтобы пройти этап. Дальше уровни потребуют ещё более острого ума.",
+      "controls": "Нажимайте или проводите пальцем по экрану и следуйте внутриигровым подсказкам."
+    },
+    "es": {
+      "title": "Ruta del Ratón",
+      "description": "Mouse Path es un rompecabezas de conexión donde enlazas rutas o elementos iguales para completar cada nivel. Traza los recorridos que unen los puntos correctos, evita que las líneas se crucen o bloqueen entre sí y cubre el tablero como es debido para superar la fase. Los niveles avanzados exigen más ingenio.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Caminho do Rato",
+      "description": "Mouse Path é um quebra-cabeça de conexão em que você liga rotas ou elementos correspondentes para concluir cada fase. Trace os caminhos entre os pontos certos, evite que as linhas se cruzem ou bloqueiem umas às outras e preencha o tabuleiro corretamente. As fases seguintes exigem raciocínio mais afiado.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Percorso del Topo",
+      "description": "Mouse Path è un rompicapo di collegamento in cui unisci percorsi o elementi corrispondenti per completare ogni livello. Traccia i tragitti tra i punti giusti, evita che le linee si incrocino o si blocchino a vicenda e copri la plancia nel modo corretto. I livelli più avanzati richiedono grande prontezza.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Fare Yolu",
+      "description": "Mouse Path, her seviyeyi tamamlamak için yolları veya eşleşen öğeleri birbirine bağladığınız bir bağlantı bulmacasıdır. Doğru noktaları birleştiren rotaları çizin, çizgilerinizin kesişmesini veya birbirini engellemesini önleyin ve aşamayı geçmek için tahtayı doğru biçimde kaplayın. İleri seviyeler daha keskin bir zeka gerektirir.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri takip edin."
+    }
+  }
+}

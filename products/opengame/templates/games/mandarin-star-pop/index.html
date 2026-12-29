@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#211016">
+  <title>Imperial Star Pop</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" id="game" aria-label="Imperial Star Pop">
+    <canvas id="court" tabindex="-1" aria-label="Star board. Use arrow keys to move and Enter to pop." aria-describedby="board-help"></canvas>
+    <header class="masthead">
+      <span class="small-seal" aria-hidden="true">✦</span>
+      <span lang="zh-Hans">步步高升消消乐</span>
+    </header>
+    <section class="title-screen" id="title-screen" aria-labelledby="game-title">
+      <div class="wordmark">
+        <div class="eyebrow">A GAME OF COURTLY AMBITION</div>
+        <h1 id="game-title"><span>Imperial</span><strong>Star Pop</strong></h1>
+        <div class="brand-rule" aria-hidden="true"><span></span>✦<span></span></div>
+      </div>
+      <div class="start-panel">
+        <div class="stage-heading"><label for="stage">CHOOSE A STAGE</label><span id="stage-target"></span></div>
+        <div class="stage-picker">
+          <button id="previous" type="button" aria-label="Previous stage">‹</button>
+          <select id="stage" aria-label="Choose a stage"></select>
+          <button id="following" type="button" aria-label="Next stage">›</button>
+        </div>
+        <button class="primary play" type="button" data-action="start"><span>PLAY</span><span aria-hidden="true">▶</span></button>
+        <div class="mode-picker" role="group" aria-label="Game mode">
+          <button type="button" data-mode="court" aria-pressed="true">Court climb</button>
+          <button type="button" data-mode="practice" aria-pressed="false">Practice</button>
+        </div>
+      </div>
+      <p class="tagline">Pop stars. Rise through the ranks.</p>
+    </section>
+    <section class="game-hud" id="game-hud" aria-label="Stage progress" hidden>
+      <div class="rank-line"><span id="rank-stage"></span><span id="rank-name"></span></div>
+      <div class="score-panel">
+        <div><span class="caption">SCORE</span><strong id="score">0</strong></div>
+        <div><span class="caption">TARGET</span><strong id="goal">0</strong></div>
+        <div class="meter" id="meter" role="progressbar" aria-label="Target score progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="meter-fill"></div></div>
+      </div>
+      <div class="board-label"><span id="board-count"></span><span id="move-count"></span></div>
+      <p id="board-help">Tap 2 or more matching neighbors. Bigger groups earn more.</p>
+      <button class="utility pause" type="button" data-action="pause" aria-label="Pause">Ⅱ</button>
+    </section>
+    <section class="interlude" id="interlude" aria-labelledby="outcome-title" hidden>
+      <div class="outcome-panel">
+        <span class="outcome-seal" aria-hidden="true">✦</span>
+        <div class="eyebrow" id="outcome-label"></div>
+        <h2 id="outcome-title"></h2>
+        <p id="outcome-detail"></p>
+        <button type="button" class="primary" id="outcome-action" data-action="resume"></button>
+        <div class="secondary-actions">
+          <button type="button" data-action="restart" id="retry">Replay stage</button>
+          <button type="button" data-action="title" id="back-to-stages">Stage select</button>
+        </div>
+      </div>
+    </section>
+    <button class="utility sound" id="sound" type="button" aria-label="Mute sound" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 9v6h4l5 4V5L8 9H4Z"/>
+        <path class="waves" d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/>
+        <path class="mute-mark" d="m16 10 4 4m0-4-4 4"/>
+      </svg>
+    </button>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

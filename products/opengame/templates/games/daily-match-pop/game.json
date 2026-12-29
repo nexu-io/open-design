@@ -1,0 +1,89 @@
+{
+  "id": "daily-match-pop",
+  "title": "Daily Match Pop",
+  "description": "Pop glossy candies and colorful blocks in snappy match-3 rounds—unleash rainbow cascades and rack up huge combo multipliers across relaxing stages.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Swap adjacent tiles to align three or more of the same color and clear every level objective.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "天天消一消",
+      "description": "经典全民解压三消天天消一消：指尖轻划触发全屏彩虹连锁爆破，音效清脆手感丝滑，随时来一局根本停不下来！",
+      "controls": "滑动交换相邻方块凑齐三个及以上同色消除，合成特效道具轻松通关。"
+    },
+    "ja": {
+      "title": "毎日マッチポップ",
+      "description": "スピーディーな3つ並べゲームのラウンドでキラキラ光るキャンディーやカラフルなブロックを並べ替え、虹色の連鎖爆発を引き起こし、リラックスした雰囲気のステージで大量のコンボボーナスを獲得しましょう。",
+      "controls": "隣接するタイルをスワイプして同じ色の3つ以上を揃えて、各ステージの目標をクリアしよう。"
+    },
+    "ko": {
+      "title": "매일 맞추기",
+      "description": "신속한 3매치 라운드에서 반짝이는 캔디와 다채로운 블록들을 조합해 무지개 같은 연쇄 폭발을 일으키고, 여유로운 스테이지들을 거치며 엄청난 콤보 보너스를 얻어보세요.",
+      "controls": "인접한 타일을 슬라이드하여 같은 색상의 타일을 3개 이상 맞춰 모든 레벨의 목표를 달성하세요."
+    },
+    "de": {
+      "title": "Täglich Matchen",
+      "description": "Verschieben Sie glänzende Bonbons und bunte Blöcke in schnellen 3-Gewinns-Runden – lösen Sie regenbogenfarbene Kettenreaktionen aus und sammeln Sie enorme Kombinationsmultiplikatoren auf den entspannten Spielstufen.",
+      "controls": "Tausche benachbarte Steine aus, um drei oder mehr Steine derselben Farbe zusammenzubringen und so die Ziele auf jedem Level zu erreichen."
+    },
+    "fr": {
+      "title": "Tous les jours, éliminez-les",
+      "description": "Détachez des bonbons brillants et des blocs colorés dans des tours de jeu classiques de type 3 en 1 : faites éclater des cascades arc-en-ciel et accumulez de puissants multiplicateurs de points dans des niveaux détendus et amusants.",
+      "controls": "Échangez les tuiles adjacentes pour aligner trois ou plus du même couleur et atteindre l’objectif de chaque niveau."
+    },
+    "ru": {
+      "title": "Ежедневные совпадения",
+      "description": "В классических раундах игры типа „3 в ряд“ разбивайте блестящие конфеты и разноцветные блоки – вызывайте радужные взрывы и набирайте огромные бонусы за комбинации на каждом уровне. Играя в неё, вы точно не сможете остановиться!",
+      "controls": "Сменяйте соседние плитки, чтобы собрать три или больше одинаковых по цвету элементов и выполнить задачу на каждом уровне."
+    },
+    "es": {
+      "title": "Todos los días, elimina uno",
+      "description": "Dispara dulces brillantes y bloques coloridos en rápidas rondas de puzzle de tres en línea: desata cascadas de colores y acumula potentes multiplicadores de puntos en escenarios relajantes.",
+      "controls": "Intercambia las fichas adyacentes para alinear tres o más del mismo color y cumple con los objetivos de cada nivel."
+    },
+    "pt-br": {
+      "title": "Todos os Dias, Elimine!",
+      "description": "Jogue com doces brilhantes e blocos coloridos em emocionantes rodadas de quebra-cabeças de 3 peças – desencadeie cascadas de arco-íris e acumule grandes multiplicadores de pontos em fases relaxantes.",
+      "controls": "Troque as peças adjacentes para formar três ou mais peças da mesma cor e cumpra o objetivo de cada fase."
+    },
+    "it": {
+      "title": "Tieni pulito ogni giorno",
+      "description": "Sfoglia caramelle lucide e blocchi colorati in veloci round di gioco tipo “match-3”: attiva catene di esplosioni arcobaleno e accumula potenti moltiplicatori nei livelli rilassanti di questo classico gioco di eliminazione a tre mosse.",
+      "controls": "Sostituisci i tessere adiacenti per formare tre o più pezzi dello stesso colore e supera ogni obiettivo di livello."
+    },
+    "tr": {
+      "title": "Günlük Eşleştirme Oyunu",
+      "description": "Hızlı tempolu 3’lü eşleştirme turlarında parlak şekerlemeleri ve renkli blokları birleştirin; rahatlatıcı seviyeler boyunca gökkuşağı gibi etkiler yaratın ve büyük kombinasyon çarpanları elde edin.",
+      "controls": "Bitişik kareleri değiştirerek aynı renkte üç veya daha fazla kareyi bir araya getirin ve her seviyenin hedefini tamamlayın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

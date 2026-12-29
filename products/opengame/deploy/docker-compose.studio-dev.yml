@@ -1,0 +1,5 @@
+# Additional loopback port for the API process started on the host by npm run dev.
+services:
+  redis:
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"

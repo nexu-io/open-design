@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#211231">
+  <title>Daily Match Pop · 天天消一消</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Daily Match Pop">
+    <canvas id="stage" aria-label="Candy board. Use arrow keys to move and Space to select a tile." tabindex="-1"></canvas>
+    <section id="title-screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <h1 id="game-title">Daily Match <em>Pop</em></h1>
+        <p>Swap candies. Make matches. Chase cascades.</p>
+      </div>
+      <div class="start-panel">
+        <label class="stage-picker">
+          <span>STAGE</span>
+          <select id="stage-select" aria-label="Select stage"></select>
+        </label>
+        <button class="primary" id="play" type="button">Play <span class="play-arrow" aria-hidden="true"></span></button>
+      </div>
+    </section>
+    <section id="play-screen" hidden aria-label="Current stage">
+      <header class="round-header">
+        <p id="stage-number"></p>
+        <h2 id="stage-name"></h2>
+      </header>
+      <section class="hud" aria-label="Stage progress">
+        <div class="stats">
+          <div><span>SCORE</span><strong id="score">0</strong></div>
+          <div><span>BEST</span><strong id="best">0</strong></div>
+          <div class="moves"><span>MOVES</span><strong id="moves">0</strong></div>
+        </div>
+        <div id="objectives" class="objectives" aria-label="Objectives"></div>
+      </section>
+      <footer class="play-controls">
+        <button class="control" id="pause" type="button"><span class="pause-icon" aria-hidden="true"></span> Pause</button>
+        <p>Swipe or tap to swap</p>
+        <button class="control" id="sound" type="button" aria-pressed="false">Sound on</button>
+      </footer>
+    </section>
+    <section id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+      <div class="dialog-content">
+        <p id="dialog-kicker" class="kicker"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-message"></p>
+        <button class="primary" id="dialog-action" type="button"></button>
+        <div class="dialog-links">
+          <button class="control" id="restart" type="button">Restart</button>
+          <button class="control" id="stages" type="button">Stage select</button>
+        </div>
+      </div>
+    </section>
+    <noscript>Enable JavaScript to play Daily Match Pop.</noscript>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

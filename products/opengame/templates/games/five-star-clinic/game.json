@@ -1,0 +1,87 @@
+{
+  "id": "five-star-clinic",
+  "title": "Five-Star Clinic Tycoon",
+  "description": "Turn a humble neighborhood clinic into a bustling five-star medical center—hire quirky doctors, unlock specialty wards, cure hilarious patients, and watch profits soar.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to build departments, upgrade medical beds, hire staff, and collect consultation earnings from cured patients.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "五星卫生院",
+      "description": "微信爆款模拟经营五星卫生院：把小小社区卫生站一步步扩建成五星医院，招募神医、扩建科室治病赚钱爽翻天！",
+      "controls": "点击扩建诊室与病床、招募医护人员接诊奇葩病人，赚取诊费升级打造五星医院。"
+    },
+    "ja": {
+      "title": "五つ星クリニック経営",
+      "description": "地味な地域診療所を賑わう五つ星医療センターに変えよう。個性的な医師を雇い、専門病棟を拡張し、面白い患者たちを治療して、利益が急上昇するのを目の当たりにしよう。",
+      "controls": "タップして部門を建設し、医療ベッドをアップグレードし、スタッフを雇用し、治癒した患者から診療料を受け取りましょう。"
+    },
+    "ko": {
+      "title": "오성 의료원",
+      "description": "소박한 동네 진료소를 번화한 5성급 의료 센터로 탈바꿈시키세요. 독특한 성격의 의사들을 고용하고, 전문 진료 과를 확장하며, 재미있는 환자들을 치료해 수익을 급격히 늘려보세요!",
+      "controls": "탭하여 부서를 건설하고, 의료용 침대를 업그레이드하며, 직원을 고용한 후 완치된 환자들로부터 진료 수수료를 받아보세요."
+    },
+    "de": {
+      "title": "Fünf-Sterne-Gesundheitszentrum",
+      "description": "Eine bescheidene Nachbarschaftsklinik in ein geschäftiges Fünf-Sterne-Medizinzentrum verwandeln – exzentrische Ärzte einstellen, spezialisierte Abteilungen eröffnen, lustige Patienten heilen und zusehen, wie die Gewinne in die Höhe schnellen!",
+      "controls": "Tippen Sie, um Abteilungen zu errichten, medizinische Betten aufzurüsten, Personal einzustellen und die Beratungshonorare von geheilten Patienten einzunehmen."
+    },
+    "fr": {
+      "title": "Hôpital de santé de cinq étoiles",
+      "description": "Transformez une modeste clinique de quartier en un florissant centre médical cinq étoiles : embauchez des médecins originaux, déverrouillez des services spécialisés, soignez des patients amusants, et observez vos profits grimper en flèche.",
+      "controls": "Cliquez pour créer des départements, améliorer les lits médicaux, embaucher du personnel et percevoir les frais de consultation des patients guéris."
+    },
+    "ru": {
+      "title": "Пятизвездочная медицинская клиника",
+      "description": "Превратите скромную районную клинику в процветающий пятизвездочный медицинский центр: нанимайте необычных врачей, открывайте специализированные отделения, лечите разнообразных пациентов и наблюдайте, как растут ваши прибыли.",
+      "controls": "Нажмите, чтобы открыть новые отделения, обновить медицинские койки, нанять персонал и получать доход от консультаций вылеченных пациентов."
+    },
+    "es": {
+      "title": "Clínica de Cinco Estrellas",
+      "description": "Convierta una humilde clínica de barrio en un próspero centro médico de cinco estrellas: contrate a médicos peculiares, desbloquee departamentos especializados, cure a pacientes muy particulares y vea cómo sus ganancias aumentan exponencialmente.",
+      "controls": "Toca para crear departamentos, mejorar las camas médicas, contratar personal y recaudar los ingresos provenientes de las consultas de los pacientes curados."
+    },
+    "pt-br": {
+      "title": "Clínica de Cinco Estrelas",
+      "description": "Transforme uma humilde clínica de bairro em um movimentado centro médico cinco estrelas: contrate médicos peculiares, desbloqueie alas especializadas, cure pacientes engraçados e assista ao aumento dos lucros.",
+      "controls": "Toque para construir departamentos, atualizar leitos médicos, contratar funcionários e receber a remuneração pelas consultas de pacientes curados."
+    },
+    "it": {
+      "title": "Ospedale di Lusso a Cinque Stelle",
+      "description": "Trasforma una umile clinica di quartiere in un fiorente centro medico a cinque stelle: assumi medici stravaganti, attiva reparti specializzati, cura pazienti divertenti e osserva i profitti aumentare in modo esponenziale.",
+      "controls": "Tocca per costruire reparti, aggiornare i letti medici, assumere personale e raccogliere i guadagni derivanti dalle visite di pazienti guariti."
+    },
+    "tr": {
+      "title": "Beş Yıldızlı Sağlık Merkezi",
+      "description": "Sıradan bir mahalle kliniğini hareketli bir beş yıldızlı tıp merkezine dönüştürün: ilginç doktorlar işe alın, özel bölümler açın, komik hastaları iyileştirin ve kârınızın hızla arttığını izleyin.",
+      "controls": "Bölümler inşa etmek, tıbbi yatakları yükseltmek, personel işe almak ve iyileşen hastalardan alınan muayene ücretleriyle gelir elde etmek için tıklayın."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-simulation",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

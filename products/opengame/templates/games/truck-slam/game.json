@@ -1,0 +1,80 @@
+{
+  "id": "truck-slam",
+  "title": "Truck Slam",
+  "description": "Drive a truck through obstacles and rivals to clear each stage.",
+  "genre": "racing",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/0eaa69ccdbbbd8620fd0a867eae598b70834275cb86386c6b906eda6ee097434",
+  "entry": "index.html",
+  "controls": "Tap, swipe, or use arrow keys. Follow the in-game prompts to play.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "landscape",
+  "genreId": "racing",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-racing",
+    "format-2d",
+    "format-landscape"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "卡车冲撞",
+      "description": "驾驶卡车冲撞障碍与对手，完成关卡挑战。",
+      "controls": "点击/滑动/方向键操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "トラックスラム",
+      "description": "トラックを運転して障害物やライバルを突き破り、各ステージをクリアしよう。",
+      "controls": "タップまたはスワイプで操作します。ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "트럭 슬램",
+      "description": "트럭을 몰고 장애물과 라이벌을 들이받으며 각 스테이지를 클리어하세요.",
+      "controls": "탭하거나 스와이프하여 조작하세요. 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Truck Slam",
+      "description": "Fahre mit deinem Truck durch Hindernisse und Rivalen, um jede Etappe zu meistern.",
+      "controls": "Tippen oder wischen zum Spielen. Den Hinweisen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Truck Slam",
+      "description": "Foncez en camion à travers obstacles et rivaux pour valider chaque niveau.",
+      "controls": "Touchez, glissez ou utilisez les flèches du clavier. Suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "Truck Slam",
+      "description": "Ведите грузовик сквозь препятствия и соперников, чтобы пройти каждый уровень.",
+      "controls": "Нажимайте, смахивайте или используйте клавиши со стрелками. Следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Truck Slam",
+      "description": "Conduce un camión atravesando obstáculos y rivales para superar cada nivel.",
+      "controls": "Toca, desliza o usa las flechas del teclado. Sigue las indicaciones del juego."
+    },
+    "pt-br": {
+      "title": "Truck Slam",
+      "description": "Dirija um caminhão atravessando obstáculos e rivais para vencer cada fase.",
+      "controls": "Toque, deslize ou use as setas do teclado. Siga as instruções na tela."
+    },
+    "it": {
+      "title": "Truck Slam",
+      "description": "Guida un camion tra ostacoli e avversari per completare ogni livello.",
+      "controls": "Tocca, scorri o usa i tasti freccia. Segui i suggerimenti sullo schermo."
+    },
+    "tr": {
+      "title": "Truck Slam",
+      "description": "Her aşamayı geçmek için kamyonla engelleri ve rakipleri ezip geçin.",
+      "controls": "Dokunun, kaydırın veya ok tuşlarını kullanın. Oyun içi ipuçlarını takip edin."
+    }
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "id": "d8ohrc6pdqmc73cvp23g-sv",
+  "title": "Catl",
+  "description": "Built a mobile-first canvas Vampire-Survivors-like meme cat arena game with touch joystick, keyboard fallback, auto weapons, swarms, XP gems, level-up upgrade picks, weapon evolution, local fish currency, unlockable Banana/Crying/Popcat/Nyan cats, game-over rewards, localStorage progress, WebAudio meme tones, and uploaded cat/spark assets drawn in-game with cartoon fallback if loading fails.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/5d570259957633e927027825f58dceb16dd253e83774d3612602e0d9a73e909b",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "表情猫幸存者",
+      "description": "一款结合网红表情包猫咪的割草肉鸽生存游戏，专为移动端优化并支持键盘操作。操控摇杆走位，用自动攻击武器清扫成群敌人，拾取经验宝石升级并三选一强化技能或进化武器。局外可用小鱼干货币解锁香蕉猫、哭哭猫、啵啵猫与彩虹猫等角色，并配有本地存档与趣味音效。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "Catl",
+      "description": "ミーム猫たちが大暴れするヴァンサバ系モバイルアリーナアクション！バーチャルジョイスティックやキーボードで動き回り、自動攻撃武器で敵の大群を一掃しよう。経験値ジェムを集めてレベルアップ強化や武器進化を行い、お魚を集めてバナナ猫や泣き猫、Popcat、Nyan Catなどを解放しよう。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "Catl",
+      "description": "밈 고양이들이 등장하는 모바일 우선 뱀서라이크 아레나 액션 게임입니다. 터치 조이스틱이나 키보드로 이동하며 자동 공격 무기로 몰려오는 적들을 쓸어버리세요. 경험치 보석을 모아 레벨업 업그레이드와 무기 진화를 이루고, 생선 재화로 바나나캣·우는 고양이·팝캣·냥캣을 해금하세요.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Catl",
+      "description": "Ein mobiles Meme-Katzen-Arenaspiel im Stil von Vampire Survivors: Bewege dich per Touch-Joystick oder Tastatur, entfessle automatische Waffen gegen Gegnerhorden, sammle XP-Juwelen für Level-Up-Upgrades und Waffenentwicklungen und schalte mit Fisch-Währung Banana-, Crying-, Popcat- und Nyan-Katzen frei.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Catl",
+      "description": "Un jeu d'arène mobile façon Vampire Survivors peuplé de chats mèmes ! Déplacez-vous au joystick tactile ou au clavier, laissez vos armes automatiques balayer les hordes, ramassez des gemmes d'XP pour évoluer et débloquez Banana Cat, Crying Cat, Popcat ou Nyan Cat avec vos poissons.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Catl",
+      "description": "Мобильный арена-рогалик в духе Vampire Survivors с мем-котами! Управляйте виртуальным джойстиком или с клавиатуры, отбивайтесь автооружием от полчищ врагов, собирайте кристаллы опыта для улучшений и эволюции оружия и открывайте Банан-кота, Плачущего кота, Popcat и Nyan Cat за рыбок.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Catl",
+      "description": "Un juego de arena móvil estilo Vampire Survivors con gatos meme. Muévete con joystick táctil o teclado mientras tus armas automáticas arrasan hordas de enemigos, recoge gemas de experiencia para mejorar y evolucionar armas y desbloquea gatos como Banana, Crying, Popcat y Nyan con peces.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Catl",
+      "description": "Um jogo de arena mobile estilo Vampire Survivors com gatos de meme! Mova-se com joystick tátil ou teclado, dispare armas automáticas contra hordas, colete gemas de XP para evoluir habilidades e desbloqueie gatos como Banana, Crying, Popcat e Nyan usando peixinhos.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Catl",
+      "description": "Un gioco arena mobile in stile Vampire Survivors con i gatti dei meme! Muoviti con joystick touch o tastiera, annienta orde di nemici con armi automatiche, raccogli gemme XP per potenziamenti ed evoluzioni e sblocca gatti come Banana, Crying, Popcat e Nyan con la valuta pesce.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Catl",
+      "description": "Vampire Survivors tarzı, mem kedilerle dolu mobil öncelikli arena oyunu! Dokunmatik kumanda veya klavyeyle hareket edin, otomatik silahlarla düşman sürülerini temizleyin, XP taşlarıyla silahları geliştirip evrimleştirin ve balık biriktirerek Banana, Crying, Popcat ve Nyan kedilerinin kilidini açın.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "tribal-jungle-run",
+    "title": "Tribal Jungle Run"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b5ae20f9fe5423d63ba3c77ac527a04b2d2b60d2b8ddd4c12b7c1a0c51ccf493"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "959f819180f5ef8860ff97fd4cb79a08876d5617f84796b630dcae3409fe0e91"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "339124eb6ec6ab9fb4958ecad16d75e91cdb36e2420312e4a7c8dd3e1e86968e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "300b9cc4bdd538a64fa2205eee4d42a47a212783a04b3c75e92197a6de148e1a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "17957b352347afdec3d8b8a6850fb65b5cbc3e1c247785a33a8b1d5e74280c0d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4082cd29123aba610848739c4d291cd56acf8fb5f8ef820c605b5e93469cb6eb"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ce9404d22edd4a4e9891b0d507ea9937c737585c54a4cf5db34e901ed02040d1"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1bb45f88ec704d0118370ca26e1a2186e5507cce78936afb9ca295cfbbc64314"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2c996da57c786218d9c82f65dd0fe89cf2b6b06e52232d8d0816c977e23c06fb"
+    }
+  ]
+}

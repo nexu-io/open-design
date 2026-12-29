@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080d1f">
+  <meta name="description" content="Throw knives into spinning cosmic planets, crack their cores, and collect ten galactic daggers.">
+  <title>Planet Knife Battle</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game-shell" id="game" aria-label="Planet Knife Battle">
+    <canvas id="field" aria-label="Knife throwing playfield. Tap or press Space to throw."></canvas>
+
+    <section id="intro" class="intro" aria-labelledby="title">
+      <header class="masthead">
+        <p class="eyebrow"><span class="signal" aria-hidden="true"></span> ORBITAL ARCADE</p>
+        <h1 id="title">PLANET KNIFE <em>BATTLE</em></h1>
+        <p class="subtitle" lang="zh-CN">星球飞刀大作战</p>
+      </header>
+      <div class="launch-panel">
+        <div class="stage-picker" aria-label="Choose a stage">
+          <button type="button" class="square" data-action="previous_stage" aria-label="Previous stage"><span class="chevron left" aria-hidden="true"></span></button>
+          <div class="stage-label" aria-live="polite">
+            <p id="stage-count" class="eyebrow"></p>
+            <p id="stage-name" class="stage-name"></p>
+            <p id="stage-reward" class="stage-reward"></p>
+          </div>
+          <button type="button" class="square" data-action="following_stage" aria-label="Next stage"><span class="chevron" aria-hidden="true"></span></button>
+        </div>
+        <button class="primary" type="button" data-action="start" id="play"><span class="play-icon" aria-hidden="true"></span> PLAY</button>
+        <p class="hint">Tap to throw. Aim for the gaps.</p>
+        <div class="records">
+          <p>BEST <strong id="record-best">0</strong></p>
+          <p>DAGGERS <strong id="record-daggers">0 / 10</strong></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="hud" id="hud" aria-label="Game status" hidden>
+      <div class="hud-left">
+        <p id="hud-stage" class="eyebrow"></p>
+        <p id="hud-name" class="hud-name"></p>
+        <button class="square pause" type="button" id="pause" data-action="pause" aria-label="Pause"><span class="pause-icon" aria-hidden="true"></span></button>
+      </div>
+      <p class="hud-score">SCORE <strong id="hud-score">0</strong></p>
+      <div class="ammo" aria-label="Knives remaining">
+        <p id="ammo-label" class="eyebrow"></p>
+        <div id="ammo-pips" class="ammo-pips" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section class="outcome" id="outcome" role="dialog" aria-modal="true" aria-labelledby="outcome-title" hidden>
+      <div class="result-panel">
+        <p id="outcome-tag" class="eyebrow"></p>
+        <h2 id="outcome-title"></h2>
+        <p id="outcome-detail" class="hint"></p>
+        <button id="outcome-primary" type="button" class="primary"></button>
+        <button type="button" class="secondary" data-action="title">Stage select</button>
+      </div>
+    </section>
+
+    <button type="button" id="sound" class="sound" data-action="sound" aria-pressed="true" aria-label="Sound on">
+      <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span id="sound-label">Sound on</span>
+    </button>
+  </main>
+</body>
+</html>

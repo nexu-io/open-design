@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#30252e">
+  <title>Kitty Snack Shop</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="viewport" aria-label="Kitty Snack Shop">
+    <canvas id="scene" aria-label="An animated cat-run snack stall"></canvas>
+
+    <section id="title" class="screen" aria-labelledby="game-title">
+      <div class="wordmark">
+        <div class="market"><span></span> Honeybell Market <span></span></div>
+        <h1 id="game-title"><em>Kitty</em><br>Snack Shop</h1>
+        <p>Small snacks, big purrs.</p>
+      </div>
+      <div class="welcome">
+        <div class="shift-preview">
+          <span id="title-stage-label" class="eyebrow"></span>
+          <strong id="title-stage"></strong>
+        </div>
+        <button class="primary" data-action="start"><span class="play-mark" aria-hidden="true"></span> PLAY</button>
+        <div class="welcome-actions">
+          <button class="quiet" id="open-stages">Choose shift <span aria-hidden="true">›</span></button>
+          <button class="quiet" id="title-sound" data-action="sound">Sound on</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="playfield" class="screen" aria-label="Kitchen" hidden>
+      <header class="ledger">
+        <div class="ledger-heading">
+          <div><p id="shift-label" class="eyebrow"></p><h2 id="shift-name"></h2></div>
+        </div>
+        <div class="metrics">
+          <div><span class="metric-label">Served</span><strong id="served"></strong></div>
+          <div><span class="metric-label">Time left</span><strong id="clock"></strong></div>
+          <div><span class="metric-label">Coins</span><strong id="wallet"></strong></div>
+        </div>
+      </header>
+      <div id="tickets" class="ticket-row" aria-label="Guest orders"></div>
+      <p id="hint" role="status"></p>
+      <div class="kitchen-heading">
+        <h3>Cooking stations</h3>
+        <div class="strikes" id="misses" aria-label="Missed guests"></div>
+      </div>
+      <div id="stations" class="station-row"></div>
+      <section class="upgrade-shelf" aria-labelledby="upgrades-title">
+        <div class="shelf-head">
+          <h3 id="upgrades-title">Shop upgrades</h3>
+          <button id="pause-button" class="quiet" data-action="pause"><span class="pause-mark" aria-hidden="true"></span> Pause</button>
+        </div>
+        <div id="upgrades" class="upgrade-row"></div>
+      </section>
+    </section>
+
+    <section id="stages" class="overlay" role="dialog" aria-modal="true" aria-labelledby="stage-heading" hidden>
+      <div class="dialog">
+        <header class="dialog-head"><h2 id="stage-heading">Choose a shift</h2><button id="close-stages" class="close" aria-label="Close shift picker">×</button></header>
+        <div id="modes" class="modes" aria-label="Mode"></div>
+        <p id="mode-description"></p>
+        <div id="stage-list" class="stage-list"></div>
+      </div>
+    </section>
+
+    <section id="outcome" class="overlay" role="dialog" aria-modal="true" aria-labelledby="outcome-heading" hidden>
+      <div class="dialog result">
+        <p id="outcome-tag" class="eyebrow"></p>
+        <h2 id="outcome-heading"></h2>
+        <p id="outcome-copy"></p>
+        <div id="summary" class="summary"></div>
+        <button id="outcome-action" class="primary"></button>
+        <div class="result-actions">
+          <button class="quiet" data-action="menu">Title screen</button>
+          <button class="quiet" id="play-sound" data-action="sound">Sound on</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

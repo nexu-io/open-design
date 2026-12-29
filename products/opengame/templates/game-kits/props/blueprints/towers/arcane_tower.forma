@@ -1,0 +1,47 @@
+# @title: Arcane Crystal Spire
+# @desc: Gothic fantasy mage tower with 6 bezier flying buttresses, golden crown spires, twisted levitating crystal, and orbital rings
+# @movable: crystal, orbit_rings
+# @param rib_count = 6 | 4..8 | Flying buttress count
+# @param tower_h = 4.10 | 3.0..5.5 | Spire stone height (m)
+# @param crystal_twist = 55 | 0..120 | Crystal twist angle (deg)
+rib_count = 6
+tower_h = 4.10
+crystal_twist = 55
+
+plinth = cyl(1.95, 0.32, segs=8, z0=0) | bevel("top_rim", 0.06, segs=2)
+  | add(cyl(1.62, 0.38, segs=8, z0=0.28) | bevel("top_rim", 0.05, segs=2))
+  | mat("secondary", color=(0.30, 0.35, 0.44), metallic=0.10, roughness=0.80)
+
+shaft = revolve([
+  (0.0, 0.62), (1.32, 0.62), (1.16, tower_h*0.29), (0.98, tower_h*0.54),
+  (0.92, tower_h*0.76), (1.06, tower_h*0.87), (1.28, tower_h*0.92), (1.28, tower_h),
+  (1.05, tower_h), (0.0, tower_h)
+], segs=8)
+  | mat("primary", color=(0.86, 0.84, 0.80), metallic=0.05, roughness=0.76)
+
+_rib_path = bezier([(1.70, 0, 0.30), (1.62, 0, tower_h*0.38), (1.25, 0, tower_h*0.67), (1.16, 0, tower_h*0.94)], segs=18)
+_rib = sweep([(-0.11, -0.14), (0.11, -0.14), (0.09, 0.14), (-0.09, 0.14)], _rib_path, scale_end=0.68)
+buttresses = _rib | radial(rib_count, r=0, axis=z)
+  | mat("secondary", color=(0.30, 0.35, 0.44), metallic=0.12, roughness=0.68)
+
+_pinnacle = cone(0.16, 0.02, 0.95) | move(1.16, 0, tower_h + 0.42)
+  | add(cyl(0.18, 0.24, segs=6) | move(1.16, 0, tower_h - 0.10))
+crown_trim = (_pinnacle | radial(rib_count, r=0, axis=z))
+  | add(pipe(1.22, 1.08, 0.11) | move(0, 0, tower_h - 0.38))
+  | add(pipe(1.07, 0.95, 0.09) | move(0, 0, 1.22))
+  | mat("trim", color=(0.88, 0.70, 0.28), metallic=0.86, roughness=0.26)
+
+windows = (box(0.24, 0.18, 0.95) | bevel("top_rim", 0.06) | move(0.95, 0, tower_h*0.52)) | radial(rib_count, r=0, axis=z)
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.14)
+
+crystal = loft([
+  (0.0, [(0.02, 0.0), (0.01, 0.017), (-0.01, 0.017), (-0.02, 0.0), (-0.01, -0.017), (0.01, -0.017)]),
+  (0.65, [(0.42, 0.0), (0.21, 0.36), (-0.21, 0.36), (-0.42, 0.0), (-0.21, -0.36), (0.21, -0.36)]),
+  (1.45, [(0.30, 0.0), (0.15, 0.26), (-0.15, 0.26), (-0.30, 0.0), (-0.15, -0.26), (0.15, -0.26)]),
+  (2.15, [(0.02, 0.0), (0.01, 0.017), (-0.01, 0.017), (-0.02, 0.0), (-0.01, -0.017), (0.01, -0.017)])
+]) | deform("twist", axis=z, angle=crystal_twist, subdivs=6) | move(0, 0, tower_h + 0.35)
+  | mat("accent", color=(0.68, 0.30, 0.96), metallic=0.18, roughness=0.14)
+
+orbit_rings = (pipe(0.95, 0.87, 0.07) | rot(28, 18, 0) | move(0, 0, tower_h + 1.35))
+  | add(pipe(0.77, 0.70, 0.06) | rot(-32, -24, 0) | move(0, 0, tower_h + 1.35))
+  | mat("trim", color=(0.88, 0.70, 0.28), metallic=0.88, roughness=0.22)

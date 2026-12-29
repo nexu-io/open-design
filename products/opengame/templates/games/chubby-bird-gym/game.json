@@ -1,0 +1,88 @@
+{
+  "id": "chubby-bird-gym",
+  "title": "Chubby Bird Gym",
+  "description": "Renovate a cozy pastel fitness studio for adorable chubby chicks by merging workout gear, unlocking treadmills, and keeping every fluffy guest happy.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap highlighted orders and merge matching items on the board to earn stars, renovate rooms, and unlock new bird gym equipment.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "肥啾瘦身馆",
+      "description": "超治愈手绘风「二合 + 模拟经营」爆款：帮圆滚滚的小肥啾翻新温馨健身房，拖拽合成器材、解锁跑步机与花式瘦身设施。",
+      "controls": "跟着指引点击图标进入合成棋盘，拖动相同物品二合升级完成订单，用星星装修理想健身房。"
+    },
+    "ja": {
+      "title": "ぽっちゃりバードジム",
+      "description": "可愛らしいぽっちゃりした小鳥たちのために、トレーニングギアを組み合わせて居心地の良いパステル調のフィットネススタジオをリノベートし、トレッドミルを解除して、すべてのふわふわのゲストを幸せにしましょう。",
+      "controls": "ハイライトされた注文をタップし、ボード上で同じアイテムをドラッグして合成することで星を獲得し、部屋を改装し、新しいバードジムの設備をアンロックしましょう。"
+    },
+    "ko": {
+      "title": "뚱뚱이 새들의 피트니스 클럽",
+      "description": "사랑스러운 통통한 새들을 위해 운동 기구들을 조합하여 아늑한 파스텔 톤의 피트니스 스튜디오를 리모델링하세요. 트레드밀을 해금하고 모든 털복숭이 손님들을 행복하게 만들어 주세요.",
+      "controls": "강조 표시된 주문을 탭하고 보드 위에서 일치하는 아이템들을 합쳐 별을 획득하고, 방들을 리모델링하여 새로운 피트니스 장비를 해금하세요."
+    },
+    "de": {
+      "title": "Fitnesstraining für kleine Vögel",
+      "description": "Erneuern Sie ein gemütliches, pastellfarbenes Fitnessstudio für niedliche, pummelige Vögel, indem Sie Trainingsausrüstung kombinieren, Laufbänder freischalten und sicherstellen, dass alle flauschigen Gäste zufrieden sind.",
+      "controls": "Tippen Sie die hervorgehobenen Aufträge an und verschmelzen Sie auf dem Brett passende Gegenstände, um Sterne zu sammeln, Räume zu renovieren und neue Ausrüstungsgegenstände für das Vogel-Gym zu freischalten."
+    },
+    "fr": {
+      "title": "Gym des petits oiseaux",
+      "description": "Rénovez un studio de fitness au style pastel et chaleureux pour de mignons oiseaux potelés en combinant du matériel d'exercice, en déverrouillant des tapis roulants et en veillant au bonheur de tous vos petits invités.",
+      "controls": "Cliquez sur les commandes sélectionnées et fusionnez les objets correspondants sur le plateau pour gagner des étoiles, rénover les salles et déverrouiller de nouveaux équipements pour la salle de sport des oiseaux."
+    },
+    "ru": {
+      "title": "Птичий спортзал",
+      "description": "Отремонтируйте уютный, в pastelных тонах оформленный спортзал для милых пухленьких птичек, собирая спортивное оборудование, разблокируя беговые дорожки и стараясь сделать всех своих пушистых гостей счастливыми.",
+      "controls": "Нажмите на выделенные заказы и объедините соответствующие предметы на доске, чтобы получить звезды, отремонтировать помещения и разблокировать новое оборудование для спортзала птиц."
+    },
+    "es": {
+      "title": "Gimnasio de pajaritos",
+      "description": "Renueva un acogedor estudio de fitness de estilo pastel para adorables pajaritos regordetes, combinando equipos de entrenamiento, desbloqueando caminadoras y asegurándote de que todos tus invitados peludos estén felices.",
+      "controls": "Toca los pedidos resaltados y une los objetos que coincidan en el tablero para obtener estrellas, renovar las salas y desbloquear nuevo equipamiento para el gimnasio de pájaros."
+    },
+    "pt-br": {
+      "title": "Academia dos passarinhos",
+      "description": "Renove o aconchegante estúdio de fitness em estilo pastel para as adoráveis pombinhas gorduchinhas, combinando equipamentos de exercício, desbloqueando esteiras de corrida e garantindo a felicidade de todos os seus hóspedes fofos.",
+      "controls": "Toque nas ordens destacadas e una os itens correspondentes no tabuleiro para ganhar estrelas, renovar as salas e desbloquear novos equipamentos para a academia dos pássaros."
+    },
+    "it": {
+      "title": "Palestra degli uccellini",
+      "description": "Ristrutturare uno studio fitness in stile pastello e accogliente per adorabili uccellini paffuti, combinando attrezzature per l’allenamento, sbloccando tapis roulants e assicurandosi che tutti i clienti pelosi siano felici.",
+      "controls": "Tocca gli ordini evidenziati e fonde gli oggetti corrispondenti sulla piattaforma per guadagnare stelle, rinnovare le stanze e sbloccare nuovi attrezzamenti per la palestra degli uccelli."
+    },
+    "tr": {
+      "title": "Kuşların Spor Salonu",
+      "description": "Sevimli tombul kuşlar için egzersiz ekipmanlarını birleştirerek, koşu bandlarını aktive ederek ve tüm tüylü misafirleri mutlu ederek şirin bir pastel renkli fitness stüdyosu yenileyin.",
+      "controls": "Vurgulanan siparişlere tıklayın ve tahtadaki eşleşen öğeleri birleştirerek yıldız kazanın, odaları yenileyin ve yeni kuş spor salonu ekipmanlarını açın."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-match-merge",
+    "mechanic-simulation",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

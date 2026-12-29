@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a141c">
+  <title>Liquid Swarm</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="Liquid Swarm">
+    <div class="arena"><canvas id="field" width="960" height="540" aria-label="Swarm playfield"></canvas></div>
+    <section id="title" class="title-screen" aria-labelledby="game-title">
+      <div class="title-card">
+        <h1 id="game-title">LIQUID<br><em>SWARM</em></h1>
+        <p>Guide the swarm. Gather droplets.<br>Reach the gate.</p>
+        <div class="stage-select">
+          <label for="stage">Stage</label>
+          <select id="stage"></select>
+        </div>
+        <button id="play" class="primary">Play <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+    <div id="hud" class="hud" hidden>
+      <div class="readout">
+        <div class="meter"><span>Droplets</span><strong id="droplets"></strong></div>
+        <div class="meter"><span>Time</span><strong id="time"></strong></div>
+        <div class="meter"><span>Score</span><strong id="score">0</strong></div>
+        <div class="meter"><span>Stability</span><div id="stability" role="img"></div></div>
+      </div>
+      <div class="hud-actions">
+        <button id="pause" class="quiet" aria-label="Pause" title="Pause (Escape)"><span class="pause-icon" aria-hidden="true"></span></button>
+        <button id="sound" class="quiet" aria-label="Mute sound" title="Mute sound" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span></button>
+      </div>
+    </div>
+    <p id="hint" class="hint" hidden></p>
+    <section id="dialog" class="overlay" aria-labelledby="message" hidden>
+      <div class="result-card">
+        <p id="result-stage" class="stage-name"></p>
+        <h2 id="message"></h2>
+        <p id="summary"></p>
+        <button id="continue" class="primary"></button>
+        <button id="stages" class="text-button">Choose stage</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

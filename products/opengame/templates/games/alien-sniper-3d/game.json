@@ -1,0 +1,87 @@
+{
+  "id": "alien-sniper-3d",
+  "title": "Alien Sniper Watch",
+  "description": "Scan bustling city scenes with your visor, spot disguised extraterrestrials hiding in plain sight, and line up clean sniper shots without hitting civilians.",
+  "genre": "shooter",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Toggle scanner vision to expose hidden aliens, drag to aim your sniper scope, and release to fire.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "狙击外星人",
+      "description": "爆款都市识破伪装狙击：开启扫描仪揪出混在人群里的外星卧底，稳准开镜一枪命中，千万别误伤路人。",
+      "controls": "切换扫描视角识别伪装外星人，按住拖动瞄准镜锁定目标后松手开火。"
+    },
+    "ja": {
+      "title": "スナイパー対エイリアン",
+      "description": "ヘルメットを装着して賑やかな都市の風景をスキャンし、目立つ場所に隠れている変装した宇宙人を見つけ出し、民間人に当たらないように正確に狙撃を行いましょう。",
+      "controls": "スキャナー視界を切り替えて隠れたエイリアンを露出させ、スナイパースコープをドラッグして目標を照準し、離して発射します。"
+    },
+    "ko": {
+      "title": "외계인 저격수",
+      "description": "방패형 고글을 이용해 붐비는 도시 풍경을 스캔하며, 눈에 띄는 곳에 숨어 있는 변장한 외계인들을 찾아내고, 민간인을 피해 정확히 저격하세요.",
+      "controls": "스캐너 비전을 전환하여 숨겨진 외계인을 드러내고, 저격경을 드래그하여 목표를 조준한 후 놓아 발사하세요."
+    },
+    "de": {
+      "title": "Außerirdische Scharfschützen bekämpfen",
+      "description": "Scannen Sie mit Ihrer Visor die belebten Stadtansichten ab, entdecken Sie getarnte Außerirdische, die sich direkt vor Ihren Augen verstecken, und nehmen Sie präzise Scharfschusspositionen ein – ohne Zivilisten zu verletzen.",
+      "controls": "Schalten Sie die Scannervision ein, um versteckte Außerirdische aufzudecken. Zielen Sie mit dem Zielfernrohr, indem Sie es ziehen, und feuern Sie, wenn Sie loslassen."
+    },
+    "fr": {
+      "title": "Sniper sur les extraterrestres",
+      "description": "Balayez les scènes animées de la ville avec votre visor, repérez les extraterrestres déguisés qui se cachent à la vue de tous, et ajustez vos tirs de sniper avec précision sans blesser de civils.",
+      "controls": "Activer la vision de scan pour détecter les extraterrestres cachés, faire glisser le viseur pour viser votre cible, puis relâcher pour tirer."
+    },
+    "ru": {
+      "title": "Снайпер против инопланетян",
+      "description": "Сканируйте оживленные городские пейзажи с помощью своего прибора, обнаруживайте замаскированных инопланетян, прячущихся на виду у всех, и наносите точные снайперские удары, не задевая мирных жителей.",
+      "controls": "Переключайте режим сканирования, чтобы обнаружить спрятанных инопланетян; проводите указатель мыши, чтобы настроить прицел снайперской винтовки, а затем отпустите, чтобы открыть огонь."
+    },
+    "es": {
+      "title": "Francotirador Alienígena",
+      "description": "Escanea las concurridas escenas urbanas con tu visor, localiza a los extraterrestres disfrazados que se esconden a plena vista y dispara con precisión sin herir a civiles.",
+      "controls": "Activa la visión de escaneo para detectar a los extraterrestres ocultos; arrastra el visor de francotirador para apuntar y suelta el botón para disparar."
+    },
+    "pt-br": {
+      "title": "Sniper Alien",
+      "description": "Varre cenas movimentadas da cidade com seu visor, identifique extraterrestres disfarçados que estão bem à vista e dispare tiros precisos de sniper sem atingir civis.",
+      "controls": "Ative a visão de escaneio para revelar alienígenas disfarçados, arraste para mirar com o telescópio de precisão e solte para atirar."
+    },
+    "it": {
+      "title": "Cecchino degli Alieni",
+      "description": "Scansiona le frenetiche scene cittadine con il tuo visore, individua gli alieni in incognito che si nascondono in luoghi ovvi e esegui colpi di precisione da cecchino senza colpire i civili.",
+      "controls": "Attiva la visione del scanner per individuare gli alieni camuffati, trascina il mirino per prendere la mira e rilascia il tasto per sparare."
+    },
+    "tr": {
+      "title": "Uzaylı Keskin Nişancı",
+      "description": "Gözlüğünüzü kullanarak kalabalık şehir manzaralarını tarayın, gözler önünde gizlenen uzaylıları tespit edin ve sivilleri vurmadan isabetli nişan atışları yapın.",
+      "controls": "Gizlenmiş uzaylıları ortaya çıkarmak için tarayıcı görüş modunu değiştirin, nişan almak için keskin nişancı dürbününü sürükleyin ve ateş etmek için bırakın."
+    }
+  },
+  "genreId": "shooter",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-shooter",
+    "mechanic-shooting-fps",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "apex-drift-3d",
+  "title": "Apex Drift 3D",
+  "description": "Nail razor-close hairpin drifts with one-thumb timing—hold to kick the tail out around tight corners and release to rocket down every straightaway.",
+  "genre": "racing",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Press and hold before corners to initiate a drift, then release as you exit the apex to straighten out at full speed.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "巅峰漂移",
+      "description": "一指入弯极限漂移赛车：入弯长按甩尾贴着弯心拉出完美烟带，出弯松手全速弹射，手感丝滑到停不下来！",
+      "controls": "入弯按住屏幕触发漂移过弯，出弯松手回正加速，连续完美过弯冲击最高连击。"
+    },
+    "ja": {
+      "title": "アペックスドリフト3D",
+      "description": "親指のタイミングで限界まで接近したヘアピンコーナーでドリフトを行い、急カーブではタイヤを振り出してコーナーの中心に沿って滑らかに進み、直線では手を離して全速力で加速しましょう。その滑らかな操作感に夢中になること間違いなし！",
+      "controls": "コーナーに入る前に画面を長押ししてドリフトを開始し、コーナーを抜ける際に手を離して全速力で直線に戻します。これを連続して完璧に行えば、最高の連撃を達成できます。"
+    },
+    "ko": {
+      "title": "정점 드리프트",
+      "description": "한 손가락으로 정확한 타이밍에 핸들을 조작해 아슬아슬한 코너에서는 테일을 휘둘러 완벽한 스트립을 연출하고, 직선 구간에서는 손을 놓고 전속력으로 질주하세요. 마치 손에 끼워진 듯한 부드러운 조작감을 경험할 수 있습니다!",
+      "controls": "코너에 들어가기 전에 화면을 누르고 계속 유지하면 드리프트가 시작되며, 코너를 벗어날 때 손을 놓으면 최고 속도로 직선으로 나아갑니다."
+    },
+    "de": {
+      "title": "Driftmeister 3D",
+      "description": "Mit präziser Einzelzeigefingersteuerung durchführen Sie haarscharfe Schleuderungen in Kurven – halten Sie den Daumen gedrückt, um in engen Kurven das Heck auszuschleudern, und lassen Sie los, um auf geraden Strecken mit voller Geschwindigkeit voranzuschnellen. Das Fahrgefühl ist so geschmeidig, dass Sie nicht mehr aufhören können!",
+      "controls": "Halten Sie vor Kurven die Taste gedrückt, um einen Drift einzuleiten, und lassen Sie sie los, sobald Sie die Kurvenkrone verlassen, um mit voller Geschwindigkeit wieder geradeaus zu fahren. So erzielen Sie perfekte, kontinuierliche Kurvenfahrten und maximale Combos."
+    },
+    "fr": {
+      "title": "Dérapages extrêmes 3D",
+      "description": "Effectuez des drifts en virage serré avec une précision millimétrique, en appuyant longuement avec votre pouce pour provoquer un dérapage qui vous collera au centre du virage, puis relâchez pour accélérer à fond sur les lignes droites. La sensation est si fluide que vous ne pourrez vous arrêter…",
+      "controls": "Appuyez et maintenez la touche avant de prendre un virage pour déclencher le dérapage, puis relâchez-la au moment de sortir du point le plus aigu du virage pour retrouver une trajectoire droite à vitesse maximale."
+    },
+    "ru": {
+      "title": "Предельный дрифт 3D",
+      "description": "Изящные маневры крутого дрифта на перекрестках с точным синхронизацией движений большого пальца: при прохождении тесных поворотов удерживайте руль, чтобы вызвать эффект “отброса хвоста” и проехать по центру поворота, а на прямых отпускайте руль, чтобы рвануть вперед на полной скорости. Ощущения от такого вождения настолько приятные, что невозможно остановить",
+      "controls": "Держите клавишу нажатой перед входом в поворот, чтобы начать дрифт, а затем отпустите её при выходе из точки наибольшего наклона для полного разворота на максимальной скорости."
+    },
+    "es": {
+      "title": "Derrapes al límite 3D",
+      "description": "Realiza drifts en curvas cerradas con precisión milimétrica, usando el pulgar para controlar el momento exacto en que ejerce la fuerza necesaria para desviar el vehículo en las curvas y luego soltar el control para que el vehículo acelere a toda velocidad en las rectas.",
+      "controls": "Mantén presionado el botón antes de entrar en una curva para iniciar el derrape, y suelta el botón al salir de la curva para enderezarte a toda velocidad. Así lograrás realizar giros perfectos y acumular la mayor cantidad posible de combos."
+    },
+    "pt-br": {
+      "title": "Drift no limite 3D",
+      "description": "Realize manobras de drift em curvas apertadas com precisão, usando apenas um dedo polegar: mantenha pressionado para gerar o efeito de “tail flick” nas curvas e solte para acelerar a toda velocidade nas retas. A sensação de controle é tão suave que você não consegue parar!",
+      "controls": "Pressione e mantenha o botão antes das curvas para iniciar o derrapamento, e solte quando sair da curva para retomar a velocidade máxima em linha reta."
+    },
+    "it": {
+      "title": "Deriva estrema 3D",
+      "description": "Drift in curve strette con precisione millimetrica: teni premuto il pulsante con il pollice per eseguire un’uscita di curva perfetta, poi rilascia per accelerare a tutta velocità in rettilineo. La sensazione di guida è così fluida che non riesci a fermarti!",
+      "controls": "Tieni premuto lo schermo prima di entrare in curva per attivare il drift, poi rilascia il tasto quando esci dalla curva per tornare in posizione retta e accelerare a tutta velocità. In questo modo riuscirai a eseguire curve perfette consecutive, ottenendo il massimo numero di colpi consecutivi."
+    },
+    "tr": {
+      "title": "Zirvede Drift 3D",
+      "description": "Tek başparmağınızla hassas bir zamanlamayla yapılan dar virajlardaki drift manevraları: Sıkı virajlarda aracın arkasını kaldırmak için basılı tutun, düz yollarda ise bırakıp tam hızla ilerleyin. Dokunuş hissi o kadar pürüzsüzdür ki duramazsınız!",
+      "controls": "Köşelere yaklaşırken ekrana basılı tutarak drift başlatın; köşeden çıkarken bırakarak tam hızda düzleşin ve en yüksek sayıda kombine vuruşu yapın."
+    }
+  },
+  "genreId": "racing",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-racing",
+    "mechanic-action-arcade",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

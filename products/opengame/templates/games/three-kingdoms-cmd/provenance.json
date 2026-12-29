@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "three-kingdoms-cmd",
+    "title": "Three Kingdoms Commander"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "1c2d30a145c26129de5a5a857b1120fdd47fccb7653dca215e6ed788b20707cd"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "33938cdd4794be12c24f6cceb78a7475815c7cac87dbd77d8062348baa2721e7"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "217a6ac221089f9d3a1960703204cb4ed9e4c934cd31f265e421d3ce42fd2b38"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8558ff1a9de63e87f6b6d1ecc4a38f361dbceff0b5f9478e02d6658360232964"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ea1468b737ad9abee95088feb277688209329074715bc385d3a72b6e11878011"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4a9d6dd1e97c98e8fb4d471414c66dcf1b1e53478cc3b9f28835b68ac23b2f95"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ca0a3b8fd01606ea6bbea3824f1955754a4cd5fc45a865762f964ed7e76e1910"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "352b82cea791be2bc40eb534b856c2aa3572f68c088e05dc0474ff351b08914a"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3a678d5e1de8bc6bf9ac56b91437cb02a3f324140751fc08aca06be51529b1bf"
+    }
+  ]
+}

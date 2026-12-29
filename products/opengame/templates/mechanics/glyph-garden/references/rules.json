@@ -1,0 +1,43 @@
+{
+  "source": {
+    "game": "glyph-garden",
+    "revision": "5a802fb81efcc3a3e99ae7c39167579f6a0b327f",
+    "file": "templates/games/glyph-garden/index.html",
+    "anchors": [
+      "matches",
+      "pick",
+      "update",
+      "variety"
+    ]
+  },
+  "state": [
+    "board",
+    "moves",
+    "score",
+    "combo",
+    "pending"
+  ],
+  "branches": [
+    "Only adjacent swaps are valid. A swap with no match is reversed and costs no move.",
+    "A tile shared by row and column matches counts once. Each cascade scores round(tiles × 40 × combo × points).",
+    "Resolve the whole cascade and check the target before declaring a loss at zero moves."
+  ],
+  "events": {
+    "swapResolved": [
+      "moves",
+      "matched"
+    ],
+    "cascadeScored": [
+      "tiles",
+      "combo",
+      "score"
+    ],
+    "gardenEnded": [
+      "score",
+      "moves",
+      "won"
+    ]
+  },
+  "ends": "Reach the target after cascades settle or lose when valid moves run out.",
+  "host": "The host owns input, timing and rendering. Event names describe the mechanic integration points."
+}

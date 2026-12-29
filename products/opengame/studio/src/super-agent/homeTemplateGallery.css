@@ -1,0 +1,169 @@
+/* Outer .om-sa-home:has(.om-sa-home-templates) and .om-sa-home-templates geometry live in creationHome.css so the lazy slot paints with zero CLS. */
+
+.om-home-template-heading,
+.om-home-template-group-heading,
+.om-home-template-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-16);
+}
+
+.om-home-template-heading { padding-bottom: var(--motion-space-8); }
+
+.om-home-template-heading h3 {
+  margin: 0;
+  font-size: var(--motion-text-title);
+  font-weight: var(--motion-weight-semibold);
+}
+
+.om-home-template-heading .om-home-template-search {
+  width: min(42%, 240px);
+  min-height: var(--motion-control);
+  border: 1px solid var(--motion-border);
+  background: transparent;
+  border-radius: var(--motion-radius-lg);
+}
+.om-home-template-search:focus-within { border-color: var(--motion-border-strong); }
+:where([data-motion-studio][data-theme='paper']) .om-home-template-search:focus-within {
+  border-color: var(--motion-neutral-n11);
+}
+.om-home-template-search input { font-size: var(--motion-text-sm); color: var(--motion-strong); }
+
+.om-home-template-toolbar {
+  position: sticky;
+  top: 0;
+  justify-content: flex-start;
+  z-index: 2;
+  padding-block: var(--motion-space-8);
+}
+
+/* Match the canvas at the scroll edge. Nothing is painted behind the inline tabs. */
+.om-home-template-toolbar[data-stuck] {
+  background: var(--motion-bg);
+}
+.om-sa-stream:has(.om-sa-stream-head-left:not(:empty)) .om-home-template-toolbar[data-stuck] {
+  padding-inline-start: var(--motion-space-44);
+}
+
+.om-home-template-tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+/* Keep the keyboard focus ring inside the horizontal scroll area. */
+.om-home-template-tabs [role='tab']:focus-visible {
+  outline-offset: -2px;
+}
+
+.om-sa-home-templates .om-home-template-more {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--motion-space-2);
+  padding: 0;
+  min-height: var(--motion-control-sm);
+  color: var(--motion-muted);
+  font-size: var(--motion-text-sm);
+}
+.om-home-template-group-heading .om-home-template-more { color: var(--motion-dim); }
+.om-sa-home-templates .om-home-template-more:hover { color: var(--motion-strong); }
+
+.om-home-template-panel {
+  /* Card badges and hover controls must scroll behind the sticky tabs and composer. */
+  isolation: isolate;
+  /* Opening a full category must not pull the scroll position back to its old cards. */
+  overflow-anchor: none;
+  display: grid;
+  gap: var(--motion-space-32);
+  padding-top: var(--motion-space-8);
+  color: inherit;
+  font-size: inherit;
+}
+.om-home-template-group { min-width: 0; scroll-margin-top: var(--motion-space-64); }
+.om-home-template-group-heading {
+  margin-bottom: var(--motion-space-12);
+  font-size: var(--motion-text-heading);
+}
+.om-home-template-group-heading h4 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: var(--motion-weight-regular);
+}
+.om-home-template-group > .om-home-template-more,
+.om-home-template-group > div:last-child > .om-home-template-more {
+  display: flex;
+  margin: var(--motion-space-16) auto 0;
+}
+
+.om-home-template-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-14);
+  padding: var(--motion-space-32) var(--motion-space-16);
+  text-align: center;
+}
+.om-home-template-empty p { margin: 0; }
+.om-home-template-empty-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-8);
+}
+
+.om-home-template-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--motion-space-16) var(--motion-space-12);
+}
+.om-home-template-grid .om-home-template-card {
+  min-width: 0;
+  height: auto;
+}
+.om-home-template-card .om-hub-showcase-media {
+  display: block;
+  aspect-ratio: 4 / 3;
+}
+.om-home-template-grid .om-home-template-card .om-hub-showcase-cta {
+  min-height: var(--motion-control);
+  padding: 0 var(--motion-space-16);
+  font-size: var(--motion-text-sm);
+  background: var(--motion-neutral-n0);
+  color: var(--motion-neutral-n11);
+}
+/* Keep the poster and the first video frame at the same scale during the fade. */
+.om-home-template-group[data-category="video"] .om-home-template-card:hover .om-hub-showcase-media img {
+  transform: none;
+}
+.om-home-template-grid .om-home-template-skeleton {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+
+.om-home-template-grid .om-gallery-card { margin: 0; }
+.om-home-template-grid .om-gallery-card-media { aspect-ratio: 16 / 10; }
+.om-home-template-grid .om-home-game-card .om-gallery-card-media { aspect-ratio: 4 / 3; }
+.om-home-template-group[data-recommended] .om-home-game-card .om-gallery-card-media { aspect-ratio: 16 / 9; }
+.om-home-template-grid .om-gallery-cover { width: 100%; height: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  .om-home-template-card:hover .om-hub-showcase-media img { transform: none; }
+}
+
+@container creation-home (max-width: 960px) {
+  .om-home-template-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .om-home-template-group[data-recommended] .om-home-template-grid > :nth-child(n+7) { display: none; }
+}
+@container creation-home (max-width: 640px) {
+  .om-home-template-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--motion-space-10);
+  }
+  .om-home-template-group[data-recommended] .om-home-template-grid > :nth-child(n+5) { display: none; }
+  .om-home-template-heading h3 { font-size: var(--motion-text-heading); }
+}

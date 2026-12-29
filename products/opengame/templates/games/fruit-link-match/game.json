@@ -1,0 +1,88 @@
+{
+  "id": "fruit-link-match",
+  "title": "Fruit Link Match",
+  "description": "Connect juicy pairs of strawberries, lemons, and kiwis using paths with at most two turns—race the clock to clear bright orchard boards.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap two matching fruit tiles that can connect with a clear path of up to three straight segments.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "水果连连看",
+      "description": "国民经典益智水果连连看：眼疾手快连接两个相同水果且拐弯不超过两次即可闪电消除，清爽脆甜越玩越上头！",
+      "controls": "依次点击两张相同水果牌，只要连线折弯不超过两次即可闪电消除，清空棋盘过关。"
+    },
+    "ja": {
+      "title": "フルーツリンクマッチ",
+      "description": "イチゴ、レモン、キウイのジューシーなペアを、最大2回のターンでつなげながら、鮮やかな果樹園のボードを素早くクリアしよう！",
+      "controls": "同じフルーツのタイルを2枚タップし、最大3段までの直線的な経路で繋げると、一気に消せてクリアです。"
+    },
+    "ko": {
+      "title": "과일 연결 매치",
+      "description": "딸기, 레몬, 키위 같은 과일들을 최대 두 번만 꺾으면서 연결하세요. 시간과 싸우며 밝고 아름다운 과수원 판을 깨끗이 정리해 보세요!",
+      "controls": "연결 경로에 직선 구간이 최대 세 개만 있으면 되는, 일치하는 두 개의 과일 타일을 차례로 탭하세요."
+    },
+    "de": {
+      "title": "Fruchtpaare verbinden",
+      "description": "Vernetzen Sie saftige Paare aus Erdbeeren, Zitronen und Kiwis über Pfade, die maximal zwei Biegungen aufweisen – und kämpfen Sie gegen die Zeit, um die leuchtenden Obstbrettchen blitzschnell zu leeren!",
+      "controls": "Tippen Sie zwei gleiche Fruchtplättchen an, die sich über einen maximal drei gerade Abschnitte langen Weg miteinander verbinden lassen."
+    },
+    "fr": {
+      "title": "Relie les fruits",
+      "description": "Connectez des paires juteuses de fraises, de citrons et de kiwis en utilisant des itinéraires ne comprenant pas plus de deux détours ; battez le temps pour nettoyer les grilles du verger !",
+      "controls": "Cliquez successivement sur deux tuiles de fruits identiques qui peuvent être reliées par une ligne droite ne dépassant pas trois segments."
+    },
+    "ru": {
+      "title": "Соедини фрукты",
+      "description": "Соединяйте сочные ягоды клубники, лимоны и киви по маршрутам, содержащим не более двух поворотов, и быстро очищайте экраны от ярких фруктовых элементов прежде, чем истечет время!",
+      "controls": "Нажмите на две одинаковые фруктовые карты, которые можно соединить по прямой линии, состоящей из не более трех участков."
+    },
+    "es": {
+      "title": "Conecta las frutas",
+      "description": "Conecta jugosas parejas de fresas, limones y kiwis utilizando caminos de un máximo de dos giros; compite contra el reloj para limpiar las tablas del huerto lleno de frutas.",
+      "controls": "Haz clic en dos fichas de frutas iguales que puedan conectarse a través de un camino recto de hasta tres segmentos."
+    },
+    "pt-br": {
+      "title": "Conecte as frutas",
+      "description": "Conecte pares suculentos de morangos, limões e kiwis usando caminhos com no máximo duas curvas – corra contra o tempo para limpar as placas do pomar!",
+      "controls": "Clique sequencialmente em duas peças de fruta iguais que possam ser conectadas por um caminho reto de no máximo três segmentos."
+    },
+    "it": {
+      "title": "Collega i frutti",
+      "description": "Connetti succose coppie di fragole, limoni e kiwi utilizzando percorsi con al massimo due deviazioni: sfida il tempo per eliminare rapidamente tutte le combinazioni disponibili nei tabellini dell’orto.",
+      "controls": "Tocca due tessere di frutta uguali che possano essere collegate tramite un percorso lineare che non superi i tre segmenti."
+    },
+    "tr": {
+      "title": "Meyveleri Birleştir",
+      "description": "Çilek, limon ve kivi gibi sulu meyveleri en fazla iki dönüşlü yollar kullanarak birbirine bağlayın ve parlak meyve bahçesi panellerini hızla temizleyin!",
+      "controls": "Üzerinde bulunan en fazla üç düz segmentle birbirine bağlanabilen iki aynı meyve kartını tıklayın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-action-arcade",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

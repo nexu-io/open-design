@@ -1,0 +1,88 @@
+.om-sa-export-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.om-sa-export-latest {
+  flex-shrink: 0;
+  margin-inline-start: var(--motion-space-8);
+  padding: var(--motion-space-2) var(--motion-space-6);
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-hover);
+  color: var(--motion-text);
+  font-size: var(--motion-text-xs);
+}
+
+.om-sa-deliverable-card[data-layout='compact-motion-project'] .om-sa-deliverable-hero-compact {
+  padding: 0;
+  gap: var(--motion-space-6);
+}
+
+.om-sa-deliverable-card[data-layout='compact-motion-project'] .om-sa-deliverable-main {
+  flex: 1 1 200px;
+}
+
+.om-sa-deliverable-card[data-layout='compact-motion-project'] .om-sa-deliverable-actions {
+  padding: 0;
+}
+
+.om-sa-deliverable-card[data-kind='motion-export'] .om-sa-deliverable-meta small,
+.om-sa-deliverable-card[data-layout='compact-motion-project'] .om-sa-deliverable-meta small {
+  white-space: normal;
+}
+
+.om-sa-export-history {
+  width: 100%;
+  min-width: 0;
+  font-size: var(--motion-text-sm);
+  color: var(--motion-text);
+}
+
+.om-sa-kit-bundle-row:has(> .om-sa-export-history) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.om-sa-kit-bundle-row > .om-sa-export-history {
+  grid-column: 1 / -1;
+  padding-inline: var(--motion-space-12);
+}
+
+.om-sa-export-history summary {
+  cursor: pointer;
+  padding-block: var(--motion-space-6);
+}
+
+.om-sa-export-history small,
+.om-sa-export-history time {
+  color: var(--motion-muted);
+  font-size: var(--motion-text-xs);
+}
+
+.om-sa-export-history > div,
+.om-sa-export-history button,
+.om-sa-export-history a {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+}
+
+.om-sa-export-history button,
+.om-sa-export-history a {
+  color: inherit;
+  cursor: pointer;
+  border-radius: var(--motion-radius-md);
+  padding: var(--motion-space-8) var(--motion-space-6);
+  text-decoration: none;
+}
+
+.om-sa-export-history button {
+  flex: 1;
+  text-align: start;
+}
+
+.om-sa-export-history button:hover,
+.om-sa-export-history a:hover {
+  background: var(--motion-hover);
+}

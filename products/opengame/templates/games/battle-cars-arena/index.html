@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b171a">
+  <title>Battle Cars Arena</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" aria-label="Battle Cars Arena">
+    <canvas id="arena" width="800" height="1422" aria-label="Desert demolition arena"></canvas>
+
+    <div id="hud" class="hud" hidden>
+      <div class="telemetry">
+        <div class="hud-line"><strong id="wave">WAVE 01</strong><span id="score">000000</span></div>
+        <div id="health" class="health" role="meter" aria-label="Hull integrity" aria-valuemin="0"><i></i></div>
+        <div class="hud-line hud-detail"><span id="hull">120 HULL</span><span id="scrap">3 SCRAP</span></div>
+      </div>
+      <button id="pause" class="square" type="button" aria-label="Pause" title="Pause (Esc)">
+        <span class="pause-icon" aria-hidden="true"></span>
+      </button>
+      <button id="mute" class="square" type="button" aria-label="Mute" aria-pressed="false" title="Mute (M)">
+        <span class="sound-icon" aria-hidden="true"></span>
+      </button>
+    </div>
+
+    <div id="controls" class="controls" hidden>
+      <div class="control-hint"><i aria-hidden="true"></i><span>DRAG TO STEER</span><small>TURRET AUTO-FIRES</small></div>
+      <button class="ability boost" id="boost" type="button" aria-label="Nitro boost" title="Nitro (Space)">
+        <i aria-hidden="true"></i><span>NITRO</span><small>READY</small>
+      </button>
+      <button class="ability rocket" id="rocket" type="button" aria-label="Launch rocket" title="Rocket (E)">
+        <i aria-hidden="true"></i><span>ROCKET</span><small>READY</small>
+      </button>
+    </div>
+    <div id="announcement" class="announcement" hidden><span></span><strong></strong></div>
+
+    <section id="title" class="screen title-screen" aria-labelledby="game-title">
+      <header class="title-lockup">
+        <div class="wordmark"><i aria-hidden="true"></i><span>DEMOLITION CIRCUIT</span><i aria-hidden="true"></i></div>
+        <h1 id="game-title">BATTLE CARS <em>ARENA</em></h1>
+      </header>
+      <div class="start-deck">
+        <div class="setup">
+          <div class="setup-item">
+            <label for="stage">STARTING WAVE</label>
+            <select id="stage"></select>
+          </div>
+          <div class="setup-item">
+            <label for="mode">MODE</label>
+            <select id="mode"></select>
+          </div>
+        </div>
+        <button id="play" class="primary" type="button"><i aria-hidden="true"></i> PLAY</button>
+        <p class="input-hint">DRAG OR WASD TO DRIVE <b>·</b> SPACE FOR NITRO <b>·</b> E FOR ROCKET</p>
+      </div>
+    </section>
+
+    <section id="result" class="screen dialog-screen" aria-labelledby="dialog-title" hidden>
+      <div class="dialog">
+        <div id="dialog-kicker" class="eyebrow"></div>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-detail"></p>
+        <div id="upgrades" class="upgrades" hidden></div>
+        <button id="continue" class="primary" type="button"></button>
+        <div class="dialog-links">
+          <button id="restart" type="button">Restart run</button>
+          <button id="menu" type="button">Main menu</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

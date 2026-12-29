@@ -1,0 +1,87 @@
+{
+  "id": "happy-glass-draw",
+  "title": "Happy Glass Draw",
+  "description": "Sketch clever physics bridges and funnels with a single pencil stroke to channel rushing water into an empty smiling glass for three-star perfection.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Press and drag to draw solid pencil lines that guide falling water smoothly into the cup up to the dotted fill line.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "欢乐水杯画线",
+      "description": "全球亿级下载经典物理画线欢乐水杯：用一支铅笔自由画线搭建导流槽，把清水精准引入空水杯让它开心大笑，画得越短星级越高！",
+      "controls": "按住屏幕自由画线搭建物理滑道，引导水流灌满下方水杯至虚线以上即可三星通关。"
+    },
+    "ja": {
+      "title": "ハッピーグラス ドロー",
+      "description": "一本の鉛筆で巧妙な物理的な橋やパイプを描き、流れる水を空の、笑顔のグラスの中に導いて、三つ星の完璧な結果を目指そう。",
+      "controls": "画面を押しながらドラッグして太い鉛筆線を引くと、落ちてくる水が滑らかにカップの中に流れ込み、点線で示されたラインより上まで満たされます。これでスター3つを獲得できます。"
+    },
+    "ko": {
+      "title": "즐거운 물잔 그림 그리기",
+      "description": "단 한 번의 펜 스트로크로 영리한 물리학적 구조의 다리와 깔때기를 그려서 흐르는 물을 빈 유리컵 속으로 정확히 유도하세요. 그렇게 하면 3성을 달성할 수 있습니다!",
+      "controls": "화면을 누르고 드래그하여 물이 점선 위까지 매끄럽게 컵 안으로 흘러들어가도록 하는 단단한 선을 그려주세요."
+    },
+    "de": {
+      "title": "Zeichne fürs Wasserglas",
+      "description": "Skizzieren Sie mit nur einem Strich eines Bleistifts geschickte physikalische Konstruktionen und Kanäle, um das fließende Wasser in ein leeres, lächelndes Glas zu leiten – für drei Sterne Perfektion!",
+      "controls": "Drücken und ziehen Sie, um feste Bleistiftlinien zu zeichnen, die das herabfallende Wasser geschmeidig in die Tasse leiten – bis es die gepunktete Linie erreicht hat. So schaffen Sie drei Sterne."
+    },
+    "fr": {
+      "title": "Dessine pour remplir le verre",
+      "description": "Créez des ponts et des entonnoirs grâce à un simple trait de crayon, pour diriger l’eau qui coule vers un verre vide et souriant, et atteignez la perfection pour trois étoiles !",
+      "controls": "Appuyez et faites glisser votre doigt pour tracer des lignes continues qui guideront l'eau en train de tomber vers la coupe, jusqu'à la ligne pointillée. C'est ainsi que vous obtiendrez trois étoiles en terminant le niveau."
+    },
+    "ru": {
+      "title": "Нарисуй путь для воды",
+      "description": "Набросайте умные физические конструкции и каналы всего одним мазком карандаша, чтобы направить бурлящую воду в пустой, улыбающийся стакан – и добейтесь трехзвездочного результата!",
+      "controls": "Нажмите и проведите курсор, чтобы нарисовать плотные линии, которые направят падающую воду в чашку до линии с точками. Так вы получите трею звезды."
+    },
+    "es": {
+      "title": "Dibuja para llenar el vaso",
+      "description": "Dibuja puentes y embudos basados en principios físicos ingeniosos con solo un trazo de lápiz, para guiar el agua corriente hacia un vaso vacío y sonriente y lograr la perfección de tres estrellas.",
+      "controls": "Presiona y arrastra para dibujar líneas rectas con el lápiz que guíen el agua que cae de manera fluida hacia el vaso, hasta que llegue por encima de la línea de puntos. De esta manera, completarás el nivel con tres estrellas."
+    },
+    "pt-br": {
+      "title": "Desenhe e encha o copo",
+      "description": "Desenhe pontes e canais físicos inteligentes com apenas um traço de lápis, direcionando a água corrente para dentro de um copo vazio e sorridente – assim você alcançará a perfeição de três estrelas!",
+      "controls": "Pressione e arraste para desenhar linhas retas com o lápis que guiarão a água caindo de forma suave até encher o copo acima da linha pontilhada. Assim, você conseguirá completar o nível com três estrelas."
+    },
+    "it": {
+      "title": "Disegna e riempi il bicchiere",
+      "description": "Disegna ponti e condutti basati su principi fisici intelligenti con un solo tratto di matita, per far fluire l’acqua verso un bicchiere vuoto e sorridente, raggiungendo la perfezione e ottenendo tre stelle!",
+      "controls": "Premi e trascina per disegnare linee dritte con la penna che guidino l’acqua che cade verso la coppa, fino a quando non raggiunge la linea tratteggiata. In questo modo otterrai tre stelle e supererai il livello."
+    },
+    "tr": {
+      "title": "Bardağı Doldur",
+      "description": "Tek bir fırça darbesiyle akıp giden suyu boş ve gülümseyen bir bardağa yönlendirerek üç yıldızlık mükemmelliğe ulaşın. Zekice fizik kurallarını kullanarak köprüler ve huniler çizin.",
+      "controls": "Düşen suyun düzgün bir şekilde kupaya, noktalı çizgiye kadar ulaşmasını sağlamak için ekrana basıp sürükleyerek kalın kurşun kalem çizgileri çizin."
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "mechanic-sports-ball",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

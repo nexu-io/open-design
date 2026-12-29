@@ -1,0 +1,153 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-8) var(--motion-space-12);
+  width: 100%;
+  padding: var(--motion-space-8) var(--motion-space-12);
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--motion-radius-lg);
+  background: var(--motion-inset);
+  color: var(--motion-text);
+}
+
+.bar[data-campaign="year-end"] {
+  background:
+    radial-gradient(
+      ellipse 88% 200% at 92% 50%,
+      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 34%, transparent) 0%,
+      color-mix(in srgb, var(--motion-yearend-arcade-violet) 16%, transparent) 48%,
+      transparent 82%
+    ),
+    var(--motion-yearend-arcade-ink-deep);
+  color: var(--motion-yearend-arcade-headline);
+}
+
+:global([data-theme="paper"]) .bar[data-campaign="year-end"] {
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 10%, var(--motion-inset)) 0%,
+    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 22%, var(--motion-inset)) 100%
+  );
+  color: var(--motion-strong);
+}
+
+.lead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--motion-creation-home-accent);
+}
+
+:global([data-theme="paper"]) .icon {
+  color: var(--motion-success);
+}
+
+.copy {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  line-height: 1.45;
+  color: inherit;
+}
+
+.bar[data-campaign="standard"] .copy {
+  color: var(--motion-muted);
+}
+
+.actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  flex-shrink: 0;
+}
+
+.discount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  padding: 0 var(--motion-space-6);
+  border: 0;
+  border-radius: var(--motion-radius-sm);
+  background: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 24%, transparent);
+  color: var(--motion-yearend-arcade-badge-fg);
+  font-family: var(--motion-font-mono);
+  font-size: var(--motion-text-step-10);
+  font-weight: var(--motion-weight-bold);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+:global([data-theme="paper"]) .discount {
+  background: color-mix(in srgb, var(--motion-yearend-arcade-violet) 14%, transparent);
+  color: var(--motion-yearend-arcade-extrude-1);
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-4);
+  height: 28px;
+  padding: 0 var(--motion-space-12);
+  border: 0;
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-creation-home-accent);
+  color: var(--motion-creation-home-accent-ink);
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-bold);
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.cta:hover,
+.cta:focus-visible {
+  background: color-mix(in srgb, var(--motion-creation-home-accent) 88%, var(--motion-strong));
+  color: var(--motion-creation-home-accent-ink);
+  text-decoration: none;
+}
+
+.cta:focus-visible {
+  outline: 2px solid var(--motion-focus);
+  outline-offset: 2px;
+}
+
+.bar[data-campaign="year-end"] .cta {
+  background: var(--motion-yearend-arcade-white);
+  color: var(--motion-yearend-arcade-ink-deep);
+}
+
+.bar[data-campaign="year-end"] .cta:hover,
+.bar[data-campaign="year-end"] .cta:focus-visible {
+  background: color-mix(in srgb, var(--motion-yearend-arcade-white) 88%, var(--motion-yearend-arcade-orchid-bright));
+  color: var(--motion-yearend-arcade-ink-deep);
+}
+
+:global([data-theme="paper"]) .bar[data-campaign="year-end"] .cta {
+  background: var(--motion-action);
+  color: var(--motion-on-action);
+}
+
+:global([data-theme="paper"]) .bar[data-campaign="year-end"] .cta:hover,
+:global([data-theme="paper"]) .bar[data-campaign="year-end"] .cta:focus-visible {
+  background: var(--motion-action-hover);
+  color: var(--motion-on-action);
+}

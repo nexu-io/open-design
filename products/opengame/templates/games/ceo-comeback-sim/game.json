@@ -1,0 +1,88 @@
+{
+  "id": "ceo-comeback-sim",
+  "title": "CEO Comeback Sim",
+  "description": "Start from rock bottom and climb the corporate ladder—make sharp office choices, crush rival schemes, build business ventures, and rise into an unstoppable billionaire CEO.",
+  "genre": "story",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap choices, complete business tasks, and invest earnings to boost your career rank and wealth.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "霸总职场逆袭",
+      "description": "抖音爽文题材爆款职场逆袭：从底层打工人开局，精准抉择职场危机、投资创业一路打脸逆袭成为顶级商业霸总！",
+      "controls": "点击做出关键职场与商业抉择，完成逆袭任务积累资产，一路升职加薪成为商业霸总。"
+    },
+    "ja": {
+      "title": "バスター社長の職場逆襲",
+      "description": "底辺からスタートし、企業の階段を駆け上がれ。的確な職場での選択をし、ライバルの策略を打ち破り、事業を築き上げ、止められない億万長者のCEOになろう。",
+      "controls": "選択肢をタップしてビジネスタスクをこなし、得た収益を投資してキャリアランクと財産を築き上げましょう。"
+    },
+    "ko": {
+      "title": "패왕의 직장 역전",
+      "description": "바닥에서 시작하여 기업 사다리를 올라라! 현명한 직장 내 선택을 하고, 경쟁자들의 음모를 물리치며, 사업을 일구어 막을 수 없는 억만장자 CEO가 되어보세요.",
+      "controls": "올바른 선택을 하고 비즈니스 과제를 완수하며 수익을 투자하여 경력 순위와 재산을 키워나가세요."
+    },
+    "de": {
+      "title": "Zurück an die Firmenspitze",
+      "description": "Starten Sie von ganz unten und erklimmen Sie die Karriereleiter: Treffen Sie kluge Entscheidungen im Büro, durchschlagen Sie die Intrigen Ihrer Konkurrenten, gründen Sie Unternehmen und werden Sie zum unerschütterlichen Milliardär-CEO.",
+      "controls": "Treffen Sie entscheidende berufliche und geschäftliche Wahlmöglichkeiten, erledigen Sie Geschäftsaufgaben und investieren Sie Ihre Einnahmen, um Ihre Karrierestufe und Ihr Vermögen zu steigern."
+    },
+    "fr": {
+      "title": "Retour à la tête de l’entreprise",
+      "description": "Départez du fond du gouffre et grimpez les échelons de la hiérarchie : prenez des décisions judicieuses au bureau, déjouez les plans de vos rivaux, développez des entreprises et devenez un PDG milliardaire irrésistible.",
+      "controls": "Faites des choix décisifs dans le monde professionnel et commercial, accomplissez des missions pour votre renaissance professionnelle et accumulez des richesses, afin de progresser dans votre carrière et d'augmenter votre patrimoine."
+    },
+    "ru": {
+      "title": "Возвращение директора",
+      "description": "Начните с самого низа и взбирайтесь по корпоративной лестнице: принимайте решительные решения в офисе, разрушайте сопернические заговоры, создавайте бизнес-проекты и превратитесь в неудержимого миллиардера-генерального директора.",
+      "controls": "Нажимайте на соответствующие варианты выбора, выполняйте бизнес-задачи и инвестируйте полученные доходы, чтобы повысить свой профессиональный ранг и увеличить богатство."
+    },
+    "es": {
+      "title": "El regreso del jefe",
+      "description": "Comienza desde el fondo y sube los escalones de la empresa: toma decisiones acertadas en el trabajo, derrota las estrategias de tus rivales, crea negocios propios y conviértete en un CEO multimillonario e imparable.",
+      "controls": "Elige las opciones adecuadas, completa las tareas comerciales y invierte tus ganancias para mejorar tu posición profesional y aumentar tu riqueza."
+    },
+    "pt-br": {
+      "title": "De volta ao comando",
+      "description": "Comece do fundo do poço e suba a escada corporativa: faça escolhas acertadas no ambiente de trabalho, destrua as tramas dos rivais, crie negócios próprios e torne-se um CEO bilionário e imparável.",
+      "controls": "Faça escolhas cruciais no ambiente de trabalho e nos negócios, complete tarefas comerciais e invista seus lucros para aumentar sua posição na carreira e sua riqueza."
+    },
+    "it": {
+      "title": "Ritorno al vertice",
+      "description": "Inizia dal fondo e scala la gerarchia aziendale: prendi decisioni sagge in ufficio, sconfiggi le strategie dei tuoi rivali, avvia imprese commerciali e diventa un CEO miliardario inarrestabile.",
+      "controls": "Fai le scelte giuste, svolgi compiti lavorativi e investi i tuoi guadagni per migliorare la tua posizione professionale e aumentare la tua ricchezza."
+    },
+    "tr": {
+      "title": "Patronun Dönüşü",
+      "description": "En alttan başlayıp şirketler dünyasında yükselin; akıllıca ofis kararları alın, rakiplerin tuzaklarını bozun, işletmeler kurun ve durdurulamaz bir milyarder CEO olun.",
+      "controls": "Seçimler yapın, iş görevlerini tamamlayın ve elde edilen geliri yatırarak kariyerinizdeki rütbenizi ve servetinizi artırın."
+    }
+  },
+  "genreId": "story",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-story",
+    "mechanic-simulation",
+    "mechanic-word-trivia",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

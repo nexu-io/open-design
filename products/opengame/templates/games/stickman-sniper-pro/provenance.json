@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "stickman-sniper-pro",
+    "title": "Stickman Sniper Pro"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "682e37e550e4756fcb886eb04710763477db9ddbffe3d98a6e1d397f3a60f4ed"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "baa1d706da1f07caf5ac46677647ca42ebde27512be2912b6ee305b55e7aa6d0"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cb2934402d2172c459eed3c595647b7651aed3d9df0bdf5b8b0efdcae8fac6f6"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2688ad042e12c09f312b40506f973dd2c3ebea98f8180cdb164e9e9508b45181"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "15cc942f84e6fe15230fa8b736a70efaf23e22d1910f8a933ff7fbcae94b8cc5"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "032a3d2fe4883fb5b16c18e993c1df7648937720cdfa1b6dc06b70214bd4bd0d"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "70e7d0c038189ec1a39425f6e64afd2882c678090e8175a9cc6e19221b44bee4"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "027c842e70b794f86e2357204fdc354637d248a176e129b690e69472fc6f3e66"
+    }
+  ]
+}

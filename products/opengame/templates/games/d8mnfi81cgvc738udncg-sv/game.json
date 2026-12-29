@@ -1,0 +1,80 @@
+{
+  "id": "d8mnfi81cgvc738udncg-sv",
+  "title": "Ray Barrier",
+  "description": "Mobile-friendly canvas survival game \"Barreira Contra Raios\". The player taps Iniciar, then draws/re-draws a glowing cyan barrier with mouse or touch to intercept incoming yellow rays before they hit the man at the bottom. Score is blocked rays and survival seconds shown on game-over overlay. Screens/components include HUD status, canvas arena, start/retry card, and tip text. Visual style is dark gradient, neon rays, simple character art, and a faint loaded reference image. No win state, persistence, audio, or external leaderboard.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/d6318ac4d0ec91a98d157b76d234aea0d93938e04c554510425af0f9f5cb03b3",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "射线屏障",
+      "description": "《射线屏障》是一款适配手机端的画线防守生存游戏。点击开始后，使用鼠标或触屏反复绘制发光的青色能量屏障，在黄色射线击中底部的小人前将其拦截。游戏结束界面会统计成功拦截的射线数与存活秒数，整体采用深色渐变与霓虹射线画风，配有状态栏与重玩提示卡片。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "レイ・バリア",
+      "description": "迫りくる黄色の光線から下のキャラクターを守り抜くネオン風サバイバルゲーム。スタートボタンを押したら、マウスやタッチ操作で光るシアンのバリアを素早く描き直し、光線をすべて防ぎ切ろう。ブロック数と生存時間がスコアとして記録されます。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "레이 배리어",
+      "description": "쏟아지는 노란 광선으로부터 아래쪽 캐릭터를 지키는 모바일 친화 서바이벌 게임입니다. 시작을 누른 뒤 마우스나 터치로 빛나는 청록색 방어막을 그려 날아오는 광선을 막아내세요. 막아낸 광선 수와 생존 시간이 기록으로 남습니다.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Strahlenbarriere",
+      "description": "Ein mobiles Neon-Überlebensspiel („Barreira Contra Raios“). Tippe auf Start und zeichne mit Maus oder Finger immer wieder eine leuchtend cyanfarbene Barriere, um herannahende gelbe Strahlen abzublocken, bevor sie die Figur unten treffen. Gezählt werden abgewehrte Strahlen und Überlebenszeit.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Barrière de Rayons",
+      "description": "Un jeu de survie néon sur mobile (« Barreira Contra Raios »). Lancez la partie puis tracez et retracez à la souris ou au doigt une barrière cyan lumineuse pour bloquer les rayons jaunes avant qu'ils n'atteignent le personnage en bas. Score basé sur les rayons bloqués et le temps de survie.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Лучевой барьер",
+      "description": "Мобильная неоновая игра на выживание («Barreira Contra Raios»). Нажмите «Старт» и рисуйте мышью или пальцем светящийся голубой барьер, перехватывая жёлтые лучи до того, как они поразят персонажа внизу. Игра считает заблокированные лучи и время выживания.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Barrera de Rayos",
+      "description": "Un juego móvil de supervivencia con estética neón («Barreira Contra Raios»). Pulsa iniciar y dibuja una barrera cian luminosa con el ratón o el dedo para interceptar los rayos amarillos antes de que alcancen al personaje abajo. Registra los rayos bloqueados y tu tiempo de supervivencia.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Barreira Contra Raios",
+      "description": "Jogo de sobrevivência mobile-first em estilo neon. Toque em Iniciar e desenhe ou redesenhe uma barreira ciano brilhante com o mouse ou toque para interceptar os raios amarelos antes que atinjam o personagem abaixo, registrando raios bloqueados e tempo de sobrevivência.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Barriera di Raggi",
+      "description": "Un gioco mobile di sopravvivenza in stile neon («Barreira Contra Raios»). Avvia la partita e traccia con mouse o tocco una barriera ciano luminosa per intercettare i raggi gialli prima che colpiscano il personaggio in basso, tenendo traccia di raggi bloccati e secondi di sopravvivenza.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Işın Bariyeri",
+      "description": "Neon tarzı mobil uyumlu hayatta kalma oyunu. Başlat'a dokunun, ardından fare veya dokunmayla parlak camgöbeği bariyerler çizerek gelen sarı ışınları alttaki karaktere çarpmadan durdurun. Engellenen ışın sayısı ve hayatta kalma süresi skorunuza yansır.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

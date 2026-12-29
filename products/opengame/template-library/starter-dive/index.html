@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Wave Dive Club</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        box-sizing: border-box;
+      }
+      body {
+        overflow: hidden;
+        font:
+          900 36px Arial,
+          sans-serif;
+        color: white;
+        text-align: center;
+      }
+      main {
+        width: 1080px;
+        height: 1920px;
+        background: #022328;
+        position: relative;
+        overflow: hidden;
+        --mint: #99ffe0;
+      }
+      #sea {
+        position: absolute;
+        width: 1920px;
+        height: 1224px;
+        left: -489px;
+        top: 510px;
+        transform-origin: 1029px 450px;
+      }
+      #shade {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(#00191c77, #00191c00 37%, #00191cdd 90%);
+      }
+      #bubbles i {
+        position: absolute;
+        border-radius: 50%;
+        background: #cfffff77;
+      }
+      header {
+        position: absolute;
+        top: 57px;
+        left: 54px;
+        color: var(--mint);
+        width: 972px;
+        letter-spacing: 9px;
+      }
+      nav {
+        display: flex;
+        gap: 15px;
+        margin-bottom: 63px;
+      }
+      nav i {
+        background: #ffffff44;
+        width: 231px;
+        height: 9px;
+      }
+      nav b {
+        display: block;
+        background: var(--mint);
+        height: 100%;
+        transform-origin: left;
+      }
+      section {
+        position: absolute;
+        inset: 0;
+        visibility: hidden;
+      }
+      h1,
+      h2 {
+        position: absolute;
+        width: 100%;
+        font: 900 276px/0.98 Arial;
+        transform: rotate(-2.58deg);
+      }
+      h1 {
+        top: 1015px;
+      }
+      h2 {
+        top: 1258px;
+        color: var(--mint);
+      }
+      article {
+        position: absolute;
+        top: 336px;
+        left: 144px;
+        width: 792px;
+        height: 954px;
+        border-radius: 54px;
+        padding: 30px;
+        background: var(--mint);
+        color: #022328;
+        font-size: 45px;
+      }
+      #night article {
+        background: #f8f7ed;
+      }
+      figure {
+        height: 666px;
+        border-radius: 36px;
+        overflow: hidden;
+        margin-bottom: 40px;
+      }
+      figure img {
+        width: 1920px;
+        height: 1224px;
+        position: relative;
+        top: -120px;
+        left: -756px;
+      }
+      #night img {
+        left: -552px;
+      }
+      strong {
+        display: block;
+        font-size: 93px;
+        line-height: 1.3;
+      }
+      .tour h1,
+      .tour h2 {
+        font-size: 198px;
+      }
+      .tour h1 {
+        top: 1350px;
+      }
+      .tour h2 {
+        top: 1548px;
+      }
+      #reef h1 {
+        font-size: 174px;
+      }
+      footer {
+        position: absolute;
+        top: 1605px;
+        left: 189px;
+        width: 702px;
+        line-height: 150px;
+        border-radius: 75px;
+        font-size: 57px;
+        color: #022328;
+        background: var(--mint);
+      }
+      #transition {
+        position: absolute;
+        inset: 0;
+        background: var(--mint);
+        top: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <main
+      data-composition-id="main"
+      data-start="0"
+      data-duration="12"
+      data-fps="30"
+      data-width="1080"
+      data-height="1920"
+    >
+      <img id="sea" src="assets/dive.webp" alt="" />
+      <div id="shade"></div>
+      <div id="bubbles"></div>
+      <header>
+        <nav>
+          <i><b></b></i>
+          <i><b></b></i>
+          <i><b></b></i>
+          <i><b></b></i>
+        </nav>
+        WAVE / DIVE CLUB
+      </header>
+      <section id="intro">
+        <h1>DIVE</h1>
+        <h2>DEEP.</h2>
+        <footer>EXPLORE ↓</footer>
+      </section>
+      <section id="reef" class="tour">
+        <article>
+          <figure><img id="reef-photo" src="assets/dive.webp" data-start="3" data-duration="3" alt="" /></figure>
+          01 / OPEN WATER
+          <strong>REEF TOUR</strong>
+        </article>
+        <h1>FIND YOUR</h1>
+        <h2>FLOW.</h2>
+      </section>
+      <section id="night" class="tour">
+        <article>
+          <figure><img id="night-photo" src="assets/dive.webp" data-start="6" data-duration="3" alt="" /></figure>
+          02 / BLUE HOUR
+          <strong>NIGHT DIVE</strong>
+        </article>
+        <h1>AFTER</h1>
+        <h2>DARK.</h2>
+      </section>
+      <section id="booking">
+        <h1>YOUR</h1>
+        <h2>TURN.</h2>
+        <footer>BOOK A DIVE →</footer>
+      </section>
+      <div id="transition"></div>
+    </main>
+    <script>
+      const tl = gsap.timeline({ paused: true, defaults: { ease: 'none' } });
+      const pop = 'elastic.out(1,0.74)';
+      for (let i = 0; i < 24; i++) {
+        const dot = document.createElement('i');
+        document.getElementById('bubbles').append(dot);
+        const size = 4 + (i % 4) * 2;
+        gsap.set(dot, {
+          width: size,
+          height: size,
+          left: (i * 231 + 120) % 1080,
+          top: 1920 - ((i * 177) % 1920),
+        });
+        tl.to(dot, { y: -36 * (13 + i), x: 27 * Math.sin(i), duration: 12 }, 0);
+      }
+      tl.to('#sea', { x: 66, duration: 3, repeat: 3, yoyo: true, ease: 'sine.inOut' }, 0);
+      document.querySelectorAll('section').forEach((scene, i) => {
+        const start = i * 3;
+        const zoom = i === 1 ? 3.17 : 2.72;
+        tl.fromTo('#sea', { scale: zoom }, { scale: zoom + 0.16, duration: 3, immediateRender: false }, start)
+          .fromTo(document.querySelectorAll('nav b')[i], { scaleX: 0 }, { scaleX: 1, duration: 3 }, start)
+          .set(scene, { visibility: 'visible' }, start)
+          .from(scene.querySelector('h1'), { x: -1200, duration: 1, ease: pop }, start)
+          .from(scene.querySelector('h2'), { x: 1200, duration: 1, ease: pop }, start + 0.12);
+        const card = scene.querySelector('article');
+        if (card) {
+          tl.from(card, { y: 1020, duration: 1.15, ease: pop }, start)
+            .fromTo(
+              card,
+              { rotation: i === 1 ? -7 : 3 },
+              { rotation: i === 1 ? -3 : 7, duration: 1.5, yoyo: true, repeat: 1, ease: 'sine.inOut' },
+              start,
+            )
+            .to(card.querySelector('img'), { x: 66, duration: 3 }, start);
+        } else tl.from(scene.querySelector('footer'), { scale: 0, duration: 1, ease: pop }, start + 0.35);
+        tl.to('#transition', { yPercent: -100, duration: 0.28 }, start + 2.72)
+          .set(scene, { visibility: 'hidden' }, start + 3)
+          .set('#transition', { yPercent: 0 }, start + 3);
+      });
+      window.__timelines = { main: tl };
+    </script>
+  </body>
+</html>

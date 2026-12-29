@@ -1,0 +1,88 @@
+{
+  "id": "cube-chain-2048",
+  "title": "Cube Chain 2048",
+  "description": "Aim and fire bouncing 3D numbered cubes down a physics runway—collide matching blocks to trigger bouncy chain-reaction merges all the way past 2048.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Hold and drag horizontally to aim your cube along the lane, then release to launch it into matching numbered cubes.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "3D 方块 2048",
+      "description": "爆款物理弹射合成 2048：拉线发射 Q 弹 3D 数字方块，碰撞相同数字触发连环弹跳合成暴击，根本停不下来！",
+      "controls": "按住屏幕左右滑动瞄准发射位置，松手弹射方块撞击相同数字方块触发连锁升级合成。"
+    },
+    "ja": {
+      "title": "3Dブロックス 2048",
+      "description": "物理法則に基づくレーンを滑らせながら、3Dの数字付きブロックを狙い撃ちして発射しよう。同じ数字のブロック同士を衝突させて連鎖反応を引き起こし、2048を超えても弾き続ける合成爆発を実現しよう！",
+      "controls": "画面を左右にスワイプしてキューブをレーン上に狙いを定め、手を離すと同じ番号のキューブに衝突して連鎖反応を引き起こします。"
+    },
+    "ko": {
+      "title": "3D 큐브 2048",
+      "description": "물리 역학 원리에 기반한 3D 숫자 큐브들을 활강로 위로 발사하세요. 같은 숫자의 큐브들을 충돌시켜 연쇄 반응을 일으키고, 2048을 넘어서까지 계속해서 폭발적인 합체를 이어가보세요!",
+      "controls": "화면을 가로로 드래그하여 큐브를 레인을 따라 조준한 뒤, 손을 놓아 같은 숫자의 큐브를 타격하여 연쇄 업그레이드를 유발하세요."
+    },
+    "de": {
+      "title": "3D-Blokkade 2048",
+      "description": "Zielen und schießen Sie 3D-nummerierte Würfel eine physikalisch basierte Bahn entlang – stoßen Sie passende Blöcke zusammen, um Kettenreaktionen auszulösen und so bis weit über die Zahl 2048 hinaus weitere Kombinationen zu erzielen.",
+      "controls": "Halten Sie den Bildschirm und ziehen Sie ihn horizontal, um den Würfel entlang der Linie auszurichten, und lassen Sie dann los, um ihn gegen Würfel mit der gleichen Nummer abschießen zu lassen – dadurch wird eine Kettenreaktion ausgelöst und eine höhere Stufe erreicht."
+    },
+    "fr": {
+      "title": "3D Blocs 2048",
+      "description": "Visez et tirez pour envoyer des cubes numérotés 3D le long d’une piste physique ; faites collider des blocs identiques pour déclencher des réactions en chaîne qui provoqueront des rebonds continus, jusqu’à dépasser le chiffre 2048.",
+      "controls": "Tenez et faites glisser horizontalement pour viser la position de lancement de votre cube, puis lâchez pour qu’il heurte les cubes portant le même numéro et déclenche ainsi une chaîne d’actions menant à une mise à niveau."
+    },
+    "ru": {
+      "title": "3D Кубики 2048",
+      "description": "Направляйте и стреляйте 3D-кубиками с числами по физической дорожке для их столкновения; совпадающие блоки вызывают цепную реакцию с прыжками, в результате чего происходит их слияние. Продолжайте этот процесс, пока не достигнете числа 2048!",
+      "controls": "Удерживайте экран и проводите его в горизонтальном направлении, чтобы навести кубик на нужное положение, затем отпустите, чтобы он вылетел и столкнулся с кубиками с соответствующими числами, тем самым запустив цепную реакцию и вызвав их синтез."
+    },
+    "es": {
+      "title": "3D Cubos 2048",
+      "description": "Apunta y dispara cubos numerados en 3D a lo largo de una pista basada en las leyes de la física; coloca bloques que coincidan para desencadenar reacciones en cadena que provocan explosiones en cadena, ¡hasta superar el número 2048!",
+      "controls": "Mantén presionado y arrastra horizontalmente para apuntar tu cubo a lo largo de la pista, luego suelta para que se lance y choque contra cubos con el mismo número, provocando así una reacción en cadena que te permitirá avanzar en el nivel."
+    },
+    "pt-br": {
+      "title": "3D Blocos 2048",
+      "description": "Aponte e dispare cubos numerados 3D por uma pista baseada em leis da física; colida blocos que correspondam entre si para desencadear reações em cadeia que provocam saltos e combinações, até ultrapassar o número 2048!",
+      "controls": "Segure e arraste horizontalmente para mirar a posição de lançamento do seu cubo, depois solte para que ele atinja os cubos com o mesmo número e desencadeie uma reação em cadeia que levará à sua evolução."
+    },
+    "it": {
+      "title": "3D Cubi 2048",
+      "description": "Mirare e sparare per far rimbalzare i cubi numerati 3D lungo una “pista di lancio” basata sulle leggi della fisica: far collidere i blocchi corrispondenti per attivare reazioni a catena che generano ulteriori rimbalzi, fino a superare il numero 2048.",
+      "controls": "Tenete premuto lo schermo e trascinate orizzontalmente per mirare la posizione di lancio del cubo, poi rilasciate per farlo colpire i cubi con lo stesso numero e innescare così una reazione a catena che porterà all’upgrade e alla fusione dei cubi."
+    },
+    "tr": {
+      "title": "3D Küpler 2048",
+      "description": "Fizik kurallarına göre hareket eden 3D numaralı küpleri hedef alıp fırlatın; aynı numaralı blokları çarptırarak zincirleme reaksiyonlar tetikleyin ve 2048’i aşan bir süreçte sürekli patlamalar yaratın!",
+      "controls": "Yatay olarak tutup sürükleyerek küpünüzü ray boyunca hedefe yönlendirin, ardından bırakarak aynı numaralı küplerle çarpıştırın ve zincirleme yükseltme etkisini tetikleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-puzzle-casual",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

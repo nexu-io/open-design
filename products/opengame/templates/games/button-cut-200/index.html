@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbefe7">
+  <title>Button Cut 200</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" id="game" data-phase="title" aria-label="Button Cut 200">
+    <canvas id="canvas" aria-hidden="true"></canvas>
+    <header class="masthead">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="6" cy="6" r="3.2"/><circle cx="6" cy="18" r="3.2"/>
+          <path d="M8.4 8.3 20 19M8.4 15.7 20 5M14.2 12h.1"/>
+        </svg>
+      </span>
+      <span>THREAD &amp; THIMBLE<small>THE SEWING ROOM</small></span>
+    </header>
+
+    <section class="title" id="title" aria-labelledby="title-name">
+      <div class="intro">
+        <span class="kicker">A TAILOR’S PUZZLE</span>
+        <h1 id="title-name">Button Cut <em>200</em></h1>
+        <p>A little snip goes a long way.</p>
+      </div>
+      <div class="hero-space" id="hero-space" aria-hidden="true"></div>
+      <div class="title-controls">
+        <div class="catalog">
+          <label>STAGE<select id="stage"></select></label>
+          <label>PUZZLE<select id="pattern"></select></label>
+        </div>
+        <button class="primary" id="play" type="button">Play puzzle <span aria-hidden="true">→</span></button>
+        <p class="instruction"><span aria-hidden="true"></span> Swipe across matching buttons to snip <span aria-hidden="true"></span></p>
+      </div>
+    </section>
+
+    <section class="workbench" id="workbench" aria-label="Current puzzle" hidden>
+      <div class="puzzle-heading">
+        <span class="kicker" id="stage-name"></span>
+        <h2 id="puzzle-name"></h2>
+        <p id="guidance">Swipe along a straight line of matching buttons.</p>
+      </div>
+      <div class="meters">
+        <div><span>BUTTONS LEFT</span><strong id="remaining"></strong></div>
+        <div class="progress" id="progress" role="progressbar" aria-label="Buttons snipped" aria-valuemin="0"><i></i></div>
+        <div><span>SCORE</span><strong id="score"></strong></div>
+      </div>
+      <div class="board-space" id="board-space" role="application" tabindex="0"
+        aria-label="Puzzle board. Arrow keys move the cursor. Enter picks the first and last button. Escape cancels."
+        aria-describedby="cursor-status"></div>
+      <span class="sr-only" id="cursor-status"></span>
+      <p class="feedback" id="feedback" role="status"></p>
+      <div class="tools" aria-label="Puzzle controls">
+        <button id="undo" type="button"><span aria-hidden="true">↶</span>Undo</button>
+        <button id="hint" type="button"><span aria-hidden="true">◇</span>Hint</button>
+        <button id="mute" type="button" aria-pressed="false"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 8 15 4v16l-5-4H6V8zM18 8a6 6 0 0 1 0 8"/></svg></span>Sound</button>
+        <button id="pause" type="button"><span aria-hidden="true">Ⅱ</span>Pause</button>
+      </div>
+    </section>
+
+    <section class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <span class="result-mark" aria-hidden="true"><span></span></span>
+        <span class="kicker" id="result-label"></span>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button class="primary" type="button" id="result-action"></button>
+        <button class="secondary" type="button" id="result-alt"></button>
+        <button class="secondary" type="button" id="result-home">Stage select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

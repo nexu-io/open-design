@@ -1,0 +1,80 @@
+{
+  "id": "edyzxgmtr24p8ltnry1dog-sv",
+  "title": "Luminous Fusion",
+  "description": "Luminous Fusion is a full-screen React/Three.js WebGL toy: 25 small glowing metaballs drift on a black background, rendered with a shader that creates neon, color-shifting fusion outlines. Users can click/touch and drag balls; dragged balls grow, attract nearby balls, and close overlaps trigger temporary \"fusion\" size pulses. Single responsive canvas, no menus, scoring, audio, or progression; visual/interactive ambient experience only.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/139c627ecfa3498de286768c808d91c2641a4a666bdf47533b37b2e22c002e3d",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "流光融球",
+      "description": "《流光融球》是一款全屏 WebGL 视觉互动玩具：25 颗发光融球在纯黑背景中缓缓漂浮，通过着色器呈现出随色彩流动的霓虹融合轮廓。点击或触屏拖拽球体时，它会变大并吸引周围小球，靠近重叠还会触发短暂的融合脉冲放大效果，带来纯粹的氛围感互动体验。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ルミナス・フュージョン",
+      "description": "漆黒の空間を25個の光るメタボールが漂うフルスクリーンWebGLインタラクティブアート。色合いが移り変わるネオンの融合輪郭が美しく、ボールをドラッグすると大きく膨らんで周囲のボールを引き寄せ、重なり合うと光の融合パルスが弾けます。直感的な視覚体験を心ゆくまでどうぞ。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "루미너스 퓨전",
+      "description": "검은 배경 위를 떠다니는 25개의 빛나는 메타볼과 시시각각 변하는 네온 융합 윤곽선을 감상하는 풀스크린 WebGL 인터랙티브 토이입니다. 공을 클릭하거나 드래그하면 크기가 커지며 주변 공을 끌어당기고, 가까이 겹치면 일시적인 '퓨전' 파동이 퍼지는 감각적인 비주얼 체험을 제공합니다.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Luminous Fusion",
+      "description": "Ein bildschirmfüllendes WebGL-Erlebnis mit 25 leuchtenden Metaballs auf schwarzem Grund und farbwechselnden Neon-Fusionskonturen. Ziehe Kugeln mit Maus oder Finger, um sie wachsen zu lassen, benachbarte Kugeln anzuziehen und bei Berührung leuchtende Fusionsimpulse auszulösen.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Fusion Lumineuse",
+      "description": "Une expérience WebGL plein écran avec 25 métaballes lumineuses dérivant sur fond noir et reliées par des contours néon changeants. Cliquez ou faites glisser les sphères pour les faire grandir, attirer leurs voisines et déclencher des impulsions visuelles de fusion.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Светящееся слияние",
+      "description": "Полноэкранная WebGL-игрушка с 25 светящимися метаболами на чёрном фоне и переливающимися неоновыми контурами слияния. Перетаскивайте сферы, чтобы они росли, притягивали соседние шары и рождали яркие импульсы слияния в медитативном визуальном опыте.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Fusión Luminosa",
+      "description": "Una experiencia interactiva WebGL a pantalla completa con 25 metabolas brillantes que flotan sobre fondo negro con contornos de fusión en neón cambiante. Arrastra las esferas para hacerlas crecer, atraer a las cercanas y activar pulsos luminosos de fusión.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Fusão Luminosa",
+      "description": "Uma experiência interativa WebGL em tela cheia com 25 metaballs brilhantes flutuando sobre fundo preto com contornos de fusão neon que mudam de cor. Arraste as esferas para fazê-las crescer, atrair esferas próximas e gerar pulsos temporários de fusão.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Fusione Luminosa",
+      "description": "Un'esperienza interattiva WebGL a schermo intero con 25 metaball luminose che fluttuano su sfondo nero con contorni neon cangianti. Trascina le sfere per ingrandirle, attirare quelle vicine e innescare impulsi luminosi di fusione.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Işıltılı Füzyon",
+      "description": "Siyah arka planda süzülen 25 parlak metaküre ve renk değiştiren neon birleşim hatlarına sahip tam ekran WebGL deneyimi. Küreleri sürükleyerek büyütün, yakındaki küreleri çekin ve çakıştıklarında ortaya çıkan geçici füzyon titreşimlerini izleyin.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

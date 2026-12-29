@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b2423">
+  <title>Idiom Hero 202 · 成语大侠</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="game">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <section id="title" class="screen" aria-labelledby="game-title">
+      <header class="masthead">
+        <span class="seal" aria-hidden="true">江湖</span>
+        <span>江湖字局<small>JIANGHU WORDPLAY</small></span>
+      </header>
+      <div id="hero-art" aria-hidden="true"></div>
+      <div class="title-copy">
+        <p class="ornament"><span>字 阵 闯 关</span></p>
+        <h1 id="game-title">成语大侠</h1>
+        <p class="edition" lang="en">IDIOM HERO <b>202</b></p>
+        <p class="tagline">落字成句，以字闯江湖</p>
+      </div>
+      <div class="title-actions">
+        <label class="stage-select" for="stage"><span>选择关卡</span><select id="stage"></select><span class="chevron" aria-hidden="true"></span></label>
+        <button class="primary" id="start"><span>开始闯关</span><span lang="en">PLAY →</span></button>
+        <p id="progress"></p>
+      </div>
+    </section>
+
+    <section id="playfield" class="screen" aria-label="成语棋盘" hidden>
+      <header class="level-header">
+        <div><p id="chapter"></p><h2 id="level-name"></h2></div>
+        <div class="score"><span>得分</span><strong id="score">0</strong></div>
+      </header>
+      <div class="meters">
+        <span id="phrases"></span><span id="resolve"></span>
+        <div class="meter-track"><span id="meter-fill"></span></div>
+      </div>
+      <div id="board"><div id="board-controls"></div></div>
+      <section class="tray" aria-label="候选汉字">
+        <div class="tray-heading"><h3>选字入格</h3><span id="instruction" aria-live="polite"></span></div>
+        <div id="bank"></div>
+      </section>
+      <footer class="tools">
+        <button id="pause">暂停</button>
+        <button id="hint">锦囊 <span id="hint-count"></span></button>
+        <button id="sound" aria-pressed="true">声音</button>
+      </footer>
+    </section>
+
+    <div id="overlay" hidden>
+      <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <span id="result-seal" class="seal" aria-hidden="true"></span>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <button class="primary" id="continue"></button>
+        <button class="secondary" id="home">返回江湖</button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

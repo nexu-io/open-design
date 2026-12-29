@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ece9d3">
+  <title>Word &amp; Pic Solitaire</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="game" tabindex="-1" aria-label="Solitaire playfield. Use 1, 2, or 3 to select a card, Q, W, E, or R to sort, A or S for holding slots, and Space to flip." aria-describedby="announcement"></canvas>
+  <main id="frame">
+    <div id="utility" hidden>
+      <button id="pause" class="icon pause-icon" aria-label="Pause" title="Pause"></button>
+    </div>
+    <section id="menu" class="panel" aria-labelledby="title">
+      <h1 id="title">Word <i>&amp;</i> Pic<span>Solitaire</span></h1>
+      <p class="intro">Find what belongs together.</p>
+      <label for="stage">Choose a stage</label>
+      <select id="stage"></select>
+      <button id="play" class="primary">Play <span aria-hidden="true">›</span></button>
+      <button id="sound" class="sound" aria-pressed="true">Sound on</button>
+    </section>
+    <section id="dialog" class="panel outcome" role="dialog" aria-modal="true" aria-labelledby="result" hidden>
+      <p id="chapter" class="chapter"></p>
+      <h2 id="result"></h2>
+      <p id="summary"></p>
+      <button id="continue" class="primary"></button>
+      <button id="retry" class="minor">Restart stage</button>
+      <button id="home" class="minor">Stage selection</button>
+    </section>
+  </main>
+  <p id="announcement" class="sr-only" aria-live="polite"></p>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

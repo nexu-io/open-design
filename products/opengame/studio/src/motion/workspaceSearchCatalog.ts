@@ -1,0 +1,68 @@
+import { prepareSearchDocument } from '../../../shared/fuzzy-search';
+import { creativeStudios, type CreativeStudio } from '../../../shared/studio-catalog';
+
+export type StudioSearchCatalogOptions = {
+  openAdsEnabled?: boolean;
+  studios?: readonly CreativeStudio[];
+};
+
+// When multiple catalog entries share a localized label (e.g. `ads` and legacy
+// `marketing` both display as "Marketing Studio"), prefer the primary Ads
+// ScenarioHub destination while keeping colliding IDs searchable as aliases.
+const studioCollisionPriority: Readonly<Record<string, number>> = {
+  ads: 2,
+  marketing: 1,
+};
+
+export function prepareStudioSearchCatalog(
+  translate: (text: string) => string,
+  options: StudioSearchCatalogOptions = {},
+) {
+  const { openAdsEnabled = true, studios = creativeStudios } = options;
+  const eligible = studios.filter(studio => openAdsEnabled || studio.id !== 'ads');
+  const byLabel = new Map<string, { winner: CreativeStudio; index: number; aliases: Set<string> }>();
+  const items: CreativeStudio[] = [];
+
+  for (const studio of eligible) {
+    const label = translate(studio.title);
+    const existing = byLabel.get(label);
+    if (!existing) {
+      byLabel.set(label, {
+        winner: studio,
+        index: items.length,
+        aliases: new Set<string>([studio.title, studio.id]),
+      });
+      items.push(studio);
+      continue;
+    }
+    existing.aliases.add(studio.title);
+    existing.aliases.add(studio.id);
+    if ((studioCollisionPriority[studio.id] ?? 0) > (studioCollisionPriority[existing.winner.id] ?? 0)) {
+      existing.winner = studio;
+      items[existing.index] = studio;
+    }
+  }
+
+  const entries = items.map(studio => {
+    const label = translate(studio.title);
+    const aliases = [...(byLabel.get(label)?.aliases ?? [studio.title, studio.id])];
+    return {
+      studio,
+      label,
+      aliases,
+    };
+  });
+
+  return {
+    items,
+    entries,
+    indexed: entries.map(({ studio, label, aliases }) => ({
+      item: studio,
+      doc: prepareSearchDocument({
+        id: studio.id,
+        title: label,
+        aliases,
+      }),
+    })),
+  };
+}

@@ -1,0 +1,80 @@
+{
+  "id": "meme-spot-diff-3x",
+  "title": "Meme Spot The Diff",
+  "description": "Laugh-out-loud meme-filled spot-the-difference stages—catch absurd hidden tweaks before your timer ticks to zero!",
+  "genre": "casual",
+  "genreId": "puzzle",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Inspect both comical illustrations closely and tap every sneaky difference to clear the stage.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "爆笑热梗玩找不同",
+      "description": "紧跟热梗《玩找不同》：魔性搞笑插图里暗藏各种离谱穿帮细节，睁大双眼把所有槽点一网打尽！",
+      "controls": "仔细对比画面差异，点击找出全部隐藏不同处即可通关。"
+    },
+    "ja": {
+      "title": "爆笑ミーム間違い探し",
+      "description": "ツッコミどころ満載のコミカルイラスト間違い探し！制限時間内に思わず笑う隠れツッコミ箇所を全部見つけよう。",
+      "controls": "2枚のイラストを見比べて、おかしな違いを見つけてすべてタップすればクリア。"
+    },
+    "ko": {
+      "title": "폭소 밈 틀린그림찾기",
+      "description": "유쾌한 밈과 황당한 개그가 가득한 틀린그림찾기! 제한 시간이 끝나기 전에 숨겨진 웃음 포인트를 모두 찾아내세요.",
+      "controls": "코믹한 두 일러스트를 꼼꼼히 비교해 숨어 있는 모든 다른 부분을 탭하세요."
+    },
+    "es": {
+      "title": "Encuentra Diferencias Meme",
+      "description": "Desternillantes niveles de diferencias llenos de memes: descubre retoques absurdos antes de que el reloj llegue a cero.",
+      "controls": "Examina ambas ilustraciones cómicas con atención y toca cada diferencia escondida."
+    },
+    "fr": {
+      "title": "Cherche les Erreurs Mèmes",
+      "description": "Niveaux hilarants de 7 erreurs remplis de mèmes : repérez les détails absurdes cachés avant la fin du temps imparti !",
+      "controls": "Comparez les deux illustrations comiques et touchez chaque détail différent pour gagner."
+    },
+    "de": {
+      "title": "Meme-Fehlerbildsuche",
+      "description": "Zum Brüllen komische Fehlersuchbilder voller Memes – entdecke absurde versteckte Änderungen, bevor der Timer auf null fällt!",
+      "controls": "Vergleiche beide witzigen Illustrationen genau und tippe auf jeden versteckten Unterschied."
+    },
+    "pt-br": {
+      "title": "Jogo dos Erros Meme",
+      "description": "Fases hilárias cheias de memes e pegadinhas visuais: ache cada detalhe absurdo escondido antes do tempo acabar!",
+      "controls": "Compare bem as duas ilustrações cômicas e toque em cada diferença oculta para avançar."
+    },
+    "ru": {
+      "title": "Найди Отличия: Мемы",
+      "description": "Уморительные уровни с мемами на поиск отличий: найдите все нелепые скрытые детали до окончания таймера!",
+      "controls": "Внимательно сравните смешные картинки и нажмите на каждое спрятанное отличие."
+    },
+    "it": {
+      "title": "Trova le Differenze Meme",
+      "description": "Livelli esilaranti pieni di meme e gag visive: scova tutti i dettagli assurdi nascosti prima che scada il tempo!",
+      "controls": "Osserva bene entrambe le vignette comiche e tocca ogni differenza nascosta per superare il livello."
+    },
+    "tr": {
+      "title": "Komik Farkı Bul",
+      "description": "Kahkaha attıran esprili fark bulma bölümleri: süre sıfırlanmadan tüm komik gizli detayları yakalayın!",
+      "controls": "Her iki komik çizimi dikkatle inceleyin ve bölümü geçmek için tüm farklara dokunun."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "mechanic-word-trivia",
+    "format-2d"
+  ]
+}

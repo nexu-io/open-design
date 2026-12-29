@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#19141e">
+  <title>Drift King Rush · 全民漂移</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="app">
+    <canvas id="race" aria-label="3D race track"></canvas>
+    <div class="shade" aria-hidden="true"></div>
+    <header class="masthead">
+      <div class="wordmark"><i class="race-mark" aria-hidden="true"></i><span>DRIFT <b>RUSH</b></span></div>
+    </header>
+
+    <section id="title" class="title-screen" aria-label="Race setup">
+      <div class="title-hero">
+        <p class="eyebrow series"><span></span> SUNSET CIRCUIT</p>
+        <h1><span>DRIFT KING</span><strong>RUSH</strong><i class="speed-bars" aria-hidden="true"></i></h1>
+        <p class="subtitle" lang="zh-CN">全民漂移</p>
+      </div>
+      <div class="launch">
+        <div class="stage-panel">
+          <button id="previous" class="arrow" type="button" aria-label="Previous stage"><i></i></button>
+          <div class="stage-copy">
+            <p id="stage-number" class="eyebrow"></p>
+            <h2 id="stage-name"></h2>
+            <p id="stage-spec" class="stage-spec"></p>
+          </div>
+          <button id="forward" class="arrow next-arrow" type="button" aria-label="Next stage"><i></i></button>
+        </div>
+        <div class="launch-actions">
+          <button id="play" class="primary" type="button">PLAY <i class="play-mark" aria-hidden="true"></i></button>
+          <button id="garage" class="secondary" type="button">GARAGE</button>
+        </div>
+        <div class="launch-footer">
+          <span>HOLD TO DRIFT <b>/</b> RELEASE TO BOOST</span>
+          <button id="sound" class="quiet" type="button" aria-pressed="false">SOUND ON</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Race telemetry" hidden>
+      <div class="hud-top">
+        <div class="score-block">
+          <p class="eyebrow">DRIFT SCORE</p>
+          <strong id="score">0</strong>
+          <span id="target" class="target"></span>
+        </div>
+        <div class="map-block">
+          <canvas id="map" width="128" height="98" aria-hidden="true"></canvas>
+          <span id="lap"></span>
+        </div>
+      </div>
+      <button id="pause" class="secondary pause" type="button" aria-label="Pause race"><span aria-hidden="true"></span></button>
+      <div id="burst" class="burst" aria-hidden="true"></div>
+      <div class="telemetry">
+        <div class="health"><span>BODY</span><div class="health-track"><i id="armor"></i></div></div>
+        <div id="cue" class="cue"><span id="cue-symbol"></span><span id="cue-text"></span></div>
+        <div class="readouts">
+          <span><strong id="speed"></strong><small>KM/H</small></span>
+          <span><small>TIME</small><strong id="time"></strong></span>
+        </div>
+      </div>
+    </section>
+
+    <section id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="modal-card">
+        <p id="modal-label" class="eyebrow series"></p>
+        <h2 id="modal-title"></h2>
+        <p id="modal-detail"></p>
+        <div id="results" class="results" hidden>
+          <div><span>SCORE</span><strong id="final-score"></strong></div>
+          <div><span>BEST CHAIN</span><strong id="final-chain"></strong></div>
+          <div><span>CREDITS</span><strong id="earned"></strong></div>
+        </div>
+        <div id="rides" class="rides" hidden></div>
+        <div class="modal-actions">
+          <button id="continue" class="primary" type="button"></button>
+          <button id="retry" class="secondary" type="button">RETRY</button>
+          <button id="home" class="secondary" type="button">STAGES</button>
+        </div>
+      </div>
+    </section>
+    <p id="fatal" class="fatal" role="status" hidden>3D graphics could not start. Enable WebGL and reload to race.</p>
+  </main>
+  <script type="module">
+    import * as THREE from './vendor/three.module.min.js';
+    import { boot } from './src/main.js';
+    boot(THREE);
+  </script>
+</body>
+</html>

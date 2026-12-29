@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "happy-filled-glass",
+    "title": "Happy Filled Glass"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9670ab216ad31c3da1d0cda5d141805a81c5f15543f433eb98707fb6f8e27a71"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9937ccd3de06b7de1526cdaf34953c87df2c45a2703bdb33da18d236d8c5ea06"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "43184e673f703661a4961d67fc1e205551e2e36dbf3575836eda793d64451c20"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "513ea7f7f82827ec39a55442d8c0d3470c02dc64bacfa6ad5cb385dd0af46671"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "936e0be97d75644c3d01780694a9bd6b42b1ff5a717bee068ff38472dcc26e78"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f56cd5a4f242ef6253041f52d37de9d64797e66ac9c20fa0eb1e5426eb8051a4"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "da8cd9090f9e69b86140a4ea9bfbcdc0f6be38834f306cb7787a54c4f5c15753"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "780a30f50b2d57d03e80e5ce55eca0e3542658379bc4ca8b50c6b73d295c88a7"
+    }
+  ]
+}

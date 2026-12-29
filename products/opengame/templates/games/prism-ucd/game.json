@@ -1,0 +1,80 @@
+{
+  "id": "prism-ucd",
+  "title": "PRISM",
+  "description": "Earn coins by mastering each challenge, then spend them on powerful perks, gameplay upgrades, and 23 unlockable skins, including 6 animated premium themes that completely transform the game's appearance. Aim, charge, and release at the perfect moment.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/6f6ce1cc2b4c43f64d224a3ae74be88491b4aee93a4ca38fa77411be6a889130",
+  "entry": "index.html",
+  "controls": "Tap and hold to aim and charge, then release to shoot; follow on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "棱镜挑战",
+      "description": "征服每一项挑战赚取金币，用于解锁强力天赋、玩法升级以及 23 款风格各异的皮肤——其中包含 6 款可彻底焕新视觉表现的动态高级主题。瞄准、蓄力，在完美瞬间果断出手！",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "PRISM",
+      "description": "各チャレンジを攻略してコインを獲得し、強力なパークやゲームプレイのアップグレード、そしてゲームの見た目を一変させるアニメーション付きプレミアムテーマ6種を含む全23種類のアンロック可能なスキンを手に入れましょう。狙いを定め、チャージして、完璧なタイミングでリリースしてください。",
+      "controls": "タップまたはスワイプで狙いを定めてチャージし、画面の案内に従ってプレイします。"
+    },
+    "ko": {
+      "title": "PRISM",
+      "description": "각 도전을 마스터해 코인을 모으고, 강력한 특전과 게임플레이 업그레이드, 그리고 게임의 분위기를 완전히 바꾸는 애니메이션 프리미엄 테마 6종을 포함한 23가지 스킨을 잠금 해제해 보세요. 조준하고, 에너지를 모은 뒤, 완벽한 타이밍에 발사하세요.",
+      "controls": "터치하거나 스와이프해 조준 및 차지하고 화면 안내에 따라 플레이합니다."
+    },
+    "de": {
+      "title": "PRISM",
+      "description": "Meistere jede Herausforderung, um Münzen zu verdienen, und gib sie für starke Vorteile, Gameplay-Upgrades sowie 23 freischaltbare Skins aus – darunter 6 animierte Premium-Designs, die das Erscheinungsbild komplett verwandeln. Zielen, aufladen und im perfekten Moment loslassen.",
+      "controls": "Zum Zielen und Aufladen tippen oder wischen und den Hinweisen im Spiel folgen."
+    },
+    "fr": {
+      "title": "PRISM",
+      "description": "Gagnez des pièces en réussissant chaque défi, puis dépensez-les pour obtenir des atouts puissants, des améliorations de gameplay et 23 apparences à débloquer, dont 6 thèmes animés premium qui transforment complètement le visuel du jeu. Visez, chargez et relâchez au moment parfait.",
+      "controls": "Touchez ou glissez pour viser et charger, puis suivez les indications à l'écran."
+    },
+    "ru": {
+      "title": "PRISM",
+      "description": "Зарабатывайте монеты за прохождение испытаний и тратьте их на мощные перки, улучшения геймплея и 23 открываемых облика, включая 6 анимированных премиум-тем, полностью преображающих вид игры. Цельтесь, заряжайте выстрел и отпускайте в идеальный момент.",
+      "controls": "Нажимайте или проводите по экрану для прицеливания и заряда; следуйте подсказкам."
+    },
+    "es": {
+      "title": "PRISM",
+      "description": "Gana monedas superando cada desafío y gástalas en potentes ventajas, mejoras de jugabilidad y 23 aspectos desbloqueables, incluidos 6 temas animados premium que transforman por completo la apariencia del juego. Apunta, carga y suelta en el momento perfecto.",
+      "controls": "Toca o desliza para apuntar y cargar; sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "PRISM",
+      "description": "Ganhe moedas ao dominar cada desafio e gaste-as em vantagens poderosas, melhorias de jogabilidade e 23 visuais desbloqueáveis, incluindo 6 temas animados premium que transformam completamente o visual do jogo. Mire, carregue e solte no momento perfeito.",
+      "controls": "Toque ou deslize para mirar e carregar; siga as instruções na tela."
+    },
+    "it": {
+      "title": "PRISM",
+      "description": "Ottieni monete superando ogni sfida e spendile per sbloccare potenti bonus, potenziamenti di gioco e 23 skin, inclusi 6 temi animati premium che trasformano completamente l'aspetto del gioco. Mira, carica e rilascia nell'istante perfetto.",
+      "controls": "Tocca o scorri per mirare e caricare, poi segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "PRISM",
+      "description": "Her mücadelede ustalaşarak jeton kazanın ve bunları güçlü yeteneklere, oynanış yükseltmelerine ve oyunun görünümünü tamamen değiştiren 6 animasyonlu premium tema dahil 23 açılabilir görünüme harcayın. Nişan alın, güç toplayın ve tam zamanında bırakın.",
+      "controls": "Nişan alıp güç toplamak için dokunun veya kaydırın ve ekrandaki yönergeleri izleyin."
+    }
+  }
+}

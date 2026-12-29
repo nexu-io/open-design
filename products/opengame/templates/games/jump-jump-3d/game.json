@@ -1,0 +1,88 @@
+{
+  "id": "jump-jump-3d",
+  "title": "Jump Jump 3D",
+  "description": "Hold to charge your leap and release to land squarely on the next floating 3D pillar—chain bullseye center landings for skyrocketing combo multipliers.",
+  "genre": "platformer",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Press and hold anywhere on screen to charge your jump power, then release at the exact moment to hop onto the center of the next block.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "跳一跳 3D",
+      "description": "国民经典一指蓄力跳跃：长按蓄力、松手精准飞跃落到下一个方块中心，连续正中靶心狂飙翻倍连击高分！",
+      "controls": "按住屏幕蓄力控制跳跃距离，松手让小人跃向下一个方块，精准落中中心点触发高倍连击加分。"
+    },
+    "ja": {
+      "title": "ジャンプジャンプ3D",
+      "description": "ジャンプを蓄力するために押し続け、離すと次の浮かんでいる3Dポストの中心に正確に着地します。連続して正確に着地することでコンボ倍率が急上昇します！",
+      "controls": "画面の任意の場所を長押ししてジャンプ力を蓄え、タイミングよく手を離すと、次のブロックの中心に正確にジャンプできます。"
+    },
+    "ko": {
+      "title": "점프 점프 3D",
+      "description": "힘을 모아 점프한 뒤 손을 놓으면 다음 떠 있는 3D 기둥의 정중앙에 정확히 착지합니다. 연속적으로 정중앙에 착지하면 콤보 점수가 급격히 상승합니다!",
+      "controls": "화면의 어느 곳이든 길게 눌러 점프력을 충전한 후, 정확한 순간에 손을 놓아 다음 블록의 중앙에 착지하세요. 이렇게 하면 고점수 연계 공격을 성공적으로 수행할 수 있습니다."
+    },
+    "de": {
+      "title": "Hüppe 3D",
+      "description": "Halten Sie die Taste gedrückt, um Schwung zu holen, und lassen Sie sie los, um genau auf dem nächsten schwebenden 3D-Pfeiler aufzusetzen – durch gezielte Landungen in der Mitte erhöhen Sie die Multiplikatoren Ihrer Kombinationen dramatisch!",
+      "controls": "Drücken Sie und halten Sie beliebig einen Punkt auf dem Bildschirm gedrückt, um Ihre Sprungkraft aufzuladen, und lassen Sie dann genau in dem richtigen Moment los, um in die Mitte des nächsten Blocks zu springen."
+    },
+    "fr": {
+      "title": "Sautez 3D",
+      "description": "Tenez le bouton pour accumuler de l’énergie et lâchez-le pour atterrir précisément au centre du prochain pilier 3D flottant. Des atterrissages réussis au centre de la cible permettent d’augmenter considérablement les multiplicateurs des combinaisons et de marquer de hauts points !",
+      "controls": "Appuyez et maintenez n’importe où sur l’écran pour charger votre énergie de saut, puis relâchez le bouton au moment exact pour atterrir au centre du bloc suivant."
+    },
+    "ru": {
+      "title": "Прыгай 3D",
+      "description": "Нажмите и удерживайте кнопку, чтобы накопить энергию для прыжка, а затем отпустите её — и вы точно приземлитесь в центре следующего плавающего 3D-столба. Последовательные точные приземления приведут к увеличению коэффициента комбо-ударов и помогут получить высокий балл!",
+      "controls": "Нажмите и удерживайте любую точку экрана, чтобы накопить энергию для прыжка, затем отпустите клавишу в точный момент, чтобы перескочить на центр следующего блока."
+    },
+    "es": {
+      "title": "Salta y Salta 3D",
+      "description": "Mantén presionado el botón para cargar tu salto y suelta el botón justo en el momento adecuado para aterrizar con precisión en el centro del siguiente pilar 3D flotante. Al aterrizar siempre en el blanco, ¡multiplicarás enormemente tus puntos en las combinaciones!",
+      "controls": "Mantén presionado cualquier punto de la pantalla para acumular energía para el salto y suelta el botón en el momento exacto para aterrizar en el centro del siguiente bloque. Así lograrás desencadenar combos potentes y sumar puntos adicionales."
+    },
+    "pt-br": {
+      "title": "Pule Pule 3D",
+      "description": "Segure para acumular energia para o salto e solte para pousar exatamente no centro do próximo pilar 3D flutuante. Pousos precisos no alvo garantem múltiplicadores de pontos incríveis!",
+      "controls": "Pressione e segure qualquer parte da tela para acumular energia de salto; solte no exato momento certo para pular no centro do próximo bloco."
+    },
+    "it": {
+      "title": "Salta Salta 3D",
+      "description": "Mantieni premuto il tasto per accumulare energia per il salto e rilascialo per atterrare perfettamente nel centro del prossimo pilastro 3D galleggiante: atterraggi mirati uno dopo l’altro per moltiplicare esponenzialmente i tuoi punti in combo!",
+      "controls": "Tieni premuto qualsiasi punto dello schermo per accumulare energia per il salto, poi rilascia il tasto esattamente nel momento giusto per atterrare nel centro del blocco successivo."
+    },
+    "tr": {
+      "title": "Atla Atla 3D",
+      "description": "Zımanızı ayarlamak için basılı tutun ve bırakarak bir sonraki yüzen 3D sütuna tam isabetle inin; ardı ardına yapılan bu isabetli inişlerle kombinasyon puanlarınız hızla artacaktır!",
+      "controls": "Atlamak için ekranın herhangi bir yerine basılı tutun, ardından tam zamanında bırakarak bir sonraki bloğun merkezine zıplayın. Bu sayede yüksek puan kazanabilirsiniz."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-platformer",
+    "mechanic-puzzle-casual",
+    "mechanic-runner-parkour",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

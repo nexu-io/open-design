@@ -1,0 +1,84 @@
+{
+  "$schema": "https://hyperframes.heygen.com/schema/registry-item.json",
+  "name": "product-promo",
+  "type": "hyperframes:example",
+  "title": "Product Promo",
+  "description": "Multi-scene product showcase with SVG assets",
+  "dimensions": {
+    "width": 1920,
+    "height": 1080
+  },
+  "duration": 20,
+  "files": [
+    {
+      "path": "assets/figma-cursors.svg",
+      "target": "assets/figma-cursors.svg",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "assets/figma-logo-pieces.svg",
+      "target": "assets/figma-logo-pieces.svg",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "assets/figma-logo-pills.svg",
+      "target": "assets/figma-logo-pills.svg",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "compositions/scene1-logo-intro.html",
+      "target": "compositions/scene1-logo-intro.html",
+      "type": "hyperframes:composition"
+    },
+    {
+      "path": "compositions/scene2-4-canvas.html",
+      "target": "compositions/scene2-4-canvas.html",
+      "type": "hyperframes:composition"
+    },
+    {
+      "path": "compositions/scene5-logo-outro.html",
+      "target": "compositions/scene5-logo-outro.html",
+      "type": "hyperframes:composition"
+    },
+    {
+      "path": "index.html",
+      "target": "index.html",
+      "type": "hyperframes:composition"
+    },
+    {
+      "path": "vendor/fonts/inter-b30dd38f082a.woff2",
+      "target": "vendor/fonts/inter-b30dd38f082a.woff2",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "vendor/fonts/inter-OFL.txt",
+      "target": "vendor/fonts/inter-OFL.txt",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "vendor/fonts/inter.css",
+      "target": "vendor/fonts/inter.css",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "vendor/gsap-3.14.2/LICENSE.txt",
+      "target": "vendor/gsap-3.14.2/LICENSE.txt",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "vendor/gsap-3.14.2/README.md",
+      "target": "vendor/gsap-3.14.2/README.md",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "vendor/gsap-3.14.2/dist/gsap.min.js",
+      "target": "vendor/gsap-3.14.2/dist/gsap.min.js",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "vendor/manifest.json",
+      "target": "vendor/manifest.json",
+      "type": "hyperframes:asset"
+    }
+  ]
+}

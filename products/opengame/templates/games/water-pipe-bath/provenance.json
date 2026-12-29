@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "water-pipe-bath",
+    "title": "Pipe Flow Rescue"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "19a4ba4eaea059e44a5365e6499702e441c0a2013b5ed7f3d5e8c02de91e6ea6"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "01b3e4eae6257148eeee006057190c1b50f1a9ef5fe18852c7d69d0f4b1583ad"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bdfa781aa57f31a50c8a9e2e099b3dce6e7ae2c2b91f2d17c0bf69b7f3c87415"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9edbe8b16cf243b7953921319c03e9bdeea76775421620acffac8159be2eceb9"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fcd8136b032742974352c6c7bdf1f2f98c64c93394ad93764fe5d32c94cc8880"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c64155276c40ef977c93f75e0eb13878a6e14961283984763115902a7934ba04"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "06d276066f4275a3b0d6a9ff15fb98667e245de168351dae55348e44c4a15dba"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "71fb5eb2ec2bfef28bb48e8406a192ff389ac7a23e5a685d18184047722101e3"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "cubic-sheep-match",
+    "title": "Blocky Sheep Match"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "da4748b040ba96cd5044a935eeab84369f5ab391f0af602cb4c8ce5530c3293f"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "988daf026b239c3e1c513aba9323968356f14475a77804bcccf5e0c25456cb38"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "067ade060c369452e4dd89854cb4c6d2d08eb5ac969d77eeee98255d83e5bcb8"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d971e21db49a6698b23bb42b9b0eb8137b6b1ca1e756792edf7af4d373f34c16"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4741c45b10d58841c5636aec20d23f860502b8093982b81b608b5b8eea7d48de"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1ce96f9fa385b7cfc29ac90506b1b2a85943da880ff85c40429b6831abc5c91b"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7c1e957a87e8d303e53cae44424c947a55e8a2905fc0d3c517e5f5978c979f43"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "40a265462881c7101e38fcb54acbb6e4286b18ad0bf2a130893378519d6c1690"
+    }
+  ]
+}

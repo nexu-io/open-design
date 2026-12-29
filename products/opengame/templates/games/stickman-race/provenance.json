@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "stickman-race",
+    "title": "Stickman Parkour"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "728ac824fb077ae15a8c03f7254d2b81491a0740b970580db34acbba6e828feb"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f18fe0ca6306debdf85089f8071cfdbc839bb102547332cf0bd15f836924018a"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f4cfe1bbd1fcea09cadb5498a2c477afc4ecc9eb6fe40b79964f830e91585e65"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c1d1386f1f9581657a69d92f6176d6c342c9afdc6a7d970b8810681bd0ca27a3"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2d708dc8ee6c05775ceee7d2f32b0d52935c1ff41923022376a959389225c0ff"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8007d8a4196560a70cb66ac551ae2d279bc1f73d70e4b68d005d5ace14503cbf"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "591655ebf11e36d0532228a5a97937df171ab852ce6b0c01cc117d1b5f8199d6"
+    }
+  ]
+}

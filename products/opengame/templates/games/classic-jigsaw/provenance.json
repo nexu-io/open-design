@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "classic-jigsaw",
+    "title": "Classic Jigsaw"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f2bb37f7c1307002ddf3c5bd70bc6f825ead1296e79969f4af7d87ac9b60180e"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d7e43ff80e30c8db5c98c9116bf8b389114d409be2fbfc449cbf63bcfebd526e"
+    },
+    {
+      "path": "src/art.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "52f6102bec8e455cedfb5fcc3c90e539166a3dcbb9763a9d1d57c5ee1690cf51"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3f69ecd0d609c343fb19bbee3bce17287cde2da481d07aa4b2b777de9e4a039d"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "78697a392378e1783a9bfc9d87c87ab97589393043efd42fc2cbb3ff32041e4d"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0ea9e6e229ee207860bcd468eedca0180660ab6f573cf5bd150261efd2c9583c"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c94dcb022b029b1b6f49e2ad368e6ec340b81f5cdc58ffb846c374fb8b0b0f70"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "34e76a8823563fb00fa8e04b838382381ee9c7ff29e39f95dfb010f03a653533"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "99d00f380e837b4df1ea2ae4dc2894003c73f1f5a6cc45e4a26052bf00650ed0"
+    }
+  ]
+}

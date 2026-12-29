@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101b29">
+  <meta name="description" content="Pull golden pins, clear the dangers and guide the heroine and treasure to safety.">
+  <title>Pull the Pin Rescue</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="stage" aria-label="Pull the Pin Rescue">
+    <canvas id="vault" width="390" height="720" aria-hidden="true"></canvas>
+
+    <header class="status">
+      <div class="stage-name">
+        <span class="eyebrow" id="chapter"></span>
+        <p id="stage-name"></p>
+      </div>
+      <div class="score">
+        <span class="eyebrow">SCORE</span>
+        <output id="score">0</output>
+      </div>
+    </header>
+
+    <nav class="tools" aria-label="Game controls">
+      <button type="button" id="pause" class="tool" aria-label="Pause" title="Pause" hidden>
+        <span class="pause-mark" aria-hidden="true"></span>
+      </button>
+      <button type="button" id="sound" class="tool" aria-label="Mute audio" title="Mute audio">
+        <span class="sound-mark" aria-hidden="true"></span>
+      </button>
+    </nav>
+
+    <div id="pins" class="pins" role="group" aria-label="Golden pins" hidden></div>
+    <p class="sr-only" role="status" id="announcement"></p>
+
+    <section id="overlay" class="overlay" aria-labelledby="panel-title">
+      <div class="panel">
+        <div class="crest" aria-hidden="true"><i></i></div>
+        <p class="eyebrow" id="panel-label">THE VAULT PUZZLES</p>
+        <h1 id="panel-title">Pull the Pin <em>Rescue</em></h1>
+        <p id="panel-copy">Pull the gold pins. Outsmart the traps.<br>Bring her and the treasure home.</p>
+        <button type="button" class="primary" id="primary">Play</button>
+        <label class="stage-picker" id="level-picker">
+          <span class="eyebrow">STAGE</span>
+          <select id="stage-select" aria-label="Select stage"></select>
+        </label>
+        <button type="button" class="secondary" id="secondary" hidden>Stage select</button>
+      </div>
+    </section>
+
+    <footer class="guide">
+      <span class="guide-mark" aria-hidden="true"></span>
+      <div>
+        <p id="guide-title">HOW TO PLAY</p>
+        <p id="guide-copy">Tap or drag a golden pin to pull it.</p>
+      </div>
+    </footer>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

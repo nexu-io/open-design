@@ -1,0 +1,74 @@
+{
+  "parameters": {
+    "move": {
+      "label": "Move speed",
+      "unit": "×",
+      "min": 0.5,
+      "max": 2,
+      "step": 0.1,
+      "default": 1
+    },
+    "fire": {
+      "label": "Fire rate",
+      "unit": "×",
+      "min": 0.5,
+      "max": 3,
+      "step": 0.1,
+      "default": 1
+    },
+    "enemy": {
+      "label": "Enemy speed",
+      "unit": "×",
+      "min": 0.5,
+      "max": 2,
+      "step": 0.1,
+      "default": 1
+    },
+    "spawn": {
+      "label": "Enemy rate",
+      "unit": "×",
+      "min": 0.5,
+      "max": 2,
+      "step": 0.1,
+      "default": 1
+    }
+  },
+  "presets": {
+    "chill": {
+      "label": "Chill",
+      "labelZh": "轻松爽玩",
+      "description": "Move and fire faster against slower enemies with wider arrival gaps.",
+      "descriptionZh": "移动和开火更快，敌人更慢，来得也更疏。",
+      "parameters": {
+        "move": 1.2,
+        "fire": 1.5,
+        "enemy": 0.8,
+        "spawn": 0.7
+      }
+    },
+    "standard": {
+      "label": "Standard",
+      "labelZh": "原版平衡",
+      "description": "Use the template’s default settings.",
+      "descriptionZh": "使用模板的默认数值。",
+      "parameters": {
+        "move": 1,
+        "fire": 1,
+        "enemy": 1,
+        "spawn": 1
+      }
+    },
+    "hardcore": {
+      "label": "Hardcore",
+      "labelZh": "爆款虐心",
+      "description": "Make interception harder with faster, denser enemy waves.",
+      "descriptionZh": "敌人更快更密，拦截难度更高。",
+      "parameters": {
+        "move": 0.9,
+        "fire": 1,
+        "enemy": 1.3,
+        "spawn": 1.3
+      }
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "id": "doctor-sim-3d",
+  "title": "Doctor Sim 3D",
+  "description": "Step into the ER as a hands-on clinic doctor—diagnose quirky symptoms, apply bandages and treatments with satisfying 3D tools, and send every patient home smiling.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag medical instruments onto highlighted treatment spots and follow on-screen prompts to heal each patient.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "趣味医生模拟器",
+      "description": "抖音爆火解压 3D 医生模拟：化身全能急诊大夫，用镊子听诊器与药水逐一治愈奇葩病例，强迫症看了极度舒适！",
+      "controls": "按提示拖动医疗器械对准病灶部位进行操作治疗，顺利治愈每一位前来就诊的病人。"
+    },
+    "ja": {
+      "title": "楽しいドクターシミュレーター",
+      "description": "実践的な臨床医として救急室に足を踏み入れましょう。奇妙な症状を診断し、満足のいく3Dツールを使って包帯を巻いたり治療を施したりして、すべての患者を笑顔で家に帰らせましょう。",
+      "controls": "ハイライトされた治療部位に医療機器をドラッグして、画面上の指示に従って患者を一人ひとり治療してください。"
+    },
+    "ko": {
+      "title": "재미있는 의사 시뮬레이터",
+      "description": "실제 임상의사가 되어 응급실에서 활동해 보세요. 독특한 증상들을 진단하고, 만족스러운 3D 도구들을 사용해 붕대를 감고 치료를 시행한 뒤, 모든 환자들을 미소 지으며 집으로 보내보세요.",
+      "controls": "강조 표시된 치료 부위에 의료 기기를 드래그한 후 화면상의 지시에 따라 환자들을 치료하세요."
+    },
+    "de": {
+      "title": "Spassiges Arztsimulator",
+      "description": "Treten Sie als praktizierender Klinikar in der Notaufnahme auf – diagnostizieren Sie seltsame Symptome, wenden Sie bandagen und Behandlungen mit hochwertigen 3D-Tools an und schicken Sie jeden Patienten lächelnd nach Hause.",
+      "controls": "Führen Sie die medizinischen Instrumente an die markierten Behandlungsstellen und befolgen Sie die Anweisungen auf dem Bildschirm, um jeden Patienten zu heilen."
+    },
+    "fr": {
+      "title": "Simulateur de médecin amusant",
+      "description": "Devenez un médecin de clinique pratique en salle d’urgence : diagnostiquez des symptômes originaux, appliquez des bandages et des traitements à l’aide d’outils 3D performants, et renvoyez chaque patient chez lui, le sourire aux lèvres.",
+      "controls": "Faites glisser les instruments médicaux sur les zones de traitement indiquées et suivez les instructions affichées à l'écran pour soigner chaque patient."
+    },
+    "ru": {
+      "title": "Забавный симулятор врача",
+      "description": "Войдите в отделение неотложной помощи в качестве врача клиники: диагностируйте необычные симптомы, наносите бинты и проводите лечение с помощью удобных 3D-инструментов, и отправляйте каждого пациента домой с улыбкой.",
+      "controls": "Перетащите медицинские инструменты на выделенные области для лечения и следуйте указаниям на экране, чтобы вылечить каждого пациента."
+    },
+    "es": {
+      "title": "Simulador de Médico Divertido",
+      "description": "Entra en la sala de emergencias como un médico clínico práctico: diagnostica síntomas extraños, aplica vendajes y tratamientos con herramientas 3D fáciles de utilizar, y envía a cada paciente a casa sonriendo.",
+      "controls": "Arrastra los instrumentos médicos sobre las zonas de tratamiento marcadas y sigue las instrucciones que aparecen en la pantalla para curar a cada paciente."
+    },
+    "pt-br": {
+      "title": "Simulador de Médico Divertido",
+      "description": "Entre no pronto-socorro como um médico clínico prático: diagnostique sintomas estranhos, aplique curativos e tratamentos com ferramentas 3D eficazes, e faça com que todos os pacientes saiam sorrindo.",
+      "controls": "Arraste os instrumentos médicos sobre as áreas marcadas para tratamento e siga as instruções na tela para curar cada paciente."
+    },
+    "it": {
+      "title": "Simulatore Medico Divertente",
+      "description": "Entra in pronto soccorso come un medico clinico esperto: diagnostica sintomi insoliti, applica bende e trattamenti utilizzando strumenti 3D funzionali e affidabili, e mandi ogni paziente a casa sorridente.",
+      "controls": "Trascina gli strumenti medici sui punti evidenziati sullo schermo e segui le istruzioni visuali per curare ogni paziente."
+    },
+    "tr": {
+      "title": "Eğlenceli Doktor Simülatörü",
+      "description": "Bir klinik doktoru olarak acil servise adım atın; tuhaf semptomları teşhis edin, 3D araçlar kullanarak bandajlayın ve tedavi uygulayın; böylece her hastayı gülümseyerek eve gönderebilirsiniz.",
+      "controls": "Vurgulanan tedavi noktalarına tıbbi aletleri sürükleyin ve her hastayı iyileştirmek için ekrandaki talimatları uygulayın."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-organizing-unpack",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

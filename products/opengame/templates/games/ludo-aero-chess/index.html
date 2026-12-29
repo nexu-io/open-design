@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e8eddb">
+  <title>Aeroplane Chess Ludo</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <canvas id="backdrop" aria-hidden="true"></canvas>
+  <main class="shell" id="flight-deck">
+    <header class="mast">
+      <span class="mark" aria-hidden="true"><i class="plane-mark"></i></span>
+      <div><span class="mast-label">FLIGHT CLUB</span><span class="mast-title">Aeroplane Chess Ludo</span></div>
+    </header>
+    <div class="flightline">
+      <div><span class="micro" id="stage-number"></span><h1 id="stage-title"></h1></div>
+      <div class="score"><span class="micro">SCORE</span><strong id="score">0</strong></div>
+    </div>
+    <ul id="fleets" class="fleets" aria-label="Fleet progress"></ul>
+    <canvas id="board" aria-label="Flight board. After a roll, choose a highlighted plane or use the numbered buttons."></canvas>
+    <section class="console" aria-label="Flight controls">
+      <button id="roll" class="dice-button" type="button" aria-label="Roll dice">
+        <span class="die" id="die" aria-hidden="true"></span><span id="roll-label">ROLL</span>
+      </button>
+      <div class="orders">
+        <span class="micro" id="turn"></span>
+        <strong id="instruction" role="status"></strong>
+        <div id="planes" class="plane-controls" aria-label="Choose an Azure plane"></div>
+      </div>
+    </section>
+    <footer class="footer">
+      <button id="rules" type="button">Flight rules</button>
+      <div><button id="sound" type="button" aria-pressed="true">Sound on</button><button id="pause" type="button">Pause</button></div>
+    </footer>
+  </main>
+
+  <section class="overlay" id="overlay" aria-label="Flight menu">
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+      <div id="title-menu">
+        <div class="club">
+          <span class="club-line"></span>
+          <span class="club-emblem" aria-hidden="true"><i class="plane-mark"></i></span>
+          <span class="club-line"></span>
+        </div>
+        <p class="micro title-kicker">FLIGHT CLUB</p>
+        <h2 id="menu-title" class="menu-title">Aeroplane<br>Chess <em>Ludo</em></h2>
+        <p class="title-instruction">Roll. Take off. Land all four.</p>
+        <div class="stage-picker">
+          <label for="stage" class="micro">CHOOSE A STAGE</label>
+          <select id="stage"></select>
+          <p id="stage-brief"></p>
+        </div>
+        <button class="primary" id="play" type="button">PLAY <span aria-hidden="true">›</span></button>
+      </div>
+      <div id="status-menu" hidden>
+        <span class="micro" id="status-kicker"></span>
+        <h2 class="menu-title compact" id="status-title"></h2>
+        <p class="status-copy" id="status-copy"></p>
+        <div id="rules-copy" hidden>
+          <ol>
+            <li>Roll a <strong>six</strong> to launch a plane. Every six gives you another roll.</li>
+            <li>Land on your color’s diamond to jump. The dotted route is an express lane.</li>
+            <li>Land on a rival to send it back to the hangar. Marked launch pads are safe.</li>
+            <li>Roll the exact number to land. Get all four planes home first to win.</li>
+          </ol>
+        </div>
+        <button class="primary" id="continue" type="button"></button>
+        <button class="quiet" id="secondary" type="button"></button>
+        <button class="quiet" id="stage-menu" type="button">Stage select</button>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

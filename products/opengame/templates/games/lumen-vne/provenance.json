@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "lumen-vne",
+    "title": "Lumen"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "64564241e9f44c2ecc4d52a58d5aab1c689cf27c44271175497b036ab7ce7e86"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b2f31f2e0e3ba618dbd0e0c3f9280fb02bc03d2562e9b1b37b382d11de4579de"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "240360f9f15e0c2718170c5be29711367f17fc43b533cb4933d8aebd06e7baec"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9a06b87f2a34b3ea48f4e700260f98b253aedf104a91610a0c0b7d7996548e8a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7632db25e88fe8ef76c05bd318ec24c4cd8edb4bb880b476468f758d027c5222"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a1b75267ce4b5e5bda524a66a5b7b042782e3145ce6c9a734169a7f7c0ffb0c1"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "61ac43fa1c91bd45ae9c20902eb92573d326f9b63902edca40cd2cfec33e61a1"
+    }
+  ]
+}

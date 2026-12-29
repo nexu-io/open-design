@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#416952">
+  <title>Joy Tile Connect</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="frame" aria-label="Joy Tile Connect">
+    <canvas id="game" tabindex="-1" aria-label="Tile board. Use the arrow keys to move and Enter to select."></canvas>
+
+    <section id="title" class="screen" aria-labelledby="game-title">
+      <header class="title-brand">
+        <p class="garden-label"><span></span> THE TILE GARDEN <span></span></p>
+        <h1 id="game-title">Joy Tile<span>Connect</span></h1>
+      </header>
+
+      <div class="menu">
+        <p class="tagline">Match little tiles. Clear the garden.</p>
+        <label class="stage-pick"><span>Stage</span><select id="stage" aria-label="Stage"></select></label>
+        <div class="mode-pick" role="group" aria-label="Game mode">
+          <button data-mode="cozy" aria-pressed="true">Cozy</button>
+          <button data-mode="rush" aria-pressed="false">Rush</button>
+        </div>
+        <button class="primary" id="start" data-action="start">Play <i class="play-mark" aria-hidden="true"></i></button>
+        <p class="mode-note" id="mode-note"></p>
+      </div>
+    </section>
+
+    <section id="play-hud" class="screen" aria-label="Stage controls" hidden>
+      <header class="hud">
+        <p class="stage-kicker" id="stage-kicker"></p>
+        <h2 id="stage-name"></h2>
+        <div class="stats">
+          <div class="stat"><span>Score</span><strong id="score">0</strong></div>
+          <div class="stat"><span id="counter-label">Tiles left</span><strong id="counter">0</strong></div>
+        </div>
+        <progress id="progress" aria-label="Stage progress" max="1" value="0"></progress>
+      </header>
+      <footer class="tray">
+        <p id="board-note" role="status"></p>
+        <div class="tools">
+          <button id="hint" data-action="hint">Hint</button>
+          <button id="mix" data-action="shuffle">Mix</button>
+          <button id="sound" aria-pressed="false">Mute</button>
+          <button data-action="pause">Pause</button>
+        </div>
+      </footer>
+    </section>
+
+    <section id="overlay" class="screen overlay" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+      <div class="result-panel">
+        <p class="garden-label"><span></span><b id="dialog-eyebrow"></b><span></span></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-copy"></p>
+        <button id="continue" class="primary"></button>
+        <button id="back" data-action="title">Stage select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

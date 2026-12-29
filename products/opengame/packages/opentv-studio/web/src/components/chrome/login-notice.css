@@ -1,0 +1,55 @@
+.otv-login-notice {
+  position: fixed;
+  z-index: calc(var(--otv-sk-z-hud) + 1);
+  right: var(--od-space-16);
+  bottom: calc(var(--otv-sk-dock-bottom) + var(--od-space-16) + var(--otv-sk-pill-h));
+  width: min(340px, calc(100vw - 32px));
+  display: grid;
+  gap: var(--od-space-8);
+  padding: var(--od-space-16);
+  border: 1px solid var(--od-border-subtle);
+  border-radius: var(--otv-radius-lg);
+  background: var(--otv-surface-1);
+  box-shadow: var(--otv-shadow-lg);
+  font-size: var(--od-text-md);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.otv-login-notice a {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  text-decoration: underline;
+}
+
+.otv-login-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--od-space-8);
+}
+
+/* Desktop update card. Stack above a sign-in notice when both are visible. */
+.otv-update-notice {
+  border-color: var(--od-border-strong, var(--od-border-subtle));
+}
+
+.otv-login-notice:not(.otv-update-notice) ~ .otv-update-notice {
+  bottom: calc(var(--otv-sk-dock-bottom) + var(--od-space-16) + var(--otv-sk-pill-h) + 180px);
+}
+
+.otv-update-badge {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  padding: var(--od-space-4) var(--od-space-8);
+  border-radius: var(--otv-radius-pill);
+  color: inherit;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.otv-update-badge:hover,
+.otv-update-badge:focus-visible {
+  border-color: currentColor;
+}

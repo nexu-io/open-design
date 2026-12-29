@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#141310">
+  <title>3D Billiards Pro</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="club" class="club" data-state="title" aria-label="3D Billiards Pro">
+    <header class="masthead">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><b>8</b></span><span>The Billiard Room</span></div>
+      <div id="tools" class="tools" aria-label="Game controls">
+        <button id="mute" class="icon-control" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="sound-waves" d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/><path class="sound-off" d="m16 10 5 5m0-5-5 5"/></svg>
+        </button>
+        <button id="restart" class="icon-control match-tool" type="button" aria-label="Restart stage" title="Restart stage" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></svg>
+        </button>
+        <button id="pause" class="icon-control match-tool" type="button" aria-label="Pause game" title="Pause game" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section id="playfield" class="playfield" aria-label="Pool table">
+      <canvas id="table" tabindex="0" aria-label="Pool table. Drag to aim, or use the arrow keys. Press Space to charge and release to shoot."></canvas>
+      <div id="table-popups" class="table-popups" aria-hidden="true"></div>
+    </section>
+    <div class="room-shade" aria-hidden="true"></div>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-copy">
+        <p class="eyebrow"><span></span> Pocket billiards <span></span></p>
+        <h1 id="game-title">3D Billiards <em>Pro</em></h1>
+        <p class="tagline">Line up the shot. Run the table.</p>
+      </div>
+      <div class="title-controls">
+        <div class="mode-switch" aria-label="Game mode">
+          <button id="tour-mode" type="button" aria-pressed="true">Stage Tour</button>
+          <button id="classic-mode" type="button" aria-pressed="false">Classic 8-Ball</button>
+        </div>
+        <div id="stage-picker" class="stage-picker">
+          <button id="stage-prev" type="button" aria-label="Previous stage"><span aria-hidden="true">‹</span></button>
+          <span id="stage-choice" aria-live="polite"></span>
+          <button id="stage-next" type="button" aria-label="Next stage"><span aria-hidden="true">›</span></button>
+        </div>
+        <button id="play" class="primary" type="button"><span class="play-icon" aria-hidden="true"></span> Play</button>
+      </div>
+    </section>
+
+    <section id="match-hud" class="match-hud" aria-label="Stage status" hidden>
+      <div class="match-heading">
+        <p id="round-label" class="eyebrow"></p>
+        <h2 id="round-name"></h2>
+        <p id="round-hint"></p>
+      </div>
+      <dl class="readouts">
+        <div><dt>Score</dt><dd id="score">0</dd></div>
+        <div><dt>Shots left</dt><dd id="shots">0</dd></div>
+      </dl>
+    </section>
+
+    <section id="shot-dock" class="shot-dock" aria-label="Shot controls" hidden>
+      <div class="rack-tray">
+        <span id="rack-caption" class="eyebrow">On the table</span>
+        <div id="rack-balls" class="rack-balls"></div>
+      </div>
+      <div class="power-panel">
+        <div class="power-title"><label for="power">Shot power</label><output id="power-value" for="power">0%</output></div>
+        <input id="power" type="range" min="0" max="100" value="0" aria-describedby="power-help">
+        <span id="power-help">Drag right and release to shoot</span>
+      </div>
+    </section>
+
+    <div id="overlay" class="overlay" hidden>
+      <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="overlay-title" aria-describedby="overlay-copy">
+        <span id="overlay-mark" class="result-mark" aria-hidden="true"></span>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-copy"></p>
+        <div class="dialog-actions">
+          <button id="overlay-primary" class="primary" type="button"></button>
+          <button id="overlay-restart" class="secondary" type="button">Restart</button>
+          <button id="overlay-title-screen" class="secondary" type="button">Main menu</button>
+        </div>
+      </section>
+    </div>
+    <p id="notice" class="notice" role="status" hidden></p>
+  </main>
+  <script type="module">
+    import * as THREE from './vendor/three.module.min.js';
+    import { init } from './src/main.js';
+    init(THREE);
+  </script>
+</body>
+</html>

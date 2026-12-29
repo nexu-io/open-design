@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "duck-king-arena",
+    "title": "Duck King Arena"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "c343ae1715068a8ff063cbaf060f55a445381b33d4a85359d14189858ebe94a3"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "354273f6055923156647bf48f6fc019af5c0b0aaa09679a1a546d87322ce92a4"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a26c81cd1f5de6848418c4f6c0e42c70b4af64d14696a35d5de7862451258f1b"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7d73711d1569d0d96d88d6ffa3f45eab1f0dd4de2cdc21a86c0c276231048b6f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "52722b2ce05f730f777e71d3218b480588edbc1dbde393e09a9b71891c9819f0"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a2febdac4aaf247b805017bb9afde9ea73055e5839d215460bf9ea73532be5e5"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9436d1d9cfbefc8f5f3adebe80b487f49660cce5fc6dc5b83f1518cc771f5f88"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "eb7371ac6215fa24dd3841449007b1b3d0ec64e5a43380b3ca355f6b604ca0b4"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c75bb0a814dc62167f8b1918dfd077618518a7ec959888985bd826bbb8a069bf"
+    }
+  ]
+}

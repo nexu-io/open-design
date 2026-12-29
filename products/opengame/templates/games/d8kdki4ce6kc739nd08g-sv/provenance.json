@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "d8kdki4ce6kc739nd08g-sv",
+    "title": "Mouse Snack Raid"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0f175ad10a14101ec2bd547de3dbae75d10262a43811bd73f2231bea32b26b36"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "26f2dfec809f7fd00f9446bb706061a474671699ebdcc3b3fd75641c1998e841"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bdb472ea05046db845a00ad2bee2302f66de508ad311406034a9c88170d7fc70"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "26aceeb7ea9e44b128c558739b57b02d631c78432b6207d65638ae6ab85ce203"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "413b20b01f5c61395f208d8bb678914f52372cb2a66a795d08c079d417bdc126"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "28900a687f38f1f9b7f62ff71fe0b603219ee3a34f6bb4b782bde569791ecf24"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "db63e18ba3e69335ec5f261c21294f07a3414cefc8df41552f1dc80e7f721a3d"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "26d729f0dd4bd865d740edb0b34078541d84a328f4024aef3e07e9db9176deb8"
+    }
+  ]
+}

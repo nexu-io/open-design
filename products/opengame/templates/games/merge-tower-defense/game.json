@@ -1,0 +1,89 @@
+{
+  "id": "merge-tower-defense",
+  "title": "Merge Tower Defense",
+  "description": "Summon elemental turrets and merge matching tiers right on the winding battlefield to melt escalating enemy waves with laser, frost, and cannon fire.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap to buy new turrets and drag identical levels together to merge stronger towers along the enemy path.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "合成塔防大师",
+      "description": "魔性上头放置策略合成塔防大师：召唤炮塔两两合成秒升神装，激光寒冰重炮齐发守住蜿蜒防线！",
+      "controls": "点击购买防御塔并将两座同级炮塔拖到一起合成升级，消灭沿路进攻的怪物。"
+    },
+    "ja": {
+      "title": "合成タワーディフェンスマスター",
+      "description": "曲がりくねった戦場で元素タワーを召喚し、同じ層のタワー同士を合体させて、レーザー、霜、大砲の火力で次々と迫る敵軍を撃破しよう！",
+      "controls": "新しい防御塔を購入するにはタップし、同じレベルの砲塔を一緒にドラッグして敵の進路上により強力な塔を合成して構えましょう。"
+    },
+    "ko": {
+      "title": "합성타워 방어 마스터",
+      "description": "구불구불한 전장에서 원소 타워를 소환하여 서로 매칭되는 타워들을 합쳐 레이저, 냉기, 대포 공격으로 적의 공격을 막아내세요.",
+      "controls": "새로운 방어탑을 구매하려면 탭하세요. 동일한 등급의 방어탑 두 개를 함께 드래그하여 적의 경로에 더 강력한 방어탑을 생성하세요."
+    },
+    "de": {
+      "title": "Meister der Synthese-Turmverteidigung",
+      "description": "Rufe elementare Türme herbei und vereine entsprechende Ebenen direkt auf dem gewundenen Schlachtfeld, um die anstiegenden Feindwellen mit Laserstrahlen, Frost und Kanonfeuer zu zerstören.",
+      "controls": "Tippen Sie, um neue Verteidigungstürme zu kaufen, und ziehen Sie identische Türme zusammen, um stärkere Türme entlang des Feindesweges zu schaffen."
+    },
+    "fr": {
+      "title": "Maître de la Défense en Tour de Fusion",
+      "description": "Appelez des tours élémentales et combinez des niveaux correspondants directement sur le champ de bataille sinueux pour anéantir les vagues ennemies de plus en plus nombreuses au moyen de lasers, de glace et de tirs de canons.",
+      "controls": "Cliquez pour acheter de nouvelles tours de défense, puis faites glisser des tours de même niveau l'une vers l'autre pour les fusionner et créer des tours plus puissantes le long de la route empruntée par l'ennemi."
+    },
+    "ru": {
+      "title": "Мастер слияния башен обороны",
+      "description": "Призывайте элементальные башни и объединяйте их по уровням прямо на извилистом поле боя, чтобы разгромлять наступающие волны врага с помощью лазерного огня, мороза и артиллерийского обстрела.",
+      "controls": "Нажмите, чтобы купить новые оборонительные башни, а затем перетащите башни одинакового уровня друг к другу, чтобы синтезировать более мощные сооружения вдоль пути противника."
+    },
+    "es": {
+      "title": "Maestro de Defensa de Torres de Fusión",
+      "description": "¡Sumerge torretas elementales y fusiona capas compatibles directamente en el campo de batalla sinuoso para derretir las oleadas enemigas con láser, hielo frío y fuego de cañón!",
+      "controls": "Toca para comprar nuevas torres defensivas y arrastra torres del mismo nivel para fusionarlas y crear torres más potentes a lo largo del camino del enemigo."
+    },
+    "pt-br": {
+      "title": "Mestre da Defesa de Torres de Fusão",
+      "description": "Chame torres elementais e combine camadas correspondentes diretamente no campo de batalha sinuoso, derretendo as ondas crescentes de inimigos com lasers, gelo e fogo de canhão.",
+      "controls": "Toque para comprar novas torres de defesa e arraste torres do mesmo nível uma para a outra para fundi-las e criar torres mais poderosas ao longo do caminho do inimigo."
+    },
+    "it": {
+      "title": "Maestro della Difesa a Torri di Fusione",
+      "description": "Evoca torri elementali e fonde i livelli corrispondenti direttamente sul campo di battaglia tortuoso, utilizzando laser, ghiaccio e fuoco di cannone per distruggere le ondate nemiche in aumento.",
+      "controls": "Tocca per acquistare nuove torri di difesa e trascina due torri dello stesso livello una accanto all’altra per fonderle e ottenerne di più potenti lungo il percorso dell’avversario."
+    },
+    "tr": {
+      "title": "Birleştirme Kulesi Savunma Ustası",
+      "description": "ELEMENTEREL TÜRLÜ TÜNELERİ ÇAĞIRIN VE KİVRAK SAVAŞ ALANINDA BİRBİRİYLE BİRLEŞTİRİN; LAZER, DON VE TOP ATISI İLE GIDEREK ARTAN DÜŞMAN Dalgalarını YOK EDİN!",
+      "controls": "Yeni taretler satın almak için tıklayın ve aynı seviyedeki iki tareti bir araya getirerek düşmanın yolunda daha güçlü taretler oluşturun."
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-strategy",
+    "mechanic-match-merge",
+    "mechanic-roguelike-td",
+    "mechanic-rpg-idle",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

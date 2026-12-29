@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "w5birndowuflk1h7jcdrjc-sv",
+    "title": "Weird Illusion"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8ac62b3ab760f5bea584a8bb62d6f9c6bf926a0aa0357d768f0158e9c76d4425"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "64a4e9966203fd20f3e3bc93f78fad2daa195160943995d871e0b49566d3fc23"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e3859bbe30807f4e56745cd6cf0c31404085863e7fb6d40a3d1b20f895a49f62"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "14f8c9f31e3dba0837b9b847308eca69a79b2cf1f46073eafde92282a4de323c"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0563fb474048f0783cbf8348222fb1144b47b40b1a2b402da2c991fed640de39"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4983d68d37e47982269ad2d5e726997e8b306690399278588b16869029f42214"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ddc4e9e8e514165818c8caa184039f9b0874e12f68e52c8da440721e803399b0"
+    }
+  ]
+}

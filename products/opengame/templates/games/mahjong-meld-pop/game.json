@@ -1,0 +1,88 @@
+{
+  "id": "mahjong-meld-pop",
+  "title": "Mahjong Meld Pop",
+  "description": "Pick glossy 3D mahjong tiles from stacked boards and snap matching triplets together in fast-paced chain combos before your tray fills up.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap available 3D mahjong tiles to send them to your tray; match three identical tiles to pop them and use booster tools when stuck.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "麻将吃碰消不停",
+      "description": "清脆带感的 3D 麻将三消连碰：从立体牌堆中眼疾手快挑出三张同花色麻将，一碰即爆爽快清场。",
+      "controls": "点击可拾取的 3D 麻将牌放入下方槽位，凑齐三张相同牌自动碰消，支持撤回与洗牌道具。"
+    },
+    "ja": {
+      "title": "麻雀ピンポン消し続けて",
+      "description": "積み上げられた牌盤から光沢のある3D麻雀牌を選び出し、テーブルがいっぱいになる前に、素早く同じ花色の3枚を組み合わせて連鎖的に消していきましょう。",
+      "controls": "利用可能な3D麻雀牌をタップしてトレイに移動させ、同じ牌を3枚揃えて消去しましょう。行き詰まった場合はブースターツールを活用してください。"
+    },
+    "ko": {
+      "title": "마작 먹고 부수고 멈추지 않아",
+      "description": "쌓여 있는 3D 마작 타일들 중에서 반짝이는 타일을 골라내어, 빠른 속도로 같은 색상의 세 장을 연달아 맞추어 제거하세요. 트레이가 가득 차기 전에 최대한 많은 타일을 제거해 보세요!",
+      "controls": "사용 가능한 3D 마작 타일을 탭하여 아래 슬롯에 올려놓으세요. 같은 타일 세 장을 맞추면 자동으로 제거되며, 막힌 상황에서는 보조 도구를 활용할 수 있습니다."
+    },
+    "de": {
+      "title": "Mahjong Meld Pop ohne Pause",
+      "description": "Nehmen Sie glänzende 3D-Mahjong-Tiegel von den gestapelten Stapeln und verbinden Sie schnell passende Dreiergruppen miteinander in dynamischen Kettenreaktionen – bevor Ihr Tablett voll wird.",
+      "controls": "Tippen Sie die verfügbaren 3D-Mahjong-Tiles an, um sie in den unteren Bereich zu verschieben. Bilden Sie drei identische Tiles zusammen, um sie zu entfernen, und nutzen Sie bei Bedarf die Hilfsmittel, um aus einer Pattsituation herauszukommen."
+    },
+    "fr": {
+      "title": "Mahjong Meld Pop sans fin",
+      "description": "Sélectionnez des tuiles de mahjong 3D brillantes et lisses dans les piles bien organisées, et assemblez rapidement des trios identiques pour créer des combinaisons en chaîne avant que votre plateau ne soit rempli.",
+      "controls": "Cliquez sur les tuiles de mahjong 3D disponibles pour les placer dans la zone en bas de l'écran. Associez trois tuiles identiques pour les faire disparaître, et utilisez les outils supplémentaires lorsque vous êtes bloqué."
+    },
+    "ru": {
+      "title": "Маджонг: собери тройки",
+      "description": "Выбирайте блестящие 3D-фишки маджонана из накопленных стопок и быстро соединяйте их в тройки, создавая эффектные комбинации, пока ваша поднос не заполнится.",
+      "controls": "Нажмите на доступные 3D-карты маджонана, чтобы поместить их в нижний ряд; соберите три одинаковые карты, чтобы их удалило, и в случае трудностей используйте вспомогательные инструменты."
+    },
+    "es": {
+      "title": "Mahjong Meld Pop sin parar",
+      "description": "Elige las brillantes fichas de mahjong en 3D de las pilas apiladas y une rápidamente tríos que coincidan en color en combos en cadena, antes de que tu bandeja se llene.",
+      "controls": "Haz clic en las fichas de mahjong 3D disponibles para colocarlas en los espacios inferiores; junta tres fichas idénticas para que se eliminen automáticamente, y utiliza los objetos de ayuda cuando te encuentres atascado."
+    },
+    "pt-br": {
+      "title": "Mahjong Meld Pop sem parar",
+      "description": "Selecione as brilhantes peças de mahjong 3D das pilhas organizadas e combine rapidamente grupos de três peças iguais em sequências contínuas, antes que sua bandeja esteja completamente cheia.",
+      "controls": "Clique nas peças de mahjong 3D disponíveis para colocá-las na área inferior; junte três peças idênticas para eliminá-las e utilize os itens de ajuda quando estiver em dificuldades."
+    },
+    "it": {
+      "title": "Mahjong Meld Pop senza sosta",
+      "description": "Scegli le lucide tessere di mahjong 3D dagli stack disposti in ordine e unisci rapidamente gruppi di tre tessere dello stesso colore per creare combinazioni sequenziali e eliminare tutti gli avversari prima che il tuo vassoio si riempia.",
+      "controls": "Tocca le tessere 3D di mahjong disponibili per inserirle nella slot sottostante; unisci tre tessere identiche per farle scomparire e utilizza gli strumenti aggiuntivi quando ti trovi in difficoltà."
+    },
+    "tr": {
+      "title": "Mahjong Yiyip Vurup Bitirme Durmadan",
+      "description": "Yığın haldeki tahtalardan parlak 3D mahjong taşlarını seçin ve tablanız dolmadan önce hızlı bir şekilde üçlü gruplar oluşturarak onları birbirine vurun.",
+      "controls": "Alınabilir 3D mahjong taşlarına tıklayarak onları alttaki yuvalara yerleştirin. Üç tane aynı taşı bir araya getirerek onları yok edin ve tıkanırsanız yardımcı araçları kullanın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-board-card",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

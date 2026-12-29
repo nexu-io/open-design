@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "tetris-classic-pro",
+    "title": "Classic Tetris Pro"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "758e7fd27a70f0744d6aee380a10c1e1a583d72833cb494c696cf9dbb4b5ebdf"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ef7c6743cb6523f6303da4e44d4c914f13bd4cec5550701bbc5ee7530a8609dc"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1f5f2dd93f95afd6ecfb5b73eb697bdf6c099e05344b5435925f0aa68bb52380"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "521891ecfaf366d6324d6946e07d161ba4ea77745916600d94907c6370f7e31c"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "22264f5f6ae8b6b18df0277a4a18e50f6155504175442f42e5d2bf05af1e4d72"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9f0e1fae567d6e7ff5cdacf6bcbd56e9a56db3edb39fdec286e8176449d6f8cc"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1853ff2864d9678a42e541791b8e97d41f9ff1a0c16546ff8a996568b12047d6"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1b0f620fb1b57e044f3eb2b9820b8fa3d54afb21f6f59cede40687ffe5f2d704"
+    }
+  ]
+}

@@ -1,0 +1,227 @@
+{
+  "id": "gate-legion",
+  "title": "Gate Legion",
+  "description": "Lead your squad through arithmetic gates and defeat the final army.",
+  "genre": "casual",
+  "style": "pixel",
+  "setting": "medieval",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag left and right to choose gates.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-21T00:00:00.000Z",
+  "updatedAt": "2026-11-21T00:00:00.000Z",
+  "i18n": {
+    "zh-CN": {
+      "title": "草原军团",
+      "description": "拖动军团选择算术门，壮大队伍，在终点击败敌军。",
+      "controls": "左右拖动带领军团"
+    },
+    "ja": {
+      "title": "草原の軍団",
+      "description": "計算ゲートをくぐって部隊を育て、最後の軍勢を倒そう。",
+      "controls": "左右にドラッグしてゲートを選びます。"
+    },
+    "ko": {
+      "title": "초원의 군단",
+      "description": "산술 게이트를 통과하며 부대를 이끌고 마지막 군대를 물리치세요.",
+      "controls": "좌우로 드래그해 게이트를 선택합니다."
+    },
+    "de": {
+      "title": "Steppenlegion",
+      "description": "Führe deinen Trupp durch Rechentore und besiege die letzte Armee.",
+      "controls": "Ziehe nach links oder rechts, um Tore zu wählen."
+    },
+    "fr": {
+      "title": "Légion des plaines",
+      "description": "Guidez votre escouade à travers des portes de calcul et battez l’armée finale.",
+      "controls": "Glissez à gauche ou à droite pour choisir les portes."
+    },
+    "ru": {
+      "title": "Легион степей",
+      "description": "Проведите отряд через арифметические ворота и победите последнюю армию.",
+      "controls": "Перетаскивайте влево и вправо, чтобы выбирать ворота."
+    },
+    "es": {
+      "title": "Legión de la pradera",
+      "description": "Guía a tu escuadrón por puertas aritméticas y derrota al ejército final.",
+      "controls": "Arrastra a izquierda y derecha para elegir puertas."
+    },
+    "pt-br": {
+      "title": "Legião da pradaria",
+      "description": "Guie seu esquadrão por portões de cálculo e vença o exército final.",
+      "controls": "Arraste para os lados para escolher os portões."
+    },
+    "it": {
+      "title": "Legione della prateria",
+      "description": "Guida la squadra attraverso porte aritmetiche e sconfiggi l’esercito finale.",
+      "controls": "Trascina a sinistra e a destra per scegliere le porte."
+    },
+    "tr": {
+      "title": "Bozkır lejyonu",
+      "description": "Takımınızı aritmetik kapılardan geçirin ve son orduyu yenin.",
+      "controls": "Kapı seçmek için sağa ve sola sürükleyin."
+    }
+  },
+  "orientation": "portrait",
+  "remix": {
+    "skins": [
+      {
+        "id": "original",
+        "name": "Grassland legion",
+        "thumb": "themes/original.webp",
+        "hero": "assets/02.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Viking warrior",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Elf archer",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "robot",
+        "name": "Robot legion",
+        "thumb": "themes/robot.webp",
+        "hero": "skins/robot/assets/02.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Viking warrior",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Elf archer",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "pirate",
+        "name": "Pirate crew",
+        "thumb": "themes/pirate.webp",
+        "hero": "skins/pirate/assets/02.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Viking warrior",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Elf archer",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      },
+      {
+        "id": "ninja",
+        "name": "Ninja clan",
+        "thumb": "themes/ninja.webp",
+        "hero": "skins/ninja/assets/02.webp",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Viking warrior",
+            "src": "heroes/h0.webp"
+          },
+          {
+            "id": "h1",
+            "name": "Elf archer",
+            "src": "heroes/h1.webp"
+          }
+        ]
+      }
+    ],
+    "params": [
+      {
+        "id": "speed",
+        "label": "March speed",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "army",
+        "label": "Starting army",
+        "unit": "",
+        "min": 4,
+        "max": 40,
+        "step": 1,
+        "default": 12
+      },
+      {
+        "id": "foe",
+        "label": "Enemy army",
+        "unit": "×",
+        "min": 0.5,
+        "max": 1.5,
+        "step": 0.05,
+        "default": 1
+      }
+    ],
+    "heroAsset": "02",
+    "heroAi": {
+      "enabled": true
+    },
+    "themeAi": {
+      "enabled": true,
+      "parts": [
+        {
+          "asset": "01",
+          "role": "scene",
+          "file": "assets/01.webp",
+          "width": 192,
+          "height": 192,
+          "fit": "cover",
+          "view": "top-down",
+          "describe": "A seamless square tile of the wide road an army marches along, seen from directly above; it repeats in both directions, so all four edges must continue each other"
+        },
+        {
+          "asset": "00",
+          "role": "prop",
+          "file": "assets/00.webp",
+          "width": 192,
+          "height": 192,
+          "fit": "cover",
+          "view": "top-down",
+          "subject": "object",
+          "transparent": false,
+          "describe": "A seamless square tile of the ground on both sides of the road, seen from directly above; it repeats in both directions, so all four edges must continue each other"
+        },
+        {
+          "asset": "02",
+          "role": "hero",
+          "file": "assets/02.webp",
+          "width": 192,
+          "height": 192,
+          "describe": "One small soldier of the marching army, running, seen from the side"
+        }
+      ]
+    }
+  },
+  "genreId": "strategy",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-strategy",
+    "mechanic-word-trivia",
+    "mechanic-slg-sim",
+    "format-pixel",
+    "format-portrait",
+    "format-reskinnable"
+  ]
+}

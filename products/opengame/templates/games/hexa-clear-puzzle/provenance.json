@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "hexa-clear-puzzle",
+    "title": "Hexa Clear Puzzle"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "efd5bf39d2a61eaaf815f9a613eea83b66d1a36306ed47d96924752d3a4ed8f0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5790d1ed7dd3cc289f143ebc460feb19c12ed4a4d086ee40cc54b090cbdc0d39"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "20a2ec76fe076b8ac28bca027251f6034de5002a417f9f29d7584e0e9caece8d"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "49947730d193cc732af68855b5676cf4b7b393cceca5464ac31d5127b9d42bf8"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1c3621b230b6985aa5f4736b9b2d9db5c13b219db53e47ec3e535179398261df"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c42e939612248e4c2b2aa5833d20ada6d453c7c5474544172c97b468bf0d4ecf"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a16fccc348a66ff17e83cb3c6ef6e36f546b2125e12aaab68573c70a44d0c3f0"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "41fe5baccb07c76df56661bdd9b239935c08b8096f362aaa7b52e49776cc1c9f"
+    }
+  ]
+}

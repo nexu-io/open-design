@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111c31">
+  <title>Hero Tower Climb</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="viewport" aria-label="Hero Tower Climb">
+    <div id="frame">
+      <div id="stage" data-phase="title">
+        <canvas id="field" width="396" height="704" tabindex="0"
+          aria-label="Tower playfield. Drag the knight or press a room number to attack."
+          aria-describedby="hint"></canvas>
+
+        <header class="masthead">
+          <span class="sigil" aria-hidden="true"></span>
+          <span id="masthead-label"></span>
+        </header>
+
+        <section id="title-screen" aria-labelledby="game-title">
+          <div class="title-lockup">
+            <div class="title-ornament" aria-hidden="true"><span></span><i></i><span></span></div>
+            <h1 id="game-title">HERO TOWER<br><strong>CLIMB</strong></h1>
+          </div>
+          <div class="launch-panel">
+            <div class="stage-line">
+              <label for="stage-picker">STAGE</label>
+              <span class="select-wrap"><select id="stage-picker"></select></span>
+            </div>
+            <button id="play" class="primary" type="button"><span class="triangle" aria-hidden="true"></span> Play</button>
+            <p>Drag your knight to a weaker monster.</p>
+          </div>
+        </section>
+
+        <section id="hud" aria-label="Stage status" hidden>
+          <div class="hud-heading">
+            <p id="stage-number" class="eyebrow"></p>
+            <h2 id="stage-name"></h2>
+          </div>
+          <div class="metrics">
+            <div><span class="metric-icon power-icon" aria-hidden="true"></span><span><small>POWER</small><b id="power"></b></span></div>
+            <div><span class="metric-icon tower-icon" aria-hidden="true"></span><span><small>ROOMS</small><b id="progress"></b></span></div>
+            <div><span class="metric-icon score-icon" aria-hidden="true"></span><span><small>SCORE</small><b id="score"></b></span></div>
+          </div>
+        </section>
+
+        <footer id="game-footer" hidden>
+          <p id="hint" aria-live="polite"></p>
+          <div class="play-controls">
+            <button id="pause" class="secondary" type="button"><span class="pause-icon" aria-hidden="true"></span> Pause</button>
+            <button id="sound" class="secondary" type="button" aria-pressed="true"><span class="sound-icon" aria-hidden="true"></span><span id="sound-label">Sound on</span></button>
+          </div>
+        </footer>
+
+        <section id="result-screen" class="result-screen" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+          <div class="result-card">
+            <span id="result-mark" class="result-mark" aria-hidden="true"></span>
+            <p id="result-kicker" class="eyebrow"></p>
+            <h2 id="result-title"></h2>
+            <p id="result-copy"></p>
+            <p id="result-score" class="result-score"></p>
+            <button id="result-action" class="primary" type="button"></button>
+            <button id="return" class="secondary" type="button">Stage select</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

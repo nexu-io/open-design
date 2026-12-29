@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "bubble-key-shooter",
+    "title": "Retro Bubble Cannon"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0f175ad10a14101ec2bd547de3dbae75d10262a43811bd73f2231bea32b26b36"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "784f9be7093b6bab3a3ca995f8c243b6e5465d9b5c079793b9b02491e97e2f40"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "13cb0007c799e2ffc911fb3e0c6bf023fba2251449b151e668c5ae750f9c27af"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "13c80d0658f4cd3ecf9f198bb4b1d82a895843b9c50d2995eb2b7653aa47ccf4"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c859d7df9125972694dfe8c8b2a589d776ef81b72497986b4a262bee2ca55bf2"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d2f043bdf5227316ac973824b4ad932a162a3c586160a71859d6b21fec4aadd4"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6bb743f28ce18eb3fe14a6f1bd3929ec0b3b818a44bc76dcd91be52ce1208f93"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "732960ad7ffe703e4835b40b0f24434841998fed9501a19c32ea9e0d44337972"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8bb8b60dbe907bc3dfc25e6ce82c42cd5924db585dc1d88ab2c870148937eb81"
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080b1d">
+  <title>Stacking</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="arcade" class="arcade" data-phase="title">
+    <canvas id="field" aria-label="Stacking playfield. Tap or press Space to drop a block."></canvas>
+    <header class="masthead">
+      <div class="brand"><i class="mark" aria-hidden="true"><b></b><b></b><b></b></i> STACKING</div>
+    </header>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="title">
+      <div class="intro">
+        <p class="eyebrow"><span></span> TIMING ARCADE</p>
+        <h1 id="title">STACK<span>ING</span></h1>
+        <p class="pitch">Time your drop. Build it high.</p>
+      </div>
+      <div class="launch">
+        <div class="stage-picker">
+          <button id="previous" class="arrow" type="button" aria-label="Previous stage">‹</button>
+          <div class="stage-info">
+            <label class="eyebrow" for="stage">SELECT STAGE</label>
+            <select id="stage"></select>
+          </div>
+          <button id="following" class="arrow" type="button" aria-label="Next stage">›</button>
+        </div>
+        <button id="play" class="primary" type="button">PLAY <span aria-hidden="true"></span></button>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Run statistics" hidden>
+      <div class="scoreboard"><span class="eyebrow">SCORE</span><strong id="score">0</strong></div>
+      <div class="stage-status">
+        <span id="stage-name"></span>
+        <div class="meter"><i id="progress"></i></div>
+        <span id="layers"></span>
+      </div>
+      <p id="combo" class="combo" hidden></p>
+    </section>
+
+    <div id="run-tip" class="run-tip" hidden>TAP TO DROP <span> / </span> SPACE</div>
+    <div class="controls">
+      <button id="sound" type="button" aria-pressed="true">Sound on</button>
+      <button id="pause" type="button" hidden>Pause</button>
+    </div>
+
+    <div id="backdrop-status" class="backdrop-status" role="status">Loading backdrop…</div>
+
+    <section id="result-panel" class="result-panel" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p id="result-stage" class="eyebrow"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button id="result-action" class="primary" type="button"></button>
+        <button id="stage-menu" type="button">Stage select</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

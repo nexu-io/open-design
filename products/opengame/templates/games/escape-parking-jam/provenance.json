@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "escape-parking-jam",
+    "title": "Escape Parking Jam"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "adbc9d652c7a47a150c4078d7dc591919633772f4a0fcfabffc14ea5b3608c9d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "ee753d326405952622adf6874b284eff7c8643de72b63e7a92889c3958bf7689"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3aba69559408af8bfc1bd9f0b87d61db059ea2f0a4310b686b018eb6e424aead"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6cb0d2f6512068e00219df3a16c0c87beaba71694dc99a4c4eb2ae0c2e867c36"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "06d2f72e4f6b37ace5f9bcd76f3f4430db3d8e07936ff2f1f7d380201156170b"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3d597525cac0296adbbabebf37f86cc37ea3cd2390b32fe694942bcd3bb61f1b"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3ce3bf43bd72ef7d9c20cda53a3974a1ae10f1d5f77d603f9dae35ed2ef58201"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "470438226c4eeba83470d499237f1b7e14295fe4c014549ddda2a77c35e427f3"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "035c6ea7f0c03fd89dfad70636fbb6e1b4924a3220e35aecbec60e47b2a61270"
+    }
+  ]
+}

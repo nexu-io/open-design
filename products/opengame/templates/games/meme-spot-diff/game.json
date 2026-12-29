@@ -1,0 +1,88 @@
+{
+  "id": "meme-spot-diff",
+  "title": "Meme Spot the Difference",
+  "description": "Hunt down hilarious visual gags, anachronisms, and sneaky meme details across comical cartoon scenes before the timer ticks down.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Pan and zoom the illustrated scene, then tap every oddity or hidden meme clue to mark it off the list.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "玩梗找不同",
+      "description": "爆笑热梗找茬大合集！放大仔细搜遍离谱又熟悉的漫画名场面，揪出藏在角落里的穿帮细节与隐藏笑点。",
+      "controls": "拖动或缩放画面观察细节，点击画面中的异常穿帮点或不同之处即可标记收集。"
+    },
+    "ja": {
+      "title": "ミームの違い探し",
+      "description": "タイマーがゼロになる前に、コミカルな漫画シーンの中に隠された笑える視覚的ギャグや時代錯誤な描写、そしてこっそりと忍び込んだミームの要素を見つけ出そう！",
+      "controls": "イラスト付きのシーンをドラッグ＆ズームして、画面にある異常な点や隠されたミームのヒントをタップすると、リストからマークされます。"
+    },
+    "ko": {
+      "title": "밈 찾기 다른 점 찾기",
+      "description": "타이머가 종료되기 전에, 우스꽝스러운 시각적 개그들, 시대착오적 요소들, 그리고 카툰 장면 속에 숨겨진 재미있는 디테일들을 찾아보세요!",
+      "controls": "일러스트레이션으로 표시된 장면을 드래그하거나 확대/축소하여 세부 사항을 살펴보고, 화면에 나타나는 이상한 점이나 숨겨진 밈 단서들을 탭하여 목록에서 제거하세요."
+    },
+    "de": {
+      "title": "Meme-Suchspiele",
+      "description": "Suchen Sie in den komischen Zeichentrickszenen nach urkomischen visuellen Gags, Anachronismen sowie heimlichen Meme-Elementen, bevor die Zeit abläuft.",
+      "controls": "Verschieben und vergrößern Sie die dargestellte Szene, tippen Sie anschließend auf jede Abweichung oder versteckte Hinweis auf ein Meme, um diese von der Liste zu streichen."
+    },
+    "fr": {
+      "title": "Trouve les différences dans les mèmes",
+      "description": "Débusquez des gags visuels hilarants, des anachronismes et des détails humoristiques cachés dans des scènes de dessins animés avant que le temps ne s’épuise.",
+      "controls": "Faites défiler ou zoomer sur la scène illustrée, puis tapotez chaque élément insolite ou indice caché relatif aux memes pour le marquer sur la liste."
+    },
+    "ru": {
+      "title": "Ищи различия в мемах",
+      "description": "Разыскивайте смешные визуальные шутки, анахронизмы и скрытые детали мемов среди комических картинок, пока таймер не истечет.",
+      "controls": "Прокручивайте и масштабируйте изображение, затем нажимайте на любые необычные детали или скрытые намеки на мемы, чтобы отметить их в списке."
+    },
+    "es": {
+      "title": "Busca las diferencias en los memes",
+      "description": "Busca entre las escenas cómicas de los dibujos animados esos gags visuales divertidísimos, los anacronismos y los detalles ocultos relacionados con los memes, antes de que se agote el tiempo.",
+      "controls": "Desplaza y amplía la imagen ilustrada para observar los detalles, luego toca cualquier elemento extraño o pista relativa a los memes ocultos para marcarlos y eliminarlos de la lista."
+    },
+    "pt-br": {
+      "title": "Jogue e Encontre as Diferenças nos Memes",
+      "description": "Encontre piadas visuais hilárias, anacronismos e detalhes escondidos de memes em cenas cômicas de desenhos animados, antes que o tempo acabe.",
+      "controls": "Arraste ou zoom na cena ilustrada e, em seguida, toque em qualquer detalhe estranho ou pista relacionada a memes ocultos para marcá-los na lista."
+    },
+    "it": {
+      "title": "Cerca le differenze nei meme",
+      "description": "Cerca e trova gag visive esilaranti, anacronismi e dettagli nascosti legati ai meme in scene comiche di fumetti, prima che scada il tempo.",
+      "controls": "Trascina o ingrandisci la scena illustrata, quindi tocca ogni elemento insolito o indizio nascosto legato ai meme per segnarlo sulla lista."
+    },
+    "tr": {
+      "title": "Meme Fark Bulma Oyunu",
+      "description": "Zaman bitmeden önce, komik çizgi film sahnelerinde gizlenen eğlenceli görsel şakaları, tarihsel yanlışları ve gizli meme detaylarını bulun!",
+      "controls": "İllüstre edilmiş sahneyi kaydırın veya yakınlaştırın; ardından listeden çıkarmak için sahnedeki her tuhaflığı veya gizli “meme” ipucunu tıklayın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "mechanic-word-trivia",
+    "format-anime",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

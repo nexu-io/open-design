@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100d1d">
+  <title>Plinky</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet">
+    <header class="masthead">
+      <div class="wordmark"><span class="mark" aria-hidden="true"></span> Plinky</div>
+      <span class="mast-label">MARBLE ARCADE</span>
+    </header>
+
+    <div class="layout">
+      <section id="intro" class="sidebar title-panel">
+        <div class="eyebrow"><span class="lamp"></span> THE IDLE PLINKO ARCADE</div>
+        <h1>Plinky<span>.</span></h1>
+        <p class="tagline">Drop a marble. Watch it bounce.<br> Build your fortune.</p>
+        <div class="selectors">
+          <label for="stage">Stage</label>
+          <select id="stage"></select>
+          <label for="mode">Mode</label>
+          <select id="mode">
+            <option value="relaxed">Relaxed</option>
+            <option value="rush">Rush · timed</option>
+          </select>
+        </div>
+        <button id="play" class="primary"><span class="play-icon" aria-hidden="true"></span> PLAY</button>
+        <p class="hint">Tap the board or press Space to drop.</p>
+      </section>
+
+      <section id="dashboard" class="sidebar dashboard" hidden aria-label="Game controls">
+        <div class="stage-line"><span class="eyebrow" id="current-stage"></span><span id="timer" class="timer" hidden></span></div>
+        <div class="wallet-label">YOUR BANK</div>
+        <div id="wallet" class="wallet">$0</div>
+        <div class="goal-label"><span>Stage earnings</span><span id="goal-amount"></span></div>
+        <progress id="goal" value="0" max="1" aria-label="Stage earnings"></progress>
+        <div class="upgrades">
+          <h2>Upgrades</h2>
+          <button class="upgrade" data-buy="value"><span class="upgrade-icon gem" aria-hidden="true"></span><span><strong>Lucky Polish</strong><small>More cash per landing</small></span><b></b></button>
+          <button class="upgrade" data-buy="split"><span class="upgrade-icon pair" aria-hidden="true"></span><span><strong>Multi Drop</strong><small>Extra marbles per drop</small></span><b></b></button>
+          <button class="upgrade" data-buy="auto"><span class="upgrade-icon cycle" aria-hidden="true"></span><span><strong>Auto Drop</strong><small>Drops while you watch</small></span><b></b></button>
+        </div>
+      </section>
+
+      <section class="machine" aria-label="Plinko machine">
+        <div class="machine-head">
+          <div><span class="lamp"></span><strong id="machine-stage">The Drop Floor</strong></div>
+          <span id="machine-mode">RELAXED</span>
+        </div>
+        <div class="playfield">
+          <canvas id="board" width="720" height="500" aria-label="Plinko board. Tap anywhere on the board to drop a marble at that position."></canvas>
+          <div id="overlay" class="overlay" hidden>
+            <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+              <div id="overlay-label" class="eyebrow"></div>
+              <h2 id="overlay-title"></h2>
+              <p id="overlay-detail"></p>
+              <button id="overlay-action" class="primary"></button>
+              <button id="back" class="quiet">Stage select</button>
+            </div>
+          </div>
+        </div>
+        <div class="machine-foot">
+          <button id="sound" class="quiet" aria-pressed="true"><span class="sound-icon" aria-hidden="true"></span><span id="sound-label">Sound on</span></button>
+          <span id="board-status" class="board-status">Live preview</span>
+          <button id="pause" class="quiet" hidden><span class="pause-icon" aria-hidden="true"></span> Pause</button>
+        </div>
+      </section>
+    </div>
+    <div id="drop-bar" class="drop-bar" hidden>
+      <button id="drop" class="primary"><span class="drop-icon" aria-hidden="true"></span> DROP MARBLE</button>
+      <span>Tap the board to aim · Space to drop</span>
+    </div>
+  </main>
+</body>
+</html>

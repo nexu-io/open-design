@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "ceo-comeback-sim",
+    "title": "CEO Comeback Sim"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "6ed6b9de81f1c03faabbab19068f2e1a30839d226ff7213929d5fb72bd8b3422"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a67f9f5ccf7fb650210db7c61652f388082dc264d678f0fd47f14a223a1ffe2f"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e9d90d4a2681ab41ae8a98f6c258d5b954b508c27da85721149844794d34fa9b"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4a06b6267cd3d04ba202d3a173b86644a2f9e2a3ebadf33366f34702aa9a58a4"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e70ef33cdd2de172edbb15adf38a8b445f0e07da7725cdcb891c794bf4c0d49b"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fc393e0b686f5ce3280842c47bb1d0f73a7fe2a5de732ab7292566d3ccd112fb"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d03e179c389b9edd8cef66f7304bd03ea2440b7f3cd792ff46891920931f7609"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "17ee2abc7a0e42b96ddf96018357d2f3d733225370b8a9410c1030cf851d5319"
+    }
+  ]
+}

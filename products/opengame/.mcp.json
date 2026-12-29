@@ -1,0 +1,30 @@
+{
+  "mcpServers": {
+    "openmotion": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "--experimental-strip-types",
+        "mcp.ts"
+      ],
+      "cwd": ".",
+      "env": {
+        "OPENDESIGN_MCP_KERNEL": "v2"
+      },
+      "env_vars": [
+        "APP_DATA_DIR",
+        "MOTION_DATA_DIR",
+        "PORT",
+        "FFMPEG_PATH",
+        "FFPROBE_PATH",
+        "HYPERFRAMES_FFMPEG_PATH",
+        "HYPERFRAMES_FFPROBE_PATH",
+        "HYPERFRAMES_BROWSER_PATH",
+        "APP_TEMPLATE_ENV",
+        "APP_TEMPLATE_SOURCE",
+        "APP_TEMPLATE_RESOURCE_ID",
+        "APP_TEMPLATE_LOCALE"
+      ]
+    }
+  }
+}

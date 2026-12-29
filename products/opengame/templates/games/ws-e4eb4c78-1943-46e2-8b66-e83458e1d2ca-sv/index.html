@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#140d19">
+  <title>Critter Clash</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" aria-label="Critter Clash">
+    <header class="masthead">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span> CRITTER CLASH</div>
+      <button id="sound" class="quiet" type="button" aria-pressed="true">Sound on</button>
+    </header>
+
+    <section class="screen" aria-label="Arena">
+      <canvas id="arena" aria-label="Critter Clash arena"></canvas>
+      <div class="hero" id="hero">
+        <p id="venue" class="eyebrow">01 / Ember Gate</p>
+        <h1>CRITTER<br><em>CLASH</em></h1>
+        <p class="tagline">Small paws. Big punches.</p>
+      </div>
+
+      <div class="hud" id="hud" hidden>
+        <div class="health"><span id="player-name"></span><div class="meter" role="progressbar" aria-label="Your health" aria-valuemin="0" aria-valuemax="100"><span></span></div></div>
+        <div class="clock"><span id="timer">60</span><small id="round-label">01 / 10</small></div>
+        <div class="health rival"><span id="rival-name"></span><div class="meter" role="progressbar" aria-label="Rival health" aria-valuemin="0" aria-valuemax="100"><span></span></div></div>
+      </div>
+
+      <div id="round-notice" class="round-notice" aria-hidden="true"></div>
+      <div class="overlay" id="overlay" hidden>
+        <div class="result-card">
+          <p class="eyebrow" id="result-label"></p>
+          <h2 id="result-title"></h2>
+          <p id="result-detail"></p>
+          <button class="primary" id="result-action" type="button"></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="console" id="setup" aria-label="Match setup">
+      <div class="roster">
+        <div class="section-head"><h2>Choose your critter</h2><button id="upload" type="button" class="quiet">Upload art</button></div>
+        <input id="art-file" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif" hidden>
+        <div id="fighters" class="fighters" aria-label="Critters"></div>
+      </div>
+      <div class="match">
+        <label for="stage">Arena</label>
+        <select id="stage"></select>
+        <button class="primary" id="play" type="button">PLAY <span aria-hidden="true">›</span></button>
+      </div>
+    </section>
+
+    <section class="console battle-console" id="battle-controls" aria-label="Fight controls" hidden>
+      <div class="round-actions">
+        <span id="score">Score 0</span>
+        <div><button class="quiet" id="pause" type="button">Pause</button><button class="quiet" id="restart" type="button">Restart</button><button class="quiet" id="select" type="button">Select</button></div>
+      </div>
+      <div class="touch-controls">
+        <div class="control-group">
+          <button type="button" data-action="left"><b aria-hidden="true">‹</b> <span>Left <kbd>A</kbd></span></button>
+          <button type="button" data-action="right"><b aria-hidden="true">›</b> <span>Right <kbd>D</kbd></span></button>
+          <button type="button" data-action="jump"><b aria-hidden="true">↑</b> <span>Jump <kbd>W</kbd></span></button>
+        </div>
+        <div class="control-group">
+          <button type="button" data-action="block"><b class="guard-icon" aria-hidden="true">◇</b> <span>Block <kbd>L</kbd></span></button>
+          <button type="button" data-action="light"><b aria-hidden="true">Ⅰ</b> <span>Light <kbd>J</kbd></span></button>
+          <button type="button" data-action="heavy"><b aria-hidden="true">Ⅱ</b> <span>Heavy <kbd>K</kbd></span></button>
+        </div>
+      </div>
+    </section>
+    <span class="sr-only" id="announcement" role="status"></span>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

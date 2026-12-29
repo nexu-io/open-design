@@ -1,0 +1,5 @@
+{
+  "spmA": 9,
+  "endpoint": "https://tracert-analytics.com/t/events",
+  "environment": "prod"
+}

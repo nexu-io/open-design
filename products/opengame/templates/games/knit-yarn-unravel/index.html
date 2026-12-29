@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e6e8e4">
+  <title>Knit Yarn Unravel · 拆个毛线</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" aria-label="Knit Yarn Unravel">
+    <canvas id="canvas" aria-hidden="true"></canvas>
+    <div class="layout" id="layout">
+      <section class="title" id="title-screen" aria-labelledby="game-title">
+        <div class="wordmark"><span></span> THE YARN ROOM <span></span></div>
+        <h1 id="game-title">Knit Yarn<br><em>Unravel</em></h1>
+        <p class="subtitle" lang="zh-CN">拆 个 毛 线</p>
+        <div class="launch">
+          <p>Pull loose ends. Wind matching spools.<br>Keep the holding tray clear.</p>
+          <label class="stage-picker">
+            <span>STAGE</span>
+            <select id="stage-select" aria-label="Choose a stage"></select>
+          </label>
+          <button class="primary" data-action="start">Play <span aria-hidden="true" class="play-icon"></span></button>
+        </div>
+      </section>
+
+      <section class="hud" id="hud" aria-label="Current stage" hidden>
+        <p id="stage-number" class="eyebrow"></p>
+        <h2 id="stage-name"></h2>
+        <button id="pause" class="pause" data-action="pause" aria-label="Pause"><span aria-hidden="true"></span></button>
+        <div class="metrics">
+          <span id="progress"></span>
+          <span id="score"></span>
+        </div>
+        <h3 class="board-label">THE WEAVE <span>Pull any marked pin</span></h3>
+        <p class="hint" id="hint"></p>
+      </section>
+
+      <div id="targets" class="targets" aria-label="Spools and yarn pins" hidden></div>
+
+      <div class="scrim" id="scrim" hidden>
+        <section class="result" role="dialog" aria-modal="true" aria-labelledby="result-title" aria-describedby="result-detail">
+          <p class="eyebrow" id="result-tag"></p>
+          <h2 id="result-title"></h2>
+          <p id="result-detail"></p>
+          <button class="primary" id="result-primary"></button>
+          <div class="result-actions">
+            <button id="retry" data-action="restart">Restart</button>
+            <button data-action="title">Stages</button>
+            <button id="sound" data-action="sound" aria-pressed="true">Sound on</button>
+          </div>
+        </section>
+      </div>
+      <span id="announcer" class="sr-only" aria-live="polite"></span>
+    </div>
+  </main>
+</body>
+</html>

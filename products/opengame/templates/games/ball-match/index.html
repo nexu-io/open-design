@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#eee5ff">
+  <title>Jelly Ball Chain Pop</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="machine" data-state="title">
+    <canvas id="scene" aria-label="Marble board. Drag through adjacent matching marbles."></canvas>
+    <div id="board-slot" aria-hidden="true"></div>
+    <div id="effects" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="wordmark"><i aria-hidden="true"></i> Jelly Ball</div>
+      <button class="icon-button" id="mute" type="button" aria-label="Mute sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sound-waves" d="M16 9c1.5 1.4 1.5 4.6 0 6m2.7-8c2.8 2.6 2.8 7.4 0 10"/><path class="sound-off" d="m16 10 5 4m0-4-5 4"/></svg>
+      </button>
+      <button class="icon-button" id="pause" type="button" aria-label="Pause" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg>
+      </button>
+    </header>
+
+    <section class="hud" id="hud" aria-label="Stage progress" hidden>
+      <div class="stage-line"><span id="stage-label"></span><span id="score"></span></div>
+      <div class="dash">
+        <div class="moves"><strong id="moves"></strong><span>Moves</span></div>
+        <div class="target-area"><span>Collect</span><div id="goals"></div></div>
+      </div>
+    </section>
+
+    <section class="title" id="title-screen" aria-labelledby="game-title">
+      <div class="hero">
+        <span class="hero-spark left" aria-hidden="true"></span>
+        <span class="hero-spark right" aria-hidden="true"></span>
+        <h1 id="game-title"><span>Jelly Ball</span><strong>Chain Pop</strong></h1>
+        <p>Link 3 or more of the same color.</p>
+      </div>
+      <div class="launch">
+        <div class="selectors">
+          <label class="picker">
+            <span>Stage</span>
+            <select id="stage-select" aria-label="Starting stage"></select>
+          </label>
+          <label class="picker">
+            <span>Mode</span>
+            <select id="mode-select" aria-label="Game mode">
+              <option value="classic">Classic</option>
+              <option value="relaxed">Relaxed (+5 moves)</option>
+            </select>
+          </label>
+        </div>
+        <button class="primary" id="play" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.3a1 1 0 0 0-1.5.9v11.6a1 1 0 0 0 1.5.9l10-5.8a1 1 0 0 0 0-1.8z"/></svg>
+          Play
+        </button>
+      </div>
+    </section>
+
+    <section class="toolbox" id="toolbox" aria-label="Blast power" hidden>
+      <button class="blast-button" id="blast" type="button" aria-pressed="false" disabled>
+        <span class="blast-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10Z"/></svg>
+        </span>
+        <span class="blast-copy"><strong>Blast</strong><span id="blast-note">Link balls to charge</span></span>
+        <span class="blast-meter" aria-hidden="true"><i id="blast-fill"></i></span>
+      </button>
+      <p id="hint" aria-live="polite">Chain 6 balls to make a Blast Orb.</p>
+    </section>
+
+    <section class="veil" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="dialog">
+        <div class="dialog-mark" aria-hidden="true"><i></i><i></i><i></i></div>
+        <h2 id="modal-title"></h2>
+        <p id="modal-note"></p>
+        <button class="primary" id="modal-primary" type="button"></button>
+        <button class="secondary" id="restart" type="button">Restart stage</button>
+        <button class="text-button" id="home" type="button">Stage select</button>
+      </div>
+    </section>
+    <p id="render-error" role="alert" hidden>This game needs WebGL 2. Enable hardware acceleration and reload.</p>
+  </main>
+  <script type="module">
+    import * as THREE from './vendor/three.module.min.js';
+    import { init } from './src/main.js';
+    init(THREE);
+  </script>
+</body>
+</html>

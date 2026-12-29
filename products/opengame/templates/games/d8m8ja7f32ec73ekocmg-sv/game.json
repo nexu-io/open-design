@@ -1,0 +1,80 @@
+{
+  "id": "d8m8ja7f32ec73ekocmg-sv",
+  "title": "Parkour Heroes",
+  "description": "Complete mobile-first canvas parkour runner: choose one of five provided image-based character cards, then auto-run through endless obstacles. Supports keyboard jump/slide, swipe controls, visible touch buttons, double jumps, distance and local best score, collision game over, restart, and character reselect via the selection screen. Used all five uploaded JPG URLs directly as character art; none skipped.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/9b56fead0ed324203ba9a3d43ae447516dfc908d17642da7f69e717d7444a1bf",
+  "entry": "index.html",
+  "controls": "Tap, click, or swipe to play and follow the in-game prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "跑酷英雄",
+      "description": "《跑酷英雄》是一款移动端优先的无尽跑酷游戏：从五张风格各异的角色卡中挑选出战角色，即可自动奔跑并穿越层出不穷的障碍。支持键盘跳跃/滑铲、滑动操作与屏幕触控按键，具备二段跳、里程与本地最高分记录、撞击结束重玩以及返回重新选角功能。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "パルクール・ヒーローズ",
+      "description": "5種類のキャラクターカードから好きなヒーローを選んで挑むモバイル向けエンドレスパルクール！自動走行しながらキーボード、スワイプ、タッチボタンでジャンプやスライディング、2段ジャンプを繰り出し、障害物を駆け抜けて走行距離のベスト記録を更新しよう。",
+      "controls": "タップ・クリック・スワイプで操作し、ゲーム内の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "파쿠르 히어로즈",
+      "description": "다섯 명의 개성 넘치는 캐릭터 중 하나를 골라 끝없는 장애물을 돌파하는 모바일 파쿠르 러너입니다. 키보드 점프·슬라이드, 스와이프, 터치 버튼과 2단 점프를 모두 지원하며 거리 및 최고 기록 저장, 즉시 재시작과 캐릭터 재선택이 가능합니다.",
+      "controls": "탭, 클릭 또는 스와이프로 조작하고 게임 내 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Parkour Heroes",
+      "description": "Ein mobiler Endlos-Parkour-Runner: Wähle eine von fünf Charakterkarten und rase automatisch durch endlose Hindernisse. Mit Tastatur-, Wisch- und Touch-Steuerung für Sprung, Rutschen und Doppelsprung, Distanzanzeige, lokalem Bestwert, schnellem Neustart und Charakterwechsel.",
+      "controls": "Zum Spielen tippen, klicken oder wischen und den Anweisungen im Spiel folgen."
+    },
+    "fr": {
+      "title": "Parkour Heroes",
+      "description": "Un jeu de parkour infini pensé pour mobile : choisissez l'un des cinq personnages et lancez-vous à travers des obstacles sans fin. Saut, glissade et double saut au clavier, par glissement ou boutons tactiles, avec distance, record local et changement de héros.",
+      "controls": "Touchez, cliquez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Герои паркура",
+      "description": "Мобильный бесконечный паркур-раннер: выберите одного из пяти героев и мчитесь через бесконечные препятствия. Прыжки, подкаты и двойной прыжок с клавиатуры, свайпами или кнопками, счётчик дистанции, локальный рекорд, быстрый рестарт и смена персонажа.",
+      "controls": "Нажимайте, кликайте или смахивайте для управления и следуйте подсказкам в игре."
+    },
+    "es": {
+      "title": "Héroes del Parkour",
+      "description": "Un runner de parkour móvil: elige una de cinco cartas de personaje y corre sin fin superando obstáculos. Compatible con salto, deslizamiento y doble salto mediante teclado, gestos táctiles o botones en pantalla, con distancia, récord local y cambio de personaje.",
+      "controls": "Toca, haz clic o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Heróis do Parkour",
+      "description": "Um runner de parkour feito para celular: escolha um dos cinco personagens e corra por obstáculos infinitos. Suporta salto, deslize e salto duplo no teclado, por gestos ou botões na tela, com placar de distância, recorde local e troca rápida de herói.",
+      "controls": "Toque, clique ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Eroi del Parkour",
+      "description": "Un parkour runner mobile: scegli uno dei cinque personaggi e sfreccia tra ostacoli infiniti. Supporta salto, scivolata e doppio salto con tastiera, swipe o pulsanti touch, con distanza, record locale, riavvio rapido e cambio personaggio.",
+      "controls": "Tocca, clicca o scorri per giocare e segui le istruzioni sullo schermo."
+    },
+    "tr": {
+      "title": "Parkur Kahramanları",
+      "description": "Beş karakter kartından birini seçip sonsuz engeller arasında koştuğunuz mobil parkur oyunu. Klavye, kaydırma ve dokunmatik tuşlarla zıplama, kayma ve çift zıplama yapın; mesafe ve yerel rekorunuzu kırın, dilediğinizde karakter değiştirin.",
+      "controls": "Oynamak için dokunun, tıklayın veya kaydırın ve oyun içi yönergeleri izleyin."
+    }
+  }
+}

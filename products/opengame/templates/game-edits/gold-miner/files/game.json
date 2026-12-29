@@ -1,0 +1,195 @@
+{
+  "id": "gold-miner",
+  "title": "Gold Miner Classic",
+  "description": "Time your swinging brass claw to haul up giant gold nuggets, sparkling diamonds, and mystery sacks before the clock runs out across handcrafted underground mines.",
+  "genre": "casual",
+  "style": "anime",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Click, tap, or press Space/Down to launch the swinging claw. Press E or click Dynamite while reeling in heavy rocks to blast them away.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "黄金矿工",
+      "description": "国民级经典回忆杀：瞄准摆动的矿工铁爪抓起大金块、闪亮钻石与神秘钱袋，活用炸药与关间商店道具冲击高分。",
+      "controls": "点击屏幕或按空格/下方向键放出铁爪抓取金块与钻石；抓到沉重石头时可按 E 或点右下角炸药炸毁。"
+    }
+  },
+  "remix": {
+    "skins": [
+      {
+        "id": "original",
+        "name": "Classic mine",
+        "thumb": "themes/original.webp",
+        "hero": "assets/car.png",
+        "heroes": [
+          {
+            "id": "h0",
+            "name": "Mine-cart cat",
+            "src": "heroes/h0.png"
+          },
+          {
+            "id": "h1",
+            "name": "Digging mole",
+            "src": "heroes/h1.png"
+          }
+        ]
+      },
+      {
+        "id": "sea",
+        "name": "Deep-sea treasure",
+        "thumb": "themes/sea.webp",
+        "hero": "skins/sea/assets/car.png",
+        "heroes": [
+          {
+            "id": "h2",
+            "name": "Duck boat",
+            "src": "heroes/h2.png"
+          },
+          {
+            "id": "h3",
+            "name": "Pirate ship",
+            "src": "heroes/h3.png"
+          }
+        ]
+      },
+      {
+        "id": "space",
+        "name": "Space mining",
+        "thumb": "themes/space.webp",
+        "hero": "skins/space/assets/car.png",
+        "heroes": [
+          {
+            "id": "h4",
+            "name": "Flying saucer",
+            "src": "heroes/h4.png"
+          },
+          {
+            "id": "h5",
+            "name": "Tracked robot",
+            "src": "heroes/h5.png"
+          }
+        ]
+      },
+      {
+        "id": "candy",
+        "name": "Candy land",
+        "thumb": "themes/candy.webp",
+        "hero": "skins/candy/assets/car.png",
+        "heroes": [
+          {
+            "id": "h6",
+            "name": "Cupcake truck",
+            "src": "heroes/h6.png"
+          },
+          {
+            "id": "h7",
+            "name": "Gummy car",
+            "src": "heroes/h7.png"
+          }
+        ]
+      }
+    ],
+    "params": [
+      {
+        "id": "time",
+        "label": "Time per level",
+        "unit": "s",
+        "min": 20,
+        "max": 180,
+        "step": 5,
+        "default": 60
+      },
+      {
+        "id": "hook",
+        "label": "Hook speed",
+        "unit": "×",
+        "min": 0.5,
+        "max": 3,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "swing",
+        "label": "Swing speed",
+        "unit": "×",
+        "min": 0.5,
+        "max": 2.5,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "gold",
+        "label": "Treasure value",
+        "unit": "×",
+        "min": 0.5,
+        "max": 5,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "goal",
+        "label": "Level goal",
+        "unit": "×",
+        "min": 0.3,
+        "max": 3,
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "id": "bombs",
+        "label": "Starting dynamite",
+        "min": 0,
+        "max": 9,
+        "step": 1,
+        "default": 1
+      }
+    ],
+    "heroAsset": "car",
+    "heroAi": {
+      "enabled": true
+    },
+    "themeAi": {
+      "enabled": true,
+      "parts": [
+        {
+          "asset": "bg",
+          "role": "scene",
+          "file": "assets/bg.png",
+          "width": 1136,
+          "height": 640,
+          "clearTop": 0.11,
+          "describe": "A side-view underground cross-section where treasures hide: a thin ground surface line runs across the very top, everything below it is rich textured earth and rock strata with small decorative details along the bottom edge"
+        },
+        {
+          "asset": "sky",
+          "role": "sky",
+          "file": "assets/sky.png",
+          "width": 1136,
+          "height": 460,
+          "describe": "Wide panoramic sky and distant horizon for the strip above the ground"
+        },
+        {
+          "asset": "car",
+          "role": "hero",
+          "file": "assets/car.png",
+          "view": "side",
+          "subject": "vehicle",
+          "describe": "The vehicle or machine the player rides at the top of the screen; it lowers a claw on a rope to grab treasure"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,54 @@
+/* Quiet settled-remote presentation for live media cards awaiting workspace save (OPEND-7941). */
+
+.om-sa-visual-card--live[data-live-stage='remote_ready'] {
+  background: color-mix(in srgb, var(--motion-success) 7%, var(--motion-inset));
+}
+
+.om-sa-visual-card-media[data-live-stage='remote_ready'] {
+  background: transparent;
+}
+
+.om-sa-live-visual-stage[data-live-stage='remote_ready'] {
+  background: radial-gradient(
+    circle at 50% 42%,
+    color-mix(in srgb, var(--motion-success) 10%, transparent) 0%,
+    transparent 70%
+  );
+}
+
+.om-sa-live-visual-emblem[data-live-stage='remote_ready'] {
+  background: color-mix(in srgb, var(--motion-success) 16%, var(--motion-panel));
+  color: var(--motion-success);
+  animation: none;
+}
+
+.om-sa-live-visual-stage-row[data-live-stage='remote_ready'] {
+  color: var(--motion-success);
+}
+
+.om-sa-live-visual-stage-row[data-live-stage='remote_ready'] .om-sa-live-visual-stage-text {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.om-sa-audio-row--live[data-live-stage='remote_ready'] {
+  background: color-mix(in srgb, var(--motion-success) 7%, var(--motion-inset));
+}
+
+.om-sa-live-audio-icon[data-live-stage='remote_ready'] {
+  background: color-mix(in srgb, var(--motion-success) 14%, var(--motion-panel));
+  color: var(--motion-success);
+}
+
+.om-sa-live-audio-stage[data-live-stage='remote_ready'] {
+  color: var(--motion-success);
+  max-width: 180px;
+}
+
+.om-sa-audio-row--live[data-live-stage='remote_ready'] .om-sa-live-media-timer {
+  color: var(--motion-muted);
+}

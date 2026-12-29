@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "all-star-gunner",
+    "title": "All-Star Gunner"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "cfaacae3bb19ae66cced60e5ba8a758f7d7bf55e410de3b44f6f920e9db2f83b"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b8477616d21981bd76a05165f37cadb80bd967c8c4a06b091a35933f928c9594"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5fae78a3b2b5a4dff1dfea7352c5a51cce606975f28a558d127357889bc0b8e0"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1b19345a1a398c1fb4d7c8a01557d37742de5a55688cff0cc285742ba4b7252b"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7ba36f3a183d4c8560bee0140521ec7a076cd3f6bd293bc7e62fcd4216a98249"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "cdd7af0d614e308618f088a152fef2cea32890e6ea5588778280033df5ebba0f"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8d4926078db96e478e9f4b7fde126111612f77f2f0f4142b8b9e435fe4d6bc80"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9918157624041a6df893be5a0cef02f09a9edf54b1ba1215edb2ad2b405b078d"
+    }
+  ]
+}

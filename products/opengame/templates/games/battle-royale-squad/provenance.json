@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "battle-royale-squad",
+    "title": "Battle Royale Blitz"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9ade70fc56b6ab751b3009578d98903aefde09cb51a879e3917b27a75d3d6be8"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8caec2df42209344bd37b9866d4c91a53f3ced6fb0e3dcef574fe946aa15bb82"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "52a9fcdfd6e94032be3f8f6549c1cab089a62ad60bf182168fb4dab9c372e74c"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9d761a940f8910aa2eebe41d9e6e6912da44c53b8285e8a1da106df5d3d24f2c"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "999755c97d7178a9c7a34d38c5188f3d08d65e9501f74d72f3947f2ee7b99e03"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a7818e6af8141c81bdcdae6b5820740bf147517e3d08fc38eca32acd1c394357"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "47f32979af43a138c00467b0fe012e0d1c6c731c6fb5d6a12f692d6ed0cc1cbe"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5602942ad62577bcbd75268c4979f21903e10137b3bb90e401a690446b2e43fe"
+    }
+  ]
+}

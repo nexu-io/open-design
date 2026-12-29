@@ -1,0 +1,40 @@
+# @title: Sci-Fi Pulse Rifle
+# @desc: Stylized sci-fi assault rifle with ergonomic stock, hollow trigger guard, optical sight, and energy rail
+# @movable:
+# @param barrel_len = 0.56 | 0.35..0.9 | Front barrel length (m)
+barrel_len = 0.56
+
+# Main receiver + angled buttstock (extrude2d side silhouette with bevel!)
+receiver = extrude2d([
+  (-0.62, 0.10), (-0.62, 0.36), (-0.18, 0.38), (0.58, 0.38),
+  (0.68, 0.30), (0.68, 0.18), (0.18, 0.16), (-0.12, 0.18),
+  (-0.34, 0.06), (-0.54, 0.06)
+], -0.055, 0.055) | bevel("top_rim", 0.018) | bevel("bottom_rim", 0.018) | rot(90, 0, 0)
+  | mat("primary", color=(0.88, 0.90, 0.93), metallic=0.32, roughness=0.34)
+
+# Pistol grip, foregrip, and angled magazine (grounded at z0=0)
+furniture = (extrude2d([(-0.14, 0.00), (-0.02, 0.00), (0.04, 0.20), (-0.08, 0.20)], -0.036, 0.036) | bevel("top_rim", 0.01) | rot(90, 0, 0))
+  | add(extrude2d([(0.16, 0.00), (0.28, 0.00), (0.34, 0.20), (0.22, 0.20)], -0.038, 0.038) | rot(90, 0, 0))
+  | add(box(0.42, 0.12, 0.11) | bevel("vertical", 0.02) | move(0.44, 0, 0.26))
+  | mat("secondary", color=(0.28, 0.33, 0.42), metallic=0.45, roughness=0.46)
+
+# Hollow barrel, muzzle brake, and top rail
+hardware = (pipe(0.032, 0.018, barrel_len) | rot(0, 90, 0) | move(0.64 + barrel_len*0.5, 0, 0.28))
+  | add(box(0.12, 0.075, 0.075) | bevel("vertical", 0.015) | move(0.64 + barrel_len, 0, 0.28))
+  | add(box(0.54, 0.06, 0.04) | move(0.12, 0, 0.40))
+  | mat("trim", color=(0.20, 0.23, 0.28), metallic=0.84, roughness=0.28)
+
+# Side accent panel & scope housing
+scope_and_accent = (cyl(0.042, 0.28, segs=14, axis=x) | move(0.08, 0, 0.47))
+  | add(box(0.32, 0.125, 0.065) | move(0.18, 0, 0.30))
+  | mat("accent", color=(0.94, 0.36, 0.16), metallic=0.22, roughness=0.32)
+
+# Optical lenses
+scope_glass = (cyl(0.036, 0.02, segs=14, axis=x) | move(0.22, 0, 0.47))
+  | add(cyl(0.034, 0.02, segs=14, axis=x) | move(-0.06, 0, 0.47))
+  | mat("glass", color=(0.08, 0.24, 0.38), metallic=0.18, roughness=0.06)
+
+# Glowing plasma rails & charge bar
+energy = (box(0.46, 0.13, 0.024) | move(0.44, 0, 0.28))
+  | add(box(0.04, 0.082, 0.10) | move(0.24, 0, 0.10))
+  | mat("emissive", color=(0.18, 0.90, 1.00), metallic=0.05, roughness=0.14)

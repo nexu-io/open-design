@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "fix-the-typo",
+    "title": "Fix the Typo"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "adbc9d652c7a47a150c4078d7dc591919633772f4a0fcfabffc14ea5b3608c9d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "a56fd9ccd0fb65d1009be9866fe32214f7489d663657cb13cbc1d0af0817acf2"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4a254a246a3472e91e0f64e5bdde0ca95d3e8de7b1f9f52fa64d1f3903ed3d78"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "8843526eb51ed95dcb0e5de59bd94070279ed94130a94218d2770bf0c703c3ec"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b471bad20fdca3c0e19c6c1897ac928a038f808da4f93fdd16cb675e46a15828"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "dc6f9de36d502c1d32c4c8b7af544945972eaed63f3337d778f9aa6de3f6b455"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4961a65b148383bfed5518ba2713ae8dae559b605022f5a8f5c4c910238c0ea5"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "abdd1a6cd4c5ae839f7be1b0ea6f1037afc616721c4a22d7d4b0a56fbfd2f218"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "08040b83f434511d1230b320344f499e71ab1cc03deda4205330cb3c2dc38298"
+    }
+  ]
+}

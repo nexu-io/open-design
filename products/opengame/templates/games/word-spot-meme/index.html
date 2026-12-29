@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#122b23">
+  <title>Character Spot Hawk</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="cabinet" aria-label="Character Spot Hawk">
+    <canvas id="field" tabindex="-1" aria-label="Character grid. Use arrow keys and Enter to select a tile."></canvas>
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <header class="wordmark">
+        <p class="subtitle" lang="zh-Hans">火眼金睛文字找茬</p>
+        <h1 id="game-title"><span>Character</span><strong>Spot Hawk</strong></h1>
+      </header>
+      <div class="launch">
+        <p class="tagline">Find the one character that doesn’t belong.</p>
+        <div class="stage-picker">
+          <button id="previous" class="arrow" type="button" aria-label="Previous stage">‹</button>
+          <div class="stage-caption">
+            <label for="stages">Choose a stage</label>
+            <select id="stages"></select>
+          </div>
+          <button id="following" class="arrow" type="button" aria-label="Next stage">›</button>
+        </div>
+        <button id="play" class="gold" type="button">Play <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Round status" hidden>
+      <div class="hud-top">
+        <button id="pause" class="pause" type="button" aria-label="Pause game"><span aria-hidden="true"></span></button>
+        <p id="progress"></p>
+      </div>
+      <div class="readout">
+        <div><span>Score</span><b id="score">0</b></div>
+        <div class="clock"><span>Time left</span><b id="clock">0.0</b></div>
+        <div><span>Streak</span><b id="streak">0</b></div>
+      </div>
+      <div class="track" aria-hidden="true"><div id="time-bar"></div></div>
+    </section>
+    <p id="game-hint" class="game-hint" hidden>Tap the one that doesn’t belong.</p>
+
+    <section id="round-screen" class="round-screen" aria-labelledby="round-title" hidden>
+      <div class="round-card">
+        <p id="round-label" class="subtitle"></p>
+        <h2 id="round-title"></h2>
+        <p id="round-detail"></p>
+        <button id="round-main" type="button" class="gold"></button>
+        <button id="round-alt" type="button" class="quiet"></button>
+        <button id="menu" type="button" class="quiet">Stage select</button>
+      </div>
+    </section>
+    <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>

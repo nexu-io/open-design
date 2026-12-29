@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Dreadhead Parkour, a playable HTML5 game template.">
+  <title>Dreadhead Parkour</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" aria-label="Dreadhead Parkour">
+    <canvas id="scene" aria-label="Side-scrolling rooftop course"></canvas>
+
+    <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+      <div class="title-content">
+        <h1 id="game-title">Dreadhead <span>Parkour</span></h1>
+        <p class="tagline">Chain coins for bigger scores.</p>
+        <div class="launch">
+          <button class="primary" data-action="start">Play <span aria-hidden="true">▸</span></button>
+          <label class="stage">Stage
+            <select id="stage-select" aria-label="Stage"></select>
+          </label>
+        </div>
+      </div>
+      <p class="instructions">Tap to jump <span></span> Swipe down to slide</p>
+    </section>
+
+    <div id="hud" class="hud" hidden>
+      <div class="scoreboard"><small>Score</small><strong id="score">0000</strong></div>
+      <div class="progress">
+        <div class="progress-label"><span id="route"></span><span id="percent"></span></div>
+        <progress id="course-progress" value="0" max="100" aria-label="Course progress"></progress>
+      </div>
+    </div>
+
+    <div id="controls" class="controls" hidden>
+      <button class="pause icon" data-action="pause" aria-label="Pause"><i aria-hidden="true"></i></button>
+      <button class="slide" data-action="slide">Slide</button>
+      <div id="cue" class="cue" aria-hidden="true"></div>
+      <button class="jump" data-action="jump">Jump</button>
+    </div>
+
+    <section id="dialog" class="dialog" aria-labelledby="dialog-title" hidden>
+      <div class="result">
+        <p id="result-stage" class="result-stage"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="summary"></p>
+        <div class="result-actions">
+          <button id="continue" class="primary"></button>
+          <button id="retry" data-action="restart">Retry</button>
+          <button id="back-to-stages" data-action="title">Stages</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

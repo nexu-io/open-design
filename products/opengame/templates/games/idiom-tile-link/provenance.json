@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "idiom-tile-link",
+    "title": "Idiom Tile Builder"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "923bc05448597f4d1130c6ab8ebc8a084c972aa5fb6ca003198c8a3584450f5c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "cb8aed0c9da94f0cf517da03d4328683700babfc63181c7da93e333dfb432c35"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "60c5ce5c623415f9bf332d4e935ff4e40cb99a8a8768d813dc6f5d5b3ade44fd"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "476fc88446fb885b77e371a9e0d93bae49927bb00639bd0ab069a49850638cc9"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e89b145e2b9954837912e827bb8fdd2dd5aae09402a12597edde2e69369724a4"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e761780c93475684cccd0c35a07b1e9e19e2854bb2d54e20541d10257314f059"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ea56191a6c589ce0511e02613009fef9865a65fa523c7ebf7b71e2bb7af60229"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "80489397a800b9b7ddb150dcd0ac2c23c9b933bc029ca3bb70210041a48ec877"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bb22f236993aa026f58a36d2b648ed54cab1b61d36aa329b4405925e27c9bd59"
+    }
+  ]
+}

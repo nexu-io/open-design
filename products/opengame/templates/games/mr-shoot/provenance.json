@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "mr-shoot",
+    "title": "Mr Bullet"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9443594750db914905656ae269cc1f6a1299e503bbe3aa4a744508814a2619d4"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "60508845ce3085a7413a1428388a5fd03539887e205c3e981dcf077e619eb135"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "db0364ad6f9711dc28ba4fc19b47fddabccad1321a0daae284f004d9ea8aefcf"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0b4931f8b605694894b88fa595f59a059b29dd0156740f05ac653bf8fceba320"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "565a198deed836d188dd46a7adc703df9e199c9ae28f6d512d6e8b30c500dc72"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d11322d2f55e9559f76542253c5310504638bead2f6c6fe08817af2f2dd24f81"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a4198aa6283281ea49ccb183ff49f18cfd217a33ded72ef3e2ec3e2478836cb7"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Luminous Fusion</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="app" data-phase="title">
+    <canvas id="field" aria-label="Luminous Fusion playfield"></canvas>
+    <header class="masthead">
+      <div class="wordmark"><span class="mark" aria-hidden="true"></span> LIGHT LAB</div>
+      <span class="wordmark-sub">Metaball experiments</span>
+    </header>
+
+    <section id="title" class="title-panel" aria-labelledby="title-name">
+      <p class="eyebrow"><span></span> THE FUSION FIELD</p>
+      <h1 id="title-name">Luminous <em>Fusion</em></h1>
+      <p class="intro">Draw drifting light together.<br>See what happens when it meets.</p>
+      <div class="setup">
+        <label for="level">Experiment</label>
+        <div class="select-shell"><select id="level" aria-describedby="experiment"></select><span aria-hidden="true"></span></div>
+        <p id="experiment" class="experiment"></p>
+        <button type="button" id="play" class="primary">Play <span aria-hidden="true">↗</span></button>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Game status" hidden>
+      <div class="readout">
+        <div><span id="stage-name" class="eyebrow"></span><div class="score-line"><strong id="score">0</strong><span id="goal-score"></span></div></div>
+        <div id="goal-box"><span class="eyebrow">TIME LEFT</span><strong id="timer">0:00</strong></div>
+      </div>
+      <progress id="target" aria-label="Stage score progress" value="0" max="1"></progress>
+    </section>
+
+    <footer class="controls">
+      <p id="hint"><span></span> Hold and drag an orb to pull others in.</p>
+      <div class="actions">
+        <button type="button" id="sound" aria-pressed="true">Sound on</button>
+        <button type="button" id="pause" hidden>Pause</button>
+      </div>
+    </footer>
+
+    <section id="overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="overlay-card">
+        <p class="eyebrow"><span></span> THE FUSION FIELD</p>
+        <h2 id="overlay-title" tabindex="-1"></h2>
+        <p id="summary"></p>
+        <button type="button" id="continue" class="primary"></button>
+        <button type="button" id="menu" class="secondary">Experiments</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+// Artwork palettes run from the sky and horizon to the near shoreline.
+export const LEVELS = [
+  { name: 'Alpine Dawn', cols: 3, rows: 2, seed: 172, motif: 'alpine', sun: [.69, .24],
+    colors: ['#497f87','#f8d79d','#ffd392','#82717d','#527775','#1c4f4c','#082d29','#d69854'] },
+  { name: 'Vermilion Coast', cols: 3, rows: 3, seed: 81, motif: 'coast', sun: [.36, .31],
+    colors: ['#4b5079','#fcb385','#ffe8af','#ae6470','#7e5165','#466c86','#192f44','#f5a173'] },
+  { name: 'Lantern Valley', cols: 4, rows: 3, seed: 204, motif: 'village', sun: [.73, .23],
+    colors: ['#314664','#eda083','#ffe3a9','#8e6379','#4f695f','#2c6157','#0d3637','#ffb762'] },
+  { name: 'Dunes of Saffron', cols: 4, rows: 4, seed: 78, motif: 'dunes', sun: [.67, .28],
+    colors: ['#7d5659','#ffc889','#fff3ba','#da8964','#aa5b46','#b66b49','#623e41','#ffd58e'] },
+  { name: 'Moonlit Inlet', cols: 5, rows: 4, seed: 327, motif: 'coast', sun: [.42, .24],
+    colors: ['#122d4a','#648598','#e9f7ec','#4e667a','#364f62','#245265','#102939','#b3dbd7'] },
+  { name: 'Orchard in Bloom', cols: 5, rows: 5, seed: 152, motif: 'orchard', sun: [.72, .27],
+    colors: ['#947e9f','#f9bcaf','#ffe7ba','#98738a','#60786e','#4b8070','#253c39','#fbb0bb'] },
+  { name: 'Copper Canyon', cols: 6, rows: 5, seed: 373, motif: 'dunes', sun: [.33, .18],
+    colors: ['#405978','#eda685','#ffcf91','#c87458','#955349','#665c60','#452e3a','#e79567'] },
+  { name: 'Glacier Mirror', cols: 6, rows: 6, seed: 622, motif: 'alpine', sun: [.37, .26],
+    colors: ['#305d82','#b7dbe4','#fff3ce','#8095b4','#465f80','#30728a','#183b4a','#bbebed'] },
+  { name: 'Solstice Harbor', cols: 7, rows: 6, seed: 94, motif: 'village', sun: [.66, .24],
+    colors: ['#474875','#d88090','#ffddb1','#845c7c','#586c78','#2e555f','#282c45','#f6bd74'] },
+  { name: 'The Jade Passage', cols: 7, rows: 7, seed: 753, motif: 'orchard', sun: [.64, .26],
+    colors: ['#275a64','#b0cb93','#fff0b3','#598777','#456d64','#347760','#132f2c','#e1c06f'] },
+];
+
+export const RULES = {
+  artWidth: 960,
+  artHeight: 740,
+  tabDepth: .23,
+  snapRadius: .36,
+  minimumSnap: 11,
+  snapTime: .2,
+  returnTime: .24,
+  points: 100,
+  neighborBonus: 40,
+  maxFrameTime: .05,
+};

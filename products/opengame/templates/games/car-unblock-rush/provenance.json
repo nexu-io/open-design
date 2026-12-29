@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "car-unblock-rush",
+    "title": "Parking Unblock Rush"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "adbc9d652c7a47a150c4078d7dc591919633772f4a0fcfabffc14ea5b3608c9d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "27af4485bad995df989b42cd19c7c3115ca81474e3368386f41f3a82a687c099"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e39c6b21f588eeeba742577f81550e6b4c6048232ba37d7efcb0ff98d2d68597"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "4b3bdd97efe8b8b1797d9692c1865506dcfb40eff404561df1fff0c4ab5b725f"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f127f6422422c8128f8c9b1a12c85d5afebc78f4afcbaa3c7b0d3c91d280fc06"
+    },
+    {
+      "path": "src/draw.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c6bc0cf3925db8597fa0218850c1118dbf3510a5bb61b23fd82bd2ce2f16531c"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "703c20497f029c40a1d63966368caf8798bae4f5ccf4c425389b5ad02b9686a0"
+    },
+    {
+      "path": "src/levels.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7943787938d32908aeefec724427fa25aa7765416e7291f7704f3f28ebae8e92"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b81793ef53bc61b3492ccbdeb40389cb53ef3028316e48d945caa8df3743755a"
+    },
+    {
+      "path": "src/plaza.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d965e4e5f51e83defd62b5ff2474bb8364b2237747606316a0636562d3d217de"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e2aa100bf6d2ef3395c8f820cc15850e763fcf783fb4cd96bdf8182ae067804e"
+    },
+    {
+      "path": "src/vehicles.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f6e23589808da8c74df9074986d3c087b143340e0d316b8e33e375c57380845a"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "72678a09b1aca79472973b5334f524689269ccbfe17d6d816300342d985b1561"
+    }
+  ]
+}

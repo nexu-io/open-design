@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101c26">
+  <title>Crazy Crow Shooter</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" id="game" data-phase="title">
+    <canvas id="field" width="450" height="800" tabindex="-1" aria-label="Orchard playfield. Arrow keys aim, Space shoots, R reloads, Escape pauses."></canvas>
+
+    <header class="masthead title-only">
+      <span class="orchard-mark" aria-hidden="true"></span>
+      <span>ORCHARD<br>ARCADE</span>
+    </header>
+
+    <section class="title title-only" aria-labelledby="title">
+      <div class="title-card">
+        <p class="eyebrow"><span></span> THE ORCHARD RAID <span></span></p>
+        <h1 id="title">Crazy Crow <em>Shooter</em></h1>
+        <div class="stage-picker">
+          <label for="stage">STAGE</label>
+          <select id="stage" aria-label="Select stage"></select>
+        </div>
+        <button type="button" class="primary" id="play"><span class="play-mark" aria-hidden="true"></span> PLAY</button>
+        <p class="hint">Tap crows to chain hits. Tap Reload again on green for a bonus.</p>
+      </div>
+    </section>
+
+    <header class="hud play-only" aria-label="Run stats">
+      <div><span>SCORE</span><strong id="score">000000</strong></div>
+      <div><span id="wave">WAVE 1/4</span><strong class="wave-name" id="stage-name"></strong></div>
+      <div class="orchard-status"><span>ORCHARD</span><strong id="orchard"></strong></div>
+    </header>
+    <div class="start-banner play-only" id="banner" aria-hidden="true"></div>
+    <div class="combo play-only" id="combo" hidden></div>
+
+    <footer class="controls" aria-label="Game controls">
+      <button type="button" class="icon" id="sound" aria-label="Mute sound" title="Mute sound"><span class="sound-mark" aria-hidden="true"></span></button>
+      <div class="ammo play-only" id="ammo" aria-label="Ammo"></div>
+      <button type="button" class="reload play-only" id="reload">
+        <span id="reload-label">Reload</span>
+        <span class="reload-track" aria-hidden="true"><i></i><b id="reload-progress"></b></span>
+      </button>
+      <button type="button" class="icon play-only" id="pause" aria-label="Pause" title="Pause"><span class="pause-mark" aria-hidden="true"></span></button>
+    </footer>
+
+    <section class="overlay" id="overlay" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p class="eyebrow" id="result-kicker"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-copy"></p>
+        <div class="report" id="report"></div>
+        <button type="button" class="primary" id="continue"></button>
+        <button type="button" class="secondary" id="retry">Restart stage</button>
+        <button type="button" class="secondary" id="menu">Stage select</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

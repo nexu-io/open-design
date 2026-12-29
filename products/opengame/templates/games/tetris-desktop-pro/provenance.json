@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "tetris-desktop-pro",
+    "title": "Arcade Block Drop"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "9c0acfc190fcf3bd24300131c1acbee4bdb104286dd05efc3ac330cc8c303f8a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "0b159bba74664184715f8b2fb8ca178a9a363122a3d1d72cef9f0981eb9b6cc6"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "fdd3bf445aca196e644b32de7c97e51e65f973c2eab84e66c98afc304437760e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3f26c1e2123bf1652cac48c2c738e0a1d756a4614da5bff623b0dacf9c52f823"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "547a92b8ddceb2f2350c8c31996ef923d69150b90acfbb3f0c4ffe79431859ab"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1719f17140ebe684c11b68f65f2e758c6de55a5ef92a21aa3c19829f7bf98867"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e631bca8288933d85f6c55f6eb42bea6a36c9e60435f2d088668f8f56685e70a"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "55e13d3bacddd16079a77c8eb0ef04ef845d4f85fcc3df1db75d8340af243b6b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "78ef566a06800f475481abfb45057f8f389260d2fe45ea4caa6ebd40e6e6c54d"
+    }
+  ]
+}

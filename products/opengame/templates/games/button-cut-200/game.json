@@ -1,0 +1,89 @@
+{
+  "id": "button-cut-200",
+  "title": "Button Cut 200",
+  "description": "Snip gleaming tailor shears along crisp straight lines of matching buttons across 200 tactile ASMR craft puzzles until the cloth is spotless.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Swipe cleanly across two or more aligned buttons of the same color to snip them off the fabric board.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "剪扣子 200 关",
+      "description": "超治愈 ASMR 剪纽扣益智闯关：沿着直线一剪刀剪落成排同色纽扣，200 道巧思关卡一剪清空极度解压！",
+      "controls": "按住沿横、竖或斜线滑过两个及以上同色纽扣，松手一刀剪下清空布面全部纽扣。"
+    },
+    "ja": {
+      "title": "ボタンカット 200 ガン",
+      "description": "200の触覚ASMRクラフトパズルの中で、色とりどりのボタンが並んだ真っ直ぐな線に沿って、キラキラと輝く裁縫ハサミを使って丁寧に切り取り、布地をピカピカに仕上げましょう。",
+      "controls": "同じ色の2つ以上並んだボタンをスワイプして、布地の上から切り取ってください。"
+    },
+    "ko": {
+      "title": "단추 자르기 200 관",
+      "description": "200개의 ASMR 크래프트 퍼즐에서 매칭되는 단추들을 깔끔한 직선을 따라 반짝이는 재봉 가위로 자르세요. 천이 깨끗해질 때까지 계속하세요.",
+      "controls": "같은 색상의 두 개 이상 정렬된 버튼을 가로, 세로 또는 대각선 방향으로 스와이프하여 천판에서 잘라내세요."
+    },
+    "de": {
+      "title": "Knopfschneiden 200 Tür",
+      "description": "Schneiden Sie mit glänzenden Schneiderkreuzern entlang der akkuraten, geraden Linien der passenden Knöpfe durch 200 taktile ASMR-Kunstpuzzles – bis das Stoffstück makellos ist.",
+      "controls": "Fahren Sie sauber über zwei oder mehr auf einer Linie angeordnete, gleichfarbige Knöpfe, um sie vom Stoffbrett zu schneiden."
+    },
+    "fr": {
+      "title": "Couper les boutons 200",
+      "description": "Ciselez avec précision les lignes droites de boutons de même couleur sur 200 puzzles créatifs stimulant l’ASMR, jusqu’à ce que le tissu soit parfaitement net.",
+      "controls": "Faites glisser votre doigt de manière nette sur deux ou plusieurs boutons de la même couleur alignés pour les couper du tissu."
+    },
+    "ru": {
+      "title": "\"Подрезка пуговиц 200: Глава\"",
+      "description": "Проходите 200 увлекательных пазлов на основе ассоциативных связей между кнопками, аккуратно обрезая их по прямым линиям острыми ножницами для швейцара, пока ткань не станет идеально чистой.",
+      "controls": "Просто проведите пальцем по двум или более выровненным кнопкам одного и того же цвета, чтобы отрезать их с тканевой платы."
+    },
+    "es": {
+      "title": "Cortar Botones 200 Cierres",
+      "description": "Corta con unas tijeras relucientes a lo largo de líneas rectas y precisas que siguen el mismo patrón de botones, a través de 200 rompecabezas táctiles que generan efectos ASMR, hasta que la tela quede impecable.",
+      "controls": "Desliza suavemente sobre dos o más botones alineados y del mismo color para cortarlos y eliminarlos de la tabla de tela."
+    },
+    "pt-br": {
+      "title": "Cortar Botões 200",
+      "description": "Corte com precisão as linhas retas de botões idênticos, usando uma tesoura brilhante, em 200 quebra-cabeças táteis que proporcionam uma sensação de alívio e relaxamento, até que o tecido fique imaculado.",
+      "controls": "Deslize suavemente sobre dois ou mais botões alinhados da mesma cor para cortá-los da placa de tecido."
+    },
+    "it": {
+      "title": "Taglia i bottoni 200",
+      "description": "Taglia con precisione lungo le linee dritte e ben definite dei bottoni coordinati, in 200 puzzle creativi che stimolano l’ASMR, fino a quando il tessuto non risulti completamente pulito.",
+      "controls": "Trascina delicatamente due o più pulsanti dello stesso colore allineati tra loro per tagliarli via dalla superficie del tessuto."
+    },
+    "tr": {
+      "title": "Düğme Kesme 200 Kapı",
+      "description": "200 adet dokunsal ASMR zanaat bulmacasında, aynı renkteki düzgün düzenlenmiş düğmelerin üzerinden parlayan kesme makasıyla gezinin; kumaş tertemiz kalana kadar devam edin.",
+      "controls": "Aynı renkteki iki veya daha fazla düzgünce hizalanmış düğmeyi yatay, dikey veya çapraz yönde kaydırarak kumaş tahtasından kesip alın."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

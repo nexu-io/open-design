@@ -1,0 +1,13 @@
+{
+  "repository": "nexu-io/opengame",
+  "rules": {
+    "qa": 29571411,
+    "creation": 29571422,
+    "checks": 29571432,
+    "freeze": 29571429
+  },
+  "requiredCheck": {
+    "context": "standalone",
+    "integration": 15368
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "draw-maze-puzzle",
+    "title": "Draw Maze Puzzle"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f7fd87e7b756d0014dcccb9856c96e4e872e110cee2770aa08474d589ae5bbde"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0941dc2e4fce22b275b4aad3b272dbc17692ffeb2b49dce39743f852d646fd2a"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d5457a48c49daa152be5790288b9165232110c78d435b49163b702864e51b1b2"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2362af7e5ac663ac640e2ad596e988fd9a7fff5032b07b8ce923d6a4d6d5e7a7"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "822aee79cc3f6ef4bbdcc31e644b0f7498406dcafe5dc875d40bae08b57cdc28"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f362e7bb4f4b25d41f8654e1dbfbdeb7e4758802bfcaaa39c3008cdd49e2759e"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d1c8ef6764855b55e91df5851d950732940da52185d25855e25fae0c5f7a8a1f"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a0cb0390c94d2b8a909ebd7a13c5a49a2d3789cb0569b05474d07a76cf9d2337"
+    }
+  ]
+}

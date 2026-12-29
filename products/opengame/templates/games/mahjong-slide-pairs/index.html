@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#15382e">
+  <title>Mahjong Slide Pairs</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" id="game" data-phase="ready">
+    <canvas id="canvas" aria-label="Mahjong tile board" aria-describedby="instructions" tabindex="-1"></canvas>
+
+    <section class="title scene" id="title-screen" aria-labelledby="title">
+      <div class="masthead">
+        <div class="wordmark"><span class="seal" aria-hidden="true">雀</span> JADE GARDEN</div>
+        <p class="edition" lang="zh-CN">麻将挪对对</p>
+        <h1 id="title">Mahjong <em>Slide Pairs</em></h1>
+        <p class="subtitle">Slide the line. Find the pair.</p>
+      </div>
+      <div class="title-controls">
+        <div class="stage-picker">
+          <button id="previous" class="icon stage-arrow" aria-label="Previous stage"><span class="chevron"></span></button>
+          <div class="stage-choice">
+            <label for="stage">Choose stage</label>
+            <select id="stage"></select>
+          </div>
+          <button id="following" class="icon stage-arrow" aria-label="Next stage"><span class="chevron"></span></button>
+        </div>
+        <button class="primary" id="play">Play <span aria-hidden="true" class="triangle"></span></button>
+        <div class="title-footer">
+          <span id="progress">0 / 10 stages cleared</span>
+          <button id="title-sound" class="quiet" aria-pressed="false">Sound on</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="play scene" id="play-screen" aria-label="Stage controls" hidden>
+      <header class="play-header">
+        <div class="wordmark"><span class="seal" aria-hidden="true">雀</span> JADE GARDEN</div>
+        <div class="level-heading">
+          <div><p class="edition" id="stage-number"></p><h2 id="stage-name"></h2></div>
+          <button class="icon pause" id="pause" aria-label="Pause"><span aria-hidden="true"></span></button>
+        </div>
+        <div class="stats">
+          <div><span>Score</span><strong id="score">0</strong></div>
+          <div><span>Pairs left</span><strong id="pairs">0</strong></div>
+          <div><span>Moves left</span><strong id="moves">0</strong></div>
+        </div>
+      </header>
+      <div id="board-target" aria-hidden="true"></div>
+      <footer class="play-footer">
+        <p id="instructions">Drag a tile to bring matching faces together.</p>
+        <div class="tools">
+          <button id="undo"><span aria-hidden="true">↶</span> Undo</button>
+          <button id="hint"><span class="hint-icon" aria-hidden="true"></span> Hint</button>
+        </div>
+      </footer>
+    </section>
+
+    <div class="modal scene" id="modal" hidden>
+      <section class="card" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+        <span class="seal modal-seal" id="modal-seal" aria-hidden="true"></span>
+        <h2 id="modal-title"></h2>
+        <p id="modal-copy"></p>
+        <button class="primary" id="modal-action"></button>
+        <div class="modal-tools">
+          <button class="quiet" id="retry" hidden>Restart</button>
+          <button class="quiet" id="stages">Stage select</button>
+          <button class="quiet" id="modal-sound" aria-pressed="false">Sound on</button>
+        </div>
+      </section>
+    </div>
+    <div id="announcement" class="sr-only" role="status"></div>
+  </main>
+</body>
+</html>

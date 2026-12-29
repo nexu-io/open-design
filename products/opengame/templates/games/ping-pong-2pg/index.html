@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Ping Pong 2pg, a playable HTML5 game template.">
+  <title>Ping Pong 2pg</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="arena" data-phase="ready" aria-label="Ping Pong 2pg">
+    <canvas id="court" width="1280" height="720" aria-label="Ping pong court" aria-describedby="help"></canvas>
+
+    <header class="topbar">
+      <div class="brand"><span class="brand-icon" aria-hidden="true"></span> RALLY CLUB</div>
+      <div class="toolbar">
+        <button id="sound" class="utility" aria-pressed="false">Sound on</button>
+        <button id="pause" class="utility" hidden>Pause</button>
+      </div>
+    </header>
+
+    <section id="menu" class="menu" aria-labelledby="title">
+      <div class="eyebrow"><span></span> TABLE TENNIS ARCADE</div>
+      <h1 id="title">PING<br> PONG<span>.</span></h1>
+      <p class="intro">Ten tables. One more rally.</p>
+      <div class="setup">
+        <div class="mode" role="group" aria-label="Game mode">
+          <button id="solo" aria-pressed="true">Solo</button>
+          <button id="duo" aria-pressed="false">Local 2P</button>
+        </div>
+        <div class="stage-picker">
+          <label for="stage">STAGE</label>
+          <select id="stage"></select>
+        </div>
+      </div>
+      <button id="play" class="primary"><span>Play</span><span class="arrow" aria-hidden="true"></span></button>
+    </section>
+
+    <div id="scoreboard" class="scoreboard" hidden aria-label="Score">
+      <div class="score-side"><span>PLAYER 1</span><b id="score1">0</b></div>
+      <div class="score-center"><span id="match-stage"></span><span id="match-target"></span></div>
+      <div class="score-side opponent"><span id="opponent">CPU</span><b id="score2">0</b></div>
+    </div>
+
+    <section id="overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="dialog" role="group">
+        <p id="overlay-label" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button id="continue" class="primary"></button>
+        <button id="rematch" class="utility" hidden>Rematch</button>
+        <button id="back" class="utility">Stage select</button>
+      </div>
+    </section>
+
+    <footer class="footbar">
+      <p id="help"><i aria-hidden="true"></i><span></span></p>
+      <p id="table-label"></p>
+    </footer>
+    <span id="announcement" class="visually-hidden" aria-live="polite"></span>
+  </main>
+</body>
+</html>

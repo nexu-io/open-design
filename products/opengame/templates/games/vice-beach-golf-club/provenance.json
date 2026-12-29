@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "vice-beach-golf-club",
+    "title": "Vice Beach: Coastal Nine Golf"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "85e9a36c18b2a2c6b45f99aec6e926aa712807287da32320a6ee6edde8c1cc5a"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "dfcfa2cb321589e1e89e40b8fe70e47f71e8b47e0d66351e01988f97dd6ee504"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7dc7efd4e71ed8ad38b00ea2f3619eba2ff33dcf3d9f530c369c7dc1feba4a7c"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7bd3326a686827922b711421156ee3fb930d21c240a1885f2448831d918cd711"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7766bc932dea4f39c9c7117dd69d15fae215266db8a9ba802ee75419bf21c270"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "53bb4a7a339b33b597ca5211ee2b9f453be4fa38f23aab51506c3d0b3856c570"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "a62fe49a9a7a91900632209ecf236666056b09e549811cbded68bd9c849e19f0"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "98a5ed067bdf79ab8ecde66e5fa539242a35090f11a4394b3cac29f2a62fa05d"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6061627e7e48aff562225a0f30e647814e76b9fb06ddd9353b11cb2dd418f363"
+    }
+  ]
+}

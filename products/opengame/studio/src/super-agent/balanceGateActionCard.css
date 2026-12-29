@@ -1,0 +1,50 @@
+.om-sa-action-card-structured[data-kind='top_up'],
+.om-sa-action-card-structured[data-kind='top_up'] .om-sa-action-card-head,
+.om-sa-action-card-structured[data-kind='top_up'] .om-sa-action-card-body,
+.om-sa-action-card-structured[data-kind='top_up'] .om-sa-action-card-foot {
+  background: var(--motion-panel);
+}
+
+:where([data-theme='paper']) .om-sa-action-card-structured[data-kind='top_up'],
+:where([data-theme='paper']) .om-sa-action-card-structured[data-kind='top_up'] .om-sa-action-card-head,
+:where([data-theme='paper']) .om-sa-action-card-structured[data-kind='top_up'] .om-sa-action-card-body,
+:where([data-theme='paper']) .om-sa-action-card-structured[data-kind='top_up'] .om-sa-action-card-foot {
+  background: color-mix(in srgb, var(--motion-inset) 45%, var(--motion-bg));
+}
+
+.om-sa-action-card-structured[data-kind='top_up'] {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.om-sa-action-card-structured[data-kind='top_up'] .om-sa-action-card-promo {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.om-sa-action-card-structured[data-kind='top_up'] .om-sa-action-card-promo-copy {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.om-sa-action-card-structured[data-kind='top_up'] .om-sa-action-card-promo-copy > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.om-sa-action-card-structured[data-kind='top_up'] .om-sa-action-card-foot {
+  min-width: 0;
+}
+
+.om-sa-action-card-structured[data-kind='top_up'] .om-sa-action-card-actions {
+  width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+a.om-sa-deliverable-btn.om-sa-action-card-btn,
+a.om-sa-action-card-ghost.om-sa-action-card-btn {
+  text-decoration: none;
+}

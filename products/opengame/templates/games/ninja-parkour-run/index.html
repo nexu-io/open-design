@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101323">
+  <title>Shadow Ninja Dash</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="game" aria-label="Shadow Ninja Dash">
+    <canvas id="view" aria-label="Moonlit rooftop course"></canvas>
+    <div class="grade" aria-hidden="true"></div>
+
+    <section class="hud" id="hud" aria-label="Run status" hidden>
+      <div class="readout"><span id="hud-stage"></span><strong id="score">00000</strong></div>
+      <div class="meter" id="progress" role="progressbar" aria-label="Stage progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+      <div class="chain" id="chain" hidden></div>
+    </section>
+    <div class="controls" id="controls" hidden>
+      <button class="utility" id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg></button>
+      <button class="utility" id="mute" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4zM17 9c2 1.5 2 4.5 0 6m2-8c3.5 3 3.5 7 0 10"/></svg></button>
+      <button class="throw" id="throw" aria-label="Throw shuriken"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.3 7.7L22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3L12 2Z"/></svg><span>Throw</span></button>
+    </div>
+    <div class="popups" id="popups" aria-hidden="true"></div>
+
+    <section class="title overlay" id="title">
+      <div class="title-copy">
+        <div class="seal" aria-hidden="true">影</div>
+        <h1>Shadow Ninja<br><em>Dash</em></h1>
+        <p>Run the rooftops before dawn.</p>
+      </div>
+      <div class="stage-picker" aria-label="Choose a stage">
+        <button id="prev" aria-label="Previous stage">‹</button>
+        <div class="stage-label" aria-live="polite"><small id="stage-number"></small><strong id="stage-name"></strong></div>
+        <button id="next" aria-label="Next stage">›</button>
+      </div>
+      <button class="primary" id="play">Play <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5 7 7-7 7"/></svg></button>
+      <p class="hint" id="hint"></p>
+    </section>
+
+    <section class="result overlay" id="result" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <p class="result-stage" id="result-stage"></p>
+      <h2 id="result-title"></h2>
+      <p id="result-copy"></p>
+      <button class="primary" id="continue"></button>
+      <button class="secondary" id="retry" hidden>Retry stage</button>
+      <button class="secondary" id="menu">Stage select</button>
+    </section>
+    <noscript>Enable JavaScript to play Shadow Ninja Dash.</noscript>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

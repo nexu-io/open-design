@@ -1,0 +1,80 @@
+{
+  "id": "red-dot-clash",
+  "title": "Red Dot Clash",
+  "description": "Fast minimalist reflex and strategy arcade—dodge sweeping red hazards, seize energy nodes, and outlast escalating waves.",
+  "genre": "strategy",
+  "genreId": "strategy",
+  "style": "minimal",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag anywhere on the screen to steer smoothly, collect target dots, and dodge enemy projectiles.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "红点扩张大战",
+      "description": "极简快节奏反应街机《红点扩张大战》：灵活蛇皮走位穿梭密集红色弹幕，抢占能量节点不断刷新极限生存分！",
+      "controls": "手指拖动屏幕灵活闪避漫天袭来的红点弹幕，吃掉能量目标刷出超高生存分。"
+    },
+    "ja": {
+      "title": "レッドドット・クラッシュ",
+      "description": "ミニマルながらスリル満点の反射神経アーケード！迫り来る赤い弾幕を華麗にかわし、エネルギーを集めて限界スコアに挑め。",
+      "controls": "画面のどこでもドラッグして滑らかに移動し、ターゲットを回収しながら赤い弾幕を回避しよう。"
+    },
+    "ko": {
+      "title": "레드 닷 클래시",
+      "description": "짜릿한 미니멀 반사 신경 아케이드! 몰아치는 붉은 탄막을 매끄럽게 피하며 에너지 노드를 모아 최고 생존 기록을 세우세요.",
+      "controls": "화면 아무 곳이나 드래그해 부드럽게 이동하며 목표 점을 모으고 적 탄막을 피하세요."
+    },
+    "es": {
+      "title": "Choque de Puntos Rojos",
+      "description": "Veloz arcade minimalista de reflejos: esquiva barreras de puntos rojos, captura nodos de energía y sobrevive a oleadas crecientes.",
+      "controls": "Arrastra en cualquier punto de la pantalla para deslizarte con fluidez, recoger objetivos y esquivar proyectiles."
+    },
+    "fr": {
+      "title": "Choc des Points Rouges",
+      "description": "Arcade minimaliste nerveux : esquivez des vagues de dangers rouges, capturez des nœuds d'énergie et survivez à un rythme croissant.",
+      "controls": "Glissez n'importe où sur l'écran pour manœuvrer avec fluidité, collecter les cibles et éviter les projectiles."
+    },
+    "de": {
+      "title": "Roter-Punkt-Gefecht",
+      "description": "Rasante minimalistische Reflex- und Strategie-Arcade – weiche roten Gefahrenwellen aus, sammle Energieknoten und überlebe immer schnellere Phasen.",
+      "controls": "Ziehe überall über den Bildschirm, um geschmeidig zu steuern, Zielpunkte zu sammeln und Projektilen auszuweichen."
+    },
+    "pt-br": {
+      "title": "Choque dos Pontos Vermelhos",
+      "description": "Arcade minimalista de reflexos velozes: desvie de ondas de perigos vermelhos, capture nós de energia e sobreviva ao ritmo crescente.",
+      "controls": "Arraste em qualquer ponto da tela para guiar com precisão, coletar alvos e desviar dos projéteis."
+    },
+    "ru": {
+      "title": "Битва Красных Точек",
+      "description": "Динамичная минималистичная аркада на реакцию: уворачивайтесь от красных угроз, собирайте узлы энергии и держитесь как можно дольше.",
+      "controls": "Проводите пальцем по экрану для плавного манёвра, собирайте цели и избегайте вражеских снарядов."
+    },
+    "it": {
+      "title": "Scontro Punti Rossi",
+      "description": "Veloce arcade minimalista di riflessi: schiva scie di pericoli rossi, conquista nodi energetici e resisti a ondate sempre più intense.",
+      "controls": "Trascina ovunque sullo schermo per muoverti fluidamente, raccogliere punti bersaglio ed evitare i proiettili."
+    },
+    "tr": {
+      "title": "Kırmızı Nokta Çarpışması",
+      "description": "Hızlı minimalist refleks arcade oyunu: kırmızı tehlike dalgalarından kaçın, enerji noktalarını kapın ve giderek hızlanan turlarda dayanın.",
+      "controls": "Akıcı şekilde yön vermek, hedefleri toplamak ve mermilerden kaçmak için ekranın herhangi bir yerinden sürükleyin."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-strategy",
+    "mechanic-slg-sim",
+    "mechanic-shooting-fps",
+    "format-2d"
+  ]
+}

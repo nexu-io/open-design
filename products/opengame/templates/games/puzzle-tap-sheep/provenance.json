@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "puzzle-tap-sheep",
+    "title": "Puzzle Tap Triple"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "3d770349df9a9aebdd4e32e2d079947989f1168c5677ef0f91c92d034ea93706"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "38913d292a5123d3bf6ffd1adb254a17099bb04146f30cd1e029383e5241c982"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d3be9145bbc71f41715d211ef2a4fc7df11271f529849f444daae5785d30b55e"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "628cd941439d02da67e716c0a625fe0d7f3e0a78c1e962c6bbeaa0c6ded60626"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6773f4deb980b862e83ade11524f6f61e9d17bafedf6588825d522ea3bdc418f"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "810aa531b52afd65dd9f35bcac61466634ad2a51eb920738eb1f9440a0bb0378"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "de3539cf4c00d93bfccfbe65548711c4b093c5ad4876331aeb0ecd4f63ab6321"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5255418e38ac48fc74e25a3b3458f2c5c79957c37fe0b543ca2ccf0cd1390f61"
+    }
+  ]
+}

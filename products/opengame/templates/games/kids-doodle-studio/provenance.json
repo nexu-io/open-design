@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "kids-doodle-studio",
+    "title": "Doodle Color Studio"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f8738fa48313fac235b48fcab68a640195b41a8ee9f51901e5958abbfa300a41"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d1094bf3508aa7d843d59aedc537edfe950e541199892a3aadbfb2836ae3fd6"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "91237823ebe0ef2fcbdbb047ac2716efd906897149e92385d80e50fd5fcdaf36"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1ea8a780d092075c31e792f0007ae2a66a73b1599a87061c11001c895ad2c149"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c4b31c80a6dd4ea61af6e480c835cd9317b2603a7c9090d8649c4cb78bcc3aed"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "29f4bf16ea3b9dff73a69d382253ea8028ec5497ea4cade746182ce675fa6920"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1fcf1c9ee4ff4e53d319fff06dc353e35397aaf2389c354472fd999ed5d97b81"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "761a457d6e64ca9b1cb9500307080d396b63452b008a509f64d759d50975e762"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "50c06bd4002cd2553e71c6cd521daa58e1508e28b1e2f2bf59df634bf7eccffd"
+    }
+  ]
+}

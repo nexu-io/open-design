@@ -1,0 +1,117 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": [
+    "./node_modules/@opendesignai/harness/presets/base.json",
+    "./node_modules/@opendesignai/harness/presets/platform-boundary.json"
+  ],
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/build/**",
+    "**/vendor/**",
+    "studio/src/i18n/**",
+    "library/**",
+    "templates/**",
+    "template-library/**",
+    "services/opentv-api/**",
+    "packages/opentv-studio/**",
+    "packages/opentv-shared/**"
+  ],
+  "rules": {
+    "od/no-shell-imports-product": [
+      "error",
+      {
+        "shell": ["studio/src/"],
+        "product": [
+          "studio/src/motion/game/",
+          "studio/src/super-agent/",
+          "packages/game/",
+          "packages/opentv-studio/",
+          "packages/opentv-shared/",
+          "services/opentv-api/"
+        ],
+        "aliases": { "@/": "studio/src/" }
+      }
+    ],
+    "od/no-raw-storage": ["error", { "wrapper": "studio/src/utils/safeStorage.ts" }]
+  },
+  "overrides": [
+    { "files": ["src/workers/sharp-input-error.ts"], "rules": { "od/no-error-message-match": "off" } },
+    { "files": ["studio/src/utils/safeStorage.ts"], "rules": { "od/no-raw-storage": "off" } },
+    {
+      "files": ["shared/studio-products.ts"],
+      "rules": {
+        "od/no-product-token": ["error", { "allow": ["openmotion.studio.products.v1"] }]
+      }
+    },
+    {
+      "files": ["shared/draft-carry.ts"],
+      "rules": {
+        "od/no-product-token": [
+          "error",
+          { "allow": ["openmotion.auth.pending-draft.v1", "openmotion.studio.drafts.v1"] }
+        ]
+      }
+    },
+    {
+      "files": ["gateway/**", "server.ts", "packages/opentv-contracts/**"],
+      "rules": { "od/no-api-path-literal": "off", "od/no-raw-fetch": "off" }
+    },
+    {
+      "files": ["src/**", "gateway/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["*services/opendesign-api*"],
+                "message": "opengame backend (src/, gateway/) must communicate with opendesign-api strictly via HTTP contracts, never direct imports."
+              },
+              {
+                "group": ["**/services/opentv-api/**", "**/packages/opentv-studio/**", "**/packages/opentv-shared/**"],
+                "message": "opengame-api must not import independent services/opentv-api or packages/opentv-studio code; use HTTP contracts and packages/opentv-contracts only."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["services/opendesign-api/**"],
+      "rules": {
+        "od/no-api-path-literal": "off",
+        "od/no-raw-fetch": "off",
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/src/**", "../../src/*", "../../../src/*", "**/gateway/**", "../../gateway/*", "**/studio/**", "../../studio/*"],
+                "message": "services/opendesign-api must remain physically isolated from opengame src/, gateway/, and studio/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/opendesign-studio/**"],
+      "rules": {
+        "od/no-api-path-literal": "off",
+        "od/no-raw-fetch": "off",
+        "od/no-raw-storage": "off",
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/studio/**", "../../studio/*", "../../../studio/*", "@/studio/*", "@/*"],
+                "message": "packages/opendesign-studio must not reverse-import host studio/ code; inject host capabilities via props Adapter."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

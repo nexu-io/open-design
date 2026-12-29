@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "stay-awake-dash",
+    "title": "Stay Awake Rush"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "22a20e8f091f652d3165edb1692a0976d68a79940145273f970ec66556439b10"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "02c0cb0815c665dbb75c70658703f109a5bbbc2b2592c4f790482868a69fc8bb"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0c1cdcd40c7313983f12538720e6536873ce523bc0addb8ff3efa1eeab150fec"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ae765041901023c480b548898e942d8bee709473a2aa996838b7253a2c716a07"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e0a0f73d50eeb1e40a29c19d6eab9224204ebdfb942b2cb6df6b067e04ccd514"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3b994631665f6ac39ded3af5055e36df8d194eb1d44e02ca7004c985705b8d95"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "94208f56b0b49a6cf572e711111193e14c6ebb3f778d02a2cd914ccb36c67961"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "bbe0ace792026a556b99509064c6fe6c4b3ff1253c4322a663235e4360dc5c18"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c9449431fedf8d6d930bdb308659db6639b1fcb8431074900bb08d7c0e9d7509"
+    }
+  ]
+}

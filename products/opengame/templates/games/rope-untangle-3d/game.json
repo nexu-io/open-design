@@ -1,0 +1,87 @@
+{
+  "id": "rope-untangle-3d",
+  "title": "Tangle Knot 3D",
+  "description": "Untangle realistic physics-driven braided ropes knotted across brass board pins by moving anchors one slot at a time until every cord hangs free.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag rope pins into open board sockets to uncross every tangled cord before running out of moves.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "3D 绳子解谜",
+      "description": "拟真物理 3D 拆绳挑战：把交错缠绕在木板铜柱上的彩色编织绳逐一挪位解开，丝滑拉直全盘清空。",
+      "controls": "按住绳子端点的圆栓拖拽至空洞插槽，消除所有绳索交叉打结即可过关。"
+    },
+    "ja": {
+      "title": "3D ロープパズル",
+      "description": "リアルな物理演算に基づく、真鍮製の板や柱に絡み合った色とりどりの編み込まれたロープを、アンカーを一つずつ動かして解きほどき、すべてのロープを滑らかに伸ばして盤面をクリアにしよう。",
+      "controls": "動作回数がなくなる前に、ロープのピンを開いているソケットにドラッグして、絡まったすべてのロープを解きほぐしてください。"
+    },
+    "ko": {
+      "title": "3D 줄 풀기 게임",
+      "description": "사실적인 물리 엔진이 구현된 이 3D 게임에서는 황동 판 위의 핀들에 얽혀 있는 다채로운 끈들을 하나씩 이동시켜 모든 끈들이 자유롭게 풀리도록 해야 합니다.",
+      "controls": "이동 횟수가 다 소진되기 전에, 로프의 끝에 달린 핀들을 열린 소켓에 끌어 넣어 엉킨 모든 로프를 풀어야 합니다."
+    },
+    "de": {
+      "title": "3D Schnürsenkel-Rätsel",
+      "description": "Löse realistisch nachgebildete, physikalisch gesteuerte verknüpfte Seile, die sich über Messingstifte auf einer Holzplatte winden, indem du die Anker nacheinander um eine Position verschiebst, bis alle Seile frei hängen.",
+      "controls": "Ziehen Sie die Seilnägel in die offenen Steckplätze der Plattform, um alle verknüpften Seile zu entwirren, bevor Sie Ihre Anzahl an Bewegungen aufbrauchen."
+    },
+    "fr": {
+      "title": "3D Puzzle de Cordes",
+      "description": "Détachez des cordes tressées, réglées par des lois physiques réalistes et emmêlées autour de clous en laiton, en déplaçant les ancrages un par un jusqu’à ce que chaque corde soit complètement libérée.",
+      "controls": "Tirez les pinces de corde dans les emplacements vides de la planche pour défaire tous les nœuds et emmêlements de cordes avant d’épuiser vos mouvements."
+    },
+    "ru": {
+      "title": "3D Головоломка с веревками",
+      "description": "Развяжите реалистично симулируемые переплетенные веревки, завязанные в узлы на медных стержнях доски, перемещая якори по одному слоту за раз, пока каждая веревка не останется свободной.",
+      "controls": "Перетащите штифты веревок в открытые пазы на плате, чтобы разобрать все переплетенные узлы, прежде чем исчерпаетесь действия."
+    },
+    "es": {
+      "title": "Rompecabezas de Cuerdas 3D",
+      "description": "Desenreda cuerdas entrelazadas y sujetas a pinzas de madera o bronce mediante movimientos precisos, uno por uno, hasta que todas queden completamente sueltas. La física realista hace que el proceso sea sencillo pero exigente.",
+      "controls": "Arrastra los pernos de las cuerdas hacia los huecos disponibles en la placa para desenredar todos los cabos enredados antes de que se agoten tus movimientos."
+    },
+    "pt-br": {
+      "title": "Quebra-Cabeças com Cordas 3D",
+      "description": "Desenrole cordas entrelaçadas, reaisistas e controladas pela física, que estão amarradas em pinos de madeira e bronze, movendo os “âncoras” um espaço de cada vez, até que todas as cordas fiquem soltas.",
+      "controls": "Arraste as pontas das cordas até os encaixes vazios na placa para desembaraçar todas as cordas entrelaçadas antes que você esgote as tentativas."
+    },
+    "it": {
+      "title": "3D Enigma delle Corde",
+      "description": "Srotola le corde intrecciate, guidate da leggi fisiche realistiche e annodate intorno ai pin di legno o rame, spostando gli anelli uno per uno fino a quando tutte le corde non saranno libere.",
+      "controls": "Trascina i perni delle corde nelle prese disponibili sulla plancia per sbrogliare tutti i nodi intricati, prima che ti vengano a mancare i movimenti disponibili."
+    },
+    "tr": {
+      "title": "3D İplik Bulmacası",
+      "description": "Gerçekçi fizik kurallarına dayalı, pirinç levha deliklerine dolanmış renkli örgü ipleri, her bir ipi birer delik ilerleterek çözün ve tüm ipler serbest bırakılsın.",
+      "controls": "Hareket haklarınız tükenecek kadar süre geçmeden, her bir dolanmış ipi çözmek için ip uçlarındaki pimleri açık yuvalara sürükleyin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-puzzle-casual",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

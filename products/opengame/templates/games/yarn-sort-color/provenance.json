@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "yarn-sort-color",
+    "title": "Yarn Sort Studio"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "46a50ea7fbd3930d52a6b7d850d2d76d5a7af06ea9ab6eafd1d7bc137fb7287c"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "b06e0a636c8fa8a9685caa6a19a68e4486c5067c795c195cc9c9159f6733893f"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f85f5a0456d0ab4744d2f7c3a39bb01a22b7994caa5684d0bfcb74291bd552c5"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7c7ced5753df4d7222b4cbdcbcb6d6d96a4a45394d4ecba4beaf7081d0d5e689"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "b8d876aa1c15c805d4cedd86e5398bc99769214337f5ea02df02de370a291eed"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "002dcf69b506f9742abde5bae1747fa10922cfc65e3a51b738a3821483a7018a"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f45a0dbec36686c3ac5c65859db481fb9971bd2e41e042dc9f68d4dca2f6d6f3"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "046adf4356b8db68f32a08f083223950eb09c66c6cfbf08e774c1905ed8a5b4b"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2985f98fb73c128eeeba9878dbf4f1c5601c1d512eb8b74a963a3d8647e25dbf"
+    }
+  ]
+}

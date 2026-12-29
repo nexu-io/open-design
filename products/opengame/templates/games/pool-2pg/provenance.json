@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "pool-2pg",
+    "title": "Pool 2pg"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "d2806f05081435c4fcd06afedca5e6628490e4e6f93e7cfb5e8e5a602f6a363f"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "e1268589ec6a8918b2d8a3831400ea41976e9b89e1443d0f445fe72e1d95bc6d"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0e978f1543916bdb385171148355ba0672a5d805a9f0d09172b5fb6c094d0b78"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1ea57f3a9d8e6112e358634ed50aef81be3bf18ed5e4c1854b0794ac4dfaaf93"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "f64fa9c9e5402d46cadc024ab959c8b67d2336236f12b227f1f2087f2d6d7cc3"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c534846ab5b563e886470567591e053724a91f4803d48db2abc6ba126d2ba3c8"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3285a61faad7f30eb94674bc6441b434cd0d4c56c9b37d2b38aab301d5d6fa12"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "0170f25fd31866079cf0a9291584e96c57a207d51e44816f019742df0265a089"
+    }
+  ]
+}

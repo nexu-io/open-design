@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "knife-hit-2pg",
+    "title": "Knife Hit"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "63091d7e8411672719e6e32781800d84542d1a8025d6e0daf89efd90dfbf8ee0"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "2fc2b662b7b58fc23fb5ac78c1913c95af0c2f9936e6a7e3a17785470d13ca2e"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "9f0ee7414c0b9e8776d01c12fb7d475cda6638ba894b68865c9cdb9b84a32403"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "222c14935fd96e48d5ebfcf022fa217bf16650f71af0fb294175e5dc029cb11e"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d00fdf19449e6b421941e6b025476c75112ef920d5cf4840d5448662cd93032c"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "17b27938064bb49c5c3b1c9b5e7740ebb65583708e05a6cb6b46ba6af3d962bc"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7734b76c611f63d6b9aa37a97e95d9f6abbe5066bb5a35ce06bd0b4c21f5c17c"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "5567a2d82c63467d51cdf19dacd807a53b3132b47030b0c4709d399b8c362240"
+    }
+  ]
+}

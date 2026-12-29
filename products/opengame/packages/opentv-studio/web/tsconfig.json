@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "paths": {
+      "@shared/*": ["../../../packages/opentv-shared/*"],
+      "@/*": ["./src/*"],
+      "zod": ["../node_modules/zod", "../../../node_modules/zod"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "../../../packages/opentv-shared/**/*.ts", "../../../packages/opentv-contracts/**/*.ts"]
+}

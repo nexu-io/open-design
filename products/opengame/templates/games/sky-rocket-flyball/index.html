@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080f20">
+  <title>Sky Rocket Ball</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="cabinet" aria-label="Sky Rocket Ball">
+    <canvas id="flight" tabindex="-1" aria-label="Flight field. Drag or tap to steer, or use the arrow keys. Press Space to launch or use reserve thrust."></canvas>
+    <header class="hud" id="hud" hidden>
+      <div class="readouts">
+        <div><span>FLIGHT SCORE</span><strong id="score">0</strong></div>
+        <div><span>STAR RINGS</span><strong id="rings">0 / 3</strong></div>
+      </div>
+      <div class="altitude"><span id="altitude">0 m</span><div class="meter"><i id="progress"></i></div><span id="goal">0 m</span></div>
+    </header>
+    <section id="title" class="title-screen" aria-labelledby="game-title">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span> <span id="route-best"></span></div>
+      <div class="hero">
+        <p class="eyebrow"><span></span> HIGH-ALTITUDE ARCADE <span></span></p>
+        <h1 id="game-title">SKY ROCKET<br><em>BALL</em></h1>
+        <p class="tagline">Chain star rings. Break into orbit.</p>
+      </div>
+      <div class="launch-panel">
+        <label for="stage">FLIGHT ROUTE</label>
+        <div class="select-shell"><select id="stage"></select></div>
+        <button class="primary" id="play" type="button">PLAY <span class="triangle" aria-hidden="true"></span></button>
+        <p class="hint">Tap or drag to aim and steer</p>
+      </div>
+    </section>
+    <div id="flight-controls" class="flight-controls" hidden>
+      <button id="pause" class="icon-button" type="button" aria-label="Pause flight"><span class="pause-icon" aria-hidden="true"></span></button>
+      <button id="mute" class="icon-button" type="button" aria-label="Mute audio" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span></button>
+      <button id="thrust" class="thrust" type="button"><span class="thrust-icon" aria-hidden="true"></span> BOOST <b id="charges">2</b></button>
+    </div>
+    <div id="prompt" class="flight-prompt" hidden><strong>TAP TO LAUNCH</strong><span>Drag to set your launch angle</span></div>
+    <section id="overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+      <div class="result-panel">
+        <p class="eyebrow" id="overlay-stage"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-copy"></p>
+        <div id="summary" class="summary" hidden>
+          <div><span>SCORE</span><strong id="result-score"></strong></div>
+          <div><span>BEST</span><strong id="best"></strong></div>
+        </div>
+        <button class="primary" id="continue" type="button"></button>
+        <button class="secondary" id="routes" type="button">Flight routes</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

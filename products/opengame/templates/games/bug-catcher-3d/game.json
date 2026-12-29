@@ -1,0 +1,87 @@
+{
+  "id": "bug-catcher-3d",
+  "title": "Bug Catcher 3D",
+  "description": "Spot and snatch mischievous crawling bugs darting across vibrant 3D scenes—chain fast reflexes and clear every wave before the clock expires.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap swiftly on scurrying bugs to catch them and hit each stage's target score before time runs out.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "抓虫子 3D",
+      "description": "魔性手速解压抓虫子 3D：眼疾手快精准捕捉满屏乱窜的搞笑小虫子，连击加分超上头，专治手残！",
+      "controls": "眼疾手快点击屏幕中四处乱窜的小虫子进行捕捉，达成目标分数即可过关。"
+    },
+    "ja": {
+      "title": "虫捕り3D",
+      "description": "色とりどりの3Dシーンの中を素早く動き回るいたずら好きな虫たちを見つけ出し、素早い反射神経を駆使して時間切れになる前に次々と倒していこう。",
+      "controls": "素早く動き回る虫たちをタップして捕まえ、時間切れになる前に各ステージの目標得点を達成しましょう。"
+    },
+    "ko": {
+      "title": "벌레 잡기 3D",
+      "description": "생동감 넘치는 3D 장면 속에서 날렵하게 움직이는 장난꾸러기 벌레들을 재빨리 발견하고 잡아라! 뛰어난 반사신경을 활용해 시간이 다 되기 전에 모든 적들을 처치해보세요.",
+      "controls": "빠르게 움직이는 벌레들을 터치하여 잡아내고, 시간이 다 되기 전에 각 레벨의 목표 점수를 달성하세요."
+    },
+    "de": {
+      "title": "Wurmfang 3D",
+      "description": "Entdecke und fange die frechen, kriechenden Insekten ein, die sich durch lebendige 3D-Szenen bewegen – setze deine schnellen Reflexe ein und eliminiere jede Welle, bevor die Zeit abläuft.",
+      "controls": "Tippe schnell auf die herumlaufenden Insekten, um sie zu fangen, und erreiche die vorgegebene Zielpunktzahl für jede Etappe, bevor die Zeit abläuft."
+    },
+    "fr": {
+      "title": "Attrapez les insectes 3D",
+      "description": "Débusquez et attrapez ces insectes espiègles qui se faufilent à travers des scènes 3D éclatantes : ayez des réflexes foudroyants et éliminez toutes les vagues d’insectes avant que le temps ne soit écoulé.",
+      "controls": "Cliquez rapidement sur les insectes qui courent dans tous les sens sur l'écran pour les capturer, et atteignez le score cible de chaque niveau avant que le temps ne soit épuisé."
+    },
+    "ru": {
+      "title": "Ловля насекомых 3D",
+      "description": "Обнаруживайте и ловите шаловливых насекомых, мчащихся по ярким 3D-сценам — тренируйте свои рефлексы и уничтожайте всех врагов до истечения времени.",
+      "controls": "Быстро нажимайте на бегающих по экрану насекомых, чтобы поймать их, и достигните целевой оценки на каждом этапе до истечения времени."
+    },
+    "es": {
+      "title": "Atrapa Insectos 3D",
+      "description": "Localiza y atrapa rápidamente a esos traviesos insectos que se desplazan velozmente a través de vibrantes escenas en 3D. ¡Despliega reflejos rápidos y elimina todas las oleadas de enemigos antes de que se agote el tiempo!",
+      "controls": "Toca rápidamente los insectos que corren por la pantalla para capturarlos y alcanza la puntuación objetivo de cada nivel antes de que se agote el tiempo."
+    },
+    "pt-br": {
+      "title": "Pegar Insetos 3D",
+      "description": "Encontre e capture esses insetos travessos que se movem rapidamente por cenários 3D vibrantes! Teste seus reflexos rápidos e elimine todas as ondas de insetos antes que o tempo acabe.",
+      "controls": "Toque rapidamente nos insetos que correm pela tela para capturá-los e alcance a pontuação alvo de cada fase antes que o tempo acabe."
+    },
+    "it": {
+      "title": "Cattura Insetti 3D",
+      "description": "Rileva e cattura rapidamente quei fastidiosi insetti che si muovono veloci tra scenari 3D vivaci: fai affidamento sui tuoi riflessi pronti e elimina ogni ondata di nemici prima che scada il tempo.",
+      "controls": "Tocca velocemente i insetti che si muovono in giro sullo schermo per catturarli e raggiungi il punteggio target di ogni livello prima che scada il tempo."
+    },
+    "tr": {
+      "title": "Böcek Yakalama 3D",
+      "description": "Canlı 3D sahnelerde hızla hareket eden yaramaz böcekleri hızlıca tespit edip yakalayın; mükemmel reflekslerinizle zaman tükenmeden tüm saldırı dalgalarını püskürtün.",
+      "controls": "Hızla hareket eden böceklerin üzerine hızlıca tıklayarak onları yakalayın ve zaman tükenmeden her aşamanın belirlenen hedef skorunu elde edin."
+    }
+  },
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "mechanic-organizing-unpack",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

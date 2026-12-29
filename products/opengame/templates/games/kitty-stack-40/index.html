@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173f37">
+  <title>Kitty Stack 40</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="cabinet" id="cabinet" data-phase="ready">
+    <canvas id="board" aria-label="Kitty Stack puzzle board. Use arrow keys to choose a tile and Enter to pick it." tabindex="0"></canvas>
+
+    <div class="masthead" aria-hidden="true">
+      <span class="brand-paw"></span>
+      <span>THE KITTY GARDEN</span>
+      <span class="brand-paw mirrored"></span>
+    </div>
+
+    <section class="title-screen" id="title-screen" aria-labelledby="title">
+      <p class="eyebrow">A COZY TRIPLE-MATCH PUZZLE</p>
+      <h1 id="title">Kitty Stack <em>40</em></h1>
+      <p class="intro">Pick a tile. Make a trio.<br>Take the garden one layer at a time.</p>
+      <button class="primary" data-action="start"><span class="play-icon"></span>Play</button>
+      <div class="stage-field">
+        <label for="stage-select">Stage</label>
+        <select id="stage-select"></select>
+      </div>
+    </section>
+
+    <header class="game-hud" id="game-hud" hidden>
+      <div class="stage-heading">
+        <p class="eyebrow" id="chapter"></p>
+        <div class="stage-title"><span id="level-index"></span><h2 id="level-name"></h2></div>
+      </div>
+      <div class="score-card"><span>Score</span><strong id="score">0</strong></div>
+      <div class="progress" id="progress" role="progressbar" aria-label="Tiles cleared" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+    </header>
+
+    <section class="game-bottom" id="game-bottom" hidden aria-label="Puzzle controls">
+      <div class="tray-label"><span>Match tray</span><span id="tray-count"></span></div>
+      <div class="tools">
+        <button data-action="undo" id="undo"><span class="tool-icon" aria-hidden="true">↶</span>Undo <small id="undo-count"></small></button>
+        <button data-action="hint" id="hint"><span class="tool-icon" aria-hidden="true">✧</span>Hint <small id="hint-count"></small></button>
+        <button data-action="pause"><span class="pause-icon" aria-hidden="true"></span>Pause</button>
+      </div>
+    </section>
+
+    <button class="sound" id="sound" data-action="mute" aria-label="Mute sound" aria-pressed="false"><span class="speaker" aria-hidden="true"></span></button>
+
+    <section class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="result-card">
+        <p class="eyebrow" id="result-label"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button class="primary" id="result-action"></button>
+        <button class="secondary" id="result-retry" data-action="restart">Retry stage</button>
+        <button class="text-action" data-action="title">Stage select</button>
+      </div>
+    </section>
+    <p class="sr-only" role="status" id="announcement"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

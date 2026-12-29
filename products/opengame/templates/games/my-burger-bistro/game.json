@@ -1,0 +1,87 @@
+{
+  "id": "my-burger-bistro",
+  "title": "My Burger Bistro",
+  "description": "Run your own bustling 3D burger restaurant—flip patties, serve sizzling orders, collect cash stacks, hire staff, and expand counters and seating.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Drag anywhere on screen with the virtual joystick to move your chef, pick up freshly grilled burgers, serve customers, collect cash, and unlock upgrades.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "我的汉堡餐厅",
+      "description": "超上头的 3D 模拟经营汉堡店：亲自端盘上汉堡、疯狂收钞票、雇佣员工扩建餐桌和出餐台，把小店干成爆满连锁餐厅！",
+      "controls": "按住屏幕拖动虚拟摇杆控制店长移动，自动取餐、上菜、收钱并踩上解锁区升级扩建店铺。"
+    },
+    "ja": {
+      "title": "私のハンバーガーレストラン",
+      "description": "自分だけの賑やかな3Dハンバーガーレストランを経営しましょう。パティを焼き、熱々のハンバーガーを提供し、お金を稼ぎ、スタッフを雇い、カウンターや席を増やしていきましょう。",
+      "controls": "画面上の任意の場所を仮想ジョイスティックでドラッグすると、シェフが移動し、焼きたてのバーガーを取り上げて顧客に提供し、現金を受け取りながら、アップグレードをアンロックできます。"
+    },
+    "ko": {
+      "title": "내 햄버거 가게",
+      "description": "자신만의 분주한 3D 버거 가게를 운영해 보세요. 패티를 굽고, 뜨거운 햄버거를 손님에게 제공하며, 돈을 받고, 직원을 고용하고, 카운터와 좌석을 확장시키세요.",
+      "controls": "화면의 어느 곳이든 가상 조이스틱을 드래그하여 셰프를 이동시키고, 갓 구운 버거를 집어 고객에게 제공하며, 현금을 받아서 상점을 업그레이드하세요."
+    },
+    "de": {
+      "title": "Mein Burger Bistro",
+      "description": "Leiten Sie Ihr eigenes geschäftiges 3D-Burgerrestaurant: Braten Sie Burgerbratlinge, servieren Sie heiße Bestellungen, sammeln Sie Geldbündel ein, stellen Sie Mitarbeiter ein und erweitern Sie Theken und Sitzplätze.",
+      "controls": "Draggen Sie mit dem virtuellen Joystick über jeden beliebigen Punkt auf dem Bildschirm, um Ihren Koch zu bewegen, frisch gebratene Burger zu holen, Kunden zu bedienen, Bargeld einzusammeln und Upgrades zu freischalten."
+    },
+    "fr": {
+      "title": "Mon Restaurant de Burgers",
+      "description": "Gérez votre propre restaurant de hamburgers en 3D plein de vie : préparez les hamburgers, servez les commandes rapidement, ramassez les billets, embauchez du personnel, et agrandissez les comptoirs et les places assises.",
+      "controls": "Faites glisser le joystick virtuel sur n'importe quelle partie de l'écran pour déplacer votre chef, saisir les burgers fraîchement grillés, servir les clients, collecter l'argent et déverrouiller des améliorations."
+    },
+    "ru": {
+      "title": "Мой ресторан гамбургеров",
+      "description": "Управляйте своим оживленным 3D рестораном бургеров: обжаривайте котлеты, подавайте горячие блюда, собирайте кучи наличных, нанимайте сотрудников и расширяйте количество стоек и мест для посетителей.",
+      "controls": "Перетаскивайте виртуальный джойстик по экрану, чтобы перемещать своего шеф-повара, брать свежеприготовленные бургеры, обслуживать клиентов, собирать наличные и разблокировывать возможности для расширения и улучшения своего ресторана."
+    },
+    "es": {
+      "title": "Mi Restaurante de Hamburguesas",
+      "description": "Dirige tu propio y concurrido restaurante de hamburguesas en 3D: prepara las hamburguesas, sirve los pedidos rápidamente, recoge el dinero, contrata personal y amplía los mostradores y los asientos.",
+      "controls": "Arrastra el joystick virtual en cualquier lugar de la pantalla para mover a tu chef, recoger los hamburguesas recién asadas, atender a los clientes, recolectar el dinero en efectivo y desbloquear mejoras para expandir tu restaurante."
+    },
+    "pt-br": {
+      "title": "Meu Restaurante de Hambúrgueres",
+      "description": "Gerencie seu próprio restaurante de hambúrgueres em 3D cheio de ação: prepare os hambúrgueres, sirva os pedidos rapidamente, colete muito dinheiro, contrate funcionários e expanda os balcões e os assentos.",
+      "controls": "Arraste o joystick virtual em qualquer parte da tela para mover seu chef, pegar hambúrgueres recém-grelhados, servir os clientes, coletar dinheiro e desbloquear melhorias para expandir o restaurante."
+    },
+    "it": {
+      "title": "Il mio ristorante di hamburger",
+      "description": "Gestisci il tuo proprio vivace ristorante 3D di hamburger: prepara le fette di carne, servi i clienti in fretta e con efficienza, raccogli i soldi, assumi personale e espandi i banconi e i posti a sedere.",
+      "controls": "Trascina qualsiasi punto dello schermo con il joystick virtuale per muovere il tuo cuoco, raccogliere i burger appena cotti, servire i clienti, riscuotere i soldi e sbloccare le opzioni di aggiornamento per espandere il ristorante."
+    },
+    "tr": {
+      "title": "Benim Burger Restoranım",
+      "description": "Kendi hareketli 3D hamburger restoranınızı yönetin: Hamburgerleri hazırlayın, sıcak siparişleri servis edin, nakitleri toplayın, personel işe alın ve tezgahları ile oturma yerlerini genişletin.",
+      "controls": "Aşçınızı hareket ettirmek, taze pişmiş burgerleri almak, müşterilere servis yapmak, nakit toplamak ve mağazanızı yükseltmek için sanal çubuğu ekranın herhangi bir yerine sürükleyin."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-simulation",
+    "format-3d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

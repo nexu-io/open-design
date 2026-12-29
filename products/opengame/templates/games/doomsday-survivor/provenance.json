@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "doomsday-survivor",
+    "title": "Doomsday Survivor"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "2d35ddf6934e93b2e195d311a9c40e51533e3cd603ebc5174d17ee8bbd6f8e4d"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "305dc7537524067873f3221c933fcfeb29ffaa6aa7145611225662905f7775b6"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "1cc243b45c66e50f64826d6cbc85f024ca6228d231f1ec6a03a8ae51e113c162"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c01598abda0cb9d12e40417acb86064d6ce198f8b0fb8afa7fcd7fe380ce0d05"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3390059f542b6b1c4f888de60bc17b7f85ea219738363a7041fe85210986a04f"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "6f1ea6716963a01b5e58494e78145409f36c0d16f401a46a559fc6c21790cd47"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c10b5de559f3cbac057b4587033877a62def5a28acb14b5e548980d425277cfc"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "ccb310045e134b80776200046926bb300972c0de6752b4175531ed211adf7476"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "d3a86a80d3f00ed585b19bb6fcfdb919d73112a08004c939631faf6d0cd17af6"
+    }
+  ]
+}

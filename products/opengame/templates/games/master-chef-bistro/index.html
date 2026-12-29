@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Step behind the counter of a bustling neighborhood eatery, prep fresh dishes, and grow into a Michelin-level chef.">
+  <meta name="theme-color" content="#102923">
+  <title>Master Chef Bistro · 金牌大厨餐厅</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="stage" aria-label="Master Chef Bistro">
+    <canvas id="scene" aria-hidden="true"></canvas>
+
+    <section id="menu" class="layer" aria-label="Start a shift">
+      <header class="masthead">
+        <div class="wordmark"><span class="emblem" aria-hidden="true"><i></i></span> THE NEIGHBORHOOD KITCHEN</div>
+        <h1>Master Chef <em>Bistro</em></h1>
+        <p class="tagline">Fresh plates. Happy guests.</p>
+      </header>
+      <div class="menu-card">
+        <div class="pickers">
+          <label>Stage <select id="level"></select></label>
+          <label>Mode <select id="mode"></select></label>
+        </div>
+        <button id="play" class="primary" type="button" data-action="start"><span class="play-mark" aria-hidden="true"></span>PLAY</button>
+        <p id="menu-record" class="menu-record"></p>
+      </div>
+    </section>
+
+    <section id="kitchen" class="layer" aria-label="Kitchen" hidden>
+      <div class="hud">
+        <p id="hud-stage" class="hud-stage"></p>
+        <div class="hud-values">
+          <span><strong id="hud-score">0</strong> score</span>
+          <span><strong id="hud-orders">0/3</strong> served</span>
+          <span><strong id="hud-misses">0</strong> missed</span>
+        </div>
+      </div>
+      <div class="tools">
+        <button type="button" class="tool" data-action="pause" aria-label="Pause"><span class="pause-mark" aria-hidden="true"></span></button>
+        <button type="button" class="tool" id="sound" aria-label="Mute sound" aria-pressed="false"><span class="sound-mark" aria-hidden="true"></span></button>
+      </div>
+      <div id="targets"></div>
+      <p id="hint" role="status"></p>
+    </section>
+
+    <section id="overlay" class="layer overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+      <div class="summary">
+        <p id="overlay-label" class="eyebrow"></p>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-detail"></p>
+        <button type="button" class="primary" id="overlay-action"></button>
+        <button type="button" class="quiet" data-action="menu">Stage select</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,152 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #0b101c;
+  color: #f8f2e8;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 28%, #263246, #0b101c 74%);
+}
+
+#game {
+  position: relative;
+  width: min(100vw, 56.25dvh, 560px);
+  aspect-ratio: 9 / 16;
+  container-type: inline-size;
+  isolation: isolate;
+  overflow: hidden;
+  box-shadow: 0 0 80px #05070db0;
+}
+
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+canvas:active { cursor: grabbing; }
+h1, h2, p { margin: 0; }
+button, select { font: inherit; color: inherit; }
+button, select {
+  min-height: max(32px, 10cqw);
+  border: 0;
+  border-radius: 2.6cqw;
+  padding: 0 3.4cqw;
+  background: #f7eed81c;
+  font-size: max(11px, 3.25cqw);
+  font-weight: 650;
+}
+button { cursor: pointer; white-space: nowrap; }
+button:hover, select:hover { background-color: #f7eed831; }
+button:disabled { opacity: .35; cursor: default; }
+:focus-visible { outline: 2px solid #fff1b4; outline-offset: 2px; }
+canvas:focus-visible { outline-offset: -3px; }
+
+.eyebrow {
+  color: #f0d69e;
+  font-size: max(9px, 2.55cqw);
+  font-weight: 750;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+}
+.panel {
+  position: absolute;
+  inset: auto 5.7% 3.15%;
+  padding: 5.4cqw;
+  border-radius: 5.1cqw;
+  background: linear-gradient(150deg, #27324aeF, #101727f4 84%);
+  box-shadow: inset 0 1px #f2dcb54f, 0 14px 35px #04061299;
+}
+h1 {
+  margin: 2.5cqw 0 4.4cqw;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 14cqw;
+  font-weight: 500;
+  letter-spacing: -.057em;
+  line-height: .93;
+}
+h1 em { color: #f3d9a5; font-weight: inherit; }
+.stage-field { display: grid; gap: 1.75cqw; margin-bottom: 2.75cqw; }
+select { width: 100%; background-color: #101727; cursor: pointer; }
+select option { background: #161e30; }
+.panel-actions { display: flex; gap: 1.8cqw; }
+.primary {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1cqw;
+  background: linear-gradient(125deg, #fff0c6, #dfb77a);
+  color: #241b2a;
+  box-shadow: inset 0 1px #fff5dc, 0 3px 10px #120b1c70;
+}
+.primary:hover { background: #fff0c6; }
+.primary span { font-size: 1.26em; }
+
+#hud {
+  position: absolute;
+  inset: 3.3% 8.6% auto;
+  pointer-events: none;
+}
+.hud-line, .progress-line, .tray-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2cqw;
+}
+.hud-line { margin: .85cqw 0 1.4cqw; }
+.hud-line h2, #outcome {
+  font-family: ui-serif, Georgia, serif;
+  font-size: 7.6cqw;
+  font-weight: 500;
+  letter-spacing: -.035em;
+  line-height: 1;
+}
+#score, #piece-count, #remaining, #page { font-variant-numeric: tabular-nums; }
+#score { font-size: 4.5cqw; color: #fff0bc; }
+#piece-count, #remaining, #page, #tip, #summary { color: #ded9d3; font-size: max(10px, 3cqw); }
+progress { flex: 1; height: 4px; border: none; appearance: none; background: #e6dbcb29; border-radius: 10px; overflow: hidden; }
+progress::-webkit-progress-bar { background: #e6dbcb29; }
+progress::-webkit-progress-value { background: linear-gradient(90deg, #82d6cb, #f3d69e); }
+progress::-moz-progress-bar { background: #a4e5d6; }
+.tools { display: flex; gap: 1.8cqw; margin-top: 2.05cqw; }
+.tools button { pointer-events: auto; min-height: max(26px, 7.1cqw); font-size: max(10px, 2.8cqw); }
+#preview[aria-pressed="true"] { background: #f1d89e; color: #221a2b; }
+
+#tray { position: absolute; inset: 65.5% 8.6% 2.4%; pointer-events: none; }
+.page-controls {
+  position: absolute;
+  bottom: 6.15cqw;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 3cqw;
+  white-space: nowrap;
+}
+.page-controls button { pointer-events: auto; min-height: max(25px, 6.7cqw); font-size: 5cqw; line-height: 1; }
+#tip { position: absolute; inset: auto 0 0; text-align: center; }
+#outcome { margin: 2.25cqw 0 2cqw; }
+#summary { margin-bottom: 4cqw; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-height: 490px) and (min-aspect-ratio: 9/16) {
+  button, select { min-height: 20px; }
+  .tools button, .page-controls button { min-height: 18px; }
+  #tip { font-size: 8px; }
+}

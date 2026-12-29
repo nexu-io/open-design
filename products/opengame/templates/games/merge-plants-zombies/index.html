@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#112e28">
+  <title>Merge Plants vs Zombies</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="stage" aria-label="Merge Plants vs Zombies">
+    <canvas id="field" aria-label="Garden battlefield" tabindex="0"></canvas>
+
+    <div class="toolbar">
+      <span id="brand" class="brand"><i aria-hidden="true"></i> THE LAWN CLUB</span>
+      <button id="pause" class="utility" aria-label="Pause" hidden><i class="pause-mark" aria-hidden="true"></i></button>
+      <button id="sound" class="utility" aria-label="Mute sound" aria-pressed="false"><i class="sound-mark" aria-hidden="true"></i></button>
+    </div>
+
+    <section id="title" class="title">
+      <header class="wordmark">
+        <span class="eyebrow">GARDEN DEFENSE</span>
+        <h1>MERGE PLANTS <em><small>VS</small> ZOMBIES</em></h1>
+        <p>Grow a squad. Defend the lawn.</p>
+      </header>
+      <div class="launch">
+        <label for="level">STAGE</label>
+        <select id="level" aria-label="Choose a stage"></select>
+        <button id="play" class="primary">PLAY <span aria-hidden="true">›</span></button>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Match status" hidden>
+      <div class="stage-line"><span id="stage-name"></span><span id="wave-name"></span></div>
+      <div class="metrics">
+        <div class="metric"><i class="sun-mark" aria-hidden="true"></i><span><small>SUN</small><strong id="sun-value">90</strong></span></div>
+        <div class="metric"><span><small>SCORE</small><strong id="score-value">0</strong></span></div>
+        <div class="metric"><i class="shield-mark" aria-hidden="true"></i><span><small>GATE</small><strong id="gate-value">5 / 5</strong></span></div>
+      </div>
+    </section>
+    <p id="callout" class="callout" aria-live="polite" hidden></p>
+    <section id="shop" class="shop" aria-label="Seed shop" hidden>
+      <div class="shop-heading"><strong>SEED SHOP</strong><span id="hint">Drag matching plants together</span></div>
+      <div id="seeds" class="seeds"></div>
+    </section>
+
+    <section id="dialog" class="dialog" aria-labelledby="dialog-title" hidden>
+      <div class="dialog-panel">
+        <span id="dialog-label" class="eyebrow"></span>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-description"></p>
+        <button id="dialog-primary" class="primary"></button>
+        <div class="dialog-secondary">
+          <button id="retry" class="secondary">Restart</button>
+          <button id="menu" class="secondary">Stages</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

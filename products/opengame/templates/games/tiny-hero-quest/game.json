@@ -1,0 +1,86 @@
+{
+  "id": "tiny-hero-quest",
+  "title": "Tiny Hero Quest",
+  "description": "Explore vibrant pixel dungeons as a brave miniature knight—leap pitfalls, slash slimes, and uncover hidden treasure chests.",
+  "genre": "platformer",
+  "style": "pixel",
+  "setting": "fantasy",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Use arrow keys / WASD (or on-screen controls) to move, jump, and swing your sword at dungeon foes.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "小小勇者大冒险",
+      "description": "复古像素横版冒险小小勇者：化身勇敢小骑士挥剑斩史莱姆、跨越机关陷阱探索神秘地牢宝藏！",
+      "controls": "使用键盘方向键/WASD（或屏幕按钮）控制小勇者移动跳跃挥剑斩怪通关。"
+    },
+    "ja": {
+      "title": "ちっぽけな勇者の大冒険",
+      "description": "勇敢なミニチュア騎士として、色とりどりなピクセルダンジョンを冒険しよう。落とし穴を飛び越え、スライムを斬り倒し、隠された宝箱を見つけ出そう！",
+      "controls": "矢印キー/WASDを使用するか、画面上の操作ボタンを使って、ダンジョンの敵を動かしたり、ジャンプしたり、剣で攻撃したりしてクリアしてください。"
+    },
+    "ko": {
+      "title": "소소한 용사의 대모험",
+      "description": "용감한 미니어처 기사가 되어 생동감 넘치는 픽셀 던전을 탐험해 보세요. 함정을 뛰어넘고 슬라임을 베어내며 숨겨진 보물 상자를 찾아내세요.",
+      "controls": "화살키/WASD를 사용하거나 화면 상의 조작 버튼을 이용하여 던전의 적들을 향해 이동하고, 점프하며, 검을 휘둘러 공격하세요."
+    },
+    "de": {
+      "title": "Kleiner Held auf Abenteuerreise",
+      "description": "Erkunde lebendige Pixel-Dungeons als mutiger Miniaturritter – springe über Fallgruben, schlage Schleime nieder und entdecke versteckte Schatzkisten.",
+      "controls": "Verwenden Sie die Pfeiltasten/WASD (oder die Bildschirmsteuerelemente), um sich zu bewegen, zu springen und mit Ihrem Schwert auf die Feinde im Dungeon einzuschlagen."
+    },
+    "fr": {
+      "title": "La Grande Aventure du Petit Héros",
+      "description": "Explorez des donjons en pixels colorés en tant que courageux chevalier en miniature : sautez par-dessus les pièges, tranchez les slimes et découvrez des trésors cachés.",
+      "controls": "Utilisez les touches directionnelles / WASD (ou les contrôles sur l'écran) pour vous déplacer, sauter et abattre vos ennemis dans le donjon."
+    },
+    "ru": {
+      "title": "Маленький герой в большом приключении",
+      "description": "Исследуйте яркие пиксельные подземелья в роли храброго миниатюрного рыцаря: прыгайте через ловушки, разбивайте глинтвейны и обнаруживайте скрытые сундуки с сокровищами.",
+      "controls": "Используйте клавиши со стрелками / WASD (или элементы управления на экране), чтобы двигаться, прыгать и наносить удары мечом противникам в подземельях."
+    },
+    "es": {
+      "title": "La gran aventura del pequeño héroe",
+      "description": "Explora mazmorras llenas de colores en este emocionante juego de aventuras en formato horizontal de píxeles: conviértete en un valiente caballero en miniatura, salta por trampas, ataca a los gusanos viscosos y descubre cofres llenos de tesoros ocultos.",
+      "controls": "Usa las teclas de dirección / WASD (o los controles en la pantalla) para moverte, saltar y golpear a tus enemigos con la espada en el laberinto."
+    },
+    "pt-br": {
+      "title": "Pequeno Herói em Aventura",
+      "description": "Explore masmorras em estilo pixelado e vibrante como um corajoso cavaleiro em miniatura: salte em armadilhas, ataque os slimes e descubra baús de tesouros escondidos.",
+      "controls": "Use as teclas de seta / WASD (ou os controles na tela) para se mover, pular e atacar os inimigos no calabouço com sua espada."
+    },
+    "it": {
+      "title": "La piccola avventura del coraggioso eroe",
+      "description": "Esplora dungeon in stile pixelato e vivace nel ruolo di un coraggioso cavaliere in miniatura: salta nelle trappole, affonda le spade nei mostri e scopri casse nascoste piene di tesori.",
+      "controls": "Utilizza i tasti direzionali / WASD (o i controlli presenti sullo schermo) per muoverti, saltare e colpire i nemici nel dungeon con la spada."
+    },
+    "tr": {
+      "title": "Küçük Kahramanın Büyük Macerası",
+      "description": "Cesur bir minyatür şövalye olarak canlı piksel zindanlarını keşfedin; tuzaklardan atlayın, yaratıkları öldürün ve gizli hazine sandıklarını bulun!",
+      "controls": "Zindan düşmanlarına karşı hareket etmek, zıplamak ve kılıcınızı sallamak için yön tuşlarını/WASD’yi (veya ekran üzerindeki kontrolleri) kullanın."
+    }
+  },
+  "genreId": "platformer",
+  "tagIds": [
+    "platform-web",
+    "genre-platformer",
+    "mechanic-rpg-idle",
+    "format-pixel",
+    "format-landscape"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

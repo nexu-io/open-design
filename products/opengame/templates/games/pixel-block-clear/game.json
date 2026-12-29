@@ -1,0 +1,89 @@
+{
+  "id": "pixel-block-clear",
+  "title": "Pixel Block Clear",
+  "description": "Blast luminous pixel-art mosaics block by block—match vivid color clusters, trigger crisp chain clears, and watch every pixel artwork pop into confetti.",
+  "genre": "casual",
+  "style": "pixel",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap matching color pixel blocks or launchers to clear matching cubes from the board until the entire mosaic is gone.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "像素消除",
+      "description": "超解压像素画方块消除：点选同色像素块连消清屏，一格一格击碎缤纷像素图案，看着整幅画面清脆崩解。",
+      "controls": "点击底部对应颜色方块或发射位消除上方同色像素块，清空整幅像素图即可过关。"
+    },
+    "ja": {
+      "title": "ピクセルクリア",
+      "description": "色とりどりなピクセルブロックを一つずつ爆破しよう。同じ色のブロックを連続して消して画面をクリアにし、ピクセルでできた華やかな模様を一つ一つ壊していって、最後にはすべてのピクセルがキラキラと輝いて散らばる様子を見てみよう。",
+      "controls": "同じ色のピクセルブロックや発射装置をタップして、ボード上の同じ色のブロックを消していき、モザイク全体がなくなるまで続けます。"
+    },
+    "ko": {
+      "title": "픽셀 클리어",
+      "description": "빛나는 픽셀 아트 모자이크를 하나하나 파괴해 보세요. 생생한 색상 덩어리들을 매칭시켜 연속적으로 제거하고, 모든 픽셀 아트가 산탕조각처럼 흩어지는 모습을 지켜보세요.",
+      "controls": "매칭되는 색상의 픽셀 블록이나 발사기를 탭하여 보드 위의 해당 큐브들을 제거하세요. 모든 모자이크가 사라질 때까지 이 과정을 반복하면 스테이지를 클리어할 수 있습니다."
+    },
+    "de": {
+      "title": "Pixel Clearance",
+      "description": "Zerstöre die leuchtenden Pixel-Mosaiken Block für Block – kombiniere leuchtende Farbklustern, löse präzise Kettenreaktionen aus und beobachte, wie jedes Pixelbild in Konfetti zerfällt.",
+      "controls": "Tippen Sie auf farblich passende Pixelblöcke oder Abschussvorrichtungen, um die entsprechenden Quadrate vom Spielfeld zu entfernen, bis das gesamte Mosaik verschwunden ist."
+    },
+    "fr": {
+      "title": "Pixel Clearance",
+      "description": "Détruisez les mosaïques en pixel-art lumineuses, bloc par bloc : alignez des groupes de pixels de la même couleur pour déclencher des chaines de destruction nettes, et regardez chaque élément de cette œuvre en pixels se transformer en confettis scintillants.",
+      "controls": "Cliquez sur les blocs de pixels de la même couleur en bas de l'écran ou utilisez les lanceurs pour enlever les cubes correspondants du plateau, jusqu'à ce que tout le motif soit effacé."
+    },
+    "ru": {
+      "title": "Пиксельное уничтожение",
+      "description": "Разрушайте блоки, созданные из светящихся пиксельных узоров, по одному за другим — находите группы пикселей одинакового цвета, запускайте последовательные реакции, которые приведут к их уничтожению, и наблюдайте, как весь пиксельный узор превращается в конфетти.",
+      "controls": "Нажимайте на квадратики соответствующего цвета внизу или на специальные элементы для удаления пикселей того же цвета сверху, пока вся панель не будет очищена."
+    },
+    "es": {
+      "title": "Eliminación de Píxeles",
+      "description": "Desintegra bloques de mosaico en estilo pixel art uno por uno: conecta grupos de píxeles del mismo color para eliminarlos en cadena y observa cómo cada pieza de esta artesanía digital se convierte en confeti brillante.",
+      "controls": "Toca los bloques de píxeles del mismo color en la parte inferior o los disparadores para eliminar los cubos correspondientes del tablero, hasta que todo el mosaico haya desaparecido."
+    },
+    "pt-br": {
+      "title": "Pixel Eliminação",
+      "description": "Destrua os mosaicos de pixel-art luminosos, bloco por bloco: combine grupos de pixels da mesma cor, desencadeie sequências de eliminações precisas e assista enquanto cada detalhe dessa obra de arte em pixels se transforma em confete.",
+      "controls": "Toque nos blocos de pixels da cor correspondente ou nos lançadores para remover os cubos da mesma cor do tabuleiro, até que todo o mosaico seja eliminado."
+    },
+    "it": {
+      "title": "Pixel Clearance",
+      "description": "Distruggi i mosaici realizzati con pixel art luminosi, blocco dopo blocco: abbinando i gruppi di pixel dello stesso colore, attiva sequenze di eliminazioni precise e osserva mentre ogni elemento dell’immagine si trasforma in confetti luminosi.",
+      "controls": "Tocca i blocchi di pixel dello stesso colore nella parte inferiore o i lanciatori per eliminare i cubi corrispondenti dal tabellone, fino a quando l’intero mosaico non sarà stato rimosso."
+    },
+    "tr": {
+      "title": "Pixel Blok Temizleme",
+      "description": "Parlak piksel sanatı mozaiklerini blok blok parçalayın; canlı renk kümelerini eşleştirin, net ve hızlı bir şekilde tüm blokları temizleyin ve her bir pikselin parçalanıp etrafa saçıldığını izleyin.",
+      "controls": "Eşleşen renkli piksel bloklara tıklayın veya fırlatıcıları kullanarak tahtadaki eşleşen kareleri temizleyin; tüm mozaik kalkana kadar bu işlemi devam ettirin."
+    }
+  },
+  "genreId": "puzzle",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-puzzle",
+    "mechanic-match-merge",
+    "mechanic-organizing-unpack",
+    "mechanic-puzzle-casual",
+    "format-pixel",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

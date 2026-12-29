@@ -1,0 +1,87 @@
+{
+  "id": "cyber-wooden-fish",
+  "title": "Cyber Wooden Fish",
+  "description": "Tap the resonant digital wooden fish for instant zen merit +1 pops, switch soothing mallet tones and skins, or enable auto-chanting mode to unwind.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": "retro",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Tap the wooden fish to rack up merit points, customize themes and text popups, or toggle auto-tap.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-25T00:00:00.000Z",
+  "updatedAt": "2026-11-25T00:00:00.000Z",
+  "orientation": "portrait",
+  "tags": [
+    "TOP赚钱"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "电子木鱼模拟",
+      "description": "全网刷屏解压神器电子木鱼：轻轻一敲功德 +1 清脆音效瞬间抚平焦虑，支持切换多种木鱼皮肤与自动敲击模式！",
+      "controls": "点击屏幕敲击电子木鱼积攒功德，可自由切换皮肤音效与自动敲击模式。"
+    },
+    "ja": {
+      "title": "電子木魚シミュレーション",
+      "description": "共鳴するデジタル木魚をタップするだけで、即座に禅の徳+1が獲得できます。心地よい音色やスキンを切り替えたり、自動詠唱モードをオンにしてリラックスしたりできます。",
+      "controls": "木魚をタップして徳点を稼ぎ、テーマやテキストポップアップをカスタマイズしたり、自動タップ機能をオン/オフにしたりできます。"
+    },
+    "ko": {
+      "title": "전자 목우 시뮬레이션",
+      "description": "울림이 가득한 디지털 목골풍을 두드리면 즉시 ‘진정의 공덕 +1’이 추가되며, 부드러운 타격음과 다양한 스킨을 선택할 수 있습니다. 또한 자동 연주 모드를 활용하면 긴장을 풀 수 있죠.",
+      "controls": "목판을 탭하여 공덕점을 모으거나, 테마와 텍스트 팝업을 설정하거나, 자동 탭 기능을 켜고 끌 수 있습니다."
+    },
+    "de": {
+      "title": "Elektronisches Holzschlagzeug-Simulator",
+      "description": "Tippen Sie auf das klangvolle digitale Holzschlaginstrument – sofort erhöht sich Ihr „Zen-Punkt“ um +1. Wechseln Sie zwischen beruhigenden Tönen und verschiedenen Designs oder aktivieren Sie den automatischen Gesangmodus, um sich zu entspannen.",
+      "controls": "Tippen Sie auf den elektronischen Holzfisch, um Verdienstpunkte zu sammeln, passen Sie Themen sowie Texte in Pop-up-Fenstern an oder schalten Sie den automatischen Tippen ein und aus."
+    },
+    "fr": {
+      "title": "Simulation du bois de bois numérique",
+      "description": "Tapotez le résonant poisson en bois numérique pour gagner instantanément +1 en mérite zen, changez les tonalités et les skins apaisants, ou activez le mode de chant automatique pour vous détendre.",
+      "controls": "Tapotez le poisson en bois pour accumuler des points de mérite, personnaliser les thèmes et les fenêtres de texte qui s’affichent, ou activer/désactiver le mode de tapotement automatique."
+    },
+    "ru": {
+      "title": "Симулятор электронного деревянного рыбка",
+      "description": "Нажмите на резонирующий цифровой деревянный бубен – и ваше благочестие мгновенно увеличится на +1! Можно выбирать различные звуки и варианты оформления бубна, а также включить режим автоматического исполнения молитв, чтобы расслабиться.",
+      "controls": "Нажимайте на электронный деревянный рыбок, чтобы накапливать очки заслуг, настраивать темы и текстовые подсказки или включать режим автоматического нажатия."
+    },
+    "es": {
+      "title": "Simulación de Pez de Madera Digital",
+      "description": "Toca el resonante pez de madera digital para sumar instantáneamente +1 en méritos zen; cambia los relajantes tonos y skins del mazo, o activa el modo de canto automático para relajarte.",
+      "controls": "Toca el pez de madera para acumular puntos de mérito, personalizar los temas y los mensajes emergentes, o activar/modificar el modo de golpeo automático."
+    },
+    "pt-br": {
+      "title": "Simulação de Peixe de Madeira Digital",
+      "description": "Toque no ressonante peixe de madeira digital para ganhar instantaneamente +1 em méritos zen, altere os tons e as skins do martelo acalmante, ou ative o modo de recitação automática para relaxar.",
+      "controls": "Toque no peixe de madeira para acumular pontos de mérito, personalize os temas e as janelas pop-up de texto, ou ative o modo de toque automático."
+    },
+    "it": {
+      "title": "Simulazione del pesce di legno elettronico",
+      "description": "Tocca il risonante pesce di legno digitale per ottenere immediatamente +1 di meriti zen, cambia i toni e le skin del mazzuolo rilassanti, o attiva il modalità di canto automatico per rilassarti.",
+      "controls": "Tocca il pesce di legno per accumulare punti merito, personalizzare i temi e i messaggi che appaiono a schermo, oppure attivare o disattivare la funzione di battito automatico."
+    },
+    "tr": {
+      "title": "Elektronik Ahşap Balık Simülasyonu",
+      "description": "Dijital ahşap balık çanına dokunup her vuruşta +1 huzur puanı kazan. Tokmak sesini ve görünümü değiştir ya da rahatlamak için otomatik ritmi aç.",
+      "controls": "Elektronik ahşap balığı tıklayarak erdem puanları kazanın, temaları ve metin uyarılarını özelleştirin veya otomatik tıklama özelliğini açıp kapatın."
+    }
+  },
+  "genreId": "simulation",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-simulation",
+    "mechanic-organizing-unpack",
+    "format-2d",
+    "format-portrait"
+  ],
+  "badges": [
+    "top-earning"
+  ]
+}

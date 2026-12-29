@@ -1,0 +1,81 @@
+{
+  "id": "frontline-assault-2d",
+  "title": "Frontline Defense TD",
+  "description": "Deploy rifle squads, machine gunners, grenades, and airstrikes across a 5-lane tactical grid to hold off 20 waves of advancing foes.",
+  "genre": "strategy",
+  "style": "anime",
+  "setting": "modern",
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "Select unit cards along the bottom bar and tap grid tiles to deploy defenders; trigger tactical support skills when waves intensify.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "orientation": "portrait",
+  "i18n": {
+    "zh-CN": {
+      "title": "前线阵地塔防",
+      "description": "五路阵地策略塔防：在战壕网格上灵活部署步枪手、冲锋枪与重炮火力，搭配空袭与手雷技能死守 20 波敌军进攻！",
+      "controls": "点击底部兵种卡牌再点击战场格子布防，关键时刻点击右下角空袭与支援技能扭转战局。"
+    },
+    "ja": {
+      "title": "フロントライン防衛 TD",
+      "description": "5レーンの戦場グリッドに歩兵・重火器・手榴弾を布陣し、空爆支援を駆使して20ウェーブの敵軍を迎え撃つ王道ライン塔防！",
+      "controls": "下部のユニットカードを選んでマスに配置し、ピンチの時は右下の支援スキルを発動しよう。"
+    },
+    "ko": {
+      "title": "프론트라인 진지 방어 TD",
+      "description": "5개 레인 전술 그리드에 소총수, 기관총, 수류탄과 공습을 배치해 20웨이브의 적군 진격을 막아내는 전략 타워 디펜스!",
+      "controls": "하단 유닛 카드를 골라 격자에 배치하고 위기 순간 우측 하단 지원 스킬을 발동하세요."
+    },
+    "es": {
+      "title": "Defensa de Primera Línea TD",
+      "description": "Despliega fusileros, ametralladoras, granadas y ataques aéreos en una cuadrícula de 5 carriles para resistir 20 oleadas.",
+      "controls": "Elige cartas de unidad abajo, toca casillas para desplegar defensores y activa apoyos tácticos en momentos clave."
+    },
+    "fr": {
+      "title": "Défense de Première Ligne TD",
+      "description": "Déployez fusiliers, mitrailleurs, grenades et frappes aériennes sur une grille à 5 voies pour tenir face à 20 vagues ennemies.",
+      "controls": "Sélectionnez une carte unité en bas, touchez une case pour la placer et lancez vos frappes de soutien."
+    },
+    "de": {
+      "title": "Frontlinien-Verteidigung TD",
+      "description": "Platziere Schützen, Maschinengewehre, Granaten und Luftschläge auf einem 5-Bahnen-Raster, um 20 Gegnerwellen aufzuhalten.",
+      "controls": "Wähle Einheitenkarten am unteren Rand, tippe auf Spielfelder zum Aufstellen und zünde Unterstützungsskills bei Bedarf."
+    },
+    "pt-br": {
+      "title": "Defesa de Linha de Frente TD",
+      "description": "Posicione fuzileiros, metralhadoras, granadas e ataques aéreos em uma grade de 5 faixas para conter 20 ondas inimigas.",
+      "controls": "Escolha cartas na barra inferior, toque nas casas para posicionar tropas e acione habilidades de apoio."
+    },
+    "ru": {
+      "title": "Оборона Передовой TD",
+      "description": "Расставляйте стрелков, пулемётчиков, гранаты и авиаудары на сетке из 5 линий, чтобы сдержать 20 волн наступающих врагов.",
+      "controls": "Выбирайте карты отрядов внизу, нажимайте на клетки поля для размещения и применяйте тактическую поддержку."
+    },
+    "it": {
+      "title": "Difesa Prima Linea TD",
+      "description": "Schiera fucilieri, mitraglieri, granate e attacchi aerei su una griglia a 5 corsie per respingere 20 ondate nemiche.",
+      "controls": "Seleziona le carte unità in basso, tocca la griglia per schierarle e attiva i supporti tattici al momento giusto."
+    },
+    "tr": {
+      "title": "Cephe Hattı Savunması TD",
+      "description": "20 düşman dalgasını durdurmak için 5 şeritli taktik ızgaraya tüfekli birlikler, makineli tüfekler ve hava destekleri yerleştirin.",
+      "controls": "Alt çubuktan birlik seçip ızgara karelerine dokunarak yerleştirin; dalgalar arttığında destek yeteneklerini kullanın."
+    }
+  },
+  "tagIds": [
+    "platform-web",
+    "genre-strategy",
+    "mechanic-roguelike-td",
+    "mechanic-slg-sim",
+    "mechanic-shooting-fps",
+    "format-anime"
+  ],
+  "genreId": "strategy"
+}

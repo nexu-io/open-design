@@ -1,0 +1,52 @@
+{
+  "zh-CN": {
+    "Send it to friends to play": "发给朋友玩",
+    "Deploy it and play anytime": "部署上线随时玩",
+    "Dismiss share tip": "关闭分享提示"
+  },
+  "ja": {
+    "Send it to friends to play": "友だちに送って遊んでもらおう",
+    "Deploy it and play anytime": "公開していつでも遊ぼう",
+    "Dismiss share tip": "共有のヒントを閉じる"
+  },
+  "ko": {
+    "Send it to friends to play": "친구에게 보내서 같이 플레이",
+    "Deploy it and play anytime": "배포하고 언제든 플레이",
+    "Dismiss share tip": "공유 안내 닫기"
+  },
+  "de": {
+    "Send it to friends to play": "An Freunde schicken und zusammen spielen",
+    "Deploy it and play anytime": "Online stellen und jederzeit spielen",
+    "Dismiss share tip": "Teilen-Hinweis schließen"
+  },
+  "fr": {
+    "Send it to friends to play": "Envoyez-le à vos amis",
+    "Deploy it and play anytime": "Mettez-le en ligne, jouez quand vous voulez",
+    "Dismiss share tip": "Fermer l’astuce de partage"
+  },
+  "ru": {
+    "Send it to friends to play": "Отправьте друзьям поиграть",
+    "Deploy it and play anytime": "Опубликуйте и играйте когда угодно",
+    "Dismiss share tip": "Закрыть подсказку о публикации"
+  },
+  "es": {
+    "Send it to friends to play": "Envíalo a tus amigos para jugar",
+    "Deploy it and play anytime": "Publícalo y juega cuando quieras",
+    "Dismiss share tip": "Cerrar el consejo para compartir"
+  },
+  "pt-BR": {
+    "Send it to friends to play": "Envie para os amigos jogarem",
+    "Deploy it and play anytime": "Publique e jogue quando quiser",
+    "Dismiss share tip": "Fechar dica de compartilhamento"
+  },
+  "it": {
+    "Send it to friends to play": "Invialo agli amici per giocare",
+    "Deploy it and play anytime": "Pubblicalo e gioca quando vuoi",
+    "Dismiss share tip": "Chiudi il suggerimento di condivisione"
+  },
+  "tr": {
+    "Send it to friends to play": "Arkadaşlarına gönder, birlikte oynayın",
+    "Deploy it and play anytime": "Yayına al, istediğin zaman oyna",
+    "Dismiss share tip": "Paylaşım ipucunu kapat"
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "id": "i5ehxmqmnywnsz6n4io7eg-sv",
+  "title": "Dig Deeper",
+  "description": "A mobile-first canvas digging game. Players tap/drag near the miner to remove soil blocks, fall deeper, reveal/collect gems, and earn score/depth until reaching the bottom; tapping after game over restarts. HUD shows depth, gems, and localStorage high score. Visuals use dark underground gradients, layered soil colors, glowing gems, particles, and simple miner shapes. Built with React, Tone/runtime wrappers, custom canvas loop, no external assets.",
+  "genre": "casual",
+  "style": "minimal",
+  "setting": null,
+  "multiplayer": false,
+  "maxPlayers": 1,
+  "status": "published",
+  "cover": "https://r.open-design.ai/files/96cec0f846a6a0e44e34ff97086d584f22eb2545ef8cb43e9afeabf4f36e5a87",
+  "entry": "index.html",
+  "controls": "Tap or swipe to play and follow the on-screen prompts.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-12-03T00:00:00.000Z",
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "orientation": "portrait",
+  "genreId": "casual",
+  "tagIds": [
+    "platform-wechat",
+    "platform-douyin",
+    "genre-casual",
+    "format-2d",
+    "format-portrait"
+  ],
+  "i18n": {
+    "zh-CN": {
+      "title": "深层挖掘",
+      "description": "一款移动端优先的画布挖掘游戏。玩家在矿工附近轻点或拖动即可清除土块、不断向地下深处坠落，挖掘并收集宝石、累积分数与深度直至抵达底层；游戏结束后轻点即可重新开始。界面显示当前深度、宝石数量与本地最高分。画面采用深色地下渐变、分层土壤色彩、发光宝石、粒子特效与简洁矿工造型，基于 React 与自定义画布循环打造，无需外部素材。",
+      "controls": "点击/滑动操作，按游戏内提示游玩。"
+    },
+    "ja": {
+      "title": "ディグ・ディーパー",
+      "description": "モバイル向けのキャンバス採掘ゲーム。作業員の近くをタップまたはドラッグして土ブロックを掘り進み、より深く落下しながら宝石を見つけて集め、最深部までスコアと深度を伸ばそう。ゲームオーバー後はタップで再スタートできます。HUDには深度、宝石数、localStorageに保存されたハイスコアを表示。ダークな地下グラデーションや地層カラー、光る宝石、パーティクルエフェクト、シンプルなキャラクター造形が特徴です。外部アセットを使わず、ReactとTone/ランタイムラッパー、カスタムキャンバスループで構築されています。",
+      "controls": "タップまたはスワイプで操作し、画面の案内に従ってプレイしてください。"
+    },
+    "ko": {
+      "title": "더 깊이 파기",
+      "description": "모바일에 최적화된 캔버스 땅파기 게임입니다. 광부 주변을 탭하거나 드래그해 흙 블록을 제거하며 더 아래로 내려가고, 숨겨진 보석을 모아 바닥에 닿을 때까지 점수와 깊이를 쌓아보세요. 게임 오버 후에는 화면을 탭해 바로 다시 시작할 수 있습니다. HUD에는 현재 깊이, 보석 개수, localStorage에 저장된 최고 점수가 표시됩니다. 어두운 지하 그라데이션과 지층 색상, 빛나는 보석, 파티클 효과, 깔끔한 광부 그래픽을 담았으며, 외부 에셋 없이 React와 Tone/런타임 래퍼, 커스텀 캔버스 루프로 제작되었습니다.",
+      "controls": "탭하거나 스와이프하여 조작하고, 화면의 안내에 따라 플레이하세요."
+    },
+    "de": {
+      "title": "Dig Deeper",
+      "description": "Ein für Mobilgeräte entwickeltes Canvas-Grabspiel. Tippe oder ziehe in der Nähe des Bergarbeiters, um Erdklötze zu entfernen, tiefer zu fallen, Edelsteine freizulegen und einzusammeln und bis ganz nach unten Punkte sowie Tiefe zu sammeln. Nach dem Game Over genügt ein Tippen zum Neustart. Das HUD zeigt Tiefe, Edelsteine und den im localStorage gespeicherten Highscore. Dunkle Untergrund-Farbverläufe, geschichtete Erdfarben, leuchtende Edelsteine, Partikeleffekte und schlichte Figuren prägen den Stil. Gebaut mit React, Tone-/Runtime-Wrappern und eigener Canvas-Schleife ohne externe Assets.",
+      "controls": "Tippe oder wische zum Spielen und folge den Anweisungen auf dem Bildschirm."
+    },
+    "fr": {
+      "title": "Dig Deeper",
+      "description": "Un jeu de creusage sur canvas pensé d'abord pour le mobile. Touchez ou faites glisser près du mineur pour retirer les blocs de terre, descendre plus profondément, révéler et collecter des gemmes et accumuler score et profondeur jusqu'au fond ; un simple toucher relance la partie après un échec. L'interface affiche la profondeur, les gemmes et le meilleur score stocké dans le localStorage. Les visuels mêlent dégradés souterrains sombres, couches de terre colorées, gemmes lumineuses, particules et silhouettes épurées. Développé avec React, des wrappers Tone/runtime et une boucle canvas sur mesure, sans ressources externes.",
+      "controls": "Touchez ou glissez pour jouer et suivez les instructions à l'écran."
+    },
+    "ru": {
+      "title": "Копай глубже",
+      "description": "Мобильная аркада на Canvas про раскопки. Нажимайте или проводите рядом с шахтёром, чтобы убирать блоки земли, спускаться глубже, находить и собирать самоцветы и набирать очки с глубиной до самого дна; после окончания игры достаточно коснуться экрана для перезапуска. Интерфейс показывает глубину, количество самоцветов и рекорд из localStorage. Тёмные подземные градиенты, слоистая почва, сияющие камни, частицы и лаконичные силуэты шахтёра реализованы на React с обёртками Tone/runtime и собственным циклом Canvas без внешних ассетов.",
+      "controls": "Нажимайте или проводите пальцем по экрану и следуйте внутриигровым подсказкам."
+    },
+    "es": {
+      "title": "Excava Más Hondo",
+      "description": "Un juego de excavación en canvas pensado para móviles. Toca o arrastra cerca del minero para quitar bloques de tierra, caer más profundo, descubrir y recoger gemas y sumar puntuación y profundidad hasta llegar al fondo; tras perder, basta con tocar para reiniciar. El HUD muestra profundidad, gemas y la puntuación máxima guardada en localStorage. Presenta degradados subterráneos oscuros, capas de tierra de colores, gemas brillantes, partículas y formas sencillas para el minero. Construido con React, wrappers de Tone/runtime y un bucle canvas propio, sin recursos externos.",
+      "controls": "Toca o desliza para jugar y sigue las indicaciones en pantalla."
+    },
+    "pt-br": {
+      "title": "Cave Mais Fundo",
+      "description": "Um jogo de escavação em canvas criado primeiro para celular. Toque ou arraste perto do minerador para remover blocos de terra, cair mais fundo, revelar e coletar gemas e acumular pontos e profundidade até chegar ao fundo; após o fim de jogo, um toque reinicia a partida. O HUD exibe profundidade, gemas e o recorde salvo no localStorage. Os visuais usam gradientes subterrâneos escuros, camadas de solo coloridas, gemas brilhantes, partículas e formas simples. Feito com React, wrappers Tone/runtime e loop de canvas próprio, sem arquivos externos.",
+      "controls": "Toque ou deslize para jogar e siga as instruções na tela."
+    },
+    "it": {
+      "title": "Scava Più a Fondo",
+      "description": "Un gioco di scavo su canvas progettato prima di tutto per il mobile. Tocca o trascina vicino al minatore per rimuovere i blocchi di terra, scendere sempre più in profondità, scoprire e raccogliere gemme e accumulare punteggio fino al fondo; dopo il game over basta un tocco per ricominciare. L'HUD mostra profondità, gemme e il punteggio record salvato in localStorage. La grafica combina sfumature sotterranee scure, strati di terreno colorati, gemme luminose, particelle ed essenziali sagome del minatore. Realizzato con React, wrapper Tone/runtime e un loop canvas personalizzato, senza asset esterni.",
+      "controls": "Tocca o scorri per giocare e segui le indicazioni sullo schermo."
+    },
+    "tr": {
+      "title": "Daha Derine Kaz",
+      "description": "Mobil öncelikli bir canvas kazma oyunu. Toprak bloklarını kaldırmak, daha derine düşmek, mücevherleri ortaya çıkarıp toplamak ve dibe ulaşana kadar puan ile derinlik kazanmak için madencinin yakınına dokunun veya sürükleyin; oyun bittikten sonra dokunarak yeniden başlatabilirsiniz. HUD'da derinlik, mücevherler ve localStorage'daki en yüksek skor gösterilir. Koyu yeraltı geçişleri, katmanlı toprak renkleri, parlayan taşlar, parçacıklar ve sade madenci çizimleri kullanır. Harici varlık olmadan React, Tone/çalışma zamanı sarmalayıcıları ve özel canvas döngüsüyle geliştirilmiştir.",
+      "controls": "Oynamak için dokunun veya kaydırın ve ekrandaki yönergeleri takip edin."
+    }
+  }
+}

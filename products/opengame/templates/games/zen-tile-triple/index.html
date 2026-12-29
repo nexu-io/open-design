@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c2823">
+  <title>Zen Tile Triple</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="game" aria-label="Zen Tile Triple">
+    <canvas id="scene" tabindex="0" aria-label="Tile board. Use arrow keys to select a tile and Enter to pick it."></canvas>
+
+    <header class="hud" id="hud" hidden>
+      <div class="stage-info">
+        <span id="stage-number" class="eyebrow"></span>
+        <strong id="stage-name"></strong>
+      </div>
+      <div class="score-info">
+        <span class="eyebrow">Score</span>
+        <strong id="score">0</strong>
+      </div>
+      <div class="progress" id="progress" role="progressbar" aria-label="Stage progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span id="progress-fill"></span>
+      </div>
+    </header>
+
+    <div class="controls" id="controls" hidden>
+      <button class="utility" id="pause" type="button" aria-label="Pause">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14" /></svg>
+      </button>
+      <p id="round-hint"></p>
+      <button class="utility sound" id="sound" type="button" aria-label="Mute sound" aria-pressed="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 10h4l5-4v12l-5-4H4z"/><path class="sound-waves" d="M16 9c1.5 1.5 1.5 4.5 0 6m2-8c3 2.6 3 7.4 0 10"/><path class="sound-cross" d="m16 10 4 4m0-4-4 4"/>
+        </svg>
+      </button>
+    </div>
+
+    <section class="overlay title-screen" id="title-screen" aria-labelledby="game-title">
+      <div class="panel title-panel">
+        <div class="crest" aria-hidden="true"><span></span></div>
+        <h1 id="game-title">Zen Tile<br><em>Triple</em></h1>
+        <p>Match three of a kind.<br>Clear every layer.</p>
+        <div class="stage-select">
+          <label for="stage">Stage</label>
+          <select id="stage"></select>
+        </div>
+        <button class="primary" id="play" type="button">PLAY <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <section class="overlay result-screen" id="result-screen" aria-labelledby="result-title" hidden>
+      <div class="panel result-panel">
+        <div class="crest" aria-hidden="true"><span></span></div>
+        <p class="eyebrow" id="result-stage"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-detail"></p>
+        <button class="primary" id="result-action" type="button"></button>
+        <button class="secondary" id="stages" type="button">Stage select</button>
+      </div>
+    </section>
+    <p class="visually-hidden" id="announcement" aria-live="polite"></p>
+  </main>
+</body>
+</html>

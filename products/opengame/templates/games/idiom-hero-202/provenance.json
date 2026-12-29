@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "idiom-hero-202",
+    "title": "Idiom Hero 202"
+  },
+  "files": [
+    {
+      "path": "assets/bg.jpg",
+      "origin": "original-generated-ai",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "f8738fa48313fac235b48fcab68a640195b41a8ee9f51901e5958abbfa300a41"
+    },
+    {
+      "path": "cover.webp",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "image",
+      "sha256": "39239a74faa6a4dc3fed282680b6080fce9c5a88d293cd356d09a41a5567fb19"
+    },
+    {
+      "path": "index.html",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "c83caf66fa9120630b4cdb9932cc36344667ae457a81030adc9f5078136fee2b"
+    },
+    {
+      "path": "src/audio.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "3acb8073625beb84b818a8b403e892da927dcfcaaa1ca2f080cc36dc75d415d4"
+    },
+    {
+      "path": "src/config.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "960a16acb6655eafeb6c95da838938d7c973bda6d9c9efaacc63ee075cfd6e0e"
+    },
+    {
+      "path": "src/game.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "64242f22468e13363426657a0ba64f5aff2b27ac6de6659ed26752fca606d18d"
+    },
+    {
+      "path": "src/main.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "10f2ea4574b07ca28c7fefddd1f0f6e871b4499383501ecc4f45c2403233b3a4"
+    },
+    {
+      "path": "src/renderer.js",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "46736170438f05ff5631c6644c1777e7fb03097be935301b4df9d95bd6eac43c"
+    },
+    {
+      "path": "style.css",
+      "origin": "original-authored",
+      "license": "MIT",
+      "category": "code",
+      "sha256": "7c1403142c8cfbfb654a68bc13a28cf0608b068e098615eb4febd2056d2b8685"
+    }
+  ]
+}

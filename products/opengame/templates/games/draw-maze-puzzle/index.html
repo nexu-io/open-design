@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#151329">
+  <title>Draw Maze Puzzle</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-phase="ready">
+    <canvas id="scene" aria-label="Maze board"></canvas>
+    <div id="board" aria-hidden="true"></div>
+
+    <header class="masthead">
+      <div class="brand"><i></i> <span>10 STAGES · 2 MODES</span></div>
+      <h1>Draw Maze<br><em>Puzzle</em></h1>
+    </header>
+
+    <header class="progress" hidden>
+      <div class="brand"><i></i> <span id="stage-label"></span></div>
+      <h2 id="stage-name"></h2>
+      <div class="metrics">
+        <div><span>LINKS</span><strong id="links"></strong></div>
+        <div><span>SCORE</span><strong id="score"></strong></div>
+        <div><span id="timer-label">MODE</span><strong id="timer"></strong></div>
+      </div>
+    </header>
+
+    <section class="deck" id="title-panel">
+      <p>Guide each lantern to its matching portal.</p>
+      <button class="primary" id="play"><span class="play-icon"></span>Play</button>
+      <div class="secondary-row">
+        <button class="quiet stage-button" id="choose">Stage 01 <span class="chevron"></span></button>
+        <button class="quiet sound-button" id="title-sound" aria-label="Mute sound" aria-pressed="false"><span class="speaker"></span></button>
+      </div>
+    </section>
+
+    <section class="play-controls" id="play-panel" hidden>
+      <p id="instruction" aria-live="polite">Drag from a lantern to its matching portal.</p>
+      <div id="pair-progress" aria-hidden="true"></div>
+      <div class="secondary-row">
+        <button class="quiet" id="pause"><span class="pause-icon"></span>Pause</button>
+        <button class="quiet sound-button" id="play-sound" aria-label="Mute sound" aria-pressed="false"><span class="speaker"></span></button>
+      </div>
+    </section>
+
+    <dialog id="picker" aria-labelledby="picker-title">
+      <section class="modal">
+        <div class="modal-heading"><h2 id="picker-title">Choose a stage</h2><button class="quiet close" id="close-picker" aria-label="Close">×</button></div>
+        <div class="modes" role="group" aria-label="Game mode">
+          <button id="calm" aria-pressed="true">Chill</button>
+          <button id="rush" aria-pressed="false">Rush</button>
+        </div>
+        <p id="mode-description">Take your time on every board.</p>
+        <div id="stages"></div>
+        <button class="primary" id="confirm-stage">Play stage</button>
+      </section>
+    </dialog>
+
+    <dialog id="status" aria-labelledby="status-title">
+      <section class="modal status-modal">
+        <div class="result-mark" aria-hidden="true"><i></i></div>
+        <h2 id="status-title"></h2>
+        <p id="status-detail"></p>
+        <button class="primary" id="status-main"></button>
+        <div class="secondary-row">
+          <button class="quiet" id="restart">Restart</button>
+          <button class="quiet" id="home">Main menu</button>
+        </div>
+      </section>
+    </dialog>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
