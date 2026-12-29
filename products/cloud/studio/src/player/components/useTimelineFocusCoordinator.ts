@@ -69,6 +69,12 @@ function focusElement(container: HTMLDivElement, targetId: string): boolean {
   return true;
 }
 
+/** True once the user has focused another control, such as an open menu, since the request. */
+function focusMovedElsewhere(container: HTMLDivElement, origin: Element | null): boolean {
+  const { activeElement, body } = container.ownerDocument;
+  return activeElement !== null && activeElement !== body && activeElement !== origin;
+}
+
 // This is one atomic two-axis reveal calculation; each branch selects target geometry only.
 // fallow-ignore-next-line complexity
 function scrollToTarget(
@@ -147,6 +153,7 @@ export function useTimelineFocusCoordinator({
   const previousRowsRef = useRef(logicalRows);
   const resolvedRef = useRef<{ nonce: number; id: string } | null>(null);
   const appliedRef = useRef<{ nonce: number; id: string } | null>(null);
+  const originRef = useRef<{ nonce: number; element: Element | null } | null>(null);
   const unresolvedFocusAttemptsRef = useRef<RetryBudgetState<number>>({ id: -1, count: 0 });
   const resolution = useMemo<ResolvedFocus | null>(() => {
     if (isCurrentRequest(request, projectId, sessionEpoch)) {
@@ -182,6 +189,10 @@ export function useTimelineFocusCoordinator({
   // fallow-ignore-next-line complexity
   useEffect(() => {
     if (!isCurrentRequest(request, projectId, sessionEpoch)) return;
+    if (originRef.current?.nonce !== request.nonce) {
+      originRef.current = { nonce: request.nonce, element: document.activeElement };
+    }
+    const origin = originRef.current.element;
     if (!resolution) {
       // A request issued the same tick as its element (a fresh drop/paste) can
       // outrun logicalRows by a render or two; only give up once it clearly
@@ -206,6 +217,9 @@ export function useTimelineFocusCoordinator({
     }
     if (resolution.target.id !== request.id) {
       usePlayerStore.getState().requestTimelineFocus(resolution.target.id);
+      // The fallback continues the same request, so it keeps the original focus owner.
+      const fallback = usePlayerStore.getState().timelineFocus;
+      if (fallback) originRef.current = { nonce: fallback.nonce, element: origin };
       return;
     }
     if (
@@ -230,7 +244,13 @@ export function useTimelineFocusCoordinator({
     ) {
       syncScrollViewport(container);
     }
-    if (!focusElement(container, resolution.target.id)) return;
+    // A clip can mount seconds after its request. Reveal it, but leave focus where the user is now.
+    if (
+      !focusMovedElsewhere(container, origin) &&
+      !focusElement(container, resolution.target.id)
+    ) {
+      return;
+    }
     appliedRef.current = { nonce: request.nonce, id: resolution.target.id };
   }, [
     allowHorizontal,

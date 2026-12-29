@@ -56,7 +56,7 @@ function findGameI18nEntry(
   return undefined;
 }
 
-export function localizedGameTitle(game: GameCard, locale: string): string {
+export function localizedGameTitle(game: Pick<GameCard, 'title' | 'i18n'>, locale: string): string {
   return findGameI18nEntry(game, locale)?.title || game.title;
 }
 

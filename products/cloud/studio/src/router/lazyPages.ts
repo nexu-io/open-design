@@ -36,7 +36,7 @@ export const LAZY_PAGE_MODULE_PATHS = [
   'motion/ChannelSettings.tsx',
   'motion/McpConnectionPage.tsx',
   'motion/BrandKitPage.tsx',
-  'motion/ConnectionDialog.tsx',
+  'motion/TemplateLibraryOverlay.tsx',
   'motion/NotFoundPage.tsx',
   'motion/DesktopUpdatePrompt.tsx',
   'motion/MobileEditorDesktopGuide.tsx',
@@ -72,7 +72,7 @@ export const LAZY_PAGE_I18N_MANIFEST: Record<typeof LAZY_PAGE_MODULE_PATHS[numbe
   'motion/NotFoundPage.tsx': [],
   'motion/DesktopUpdatePrompt.tsx': ['settings'],
   'motion/MobileEditorDesktopGuide.tsx': ['editor'],
-  'motion/ConnectionDialog.tsx': ['mcp', 'settings'],
+  'motion/TemplateLibraryOverlay.tsx': ['mcp', 'settings'],
 };
 
 export type LazyPageKey =
@@ -343,9 +343,9 @@ export const LazyBrandKitPage = lazyPage('brandKit', () =>
   import('../motion/BrandKitPage').then(module => ({ default: module.BrandKitPage })),
 LAZY_PAGE_I18N_MANIFEST['motion/BrandKitPage.tsx']);
 
-export const LazyConnectionDialog = lazyPage('connectionDialog', () =>
-  import('../motion/ConnectionDialog').then(module => ({ default: module.ConnectionDialog })),
-LAZY_PAGE_I18N_MANIFEST['motion/ConnectionDialog.tsx']);
+export const LazyTemplateLibraryDialog = lazyPage('connectionDialog', () =>
+  import('../motion/TemplateLibraryOverlay').then(module => ({ default: module.TemplateLibraryDialog })),
+LAZY_PAGE_I18N_MANIFEST['motion/TemplateLibraryOverlay.tsx']);
 
 export const LazyNotFoundPage = lazyPage('notFound', () =>
   import('../motion/NotFoundPage').then(module => ({ default: module.NotFoundPage })),
