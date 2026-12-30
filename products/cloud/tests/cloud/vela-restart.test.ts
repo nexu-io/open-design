@@ -121,15 +121,33 @@ for (const video of [false, true]) {
 }
 
 for (const found of [true, false]) {
+  it(`recovers a stale cancelling submission with ${found ? 'a recovered ID' : 'no receipt'}`, async () => {
+    const { row, run, calls, interrupt, client } = fixture();
+    await interrupt();
+    Object.assign(row, { state: 'cancelling', stage: 'cancelling' });
+    if (!found) client.images!.recover = async () => {
+      calls.push('images.GET');
+      return { ...receipt, status: 'pending' };
+    };
+    const result = await run();
+    assert.equal(result.state, 'cancelled');
+    assert.equal(row.state, 'cancelled');
+    assert.equal(row.remoteId, found ? receipt.taskId : null);
+    assert.equal(row.claimToken, null);
+    assert.equal((await run()).skipped, true);
+    assert.deepEqual(calls, ['images.GET']);
+  });
+
   it(`honors cancellation during replacement lookup with ${found ? 'a recovered ID' : 'no receipt'}`, async () => {
     const { row, run, calls, interrupt, client, cancel } = fixture(true);
     await interrupt();
     const previous = row.claimToken;
     let replacement: typeof row.claimToken = null;
-    client.videos!.recover = async () => {
+    client.videos!.recover = async (_sent, options) => {
       calls.push('videos.GET');
       replacement = row.claimToken;
       cancel();
+      options.signal?.throwIfAborted();
       return found ? receipt : { ...receipt, status: 'pending' };
     };
     if (found) {
@@ -195,7 +213,7 @@ it('discards the old checkpoint when a confirmed terminal busy response rotates 
 });
 
 for (const reason of [
-  'workspace', 'actor', 'member', 'attempt', 'key', 'grant', 'nested', 'disabled', 'conflict', 'pending', 'cancelled',
+  'workspace', 'actor', 'member', 'attempt', 'key', 'grant', 'nested', 'disabled', 'conflict', 'pending', 'cancelled-unbound',
   'fingerprint', 'operation',
 ]) {
   it(`never re-submits after interruption with ${reason} change`, async () => {
@@ -212,7 +230,10 @@ for (const reason of [
     if (reason === 'attempt') input.attemptNo = 2;
     if (reason === 'key') input.__submitIdempotencyKey = 'new';
     if (reason === 'grant') input.requireSignupGrant = false;
-    if (reason === 'cancelled') row.state = 'cancelling';
+    if (reason === 'cancelled-unbound') {
+      row.state = 'cancelling';
+      input.appUserId = 'other';
+    }
     if (reason === 'nested') {
       input.parameters = { __velaSubmission: input.__velaSubmission };
       delete input.__velaSubmission;
@@ -222,8 +243,12 @@ for (const reason of [
       if (reason === 'conflict') throw { status: 409 };
       return { ...receipt, status: 'pending' };
     };
-    await assert.rejects(run(reason !== 'disabled'), { code: 'request_state_unknown' });
-    assert.equal(row.errorCode, 'request_state_unknown');
+    if (reason === 'cancelled-unbound') {
+      assert.equal((await run()).state, 'cancelled');
+    } else {
+      await assert.rejects(run(reason !== 'disabled'), { code: 'request_state_unknown' });
+      assert.equal(row.errorCode, 'request_state_unknown');
+    }
     assert.equal(row.remoteId, null);
     assert.deepEqual(calls, ['conflict', 'pending'].includes(reason) ? ['GET'] : []);
   });

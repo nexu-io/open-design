@@ -51,9 +51,15 @@ export async function claimInterruptedSubmission(
   }
 
   if (!stale) return;
-  // Acquire the stale lease before looking up the receipt. A second interruption
-  // leaves the same checkpoint eligible for another GET, never another POST.
-  if (checkpoint && snapshot.state === 'running') {
+  // SQL now() on cancellation can retain microseconds lost in JS Date.
+  const unchangedLease = and(
+    eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.state, snapshot.state),
+    eq(jobs.claimToken, snapshot.claimToken!), isNull(jobs.remoteId),
+    snapshot.state === 'cancelling'
+      ? lte(jobs.updatedAt, new Date(now.getTime() - staleClaimTimeoutMs))
+      : eq(jobs.updatedAt, snapshot.updatedAt),
+  );
+  if (checkpoint) {
     // Advance the recovery budget with the lease, before the next receipt write can fail.
     const recovering = { ...checkpoint, recoveries: (checkpoint.recoveries ?? 0) + 1 };
     const [claimed] = await db.update(jobs)
@@ -61,10 +67,7 @@ export async function claimInterruptedSubmission(
         workerId, claimToken, updatedAt: now,
         inputPayload: { ...snapshot.inputPayload, __velaSubmission: recovering },
       }))
-      .where(and(
-        eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.state, 'running'),
-        eq(jobs.claimToken, snapshot.claimToken!), isNull(jobs.remoteId), eq(jobs.updatedAt, snapshot.updatedAt),
-      ))
+      .where(unchangedLease)
       .returning();
     return claimed ? { kind: 'claimed', row: claimed, recovering } as const : { kind: 'skipped' } as const;
   }
@@ -87,19 +90,7 @@ export async function claimInterruptedSubmission(
         updatedAt: now,
       }),
     )
-    .where(
-      and(
-        eq(jobs.id, jobId),
-        eq(jobs.workspaceId, workspaceId),
-        eq(jobs.state, snapshot.state),
-        eq(jobs.claimToken, snapshot.claimToken!),
-        isNull(jobs.remoteId),
-        // SQL now() on cancellation can retain microseconds lost in JS Date.
-        snapshot.state === 'cancelling'
-          ? lte(jobs.updatedAt, new Date(now.getTime() - staleClaimTimeoutMs))
-          : eq(jobs.updatedAt, snapshot.updatedAt),
-      ),
-    )
+    .where(unchangedLease)
     .returning();
   if (failedUnknown.length > 0) {
     return { kind: 'crashed_pre_submit', row: snapshot, message: unknownMsg } as const;

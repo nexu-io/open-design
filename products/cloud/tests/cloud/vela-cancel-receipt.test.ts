@@ -37,6 +37,14 @@ it('retains a paid receipt during cancellation only under the original claim', {
           apiUrl: 'https://api.example.test', linkUrl: 'https://link.example.test',
           fetcher: async () => { calls.push('HTTP'); throw new Error('Unexpected fallback'); },
           velaClient: () => ({
+            videos: {
+              async recover(sent, options) {
+                calls.push('GET');
+                options.signal?.throwIfAborted();
+                assert.equal(sent.idempotencyKey, jobId);
+                return { status: 'queued', taskId: 'accepted' };
+              },
+            },
             async prepare(envelope) { return { ...envelope, rule_version: 'v1' }; },
             async submitPrepared(_prepared, controls) {
               await controls.onSubmissionKey!({ idempotencyKey: jobId, fingerprint: 'b'.repeat(64) });
@@ -70,7 +78,22 @@ it('retains a paid receipt during cancellation only under the original claim', {
           assert.equal(row.claim_token, null);
         } else {
           assert.equal(row.state, 'cancelling');
-          if (scenario === 'claim lost') assert.equal(row.claim_token, replacement);
+          if (scenario === 'claim lost') {
+            assert.equal(row.claim_token, replacement);
+            // The replacement also died before persisting the receipt. Use a
+            // database timestamp with microseconds to exercise the stale fence.
+            await pool.query(`UPDATE jobs SET updated_at=date_trunc('second', now()) - interval '2 minutes'
+              + interval '123 microseconds' WHERE id=$1`, [jobId]);
+            const result = await processMediaGenerateJob({
+              db, storage: {} as never, gateway, workerId: 'recovery', logger: SILENT_LOGGER,
+              staleClaimTimeoutMs: 60_000, library: new FakeLibraryFileStore(),
+              eventBus: { publish: async () => 1, subscribe: async () => async () => {} },
+            }, 'generate_media', { jobId, workspaceId });
+            assert.equal(result.state, 'cancelled');
+            assert.deepEqual(calls, ['POST', 'GET']);
+            const final = await pool.query('SELECT state, remote_id, claim_token FROM jobs WHERE id=$1', [jobId]);
+            assert.deepEqual(final.rows, [{ state: 'cancelled', remote_id: 'accepted', claim_token: null }]);
+          }
         }
       });
     }

@@ -719,7 +719,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
       terminalHandled = true;
       return { jobId, state: 'cancelled' as const, ...(acceptedId ? { remoteId: acceptedId } : {}) };
     };
-    if (claimedFromRunning && claimedJob.state === 'cancelling') {
+    if (claimOutcome.kind === 'claimed' && claimedJob.state === 'cancelling' && !claimOutcome.recovering) {
       return await finishClaimedCancellation(claimedJob.remoteId);
     }
     const recordBalanceCircuitIfApplicable = async (err: unknown) => {
@@ -803,9 +803,12 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
     if (claimOutcome.recovering) {
       const saved = claimOutcome.recovering;
       if (saved.attemptNo === spec.attemptNo && saved.accountId === spec.accountId
-        && saved.idempotencyKey === activeSubmitIdempotencyKey && !callCtx.signal.aborted) {
+        && saved.idempotencyKey === activeSubmitIdempotencyKey) {
         try {
-          remoteId = await deps.gateway.recoverTask?.(callCtx, {
+          // A cancellation stops generation and polling, but the receipt for an
+          // already submitted paid request still needs one bounded lookup.
+          const lookup = { ...callCtx, signal: AbortSignal.timeout(30_000) };
+          remoteId = await deps.gateway.recoverTask?.(lookup, {
             jobId, modality: spec.modality, modelId: spec.modelId, requireSignupGrant: spec.requireSignupGrant,
           }, saved) ?? null;
         } catch {
@@ -815,6 +818,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
       // A successful lookup must reach the same claim-fenced receipt write as a live submission,
       // even if the cancellation event arrived while the lookup was in flight.
       if (!remoteId) {
+        if (claimedJob.state === 'cancelling') return await finishClaimedCancellation(null);
         callCtx.signal.throwIfAborted();
         throw new GatewayError('request_state_unknown', undefined, { outcomeUnknown: true, retryable: false });
       }
