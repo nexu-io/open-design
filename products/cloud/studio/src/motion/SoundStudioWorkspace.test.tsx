@@ -303,8 +303,14 @@ describe('SoundStudioWorkspace', () => {
       } as unknown as GenerationJob,
     }));
     expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-sound-activity' }));
-    // Show again: submit button must be re-enabled (not stuck busy)
+    // Show again: submitted prompt cleared; entering fresh text re-enables Send (not stuck busy)
     await act(async () => host.querySelector<HTMLButtonElement>('[data-toggle-activity]')!.click());
+    const textarea = host.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')!;
+    expect(textarea.value).toBe('');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, 'Gentle cello');
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
     expect(host.querySelector<HTMLButtonElement>('.om-dock-actions button')?.disabled).toBe(false);
   });
 

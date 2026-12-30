@@ -116,19 +116,34 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       if (threadId) onJobs?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
       return;
     }
-    const liveDraft = drafts.current.get(draftKey);
-    const unchanged = !submittedDraft
-      ? !liveDraft || (!liveDraft.prompt.trim() && liveDraft.references.length === 0)
-      : !liveDraft || (liveDraft.prompt === submittedDraft.prompt && sameDraftReferences(liveDraft.references, submittedDraft.references));
+    const matchesSubmitted = (candidate: Pick<AssetDraft, 'prompt' | 'references'> | undefined) => {
+      if (!candidate) return true;
+      if (!submittedDraft) return !candidate.prompt.trim() && candidate.references.length === 0;
+      return candidate.prompt === submittedDraft.prompt && sameDraftReferences(candidate.references, submittedDraft.references);
+    };
+    const persisted = readPersistedStudioDrafts<AssetDraft>();
+    const unchanged = matchesSubmitted(persisted[sharedKey]) && matchesSubmitted(content.current);
     if (unchanged) {
       content.current = { prompt: '', references: [] };
-      if (liveDraft) {
-        drafts.current.set(draftKey, { ...liveDraft, prompt: '', references: [], submittedContentKey: undefined });
+      for (const [entryKey, entry] of drafts.current.entries()) {
+        if (entry.prompt || entry.references.length) {
+          drafts.current.set(entryKey, { ...entry, prompt: '', references: [], submittedContentKey: undefined });
+        }
       }
       clearPrefixDrafts();
-    } else if (liveDraft) {
-      // Keep newer edits typed while the generation request was pending.
-      persistDraft(draftKey, liveDraft);
+    } else {
+      // Newer edits exist in another tool or a remounted editor: only clear stale entries that still match submittedDraft.
+      for (const [entryKey, entry] of drafts.current.entries()) {
+        if (matchesSubmitted(entry) && (entry.prompt || entry.references.length)) {
+          drafts.current.set(entryKey, { ...entry, prompt: '', references: [], submittedContentKey: undefined });
+        }
+      }
+      for (const [entryKey, entry] of Object.entries(persisted)) {
+        if (entryKey.startsWith(prefix) && entryKey !== sharedKey && matchesSubmitted(entry) && (entry.prompt || entry.references?.length)) {
+          savePersistedStudioDraft(entryKey, { ...entry, prompt: '', references: [], submittedContentKey: undefined });
+        }
+      }
+      clearGuestStudioAutoSubmit(draftKey);
     }
     onJobs?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
   };
@@ -177,6 +192,13 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       if (drafts.current.get(draftKey) === draft) return;
       content.current = { prompt: draft.prompt, references: draft.references };
       drafts.current.set(draftKey, draft);
+      if (!draft.prompt.trim() && draft.references.length === 0) {
+        for (const [entryKey, entry] of drafts.current.entries()) {
+          if (entryKey !== draftKey && (entry.prompt || entry.references.length)) {
+            drafts.current.set(entryKey, { ...entry, prompt: '', references: [], submittedContentKey: undefined });
+          }
+        }
+      }
       persistDraft(draftKey, draft);
     },
     chooseModel: next => setModels(prev => prev[toolId] === next ? prev : { ...prev, [toolId]: next }),

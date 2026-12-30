@@ -343,10 +343,12 @@ function createStore(storageKey: string, cloudMode: boolean) {
     const thread = threads.find(item => item.id === id);
     if (!thread) return;
     deletedIds.add(id);
-    const draftPrefix = `media-${id}/`;
-    for (const key of Object.keys(readPersistedStudioDrafts())) {
-      if (key.startsWith(draftPrefix)) clearPersistedStudioDraft(key);
-    }
+    const clearThreadDrafts = () => {
+      const draftPrefix = `media-${id}/`;
+      for (const key of Object.keys(readPersistedStudioDrafts())) {
+        if (key.startsWith(draftPrefix)) clearPersistedStudioDraft(key);
+      }
+    };
     pendingCloudSyncIds.delete(id);
     failedSaveIds.delete(id);
     unsyncedAppends.delete(id);
@@ -361,8 +363,12 @@ function createStore(storageKey: string, cloudMode: boolean) {
       const prev = syncChains.get(id) ?? Promise.resolve();
       const del = prev.then(async () => {
         await gatewayRequest(`media-threads/${encodeURIComponent(id)}`, 'DELETE');
+        clearThreadDrafts();
       }).catch(err => {
-          if (isPermanentMissingJobError(err)) return;
+          if (isPermanentMissingJobError(err)) {
+            clearThreadDrafts();
+            return;
+          }
           // Restore the thread and surface an error if server deletion failed.
           deletedIds.delete(id);
           if (!threads.some(item => item.id === id)) {
@@ -372,6 +378,8 @@ function createStore(storageKey: string, cloudMode: boolean) {
           publish();
         });
       syncChains.set(id, del);
+    } else {
+      clearThreadDrafts();
     }
   }
   function append(id: string | undefined, batch: GenerationJob[], tool: MediaTool, options?: { navigate?: boolean }) {

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, useState } from 'react';
+import { act, useLayoutEffect, useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { container, createTestRoot, gatewayRequest, generate, loadGateway, props, root } from '../motion/assetComposerTestSetup';
 import { account, completeRedirect, startRedirect } from '../../tests/guestLoginTestHarness';
@@ -29,11 +29,12 @@ vi.mock('../motion/AssetsPage', () => ({
     const [draft, setDraft] = useState<AssetDraft>(() => studio.initialDraft ?? {
       modality: 'image', model, prompt, references: [],
     });
-    const rememberDraft: typeof setDraft = next => setDraft(current => {
-      const resolved = typeof next === 'function' ? next(current) : next;
-      studio.remember?.(resolved);
-      return resolved;
-    });
+    const studioRef = { current: studio };
+    studioRef.current = studio;
+    useLayoutEffect(() => {
+      studioRef.current.remember?.(draft);
+    }, [draft]);
+    const rememberDraft: typeof setDraft = setDraft;
     return <div data-draft={studio.draftKey} data-model={studio.destination.model}>
       {studio.homeMediaControls?.feature}
       {studio.draftKey === imageKey || studio.draftKey?.startsWith('media-')
@@ -45,6 +46,9 @@ vi.mock('../motion/AssetsPage', () => ({
               modality: 'image', model, prompt: 'Fresh relight prompt',
               references: [{ reference: { assetId: 'ref-new', versionId: 'v2' }, name: 'ref-new.png' }],
             })}>Save relight</button>
+            <button type="button" data-clear-relight onClick={() => rememberDraft({
+              modality: 'image', model, prompt: '', references: [],
+            })}>Clear relight</button>
           </>}
     </div>;
   },
@@ -324,5 +328,82 @@ it('retains media conversation follow-up drafts across unmount and reports unsav
   expect(hasUnsentStudioDrafts(new Map(), false)).toBe(true);
   await renderThread('thread-a');
   expect(container.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')?.value).toBe('Follow-up in thread A');
+  expect(desktopDraftStatus().state).toBe('unsaved');
+});
+
+it('preserves newer drafts across tool switches and editor remounts during pending submission', async () => {
+  let resolveGenerate!: (value: { job: import('../../../shared/gateway').GenerationJob }) => void;
+  generate.mockReturnValueOnce(new Promise(resolve => { resolveGenerate = resolve; }));
+  loadGateway.mockResolvedValue({
+    mode: 'opendesign',
+    models: [{ id: model, provider: 'opendesign', modelId: 'gpt-image-2.6-flare', label: 'GPT Image 2.6 Flare',
+      modality: 'image', mode: 'text-to-image', source: 'live' }],
+    status: { providers: [{ id: 'opendesign', label: 'OpenDesign', enabled: true, configured: true, available: true,
+      mediaEntitlement: 'included' }], agents: [], routes: {}, capabilities: [] },
+  });
+  const onJobs = vi.fn();
+  await act(async () => root.render(<SignoutConfirmation><Home initialType="image" onJobs={onJobs} /></SignoutConfirmation>));
+  await vi.waitFor(() => expect(container.querySelector<HTMLButtonElement>('.om-sa-send-btn')?.disabled).toBe(false));
+  await act(async () => { container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click(); });
+  // Switch to Relight while the All-in-one request is pending and enter a newer prompt.
+  await act(async () => { container.querySelector<HTMLButtonElement>('.om-creation-mode-trigger')!.click(); });
+  await act(async () => { document.querySelector<HTMLElement>('[data-creation-option="relight"]')!.click(); });
+  await act(async () => { container.querySelector<HTMLButtonElement>('[data-save-relight]')!.click(); });
+  expect(desktopDraftStatus().state).toBe('unsaved');
+  await act(async () => {
+    resolveGenerate({
+      job: {
+        id: 'tool-switch-job', state: 'queued', modality: 'image', prompt,
+        model: { id: model, label: 'GPT Image 2.6 Flare', provider: 'opendesign' },
+        createdAt: 1, updatedAt: 1, phase: 'queued', assets: [], requestHash: 'h',
+      } as unknown as import('../../../shared/gateway').GenerationJob,
+    });
+  });
+  expect(onJobs).toHaveBeenCalledOnce();
+  expect(readPersistedStudioDrafts<AssetDraft>()['home-image/__shared__']?.prompt).toBe('Fresh relight prompt');
+  expect(readPersistedStudioDrafts<AssetDraft>()['home-image/relight']?.prompt).toBe('Fresh relight prompt');
+  expect(hasUnsentStudioDrafts(new Map(), false)).toBe(true);
+  expect(desktopDraftStatus().state).toBe('unsaved');
+  // Clearing the prompt in Relight clears sibling in-memory drafts too so desktop immediately reports saved.
+  await act(async () => { container.querySelector<HTMLButtonElement>('[data-clear-relight]')!.click(); });
+  expect(hasUnsentStudioDrafts(new Map(), false)).toBe(false);
+  expect(desktopDraftStatus().state).toBe('saved');
+});
+
+it('preserves newer drafts written in a remounted editor while an earlier submission finishes', async () => {
+  let resolveGenerate!: (value: { job: import('../../../shared/gateway').GenerationJob }) => void;
+  generate.mockReturnValueOnce(new Promise(resolve => { resolveGenerate = resolve; }));
+  loadGateway.mockResolvedValue({
+    mode: 'opendesign',
+    models: [{ id: model, provider: 'opendesign', modelId: 'gpt-image-2.6-flare', label: 'GPT Image 2.6 Flare',
+      modality: 'image', mode: 'text-to-image', source: 'live' }],
+    status: { providers: [{ id: 'opendesign', label: 'OpenDesign', enabled: true, configured: true, available: true,
+      mediaEntitlement: 'included' }], agents: [], routes: {}, capabilities: [] },
+  });
+  const onJobs = vi.fn();
+  await act(async () => root.render(<SignoutConfirmation><Home initialType="image" onJobs={onJobs} /></SignoutConfirmation>));
+  await vi.waitFor(() => expect(container.querySelector<HTMLButtonElement>('.om-sa-send-btn')?.disabled).toBe(false));
+  await act(async () => { container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click(); });
+  // Simulate remounting the Create editor while the first request is still in flight.
+  await reload();
+  await act(async () => root.render(<SignoutConfirmation><Home initialType="image" onJobs={onJobs} /></SignoutConfirmation>));
+  const textarea = container.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, 'Edited after remount');
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(readPersistedStudioDrafts<AssetDraft>()['home-image/__shared__']?.prompt).toBe('Edited after remount');
+  await act(async () => {
+    resolveGenerate({
+      job: {
+        id: 'remount-job', state: 'queued', modality: 'image', prompt,
+        model: { id: model, label: 'GPT Image 2.6 Flare', provider: 'opendesign' },
+        createdAt: 1, updatedAt: 1, phase: 'queued', assets: [], requestHash: 'h',
+      } as unknown as import('../../../shared/gateway').GenerationJob,
+    });
+  });
+  expect(onJobs).toHaveBeenCalledOnce();
+  expect(readPersistedStudioDrafts<AssetDraft>()['home-image/__shared__']?.prompt).toBe('Edited after remount');
+  expect(hasUnsentStudioDrafts(new Map(), false)).toBe(true);
   expect(desktopDraftStatus().state).toBe('unsaved');
 });
