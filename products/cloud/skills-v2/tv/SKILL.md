@@ -1,10 +1,10 @@
 ---
 name: tv
 description: >-
-  Direct, author, audit, and produce multi-shot narrative AI video canvases in TV Studio: short dramas, motion comics,
-  commercial films & UGC ads, music MVs, trailers from uploaded game captures, drama adaptation, 3D white-box spatial
-  blocking, and video-driven interactive dramas. Do NOT trigger for standalone single media clips (media) or
-  code-rendered motion graphics (video); route H5 visual novels to game.
+  Direct, author, audit, and produce multi-shot narrative AI video canvases in TV Studio: short dramas, stylized anime &
+  motion comics, commercial films & UGC ads, music MVs, trailers from uploaded game captures, drama adaptation, 3D
+  white-box spatial blocking, and video-driven interactive dramas. Do NOT trigger for standalone single media clips
+  (media) or code-rendered motion graphics (video); route H5 visual novels to game.
 ---
 
 # TV Studio Multi-Shot Narrative AI Video Production
