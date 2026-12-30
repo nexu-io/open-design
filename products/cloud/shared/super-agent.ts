@@ -1,3 +1,5 @@
+import type { PaidGenerationPolicy, PilotInputPolicy } from './pilot-media-policy.ts';
+export type { PaidGenerationPolicy, PilotMediaPolicy } from './pilot-media-policy.ts';
 import type { SuperAgentLiveMediaRemoteEndpoint, SuperAgentLiveMediaRemoteFields } from './live-media-types.ts';
 import type { AudioKind } from './audio-kind.ts'; import type { WorkflowChannelPack } from './workflow-channel.ts';
 export type { SuperAgentLiveMediaRemoteEndpoint };
@@ -215,11 +217,6 @@ export function resolveCanonicalGameToolAction(
 export type SuperAgentEngine = string;
 export type SuperAgentPermissionMode = 'on-request' | 'auto';
 export type SuperAgentFollowUpMode = 'steer' | 'queue';
-
-export type PaidGenerationPolicy = 'auto' | 'ask' | 'forbid';
-
-/** Versioned, per-input paid media policy understood by Pilot. */
-export type PilotMediaPolicy = { version: 1; mode: PaidGenerationPolicy };
 
 export const DEFAULT_SUPER_AGENT_APPROVAL_TIMEOUT_MS = 5 * 60_000;
 export const MIN_SUPER_AGENT_APPROVAL_TIMEOUT_MS = 100;
@@ -1019,21 +1016,13 @@ export type SuperAgentPilotSession = {
 };
 
 /** A turn input sent to the Pilot session, recorded before sending so it can be found after a restart. */
-export type SuperAgentPilotInput = {
+export type SuperAgentPilotInput = PilotInputPolicy & {
   /** The Pilot input request ID, `og-turn:<chat ID>:<turn request ID>`. */
   requestId: string;
   /** The initial Pilot request ID when a restricted policy required a new input for the same user turn. */
   originalRequestId?: string;
   sessionId: string;
   startedAt: number;
-  /** The immutable policy sent with this input. Absent on records created before policy forwarding. */
-  mediaPolicy?: PilotMediaPolicy;
-  /** Local approval UI eligibility at admission, not a Pilot wire field. */
-  approvalUiEnabled?: true;
-  /** Fail-fast setting captured at admission so retries keep the same controlled policy. */
-  failFastOnApproval?: boolean;
-  /** Approval wait timeout (ms) captured at admission so retries keep the same controlled policy. */
-  approvalTimeoutMs?: number;
   /** A newly created session still needs the preceding conversation summary on its first input. */
   needsSessionSummary?: boolean;
   /** When the gateway confirmed Pilot holds the input, after sending or reconciling the send. */
