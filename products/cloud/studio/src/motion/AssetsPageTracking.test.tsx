@@ -424,5 +424,24 @@ describe('AssetsPage active-view search_finished and actionable element_viewed t
       expect.objectContaining({ element: 'continue_in_agent' }),
       expect.anything(),
     );
+
+    // F. Trashed video detail view hides Last frame action and must not emit use_as_reference.
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    viewSpy.mockClear();
+    const trashedVideo = { ...makeAsset('vid-trashed', 'Trashed Clip', 'video'), trashedAt: 3000 };
+    detailLookup = new Map([['vid-trashed', trashedVideo]]);
+    await act(async () => {
+      root.render(
+        <WorkspaceChromeContext.Provider value={chrome}>
+          <AssetsPage active routeId="vid-trashed" onAssetRoute={vi.fn()} />
+        </WorkspaceChromeContext.Provider>,
+      );
+    });
+    await flush(100);
+    expect(viewSpy).not.toHaveBeenCalledWith(
+      expect.objectContaining({ element: 'use_as_reference' }),
+      expect.anything(),
+    );
   });
 });

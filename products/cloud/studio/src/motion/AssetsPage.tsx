@@ -1193,7 +1193,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
   }, [studio, workspaceReadOnly, chrome?.openInSuperAgent, selected, libraryActions.bulkSelecting, inProjectTab, hasRenderedProjectCreateAction, kind, renderedMediaAssets, showAllProjectsShelf]);
   const hasRenderedLastFrameAction = useMemo(() => {
     if (studio || workspaceReadOnly) return false;
-    if (selected) return selected.modality === 'video' && Boolean(version);
+    if (selected) return !selected.trashedAt && selected.modality === 'video' && Boolean(version);
     if (libraryActions.bulkSelecting || inProjectTab || kind === 'trash') return false;
     return renderedMediaAssets.some(asset => asset.modality === 'video');
   }, [studio, workspaceReadOnly, selected, version, libraryActions.bulkSelecting, inProjectTab, kind, renderedMediaAssets]);
