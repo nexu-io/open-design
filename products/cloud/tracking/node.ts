@@ -406,6 +406,8 @@ export type PosthogEventIdentity = {
 export async function postTracertBatch(options: {
   endpoint: TracertEndpoint;
   batch: readonly unknown[];
+  scopeId?: string;
+  writeKey?: string;
   signal: AbortSignal;
   maxBytes?: number;
   timeoutMs?: number;
@@ -417,12 +419,17 @@ export async function postTracertBatch(options: {
   const body = JSON.stringify({
     schema_version: 1,
     spmA: options.endpoint.spmA,
+    ...(options.scopeId && { scope_id: options.scopeId }),
     batch: options.batch,
   });
   if (Buffer.byteLength(body) > (options.maxBytes ?? TRACERT_BATCH_BYTES)) return 'drop';
   try {
     const response = await (options.fetch ?? fetch)(options.endpoint.url, {
-      method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' }, body,
+      method: 'POST', redirect: 'error', body,
+      headers: {
+        'content-type': 'application/json',
+        ...(options.writeKey && { Authorization: `Bearer ${options.writeKey}` }),
+      },
       signal: AbortSignal.any([options.signal, AbortSignal.timeout(options.timeoutMs ?? 1500)]),
     });
     if (!response.ok) return response.status === 429 || response.status >= 500 ? 'retry' : 'drop';

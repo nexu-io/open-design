@@ -904,6 +904,21 @@ function versionRevision(version: DesignVersion) {
   return version.revision ?? computeRevision(version.files);
 }
 
+function agentContentChanged(
+  stored: StoredProject, version: DesignVersion, prior: DesignVersion | undefined, first: DesignVersion | undefined,
+) {
+  // Recording an Agent version for a README, screenshot or new scratch file does not change the design.
+  // On blank projects even an edited stylesheet is insufficient while the starter entry is still intact.
+  const entry = version.files.find(file => file.path === stored.entry);
+  const initial = first?.files.find(file => file.path === stored.entry);
+  const previous = new Map(prior?.files.map(file => [file.path, file.sha256]));
+  return Boolean(entry?.size && prior
+    && (stored.source !== 'blank' || entry.sha256 !== initial?.sha256)
+    && version.files.some(file => file.size && (file.path === stored.entry
+      || (previous.has(file.path) && PRESERVATION_SOURCE_FILE_RE.test(file.path)))
+      && previous.get(file.path) !== file.sha256));
+}
+
 function commentPreviewViewport(anchor: DesignCommentAnchor) {
   const viewport = anchor.annotation ?? anchor.viewport;
   if (![viewport.width, viewport.height].every(Number.isFinite)) return null;
@@ -1912,7 +1927,8 @@ export class DesignProjects {
       if (latest && versionRevision(latest) === snapshot.revision) {
         const sameTurn = latest.source === 'agent' && latest.id === versionId && latest.id === currentVersionId;
         return {
-          project: await this.hydrate(stored, origin, snapshot), version: null, contentChanged: false,
+          project: await this.hydrate(stored, origin, snapshot), version: null,
+          contentChanged: sameTurn && agentContentChanged(stored, latest, versions.at(-2), versions[0]),
           ...(sameTurn && { savedVersionId: latest.id }),
         };
       }
@@ -1923,17 +1939,7 @@ export class DesignProjects {
         versionId, pilotTurnKey: turn && sha256(JSON.stringify(turn)), source: 'agent', summary: 'Agent edit', entry: stored.entry,
       });
       const project = await this.hydrate(stored, origin, snapshot);
-      // Recording an Agent version for a README, screenshot or new scratch file does not change the design.
-      // On blank projects even an edited stylesheet is insufficient while the starter entry is still intact.
-      const entry = version.files.find(file => file.path === stored.entry);
-      const initial = versions[0]?.files.find(file => file.path === stored.entry);
-      const previous = new Map(latest?.files.map(file => [file.path, file.sha256]));
-      const contentChanged = Boolean(entry?.size && latest
-        && (stored.source !== 'blank' || entry.sha256 !== initial?.sha256)
-        && version.files.some(file => file.size && (file.path === stored.entry
-          || (previous.has(file.path) && PRESERVATION_SOURCE_FILE_RE.test(file.path)))
-          && previous.get(file.path) !== file.sha256));
-      return { project, version, contentChanged };
+      return { project, version, contentChanged: agentContentChanged(stored, version, latest, versions[0]) };
     });
   }
 
