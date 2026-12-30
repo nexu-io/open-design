@@ -334,6 +334,12 @@ export function SoundComposer({
         chosenParameterKeys: chosenParameterKeys(requestParameters(targetDraft), targetModel),
       };
     } catch {
+      if (currentDraft.model === targetModel.id && currentDraft.parameters) {
+        return {
+          parameters: currentDraft.parameters,
+          chosenParameterKeys: currentDraft.chosenParameterKeys ?? [],
+        };
+      }
       return { parameters: undefined, chosenParameterKeys: [] as string[] };
     }
   };
