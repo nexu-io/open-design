@@ -9,7 +9,7 @@ Choose the deliverable format strictly from the user's requested output:
 | User asks for | Deliverable format | Rules |
 | --- | --- | --- |
 | Independent poster image, campaign KV, store cover, PNG/JPG visual, or explicitly forbids HTML boxes | **Standalone generated raster image (PNG)** | Use multimodal image generation (and image-edit passes if needed). Never fake a requested image file with an HTML screenshot or CSS card unless the user explicitly asks for an HTML poster. |
-| Editable poster layout, multi-card social carousel with dense Chinese/English copy, printable layout, or iterative text tweaks | **Editable HTML/SVG design project** | Author crisp semantic HTML/CSS/SVG at exact target canvas dimensions, verify zero clipping in a headless browser, and export PNG/PDF cleanly. |
+| Editable poster layout, multi-card social carousel with dense Chinese/English copy, printable layout, or iterative text tweaks | **Editable HTML/SVG design project** | Author crisp semantic HTML/CSS/SVG at exact target canvas dimensions, verify zero clipping in a headless browser, and verify any requested export with available tools. Disclose unavailable formats. |
 
 ## 2. Aspect ratios and safe margins
 

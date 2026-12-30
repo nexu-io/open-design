@@ -16,7 +16,7 @@ Produce striking, legible single-frame promotional visuals—either as standalon
    - When the user asks for an independent poster image, store box art, promotional cover, PNG/JPG file, or explicitly forbids HTML boxes, produce a real image file via multimodal generation/editing—**never fake a requested PNG poster with an HTML page or CSS frame**.
    - Never take a raw gameplay or product-page screenshot with UI buttons, browser chrome, or webpage card frames and slap text on top when commercial store art or an independent poster was requested—extract only the real subject and compose a clean focal visual with concise copy.
 2. **Editable HTML/SVG poster — only when requested or text-dense:**
-   - Use an editable design project when the user explicitly requests editable HTML/SVG layout, printable layout, or dense multi-paragraph CJK typography where pixel-perfect editable copy is essential (then export crisp PNG/PDF cleanly).
+   - Use an editable design project when the user explicitly requests editable HTML/SVG layout, printable layout, or dense multi-paragraph CJK typography where pixel-perfect editable copy is essential (verify requested exports before promising files).
 
 ## 2. Core workflow (80% path)
 
@@ -44,6 +44,7 @@ Read the matching reference **before authoring** whenever a condition below appl
 
 | Trigger condition | Mandatory reference to read first |
 | --- | --- |
+| Campaign posters, product banners, social promo cards, or print/event posters | [Marketing & Campaign Poster Profile](references/marketing-profile.md) |
 | Promotional posters, social cards, raster-vs-HTML format choice, or safe margins | [Poster & Social Composition](references/poster-composition.md) |
 | Game box art, vertical/landscape store covers, app icons, or catalog badge clearance | [Commercial Store Covers](references/store-covers.md) |
 | Complex typography hierarchy, custom color harmony, or avoiding generic AI visual clichés | [Editorial Typography](references/typography-editorial.md), [Color Craft](references/color.md), [Anti-AI-Slop](references/anti-ai-slop.md) |

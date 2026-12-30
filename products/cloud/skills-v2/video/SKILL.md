@@ -36,6 +36,7 @@ Read the matching reference **before authoring** whenever a condition below appl
 
 | Trigger condition | Mandatory reference to read first |
 | --- | --- |
+| Real products, brand stories, news, data explainers or stock imagery | [Production Workflow](references/workflow-production.md) for web fact checks before scripting and image search/import into Motion |
 | Original film choreography, kinetic motion phrases, sound narrative, or storyboard examples | [Action Script](references/action-script.md), [Motion Craft](references/motion-craft.md), [Motion Phrases](references/motion-phrases.md), [Sound Narrative](references/sound-narrative.md), [Director Examples](references/examples.md) |
 | Scoped edit, audio/asset swap, or troubleshooting on an existing motion project | [Production Workflow](references/workflow-production.md), [Scoped Editing](references/edit.md), [Decisions](references/decisions.md) |
 | Browsing or adapting an editable video template | [Template-to-Video Workflow](references/workflow-template.md), [Templates Reference](references/templates.md), [Template Adaptation](references/adaptation.md), [Template Recipes](references/recipes.md) |
