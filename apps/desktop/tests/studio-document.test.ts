@@ -313,6 +313,7 @@ it("bounds the Windows loading view after commit even if paint never arrives", t
   t.mock.timers.tick(34000);
   assert.equal(children.size, 1);
   t.mock.timers.tick(6000);
+  assert.deepEqual(view.setBackgroundThrottling.mock.calls[1].arguments, [true]);
   assert.equal(children.size, 0);
   assert.ok(hint.closed);
 });

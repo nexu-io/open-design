@@ -76,7 +76,8 @@ function showLoadingHint(win: BrowserWindow, zh: boolean, dismissed: () => void)
     const { width, height } = win.getContentBounds();
     hint.setBounds({ x: 0, y: 0, width, height });
   }
-  // Keep Chromium producing frames while the loading view covers Studio.
+  // Native window occlusion is separate. Keep Studio painting under the
+  // sibling loading view until we can dismiss it on first contentful paint.
   const throttling = view.getBackgroundThrottling();
   view.setBackgroundThrottling(false);
   win.contentView.addChildView(hint);
