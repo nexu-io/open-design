@@ -3297,7 +3297,7 @@ export class SuperAgentConversations {
           if (res.destroyed) {
             set.delete(res);
           } else if (!subscriber.initializing && res.writableLength < 2 * 1024 * 1024) {
-            res.write(': ping\n\n');
+            res.write('event: ping\ndata: {}\n\n');
           }
         }
         if (!set.size) {
