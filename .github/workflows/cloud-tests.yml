@@ -47,7 +47,7 @@ jobs:
       APP_TELEMETRY: "0"
       NODE_COMPILE_CACHE: /tmp/node-compile-cache
       STUDIO_TEST: npx vitest run --config studio/vitest.config.ts --testTimeout=15000 --reporter=dot --reporter=junit --outputFile.junit=${{ github.workspace }}/results.xml
-      READS_BUILD: studio/build|build:studio|data-motion-studio|Chinese display titles
+      READS_BUILD: studio/build|build:studio|data-motion-studio|Studio bundle missing|Chinese display titles
       NAVIGATION: src/motion/WorkspacePageNavigation.test.tsx
       HYPERFRAMES_BROWSER_PATH: /usr/bin/google-chrome
       HYPERFRAMES_FFMPEG_PATH: /usr/bin/ffmpeg
