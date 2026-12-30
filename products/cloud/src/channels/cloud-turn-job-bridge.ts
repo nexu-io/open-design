@@ -1,3 +1,4 @@
+import { notifyFeishuUsage, prepareFeishuBillingAlert } from './feishu-usage.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { isClientRequestId, uuidForRequest } from '../../gateway/request-uuid.ts';
@@ -874,7 +875,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
       rewriteOutboundChannelMessageForMergedSite(outbound, routerDeps.mergedSiteBase, routerDeps.publicOrigin);
     const ensureOdiWorkspaceLink = (outbound: OutboundChannelMessage): OutboundChannelMessage =>
       finalizeOutbound(
-        payload.kind === 'pa_start_async'
+        payload.kind === 'pa_start_async' && !outbound.contextMeta?.billingAlert
           ? ensureOdiWorkspaceLinkForOrigin(routerDeps.publicOrigin, event.text, outbound)
           : outbound,
       );
@@ -1008,6 +1009,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
             }).catch(() => {
               // fail-open: session pointer update is non-fatal before callback enqueue.
             });
+            await notifyFeishuUsage(routerDeps, payload.owner, event, result);
             const outbound = attachCallbackInteractionMeta(
               finalizeOutbound(await formatDirectTurnResult(routerDeps, payload.owner, event, result, false)),
               inboundCtx,
@@ -1277,7 +1279,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
         const workspaceName = await resolveChannelWorkspaceName(routerDeps.store, job.channelId);
         const failOutbound: OutboundChannelMessage = attachCallbackInteractionMeta(
           ensureOdiWorkspaceLink(buildChannelErrorOutbound({
-            platform: inboundCtx.platform,
+            platform: inboundCtx.platform, chatType: inboundCtx.chatType,
             chatId: inboundCtx.chatId,
             threadId: inboundCtx.threadId,
             replyToMessageId: inboundCtx.messageId,
@@ -1289,6 +1291,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
           })),
           inboundCtx,
         );
+        await prepareFeishuBillingAlert(routerDeps, payload.owner, event, failOutbound);
         await turnJobs.enqueueCallback?.({
           deliveryId: `cb-${job.id}`,
           jobId: job.id,

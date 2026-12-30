@@ -22,6 +22,7 @@ import type { ChannelStorePort, OutboundChannelMessage, OutboundLinkItem } from 
 
 export type BuildChannelErrorOutboundInput = {
   platform: ChannelPlatform;
+  chatType?: 'group' | 'dm';
   chatId: string;
   threadId?: string;
   replyToMessageId?: string;
@@ -175,7 +176,7 @@ export function buildChannelErrorOutbound(input: BuildChannelErrorOutboundInput)
     },
   });
 
-  if (input.platform === 'feishu' && input.contextMeta?.feishuGroup
+  if (input.platform === 'feishu' && (input.chatType === 'group' || input.contextMeta?.feishuGroup)
     && (resolved.code === 'BILLING_INSUFFICIENT_CREDITS' || resolved.code === 'BILLING_DAILY_LIMIT_EXCEEDED')) {
     const daily = resolved.code === 'BILLING_DAILY_LIMIT_EXCEEDED';
     return {
@@ -184,7 +185,7 @@ export function buildChannelErrorOutbound(input: BuildChannelErrorOutboundInput)
       text: isZh
         ? (daily ? '今天的额度已用完，请明天再试或联系 Odi 拥有者。' : '可用积分不足，请联系 Odi 拥有者。')
         : (daily ? 'Daily limit reached. Try tomorrow or contact the Odi owner.' : 'Insufficient credits. Contact the Odi owner.'),
-      cardTone: 'info', contextMeta: { ...input.contextMeta, errorCode: resolved.code },
+      cardTone: 'info', forceCard: true, contextMeta: { ...input.contextMeta, errorCode: resolved.code, billingAlert: true },
     };
   }
 

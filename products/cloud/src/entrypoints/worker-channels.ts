@@ -1,3 +1,5 @@
+import { createReceiptQueue } from '../channels/feishu-receipt-queue.ts';
+import { createUsageReader } from '../channels/feishu-usage.ts';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { z } from 'zod';
@@ -749,7 +751,13 @@ export async function bootstrapChannelsWorkerFromEnv(
     resolveTrackingActor,
   });
 
+  const receiptQueue = createReceiptQueue(redis);
   const router = createChannelRouter({
+    queueUsage: receiptQueue.enqueue,
+    readUsage: createUsageReader({
+      apiUrl: env.AMR_API_INTERNAL_URL?.trim() || env.OPENDESIGN_API_URL?.trim(),
+      internalToken, resolveIdentity: ownerIdentityResolver, fetchImpl: workerFetch,
+    }),
     store,
     coordinator,
     runner: durableRunner,
@@ -851,6 +859,7 @@ export async function bootstrapChannelsWorkerFromEnv(
     releaseLeases: async () => {
       clearInterval(callbackTimer);
       await gateway.close();
+      await receiptQueue.close();
       await Promise.allSettled([
         cloudTracking.shutdown({ timeoutMs: 3000 }),
         eventBus.close(),

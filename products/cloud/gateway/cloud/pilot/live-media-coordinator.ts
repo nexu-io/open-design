@@ -5,6 +5,7 @@
 import { assetMediaUrl } from '../../../shared/asset-library.ts';
 import type { GenerationJob } from '../../../shared/gateway.ts';
 import type {
+  MediaDebitReference,
   SuperAgentLiveMediaJob,
   SuperAgentLiveMediaModality,
   SuperAgentLiveMediaState,
@@ -40,6 +41,32 @@ export interface LiveMediaTurnState {
   persistTimer?: ReturnType<typeof setTimeout>;
   persistDirty?: boolean;
   v2PilotJobRemoteCompletedAt?: Map<string, PilotObservedRemoteCompletion>;
+}
+
+// Image billing retains the full task ID. Both queued and wallet video tasks
+// wrap the same AMR submission UUID. Provider-native IDs cannot be matched by suffix.
+export function completedMediaRequests(jobs: Iterable<SuperAgentLiveMediaJob>): MediaDebitReference[] {
+  const requests = new Map<string, MediaDebitReference>();
+  for (const job of jobs) {
+    const upstream = job.provider === 'opendesign' || (!job.provider && job.remoteEndpoint);
+    if (job.modality !== 'image' && job.modality !== 'video') continue;
+    if (!upstream || job.state !== 'completed' || job.superseded || !job.remoteTaskId) continue;
+    let requestId = job.remoteTaskId;
+    const task = job.remoteTaskId;
+    if (job.modality === 'video' && /^(mvt|vwt)_/.test(task)) {
+      const uuid = task.slice(4);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uuid)) continue;
+      requestId = uuid;
+    }
+    const existing = requests.get(requestId);
+    if (!existing) {
+      requests.set(requestId, { requestId, modality: job.modality, artifactId: job.artifactId });
+    } else if (existing.artifactId !== job.artifactId) {
+      // A batch debit cannot be attributed to one of several different works.
+      delete existing.artifactId;
+    }
+  }
+  return [...requests.values()];
 }
 
 export function cleanupActiveLiveMediaResources(active: LiveMediaTurnState): void {
@@ -237,6 +264,7 @@ export function resolveLocalGatewayJobPatch(input: {
       modality: resolvedModality,
       ...(updated.capabilityId ? { capabilityId: updated.capabilityId } : {}),
       ...(updated.model?.provider ? { provider: updated.model.provider } : {}),
+      ...(updated.model?.provider === 'opendesign' && updated.remoteId ? { remoteTaskId: updated.remoteId } : {}),
       ...(updated.idempotencyKey ? { requestId: updated.idempotencyKey } : {}),
       state,
       stage,

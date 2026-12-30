@@ -1,3 +1,4 @@
+import { notifyFeishuUsage, prepareFeishuBillingAlert } from './feishu-usage.ts';
 import { isBoundChannelOwner } from './types.ts';
 import { randomUUID } from 'node:crypto';
 import type { ChannelSimulateResult } from '../../shared/channels.ts';
@@ -140,6 +141,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
     isZh: boolean;
     error: unknown;
     interaction: ReturnType<typeof createChannelInteraction>;
+    dryRun?: boolean;
     logLabel: string;
   }): Promise<ChannelSimulateResult> {
     const { channel, event, isZh, error, interaction, logLabel } = params;
@@ -163,6 +165,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       errorCode: errOutbound.contextMeta?.errorCode,
       error: error instanceof Error ? error.message : String(error),
     });
+    if (!params.dryRun) await prepareFeishuBillingAlert(deps, ownerOf(channel), event, errOutbound);
     await interaction.fail(errOutbound);
     return {
       handled: true,
@@ -699,6 +702,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
         };
       } catch (error) {
         return handleTurnError({
+          dryRun,
           channel,
           event,
           isZh: isChinesePrompt(event.text),
@@ -960,6 +964,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
         }
       }
 
+      if (!dryRun) await notifyFeishuUsage(deps, owner, event, result, adapter);
       const outbound = await formatDirectTurnResult(deps, owner, event, result, dryRun);
       const tone = result.state === 'failed' ? 'error' : result.state === 'waiting' ? 'approval' : 'done';
       await directInteraction.finish(outbound, { tone });
@@ -996,7 +1001,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
         });
       }
       return handleTurnError({
-        channel, event, isZh: isZhPrompt, error, interaction: directInteraction, logLabel: 'Direct channel turn failed',
+        dryRun, channel, event, isZh: isZhPrompt, error, interaction: directInteraction, logLabel: 'Direct channel turn failed',
       });
     } finally {
       unregisterDirect();

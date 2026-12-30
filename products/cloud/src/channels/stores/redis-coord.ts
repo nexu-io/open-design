@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ChannelCoordinatorPort, ChannelSyncMessage } from '../types.ts';
+import type { ChannelCoordinatorPort, ChannelSyncMessage, InboundChannelEvent } from '../types.ts';
 
 const SYNC_CHANNEL = 'og:channel:sync';
 const LEASE_RENEW_LUA = `
@@ -41,6 +41,17 @@ export function createRedisChannelCoordinator(
 
   return {
     instanceId,
+
+    async saveRequest(key, event, ttlSeconds) {
+      return await redis.set(`og:channel:request:${key}`, JSON.stringify(event), 'EX', ttlSeconds, 'NX') === 'OK';
+    },
+    async takeRequest(key) {
+      const raw = await redis.eval(
+        'local v = redis.call("GET",KEYS[1]); redis.call("DEL",KEYS[1]); return v',
+        1, `og:channel:request:${key}`,
+      );
+      return typeof raw === 'string' ? JSON.parse(raw) as InboundChannelEvent : null;
+    },
 
     async acquireLease(channelId: string, ttlMs = 45_000): Promise<boolean> {
       const result = await redis.set(leaseKey(channelId), instanceId, 'PX', ttlMs, 'NX');
@@ -94,6 +105,7 @@ export function createRedisChannelCoordinator(
  * Single-process coordinator for local / desktop mode and deterministic unit tests.
  */
 export function createLocalChannelCoordinator(instanceId = `local-${randomUUID()}`): ChannelCoordinatorPort {
+  const requests = new Map<string, { event: InboundChannelEvent; timer: NodeJS.Timeout }>();
   const dedup = new Map<string, number>();
   const listeners = new Set<(msg: ChannelSyncMessage) => void>();
   const leases = new Map<string, string>();
@@ -112,6 +124,21 @@ export function createLocalChannelCoordinator(instanceId = `local-${randomUUID()
 
   return {
     instanceId,
+
+    async saveRequest(key, event, ttlSeconds) {
+      if (requests.has(key) || requests.size >= 2000) return false;
+      const timer = setTimeout(() => requests.delete(key), ttlSeconds * 1000);
+      timer.unref();
+      requests.set(key, { event, timer });
+      return true;
+    },
+    async takeRequest(key) {
+      const pending = requests.get(key);
+      if (!pending) return null;
+      requests.delete(key);
+      clearTimeout(pending.timer);
+      return pending.event;
+    },
 
     async acquireLease(channelId: string) {
       const existing = leases.get(channelId);

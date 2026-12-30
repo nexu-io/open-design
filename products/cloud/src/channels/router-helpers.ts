@@ -29,6 +29,8 @@ import {
   isImageFileArtifact,
   isInternalWorkspaceFileContentUrl,
 } from './motion-export-dedup.ts';
+import { buildChannelErrorOutbound } from './error-presenter.ts';
+import { prepareFeishuBillingAlert, usageOriginKey } from './feishu-usage.ts';
 import type { PersonalAgentChannelPort } from './personal-agent-port.ts';
 import type {
   ChannelAdapter,
@@ -55,6 +57,8 @@ const MAX_MEDIA_COUNT = 3;
 export type ChannelActorAction = 'read' | 'write' | 'invite' | 'deploy_read' | 'deploy_write';
 
 export type ChannelRouterDeps = {
+  queueUsage?: (data: import('./feishu-usage.ts').ReceiptJob) => Promise<void>;
+  readUsage?: (owner: ChannelOwner, requestIds: string[]) => Promise<Map<string, string>>;
   store: ChannelStorePort;
   coordinator: ChannelCoordinatorPort;
   runner: ChannelSuperAgentRunner;
@@ -380,12 +384,20 @@ export async function formatDirectTurnResult(
   const group = event.platform === 'feishu' && event.chatType === 'group';
   const finalize = (msg: OutboundChannelMessage): OutboundChannelMessage => {
     const outgoing = rewriteOutboundChannelMessageForMergedSite(msg, mergedSiteBase, publicOrigin);
+    if (group) outgoing.contextMeta = { ...outgoing.contextMeta, feishuGroup: true };
     if (group) outgoing.links = outgoing.links?.filter(link => !link.url.includes('/agent/'));
     return outgoing;
   };
 
   if (result.state === 'waiting' && result.approvals.length > 0) {
     const approval = result.approvals[0]!;
+    if (!dryRun && event.platform === 'feishu' && event.chatType === 'group') {
+      // Bind this approval to the original speaker, never to the later button operator.
+      await deps.coordinator.saveRequest?.(usageOriginKey(event, result.chatId, approval.id), {
+        channelId: event.channelId, platform: event.platform, eventId: event.eventId, chatId: event.chatId,
+        threadKey: event.threadKey, chatType: 'group', isMentioned: false, senderId: event.senderId, text: '',
+      }, 86400).catch(() => false);
+    }
     const creditLine = !group && approval.estimatedCredits !== undefined
       ? formatChannelTemplate(copy.turnApprovalCredit, { credits: approval.estimatedCredits })
       : '';
@@ -444,6 +456,24 @@ export async function formatDirectTurnResult(
   }
 
   if (result.state === 'failed') {
+    if (event.platform === 'feishu' && event.chatType === 'group') {
+      const failure = buildChannelErrorOutbound({
+        platform: event.platform, chatType: event.chatType, chatId: event.chatId,
+        threadId: event.threadId, replyToMessageId: event.messageId, isZh,
+        error: result.error, contextMeta: baseMeta,
+        code: /^BILLING_(INSUFFICIENT_CREDITS|DAILY_LIMIT_EXCEEDED)$/.test(result.error ?? '') ? result.error : undefined,
+      });
+      if (failure.contextMeta?.billingAlert) {
+        if (!dryRun) await prepareFeishuBillingAlert(deps, owner, event, failure);
+        return finalize(failure);
+      }
+      return finalize({
+        chatId: event.chatId, threadId: event.threadId, replyToMessageId: event.messageId,
+        title: copy.turnFailedTitle, forceCard: true, cardTone: 'error',
+        text: isZh ? '请稍后再试。如果仍未完成，请联系 Odi 拥有者。' : 'Please retry later. If this persists, contact the Odi owner.',
+        contextMeta: baseMeta,
+      });
+    }
     return finalize({
       chatId: event.chatId,
       threadId: event.threadId,

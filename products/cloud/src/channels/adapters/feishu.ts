@@ -22,6 +22,7 @@ import type {
   OutboundChannelMessage,
 } from '../types.ts';
 import {
+  billingMention,
   buildFeishuCardPayload,
   feishuBaseUrl,
   isChineseFeishuText,
@@ -547,10 +548,11 @@ export const feishuAdapter: ChannelAdapter = {
       const body = useReply
         ? { msg_type: 'interactive', content: JSON.stringify(card), ...(replyInThread ? { reply_in_thread: true } : {}) }
         : { receive_id: message.chatId, msg_type: 'interactive', content: JSON.stringify(card) };
+      const receiptId = message.contextMeta?.receiptId;
       const res = await fetchWithRetryAfter(fetchImpl, endpoint, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify(receiptId ? { ...body, uuid: receiptId } : body),
       });
       const data = (await res.json().catch(() => {
         /* fail-open: non-JSON Feishu card response falls back to status/text delivery */
@@ -560,6 +562,7 @@ export const feishuAdapter: ChannelAdapter = {
         await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread);
         return { messageId: data.data?.message_id };
       }
+      if (receiptId) throw new Error('Feishu receipt delivery unconfirmed');
       if (res.status === 429) {
         throw new Error(data.msg || 'Feishu send rate limited (429)');
       }
@@ -586,7 +589,10 @@ export const feishuAdapter: ChannelAdapter = {
       if (message.title) fallbackLines.push(message.title);
       if (message.subtitle) fallbackLines.push(message.subtitle);
       const safeBody = sanitizeFeishuCardMarkdown(message.text, { hasUploadedImages: uploadedImages.length > 0 });
-      if (safeBody) fallbackLines.push(safeBody);
+      const author = message.contextMeta?.feishuAuthor;
+      const sender = message.contextMeta?.billingAlert && typeof author === 'string' && /^ou_[A-Za-z0-9_-]+$/.test(author)
+        ? '<at user_id="' + author + '"></at> ' : '';
+      if (safeBody) fallbackLines.push(sender + safeBody + billingMention(message, true));
       const safeFallbackLinks = (message.links ?? []).filter((link) => /^https?:\/\//i.test(link.url));
       if (safeFallbackLinks.length > 0) {
         fallbackLines.push(safeFallbackLinks.map((link) => `🔗 ${link.label}: ${link.url}`).join('\n'));
