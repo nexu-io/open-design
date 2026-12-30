@@ -38,10 +38,6 @@ export interface PrepareCloudMediaReferenceInput {
   /** Upload byte budget for adapted images. The 30 MiB source limit always applies before decoding. */
   readonly maxBytes?: number;
   readonly softBudgetBytes?: number;
-  /** The SDK adapter fits native images once, using the final upload limit. */
-  readonly deferNativeCompression?: boolean;
-  /** Format conversion must keep paired frames and coordinate-based edits aligned. */
-  readonly preserveDimensions?: boolean;
   readonly logger?: Pick<Logger, 'info' | 'warn'>;
   readonly jobId?: string;
 }
@@ -107,7 +103,7 @@ export async function prepareCloudMediaReferenceForUpload(
   }
 
   const isAmrNative = AMR_NATIVE_IMAGE_MIME_TYPES.has(normalizedMime);
-  if (isAmrNative && bytes.byteLength <= (input.deferNativeCompression ? maxBytes : targetBytes)) {
+  if (bytes.byteLength <= targetBytes && isAmrNative) {
     return { bytes, mimeType: normalizedMime, compressed: false };
   }
 
@@ -142,7 +138,7 @@ export async function prepareCloudMediaReferenceForUpload(
     typeof metadata.width === 'number' && typeof metadata.height === 'number'
       ? Math.max(metadata.width, metadata.height)
       : undefined;
-  const edges = input.preserveDimensions ? [undefined] : buildEdgeLadder(originalMaxEdge);
+  const edges = buildEdgeLadder(originalMaxEdge);
 
   let smallest: PreparedCloudMediaReference | undefined;
 
@@ -155,8 +151,7 @@ export async function prepareCloudMediaReferenceForUpload(
     if (remainingMs <= 0) throw new Error('Reference adaptation time budget exhausted');
     const pipeline = sharp(bytes, { limitInputPixels: MAX_REFERENCE_ADAPT_INPUT_PIXELS })
       .timeout({ seconds: Math.ceil(remainingMs / 1000) })
-      // Encoding strips EXIF. Preserve the displayed coordinates even when resizing is disabled.
-      .autoOrient();
+      .rotate();
     if (edge !== undefined && (!originalMaxEdge || originalMaxEdge > edge)) {
       pipeline.resize({ width: edge, height: edge, fit: 'inside', withoutEnlargement: true });
     }
