@@ -124,6 +124,7 @@ function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], 
   let latestAttachments: SuperAgentResourceAttachment[] = initialAttachments;
   let rerenderKey = 0;
   let studio: 'create' | 'design' | 'chat' = initialStudio;
+  let populated = initialStudio === 'chat';
   let scope = 0;
 
   function Harness({ renderTick }: { renderTick: number }) {
@@ -139,7 +140,11 @@ function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], 
         <CreationSkillsContext.Provider value={openLibrary}>
         <ConversationStream
           active
-          chat={null}
+          chat={populated ? {
+            id: 'new-chat', title: 'Submitted preview', engine: 'codex', model: 'gpt-5', permissionMode: 'on-request',
+            createdAt: 1000, updatedAt: 1001, state: 'waiting', artifacts: [], approvals: [],
+            messages: [{ id: 'preview', role: 'user', text: 'Send once', createdAt: 1001 }],
+          } : null}
           composerScopeKey={scope}
           draftStudio={studio === 'chat' ? null : studio}
           routedChatId={studio === 'chat' ? 'new-chat' : null}
@@ -192,8 +197,13 @@ function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], 
     sends,
     getAttachments: () => latestAttachments,
     rerender: renderNow,
+    showMessages() {
+      populated = true;
+      renderNow();
+    },
     visit(next: typeof studio) {
       studio = next;
+      if (next !== 'chat') populated = false;
       // A first send creates its own chat in the same composer scope.
       if (next !== 'chat') scope++;
       renderNow();
@@ -683,40 +693,55 @@ it.each(['new', 'edited', 'cleared'])('keeps an open preview when switching dire
   }
 });
 
-it.each(['short', 'long', 'other preview', 'account change'])('keeps the original Create brief through a reload of the submitted preview chat: %s', async scenario => {
+it.each([
+  'short', 'long', 'other preview', 'account change',
+  'messages first short', 'messages first long', 'messages first logout', 'messages first account change',
+])('keeps the original Create brief through a reload of the submitted preview chat: %s', async scenario => {
   const { openLibrary, item, redirect, dispose, writePreview } = guestPreviewSession();
-  const brief = scenario === 'short' ? 'A' : '原稿🎨'.repeat(3000);
+  const messagesFirst = scenario.startsWith('messages first');
+  const leave = scenario.endsWith('account change') || scenario.endsWith('logout');
+  const brief = scenario.endsWith('short') ? 'A' : '原稿🎨'.repeat(3000);
+  const otherText = scenario.endsWith('short') ? 'B' : '预览🎨'.repeat(3000);
   const other = { kind: 'workflow', id: 'campaign', title: 'Campaign' } as const;
   try {
     createHarness([], openLibrary);
     await flush();
     await typeInComposer(editor(), brief);
-    if (scenario === 'other preview') {
-      await writePreview(other, 'Still editing', true);
+    if (messagesFirst || scenario === 'other preview') {
+      await writePreview(other, otherText, true);
       await redirect('cancel');
     }
     await writePreview(item, 'Send once', true);
     const sent = await redirect('success');
     expect(sent.sends).toHaveLength(1);
     expect(sent.sends[0].text).toContain('Send once');
+    if (messagesFirst) {
+      sent.showMessages();
+      await flush();
+      const saved = JSON.parse(readStorage('session', 'om:sa-guest-send-draft')!);
+      expect(saved).toMatchObject({ text: brief, returnTo: '/agent', skillPreviews: [{ text: otherText }] });
+      expect(saved.autoSend).toBeUndefined();
+      expect(saved.idempotencyKey).toBeUndefined();
+    }
     history.replaceState(null, '', '/agent?chat=new-chat');
     sent.visit('chat');
     await flush();
-    if (scenario === 'account change') setPrivateSwrIdentity({ userId: 'other', workspaceId: 'other' });
+    if (scenario.endsWith('account change')) setPrivateSwrIdentity({ userId: 'other', workspaceId: 'other' });
+    if (scenario.endsWith('logout')) setPrivateSwrIdentity(null);
     const restored = await redirect('refresh', false, 'chat');
     expect(editor().textContent).toBe('');
     history.replaceState(null, '', '/agent');
     restored.visit('create');
     await flush();
-    expect(editor().textContent).toBe(scenario === 'account change' ? '' : brief);
+    expect(editor().textContent).toBe(leave ? '' : brief);
     expect(restored.getAttachments()).toEqual([]);
     await openSkillPreview(openLibrary, item);
     expect(document.querySelector('.om-creation-skill-dialog .om-sa-composer-editor')?.textContent).toBe('');
-    if (scenario === 'other preview') {
+    if (messagesFirst || scenario === 'other preview') {
       await act(async () => document.querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
       await flush();
       await openSkillPreview(openLibrary, other);
-      expect(document.querySelector('.om-creation-skill-dialog .om-sa-composer-editor')?.textContent).toBe('Still editing');
+      expect(document.querySelector('.om-creation-skill-dialog .om-sa-composer-editor')?.textContent).toBe(leave ? '' : otherText);
     }
     expect(restored.sends).toHaveLength(0);
   } finally {

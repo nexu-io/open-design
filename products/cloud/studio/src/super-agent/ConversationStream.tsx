@@ -654,6 +654,7 @@ export function ConversationStream({
   } | null>(null);
   const detailItem = detail?.scope === effectiveScopeKey && !chat ? detail.item : null;
   const unsentPreviews = useRef(new Map<string, string>());
+  const previewTexts = (previews: Map<string, string>) => Array.from(previews, ([skillKey, text]) => ({ skillKey, text }));
   function rememberSkillPreview(item: SuperAgentResourceAttachment, value: string) {
     const key = resourceKey(item);
     if (value) unsentPreviews.current.set(key, value);
@@ -1328,7 +1329,10 @@ export function ConversationStream({
     const previewText = unsentPreviews.current.get(resourceKey(item)) ?? '';
     setDetail({
       item, back, home: { ...home, uploads: uploadBatchItems }, scope: effectiveScopeKey,
-      guestHome: { ...guestDraftInput(), text: home.text, segments: home.segments, attachments: home.attachments },
+      guestHome: {
+        ...guestDraftInput(), returnTo: currentReturnToPath(),
+        text: home.text, segments: home.segments, attachments: home.attachments,
+      },
     });
     setUploadBatchItems([]);
     applyComposerDraft({
@@ -1607,9 +1611,9 @@ export function ConversationStream({
     // new chat. The outgoing Create slot must back up the brief parked underneath.
     const parked = draftStudio === 'create' ? studioDrafts.current.get('create')?.guestHome : undefined;
     const content = detailItem && detail && !sendingPreview ? detail.guestHome : parked ?? guestDraftInput();
-    return { ...content, skillPreviews: Array.from(pending, ([skillKey, text]) => ({ skillKey, text })) };
+    return { ...content, skillPreviews: previewTexts(pending) };
   };
-  const { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, approvedSendId, verifyingLogin } = useGuestSendDraftLifecycle({
+  const { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, saveRemainingGuestDraft, approvedSendId, verifyingLogin } = useGuestSendDraftLifecycle({
     active, cloudGuest, awaitingCloudIdentity, hasMessages: Boolean(chat?.messages.length), draftStudio,
     canSubmit, submittingRef, identity: guestDraftIdentity, activeModeId: activeMode?.id, gameTemplateId: modeOptionsRef.current.gameTemplate?.id,
     routeCtx, getPageHideSnapshot: () => buildGuestSendDraftSnapshot(guestWorkspaceDraftInput()),
@@ -3107,6 +3111,9 @@ export function ConversationStream({
           // the navigation effect may never get a chance to park Create.
           studioDrafts.current.set('create', { ...detail.home, guestHome: detail.guestHome });
           unsentPreviews.current.delete(resourceKey(detailItem));
+          // Messages can disable the page-leave backup before the URL changes.
+          // Save only the remaining Create work, with no send intent.
+          saveRemainingGuestDraft({ ...detail.guestHome, skillPreviews: previewTexts(unsentPreviews.current) });
           setDetail(null);
         }
         if (!ok) {

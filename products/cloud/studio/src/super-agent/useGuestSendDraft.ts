@@ -14,7 +14,7 @@ import { snapshotFromSegments } from './nativeComposerDraft';
 import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './modeComposerHelpers';
 import type { MotionGallerySelection, SuperAgentCreationModeId } from './ModeResourceShowcase';
 import type { MotionSelection } from './motionComposerTracking';
-import { consumeGuestDraft, logoutRevision, publicAttachments, useGuestDraftBackup, type GuestDraft } from '../utils/guestDraftStore';
+import { consumeGuestDraft, logoutRevision, publicAttachments, saveGuestSendDraft, useGuestDraftBackup, type GuestDraft } from '../utils/guestDraftStore';
 export { clearMatchingGuestSendDraft, saveGuestSendDraft } from '../utils/guestDraftStore';
 
 // A cloud guest's draft, kept across refreshes while the login modal is open and across the sign-in
@@ -60,6 +60,7 @@ export function consumeGuestSendDraft() {
 
 export interface GuestSendDraftBuildInput {
   text: string;
+  returnTo?: string;
   segments?: ComposerSnapshot['segments'];
   skillPreviews?: SkillPreviewText[];
   example?: boolean;
@@ -144,7 +145,7 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
     modeId: input.modeId,
     ...(keepOptions ? { modeOptions } : {}),
     ...(input.appliedMoneyDefaultPortrait ? { appliedMoneyDefaultPortrait: true } : {}),
-    returnTo: currentReturnToPath(),
+    returnTo: input.returnTo ?? currentReturnToPath(),
     savedAt: Date.now(),
     ...(input.autoSend && !selectionOnly ? { autoSend: true } : {}),
     ...(input.previewHome ? { previewHome: input.previewHome } : {}),
@@ -205,8 +206,13 @@ export function useGuestSendDraftLifecycle(params: {
   }, [cloudGuest]);
   const latestStudio = useRef(draftStudio);
   latestStudio.current = draftStudio;
-  useGuestDraftBackup(active, identity, () => (cloudGuest
-    || (carried.current && !hasMessages && mountRevision !== undefined && mountRevision === logoutRevision()))
+  const canCarryDraft = () => carried.current && mountRevision !== undefined && mountRevision === logoutRevision();
+  function saveRemainingGuestDraft(input: GuestSendDraftBuildInput) {
+    if (!canCarryDraft()) return;
+    const { hasSavedDraft, serializedDraft } = buildGuestSendDraftSnapshot(input);
+    saveGuestSendDraft(hasSavedDraft, serializedDraft);
+  }
+  useGuestDraftBackup(active, identity, () => (cloudGuest || (!hasMessages && canCarryDraft()))
     // Media modes without a studio hand their live text to the next page.
     && (draftStudio !== null || latestStudio.current === null)
     ? { ...getPageHideSnapshot(), pendingIdempotencyKey: pending }
@@ -298,5 +304,5 @@ export function useGuestSendDraftLifecycle(params: {
     }, { viewKey: `guest_draft_resumed:${restoredEntryId ?? restoredWorkId ?? saved.modeId ?? 'default'}`, studio: picked ? 'game' : routeCtx.studio });
   }
 
-  return { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, approvedSendId, verifyingLogin: permission?.verifying };
+  return { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, saveRemainingGuestDraft, approvedSendId, verifyingLogin: permission?.verifying };
 }
