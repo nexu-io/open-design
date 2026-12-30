@@ -248,6 +248,15 @@ it('clears a password error on edit and keeps rate limits distinct from credenti
   expect(host.querySelector('.om-auth-field [role="alert"]')).toBeNull();
 });
 
+it('shows a failed security check for the whole form and leaves the address valid', async () => {
+  await render();
+  await fill('email', 'fixture@example.test');
+  fetcher.mockResolvedValueOnce(Response.json({ code: 'TURNSTILE_FAILED' }, { status: 400 }));
+  await submit();
+  expect(host.querySelector('form > [role="alert"]')).not.toBeNull();
+  expect(host.querySelector('[aria-invalid="true"]')).toBeNull();
+});
+
 it('starts a new flow when the address changes on a later step', async () => {
   await render();
   const title = () => host.querySelector('h1')?.textContent;
