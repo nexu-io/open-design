@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, useRef, useState } from 'react';
+import { act, Activity, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AMR_VERIFIED_SPEECH_VOICES } from '../../../shared/amr-media-contract';
@@ -248,6 +248,64 @@ describe('SoundStudioWorkspace', () => {
       prompt: 'Test prompt', parameters: expect.objectContaining(expected),
     }));
     expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-sound-1' }));
+  });
+
+  it('hydrates saved draft.parameters in HomeSoundComposer and delivers jobs when hidden inside React Activity', async () => {
+    const studio = makeStudio('music', accountMusic.id);
+    studio.draftKey = 'home-music/music';
+    studio.homeMediaControls = { mode: 'Audio generation', feature: 'music', scrollRef: { current: null } };
+    let resolveAudio!: (value: { job: GenerationJob }) => void;
+    assetRequestMock.mockReturnValueOnce(new Promise(resolve => { resolveAudio = resolve; }));
+    const onCreated = vi.fn();
+    const onError = vi.fn();
+    function Harness() {
+      const [visible, setVisible] = useState(true);
+      const [draft, setDraft] = useState<AssetDraft>({
+        prompt: 'Warm piano',
+        modality: 'audio',
+        model: accountMusic.id,
+        parameters: { duration: 30 },
+        references: [],
+      });
+      return <>
+        <button type="button" data-toggle-activity onClick={() => setVisible(v => !v)}>Toggle</button>
+        <Activity mode={visible ? 'visible' : 'hidden'}>
+          <HomeSoundComposer studio={studio} active={visible} draft={draft} setDraft={setDraft}
+            onCreated={onCreated} onError={onError} />
+        </Activity>
+      </>;
+    }
+    await act(async () => root.render(<I18nProvider initialLocale="en"><Harness /></I18nProvider>));
+    // Saved draft.parameters (duration: 30) must be hydrated immediately in the settings summary
+    expect(host.querySelector<HTMLButtonElement>('.om-image-settings-trigger')?.textContent).toContain('30s');
+    const submitBtn = host.querySelector<HTMLButtonElement>('.om-dock-actions button')!;
+    await act(async () => submitBtn.click());
+    expect(assetRequestMock).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'generate',
+      modality: 'audio',
+      model: accountMusic.id,
+      parameters: expect.objectContaining({ duration: 30 }),
+    }));
+    // Hide inside <Activity mode="hidden"> while request is in flight
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-toggle-activity]')!.click());
+    await act(async () => resolveAudio({
+      job: {
+        id: 'job-sound-activity',
+        state: 'queued',
+        modality: 'audio',
+        prompt: 'Warm piano',
+        model: { id: accountMusic.id, label: accountMusic.label, provider: accountMusic.provider },
+        createdAt: 1,
+        updatedAt: 1,
+        phase: 'queued',
+        assets: [],
+        requestHash: 'h',
+      } as unknown as GenerationJob,
+    }));
+    expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-sound-activity' }));
+    // Show again: submit button must be re-enabled (not stuck busy)
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-toggle-activity]')!.click());
+    expect(host.querySelector<HTMLButtonElement>('.om-dock-actions button')?.disabled).toBe(false);
   });
 
   async function renderSound(

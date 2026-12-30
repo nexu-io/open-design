@@ -10,7 +10,7 @@ import { useComposerUploads } from './useComposerUploads';
 import { VideoReferencePanel } from './VideoReferencePanel';
 import './signupGrant.css';
 import { trackNb3GiftJob } from './nb3GiftRefresh';
-import { getPrivateSwrIdentity } from './swrCache';
+import { getPrivateCacheEpoch, getPrivateSwrIdentity } from './swrCache';
 import { NB3_FLAGSHIP_MODEL, NB3_LITE_MODEL, signupGrantImageModel, signupImageParameters } from '../../../shared/signup-grant';
 import { useCreationModels } from './useCreationModels';
 import { Button } from 'open-design-ui/button';
@@ -473,6 +473,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     }
     setSubmitError(null);
     setBusy(true);
+    const submitEpoch = getPrivateCacheEpoch();
     const jobScope = cloudWeb && selected.provider === 'opendesign' && selected.modelId === NB3_LITE_MODEL ? getPrivateSwrIdentity() : null;
     const studioContext = studio
       ? { studio: studio.destination.studio.id, scene: studio.destination.scene.id, model: selected.id, ...(activeCapability ? { capabilityId: activeCapability.id } : {}) }
@@ -546,9 +547,10 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       if (runCount <= 1) {
         const result = await createJob(requestIds[0]);
         trackNb3GiftJob(result.job.id, jobScope);
-        if (mounted.current) {
+        if (getPrivateCacheEpoch() === submitEpoch) {
           // Keep the text-to-video ratio in the editor while the submitted video follows its first frame.
           // Never wipe the prompt when the backend immediately rejects or cancels the submission.
+          // Deliver even when hidden inside React <Activity> so mode switching never drops accepted jobs.
           const accepted = result.job.state !== 'failed' && result.job.state !== 'cancelled';
           setDraft(current => applySubmittedDraft(current, draft, { model: selected.id, parameters: { ...parameters.values, ...parsed } }, imageWorkspace && !draft.target && accepted));
           onCreated(result.job);
@@ -565,12 +567,12 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
         const primaryFailure = rejectedReasons.find(reason => Boolean(detectMonetizationGateFromError(reason, { provider: selected.provider }))) ?? rejectedReasons[0];
         if (createdJobs.length > 0) {
           for (const job of createdJobs) trackNb3GiftJob(job.id, jobScope);
-          if (mounted.current) {
+          if (getPrivateCacheEpoch() === submitEpoch) {
             const anyAccepted = createdJobs.some(job => job.state !== 'failed' && job.state !== 'cancelled');
             setDraft(current => applySubmittedDraft(current, draft, { model: selected.id, parameters: { ...parameters.values, ...parsed } }, imageWorkspace && !draft.target && rejectedReasons.length === 0 && anyAccepted));
             if (studio?.homeMediaControls?.onJobs) onCreated(createdJobs[0], createdJobs);
             else for (const job of createdJobs) onCreated(job);
-            if (primaryFailure) {
+            if (primaryFailure && mounted.current) {
               const gate = handleMonetizationGateError(
                 primaryFailure,
                 { pageName: trackingPage, studioId: effectiveStudioId, modality: draft.modality, provider: selected.provider },
@@ -605,7 +607,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
         setSubmitError(message);
         onError(message);
       }
-    } finally { if (mounted.current) setBusy(false); }
+    } finally { setBusy(false); }
   };
   submitRef.current = submit;
   const autoSubmitDraftKey = studio?.draftKey ?? (cloudWeb ? 'assets/create' : undefined);

@@ -464,6 +464,7 @@ type CloudDesignCreateCall = Parameters<NonNullable<PilotGamesPort['createDesign
 import { createArchivesRouter, emitMotionArchiveExportFinished } from '../routes/archives.ts';
 import { mountCloudBridgeRoutes } from '../routes/cloud-bridge.ts';
 import { mountAssetRoutes } from '../routes/assets.ts';
+import { mountMediaThreadRoutes } from '../routes/media-threads.ts';
 import { injectServerProductLibraryMeta, mountStudioProductRoutes } from '../routes/studio-products.ts';
 import { mountWorkflowAppsApi } from '../services/workflow-app-runtime.ts';
 import { createCatalogRoutes } from '../routes/catalog.ts';
@@ -5529,6 +5530,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   app.route('/', createSessionsRouter({ workspace, catalog, exports: exportsService, cloudTracking, workUsableMilestones }));
   app.route('/', createArchivesRouter({ archives, cloudTracking, workUsableMilestones }));
   mountAssetRoutes(app, { auth: authWithWelcome, assetService: assets });
+  mountMediaThreadRoutes(app, { auth: authWithWelcome, db });
   mountStudioProductRoutes(app, { config, authenticate: authWithWelcome, db });
   const workflowAppsRuntime = mountWorkflowAppsApi(app, { config, authenticate: authWithWelcome, db, assets, mediaJobs, listModels: (auth) => gateway.listMediaModels(gatewayCallContextFromAuth(auth)), storage, logger, startBackgroundLoop: Boolean(deps.startWorkflowAppRunner) });
   app.route('/', createLibraryUsageRoutes({ db, guard: assets.libraryQuota, auth: authWithWelcome }));

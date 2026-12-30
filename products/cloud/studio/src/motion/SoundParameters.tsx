@@ -4,7 +4,7 @@ import { InputNumber } from 'open-design-ui/input-number';
 import { Slider } from 'open-design-ui/slider';
 import { useId, useState } from 'react';
 import type { Model } from '../../../shared/gateway';
-import { generationOptions, resolveSpeechVoice, type GenerationOption } from '../../../shared/generation-options';
+import { generationOptions, resolveSpeechVoice, sanitizeSpeechVoiceParameters, type GenerationOption } from '../../../shared/generation-options';
 import { Select } from '../components/ui/Select';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
@@ -17,6 +17,26 @@ import { voicePreviewTrackId, type VoicePreviewController } from './voicePreview
 import { RiAddLine, RiArrowDownSLine, RiCloseLine, RiEqualizerLine } from 'open-design-ui/icons';
 
 const PRIMARY_AUDIO_KEYS = new Set(['voice', 'speed', 'duration', 'duration_seconds', 'music_length_ms', 'instrumental', 'vocal_gender', 'loop']);
+
+export function soundParameterDraftFromParams(
+  params: Record<string, unknown>,
+  model?: Model,
+  allowCustomVoice = true,
+): ParameterDraft {
+  const sanitized = sanitizeSpeechVoiceParameters(model, params, allowCustomVoice) ?? {};
+  const structuredKeys = new Set(model ? ((model.generationOptions ?? generationOptions(model, false))?.fields.map(field => field.key) ?? []) : []);
+  const values: Record<string, unknown> = {};
+  const extra: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(sanitized)) {
+    if (value === undefined) continue;
+    if (structuredKeys.has(key)) values[key] = value;
+    else extra[key] = value;
+  }
+  return {
+    values,
+    advanced: Object.keys(extra).length > 0 ? JSON.stringify(extra, null, 2) : '{}',
+  };
+}
 
 function resolveParameterState(model: Model, draft: ParameterDraft) {
   let extra: Record<string, unknown> = {};

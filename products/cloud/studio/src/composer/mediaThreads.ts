@@ -1,9 +1,13 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import type { GenerationJob } from '../../../shared/gateway';
+import { normalizeMediaThreadRecord, type MediaThreadRecord } from '../../../shared/media-threads';
 import { WORKSPACE_LOCATION_CHANGED } from '../utils/workspaceHistory';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { useAccountSummary } from '../motion/AccountSettings';
+import { gatewayRequest, type CloudApiError } from '../motion/gatewayClient';
+import { subscribePrivateCacheInvalidation } from '../motion/swrCache';
 import { readStorage, writeStorage, subscribeStorage } from '../gameHostBoundary/storage';
+import { useCloudWebMode } from '../motion/entitlementModalBus';
 import type { StudioScene } from '../motion/creativeStudios';
 import type { SoundTabId } from '../motion/soundTabs';
 
@@ -53,15 +57,64 @@ function subscribe(update: () => void) {
   };
 }
 
+function parseMediaHashId(hash: string): string | undefined {
+  if (!hash.startsWith('#media-')) return undefined;
+  try {
+    const decoded = decodeURIComponent(hash.slice('#media-'.length)).trim();
+    return decoded || undefined;
+  } catch {
+    // fail-open: malformed percent-encoding in URL hash simply means no matching media thread
+    return undefined;
+  }
+}
+
+function isPermanentMissingJobError(reason: unknown): boolean {
+  const err = reason as CloudApiError | undefined;
+  if (err?.status === 404) return true;
+  const code = String(err?.code ?? err?.errorCode ?? '').toUpperCase();
+  return code === 'NOT_FOUND' || code === 'JOB_NOT_FOUND';
+}
+
+function readLegacyLocalThreads(legacyKey: string): MediaThread[] {
+  if (!legacyKey) return [];
+  try {
+    const raw = readStorage('local', legacyKey);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map(normalizeMediaThreadRecord)
+      .filter((item): item is MediaThreadRecord => item !== null) as MediaThread[];
+  } catch {
+    // fail-open: corrupted or inaccessible legacy localStorage should not block cloud sync
+    return [];
+  }
+}
+
+function sortMediaThreads(list: MediaThread[]): MediaThread[] {
+  return [...list].sort((a, b) => {
+    const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+    if (pinDiff !== 0) return pinDiff;
+    return (b.updatedAt ?? 0) - (a.updatedAt ?? 0);
+  });
+}
+
 // Persist grouping, tool IDs and explicit user edits per account and workspace.
-// Prompts and results still come from authenticated job history.
-function createStore(key: string) {
-  let persist = Boolean(key);
+// In cloud mode, threads persist in PostgreSQL via `/motion-api/media-threads` (with one-time silent import
+// of any legacy localStorage threads). In desktop/local mode, threads remain in localStorage.
+// Prompts and results always come from authenticated job history.
+function createStore(storageKey: string, cloudMode: boolean) {
+  let persistLocal = Boolean(storageKey) && !cloudMode;
   let raw = '';
   let threads: MediaThread[] = [];
   let jobs = new Map<string, GenerationJob>();
   let error = false;
   let loaded = false;
+  let cloudThreadsLoaded = !cloudMode || !storageKey;
+  let legacyMigrationAttempted = false;
+  const deletedIds = new Set<string>();
+  const pendingCloudSyncIds = new Set<string>();
+  const attemptedDeepLinkIds = new Set<string>();
   const unavailable = new Set<string>();
   let request: Promise<void> | undefined;
   let snapshot = { threads, jobs, hash: location.hash, error };
@@ -70,15 +123,19 @@ function createStore(key: string) {
     notify();
   };
   const read = () => {
-    try {
-      const value = persist ? readStorage('local', key) || '[]' : raw;
-      if (value !== raw) {
-        const parsed: MediaThread[] = JSON.parse(value);
-        threads = parsed.filter(item => item?.turns?.length && item.turns.every(turn => Array.isArray(turn.ids) && turn.ids.length));
-        raw = value;
-      }
-    } catch { persist = false; }
-    if (threads !== snapshot.threads || location.hash !== snapshot.hash) snapshot = { threads, jobs, hash: location.hash, error };
+    if (!cloudMode) {
+      try {
+        const value = persistLocal ? readStorage('local', storageKey) || '[]' : raw;
+        if (value !== raw) {
+          const parsed: MediaThread[] = JSON.parse(value);
+          threads = parsed.filter(item => item?.turns?.length && item.turns.every(turn => Array.isArray(turn.ids) && turn.ids.length));
+          raw = value;
+        }
+      } catch { persistLocal = false; }
+    }
+    if (threads !== snapshot.threads || location.hash !== snapshot.hash) {
+      snapshot = { threads, jobs, hash: location.hash, error };
+    }
     return snapshot;
   };
   function merge(incoming: GenerationJob[]) {
@@ -86,7 +143,10 @@ function createStore(key: string) {
     // Preserve the newest status if polling and a local action finish out of order.
     const next = new Map([...jobs].filter(([id]) => ids.has(id)));
     for (const job of incoming) {
-      if (ids.has(job.id) && (next.get(job.id)?.updatedAt ?? -1) <= job.updatedAt) next.set(job.id, job);
+      if (ids.has(job.id) && (next.get(job.id)?.updatedAt ?? -1) <= job.updatedAt) {
+        next.set(job.id, job);
+        unavailable.delete(job.id);
+      }
     }
     jobs = next;
     error = false;
@@ -94,18 +154,98 @@ function createStore(key: string) {
   }
   function save(next: MediaThread[]) {
     threads = next;
-    try {
-      if (persist) {
-        const value = JSON.stringify(threads);
-        writeStorage('local', key, value);
-        raw = value;
+    if (!cloudMode) {
+      try {
+        if (persistLocal) {
+          const value = JSON.stringify(threads);
+          writeStorage('local', storageKey, value);
+          raw = value;
+        }
+      } catch { persistLocal = false; }
+    }
+  }
+  function applyServerThreads(serverList: MediaThreadRecord[]) {
+    const byId = new Map<string, MediaThread>();
+    for (const item of serverList) {
+      if (deletedIds.has(item.id)) continue;
+      byId.set(item.id, item as MediaThread);
+    }
+    // Keep any optimistic local thread/turn whose POST is still in-flight.
+    for (const local of threads) {
+      if (pendingCloudSyncIds.has(local.id) && !deletedIds.has(local.id)) {
+        const remote = byId.get(local.id);
+        if (!remote || local.turns.length > remote.turns.length) {
+          byId.set(local.id, local);
+        }
       }
-    } catch { persist = false; }
+    }
+    save(sortMediaThreads([...byId.values()]));
+  }
+  function reconcileSingleThread(serverThread: MediaThreadRecord) {
+    if (deletedIds.has(serverThread.id)) return;
+    const next = sortMediaThreads([
+      serverThread as MediaThread,
+      ...threads.filter(item => item.id !== serverThread.id),
+    ]);
+    save(next);
+    publish();
+  }
+  async function syncCloudThreads() {
+    if (!cloudMode || !storageKey) return;
+    if (!legacyMigrationAttempted) {
+      legacyMigrationAttempted = true;
+      const legacy = readLegacyLocalThreads(storageKey);
+      if (legacy.length > 0) {
+        try {
+          await gatewayRequest<{ imported: number }>('media-threads/import', 'POST', { threads: legacy }, { suppressAuthRecovery: true });
+          // fail-open: clearing legacy localStorage after successful cloud import is best-effort
+          try { writeStorage('local', storageKey, null); } catch { /* ignore storage quota/privacy errors */ }
+        } catch {
+          // fail-open: leave legacy localStorage intact so a future session can retry import cleanly
+        }
+      }
+    }
+    const listed = await gatewayRequest<{ threads: MediaThreadRecord[] }>('media-threads', 'GET', undefined, { suppressAuthRecovery: true });
+    const serverThreads = Array.isArray(listed?.threads)
+      ? listed.threads.map(normalizeMediaThreadRecord).filter((item): item is MediaThreadRecord => item !== null)
+      : [];
+    const hashId = parseMediaHashId(location.hash);
+    if (hashId && !deletedIds.has(hashId) && !serverThreads.some(item => item.id === hashId)) {
+      attemptedDeepLinkIds.add(hashId);
+      try {
+        const single = await gatewayRequest<{ thread: MediaThreadRecord }>(
+          `media-threads/${encodeURIComponent(hashId)}`,
+          'GET',
+          undefined,
+          { suppressAuthRecovery: true },
+        );
+        const normalized = normalizeMediaThreadRecord(single?.thread);
+        if (normalized) serverThreads.push(normalized);
+      } catch {
+        // fail-open: deep-linked thread does not exist or is inaccessible for this account/workspace
+      }
+    }
+    cloudThreadsLoaded = true;
+    applyServerThreads(serverThreads);
+    publish();
   }
   function update(id: string, changes: Pick<MediaThread, 'title' | 'pinned'>) {
     read();
-    save(threads.map(thread => thread.id === id ? { ...thread, ...changes } : thread));
+    save(sortMediaThreads(threads.map(thread => thread.id === id ? { ...thread, ...changes } : thread)));
     publish();
+    if (cloudMode && storageKey) {
+      void gatewayRequest<{ thread: MediaThreadRecord }>(`media-threads/${encodeURIComponent(id)}`, 'PATCH', changes)
+        .then(res => {
+          const normalized = normalizeMediaThreadRecord(res?.thread);
+          if (normalized) reconcileSingleThread(normalized);
+        })
+        .catch(() => {
+          // fail-open: reconcile optimistic rename/pin against server state on next refresh
+          void refresh().catch(() => {
+            // fail-open: refresh itself sets error banner state before rejecting
+          });
+        });
+    }
   }
   function rename(id: string, title: string) {
     const next = title.trim().slice(0, 100);
@@ -118,61 +258,132 @@ function createStore(key: string) {
     read();
     const thread = threads.find(item => item.id === id);
     if (!thread) return;
+    deletedIds.add(id);
+    pendingCloudSyncIds.delete(id);
     save(threads.filter(item => item !== thread));
     for (const turn of thread.turns) for (const jobId of turn.ids) unavailable.delete(jobId);
     if (location.hash === mediaHash(id)) history.replaceState(history.state, '', location.pathname + location.search);
     merge([]);
+    if (cloudMode && storageKey) {
+      void gatewayRequest(`media-threads/${encodeURIComponent(id)}`, 'DELETE')
+        .catch(() => {
+          // fail-open: optimistic delete already cleared UI; next refresh reconciles if server retained it
+        });
+    }
   }
   function append(id: string | undefined, batch: GenerationJob[], tool: MediaTool) {
     read();
     const previous = threads.find(thread => thread.id === id);
     // An in-flight follow-up must not recreate a thread that was just removed.
     if (!batch.length || (id && !previous)) return;
-    const turn = { kind: tool.kind, scene: tool.scene, sound: tool.sound, ids: batch.map(job => job.id) };
-    const next = { ...previous, id: previous?.id ?? batch[0].id, turns: [...(previous?.turns ?? []), turn], updatedAt: batch[0].updatedAt };
-    save([next, ...threads.filter(thread => thread.id !== next.id)]);
+    const turn: MediaTurn = { kind: tool.kind, scene: tool.scene, ...(tool.sound ? { sound: tool.sound } : {}), ids: batch.map(job => job.id) };
+    const nextId = previous?.id ?? batch[0].id;
+    const next: MediaThread = {
+      ...previous,
+      id: nextId,
+      turns: [...(previous?.turns ?? []), turn],
+      updatedAt: batch[0].updatedAt,
+    };
+    deletedIds.delete(nextId);
+    save(sortMediaThreads([next, ...threads.filter(thread => thread.id !== next.id)]));
     merge(batch);
     if (!previous) navigateMedia(next.id);
+    if (cloudMode && storageKey) {
+      pendingCloudSyncIds.add(nextId);
+      void gatewayRequest<{ thread: MediaThreadRecord }>('media-threads', 'POST', {
+        ...(id ? { id } : {}),
+        turn,
+        updatedAt: batch[0].updatedAt,
+      })
+        .then(res => {
+          pendingCloudSyncIds.delete(nextId);
+          const normalized = normalizeMediaThreadRecord(res?.thread);
+          if (normalized) reconcileSingleThread(normalized);
+        })
+        .catch(err => {
+          pendingCloudSyncIds.delete(nextId);
+          if ((err as CloudApiError | undefined)?.status === 404 && id) {
+            save(threads.filter(item => item.id !== id));
+            merge([]);
+          }
+        });
+    }
   }
   function missing(id: string) {
     return !jobs.has(id) && !unavailable.has(id);
   }
   function refresh() {
-    return request ??= import('../motion/assetClient')
-      .then(async ({ assetRequest }) => {
-        const result = await assetRequest<{ jobs: GenerationJob[] }>({ action: 'jobs' });
-        // The jobs list is bounded. Resolve older IDs only when that thread is opened.
-        const selected = threads.find(thread => mediaHash(thread.id) === location.hash);
-        const listed = new Set(result.jobs.map(job => job.id));
-        const older = (selected?.turns.flatMap(turn => turn.ids) ?? [])
-          .filter(id => !listed.has(id) && (missing(id) || pending(jobs.get(id)))).slice(-4);
-        const extra = await Promise.allSettled(older.map(jobId => assetRequest<{ job: GenerationJob }>({ action: 'status', jobId })));
-        const fetched = [...result.jobs];
-        extra.forEach((item, index) => {
-          if (item.status === 'fulfilled' && item.value.job) fetched.push(item.value.job);
-          else if (!jobs.has(older[index])) unavailable.add(older[index]);
-        });
+    return request ??= (async () => {
+      if (cloudMode && storageKey) {
+        await syncCloudThreads();
+      }
+      if (!threads.length) {
         loaded = true;
-        merge(fetched);
-      })
+        error = false;
+        publish();
+        return;
+      }
+      const { assetRequest } = await import('../motion/assetClient');
+      const result = await assetRequest<{ jobs: GenerationJob[] }>({ action: 'jobs' });
+      // The jobs list is bounded. Resolve older IDs only when that thread is opened.
+      const selected = threads.find(thread => mediaHash(thread.id) === location.hash);
+      const listed = new Set(result.jobs.map(job => job.id));
+      const older = (selected?.turns.flatMap(turn => turn.ids) ?? [])
+        .filter(id => !listed.has(id) && (missing(id) || pending(jobs.get(id)))).slice(-4);
+      const extra = await Promise.allSettled(older.map(jobId => assetRequest<{ job: GenerationJob }>({ action: 'status', jobId })));
+      const fetched = [...result.jobs];
+      extra.forEach((item, index) => {
+        if (item.status === 'fulfilled' && item.value.job) {
+          fetched.push(item.value.job);
+        } else if (item.status === 'rejected' && !jobs.has(older[index]) && isPermanentMissingJobError(item.reason)) {
+          // Only mark confirmed missing jobs (404) permanently unavailable; transient 503/network errors retry on next poll.
+          unavailable.add(older[index]);
+        }
+      });
+      loaded = true;
+      merge(fetched);
+    })()
       .catch(reason => { error = true; publish(); throw reason; })
       .finally(() => { request = undefined; });
   }
-  return { read, append, rename, togglePin, remove, refresh, merge, missing, unavailable, loaded: () => loaded };
+  return {
+    read,
+    append,
+    rename,
+    togglePin,
+    remove,
+    refresh,
+    merge,
+    missing,
+    unavailable,
+    hasAttemptedDeepLink: (id: string) => attemptedDeepLinkIds.has(id) || deletedIds.has(id),
+    loaded: () => loaded,
+    threadsLoaded: () => cloudThreadsLoaded,
+  };
 }
 
 const stores = new Map<string, ReturnType<typeof createStore>>();
+subscribePrivateCacheInvalidation(() => {
+  stores.clear();
+  notify();
+});
+
 export function useMediaThreads(enabled = true) {
+  const cloudMode = useCloudWebMode();
   const { account } = useAccountSummary({ eager: false });
   const user = account?.state === 'signed-in' && (account.appUserId ?? account.userId);
-  const key = user ? 'od.media.threads.v1/' + user + '/' + (account.activeWorkspace?.externalWorkspaceId ?? '') : '';
-  let store = stores.get(key);
-  if (!store) { store = createStore(key); stores.set(key, store); }
+  const storageKey = user ? 'od.media.threads.v1/' + user + '/' + (account.activeWorkspace?.externalWorkspaceId ?? '') : '';
+  const storeKey = `${cloudMode ? 'cloud' : 'local'}:${storageKey}`;
+  let store = stores.get(storeKey);
+  if (!store) { store = createStore(storageKey, cloudMode); stores.set(storeKey, store); }
   const state = useSyncExternalStore(subscribe, store.read, store.read);
   const active = state.threads.find(thread => mediaHash(thread.id) === state.hash);
-  const waiting = state.threads.some(thread => thread.turns.some(turn => turn.ids.some(id =>
+  const hashId = parseMediaHashId(state.hash);
+  const needsInitialCloudLoad = Boolean(cloudMode && storageKey && !store.threadsLoaded());
+  const needsDeepLinkLoad = Boolean(cloudMode && storageKey && hashId && !active && !store.hasAttemptedDeepLink(hashId));
+  const waiting = needsInitialCloudLoad || needsDeepLinkLoad || state.threads.some(thread => thread.turns.some(turn => turn.ids.some(id =>
     pending(state.jobs.get(id)) || ((active === thread || !store.loaded()) && store.missing(id)))));
-  useVisibilityPolling(store.refresh, { enabled: enabled && waiting, immediate: true, intervalMs: 2500, resetKey: key });
+  useVisibilityPolling(store.refresh, { enabled: enabled && waiting, immediate: true, intervalMs: 2500, resetKey: storeKey });
   return useMemo(() => ({ ...state, ...store, active }), [state, store, active]);
 }
 

@@ -3,17 +3,25 @@ import { act, useLayoutEffect } from 'react';
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { buildCapabilityPrompt } from '../../../shared/capability-registry';
 import type { GenerationJob } from '../../../shared/gateway';
 import { assetRequest } from '../motion/assetClient';
+import { gatewayRequest } from '../motion/gatewayClient';
+import { clearPrivateSwrCache } from '../motion/swrCache';
+import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { mediaAgentInstructions, mediaThreadSummary, useMediaThreads, navigateMedia, type MediaTool } from '../composer/mediaThreads';
 import MediaConversation, { mediaColumns } from './MediaConversation';
 
 vi.mock('../i18n/I18n', () => ({ useI18n: () => ({ locale: 'zh', t: (text: string) => text }) }));
-vi.mock('../motion/AccountSettings', () => ({ useAccountSummary: () => ({ account: { state: 'signed-in', userId: 'test' } }) }));
+vi.mock('../motion/AccountSettings', () => ({ useAccountSummary: () => ({ account: { state: 'signed-in', userId: 'test', activeWorkspace: { externalWorkspaceId: 'ws-1' } } }) }));
 vi.mock('../motion/assetClient', () => ({ assetRequest: vi.fn() }));
+vi.mock('../motion/gatewayClient', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../motion/gatewayClient')>();
+  return { ...actual, gatewayRequest: vi.fn() };
+});
 vi.mock('./HomeMediaComposer', () => ({
   default: ({ kind, seed, onChange, active }: React.ComponentProps<typeof import('./HomeMediaComposer').default>) => (
-    <div data-editor={active ? kind : undefined}>
+    <div data-editor={active ? kind : undefined} data-capability-options={seed?.capabilityOptions ? JSON.stringify(seed.capabilityOptions) : ''}>
       <textarea defaultValue={seed?.prompt ?? ''} />
       <button onClick={() => onChange(kind === 'image' ? 'video' : 'image')}>Switch</button>
       <button data-agent onClick={() => onChange('agent')}>Agent</button>
@@ -43,6 +51,9 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   navigateMedia();
+  setCachedCloudDisklessMode(false);
+  clearPrivateSwrCache();
+  writeStorage('local', 'od.media.threads.v1/test/ws-1', null);
   writeStorage('local', 'od.media.threads.v1/test/', null);
   vi.clearAllMocks();
 });
@@ -85,7 +96,7 @@ it('groups a batch, updates independent jobs, switches audio from queued to play
   expect(host.textContent).toContain('Cancelling');
   expect(host.querySelector('progress,[role="progressbar"]')).toBeNull();
   expect(host.textContent).not.toContain('%');
-  expect(readStorage('local', 'od.media.threads.v1/test/')).not.toContain('提示词');
+  expect(readStorage('local', 'od.media.threads.v1/test/ws-1')).not.toContain('提示词');
   vi.mocked(assetRequest).mockResolvedValueOnce({ jobs: [job('a', 'completed'), job('b', 'failed')] });
   await act(async () => media.refresh());
   const image = host.querySelector('img')!;
@@ -150,7 +161,7 @@ it('edits the title like an Agent chat and keeps the first cover after pinning a
   const summary = mediaThreadSummary(media.active!, media.jobs, 'Generations');
   expect(summary).toMatchObject({ title: '测试会话', pinned: true, intent: 'image', busy: true });
   expect(summary.firstJob?.libraryAssets?.[0]?.assetId).toBe('cover');
-  const stored = readStorage('local', 'od.media.threads.v1/test/')!;
+  const stored = readStorage('local', 'od.media.threads.v1/test/ws-1')!;
   expect(JSON.parse(stored)[0]).toMatchObject({ pinned: true, title: '测试会话' });
   expect(stored).not.toContain('提示词');
   await act(async () => media.togglePin('cover', false));
@@ -226,7 +237,7 @@ it('restores per-mode drafts and only replaces the target draft when re-editing'
 it('opens a workspace media destination with skeletons until the history arrives', async () => {
   const { writeWorkspaceHistory } = await import('../utils/workspaceHistory');
   const turns = ['history-a', 'history-b'].map(id => ({ ...tool, ids: [id] }));
-  writeStorage('local', 'od.media.threads.v1/test/', JSON.stringify([{ id: 'history', turns }]));
+  writeStorage('local', 'od.media.threads.v1/test/ws-1', JSON.stringify([{ id: 'history', turns }]));
   history.replaceState(null, '', '/agent/chat-1');
   await act(async () => root.render(<View />));
   await act(async () => writeWorkspaceHistory('/agent#media-history'));
@@ -276,4 +287,97 @@ it('limits Agent history to loaded jobs from the selected thread and preserves i
   expect(context).toContain('"assetId":"two"');
   expect(context).not.toContain('other');
   expect(mediaAgentInstructions(thread, jobs, 'x'.repeat(19999))).toHaveLength(19999);
+});
+
+it('unwraps feature preset directions and restores capability options on Edit again', async () => {
+  await act(async () => root.render(<View />));
+  const relightJob: GenerationJob = {
+    ...job('relight-1', 'completed'),
+    prompt: buildCapabilityPrompt('relight', 'Keep the rim light soft.', { direction: 'back', temperature: 'cool', mood: 'neon' }),
+    capabilityOptions: { direction: 'back', temperature: 'cool', mood: 'neon' },
+  };
+  await act(async () => media.append(undefined, [relightJob], { kind: 'image', scene: 'relight' }));
+  await act(async () => host.querySelector<HTMLButtonElement>('article > .mc-tools button')!.click());
+  expect(host.querySelector<HTMLTextAreaElement>('[data-editor] textarea')?.value).toBe('Keep the rim light soft.');
+  expect(host.querySelector<HTMLElement>('[data-editor]')?.dataset.capabilityOptions).toBe(
+    JSON.stringify({ direction: 'back', temperature: 'cool', mood: 'neon' }),
+  );
+
+  const multiShotJob: GenerationJob = {
+    ...job('ms-1', 'completed'),
+    modality: 'video',
+    prompt: buildCapabilityPrompt('multi-shot', 'A courier bikes across a rainy bridge.', { shots: '4', style: 'match' }),
+    capabilityOptions: { shots: '4', style: 'match' },
+  };
+  await act(async () => media.append('relight-1', [multiShotJob], { kind: 'video', scene: 'video-multi-shot' }));
+  const articles = host.querySelectorAll('article');
+  await act(async () => articles[articles.length - 1]!.querySelector<HTMLButtonElement>('.mc-tools button')!.click());
+  expect(host.querySelector<HTMLTextAreaElement>('[data-editor] textarea')?.value).toBe('A courier bikes across a rainy bridge.');
+});
+
+it('persists media threads in cloud PostgreSQL API, migrates legacy localStorage once, and retries transient 503 job lookups', async () => {
+  const storageKey = 'od.media.threads.v1/test/ws-1';
+  writeStorage('local', storageKey, JSON.stringify([
+    { id: 'legacy-1', title: 'Legacy Cut', turns: [{ kind: 'image', scene: 'text-to-image', ids: ['legacy-1'] }], updatedAt: 100 },
+  ]));
+  setCachedCloudDisklessMode(true);
+  clearPrivateSwrCache();
+
+  const serverThreads = [
+    { id: 'cloud-1', title: 'Cloud Cut', pinned: true, turns: [{ kind: 'image', scene: 'text-to-image', ids: ['cloud-1'] }], updatedAt: 200 },
+  ];
+  vi.mocked(gatewayRequest).mockImplementation(async (route, method = 'GET', body?: unknown) => {
+    if (route === 'media-threads/import' && method === 'POST') return { imported: 1 };
+    if (route === 'media-threads' && method === 'GET') return { threads: serverThreads };
+    if (route === 'media-threads/older-deep' && method === 'GET') {
+      return { thread: { id: 'older-deep', turns: [{ kind: 'image', scene: 'text-to-image', ids: ['older-deep'] }], updatedAt: 50 } };
+    }
+    if (route === 'media-threads' && method === 'POST') {
+      const payload = body as { id?: string; turn: MediaTool & { ids: string[] }; updatedAt?: number };
+      return { thread: { id: payload.id ?? payload.turn.ids[0], turns: [payload.turn], updatedAt: payload.updatedAt ?? 300 } };
+    }
+    if (route.startsWith('media-threads/') && method === 'PATCH') {
+      return { thread: { ...serverThreads[0], ...(body as Record<string, unknown>) } };
+    }
+    if (route.startsWith('media-threads/') && method === 'DELETE') {
+      return { ok: true, deleted: true };
+    }
+    return {};
+  });
+  vi.mocked(assetRequest)
+    .mockResolvedValueOnce({ jobs: [job('cloud-1', 'completed')] })
+    // Deep link older-deep lookup: first attempt hits transient 503, second attempt gets 404
+    .mockResolvedValueOnce({ jobs: [job('cloud-1', 'completed')] })
+    .mockRejectedValueOnce(Object.assign(new Error('Service unavailable'), { status: 503 }))
+    .mockResolvedValueOnce({ jobs: [job('cloud-1', 'completed')] })
+    .mockRejectedValueOnce(Object.assign(new Error('Job not found'), { status: 404 }));
+
+  await act(async () => root.render(<View />));
+  await act(async () => media.refresh());
+
+  expect(gatewayRequest).toHaveBeenCalledWith('media-threads/import', 'POST', expect.objectContaining({
+    threads: [expect.objectContaining({ id: 'legacy-1', title: 'Legacy Cut' })],
+  }), { suppressAuthRecovery: true });
+  expect(readStorage('local', storageKey)).toBeNull();
+  expect(media.threads.map(item => item.id)).toEqual(['cloud-1']);
+
+  // Rename, pin, append, and remove sync to cloud endpoints
+  await act(async () => media.rename('cloud-1', 'Renamed Cloud'));
+  expect(gatewayRequest).toHaveBeenCalledWith('media-threads/cloud-1', 'PATCH', { title: 'Renamed Cloud' });
+  await act(async () => media.togglePin('cloud-1', false));
+  expect(gatewayRequest).toHaveBeenCalledWith('media-threads/cloud-1', 'PATCH', { pinned: false });
+  await act(async () => media.append(undefined, [job('fresh-cloud', 'completed')], tool));
+  expect(gatewayRequest).toHaveBeenCalledWith('media-threads', 'POST', expect.objectContaining({
+    turn: { kind: 'image', scene: 'text-to-image', ids: ['fresh-cloud'] },
+  }));
+  await act(async () => media.remove('fresh-cloud'));
+  expect(gatewayRequest).toHaveBeenCalledWith('media-threads/fresh-cloud', 'DELETE');
+
+  // Deep link loads thread by ID, transient 503 does NOT mark job unavailable, confirmed 404 DOES
+  await act(async () => navigateMedia('older-deep'));
+  await act(async () => media.refresh());
+  expect(media.active?.id).toBe('older-deep');
+  expect(media.unavailable.has('older-deep')).toBe(false);
+  await act(async () => media.refresh());
+  expect(media.unavailable.has('older-deep')).toBe(true);
 });

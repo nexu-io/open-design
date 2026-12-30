@@ -1,3 +1,10 @@
+import {
+  buildCapabilityPrompt,
+  cameraControlCapabilityControls,
+  multiShotCapabilityControls,
+  nativeAudioCapabilityControls,
+  relightCapabilityControls,
+} from '../../../shared/capability-registry';
 import type { Modality } from '../../../shared/gateway';
 import { imageFeaturePromptPrefix, relightControls } from '../../../shared/image-features';
 import { videoFeaturePromptPrefix, videoFeatures } from '../../../shared/video-features';
@@ -7,15 +14,35 @@ function controlCombinations(controls: readonly { key: string; choices: readonly
     combinations.flatMap(previous => choices.map(({ value }) => ({ ...previous, [key]: value }))), [{}]);
 }
 
+function capabilityPromptPrefix(capabilityId: string, options: Record<string, string> = {}) {
+  const sentinel = '__OPEN_DESIGN_PROMPT_SENTINEL__';
+  const built = buildCapabilityPrompt(capabilityId, sentinel, options);
+  const idx = built.lastIndexOf(sentinel);
+  return idx >= 0 ? built.slice(0, idx) : '';
+}
+
+function dedupeLongestFirst(values: readonly string[]): string[] {
+  return [...new Set(values.filter(Boolean))].sort((a, b) => b.length - a.length);
+}
+
 const prefixesByModality = {
-  image: [
+  image: dedupeLongestFirst([
+    capabilityPromptPrefix('remove-background'),
     imageFeaturePromptPrefix('remove-background'),
+    capabilityPromptPrefix('image-blend'),
+    imageFeaturePromptPrefix('image-blend'),
     // Saved generations from the retired scene still carry its fixed prompt prefix.
     'Keep the character from the reference images consistent: the same face, hairstyle, body shape, skin tone, outfit and distinguishing features. ',
+    ...controlCombinations(relightCapabilityControls).map(choices => capabilityPromptPrefix('relight', choices)),
     ...controlCombinations(relightControls).map(choices => imageFeaturePromptPrefix('relight', choices)),
-  ],
-  video: Object.values(videoFeatures).flatMap(feature =>
-    controlCombinations(feature.controls).map(choices => videoFeaturePromptPrefix(feature.id, choices))),
+  ]),
+  video: dedupeLongestFirst([
+    ...Object.values(videoFeatures).flatMap(feature =>
+      controlCombinations(feature.controls).map(choices => videoFeaturePromptPrefix(feature.id, choices))),
+    ...controlCombinations(cameraControlCapabilityControls).map(choices => capabilityPromptPrefix('camera-control', choices)),
+    ...controlCombinations(multiShotCapabilityControls).map(choices => capabilityPromptPrefix('multi-shot', choices)),
+    ...controlCombinations(nativeAudioCapabilityControls).map(choices => capabilityPromptPrefix('native-audio', choices)),
+  ]),
   audio: [],
 };
 

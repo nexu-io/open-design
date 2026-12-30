@@ -9,7 +9,9 @@ import type { GenerationJob } from '../../../shared/gateway';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import type { AssetDraft } from '../motion/AssetComposer';
+import { assetPromptForReuse } from '../motion/assetPromptForReuse';
 import { assetRequest } from '../motion/assetClient';
+import { isFeatureScene, mediaEditorDestination } from '../motion/creativeStudios';
 import { loadGateway } from '../motion/gatewayClient';
 import { getPrivateCacheEpoch } from '../motion/swrCache';
 import { assertRetryEpoch, buildRetryAssetRequest } from '../motion/videoSubmissionDefaults';
@@ -84,12 +86,33 @@ function SoundResult({ src, title, onDuration }: { src: string; title: string; o
   </div>;
 }
 
-function draftFor(job: GenerationJob, edit: boolean): AssetDraft {
-  return { modality: job.modality, model: job.model.id, parameters: job.parameters,
-    prompt: edit ? job.prompt : '', references: edit ? (job.imageReferences ?? job.library?.references ?? []).map(ref => ({
+function stringCapabilityOptions(raw?: Record<string, unknown>): Record<string, string> | undefined {
+  if (!raw) return undefined;
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === 'string') out[key] = value;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+function draftFor(job: GenerationJob, edit: boolean, tool?: MediaTool): AssetDraft {
+  const feature = Boolean(tool && isFeatureScene(mediaEditorDestination(tool.scene).scene));
+  const capabilityOptions = edit ? stringCapabilityOptions(job.capabilityOptions) : undefined;
+  return {
+    modality: job.modality,
+    model: job.model.id,
+    parameters: job.parameters,
+    ...(capabilityOptions ? {
+      capabilityOptions,
+      ...(job.modality === 'image' ? { relight: capabilityOptions } : {}),
+      ...(job.modality === 'video' ? { videoChoices: capabilityOptions } : {}),
+    } : {}),
+    prompt: edit ? (feature ? assetPromptForReuse(job.prompt, job.modality) : job.prompt) : '',
+    references: edit ? (job.imageReferences ?? job.library?.references ?? []).map(ref => ({
       reference: { assetId: ref.assetId, versionId: ref.versionId, role: ref.role }, name: ref.assetId,
       ...('isVideo' in ref && ref.isVideo ? { isVideo: true } : {}),
-    })) : [] };
+    })) : [],
+  };
 }
 
 export function mediaColumns(ratio: number, count: number) {
@@ -247,7 +270,7 @@ function MediaTurnCard({ turn, media, busy, action, reset }: {
       })}
     </div>
     <div className="mc-tools">
-      <Button type="button" variant="plain" onClick={() => reset(turn, draftFor(first, true))}><RemixIcon name="edit-line" size={15} />{t('Edit again')}</Button>
+      <Button type="button" variant="plain" onClick={() => reset(turn, draftFor(first, true, turn))}><RemixIcon name="edit-line" size={15} />{t('Edit again')}</Button>
       {!jobs.some(pending) && <Button type="button" variant="plain" disabled={busy} onClick={() => action(first, turn, 'retry')}><RemixIcon name="refresh-line" size={15} />{t('Generate again')}</Button>}
     </div>
   </article>;

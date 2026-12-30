@@ -54,23 +54,30 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
   const [models, setModels] = useState<Record<string, string | null>>({});
   const drafts = useRef(new Map<string, AssetDraft>());
   const draftKey = prefix + toolId;
+  const sharedKey = `${prefix}__shared__`;
   const content = useRef<Pick<AssetDraft, 'prompt' | 'references'> | undefined>(undefined);
   const initialDraft = useMemo(() => {
+    const persisted = threadId ? undefined : readPersistedStudioDrafts<AssetDraft>();
     const saved = drafts.current.get(draftKey) ?? (threadId
       ? (tool?.sound ?? tool?.scene) === toolId ? seed : undefined
-      : readPersistedStudioDrafts<AssetDraft>()[draftKey]);
-    const shared = content.current ?? saved;
+      : persisted?.[draftKey]);
+    const returningSaved = returningTool && returningTool === toolId ? saved : undefined;
+    const shared = content.current ?? returningSaved ?? persisted?.[sharedKey] ?? saved;
     if (!shared) return;
     return {
       ...saved, modality: kind === 'music' ? 'audio' as const : kind, prompt: shared.prompt,
       references: editorScene === 'image-to-video' ? asFramePair(shared.references) : shared.references,
     };
-  }, [draftKey, threadId, tool, toolId, seed, kind, editorScene]);
+  }, [draftKey, sharedKey, returningTool, threadId, tool, toolId, seed, kind, editorScene]);
   const submitted = useRef(false);
   const receiveJobs = (jobs: GenerationJob[]) => {
     if (!threadId) {
       submitted.current = true;
-      for (const key of drafts.current.keys()) {
+      const keys = new Set<string>([sharedKey, ...drafts.current.keys()]);
+      for (const key of Object.keys(readPersistedStudioDrafts<AssetDraft>())) {
+        if (key.startsWith(prefix)) keys.add(key);
+      }
+      for (const key of keys) {
         clearPersistedStudioDraft(key);
         clearGuestStudioAutoSubmit(key);
       }
@@ -124,6 +131,11 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       drafts.current.set(draftKey, draft);
       if (threadId || submitted.current) return;
       savePersistedStudioDraft(draftKey, draft);
+      savePersistedStudioDraft(sharedKey, {
+        modality: draft.modality,
+        prompt: draft.prompt,
+        references: draft.references,
+      });
     },
     chooseModel: next => setModels(prev => prev[toolId] === next ? prev : { ...prev, [toolId]: next }),
     homeMediaControls: { onJobs: onJobs && receiveJobs, scrollRef, mode: active ? <CreationTypeMenu value={kind} onChange={onChange} /> : null, feature },

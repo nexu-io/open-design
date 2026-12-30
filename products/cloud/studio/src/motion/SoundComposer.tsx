@@ -56,6 +56,7 @@ import { useWorkspaceChrome } from './WorkspaceFrame';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { RiLoader4Line, RiSettings3Line, RiSparklingFill } from 'open-design-ui/icons';
 
+import { getPrivateCacheEpoch } from './swrCache';
 import { INPUT_LABEL, INPUT_PLACEHOLDER, SUBMIT_LABEL, resolveSoundModels } from './soundComposerOptions';
 import { SoundPromptMeta } from './SoundPromptMeta';
 export { resolveSoundModels } from './soundComposerOptions';
@@ -220,6 +221,7 @@ export function SoundComposer({
   const submit = async (autoRetry = false) => {
     if (!selected || accountNotIncluded || !promptReady || promptTooLong || !referencesReady || busy) return;
     setBusy(true);
+    const submitEpoch = getPrivateCacheEpoch();
     // Keep sources for other audio tools without sending unsupported inputs.
     const references = home && maxReferences === 0 ? [] : draft.references;
     const studioContext = { studio: studio.destination.studio.id, scene: effectiveTab, model: selected.id, ...(activeCapability ? { capabilityId: activeCapability.id } : {}) };
@@ -254,7 +256,8 @@ export function SoundComposer({
         ...(Object.keys(effectiveCapabilityOptions).length ? { capabilityOptions: effectiveCapabilityOptions } : {}),
         references: references.map(item => item.reference),
       });
-      if (mounted.current) {
+      if (getPrivateCacheEpoch() === submitEpoch) {
+        // Deliver even when hidden inside React <Activity> so mode switching never drops accepted jobs.
         setDraft(current => current === draft ? { ...current, model: selected.id, parameters: submitParams } : current);
         onCreated(result.job);
       }
@@ -278,7 +281,7 @@ export function SoundComposer({
       );
       if (!gate && mounted.current) onError((error as Error).message);
     } finally {
-      if (mounted.current) setBusy(false);
+      setBusy(false);
     }
   };
   submitRef.current = submit;

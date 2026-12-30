@@ -54,6 +54,7 @@ const CORE_CLOUD_TABLES = [
   'html_community_moderation_log',
   'html_review_cards',
   'html_review_receipts',
+  'media_threads',
 ];
 
 function stripSqlComments(sqlText: string): string {
