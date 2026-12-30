@@ -711,7 +711,7 @@ function artifactToResourceAttachment(artifact: SuperAgentArtifact): SuperAgentR
 }
 
 export function SuperAgentWorkspace({
-  active, handoffDeferred = false, onKeepAliveStateChange, chatId, motionEntry, homeVisit,
+  active, handoffDeferred = false, onKeepAliveStateChange, chatId: routeChatId, motionEntry, homeVisit,
   requestedMode: routeMode = null,
   requestedModeExplicit = false,
   requestedDesignModule = null,
@@ -809,6 +809,14 @@ export function SuperAgentWorkspace({
   const cloudGuest = useIsKnownCloudGuest();
   const cloudAccountEpoch = useCloudAccountEpoch();
   const chatOwner = useSyncExternalStore(subscribeSuperAgentCacheOwner, superAgentCacheOwner, () => 'local');
+  // An accepted first turn belongs to this editor even if a subsequent save
+  // blocks the URL change. Keep it subscribed across Settings until the route
+  // takes over. A fresh project lookup or account must never inherit it.
+  const [acceptedFilm, setAcceptedFilm] = useState<{
+    entry: NonNullable<typeof motionEntry>; owner: string; id: string;
+  } | null>(null);
+  const chatId = routeChatId ?? (acceptedFilm && acceptedFilm.entry === motionEntry && acceptedFilm.owner === chatOwner
+    ? acceptedFilm.id : null);
   const previousChatOwner = useRef(chatOwner);
   const recovery = useDesignDraftRecovery(chatOwner);
   const closeDraft = () => {
@@ -2210,12 +2218,15 @@ export function SuperAgentWorkspace({
     }
     const firstTurnFilmId = init?.turn && init.initialArtifact?.kind === 'motion-project'
       ? init.initialArtifact.projectId : undefined;
+    if (firstTurnFilmId && motionEntry && !routeAtRequest) {
+      setAcceptedFilm({ entry: motionEntry, owner: chatOwner, id: conversation.id });
+    }
     applyChatSnapshot(conversation, true, 'snapshot', firstTurnFilmId);
     if (hasAutoPreviewContent(conversation)) setViewerOpen(true);
     markMaterializedInPlace(conversation.id);
     onChatIdChangeRef.current(conversation.id, true);
     return conversation;
-  }, [selection.runtimeId, selection.engine, turnModel, effectivePermissionMode, applyChatSnapshot, upsertGlobalConversation, setConversations]);
+  }, [selection.runtimeId, selection.engine, turnModel, effectivePermissionMode, applyChatSnapshot, upsertGlobalConversation, setConversations, motionEntry, chatOwner]);
 
   const applyPendingHandoff = useCallback(() => {
     if (!active || handoffDeferred) return;
@@ -2613,6 +2624,11 @@ export function SuperAgentWorkspace({
         const result = await startSuperAgentTurn(target.id, turnPayload);
         applyChatSnapshot(result.conversation, false);
       } else {
+        if (cloud && initialArtifact?.kind === 'motion-project' && motionSaveRef.current) {
+          const navigation = motionNavigation.current;
+          await motionSaveRef.current();
+          if (!scopeStillOwned() || motionNavigation.current !== navigation) return !scopeStillOwned();
+        }
         // A new conversation and its first message go in one request, so a failed send leaves no empty one.
         const created = await createChat({ ...init, ...(meta?.requestId ? { requestId: meta.requestId } : {}), turn: turnPayload });
         meta?.onTargetChat?.(created.id);

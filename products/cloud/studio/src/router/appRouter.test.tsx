@@ -624,7 +624,11 @@ describe('KeepAliveSlot and useKeepAliveVisited', () => {
 });
 
 describe('useWorkspaceBlocker', () => {
-  it.each(['?project=film', '#project/film'])('guards Back from Agent retaining the film ID via %s', async suffix => {
+  it.each([
+    ['/agent/created-chat', '/editor/film'],
+    ['/editor/film', '/agent/created-chat?project=film'],
+    ['/editor/film', '/agent/created-chat#project/film'],
+  ])('guards Back to %s from %s even with matching film or chat IDs', async (destination, source) => {
     const save = vi.fn().mockRejectedValueOnce(new Error('Save refused')).mockResolvedValue(undefined);
     function Guard() {
       useWorkspaceBlocker({
@@ -634,7 +638,7 @@ describe('useWorkspaceBlocker', () => {
       return null;
     }
     const router = createAppRouter(<Guard />, {
-      memory: true, initialEntries: ['/editor/film', '/agent/created-chat' + suffix],
+      memory: true, initialEntries: [destination, source],
     });
     await act(async () => { root.render(<RouterProvider router={router} />); });
     const original = router.state.location.key;
@@ -643,7 +647,7 @@ describe('useWorkspaceBlocker', () => {
     expect(router.state.location.key).toBe(original);
     await act(async () => { await router.navigate(-1); });
     expect(save).toHaveBeenCalledTimes(2);
-    expect(router.state.location.pathname).toBe('/editor/film');
+    expect(router.state.location.pathname).toBe(destination);
   });
 
   it('returns from Settings to the retained no-chat Agent entry but guards a new task at the same URL', async () => {

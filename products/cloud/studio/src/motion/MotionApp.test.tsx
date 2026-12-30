@@ -305,6 +305,8 @@ it.each(['server error', 'timeout', 'wrong project'])('blocks a new conversation
 }, 15000);
 
 it.each([
+  ['existing-chat', 'mount return'], ['existing-chat', 'mount settings'],
+  [null, 'accepted idle'], [null, 'accepted running'],
   [null, 'return without chat'], [null, 'return with another chat'],
   [null, 'viewer'], ['existing-chat', 'viewer'], ['deleted-chat', 'viewer'],
   [null, 'new task'], ['existing-chat', 'new task'], [null, 'first send'], [null, 'reload'], [null, 'pending navigation'], [null, 'rejected navigation'],
@@ -319,17 +321,20 @@ it.each([
       { id: 'model-catalog', kind: 'model-catalog', title: 'Game asset catalog', createdAt: 2, updatedAt: 2, assetPresentationAt: 2 }],
     activeArtifactId: 'model-catalog',
   };
+  const mounted = scenario === 'mount return' || scenario === 'mount settings';
+  if (mounted) conversation.artifacts = [];
+  const accepted = scenario === 'accepted idle' || scenario === 'accepted running';
   const returning = scenario === 'return without chat' || scenario === 'return with another chat';
   const createFirst = scenario === 'first send' || returning;
   let lookupChatId = chatId;
-  if (createFirst) setCloudAuthHint('authenticated');
-  const created = { ...conversation, id: 'created-chat', artifacts: [project], activeArtifactId: project.id };
+  if (createFirst || accepted) setCloudAuthHint('authenticated');
+  const created = { ...conversation, state: scenario === 'accepted running' ? 'running' : 'idle', id: 'created-chat', artifacts: [project], activeArtifactId: project.id };
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), location.origin);
-    if (createFirst && url.pathname.endsWith('/settings/agents')) {
+    if ((createFirst || accepted) && url.pathname.endsWith('/settings/agents')) {
       return Response.json({ agents: [{ id: 'codex', label: 'Codex', installed: true, auth: 'signed-in', models: [{ id: 'gpt-5', label: 'GPT-5' }] }] });
     }
-    if (createFirst && url.pathname.endsWith('/account/summary')) {
+    if ((createFirst || accepted) && url.pathname.endsWith('/account/summary')) {
       return Response.json({ authenticated: true, user: { id: 'test-user' }, activeWorkspace: { id: 'test-workspace' }, billing: { plan: 'free' } });
     }
     if (url.pathname.endsWith('/chats') && init?.method === 'POST') return Response.json({ conversation: created, turnStarted: true });
@@ -474,6 +479,39 @@ it.each([
       expect(frame.contentDocument?.contains(pendingField)).toBe(true);
       expect(pendingField.value).toBe('Unsaved title');
     };
+    if (mounted) {
+      if (scenario === 'mount settings') await act(async () => { await navigateWorkspaceHistory('/settings/general'); });
+      const original = location.href;
+      beforeViewChange.mockRejectedValueOnce(new Error('Save refused'));
+      await act(async () => { await navigateWorkspaceHistory('/agent/existing-chat'); });
+      await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalledTimes(1));
+      expect(location.href).toBe(original);
+      assertPending();
+      return;
+    }
+    if (accepted) {
+      const submit = () => act(async () => container.querySelector<HTMLButtonElement>('.om-sa-composer button[type="submit"], .om-sa-composer button[aria-label="Send"]')!.click());
+      const creations = () => fetcher.mock.calls.filter(([url, init]) => String(url).endsWith('/chats') && init?.method === 'POST');
+      await typeInComposer(composer, 'Add a scene');
+      beforeViewChange.mockRejectedValueOnce(new Error('Save refused'));
+      await submit();
+      await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalledTimes(1));
+      expect(creations()).toHaveLength(0);
+      assertPending();
+      beforeViewChange.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Save refused'));
+      await submit();
+      await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalledTimes(3));
+      expect(creations()).toHaveLength(1);
+      expect(location.pathname).toBe('/editor/' + id);
+      const original = location.href;
+      await act(async () => { await navigateWorkspaceHistory('/settings/general'); });
+      await vi.waitFor(() => expect(document.querySelector('.om-settings-main')).toBeTruthy());
+      await act(async () => { await navigateWorkspaceHistory(original); });
+      await vi.waitFor(() => expect(document.querySelector('.om-settings-main')).toBeNull());
+      assertPending();
+      expect(container.querySelector('.om-sa-center-slot')?.textContent).toContain(historyText);
+      return;
+    }
     if (returning) {
       lookupChatId = scenario === 'return with another chat' ? 'existing-chat' : null;
       const backToFilm = () => act(async () => { await navigateWorkspaceHistory('/editor/' + id); });
@@ -596,7 +634,7 @@ it.each([
   } finally {
     act(() => root.unmount());
     container.remove();
-    if (createFirst) setCloudAuthHint(null);
+    if (createFirst || accepted) setCloudAuthHint(null);
     setCachedCloudDisklessMode(null);
     history.replaceState(null, '', '/');
   }

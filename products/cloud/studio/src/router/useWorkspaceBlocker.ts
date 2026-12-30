@@ -72,7 +72,7 @@ export function useWorkspaceBlocker({
   }
 
   const coveredEditor = useRef<LocationLike | null>(null);
-  const coveredAgent = useRef<{ key: string; projectId: string } | null>(null);
+  const coveredAgent = useRef<{ key: string; projectId: string; chatId: string | null } | null>(null);
   const traversal = useRef(false);
   const gameAction = useRef<NavigationType | null>(null);
   const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) => {
@@ -87,14 +87,18 @@ export function useWorkspaceBlocker({
     // workspace page removes it, including on push/replace with no project in either URL.
     if (enabled && retainedMotionProjectId && !actingRef.current) {
       const nextPage = readWorkspacePage(nextLocation.search, nextLocation.hash, nextLocation.pathname);
-      if (retainedMotionChatId && nextPage.superAgent && nextPage.superAgentChat === retainedMotionChatId) return false;
       const currentPage = readWorkspacePage(currentLocation.search, currentLocation.hash, currentLocation.pathname);
+      // A project link can supply an editor absent from the plain conversation.
+      // Returning to that chat is safe only if it already hosted the editor.
+      const fromChat = currentPage.settings ? coveredAgent.current?.chatId : currentPage.superAgentChat;
+      if (retainedMotionChatId && fromChat === retainedMotionChatId
+          && nextPage.superAgent && nextPage.superAgentChat === retainedMotionChatId) return false;
       if (nextPage.settings) {
         if (!currentPage.settings) {
           coveredEditor.current = editorProjectIdFromPath(currentLocation.pathname) === retainedMotionProjectId
             ? currentLocation : null;
-          coveredAgent.current = currentPage.superAgent && !currentPage.superAgentChat
-            ? { key: currentLocation.key, projectId: retainedMotionProjectId } : null;
+          coveredAgent.current = currentPage.superAgent
+            ? { key: currentLocation.key, projectId: retainedMotionProjectId, chatId: currentPage.superAgentChat } : null;
         }
         return false;
       }
