@@ -11,13 +11,11 @@ const cuts: Record<string, string[]> = {
     'surfaces Game Studio on home through the top bar, the deduplicated game shelf and the Agent box',
   ],
   'src/motion/signoutConfirmation.test.tsx': [
-    "guards a first submission that returns 'cancelled' (settings=false)",
-    'checks an extracted last frame (edited=true, settings=true)',
-    "leaves nothing behind after a confirmed sign-out on '/motion' '.om-sa-composer-editor' (desktop=false)",
+    "guards user text in /apps/drama-ad .od-wa-editor-title from the avatar",
+    "leaves nothing behind after a confirmed sign-out on '/design/prototype' '.om-design-composer-input' (desktop=true)",
   ],
   'src/super-agent/SuperAgentWorkspace.test.tsx': [
     'supports web preview device toolbar, browser options menu, and visual element annotation into composer',
-    'switches Design modules from the deck and updates the footer without a duplicate module picker',
   ],
 };
 const [shard, shards] = process.env.SHARD!.split('/').map(Number);
