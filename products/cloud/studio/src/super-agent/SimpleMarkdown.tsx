@@ -322,19 +322,44 @@ function renderFileLink(
   );
 }
 
+// The inline pattern stops at the first "(" in a bare URL or ")" in a Markdown target.
+// Extend only through balanced groups, leaving outer punctuation and subsequent tokens intact.
+function webLinkEnd(text: string, match: RegExpExecArray): number {
+  const token = match[0];
+  const end = match.index + token.length;
+  const prefix = /^(!?\[[^\]]*\]\()?https?:\/\//i.exec(token);
+  if (!prefix) return end;
+  const markdown = Boolean(prefix[1]);
+  const start = markdown ? token.indexOf('(', prefix[0].length) : token.length;
+  if (start < 0 || text[match.index + start] !== '(') return end;
+  let balancedEnd = match.index + start;
+  let depth = 0;
+  for (let i = balancedEnd; i < text.length && !/[\s<>]/.test(text[i]); i++) {
+    if (!markdown && /[，。、；：！？（）【】《》「」『』]/.test(text[i])) break;
+    if (text[i] === '(') depth++;
+    if (text[i] === ')') {
+      if (!depth) return markdown ? i + 1 : i;
+      depth--;
+    }
+    if (!depth) balancedEnd = i + 1;
+  }
+  return markdown ? end : balancedEnd;
+}
+
 const MAX_INLINE_NESTING_DEPTH = 4;
 
 function renderInline(text: string, opts: InlineRenderOptions, depth = 0): ReactNode[] {
   if (depth >= MAX_INLINE_NESTING_DEPTH) return [text];
   const tokens: ReactNode[] = [];
-  const pattern = /(!\[[^\]]*\]\((?:<[^>\n]+>|[^\s)]+)\)|`[^`\n]+`|\[[^\]]+\]\((?:<[^>\n]+>|file:\/\/\/[^)\n]+|\/[^)\n]+|\.{1,2}\/[^)\n]+|[^)\s]+)\)|\*\*(?:[^*\n]|\*(?!\*))+\*\*|~~[^~\n]+~~|\*[^*\n]+\*|https?:\/\/[^\s<>()]+|file:\/\/\/[^\s<>()]+|(?:[a-z]:[\\/]|\/|\.{1,2}[\\/])?(?:[A-Za-z0-9_@.-]+[\\/])*[A-Za-z0-9_@.-]+\.[a-z\d]+(?:#[A-Za-z0-9_./:-]+)?(?![A-Za-z0-9_/:?-]|\.[A-Za-z0-9_.-]))/gi;
+  const pattern = /(!\[[^\]]*\]\((?:<[^>\n]+>|[^\s)]+)\)|`[^`\n]+`|\[[^\]]+\]\((?:<[^>\n]+>|file:\/\/\/[^)\n]+|\/[^)\n]+|\.{1,2}\/[^)\n]+|[^)\s]+)\)|\*\*(?:[^*\n]|\*(?!\*))+\*\*|~~[^~\n]+~~|\*[^*\n]+\*|https?:\/\/[^\s<>()，。、；：！？（）【】《》「」『』]+|file:\/\/\/[^\s<>()]+|(?:[a-z]:[\\/]|\/|\.{1,2}[\\/])?(?:[A-Za-z0-9_@.-]+[\\/])*[A-Za-z0-9_@.-]+\.[a-z\d]+(?:#[A-Za-z0-9_./:-]+)?(?![A-Za-z0-9_/:?-]|\.[A-Za-z0-9_.-]))/gi;
   let last = 0;
   let match: RegExpExecArray | null;
   let key = 0;
 
   while ((match = pattern.exec(text)) !== null) {
     if (match.index > last) tokens.push(text.slice(last, match.index));
-    const full = match[0];
+    pattern.lastIndex = webLinkEnd(text, match);
+    const full = text.slice(match.index, pattern.lastIndex);
 
     if (full.startsWith('![')) {
       const altEnd = full.indexOf('](');
@@ -385,7 +410,7 @@ function renderInline(text: string, opts: InlineRenderOptions, depth = 0): React
       tokens.push(renderFileLink(key++, trimmed, undefined, opts));
       if (suffix) tokens.push(suffix);
     } else if (full.startsWith('http://') || full.startsWith('https://')) {
-      const trimmed = full.replace(/[.,;:!?)]+$/, '');
+      const trimmed = full.replace(/[.,;:!?]+$/, '');
       const suffix = full.slice(trimmed.length);
       const href = safeHref(trimmed);
       if (href) {
