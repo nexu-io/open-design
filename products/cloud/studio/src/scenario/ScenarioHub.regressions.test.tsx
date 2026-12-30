@@ -63,6 +63,7 @@ vi.mock('../super-agent/StudioLauncherModelPicker', () => ({
 import { ScenarioHub, type AdsStudioDraft } from './ScenarioHub';
 import { AdsPhotoHandoff } from './AdsPhotoHandoff';
 import { ProductPhotoButton } from '../super-agent/ProductPhotoButton';
+import { AssetUploadError } from '../motion/assetUploadError';
 import { heroSignupGrantGuidance, productUrlGuidance } from './adsStudioSeed';
 
 function makeChrome(overrides: Partial<WorkspaceChrome> = {}): WorkspaceChrome {
@@ -222,6 +223,26 @@ describe('ScenarioHub review regressions', () => {
     } finally {
       unsubscribe();
     }
+  });
+
+  it.each([
+    ['unknown', 'Check the asset library before uploading unconfirmed files again.'],
+    ['rejected', 'Could not upload photo.png'],
+  ] as const)('distinguishes a product photo upload with outcome %s', async (outcome, message) => {
+    const handoff = vi.fn();
+    hubMockState.uploadLibraryAsset.mockRejectedValueOnce(new AssetUploadError(outcome));
+    await act(async () => root.render(
+      <I18nProvider initialLocale="en">
+        <AdsPhotoHandoff.Provider value={handoff}><ProductPhotoButton active /></AdsPhotoHandoff.Provider>
+      </I18nProvider>,
+    ));
+    const input = host.querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(input, 'files', { value: [new File(['photo'], 'photo.png', { type: 'image/png' })] });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(document.querySelector('.hf-toast-viewport')?.textContent).toContain(message);
+    expect(input.disabled).toBe(false);
+    expect(handoff).not.toHaveBeenCalled();
+    expect(hubMockState.uploadLibraryAsset).toHaveBeenCalledOnce();
   });
 
   it('keeps the first product upload when the other picker is used after sign-in', async () => {

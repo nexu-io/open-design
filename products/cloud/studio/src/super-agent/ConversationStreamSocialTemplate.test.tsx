@@ -227,6 +227,25 @@ it.each([1, 29])('replaces a social template with a motion remix while keeping %
   expect(JSON.stringify(harness.sends[0])).not.toContain('surprise-unboxing');
 });
 
+it.each([0, 1, 28, 29])('switches from Motion Remix to Prototype without routing %i photos to Motion', async count => {
+  const photos = Array.from({ length: count }, (_, i) => ({ ...USER_PHOTO, id: 'photo-' + i }));
+  const harness = createHarness(photos);
+  await flush();
+  await typeInComposer(editor(), 'Keep the product label');
+  await pickMotionRemix();
+  expect(harness.getAttachments().at(-1)?.kind).toBe('motion-template');
+  await pickHomeStarter('Try it out');
+  expect(harness.getAttachments()).toEqual(photos);
+  await act(async () => sendBtn().click());
+  await flush();
+  expect(harness.sends).toHaveLength(1);
+  expect(harness.sends[0].meta?.overrideAttachments ?? []).toEqual(photos);
+  expect(harness.sends[0].text).toContain('Keep the product label');
+  expect(harness.sends[0].text).toContain('clickable app prototype');
+  expect(harness.sends[0].text).not.toContain('Create a set of ads');
+  expect(JSON.stringify(harness.sends[0])).not.toContain('motion-template');
+});
+
 it.each([28, 29])('replaces a motion remix with a social template before capping %i photos', async count => {
   const photos = Array.from({ length: count }, (_, i) => ({ ...USER_PHOTO, id: 'photo-' + i }));
   const harness = createHarness(photos);

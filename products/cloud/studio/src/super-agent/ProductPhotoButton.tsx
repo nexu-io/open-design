@@ -4,6 +4,7 @@ import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { uploadLibraryAsset } from '../motion/assetClient';
+import { AssetUploadError } from '../motion/assetUploadError';
 import { openEntitlementModal } from '../motion/entitlementModalBus';
 import { checkMissedLogout, getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, isCurrentPrivateStorageEpoch } from '../motion/swrCache';
 import { AdsPhotoHandoff } from '../scenario/AdsPhotoHandoff';
@@ -52,7 +53,12 @@ export function ProductPhotoButton({ active }: { active: boolean }) {
     if (active) openAds?.({ reference: { assetId, versionId }, name });
   });
 
-  const fail = useEffectEvent((name: string) => showToast(t('Could not upload {name}', { name }), 'error', 'feedback'));
+  const fail = useEffectEvent((name: string, reason: unknown) => {
+    const message = reason instanceof AssetUploadError && reason.outcome === 'unknown'
+      ? t('Check the asset library before uploading unconfirmed files again.')
+      : t('Could not upload {name}', { name });
+    showToast(message, 'error', 'feedback');
+  });
 
   useEffect(() => {
     if (!active || !openAds || hydrating) return;
@@ -92,7 +98,7 @@ export function ProductPhotoButton({ active }: { active: boolean }) {
     }).catch(reason => {
       if (!current()) return;
       if (!handleAdsMonetizationError(reason, { modality: 'image' })) {
-        fail(file.name);
+        fail(file.name, reason);
       }
     }).finally(() => {
       if (!controller.signal.aborted) setSelection(null);

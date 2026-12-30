@@ -3809,6 +3809,8 @@ export function ConversationStream({
                 setCreationType('agent');
                 applyHomeExample(prompt);
                 updatePickedResources([...attachmentsRef.current.filter(keepResource), item]);
+                // The next example should replace this starter and keep the user's uploads.
+                autoSampleKeyRef.current = resourceKey(item);
                 handleApplyTemplate({ remix: true });
               }}
               active={active}
