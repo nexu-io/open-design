@@ -290,6 +290,7 @@ import {
   mountHtmlCommunityApiRoutes,
   mountHtmlCommunityShareRoutes,
   resolveHtmlCommunityLegacyRedirect,
+  resolveHtmlExploreSeoOrigin,
 } from '../routes/html-community/mount.ts';
 import { reviewerPreviewRoutes } from '../routes/html-community/reviewer-preview.ts';
 import { reviewPath, type ReviewTarget } from '../services/html-community/reviewer-preview.ts';
@@ -6412,7 +6413,8 @@ export function createApiApp(deps: CreateApiAppDeps): {
       let localizedHtml = localizeStudioDocument(rawHtml, pathname, config.APP_PUBLIC_ORIGIN, c.req.header('accept-language'));
       let htmlRobotsHeaders: Record<string, string> = {};
       if (htmlCommunityEnabled) {
-        const seo = await applyHtmlCommunitySeoToDocument({ service: htmlCommunityService, html: localizedHtml, pathname, appPublicOrigin: config.APP_PUBLIC_ORIGIN });
+        const seoOrigin = resolveHtmlExploreSeoOrigin(config, c.req.raw);
+        const seo = await applyHtmlCommunitySeoToDocument({ service: htmlCommunityService, html: localizedHtml, pathname, appPublicOrigin: seoOrigin });
         if (seo instanceof Response) return page.finish(seo);
         localizedHtml = seo.html;
         if (seo.notFound) notFoundRoute = true;
