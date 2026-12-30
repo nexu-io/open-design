@@ -251,7 +251,7 @@ export type ClaimMediaJobOutcome =
   | { kind: 'claimed'; row: typeof jobs.$inferSelect }
   | { kind: 'cap_exceeded'; row: typeof jobs.$inferSelect }
   | { kind: 'poll_cap_exceeded'; row: typeof jobs.$inferSelect }
-  | { kind: 'skipped'; terminal?: boolean; pendingSaveRetry?: PersistedSavePendingRetry }
+  | { kind: 'skipped'; terminal?: boolean; pendingSaveRetry?: PersistedSavePendingRetry; retryAfterMs?: number }
   | { kind: 'crashed_pre_submit'; row: typeof jobs.$inferSelect; message: string };
 
 export async function claimOrTakeOverMediaJob(params: {
@@ -310,6 +310,11 @@ export async function claimOrTakeOverMediaJob(params: {
     candidate.claimToken !== null
     && candidate.updatedAt instanceof Date
     && now.getTime() - candidate.updatedAt.getTime() >= staleClaimTimeoutMs;
+
+  // Cancelling refreshes `updatedAt`, so a dead worker's claim can look live to the only redelivery.
+  if (candidate.state === 'cancelling' && candidate.claimToken !== null && !isStaleCrashTakeover) {
+    return { kind: 'skipped', retryAfterMs: candidate.updatedAt.getTime() + staleClaimTimeoutMs - now.getTime() };
+  }
 
   if (isStaleCrashTakeover && !candidate.remoteId) {
     const unknownMsg =

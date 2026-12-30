@@ -596,6 +596,10 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
       canDeferPollWakeup: Boolean(deps.delayJob) && !retrySave,
     });
     if (claimOutcome.kind === 'skipped') {
+      if (claimOutcome.retryAfterMs !== undefined && deps.delayJob) {
+        await deps.delayJob(claimOutcome.retryAfterMs);
+        return { skipped: true, jobId, delayMs: claimOutcome.retryAfterMs };
+      }
       const recoveredToFailed = claimOutcome.pendingSaveRetry && deps.scheduleSavePendingRetry
         ? await ensurePersistedSavePendingRetryDelivery({
             db: deps.db, scheduleSavePendingRetry: deps.scheduleSavePendingRetry, logger: deps.logger,
