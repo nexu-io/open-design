@@ -17,6 +17,25 @@ export function registerMediaQueue100ApiCases(
   createApiFixture: typeof CreateApiFixtureFn,
   silentLogger: Logger,
 ): void {
+  it('rejects invalid media request IDs before enqueueing a generation', async (t) => {
+    const { app, queues, gateway } = createApiFixture();
+    const enqueue = t.mock.method(queues, 'enqueueMediaGenerate');
+    const submit = t.mock.method(gateway, 'submitTask');
+    for (const requestId of ['bad\nheader', 'a'.repeat(101), 'job 1', '', '   ', null, 123, {}]) {
+      const response = await app.request(modelPaths.generate, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ modality: 'image', model: 'opendesign:mock-image-1', prompt: 'Paper boat', requestId }),
+      });
+      assert.equal(response.status, 400);
+      const body = await response.json() as { code: string; applied: boolean };
+      assert.equal(body.code, 'INVALID_ARGUMENT');
+      assert.equal(body.applied, false);
+    }
+    assert.equal(enqueue.mock.callCount(), 0);
+    assert.equal(submit.mock.callCount(), 0);
+  });
+
   it('end-to-end admits 100 queued jobs with priorities 1..100, rejects #101 with 429 while allowing paid resume/retry-save recovery, lists all 100 by default, progresses a 25-job batch through 3 plan slots via non-blocking cooperative polling, supports instant sleep-gap cancellation, and resets poll deadline on resume', async (t) => {
     const trackedGenerations: Array<Record<string, unknown>> = [];
     const posthogFetch: typeof fetch = async (_input, init) => {
