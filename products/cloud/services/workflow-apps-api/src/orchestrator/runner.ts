@@ -4,6 +4,7 @@ import {
   AmrUpstreamError,
   type AmrAttribution,
   type AmrCatalogModel,
+  type AmrMediaTaskResult,
   type CloudAmrClient,
 } from '@open-design/cloud-amr-kit';
 import {
@@ -31,6 +32,26 @@ class RunCancelledError extends Error {
     super(message);
     this.name = 'RunCancelledError';
   }
+}
+
+/** AMR reported the task itself as failed or gone, so replacing it cannot lose a finished render. */
+class MediaTaskFailedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MediaTaskFailedError';
+  }
+}
+
+function isTaskGone(err: unknown): boolean {
+  return (
+    err instanceof MediaTaskFailedError ||
+    (err instanceof AmrUpstreamError && (err.status === 404 || err.status === 410))
+  );
+}
+
+/** True while AMR may still hold a paid render for this shot. Check that task before submitting another. */
+export function hasUnresolvedTask(shot: WorkflowAppShotState): boolean {
+  return Boolean(shot.mediaJobId) && (shot.status === 'running' || shot.stage === 'request_state_unknown');
 }
 
 function artifactUrl(slug: string, runId: string, slot: string): string {
@@ -66,7 +87,7 @@ export async function cancelInFlightAmrJobs(
     jobs.set(turnaround.mediaJobId, 'image');
   }
   for (const shot of run.state.shots ?? []) {
-    if (shot.mediaJobId && shot.status !== 'succeeded' && shot.status !== 'failed') {
+    if (shot.mediaJobId && hasUnresolvedTask(shot)) {
       jobs.set(shot.mediaJobId, 'video');
     }
   }
@@ -335,13 +356,18 @@ export class StandaloneWorkflowRunner {
         });
         throw new RunCancelledError();
       }
-      current =
-        kind === 'image'
-          ? await this.#deps.amr.inspectImageTask(actor, current.taskId)
-          : await this.#deps.amr.inspectVideoTask(actor, current.taskId);
+      try {
+        current =
+          kind === 'image'
+            ? await this.#deps.amr.inspectImageTask(actor, current.taskId)
+            : await this.#deps.amr.inspectVideoTask(actor, current.taskId);
+      } catch (err) {
+        // The task was accepted, so keep reading it through timeouts, 429s and 5xx until the deadline.
+        if (err instanceof AmrUpstreamError && !err.retryable) throw err;
+      }
     }
     if (current.status === 'failed') {
-      throw new Error(current.errorMessage || `AMR ${kind} generation failed`);
+      throw new MediaTaskFailedError(current.errorMessage || `AMR ${kind} generation failed`);
     }
     return current;
   }
@@ -585,8 +611,7 @@ export class StandaloneWorkflowRunner {
             status: 'pending',
           }));
 
-    const pendingShots = shots.filter((s) => s.status !== 'succeeded');
-    if (pendingShots.length > 0) {
+    if (shots.some((s) => s.status !== 'succeeded')) {
       await this.assertRunActive(run, signal);
       const startedAt = new Date().toISOString();
       setStep('shots', 'running', { startedAt });
@@ -624,8 +649,10 @@ export class StandaloneWorkflowRunner {
       };
 
       const shotResults = await Promise.all(
-        shots.map(async (shot): Promise<{ shot: WorkflowAppShotState; artifact?: WorkflowAppArtifactRecord; error?: string; cancelled?: boolean }> => {
-          if (shot.status === 'succeeded') return { shot };
+        shots.map(async (shot): Promise<{ shot: WorkflowAppShotState; artifact?: WorkflowAppArtifactRecord; cancelled?: boolean }> => {
+          // A failed shot waits for its own reroll. Rerolling a sibling must not bill it again.
+          if (shot.status === 'succeeded' || shot.status === 'failed') return { shot };
+          let taskId = shot.mediaJobId;
           try {
             await this.assertRunActive(run, signal);
             const compiledPrompt = compileDramaAdVideoPromptWithSkill(
@@ -642,35 +669,40 @@ export class StandaloneWorkflowRunner {
               ...(amrRefAssetId ? { images: [{ asset_id: amrRefAssetId, role }] } : {}),
             });
 
-            let submitted;
-            try {
-              submitted = await this.#deps.amr.submitVideo(
-                actor,
-                `${run.runId}:${shot.slot}:v${shot.version}`,
-                buildPayload(refRole, refRole === 'reference'),
-              );
-            } catch (firstErr) {
-              // Retry with first_frame without ratio ONLY after a definitive 400/422 rejection of
-              // reference/ratio parameters — never after a timeout or 5xx where AMR may have billed.
-              if (amrRefAssetId && refRole === 'reference' && isDefinitiveReferenceOrRatioRejection(firstErr)) {
-                await this.assertRunActive(run, signal);
+            let submitted: AmrMediaTaskResult;
+            if (taskId) {
+              submitted = { taskId, status: 'running' };
+            } else {
+              try {
                 submitted = await this.#deps.amr.submitVideo(
                   actor,
-                  `${run.runId}:${shot.slot}:v${shot.version}:fb`,
-                  buildPayload('first_frame', false),
+                  `${run.runId}:${shot.slot}:v${shot.version}`,
+                  buildPayload(refRole, refRole === 'reference'),
                 );
-              } else {
-                throw firstErr;
-              }
-            }
-            if (submitted.taskId && (submitted.status === 'queued' || submitted.status === 'running')) {
-              try {
-                await recordSubmittedShotTask(shot.index, submitted.taskId);
-              } catch (persistErr) {
-                if (persistErr instanceof RunCancelledError) {
-                  await this.#deps.amr.cancelTask(actor, 'video', submitted.taskId).catch(() => {});
+              } catch (firstErr) {
+                // Retry with first_frame without ratio ONLY after a definitive 400/422 rejection of
+                // reference/ratio parameters — never after a timeout or 5xx where AMR may have billed.
+                if (amrRefAssetId && refRole === 'reference' && isDefinitiveReferenceOrRatioRejection(firstErr)) {
+                  await this.assertRunActive(run, signal);
+                  submitted = await this.#deps.amr.submitVideo(
+                    actor,
+                    `${run.runId}:${shot.slot}:v${shot.version}:fb`,
+                    buildPayload('first_frame', false),
+                  );
+                } else {
+                  throw firstErr;
                 }
-                throw persistErr;
+              }
+              taskId = submitted.taskId;
+              if (taskId && (submitted.status === 'queued' || submitted.status === 'running')) {
+                try {
+                  await recordSubmittedShotTask(shot.index, taskId);
+                } catch (persistErr) {
+                  if (persistErr instanceof RunCancelledError) {
+                    await this.#deps.amr.cancelTask(actor, 'video', taskId).catch(() => {});
+                  }
+                  throw persistErr;
+                }
               }
             }
             const settled = await this.pollUntilSettled(run, actor, 'video', submitted, signal);
@@ -686,6 +718,7 @@ export class StandaloneWorkflowRunner {
               url,
               status: 'succeeded',
               progress: 100,
+              stage: undefined,
               error: undefined,
             };
             const artifact: WorkflowAppArtifactRecord = {
@@ -704,8 +737,13 @@ export class StandaloneWorkflowRunner {
             }
             const msg = shotErr instanceof Error ? shotErr.message : String(shotErr);
             return {
-              shot: { ...shot, status: 'failed', error: msg.slice(0, 500) },
-              error: `${shot.label}: ${msg}`,
+              shot: {
+                ...shot,
+                mediaJobId: taskId,
+                status: 'failed',
+                stage: taskId && !isTaskGone(shotErr) ? 'request_state_unknown' : 'failed',
+                error: msg.slice(0, 500),
+              },
             };
           }
         }),
@@ -720,15 +758,16 @@ export class StandaloneWorkflowRunner {
       for (const r of shotResults) {
         if (r.artifact) outputs[r.artifact.slot] = r.artifact;
       }
-      const failed = shotResults.filter((r) => r.error);
+      const failed = shots.filter((s) => s.status === 'failed');
       state = { ...state, shots, outputs };
       if (failed.length > 0) {
-        setStep('shots', 'failed', { error: failed[0].error });
+        const errorMessage = `${failed[0].label}: ${failed[0].error ?? 'Generation failed'}`;
+        setStep('shots', 'failed', { error: errorMessage });
         await this.saveProgress(run, {
           status: 'failed',
           currentStep: 'shots',
           state,
-          errorMessage: failed[0].error,
+          errorMessage,
           releaseLease: true,
         });
         this.#deps.metrics?.runsCompletedTotal.inc({ slug: run.appSlug, status: 'failed' });
