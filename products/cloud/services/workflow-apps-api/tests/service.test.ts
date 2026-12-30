@@ -816,8 +816,12 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
       assert.equal(submittedKeys.length, 1);
     });
 
-    for (const source of ['asset URL', 'content endpoint'] as const) {
-      it(`checks the original task again when its ${source} returns 404`, async () => {
+    for (const [source, restarted] of [
+      ['asset URL', false],
+      ['content endpoint', false],
+      ['asset URL', true],
+    ] as const) {
+      it(`checks the original task again when its ${source} returns 404${restarted ? ' first after a restart' : ''}`, async () => {
         let inspections = 0;
         let missing = true;
         const download = async () => {
@@ -833,16 +837,16 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
             downloadBinary: download,
             downloadVideoContent: download,
           },
-          [{}],
+          [restarted ? { status: 'running', mediaJobId: 'task_before_restart' } : {}],
         );
         await newRunner().tickOnce();
-        assert.equal((await read()).state.shots?.[0].stage, 'request_state_unknown');
+        assert.equal((await read()).state.shots?.[0].stage, 'render_file_missing');
         missing = false;
         await reroll(1);
         await newRunner().tickOnce();
         assert.equal((await read()).status, 'succeeded');
         assert.equal(inspections, 2);
-        assert.equal(submittedKeys.length, 1);
+        assert.equal(submittedKeys.length, restarted ? 0 : 1);
       });
     }
 
@@ -878,14 +882,16 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
             return { taskId, status: 'succeeded', assetUrl: 'mock://video/ok' };
           },
         },
-        [{ status: 'failed', stage: 'request_state_unknown', mediaJobId: 'task_accepted', durationSec: 7 }],
+        [{ status: 'failed', stage: 'request_state_unknown', mediaJobId: 'task_accepted', durationSec: 7 }, {}],
         true,
       );
       await newRunner().tickOnce();
-      await reroll(1, { videoModel: 'another-model' });
+      assert.equal((await read()).state.shots?.[1].error, 'uploads unavailable');
+      await reroll(1, { retryAllFailed: true, videoModel: 'another-model' });
       await newRunner().tickOnce();
       const run = await read();
-      assert.equal(run.status, 'succeeded');
+      assert.equal(run.state.shots?.[0].status, 'succeeded');
+      assert.equal(run.state.shots?.[1].status, 'failed');
       assert.equal(run.state.shots?.[0].durationSec, 7);
       assert.deepEqual(submittedKeys, []);
     });

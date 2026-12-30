@@ -471,11 +471,11 @@ export function mountWorkflowAppsRoutes(
             ),
             shots: existingShots.map((shot) => {
               if (!rerolledSlots.has(shot.slot)) return shot;
-              const reset = { ...shot, stage: undefined, error: undefined, progress: 0 };
+              const reset = { ...shot, error: undefined, progress: 0 };
               // Read the accepted task again first. A replacement needs AMR to report that task as failed.
               return hasUnresolvedTask(shot)
                 ? { ...reset, status: 'running' }
-                : { ...reset, version: shot.version + 1, status: 'pending', mediaJobId: undefined };
+                : { ...reset, version: shot.version + 1, status: 'pending', stage: undefined, mediaJobId: undefined };
             }),
           };
         },

@@ -46,9 +46,15 @@ function isNotFound(err: unknown): boolean {
   return err instanceof AmrUpstreamError && (err.status === 404 || err.status === 410);
 }
 
+/** AMR finished the render, but its file could not be found once. The link may have expired. */
+const RENDER_FILE_MISSING = 'render_file_missing';
+
 /** True while AMR may still hold a paid render for this shot. Check that task before submitting another. */
 export function hasUnresolvedTask(shot: WorkflowAppShotState): boolean {
-  return Boolean(shot.mediaJobId) && (shot.status === 'running' || shot.stage === 'request_state_unknown');
+  return (
+    Boolean(shot.mediaJobId) &&
+    (shot.status === 'running' || shot.stage === 'request_state_unknown' || shot.stage === RENDER_FILE_MISSING)
+  );
 }
 
 function artifactUrl(slug: string, runId: string, slot: string): string {
@@ -614,20 +620,20 @@ export class StandaloneWorkflowRunner {
       const startedAt = new Date().toISOString();
       setStep('shots', 'running', { startedAt });
 
-      // Upload turnaround reference sheet once to AMR media uploads so every shot locks character consistency
-      let amrRefAssetId: string | undefined;
-      const turnaroundKey = state.outputs.turnaround?.storageKey;
-      if (turnaroundKey && shots.some((s) => s.status !== 'succeeded' && s.status !== 'failed' && !s.mediaJobId)) {
-        const refBytes = await this.#deps.storage.getObjectBuffer(turnaroundKey);
-        if (refBytes && refBytes.byteLength > 0) {
-          amrRefAssetId = await this.#deps.amr.uploadMedia(
-            actor,
-            refBytes,
-            state.outputs.turnaround?.mimeType || 'image/png',
-            `${run.runId}:turnaround:${state.turnaround?.version ?? 1}`,
-          );
-        }
-      }
+      // Upload the turnaround sheet once so every new shot locks character consistency. Accepted tasks do not need it.
+      const turnaround = state.outputs.turnaround;
+      const turnaroundVersion = state.turnaround?.version ?? 1;
+      const uploadReference = async (): Promise<string | undefined> => {
+        const refBytes = turnaround?.storageKey ? await this.#deps.storage.getObjectBuffer(turnaround.storageKey) : null;
+        if (!refBytes || refBytes.byteLength === 0) return undefined;
+        return this.#deps.amr.uploadMedia(
+          actor,
+          refBytes,
+          turnaround?.mimeType || 'image/png',
+          `${run.runId}:turnaround:${turnaroundVersion}`,
+        );
+      };
+      let reference: Promise<string | undefined> | undefined;
 
       const prefersReferenceRole =
         matchedVideo === undefined || matchedVideo.maxInputImages === undefined || matchedVideo.maxInputImages > 1;
@@ -655,6 +661,7 @@ export class StandaloneWorkflowRunner {
           const duration = taskId ? shot.durationSec : snapDuration(shot.durationSec, matchedVideo);
           try {
             await this.assertRunActive(run, signal);
+            const amrRefAssetId = taskId ? undefined : await (reference ??= uploadReference());
             const compiledPrompt = compileDramaAdVideoPromptWithSkill(
               { plan, shot, script: run.input.script, aspectRatio, maxLength: MAX_DRAMA_VIDEO_PROMPT_LENGTH },
               skill,
@@ -735,16 +742,17 @@ export class StandaloneWorkflowRunner {
               return { shot, cancelled: true };
             }
             const msg = shotErr instanceof Error ? shotErr.message : String(shotErr);
-            // A missing download may be an expired link. Only a second look at the same task makes it final.
+            // Only a file that is missing twice in a row counts as lost.
+            const fileMissing = isNotFound(shotErr);
             const replaceable =
-              shotErr instanceof MediaTaskFailedError || (Boolean(shot.mediaJobId) && isNotFound(shotErr));
+              !taskId || shotErr instanceof MediaTaskFailedError || (fileMissing && shot.stage === RENDER_FILE_MISSING);
             return {
               shot: {
                 ...shot,
                 durationSec: duration,
                 mediaJobId: taskId,
                 status: 'failed',
-                stage: taskId && !replaceable ? 'request_state_unknown' : 'failed',
+                stage: replaceable ? 'failed' : fileMissing ? RENDER_FILE_MISSING : 'request_state_unknown',
                 error: msg.slice(0, 500),
               },
             };
