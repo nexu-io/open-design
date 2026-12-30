@@ -57,7 +57,8 @@ jobs:
             tsc=node_modules/typescript/bin/tsc
             if [ "$1" = 7 ]; then tsc=$RUNNER_TEMP/ts7/$tsc; fi
             start=$(date +%s%N)
-            (cd "$([ "$2" = head ] && echo . || echo "$RUNNER_TEMP/base/products/cloud")" && node "$tsc" -p "$3" --noEmit --pretty false) > "$log" || true
+            (cd "$([ "$2" = head ] && echo . || echo "$RUNNER_TEMP/base/products/cloud")" && node "$tsc" -p "$3" --noEmit --pretty false) > "$log" 2>&1 ||
+              grep -q 'error TS' "$log" || echo "$3(1,1): error TS0: TypeScript $1 crashed on $2" >> "$log"
             echo $((($(date +%s%N) - start) / 1000000)) > "$log.ms"
           }
           export -f check
@@ -71,7 +72,7 @@ jobs:
       - name: Report
         run: |
           cd "$RUNNER_TEMP/out"
-          errors() { grep -E '^[^ ].*error TS' "$1" | sort -u || true; }
+          errors() { grep -E '^([^ ].*)?error TS' "$1" | sort -u || true; }
           lines() { errors "$1" | sed -E 's/,[0-9]+\): error.*/)/' | sort -u; }     # file(line
           files() { errors "$1" | sed -E 's/\([0-9]+,.*//' | sort -u; }
           texts() { errors "$1" | sed -E 's/\([0-9]+,[0-9]+\)//' | sort -u; }        # file: message
