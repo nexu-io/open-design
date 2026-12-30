@@ -395,10 +395,18 @@ const AMR_BALANCE_MARKER_RE =
 // providers (DeepSeek, OpenRouter, Anthropic) still classify as
 // `PROVIDER_PAYMENT_REQUIRED`.
 const VELA_AMR_EXPLICIT_BALANCE_RE =
-  /\bamr_insufficient_balance\b|\binsufficient wallet balance\b|\bvela\b.*\b(?:balance|credits?|funds?|额度|余额)\b|预扣费额度失败/i;
+  /\bamr_insufficient_balance\b|\binsufficient wallet balance\b|预扣费额度失败|\bvela\b[^\n]{0,80}(?:\binsufficient[\s_-]+(?:wallet\s+)?(?:balance|credits?|funds?)\b|余额不足|用户额度不足|额度不足)/i;
+
+const EXPLICIT_THIRD_PARTY_BILLING_RE =
+  /\b(?:anthropic|openai|deepseek|openrouter|google|azure|credit balance is too low|requires more credits|can only afford)\b/i;
 
 export function isExplicitAmrBalanceText(text: string): boolean {
-  return VELA_AMR_EXPLICIT_BALANCE_RE.test(String(text || ''));
+  const value = String(text || '');
+  if (!value) return false;
+  if (EXPLICIT_THIRD_PARTY_BILLING_RE.test(value)) {
+    return /\bamr_insufficient_balance\b|预扣费额度失败/i.test(value);
+  }
+  return VELA_AMR_EXPLICIT_BALANCE_RE.test(value);
 }
 
 const THIRD_PARTY_PROVIDER_PAYMENT_RE = new RegExp(

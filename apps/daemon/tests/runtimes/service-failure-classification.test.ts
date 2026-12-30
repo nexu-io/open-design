@@ -76,6 +76,26 @@ describe('classifyAgentServiceFailure', () => {
       classifyAgentServiceFailure('insufficient wallet balance', { agentId: 'claude' }),
     ).toBe('AMR_INSUFFICIENT_BALANCE');
     expect(
+      classifyAgentServiceFailure('vela 余额不足，请充值', { agentId: 'claude' }),
+    ).toBe('AMR_INSUFFICIENT_BALANCE');
+    expect(
+      classifyAgentServiceFailure('vela 额度不足', { agentId: 'byok-opencode' }),
+    ).toBe('AMR_INSUFFICIENT_BALANCE');
+    // A workspace path or prefix mentioning `vela` alongside explicit third-party
+    // provider billing copy must stay PROVIDER_PAYMENT_REQUIRED.
+    expect(
+      classifyAgentServiceFailure(
+        'Error in /tmp/vela/app: Your credit balance is too low to access the Anthropic API.',
+        { agentId: 'claude' },
+      ),
+    ).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(
+      classifyAgentServiceFailure(
+        'vela: This request requires more credits, or fewer max_tokens.',
+        { agentId: 'byok-opencode' },
+      ),
+    ).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(
       classifyAgentServiceFailure(
         'This request requires more credits, or fewer max_tokens. You requested up to 8192 tokens, but can only afford 2048.',
       ),
