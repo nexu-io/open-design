@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
   buildPilotInput,
@@ -16,6 +17,8 @@ import {
   PUBLISH_CONTEXT_TAG,
   TV_ADAPTATION_TAG,
 } from '../gateway/cloud/pilot/input.ts';
+import { buildPilotWorkflowTemplateContext } from '../gateway/cloud/pilot/workflow-context.ts';
+import { findScenario } from '../shared/scenarios.ts';
 import {
   mergeToolMeta,
   pilotTurnKernelTools,
@@ -113,12 +116,104 @@ describe('Pilot L4 prompt rules (OPEND-9191 Items #1 & #5)', () => {
       assert.ok(guidance, `expected guidance for entryMode=${entryMode}`);
       assert.ok(guidance.includes(EXTERNAL_URL_FETCH_RULE), `entryMode=${entryMode} must include EXTERNAL_URL_FETCH_RULE`);
       assert.ok(!guidance.includes('opendesign_web_research'), `entryMode=${entryMode} must omit opendesign_web_research when disabled`);
+      assert.equal(pilotDesignRuntimeGuidance(baseGuidanceParams({ entryMode, webResearchEnabled: false })), guidance);
 
       const withWebResearch = pilotDesignRuntimeGuidance(baseGuidanceParams({ entryMode, webResearchEnabled: true }));
       assert.ok(withWebResearch, `expected guidance for entryMode=${entryMode} with webResearchEnabled`);
       assert.ok(withWebResearch.includes(EXTERNAL_URL_WEB_RESEARCH_RULE), `entryMode=${entryMode} must include EXTERNAL_URL_WEB_RESEARCH_RULE when enabled`);
+      assert.equal(withWebResearch, guidance.replace(EXTERNAL_URL_FETCH_RULE, EXTERNAL_URL_WEB_RESEARCH_RULE));
       assert.match(withWebResearch, /opendesign_web_research\(action="scrape"/);
       assert.match(withWebResearch, /opendesign_web_research\(action="search"/);
+    }
+  });
+
+  it('preserves full provided URLs without guessing truncated params and honors workflow precedence in assembled L4 input', () => {
+    const rule = EXTERNAL_URL_WEB_RESEARCH_RULE;
+    assert.match(rule, /^External web research & URL rule:/);
+    assert.match(rule, /first scrape.*full provided URL unchanged.*without guessing missing or truncated parameters/i);
+    assert.match(rule, /as many focused web research queries as needed/i);
+    assert.match(rule, /Unless an active workflow brief instructs stopping immediately or a user-provided product photo\/screenshot already covers the product, fall back to `search`/i);
+    assert.match(rule, /honoring any stricter stop rule in an active workflow brief/i);
+    assert.match(rule, /\(a\) For web-clone or visual-inspiration URLs.*create a complete high-craft original deliverable in the requested format/i);
+
+    // Real assembled L4 coexistence check: workflow template context + webResearchEnabled design guidance
+    const scenario = findScenario('black-friday');
+    assert.ok(scenario, 'expected black-friday scenario');
+    const workflowContext = buildPilotWorkflowTemplateContext({
+      scenario,
+      designStudioEnabled: true,
+    });
+    const designGuidance = pilotDesignRuntimeGuidance(baseGuidanceParams({
+      entryMode: 'super-agent',
+      webResearchEnabled: true,
+    }));
+    const assembled = buildPilotInput({
+      text: 'https://example.com/product/123',
+      attachments: workflowContext,
+      designGuidance,
+    });
+    assert.match(assembled, /<opendesign_workflow_context>/);
+    assert.match(assembled, /stop immediately/i);
+    assert.match(assembled, /Unless an active workflow brief instructs stopping immediately/i);
+    assert.match(assembled, /honoring any stricter stop rule in an active workflow brief/i);
+    assert.match(assembled, /skip URL scraping or search fallback for product recovery/i);
+  });
+
+  it('checks returned page validity even on ok:true without over-blocking nav login links or readable out-of-stock pages', () => {
+    const rule = EXTERNAL_URL_WEB_RESEARCH_RULE;
+    assert.match(rule, /statusCode.*metadata\.title.*markdown.*even on `ok: true`/i);
+    assert.match(rule, /removed listings lacking item details\/photos/i);
+    assert.match(rule, /navigation login button alone with full public content is readable/i);
+    assert.match(rule, /out-of-stock page that still shows full specs and photos remains usable for reference or analysis/i);
+  });
+
+  it('scopes physical-product stop rules cleanly and blocks non-product uploads from bypassing product verification', () => {
+    const rule = EXTERNAL_URL_WEB_RESEARCH_RULE;
+    assert.match(rule, /\(b\) Only when the requested deliverable must faithfully depict a specific real physical product/i);
+    assert.match(rule, /use it directly and skip URL scraping or search fallback for product recovery/i);
+    assert.match(rule, /Logos, style references, price-only screenshots, or unrelated attachments do not satisfy this requirement/i);
+    assert.match(rule, /independently verifiable official brand site, official storefront\/authorized channel, or equivalent official page on the same platform/i);
+    assert.match(rule, /Unless a user-provided photo or screenshot clearly shows the requested product, STOP if you cannot verify both the exact product and a usable real product image/i);
+    assert.match(rule, /unverified third-party sellers, deal sites, forums, or price aggregators remain/i);
+    assert.match(rule, /Never use unverified seller images, cached posts, or substitute artwork/i);
+    assert.match(rule, /When stopping for missing or unverifiable product evidence, reply in 1–2 plain, jargon-free sentences/i);
+  });
+
+  it('separates allowed commercial-claim sources from forbidden snippet/third-party sources cleanly', () => {
+    const rule = EXTERNAL_URL_WEB_RESEARCH_RULE;
+    const claimClause = rule.slice(rule.indexOf('Verify commercial claims independently'));
+    const [allowPart, forbidPart] = claimClause.split('Matching product identity across channels');
+    assert.ok(allowPart && forbidPart, 'expected separate allowlist and cross-channel/denylist clauses');
+    // Allowlist covers user prompt, explicit user-entered brief fields, user product-page screenshot, and live official page for exact variant+channel
+    assert.match(allowPart, /user['’]s prompt/i);
+    assert.match(allowPart, /explicit user-entered brief fields/i);
+    assert.match(allowPart, /user-uploaded product-page screenshot/i);
+    assert.match(allowPart, /live accessible official page for the exact pictured product, variant, and sales channel/i);
+    // Allowlist must NOT admit search snippets, third-party posts, or campaign roundups
+    assert.doesNotMatch(allowPart, /search snippets|third-party posts|campaign roundups|price aggregators/i);
+    // Denylist explicitly blocks cross-channel price reuse and snippets/third-party posts
+    assert.match(forbidPart, /never makes another channel['’]s price or promo valid/i);
+    assert.match(forbidPart, /search snippets, third-party posts, and campaign roundups never suffice/i);
+  });
+
+  it('distinguishes evidence actually inspected from previews and unsupported conclusions', () => {
+    const rule = EXTERNAL_URL_WEB_RESEARCH_RULE;
+    assert.match(rule, /distinguish full scraped text from truncated text.*title\/description\/cover/i);
+    assert.match(rule, /never claim to have read pages not individually scraped or inaccessible private design files/i);
+    assert.match(rule, /never claim shot-by-shot analysis or recreation without viewing source video footage/i);
+    assert.match(rule, /never assert conversion impact without data/i);
+  });
+
+  it('keeps research and video guidance host-agnostic, generic, and compatible with open research', () => {
+    const video = readFileSync(new URL('../skills-v2/video/SKILL.md', import.meta.url), 'utf8');
+    const workflow = video.split('## 2.')[1]?.split('## 3.')[0] ?? '';
+    assert.match(workflow, /Use project references first:.*available project sources and the relevant Tier-3 references/i);
+    assert.match(workflow, /Avoid web lookups for routine animation framework documentation or schemas/i);
+    assert.match(workflow, /use web research when the brief genuinely requires external evidence or inspection of supplied links/i);
+    // Video skill must stay host-agnostic (no local filesystem assumption, no MCP tool names)
+    assert.doesNotMatch(workflow, /local project files|opendesign_web_research/i);
+    for (const rule of [EXTERNAL_URL_WEB_RESEARCH_RULE, workflow]) {
+      assert.doesNotMatch(rule, /\b(naver|taobao|meizu|jd|etsy|hyperframes|amazon|shopify|coupang|allorigins|codetabs|corsproxy|dns\.google)\b/i);
     }
   });
 
