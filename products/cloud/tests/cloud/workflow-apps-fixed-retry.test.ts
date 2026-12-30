@@ -22,6 +22,7 @@ const image: Model = {
   modality: 'image', source: 'live', mode: 'text-to-image', supportsImageReference: true,
 };
 const dialogue = '店主：新茶今天送到，您看看这细嫩的叶子。\n客人：我买两份。';
+const timed = '(1) 10s\n' + dialogue;
 const free = 'A tea shop opens at dawn.';
 
 async function fixture(script: string, failFirst = false, fixed = true) {
@@ -34,7 +35,7 @@ async function fixture(script: string, failFirst = false, fixed = true) {
     async listModels() { return [image, long, short]; },
     llm: {
       async planDramaAd(input) {
-        if (script === dialogue) return compileDramaAdPlanFallback(input);
+        if (script !== free) return compileDramaAdPlanFallback(input);
         return normalizeParsedDramaPlan({
           turnaroundPrompt: 'A shop owner in a green apron',
           beats: [{ index: 1, durationSec: 10, camera: 'Wide shot', dialogue: 'Fresh tea!' }],
@@ -76,7 +77,7 @@ async function fixture(script: string, failFirst = false, fixed = true) {
   };
   const before = await render();
   assert.equal(before.status, failFirst ? 'failed' : 'succeeded', before.errorMessage ?? undefined);
-  assert.equal(Boolean(before.state.plan?.sourceTimeline), script === dialogue);
+  assert.equal(Boolean(before.state.plan?.sourceTimeline), script !== free);
   assert.deepEqual(orders, [10]);
   const retry = (body: object) => post('/' + run.runId + '/shots/1/reroll', { videoModel: short.id, ...body });
   const batch = { retryAllFailed: true, expectedFailedClips: failedClipKeys(before) };
@@ -157,4 +158,47 @@ test('free-form rerolls without a fixed target still adapt to the selected model
   assert.equal((await retry({})).status, 200);
   assert.equal((await render()).status, 'succeeded');
   assert.deepEqual(orders, [10, 5]);
+});
+
+test('a portrait retry respects the saved timeline and approved split even without a target', async () => {
+  const { before, read, render, retry, batch, download, orders } = await fixture(timed, true, false);
+  assert.equal(before.input.targetDurationSec, undefined);
+  assert.equal((await retry(batch)).status, 400);
+  assert.deepEqual(await read(), before);
+  assert.equal((await retry({ ...batch, retrySplits: [{ index: 1, firstSec: 5 }] })).status, 200);
+  const completed = await render();
+  assert.equal(completed.status, 'succeeded', completed.errorMessage ?? undefined);
+  assert.deepEqual(completed.state.shots?.map(shot => shot.durationSec), [5, 5]);
+  assert.equal((await retry({ videoModel: long.id })).status, 400);
+  assert.deepEqual(await render(), completed);
+  assert.equal(await (await download()).text(), 'film');
+  assert.deepEqual(orders, [10, 5, 5]);
+});
+
+test('the first prompt edit locks duration before reset and later rerolls retain that lock', async () => {
+  const { before, render, retry, download, orders } = await fixture(free, false, false);
+  const shot = before.state.shots![0];
+  const shotEdit = {
+    slot: shot.slot, version: shot.version, turnaroundVersion: before.state.turnaround!.version,
+    prompt: 'Pan from the window to the tea tray.',
+  };
+  assert.equal((await retry({ shotEdit })).status, 400);
+  assert.deepEqual(await render(), before);
+  assert.equal(await (await download()).text(), 'film');
+  assert.equal((await retry({ shotEdit, videoModel: long.id })).status, 200);
+  const edited = await render();
+  assert.equal(edited.status, 'succeeded', edited.errorMessage ?? undefined);
+  assert.equal(edited.state.shots![0].promptEdited, true);
+  assert.equal((await retry({})).status, 400);
+  assert.deepEqual(await render(), edited);
+  assert.equal(await (await download()).text(), 'film');
+  assert.deepEqual(orders, [10, 10]);
+});
+
+test('an unavailable model cannot replace a finished video even with flexible timing', async () => {
+  const { before, render, retry, download, orders } = await fixture(free, false, false);
+  assert.equal((await retry({ videoModel: 'opendesign:retired' })).status, 400);
+  assert.deepEqual(await render(), before);
+  assert.equal(await (await download()).text(), 'film');
+  assert.deepEqual(orders, [10]);
 });

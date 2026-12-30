@@ -48,6 +48,10 @@ describe('Workflow Apps server-persisted batch orchestration (V1 Workbench + Cha
         id: 'opendesign:seedream-5.0-flash', modelId: 'seedream-5.0-flash', label: 'Seedream',
         provider: 'opendesign', source: 'live', modality: 'image', mode: 'text-to-image',
         maxInputImages: 1, supportsImageReference: true,
+      }, {
+        id: 'opendesign:doubao-seedance-2-6-261215', modelId: 'doubao-seedance-2-6-261215', label: 'Seedance',
+        provider: 'opendesign', source: 'live', modality: 'video', mode: 'text-to-video',
+        maxInputImages: 2, nativeOptions: { durations: [4], ratios: ['9:16'] },
       }],
       resolveProducts: async (_actor, refs) => refs.map(r => ({
         ...r, modality: 'image', mimeType: 'image/png', sizeBytes: 123,

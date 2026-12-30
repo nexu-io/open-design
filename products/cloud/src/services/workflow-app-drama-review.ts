@@ -65,7 +65,8 @@ export function reviewedSceneInput(input: WorkflowAppRunInput, scene?: WorkflowA
 export function failUnsubmittedImageEdit(state: WorkflowAppRunState, error: string) {
   const target = (['turnaround', 'scene'] as const).find(key => {
     const image = state[key];
-    return image?.status === 'pending' && image.editReferences && !image.mediaJobId;
+    // Legacy redraws advance the version without editReferences. Allow a free restore on rejection.
+    return image?.status === 'pending' && !image.mediaJobId && (image.editReferences || image.version > 1);
   });
   if (!target) return state;
   return { ...state, [target]: { ...state[target], status: 'failed', error } };
@@ -139,7 +140,7 @@ export function updateReviewImage(run: WorkflowAppRunRecord, edit: DramaReviewIm
     // Photo indices are local to each order. Only carry standalone notes to the video.
     const usesPhotos = references.length || (mode === 'regenerate' &&
       visualSourceIndices(run.input, edit.target, run.state.plan?.sceneReferenceIndices).length);
-    const videoDirection = edit.mode && !usesPhotos ? instructions : undefined;
+    const videoDirection = usesPhotos ? undefined : instructions;
     const outputs = { ...run.state.outputs };
     delete outputs[edit.target];
     const steps = upsertStep(run.state.steps, 'turnaround', {

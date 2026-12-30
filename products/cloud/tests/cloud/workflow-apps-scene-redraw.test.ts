@@ -11,7 +11,7 @@ import { createFakeMediaJobs, makeAuth } from './workflow-apps-fixtures.ts';
 const asset = () => ({ assetId: randomUUID(), versionId: randomUUID() });
 const redraw = { version: 1, target: 'scene', action: 'regenerate', confirmed: true, mode: 'regenerate' };
 
-async function setup(uploaded = false) {
+async function queueImages(scene: 'generated' | 'uploaded' | 'none') {
   const store = createMemoryWorkflowAppsStore();
   const media = createFakeMediaJobs(0);
   const actor = makeAuth();
@@ -41,24 +41,102 @@ async function setup(uploaded = false) {
   });
   const item = {
     title: 'Pier', script: '(1) 4s\nA: Ready?\n(2) 4s\nB: Yes!',
-    imageModel: models[0].id, videoModel: models[1].id, ...(uploaded ? { sceneReference: asset() } : { generateScene: true }),
+    imageModel: models[0].id, videoModel: models[1].id,
+    ...(scene === 'uploaded' && { sceneReference: asset() }),
+    ...(scene === 'generated' && { generateScene: true }),
   };
   const response = await post('', { items: [item], mode: 'confirm_turnaround' });
   assert.equal(response.status, 201);
   const { runs: [{ runId }] } = await response.json() as { runs: WorkflowAppRunRecord[] };
   const read = async () => (await store.getRun(actor, 'drama-ad', runId))!;
   await runner.tickOnce();
-  await runner.tickOnce();
-  const original = await read();
-  assert.equal(original.status, 'awaiting_confirmation', original.errorMessage ?? undefined);
-  seen.length = 0;
   return {
-    original, read, worker, missing, seen, models, store, actor, post,
+    runId, read, worker, missing, seen, models, store, actor, post,
     jobs: () => [...media.jobsById.values()],
+    submitted: media.submittedRequestIds,
     edit: (body: unknown) => post('/' + runId + '/review-image', body),
-    approve: (scene: number, turnaround = 1) => post('/' + runId + '/confirm', { reviewVersions: { turnaround, scene } }),
+    approve: (scene?: number, turnaround = 1) => post('/' + runId + '/confirm', { reviewVersions: { turnaround, scene } }),
   };
 }
+
+async function setup(uploaded = false) {
+  const fixture = await queueImages(uploaded ? 'uploaded' : 'generated');
+  await fixture.worker().tickOnce();
+  const original = await fixture.read();
+  assert.equal(original.status, 'awaiting_confirmation', original.errorMessage ?? undefined);
+  fixture.seen.length = 0;
+  return { ...fixture, original };
+}
+
+for (const order of ['initial', 'review-image', 'reroll-cast']) {
+  test(order + ' never substitutes a different paid model for a single free-form cast sheet', async () => {
+    const { read, worker, submitted, models, runId, edit, post } = await queueImages('none');
+    const planned = await read();
+    assert.ok(planned.state.plan);
+    assert.equal(planned.state.plan.templateId, undefined);
+    assert.equal(planned.input.imageModel, models[0].modelId);
+    if (order !== 'initial') {
+      await worker().tickOnce();
+      assert.equal((await read()).status, 'awaiting_confirmation');
+      const response = order === 'review-image'
+        ? await edit({ ...redraw, target: 'turnaround' })
+        : await post('/' + runId + '/reroll-cast', { confirmed: true });
+      assert.equal(response.status, 200);
+    }
+    const cost = (await read()).state.spentUsd;
+    const before = submitted.length;
+    models[0] = { ...models[0], id: 'opendesign:nano-banana-3', modelId: 'nano-banana-3' };
+    await worker().tickOnce();
+    const failed = await read();
+    assert.equal(failed.status, 'failed');
+    assert.match(failed.errorMessage ?? '', /model is unavailable/);
+    assert.equal(submitted.length, before);
+    assert.equal(failed.state.spentUsd, cost);
+    if (order !== 'initial') {
+      assert.equal(failed.state.turnaround?.status, 'failed');
+      assert.equal((await edit({ action: 'restore', target: 'turnaround', version: 2, restoreVersion: 1 })).status, 200);
+      assert.equal((await read()).status, 'awaiting_confirmation');
+      assert.equal(submitted.length, before);
+    }
+  });
+}
+
+test('a standalone adjustment without an explicit mode reaches the approved video prompts', async () => {
+  const { edit, worker, read, approve, jobs } = await queueImages('none');
+  await worker().tickOnce();
+  const feedback = 'Use a dark green jacket.';
+  assert.equal((await edit({
+    version: 1, action: 'regenerate', target: 'turnaround', confirmed: true, feedback,
+  })).status, 200);
+  await worker().tickOnce();
+  assert.equal((await read()).state.turnaround?.editMode, 'adjust');
+  assert.ok(jobs()[1].prompt.includes(feedback));
+  assert.equal((await approve(undefined, 2)).status, 200);
+  await worker().tickOnce();
+  const clips = jobs().filter(job => job.modality === 'video');
+  assert.equal(clips.length, 2);
+  for (const clip of clips) assert.ok(clip.prompt.includes(feedback));
+});
+
+test('a legacy cast redraw checks the pinned upload only when approving the video', async () => {
+  const { original, worker, edit, read, approve, missing, seen, submitted, actor, store } = await setup(true);
+  const pinned = original.input.sceneReference!;
+  const outputs = { ...original.state.outputs };
+  delete outputs.scene;
+  await store.updateRunProgress(actor.workspaceId, original.runId, { state: { ...original.state, scene: undefined, outputs } });
+  missing.add(pinned.versionId);
+  assert.equal((await edit({ ...redraw, target: 'turnaround' })).status, 200);
+  await worker().tickOnce();
+  const ready = await read();
+  assert.equal(ready.status, 'awaiting_confirmation', ready.errorMessage ?? undefined);
+  assert.equal(ready.state.turnaround?.version, 2);
+  assert.equal(ready.state.scene, undefined);
+  assert.deepEqual(ready.input.sceneReference, pinned);
+  assert.ok(!seen.includes(pinned.versionId));
+  assert.equal((await approve(undefined, 2)).status, 404);
+  assert.ok(seen.includes(pinned.versionId));
+  assert.equal(submitted.length, 2);
+});
 
 for (const mode of ['regenerate', 'reference']) {
   test('scene ' + mode + ' retires the deleted set and pins only the new version for rendering', async () => {

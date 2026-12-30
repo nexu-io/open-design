@@ -12,6 +12,7 @@ import {
 import type { AuthContext } from '../contracts/auth.ts';
 import { normalizeGatewayErrorMessage } from './model-gateway.ts';
 import type { DramaAdRunnerContext } from './workflow-app-drama-ad.ts';
+import { isDramaDurationLocked } from './workflow-app-drama-target.ts';
 import {
   compileDramaAdVideoPrompt,
   detectDramaScriptLanguage,
@@ -73,7 +74,7 @@ export async function advanceDramaShots(
   // locked line a second time or leave a partially submitted, mistimed batch.
   const submissions = existingShots.map((shot) => {
     if (shot.mediaJobId || shot.status !== 'pending' || shot.stage === 'recovery_only') return undefined;
-    const fixedTiming = currentPlan.sourceTimeline || shot.promptEdited || run.input.targetDurationSec !== undefined;
+    const fixedTiming = isDramaDurationLocked(run.input, currentPlan, shot);
     const targetSec = fixedTiming ? shot.durationSec : estimateNaturalShotDurationSec(
       { lines: shot.lines, dialogue: shot.dialogue, requestedDurationSec: shot.durationSec },
       scriptLang,

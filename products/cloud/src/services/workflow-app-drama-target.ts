@@ -3,9 +3,12 @@ import { planDramaScript } from '../../shared/drama-ad-timeline.ts';
 import { dramaDurations } from '../../shared/drama-ad-video-options.ts';
 import { incompatibleDramaClip, retryDramaSplits, supportsDramaFrame, type DramaRetrySplit } from '../../shared/drama-ad-video.ts';
 import type { Model } from '../../shared/gateway.ts';
-import type { WorkflowAppDramaPlan, WorkflowAppRunInput, WorkflowAppRunRecord, WorkflowAppShotState } from '../../shared/workflow-apps.ts';
+import {
+  findDramaAdModelPreset, type WorkflowAppDramaAdConfig, type WorkflowAppDramaPlan,
+  type WorkflowAppRunInput, type WorkflowAppRunRecord, type WorkflowAppShotState,
+} from '../../shared/workflow-apps.ts';
 import { CloudError } from '../contracts/errors.ts';
-import { dramaRetryCut } from './workflow-app-drama-director.ts';
+import { dramaRetryCut, resolveDramaAdVideoTarget } from './workflow-app-drama-director.ts';
 import { verifyDramaEstimate } from './workflow-app-drama-template.ts';
 
 /** Recompute the quote before enqueue and before planning. A catalog change
@@ -55,14 +58,31 @@ export type DramaVideoRetry = {
   shotIndex: number;
   retryAllFailed: boolean;
   retrySplits?: readonly DramaRetrySplit[];
+  editingPrompt?: boolean;
 };
+
+export function isDramaDurationLocked(
+  input: WorkflowAppRunInput, plan: WorkflowAppDramaPlan | undefined, shot: WorkflowAppShotState,
+) {
+  return Boolean(input.targetDurationSec !== undefined || plan?.sourceTimeline || plan?.templateId || shot.promptEdited);
+}
 
 /** Check the live model against only the clips about to be submitted. Existing
  * successful clips may have been rendered with different model capabilities. */
-export function preflightVideoTiming(run: WorkflowAppRunRecord, models: readonly Model[], retry?: DramaVideoRetry) {
-  const model = models.find(m => m.modality === 'video' &&
-    (m.id === run.input.videoModel || m.modelId === run.input.videoModel));
+export function preflightVideoTiming(
+  run: WorkflowAppRunRecord, models: readonly Model[] | undefined, config: WorkflowAppDramaAdConfig, retry?: DramaVideoRetry,
+) {
   const fixed = run.input.targetDurationSec !== undefined;
+  if (!fixed && !retry) return;
+  const model = models && resolveDramaAdVideoTarget({
+    liveModels: models, preferredModelId: config.videoModel, aspectRatio: config.aspectRatio,
+    fallbackModelIds: findDramaAdModelPreset(run.input.modelPresetId).fallbackModelIds,
+  }).matchedVideoModel;
+  // A legacy preset can fall back. An explicit choice, template or split cannot.
+  const exact = run.input.videoModel || run.state.plan?.templateId || run.state.shots?.some(shot => shot.retryPart);
+  if (models && (!model || (exact && model.modelId !== config.videoModel))) {
+    throw new CloudError('INVALID_ARGUMENT', 'The selected video model is unavailable. Choose another model.', { status: 400 });
+  }
   if (fixed && (!model || model.source === 'builtin' || !dramaDurations(model))) {
     throw new CloudError('INVALID_ARGUMENT', 'Choose a video model that supports a fixed duration.', { status: 400 });
   }
@@ -75,11 +95,14 @@ export function preflightVideoTiming(run: WorkflowAppRunRecord, models: readonly
     }
     return;
   }
-  if (!fixed) return;
-  const shots = (run.state.shots ?? []).filter(shot => !retry || (retry.retryAllFailed
-    ? shot.status === 'failed' || (shot.status === 'pending' && !shot.mediaJobId)
-    : shot.index === retry.shotIndex));
-  const issue = incompatibleDramaClip(model, shots, run.input.aspectRatio);
+  const shots = (run.state.shots ?? []).filter(shot => {
+    const selected = !retry || (retry.retryAllFailed
+      ? shot.status === 'failed' || (shot.status === 'pending' && !shot.mediaJobId)
+      : shot.index === retry.shotIndex);
+    // The store sets promptEdited only after this preflight has passed.
+    return selected && (retry?.editingPrompt || isDramaDurationLocked(run.input, run.state.plan, shot));
+  });
+  const issue = incompatibleDramaClip(model, shots, config.aspectRatio);
   if (issue !== undefined) {
     const detail = issue === 0 ? 'preserve this aspect ratio' : `render ${issue}s clips`;
     throw new CloudError('INVALID_ARGUMENT', `The selected video model cannot ${detail}. Choose another model.`, { status: 400 });

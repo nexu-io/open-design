@@ -264,6 +264,10 @@ describe('Visual requirements and ordered input photos', () => {
     const directed = JSON.parse((await commercePlanner({ ...args, visualRequirements, visualReferenceCount: 2 }))!.text);
     assert.equal(directed.artDirection.requirements, visualRequirements);
     assert.equal(directed.artDirection.referenceCount, 2);
+    const visualReferenceTargets = ['scene', 'turnaround'] as const;
+    const tagged = (await commercePlanner({ ...args, visualReferenceCount: 2, visualReferenceTargets }))!;
+    assert.deepEqual(JSON.parse(tagged.text).artDirection.referenceTargets, visualReferenceTargets);
+    assert.match(tagged.instructions, /artDirection\.referenceTargets/);
     assert.deepEqual(directed.scenes, plain.scenes);
     assert.equal(directed.source, source);
     assert.equal(directed.direction, plain.direction);

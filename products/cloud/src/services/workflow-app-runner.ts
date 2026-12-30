@@ -169,10 +169,11 @@ export class WorkflowAppRunner {
     const plans = new Map(runs.map(run => [run.input, Boolean(run.state.plan?.templateId)]));
     const items = runs.map(run => run.input);
     const models = await preflightReferences(deps, actor, app, items, dramaAdConfig, 'video', plans);
-    if (retry?.retrySplits || items.some(item => item.aspectRatio === '16:9' || item.targetDurationSec !== undefined)) {
-      const catalog = models.length ? models : await this.listModels?.(actor) ?? [];
-      checkDramaLandscape(app, items, catalog);
-      for (const run of runs) preflightVideoTiming(run, catalog, retry);
+    if ((retry && app.orchestratorKind === 'drama_ad') ||
+        items.some(item => item.aspectRatio === '16:9' || item.targetDurationSec !== undefined)) {
+      const catalog = models.length ? models : await this.listModels?.(actor);
+      checkDramaLandscape(app, items, catalog ?? []);
+      for (const run of runs) preflightVideoTiming(run, catalog, dramaAdConfig(app, run.input), retry);
     }
   }
 

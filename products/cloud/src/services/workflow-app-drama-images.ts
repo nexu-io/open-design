@@ -92,8 +92,10 @@ export async function prepareDramaImage(
   await validateDramaImageReferences(deps, actor, model, references);
   const plan = state.plan!;
   const resolved = resolveLiveImageModel(cfg.imageModel, models, '3:2', references.length > 0);
-  if ((plan.templateId || input.generateScene || state.scene || image?.editReferences || references.length > 0) &&
-      (!model || resolved.modelId !== cfg.imageModel)) {
+  // The fallback list is for defaults. An explicit choice also binds single-sheet orders and legacy redraws.
+  const requireSelected = Boolean(input.imageModel || plan.templateId || input.generateScene ||
+    state.scene || image?.editReferences || references.length);
+  if (requireSelected && (!model || resolved.modelId !== cfg.imageModel)) {
     throw new CloudError('INVALID_ARGUMENT', 'The selected turnaround model is unavailable. Choose another image model.', {
       status: 400, details: { reason: 'review_image_model' },
     });
@@ -184,7 +186,9 @@ export async function advanceDramaImages(
   cfg: WorkflowAppDramaAdConfig, models: readonly Model[], cost: number, now: string,
 ) {
   let state = run.state;
-  if (!state.scene && run.input.sceneReference) {
+  // Only the first sheet initializes an uploaded set. Older runs can have a video-only pin
+  // without a scene revision. Leave that pin for video approval when redrawing the cast.
+  if (!state.scene && !state.turnaround && run.input.sceneReference) {
     const getPhoto = await resolveImages(ctx, actor, [run.input.sceneReference]);
     state = saveReviewImage(state, 'scene', {
       ...run.input.sceneReference, status: 'succeeded', version: 1, prompt: '',

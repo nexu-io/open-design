@@ -244,6 +244,24 @@ test('batch approval refuses a stale or no longer pending pair before advancing 
   assert.equal((await one.read()).status, 'awaiting_confirmation');
 });
 
+test('only the creator can revise review images, even when a teammate can view the run', async () => {
+  const { start, settings, jobs, runner } = setup();
+  const { read, edit } = await start();
+  const initial = await read();
+  const count = jobs().length;
+  const revise = { target: 'turnaround', action: 'regenerate', version: 1, confirmed: true };
+  for (const actor of [makeAuth({ userId: randomUUID() }), makeAuth({ workspaceId: randomUUID() })]) {
+    settings.actor = actor;
+    assert.equal((await edit(revise)).status, 404);
+    assert.equal((await edit({ target: 'scene', action: 'replace', version: 1, replacement: photo() })).status, 404);
+  }
+  await runner.tickOnce();
+  assert.equal(jobs().length, count);
+  assert.deepEqual(await read(), initial);
+  settings.actor = makeAuth();
+  assert.equal((await edit(revise)).status, 200);
+});
+
 test('a lost reference between edit and pickup can be restored without charging or releasing the videos', async () => {
   const { start, settings, jobs, runner } = setup();
   const { read, edit } = await start();

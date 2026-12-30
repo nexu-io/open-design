@@ -361,7 +361,9 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
     const owner = workspaceOwner(auth);
     const run = await deps.store.getRun(owner, 'drama-ad', runId);
     const found = await deps.store.getApp('drama-ad', auth.workspaceId);
-    if (!run || found?.orchestratorKind !== 'drama_ad') {
+    // Studio exposes versioned image editing only to the creator. The legacy
+    // single-cast reroll remains a shared workspace action.
+    if (!run || (legacyNote === undefined && run.userId !== owner.userId) || found?.orchestratorKind !== 'drama_ad') {
       throw new CloudError('NOT_FOUND', 'Workflow run not found', { status: 404 });
     }
     // The older UI confirms a single cast reroll in its charge dialog. Treat a
@@ -453,7 +455,7 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
         retrySplits = requested.map(({ index, firstSec }) => ({ index, firstSec }));
       }
       await checkRunProduct(auth, c.req.param('slug'), c.req.param('runId'), true, {
-        videoModel, shotIndex, retryAllFailed, retrySplits,
+        videoModel, shotIndex, retryAllFailed, retrySplits, editingPrompt: Boolean(shotEdit),
       });
       const updated = await deps.store.rerollShot(
         workspaceOwner(auth),
