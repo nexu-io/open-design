@@ -64,7 +64,7 @@ function conversationStreamReader(onChat: (chat: SuperAgentChat) => void) {
     for (const frame of String(chunk).split('\n\n')) {
       const event = /^event: (.+)$/m.exec(frame)?.[1];
       const data = /^data: (.*)$/m.exec(frame)?.[1];
-      if (!data) continue;
+      if (!data || event === 'ping') continue;
       let parsed: unknown;
       try { parsed = JSON.parse(data); } catch { continue; }
       if (event === 'chat-patch') {
@@ -687,6 +687,40 @@ test('SuperAgentConversations runs Claude Code stream-json turns and extracts ar
   assert.ok(done.messages.some(m => m.role === 'assistant' && m.text === 'Created your editable Motion project.'));
 
   await service.close();
+}));
+
+test('Super Agent SSE sends named pings only after initialization and below the backpressure limit', t => fixture(async store => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const service = new SuperAgentConversations(store);
+  const frames: string[] = [];
+  const res = {
+    destroyed: false, writableLength: 0,
+    writeHead() {}, once() {}, end() {},
+    write(frame: string) { frames.push(frame); return true; },
+  };
+  try {
+    const chat = await service.create({ engine: 'codex', permissionMode: 'auto' });
+    const subscribing = service.subscribe(chat.id, res as unknown as import('node:http').ServerResponse);
+    t.mock.timers.tick(15_000);
+    assert.equal(frames.length, 0);
+    await subscribing;
+    assert.match(frames.shift()!, /^event: chat\n/);
+    t.mock.timers.tick(14_999);
+    assert.equal(frames.length, 0);
+    t.mock.timers.tick(1);
+    assert.deepEqual(frames, ['event: ping\ndata: {}\n\n']);
+    res.writableLength = 2 * 1024 * 1024;
+    t.mock.timers.tick(15_000);
+    assert.equal(frames.length, 1);
+    res.writableLength--;
+    t.mock.timers.tick(15_000);
+    assert.equal(frames.length, 2);
+    res.destroyed = true;
+    t.mock.timers.tick(15_000);
+    assert.equal(frames.length, 2);
+  } finally {
+    await service.close();
+  }
 }));
 
 test('HTTP /motion-api/super-agent/* routes serve resources, CRUD chats, SSE initial frame, and clean errors', () => fixture(async store => {
@@ -2555,6 +2589,24 @@ test('hiddenInstructions stay hidden from stored user messages while reaching th
   assert.equal(describedGen.headingKey, 'Generate image');
   assert.equal(describedGen.target, 'seedream-4');
   assert.equal(describedGen.summaryText, 'Neon arcade background');
+
+  const describedUsdApproval = describeSuperAgentApproval({
+    kind: 'generation',
+    title: 'Generate image',
+    detail: '',
+    target: '2 × seedream-5.0',
+    estimatedCredits: 181_660,
+    estimatedUsd: 18.166,
+    batchItems: [
+      { id: 'a1', model: 'seedream-5.0', credits: 181_620, usd: 18.162, label: 'Hero poster' },
+      { id: 'a2', model: 'seedream-5.0', credits: 40, usd: 0.004, label: 'Tiny badge' },
+    ],
+  });
+  assert.equal(describedUsdApproval.summaryKey, 'Estimated cost: {amount}');
+  assert.deepEqual(describedUsdApproval.summaryVars, { amount: '$18.17' });
+  assert.match(describedUsdApproval.technicalDetail, /1\. seedream-5\.0 \(\$18\.16\) — Hero poster/);
+  assert.match(describedUsdApproval.technicalDetail, /2\. seedream-5\.0 \(<\$0\.01\) — Tiny badge/);
+  assert.doesNotMatch(describedUsdApproval.technicalDetail, /\bcredits\b/i);
 
   // 3) Backend injects hiddenInstructions into Agent prompt without storing them in user chat message,
   //    and answer(..., true, true) switches permissionMode to auto and auto-approves subsequent steps.

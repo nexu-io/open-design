@@ -115,7 +115,7 @@ export async function lockWorkspaceLibraryQuota(tx: DbExecutor, workspaceId: str
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`library-quota:${workspaceId}`}, 0))`);
 }
 
-async function ledgerTotals(db: DbExecutor, workspaceId: string) {
+async function ledgerTotals(db: DbExecutor, workspaceId: string, excludeVersionId?: string) {
   const rows = await db
     .select({
       state: libraryQuotaLedger.state,
@@ -123,7 +123,10 @@ async function ledgerTotals(db: DbExecutor, workspaceId: string) {
       count: sql<string>`count(*)`,
     })
     .from(libraryQuotaLedger)
-    .where(and(eq(libraryQuotaLedger.workspaceId, workspaceId), inArray(libraryQuotaLedger.state, ['active', 'trash'])))
+    .where(and(
+      eq(libraryQuotaLedger.workspaceId, workspaceId), inArray(libraryQuotaLedger.state, ['active', 'trash']),
+      excludeVersionId ? sql`${libraryQuotaLedger.assetVersionId} IS DISTINCT FROM ${excludeVersionId}` : undefined,
+    ))
     .groupBy(libraryQuotaLedger.state);
   const active = rows.find((row) => row.state === 'active');
   const trash = rows.find((row) => row.state === 'trash');
@@ -737,6 +740,31 @@ export async function refreshLibraryCopyReservationLocked(
   });
 }
 
+// Direct uploads settle their hold through the ticket trigger. Keep this check
+// read-only so no reservation or ticket row is locked before the target asset.
+async function uploadFits(
+  tx: DbExecutor, workspaceId: string, upload: { id: string; versionId: string },
+  sizeBytes: number, limit: number | undefined, failOpen: boolean,
+) {
+  const key = `upload:${upload.id}`;
+  if (limit === undefined) {
+    // A more recently issued upload can reflect a downgrade since this ticket.
+    // Scope other tickets' recorded limits to their original reservation lifetime.
+    const { rows } = await tx.execute<{ quota_limit_bytes: string }>(sql`
+      SELECT quota_limit_bytes FROM library_quota_reservations
+      WHERE workspace_id = ${workspaceId} AND request_id LIKE 'upload:%' AND quota_limit_bytes IS NOT NULL
+        AND (request_id = ${key} OR (state IN ('active', 'committed') AND expires_at > now()))
+      ORDER BY created_at DESC, quota_limit_bytes ASC LIMIT 1
+    `);
+    if (!rows.length) return failOpen;
+    limit = Number(rows[0].quota_limit_bytes);
+  }
+  // Replayed jobs write the same deterministic version. Do not count it twice.
+  const used = await ledgerTotals(tx, workspaceId, upload.versionId);
+  const held = await heldReservationBytes(tx, workspaceId, key);
+  return used.activeBytes + used.trashBytes + held + sizeBytes <= limit;
+}
+
 export async function enforceLibraryQuotaAtCommit(
   tx: DbExecutor,
   workspaceId: string,
@@ -746,18 +774,14 @@ export async function enforceLibraryQuotaAtCommit(
   quotaLimitBytes?: number,
   hardBlockEnabled = false,
   failOpen = true,
+  upload?: { id: string; versionId: string },
 ): Promise<void> {
   await lockWorkspaceLibraryQuota(tx, workspaceId);
-  const allowed = await refreshLibraryCopyReservation(
-    tx,
-    workspaceId,
-    requestId,
-    sizeBytes,
-    reservationTtlSec,
-    quotaLimitBytes,
-    hardBlockEnabled,
-    failOpen,
-  );
+  const allowed = upload
+    ? await uploadFits(tx, workspaceId, upload, sizeBytes, quotaLimitBytes, failOpen)
+    : await refreshLibraryCopyReservation(
+        tx, workspaceId, requestId, sizeBytes, reservationTtlSec, quotaLimitBytes, hardBlockEnabled, failOpen,
+      );
   if (!allowed && hardBlockEnabled) {
     throw new CloudError('LIBRARY_QUOTA_EXCEEDED', 'Library quota is full', { status: 413 });
   }

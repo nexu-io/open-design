@@ -63,6 +63,7 @@ export function classifySuperAgentV2TurnFailure(input: {
   turnToolFailureCount: number;
   pilotFailure?: SuperAgentPilotFailure;
   pilotReason?: string;
+  pilotTerminalCode?: string;
   rawError?: string;
 }): ClassifiedV2TurnFailure {
   return classifySuperAgentTurnFailure({
@@ -70,6 +71,7 @@ export function classifySuperAgentV2TurnFailure(input: {
     errorDetail: input.errorAttribution?.error_detail,
     errorDomain: input.errorAttribution?.error_domain,
     pilotFailureCode: input.pilotFailure?.code,
+    pilotTerminalCode: input.pilotTerminalCode,
     pilotReason: input.pilotReason,
     failedStage: input.failedStage,
     isTimeout: input.isTimeout,
@@ -171,6 +173,7 @@ export function resolveSuperAgentTurnFailureTelemetry(input: {
     turnToolFailureCount: input.turnToolFailureCount,
     pilotFailure: input.pilotFailure,
     pilotReason: input.pilotReason,
+    pilotTerminalCode: input.pilotTerminalCode,
     rawError: input.rawError,
   });
   logSuperAgentTurnFailure({

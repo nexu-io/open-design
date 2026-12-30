@@ -4,6 +4,7 @@ import { writeSavedOutputsPanelPref, type UploadedSeedReference } from './adsStu
 import { scenarioClient } from './scenarioClient';
 
 export async function provisionBoundAdsHeroRun(options: {
+  isCurrentOwner: () => boolean;
   requestToken: string;
   targetId: ScenarioId;
   chatTitle: string;
@@ -16,6 +17,8 @@ export async function provisionBoundAdsHeroRun(options: {
   skippedSteps: readonly string[];
   onCreateError?: (err: unknown) => boolean;
 }): Promise<{ run: ScenarioRun | null; aborted: boolean }> {
+  const aborted = { run: null, aborted: true };
+  if (!options.isCurrentOwner()) return aborted;
   let ensuredRun: ScenarioRun | null = null;
   try {
     const briefPayload: Record<string, string | string[]> = {
@@ -32,11 +35,10 @@ export async function provisionBoundAdsHeroRun(options: {
       brief: briefPayload,
       locale: options.locale,
     });
+    if (!options.isCurrentOwner()) return aborted;
     ensuredRun = created.run;
   } catch (err) {
-    if (options.onCreateError?.(err)) {
-      return { run: null, aborted: true };
-    }
+    if (!options.isCurrentOwner() || options.onCreateError?.(err)) return aborted;
     console.warn('[marketing-studio] scenarioClient.create failed; launching Super Agent without bound run', err);
     return { run: null, aborted: false };
   }
@@ -58,8 +60,10 @@ export async function provisionBoundAdsHeroRun(options: {
           source: 'upload',
         }],
       });
+      if (!options.isCurrentOwner()) return aborted;
       ensuredRun = added.run;
     } catch (err) {
+      if (!options.isCurrentOwner()) return aborted;
       console.warn('[marketing-studio] scenarioClient.addPool failed; keeping created run', err);
     }
   }
@@ -74,8 +78,10 @@ export async function provisionBoundAdsHeroRun(options: {
         stepId,
         status: 'skipped',
       });
+      if (!options.isCurrentOwner()) return aborted;
       ensuredRun = updated.run;
     } catch (err) {
+      if (!options.isCurrentOwner()) return aborted;
       console.warn(`[marketing-studio] scenarioClient.updateStep(${stepId}) failed; keeping created run`, err);
     }
   }

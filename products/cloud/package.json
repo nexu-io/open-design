@@ -63,15 +63,6 @@
     "build:template-cards": "npm run typecheck:template-cards && node --experimental-strip-types scripts/build-template-cards.mjs",
     "design:metrics": "node scripts/ui-metrics.ts",
     "dev:web": "node --experimental-strip-types scripts/dev.mjs",
-    "dev:desktop": "node scripts/dev-unified.mjs --mode=desktop",
-    "desktop:build": "node desktop/scripts/build.mjs",
-    "desktop:build:hosted": "node desktop/scripts/build-hosted.mjs",
-    "desktop:stage": "node desktop/scripts/stage-app.mjs",
-    "desktop:test": "node --experimental-strip-types --test desktop/tests/*.test.mjs",
-    "desktop:pack:dir": "npm run build:studio && npm run desktop:build && npm run desktop:stage && npm --prefix desktop run pack:dir",
-    "desktop:pack:mac": "npm run build:studio && npm run desktop:build && npm run desktop:stage && npm --prefix desktop run pack:mac",
-    "desktop:pack:win": "npm run build:studio && npm run desktop:build && npm run desktop:stage && npm --prefix desktop run pack:win",
-    "desktop:pack:linux": "npm run build:studio && npm run desktop:build && npm run desktop:stage && npm --prefix desktop run pack:linux",
     "build:observability": "tsc -p packages/observability/tsconfig.json",
     "test:cloud": "node --experimental-strip-types --test tests/cloud/*.test.ts gateway/cloud/pilot/observation.test.ts gateway/cloud/pilot/outputs-design-recovery.test.ts",
     "test:opentv:cloud": "npm --prefix services/opentv-api run test:cloud",
@@ -97,6 +88,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "3.1173.0",
     "@aws-sdk/s3-request-presigner": "3.1173.0",
+    "@fastify/busboy": "3.2.7",
     "@google/model-viewer": "4.4.0",
     "@hono/node-server": "2.1.6",
     "@hyperframes/core": "0.9.7",
@@ -116,12 +108,14 @@
     "diff": "9.0.0",
     "drizzle-orm": "0.41.0",
     "fontkit": "2.0.4",
+    "framer-motion": "15.0.3",
     "gsap": "3.15.0",
     "hono": "4.13.16",
     "hyperframes": "0.9.7",
     "ioredis": "5.11.1",
     "ismobilejs": "1.1.1",
     "jose": "6.2.17",
+    "lucide-react": "1.96.0",
     "miniprogram-ci": "2.1.31",
     "parse5": "8.1.0",
     "pg": "8.23.1",
@@ -135,7 +129,7 @@
     "zod": "4.6.7"
   },
   "optionalDependencies": {
-    "@powerformer-internal/pilot-sdk": "0.8.3",
+    "@powerformer-internal/pilot-sdk": "0.9.0",
     "@powerformer-internal/shelf-sdk": "0.1.0"
   },
   "overrides": {

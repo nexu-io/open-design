@@ -5,6 +5,7 @@ export interface LinkBilling {
   code: 'insufficient_balance' | 'tier_limit_exceeded';
   resetAt?: string;
   rechargeUrl: string;
+  requiredUsd?: number;
 }
 
 export type AmrProfileName = 'prod' | 'test' | 'feature-test';

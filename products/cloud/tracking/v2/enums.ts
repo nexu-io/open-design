@@ -1,9 +1,17 @@
+import { V2_AUTH_JOURNEY_STAGES, V2_AUTH_JOURNEY_TRANSPORTS } from './auth-journey-enums.ts';
+export { V2_CLIENT_EVENT_NAMES, type V2ClientEventName } from './client-enums.ts';
+
 /**
  * OpenDesign Tracking v2 — Single-Source Enum Dictionaries.
  *
  * Strictly erasable TypeScript syntax (compatible with Node `--experimental-strip-types`
  * and Vite browser builds — zero Node-only imports).
  */
+
+import { V2_TURN_FAILURE_CODES, V2_TURN_FAILURE_STAGES } from './turn-failure.ts';
+
+export { V2_TURN_FAILURE_CODES, V2_TURN_FAILURE_STAGES };
+export type { V2TurnFailureCode, V2TurnFailureStage } from './turn-failure.ts';
 
 export const TRACKING_V2_SCHEMA_VERSION = 2 as const;
 export const TRACKING_V2_PRODUCT = 'opendesign' as const;
@@ -32,6 +40,7 @@ export const V2_EVENT_NAMES = [
   'element_viewed',
   'element_clicked',
   'signin_finished',
+  'auth_journey_stage_reached',
   'search_finished',
   'work_created',
   'work_usable_reached',
@@ -47,16 +56,8 @@ export const V2_EVENT_NAMES = [
 ] as const;
 export type V2EventName = (typeof V2_EVENT_NAMES)[number];
 
-export const V2_CLIENT_EVENT_NAMES = [
-  'page_viewed',
-  'element_viewed',
-  'element_clicked',
-  'search_finished',
-  'work_load_finished',
-] as const;
-export type V2ClientEventName = (typeof V2_CLIENT_EVENT_NAMES)[number];
-
 export const V2_OPENDESIGN_SERVER_EVENT_NAMES = [
+  'auth_journey_stage_reached',
   'work_created',
   'work_usable_reached',
   'turn_finished',
@@ -195,7 +196,7 @@ export const V2_PAGE_SCENES = [
   'other',
   'image', 'audio', 'website', 'deck', 'document',
   'prototype', 'mobile_app', 'poster', 'web_clone', 'live_artifact', 'webgl',
-  'coding', 'research', 'visualization', 'workflows', 'model_hub', 'plugins',
+  'coding', 'research', 'visualization', 'workflows', 'short_drama', 'model_hub', 'plugins',
   'odi', 'channels',
 ] as const;
 export type V2PageScene = (typeof V2_PAGE_SCENES)[number];
@@ -269,6 +270,8 @@ export const V2_AREAS = [
   'explore_seedance',
   'explore_fable',
   'prompt_starters',
+  'motion_media_local_upload', 'motion_media_asset_library', 'motion_media_drop', 'motion_media_paste',
+  'motion_media_retry', 'motion_with_media', 'motion_without_media',
   'agent_approval',
   'chat_action_card',
   'free_asset_library',
@@ -369,6 +372,8 @@ export const V2_ELEMENTS = [
   'download_package',
   'open_platform_link',
   'category_select',
+  'motion_scene_tabs', 'motion_media_add',
+  'motion_media_source', 'motion_media_preview', 'motion_submit',
   'open_detail',
   'close_detail',
   'open_command',
@@ -446,6 +451,7 @@ export const V2_ELEMENTS = [
   'invite_teammates', 'manage_members', 'create_workspace',
   'nav_odi', 'nav_channels', 'channel_connect_cta', 'channel_bot_test', 'channel_bot_save', 'channel_pair_confirm', 'channel_unbind', 'odi_approval_confirm', 'odi_approval_reject', 'odi_artifact_download', 'odi_open_channels',
   'scene_select', 'scene_clear', 'send_button', 'send_enter',
+  'add_reference', 'inline_text_edit', 'visual_save',
 ] as const;
 export type V2Element = string;
 
@@ -459,6 +465,7 @@ export const V2_NAV_TARGETS = [
 export type V2NavTarget = string;
 
 export const V2_OPTION_VALUES = [
+  'none', 'local_upload', 'asset_library',
   'all', 'game', 'motion', 'video', 'design', 'ppt', 'prototype', 'website',
   'image', 'html', 'mobile_app', 'deck', 'document', 'poster', 'web_clone', 'live_artifact', 'webgl',
   'text_to_image', 'image_edit', 'remove_background', 'relight', 'image_blend',
@@ -507,6 +514,8 @@ export const V2_OPTION_VALUES = [
   'invite_teammates', 'invite_teammates_header', 'invite_teammates_presence', 'invite_teammates_publish', 'invite_teammates_publish_copied', 'invite_teammates_export', 'invite_teammates_comments', 'invite_teammates_assets', 'invite_teammates_card', 'manage_members', 'create_workspace',
   'feishu', 'discord', 'slack', 'odi', 'channels', 'source_all', 'source_template', 'source_blank', 'source_import', 'source_duplicate', 'updated_desc', 'created_desc', 'updated_asc', 'title_asc', 'title_desc',
   'explain', 'launch', 'social', 'logo', 'type', 'prompt', 'prompt_edited', 'random_inspiration', 'random_inspiration_edited', 'starter_prompt', 'starter_prompt_edited', 'use_template', 'use_template_edited', 'paste', 'unknown',
+  '3d', 'audio', 'png', 'jpg', 'resend_turn', 'preview', 'source', 'files', 'inline_text', 'visual', 'direct', 'agent',
+  'asset_image', 'asset_video', 'asset_audio', 'asset_3d', 'motion_export', 'game_zip', 'brand_kit_zip', 'workspace_file', 'kit_zip', 'zip', 'pdf', 'pptx', 'open_design',
 ] as const;
 export type V2OptionValue = string;
 
@@ -572,33 +581,6 @@ export const V2_WORK_LOAD_FAILURE_CODES = [
 export type V2WorkLoadFailureCode = (typeof V2_WORK_LOAD_FAILURE_CODES)[number];
 
 // Turn & Tool
-export const V2_TURN_FAILURE_STAGES = [
-  'runtime_start',
-  'model',
-  'tool',
-  'delivery',
-  'timeout',
-] as const;
-export type V2TurnFailureStage = (typeof V2_TURN_FAILURE_STAGES)[number];
-
-export const V2_TURN_FAILURE_CODES = [
-  'insufficient_balance',
-  'entitlement_required',
-  'rate_limited',
-  'sandbox_start_failed',
-  'runtime_unavailable',
-  'model_error',
-  'model_timeout',
-  'context_overflow',
-  'tool_execution_failed',
-  'delivery_failed',
-  'policy_blocked', 'input_policy_rejected', 'output_policy_rejected',
-  'timeout',
-  'internal_error',
-  'unknown_error',
-] as const;
-export type V2TurnFailureCode = (typeof V2_TURN_FAILURE_CODES)[number];
-
 export const V2_ATTACHMENT_KINDS = [
   'file',
   'folder',
@@ -683,6 +665,8 @@ export const V2_GENERATION_FAILURE_CODES = [
   'policy_blocked', 'input_policy_rejected', 'output_policy_rejected',
   'rate_limited',
   'queue_full',
+  'request_state_unknown',
+  'server_busy',
   'upstream_error',
   'upstream_timeout',
   'download_failed',
@@ -976,6 +960,8 @@ const ENUM_GROUP_SPECS: readonly EnumGroupSpec[] = [
   { group: 'label_failure_type', scope: 'scoped', owner: 'opendesign', values: V2_LABEL_FAILURE_TYPES },
   { group: 'sample_reason', scope: 'scoped', owner: 'opendesign', values: V2_SAMPLE_REASONS },
   { group: 'signin_method', scope: 'scoped', owner: 'amr', values: V2_SIGNIN_METHODS },
+  { group: 'auth_journey_stage_reached', scope: 'scoped', owner: 'opendesign', values: V2_AUTH_JOURNEY_STAGES },
+  { group: 'auth_journey_transport', scope: 'scoped', owner: 'opendesign', values: V2_AUTH_JOURNEY_TRANSPORTS },
   { group: 'signin_failure_stage', scope: 'scoped', owner: 'amr', values: V2_SIGNIN_FAILURE_STAGES },
   { group: 'signin_failure_code', scope: 'scoped', owner: 'amr', values: V2_SIGNIN_FAILURE_CODES },
   { group: 'checkout_kind', scope: 'scoped', owner: 'amr', values: V2_CHECKOUT_KINDS },

@@ -1,3 +1,4 @@
+import type { VelaBlock } from '../services/vela-preflight.ts';
 import { classifyAudioKind } from '../../shared/audio-kind.ts';
 import type { AuthContext } from '../contracts/auth.ts';
 import type { jobs } from '../db/schema/jobs.ts';
@@ -68,6 +69,13 @@ export function hasSettledAudioOutcome(row: typeof jobs.$inferSelect): boolean {
 
 export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unknown> => {
   const input = (row.inputPayload ?? {}) as Record<string, unknown>;
+  // Return only pinned visual reference IDs, never the resolved storage metadata.
+  const imageReferences = Array.isArray(input.references) ? input.references.flatMap(ref => {
+    const isVideo = input.modality === 'video' && ref?.modality === 'video' && ref.role === 'reference';
+    if ((!isVideo && ref?.modality !== 'image') || typeof ref.assetId !== 'string' || typeof ref.versionId !== 'string') return [];
+    const { assetId, versionId, role } = ref;
+    return [{ assetId, versionId, ...(isVideo ? { isVideo } : {}), ...(['first_frame', 'last_frame', 'reference'].includes(role) ? { role } : {}) }];
+  }) : [];
   const settledAudio = hasSettledAudioOutcome(row);
   const rawResult = (row.resultJson ?? {}) as Record<string, unknown>;
   const modality =
@@ -106,6 +114,7 @@ export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unkn
       : typeof result.assetId === 'string' && typeof result.versionId === 'string'
         ? [{ assetId: result.assetId, versionId: result.versionId }]
         : [];
+  const preflight = row.state === 'failed' ? result.preflight as VelaBlock | undefined : undefined;
   const balanceLowGuidance =
     row.state === 'failed' && isInsufficientBalanceError(row.errorCode)
       ? buildCloudBalanceLowGuidance({
@@ -153,11 +162,16 @@ export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unkn
       input.parameters && typeof input.parameters === 'object' && !Array.isArray(input.parameters)
         ? (input.parameters as Record<string, unknown>)
         : {},
+    ...(typeof input.capabilityId === 'string' && input.capabilityId ? { capabilityId: input.capabilityId } : {}),
+    ...(input.capabilityOptions && typeof input.capabilityOptions === 'object' && !Array.isArray(input.capabilityOptions)
+      ? { capabilityOptions: input.capabilityOptions as Record<string, unknown> }
+      : {}),
     requestHash: row.requestHash ?? '',
     idempotencyKey: row.idempotencyKey ?? row.requestId ?? undefined,
     saveToLibrary: true,
     assets: [],
     libraryAssets,
+    ...(imageReferences.length ? { imageReferences } : {}),
     remoteId: row.remoteId ?? null,
     remoteTerminal: settledAudio || Boolean(row.remoteTerminal),
     savePending: row.savePending,
@@ -178,6 +192,17 @@ export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unkn
           guidance: balanceLowGuidance.instruction,
         }
       : {}),
+    ...(preflight ? {
+      preflight,
+      retryable: false,
+      alternatives: preflight.alternatives,
+      guidance: row.errorMessage,
+      ...(preflight.upgradeUrl ? { upgradeUrl: preflight.upgradeUrl } : {}),
+      ...(preflight.rechargeUrl ? {
+        topupUrl: preflight.rechargeUrl,
+        topup: { ...balanceLowGuidance?.topup, url: preflight.rechargeUrl, instruction: row.errorMessage },
+      } : {}),
+    } : {}),
     createdAt: row.createdAt.getTime(),
     updatedAt: row.updatedAt.getTime(),
     ...(row.startedAt ? { startedAt: row.startedAt.getTime() } : {}),

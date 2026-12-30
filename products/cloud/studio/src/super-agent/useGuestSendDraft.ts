@@ -7,8 +7,9 @@ import { useGuestSendPermission } from '../gameHostBoundary/guestSend';
 import { currentReturnToPath } from '../motion/authRecoveryStore';
 import { trackV2ElementViewed } from '../motion/trackingV2';
 import type { DraftStudio } from './composerDraftTypes';
-import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './ModeComposerControls';
+import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './modeComposerHelpers';
 import type { MotionGallerySelection, SuperAgentCreationModeId } from './ModeResourceShowcase';
+import type { MotionSelection } from './motionComposerTracking';
 import { consumeGuestDraft, logoutRevision, publicAttachments, useGuestDraftBackup, type GuestDraft } from '../utils/guestDraftStore';
 export { clearMatchingGuestSendDraft, saveGuestSendDraft } from '../utils/guestDraftStore';
 
@@ -24,11 +25,11 @@ export type GuestSendDraft = GuestDraft & {
   supportsChoiceCard?: boolean;
   projectStarterId?: string;
   motionGallery?: MotionGallerySelection;
+  motionSelection?: MotionSelection;
   modeId?: SuperAgentCreationModeId | null;
   modeOptions?: ModeComposerOptions;
   appliedMoneyDefaultPortrait?: boolean;
   savedAt?: number;
-  idempotencyKey?: string;
 };
 
 export function consumeGuestSendDraft() {
@@ -47,6 +48,8 @@ export interface GuestSendDraftBuildInput {
   supportsChoiceCard?: boolean;
   projectStarterId?: string;
   motionGallery?: MotionGallerySelection | null;
+  motionSelection?: MotionSelection;
+  hasLocalMotionFiles?: boolean;
   modeId: SuperAgentCreationModeId | null;
   modeOptions: ModeComposerOptions;
   appliedMoneyDefaultPortrait: boolean;
@@ -63,6 +66,12 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
     const field = key.split('.')[0] as keyof ModeComposerOptions;
     return JSON.stringify(modeOptions[field]) !== JSON.stringify(DEFAULT_MODE_COMPOSER_OPTIONS[field]);
   });
+  const hasContent = Boolean(
+    input.text.trim() || input.gameTemplate || templateAttachment || input.projectStarterId || input.cloneUrl || attachments.length,
+  );
+  // Local files stay in memory. After a redirect the selection alone cannot be sent.
+  const selectionOnly = !hasContent && input.hasLocalMotionFiles && input.motionSelection && input.motionSelection.category !== 'none';
+  const keepOptions = hasOptions || (!selectionOnly && (input.modeId || input.gameTemplate || input.instantHandoffRestore));
   const draft: GuestSendDraft = {
     composer: 'agent',
     text: input.text,
@@ -75,17 +84,16 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
     ...(input.supportsChoiceCard ? { supportsChoiceCard: true } : {}),
     projectStarterId: input.projectStarterId,
     motionGallery: input.motionGallery ?? undefined,
+    ...(input.motionSelection ? { motionSelection: input.motionSelection } : {}),
     modeId: input.modeId,
-    ...(input.modeId || input.gameTemplate || input.instantHandoffRestore || hasOptions ? { modeOptions } : {}),
+    ...(keepOptions ? { modeOptions } : {}),
     ...(input.appliedMoneyDefaultPortrait ? { appliedMoneyDefaultPortrait: true } : {}),
     returnTo: currentReturnToPath(),
     savedAt: Date.now(),
-    ...(input.autoSend ? { autoSend: true } : {}),
+    ...(input.autoSend && !selectionOnly ? { autoSend: true } : {}),
     ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
   };
-  const hasSavedDraft = Boolean(
-    draft.text.trim() || draft.gameTemplate || draft.templateAttachment || draft.projectStarterId || input.cloneUrl || attachments.length || hasOptions,
-  );
+  const hasSavedDraft = Boolean(hasContent || hasOptions || selectionOnly);
   return { draft, hasSavedDraft, serializedDraft: JSON.stringify(draft) };
 }
 
@@ -144,7 +152,8 @@ export function useGuestSendDraftLifecycle(params: {
     || (carried.current && !hasMessages && mountRevision !== undefined && mountRevision === logoutRevision()))
     // Media modes without a studio hand their live text to the next page.
     && (draftStudio !== null || latestStudio.current === null)
-    ? getPageHideSnapshot() : { hasSavedDraft: false, serializedDraft: '' }, draftStudio ?? '');
+    ? { ...getPageHideSnapshot(), pendingIdempotencyKey: pending }
+    : { hasSavedDraft: false, serializedDraft: '' }, draftStudio ?? '');
   const onAutoSubmitRef = useRef(onAutoSubmit);
   onAutoSubmitRef.current = onAutoSubmit;
 

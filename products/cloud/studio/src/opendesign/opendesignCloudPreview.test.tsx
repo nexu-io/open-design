@@ -838,6 +838,53 @@ describe('OPEND-7989 source edit, externalRevision sync, reload, and version his
     return { container, renderWorkspace };
   }
 
+  it('uses a fresh isolated runner only for interactive previews when Studio supplies an origin', async () => {
+    const backend = createCloudBackendMock();
+    vi.stubGlobal('fetch', backend.mockFetch);
+    const { container, renderWorkspace } = createWorkspace(backend);
+    const meta = document.createElement('meta');
+    meta.name = 'openmotion-preview-origin';
+    meta.content = 'https://preview.example.test';
+    const settings = window.happyDOM.settings;
+    const interceptor = settings.fetch.interceptor;
+    settings.fetch.interceptor = { beforeAsyncRequest: async ({ window }) => new window.Response('<!doctype html>') };
+    document.head.append(meta);
+    try {
+      await renderWorkspace('1:100', 0);
+      const frame = container.querySelector('iframe')!;
+      expect(frame.src).toMatch(/^https:\/\/preview\.example\.test\/api\/design-preview-runner\.html#[a-f0-9-]+$/);
+      expect(frame.hasAttribute('srcdoc')).toBe(false);
+      expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
+      await renderWorkspace('1:100', 1);
+      const reopened = container.querySelector('iframe')!;
+      expect(reopened.src).not.toBe(frame.src);
+
+      // The project reloads itself: its frame reports an empty runner without the identifier.
+      const report = async (id: string, source: Window | null, origin = 'null') => act(async () => {
+        window.dispatchEvent(new MessageEvent('message', { data: { type: 'od:preview-runner', id }, source, origin }));
+      });
+      await report(new URL(reopened.src).hash.slice(1), reopened.contentWindow);
+      await report('', window);
+      await report('', reopened.contentWindow, 'https://untrusted.example.org');
+      expect(container.querySelector('iframe')).toBe(reopened);
+      await report('', reopened.contentWindow);
+      const restarted = container.querySelector('iframe')!;
+      expect(restarted).not.toBe(reopened);
+      expect(restarted.src).toMatch(/design-preview-runner\.html#[a-f0-9-]+$/);
+      expect(restarted.src).not.toBe(reopened.src);
+      const comments = container.querySelector<HTMLButtonElement>('button[aria-label="Comments"]')!;
+      await act(async () => comments.click());
+      await flushUi();
+      const inspection = container.querySelector('iframe')!;
+      expect(inspection.getAttribute('sandbox')).toBe('allow-same-origin');
+      expect(inspection.hasAttribute('src')).toBe(false);
+      expect(inspection.srcdoc).toContain('Initial Title');
+    } finally {
+      meta.remove();
+      settings.fetch.interceptor = interceptor;
+    }
+  });
+
   it('OPEND-9723 gates screenshots on the latest preview through overlapping reloads and a failed read', async () => {
     const backend = createCloudBackendMock();
     const reads: Array<(response: Response) => void> = [];

@@ -34,10 +34,10 @@ let root: Root | undefined;
 afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ''; vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(node => (node.getAttribute('aria-label') || node.textContent?.trim()) === name)!;
 const tab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('[role=tab]')].find(node => node.textContent === name)!;
-async function mount(locale: Locale = 'en', projectId?: string) {
+async function mount(locale: Locale = 'en', projectId?: string, inSettings = false) {
   const host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   const openLibrary = vi.fn(), openProviders = vi.fn();
-  await act(async () => root!.render(<I18nProvider initialLocale={locale}><McpConnectionPage projectId={projectId} openLibrary={openLibrary} openProviders={openProviders} /></I18nProvider>));
+  await act(async () => root!.render(<I18nProvider initialLocale={locale}><McpConnectionPage inSettings={inSettings} projectId={projectId} openLibrary={openLibrary} openProviders={openProviders} /></I18nProvider>));
   return { openLibrary, openProviders };
 }
 
@@ -607,6 +607,27 @@ describe('hosted OpenDesign MCP onboarding', () => {
     await act(async () => button('Copy configuration').click());
     expect(copy).toHaveBeenLastCalledWith(expect.stringContaining('claude mcp add --transport http --scope user opendesign'));
     expect(copy).toHaveBeenLastCalledWith(expect.stringContaining(`${origin}/mcp`));
+    expect(copy.mock.lastCall![0]).toContain('Run claude, enter /mcp, and select opendesign to sign in.');
+    expect(copy.mock.lastCall![0]).not.toContain('claude mcp login');
+  });
+
+  it.each(languages)('shows and copies interactive Claude Code sign-in from Settings in $locale', async ({ locale }) => {
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    await mount(locale, undefined, true);
+    await act(async () => tab('Claude Code').click());
+    await act(async () => button(translate(locale, 'Copy setup instructions for {agent}', { agent: 'Claude Code' })).click());
+    const message = 'Run claude, enter /mcp, and select {server} to sign in.';
+    const hint = translate(locale, message, { server: 'opendesign' });
+    if (locale !== 'en') expect(hint).not.toBe(translate('en', message, { server: 'opendesign' }));
+    expect(hint).toMatch(/claude.*\/mcp.*opendesign/);
+    expect(copy.mock.lastCall![0]).toContain(hint);
+    expect(copy.mock.lastCall![0]).not.toContain('claude mcp login');
+    await act(async () => button(translate(locale, 'Manual setup')).click());
+    const code = document.querySelector('.om-mcp-manual-code')?.textContent;
+    expect(code).toContain(`claude mcp add --transport http --scope user opendesign '${origin}/mcp'\n# ${hint}`);
+    expect(code).not.toContain('claude mcp login');
+    await act(async () => button(translate(locale, 'Copy configuration')).click());
+    expect(copy).toHaveBeenLastCalledWith(code);
   });
 
   it('uses the localized Agent heading above the hosted endpoint', async () => {
@@ -790,7 +811,7 @@ it.each(['en', 'zh-CN'] as const)('copies the complete media onboarding flow in 
   expect(instruction).not.toContain('quick-start');
   expect(instruction).toContain(locale === 'en' ? 'inspect again' : '再次检查配置');
   expect(instruction).toContain(locale === 'en' ? 'original request' : '原来的需求');
-  expect(document.querySelector('.motion-feedback-layer [role=status]')?.textContent).toContain(locale === 'en' ? 'Copied to clipboard' : '已复制');
+  expect(document.querySelector('.motion-feedback-layer [role=status]')?.textContent).toContain(translate(locale, 'Copied to clipboard'));
 });
 
 it.each(['en', 'zh-CN'] as const)('copies the maintained platform workflow with explicit source selection in %s', async locale => {
@@ -1138,4 +1159,44 @@ it.each(['en', 'zh-CN'] as const)('shows local-to-cloud migration guidance on /m
   expect(document.querySelector('[data-mcp-local-migration-hint]')).toBeNull();
   await act(async () => button(locale === 'en' ? 'Manual setup' : '手动配置').click());
   expect(document.querySelector('[data-mcp-manual-migration-note]')).toBeNull();
+});
+
+it.each(['setup', 'manual'])('locks the settings %s clipboard action until it settles and allows recovery', async mode => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json(info)));
+  const write = Promise.withResolvers<void>();
+  const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockReturnValueOnce(write.promise).mockResolvedValue();
+  await mount('en', undefined, true);
+  if (mode === 'manual') await act(async () => button('Manual setup').click());
+  const trigger = button(mode === 'manual' ? 'Copy configuration' : 'Copy setup instructions for Codex');
+  await act(async () => { trigger.click(); trigger.click(); });
+  expect(trigger.disabled).toBe(true);
+  expect(trigger.getAttribute('aria-busy')).toBe('true');
+  expect(clipboard).toHaveBeenCalledTimes(1);
+  await act(async () => write.reject(new Error('Clipboard unavailable')));
+  expect(trigger.disabled).toBe(false);
+  expect(document.body.textContent).toContain('Could not copy. Select and copy the text manually.');
+  if (mode === 'manual') expect(document.querySelector('.om-mcp-manual-code')?.hasAttribute('data-preview')).toBe(false);
+  await act(async () => trigger.click());
+  expect(clipboard).toHaveBeenCalledTimes(2);
+  expect(trigger.textContent).toContain('Copied');
+});
+
+it('shows a single pending retry during MCP discovery and restores the configuration', async () => {
+  const read = Promise.withResolvers<Response>();
+  const retry = vi.fn(() => read.promise);
+  let offline = true;
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('template-catalog')) return Response.json({ items: [] });
+    return offline ? new Response(null, { status: 503 }) : retry();
+  }));
+  await mount('en', undefined, true);
+  await act(async () => button('Manual setup').click());
+  offline = false;
+  const trigger = button('Retry');
+  await act(async () => { trigger.click(); trigger.click(); });
+  expect(trigger.getAttribute('aria-busy')).toBe('true');
+  expect(trigger.disabled).toBe(true);
+  expect(retry).toHaveBeenCalledTimes(1);
+  await act(async () => read.resolve(Response.json(info)));
+  expect(button('Copy configuration').disabled).toBe(false);
 });

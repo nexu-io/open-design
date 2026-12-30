@@ -166,7 +166,22 @@ test('connection guidance exposes the maintained media workflow without asking f
 test('media example preserves setup and task continuation across supported languages', async () => {
   const media = mcpCapabilities.find(capability => capability.id === 'media')!;
   const translations = loadMcpUiTranslations();
-  assert.match(media.prompt, /inspect/);
+  const cloud = cloudMcpCapabilities.find(capability => capability.id === 'media')!;
+  assert.match(media.prompt, /not-included.*entitledModelIds or capabilities.*live model for the requested modality.*no upgrade entry.*continue/);
+  assert.match(media.prompt, /Only if .*no matching live entitlement.*upgrade.url/);
+  assert.doesNotMatch(cloud.prompt, /entitledModelIds or capabilities|no upgrade entry|upgrade.url|settingsHandoff/);
+  for (const { prompt } of [media, cloud]) {
+    assert.match(prompt, /may incur charges.*required paid generation consent before submitting/);
+    assert.doesNotMatch(prompt, /Free and Go do not include/);
+    for (const [locale, messages] of Object.entries(translations)) {
+      const required = prompt === cloud.prompt
+        ? ['modality', 'mediaEntitlement', 'action=models', 'source=live', 'capabilities.available', 'upgrade.instruction', 'entry=agent_media_upgrade_go', 'entry=agent_media_upgrade_free']
+        : ['upgrade.url', 'settingsHandoff'];
+      for (const token of ['not-included', 'entitledModelIds', 'capabilities', 'inspect', ...required]) {
+        assert.ok(messages[prompt]?.includes(token), `${locale}: ${token}`);
+      }
+    }
+  }
   assert.match(media.prompt, /Plus or above/);
   assert.match(media.prompt, /settingsHandoff from inspect.*page handoff/);
   assert.match(media.prompt, /not-included.*openmotion_open_preview with target=providers and entry=agent_media_upgrade_go for Go or entry=agent_media_upgrade_free for Free/);
@@ -185,7 +200,7 @@ test('media example preserves setup and task continuation across supported langu
   assert.match(chinesePrompt, /agent_media_upgrade_go.*agent_media_upgrade_free.*升级到 Plus.*agent_media_signed_out.*使用 OpenDesign 登录.*agent_media_key_rejected.*agent_media_handbook/);
   for (const [locale, messages] of Object.entries(translations) as [string, Record<string, string>][]) {
     const prompt = messages[media.prompt];
-    for (const token of ['upgrade.url', 'settingsHandoff', 'inspect', 'entry=agent_media_upgrade_go', 'entry=agent_media_upgrade_free']) {
+    for (const token of ['entry=agent_media_upgrade_go', 'entry=agent_media_upgrade_free']) {
       assert.ok(prompt?.includes(token), `${locale}: ${token}`);
     }
   }
@@ -197,6 +212,7 @@ test('media example preserves setup and task continuation across supported langu
   assert.match(setup, /## Media handbook handoff/);
   assert.match(setup, /settingsHandoff.*openmotion_open_preview.*target: "providers".*page handoff/);
   assert.match(setup, /signed-in account.*available: true.*unknown/);
+  assert.match(setup, /not-included.*entitledModelIds.*requested modality.*without asking to upgrade/);
   assert.match(setup, /not-included.*agent_media_upgrade_go.*agent_media_upgrade_free.*Upgrade to Plus.*directly/);
   assert.match(setup, /first present it as a clickable.*Upgrade to Plus \/ 升级到 Plus/);
   assert.match(setup, /confirms payment.*inspect again.*original request/);

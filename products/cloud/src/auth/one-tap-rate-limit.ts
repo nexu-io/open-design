@@ -150,6 +150,7 @@ export function sanitizeOneTapAttribution(raw: unknown): AmrOneTapAttribution | 
   return Object.keys(out).length > 0 ? (out as AmrOneTapAttribution) : undefined;
 }
 interface OneTapRateLimitContext {
+  env?: unknown;
   req: { raw: Request };
   header(name: string, value: string): unknown;
   json(body: unknown, status: 429): Response;
@@ -170,12 +171,12 @@ export function oneTapExplicitChallengeKey(bindingHash: string): string {
 
 export async function checkOneTapRateLimit(
   limiter: WindowedRateLimiter | undefined,
-  request: Request,
+  c: OneTapRateLimitContext,
   trustProxyHops: number,
   namespace: string,
 ): Promise<boolean> {
   if (!limiter) return true;
-  const ip = resolveTrustedClientIp(request.headers, { trustProxyHops, fallback: 'local' });
+  const ip = resolveTrustedClientIp(c, trustProxyHops);
   return limiter.allow(`auth:one-tap:${namespace}`, ip, { perKeyLimit: 20, globalLimit: 550, windowMs: 60_000 });
 }
 
@@ -187,7 +188,7 @@ export async function oneTapRateLimitResponse(
 ): Promise<Response | null> {
   const allowed = await checkOneTapRateLimit(
     limiter,
-    c.req.raw,
+    c,
     trustProxyHops,
     namespace,
   );

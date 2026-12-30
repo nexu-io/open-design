@@ -2,7 +2,7 @@ import type { Database } from '../db/client.ts';
 import { TextRevisionStorage } from './text-revisions.ts';
 import { uploadLifecycleRules } from './upload-lifecycle.ts';
 import { singleByteRange } from './byte-range.ts';
-import { Readable } from 'node:stream';
+import { addAbortSignal, Readable } from 'node:stream';
 import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
@@ -442,13 +442,15 @@ export class StorageService implements StoragePort {
     );
   }
 
-  async putBlobIfAbsent(key: string, body: Buffer, contentType: string, ifNoneMatch?: '*'): Promise<{ uploaded: boolean }> {
+  async putBlobIfAbsent(
+    key: string, body: Buffer, contentType: string, ifNoneMatch?: '*', signal?: AbortSignal,
+  ): Promise<{ uploaded: boolean }> {
     if (ifNoneMatch) {
       return observeDependencyOp('s3', 'put_blob_if_absent', async () => {
         try {
           await this.internalClient.send(new PutObjectCommand({
             Bucket: this.bucket, Key: key, Body: body, ContentType: contentType, IfNoneMatch: ifNoneMatch,
-          }));
+          }), { abortSignal: signal });
           return { uploaded: true };
         } catch (error) {
           if ((error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 412) return { uploaded: false };
@@ -457,12 +459,12 @@ export class StorageService implements StoragePort {
       });
     }
     if (body.byteLength >= HEAD_SKIP_THRESHOLD_BYTES) {
-      const existing = await this.headObject(key);
+      const existing = await this.headObject(key, signal);
       if (existing && existing.contentLength === body.byteLength) {
         return { uploaded: false };
       }
     }
-    await this.putObject(key, body, contentType, body.byteLength);
+    await this.putObject(key, body, contentType, body.byteLength, signal);
     return { uploaded: true };
   }
 
@@ -506,15 +508,13 @@ export class StorageService implements StoragePort {
     );
   }
 
-  async getObjectBuffer(key: string, maxBytes?: number): Promise<Buffer> {
+  async getObjectBuffer(key: string, maxBytes?: number, signal?: AbortSignal): Promise<Buffer> {
     const address = revisionAddress(key);
     if (address) return this.revisionStore().read(...address, maxBytes);
     return observeDependencyOp('s3', 'get_object', async () => {
       const response = await this.internalClient.send(
-        new GetObjectCommand({
-          Bucket: this.bucket,
-          Key: key,
-        }),
+        new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+        { abortSignal: signal },
       );
       if (!response.Body) {
         throw new CloudError('STORAGE_ERROR', `Empty S3 response body for ${key}`, { status: 502 });
@@ -525,6 +525,7 @@ export class StorageService implements StoragePort {
         });
       }
       const stream = response.Body as Readable;
+      if (signal) addAbortSignal(signal, stream);
       const chunks: Buffer[] = [];
       let total = 0;
       for await (const chunk of stream) {
@@ -610,7 +611,7 @@ export class StorageService implements StoragePort {
     });
   }
 
-  async headObject(key: string): Promise<HeadObjectResult | null> {
+  async headObject(key: string, signal?: AbortSignal): Promise<HeadObjectResult | null> {
     const address = revisionAddress(key);
     if (address) return this.revisionStore().head(...address);
     return observeDependencyOp('s3', 'head_object', async () => {
@@ -620,6 +621,7 @@ export class StorageService implements StoragePort {
             Bucket: this.bucket,
             Key: key,
           }),
+          { abortSignal: signal },
         );
         return {
           contentLength: response.ContentLength ?? 0,

@@ -6,7 +6,7 @@ import { OPENTV_API_PREFIX } from '../../../packages/opentv-contracts';
 import { generationOptions } from '../../../shared/generation-options';
 import type { Model } from '../../../shared/gateway';
 import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
-import { ImageBillingNotice } from './ImageBillingNotice';
+import { MediaBillingNotice } from './MediaBillingNotice';
 
 const model: Model = {
   provider: 'opendesign', id: 'opendesign:sample', modelId: 'sample', label: 'Sample',
@@ -16,7 +16,7 @@ const model: Model = {
     default: { aspect_ratio: '1:1', resolution: '1K' },
   } } },
 };
-const props: ComponentProps<typeof ImageBillingNotice> = {
+const props: ComponentProps<typeof MediaBillingNotice> = {
   model: { ...model, generationOptions: generationOptions(model) },
   account: {
     state: 'signed-in', consoleUrl: '', userId: 'viewer', imageResolutionLimits: { default: '4K' },
@@ -31,7 +31,7 @@ const request = vi.fn<typeof fetch>();
 let root: Root;
 let container: HTMLDivElement;
 const render = (changes: Partial<typeof props> = {}) =>
-  act(async () => root.render(<ImageBillingNotice {...props} {...changes} />));
+  act(async () => root.render(<MediaBillingNotice {...props} {...changes} />));
 const advance = (ms = 350) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
 beforeEach(() => {
@@ -188,4 +188,74 @@ it('uses the published legacy size alias including its ratio', async () => {
   expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toEqual({
     model: image.modelId, nodeType: 'image', resolution: '2K', aspectRatio: '1:1', batchCount: 2,
   });
+});
+
+const video: Model = {
+  ...model, modality: 'video', mode: 'text-to-video', maxInputImages: 2,
+  nativeOptions: { durations: [5, 3, 10], resolutions: ['720p', '1080p'], supports_audio_toggle: true },
+};
+const videoNeutral = 'Video settings outside your plan are billed per use.';
+
+it('clears the video quote when switching to a variant priced under another ID', async () => {
+  request.mockResolvedValue(Response.json(paid));
+  const draft = { advanced: '{}', values: { duration: 5, resolution: '720p' } };
+  await render({ model: { ...video, modelId: 'happywan' }, draft });
+  await advance();
+  expect(container.textContent).toContain('Estimated total: $0.125');
+
+  await render({ model: { ...video, modelId: 'happywan-lite' }, draft });
+  await advance();
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(container.textContent).toBe(videoNeutral);
+});
+
+it('discards late video quotes and displays the server total for short clips without scaling it', async () => {
+  const late = Promise.withResolvers<Response>();
+  request.mockReturnValueOnce(late.promise);
+  const draft = { advanced: '{}', values: { duration: 5, resolution: '720p' } };
+  await render({ model: video, draft, batchCount: 1 });
+  await advance();
+  await render({ model: video, draft: { ...draft, values: { duration: 10, resolution: '1080p' } }, batchCount: 1 });
+  expect(request.mock.calls[0]![1]?.signal?.aborted).toBe(true);
+  await advance(200);
+  request.mockResolvedValueOnce(Response.json({ ...paid, exact: false }));
+  await render({
+    model: { ...video, modelId: 'short-video' },
+    draft: { ...draft, values: { duration: 3, resolution: '1080p', generate_audio: false } },
+  });
+  await advance();
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(String(request.mock.calls[1]![1]?.body))).toEqual({
+    nodeType: 'video', model: 'short-video', durationSec: 3, resolution: '1080p', batchCount: 2,
+    generateAudio: false, inputImages: 0,
+  });
+  await act(async () => late.resolve(Response.json({ ...paid, batchCount: 1, costUsd: 9 })));
+  expect(container.textContent).toContain('Estimated total: $0.125');
+});
+
+it('updates video pricing inputs for references and only shows an exact waiver', async () => {
+  const draft = { advanced: '{}', values: { duration: 10, resolution: '1080p' } };
+  const references = [{ assetId: 'image', versionId: 'pinned', role: 'reference' as const }];
+  const waiver = { ...paid, costUsd: 0, waived: true };
+  request.mockResolvedValueOnce(Response.json(waiver));
+  await render({ model: video, draft, references });
+  await advance();
+  expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toMatchObject({ inputImages: 1 });
+  expect(container.textContent).toBe('No extra charge for this generation.');
+
+  request.mockResolvedValueOnce(Response.json({ ...waiver, exact: false }));
+  const advanced = JSON.stringify({ videos: [{ asset_id: 'clip', durationSec: 4 }] });
+  await render({ model: video, draft: { ...draft, advanced }, references });
+  expect(container.textContent).toBe(videoNeutral);
+  await advance();
+  expect(JSON.parse(String(request.mock.calls[1]![1]?.body))).toEqual({
+    nodeType: 'video', model: video.modelId, resolution: '1080p', durationSec: 10, batchCount: 2,
+    inputImages: 1, inputVideoSeconds: 4,
+  });
+  expect(container.textContent).toBe(videoNeutral);
+
+  await render({ model: video, draft: { ...draft, advanced: '{"videos":[{"asset_id":"clip"}]}' } });
+  await advance();
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(container.textContent).toBe(videoNeutral);
 });

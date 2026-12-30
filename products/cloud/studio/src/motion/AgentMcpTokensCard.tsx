@@ -1,6 +1,6 @@
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
-import { useCallback, useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   MCP_STATUS_API,
   MCP_TOKENS_API,
@@ -12,6 +12,10 @@ import { Select } from '../components/ui/Select';
 import type { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { RiDeleteBinLine, RiFileCopyLine, RiPlugLine, RiShieldCheckLine, RiTerminalBoxLine } from 'open-design-ui/icons';
+import { useMountEffect } from '../hooks/useMountEffect';
+import { usePendingAction } from './usePendingAction';
+import { SettingsError } from './settingsPrimitives';
+import { copyTextToClipboard } from '../utils/clipboard';
 import { useAccountSummary } from './AccountSettings';
 import { McpPostCopyUpsellCard } from './monetization/McpPostCopyUpsellCard';
 
@@ -27,32 +31,49 @@ export function AgentMcpTokensCard({
   const [managementRestricted, setManagementRestricted] = useState(false);
   const [label, setLabel] = useState('');
   const [scope, setScope] = useState<McpTokenScope>('write');
-  const [creating, setCreating] = useState(false);
+  const { pending, run } = usePendingAction();
+  const copy = usePendingAction();
+  const [failed, setFailed] = useState(false);
+  const latestRead = useRef(0);
+  const creating = pending === 'create';
+  const copyDisabled = copy.pending !== null || pending?.startsWith('revoke:');
   const [created, setCreated] = useState<CreatedMcpToken | null>(null);
-  const [revokingId, setRevokingId] = useState<string | null>(null);
 
-  const loadStatus = useCallback(async () => {
+  async function loadStatus(manual = false) {
+    const request = ++latestRead.current;
     try {
       const response = await fetch(MCP_STATUS_API);
-      if (response.status === 403) setManagementRestricted(true);
-      if (!response.ok) return;
-      const data = (await response.json()) as Partial<McpHttpStatus>;
-      if (data && typeof data.publicEndpoint === 'string' && Array.isArray(data.tokens)) {
-        setStatus(data as McpHttpStatus);
-        setManagementRestricted(false);
+      if (request !== latestRead.current) return;
+      if (response.status === 403) {
+        setManagementRestricted(true);
+        setCreated(null);
+        setFailed(manual);
+        if (manual) showToast(t('Could not load settings'), 'error');
+        return;
       }
+      const data = response.ok ? await response.json() as Partial<McpHttpStatus> : null;
+      if (request !== latestRead.current) return;
+      if (!data || typeof data.publicEndpoint !== 'string' || !Array.isArray(data.tokens)) {
+        throw new Error('Invalid MCP status');
+      }
+      setStatus(data as McpHttpStatus);
+      setManagementRestricted(false);
+      setFailed(false);
     } catch {
-      // Optional status card stays quiet when offline or unmocked.
+      if (request !== latestRead.current) return;
+      setFailed(true);
+      if (manual) showToast(t('Could not load settings'), 'error');
     }
-  }, []);
+  }
 
-  useEffect(() => {
+  useMountEffect(() => {
     void loadStatus();
-  }, [loadStatus]);
+    return () => { latestRead.current++; };
+  });
 
   async function copyText(text: string) {
     try {
-      await navigator.clipboard.writeText(text);
+      if (!await copyTextToClipboard(text)) throw new Error('Clipboard unavailable');
       showToast(t('Copied to clipboard'), 'info');
       setPostCopyCount(count => count + 1);
     } catch {
@@ -61,7 +82,6 @@ export function AgentMcpTokensCard({
   }
 
   async function handleCreateToken() {
-    setCreating(true);
     try {
       const response = await fetch(MCP_TOKENS_API, {
         method: 'POST',
@@ -72,24 +92,19 @@ export function AgentMcpTokensCard({
         }),
       });
       if (response.status === 403) setManagementRestricted(true);
-      if (!response.ok) {
-        const err = await response.json().catch(() => ({}));
-        throw new Error(err?.error || 'Could not create MCP token');
-      }
+      if (!response.ok) throw new Error();
       const next = (await response.json()) as CreatedMcpToken;
+      if (!next?.summary?.id || !next.configs?.streamableHttpJson || !next.configs.claudeCli) throw new Error();
       setCreated(next);
       setLabel('');
       showToast(t('MCP access token ready. Copy it now — it is shown once.'), 'info');
-      void loadStatus();
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : t('Could not create MCP token'), 'error');
-    } finally {
-      setCreating(false);
+      await loadStatus();
+    } catch {
+      showToast(t('Could not create MCP token'), 'error');
     }
   }
 
   async function handleRevokeToken(id: string) {
-    setRevokingId(id);
     try {
       const response = await fetch(`${MCP_TOKENS_API}/${encodeURIComponent(id)}`, {
         method: 'DELETE',
@@ -102,13 +117,15 @@ export function AgentMcpTokensCard({
         setCreated(null);
       }
       showToast(t('MCP access token revoked'), 'info');
-      void loadStatus();
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : t('Could not revoke MCP token'), 'error');
-    } finally {
-      setRevokingId(null);
+      await loadStatus();
+    } catch {
+      showToast(t('Could not revoke MCP token'), 'error');
     }
   }
+
+  const statusError = failed && (
+    <SettingsError retry={() => void run('retry', () => loadStatus(true))} loading={pending === 'retry'} />
+  );
 
   if (managementRestricted) {
     return (
@@ -124,6 +141,7 @@ export function AgentMcpTokensCard({
         >
           {t('Connection guide')}
         </a>
+        {statusError}
       </section>
     );
   }
@@ -144,14 +162,17 @@ export function AgentMcpTokensCard({
           <Button size="sm"
             variant="ghost"
             className="om-button"
-            onClick={() => void copyText(status.publicEndpoint)}
+            icon={<RiFileCopyLine size={14} />}
+            disabled={copyDisabled}
+            loading={copy.pending === 'url'}
+            onClick={() => void copy.run('url', () => copyText(status.publicEndpoint))}
           >
-            <RiFileCopyLine size={14} />
             {t('Copy MCP URL')}
           </Button>
         )}
       </div>
 
+      {statusError}
       {status?.publicEndpoint && (
         <p className="om-muted">
           <code>{status.publicEndpoint}</code> · {t('{count} active sessions', { count: status.activeSessions ?? 0 })}
@@ -183,10 +204,11 @@ export function AgentMcpTokensCard({
           variant="ghost"
           className="om-button"
           data-primary
-          disabled={creating || !status}
-          onClick={() => void handleCreateToken()}
+          icon={<RiPlugLine size={14} />}
+          disabled={pending !== null || copy.pending !== null || !status || failed}
+          loading={creating || (!status && !failed)}
+          onClick={() => void run('create', handleCreateToken)}
         >
-          <RiPlugLine size={14} />
           {t(creating ? 'Creating…' : 'Issue MCP token')}
         </Button>
       </div>
@@ -200,17 +222,21 @@ export function AgentMcpTokensCard({
                 variant="ghost"
                 className="om-button"
                 data-primary
-                onClick={() => void copyText(created.configs.streamableHttpJson)}
+                icon={<RiFileCopyLine size={14} />}
+                disabled={copyDisabled}
+                loading={copy.pending === 'json'}
+                onClick={() => void copy.run('json', () => copyText(created.configs.streamableHttpJson))}
               >
-                <RiFileCopyLine size={14} />
                 {t('Copy MCP JSON')}
               </Button>
               <Button size="sm"
                 variant="ghost"
                 className="om-button"
-                onClick={() => void copyText(created.configs.claudeCli)}
+                icon={<RiTerminalBoxLine size={14} />}
+                disabled={copyDisabled}
+                loading={copy.pending === 'cli'}
+                onClick={() => void copy.run('cli', () => copyText(created.configs.claudeCli))}
               >
-                <RiTerminalBoxLine size={14} />
                 {t('Copy Claude CLI')}
               </Button>
             </div>
@@ -241,10 +267,11 @@ export function AgentMcpTokensCard({
                 <Button size="sm"
                   variant="ghost"
                   className="om-button"
-                  disabled={revokingId === token.id}
-                  onClick={() => void handleRevokeToken(token.id)}
+                  icon={<RiDeleteBinLine size={14} />}
+                  disabled={pending !== null || copy.pending !== null || failed}
+                  loading={pending === `revoke:${token.id}`}
+                  onClick={() => void run(`revoke:${token.id}`, () => handleRevokeToken(token.id))}
                 >
-                  <RiDeleteBinLine size={14} />
                   {t('Revoke token')}
                 </Button>
               </div>

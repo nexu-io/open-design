@@ -1,3 +1,4 @@
+import { useDesktopPreviewIsolation } from "../../components/DesktopPreviewFrame";
 import { PreviewCompositionLoading } from "./PreviewCompositionLoading";
 import { IsolatedPlayer } from "./IsolatedPlayer";
 import { isolatedPreviewOrigin } from "../lib/previewLease";
@@ -749,6 +750,8 @@ const SameOriginPlayer = forwardRef<HTMLIFrameElement, PlayerProps>(
 
 export const Player = forwardRef<HTMLIFrameElement, PlayerProps>((props, ref) => {
   const origin = isolatedPreviewOrigin();
+  const desktop = useDesktopPreviewIsolation();
+  if (desktop && !origin) return null;
   return origin ? <IsolatedPlayer {...props} origin={origin} ref={ref} /> : <SameOriginPlayer {...props} ref={ref} />;
 });
 

@@ -6,6 +6,7 @@ import { canRestartForUpdate } from "@open-design/desktop-core";
 import { connectingAgent } from "./agent-connect.js";
 import { cancelUpdateRestart, prepareRestart, quitBudgetMs, registerEditor, updateLocked, type QuitForUpdate } from "./update-restart.js";
 import { drainUpdates, reportInstallFailure } from "./updater.js";
+import { flushDrafts } from "./draft-status.js";
 import { guardClose, confirmLeave, lockForLeave, cancelLeave, lockEditor, unlockEditor, notifyLeaveCancelled } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
 import { app, dialog, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
@@ -288,6 +289,9 @@ export function attachQuit(
     let ok = true;
     const interactive = !fast && !view.isDestroyed();
     if (interactive) for (const editor of windows()) lockEditor(editor);
+    // The system does not wait for a question. Save what the page still can.
+    // The local store shares the same second, so the page gets half of it.
+    if (fast) await within(Promise.all(windows().map(editor => flushDrafts(editor.webContents, 500))), 500);
     if (!discard && !prevalidated) {
       if (login && !await within(login.settle(), flushUntil - now())) ok = false;
       try { profile.flushStorageData(); } catch { ok = false; }

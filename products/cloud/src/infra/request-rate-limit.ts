@@ -1,19 +1,6 @@
 import { createHash } from 'node:crypto';
-
-/**
- * Shared client identification and request throttling for protocol surfaces that are reachable
- * without a session (tracking ingestion and guest game plays).
- *
- * Both surfaces need the same two pieces: a client IP that honours the deployment's trusted
- * proxy hops, and a sliding window that uses the shared limiter when it is available and falls
- * back to a bounded process-local counter otherwise. Keeping one implementation here stops the
- * two paths from drifting — the guest-play resolver used to drop the `X-Real-IP` fallback, which
- * collapsed every guest behind such a proxy into a single bucket.
- */
-
-export interface HeaderReader {
-  get(name: string): string | null | undefined;
-}
+import { isIP } from 'node:net';
+import type { HttpBindings } from '@hono/node-server';
 
 export interface RateLimitDecision {
   readonly allowed: boolean;
@@ -24,40 +11,25 @@ export interface RateLimitConsumer {
   consume(key: string, limit: number, windowMs: number): Promise<RateLimitDecision>;
 }
 
-export interface TrustedClientIpOptions {
-  /** Number of trusted reverse-proxy hops in front of the deployment; `0` trusts no header. */
-  readonly trustProxyHops: number;
-  /** Value returned when no trusted address can be derived. Callers keep their own vocabulary. */
-  readonly fallback: string;
-}
-
 /**
- * Resolve the client address from proxy headers, counting trusted hops from the right of
- * `X-Forwarded-For` (the nearest proxy is the last entry) and falling back to `X-Real-IP`.
- * Proxies that only forward `X-Real-IP` therefore still produce one bucket per client.
+ * Inspect only the configured number of entries at the right of X-Forwarded-For,
+ * preserving empty slots so a malformed hop cannot shift the boundary to the left.
+ * Socketless adapters keep the caller's fallback when no trusted address is available.
  */
 export function resolveTrustedClientIp(
-  headers: HeaderReader,
-  options: TrustedClientIpOptions,
+  c: { req: { raw: Request }; env?: unknown },
+  trustProxyHops: number,
+  fallback = 'local',
 ): string {
-  const hops = Math.max(0, Math.trunc(options.trustProxyHops));
-  if (hops === 0) return options.fallback;
-
-  const forwarded = headers.get('x-forwarded-for');
-  if (forwarded) {
-    const entries = forwarded
-      .split(',')
-      .map((part) => part.trim())
-      .filter(Boolean);
-    if (entries.length > 0) {
-      return entries[Math.max(0, entries.length - hops)] ?? options.fallback;
+  if (Number.isInteger(trustProxyHops) && trustProxyHops > 0) {
+    const entries = c.req.raw.headers.get('x-forwarded-for')?.split(',');
+    if (entries && entries.length >= trustProxyHops) {
+      const trusted = entries.slice(-trustProxyHops).map(entry => entry.trim());
+      if (trusted.every(entry => isIP(entry))) return trusted[0]!;
     }
   }
-
-  const realIp = headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp;
-
-  return options.fallback;
+  const bindings = c.env as Partial<HttpBindings> | undefined;
+  return bindings?.incoming?.socket?.remoteAddress ?? fallback;
 }
 
 export interface WindowedRateLimitPolicy {

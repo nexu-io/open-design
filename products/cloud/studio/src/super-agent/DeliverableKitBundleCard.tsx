@@ -24,6 +24,7 @@ import {
 } from './deliverableKitZip';
 import { resolveArtifactMediaUrl } from './MediaPreviewLightbox';
 import { SupportingAssetsSection } from './SupportingAssetsSection';
+import { trackSuperAgentDownloadClick } from './superAgentDownloadTracking';
 import './deliverableKitBundle.css';
 import { RiArrowRightUpLine, RiDownload2Line, RiPlayFill } from 'open-design-ui/icons';
 
@@ -249,6 +250,7 @@ function DeliverableKitBundleCard({
     if (downloadingItemId) return;
     const spec = resolveDeliverableDownloadSpec(artifact, { cloud });
     if (!spec || spec.method !== 'GET') return;
+    trackSuperAgentDownloadClick(artifact, { workType: resolveArtifactWorkType(artifact) });
     setDownloadingItemId(artifact.id);
     try {
       const fallback = `${safeFilenameSlug(artifact.title, artifact.id)}.${spec.defaultExtension}`;

@@ -1,3 +1,4 @@
+import { getPrivateAccountLeaveEpoch } from '../motion/swrCache';
 import { isDeferredP2Error } from '../motion/p2Deferred';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -130,6 +131,8 @@ export function useScenarioRun({
 
   const runRef = useRef<ScenarioRun | null>(null);
   const mountedRef = useRef(true);
+  // Both brief editors flush on unmount, including when the workspace is retired.
+  const ownerEpoch = useRef(getPrivateAccountLeaveEpoch());
   const ensurePromiseRef = useRef<Promise<ScenarioRun> | null>(null);
   const newRunPromiseRef = useRef<Promise<ScenarioRun> | null>(null);
   const createRequestIdRef = useRef<string>(makeScenarioRequestId('create'));
@@ -318,6 +321,7 @@ export function useScenarioRun({
   }, [applyRun, reloadToken, resumeLatest, runId, scenarioId]);
 
   const ensureRun = useCallback(async (): Promise<ScenarioRun> => {
+    if (ownerEpoch.current !== getPrivateAccountLeaveEpoch()) throw new DOMException('The active workspace changed.', 'AbortError');
     if (runRef.current && runRef.current.scenarioId === scenarioId) {
       return runRef.current;
     }
@@ -377,6 +381,7 @@ export function useScenarioRun({
       beginBusy(intent);
       try {
         const current = await ensureRun();
+        if (ownerEpoch.current !== getPrivateAccountLeaveEpoch()) throw new DOMException('The active workspace changed.', 'AbortError');
         const signature = stableArgsSignature(command, args);
         let requestId = typeof args.requestId === 'string' && args.requestId ? args.requestId : '';
         if (!requestId) {

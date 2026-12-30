@@ -12,9 +12,8 @@ import type { SignedConfigPayload } from '../../shared/signed-config.ts';
 /**
  * Placeholder for the offline Root Ed25519 public key (SPKI DER, base64).
  *
- * Production desktop builds inject the real SPKI public key at bundle time via
- * `OPENMOTION_DESKTOP_ROOT_PUBLIC_KEY_SPKI` in `desktop/scripts/build.mjs`
- * (esbuild `define` for `__OPENMOTION_EMBEDDED_ROOT_PUBLIC_KEY_SPKI__`), or
+ * A bundler can inject the real SPKI public key by defining
+ * `__OPENMOTION_EMBEDDED_ROOT_PUBLIC_KEY_SPKI__` at bundle time, or
  * this constant can be replaced directly after the offline root key ceremony.
  * Never embed or commit any private key material.
  */

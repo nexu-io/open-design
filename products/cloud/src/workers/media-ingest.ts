@@ -1271,6 +1271,8 @@ async function promoteFileToLibraryOrProject(
   // Library files live in the workspace's Shelf library project (OPEND-6234); project files stay in the S3 CAS.
   // The asset and version IDs are fixed before the write so a retried job writes the same Shelf file once.
   const toLibrary = params.purpose === 'library_asset';
+  const directUploadId = toLibrary && deps.libraryQuotaHardBlockEnabled ? params.uploadId : undefined;
+  let commitQuotaLimitBytes = params.commitQuotaLimitBytes ?? deps.libraryQuotaLimitBytes;
   let libraryLocation: LibraryFileLocation | undefined;
   let storedInS3Fallback = false;
   const libraryIdSeed = params.libraryIdSeed ?? params.jobId;
@@ -1290,7 +1292,7 @@ async function promoteFileToLibraryOrProject(
         params.jobId,
         sizeBytes,
         deps.libraryQuotaReservationTtlSec,
-        params.commitQuotaLimitBytes ?? deps.libraryQuotaLimitBytes,
+        commitQuotaLimitBytes,
         true,
         deps.libraryQuotaFailOpen,
       );
@@ -1326,6 +1328,12 @@ async function promoteFileToLibraryOrProject(
         if (!isShelfFileBytesLimit(saveError)) throw saveError;
         await fallbackLibraryToS3('shelf_file_bytes_limit');
       }
+    }
+    if (directUploadId) {
+      commitQuotaLimitBytes = deps.libraryQuotaLimitBytes
+        ?? deps.libraryQuota?.settings.workspaceOverrides[params.workspaceId.toLowerCase()]
+        ?? await resolveWorkerLibraryQuotaLimit(deps.db, deps.libraryQuota, params.workspaceId)
+        ?? undefined;
     }
   } else {
     await uploadCasBlobs();
@@ -1674,7 +1682,11 @@ async function promoteFileToLibraryOrProject(
           });
         }
 
-        if (params.enforceLibraryQuotaAtCommit === true) await enforceLibraryQuotaAtCommit(tx, params.workspaceId, params.jobId, sizeBytes, deps.libraryQuotaReservationTtlSec, params.commitQuotaLimitBytes ?? deps.libraryQuotaLimitBytes, deps.libraryQuotaHardBlockEnabled, deps.libraryQuotaFailOpen);
+        if (directUploadId || params.enforceLibraryQuotaAtCommit === true) await enforceLibraryQuotaAtCommit(
+          tx, params.workspaceId, params.jobId, sizeBytes, deps.libraryQuotaReservationTtlSec,
+          commitQuotaLimitBytes, deps.libraryQuotaHardBlockEnabled, deps.libraryQuotaFailOpen,
+          directUploadId ? { id: directUploadId, versionId: libraryVersionId } : undefined,
+        );
 
         let assetId = params.targetAssetId;
         if (assetId) {
@@ -1796,6 +1808,8 @@ async function promoteFileToLibraryOrProject(
   ).catch(async (error: unknown) => {
     // fail-open: remove a partially written Shelf object or register uncommitted S3 fallback blobs for GC before propagating.
     if (toLibrary && libraryLocation && libraryVersionId && isCloudError(error) && error.code === 'LIBRARY_QUOTA_EXCEEDED') {
+      // A replacement upload worker may have already committed this same deterministic path.
+      if (directUploadId) throw error;
       await requireLibrary(deps).remove(params.workspaceId, libraryLocation, libraryVersionId).catch(() => { /* fail-open: Shelf cleanup is best effort. */ });
     }
     if (toLibrary && storedInS3Fallback) {

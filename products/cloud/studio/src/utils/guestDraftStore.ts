@@ -13,6 +13,7 @@ export type GuestDraft = {
   text: string;
   returnTo?: string;
   autoSend?: boolean;
+  idempotencyKey?: string;
   attachments?: readonly SuperAgentResourceAttachment[];
   templateAttachment?: SuperAgentResourceAttachment;
 };
@@ -132,7 +133,7 @@ export function logoutRevision() {
 export function useGuestDraftBackup(
   enabled: boolean,
   contentKey: string,
-  getSnapshot: () => { hasSavedDraft: boolean; serializedDraft: string },
+  getSnapshot: () => { hasSavedDraft: boolean; serializedDraft: string; pendingIdempotencyKey?: string | null },
   slot = '',
 ) {
   const lastSaved = useRef(new Map<string, string>());
@@ -157,11 +158,15 @@ export function useGuestDraftBackup(
     const save = (snapshot = getSnapshotRef.current?.(), returnTo?: string) => {
       try {
         if (!snapshot) return;
-        const { hasSavedDraft } = snapshot;
+        const { hasSavedDraft, pendingIdempotencyKey } = snapshot;
         const serializedDraft = hasSavedDraft && returnTo
           ? JSON.stringify({ ...JSON.parse(snapshot.serializedDraft) as GuestDraft, returnTo }) : snapshot.serializedDraft;
-        const [existing] = hasSavedDraft ? readDrafts() : [];
-        if (existing?.autoSend === true && ownerOf(existing) === ownerOf(JSON.parse(serializedDraft) as GuestDraft)) return;
+        if (hasSavedDraft) {
+          const owner = ownerOf(JSON.parse(serializedDraft) as GuestDraft);
+          // A selection-only draft still belongs to the pending sign-in even though it cannot auto-send.
+          if (readDrafts().some(item => ownerOf(item) === owner && (item.autoSend === true
+            || (pendingIdempotencyKey && item.idempotencyKey === pendingIdempotencyKey)))) return;
+        }
         saveGuestSendDraft(hasSavedDraft, serializedDraft);
         if (hasSavedDraft) saves.set(slot, serializedDraft);
       } catch {

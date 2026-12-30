@@ -97,6 +97,9 @@ const { outputFiles } = await build({
     name: 'english-only',
     setup(plugin) {
       plugin.onResolve({ filter: /^virtual:openmotion-i18n/ }, args => ({ path: args.path, namespace: 'english' }));
+      // Vite emits this chunk URL; the sign-in scenarios never load the catalog.
+      plugin.onResolve({ filter: /\?url$/ }, args => ({ path: args.path, namespace: 'asset-url' }));
+      plugin.onLoad({ filter: /.*/, namespace: 'asset-url' }, () => ({ contents: 'export default "/asset.js"' }));
       plugin.onLoad({ filter: /.*/, namespace: 'english' }, () => ({
         contents: 'export const knownMessageDeltas = [], legacyZhReverse = {}; export default {}',
       }));
@@ -258,8 +261,9 @@ async function run(browser, scenario, mobile, t) {
     }
     if (url.origin === 'https://challenges.cloudflare.com') {
       scripts++;
-      if (scripts === 1 && scenario === 'script-error') return route.abort();
-      if (scripts === 1 && scenario === 'script-hang') {
+      // The form asks for a failed script once more by itself.
+      if (scripts <= 2 && scenario === 'script-error') return route.abort();
+      if (scripts <= 2 && scenario === 'script-hang') {
         await new Promise(resolve => { release = resolve; });
         return route.abort();
       }
@@ -410,7 +414,10 @@ async function run(browser, scenario, mobile, t) {
       if (scenario.startsWith('script-')) {
         if (scenario === 'script-hang') {
           await page.waitForFunction(() => document.querySelector('script[src*="challenges"]'));
-          await page.clock.fastForward(16_000);
+          // The script is requested once more before the form reports a failure.
+          await page.clock.fastForward(15_000);
+          await page.waitForFunction(() => document.querySelectorAll('script[src*="challenges"]').length === 2);
+          await page.clock.fastForward(15_000);
         }
         await alert.waitFor();
         assert.equal(await page.locator('[data-auth-provider=google]').isEnabled(), true);
@@ -440,7 +447,7 @@ async function run(browser, scenario, mobile, t) {
           await password.fill('fixture-password');
           await submit.click();
           await page.getByRole('button', { name: 'Start again' }).click();
-        } else await page.getByRole('button', { name: 'Change', exact: true }).click();
+        } else await page.getByRole('button', { name: 'Start again', exact: true }).click();
         await address.waitFor();
         assert.equal(resolutions + exchanges + favorites, 0);
         activeEmail = otherEmail;
@@ -476,7 +483,7 @@ async function run(browser, scenario, mobile, t) {
           await otp.waitFor();
           if (scenario === 'last-resend') {
             await page.clock.fastForward(590_000);
-            await twice(page.getByRole('button', { name: 'Resend code', exact: true }));
+            await twice(page.getByRole('button', { name: 'Resend', exact: true }));
             await page.getByText(/^Resend in/).waitFor();
             assert.equal(starts, 2);
           }
@@ -542,8 +549,9 @@ async function run(browser, scenario, mobile, t) {
           await page.waitForFunction(() => window.completed || document.querySelector('[role=alert]'));
           assert.deepEqual([callbacks, favorites, resolutions], [0, 0, 0]);
           await alert.waitFor();
-          assert.equal(await password.inputValue(), '');
-          assert.equal(await password.isDisabled(), true);
+          assert.equal(await password.count(), 0);
+          assert.equal(await address.isDisabled(), true);
+          assert.equal(await submit.isDisabled(), true);
           assert.match(await alert.innerText(), /couldn’t confirm the result/);
           assert.equal(await retry.count(), 0);
           await page.getByRole('button', { name: 'Start again' }).click();

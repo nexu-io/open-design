@@ -39,7 +39,7 @@
     ]
   },
   "verify": {
-    "base": "origin/pilot/mfe",
+    "base": "origin/next",
     "clones": true,
     "unused": true,
     "extra": [

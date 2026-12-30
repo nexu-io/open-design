@@ -676,9 +676,9 @@ export class ProjectFilesService {
   }
 
   /** Read a binary blob directly from S3 CAS. */
-  async readBinaryBlob(workspaceId: string, blobScope: BlobScope, sha256: string, maxBytes?: number): Promise<Buffer> {
+  async readBinaryBlob(workspaceId: string, blobScope: BlobScope, sha256: string, maxBytes?: number, signal?: AbortSignal): Promise<Buffer> {
     const key = resolveBlobStorageKey(workspaceId, blobScope, sha256);
-    return this.storage.getObjectBuffer(key, maxBytes);
+    return this.storage.getObjectBuffer(key, maxBytes, signal);
   }
 
   /** Read a single text file from a project. Throws `INVALID_ARGUMENT` (415) if binary. */

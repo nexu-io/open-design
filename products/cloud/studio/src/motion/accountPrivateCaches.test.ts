@@ -8,6 +8,7 @@ import {
   clearPrivateSwrCache, getPrivateCacheEpoch, getPrivateSwrIdentity, readSwrCache, setPrivateSwrIdentity, setSwrCacheEnabledForTests, writeSwrCache,
 } from './swrCache';
 import { armGuestStudioAutoSubmit, hasPendingGuestStudioAutoSubmit, readPersistedStudioDrafts, savePersistedStudioDraft } from './authRecoveryStore';
+import { TV_DRAFT_RECORD_KEY } from '../../../shared/tv-draft-storage';
 import { clearPrivateAccountStorage, PRIVATE_SCOPE_STORAGE_KEY } from './privateAccountStorage';
 import { getHostedAccountState, signOutHostedAccount } from './AccountSettings';
 import { loadCoveredTemplates } from './useCoveredTemplates';
@@ -302,6 +303,36 @@ describe('private account cache invalidation', () => {
     sendStorage(PRIVATE_SCOPE_STORAGE_KEY, mode.includes('switch') ? 'user-b:workspace-b' : null, mode.startsWith('queued'));
     expect(readPersistedStudioDrafts()[key]).toBeUndefined();
     expect(hasPendingGuestStudioAutoSubmit(key)).toBe(false);
+  });
+
+  it.each(['switch', 'logout', 'queued logout after re-login', 'queued switch back'])('keeps newer Film & Drama text on a delayed remote %s', mode => {
+    const newer = '[["homeDraft.user-b","Written after the switch"]]';
+    localStorage.setItem(TV_DRAFT_RECORD_KEY, newer);
+    sendStorage(PRIVATE_SCOPE_STORAGE_KEY, mode.includes('switch') ? 'user-b:workspace-b' : null, mode.startsWith('queued'));
+    expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBe(newer);
+  });
+
+  it('removes Film & Drama text in the tab that leaves the account', () => {
+    localStorage.setItem(TV_DRAFT_RECORD_KEY, '[["homeDraft.user-a","private A"]]');
+    setPrivateSwrIdentity({ userId: 'user-b', workspaceId: 'workspace-b' });
+    expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBeNull();
+  });
+
+  it.each([
+    ['another workspace', () => { setPrivateSwrIdentity({ userId: 'user-a', workspaceId: 'workspace-b' }); }],
+    ['an expired session', () => { setPrivateSwrIdentity(null); }],
+    ['a denied workspace read', () => { clearPrivateSwrCache(); }],
+  ])('keeps Film & Drama text of every workspace on %s, until the user signs out', (_, leave) => {
+    const saved = JSON.stringify([
+      ['homeDraft.["user-a","workspace-a"]', 'in A'], ['homeDraft.["user-a","workspace-b"]', 'in B'],
+    ]);
+    localStorage.setItem(TV_DRAFT_RECORD_KEY, saved);
+    leave();
+    expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBe(saved);
+    setPrivateSwrIdentity({ userId: 'user-a', workspaceId: 'workspace-a' });
+    expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBe(saved);
+    setPrivateSwrIdentity(null, true);
+    expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBeNull();
   });
 
   it('rejects unowned drafts and submission markers from an earlier client', () => {

@@ -1278,7 +1278,7 @@ describe('Workflow Apps server-persisted batch orchestration (V1 Workbench + Cha
     assert.equal(subArgs[subArgs.indexOf('-protocol_whitelist') + 1], 'file');
 
     const dockerfile = await readFile(path.resolve('deploy/Dockerfile.services'), 'utf8');
-    const mediaStageStart = dockerfile.indexOf('FROM prod-base AS worker-media');
+    const mediaStageStart = dockerfile.indexOf('FROM media-gateway AS worker-media');
     const renderStageStart = dockerfile.indexOf('FROM prod-base AS worker-render');
     assert.ok(mediaStageStart >= 0 && renderStageStart > mediaStageStart);
     const mediaStage = dockerfile.slice(mediaStageStart, renderStageStart);
