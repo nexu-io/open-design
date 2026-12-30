@@ -19,6 +19,7 @@ it.each([
   ['assets', 'Preview first-frame media error'],
 ])('isolates %s diagnostics (%s) without changing ordinary errors', async (stage, message) => {
   const bodies: string[] = [];
+  const sessions: unknown[] = [];
   const path = '/editor/private-page';
   const url = 'https://studio.example.invalid' + path;
   initBrowserObservability({
@@ -30,6 +31,9 @@ it.each([
         transport: () => ({
           send: async envelope => {
             if (envelope[1][0]?.[0].type === 'event') bodies.push(String(serializeEnvelope(envelope)));
+            for (const [header, payload] of envelope[1]) {
+              if (header.type === 'session' || header.type === 'sessions') sessions.push(payload);
+            }
             return { statusCode: 200 };
           },
           flush: async () => true,
@@ -41,6 +45,14 @@ it.each([
     setObservabilityContext({
       userId: 'private-account', workspaceId: 'private-workspace', projectId: 'private-project', page: path,
     });
+    // Let the browser integration finish its automatic session start.
+    window.dispatchEvent(new Event('visibilitychange'));
+    const session = Sentry.startSession({ release: 'test' });
+    Sentry.captureSession();
+    await Sentry.flush();
+    expect(sessions.at(-1)).toMatchObject({ sid: session.sid, init: true, did: 'private-account', errors: 0 });
+    sessions.length = 0;
+
     Sentry.addBreadcrumb({ category: 'navigation', data: { to: url } });
     Sentry.getClient()!.addEventProcessor(event => ({
       ...event, transaction: path, request: { url }, contexts: { ...event.contexts, page: { url } },
@@ -50,6 +62,8 @@ it.each([
       area: 'motion-preview', tags: { stage }, extra: { elapsedMs: 15000 },
     });
     await Sentry.flush();
+    expect(sessions).toEqual([]);
+    expect(session.errors).toBe(0);
     const body = bodies[0];
     expect(body).not.toMatch(/private-|studio\.example\.invalid/);
     const [header, , payload] = body.split('\n');
@@ -66,6 +80,7 @@ it.each([
 
     captureBrowserException(new Error('Ordinary error'), { area: 'motion-preview' });
     await Sentry.flush();
+    expect(sessions).toMatchObject([{ sid: session.sid, init: false, did: 'private-account', errors: 1 }]);
     const ordinary = JSON.parse(bodies.at(-1)!.split('\n')[2]);
     expect(ordinary).toMatchObject({
       user: { id: 'private-account' },
@@ -75,6 +90,7 @@ it.each([
       breadcrumbs: expect.arrayContaining([expect.objectContaining({ category: 'navigation' })]),
     });
   } finally {
+    Sentry.endSession();
     resetBrowserObservabilityForTests();
     await Sentry.close();
   }

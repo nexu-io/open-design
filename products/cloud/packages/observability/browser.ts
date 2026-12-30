@@ -52,6 +52,7 @@ export interface SentryBrowserSdkLike {
   addBreadcrumb: typeof SentryTypes.addBreadcrumb;
   flush: typeof SentryTypes.flush;
   metrics: typeof SentryTypes.metrics;
+  getIsolationScope?: typeof SentryTypes.getIsolationScope;
   withScope?: typeof SentryTypes.withScope;
 }
 
@@ -588,12 +589,7 @@ function replayQueuedOperations(sdk: SentryBrowserSdkLike): void {
       } else if (op.kind === 'react_boundary') {
         captureScopedReactBoundaryException(sdk, op.error, op.componentStack, op.boundaryName);
       } else if (op.kind === 'exception') {
-        const tags: Record<string, string> = { ...(op.context.tags ?? {}) };
-        if (op.context.area) tags.area = op.context.area;
-        sdk.captureException(op.error, {
-          ...(Object.keys(tags).length > 0 ? { tags } : {}),
-          ...(op.context.extra ? { extra: op.context.extra } : {}),
-        });
+        captureSdkException(sdk, op.error, op.context);
       }
     } catch {
       // Never allow buffered telemetry replay to throw.
@@ -725,8 +721,7 @@ function initializeSdkInstance(
             }
             const accepted = initOptions.beforeSend ? initOptions.beforeSend(event, hint) : event;
             const message = event.exception?.values?.[0]?.value;
-            if (event.tags?.area !== 'motion-preview' ||
-                (message !== 'Preview readiness timeout' && message !== 'Preview first-frame media error')) {
+            if (!isPreviewDiagnostic(event.tags?.area, message)) {
               return accepted;
             }
             // Rebuild after Lens so scope, stack URLs and envelope trace metadata stay out.
@@ -895,6 +890,38 @@ export async function waitForBrowserObservabilityReady(): Promise<boolean> {
   return loadPromise;
 }
 
+function isPreviewDiagnostic(area: unknown, message: unknown): message is string {
+  return area === 'motion-preview' &&
+    (message === 'Preview readiness timeout' || message === 'Preview first-frame media error');
+}
+
+function captureSdkException(sdk: SentryBrowserSdkLike, error: unknown, context: CaptureExceptionContext): string {
+  const tags: Record<string, string> = { ...(context.tags ?? {}) };
+  if (context.area) tags.area = context.area;
+  const capture = () => sdk.captureException(error, {
+    ...(Object.keys(tags).length > 0 ? { tags } : {}),
+    ...(context.extra ? { extra: context.extra } : {}),
+  });
+  if (!(error instanceof Error && isPreviewDiagnostic(tags.area, error.message)) ||
+      !sdk.withScope || !sdk.getIsolationScope) {
+    return capture();
+  }
+
+  // Sentry v11 reads both scopes synchronously before beforeSend. The browser
+  // shares its isolation scope, so restore its session as soon as capture returns.
+  const isolation = sdk.getIsolationScope();
+  return sdk.withScope(scope => {
+    scope.setSession(undefined);
+    const session = isolation.getSession();
+    isolation.setSession(undefined);
+    try {
+      return capture();
+    } finally {
+      isolation.setSession(session);
+    }
+  });
+}
+
 export function captureBrowserException(
   error: unknown,
   context: CaptureExceptionContext = {},
@@ -905,12 +932,7 @@ export function captureBrowserException(
     return undefined;
   }
   try {
-    const tags: Record<string, string> = { ...(context.tags ?? {}) };
-    if (context.area) tags.area = context.area;
-    return activeSdk.captureException(error, {
-      ...(Object.keys(tags).length > 0 ? { tags } : {}),
-      ...(context.extra ? { extra: context.extra } : {}),
-    });
+    return captureSdkException(activeSdk, error, context);
   } catch {
     return undefined;
   }
