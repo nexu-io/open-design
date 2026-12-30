@@ -62,14 +62,19 @@ function Captions() {
   useCaptionSync('project');
   return null;
 }
-const editCaptions = (width: number) => act(async () => useCaptionStore.setState({
-  isEditMode: true, sourceFilePath: 'captions.html',
-  model: { width, height: 1, duration: 1, segments: new Map(), groups: new Map(), groupOrder: [] } as never,
+const editCaptions = (x: number) => act(async () => useCaptionStore.setState({
+  isEditMode: true, sourceFilePath: 'captions.html', model: captionModel(x) as never,
 }));
+const captionModel = (x: number) => ({
+  width: 1, height: 1, duration: 1, groupOrder: ['g'], groups: new Map([['g', { segmentIds: ['s'] }]]),
+  segments: new Map([['s', { wordId: 'w0', style: { x } }]]),
+});
+const writtenX = (init: RequestInit) => JSON.parse(String(init.body))[0].x;
 // Telemetry shares fetch and must not count as a caption write.
-function stubCaptionWrites(write: () => Promise<Response>) {
+function stubCaptionWrites(write: (init: RequestInit) => Promise<Response>) {
   const request = vi.fn(write);
-  vi.stubGlobal('fetch', async (url: string) => (String(url).includes('caption-overrides') ? request() : new Response('{}')));
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => (
+    String(url).includes('caption-overrides') ? request(init) : new Response('{}')));
   return request;
 }
 
@@ -92,7 +97,7 @@ it('never overlaps caption writes from a flush, the debounce or a closing editor
   await act(async () => { replies.shift()!(); });
   await vi.waitFor(() => expect(desktopDraftStatus().state).toBe('saved'));
   await first;
-  expect(request).toHaveBeenCalledTimes(2);
+  expect(request.mock.calls.map(([init]) => writtenX(init))).toEqual([1, 3]);
 });
 
 it('keeps a failed caption write reported after the editor closes, and can retry it', async () => {
@@ -105,4 +110,46 @@ it('keeps a failed caption write reported after the editor closes, and can retry
   status = 200;
   await act(async () => { expect((await flushDesktopDrafts(1000)).state).toBe('saved'); });
   expect(request).toHaveBeenCalledTimes(2);
+});
+
+it('names the caption version it replaces and never overwrites a newer one', async () => {
+  let stored = { version: '"v1"', content: '[]' };
+  let loseReply = false;
+  const request = stubCaptionWrites(async (init) => {
+    if (init.method !== 'PUT') return Response.json(stored);
+    if (new Headers(init.headers).get('If-Match') !== stored.version)
+      return Response.json({ currentVersion: stored.version, currentContent: stored.content }, { status: 409 });
+    stored = { version: `"v${Number(stored.version.slice(2, -1)) + 1}"`, content: String(init.body) };
+    if (!loseReply) return Response.json({ version: stored.version });
+    loseReply = false;
+    throw new TypeError('offline');
+  });
+  let sync!: ReturnType<typeof useCaptionSync>;
+  function Loaded() {
+    sync = useCaptionSync('project');
+    return null;
+  }
+  await render(<Loaded />);
+  await act(async () => useCaptionStore.setState({ sourceFilePath: 'captions.html', model: captionModel(0) as never }));
+  await act(async () => { await sync.loadOverrides(); });
+  const flush = async () => {
+    let state = '';
+    await act(async () => { ({ state } = await flushDesktopDrafts(1000)); });
+    return state;
+  };
+  await editCaptions(1);
+  await editCaptions(2);
+  expect(await flush()).toBe('saved');
+  loseReply = true;
+  await editCaptions(3);
+  expect(await flush()).toBe('unsaved');
+  expect(await flush()).toBe('saved');
+  expect(stored.version).toBe('"v3"');
+
+  stored = { version: '"v9"', content: '["someone else"]' };
+  await editCaptions(4);
+  expect(await flush()).toBe('unsaved');
+  expect(stored.content).toBe('["someone else"]');
+  expect(useCaptionStore.getState().syncError).toContain('changed elsewhere');
+  expect(request).toHaveBeenCalled();
 });

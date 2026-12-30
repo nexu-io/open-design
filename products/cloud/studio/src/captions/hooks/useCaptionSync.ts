@@ -65,6 +65,14 @@ interface CaptionWrite {
   body: string;
 }
 
+interface CaptionWriteReply {
+  version?: string;
+  currentVersion?: string | null;
+  currentContent?: string | null;
+}
+
+class CaptionConflictError extends Error {}
+
 // A closed editor whose last write failed stays reported until another editor takes over.
 let releaseFailedWrite: (() => void) | null = null;
 
@@ -90,18 +98,35 @@ export function useCaptionSync(projectId: string | null) {
   const lastWriteRef = useRef<CaptionWrite | null>(null);
   const nextWriteRef = useRef<CaptionWrite | null>(null);
 
+  // Version this editor last loaded or saved per project; null means the file does not exist.
+  const versionsRef = useRef(new Map<string, string | null>());
+
   const send = useCallback((write: CaptionWrite) => {
+    // Overlapping writes could land in the wrong order, so only the newest one waits its turn.
+    if (inFlightRef.current) {
+      nextWriteRef.current = write;
+      return;
+    }
     lastWriteRef.current = write;
+    const version = versionsRef.current.get(write.pid);
     inFlightRef.current = studioApiFetch(
       buildProjectApiPath(write.pid, `/files/${encodeURIComponent("caption-overrides.json")}`),
       {
         method: "PUT",
-        headers: { "Content-Type": "text/plain", ...studioWriteHeaders() },
+        headers: { "Content-Type": "text/plain", ...studioWriteHeaders(),
+          // Cloud projects reject a write that does not name the version it replaces.
+          ...(version ? { "If-Match": version } : { "If-None-Match": "*" }) },
         body: write.body,
       },
     )
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      .then(async (res) => {
+        const reply = (await res.json().catch(() => null)) as CaptionWriteReply | null;
+        // The file already holds this text when only the reply to an earlier try was lost.
+        const landed = res.status === 409 && reply?.currentContent === write.body;
+        if (res.status === 409 && !landed) throw new CaptionConflictError();
+        if (!res.ok && !landed) throw new Error(`HTTP ${res.status}`);
+        const saved = landed ? reply?.currentVersion : (reply?.version ?? res.headers.get("etag"));
+        if (saved) versionsRef.current.set(write.pid, saved);
         // A newer edit may have re-armed the debounce while this PUT was in
         // flight — its beforeunload/unmount flush still needs pending=true.
         if (editSeqRef.current === write.seq) pendingRef.current = false;
@@ -112,7 +137,11 @@ export function useCaptionSync(projectId: string | null) {
         // Caption auto-save is a data-loss path: surface it to the user, not
         // just telemetry. pendingRef stays true so beforeunload still warns.
         trackEvent("studio_caption_autosave_failed", { error: String(error) });
-        useCaptionStore.getState().setSyncError("Caption changes couldn't be saved");
+        useCaptionStore.getState().setSyncError(
+          error instanceof CaptionConflictError
+            ? "Captions changed elsewhere. Reload to edit the latest version"
+            : "Caption changes couldn't be saved",
+        );
       })
       .finally(() => {
         inFlightRef.current = null;
@@ -137,10 +166,7 @@ export function useCaptionSync(projectId: string | null) {
       return;
     }
 
-    const write = { pid, seq: editSeqRef.current, body: JSON.stringify(buildOverrides(state.model), null, 2) };
-    // Overlapping writes could land in the wrong order, so only the newest one waits its turn.
-    if (inFlightRef.current) nextWriteRef.current = write;
-    else send(write);
+    send({ pid, seq: editSeqRef.current, body: JSON.stringify(buildOverrides(state.model), null, 2) });
   }, [send]);
 
   // Auto-save on model changes with 800ms debounce
@@ -233,13 +259,19 @@ export function useCaptionSync(projectId: string | null) {
     const pid = projectIdRef.current;
     if (!pid) return;
 
-    let data: { content?: string };
+    let data: { content?: string; version?: string };
+    const lastWrite = lastWriteRef.current;
     try {
       const res = await studioApiFetch(
         buildProjectApiPath(pid, `/files/${encodeURIComponent("caption-overrides.json")}`),
       );
+      const unwritten = () => lastWriteRef.current === lastWrite && !inFlightRef.current;
+      if (res.status === 404 && unwritten()) versionsRef.current.set(pid, null);
       if (!res.ok) return; // no overrides file yet — normal
       data = await res.json();
+      const version = data.version ?? res.headers.get("etag");
+      // A write that started meanwhile knows a newer version than this reply.
+      if (version && unwritten()) versionsRef.current.set(pid, version);
     } catch {
       return; // network failure fetching an optional file — nothing to restore
     }

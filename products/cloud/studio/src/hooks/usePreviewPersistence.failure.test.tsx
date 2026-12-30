@@ -76,9 +76,10 @@ it('reports a failed save as unsaved until a later one succeeds', async () => {
     await persistence.queueDomEditSave(async () => {});
     expect(desktopDraftStatus().state).not.toBe('unsaved');
 
-    void trackStudioPendingEdit(Promise.reject(new Error('offline')))!.catch(() => {});
-    expect((await flushDesktopDrafts(1000)).state).toBe('unsaved');
+    // Fails during an ordinary autosave, before the desktop client asks for a flush.
+    await expect(trackStudioPendingEdit(Promise.reject(new Error('offline')))).rejects.toThrow('offline');
     expect(desktopDraftStatus().state).toBe('unsaved');
+    expect((await flushDesktopDrafts(1000)).state).toBe('unsaved');
     await trackStudioPendingEdit(Promise.resolve());
     expect(desktopDraftStatus().state).not.toBe('unsaved');
   } finally {
