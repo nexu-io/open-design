@@ -1406,12 +1406,16 @@ test('OPEND-8434: same-turn same-modality approvals merge into one quote-bound b
     assert.ok(batchCard, 'expected 6 image approvals merged into 1 batch card');
     assert.ok(videoCard, 'expected distinct modality video card kept separate');
     assert.equal(batchCard.estimatedCredits, 6 * 91);
+    assert.equal(batchCard.estimatedUsd, (6 * 91) / 10_000);
+    assert.equal(videoCard.estimatedUsd, 200 / 10_000);
     assert.equal(batchCard.target, '6 × seedream-5.0');
     assert.equal(batchCard.singleUse, true);
     assert.equal(batchCard.batchItems?.length, 6);
+    assert.equal(batchCard.batchItems?.[0]?.usd, 91 / 10_000);
     assert.ok(batchCard.expiresAt);
-    assert.match(batchCard.detail, /Batch approval \(6 image requests · Total: 546 credits\)/);
-    assert.match(batchCard.detail, /Character turnaround #1/);
+    assert.match(batchCard.detail, /Batch approval \(6 image requests · Total: \$0\.05\)/);
+    assert.match(batchCard.detail, /1\. seedream-5\.0 — \$0\.01 — Character turnaround #1/);
+    assert.doesNotMatch(batchCard.detail, /\bcredits\b/i);
 
     // Re-quoting one item invalidates the stale batch card hash (409) and refreshes the live batch card.
     const requoted = sixImages.map((item, i) => (i === 0 ? { ...item, revision: 2, quote: { credits: 100 } } : item));

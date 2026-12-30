@@ -85,7 +85,7 @@ function buildCloudEstimatePayload(
 }
 
 const previewLifetime = 30_000;
-type Preview = { revision: string; until: number; credits: Promise<string> };
+type Preview = { revision: string; until: number; quote: Promise<{ credits: string; usd?: number }> };
 const previews = new WeakMap<NonNullable<ReturnType<typeof cloudScope>>, Map<string, Preview>>();
 
 function useSavedDockTotal(canvas: CanvasDocument | undefined, node: CanvasNode) {
@@ -95,7 +95,7 @@ function useSavedDockTotal(canvas: CanvasDocument | undefined, node: CanvasNode)
   const saved = canvas && savedDockQuote(canvas, node, pricing);
   const project = canvas?.projectId;
   const key = saved && scope && JSON.stringify([scope.generation, scope.id, account, project, saved.canvasId, node.id, pricing]);
-  const [total, setTotal] = useState<{ key: string; credits: string }>();
+  const [total, setTotal] = useState<{ key: string; credits: string; usd?: number }>();
   // Use the latest revision at request time, even if an unrelated save landed during debounce.
   const request = useEffectEvent(() => {
     if (!scope || !saved || !project || !key) return;
@@ -106,11 +106,16 @@ function useSavedDockTotal(canvas: CanvasDocument | undefined, node: CanvasNode)
     if (existing && existing.until > now) return existing;
     for (const [id, entry] of cache) if (entry.until <= now) cache.delete(id);
     if (cache.size >= 32) cache.delete(cache.keys().next().value!);
-    const credits = api.previewQuote(project, { ...saved, batchId: crypto.randomUUID() }, scope.controller.signal)
-      .then(card => card.baselineCost);
-    const entry = { revision: saved.expectedRevision, until: now + previewLifetime, credits };
+    const quote = api.previewQuote(project, { ...saved, batchId: crypto.randomUUID() }, scope.controller.signal)
+      .then(card => ({
+        credits: card.baselineCost,
+        ...(typeof card.baselineCostUsd === 'number' && Number.isFinite(card.baselineCostUsd)
+          ? { usd: card.baselineCostUsd }
+          : {}),
+      }));
+    const entry = { revision: saved.expectedRevision, until: now + previewLifetime, quote };
     cache.set(key, entry);
-    void credits.catch(() => { if (cache.get(key) === entry) cache.delete(key); });
+    void quote.catch(() => { if (cache.get(key) === entry) cache.delete(key); });
     return entry;
   });
   // A save and its 409 can arrive in either order. Only a failed preview waits for a
@@ -159,8 +164,8 @@ function useSavedDockTotal(canvas: CanvasDocument | undefined, node: CanvasNode)
       expiresAt = entry.until;
       timer = window.setTimeout(expire, entry.until - Date.now());
       try {
-        const credits = await entry.credits;
-        if (active && entry.until > Date.now()) setTotal({ key: requestKey, credits });
+        const result = await entry.quote;
+        if (active && entry.until > Date.now()) setTotal({ key: requestKey, ...result });
       } catch (error) {
         if (!active || entry.until <= Date.now()) return;
         window.clearTimeout(timer);
@@ -179,7 +184,11 @@ function useSavedDockTotal(canvas: CanvasDocument | undefined, node: CanvasNode)
       window.clearTimeout(timer);
     };
   }, [key]);
-  return { saved: !!saved, credits: total?.key === key ? total?.credits : undefined };
+  return {
+    saved: !!saved,
+    credits: total?.key === key ? total?.credits : undefined,
+    usd: total?.key === key ? total?.usd : undefined,
+  };
 }
 
 function useMediaEstimate(
@@ -313,7 +322,7 @@ export function useDockCostLabel({
   if ((cloud && (!catalogReady || !model)) || (lite && !isCloud() && model && !isLiteModelId(model.id))) return '';
   const { durationSec, resolution, batchCount } = node.data;
   const count = Math.max(1, Math.min(4, Math.round(batchCount ?? 1)));
-  if (isCloud() && media) return cloudDockLabel(total, online?.credits, count, text.estimate);
+  if (isCloud() && media) return cloudDockLabel(total, online?.credits, count, text.estimate, online?.costUsd);
   if (online?.waived) {
     const prefix = count > 1 ? text.costEach : text.cost;
     return online.concurrency ? prefix + ' $0.00 · ' + text.concurrent(online.concurrency) : prefix + ' $0.00';
