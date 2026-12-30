@@ -47,10 +47,13 @@ import type {
   V2SearchFinishedProps,
   V2WorkLoadFinishedProps,
 } from '../../../tracking/v2/contract.ts';
+import { captureAgentAttribution, type V2FirstTouch } from './agentAttribution';
 import {
   readTrackingRuntimeConfigFromDocument,
   type BrowserTrackingRuntimeConfig,
 } from '../../../shared/tracking-runtime-config.ts';
+import { readStorage, writeStorage } from '../gameHostBoundary/storage';
+import { appendLoginCampaign, readLoginCampaign, type LoginCampaign } from './loginReferral';
 
 const THIRTY_DAYS_SEC = 30 * 24 * 60 * 60;
 const ONE_YEAR_SEC = 365 * 24 * 60 * 60;
@@ -71,18 +74,7 @@ const AUTH_CONTEXT_COOKIE = 'od_v2_auth_ctx';
 export type V2TrackStatus = 'queued' | 'duplicate' | 'invalid' | 'full' | 'disabled';
 export type V2FlushStatus = 'accepted' | 'retry' | 'drop' | 'disabled' | 'empty';
 
-export interface V2FirstTouch {
-  utm_source?: string;
-  utm_medium?: string;
-  utm_campaign?: string;
-  utm_content?: string;
-  utm_term?: string;
-  ref_share_id?: string;
-  ref_work_id?: string;
-  referral_code?: string;
-  referrer_kind?: V2ReferrerKind;
-  at?: string;
-}
+export type { V2FirstTouch } from './agentAttribution';
 
 export interface V2LastTouch {
   ref_share_id?: string;
@@ -136,6 +128,7 @@ let runtimeConfigState: BrowserTrackingRuntimeConfig | null = null;
 let endpointUrl = '/motion-api/tracking';
 interface VisitScopedUtm {
   visitId: string;
+  landing?: LoginCampaign;
   utmSource?: string;
   utmMedium?: string;
   utmCampaign?: string;
@@ -294,6 +287,8 @@ function parseJsonCookie<T extends Record<string, unknown>>(name: string): T | u
   return undefined;
 }
 
+const attributionCookies = { read: parseJsonCookie, write: writeCookie, ttl: THIRTY_DAYS_SEC };
+
 function localCalendarDay(now: Date): string {
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
@@ -434,59 +429,63 @@ export function writeV2AuthContext(ctx: Omit<V2AuthContextCookie, 'surface'>): v
   writeCookie(AUTH_CONTEXT_COOKIE, JSON.stringify(payload), AUTH_CTX_TTL_SEC);
 }
 
-function readVisitScopedUtm(visitId: string): Omit<VisitScopedUtm, 'visitId'> | undefined {
-  let stored: VisitScopedUtm | null = memoryVisitUtm;
+function writeVisitScopedUtm(record: VisitScopedUtm | null): void {
   try {
-    if (typeof window !== 'undefined' && window.sessionStorage) {
-      const raw = window.sessionStorage.getItem(VISIT_UTM_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Record<string, unknown>;
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && typeof parsed.visitId === 'string') {
-          stored = {
-            visitId: parsed.visitId,
-            utmSource: typeof parsed.utmSource === 'string' ? sanitizeV2ShortText(parsed.utmSource, 128) : undefined,
-            utmMedium: typeof parsed.utmMedium === 'string' ? sanitizeV2ShortText(parsed.utmMedium, 128) : undefined,
-            utmCampaign: typeof parsed.utmCampaign === 'string' ? sanitizeV2ShortText(parsed.utmCampaign, 128) : undefined,
-            utmContent: typeof parsed.utmContent === 'string' ? sanitizeV2ShortText(parsed.utmContent, 128) : undefined,
-            utmTerm: typeof parsed.utmTerm === 'string' ? sanitizeV2ShortText(parsed.utmTerm, 128) : undefined,
-          };
-        }
-      }
-    }
-  } catch {
-    // Fallback to in-memory visit UTM state.
-  }
-  if (!stored) return undefined;
-  if (stored.visitId !== visitId) {
+    writeStorage('session', VISIT_UTM_STORAGE_KEY, record && JSON.stringify(record));
     memoryVisitUtm = null;
-    try {
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        window.sessionStorage.removeItem(VISIT_UTM_STORAGE_KEY);
-      }
-    } catch {
-      // Ignore storage restrictions.
-    }
-    return undefined;
+  } catch {
+    // A newer in-memory capture takes precedence over stale data after a failed write.
+    memoryVisitUtm = record;
   }
-  memoryVisitUtm = stored;
-  return {
-    utmSource: stored.utmSource,
-    utmMedium: stored.utmMedium,
-    utmCampaign: stored.utmCampaign,
-    utmContent: stored.utmContent,
-    utmTerm: stored.utmTerm,
-  };
 }
 
-function writeVisitScopedUtm(record: VisitScopedUtm): void {
-  memoryVisitUtm = record;
-  try {
-    if (typeof window !== 'undefined' && window.sessionStorage) {
-      window.sessionStorage.setItem(VISIT_UTM_STORAGE_KEY, JSON.stringify(record));
+function readVisitScopedUtm(visitId?: string): VisitScopedUtm | undefined {
+  let stored = memoryVisitUtm;
+  if (!stored) {
+    try {
+      const raw = readStorage('session', VISIT_UTM_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      if (!parsed || typeof parsed.visitId !== 'string') {
+        writeVisitScopedUtm(null);
+        return;
+      }
+      stored = {
+        visitId: parsed.visitId,
+        landing: readLoginCampaign(parsed.landing),
+        utmSource: typeof parsed.utmSource === 'string' ? sanitizeV2ShortText(parsed.utmSource) : undefined,
+        utmMedium: typeof parsed.utmMedium === 'string' ? sanitizeV2ShortText(parsed.utmMedium) : undefined,
+        utmCampaign: typeof parsed.utmCampaign === 'string' ? sanitizeV2ShortText(parsed.utmCampaign) : undefined,
+        utmContent: typeof parsed.utmContent === 'string' ? sanitizeV2ShortText(parsed.utmContent) : undefined,
+        utmTerm: typeof parsed.utmTerm === 'string' ? sanitizeV2ShortText(parsed.utmTerm) : undefined,
+      };
+    } catch (error) {
+      if (error instanceof SyntaxError) writeVisitScopedUtm(null);
+      return;
     }
-  } catch {
-    // Ignore storage restrictions.
   }
+  // An auth lookup should not extend an ordinary, unattributed visit.
+  if (!visitId && !stored.landing) return;
+  if (stored.visitId !== (visitId ?? getV2VisitId())) {
+    writeVisitScopedUtm(null);
+    return;
+  }
+  return stored;
+}
+
+function pageUtm(landing?: LoginCampaign) {
+  const utmSource = sanitizeV2ShortText(landing?.utm_source);
+  const utmMedium = sanitizeV2ShortText(landing?.utm_medium);
+  const utmCampaign = sanitizeV2ShortText(landing?.utm_campaign);
+  const utmContent = sanitizeV2ShortText(landing?.utm_content);
+  const utmTerm = sanitizeV2ShortText(landing?.utm_term);
+  return { utmSource, utmMedium, utmCampaign, utmContent, utmTerm };
+}
+
+export function captureVisitCampaign(landing: LoginCampaign, now = new Date()) {
+  const campaign = pageUtm(landing);
+  if (!isV2AttributionSuppressed()) writeVisitScopedUtm({ ...campaign, visitId: getV2VisitId(now), landing });
+  return campaign;
 }
 
 export interface CapturedV2Attribution {
@@ -514,6 +513,7 @@ export function captureV2AttributionFromLocation(
   now: Date = new Date(),
 ): CapturedV2Attribution {
   const params = new URLSearchParams(search);
+  const landing = readLoginCampaign(params);
   const query = (...names: string[]): string | undefined => {
     for (const name of names) {
       const val = params.get(name)?.trim();
@@ -523,6 +523,10 @@ export function captureV2AttributionFromLocation(
   };
 
   const suppressed = isBrowserDnt() || userOptedOut;
+  let firstTouch = readV2FirstTouch();
+  if (!suppressed) {
+    captureAgentAttribution(firstTouch, attributionCookies, runtimeConfigState, landing, now);
+  }
   const currentHost = typeof window !== 'undefined' ? window.location.hostname : undefined;
   const internalHosts = [
     'open-design.ai',
@@ -534,19 +538,15 @@ export function captureV2AttributionFromLocation(
   ];
   const referrerKind = classifyReferrerKind(referrer, internalHosts);
 
-  const utmSource = sanitizeV2ShortText(query('utm_source'), 128);
-  const utmMedium = sanitizeV2ShortText(query('utm_medium'), 128);
-  const utmCampaign = sanitizeV2ShortText(query('utm_campaign'), 128);
-  const utmContent = sanitizeV2ShortText(query('utm_content'), 128);
-  const utmTerm = sanitizeV2ShortText(query('utm_term'), 128);
+  const { utmSource, utmMedium, utmCampaign, utmContent, utmTerm } = pageUtm(landing);
   const refShareId = sanitizeV2EntityId(query('od_ref_share'));
   const refWorkId = sanitizeV2EntityId(query('od_ref_work'));
-  const referralCode = sanitizeV2EntityId(query('ref'));
+  const referralCode = landing?.referral_code;
 
   if (suppressed) {
     return {
       deviceId: '',
-      firstTouch: readV2FirstTouch(),
+      firstTouch,
       lastTouch: readV2LastTouch(),
       referrerKind,
       utmSource,
@@ -565,14 +565,13 @@ export function captureV2AttributionFromLocation(
   const deviceId = getOrCreateV2DeviceId(trustedDeviceCandidate);
 
   const isoNow = now.toISOString();
-  let firstTouch = readV2FirstTouch();
   if (!firstTouch) {
     const candidate: V2FirstTouch = {
-      ...(utmSource ? { utm_source: utmSource } : {}),
-      ...(utmMedium ? { utm_medium: utmMedium } : {}),
-      ...(utmCampaign ? { utm_campaign: utmCampaign } : {}),
-      ...(utmContent ? { utm_content: utmContent } : {}),
-      ...(utmTerm ? { utm_term: utmTerm } : {}),
+      ...(landing?.utm_source ? { utm_source: landing.utm_source } : {}),
+      ...(landing?.utm_medium ? { utm_medium: landing.utm_medium } : {}),
+      ...(landing?.utm_campaign ? { utm_campaign: landing.utm_campaign } : {}),
+      ...(landing?.utm_content ? { utm_content: landing.utm_content } : {}),
+      ...(landing?.utm_term ? { utm_term: landing.utm_term } : {}),
       ...(refShareId ? { ref_share_id: refShareId } : {}),
       ...(refWorkId ? { ref_work_id: refWorkId } : {}),
       ...(referralCode ? { referral_code: referralCode } : {}),
@@ -603,47 +602,26 @@ export function captureV2AttributionFromLocation(
   // `visit_id` (30m inactivity / calendar-day rollover) so downstream pages such as Home/Explore
   // and Super Agent retain agent-launch attribution without mutating `od_first_touch` or leaking
   // across separate browser tabs.
-  const visitId = getV2VisitId(now);
-  let resolvedUtmSource = utmSource;
-  let resolvedUtmMedium = utmMedium;
-  let resolvedUtmCampaign = utmCampaign;
-  let resolvedUtmContent = utmContent;
-  let resolvedUtmTerm = utmTerm;
-
-  if (utmSource || utmMedium || utmCampaign || utmContent || utmTerm) {
-    writeVisitScopedUtm({
-      visitId,
-      ...(utmSource ? { utmSource } : {}),
-      ...(utmMedium ? { utmMedium } : {}),
-      ...(utmCampaign ? { utmCampaign } : {}),
-      ...(utmContent ? { utmContent } : {}),
-      ...(utmTerm ? { utmTerm } : {}),
-    });
-  } else {
-    const visitUtm = readVisitScopedUtm(visitId);
-    if (visitUtm) {
-      resolvedUtmSource = visitUtm.utmSource;
-      resolvedUtmMedium = visitUtm.utmMedium;
-      resolvedUtmCampaign = visitUtm.utmCampaign;
-      resolvedUtmContent = visitUtm.utmContent;
-      resolvedUtmTerm = visitUtm.utmTerm;
-    }
-  }
+  const campaign = landing ? captureVisitCampaign(landing, now) : readVisitScopedUtm(getV2VisitId(now));
 
   return {
     deviceId,
     firstTouch,
     lastTouch,
     referrerKind,
-    utmSource: resolvedUtmSource,
-    utmMedium: resolvedUtmMedium,
-    utmCampaign: resolvedUtmCampaign,
-    utmContent: resolvedUtmContent,
-    utmTerm: resolvedUtmTerm,
+    utmSource: campaign?.utmSource,
+    utmMedium: campaign?.utmMedium,
+    utmCampaign: campaign?.utmCampaign,
+    utmContent: campaign?.utmContent,
+    utmTerm: campaign?.utmTerm,
     refShareId,
     refWorkId,
     referralCode,
   };
+}
+
+export function isV2AttributionSuppressed(): boolean {
+  return isBrowserDnt() || userOptedOut || runtimeConfigState?.enabled === false;
 }
 
 /**
@@ -662,7 +640,7 @@ export function appendV2AuthHandoffParams(
   },
 ): void {
   params.set('surface', 'cloud_web');
-  const suppressed = Boolean(options?.suppressDeviceId) || isBrowserDnt() || userOptedOut;
+  const suppressed = Boolean(options?.suppressDeviceId) || isV2AttributionSuppressed();
   if (suppressed) {
     // The same-origin login route would otherwise recover a stale device cookie.
     params.set('tracking', 'off');
@@ -676,36 +654,47 @@ export function appendV2AuthHandoffParams(
   const entryId = hookId ? sanitizeV2EntityId(options?.entryId) ?? generateRandomUuid() : undefined;
   if (hookId) params.set('hook_id', hookId);
   if (entryId) params.set('entry_id', entryId);
+  const journeyId = sanitizeV2Uuid(entryId);
+  if (journeyId) params.set('journey_id', journeyId);
+
+  const testRunId = resolveActiveTestRunId();
+  if (testRunId) params.set('test_run_id', testRunId);
 
   const studio = options?.studio ? normalizeStudio(options.studio) : undefined;
   const workType = options?.workType ? normalizeWorkType(options.workType) : undefined;
   if (studio && studio !== 'none') params.set('studio', studio);
   if (workType && workType !== 'none') params.set('work_type', workType);
 
+  writeV2AuthContext({
+    device_id: deviceId, studio, work_type: workType, hook_id: hookId, entry_id: entryId, test_run_id: testRunId,
+  });
+  const { refShare, refWork, campaign } = readV2LoginAttribution();
+  if (refShare && !params.has('od_ref_share')) params.set('od_ref_share', refShare);
+  if (refWork && !params.has('od_ref_work')) params.set('od_ref_work', refWork);
+  appendLoginCampaign(params, campaign);
+}
+
+function readLoginVisit() {
+  const current = typeof window !== 'undefined' ? readLoginCampaign(new URLSearchParams(window.location.search)) : undefined;
+  return { current, campaign: current ?? readVisitScopedUtm()?.landing };
+}
+
+// Choosing a sign-in surface must not capture a marketing touch or reuse a historical invitation.
+export function hasV2LoginInvitation(): boolean {
+  if (isV2AttributionSuppressed()) return false;
+  return Boolean(readLoginVisit().campaign?.referral_code);
+}
+
+export function readV2LoginAttribution() {
   const lastTouch = readV2LastTouch();
   const firstTouch = readV2FirstTouch();
   const refShare = lastTouch?.ref_share_id ?? firstTouch?.ref_share_id;
   const refWork = lastTouch?.ref_work_id ?? firstTouch?.ref_work_id;
-  if (refShare && !params.has('od_ref_share')) params.set('od_ref_share', refShare);
-  if (refWork && !params.has('od_ref_work')) params.set('od_ref_work', refWork);
-  if (firstTouch?.referral_code && !params.has('ref')) params.set('ref', firstTouch.referral_code);
-  if (firstTouch?.utm_source && !params.has('utm_source')) params.set('utm_source', firstTouch.utm_source);
-  if (firstTouch?.utm_medium && !params.has('utm_medium')) params.set('utm_medium', firstTouch.utm_medium);
-  if (firstTouch?.utm_campaign && !params.has('utm_campaign')) params.set('utm_campaign', firstTouch.utm_campaign);
-  if (firstTouch?.utm_content && !params.has('utm_content')) params.set('utm_content', firstTouch.utm_content);
-  if (firstTouch?.utm_term && !params.has('utm_term')) params.set('utm_term', firstTouch.utm_term);
-
-  const testRunId = resolveActiveTestRunId();
-  if (testRunId) params.set('test_run_id', testRunId);
-
-  writeV2AuthContext({
-    device_id: deviceId,
-    studio,
-    work_type: workType,
-    hook_id: hookId,
-    entry_id: entryId,
-    test_run_id: testRunId,
-  });
+  const { current, campaign } = readLoginVisit();
+  // A click can precede page-view capture. Replace the whole visit before URL cleanup.
+  if (current) captureVisitCampaign(current);
+  const firstCampaign = captureAgentAttribution(firstTouch, attributionCookies, runtimeConfigState, current);
+  return { refShare, refWork, campaign: campaign ?? firstCampaign };
 }
 
 export function appendV2CheckoutParams(
@@ -786,15 +775,7 @@ export function buildV2RequestHeaders(options?: {
   return headers;
 }
 
-export function buildV2ShareReturnUrl(
-  baseUrl: string,
-  options: { shareId: string; workId: string; path?: string },
-): string {
-  const url = new URL(options.path ?? '/', baseUrl);
-  url.searchParams.set('od_ref_share', options.shareId);
-  url.searchParams.set('od_ref_work', options.workId);
-  return url.toString();
-}
+export { buildV2ShareReturnUrl } from './trackingV2-links.ts';
 
 export function resolveActiveTestRunId(): string | undefined {
   if (runtimeConfigState?.env !== 'test') return undefined;
@@ -1114,7 +1095,7 @@ export function trackV2ElementViewedWithEntryId(
 
 export function trackV2ElementClicked(
   props: V2ElementClickedProps,
-  ctx?: V2ClientEventContext,
+  ctx?: V2ClientEventContext & { clickId?: string },
 ): V2TrackStatus {
   if (!isTrackingV2Active()) return 'disabled';
   const resolvedScene = props.scene ?? (props.page === activePage ? activePageScene : undefined);
@@ -1142,7 +1123,7 @@ export function trackV2ElementClicked(
   } else if (props.entry_id) {
     clean.entry_id = sanitizeV2EntityId(props.entry_id);
   }
-  return enqueueV2Event('element_clicked', clean, { ctx });
+  return enqueueV2Event('element_clicked', clean, { ctx, eventId: sanitizeV2Uuid(ctx?.clickId) });
 }
 
 export function trackV2SearchFinished(

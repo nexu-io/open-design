@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
+import { buildCloudIntegrationInfo } from '../../../shared/integration';
 import page from '../../../web/connect.html?raw';
 import { mountConnection } from '../../../web/connect';
 import { languages, translate, type Locale } from './messages';
@@ -207,4 +208,24 @@ it('reloads localized catalog data while preserving the chosen client, search an
   }
   root.querySelector<HTMLButtonElement>('#copy-setup')!.click();
   await vi.waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(instruction));
+});
+
+it('localizes Claude Code cloud sign-in in the connection dialog and clipboard', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+  const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  const info = buildCloudIntegrationInfo({ product: 'opengame', publicOrigin: 'https://design.example.test', version: '1.0.0', authMode: 'oidc', tools: [] });
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(url.endsWith('/integration') ? info : { items: [], total: 0, next: null })));
+  const root = document.createElement('div');
+  root.innerHTML = '<input id="template-search"><button id="connection-templates"></button>' + page;
+  document.body.append(root);
+  controller = mountConnection(root, { initialHost: 'claude', locale: 'fr', t: (message, values) => translate('fr', message, values), close() {}, useTemplate() {} });
+  controller.resume();
+  await vi.waitFor(() => expect(root.querySelector('#manual-config')?.textContent).toContain('claude mcp add'));
+  for (const [id, button] of [['manual-config', 'copy-config'], ['setup-prompt', 'copy-setup']]) {
+    const text = root.querySelector('#' + id)?.textContent;
+    expect(text).toMatch(/Lancez claude.*\/mcp.*opendesign/);
+    root.querySelector<HTMLButtonElement>('#' + button)!.click();
+    expect(copy).toHaveBeenLastCalledWith(text);
+  }
 });

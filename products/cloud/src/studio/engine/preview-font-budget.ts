@@ -137,16 +137,18 @@ async function captureStyles(sheets: Map<string, string>, fetchImpl: typeof fetc
   for (const css of sheets.values()) {
     for (const [rule] of css.matchAll(/@font-face\s*\{[^{}]*\}/gi)) {
       const url = /url\((https:\/\/fonts\.gstatic\.com\/[^\s)"'<>]+)\)/i.exec(rule)?.[1];
-      const weight = /font-weight:\s*(\d+)\s*;/i.exec(rule);
+      const weight = /font-weight:\s*(\d+)(?:\s+(\d+))?\s*;/i.exec(rule);
       if (!url || !weight || rule.includes('<')) return null;
+      const min = Number(weight[1]);
+      const max = Number(weight[2] ?? weight[1]);
+      if (weight[2] && (min < 1 || min > max || max > 1000)) return null;
       const key = rule.replace(weight[0], 'font-weight: #;');
-      const value = Number(weight[1]);
       const group = groups.get(key);
       if (group) {
-        group.min = Math.min(group.min, value);
-        group.max = Math.max(group.max, value);
+        group.min = Math.min(group.min, min);
+        group.max = Math.max(group.max, max);
       } else {
-        groups.set(key, { url, min: value, max: value });
+        groups.set(key, { url, min, max });
       }
     }
   }

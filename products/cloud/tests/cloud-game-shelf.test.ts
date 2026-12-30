@@ -858,6 +858,10 @@ test('with PostgreSQL, two replicas with separate disks serve the same Shelf gam
       assert.equal((await a.get(game.id)).title, 'Renamed on B');
       const delivered = await a.recordShelfDelivery(game.id, 'digest-1', true, '2');
       assert.equal(delivered?.deliveredShelfRevision, '2');
+      const replica = await b.get(game.id);
+      assert.equal(replica.deliveredShelfRevision, '2');
+      assert.equal(replica.status, 'draft', 'delivery alone must not bypass validation on another replica');
+      await a.status(game.id, 'ready');
       assert.equal((await b.get(game.id)).status, 'ready');
 
       await b.delete(game.id);

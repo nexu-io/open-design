@@ -1,4 +1,5 @@
-import { generationFailureCode, persistedGenerationRejection, type TerminalMediaJobError } from './media-job-failure.ts';
+import { generationThumbnails } from './generation-thumbnails.ts';
+import { generationFailureCode, isLibraryLimit, persistedGenerationRejection, type TerminalMediaJobError } from './media-job-failure.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -8,7 +9,8 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { and, eq, isNull, or } from 'drizzle-orm';
 import { MAX_MEDIA_BYTES, ProviderError, mediaType } from '../../gateway/network.ts';
-import { DEFAULT_GALLERY_THUMBNAIL_SPEC, type AssetReference } from '../../shared/asset-library.ts';
+import type { AssetReference } from '../../shared/asset-library.ts';
+import { AUDIO_SAVE_PENDING_MESSAGE } from '../../shared/gateway.ts';
 import { normalizeClientApp, normalizeStudio, normalizeWorkType, normalizeWorkspaceType, sanitizeV2EntityId, sanitizeV2UpstreamErrorCode } from '../../tracking/v2/contract.ts';
 import type { V2FailureCategory, V2GenerationFailureCode, V2GenerationFailureStage, V2Modality } from '../../tracking/v2/enums.ts';
 import type { CloudTrackingHandle } from '../cloud-tracking.ts';
@@ -54,7 +56,7 @@ import {
   recordMediaSavePendingRetry,
 } from '../observability/metrics.ts';
 import { cancelChannel, jobChannel, type RedisEventBus } from '../infra/redis.ts';
-import { thumbnailKey, workspaceBlobKey } from '../infra/storage.ts';
+import { workspaceBlobKey } from '../infra/storage.ts';
 import type { ThumbnailFormat } from '../services/image-thumbnail.ts';
 import {
   deterministicUuid,
@@ -69,6 +71,7 @@ import {
 import { commitLocalFileToLibrary } from '../services/shelf-library-shards.ts';
 import {
   claimOrTakeOverMediaJob,
+  isLegacyMcpJob,
   parseMediaGenerationInput,
   tryCooperativeMediaBusyRequeue,
   yieldCooperativeMediaPoll,
@@ -194,22 +197,6 @@ export interface MediaGenerateDeps {
 const defaultProcessDownloadSemaphore = createMediaDownloadSemaphore(DEFAULT_MEDIA_DOWNLOAD_CONCURRENCY);
 const MAX_TRANSIENT_POLL_ERRORS = 5;
 const MAX_UNKNOWN_VIDEO_RECHECKS = 2;
-async function writeGeneratedThumbnail(
-  storage: StoragePort,
-  key: string,
-  bytes: Buffer,
-  contentType: string,
-): Promise<void> {
-  try {
-    await storage.putObject(key, bytes, contentType, bytes.byteLength);
-  } catch (error) {
-    if (isCloudError(error)) throw error;
-    throw new CloudError('STORAGE_ERROR', 'Could not store the generated media thumbnail', {
-      status: 503,
-      cause: error,
-    });
-  }
-}
 function requireLibrary(deps: Pick<MediaGenerateDeps, 'library'>): LibraryFileStore {
   if (!deps.library) {
     throw new CloudError('SERVICE_UNAVAILABLE', 'Library files need Shelf, which is not configured for this worker', {
@@ -568,6 +555,9 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
       claimToken,
       placements,
       locations,
+      onRemovalError: deps.libraryQuotaHardBlockEnabled
+        ? (index) => deps.logger.warn('Failed to remove uncommitted generation output', { jobId, index })
+        : undefined,
     });
   };
   const expectedSaveRetry: ExpectedSavePendingRetryMatch | undefined = retrySave
@@ -922,6 +912,10 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
             inputs: uploadedInputs,
           }).catch((error: unknown) => {
             submitRefused = error instanceof GatewayError && !error.outcomeUnknown;
+            if (spec.preserveVideoParameters && (spec.caller === 'external_client' || isLegacyMcpJob(rawInputRecord))
+              && error instanceof GatewayError && error.code === 'invalid_request' && error.status === 400 && error.invalidParams?.includes('ratio')) {
+              error.message += ' For a first-frame image, use adaptive or omit ratio. Request a new quote and confirm it with the user before resubmitting.';
+            }
             throw error;
           });
           remoteId = submitted.remoteTaskId;
@@ -1023,7 +1017,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         });
       } catch (pollErr) {
         if (abortController.signal.aborted) throw new MediaJobCancelledError();
-        if (transientErrors + 1 >= MAX_TRANSIENT_POLL_ERRORS) throw pollErr;
+        if (isLibraryLimit(pollErr) || transientErrors + 1 >= MAX_TRANSIENT_POLL_ERRORS) throw pollErr;
         pollResult = null;
       }
       // The video may already be paid for. Recheck only this remote task,
@@ -1073,9 +1067,11 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         await deps.coordination?.clearConcurrencyCooldown(workspaceId, spec.modality);
         break;
       }
+      const outcomeUnknown = Boolean(pollResult.error?.outcomeUnknown);
+      const unknownAudio = spec.modality === 'audio' && pollResult.error?.code === 'audio_outcome_unknown';
+      const remoteTerminal = !outcomeUnknown || unknownAudio;
       if (pollResult.status === 'cancelled') {
         await deps.coordination?.clearConcurrencyCooldown(workspaceId, spec.modality);
-        const outcomeUnknown = Boolean(pollResult.error?.outcomeUnknown);
         const errorCode = pollResult.error?.code ?? 'REMOTE_TASK_CANCELLED';
         const errorMessage = pollResult.error?.message ?? `Upstream generation task cancelled (${errorCode})`;
         let userCancelled: boolean = abortController.signal.aborted;
@@ -1101,7 +1097,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
             asUpdate(jobs, {
               state: 'cancelled',
               stage: 'cancelled',
-              remoteTerminal: !outcomeUnknown,
+              remoteTerminal,
               savePending: false,
               failureStage: 'generating',
               errorCode,
@@ -1117,7 +1113,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         await publishProgress('cancelled', 'cancelled', 0, {
           errorCode,
           errorMessage,
-          remoteTerminal: !outcomeUnknown,
+          remoteTerminal,
         });
         if (userCancelled || abortController.signal.aborted) {
           emitMediaResult('cancelled', 0);
@@ -1157,9 +1153,10 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
           if (requeued) return releaseCancelledResult(requeued);
         }
         await deps.coordination?.clearConcurrencyCooldown(workspaceId, spec.modality);
-        const outcomeUnknown = Boolean(pollResult.error?.outcomeUnknown);
         const errorCode = pollResult.error?.code ?? 'REMOTE_TASK_FAILED';
-        const errorMessage = pollResult.error?.message ?? `Upstream generation task failed (${errorCode})`;
+        const errorMessage = savePending && unknownAudio
+          ? AUDIO_SAVE_PENDING_MESSAGE
+          : pollResult.error?.message ?? `Upstream generation task failed (${errorCode})`;
         const pollFailedError = new GatewayError(errorCode, errorMessage, {
           retryable: pollResult.error?.retryable,
           outcomeUnknown,
@@ -1169,7 +1166,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         if (savePending) {
           // Generation already succeeded and entered savePending recovery: preserve manual save recovery
           // semantics and account for retry/persist metrics via the unified catch path (respecting cancel races).
-          pollFailureResultJson = pollResult.error ? { error: pollResult.error } : null;
+          pollFailureResultJson = pollResult.error ? { error: { ...pollResult.error, message: errorMessage } } : null;
           pollFailedNonRetryable = !pollResult.error?.retryable && !outcomeUnknown;
           throw pollFailedError;
         }
@@ -1180,7 +1177,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
             asUpdate(jobs, {
               state: 'failed',
               stage: 'failed',
-              remoteTerminal: !outcomeUnknown,
+              remoteTerminal,
               savePending: outcomeUnknown && savePending,
               failureStage: outcomeUnknown && savePending ? 'saving' : 'generating',
               errorCode,
@@ -1238,7 +1235,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
           await publishProgress('failed', 'failed', 0, {
             errorCode,
             errorMessage,
-            remoteTerminal: !outcomeUnknown,
+            remoteTerminal,
           });
           emitMediaResult('failed', 0, {
             errorCode,
@@ -1332,11 +1329,15 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
       });
     }
 
+    // Shelf keys both the path and the write receipt by version. A rejected claim may still
+    // be deleting its files when another claim commits, so only reuse IDs within that claim.
+    const versionSeed = deps.libraryQuotaHardBlockEnabled ? claimToken : jobId;
     placements = outputs.map((_item, index) => ({
       assetId: index === 0 && spec.assetId ? spec.assetId : deterministicUuid(`${jobId}:asset:${index}`),
-      versionId: deterministicUuid(`${jobId}:version:${index}`),
+      versionId: deterministicUuid(`${versionSeed}:version:${index}`),
     }));
     const preparedOutputs: Array<{ sha256: string; sizeBytes: number; probed: ProbedMediaInfo }> = [];
+    const thumbnails = generationThumbnails(deps, workspaceId);
 
     await downloadSemaphore.run(async () => {
       currentStage = 'download';
@@ -1363,21 +1364,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         const probed = await probeFn(localPath, spec.modality);
         const normalized = await normalizeSdrPngFileIfApplicable(localPath, probed.mimeType, written.sha256);
         const sha256 = normalized.sha256;
-        const thumbBuf = await thumbFn(localPath, probed, { width: 320 }).catch(() => /* fail-open: optional thumbnail */ null);
-        if (thumbBuf && thumbBuf.byteLength > 0) {
-          await writeGeneratedThumbnail(deps.storage, thumbnailKey(workspaceId, sha256, 'w320'), thumbBuf, 'image/jpeg');
-        }
-        if (probed.modality === 'image' && probed.mimeType.toLowerCase() !== 'image/svg+xml') {
-          const galleryThumbBuf = await thumbFn(localPath, probed, { width: 640, format: 'webp' }).catch(() => /* fail-open: optional thumbnail */ null);
-          if (galleryThumbBuf && galleryThumbBuf.byteLength > 0) {
-            await writeGeneratedThumbnail(
-              deps.storage,
-              thumbnailKey(workspaceId, sha256, DEFAULT_GALLERY_THUMBNAIL_SPEC),
-              galleryThumbBuf,
-              'image/webp',
-            );
-          }
-        }
+        await thumbnails.prepare(localPath, sha256, probed, thumbFn);
         downloadedFiles.push({ localPath, sha256, sizeBytes: normalized.sizeBytes, probed });
       }
 
@@ -1651,6 +1638,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
     }
     pgCommitted = true;
 
+    if (deps.libraryQuotaHardBlockEnabled) await thumbnails.publish(jobId);
     const finalPayload = { remoteId, libraryAssets: committedResult.libraryAssets };
     const metricCtx = resolveMetricContext();
     if (currentSaveRetryCount >= 1) {

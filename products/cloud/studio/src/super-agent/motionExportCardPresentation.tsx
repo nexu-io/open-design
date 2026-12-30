@@ -5,7 +5,7 @@ import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { normalizeMediaUrl } from './MediaPreviewLightbox';
-import { resolveMotionExportDownloadUrl, resolveMotionExportPlayUrl } from './motionExportUrls';
+import { handleMotionExportDownload, resolveMotionExportDownloadUrl, resolveMotionExportPlayUrl } from './motionExportUrls';
 import type { MotionExportVersionMeta } from './assetPresentation';
 
 type TranslateFn = (key: string, params?: Record<string, string | number>, context?: string) => string;
@@ -60,7 +60,8 @@ export function MotionDeliverableCardTitle({
   );
 }
 
-export function MotionExportHistory({ clips, versions, onOpen }: {
+export function MotionExportHistory({ clips, versions, onOpen, onNotify }: {
+  onNotify?: (message: string, tone: 'error') => void;
   clips: SuperAgentArtifact[];
   versions: ReadonlyMap<string, MotionExportVersionMeta>;
   onOpen: (id: string) => void;
@@ -83,7 +84,8 @@ export function MotionExportHistory({ clips, versions, onOpen }: {
               <time>{date.toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}</time>
             </Button>
             {download && (
-              <a href={download} download={clip.title + ' ' + version + '.mp4'} aria-label={t('Download') + ' ' + version}>
+              <a href={download} download={clip.title + ' ' + version + '.mp4'} aria-label={t('Download') + ' ' + version}
+                onClick={event => handleMotionExportDownload(event, cloud, clip.title, () => onNotify?.(t('Download failed'), 'error'))}>
                 <RemixIcon name="download-2-line" size={14} aria-hidden="true" />
                 {t('Download')}
               </a>

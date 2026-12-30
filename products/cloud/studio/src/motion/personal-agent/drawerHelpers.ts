@@ -1,8 +1,17 @@
+import { internalStudioPath } from '../../../../shared/merged-studio-path';
 import type {
   ManagedSessionSummary,
   PersonalAgentActivityItem,
   PersonalAgentStateSnapshot,
 } from '../../../../shared/personal-agent';
+import {
+  fromPublic,
+  isAssetPath,
+  isAuthPath,
+  isSiteApiPath,
+  readPublicBase,
+  type PublicBase,
+} from '../../../../shared/public-base';
 
 export type DrawerTab = 'activity' | 'files' | 'memory' | 'schedules' | 'customize';
 
@@ -121,20 +130,105 @@ function classifyLinkVisual(link: { label: string; url: string; internalPath?: s
   return { icon: 'external-link-line', tone: 'link' };
 }
 
-function normalizeFileDedupKey(rawUrl: string): string {
+function stripMergedSitePrefix(
+  trimmed: string,
+  base: PublicBase | null,
+): { relative: string; strippedToRoot: boolean } {
+  if (!base) {
+    return {
+      relative: trimmed.replace(/^https?:\/\/[^/]+/i, ''),
+      strippedToRoot: false,
+    };
+  }
+
+  let candidate: string | null = null;
+  if (trimmed.startsWith('/')) {
+    if (!trimmed.startsWith('//') && !trimmed.startsWith('/\\')) {
+      candidate = trimmed;
+    }
+  } else if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.origin === base.origin) {
+        candidate = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+      }
+    } catch {
+      // fail-open: malformed URL skips merged-site prefix stripping.
+    }
+  }
+
+  if (!candidate) {
+    return {
+      relative: trimmed.replace(/^https?:\/\/[^/]+/i, ''),
+      strippedToRoot: false,
+    };
+  }
+
+  const suffixIdx = candidate.search(/[?#]/);
+  const pathname = suffixIdx < 0 ? candidate : candidate.slice(0, suffixIdx);
+  const suffix = suffixIdx < 0 ? '' : candidate.slice(suffixIdx);
+
+  if (pathname.startsWith(`${base.apiPrefix}/`)) {
+    const remainder = pathname.slice(base.apiPrefix.length);
+    if (isSiteApiPath(remainder)) {
+      return { relative: `${remainder}${suffix}`, strippedToRoot: false };
+    }
+  }
+
+  const fromPage = fromPublic(candidate, base);
+  if (fromPage !== candidate && !fromPage.startsWith('//') && !fromPage.startsWith('/\\')) {
+    const pagePathname = fromPage.split(/[?#]/, 1)[0]!;
+    if (!isSiteApiPath(pagePathname) && !isAuthPath(pagePathname) && !isAssetPath(pagePathname)) {
+      const internal = internalStudioPath(fromPage);
+      return {
+        relative: internal,
+        strippedToRoot: internal.split(/[?#]/, 1)[0] === '/',
+      };
+    }
+  }
+
+  return { relative: candidate, strippedToRoot: false };
+}
+
+const SUPER_AGENT_FILE_CONTENT_PATH_RE = /^\/(?:motion-api|cloud-api|api)\/super-agent\/file-content$/i;
+const SUPER_AGENT_FILE_IDENTITY_PARAMS = ['chatId', 'rootId', 'rootKey', 'path'] as const;
+
+function superAgentFileDedupKey(withoutOrigin: string): string | null {
+  const hashIdx = withoutOrigin.indexOf('#');
+  const withoutHash = hashIdx >= 0 ? withoutOrigin.slice(0, hashIdx) : withoutOrigin;
+  const queryIdx = withoutHash.indexOf('?');
+  if (queryIdx < 0) return null;
+  const params = new URLSearchParams(withoutHash.slice(queryIdx + 1));
+  const canonical = new URLSearchParams();
+  for (const key of SUPER_AGENT_FILE_IDENTITY_PARAMS) {
+    const value = params.get(key);
+    if (value) canonical.set(key, value);
+  }
+  const serialized = canonical.toString();
+  return serialized ? `super-agent-file:${serialized}` : null;
+}
+
+export function normalizeFileDedupKey(
+  rawUrl: string,
+  base: PublicBase | null = readPublicBase(),
+): string {
   const trimmed = rawUrl.trim();
   if (!trimmed) return '';
-  const withoutOrigin = trimmed.replace(/^https?:\/\/[^/]+/i, '');
+  const { relative: withoutOrigin, strippedToRoot } = stripMergedSitePrefix(trimmed, base);
   const gameMatch = /^\/studios\/game\?(?:.*&)?game=([^&#]+)/i.exec(withoutOrigin);
   if (gameMatch) return `game-project:${decodeURIComponent(gameMatch[1]!)}`;
   const pathOnly = withoutOrigin.split(/[?#]/, 1)[0]!.replace(/\/+$/, '');
+  if (SUPER_AGENT_FILE_CONTENT_PATH_RE.test(pathOnly)) {
+    const fileKey = superAgentFileDedupKey(withoutOrigin);
+    if (fileKey) return fileKey;
+  }
   const designRawMatch = /^\/motion-api\/design\/raw\/([^/]+)/i.exec(pathOnly);
   if (designRawMatch) return `design-project:${decodeURIComponent(designRawMatch[1]!)}`;
   const designProjMatch = /^\/design\/projects\/([^/]+)/i.exec(pathOnly);
   if (designProjMatch) return `design-project:${decodeURIComponent(designProjMatch[1]!)}`;
   const motionProjMatch = /^\/editor\/([^/]+)/i.exec(pathOnly);
   if (motionProjMatch) return `motion-project:${decodeURIComponent(motionProjMatch[1]!)}`;
-  return pathOnly || trimmed;
+  return pathOnly || (strippedToRoot ? '/' : trimmed);
 }
 
 function appendDownloadParam(url: string): string {
@@ -191,6 +285,7 @@ export function formatDayHeading(iso: string, t: (key: string) => string, locale
 export function collectDrawerFiles(
   state: PersonalAgentStateSnapshot | null,
   t: (key: string) => string,
+  base: PublicBase | null = readPublicBase(),
 ): DrawerFileItem[] {
   const out: DrawerFileItem[] = [];
   const seen = new Set<string>();
@@ -226,7 +321,7 @@ export function collectDrawerFiles(
       if (!url) continue;
       const candidateKeys = [url, art.url, art.previewUrl, art.downloadUrl, internalPath]
         .filter((v): v is string => Boolean(v))
-        .map(normalizeFileDedupKey);
+        .map((candidate) => normalizeFileDedupKey(candidate, base));
       if (art.projectId && (art.kind === 'game-project' || art.kind === 'design-project' || art.kind === 'motion-project')) {
         candidateKeys.push(`${art.kind}:${art.projectId}`);
       }
@@ -253,7 +348,7 @@ export function collectDrawerFiles(
       if (!link.url) continue;
       const candidateKeys = [link.internalPath, link.url]
         .filter((v): v is string => Boolean(v))
-        .map(normalizeFileDedupKey);
+        .map((candidate) => normalizeFileDedupKey(candidate, base));
       if (hasSeenAny(candidateKeys)) continue;
       markSeen(candidateKeys);
       const visual = classifyLinkVisual(link);

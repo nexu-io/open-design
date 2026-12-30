@@ -14,8 +14,7 @@ import { formatReasoningLabel, matchSupportedReasoning, resolveReasoningForModel
 import { LockedChatModels } from './LockedChatModels';
 import { chatModelPreviews, matchesChatModel } from './chatModelPreviews';
 import './chatModelPreviews.css';
-import { trackV2ElementClicked } from '../motion/trackingV2';
-import { useV2RouteContext } from '../router/V2RouteContext';
+import { useCloudModelGate } from './useCloudModelGate';
 import { useCloudPickerReturns } from '../motion/useAgentRuntimes';
 import { useAccountSummary } from '../motion/AccountSettings';
 import { newCampaignEntryId, pricingLinkTargetProps, productCampaignSource, useBlackFridayActive } from '../motion/campaignAttribution';
@@ -26,7 +25,7 @@ import { routeUpgradeClick } from '../motion/upgradeRouting';
 import { isUltraPlanTier } from '../motion/yearEndFlagships';
 import { resolveWorkspaceBillingNotice } from '../motion/monetization/monetizationGateBus';
 import type { HostedSubscriptionAccount } from '../motion/accountOffer';
-import { ModelPickerSearch, ModelPickerYearEndBar, openModelPickerPricing } from '../motion/ModelPickerMenu';
+import { ModelPickerSearch, ModelPickerYearEndBar } from '../motion/ModelPickerMenu';
 import { ModelAvatar, ProviderAvatar } from '../motion/settingsPrimitives';
 import type { AgentSelection } from './ConversationStream';
 import { RiArrowDownSLine, RiArrowRightUpLine, RiBookmarkFill, RiBookmarkLine, RiCheckLine, RiCloudLine, RiComputerLine, RiFlashlightFill, RiInformationFill, RiLink, RiLoader4Line, RiPlugLine, RiRefreshLine, RiRobotLine, RiSparklingFill } from 'open-design-ui/icons';
@@ -201,30 +200,12 @@ export function AgentModelPicker({
   // The cloud offers one runtime with one Agent, so only its models are shown (OPEND-5964).
   const externalAgentSetup = useExternalAgentSetupAvailable();
   const cloud = activeRuntime?.id === PILOT_RUNTIME_ID || !externalAgentSetup;
-  const route = useV2RouteContext({ page: 'chat', studio: studioId === 'tv' ? 'super_agent' : studioId });
+  const { openGate, trackGate } = useCloudModelGate({
+    studioId, onGuestPick, onOpenChange, onRefreshRuntimes, emptyModelGrant: activeRuntime?.emptyModelGrant,
+    locale, account, cloudWeb,
+  });
   const locked = activeRuntime?.id === PILOT_RUNTIME_ID ? chatModelPreviews(activeAgent) : [];
-  const trackGate = (entryId: string) => {
-    trackV2ElementClicked({
-      page: route.page, scene: route.scene, area: 'entitlement_gate',
-      element: onGuestPick ? 'sign_in' : 'upgrade', hook_id: 'model_switcher_gate', entry_id: entryId,
-    }, { studio: studioId });
-  };
-  const openGate = (plan: 'go' | 'plus' | 'pro' | undefined) => {
-    const entryId = newCampaignEntryId();
-    trackGate(entryId);
-    onOpenChange(false);
-    if (onGuestPick) return onGuestPick(entryId);
-    if (!plan) return;
-    openModelPickerPricing({
-      locale,
-      entryId,
-      studioId,
-      modality: 'all',
-      recommendedPlan: plan === 'pro' ? 'pro' : 'plus',
-      account,
-      cloudWeb,
-    });
-  };
+  const emptyGrant = activeRuntime?.emptyModelGrant && !locked.length;
   const cloudHasResolvedModel = Boolean(selectedModelMeta || (selection.model && selection.model !== 'default'));
   const activeProviderRef = { id: activeAgent?.icon ?? (cloud ? 'cloud' : selection.engine), custom: false };
   const triggerPrimaryLabel = selectedModelMeta?.label
@@ -330,7 +311,7 @@ export function AgentModelPicker({
   const previews = activeRailChoice?.ready ? locked.filter(model => matchesChatModel(model, query)) : [];
   const footerPlan = previews[0]?.minPlan;
   const mixedPlans = !onGuestPick && previews.some(model => model.minPlan !== footerPlan);
-  const showYearEnd = campaign && !locked.length && !query && runtimeOnline && activeRailChoice?.ready;
+  const showYearEnd = campaign && !emptyGrant && !locked.length && !query && runtimeOnline && activeRailChoice?.ready;
   const markMixedPlanCheckoutReturn = useCheckoutReturnRefresh('creative_studio', 'model_picker_upgrade', { studioId, modality: 'all' }, { enabled: mixedPlans && !isUltra && !isTeamNonOwner && !cloudWeb });
   const canBookmarkCurrent = Boolean(!query && currentEngineChoice?.ready && selectedModelMeta);
 
@@ -384,7 +365,7 @@ export function AgentModelPicker({
 
   const hasThinkingColumn = Boolean(thinkingTarget);
   const compactTrigger = compact && !noRunnableAgent;
-  const ready = runtimeOnline && currentEngineChoice?.ready;
+  const ready = runtimeOnline && !activeRuntime?.emptyModelGrant && currentEngineChoice?.ready;
   const triggerTitle = modelLocked ? t('Start a new conversation to use another model')
     : cloud ? triggerPrimaryLabel : noRunnableAgent ? t('Connect Agent') : [
     engineLabel,
@@ -648,14 +629,22 @@ export function AgentModelPicker({
               const isDefaultSelected = selection.engine === choice.id && selection.model === 'default';
               const showDefaultRow = !cloud && (!query || choice.label.toLowerCase().includes(query) || 'default'.includes(query));
               const hasCustomSelected =
-                !query
+                !activeRuntime?.emptyModelGrant
+                && !query
                 && selection.engine === choice.id
                 && selection.model !== 'default'
                 && !allModels.some(m => m.id === selection.model) && !locked.some(m => m.id === selection.model);
 
               return (
                 <div className="om-sa-model-list" role="listbox" aria-label={choice.label}>
-                  {!choice.ready ? (
+                  {emptyGrant ? (
+                    <div className="om-sa-model-unavailable">
+                      <p className="om-muted">{t('No cloud models on your current plan.')}</p>
+                      <Button variant="plain" className="om-sa-model-empty-cta" onClick={() => openGate()}>
+                        {t('Upgrade')}
+                      </Button>
+                    </div>
+                  ) : !choice.ready ? (
                     cloud && runtimesLoading ? (
                       <div className="om-sa-model-loading">
                         <Skeleton style={{ width: '100%', height: 32 }} />
@@ -699,7 +688,7 @@ export function AgentModelPicker({
                     )
                   ) : (
                     <>
-                      {mediaToolsExpected && !agentSupportsOpenMotionTools(choice.agent ?? { id: choice.id }) && (
+                      {!activeRuntime?.emptyModelGrant && mediaToolsExpected && !agentSupportsOpenMotionTools(choice.agent ?? { id: choice.id }) && (
                         <div className="om-sa-model-capability-note" data-agent-capability="no-media-tools">
                           <RiInformationFill size={14} aria-hidden="true" />
                           <span>

@@ -1,3 +1,4 @@
+import { CONCURRENCY_GATE_ERROR_CODES } from '../../shared/monetization-gate.ts';
 import { normalizeGatewayErrorCode } from '../services/model-gateway.ts';
 import type { V2FailureCategory, V2GenerationFailureCode, V2GenerationFailureStage } from '../../tracking/v2/enums.ts';
 import { policyRejectionFailure, type PolicyRejectionPhase } from '../../tracking/v2/policy-rejection.ts';
@@ -26,7 +27,7 @@ const WORKER_RISK_POLICY_CODES = new Set([
 
 const WORKER_ENTITLEMENT_CODES = new Set([
   'MEDIA_FORBIDDEN', 'PLUS_REQUIRED', 'MEDIA_NOT_INCLUDED', 'NO_ENTITLED_MEDIA_MODELS',
-  'LIBRARY_QUOTA_EXCEEDED',
+  'LIBRARY_QUOTA_EXCEEDED', 'LIBRARY_STORAGE_LIMIT',
   'WORKSPACE_FORBIDDEN', 'WORKSPACE_FROZEN', 'WORKSPACE_LOCKED', 'WORKSPACE_READ_ONLY',
   'ACCOUNT_FROZEN', 'ACCOUNT_BANNED',
 ]);
@@ -137,9 +138,7 @@ export function classifyMediaGenerationFailure(
       c.includes('VIDEO_CONCURRENCY_LIMIT') ||
       c.includes('TENANT_CONCURRENCY') ||
       c.includes('WORKSPACE_CONCURRENCY') ||
-      c === 'CONCURRENCY_LIMIT' ||
-      c === 'CONCURRENCY_LIMIT_EXCEEDED' ||
-      c === 'TOO_MANY_CONCURRENT_TASKS' ||
+      CONCURRENCY_GATE_ERROR_CODES.has(c.toLowerCase()) ||
       c === 'MODEL_LIMIT_EXCEEDED',
     )
   ) {

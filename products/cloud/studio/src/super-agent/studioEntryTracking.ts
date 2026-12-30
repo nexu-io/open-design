@@ -116,10 +116,10 @@ export function useStudioEntryTracking(
         trackV2ElementClicked({ ...location, area: 'template_library', element: 'use_template',
           template_id, position }, context);
       },
-      scene(value: string, position: number, clear: boolean) {
+      scene(value: string, position: number, clear: boolean, traceId?: string) {
         if (suppressed || mode !== 'motion') return;
         trackV2ElementClicked({ ...location, area: 'composer', element: clear ? 'scene_clear' : 'scene_select',
-          option_value: sanitizeSnakeEnum(value), position }, context);
+          option_value: sanitizeSnakeEnum(value), position }, { ...context, traceId });
       },
       send(element: 'send_button' | 'send_enter', designModule: string) {
         if (suppressed || !mode || !isTrackingV2Active()) return;

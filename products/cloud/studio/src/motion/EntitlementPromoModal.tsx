@@ -4,8 +4,7 @@ import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { useV2RouteContext } from '../router/V2RouteContext';
-import { isEmbeddedAuthEnabled } from '../utils/cloudRuntime';
-import { hostedPopupApi } from '../utils/hostedPopup';
+import { usesEmbeddedGuestSignIn } from './entitlementModalBus';
 import { isDesktopApp } from '../utils/platformHost';
 import { clearAuthReturnExpectation, type AuthPendingDraft } from './authRecoveryStore';
 import { newCampaignEntryId } from './campaignAttribution';
@@ -51,7 +50,7 @@ export interface EntitlementPromoModalProps {
  * - Upgrade mode delegates directly to the unified `MonetizationGateModal` (`openBalanceGate` / `openResolutionGate` / `openPlanGate`).
  */
 export function EntitlementPromoModal(props: EntitlementPromoModalProps) {
-  if (props.mode === 'guest' && (hostedPopupApi || isEmbeddedAuthEnabled()) && !isDesktopApp()) return <EmbeddedLoginModal {...props} />;
+  if (props.mode === 'guest' && usesEmbeddedGuestSignIn()) return <EmbeddedLoginModal {...props} />;
   return <DirectEntitlementHandoff {...props} />;
 }
 
