@@ -34,8 +34,8 @@ jobs:
         suite: [studio, runtime]
         shard: [1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8, 8/8]
         include:
-          # One file takes over three minutes, so it runs on its own.
-          - { suite: studio-navigation, shard: 1/1 }
+          # Two files take two to three minutes each, so they share a job of their own.
+          - { suite: studio-slow, shard: 1/1 }
           # The files that read the Studio bundle. Only this job spends a minute building it.
           - { suite: runtime-build, shard: 1/1 }
           - { suite: cloud, shard: 1/2 }
@@ -48,7 +48,7 @@ jobs:
       NODE_COMPILE_CACHE: /tmp/node-compile-cache
       STUDIO_TEST: npx vitest run --config studio/vitest.config.ts --testTimeout=15000 --reporter=dot --reporter=junit --outputFile.junit=${{ github.workspace }}/results.xml
       READS_BUILD: studio/build|build:studio|data-motion-studio|Studio bundle missing
-      NAVIGATION: src/motion/WorkspacePageNavigation.test.tsx
+      STUDIO_SLOW: src/motion/WorkspacePageNavigation.test.tsx src/motion/signoutConfirmation.test.tsx
       HYPERFRAMES_BROWSER_PATH: /usr/bin/google-chrome
       HYPERFRAMES_FFMPEG_PATH: /usr/bin/ffmpeg
       HYPERFRAMES_FFPROBE_PATH: /usr/bin/ffprobe
@@ -110,8 +110,8 @@ jobs:
         working-directory: products/cloud
         run: |
           case $SUITE in
-            studio) $STUDIO_TEST --maxWorkers=4 --shard="$SHARD" --exclude "$NAVIGATION" ;;
-            studio-navigation) $STUDIO_TEST "$NAVIGATION" ;;
+            studio) $STUDIO_TEST --maxWorkers=4 --shard="$SHARD" ${STUDIO_SLOW//src/--exclude src} ;;
+            studio-slow) $STUDIO_TEST $STUDIO_SLOW ;;
             runtime) grep -LE "$READS_BUILD" tests/*.test.ts tests/*.test.mjs | xargs $NODE_TEST --test-concurrency=4 --test-shard="$SHARD" ;;
             runtime-build) grep -lE "$READS_BUILD" tests/*.test.ts tests/*.test.mjs | xargs $NODE_TEST --test-concurrency=4 ;;
             cloud) $NODE_TEST --test-concurrency=4 --test-shard="$SHARD" tests/cloud/*.test.ts gateway/cloud/pilot/*.test.ts ;;
