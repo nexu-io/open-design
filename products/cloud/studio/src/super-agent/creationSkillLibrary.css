@@ -7,7 +7,6 @@
   background: var(--motion-bg);
   color: var(--motion-text);
   padding-inline: clamp(16px, 2.5vw, 40px);
-  padding-top: var(--stage-inset, 0px);
   padding-bottom: 40px;
 }
 .om-creation-skills > header {
@@ -15,7 +14,7 @@
   top: 0;
   z-index: 1;
   background: var(--motion-bg);
-  padding: 16px 0 20px;
+  padding: calc(var(--stage-inset, 0px) + 16px) 0 20px;
 }
 .om-creation-skills-heading {
   display: grid;
