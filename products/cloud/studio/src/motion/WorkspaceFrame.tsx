@@ -595,6 +595,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       }
     }
     if (!matchesAuthReturnPath(draft.returnTo)) return false;
+    if (draft.artifactSessionId) return workspace.createArtifact(draft.artifactSessionId, draft.templateId, draft.idempotencyKey);
     if (draft.action === 'use_template' && draft.templateId) {
       return sessionId
         ? workspace.createArtifact(sessionId, draft.templateId, draft.idempotencyKey)
@@ -619,7 +620,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         ? workspace.createArtifact(sessionId, draft.templateId, draft.idempotencyKey)
         : workspace.startSession(draft.instruction, draft.templateId, 'motion', draft.idempotencyKey);
     }
-    if (draft.instruction) {
+    if (draft.instruction || draft.action === 'start_session') {
       return workspace.startSession(draft.instruction, undefined, 'motion', draft.idempotencyKey);
     }
     return true;
@@ -685,16 +686,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         const retryReturnTo = readWorkspacePage(location.search, location.hash, location.pathname).template
           ? workspacePageHref(location.href, { template: null })
           : latest.returnTo;
-        saveAuthPendingDraft({
-          action: latest.action,
-          returnTo: retryReturnTo,
-          idempotencyKey: latest.idempotencyKey,
-          templateId: latest.templateId,
-          instruction: latest.instruction,
-          projectId: latest.projectId,
-          homeDraftSnapshot: latest.homeDraftSnapshot,
-          autoResume: false,
-        });
+        saveAuthPendingDraft({ ...latest, returnTo: retryReturnTo, autoResume: false });
         // The template detail is a modal dialog that makes the Continue prompt behind it inert.
         if (retryReturnTo !== latest.returnTo) writeWorkspaceHistory(retryReturnTo, true);
       }

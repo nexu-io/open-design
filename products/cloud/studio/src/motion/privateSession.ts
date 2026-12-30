@@ -1,4 +1,4 @@
-import { apiUrl } from '../../../shared/api-paths';
+import { apiRelativePath, apiUrl } from '../../../shared/api-paths';
 import { externalMediaTools } from '../../../shared/external-media-mcp';
 import { readPublicBase } from '../../../shared/public-base';
 import { getCachedCloudDisklessMode, isKnownCloudGuest } from '../utils/cloudRuntime';
@@ -195,13 +195,14 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
       if (failure?.errorCode === (response.status === 409 ? 'studio_owner_changed' : 'auth_required')) {
         if (!view.masked && owner === view.owner && revision === view.revision && notice === accountNotice) {
           verifyPrivateSession(true);
-          if (response.status === 401 && method === 'POST' && path === apiUrl('sessions')) {
-            // Let expiry retire session storage first. An inconclusive or superseded probe
-            // still leaves the original 401 available for manual recovery, never for replay.
-            await pending;
-            if (owner === view.owner && revision === view.revision) return response;
-            if (view.guest && expiredOwner === owner && revision + 1 === view.revision) return response;
-          }
+        }
+        if (response.status === 401 && method === 'POST'
+          && /^\/(?:projects|sessions(?:\/[^/]+\/artifacts)?)$/.test(apiRelativePath(path) ?? '')) {
+          // A concurrent probe may already have confirmed this expiry. Only the
+          // original owner or its immediate guest transition can recover the write.
+          await pending;
+          if (owner === view.owner && revision === view.revision) return response;
+          if (view.guest && expiredOwner === owner && revision + 1 === view.revision) return response;
         }
         throw cancelled();
       }

@@ -388,17 +388,16 @@ export function acceptVerifiedSession(account: Identity | null, changed: boolean
   if (!account) {
     const cleared = changed && !getPrivateSwrIdentity();
     const returnHome = cleared && !readPublicBase() && getHostedAccountState() === 'signed-in';
+    // On reload the first guest check can retire a persisted scope before this view binds an owner.
+    const pending = getPrivateSwrIdentity() ? readAuthPendingDraft() : null;
     if (cleared) clearPrivateSwrCache();
     if (changed || hadAuthenticatedSession()) {
-      // A guest response proves the session ended, not that the user chose to discard saved drafts.
-      // A delayed expiry probe may finish after Motion already saved the rejected submission.
-      const pending = changed && getPrivateSwrIdentity() ? readAuthPendingDraft() : null;
       markAuthenticatedSession(false);
       setCloudAuthHint('guest');
       markHostedAccountSignedOut();
-      if (pending?.ownerScope) storeAuthPendingDraft(pending);
       resetMotionTrackingIdentity();
     } else if (getHostedAccountState() !== 'signed-out') markHostedAccountSignedOut();
+    if (pending?.ownerScope) storeAuthPendingDraft(pending);
     if (returnHome) finishHostedSignoutNavigation();
     return;
   }

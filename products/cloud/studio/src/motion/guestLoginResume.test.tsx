@@ -10,7 +10,8 @@ import { navigateWorkspaceHistory } from '../utils/workspaceHistory';
 import { PILOT_RUNTIME_ID } from '../../../shared/agent-runtimes';
 import { HOME_PLACEHOLDER_PROMPTS } from '../../../shared/home-placeholder-prompts';
 import { SUPER_AGENT_API } from '../../../shared/super-agent';
-import { resetAccountSummaryCacheForTest } from './AccountSettings';
+import { acceptVerifiedSession, resetAccountSummaryCacheForTest } from './AccountSettings';
+import { installPrivateSession } from './privateSession';
 import { AUTH_PENDING_DRAFT_KEY, readAuthPendingDraft, saveAuthPendingDraft } from './authRecoveryStore';
 import { apiUrl } from '../../../shared/api-paths';
 import { collectDraftCarry, decodeDraftCarry, draftCarryFragment } from '../../../shared/draft-carry';
@@ -568,6 +569,44 @@ it('creates exactly one template project after a guest signs in from Open and ed
   expect(api.catalog.projects.map(project => project.id)).toEqual([SAMPLE, CREATED]);
   expect(readAuthPendingDraft()).toBeNull();
   expect(location.pathname).toBe(`/editor/${CREATED}`);
+});
+
+it('keeps the verified owner when a guest template attempt expires and becomes a manual retry', async () => {
+  history.replaceState(null, '', '/studios/motion');
+  const draft = saveAuthPendingDraft({ action: 'use_template', templateId: TEMPLATE.id, autoResume: true });
+  stubSignedInApi();
+  const fallback = globalThis.fetch;
+  const rejected = vi.fn(() => Response.json({ errorCode: 'auth_required' }, { status: 401 }));
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input), location.origin).pathname;
+    if (path === '/auth/me' || path === apiUrl('account/summary')) {
+      return Response.json({ authenticated: true, user: { id: 'user-1' }, activeWorkspace: { id: 'ws-1' } });
+    }
+    if (path === apiUrl('sessions') && init?.method === 'POST') return rejected();
+    return fallback(input, init);
+  });
+  const dispose = installPrivateSession(acceptVerifiedSession);
+  try {
+    await fetch(apiUrl('account/summary'));
+    await mountApp();
+    expect(rejected).toHaveBeenCalledTimes(1);
+    expect(readAuthPendingDraft()).toMatchObject({ idempotencyKey: draft.idempotencyKey, ownerScope: 'user-1:ws-1' });
+    expect(readAuthPendingDraft()?.autoResume).toBeFalsy();
+  } finally {
+    act(() => dispose());
+  }
+});
+
+it('continues a rejected artifact in its saved session only on click', async () => {
+  history.replaceState(null, '', '/studios/motion');
+  const draft = saveAuthPendingDraft({ action: 'create_project', artifactSessionId: SAMPLE_SESSION });
+  const api = stubSignedInApi({ failures: 0 });
+  await mountApp();
+  const writes = () => api.calls.filter(call => call.method === 'POST' && /\/motion-api\/(sessions|projects)/.test(call.path));
+  expect(writes()).toEqual([]);
+  const button = host.querySelector<HTMLButtonElement>('[data-kind="pending_draft"] button')!;
+  await act(async () => button.click());
+  expect(writes()).toMatchObject([{ path: apiUrl(`sessions/${SAMPLE_SESSION}/artifacts`), body: { requestId: draft.idempotencyKey } }]);
 });
 
 it('creates exactly one blank project after a guest signs in from legacy /motion, retrying a transient 503 on canonical /studios/motion', async () => {

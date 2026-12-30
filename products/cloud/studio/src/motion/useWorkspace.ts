@@ -1,4 +1,4 @@
-import { isCurrentPrivateView, privateSessionEnabled, readPrivateView } from './privateSession';
+import { isCurrentPrivateView, isVerifiedPrivateWorkspace, privateSessionEnabled, readPrivateView } from './privateSession';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { newMotionTarget } from '../utils/motionLane';
 import { useI18n } from '../i18n/I18n';
@@ -98,9 +98,21 @@ function hasProjectCatalog(value: unknown): value is ProjectCatalog {
 function captureSubmissionOwner() {
   const view = readPrivateView();
   const epoch = getPrivateAccountLeaveEpoch();
-  const ownerScope = privateSessionEnabled() ? getPrivateSwrIdentity() ?? undefined : undefined;
+  const scope = getPrivateSwrIdentity();
+  const labelScope = view.owner ? `label/${view.owner}` : undefined;
+  const ownerScope = isVerifiedPrivateWorkspace() && scope ? scope : labelScope;
+  const cloud = privateSessionEnabled() || getCachedCloudDisklessMode();
+  const guest = !scope && (view.guest || isKnownCloudGuest());
   const current = () => !view.owner || (isCurrentPrivateView(view) && isCurrentPrivateAccount(epoch));
-  return { ownerScope, current };
+  function save(input: Parameters<typeof saveAuthPendingDraft>[0], error: MotionApiError) {
+    if (cloud && !ownerScope && (!guest || error.sessionExpired || readPrivateView().owner)) {
+      // A guest attempt may have initiated this write. Do not leave it armed after an unverified expiry.
+      if (input.idempotencyKey && readAuthPendingDraft()?.idempotencyKey === input.idempotencyKey) clearAuthPendingDraft();
+      return null;
+    }
+    return saveAuthPendingDraft({ ...input, ownerScope });
+  }
+  return { save, current };
 }
 
 export async function motionApi<T>(path: string, init?: MotionApiRequestInit, projectId?: string): Promise<T> {
@@ -499,7 +511,7 @@ export function useWorkspace(
     };
   }, [cloudGuest, effectiveProjectId, request, connectionCheck, sessionWithoutProject]);
 
-  const transition = useCallback(async (path?: string, options?: { instruction?: string; mode?: string; templateId?: string; projectId?: string; requestId?: string; refShareId?: string }, route: { session?: boolean; revealArtifact?: boolean; existing?: OpenTarget } = {}) => {
+  const transition = useCallback(async (path?: string, options?: { instruction?: string; mode?: string; templateId?: string; projectId?: string; requestId?: string; refShareId?: string }, route: { session?: boolean; artifactSessionId?: string; revealArtifact?: boolean; existing?: OpenTarget } = {}) => {
     if (acting.current) return false;
     acting.current = true; setBusy(true); setError('');
     const submission = captureSubmissionOwner();
@@ -541,15 +553,16 @@ export function useWorkspace(
       navigate(route.session && next.sessionId ? sessionHref(next.sessionId, next.projectId, route.revealArtifact ?? true) : projectHref(next.projectId));
       return true;
     } catch (err) {
-      const apiErr = err as Error & { status?: number; errorCode?: string; code?: string };
+      const apiErr = err as MotionApiError;
       if (apiErr.status === 401 && (apiErr.errorCode === 'auth_required' || apiErr.code === 'UNAUTHORIZED')) {
-        const draft = saveAuthPendingDraft({
+        const draft = submission.save({
           action: options?.templateId ? 'use_template' : 'create_project',
-          ownerScope: submission.ownerScope,
           templateId: options?.templateId,
           instruction: options?.instruction,
           projectId: options?.projectId ?? effectiveProjectId,
-        });
+          artifactSessionId: route.artifactSessionId,
+          idempotencyKey: options?.requestId,
+        }, apiErr);
         notifyAuthRecovery({ kind: 'auth_required', status: 401, message: apiErr.message, draft });
       }
       setError((err as Error).message);
@@ -625,18 +638,17 @@ export function useWorkspace(
       });
       navigate(sessionHref(createdId, next.projectId, true)); return true;
     } catch (err) {
-      const apiErr = err as Error & { status?: number; errorCode?: string; code?: string };
+      const apiErr = err as MotionApiError;
       if (apiErr.status === 401 && (apiErr.errorCode === 'auth_required' || apiErr.code === 'UNAUTHORIZED')) {
-        const draft = saveAuthPendingDraft({
+        const draft = submission.save({
           action: templateId ? 'use_template' : 'start_session',
-          ownerScope: submission.ownerScope,
           idempotencyKey: pendingSession.current?.id,
+          artifactSessionId: createdId,
           templateId,
           instruction: instruction?.trim() || undefined,
-        });
+        }, apiErr);
         notifyAuthRecovery({ kind: 'auth_required', status: 401, message: apiErr.message, draft });
-      }
-      if (createdId) {
+      } else if (createdId) {
         try { sessionStorage.setItem(`opendesign.session-error:${createdId}`, (err as Error).message); } catch {}
         navigate(sessionHref(createdId)); return true;
       }
@@ -650,7 +662,7 @@ export function useWorkspace(
     const payload: { templateId?: string; requestId?: string; refShareId?: string } = { ...readV2ShareReferral() };
     if (templateId) payload.templateId = templateId;
     if (requestId) payload.requestId = requestId;
-    return transition(`/sessions/${encodeURIComponent(id)}/artifacts`, Object.keys(payload).length > 0 ? payload : undefined, { session: true });
+    return transition(`/sessions/${encodeURIComponent(id)}/artifacts`, Object.keys(payload).length > 0 ? payload : undefined, { session: true, artifactSessionId: id });
   }, [transition]);
   const renameItem = useCallback(async (
     id: string,

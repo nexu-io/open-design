@@ -180,6 +180,7 @@ export function AuthRecoveryNotice({
         templateId: pendingDraft?.templateId,
         instruction: pendingDraft?.instruction,
         projectId: pendingDraft?.projectId,
+        artifactSessionId: pendingDraft?.artifactSessionId,
       });
     }
     const url = buildLoginUrl(targetReturnTo, tracking.reportSignInClick('session_expired_401', 'banner'));
@@ -280,6 +281,7 @@ export function AuthRecoveryNotice({
     pendingDraft && canResumeAuthPendingDraft(pendingDraft) && !isHomeBriefDraftAction(pendingDraft.action) && matchesAuthReturnPath(pendingDraft.returnTo) &&
       (pendingDraft.templateId ||
         pendingDraft.instruction ||
+        pendingDraft.action === 'start_session' ||
         pendingDraft.action === 'create_project' ||
         pendingDraft.action === 'open_editor'),
   );

@@ -7,7 +7,10 @@ import {
 import {
   clearPrivateSwrCache, getPrivateCacheEpoch, getPrivateSwrIdentity, readSwrCache, setPrivateSwrIdentity, setSwrCacheEnabledForTests, writeSwrCache,
 } from './swrCache';
-import { armGuestStudioAutoSubmit, hadAuthenticatedSession, hasPendingGuestStudioAutoSubmit, readPersistedStudioDrafts, savePersistedStudioDraft } from './authRecoveryStore';
+import {
+  armGuestStudioAutoSubmit, cancelAuthPendingIntent, canResumeAuthPendingDraft, hadAuthenticatedSession, hasPendingGuestStudioAutoSubmit,
+  markAuthenticatedSession, readAuthPendingDraft, readPersistedStudioDrafts, saveAuthPendingDraft, savePersistedStudioDraft,
+} from './authRecoveryStore';
 import { TV_DRAFT_RECORD_KEY } from '../../../shared/tv-draft-storage';
 import { clearPrivateAccountStorage, PRIVATE_SCOPE_STORAGE_KEY } from './privateAccountStorage';
 import { installPrivateSession, readPrivateView } from './privateSession';
@@ -311,6 +314,37 @@ describe('private account cache invalidation', () => {
     localStorage.setItem(TV_DRAFT_RECORD_KEY, newer);
     sendStorage(PRIVATE_SCOPE_STORAGE_KEY, mode.includes('switch') ? 'user-b:workspace-b' : null, mode.startsWith('queued'));
     expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBe(newer);
+  });
+
+  it.each(['reload', 'cancelled login'])('keeps an expired action through the first guest check after %s', async mode => {
+    markAuthenticatedSession(true);
+    const draft = saveAuthPendingDraft({
+      action: 'use_template', templateId: 'example', ownerScope: 'user-a:workspace-a',
+      instruction: mode === 'reload' ? 'My film' : undefined,
+    });
+    const dispose = installPrivateSession(acceptVerifiedSession);
+    try {
+      if (mode === 'cancelled login') cancelAuthPendingIntent();
+      expect(readPrivateView().owner).toBeUndefined();
+      fetchMock.mockResolvedValueOnce(Response.json({ authenticated: false }));
+      await fetch('/motion-api/account/summary');
+      expect(getPrivateSwrIdentity()).toBeNull();
+      expect(readAuthPendingDraft()?.idempotencyKey).toBe(draft.idempotencyKey);
+      expect(canResumeAuthPendingDraft(draft)).toBe(false);
+      const account = (id: string) => Response.json({ authenticated: true, user: { id }, activeWorkspaceId: 'workspace-a' });
+      fetchMock.mockResolvedValueOnce(account('user-a'));
+      await fetch('/motion-api/account/summary');
+      expect(canResumeAuthPendingDraft(readAuthPendingDraft()!)).toBe(true);
+      if (mode === 'reload') await signOutHostedAccount({ skipProviderRefresh: true });
+      else {
+        fetchMock.mockResolvedValueOnce(account('user-b'));
+        await fetch('/motion-api/account/summary');
+      }
+      expect(readAuthPendingDraft()).toBeNull();
+    } finally {
+      dispose();
+      resetAccountSummaryCacheForTest();
+    }
   });
 
   it.each(['logout', 'account switch'])('keeps both workspaces through a 401 and same-user login until %s', async leave => {

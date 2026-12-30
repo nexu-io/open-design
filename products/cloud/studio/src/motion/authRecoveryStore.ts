@@ -1,6 +1,6 @@
 import { GUEST_STUDIO_AUTOSUBMIT_KEY, ODI_LOGIN_INTENT_KEY, PENDING_DRAFT_TTL_MS, STUDIO_DRAFTS_STORAGE_KEY, revokeStudioIntent, studioSessionStorage } from './studioDraftSession';
 import { getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch } from './swrCache';
-import { isVerifiedPrivateWorkspace } from './privateSession';
+import { isVerifiedPrivateWorkspace, readPrivateView } from './privateSession';
 import { matchesAuthReturnPath } from './authReturnPath';
 export { matchesAuthReturnPath };
 import { claimGuestAction, revokeGuestAction, takeGuestLoginReturn } from './guestAction';
@@ -77,6 +77,7 @@ export interface AuthPendingDraft {
   readonly templateId?: string;
   readonly instruction?: string;
   readonly projectId?: string;
+  readonly artifactSessionId?: string;
   readonly gameId?: string;
   readonly gameSource?: PendingGameInteractionSource;
   readonly reactionValue?: -1 | 0 | 1;
@@ -386,6 +387,8 @@ export function hasPreservedUnsavedDraft(
   detail?: AuthRecoveryDetail | null,
   pendingDraft?: AuthPendingDraft | null,
 ): boolean {
+  // An explicit null means an unverified submission must not be rebuilt as a guest draft.
+  if (detail?.draft === null) return false;
   if (detail?.hasDraft) return true;
   if (pendingDraft?.instruction?.trim()) return true;
   if (pendingDraft?.templateId) return true;
@@ -458,7 +461,7 @@ export function cancelAuthPendingIntent(): void {
   disarmGuestSendDraftAutoSend();
   const existing = readAuthPendingDraft();
   if (!existing) return;
-  if (existing.instruction?.trim() || existing.homeDraftSnapshot?.trim()) {
+  if (existing.ownerScope || existing.instruction?.trim() || existing.homeDraftSnapshot?.trim()) {
     const preserved: AuthPendingDraft = { ...existing, autoResume: false };
     try {
       window.sessionStorage.setItem(AUTH_PENDING_DRAFT_KEY, JSON.stringify(preserved));
@@ -500,6 +503,7 @@ export function saveAuthPendingDraft(
     existing.templateId === input.templateId &&
     existing.instruction === input.instruction &&
     existing.projectId === input.projectId &&
+    existing.artifactSessionId === input.artifactSessionId &&
     existing.gameId === input.gameId &&
     existing.gameSource === input.gameSource &&
     existing.reactionValue === input.reactionValue &&
@@ -513,6 +517,7 @@ export function saveAuthPendingDraft(
     ...(input.templateId ? { templateId: input.templateId } : {}),
     ...(input.instruction ? { instruction: input.instruction } : {}),
     ...(input.projectId ? { projectId: input.projectId } : {}),
+    ...(input.artifactSessionId ? { artifactSessionId: input.artifactSessionId } : {}),
     ...(input.gameId ? { gameId: input.gameId } : {}),
     ...(input.gameSource ? { gameSource: input.gameSource } : {}),
     ...(input.reactionValue !== undefined ? { reactionValue: input.reactionValue } : {}),
@@ -536,10 +541,18 @@ export function storeAuthPendingDraft(draft: AuthPendingDraft): void {
   }
 }
 
+// Before account hydration the server's opaque owner label is the only binding.
+function currentDraftOwner(ownerScope: string) {
+  if (!ownerScope.startsWith('label/')) return getPrivateSwrIdentity();
+  const label = readPrivateView().owner;
+  return label && `label/${label}`;
+}
+
 // Guest actions may cross first sign-in. An expired submission needs a verified return.
 export function canResumeAuthPendingDraft(draft: AuthPendingDraft): boolean {
-  return !draft.ownerScope || (isVerifiedPrivateWorkspace() && draft.ownerScope === getPrivateSwrIdentity()
-    && isCurrentPrivateStorageEpoch(getPrivateStorageEpoch()));
+  if (!draft.ownerScope) return true;
+  return isVerifiedPrivateWorkspace() && draft.ownerScope === currentDraftOwner(draft.ownerScope)
+    && isCurrentPrivateStorageEpoch(getPrivateStorageEpoch());
 }
 
 export function readAuthPendingDraft(nowMs = Date.now()): AuthPendingDraft | null {
@@ -549,8 +562,8 @@ export function readAuthPendingDraft(nowMs = Date.now()): AuthPendingDraft | nul
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<AuthPendingDraft>;
     if (!parsed || typeof parsed !== 'object' || typeof parsed.idempotencyKey !== 'string') return null;
-    const scope = getPrivateSwrIdentity();
-    if ((parsed.ownerScope && scope && parsed.ownerScope !== scope)
+    const scope = parsed.ownerScope && currentDraftOwner(parsed.ownerScope);
+    if ((scope && parsed.ownerScope !== scope)
       || typeof parsed.savedAt !== 'number' || nowMs - parsed.savedAt > PENDING_DRAFT_TTL_MS) {
       window.sessionStorage.removeItem(AUTH_PENDING_DRAFT_KEY);
       return null;
@@ -571,6 +584,7 @@ export function readAuthPendingDraft(nowMs = Date.now()): AuthPendingDraft | nul
       ...(typeof parsed.templateId === 'string' ? { templateId: parsed.templateId } : {}),
       ...(typeof parsed.instruction === 'string' ? { instruction: parsed.instruction } : {}),
       ...(typeof parsed.projectId === 'string' ? { projectId: parsed.projectId } : {}),
+      ...(typeof parsed.artifactSessionId === 'string' ? { artifactSessionId: parsed.artifactSessionId } : {}),
       ...(typeof parsed.gameId === 'string' && parsed.gameId.trim() ? { gameId: parsed.gameId.trim() } : {}),
       ...(validGameSource ? { gameSource: validGameSource } : {}),
       ...(validReactionValue !== undefined ? { reactionValue: validReactionValue } : {}),
