@@ -19,7 +19,7 @@ import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { CATEGORY_VISUAL_META } from './htmlCommunityVisuals';
 
-const SORT_OPTIONS: ReadonlyArray<{
+export const SORT_OPTIONS: ReadonlyArray<{
   id: HtmlCommunitySortMode;
   label: string;
   icon: string;

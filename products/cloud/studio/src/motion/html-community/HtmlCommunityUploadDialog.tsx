@@ -1,11 +1,15 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
+import { Alert, alertActionClasses } from 'open-design-ui/alert';
+import { Button as PromptButton } from 'open-design-ui/button';
+import { RiArrowRightLine, RiSparklingFill } from 'open-design-ui/icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiUrl } from '../../../../shared/api-paths';
 import { inferHtmlCategoryFromMetadata, type HtmlCommunityItem } from '../../../../shared/html-community';
 import { useI18n, type Translate } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { startDirectAccountSignIn } from '../directSignIn';
 import { HtmlCommunityApiError, htmlCommunityClient, htmlPublicationError } from './htmlCommunityClient';
 import {
   formatByteSize,
@@ -23,6 +27,7 @@ import {
   type ConfettiBurst,
   type ConfettiMode,
 } from './HtmlUploadResultPanel';
+import { useHtmlCommunityLayout } from './htmlCommunityLayout';
 
 type UploadStep = 1 | 2 | 3;
 type DeployRequestBody = Parameters<typeof htmlCommunityClient.uploadAndDeploy>[0];
@@ -70,10 +75,10 @@ async function buildDeployRequestBody(params: {
   const publishToCommunity = draft.privateRequested ? false : draft.submitToCommunity;
   const basePayload = {
     ...(updatingItem ? { updateSubmissionId: updatingItem.id } : {}),
-    title: draft.title.trim() || undefined,
-    description: draft.description.trim() || undefined,
+    title: draft.title.trim().slice(0, 160) || undefined,
+    description: draft.description.trim().slice(0, 2000) || undefined,
     category: draft.category,
-    tags: draft.tagsInput.split(/[,\uFF0C]/).map(s => s.trim()).filter(Boolean),
+    tags: draft.tagsInput.split(/[,\uFF0C]/).map(s => s.trim().slice(0, 48)).filter(Boolean).slice(0, 12),
     allowRemix: draft.allowRemix,
     showShareShell: draft.showShareShell,
     submitToCommunity: publishToCommunity,
@@ -98,11 +103,11 @@ async function buildDeployRequestBody(params: {
   }
 
   if (selectedFiles.length === 0) return { ok: false, error: t('Select an HTML file, folder, or ZIP archive first.') };
-  const prepared = preparedBundle?.ok ? preparedBundle : await prepareOptimizedUploadBundle(selectedFiles);
-  if (!prepared.ok) {
+  const prepared = preparedBundle;
+  if (!prepared?.ok) {
     return {
       ok: false,
-      error: prepared.blockingErrorKey ? t(prepared.blockingErrorKey, prepared.blockingErrorParams) : t('Could not publish HTML package.'),
+      error: prepared?.blockingErrorKey ? t(prepared.blockingErrorKey, prepared.blockingErrorParams) : t('Could not publish HTML package.'),
     };
   }
   const packed = await packPreparedBundleForUpload(prepared);
@@ -118,6 +123,7 @@ export function HtmlCommunityUploadDialog({
   open,
   initialFiles,
   initialHtml,
+  initialSourceTab,
   updatingItem,
   onShareAnother,
   onClose,
@@ -128,6 +134,7 @@ export function HtmlCommunityUploadDialog({
   open: boolean;
   initialFiles?: File[] | null;
   initialHtml?: string | null;
+  initialSourceTab?: UploadSourceTab;
   updatingItem?: HtmlCommunityItem | null;
   onShareAnother?: () => void;
   onClose: () => void;
@@ -135,6 +142,8 @@ export function HtmlCommunityUploadDialog({
   onOpenProfile: () => void;
   onNotify?: (message: string, variant?: 'info' | 'error') => void;
 }) {
+  const layout = useHtmlCommunityLayout();
+  const workspace = layout === 'workspace';
   const { t } = useI18n();
 
   const [step, setStep] = useState<UploadStep>(1);
@@ -149,23 +158,28 @@ export function HtmlCommunityUploadDialog({
   const [projects, setProjects] = useState<WorkspaceProjectOption[]>([]);
   const [selectedProjectKey, setSelectedProjectKey] = useState('');
   const [draft, setDraft] = useState<UploadDraftState>(() => createInitialDraft(updatingItem));
+  const [coverTab, setCoverTab] = useState<CoverPreviewTab>('desktop');
   const [submitting, setSubmitting] = useState(false);
   const [publishStage, setPublishStage] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [needsSignInPrompt, setNeedsSignInPrompt] = useState(false);
   const [result, setResult] = useState<{ item: HtmlCommunityItem; notice: string } | null>(null);
-  const [coverTab, setCoverTab] = useState<CoverPreviewTab>('desktop');
   const [confettiBurst, setConfettiBurst] = useState<ConfettiBurst | null>(null);
 
   const stageTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const analysisSeqRef = useRef(0);
-  const titleEdited = useRef(false);
+  const analysisEdits = useRef<Partial<UploadDraftState>>({});
   const updatingItemRef = useRef(updatingItem);
   updatingItemRef.current = updatingItem;
+  const tRef = useRef(t);
+  tRef.current = t;
 
+  const canPublish = sourceTab !== 'files' || (!analyzingBundle && preparedBundle?.ok === true);
   const patchDraft = useCallback((patch: Partial<UploadDraftState>) => {
+    if (analyzingBundle) Object.assign(analysisEdits.current, patch);
     setDraft(prev => ({ ...prev, ...patch }));
-  }, []);
+    if (canPublish && !needsSignInPrompt) setError(null);
+  }, [analyzingBundle, canPublish, needsSignInPrompt]);
 
   const fireConfetti = useCallback((mode: ConfettiMode) => {
     setConfettiBurst(prev => ({ id: (prev?.id ?? 0) + 1, mode }));
@@ -176,8 +190,13 @@ export function HtmlCommunityUploadDialog({
     stageTimersRef.current = [];
   }, []);
 
-  const resetSession = useCallback((nextItem: HtmlCommunityItem | null | undefined, tab: UploadSourceTab = 'files', html = '') => {
-    setStep(1);
+  const resetSession = useCallback((
+    nextItem: HtmlCommunityItem | null | undefined,
+    tab: UploadSourceTab = 'files',
+    html = '',
+    initialStep: UploadStep = 1,
+  ) => {
+    setStep(initialStep);
     setSourceTab(tab);
     setDragging(false);
     setSelectedFiles([]);
@@ -186,12 +205,12 @@ export function HtmlCommunityUploadDialog({
     setHtmlCode(html);
     setDebouncedHtmlCode(html);
     setLocalHtmlPreview(null);
-    titleEdited.current = false;
+    analysisEdits.current = {};
     setDraft(createInitialDraft(nextItem));
+    setCoverTab('desktop');
     setError(null);
     setNeedsSignInPrompt(false);
     setResult(null);
-    setCoverTab('desktop');
     setConfettiBurst(null);
     setPublishStage(0);
   }, []);
@@ -213,11 +232,13 @@ export function HtmlCommunityUploadDialog({
 
   const analyzeAndStageFiles = useCallback(async (
     files: File[],
-    options?: { fireMicroConfetti?: boolean; isStale?: () => boolean },
+    options?: { fireMicroConfetti?: boolean; replaceDraftMetadata?: boolean; keepStepOnError?: boolean; isStale?: () => boolean },
   ) => {
     const seq = ++analysisSeqRef.current;
     const isStale = () => seq !== analysisSeqRef.current || Boolean(options?.isStale?.());
 
+    analysisEdits.current = {};
+    setLocalHtmlPreview(null);
     setSelectedFiles(files);
     setSourceTab('files');
     setPreparedBundle(null);
@@ -230,29 +251,35 @@ export function HtmlCommunityUploadDialog({
 
       setPreparedBundle(prepared);
       if (!prepared.ok) {
-        setLocalHtmlPreview(null);
-        setStep(1);
-        if (prepared.blockingErrorKey) setError(t(prepared.blockingErrorKey, prepared.blockingErrorParams));
+        if (!options?.replaceDraftMetadata && !options?.keepStepOnError) setStep(1);
+        if (prepared.blockingErrorKey) setError(tRef.current(prepared.blockingErrorKey, prepared.blockingErrorParams));
         return;
       }
 
       setLocalHtmlPreview(prepared.previewSrcDoc);
       if (!updatingItemRef.current) {
         const nextTitle = prepared.inferredTitle || '';
-        const keepTitle = titleEdited.current;
+        const edits = analysisEdits.current;
         setDraft(prev => ({
           ...prev,
-          title: keepTitle ? prev.title : nextTitle,
-          description: prev.description || prepared.inferredDescription || '',
+          title: edits.title !== undefined ? prev.title : (options?.replaceDraftMetadata ? (nextTitle || prev.title) : (prev.title || nextTitle)),
+          description: edits.description !== undefined
+            ? prev.description
+            : options?.replaceDraftMetadata
+              ? (prepared.inferredDescription || '')
+              : (prev.description || prepared.inferredDescription || ''),
           category: inferHtmlCategoryFromMetadata({ title: nextTitle, description: prepared.inferredDescription }),
+          ...edits,
         }));
       }
       setStep(2);
       if (options?.fireMicroConfetti) fireConfetti('micro');
+    } catch {
+      if (!isStale()) setError(tRef.current('Could not publish HTML package.'));
     } finally {
       if (seq === analysisSeqRef.current) setAnalyzingBundle(false);
     }
-  }, [fireConfetti, t]);
+  }, [fireConfetti]);
 
   useEffect(() => {
     if (!open) {
@@ -263,10 +290,12 @@ export function HtmlCommunityUploadDialog({
     }
     let cancelled = false;
     const trimmedInitialHtml = initialHtml?.trim() ? initialHtml : '';
-    resetSession(updatingItem, trimmedInitialHtml ? 'paste' : 'files', trimmedInitialHtml);
+    const hasInitialFiles = Boolean(initialFiles && initialFiles.length > 0);
+    const nextTab: UploadSourceTab = trimmedInitialHtml ? 'paste' : (initialSourceTab ?? 'files');
+    resetSession(updatingItem, nextTab, trimmedInitialHtml, workspace && hasInitialFiles ? 2 : 1);
 
-    if (initialFiles && initialFiles.length > 0) {
-      void analyzeAndStageFiles(initialFiles, { isStale: () => cancelled });
+    if (hasInitialFiles && initialFiles) {
+      void analyzeAndStageFiles(initialFiles, { keepStepOnError: workspace, isStale: () => cancelled });
     } else if (trimmedInitialHtml) {
       const analysis = normalizePastedHtmlDocument(trimmedInitialHtml);
       setLocalHtmlPreview(analysis.kind === 'jsx_warning' ? null : analysis.html || null);
@@ -295,7 +324,7 @@ export function HtmlCommunityUploadDialog({
     return () => {
       cancelled = true;
     };
-  }, [analyzeAndStageFiles, clearStageTimers, initialFiles, initialHtml, open, resetSession, updatingItem]);
+  }, [workspace, analyzeAndStageFiles, clearStageTimers, initialFiles, initialHtml, initialSourceTab, open, resetSession, updatingItem]);
 
   const totalBytes = useMemo(() => selectedFiles.reduce((sum, f) => sum + f.size, 0), [selectedFiles]);
   const selectedProject = useMemo(
@@ -384,6 +413,7 @@ export function HtmlCommunityUploadDialog({
   };
 
   const runDeploy = async () => {
+    if (submitting || !canPublish) return;
     clearStageTimers();
     setSubmitting(true);
     setPublishStage(0);
@@ -420,6 +450,9 @@ export function HtmlCommunityUploadDialog({
       setPublishStage(4);
 
       const deployedItem = deployed.item ?? deployed.submission;
+      if (!deployedItem) {
+        throw new Error(t('Could not publish HTML package.'));
+      }
       const notice = deployed.notice ?? '';
       setResult({ item: deployedItem, notice });
       setStep(3);
@@ -428,12 +461,16 @@ export function HtmlCommunityUploadDialog({
       onUploaded({ item: deployedItem, notice });
       if (notice && deployedItem.moderationStatus !== 'pending') onNotify?.(t(notice), 'info');
     } catch (err) {
-      if (err instanceof HtmlCommunityApiError && (err.status === 401 || err.code === 'AUTH_REQUIRED')) {
+      let message: string;
+      if (err instanceof HtmlCommunityApiError && (err.status === 401 || err.code === 'AUTH_REQUIRED' || err.code === 'UNAUTHORIZED')) {
         setNeedsSignInPrompt(true);
-        setError(t('Sign in to deploy to Cloud.'));
+        message = err.message || t('Sign in to deploy to Cloud.');
+      } else if (err instanceof HtmlCommunityApiError && err.code === 'SAFETY_CHECK_FAILED' && err.message) {
+        message = err.message;
       } else {
-        setError(htmlPublicationError(err, t, t('Could not publish HTML package.')));
+        message = htmlPublicationError(err, t, t('Could not publish HTML package.'));
       }
+      setError(message);
     } finally {
       clearStageTimers();
       setSubmitting(false);
@@ -444,6 +481,12 @@ export function HtmlCommunityUploadDialog({
 
   const nextVersionNum = updatingItem ? (updatingItem.webPublish?.version ?? 1) + 1 : null;
   const pendingReview = step === 3 && result?.item.moderationStatus === 'pending';
+  const published = step === 3 && result !== null;
+  const dialogTitle = pendingReview
+    ? t('Pending review')
+    : workspace && published
+      ? t('Published successfully')
+      : updatingItem ? t('Update Published Version') : t('Share Your Creation');
   const steps: Array<{ id: UploadStep; label: string }> = [
     { id: 1, label: t('Pick work') },
     { id: 2, label: t('Details & Publish') },
@@ -452,50 +495,74 @@ export function HtmlCommunityUploadDialog({
 
   return (
     <Dialog.Root open={open} onOpenChange={next => { if (!next && !submitting) onClose(); }}>
-      <Dialog.Portal>
+      <Dialog.Portal data-html-layout={layout}>
         <Dialog.Backdrop className="om-design-dialog-backdrop om-html-dialog-backdrop" />
-        <Dialog.Popup className="om-html-dialog-popup om-html-upload-popup" data-step={step} aria-label={t('Share Your Creation')}>
+        {workspace && !submitting && step === 2 && error && (
+          <div className="om-html-step2-error-bar">
+            <Alert
+              variant="info"
+              role="alert"
+              description={error}
+              action={needsSignInPrompt ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="plain"
+                  className={alertActionClasses}
+                  onClick={() => void startDirectAccountSignIn('other_hook')}
+                >
+                  {t('Sign in to Cloud')}
+                </Button>
+              ) : undefined}
+            />
+          </div>
+        )}
+        <Dialog.Popup className="om-html-dialog-popup om-html-upload-popup" data-step={step} aria-label={dialogTitle}>
           <div className="om-html-upload-top">
             <div className="om-html-upload-header">
               <div className="grid min-w-0 gap-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <Dialog.Title className="m-0 text-base font-bold text-text-0">
-                    {pendingReview ? t('Pending review') : updatingItem ? t('Update Published Version') : t('Share Your Creation')}
+                    {dialogTitle}
                   </Dialog.Title>
                   {!pendingReview && <span className="om-html-status-pill" data-tone="success">
                     {updatingItem && nextVersionNum ? t('Keeps live link · v{version}', { version: nextVersionNum }) : t('Free cloud hosting')}
                   </span>}
                 </div>
-                <Dialog.Description className="m-0 text-xs text-text-muted">
-                  {pendingReview ? t('Your page will be available after approval.') : updatingItem
-                    ? t('Replace the bundle or HTML below without changing your live share URL.')
-                    : t('Turn any webpage into a shareable link in seconds')}
-                </Dialog.Description>
+                {(pendingReview || !workspace || !published) && (
+                  <Dialog.Description className="m-0 text-xs text-text-muted">
+                    {pendingReview ? t('Your page will be available after approval.') : updatingItem
+                      ? t('Replace the bundle or HTML below without changing your live share URL.')
+                      : t('Turn any webpage into a shareable link in seconds')}
+                  </Dialog.Description>
+                )}
               </div>
               <IconButton type="button" variant="ghost" aria-label={t('Close')} disabled={submitting} onClick={onClose} icon={<RemixIcon name="close-line" size={16} />} />
             </div>
 
-            <nav className="om-html-upload-steps" aria-label={t('Upload source')}>
-              {steps.map((item, idx) => {
-                const state = step > item.id ? 'done' : step === item.id ? 'active' : 'upcoming';
-                const lineFilled = step > item.id || (submitting && item.id === 2);
-                return (
-                  <div key={item.id} className="om-html-upload-step-wrap">
-                    <div className="om-html-upload-step" data-state={state}>
-                      <span className="om-html-upload-step-num" aria-hidden="true">
-                        {state === 'done' ? <RemixIcon name="check-line" size={12} /> : item.id}
-                      </span>
-                      <span>{item.label}</span>
+            {(!workspace || !published) && (
+              <nav className="om-html-upload-steps" aria-label={t('Upload source')}>
+                {steps.map((item, idx) => {
+                  const state = step > item.id ? 'done' : step === item.id ? 'active' : 'upcoming';
+                  const lineFilled = step > item.id || (submitting && item.id === 2);
+                  return (
+                    <div key={item.id} className="om-html-upload-step-wrap">
+                      <div className="om-html-upload-step" data-state={state}>
+                        <span className="om-html-upload-step-num" aria-hidden="true">
+                          {state === 'done' ? <RemixIcon name="check-line" size={12} /> : item.id}
+                        </span>
+                        <span>{item.label}</span>
+                      </div>
+                      {idx < steps.length - 1 && (
+                        <span className="om-html-upload-step-line" aria-hidden="true">
+                          <span className="om-html-upload-step-line-fill" data-filled={lineFilled || undefined} />
+                        </span>
+                      )}
                     </div>
-                    {idx < steps.length - 1 && (
-                      <span className="om-html-upload-step-line" aria-hidden="true">
-                        <span className="om-html-upload-step-line-fill" data-filled={lineFilled || undefined} />
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </nav>
+                  );
+                })}
+              </nav>
+            )}
           </div>
 
           <div className="om-html-upload-body">
@@ -508,10 +575,11 @@ export function HtmlCommunityUploadDialog({
                   <strong className="min-w-0 truncate">{result.item.title}</strong>
                 </div>
               </div>
-            ) : step === 3 && result ? (
+            ) : published ? (
               <HtmlUploadResultPanel
                 item={result.item} updatingItem={updatingItem} nextVersionNum={nextVersionNum}
                 resultPreview={resultPreview} coverTab={coverTab} onSelectCoverTab={setCoverTab} onFireConfetti={fireConfetti}
+                onViewProfile={() => { onClose(); onOpenProfile(); }}
               />
             ) : step === 1 ? (
               <HtmlUploadDropzone
@@ -525,52 +593,99 @@ export function HtmlCommunityUploadDialog({
               />
             ) : (
               <HtmlUploadMetadataForm
-                isFileSource={sourceTab === 'files'} preparedBundle={preparedBundle} sourceSummaryLabel={sourceSummaryLabel}
-                draftPreview={draftPreview} draft={draft}
-                onPatchDraft={patch => {
-                  if (patch.title !== undefined) titleEdited.current = true;
-                  patchDraft(patch);
-                }} error={error}
-                needsSignInPrompt={needsSignInPrompt} onSwitchSource={() => setStep(1)}
+                isFileSource={sourceTab === 'files'} selectedFiles={selectedFiles} sourceSummaryLabel={sourceSummaryLabel}
+                draftPreview={draftPreview} coverTab={coverTab} onSelectCoverTab={setCoverTab} draft={draft} onPatchDraft={patchDraft}
+                preparedBundle={preparedBundle} error={error} needsSignInPrompt={needsSignInPrompt}
+                analyzingBundle={analyzingBundle}
+                onReuploadFiles={files => void analyzeAndStageFiles(files, { replaceDraftMetadata: true })}
+                onSwitchSource={() => setStep(1)}
               />
             )}
           </div>
 
-          {!submitting && ((step === 3 && Boolean(result)) || step === 2 || (step === 1 && (sourceTab === 'paste' || sourceTab === 'mcp'))) && (
+          {!submitting && (published || step === 2 || (step === 1 && (sourceTab === 'paste' || sourceTab === 'mcp'))) && (
             <div className="om-html-upload-footer">
-              {step === 3 && result ? (
+              {!workspace ? (
                 <>
-                  <Button type="button" size="sm" variant="ghost" onClick={resetWizard}>
+                  {step === 3 && result ? (
+                    <>
+                      <Button type="button" size="sm" variant="ghost" onClick={resetWizard}>
+                        <RemixIcon name="upload-2-line" size={14} /><span>{t('Share another')}</span>
+                      </Button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button type="button" size="sm" variant="ghost" onClick={() => { onClose(); onOpenProfile(); }}>
+                          <RemixIcon name="user-3-line" size={14} /><span>{t('View in My Profile')}</span>
+                        </Button>
+                        <Button type="button" variant="plain" className="om-html-warm-cta" onClick={onClose}>{t('Done')}</Button>
+                      </div>
+                    </>
+                  ) : step === 2 ? (
+                    <>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setStep(1)}>
+                        <RemixIcon name="arrow-left-line" size={14} /><span>{t('Back')}</span>
+                      </Button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button type="button" variant="plain" className="om-html-warm-cta om-html-warm-cta-shimmer" onClick={() => void runDeploy()}>
+                          <RemixIcon name="sparkling-fill" size={15} />
+                          <span>{updatingItem ? t('Publish New Version') : t('Publish & Get Link')}</span>
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setSourceTab('files')}>
+                        <RemixIcon name="arrow-left-line" size={14} /><span>{t('Back')}</span>
+                      </Button>
+                      <Button type="button" variant="plain" className="om-html-warm-cta" onClick={handleProceedFromPaste}>
+                        <span>{t('Continue to Publish')}</span><RemixIcon name="arrow-right-line" size={14} />
+                      </Button>
+                    </>
+                  )}
+                </>
+              ) : published ? (
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="secondary"
+                    className="gap-1.5 rounded-full text-step-12 font-semibold [--motion-hover:transparent] enabled:hover:border-text-1"
+                    onClick={resetWizard}
+                  >
                     <RemixIcon name="upload-2-line" size={14} /><span>{t('Share another')}</span>
                   </Button>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button type="button" size="sm" variant="ghost" onClick={() => { onClose(); onOpenProfile(); }}>
-                      <RemixIcon name="user-3-line" size={14} /><span>{t('View in My Profile')}</span>
-                    </Button>
-                    <Button type="button" variant="plain" className="om-html-warm-cta" onClick={onClose}>{t('Done')}</Button>
-                  </div>
-                </>
+                  <Button type="button" variant="plain" className="om-html-warm-cta" onClick={onClose}>{t('Done')}</Button>
+                </div>
               ) : step === 2 ? (
-                <>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => setStep(1)}>
-                    <RemixIcon name="arrow-left-line" size={14} /><span>{t('Back')}</span>
-                  </Button>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button type="button" variant="plain" className="om-html-warm-cta om-html-warm-cta-shimmer" onClick={() => void runDeploy()}>
-                      <RemixIcon name="sparkling-fill" size={15} />
-                      <span>{updatingItem ? t('Publish New Version') : t('Publish & Get Link')}</span>
-                    </Button>
-                  </div>
-                </>
+                <PromptButton
+                  type="button"
+                  variant="primary"
+                  wide
+                  icon={<RiSparklingFill />}
+                  className="om-html-step2-publish-cta w-full"
+                  disabled={!canPublish}
+                  onClick={() => void runDeploy()}
+                >
+                  {updatingItem ? t('Publish New Version') : t('Publish Now')}
+                </PromptButton>
               ) : (
                 <>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => { setError(null); setSourceTab('files'); }}>
-                    <RemixIcon name="arrow-left-line" size={14} /><span>{t('Back')}</span>
-                  </Button>
-                  {sourceTab === 'paste' && (
-                    <Button type="button" variant="plain" className="om-html-warm-cta" onClick={handleProceedFromPaste}>
-                      <span>{t('Continue to Publish')}</span><RemixIcon name="arrow-right-line" size={14} />
+                  {initialSourceTab === 'paste' ? (
+                    <span />
+                  ) : (
+                    <Button type="button" size="sm" variant="ghost" onClick={() => { setError(null); setSourceTab('files'); }}>
+                      <RemixIcon name="arrow-left-line" size={14} /><span>{t('Back')}</span>
                     </Button>
+                  )}
+                  {sourceTab === 'paste' && (
+                    <PromptButton
+                      type="button"
+                      variant="primary"
+                      wide
+                      onClick={handleProceedFromPaste}
+                    >
+                      {t('Continue to Publish')}
+                      <RiArrowRightLine />
+                    </PromptButton>
                   )}
                 </>
               )}

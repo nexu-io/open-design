@@ -6,12 +6,18 @@ import { IconButton } from 'open-design-ui/icon-button';
 import {
   useCallback, useEffect, useRef, useState,
   type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent,
-  type RefObject, type WheelEvent as ReactWheelEvent,
+  type ReactElement, type RefObject, type WheelEvent as ReactWheelEvent,
 } from 'react';
 import { HTML_DEMO_FRAME_ORIGINS } from '../../../../shared/html-community-frames';
-import type { HtmlCommentAnchor, HtmlCommunityComment, HtmlCommunityItem } from '../../../../shared/html-community';
+import {
+  HTML_COMMUNITY_BRAND_NAME,
+  type HtmlCommentAnchor,
+  type HtmlCommunityComment,
+  type HtmlCommunityItem,
+} from '../../../../shared/html-community';
 import { Menu, MenuItem, MenuSeparator } from '../../components/ui/Menu';
 import { OpenDesignLoadingMark } from '../../components/ui/OpenDesignLoadingMark';
+import { Popover } from '../../components/ui/Popover';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
@@ -20,6 +26,7 @@ import { htmlCoverFit, resolveHtmlCoverSrc } from './HtmlItemThumb';
 import { isExternalDemoReachable } from './htmlCommunityClient';
 import { CATEGORY_VISUAL_META, formatCompactMetric } from './htmlCommunityVisuals';
 import type { HtmlFeedTransitionDirection } from './htmlFeedEngine';
+import { useHtmlCommunityLayout } from './htmlCommunityLayout';
 
 const WHEEL_SWITCH_COOLDOWN_MS = 550;
 const SWIPE_THRESHOLD_PX = 42;
@@ -92,6 +99,114 @@ function prefersReducedMotion(): boolean {
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+export function buildDetailShareOnXUrl(url: string, title: string): string {
+  const text = title
+    ? `Check out "${title}" built & hosted on ${HTML_COMMUNITY_BRAND_NAME}`
+    : `Check out this live HTML creation on ${HTML_COMMUNITY_BRAND_NAME}`;
+  const intent = new URL('https://x.com/intent/tweet');
+  intent.searchParams.set('text', text);
+  intent.searchParams.set('url', url);
+  return intent.toString();
+}
+
+export function HtmlDetailSharePopover({
+  open,
+  onOpenChange,
+  disabled = false,
+  shareUrl,
+  localizedTitle,
+  copied,
+  side = 'left',
+  align = 'end',
+  sideOffset = 10,
+  trigger,
+  onCopyShareUrl,
+  onRecordShare,
+}: {
+  open: boolean;
+  onOpenChange: (nextOpen: boolean) => void;
+  disabled?: boolean;
+  shareUrl: string;
+  localizedTitle: string;
+  copied: boolean;
+  side?: 'top' | 'bottom' | 'left' | 'right';
+  align?: 'start' | 'center' | 'end';
+  sideOffset?: number;
+  trigger: ReactElement;
+  onCopyShareUrl: () => void;
+  onRecordShare: () => void;
+}) {
+  const { t } = useI18n();
+  const shareOnXHref = shareUrl && /^https?:\/\//i.test(shareUrl)
+    ? buildDetailShareOnXUrl(shareUrl, localizedTitle)
+    : null;
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={nextOpen => {
+        if (disabled) {
+          onOpenChange(false);
+          return;
+        }
+        onOpenChange(nextOpen);
+      }}
+      side={side}
+      align={align}
+      sideOffset={sideOffset}
+      initialFocus={false}
+      aria-label={t('Share')}
+      tooltip={t('Share')}
+      className="om-html-detail-share-popover"
+      trigger={trigger}
+    >
+      <div className="om-html-detail-share-popover-body">
+        <div className="om-html-detail-share-popover-head">
+          <span className="om-html-detail-share-popover-title">{t('Share')}</span>
+          {localizedTitle && <span className="om-html-detail-share-popover-sub">{localizedTitle}</span>}
+        </div>
+        <div className="om-html-detail-share-url-row">
+          <RemixIcon name="link" size={14} className="om-html-detail-share-url-icon" />
+          <input
+            type="text"
+            readOnly
+            className="om-html-detail-share-url-input"
+            value={shareUrl}
+            aria-label={t('Share')}
+            onFocus={e => e.currentTarget.select()}
+            onClick={e => e.currentTarget.select()}
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="plain"
+            className="om-html-detail-share-copy-btn"
+            data-copied={copied || undefined}
+            onClick={onCopyShareUrl}
+          >
+            <RemixIcon name={copied ? 'check-line' : 'file-copy-line'} size={13} />
+            <span>{t(copied ? 'Copied' : 'Copy link')}</span>
+          </Button>
+        </div>
+        {shareOnXHref && (
+          <div className="om-html-detail-share-popover-actions">
+            <a
+              href={shareOnXHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="om-html-detail-share-action-btn om-html-link-anchor"
+              onClick={onRecordShare}
+            >
+              <RemixIcon name="share-forward-line" size={13} />
+              <span>{t('Share on X')}</span>
+            </a>
+          </div>
+        )}
+      </div>
+    </Popover>
+  );
+}
+
 export type DetailPinContext = {
   pinMode: boolean;
   pendingAnchor: HtmlCommentAnchor | null;
@@ -105,6 +220,7 @@ type HtmlDetailStageProps = {
   activeItem: HtmlCommunityItem | null;
   localizedTitle: string;
   openTabHref: string;
+  shareUrl: string;
   canCopyShareUrl: boolean;
   loading: boolean;
   fetchError: string | null;
@@ -134,19 +250,22 @@ type HtmlDetailStageProps = {
   onToggleLike: () => void;
   onToggleBookmark: () => void;
   onCopyShareUrl: () => void;
+  onRecordShare: () => void;
   onRemix: (item: HtmlCommunityItem) => void;
 };
 
 export function HtmlDetailStage(props: HtmlDetailStageProps) {
   const {
-    stageRef, activeItem, localizedTitle, openTabHref, canCopyShareUrl, loading, fetchError,
+    stageRef, activeItem, localizedTitle, openTabHref, shareUrl, canCopyShareUrl, loading, fetchError,
     isStageFullscreen, asideOpen, commentsCount, liked, bookmarked, copied, pin, feedNav,
-    onClose, onToggleAside, onToggleFullscreen, onToggleLike, onToggleBookmark, onCopyShareUrl, onRemix,
+    onClose, onToggleAside, onToggleFullscreen, onToggleLike, onToggleBookmark, onCopyShareUrl, onRecordShare, onRemix,
   } = props;
+  const layout = useHtmlCommunityLayout();
   const { t } = useI18n();
   const [iframeKey, setIframeKey] = useState(0);
   const [viewportMode, setViewportMode] = useState<StageViewportMode>('desktop');
   const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const [frameState, setFrameState] = useState<FrameLoadState>(EMPTY_FRAME_LOAD);
   const [brokenCoverSrc, setBrokenCoverSrc] = useState<string | null>(null);
 
@@ -199,6 +318,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
     setIframeKey(0);
     setViewportMode('desktop');
     setHoveredPinId(null);
+    setShareOpen(false);
   }, [activeItem?.id]);
 
   // Browsers fire `load` for their own error page too, so a cross-origin demo that cannot be
@@ -505,6 +625,36 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
                   </Button>
                 </Tooltip>
                 {commentsCount > 0 && <span className="om-html-detail-rail-label" data-active={asideOpen || undefined}>{formatCompactMetric(commentsCount)}</span>}
+              </div>
+            )}
+            {layout === 'workspace' && (
+              <div className="om-html-detail-rail-item" data-action="share">
+                <HtmlDetailSharePopover
+                  open={shareOpen}
+                  onOpenChange={setShareOpen}
+                  disabled={!activeItem || !canCopyShareUrl}
+                  shareUrl={shareUrl}
+                  localizedTitle={localizedTitle}
+                  copied={copied}
+                  side="left"
+                  align="end"
+                  sideOffset={10}
+                  onCopyShareUrl={onCopyShareUrl}
+                  onRecordShare={onRecordShare}
+                  trigger={
+                    <Button
+                      type="button"
+                      variant="plain"
+                      className="om-html-detail-rail-btn"
+                      aria-label={t('Share')}
+                      aria-expanded={shareOpen}
+                      disabled={!activeItem || !canCopyShareUrl}
+                    >
+                      <RemixIcon name="share-forward-line" size={17} />
+                    </Button>
+                  }
+                />
+                {(activeItem?.stats.shares ?? 0) > 0 && <span className="om-html-detail-rail-label">{formatCompactMetric(activeItem!.stats.shares)}</span>}
               </div>
             )}
             {activeItem?.allowRemix && (
