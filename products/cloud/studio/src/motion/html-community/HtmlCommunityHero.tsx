@@ -135,8 +135,10 @@ export function HtmlCommunityHero({
     removeAria: (name: string) => t('Remove {name}', { name }),
   }), [t]);
 
+  // Only the local server has a status endpoint. Cloud integration info already carries the MCP URL.
+  const hasMcpStatus = integrationInfo !== null && integrationInfo.deployment?.type !== 'cloud';
   useEffect(() => {
-    if (!mcpModalOpen) return;
+    if (!mcpModalOpen || !hasMcpStatus) return;
     let cancelled = false;
     void studioApiFetch(MCP_STATUS_API)
       .then(res => (res.ok ? res.json() : null))
@@ -150,7 +152,7 @@ export function HtmlCommunityHero({
         return null;
       });
     return () => { cancelled = true; };
-  }, [mcpModalOpen]);
+  }, [mcpModalOpen, hasMcpStatus]);
 
   const mcpSnippets = useMemo(
     () => buildHtmlCommunityMcpSnippets(integrationInfo, mcpStatus),
