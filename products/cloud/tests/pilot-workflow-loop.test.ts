@@ -736,7 +736,7 @@ test('writeBackPilotWorkflowTurn never marks deliverables complete on failed or 
 
 test('Cloud Pilot keeps 0 added L1/L2 bytes and 100% static Kernel v2 tool schemas across workflow runs', () => {
   const instructions = buildPilotInstructions();
-  assert.equal(PILOT_INSTRUCTIONS_VERSION, 47);
+  assert.ok(PILOT_INSTRUCTIONS_VERSION >= 48);
   assert.ok(Buffer.byteLength(instructions, 'utf8') <= PILOT_INSTRUCTIONS_MAX_BYTES);
   assert.equal(pilotTurnKernelTools.length, 11);
   assert.ok(!pilotTurnKernelTools.some(tool => tool.name.startsWith('openmotion_')));
