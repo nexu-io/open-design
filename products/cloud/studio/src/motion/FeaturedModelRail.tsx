@@ -10,7 +10,7 @@ import { sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
 import { FeaturedModelPreview, SeedanceCover } from './FeaturedModelPreview';
 import { isSeedance26, useSeedanceImpression } from './seedanceTracking';
 import { modelHubCardById, modelHubCards, type ModelHubCardMeta } from './modelHubCards';
-import { safePrismMediaUrl, type ExploreFeaturedModelItem, type ExplorePageContent } from './explorePageClient';
+import { resolveExploreVisualAttrs, safePrismMediaUrl, type ExploreFeaturedModelItem, type ExplorePageContent } from './explorePageClient';
 import { HorizontalRail } from './HorizontalRail';
 import happyWanPreviewVideo from './model-hubs/hellowan/explore-featured-happywan.mp4?no-inline';
 import happyWanWordmark from './model-hubs/hellowan/wordmark.webp';
@@ -160,7 +160,7 @@ export function FeaturedModelRail({ active, exploreConfig, onOpenModelHub, updat
   onOpenModelHub: (id: string) => void;
   updatesTitle?: string;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const gamesEnabled = useCloudFeatureEnabled('gameStudio');
   const page = updatesTitle ? 'home' : 'explore';
   const hubs: ResolvedModelHubCard[] = exploreConfig
@@ -224,7 +224,12 @@ export function FeaturedModelRail({ active, exploreConfig, onOpenModelHub, updat
 
   if (!hubs.length) return null;
   return (
-    <section ref={modelRail} className={updatesTitle ? 'om-home-updates om-home-row-studios-section' : 'om-home-row-studios-section'} aria-label={updatesTitle || modelsSectionLabel}>
+    <section
+      ref={modelRail}
+      className={updatesTitle ? 'om-home-updates om-home-row-studios-section' : 'om-home-row-studios-section'}
+      aria-label={updatesTitle || modelsSectionLabel}
+      {...resolveExploreVisualAttrs(active && page === 'home', exploreConfig != null, locale)}
+    >
       {updatesTitle && <h2>{updatesTitle}</h2>}
       <HorizontalRail label={modelsSectionLabel} className="om-home-row-studios-rail" viewportClassName={updatesTitle ? 'om-home-row om-home-row-studios om-creation-models' : 'om-home-row om-home-row-studios'}>
         {hubs.map((hub, index) => (

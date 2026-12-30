@@ -72,7 +72,7 @@ export interface StudioVisualEnvelope {
   ct: string;
 }
 
-const EXPLORE_PAGE_VISUAL_OVERRIDES: readonly StudioVisualOverrideRule[] = [
+const FEATURED_MODEL_OVERRIDES: readonly StudioVisualOverrideRule[] = [
   {
     scope: ".om-home-row-studios-section [data-hub=':id']",
     match: "[data-prism-field='title']",
@@ -89,6 +89,10 @@ const EXPLORE_PAGE_VISUAL_OVERRIDES: readonly StudioVisualOverrideRule[] = [
     control: 'text',
     label: 'Featured model vendor',
   },
+];
+
+const EXPLORE_PAGE_VISUAL_OVERRIDES: readonly StudioVisualOverrideRule[] = [
+  ...FEATURED_MODEL_OVERRIDES,
   {
     scope: "[data-prism-scope='editorialPicks']",
     match: "[data-prism-field='heading']",
@@ -289,8 +293,12 @@ const FIXED_QUAD_LIST_POLICY: StudioVisualListPolicy = {
   allowRemove: false,
 };
 
-const EXPLORE_PAGE_VISUAL_LIST_POLICIES: Record<string, StudioVisualListPolicy> = {
+const FEATURED_MODEL_LIST_POLICIES = {
   '/featuredModels/items': { allowReorder: true, allowAdd: true, allowRemove: true },
+};
+
+const EXPLORE_PAGE_VISUAL_LIST_POLICIES: Record<string, StudioVisualListPolicy> = {
+  ...FEATURED_MODEL_LIST_POLICIES,
   '/editorialPicks/segments': { allowReorder: true, allowAdd: true, allowRemove: true },
   '/editorialPicks/segments/0/quad': FIXED_QUAD_LIST_POLICY,
   '/editorialPicks/segments/1/quad': FIXED_QUAD_LIST_POLICY,
@@ -319,8 +327,17 @@ function exploreRouteConfig(pattern: string): StudioVisualRouteConfig {
   };
 }
 
+// Create only renders the featured-model rail from the shared Explore resource.
+function createRouteConfig(pattern: string): StudioVisualRouteConfig {
+  return {
+    ...exploreRouteConfig(pattern),
+    overrides: [...FEATURED_MODEL_OVERRIDES],
+    listPolicies: { ...FEATURED_MODEL_LIST_POLICIES },
+  };
+}
+
 /**
- * Build the Prism Visual manifest for Studio Explore pages where locale is held in
+ * Build the Prism Visual manifest for Explore and Create pages where locale is held in
  * document state (`<html lang>` + `data-prism-locale`) rather than a URL prefix.
  */
 export function buildStudioPrismVisualConfig(options: {
@@ -331,7 +348,9 @@ export function buildStudioPrismVisualConfig(options: {
   const routes: StudioVisualRouteConfig[] = [exploreRouteConfig('/studio/explore/')];
   if (options.includeStandaloneRoute !== false) {
     routes.unshift(exploreRouteConfig('/explore/'));
+    routes.push(createRouteConfig('/agent/'));
   }
+  routes.push(createRouteConfig('/studio/agent/'));
   return {
     schemaVersion: 1,
     environment: options.environment,

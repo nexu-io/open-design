@@ -23,6 +23,7 @@ import {
   resolveExploreVisualAttrs,
   safePrismMediaUrl,
   seedExplorePageCacheForTests,
+  type ExploreFeaturedModelItem,
   type ExplorePageContent,
 } from './explorePageClient';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
@@ -329,14 +330,21 @@ describe('explorePageClient', () => {
   it('builds a document-locale Prism Visual manifest and encrypts a decryptable VisualEnvelope', () => {
     const manifest = buildStudioPrismVisualConfig({ environment: 'prod', buildRef: 'sha-explore' });
     expect(manifest.schemaVersion).toBe(1);
-    expect(manifest.routes.map(r => r.pattern)).toEqual(['/explore/', '/studio/explore/']);
+    expect(manifest.routes.map(r => r.pattern)).toEqual(['/explore/', '/studio/explore/', '/agent/', '/studio/agent/']);
     for (const route of manifest.routes) {
       expect(route.localeSource).toBe('document');
       expect(route.bindings[0]?.resourceId).toBe(EXPLORE_PAGE_VISUAL_RESOURCE_ID);
+      expect(route.listPolicies['/featuredModels/items']).toEqual({ allowReorder: true, allowAdd: true, allowRemove: true });
+      if (route.pattern.endsWith('/agent/')) {
+        expect(Object.keys(route.listPolicies)).toEqual(['/featuredModels/items']);
+        expect(route.overrides.map(rule => rule.pointer)).toEqual([
+          '/featuredModels/items[id=:id]/title', '/featuredModels/items[id=:id]/vendor',
+        ]);
+        continue;
+      }
       expect(route.overrides.length).toBeGreaterThan(10);
       expect(route.overrides.some(rule => rule.pointer.startsWith('/campaignHero'))).toBe(false);
       expect('/campaignHero/channels' in route.listPolicies).toBe(false);
-      expect(route.listPolicies['/featuredModels/items']).toEqual({ allowReorder: true, allowAdd: true, allowRemove: true });
       expect(route.listPolicies['/editorialPicks/segments/0/quad']).toEqual({
         allowReorder: true,
         allowAdd: false,
@@ -424,6 +432,44 @@ describe('explorePageClient', () => {
       await act(async () => cards.at(-1)!.click());
       expect(open).toHaveBeenCalledWith('gemini-4');
     } finally {
+      setCachedCloudDisklessMode(null);
+    }
+  });
+
+  it('exposes selectable Create cards on both Visual routes and renders the saved model order', async () => {
+    const hosted = buildStudioPrismVisualConfig({ environment: 'prod', includeStandaloneRoute: false });
+    expect(hosted.routes.map(route => route.pattern)).toEqual(['/studio/explore/', '/studio/agent/']);
+    const manifest = buildStudioPrismVisualConfig({ environment: 'prod' });
+    const rail = (ids: readonly ExploreFeaturedModelItem['id'][], active = true) => (
+      <FeaturedModelRail active={active} updatesTitle="Latest updates" onOpenModelHub={vi.fn()}
+        exploreConfig={{ featuredModels: { items: ids.map(id => ({ id, title: id, vendor: 'Test' })) } }} />
+    );
+    const ids = ['nano-banana-3', 'seedance-2-6', 'gemini-4', 'happywan', 'seedance-2-5', 'gpt-image-2-6'] as const;
+    const origin = document.createElement('meta');
+    origin.name = 'od-prism-origin';
+    origin.content = 'https://dev-prism.example.test';
+    document.head.append(origin);
+    setCachedCloudDisklessMode(true);
+    try {
+      await mount(rail(ids), 'zh-CN');
+      const ready = '[data-prism-visual-ready="1"][data-prism-visual-locale="zh"]';
+      expect(container.querySelector(ready)?.getAttribute('data-prism-visual-page')).toBe('explore');
+      for (const path of ['/agent/', '/studio/agent/']) {
+        const route = manifest.routes.find(item => item.pattern === path)!;
+        const rule = route.overrides.find(item => item.pointer === '/featuredModels/items[id=:id]/title')!;
+        expect(route.listPolicies['/featuredModels/items'].allowReorder).toBe(true);
+        for (const id of ids) {
+          expect(container.querySelector(`${rule.scope!.replace(':id', id)} ${rule.match}`)?.closest(ready), id).toBeTruthy();
+        }
+      }
+      for (const order of [[...ids].reverse(), ['gemini-4']] as const) {
+        await act(async () => root?.render(<I18nProvider initialLocale="zh-CN">{rail(order)}</I18nProvider>));
+        expect([...container.querySelectorAll<HTMLElement>(`${ready} [data-hub]`)].map(card => card.dataset.hub)).toEqual(order);
+      }
+      await act(async () => root?.render(<I18nProvider initialLocale="zh-CN">{rail(ids, false)}</I18nProvider>));
+      expect(container.querySelector(ready)).toBeNull();
+    } finally {
+      origin.remove();
       setCachedCloudDisklessMode(null);
     }
   });
