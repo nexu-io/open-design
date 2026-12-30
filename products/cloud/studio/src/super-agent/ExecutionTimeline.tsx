@@ -271,10 +271,13 @@ function isTerminatedTurnState(
   isActiveTurn: boolean,
 ): boolean {
   if (isActiveTurn) return false;
-  return turnOutcome === 'cancelled'
+  return !isLastTurn
+    || chatState === 'idle'
+    || turnOutcome === 'cancelled'
     || turnOutcome === 'failed'
     || turnOutcome === 'completed'
-    || (isLastTurn && (chatState === 'cancelled' || chatState === 'failed'));
+    || chatState === 'cancelled'
+    || chatState === 'failed';
 }
 
 function groupMessagesIntoTurns(chat: SuperAgentChat, isChatActive: boolean): TurnGroup[] {
@@ -412,7 +415,7 @@ function groupMessagesIntoTurns(chat: SuperAgentChat, isChatActive: boolean): Tu
       const ev = m.toolEvent;
       if (!ev) return false;
       const failedValidation = isFailedGameValidation(ev);
-      const failed = ev.status === 'failed' || failedValidation;
+      const failed = ev.status === 'failed' || failedValidation || (turnTerminated && ev.status === 'running');
       if (!failed) return false;
       const curHealKey = toolHealKey(ev, chat.engine === 'pilot');
       if (curHealKey) {

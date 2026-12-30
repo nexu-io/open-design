@@ -581,5 +581,78 @@ describe('Pilot execution timeline', () => {
     expect(summaries[1]).not.toContain('Executing');
     expect(container!.querySelector('.om-sa-work-summary-spinner')).toBeNull();
     expect(container!.querySelector('[data-status="running"]')).toBeNull();
+
+    // Collapsing a legacy dirty cancelled turn also surfaces the Needs attention badge consistently.
+    const dirtySummaryButtons = [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-work-summary-btn')];
+    await act(async () => dirtySummaryButtons[0]!.click());
+    expect(dirtySummaryButtons[0]!.querySelector('.om-sa-work-pill')?.textContent).toContain('Needs attention');
+
+    // Legacy non-last historical turn without turnOutcome (e.g. interrupted turn followed by a new completed turn)
+    // and single-turn idle chats must never stay stuck on Executing or spin tool timers.
+    const legacyNoOutcomeChat: SuperAgentChat = {
+      id: 'detached-stop-legacy-no-outcome',
+      title: 'Legacy no outcome',
+      model: 'default',
+      permissionMode: 'auto',
+      state: 'idle',
+      createdAt: now - 40_000,
+      updatedAt: now,
+      artifacts: [],
+      approvals: [],
+      engine: 'pilot',
+      intent: 'coding',
+      messages: [
+        { id: 'legacy-u1', role: 'user', text: 'Interrupted legacy turn', createdAt: now - 40_000 },
+        {
+          id: 'tool:legacy-cmd',
+          role: 'tool',
+          text: 'bash',
+          createdAt: now - 39_000,
+          toolEvent: {
+            callId: 'legacy-cmd',
+            tool: 'bash',
+            category: 'command',
+            command: 'sleep 90',
+            label: 'Executed command',
+            status: 'running',
+            startedAt: now - 39_000,
+          },
+        },
+        { id: 'legacy-u2', role: 'user', text: 'Follow up after interruption', createdAt: now - 10_000, durationMs: 2_000, turnOutcome: 'completed' },
+        { id: 'legacy-a2', role: 'assistant', text: 'All good now.', status: 'completed', createdAt: now - 8_000 },
+      ],
+    };
+    await act(async () => {
+      root!.render(
+        <I18nProvider initialLocale="en">
+          <ExecutionTimeline {...timelineCallbacks} chat={legacyNoOutcomeChat} busy={false} sending={false} />
+        </I18nProvider>,
+      );
+    });
+    const legacySummaryBtn = container!.querySelector<HTMLButtonElement>('.om-sa-work-summary-btn')!;
+    expect(legacySummaryBtn.textContent).not.toContain('Executing');
+    expect(container!.querySelector('.om-sa-work-summary-spinner')).toBeNull();
+    expect(container!.querySelector('[data-status="running"]')).toBeNull();
+    await act(async () => legacySummaryBtn.click());
+    expect(legacySummaryBtn.querySelector('.om-sa-work-pill')?.textContent).toContain('Needs attention');
+
+    const singleIdleLegacyChat: SuperAgentChat = {
+      ...legacyNoOutcomeChat,
+      id: 'detached-stop-single-idle-legacy',
+      messages: [
+        { id: 'single-u1', role: 'user', text: 'Interrupted legacy turn', createdAt: now - 40_000 },
+        legacyNoOutcomeChat.messages[1]!,
+      ],
+    };
+    await act(async () => {
+      root!.render(
+        <I18nProvider initialLocale="en">
+          <ExecutionTimeline {...timelineCallbacks} chat={singleIdleLegacyChat} busy={false} sending={false} />
+        </I18nProvider>,
+      );
+    });
+    expect(container!.querySelector<HTMLButtonElement>('.om-sa-work-summary-btn')!.textContent).not.toContain('Executing');
+    expect(container!.querySelector('.om-sa-work-summary-spinner')).toBeNull();
+    expect(container!.querySelector('[data-status="running"]')).toBeNull();
   });
 });
