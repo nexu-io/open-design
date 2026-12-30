@@ -57,7 +57,3 @@ body {
    */
   overflow: clip;
 }
-
-@import "../motion/personalAgent.css";
-@import "../motion/personalAgentAvatar.css";
-@import "../motion/channelSettings.css";
