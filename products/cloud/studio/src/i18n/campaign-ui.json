@@ -207,7 +207,7 @@
     "**Images, video, SFX & 3D**": "**图 / 视 / 音 / 3D** 一站畅享",
     "**High-speed queue** on Pro+": "**Pro 以上**享高速队列",
     "Year-End Sale": "年终特惠",
-    "10 flagships unlimited": "10 款旗舰无限用"
+    "10 flagships · up to 365d unlimited": "10 款旗舰无限用 · 最高 365 天"
   },
   "ja": {
     "Black Friday campaign banner": "ブラックフライデーキャンペーンバナー",
@@ -417,7 +417,7 @@
     "**Images, video, SFX & 3D**": "**画像・動画・効果音・3D** 一括対応",
     "**High-speed queue** on Pro+": "**Pro以上**で高速キュー",
     "Year-End Sale": "年末セール",
-    "10 flagships unlimited": "主要10モデル無制限"
+    "10 flagships · up to 365d unlimited": "主要10モデル無制限 · 最大365日"
   },
   "ko": {
     "Black Friday campaign banner": "블랙프라이데이 캠페인 배너",
@@ -627,7 +627,7 @@
     "**Images, video, SFX & 3D**": "**이미지·영상·효과음·3D** 올인원",
     "**High-speed queue** on Pro+": "**Pro 이상** 고속 대기열",
     "Year-End Sale": "연말 특가",
-    "10 flagships unlimited": "10종 플래그십 무제한"
+    "10 flagships · up to 365d unlimited": "10종 플래그십 무제한 · 최대 365일"
   },
   "de": {
     "Black Friday campaign banner": "Black-Friday-Aktionsbanner",
@@ -830,14 +830,14 @@
     "**Nano Banana 3 2K** unlimited": "**Nano Banana 3 2K** unbegrenzt",
     "**Larger pool** · pay difference": "**Mehr Kontingent** · nur Differenz",
     "**Larger pool** · higher speed": "**Mehr Kontingent** · schneller",
-    "**10 flagships** up to 365d unlimited": "**10 Top-Modelle** bis 365 Tage",
+    "**10 flagships** up to 365d unlimited": "**10 Top-Modelle** bis 365 T. unbegrenzt",
     "**High-speed queue** · pay difference": "**High-Speed-Queue** · nur Differenz",
     "**High-speed queue** · HD output": "**High-Speed-Queue** · HD-Ausgabe",
     "**Prorated credit** from monthly": "**Restlaufzeit** anteilig angerechnet",
     "**Images, video, SFX & 3D**": "**Bild, Video, SFX & 3D**",
     "**High-speed queue** on Pro+": "**High-Speed-Queue** ab Pro",
     "Year-End Sale": "Jahresend-Sale",
-    "10 flagships unlimited": "10 Top-Modelle unbegrenzt"
+    "10 flagships · up to 365d unlimited": "10 Top-Modelle unbegrenzt · bis 365 T."
   },
   "fr": {
     "Black Friday campaign banner": "Bannière de la campagne Black Friday",
@@ -1040,14 +1040,14 @@
     "**Nano Banana 3 2K** unlimited": "**Nano Banana 3 2K** illimité",
     "**Larger pool** · pay difference": "**Plus grand quota** · au prorata",
     "**Larger pool** · higher speed": "**Plus grand quota** · plus rapide",
-    "**10 flagships** up to 365d unlimited": "**10 modèles phares** jusqu’à 365 j",
+    "**10 flagships** up to 365d unlimited": "**10 modèles** illimités (jusqu’à 365 j)",
     "**High-speed queue** · pay difference": "**File rapide** · au prorata",
     "**High-speed queue** · HD output": "**File rapide** · rendu HD",
     "**Prorated credit** from monthly": "**Crédit au prorata** du mensuel",
     "**Images, video, SFX & 3D**": "**Images, vidéo, SFX et 3D**",
     "**High-speed queue** on Pro+": "**File rapide** dès Pro",
     "Year-End Sale": "Offre fin d’année",
-    "10 flagships unlimited": "10 modèles phares illimités"
+    "10 flagships · up to 365d unlimited": "10 modèles illimités · jusqu’à 365 j"
   },
   "ru": {
     "Black Friday campaign banner": "Баннер акции «Чёрная пятница»",
@@ -1257,7 +1257,7 @@
     "**Images, video, SFX & 3D**": "**Фото, видео, SFX и 3D**",
     "**High-speed queue** on Pro+": "**Быстрая очередь** от Pro",
     "Year-End Sale": "Акция года",
-    "10 flagships unlimited": "10 флагманов безлимитно"
+    "10 flagships · up to 365d unlimited": "10 флагманов безлимитно · до 365 дн."
   },
   "es": {
     "Black Friday campaign banner": "Banner de la campaña Black Friday",
@@ -1467,7 +1467,7 @@
     "**Images, video, SFX & 3D**": "**Imagen, video, SFX y 3D**",
     "**High-speed queue** on Pro+": "**Cola rápida** desde Pro",
     "Year-End Sale": "Oferta de fin de año",
-    "10 flagships unlimited": "10 insignia ilimitados"
+    "10 flagships · up to 365d unlimited": "10 insignia ilimitados · hasta 365 d"
   },
   "pt-BR": {
     "Black Friday campaign banner": "Banner da campanha Black Friday",
@@ -1670,14 +1670,14 @@
     "**Nano Banana 3 2K** unlimited": "**Nano Banana 3 2K** ilimitado",
     "**Larger pool** · pay difference": "**Cota maior** · pague a diferença",
     "**Larger pool** · higher speed": "**Cota maior** · mais velocidade",
-    "**10 flagships** up to 365d unlimited": "**10 modelos topo** até 365 dias",
+    "**10 flagships** up to 365d unlimited": "**10 modelos** ilimitados até 365 dias",
     "**High-speed queue** · pay difference": "**Fila rápida** · pague a diferença",
     "**High-speed queue** · HD output": "**Fila rápida** · saída em HD",
     "**Prorated credit** from monthly": "**Crédito proporcional** do mensal",
     "**Images, video, SFX & 3D**": "**Imagem, vídeo, SFX e 3D**",
     "**High-speed queue** on Pro+": "**Fila rápida** no Pro+",
     "Year-End Sale": "Oferta de Fim de Ano",
-    "10 flagships unlimited": "10 modelos topo ilimitados"
+    "10 flagships · up to 365d unlimited": "10 modelos ilimitados · até 365 dias"
   },
   "it": {
     "Black Friday campaign banner": "Banner della campagna Black Friday",
@@ -1880,14 +1880,14 @@
     "**Nano Banana 3 2K** unlimited": "**Nano Banana 3 2K** illimitato",
     "**Larger pool** · pay difference": "**Quota più ampia** · solo differenza",
     "**Larger pool** · higher speed": "**Quota più ampia** · più veloce",
-    "**10 flagships** up to 365d unlimited": "**10 flagship** fino a 365 gg",
+    "**10 flagships** up to 365d unlimited": "**10 flagship** illimitati fino a 365 gg",
     "**High-speed queue** · pay difference": "**Coda veloce** · solo differenza",
     "**High-speed queue** · HD output": "**Coda veloce** · output HD",
     "**Prorated credit** from monthly": "**Credito proporzionale** dal mensile",
     "**Images, video, SFX & 3D**": "**Immagini, video, SFX e 3D**",
     "**High-speed queue** on Pro+": "**Coda veloce** da Pro",
     "Year-End Sale": "Offerta di fine anno",
-    "10 flagships unlimited": "10 flagship illimitati"
+    "10 flagships · up to 365d unlimited": "10 flagship illimitati · fino a 365 gg"
   },
   "tr": {
     "Black Friday campaign banner": "Black Friday kampanya banner'ı",
@@ -2097,6 +2097,6 @@
     "**Images, video, SFX & 3D**": "**Görsel, video, SFX ve 3D**",
     "**High-speed queue** on Pro+": "**Pro+ için** hızlı sıra",
     "Year-End Sale": "Yıl Sonu Fırsatı",
-    "10 flagships unlimited": "10 amiral sınırsız"
+    "10 flagships · up to 365d unlimited": "10 amiral sınırsız · 365 güne kadar"
   }
 }

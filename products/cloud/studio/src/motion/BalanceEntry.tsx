@@ -508,7 +508,7 @@ export function YearEndAccountMenuItem({
       : t('Year-End Sale');
   const subtitleText = tierOffer
     ? t(tierOffer.lowQuotaSubtitleKey)
-    : t('10 flagships unlimited');
+    : t('10 flagships · up to 365d unlimited');
 
   return (
     <MenuItem
@@ -527,15 +527,15 @@ export function YearEndAccountMenuItem({
         />
       }
     >
-      <span className={styles.yearEndRow}>
-        <span className={styles.yearEndMain}>
-          <RiFlashlightFill size={16} className={styles.yearEndIcon} />
-          <span className={styles.yearEndCopy}>
+      <span className={styles.yearEndCard}>
+        <span className={styles.yearEndHead}>
+          <span className={styles.yearEndTitle}>
+            <RiFlashlightFill size={14} className={styles.yearEndIcon} />
             <strong>{titleText}</strong>
-            <span>{subtitleText}</span>
           </span>
+          {campaign && <span className={styles.yearEndBadge}>{lowQuota ? t('60% off') : t('Up to 60% off')}</span>}
         </span>
-        {campaign && <span className={styles.yearEndBadge}>{lowQuota ? t('60% off') : t('Up to 60% off')}</span>}
+        <span className={styles.yearEndSub}>{subtitleText}</span>
       </span>
     </MenuItem>
   );

@@ -824,6 +824,7 @@ it('renders the Year-End campaign row in the account menu during campaign, upgra
     const normalRow = menu.querySelector<HTMLAnchorElement>('[data-testid="account-yearend-offer"]');
     expect(normalRow).not.toBeNull();
     expect(normalRow!.textContent).toContain('Year-End Sale');
+    expect(normalRow!.textContent).toContain('10 flagships · up to 365d unlimited');
     expect(normalRow!.textContent).toContain('Up to 60% off');
     expect(normalRow!.getAttribute('data-low-quota')).toBeNull();
     expect(menu.querySelector('.om-account-upgrade')).toBeNull();
