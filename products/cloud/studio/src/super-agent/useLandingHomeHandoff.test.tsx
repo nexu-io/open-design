@@ -225,6 +225,31 @@ describe('useLandingHomeHandoff', () => {
     expect(await guard!()).toBe(false);
   });
 
+  it.each(['sign-out', 'other tab', 'retry exhausted'])('keeps only the manual public prompt after guest verification fails (%s)', async stage => {
+    vi.useFakeTimers();
+    try {
+      const { logout } = saveGuestDraft();
+      mocks.currentHref += '&prompt=public+idea&mode=game&auto_send=1&model=ignored&utm_source=home#start';
+      if (stage === 'sign-out') logout();
+      if (stage === 'other tab') clearLandingHomeHandoffPointer();
+      if (stage === 'retry exhausted') mocks.readHostedAccountSummary.mockResolvedValue({ state: 'unavailable' });
+      const { applyPendingHandoff, onNotice } = await renderLanding();
+      if (stage === 'retry exhausted') {
+        expect(mocks.holdSuperAgentHandoff).not.toHaveBeenCalled();
+        await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      }
+      expect(mocks.holdSuperAgentHandoff).toHaveBeenCalledExactlyOnceWith({
+        prompt: 'public idea', mode: 'game', newChat: true, autoSend: false,
+      });
+      expect(applyPendingHandoff).toHaveBeenCalledTimes(1);
+      expect(mocks.currentHref).toBe('https://open-design.ai/studio/agent?utm_source=home#start');
+      expect(mocks.claimLandingHomeHandoff).not.toHaveBeenCalled();
+      expect(mocks.uploadSuperAgentFile).not.toHaveBeenCalled();
+      if (stage === 'other tab') expect(mocks.deleteLandingHomeHandoff).not.toHaveBeenCalled();
+      else expect(onNotice).toHaveBeenCalledWith(expect.stringContaining('verify your account'));
+    } finally { vi.useRealTimers(); }
+  });
+
   it('does not adopt a legacy guest pointer after a sign-out with automatic sending off', async () => {
     const record = mockDraft('guest');
     record.rolloutAutoSend = false;
@@ -258,6 +283,35 @@ describe('useLandingHomeHandoff', () => {
       prompt: 'private', newChat: true, autoSend: false, attachments: [{ id: 'file', kind: 'file', title: 'private.txt' }],
     }));
     expect(landingSubmissionGuard(mocks.holdSuperAgentHandoff.mock.calls[0]![0])).toBeUndefined();
+  });
+
+  it('delivers all 30 attachments in order at the turn limit', async () => {
+    const record = mockDraft('authenticated');
+    record.rolloutAutoSend = false;
+    record.files = Array.from({ length: 30 }, (_, i) => new File([String(i)], `${i}.txt`));
+    const attachments = record.files.map(file => ({ id: file.name, kind: 'file', title: file.name }));
+    for (const attachment of attachments) mocks.uploadSuperAgentFile.mockResolvedValueOnce(attachment);
+    const { applyPendingHandoff } = await renderLanding();
+    expect(mocks.uploadSuperAgentFile.mock.calls.map(([file]) => file.name)).toEqual(record.files.map(file => file.name));
+    expect(mocks.holdSuperAgentHandoff).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      prompt: 'private', autoSend: false, attachments,
+    }));
+    expect(applyPendingHandoff).toHaveBeenCalledTimes(1);
+    expect(mocks.deleteLandingHomeHandoff).toHaveBeenCalledExactlyOnceWith(record.id);
+  });
+
+  it('keeps a 31-file draft editable without uploading or sending any part of it', async () => {
+    const record = mockDraft('authenticated');
+    record.files = Array.from({ length: 31 }, (_, i) => new File([String(i)], `${i}.txt`));
+    const { applyPendingHandoff, onNotice } = await renderLanding();
+    expect(mocks.uploadSuperAgentFile).not.toHaveBeenCalled();
+    expect(mocks.holdSuperAgentHandoff).toHaveBeenCalledExactlyOnceWith({
+      prompt: 'private', newChat: true, autoSend: false, requestId: record.id,
+    });
+    expect(applyPendingHandoff).toHaveBeenCalledTimes(1);
+    expect(onNotice).toHaveBeenCalledWith('Limit of {max} files reached', { max: 30 });
+    expect(mocks.deleteLandingHomeHandoff).not.toHaveBeenCalled();
+    expect(mocks.replaceGameUrl).not.toHaveBeenCalled();
   });
 
   it.each(['read', 'claim'])('reports a missing explicit draft without a fallback during %s', async stage => {
@@ -542,7 +596,23 @@ describe('useLandingHomeHandoff', () => {
     else expect(mocks.holdSuperAgentHandoff).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ prompt: 'legacy', autoSend: false }));
   });
 
-  it.each(['early', 'after', 'silent', 'guest', 'workspace', 'mode', 'offline', 'emptyAfter', 'noAccount', 'noWorkspace', 'reauthGuest', 'abort', 'read error', 'catalog', 'other engine', 'ambiguous', 'prefix', 'stale url', 'model expired'])('protects the claimed owner on %s recovery', async scenario => {
+  function guestRecoveryCases(scenarios: string[]) {
+    return scenarios.flatMap(scenario => {
+      const failsVerification = scenario === 'offline' || (scenario.startsWith('failed') && scenario !== 'failed same');
+      return (failsVerification ? [false, true] : [true]).map(withPrompt => ({ scenario, withPrompt }));
+    });
+  }
+
+  function expectGuestFallback(withPrompt: boolean) {
+    if (withPrompt) {
+      expect(mocks.holdSuperAgentHandoff).toHaveBeenCalledExactlyOnceWith({
+        prompt: 'fallback prompt', newChat: true, autoSend: false,
+      });
+    } else expect(mocks.holdSuperAgentHandoff).not.toHaveBeenCalled();
+  }
+
+  it.each(guestRecoveryCases(['early', 'after', 'silent', 'guest', 'workspace', 'mode', 'offline', 'emptyAfter', 'noAccount', 'noWorkspace', 'reauthGuest', 'abort', 'read error', 'catalog', 'other engine', 'ambiguous', 'prefix', 'stale url', 'model expired']))('protects the claimed owner on $scenario recovery (public prompt=$withPrompt)', async ({ scenario, withPrompt }) => {
+    if (!withPrompt) mocks.currentHref = 'https://open-design.ai/studio/agent?home_handoff=h-model-1&auto_send=1';
     const id = 'h-model-1';
     safeSessionStorage()?.setItem(LANDING_HOME_HANDOFF_POINTER_KEY, JSON.stringify({ id, createdAt: Date.now() }));
     if (scenario === 'mode') mocks.currentHref = 'https://example.test/agent?mode=game';
@@ -629,7 +699,8 @@ describe('useLandingHomeHandoff', () => {
         expect(reads).toBe(3);
         expect(mocks.deleteLandingHomeHandoff).not.toHaveBeenCalled();
       }
-      if (['early', 'after', 'mode', 'other engine', 'ambiguous'].includes(scenario)) {
+      if (scenario === 'offline') expectGuestFallback(withPrompt);
+      else if (['early', 'after', 'mode', 'other engine', 'ambiguous'].includes(scenario)) {
         expect(mocks.holdSuperAgentHandoff).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ autoSend: false }));
       } else expect(mocks.holdSuperAgentHandoff).not.toHaveBeenCalled();
       expect(mocks.uploadSuperAgentFile).toHaveBeenCalledTimes(1);
@@ -637,8 +708,9 @@ describe('useLandingHomeHandoff', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it.each(['partial same', 'partial switch', 'failed same', 'failed switch', 'failed workspace', 'failed logout', 'failed reload', 'failed unknown', 'failed return', 'failed exhaust', 'unavailable same', 'incomplete same', 'incomplete switch', 'upload failure', 'cold login'])(
-    'requires a continuous guest login before sending on %s', async scenario => {
+  it.each(guestRecoveryCases(['partial same', 'partial switch', 'failed same', 'failed switch', 'failed workspace', 'failed logout', 'failed reload', 'failed unknown', 'failed return', 'failed exhaust', 'unavailable same', 'incomplete same', 'incomplete switch', 'upload failure', 'cold login']))(
+    'requires a continuous guest login before sending on $scenario (public prompt=$withPrompt)', async ({ scenario, withPrompt }) => {
+      if (!withPrompt) mocks.currentHref = 'https://open-design.ai/studio/agent?home_handoff=h-model-1&auto_send=1';
       const id = 'h-model-1';
       safeSessionStorage()?.setItem(LANDING_HOME_HANDOFF_POINTER_KEY, JSON.stringify({ id, createdAt: Date.now() }));
       const record = { id, createdAt: Date.now(), ownerKind: 'guest', ownerAccountId: null, rolloutAutoSend: true,
@@ -695,8 +767,12 @@ describe('useLandingHomeHandoff', () => {
       await render(2);
       if (scenario.startsWith('failed') && scenario !== 'failed same') {
         expect(mocks.uploadSuperAgentFile).not.toHaveBeenCalled();
-        expect(mocks.holdSuperAgentHandoff).not.toHaveBeenCalled();
         await vi.waitFor(() => expect(notice).toHaveBeenCalledWith(expect.stringContaining('verify your account')), { timeout: 3100 });
+        expectGuestFallback(withPrompt);
+        mocks.readHostedAccountSummary.mockResolvedValue(account);
+        await render(3);
+        expectGuestFallback(withPrompt);
+        expect(mocks.uploadSuperAgentFile).not.toHaveBeenCalled();
         return;
       }
       if (scenario.startsWith('incomplete') || scenario === 'partial switch') {

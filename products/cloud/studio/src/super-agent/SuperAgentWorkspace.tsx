@@ -4610,7 +4610,7 @@ export function SuperAgentWorkspace({
     agentsLoaded: handoffRuntimeId ? runtimesDir !== null : agentDir !== null,
     chatId, cloudAccountEpoch, cloudGuest, selection, routedChatIdRef, setSelection, onChatIdChange: routeLandingChat,
     markModelPicked: markHandoffModelPicked, applyPendingHandoff,
-    onNotice: message => showToast(t(message), 'error', 'feedback'),
+    onNotice: (message, values) => showToast(t(message, values), 'error', 'feedback'),
     onExpired: () => showToast(t('This prompt expired. Return to the homepage and try again.'), 'error', 'feedback'),
   });
   const openRuntimes = useCallback(() => {

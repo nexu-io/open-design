@@ -3,9 +3,11 @@ import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import type { LocalAgent } from '../../../shared/local-agents';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { currentGameUrl, replaceGameUrl } from '../gameHostBoundary/chrome';
+import type { MessageValues } from '../i18n/I18n';
 import { readHostedAccountSummary } from '../motion/AccountSettings';
 import { holdSuperAgentHandoff } from '../motion/superAgentHandoff';
 import { getCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { MAX_TURN_ATTACHMENTS } from './composerUploads';
 import type { AgentSelection } from './ConversationStream';
 import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
 import {
@@ -46,7 +48,7 @@ interface LandingHomeHandoffOptions {
   routedChatIdRef: { current: string | null };
   setSelection: Dispatch<SetStateAction<AgentSelection>>;
   markModelPicked: () => void;
-  onNotice?: (message: string) => void;
+  onNotice?: (message: string, values?: MessageValues) => void;
   onExpired?: () => void;
   onChatIdChange: (id: string | null, replace?: boolean, mode?: SuperAgentCreationModeId | null) => void;
   applyPendingHandoff: () => void;
@@ -55,7 +57,7 @@ interface LandingHomeHandoffOptions {
 interface PendingModelDispatch {
   handoffId: string;
   targetModel?: string;
-  keepFiles: boolean;
+  fileError?: 'limit' | 'upload';
   createdAt?: number;
   epoch: number;
   owner: HostedAccountIdentity | null;
@@ -175,7 +177,26 @@ function useStudioLandingHomeHandoff({
     };
   }, []);
 
-  const unlock = useCallback((id: string, unavailable: boolean) => {
+  const present = useCallback((payload: SuperAgentHandoffPayload) => {
+    holdSuperAgentHandoff(payload);
+    if (routedChatIdRef.current) onChatIdChange(null, true, payload.mode ?? null);
+    else applyPendingHandoff();
+  }, [applyPendingHandoff, onChatIdChange, routedChatIdRef]);
+
+  const failGuestCheck = useCallback((id: string, urlHref: string) => {
+    const url = currentGameUrl();
+    if (!mounted.current || !latestRef.current.active || url.href !== urlHref) return;
+    completed.current = id;
+    // Only the URL is public. Never reuse a stored payload or its submission guard.
+    const link = readSuperAgentPromptLink(url.search);
+    if (link) {
+      replaceGameUrl(withoutSuperAgentPromptLink(url.href));
+      present(link);
+    }
+    latestRef.current.onNotice?.(accountUnverified);
+  }, [present]);
+
+  const unlock = useCallback((id: string, unavailable: boolean, urlHref: string) => {
     if (consumingLandingHandoffRef.current !== id) return;
     consumingLandingHandoffRef.current = null;
     if (!unavailable || !mounted.current) return;
@@ -192,7 +213,7 @@ function useStudioLandingHomeHandoff({
     // Keep the single retry for an unverified guest login. Other transient reads can retry twice.
     const verifyingGuest = guestRead.current?.id === id;
     if (pending.count >= (verifyingGuest ? 1 : 2)) {
-      if (verifyingGuest) latestRef.current.onNotice?.(accountUnverified);
+      if (verifyingGuest) failGuestCheck(id, urlHref);
       return;
     }
     if (pending.timer !== undefined) return;
@@ -201,7 +222,7 @@ function useStudioLandingHomeHandoff({
       pending.timer = undefined;
       setRetryTick(tick => tick + 1);
     }, 1000);
-  }, []);
+  }, [failGuestCheck]);
 
   // Always read the latest readiness state inside async steps so mid-flight updates
   // to `agentsLoaded` or account identity are never dropped by stale closures.
@@ -226,8 +247,7 @@ function useStudioLandingHomeHandoff({
       if (current === 'signed-out' || current === 'incomplete' || (owner && !current?.workspaceId) || epoch !== latestRef.current.cloudAccountEpoch) return 'wait';
       if ((guestCheck && !guestCheck.isCurrent()) ||
           (guestRead.current?.id === handoffId && !guestRead.current.matches(current))) {
-        latestRef.current.onNotice?.(accountUnverified);
-        completed.current = handoffId;
+        failGuestCheck(handoffId, urlHref);
         return 'stop';
       }
       if (!sameHostedAccountIdentity(owner, current)) {
@@ -260,27 +280,26 @@ function useStudioLandingHomeHandoff({
         if (decision === 'prefill' || decision === 'wait') {
           consumingLandingHandoffRef.current = handoffId;
           if (decision === 'prefill') retryQueuedRef.current = true;
-          unlock(handoffId, true);
+          unlock(handoffId, true, urlHref);
         }
         return false;
       };
-    } else if (queued.keepFiles) {
+    } else if (queued.fileError) {
       // Retain the original blobs and link for a reload. The claim prevents another automatic send.
       completed.current = handoffId;
     } else retire();
     if (guestRead.current?.id === handoffId) guestRead.current.release();
-    holdSuperAgentHandoff(payload);
-    if (routedChatIdRef.current) onChatIdChange(null, true, payload.mode ?? null);
-    else applyPendingHandoff();
+    present(payload);
+    if (queued.fileError === 'limit') latestRef.current.onNotice?.('Limit of {max} files reached', { max: MAX_TURN_ATTACHMENTS });
     return true;
-  }, [applyPendingHandoff, onChatIdChange, routedChatIdRef, unlock]);
+  }, [failGuestCheck, present, routedChatIdRef, unlock]);
 
   useEffect(() => {
     const queued = pendingModelDispatchRef.current;
     if (!active || !queued || selection.model !== queued.targetModel) return;
     pendingModelDispatchRef.current = null;
     retryQueuedRef.current = false;
-    void dispatch(queued).then(done => unlock(queued.handoffId, !done));
+    void dispatch(queued).then(done => unlock(queued.handoffId, !done, queued.urlHref));
   }, [active, dispatch, selection.model, unlock]);
 
   useEffect(() => {
@@ -333,10 +352,7 @@ function useStudioLandingHomeHandoff({
           if (completed.current !== homeHandoffId) return;
           if (wasExpired) latestRef.current.onExpired?.();
           else if (explicitId && !fallbackLink) latestRef.current.onNotice?.('Could not restore draft');
-          if (!fallbackLink) return;
-          holdSuperAgentHandoff(fallbackLink);
-          if (routedChatIdRef.current) onChatIdChange(null, true, fallbackLink.mode ?? null);
-          else applyPendingHandoff();
+          if (fallbackLink) present(fallbackLink);
         };
         try {
           // 1. Peek without claiming so we can verify account ownership (by appUserId)
@@ -348,17 +364,14 @@ function useStudioLandingHomeHandoff({
             return;
           }
 
-          // 1b. Guest handoffs belong strictly to the originating tab: if opened in
-          // another tab, do nothing and leave the draft untouched for the original tab.
+          const explainGuestFailure = () => failGuestCheck(homeHandoffId, url.href);
+          // Leave another tab's draft untouched even when the link has a public prompt.
           if (peeked.ownerKind === 'guest' && !isGuestHandoffAuthorizedInCurrentTab(peeked.id)) {
+            if (fallbackLink) explainGuestFailure();
             return;
           }
 
           const verifyOwner = tracksCloudAccountEpoch;
-          const explainGuestFailure = () => {
-            completed.current = homeHandoffId;
-            latestRef.current.onNotice?.(accountUnverified);
-          };
           const guest = peeked.ownerKind === 'guest';
           const retrying = guestRead.current?.id === homeHandoffId;
           if (guest && !retrying) {
@@ -441,11 +454,12 @@ function useStudioLandingHomeHandoff({
             }
           }
 
-          // 4. Upload attachments; if any file fails, stop and prefill for manual send.
-          const { attachments: uploadedAttachments, failedCount } = attempt.uploads ??= await uploadHandoffFiles(record.files);
-          if (failedCount > 0) {
-            canAutoSend = false;
-          }
+          // The composer caps attachments. Never upload a batch it would truncate.
+          const uploads = record.files.length > MAX_TURN_ATTACHMENTS
+            ? null
+            : (attempt.uploads ??= await uploadHandoffFiles(record.files));
+          const fileError: PendingModelDispatch['fileError'] = !uploads ? 'limit' : uploads.failedCount ? 'upload' : undefined;
+          if (fileError) canAutoSend = false;
           if (!mounted.current || currentGameUrl().href !== url.href) return;
 
           if (expired(record.createdAt)) {
@@ -468,9 +482,9 @@ function useStudioLandingHomeHandoff({
             }
           }
 
-          const payload = buildLandingHomeHandoffPayload(record, uploadedAttachments, { autoSend: canAutoSend });
+          const payload = buildLandingHomeHandoffPayload(record, uploads?.attachments ?? [], { autoSend: canAutoSend });
           const queued = { handoffId: homeHandoffId, owner, guestCheck: check, payload, urlHref: url.href,
-            createdAt: record.createdAt, keepFiles: failedCount > 0, epoch: attemptAccountEpoch };
+            createdAt: record.createdAt, fileError, epoch: attemptAccountEpoch };
 
           // 5. If switching models, keep consumingLandingHandoffRef locked until the
           // deferred dispatch deletes the draft and cleans the URL.
@@ -483,7 +497,7 @@ function useStudioLandingHomeHandoff({
 
           unavailable = !await dispatch(queued);
         } finally {
-          if (!pendingModelDispatchRef.current) unlock(homeHandoffId, unavailable);
+          if (!pendingModelDispatchRef.current) unlock(homeHandoffId, unavailable, url.href);
         }
       })();
       return;
@@ -493,5 +507,5 @@ function useStudioLandingHomeHandoff({
     holdSuperAgentHandoff(link);
     if (chatId) onChatIdChange(null, true, link.mode ?? null);
     else applyPendingHandoff();
-  }, [active, dispatch, unlock, agents, agentsLoaded, chatId, cloudAccountEpoch, cloudGuest, markModelPicked, onChatIdChange, applyPendingHandoff, retryTick, routedChatIdRef, selection.engine, selection.model, setSelection]);
+  }, [active, dispatch, failGuestCheck, present, unlock, agents, agentsLoaded, chatId, cloudAccountEpoch, cloudGuest, markModelPicked, onChatIdChange, applyPendingHandoff, retryTick, routedChatIdRef, selection.engine, selection.model, setSelection]);
 }
