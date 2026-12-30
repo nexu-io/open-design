@@ -25,7 +25,12 @@ export function startPilot(readRecord: () => Promise<any>, isComplete = () => tr
   readMounts: (session: Created) => Mount[] | undefined = mountsOf,
   turnItems: (requestId: string) => TurnItem[] = () => [],
   failureReason: (requestId: string) => string | undefined = () => undefined,
-  revisionsFor: (requestId: string, session: Created) => Record<string, string> | undefined = () => undefined) {
+  revisionsFor: (requestId: string, session: Created) => Record<string, string> | undefined = () => undefined,
+  formatFailedInput: (requestId: string, finalCursor: string | null, reason: string) => Record<string, unknown> = (
+    requestId,
+    finalCursor,
+    reason,
+  ) => ({ requestId, state: 'failed', finalCursor, reason })) {
   const requests: Array<{ path: string; method: string; authorization?: string }> = [];
   const sessions = new Map<string, Map<string, string>>();
   const created = new Map<string, Created & { sessionId: string }>();
@@ -204,7 +209,7 @@ export function startPilot(readRecord: () => Promise<any>, isComplete = () => tr
     const completed = isComplete();
     const finalCursor = completed ? timeline(inputs).finals.get(requestId) ?? null : null;
     const reason = completed && failureReason(requestId);
-    if (reason) return reply(res, 200, { requestId, state: 'failed', finalCursor, reason });
+    if (reason) return reply(res, 200, formatFailedInput(requestId, finalCursor, reason));
     const session = [...created.values()].find(entry => entry.sessionId === sessionId);
     const revisions = completed && session ? revisionsFor(requestId, session) : undefined;
     return reply(res, 200, { requestId, state: completed ? 'completed' : 'processing', finalCursor, reason: null, ...(revisions ? { revisions } : {}) });

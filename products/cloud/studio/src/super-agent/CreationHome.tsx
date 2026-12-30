@@ -49,11 +49,12 @@ const FEATURED_STARTERS: (Starter & { art: string; description: string })[] = [
   { key: 'prototype', id: 'design', designModule: 'prototype', art: prototypeArt, title: 'Interactive Prototype', description: 'Create clickable prototypes' },
 ];
 
-export function CreationHome({ active, composer, examples, templates, onHomePrompt, onEnterMode, onOpenModelHub }: {
+export function CreationHome({ active, composer, examples, templates, onModeIntent, onHomePrompt, onEnterMode, onOpenModelHub }: {
   active: boolean;
   composer: ReactNode;
   examples: ReactNode;
   templates: ReactNode;
+  onModeIntent?: () => void;
   onHomePrompt: (prompt: string) => void;
   onOpenModelHub?: (id: string) => void;
   onEnterMode: (mode: SuperAgentCreationModeId, designModule?: SuperAgentDesignModuleId, patch?: Partial<ModeComposerOptions>) => void;
@@ -120,7 +121,7 @@ export function CreationHome({ active, composer, examples, templates, onHomeProm
       {composer}
       {examples}
       <div ref={prioritizeVisibleCovers} className="om-sa-starter-grid">
-        <Button type="button" variant="plain" className="om-sa-starter-card om-sa-game-feature" aria-label={t(GAME_STARTER.title)} onClick={() => openStarter(GAME_STARTER, 1)}>
+        <Button type="button" variant="plain" className="om-sa-starter-card om-sa-game-feature" aria-label={t(GAME_STARTER.title)} onPointerEnter={onModeIntent} onClick={() => openStarter(GAME_STARTER, 1)}>
           <span className="om-sa-starter-surface">
             <span className="om-sa-game-copy">
               <strong>{gameTitleStart}<span className="om-sa-game-title-accent">{gameTitleAccent}</span>{gameTitleEnd}</strong>
@@ -137,15 +138,16 @@ export function CreationHome({ active, composer, examples, templates, onHomeProm
             aria-label={card.hub === 'seedance-2-6' ? card.title : undefined}
             data-starter={card.key}
             data-hub={card.hub}
+            onPointerEnter={card.hub || card.homePrompt ? undefined : onModeIntent}
             onClick={() => openStarter(card, index + 2)}
           >
             {card.hub === 'seedance-2-6' ? (
               <span className="om-sa-seedance-cover om-home-model-seedance">
-                <SeedanceCover compactBrand={false} active={active && previewReady} poster={card.art} src={seedanceVideo} wordmark={seedanceWordmark} />
+                <SeedanceCover compactBrand={false} eager active={active && previewReady} poster={card.art} src={seedanceVideo} wordmark={seedanceWordmark} />
               </span>
             ) : (
               <span className="om-sa-starter-surface">
-                <img className="om-sa-tile-art" src={card.art} alt="" loading="lazy" decoding="async" draggable={false} />
+                <img className="om-sa-tile-art" src={card.art} alt="" width={86} height={66} loading="eager" decoding="async" draggable={false} />
                 <span className="om-sa-tile-copy">
                   <strong>{card.hub ? card.title : t(card.title)}</strong>
                   <small>{t(card.description)}</small>

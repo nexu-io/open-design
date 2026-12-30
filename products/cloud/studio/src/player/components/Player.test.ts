@@ -116,6 +116,18 @@ describe("preview errors", () => {
     );
   });
 
+  it("replaces the initial loading cover with a retry action if the first preview fails", async () => {
+    const { host, player } = await mountPlayer({ showInitialLoading: true, trackAssets: true });
+    act(() => void player.dispatchEvent(new Event("error")));
+    const panel = host.querySelector('[data-testid="composition-preview-error"]');
+    expect(panel?.textContent).toContain("Preview failed to load");
+    expect(panel?.textContent).toContain("Retry preview");
+    expect(host.querySelector('[data-testid="composition-loading-overlay"]')).toBeNull();
+    expect(usePlayerStore.getState().previewBooted).toBe(true);
+    act(() => panel!.querySelector("button")!.click());
+    expect(host.contains(panel)).toBe(false);
+  });
+
   it("unmounts cleanly when the player element is already detached", async () => {
     const { player } = await mountPlayer();
 

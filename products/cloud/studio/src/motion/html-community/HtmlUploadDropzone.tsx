@@ -7,7 +7,9 @@ import { copyTextToClipboard } from '../../utils/clipboard';
 import { useIntegrationInfo } from '../useIntegrationInfo';
 import { buildHtmlCommunityMcpSnippets, type HtmlMcpTabId } from './htmlCommunityMcp';
 import { extractDroppedFiles, type normalizePastedHtmlDocument } from './htmlDropIngestion';
+import { HtmlPastePreview } from './HtmlPastePreview';
 import { LiveCoverFrame } from './HtmlUploadMetadataForm';
+import { useHtmlCommunityLayout } from './htmlCommunityLayout';
 
 export type UploadSourceTab = 'files' | 'paste' | 'project' | 'mcp';
 
@@ -177,7 +179,7 @@ export function HtmlUploadDropzone({
   error: string | null;
 }) {
   const { t } = useI18n();
-  const showFilePicker = sourceTab !== 'paste' && sourceTab !== 'mcp';
+  const layout = useHtmlCommunityLayout();
   const errorId = useId();
   const fileInputId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -187,116 +189,118 @@ export function HtmlUploadDropzone({
     if (list && list.length > 0) onFilesSelected(Array.from(list));
   };
 
+  const isPasteMode = layout === 'workspace' && sourceTab === 'paste';
+
   return (
-    <div key="step-1" className="grid min-w-0 grid-cols-1 gap-3 om-html-stage-enter">
-      <input
-        id={fileInputId}
-        ref={fileInputRef}
-        type="file"
-        accept=".html,.htm,.zip,text/html,application/zip"
-        multiple
-        hidden
-        onChange={e => handleFileList(e.target.files)}
-      />
-      <input
-        ref={folderInputRef}
-        type="file"
-        multiple
-        hidden
-        // @ts-expect-error webkitdirectory is supported by Chromium/Safari for folder selection
-        webkitdirectory=""
-        onChange={e => handleFileList(e.target.files)}
-      />
+    <div key={isPasteMode ? 'step-1-paste' : 'step-1'} className="grid min-w-0 grid-cols-1 gap-3 om-html-stage-enter">
+      {!isPasteMode && (
+        <>
+          <input
+            id={fileInputId}
+            ref={fileInputRef}
+            type="file"
+            accept=".html,.htm,.zip,text/html,application/zip"
+            multiple
+            hidden
+            onChange={e => handleFileList(e.target.files)}
+          />
+          <input
+            ref={folderInputRef}
+            type="file"
+            multiple
+            hidden
+            // @ts-expect-error webkitdirectory is supported by Chromium/Safari for folder selection
+            webkitdirectory=""
+            onChange={e => handleFileList(e.target.files)}
+          />
 
-      {showFilePicker && (
-        <div
-          className="om-html-drop-card"
-          data-dragging={dragging || undefined}
-          onDragOver={e => {
-            e.preventDefault();
-            onDraggingChange(true);
-          }}
-          onDragLeave={() => onDraggingChange(false)}
-          onDrop={e => {
-            e.preventDefault();
-            onDraggingChange(false);
-            void extractDroppedFiles(e.dataTransfer).then(files => {
-              if (files.length > 0) onFilesSelected(files);
-            });
-          }}
-        >
-          <label htmlFor={fileInputId} className="om-html-drop-trigger">
-            <span className="om-html-drop-medallion-wrap" aria-hidden="true">
-              <span className="om-html-drop-medallion">
-                <RemixIcon name="upload-2-line" size={26} />
-              </span>
-            </span>
-            <div className="grid gap-1">
-              <span className="text-sm font-bold text-text-0">
-                {t('Drop your webpage here, or click to pick')}
-              </span>
-              <span className="text-xs text-text-muted">
-                {t('Supports a single .html file, a folder, or a .zip bundle')}
-              </span>
-            </div>
-          </label>
-
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <Button
-              type="button"
-              variant="plain"
-              className="om-html-warm-cta"
-              disabled={analyzingBundle}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <RemixIcon name="file-code-line" size={15} />
-              <span>{t('Choose File or ZIP')}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="plain"
-              className="om-html-warm-soft-btn"
-              disabled={analyzingBundle}
-              onClick={() => folderInputRef.current?.click()}
-            >
-              <RemixIcon name="folder-open-line" size={15} />
-              <span>{t('Choose Folder')}</span>
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {analyzingBundle && (
-        <div className="om-html-preflight-bar" role="status" aria-live="polite">
-          <div className="om-html-preflight-opt">
-            <RemixIcon name="sparkling-line" size={14} className="om-html-preflight-opt-icon" />
-            <span>{t('Optimizing bundle & checking references…')}</span>
-          </div>
-        </div>
-      )}
-
-      {showFilePicker && (
-        <div className="om-html-alt-divider">
-          <span>{t('Or start another way')}</span>
-        </div>
-      )}
-
-      <div className="om-html-alt-tabs">
-        {ALT_SOURCE_CHIPS.map(chip => (
-          <Button
-            key={chip.tab}
-            type="button"
-            size="sm"
-            variant="plain"
-            className="om-html-alt-chip"
-            data-active={sourceTab === chip.tab || undefined}
-            onClick={() => onToggleSourceTab(chip.tab)}
+          <div
+            className="om-html-drop-card"
+            data-dragging={dragging || undefined}
+            onDragOver={e => {
+              e.preventDefault();
+              onDraggingChange(true);
+            }}
+            onDragLeave={() => onDraggingChange(false)}
+            onDrop={e => {
+              e.preventDefault();
+              onDraggingChange(false);
+              void extractDroppedFiles(e.dataTransfer).then(files => {
+                if (files.length > 0) onFilesSelected(files);
+              });
+            }}
           >
-            <RemixIcon name={chip.icon} size={14} />
-            <span>{t(chip.label)}</span>
-          </Button>
-        ))}
-      </div>
+            <label htmlFor={fileInputId} className="om-html-drop-trigger">
+              <span className="om-html-drop-medallion-wrap" aria-hidden="true">
+                <span className="om-html-drop-medallion">
+                  <RemixIcon name="upload-2-line" size={26} />
+                </span>
+              </span>
+              <div className="grid gap-1">
+                <span className="text-sm font-bold text-text-0">
+                  {t('Drop your webpage here, or click to pick')}
+                </span>
+                <span className="text-xs text-text-muted">
+                  {t('Supports a single .html file, a folder, or a .zip bundle')}
+                </span>
+              </div>
+            </label>
+
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button
+                type="button"
+                variant="plain"
+                className="om-html-warm-cta"
+                disabled={analyzingBundle}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <RemixIcon name="file-code-line" size={15} />
+                <span>{t('Choose File or ZIP')}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="plain"
+                className="om-html-warm-soft-btn"
+                disabled={analyzingBundle}
+                onClick={() => folderInputRef.current?.click()}
+              >
+                <RemixIcon name="folder-open-line" size={15} />
+                <span>{t('Choose Folder')}</span>
+              </Button>
+            </div>
+          </div>
+
+          {analyzingBundle && (
+            <div className="om-html-preflight-bar" role="status" aria-live="polite">
+              <div className="om-html-preflight-opt">
+                <RemixIcon name="sparkling-line" size={14} className="om-html-preflight-opt-icon" />
+                <span>{t('Optimizing bundle & checking references…')}</span>
+              </div>
+            </div>
+          )}
+
+          <div className="om-html-alt-divider">
+            <span>{t('Or start another way')}</span>
+          </div>
+
+          <div className="om-html-alt-tabs">
+            {ALT_SOURCE_CHIPS.map(chip => (
+              <Button
+                key={chip.tab}
+                type="button"
+                size="sm"
+                variant="plain"
+                className="om-html-alt-chip"
+                data-active={sourceTab === chip.tab || undefined}
+                onClick={() => onToggleSourceTab(chip.tab)}
+              >
+                <RemixIcon name={chip.icon} size={14} />
+                <span>{t(chip.label)}</span>
+              </Button>
+            ))}
+          </div>
+        </>
+      )}
 
       {sourceTab === 'paste' && (
         <div className="om-html-alt-panel">
@@ -331,11 +335,10 @@ export function HtmlUploadDropzone({
                 ) : pastedAnalysis.kind === 'jsx_warning' ? (
                   <span className="text-xs text-text-muted">{t('Static HTML / SVG preview only')}</span>
                 ) : (
-                  <LiveCoverFrame
-                    srcDoc={pastedAnalysis.html}
+                  <HtmlPastePreview
+                    html={pastedAnalysis.html}
                     title={title.trim() || pastedAnalysis.title || t('Live preview')}
                     category={category}
-                    variant="desktop"
                   />
                 )}
               </div>

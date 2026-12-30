@@ -33,6 +33,7 @@ import { REPO_ROOT } from '../paths.ts';
 import type { VideoSpec } from '../../../../packages/opentv-shared/workflow-scope.ts';
 import { canUsePersonalSummary } from '../../../../packages/opentv-shared/workspace-billing.ts';
 import { mediaLimitMessage, type MediaLimit } from '../../../../packages/opentv-shared/media-limit.ts';
+import { extractRequiredUsdFromError, formatQuoteUsd } from '../../../../packages/opentv-contracts/quote-usd.ts';
 import type { LinkBilling } from '../../../../packages/opentv-shared/link-billing.ts';
 import {
   cleanOpenDesignOutboundUrl,
@@ -56,6 +57,7 @@ import type {
 import { audioPrice, audioPriceUnit, isLiteModelId } from '../../../../packages/opentv-shared/model-presets.ts';
 import {
   canonicalizeVideoMode,
+  extractCatalogSpeechVoices,
   findResolutionMatch,
   getActiveImageProfiles,
   getAllowedDurations,
@@ -65,6 +67,7 @@ import {
   openDesignModelSupportsRequest,
   pickClosestDuration,
   resolveSpeechVoice,
+  voiceOptionId,
 } from '../../../../packages/opentv-shared/model-capabilities.ts';
 import {
   AMR_PROFILE_ENDPOINTS,
@@ -1641,20 +1644,8 @@ function promptLengthLimit(row: Record<string, unknown>): number | undefined {
 }
 
 function parseSpeechCapabilities(row: Record<string, unknown>, caps: Record<string, unknown>): ModelCapabilities {
-  const schema = row.input_schema as {
-    required?: unknown;
-    properties?: { voice?: { enum?: unknown; default?: unknown } };
-  } | undefined;
-  const voice = schema?.properties?.voice;
-  const group = caps.voices as { values?: unknown; default?: unknown } | undefined;
-  const choices = Array.isArray(voice?.enum) ? voice.enum : Array.isArray(caps.voices) ? caps.voices : group?.values;
-  const preferred = voice?.default ?? caps.default_voice ?? group?.default;
-  const ids = (Array.isArray(choices) ? choices : []).map(item =>
-    typeof item === 'string' ? item : item?.id,
-  );
-  const voices = [...new Set(ids.filter((id): id is string => typeof id === 'string' && !!id.trim()).map(id => id.trim()))];
-  const declaredDefault = typeof preferred === 'string' ? preferred.trim() : '';
-  const defaultVoice = declaredDefault && (!voices.length || voices.includes(declaredDefault)) ? declaredDefault : undefined;
+  const schema = row.input_schema as { required?: unknown } | undefined;
+  const { voices, defaultVoice } = extractCatalogSpeechVoices(row, caps);
   return {
     ...(voices.length ? { voices } : {}),
     ...(defaultVoice ? { defaultVoice } : {}),
@@ -1879,11 +1870,14 @@ function buildOpenDesignParamSpecs(
   }
 
   if (kind === 'audio' || kind === 'audio_speech') {
+    const voiceOptions = capabilities?.voices
+      ?.map(voiceOptionId)
+      .filter((id): id is string => Boolean(id));
     specs.push({
       key: 'voice',
       label: 'Voice ID',
-      type: capabilities?.voices?.length ? 'select' : 'string',
-      ...(capabilities?.voices?.length ? { options: capabilities.voices, defaultValue: capabilities.defaultVoice } : {}),
+      type: voiceOptions?.length ? 'select' : 'string',
+      ...(voiceOptions?.length ? { options: voiceOptions, defaultValue: capabilities?.defaultVoice } : {}),
       description: 'Provider voice identifier for text-to-speech synthesis.',
     });
   } else if (kind === 'audio_music') {
@@ -2581,6 +2575,7 @@ export class OpenDesignMediaError extends Error {
   readonly limitCode?: MediaLimit;
   readonly status: number;
   readonly retryAfterMs?: number;
+  readonly requiredUsd?: number;
   readonly billing?: LinkBilling;
   readonly authExpired?: boolean;
 
@@ -2595,14 +2590,14 @@ export class OpenDesignMediaError extends Error {
     const policy = contentPolicyCategory(errText);
     const blocked = status === 403 && policy;
     const code = status === 402 ? 'insufficient_balance' : status === 403 && !blocked ? 'tier_limit_exceeded' : limit;
-    const requiredCredits = status === 402 ? /required\s+credits\s*[:=]\s*(\d+)/i.exec(errText)?.[1] : undefined;
+    const requiredUsd = status === 402 ? extractRequiredUsdFromError(errText) : undefined;
     const baseMessage = mediaLimitMessage(code, false);
     const unknownState = status === 409 ? parseUnknownRequestState(errText) : undefined;
     const message = blocked
       ? '内容未通过审核，请调整后再试。'
       : baseMessage
-        ? requiredCredits
-          ? `${baseMessage} (Required credits: ${requiredCredits})`
+        ? requiredUsd !== undefined
+          ? `${baseMessage} (Required: ${formatQuoteUsd(requiredUsd)})`
           : baseMessage
         : unknownState?.isUnknownState
           ? unknownState.taskId
@@ -2614,12 +2609,14 @@ export class OpenDesignMediaError extends Error {
     this.limitCode = limit;
     this.status = status;
     this.retryAfterMs = retryAfterMs;
+    this.requiredUsd = requiredUsd;
     if (status === 402 || (status === 403 && !blocked)) {
       const destination = new URL(cleanOpenDesignOutboundUrl(status === 402 ? 'billing_recharge' : 'billing_plan'));
       if (workspaceId) destination.searchParams.set('workspaceId', workspaceId);
       this.billing = {
         code: status === 402 ? 'insufficient_balance' : 'tier_limit_exceeded',
         rechargeUrl: destination.href,
+        ...(requiredUsd !== undefined ? { requiredUsd } : {}),
       };
     } else if (status === 401) {
       this.authExpired = true;

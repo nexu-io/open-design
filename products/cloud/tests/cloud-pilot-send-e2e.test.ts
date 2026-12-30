@@ -20,6 +20,7 @@ import type { SuperAgentChat } from '../shared/super-agent.ts';
 import { applyChatPatch } from '../shared/super-agent-stream.ts';
 import { startPilot, mountsOf } from './cloud/pilot-http-fixture.ts';
 import { fixture } from './fixtures.ts';
+import { failureCases, failedInput } from './pilot-failure-cases.ts';
 import { serveTurnMetrics } from './turn-metrics.ts';
 
 /** A Pilot authorization that hands every turn the same client and a grant that needs no AMR. */
@@ -1068,7 +1069,7 @@ test('Pilot turn failures carry billing and model guidance through the live stre
   const pilot = startPilot(async () => null, undefined, undefined, undefined, id => {
     const requestId = id.split(':').at(-1);
     return requestId?.startsWith('retry-') ? undefined : requestId;
-  });
+  }, undefined, failedInput);
   await new Promise<void>(resolve => pilot.server.listen(0, '127.0.0.1', resolve));
   process.env.APP_DEPLOYMENT_MODE = 'cloud';
   process.env.PILOT_URLS = `http://127.0.0.1:${(pilot.server.address() as AddressInfo).port}`;
@@ -1082,12 +1083,7 @@ test('Pilot turn failures carry billing and model guidance through the live stre
       pilotAccess: testPilotAccess(createPilotClient()!),
     } as any;
     const { id } = await service.create({});
-    for (const [code, guidance, category] of [
-      ['quota_exceeded', 'top_up', 'TURN_FAILED'],
-      ['model_not_entitled', 'upgrade', 'MODEL_ERROR'],
-      ['network', undefined, undefined],
-      ['provider_error', undefined, undefined],
-    ] as const) {
+    for (const { id: code, reason, nested, expected, category, message } of failureCases) {
       const snapshots: SuperAgentChat[] = [];
       const unsub = await observeChatStream(service, id, chat => snapshots.push(chat));
       let finished: SuperAgentChat;
@@ -1095,7 +1091,8 @@ test('Pilot turn failures carry billing and model guidance through the live stre
         await service.start(id, { requestId: code, text: 'Add a new stage' }, runtime);
         finished = await service.waitForChat(id);
         assert.equal(finished.state, 'failed');
-        const expected = guidance && { code, canContinue: false, guidance };
+        assert.equal(finished.error, message, `${reason} / ${nested}`);
+        assert.equal(snapshots.at(-1)?.error, finished.error);
         assert.deepEqual(finished.pilotFailure, expected);
         if (category) assert.equal(finished.errorCode, category);
         assert.equal(snapshots.at(-1)?.state, 'failed');
@@ -1114,6 +1111,7 @@ test('Pilot turn failures carry billing and model guidance through the live stre
       await service.start(id, { requestId: `retry-${code}`, text: 'Continue after recovery' }, runtime);
       const resumed = await service.waitForChat(id);
       assert.equal(resumed.state, 'idle', resumed.error);
+      assert.equal(resumed.error, undefined);
       assert.equal(resumed.pilotFailure, undefined);
     }
   } finally {

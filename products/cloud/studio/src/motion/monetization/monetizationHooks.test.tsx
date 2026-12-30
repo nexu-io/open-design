@@ -934,6 +934,7 @@ describe('OpenGame monetization attribution & gate hooks', () => {
           entryId: hubEntryId,
           hubId: 'fable-5-2',
           subGate: 'hero',
+          recommendedPlan: 'pro',
         });
       });
       const hubCta = document.querySelector<HTMLAnchorElement>('[data-testid="monetization-gate-cta"]')!;
@@ -941,6 +942,11 @@ describe('OpenGame monetization attribution & gate hooks', () => {
       const hubUrl = new URL(hubCta.href);
       expect(hubUrl.searchParams.get('od_entry_source')).toBe('model_hub_upgrade');
       expect(hubUrl.searchParams.get('od_placement_id')).toBe('gui__studio__model_hub__video__hub_fable-5-2__hero');
+      expect(hubUrl.searchParams.get('plan')).toBe('pro');
+      await act(async () => { hubCta.click(); });
+      const clicked = new URL(hubCta.href).searchParams;
+      expect(clicked.get('od_placement_id')).toBe(hubUrl.searchParams.get('od_placement_id'));
+      expect(clicked.get('plan')).toBe('pro');
       const hubView = tracked().find(item => item.event === 'surface_view');
       expect(hubView?.properties).toMatchObject({
         hook_id: 'model_hub_upgrade',
@@ -981,14 +987,14 @@ describe('OpenGame monetization attribution & gate hooks', () => {
     }
   });
 
-  it('forwards recommendedPlan and billingCycle into local settings/account/subscription POST from a paid-tier gate', async () => {
+  it.each([true, false])('attributes local subscription POST and only forwards a ready offer (billing unavailable: %s)', async unavailable => {
     const { gatewayRequest } = await import('../gatewayClient');
     const { setMotionSignedIn } = await import('../trackingContext');
-    const mockGateway = vi.mocked(gatewayRequest);
+    const mockGateway = vi.mocked(gatewayRequest).mockClear();
     const prevImpl = mockGateway.getMockImplementation();
     mockGateway.mockImplementation(async (route: string) => {
       if (route === 'settings/account/subscription') return { url: 'https://open-design.ai/dashboard?billing=plan', opened: true };
-      return { state: 'signed-in', plan: 'free', balance: '0.00' };
+      return { state: 'signed-in', plan: 'free', balance: '0.00', billingUnavailable: unavailable };
     });
     setMotionSignedIn(true);
     try {
@@ -1000,6 +1006,8 @@ describe('OpenGame monetization attribution & gate hooks', () => {
           kind: 'plan',
           reason: 'plan_not_included',
           requiredPlan: 'pro',
+          templateId: 'night-sky',
+          subGate: 'hero',
           billingCycle: 'yearly',
           pageName: 'creative_studio',
           studioId: 'motion',
@@ -1021,10 +1029,16 @@ describe('OpenGame monetization attribution & gate hooks', () => {
           entryId: '33333333-4444-4555-8666-777777777777',
           studioId: 'motion',
           modality: 'video',
-          recommendedPlan: 'pro',
-          billingCycle: 'yearly',
+          templateId: 'night-sky',
+          subGate: 'hero',
+          ...(!unavailable ? { recommendedPlan: 'pro', billingCycle: 'yearly' } : {}),
         }),
       );
+      if (unavailable) {
+        const body = mockGateway.mock.calls.find(([route]) => route === 'settings/account/subscription')?.[2];
+        expect(body).not.toHaveProperty('recommendedPlan');
+        expect(body).not.toHaveProperty('billingCycle');
+      }
     } finally {
       if (prevImpl) mockGateway.mockImplementation(prevImpl);
       setMotionSignedIn(undefined);

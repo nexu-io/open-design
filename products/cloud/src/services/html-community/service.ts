@@ -12,6 +12,7 @@ import {
   type HtmlCommunityFeedResponse,
   type HtmlCommunityItem,
   type HtmlCommunityReactionId,
+  type HtmlCommunitySeoTemplates,
   type HtmlCommunitySortMode,
   type HtmlCommunityStats,
   type HtmlCommunityVisibility,
@@ -42,7 +43,7 @@ import {
   publicationReview,
   assertProfileVersion,
 } from './policy.ts';
-import { acceptsSeoDraft, displayHtmlItem } from './seo-review.ts';
+import { acceptsSeoDraft, displayHtmlItem, seoVersion } from './seo-review.ts';
 import { emptyHtmlStats, executeUploadAndDeploy, safeHtmlSlug, type UploadAndDeployInput } from './upload-deploy.ts';
 import type { HtmlCloudViewer, HtmlCommunityStorePort, HtmlStatsDelta } from './ports.ts';
 import { HtmlModerationService } from './moderation-service.ts';
@@ -166,7 +167,13 @@ export class HtmlCommunityService extends HtmlModerationService {
   }
 
   getLocalizedSeoOverrides(locale: string, category: HtmlCommunityCategory | null): {
-    hubCopyOverride: { seoTitle: string; seoDescription: string; heading: string; brandSuffix: string } | null;
+    hubCopyOverride: {
+      seoTitle: string;
+      seoDescription: string;
+      heading: string;
+      brandSuffix: string;
+      seoTemplates?: HtmlCommunitySeoTemplates;
+    } | null;
     categoryCopyOverride: { label: string; seoTitle: string; seoDescription: string } | null;
   } {
     return {
@@ -180,6 +187,31 @@ export class HtmlCommunityService extends HtmlModerationService {
     if (!url) throw new HtmlCommunityError(404, 'REVIEW_UNAVAILABLE', 'Review preview unavailable.');
     return url;
   };
+
+  private async authorPreview(viewer: HtmlCloudViewer, id: string) {
+    const item = await this.getOwnedSubmission(viewer, id);
+    if (!this.isolatedPreview) {
+      throw new HtmlCommunityError(503, 'PREVIEW_NOT_CONFIGURED', 'Isolated HTML preview is not configured.');
+    }
+    return {
+      preview: this.isolatedPreview,
+      target: { submissionId: item.id, authorId: item.authorId, version: seoVersion(item) },
+    };
+  }
+
+  async createAuthorPreviewUrl(viewer: HtmlCloudViewer, id: string, confirmUrl: string): Promise<string> {
+    const { preview, target } = await this.authorPreview(viewer, id);
+    const url = await preview.createAuthorPreviewUrl(target, confirmUrl);
+    if (!url) throw new HtmlCommunityError(404, 'NOT_FOUND', 'Private preview unavailable.');
+    return url;
+  }
+
+  async confirmAuthorPreview(viewer: HtmlCloudViewer, id: string, challenge: string): Promise<string> {
+    const { preview, target } = await this.authorPreview(viewer, id);
+    const url = await preview.confirmAuthorPreview(target, challenge);
+    if (!url) throw new HtmlCommunityError(404, 'NOT_FOUND', 'Private preview unavailable.');
+    return url;
+  }
 
   async getSnapshotAccess(slugOrId: string): Promise<{
     item: HtmlCommunityItem;
@@ -338,6 +370,15 @@ export class HtmlCommunityService extends HtmlModerationService {
     return result;
   }
 
+  /** Unknown links have no owner, so nobody can submit them. */
+  private async findLinkOwner(url: string): Promise<string | null> {
+    const [, , kind, slug] = new URL(url).pathname.split('/');
+    if (!slug) return null;
+    return kind === 'html'
+      ? (await this.store.getSubmission(slug))?.authorId ?? null
+      : this.store.findPublicationOwner(slug);
+  }
+
   async createSubmission(
     viewer: HtmlCloudViewer,
     input: {
@@ -395,6 +436,11 @@ export class HtmlCommunityService extends HtmlModerationService {
         'UNTRUSTED_SHARE_URL',
         'shareUrl and previewUrl must point to an official isolated OpenDesign share/preview origin.',
       );
+    }
+    for (const url of new Set([resolvedShareUrl, resolvedPreviewUrl])) {
+      if (await this.findLinkOwner(url) !== viewer.userId) {
+        throw new HtmlCommunityError(403, 'LINK_NOT_OWNED', 'You can only submit a link that you published.');
+      }
     }
 
     const now = Date.now();

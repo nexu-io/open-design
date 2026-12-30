@@ -2,6 +2,7 @@ import type {
   HtmlCommunityComment,
   HtmlCommunityItem,
   HtmlCommunityModerationStatus,
+  HtmlCommunitySeoTemplates,
   HtmlCommunityStats,
   HtmlUserProfile,
 } from '../../../shared/html-community.ts';
@@ -41,6 +42,8 @@ export interface HtmlCommunityStorePort {
   withFingerprintLock<T>(fingerprint: string, fn: () => Promise<T>): Promise<T>;
   hasDuplicateFingerprint(fingerprint: string, excludeId?: string): Promise<boolean>;
   getSubmission(idOrSlug: string): Promise<HtmlCommunityItem | null>;
+  /** Viewer ID of whoever currently publishes this design, game or motion link. */
+  findPublicationOwner(slug: string): Promise<string | null>;
   listSeoReviews(limit: number, offset: number): Promise<HtmlCommunityItem[]>;
   updateSeoDraft(expected: HtmlCommunityItem, draft: NonNullable<HtmlCommunityItem['seoEnrichment']>, approvedAt?: number): Promise<HtmlCommunityItem | null>;
   upsertSubmission(item: HtmlCommunityItem & { expected?: HtmlCommunityItem }, actor?: 'owner' | 'moderator'): Promise<HtmlCommunityItem>;
@@ -118,6 +121,7 @@ export interface HtmlCatalogPort {
     seoDescription: string;
     heading: string;
     brandSuffix: string;
+    seoTemplates?: HtmlCommunitySeoTemplates;
   } | null;
   getCachedCategoryCopy?(locale: string, category: HtmlCommunityItem['category']): {
     label: string;

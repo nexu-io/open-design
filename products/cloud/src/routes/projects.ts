@@ -4,7 +4,6 @@ import { formatRedirectHostLabel } from '../auth/oauth21.ts';
 import type { AuthStore } from '../auth/store.ts';
 import { resolveAuthClientAppRaw, type AuthContext, type PatScope, type WorkspaceRole } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
-import type { ProjectType } from '../db/schema/projects.ts';
 import type { ActiveProjectAgentTurn } from '../services/agent-turns.ts';
 import type { AssetNamesService } from '../services/asset-names-service.ts';
 import type { CatalogPort } from '../services/catalog-service.ts';
@@ -98,7 +97,7 @@ async function requireAuth(
   return auth;
 }
 
-function handleError(c: Context, error: unknown): Response {
+export function handleProjectRouteError(error: Error, c: Context): Response {
   if (isCloudError(error)) {
     return c.json(error.toJSON(), error.status as 400);
   }
@@ -108,12 +107,20 @@ function handleError(c: Context, error: unknown): Response {
   );
 }
 
+function parseProjectType(value: unknown) {
+  if (value == null) return undefined;
+  if (value === 'natural_language' || value === 'template' || value === 'reference_video' || value === 'legacy') {
+    return value;
+  }
+  throw new CloudError('INVALID_ARGUMENT', 'Unsupported projectType.', { status: 400, applied: false });
+}
+
 const READ_REQ = { scope: 'projects:read' } as const;
 const WRITE_REQ = { scope: 'projects:write', minRole: 'editor' } as const;
 
 export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables: ProductRouteVariables }> {
   const app = new Hono<{ Variables: ProductRouteVariables }>();
-  app.onError((err, c) => handleError(c, err));
+  app.onError(handleProjectRouteError);
 
   // GET /motion-api/projects — List workspace projects & sessions.
   // Avoid HTTP disk caching and conditional 304 revalidation for private workspace JSON:
@@ -133,7 +140,7 @@ export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables
       title?: string;
       templateId?: string;
       locale?: string;
-      projectType?: ProjectType;
+      projectType?: unknown;
       requirements?: string;
       namingLanguage?: string;
       sessionId?: string;
@@ -157,7 +164,7 @@ export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables
         title: body.title,
         templateId: body.templateId,
         locale: body.locale,
-        projectType: body.projectType,
+        projectType: parseProjectType(body.projectType),
         requirements: body.requirements,
         namingLanguage: body.namingLanguage,
         sessionId: body.sessionId,

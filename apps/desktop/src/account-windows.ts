@@ -15,7 +15,7 @@ import { attachDownloads } from "./downloads.js";
 import { attachUpdater } from "./updater.js";
 import { updateLocked } from "./update-restart.js";
 import { attachQuit, confirmDownloads, stopChild } from "./quit.js";
-import { allValid, lockForLeave, unlockEditor, type Permission, navigateEditor, cancelLeave } from "./close.js";
+import { allValid, lockForLeave, notifyLeaveCancelled, unlockEditor, type Permission, navigateEditor, cancelLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
 import { isStudioSite, resumeExpiredStudio, studio } from "./studio.js";
@@ -26,7 +26,7 @@ const localPage = (message: string): string => "data:text/html;charset=utf-8," +
 
 export async function openAccountWindows(
   root: string, runtime: DesktopShellRuntime,
-  createWindow: (profile: Session, login: (switchAccount?: boolean) => void, ready: () => boolean) => { win: BrowserWindow; open: (url?: string) => void },
+  createWindow: (profile: Session, login: (switchAccount?: boolean) => void, ready: () => boolean, opener?: BrowserWindow) => { win: BrowserWindow; open: (url?: string) => void },
 ): Promise<void> {
   let profiles, profile: Session;
   for (;;) {
@@ -84,9 +84,9 @@ export async function openAccountWindows(
   function create(profile: Session, group = {
     editors: new Map() as Editors, owners: new Map<BrowserWindow, string | undefined>(),
     closingOne: false, switching: false, suspendedAccount: null as string | null,
-  }): { win: BrowserWindow; open(url?: string): void } {
+  }, opener?: BrowserWindow): { win: BrowserWindow; open(url?: string): void } {
     const ready = () => !signingIn && !group.closingOne && idle();
-    const { win, open } = createWindow(profile, login, ready);
+    const { win, open } = createWindow(profile, login, ready, opener);
     const editors = group.editors;
     const bar = nativeProgress(win);
     jobs?.attach(win, bar);
@@ -95,7 +95,7 @@ export async function openAccountWindows(
     const detachProjects = attachProjectWindows(win, zh, group.owners, () => ready() && !runtime.getState().boot.safeModeActive &&
       isStudioSite(win.webContents.getURL()) && !group.suspendedAccount &&
       ["Active", "SignedOut"].includes(runtime.getState().session.phase),
-      () => create(profile, group));
+      () => create(profile, group, win));
     win.once("closed", () => {
       detachProjects();
       editors.delete(win);
@@ -124,7 +124,12 @@ export async function openAccountWindows(
 
     async function change(signal: AbortSignal, switchAccount: boolean): Promise<void> {
       const candidate = await requestLogin(win, zh, signal, switchAccount);
-      if (!candidate || !await waitForIdle(win) || signal.aborted) return;
+      function interrupted(): void {
+        if (!signal.aborted && !win.isDestroyed()) notifyLeaveCancelled(win, "signIn");
+      }
+      if (!candidate || signal.aborted) return;
+      if (!await waitForIdle(win)) return interrupted();
+      if (signal.aborted) return;
       const session = runtime.getState().session;
       if (session.phase === "Active" && session.activeAccountId === candidate.accountId) {
         // requestLogin already verified the identity in a separate partition.
@@ -159,21 +164,26 @@ export async function openAccountWindows(
           const current = view.getURL();
           if (!isStudioSite(current)) return resumeExpiredStudio(view);
           if (current !== url) return;
-          await navigateEditor(editor, idle, () => view.reload(), { signal });
+          await navigateEditor(editor, idle, () => view.reload(), { signal, reason: "signIn" });
         }));
         return;
       }
       const decisions = new Map<BrowserWindow, Permission>();
       for (const editor of editors.keys()) {
         const decision = await lockForLeave(editor, signal);
-        if (!decision || signal.aborted || !idle()) return;
+        if (!decision) return;
+        if (signal.aborted || !idle()) return interrupted();
         decisions.set(editor, decision);
       }
       const returning = group.suspendedAccount === candidate.accountId;
-      if (!await allValid([...decisions.values()].map(entry => entry.snapshot))) return;
-      if (signal.aborted || !idle() || win.isDestroyed()) return;
+      const snapshots = [...decisions.values()].map(entry => entry.snapshot);
+      if (!await allValid(snapshots)) {
+        if (!snapshots.some(snapshot => snapshot.unresponsive)) interrupted();
+        return;
+      }
+      if (signal.aborted || !idle() || win.isDestroyed()) return interrupted();
       if (!returning && !confirmDownloads(win, downloads, true)) return;
-      if (signal.aborted || !idle() || win.isDestroyed()) return;
+      if (signal.aborted || !idle() || win.isDestroyed()) return interrupted();
       const previous = runtime.getState().session.activeAccountId;
       const target = deriveAccountKey(candidate.accountId);
       let next = { win, open };

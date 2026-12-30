@@ -108,12 +108,13 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const payload = await res.json().catch(() => null);
   if (!res.ok) {
     const errObj = payload?.error;
+    const errMessage = typeof errObj === 'string' ? errObj : errObj?.message;
     throw new HtmlCommunityApiError(
-      errObj?.message || payload?.message || `Request failed (${res.status})`,
+      errMessage || payload?.message || `Request failed (${res.status})`,
       res.status,
-      errObj?.code || 'REQUEST_FAILED',
-      errObj?.settingsHandoff,
-      errObj?.details,
+      (typeof errObj === 'object' && errObj?.code) || 'REQUEST_FAILED',
+      typeof errObj === 'object' ? errObj?.settingsHandoff : undefined,
+      typeof errObj === 'object' ? errObj?.details : undefined,
     );
   }
   return payload as T;
@@ -243,6 +244,10 @@ export const htmlCommunityClient = {
       method: 'PATCH',
       body: JSON.stringify(body),
     });
+  },
+
+  createAuthorPreview(id: string): Promise<{ url: string }> {
+    return requestJson(`${BASE}/submissions/${encodeURIComponent(id)}/author-preview`, { method: 'POST' });
   },
 
   withdrawSubmission(id: string): Promise<{ submission: HtmlCommunityItem }> {

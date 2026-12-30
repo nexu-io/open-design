@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const QUEUE_NAMES = {
   mediaIngest: 'media-ingest',
+  mcpImageIngest: 'mcp-image-ingest',
   mediaGenerate: 'media-generate',
   renderExport: 'render-export',
   blobGc: 'blob-gc',
@@ -49,6 +50,7 @@ export const uploadCommitPayloadSchema = z.object({
   jobId: uuidSchema,
   workspaceId: uuidSchema,
   uploadId: uuidSchema,
+  mcpImage: z.literal(true).optional(),
   userId: uuidSchema.optional(),
   ownerMemberId: z.string().min(1).max(128).optional(),
   purpose: z.enum(['library_asset', 'project_asset', 'project_archive']),
@@ -118,6 +120,16 @@ export const generateVideoSpritePayloadSchema = z.object({
   height: z.number().int().positive().optional(),
 });
 
+export const loudnessClipSchema = z.object({
+  mediaStart: z.number().finite().nonnegative(),
+  duration: z.number().finite().positive().nullable(),
+  playbackRate: z.number().finite().positive(),
+  volume: z.number().finite().nonnegative(),
+}).refine(({ mediaStart, duration, playbackRate }) => {
+  const span = duration === null ? 0 : duration * playbackRate;
+  return (duration === null || span > 0) && (mediaStart + span) * 1e6 <= Number.MAX_SAFE_INTEGER;
+});
+
 export const loudnessNormalizePayloadSchema = z.object({
   jobId: uuidSchema,
   workspaceId: uuidSchema,
@@ -125,6 +137,7 @@ export const loudnessNormalizePayloadSchema = z.object({
   blobScope: blobScopeSchema,
   sha256: sha256Schema,
   targetPath: z.string().min(1).max(240),
+  clip: loudnessClipSchema.optional(),
   targetLufs: z.number().min(-36).max(-5).default(-16),
 });
 

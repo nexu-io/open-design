@@ -3,8 +3,8 @@ name: video
 description: >-
   Plan, create, edit, template-adapt, recreate, preview, and export code-rendered editable motion graphics and MG
   videos (MP4), including kinetic typography, data explainers, UI demos, and subtitle-synced motion templates. Do
-  NOT trigger for multi-shot narrative AI video canvases (tv), standalone raw video clips (media), decks (ppt), or
-  games (game).
+  NOT trigger for anime/stylized AI videos or multi-shot narrative AI video canvases (tv), standalone AI video clips
+  (media), decks (ppt), or games (game).
 ---
 
 # Editable Motion Video & Motion-Graphics Production
@@ -13,6 +13,7 @@ Author, adapt, edit, and export editable multi-scene motion videos and motion-gr
 
 ## 1. Classify the video workflow first
 
+0. **Exclude generative anime & narrative AI videos:** Stylized anime videos, manga/comic animations, short dramas, and AI-generated character footage belong in TV Studio (multi-shot narrative) or standalone AI video generation (single clip)—never substitute code-rendered HTML/GSAP motion graphics when the user asks for an anime or AI-generated video.
 1. **Original film / storyboard / game or product promo trailer:** Design an intentional visual rhythm, kinetic typography, scene transitions, and audio pacing—never produce a static slide-flipping PPT masquerading as motion graphics. If the user asks to approve a storyboard first before rendering, stop after delivering the shot-by-shot plan and wait for confirmation.
 2. **Scoped edit on an existing motion project:** Inspect the current project metadata, revision, and source files first; modify only what was requested (copy, theme/dark mode, card timing, audio swap) and preserve locked elements and project history.
 3. **Catalog template adaptation:** Browse or inspect the requested template first, honor any no-paid-generation constraints strictly (pure procedural/code motion when requested), and adapt structure cleanly.

@@ -1,4 +1,5 @@
 import { htmlItemForDisplay } from '../../../../shared/html-community-url';
+import { isPrivateUpload } from './useAuthorPreview';
 import { useHtmlCommunityWrite } from './useHtmlCommunityWrite';
 import { Dialog } from '@base-ui/react/dialog';
 import {
@@ -11,13 +12,16 @@ import {
 } from 'react';
 import {
   HTML_COMMUNITY_BRAND_NAME,
+  isVisibleInPublicHtmlCommunity,
   type HtmlCommentAnchor,
   type HtmlCommunityComment,
   type HtmlCommunityItem,
   type HtmlCommunityReactionId,
 } from '../../../../shared/html-community';
 import {
+  formatHtmlExploreDetailDescription,
   formatHtmlExploreDetailTitle,
+  getHtmlCommunityLocaleCopy,
   localizedHtmlCommunityPath,
   parseLocalizedHtmlCommunityPath,
   type HtmlCommunityLocale,
@@ -30,6 +34,7 @@ import { HtmlCommunityApiError, htmlCommunityClient, localizeHtmlItem } from './
 import { assignUniquePixelAvatars } from './htmlCommunityVisuals';
 import { useHtmlFeedNavigation } from './htmlFeedEngine';
 import { trackHtmlExploreAction } from './htmlExploreTracking';
+import { useHtmlCommunityLayout } from './htmlCommunityLayout';
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -79,6 +84,22 @@ function resolveCanonicalShareUrl(
   return raw;
 }
 
+function resolveShareUrlWithRef(fullShareUrl: string, authorHandle: string | null | undefined): string {
+  if (!fullShareUrl) return '';
+  const refHandle = authorHandle?.replace(/^@/, '').trim();
+  if (!refHandle || !/^https?:\/\//i.test(fullShareUrl)) return fullShareUrl;
+  try {
+    const parsed = new URL(fullShareUrl);
+    if (!parsed.searchParams.has('ref')) {
+      parsed.searchParams.set('ref', refHandle);
+      return parsed.toString();
+    }
+  } catch (err) {
+    logNonCriticalError('append ref query param', err);
+  }
+  return fullShareUrl;
+}
+
 type ViewerEngagement = {
   liked: boolean;
   bookmarked: boolean;
@@ -112,6 +133,7 @@ export function HtmlCommunityDetailModal({
   onSelectTopic: (topic: string) => void;
   onNotify?: (message: string, variant?: 'info' | 'error') => void;
 }) {
+  const layout = useHtmlCommunityLayout();
   const { t, locale } = useI18n();
   const communityLocale = useMemo(() => resolveCommunityLocale(locale), [locale]);
   const [internalId, setInternalId] = useState<string | null>(itemId);
@@ -357,10 +379,34 @@ export function HtmlCommunityDetailModal({
   useEffect(() => {
     if (!activeItem) return;
     const prevTitle = document.title;
-    // Match the server-rendered title so hydration does not replace a localized title with English.
-    document.title = formatHtmlExploreDetailTitle(localized.title, activeItem.category, locale, HTML_COMMUNITY_BRAND_NAME);
-    return () => { document.title = prevTitle; };
-  }, [activeItem, locale, localized.title]);
+    const nextTitle = formatHtmlExploreDetailTitle(localized.title, activeItem.category, communityLocale, HTML_COMMUNITY_BRAND_NAME);
+    const localeCopy = getHtmlCommunityLocaleCopy(communityLocale);
+    const rawDesc = localized.description.trim()
+      || localeCopy.defaultDetailDescription(localeCopy.categoryLabel(activeItem.category), activeItem.authorName);
+    const nextDesc = formatHtmlExploreDetailDescription(rawDesc, communityLocale);
+
+    // Match the server-rendered metadata so SPA navigation & hydration keep per-work title/description.
+    document.title = nextTitle;
+    const metaUpdates: Array<{ el: Element; prev: string | null }> = [];
+    const setMeta = (selector: string, content: string) => {
+      const el = document.querySelector(selector);
+      if (!el) return;
+      metaUpdates.push({ el, prev: el.getAttribute('content') });
+      el.setAttribute('content', content);
+    };
+    setMeta('meta[name="description"]', nextDesc);
+    setMeta('meta[property="og:title"]', nextTitle);
+    setMeta('meta[property="og:description"]', nextDesc);
+    setMeta('meta[name="twitter:title"]', nextTitle);
+    setMeta('meta[name="twitter:description"]', nextDesc);
+
+    return () => {
+      document.title = prevTitle;
+      for (const { el, prev } of metaUpdates) {
+        if (prev !== null) el.setAttribute('content', prev);
+      }
+    };
+  }, [activeItem, communityLocale, localized.title, localized.description]);
 
   useEffect(() => {
     setPinMode(false);
@@ -372,6 +418,10 @@ export function HtmlCommunityDetailModal({
 
   const embedShareUrl = resolveCanonicalShareUrl(activeItem, communityLocale, false);
   const fullShareUrl = resolveCanonicalShareUrl(activeItem, communityLocale, true);
+  const shareUrlWithRef = resolveShareUrlWithRef(fullShareUrl, activeItem?.authorHandle);
+  const shareOnXUrl = activeItem && isVisibleInPublicHtmlCommunity(activeItem)
+    ? `${typeof window !== 'undefined' && window.location?.origin ? window.location.origin : ''}${localizedHtmlCommunityPath(communityLocale, activeItem.slug || activeItem.id)}`
+    : shareUrlWithRef;
   const openTabHref = embedShareUrl || activeItem?.previewUrl || '';
 
   const applyEngagement = async (
@@ -428,26 +478,18 @@ export function HtmlCommunityDetailModal({
     if (!activeItem) return;
     trackHtmlExploreAction('copy_link', { page: 'work_detail', area: 'modal', item: activeItem });
     void htmlCommunityClient.interact(activeItem.id, { action: 'share' })
+      .then(res => {
+        if (!res?.item) return;
+        setItem(prev => (prev && prev.id === res.item.id ? res.item : prev));
+        onItemUpdated(res.item);
+      })
       .catch(err => logNonCriticalError('track share', err));
   };
 
   const copyShareUrl = async () => {
-    if (!activeItem || !fullShareUrl) return;
-    let urlToCopy = fullShareUrl;
-    const refHandle = activeItem.authorHandle?.replace(/^@/, '').trim();
-    if (refHandle && /^https?:\/\//i.test(urlToCopy)) {
-      try {
-        const parsed = new URL(urlToCopy);
-        if (!parsed.searchParams.has('ref')) {
-          parsed.searchParams.set('ref', refHandle);
-          urlToCopy = parsed.toString();
-        }
-      } catch (err) {
-        logNonCriticalError('append ref query param', err);
-      }
-    }
+    if (!activeItem || !shareUrlWithRef) return;
     try {
-      await navigator.clipboard.writeText(urlToCopy);
+      await navigator.clipboard.writeText(shareUrlWithRef);
     } catch (err) {
       logNonCriticalError('copy share link', err);
     }
@@ -493,8 +535,8 @@ export function HtmlCommunityDetailModal({
         }
       }}
     >
-      <Dialog.Portal>
-        <Dialog.Backdrop className="om-design-dialog-backdrop" />
+      <Dialog.Portal data-html-layout={layout}>
+        <Dialog.Backdrop className="om-design-dialog-backdrop om-html-dialog-backdrop" />
         <Dialog.Popup
           className="om-html-detail-popup"
           data-fullscreen-stage={isStageFullscreen || undefined}
@@ -503,7 +545,8 @@ export function HtmlCommunityDetailModal({
         >
           <HtmlDetailStage
             stageRef={stageRef} activeItem={activeItem} localizedTitle={localized.title}
-            openTabHref={openTabHref} canCopyShareUrl={Boolean(fullShareUrl)}
+            openTabHref={openTabHref} shareUrl={shareUrlWithRef} shareOnXUrl={shareOnXUrl}
+            canCopyShareUrl={Boolean(shareUrlWithRef) && !isPrivateUpload(activeItem)}
             loading={loading} fetchError={fetchError?.message ?? null} isStageFullscreen={isStageFullscreen}
             asideOpen={asideOpen} commentsCount={comments.length}
             liked={viewer.liked} bookmarked={viewer.bookmarked} copied={copied}
@@ -517,13 +560,14 @@ export function HtmlCommunityDetailModal({
             feedNav={feedNav}
             onClose={onClose} onToggleAside={toggleAside} onToggleFullscreen={toggleStageFullscreen}
             onToggleLike={toggleLike} onToggleBookmark={toggleBookmark}
-            onCopyShareUrl={() => void copyShareUrl()} onRemix={handleRemix}
+            onCopyShareUrl={() => void copyShareUrl()}
+            onRecordShare={recordShare} onRemix={handleRemix}
           />
 
           {asideOpen && (
             <HtmlDetailComments
               activeItem={activeItem} localizedTitle={localized.title} localizedDescription={localized.description}
-              communityLocale={communityLocale} fullShareUrl={fullShareUrl}
+              communityLocale={communityLocale} shareUrl={layout === 'workspace' ? shareUrlWithRef : fullShareUrl}
               loading={loading} comments={comments} relatedItems={relatedItems}
               commentAvatarMap={commentAvatarMap} viewer={viewer} copied={copied}
               commentInputRef={commentInputRef}
@@ -535,7 +579,8 @@ export function HtmlCommunityDetailModal({
               }}
               onCloseAside={() => setAsideOpen(false)} onCloseModal={onClose} onRemix={handleRemix}
               onToggleLike={toggleLike} onToggleBookmark={toggleBookmark} onToggleReaction={toggleReaction}
-              onCopyShareUrl={() => void copyShareUrl()} onRecordShare={recordShare}
+              onCopyShareUrl={() => void copyShareUrl()}
+              onRecordShare={recordShare}
               onSubmitComment={submitComment} onSelectTopic={onSelectTopic} onNavigateItem={handleNavigate}
             />
           )}

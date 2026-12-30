@@ -17,6 +17,7 @@ import type {
   DesignProjectDetail,
 } from '../../providers/design-cloud-client';
 import type { DesignCloudProjectController } from '../../providers/design-cloud-controller';
+import { sanitizeExportBaseName } from '../../runtime/cloud-export';
 import { buildStaticPreviewSrcDoc } from './preview-stylesheets';
 import styles from './CloudEditor.module.css';
 
@@ -276,7 +277,7 @@ export function CloudDesignFilesView({
     setError('');
     try {
       const blob = await buildSelectedFilesZipBlob(client, project.projectId, selectedList, versionId);
-      const safeTitle = (project.title || 'design').replace(/[^\w\-. ]+/g, '_').trim() || 'design';
+      const safeTitle = sanitizeExportBaseName(project.title);
       triggerBlobDownload(blob, `${safeTitle}-selected.zip`);
     } catch {
       setError(copy.zipFailed);
