@@ -234,6 +234,13 @@ export function StudioLauncherModelPicker({
     // Odi sends turns directly, so it also needs the restored selection shown in the trigger.
     if (isOdi) {
       const available = pilotOnline && !cloudGuest && activeAgent?.models.some(model => model.id === selection.model);
+      if (pilotOnline && !cloudGuest && !runtimesLoading && selection.model !== 'default' && !available) {
+        // A retired pick should follow Pilot defaults again without overwriting the saved preference.
+        userPickedRef.current = false;
+        setUserPicked(false);
+        setLastCloudModel(null);
+        setSelection(prev => ({ ...prev, model: activeAgent?.models.find(model => model.default)?.id ?? 'default' }));
+      }
       onSelectionChange(available && selection.model !== 'default' ? selection : null);
       return;
     }
@@ -242,7 +249,7 @@ export function StudioLauncherModelPicker({
       return;
     }
     onSelectionChange(selection);
-  }, [isOdi, pilotOnline, cloudGuest, activeAgent, userPicked, selection, onSelectionChange]);
+  }, [isOdi, pilotOnline, cloudGuest, runtimesLoading, activeAgent, userPicked, selection, onSelectionChange]);
 
   const handleChangeSelection = useCallback((next: AgentSelection) => {
     userPickedRef.current = true;

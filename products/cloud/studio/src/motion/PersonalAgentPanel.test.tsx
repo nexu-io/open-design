@@ -359,7 +359,7 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
       setNativeValue(composer!, 'Draft a launch poster');
     });
     expect(container.querySelector('.om-pa-composer-bar [data-picker="odi"]')).not.toBeNull();
-    await act(async () => picker.select({ engine: 'pilot', model: 'cloud-picked-model', reasoning: 'default' }));
+    await act(async () => picker.select({ engine: 'pilot', model: 'anthropic/claude-sonnet-5.6', reasoning: 'default' }));
     expect(composer!.value).toBe('Draft a launch poster');
     const sendBtn = container.querySelector<HTMLButtonElement>('button.om-pa-send-circle');
     expect(sendBtn).not.toBeNull();
@@ -370,7 +370,7 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
 
     const turnCall = calls.find((c) => c.method === 'POST' && c.url.includes('/personal-agent/turns'));
     expect(turnCall).toBeDefined();
-    expect(turnCall!.body).toMatchObject({ text: 'Draft a launch poster', locale: 'zh-CN', model: 'cloud-picked-model' });
+    expect(turnCall!.body).toMatchObject({ text: 'Draft a launch poster', locale: 'zh-CN', model: 'claude-sonnet-5.6' });
 
     // 3. Open settings modal -> Memory tab -> verify export auto-redaction notice + PUT memories forwards locale.
     const settingsBtn = container.querySelector<HTMLButtonElement>('.om-pa-drawer-trigger-wrap button');

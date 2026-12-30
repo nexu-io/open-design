@@ -22,6 +22,7 @@ import type {
 import type { RouteBriefs } from '../unsentContent';
 import { isUpstreamServiceAuthError } from '../authRecoveryStore';
 import { trackV2ElementClicked } from '../trackingV2';
+import { odiTurnModelId } from './odiTurnModel';
 import type { DrawerTab } from './PersonalAgentDrawer';
 import {
   copyTextToClipboard,
@@ -102,7 +103,7 @@ export function usePersonalAgentActions({
   setDrawerOpen,
   openDrawerTo,
   briefs,
-  model,
+  model: pilotModel,
   composerText,
   setComposerText,
   setCursorPos,
@@ -256,6 +257,7 @@ export function usePersonalAgentActions({
       );
     };
     try {
+      const model = odiTurnModelId(pilotModel);
       const res = await odiRequest<PersonalAgentTurnResponse>('personal-agent/turns', 'POST', {
         text,
         ...(model ? { model } : {}),
