@@ -21,7 +21,7 @@ test('privacy rules reject internal URLs, employee paths and private files witho
   assert.deepEqual(privacyFindings('README.md', url).map(x => x.rule), ['internal-link']);
   assert.deepEqual(privacyFindings('README.md', text).map(x => x.rule), ['personal-path']);
   assert(!JSON.stringify(privacyFindings('README.md', url)).includes('private'));
-  for (const file of ['desktop/src/auth-handoff.ts', 'desktop/tests/one-tap-handoff.test.mjs']) {
+  for (const file of ['src/auth/desktop-handoff.ts', 'tests/cloud/desktop-handoff.test.ts']) {
     assert(privacyFindings(file, url, 'source').some(finding => finding.rule === 'internal-link'));
     assert(privacyFindings(file, url, 'package').some(finding => finding.rule === 'internal-link'));
   }

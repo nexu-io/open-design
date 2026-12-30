@@ -349,6 +349,7 @@ function TvProjectTile({
       onOpen={() => openTvProject(project.id, project.activeCanvasId)}
       onToggle={() => selection?.onToggle(project.id)}
       onQuickToggle={selection?.onQuickToggle ? () => selection.onQuickToggle!(project.id) : undefined}
+      onQuickCreate={actions?.onCreateWithProject ? () => actions.onCreateWithProject!(project) : undefined}
       preview={
         <span className="om-asset-preview om-media-surface" data-kind="tv">
           {collageCount >= 2 ? (

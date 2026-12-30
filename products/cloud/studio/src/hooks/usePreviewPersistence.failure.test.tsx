@@ -3,6 +3,8 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { usePreviewPersistence } from './usePreviewPersistence';
+import { desktopDraftStatus, flushDesktopDrafts } from '../utils/desktopDrafts';
+import { trackStudioPendingEdit } from '../utils/studioPendingEdits';
 import { useToast } from './useToast';
 import { saveFailureFeedback } from '../utils/saveFailureFeedback';
 
@@ -47,6 +49,41 @@ it('shows one concise pause toast and preserves the failed save guard after it d
   } finally {
     act(() => root.unmount());
     vi.useRealTimers();
+  }
+});
+
+it('reports a failed save as unsaved until a later one succeeds', async () => {
+  const root = createRoot(document.createElement('div'));
+  let persistence!: ReturnType<typeof usePreviewPersistence>;
+  function Harness() {
+    persistence = usePreviewPersistence({
+      showToast: vi.fn(),
+      readOptionalProjectFile: async () => '',
+      writeProjectFile: async () => {},
+      recordEdit: async () => {},
+      previewIframeRef: { current: null },
+      activeCompPathRef: { current: 'index.html' },
+      reloadPreview: vi.fn(),
+    });
+    return null;
+  }
+  try {
+    await act(async () => root.render(<Harness />));
+    const queued = persistence.queueDomEditSave(async () => { throw new Error('offline'); });
+    expect(desktopDraftStatus().state).toBe('saving');
+    await expect(queued).rejects.toThrow('offline');
+    expect(desktopDraftStatus().state).toBe('unsaved');
+    await persistence.queueDomEditSave(async () => {});
+    expect(desktopDraftStatus().state).not.toBe('unsaved');
+
+    // Fails during an ordinary autosave, before the desktop client asks for a flush.
+    await expect(trackStudioPendingEdit(Promise.reject(new Error('offline')))).rejects.toThrow('offline');
+    expect(desktopDraftStatus().state).toBe('unsaved');
+    expect((await flushDesktopDrafts(1000)).state).toBe('unsaved');
+    await trackStudioPendingEdit(Promise.resolve());
+    expect(desktopDraftStatus().state).not.toBe('unsaved');
+  } finally {
+    act(() => root.unmount());
   }
 });
 

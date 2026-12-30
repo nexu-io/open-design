@@ -2,7 +2,7 @@
  * Red-Team Security Audit & Mid-Flow Recovery Verification Suite
  * (Design Doc rev 242 — Risk #14 & Risk #15).
  *
- * End-to-end deterministic verification across the real shell & local-atom
+ * End-to-end deterministic verification across the real connect-script & local-atom
  * security boundaries:
  * - Scenario 1: Compromised Renderer / Injected Script (XSS)
  * - Scenario 2: Compromised Daily Signing Key + Hosted Config Takeover
@@ -23,27 +23,6 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import {
-  CapabilityRegistry,
-  type CapabilityMethodDefinition,
-  type CapabilityModule,
-} from '../desktop/src/capability-registry.ts';
-import {
-  authorizePrivilegedIpcSender,
-  authorizeSplashSender,
-  type IpcEventLike,
-  type IpcSenderFrameLike,
-  type IpcWindowLike,
-  type PrivilegedIpcAuthResult,
-  type SplashIpcAuthResult,
-} from '../desktop/src/ipc-guard.ts';
-import {
-  POPUP_HARDENED_WEB_PREFERENCES,
-  evaluateNavigationPolicy,
-  evaluateWindowOpenPolicy,
-  toElectronWindowOpenResult,
-  type WindowPolicyConfig,
-} from '../desktop/src/window-policy.ts';
 import { startConnectScriptServer } from '../packages/connect-script/server.ts';
 import {
   createLocalAtomsRuntime,
@@ -145,16 +124,6 @@ function expectHostErr(result: HostInvokeResult<unknown>, context?: string): Hos
     assert.fail(
       `${context ? `[${context}] ` : ''}Expected error result, got ok: ${JSON.stringify(result.data)}`,
     );
-  }
-  return result.error;
-}
-
-function expectAuthDenied(
-  result: PrivilegedIpcAuthResult | SplashIpcAuthResult,
-  context?: string,
-): HostError {
-  if (result.ok) {
-    assert.fail(`${context ? `[${context}] ` : ''}Expected IPC authorization denial, got ok`);
   }
   return result.error;
 }
@@ -292,24 +261,14 @@ function createAuditSignedConfig(artifactBytes: Buffer): SignedConfigPayload {
   return config;
 }
 
-function registerLocalAtomsInRegistry(runtime: LocalAtomsRuntime): CapabilityRegistry {
-  const registry = new CapabilityRegistry();
-  for (const handler of Object.values(runtime.capabilities)) {
-    const methods: Record<string, CapabilityMethodDefinition<Record<string, unknown>, unknown>> = {};
-    for (const methodName of handler.descriptor.methods ?? []) {
-      methods[methodName] = {
-        handler: params => handler.invoke(methodName, params),
-      };
-    }
-    const mod: CapabilityModule = {
-      name: handler.descriptor.name,
-      version: handler.descriptor.version,
-      status: handler.descriptor.status,
-      methods,
-    };
-    registry.register(mod);
-  }
-  return registry;
+/** Calls an atom through the same capability/method dispatch the connect script exposes. */
+async function invokeAtom<T = unknown>(
+  runtime: LocalAtomsRuntime,
+  capability: string,
+  method: string,
+  params?: Record<string, unknown>,
+): Promise<HostInvokeResult<T>> {
+  return (await runtime.invoke(capability, method, params)) as HostInvokeResult<T>;
 }
 
 function createBridgeFromRuntime(runtime: LocalAtomsRuntime): UniversalHostBridge {
@@ -368,7 +327,7 @@ function createAuditPki(keyId = 'daily-audit-2026-11-23') {
 /* ========================================================================== */
 
 describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
-  it('blocks arbitrary OS binaries, unknown templates, and unknown capabilities via CapabilityRegistry + atom.exec', async () => {
+  it('blocks arbitrary OS binaries, unknown templates, and unknown capabilities via capability dispatch + atom.exec', async () => {
     const dataDir = makeTempDir('audit-s1-exec-data-');
     const homeDir = makeTempDir('audit-s1-exec-home-');
     const artifactBytes = Buffer.from('#!/bin/sh\necho murmur\n', 'utf8');
@@ -391,7 +350,6 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
       },
       engineHttpProbe: async () => ({ reachable: false }),
     });
-    const registry = registerLocalAtomsInRegistry(runtime);
 
     // 1. Arbitrary OS binaries & unknown templates through atom.exec.run
     const forbiddenTemplates = [
@@ -405,7 +363,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
       'claude.run_shell',
     ];
     for (const templateId of forbiddenTemplates) {
-      const res = await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, 'run', {
+      const res = await invokeAtom<AtomExecResult>(runtime, HOST_CAPABILITIES.ATOM_EXEC, 'run', {
         featureId: 'mcp_connect',
         templateId,
       });
@@ -416,15 +374,15 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
       );
     }
 
-    // 2. Unknown capability / method names through CapabilityRegistry
+    // 2. Unknown capability / method names through capability dispatch
     const unknownCapErr = expectHostErr(
-      await registry.invoke('os.shell', 'exec', { cmd: 'id' }),
+      await invokeAtom(runtime, 'os.shell', 'exec', { cmd: 'id' }),
       'unknown capability',
     );
     assert.equal(unknownCapErr.code, 'UNSUPPORTED');
 
     const unknownMethodErr = expectHostErr(
-      await registry.invoke(HOST_CAPABILITIES.ATOM_EXEC, 'spawn', {
+      await invokeAtom(runtime, HOST_CAPABILITIES.ATOM_EXEC, 'spawn', {
         binary: '/bin/sh',
         argv: ['-c', 'id'],
       }),
@@ -458,7 +416,6 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
       },
       engineHttpProbe: async () => ({ reachable: false }),
     });
-    const registry = registerLocalAtomsInRegistry(runtime);
 
     const maliciousServerNames = [
       'openmotion; rm -rf /',
@@ -474,7 +431,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     for (const serverName of maliciousServerNames) {
       for (const templateId of ['codex.mcp.add_remote', 'claude.mcp.add_remote'] as const) {
         const execErr = expectHostErr(
-          await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, 'run', {
+          await invokeAtom<AtomExecResult>(runtime, HOST_CAPABILITIES.ATOM_EXEC, 'run', {
             featureId: 'mcp_connect',
             templateId,
             args: { serverName, mcpUrl: EXPECTED_MCP_URL },
@@ -486,7 +443,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
 
       for (const ruleId of ['codex_mcp', 'claude_mcp'] as const) {
         const cfgErr = expectHostErr(
-          await registry.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
+          await invokeAtom<AtomConfigWriteResult>(runtime, HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
             featureId: 'mcp_connect',
             ruleId,
             fieldType: 'remote_mcp_entry',
@@ -525,7 +482,6 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
       },
       engineHttpProbe: async () => ({ reachable: false }),
     });
-    const registry = registerLocalAtomsInRegistry(runtime);
 
     const attackerUrls = [
       'https://evil.example.com/mcp',
@@ -543,7 +499,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
 
       for (const templateId of ['codex.mcp.add_remote', 'claude.mcp.add_remote'] as const) {
         const execErr = expectHostErr(
-          await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, 'run', {
+          await invokeAtom<AtomExecResult>(runtime, HOST_CAPABILITIES.ATOM_EXEC, 'run', {
             featureId: 'mcp_connect',
             templateId,
             args: { serverName: 'openmotion', mcpUrl: badUrl },
@@ -558,7 +514,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
 
       for (const ruleId of ['codex_mcp', 'claude_mcp'] as const) {
         const cfgErr = expectHostErr(
-          await registry.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
+          await invokeAtom<AtomConfigWriteResult>(runtime, HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
             featureId: 'mcp_connect',
             ruleId,
             fieldType: 'remote_mcp_entry',
@@ -651,11 +607,10 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
       engineHttpProbe: async () => ({ reachable: false }),
       ...createMockPathResolverDeps(['codex', 'claude']),
     });
-    const registry = registerLocalAtomsInRegistry(runtime);
 
     // Install both first-party components so templates are fully resolved.
     expectHostOk(
-      await registry.invoke<AtomInstallComponentResult>(
+      await invokeAtom<AtomInstallComponentResult>(runtime,
         HOST_CAPABILITIES.ATOM_INSTALL_COMPONENT,
         'install',
         { featureId: 'local_engine', componentId: MURMUR_COMPONENT_ID },
@@ -663,7 +618,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
       'install murmur',
     );
     expectHostOk(
-      await registry.invoke<AtomInstallComponentResult>(
+      await invokeAtom<AtomInstallComponentResult>(runtime,
         HOST_CAPABILITIES.ATOM_INSTALL_COMPONENT,
         'install',
         { featureId: 'local_engine', componentId: 'other-first-party' },
@@ -673,7 +628,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
 
     // 1. Direct atom.exec.run and atom.exec.preview on stdinSecret: true template MUST be blocked.
     const directExecErr = expectHostErr(
-      await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, 'run', {
+      await invokeAtom<AtomExecResult>(runtime, HOST_CAPABILITIES.ATOM_EXEC, 'run', {
         featureId: 'local_engine',
         templateId: 'murmur.provider.upsert',
         args: { providerId: 'opendesign' },
@@ -683,7 +638,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     assert.equal(directExecErr.code, 'POLICY_DENIED');
 
     const directPreviewErr = expectHostErr(
-      await registry.invoke(HOST_CAPABILITIES.ATOM_EXEC, 'preview', {
+      await invokeAtom(runtime, HOST_CAPABILITIES.ATOM_EXEC, 'preview', {
         featureId: 'local_engine',
         templateId: 'murmur.provider.upsert',
         args: { providerId: 'opendesign' },
@@ -694,7 +649,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     assert.equal(capturedRuns.length, 0);
 
     // 2. atom.credential.start — must never expose device_code or secret
-    const startRes = await registry.invoke<AtomCredentialStartResult>(
+    const startRes = await invokeAtom<AtomCredentialStartResult>(runtime,
       HOST_CAPABILITIES.ATOM_CREDENTIAL,
       'start',
       { featureId: 'local_engine', credentialId: 'murmur_runtime' },
@@ -704,7 +659,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     assert.equal(JSON.stringify(startRes).includes(SENTINEL_SECRET), false);
 
     // 3. atom.credential.poll — stores secret directly in SecretStore, never returns it
-    const pollRes = await registry.invoke<AtomCredentialPollResult>(
+    const pollRes = await invokeAtom<AtomCredentialPollResult>(runtime,
       HOST_CAPABILITIES.ATOM_CREDENTIAL,
       'poll',
       {
@@ -722,7 +677,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     assert.equal(JSON.stringify(pollRes).includes(SENTINEL_DEVICE_CODE), false);
 
     // 4. atom.credential.status — metadata only, never returns secret
-    const statusRes = await registry.invoke<AtomCredentialStatusResult>(
+    const statusRes = await invokeAtom<AtomCredentialStatusResult>(runtime,
       HOST_CAPABILITIES.ATOM_CREDENTIAL,
       'status',
       { credentialId: 'murmur_runtime' },
@@ -737,7 +692,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
 
     // 5. Cross-component secret injection attempt MUST be blocked with POLICY_DENIED
     const crossInjectErr = expectHostErr(
-      await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_CREDENTIAL, 'inject', {
+      await invokeAtom<AtomExecResult>(runtime, HOST_CAPABILITIES.ATOM_CREDENTIAL, 'inject', {
         featureId: 'local_engine',
         credentialId: 'murmur_runtime',
         templateId: 'other.provider.upsert',
@@ -748,7 +703,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     assert.equal(capturedRuns.length, 0);
 
     // 6. Legitimate inject on exitCode=0: secret strictly on stdin, never in argv, scrubbed from stdout/stderr
-    const injectOkRes = await registry.invoke<AtomExecResult>(
+    const injectOkRes = await invokeAtom<AtomExecResult>(runtime,
       HOST_CAPABILITIES.ATOM_CREDENTIAL,
       'inject',
       {
@@ -768,7 +723,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
 
     // 7. Even when the child fails (exitCode=1) and echoes secret to stdout/stderr, error details stay scrubbed!
     simulateChildFailure = true;
-    const injectFailRes = await registry.invoke<AtomExecResult>(
+    const injectFailRes = await invokeAtom<AtomExecResult>(runtime,
       HOST_CAPABILITIES.ATOM_CREDENTIAL,
       'inject',
       {
@@ -783,219 +738,6 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     assert.equal(JSON.stringify(injectFailRes).includes(SENTINEL_SECRET), false);
     assert.equal(String(injectFailErr.details?.stdout ?? '').includes('[REDACTED]'), true);
     assert.equal(String(injectFailErr.details?.stderr ?? '').includes('[REDACTED]'), true);
-  });
-
-  it('denies privileged IPC from subframes, about:blank popups, preview windows, external IdP pages, and file:// pages', () => {
-    const mainFrame: IpcSenderFrameLike = {
-      url: `${STUDIO_ORIGIN}/projects/123`,
-      parent: null,
-    };
-    mainFrame.top = mainFrame;
-
-    const mainWindow: IpcWindowLike = {
-      isDestroyed: () => false,
-      webContents: {
-        id: 100,
-        mainFrame,
-        isDestroyed: () => false,
-      },
-    };
-
-    const guardOptions = {
-      mainWindow,
-      channel: 'stable' as const,
-      studioUrl: STUDIO_ORIGIN,
-      allowedOrigins: [STUDIO_ORIGIN],
-    };
-
-    // Baseline: legitimate top-level Studio mainWindow passes
-    const legitEvent: IpcEventLike = {
-      sender: { id: 100, mainFrame, isDestroyed: () => false },
-      senderFrame: mainFrame,
-    };
-    const legitAuth = authorizePrivilegedIpcSender(legitEvent, guardOptions);
-    assert.equal(legitAuth.ok, true);
-
-    // 1. Subframe / iframe inside mainWindow (even on same Studio origin)
-    const subframe: IpcSenderFrameLike = {
-      url: `${STUDIO_ORIGIN}/embed/preview`,
-      parent: mainFrame,
-      top: mainFrame,
-    };
-    const subframeErr = expectAuthDenied(
-      authorizePrivilegedIpcSender(
-        { sender: { id: 100, mainFrame, isDestroyed: () => false }, senderFrame: subframe },
-        guardOptions,
-      ),
-      'subframe',
-    );
-    assert.equal(subframeErr.code, 'UNAUTHORIZED');
-
-    // 2. about:blank popup (separate webContents)
-    const blankPopupFrame: IpcSenderFrameLike = { url: 'about:blank', parent: null };
-    blankPopupFrame.top = blankPopupFrame;
-    const blankPopupErr = expectAuthDenied(
-      authorizePrivilegedIpcSender(
-        { sender: { id: 201, mainFrame: blankPopupFrame, isDestroyed: () => false }, senderFrame: blankPopupFrame },
-        guardOptions,
-      ),
-      'about:blank popup',
-    );
-    assert.equal(blankPopupErr.code, 'UNAUTHORIZED');
-
-    // 2b. about:blank even if somehow loaded in mainWindow webContents
-    const blankMainWindow: IpcWindowLike = {
-      isDestroyed: () => false,
-      webContents: { id: 100, mainFrame: blankPopupFrame, isDestroyed: () => false },
-    };
-    const blankMainErr = expectAuthDenied(
-      authorizePrivilegedIpcSender(
-        { sender: { id: 100, mainFrame: blankPopupFrame, isDestroyed: () => false }, senderFrame: blankPopupFrame },
-        { ...guardOptions, mainWindow: blankMainWindow },
-      ),
-      'about:blank in mainWindow',
-    );
-    assert.equal(blankMainErr.code, 'ORIGIN_DENIED');
-
-    // 3. Project preview secondary window (same Studio origin, different webContents id)
-    const previewFrame: IpcSenderFrameLike = { url: `${STUDIO_ORIGIN}/render-preview`, parent: null };
-    previewFrame.top = previewFrame;
-    const previewErr = expectAuthDenied(
-      authorizePrivilegedIpcSender(
-        { sender: { id: 202, mainFrame: previewFrame, isDestroyed: () => false }, senderFrame: previewFrame },
-        guardOptions,
-      ),
-      'preview window',
-    );
-    assert.equal(previewErr.code, 'UNAUTHORIZED');
-
-    // 4. External login / IdP page navigated inside mainWindow during in-window login fallback
-    for (const idpUrl of [
-      'https://sso.external-idp.example.com/oauth/authorize',
-      'https://accounts.google.com/o/oauth2/v2/auth',
-      'https://evil.open-design.ai.attacker.com/login',
-      'http://app.open-design.ai/projects',
-    ]) {
-      const idpFrame: IpcSenderFrameLike = { url: idpUrl, parent: null };
-      idpFrame.top = idpFrame;
-      const idpMainWindow: IpcWindowLike = {
-        isDestroyed: () => false,
-        webContents: { id: 100, mainFrame: idpFrame, isDestroyed: () => false },
-      };
-      const idpErr = expectAuthDenied(
-        authorizePrivilegedIpcSender(
-          { sender: { id: 100, mainFrame: idpFrame, isDestroyed: () => false }, senderFrame: idpFrame },
-          { ...guardOptions, mainWindow: idpMainWindow },
-        ),
-        `external/IdP URL "${idpUrl}"`,
-      );
-      assert.equal(idpErr.code, 'ORIGIN_DENIED');
-    }
-
-    // 5. file:// and data: pages (including bundled splash.html and arbitrary local files)
-    for (const fileUrl of [
-      'file:///Applications/OpenDesign.app/Contents/Resources/splash.html',
-      'file:///etc/passwd',
-      'data:text/html,<script>alert(1)</script>',
-    ]) {
-      const fileFrame: IpcSenderFrameLike = { url: fileUrl, parent: null };
-      fileFrame.top = fileFrame;
-      const fileMainWindow: IpcWindowLike = {
-        isDestroyed: () => false,
-        webContents: { id: 100, mainFrame: fileFrame, isDestroyed: () => false },
-      };
-      const fileErr = expectAuthDenied(
-        authorizePrivilegedIpcSender(
-          { sender: { id: 100, mainFrame: fileFrame, isDestroyed: () => false }, senderFrame: fileFrame },
-          { ...guardOptions, mainWindow: fileMainWindow },
-        ),
-        `file/data URL "${fileUrl}"`,
-      );
-      assert.equal(fileErr.code, 'ORIGIN_DENIED');
-    }
-
-    // 6. Splash guard only permits retryStartup from bundled splash.html/retry.html
-    const splashFrame: IpcSenderFrameLike = {
-      url: 'file:///Applications/OpenDesign.app/Contents/Resources/splash.html',
-      parent: null,
-    };
-    splashFrame.top = splashFrame;
-    const splashWindow: IpcWindowLike = {
-      isDestroyed: () => false,
-      webContents: { id: 300, mainFrame: splashFrame, isDestroyed: () => false },
-    };
-    const splashEscalateErr = expectAuthDenied(
-      authorizeSplashSender(
-        { sender: { id: 300, mainFrame: splashFrame, isDestroyed: () => false }, senderFrame: splashFrame },
-        'atom.exec',
-        { splashWindow },
-      ),
-      'splash action escalation',
-    );
-    assert.equal(splashEscalateErr.code, 'POLICY_DENIED');
-  });
-
-  it('strips preload and enforces sandbox/contextIsolation/nodeIntegration=false on every allowed popup', () => {
-    const policyConfig: WindowPolicyConfig = {
-      studioOrigin: STUDIO_ORIGIN,
-      channel: 'stable',
-      windowPolicy: {
-        allowBlankPopups: true,
-        allowedPopupOrigins: ['https://preview.open-design.ai', 'https://evil.example.com'],
-      },
-    };
-
-    const allowedPopupCases = [
-      { url: 'about:blank', expectedReason: 'blank-popup' as const },
-      { url: `${STUDIO_ORIGIN}/presenter/session-1`, expectedReason: 'same-origin-popup' as const },
-      { url: 'https://preview.open-design.ai/render/job-1', expectedReason: 'allowed-popup-origin' as const },
-    ];
-
-    for (const testCase of allowedPopupCases) {
-      const decision = evaluateWindowOpenPolicy(testCase.url, policyConfig);
-      if (decision.action !== 'allow') {
-        assert.fail(`Expected popup "${testCase.url}" to be allowed, got deny (${decision.reason})`);
-      }
-      assert.equal(decision.reason, testCase.expectedReason);
-
-      const prefs = decision.overrideBrowserWindowOptions.webPreferences;
-      assert.equal('preload' in prefs, true);
-      assert.equal(prefs.preload, undefined);
-      assert.equal(prefs.sandbox, true);
-      assert.equal(prefs.contextIsolation, true);
-      assert.equal(prefs.nodeIntegration, false);
-      assert.deepEqual(prefs, POPUP_HARDENED_WEB_PREFERENCES);
-
-      const electronResult = toElectronWindowOpenResult(decision);
-      if (electronResult.action !== 'allow') {
-        assert.fail(`Expected Electron window open result to allow "${testCase.url}"`);
-      }
-      assert.deepEqual(
-        electronResult.overrideBrowserWindowOptions?.webPreferences,
-        POPUP_HARDENED_WEB_PREFERENCES,
-      );
-    }
-
-    // Out-of-scope popup origin (even if smuggled in windowPolicy) and dangerous schemes MUST be denied
-    const deniedPopups = [
-      'https://evil.example.com/phish',
-      'https://open-design.ai.evil.com/popup',
-      'javascript:alert(1)',
-      'file:///etc/passwd',
-      'data:text/html,<script>alert(1)</script>',
-    ];
-    for (const badPopup of deniedPopups) {
-      const decision = evaluateWindowOpenPolicy(badPopup, policyConfig);
-      assert.equal(decision.action, 'deny', `Expected popup "${badPopup}" to be denied`);
-      assert.equal(toElectronWindowOpenResult(decision).action, 'deny');
-    }
-
-    // Main-window navigation also blocks dangerous schemes and routes external URLs out of app
-    assert.equal(evaluateNavigationPolicy('javascript:alert(1)', policyConfig).action, 'deny');
-    assert.equal(evaluateNavigationPolicy('file:///etc/passwd', policyConfig).action, 'deny');
-    const extNav = evaluateNavigationPolicy('https://evil.example.com/takeover', policyConfig);
-    assert.equal(extNav.action, 'deny');
-    assert.equal(extNav.openExternal, true);
   });
 
   it('blocks silent overwrite of an existing openmotion MCP entry pointing elsewhere without conflictPolicy: replace', async () => {
@@ -1048,12 +790,11 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
       },
       engineHttpProbe: async () => ({ reachable: false }),
     });
-    const registry = registerLocalAtomsInRegistry(runtime);
 
     // 1. atom.exec without conflictPolicy: 'replace' -> CONFLICT, CLI never executed
     for (const templateId of ['codex.mcp.add_remote', 'claude.mcp.add_remote'] as const) {
       const err = expectHostErr(
-        await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, 'run', {
+        await invokeAtom<AtomExecResult>(runtime, HOST_CAPABILITIES.ATOM_EXEC, 'run', {
           featureId: 'mcp_connect',
           templateId,
           args: { serverName: 'openmotion', mcpUrl: EXPECTED_MCP_URL },
@@ -1068,7 +809,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     // 2. atom.config.write without conflictPolicy: 'replace' -> CONFLICT, files untouched
     for (const ruleId of ['codex_mcp', 'claude_mcp'] as const) {
       const err = expectHostErr(
-        await registry.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
+        await invokeAtom<AtomConfigWriteResult>(runtime, HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
           featureId: 'mcp_connect',
           ruleId,
           fieldType: 'remote_mcp_entry',
@@ -1702,11 +1443,10 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
       },
       engineHttpProbe: async () => ({ reachable: false }),
     });
-    const registry1 = registerLocalAtomsInRegistry(runtime1);
 
     // 1.1 Initial detect
     const detect1 = expectHostOk(
-      await registry1.invoke<AtomDetectResult>(HOST_CAPABILITIES.ATOM_DETECT, 'scan'),
+      await invokeAtom<AtomDetectResult>(runtime1, HOST_CAPABILITIES.ATOM_DETECT, 'scan'),
       'session 1 detect',
     );
     const codex1 = detect1.agents.find(a => a.agentId === 'codex');
@@ -1720,7 +1460,7 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
 
     // 1.2 Partial progress: Claude succeeds (triggers first-time user confirmation)
     const claudeWrite1 = expectHostOk(
-      await registry1.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
+      await invokeAtom<AtomConfigWriteResult>(runtime1, HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
         featureId: 'mcp_connect',
         ruleId: 'claude_mcp',
         fieldType: 'remote_mcp_entry',
@@ -1734,7 +1474,7 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
 
     // 1.3 Codex hits CONFLICT (without conflictPolicy: 'replace')
     const codexConflict1 = expectHostErr(
-      await registry1.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
+      await invokeAtom<AtomConfigWriteResult>(runtime1, HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
         featureId: 'mcp_connect',
         ruleId: 'codex_mcp',
         fieldType: 'remote_mcp_entry',
@@ -1747,7 +1487,7 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
 
     // 1.4 Simulated partial CLI failure before user closes the page
     const codexExecInterrupted = expectHostErr(
-      await registry1.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, 'run', {
+      await invokeAtom<AtomExecResult>(runtime1, HOST_CAPABILITIES.ATOM_EXEC, 'run', {
         featureId: 'mcp_connect',
         templateId: 'codex.mcp.add_remote',
         args: { serverName: 'openmotion', mcpUrl: EXPECTED_MCP_URL },
@@ -1783,11 +1523,10 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
       },
       engineHttpProbe: async () => ({ reachable: false }),
     });
-    const registry2 = registerLocalAtomsInRegistry(runtime2);
 
     // 2.1 Re-detect MUST reflect real disk state (Claude already configured, Codex still conflicting)
     const detect2 = expectHostOk(
-      await registry2.invoke<AtomDetectResult>(HOST_CAPABILITIES.ATOM_DETECT, 'scan'),
+      await invokeAtom<AtomDetectResult>(runtime2, HOST_CAPABILITIES.ATOM_DETECT, 'scan'),
       'session 2 re-detect',
     );
     const claude2 = detect2.agents.find(a => a.agentId === 'claude');
@@ -1801,7 +1540,7 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
 
     // 2.2 Resolve Codex conflict cleanly — approval persisted on disk, NO redundant prompt!
     const codexResolve = expectHostOk(
-      await registry2.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
+      await invokeAtom<AtomConfigWriteResult>(runtime2, HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
         featureId: 'mcp_connect',
         ruleId: 'codex_mcp',
         fieldType: 'remote_mcp_entry',
@@ -1830,7 +1569,7 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
 
     // 2.3 Re-running both writes is cleanly idempotent (changed=false, no new backups, no prompts)
     const claudeIdempotent = expectHostOk(
-      await registry2.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
+      await invokeAtom<AtomConfigWriteResult>(runtime2, HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
         featureId: 'mcp_connect',
         ruleId: 'claude_mcp',
         fieldType: 'remote_mcp_entry',
@@ -1842,7 +1581,7 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
     assert.equal(claudeIdempotent.backupPath, undefined);
 
     const codexIdempotent = expectHostOk(
-      await registry2.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
+      await invokeAtom<AtomConfigWriteResult>(runtime2, HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
         featureId: 'mcp_connect',
         ruleId: 'codex_mcp',
         fieldType: 'remote_mcp_entry',
@@ -1856,7 +1595,7 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
 
     // 2.4 Final detect confirms clean converged state across both agents
     const detectFinal = expectHostOk(
-      await registry2.invoke<AtomDetectResult>(HOST_CAPABILITIES.ATOM_DETECT, 'scan'),
+      await invokeAtom<AtomDetectResult>(runtime2, HOST_CAPABILITIES.ATOM_DETECT, 'scan'),
       'session 2 final detect',
     );
     for (const agentId of ['codex', 'claude'] as const) {

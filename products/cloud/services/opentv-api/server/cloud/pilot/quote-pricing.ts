@@ -76,6 +76,7 @@ export function enrichNodePricingError(node: QuoteableNode, error: unknown): unk
       detail: error.detail,
       ...(error.missingNodeIds ? { missingNodeIds: error.missingNodeIds } : {}),
       ...(error.unpricedNodeIds ? { unpricedNodeIds: error.unpricedNodeIds } : {}),
+      ...(error.requiredUsd !== undefined ? { requiredUsd: error.requiredUsd } : {}),
     });
   }
 
@@ -100,6 +101,7 @@ export function enrichNodePricingError(node: QuoteableNode, error: unknown): unk
     detail,
     ...(error.missingNodeIds ? { missingNodeIds: error.missingNodeIds } : {}),
     ...(error.unpricedNodeIds ? { unpricedNodeIds: error.unpricedNodeIds } : {}),
+    ...(error.requiredUsd !== undefined ? { requiredUsd: error.requiredUsd } : {}),
   });
 }
 

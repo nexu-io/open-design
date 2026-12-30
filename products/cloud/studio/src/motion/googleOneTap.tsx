@@ -9,7 +9,7 @@ import { normalizeDesktopHandoffPlanTier } from '../../../shared/desktop-auth-ha
 import { isCloudOneTapDisabled, isEmbeddedAuthEnabled, setCloudAuthHint } from '../utils/cloudRuntime';
 import { isDesktopApp } from '../utils/platformHost';
 import { hasOneTapGuestEvidence, probeBrowserSession, isOneTapAccountCheckPending, useOneTapAccountCheck } from './oneTapAccountCheck';
-import { isOdSilentSignInPending, optOutOfOdSilentSignIn, isOdSilentSignInOptedOut, useOdSilentSignInPending } from './odSilentSignIn';
+import { isOdSilentSignInPending, optOutOfOdSilentSignIn, isOdSilentSignInOptedOut, isSignInTrackingSuppressed, useOdSilentSignInPending } from './odSilentSignIn';
 import type { CloudAccountSummary } from './AccountSettings';
 import { campaignPricingHref, newCampaignEntryId, productCampaignSource } from './campaignAttribution';
 import { ONETAP_ANCHOR_ID, ONETAP_DESKTOP_MIN_WIDTH, removeOneTapAnchor, syncOneTapAnchorPosition } from './oneTapAnchor';
@@ -716,8 +716,11 @@ export function useMotionGoogleOneTap({
       cancelRun();
       void refreshRef.current();
     };
+    const probeSession = () => runWithRequestTimeout(
+      signal => probeBrowserSession(isSignInTrackingSuppressed(), signal), exchangeTimeoutMs, abortController.signal,
+    );
     const postOneTap = (path: string, init: RequestInit, onHeaders?: (ok: boolean) => void) => runWithRequestTimeout(async signal => {
-      const response = await fetch(path, { ...init, signal });
+      const response = await fetch(isSignInTrackingSuppressed() ? path + '?tracking=off' : path, { ...init, signal });
       if (!signal.aborted) onHeaders?.(response.ok);
       const body: unknown = await response.json().catch(() => null);
       return { response, body };
@@ -944,7 +947,7 @@ export function useMotionGoogleOneTap({
                   })
                 : {};
               if (!explicitButton) {
-                const state = await runWithRequestTimeout(probeBrowserSession, exchangeTimeoutMs, abortController.signal);
+                const state = await probeSession();
                 if (!stillGuest()) return;
                 if (state === 'authenticated') return syncExistingSession();
                 if (state !== 'guest') return settleWithoutSignIn();
@@ -977,7 +980,7 @@ export function useMotionGoogleOneTap({
               }, ok => { accepted = ok; }).then(({ response, body }) => ({ ok: response.ok, body }), async error => {
                 if (isStale() || accepted === false || !isTimeoutLikeError(error)) throw error;
                 // The browser can commit the cookie before the body arrives. Never replay the credential.
-                const state = await runWithRequestTimeout(probeBrowserSession, exchangeTimeoutMs, abortController.signal);
+                const state = await probeSession();
                 if (state !== 'authenticated') throw error;
                 // Without response headers a different tab may have established the session.
                 return accepted ? { ok: true, body: { authenticated: true } } : null;

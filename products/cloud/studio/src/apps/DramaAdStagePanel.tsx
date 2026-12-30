@@ -1,4 +1,5 @@
 import { Button } from 'open-design-ui/button';
+import './workflowAppsStage.css';
 import { useMemo, useState } from 'react';
 import { dramaShotEditor, type DramaShotEdit } from '../../../shared/drama-ad-shot-edit';
 import { retryDramaSplits, supportsDramaProductReference, supportsDramaSceneReference } from '../../../shared/drama-ad-video';

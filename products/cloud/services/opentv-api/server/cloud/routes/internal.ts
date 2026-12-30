@@ -25,6 +25,7 @@ import {
   type TvInternalQuoteCard,
   type TvSuperAgentCanvasSummary,
 } from '../../../../../packages/opentv-contracts/index.ts';
+import { creditsToUsd } from '../../../../../packages/opentv-contracts/quote-usd.ts';
 import { jobNotice } from './job-notice.ts';
 import type { WorkspaceActor } from '../../../../../packages/opentv-shared/cloud-contracts.ts';
 import {
@@ -2050,8 +2051,11 @@ export function internalSuperAgentRoutes(
         quoteId: inputFingerprint + signature,
         inputFingerprint,
         baselineCost: '0',
+        baselineCostUsd: 0,
         retakeCap: '0',
+        retakeCapUsd: 0,
         reservedCost: '0',
+        reservedCostUsd: 0,
         confirmed: false,
         canvasId: input.canvasId,
         expectedRevision: input.expectedRevision,
@@ -2155,6 +2159,7 @@ export function internalSuperAgentRoutes(
 
     let costs: Map<string, bigint>;
     let baseline: bigint;
+    let usageBilledTextNodeCount = 0;
     try {
       if (options.media) {
         const pricing = await priceSelectedCanvasNodes(
@@ -2171,7 +2176,11 @@ export function internalSuperAgentRoutes(
         );
         costs = pricing.costs;
         baseline = pricing.baseline;
+        for (const spec of pricing.specs.values()) {
+          if (spec.modality === 'text') usageBilledTextNodeCount += 1;
+        }
       } else {
+        const textNodeIds = new Set<string>();
         const pricing = await priceNodesWithDedup(selected, {
           getCacheKey: (node) => {
             const upstreamText = resolveAudioEstimateTextForGraph(graph, node);
@@ -2180,6 +2189,7 @@ export function internalSuperAgentRoutes(
               ...(node.type ? { nodeType: node.type } : {}),
               ...(upstreamText ? { prompt: upstreamText } : {}),
             });
+            if (prepared.modality === 'text') textNodeIds.add(node.id);
             const explicitEst =
               typeof node.data?.estimatedCredits === 'number' ? `#est=${node.data.estimatedCredits}` : '';
             return {
@@ -2210,6 +2220,7 @@ export function internalSuperAgentRoutes(
         });
         costs = pricing.costs;
         baseline = pricing.baseline;
+        usageBilledTextNodeCount = textNodeIds.size;
       }
     } catch (error) {
       if (error instanceof NodePricingDenied) {
@@ -2220,6 +2231,7 @@ export function internalSuperAgentRoutes(
             nodeId: error.nodeId,
             model: error.model,
             message: error.detail ?? error.message,
+            ...(error.requiredUsd !== undefined ? { requiredUsd: error.requiredUsd } : {}),
           },
           error.status,
         );
@@ -2230,6 +2242,7 @@ export function internalSuperAgentRoutes(
             error: error.message,
             code: error.message,
             message: error.detail ?? error.message,
+            ...(error.requiredUsd !== undefined ? { requiredUsd: error.requiredUsd } : {}),
           },
           error.status,
         );
@@ -2278,12 +2291,17 @@ export function internalSuperAgentRoutes(
           .sort((a, b) => a.id.localeCompare(b.id))
           .map(n => n.id)
       : [];
+    const retakeCap = baseline / 5n;
     const card: TvInternalQuoteCard = {
       quoteId: inputFingerprint + signature,
       inputFingerprint,
       baselineCost: String(baseline),
-      retakeCap: String(baseline / 5n),
+      baselineCostUsd: creditsToUsd(baseline),
+      retakeCap: String(retakeCap),
+      retakeCapUsd: creditsToUsd(retakeCap),
       reservedCost: '0',
+      reservedCostUsd: 0,
+      ...(usageBilledTextNodeCount > 0 ? { usageBilledTextNodeCount } : {}),
       confirmed: false,
       canvasId: input.canvasId,
       expectedRevision: input.expectedRevision,
@@ -2341,13 +2359,18 @@ export function internalSuperAgentRoutes(
     if (!rows.length) return c.json({ error: 'QUOTE_NOT_FOUND' }, 404);
     const row = rows[0];
     const baseline = BigInt(row.baseline_cost);
+    const retakeCap = baseline / 5n;
+    const reserved = BigInt(row.reserved_cost);
     const scopedIds = parseQuoteNodeScope(row.node_id);
     const card: TvInternalQuoteCard = {
       quoteId: row.quote_id,
       inputFingerprint: row.input_fingerprint,
       baselineCost: row.baseline_cost,
-      retakeCap: String(baseline / 5n),
+      baselineCostUsd: creditsToUsd(baseline),
+      retakeCap: String(retakeCap),
+      retakeCapUsd: creditsToUsd(retakeCap),
       reservedCost: row.reserved_cost,
+      reservedCostUsd: creditsToUsd(reserved),
       confirmed: true,
       revoked: row.revoked_at !== null,
       expired: row.expires_at.getTime() <= Date.now(),

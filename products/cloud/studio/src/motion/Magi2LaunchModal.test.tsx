@@ -192,7 +192,10 @@ describe('OpenGame cloud/main Year-End LaunchModal visibility, tracking, and dai
       act(() => vi.advanceTimersToNextFrame());
 
       expect(document.querySelector('[data-testid="magi2-launch-modal"]')).not.toBeNull();
-      expect(document.querySelector('[data-testid="magi2-launch-modal-video"]')?.getAttribute('preload')).toBe('none');
+      const modalVideo = document.querySelector<HTMLVideoElement>('[data-testid="magi2-launch-modal-video"]');
+      expect(modalVideo?.getAttribute('preload')).toBe('none');
+      // Video src stays detached during initial paint so the multi-MB MP4 never races with LCP.
+      expect(modalVideo?.getAttribute('src')).toBeNull();
       expect(document.activeElement).not.toBe(document.querySelector('[data-testid="magi2-launch-modal-cta"]'));
       expect(vi.mocked(trackMotion)).toHaveBeenCalledWith('surface_view', {
         page_name: 'explore',

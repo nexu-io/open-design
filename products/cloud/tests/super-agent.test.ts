@@ -2556,6 +2556,24 @@ test('hiddenInstructions stay hidden from stored user messages while reaching th
   assert.equal(describedGen.target, 'seedream-4');
   assert.equal(describedGen.summaryText, 'Neon arcade background');
 
+  const describedUsdApproval = describeSuperAgentApproval({
+    kind: 'generation',
+    title: 'Generate image',
+    detail: '',
+    target: '2 × seedream-5.0',
+    estimatedCredits: 181_660,
+    estimatedUsd: 18.166,
+    batchItems: [
+      { id: 'a1', model: 'seedream-5.0', credits: 181_620, usd: 18.162, label: 'Hero poster' },
+      { id: 'a2', model: 'seedream-5.0', credits: 40, usd: 0.004, label: 'Tiny badge' },
+    ],
+  });
+  assert.equal(describedUsdApproval.summaryKey, 'Estimated cost: {amount}');
+  assert.deepEqual(describedUsdApproval.summaryVars, { amount: '$18.17' });
+  assert.match(describedUsdApproval.technicalDetail, /1\. seedream-5\.0 \(\$18\.16\) — Hero poster/);
+  assert.match(describedUsdApproval.technicalDetail, /2\. seedream-5\.0 \(<\$0\.01\) — Tiny badge/);
+  assert.doesNotMatch(describedUsdApproval.technicalDetail, /\bcredits\b/i);
+
   // 3) Backend injects hiddenInstructions into Agent prompt without storing them in user chat message,
   //    and answer(..., true, true) switches permissionMode to auto and auto-approves subsequent steps.
   let receivedAgentPrompt = '';
