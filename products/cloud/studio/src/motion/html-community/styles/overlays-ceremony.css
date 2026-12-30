@@ -847,9 +847,7 @@
     animation: none;
   }
 
-  .om-app-shell:has(.om-html-scroll:where([data-html-layout="workspace"])) > .om-home-topnav,
-  .om-app-shell:has(.om-html-scroll:where([data-html-layout="workspace"])) > .om-home-topnav > *,
-  .om-app-stage .om-app-stage-body:has(.om-html-scroll:where([data-html-layout="workspace"])) > .om-app-collapsed-bar[data-variant='bar']:not([data-under-top-nav='true']),
+  .om-app-stage .om-app-stage-body:has(.om-html-scroll:where([data-html-layout="workspace"])) > .om-app-collapsed-bar[data-variant='bar'],
   :where([data-html-layout="workspace"]) .om-html-dock-wrap,
   :where([data-html-layout="workspace"]) .om-html-dock,
   .om-html-dock-quick-shell:where([data-html-layout="workspace"]),

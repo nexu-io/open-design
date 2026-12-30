@@ -333,7 +333,7 @@
 }
 
 /* The dialog portal sits outside the shell. Align feedback with the visible navigation row. */
-body:has(.om-html-step2-error-bar) :is(.om-stage-top-right-bar, .om-home-topnav, .om-app-collapsed-bar[data-variant="bar"]) {
+body:has(.om-html-step2-error-bar) :is(.om-stage-top-right-bar, .om-app-collapsed-bar[data-variant="bar"]) {
   anchor-name: --om-html-upload-nav;
 }
 
