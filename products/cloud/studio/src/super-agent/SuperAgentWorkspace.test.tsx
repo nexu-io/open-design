@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
+import { apiUrl } from '../../../shared/api-paths';
 import { typeInComposer, isTemplateCatalogRequest, checkSceneFilters, checkTemplateReplacement } from './motionComposer.test-utils';
+import { CHAT_ID, createSampleChat, designFixtures } from './workspaceChat.fixture';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { describe, onTestFinished, afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -138,86 +140,8 @@ class MockEventSource {
   }
 }
 
-const CHAT_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const sampleResources = createSampleResources(['#000000', '#ffffff']);
-
-const sampleChat: SuperAgentChat = {
-  id: CHAT_ID,
-  title: 'Neon Arcade Build',
-  engine: 'codex',
-  model: 'gpt-5',
-  permissionMode: 'on-request',
-  createdAt: 1000,
-  updatedAt: 2000,
-  state: 'waiting',
-  messages: [
-    {
-      id: 'm1',
-      role: 'user',
-      text: 'Build me a playable neon game',
-      createdAt: 1001,
-      attachments: [sampleResources.items[2]],
-    },
-    {
-      id: 'm2',
-      role: 'tool',
-      text: 'openmotion_design_project: Neon Arcade',
-      createdAt: 1002,
-      toolEvent: {
-        callId: 'c1',
-        tool: 'openmotion_design_project',
-        label: 'Created HTML design project',
-        status: 'completed',
-        summary: 'Neon Arcade',
-        artifactId: 'design:dproj-1',
-        startedAt: 1002,
-        finishedAt: 1003,
-      },
-    },
-    {
-      id: 'm3',
-      role: 'assistant',
-      text: 'Created **Neon Arcade** for you.',
-      createdAt: 1004,
-    },
-  ],
-  artifacts: [
-    {
-      id: 'design:dproj-1',
-      kind: 'design-project',
-      title: 'Neon Arcade',
-      subtitle: 'prototype',
-      projectId: 'dproj-1',
-      scenario: 'prototype',
-      entry: 'index.html',
-      revision: 'rev-1',
-      url: '/motion-api/design/raw/dproj-1/index.html?rev=rev-1',
-      createdAt: 1003,
-      updatedAt: 1003,
-    },
-    {
-      id: 'asset:asset-img-1:v1',
-      kind: 'asset-image',
-      title: 'Hero Backdrop',
-      subtitle: 'image',
-      assetId: 'asset-img-1',
-      versionId: 'v1',
-      url: '/motion-api/assets/asset-img-1/versions/v1/media',
-      downloadUrl: '/motion-api/assets/asset-img-1/versions/v1/media?download=1',
-      createdAt: 1005,
-      updatedAt: 1005,
-    },
-  ],
-  activeArtifactId: 'design:dproj-1',
-  approvals: [
-    {
-      id: 'appr-1',
-      kind: 'generation',
-      title: 'Generate media asset',
-      detail: '{"prompt":"neon spaceship"}',
-    },
-  ],
-};
+const sampleChat = createSampleChat(sampleResources);
 
 let container: HTMLDivElement;
 let root: Root;
@@ -1790,6 +1714,7 @@ it('displays active conversation, tool steps, approvals, and multi-tab Artifact 
   expect(workspace.querySelector('.om-sa-viewer-toggle')).toBe(viewerToggle);
   expect(viewerToggle.getAttribute('aria-pressed')).toBe('true');
   expect(workspace.getAttribute('data-stage-viewer')).toBe('true');
+  expect(workspace.querySelector('.om-sa-center-slot[data-motion-auto-width]')).toBeNull();
   const iframe = viewer.querySelector('iframe');
   expect(iframe?.getAttribute('src')).toContain('/motion-api/design/raw/dproj-1/index.html');
 
@@ -4956,6 +4881,157 @@ it('prompts a hosted guest to sign in before opening a game asset catalog in a n
     && /(?:super-agent\/chats|model-catalog\/open)$/.test(String(input)))).toBe(false);
 });
 
+it.each(['motion:film', 'model-catalog'])('restores a direct cloud Agent Motion chat with only its film tab (saved %s)', async activeArtifactId => {
+  setCachedCloudDisklessMode(true);
+  setCloudAuthHint('authenticated');
+  onTestFinished(() => { setCloudAuthHint(null); setCachedCloudDisklessMode(null); });
+  const motion: SuperAgentArtifact = { id: 'motion:film', kind: 'motion-project', projectId: 'film', title: 'Example film', createdAt: 1, updatedAt: 1 };
+  const catalog: SuperAgentArtifact = { id: 'model-catalog', kind: 'model-catalog', title: 'Game asset catalog', assetPresentationAt: 2, createdAt: 2, updatedAt: 2 };
+  const chat: SuperAgentChat = {
+    ...sampleChat, id: 'dfafafaf-aaaa-bbbb-cccc-333333333333', state: 'idle', intent: 'video', approvals: [],
+    artifacts: [{ ...motion, id: 'motion:old', projectId: 'old', title: 'Previous film' }, motion, catalog], activeArtifactId, updatedAt: 4000,
+    messages: [{ id: 'presentation:model-catalog', role: 'assistant', text: '', artifactIds: [catalog.id], createdAt: 2 }],
+  };
+  const original = globalThis.fetch;
+  globalThis.fetch = vi.fn(async (input, init) => String(input) === `${SUPER_AGENT_API}/chats/${chat.id}`
+    ? Response.json({ conversation: chat }) : original(input, init));
+  await renderNewConversation(chat.id, vi.fn());
+  const tabs = () => [...container.querySelectorAll('.om-sa-viewer-tab-btn')].map(tab => tab.textContent);
+  await vi.waitFor(() => expect(tabs().length).toBeGreaterThan(0));
+  expect(tabs()).toEqual([motion.title]);
+  const chatPane = container.querySelector<HTMLElement>('.om-sa-center-slot')!;
+  expect(chatPane.dataset.motionAutoWidth).toBe('true');
+  const resize = () => act(async () => {
+    container.querySelector('.om-sa-resizer')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  });
+  await resize();
+  expect(chatPane.dataset.motionAutoWidth).toBeUndefined();
+  await act(async () => {
+    container.querySelector('.om-sa-resizer')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+  });
+  expect(chatPane.dataset.motionAutoWidth).toBe('true');
+  await resize();
+  const viewerActions = () => container.querySelector('.om-sa-viewer-win-actions')!;
+  await act(async () => viewerActions().querySelector<HTMLButtonElement>('button[aria-label="View in full screen"]')!.click());
+  expect(viewerActions().querySelector('.om-sa-close-viewer')).toBeNull();
+  expect(container.querySelector('.om-sa-viewer-tab-close')).not.toBeNull();
+  await act(async () => viewerActions().querySelector<HTMLButtonElement>('button[aria-label="Exit fullscreen"]')!.click());
+  expect(tabs()).toEqual([motion.title]);
+  expect(chatPane.dataset.motionAutoWidth).toBe('true');
+  await resize();
+  await act(async () => {
+    const update = { ...chat, activeArtifactId: catalog.id, updatedAt: 5000,
+      artifacts: [motion, { ...catalog, updatedAt: 5000, assetPresentationAt: 5000, presentedAt: 5000 }] };
+    for (const listener of MockEventSource.instances.at(-1)!.listeners.get('chat') ?? []) {
+      listener({ data: JSON.stringify(update) } as MessageEvent);
+    }
+  });
+  await flush();
+  expect(tabs()).toEqual([motion.title]);
+  expect(chatPane.dataset.motionAutoWidth).toBeUndefined();
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-new-tab-btn')!.click());
+  const openCatalog = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-newtab-shortcuts button')]
+    .find(button => button.textContent?.includes('Game asset catalog'));
+  await act(async () => openCatalog!.click());
+  expect(container.querySelector('.om-model-catalog')).toBeTruthy();
+});
+
+it.each([false, true])('keeps the film tab when acquiring a catalog asset (reuse chat: %s)', async reuse => {
+  setCachedCloudDisklessMode(true);
+  setCloudAuthHint('authenticated');
+  onTestFinished(() => { setCloudAuthHint(null); setCachedCloudDisklessMode(null); });
+  const entry = { projectId: 'film', title: 'Example film', sessionId: 'session-film', chatId: null };
+  const chatId = 'dfafafaf-aaaa-bbbb-cccc-333333333333';
+  const original = globalThis.fetch;
+  const creations: { initialArtifact?: SuperAgentArtifact; intent?: SuperAgentChat['intent'] }[] = [];
+  const acquisitions: unknown[] = [];
+  let chat: SuperAgentChat | undefined = reuse
+    ? { ...sampleChat, id: chatId, state: 'idle', intent: 'video', approvals: [], messages: [], artifacts: [], activeArtifactId: undefined }
+    : undefined;
+  const additions: SuperAgentArtifact[] = [];
+  globalThis.fetch = vi.fn(async (input, init) => {
+    const path = String(input);
+    if (path.startsWith(apiUrl('model-catalog/search?'))) {
+      return Response.json({ models: [{ id: 'fern', title: 'Fern', provider: 'Library', downloadable: true }] });
+    }
+    if (path === SUPER_AGENT_API + '/chats' && init?.method === 'POST') {
+      const body = JSON.parse(String(init.body));
+      creations.push(body);
+      chat = { ...sampleChat, id: chatId, state: 'idle', intent: body.intent, approvals: [], messages: [],
+        artifacts: body.initialArtifact ? [body.initialArtifact] : [], activeArtifactId: body.initialArtifact?.id };
+      return Response.json({ conversation: chat });
+    }
+    if (path === SUPER_AGENT_API + '/chats/' + chatId && chat) {
+      const addition = init?.method === 'PATCH' && JSON.parse(String(init.body)).addArtifact;
+      if (addition) {
+        additions.push(addition);
+        chat = { ...chat, artifacts: [...chat.artifacts, addition] };
+      }
+      return Response.json({ conversation: chat });
+    }
+    if (path === apiUrl('model-catalog/acquire')) {
+      acquisitions.push(JSON.parse(String(init?.body)));
+      return Response.json({ artifact: { id: 'file', kind: 'workspace-file', title: 'fern.glb', filePath: 'fern.glb', createdAt: 3, updatedAt: 3 } });
+    }
+    return original(input, init);
+  });
+  function ProjectRoute() {
+    const [id, setId] = useState<string | null>(reuse ? chatId : null);
+    return <SuperAgentWorkspace active chatId={id} onChatIdChange={setId}
+      motionEntry={reuse ? { ...entry, chatId } : id ? undefined : entry} requestedMode="motion"
+      onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
+      onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />;
+  }
+  await act(async () => root.render(<I18nProvider initialLocale="en"><ProjectRoute /></I18nProvider>));
+  await flush();
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-new-tab-btn')!.click());
+  const shortcut = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-newtab-shortcuts button')]
+    .find(button => button.textContent?.includes('Game asset catalog'));
+  await act(async () => shortcut!.click());
+  await vi.waitFor(() => expect(container.querySelector('.om-model-actions button')).toBeTruthy());
+  expect(creations).toHaveLength(0);
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-model-actions button')!.click());
+  await flush();
+  const film = {
+    id: 'motion:film', kind: 'motion-project', projectId: entry.projectId, sessionId: entry.sessionId,
+  };
+  expect(creations).toMatchObject(reuse ? [] : [{ intent: 'video', initialArtifact: film }]);
+  expect(additions).toMatchObject(reuse ? [film] : []);
+  expect(acquisitions).toEqual([{ conversationId: chatId, id: 'fern' }]);
+  expect(container.querySelector('.om-sa-viewer-tabs')?.textContent).toContain(entry.title);
+});
+
+it('restores the Motion project prompt when a saved catalog link was the only message', async () => {
+  const motion: SuperAgentArtifact = { id: 'motion:film', kind: 'motion-project', projectId: 'film', title: 'Example film', createdAt: 1, updatedAt: 1 };
+  const catalog: SuperAgentArtifact = { id: 'model-catalog', kind: 'model-catalog', title: 'Game asset catalog', createdAt: 2, updatedAt: 2 };
+  const chat: SuperAgentChat = {
+    ...sampleChat, id: 'dfafafaf-aaaa-bbbb-cccc-222222222222', state: 'idle', intent: 'video', approvals: [],
+    artifacts: [motion, catalog], activeArtifactId: motion.id,
+    messages: [{ id: 'presentation:model-catalog', role: 'assistant', text: '', artifactIds: [catalog.id], createdAt: 2 }],
+  };
+  const original = globalThis.fetch;
+  globalThis.fetch = vi.fn(async (input, init) => String(input) === `${SUPER_AGENT_API}/chats/${chat.id}`
+    ? Response.json({ conversation: chat }) : original(input, init));
+  await renderNewConversation(chat.id, vi.fn());
+  expect(container.querySelector('.om-sa-presented-assets')).toBeNull();
+  expect(container.querySelector('.om-sa-viewer-empty strong')?.textContent).toBe(motion.title);
+
+  const image: SuperAgentArtifact = { id: 'cover', kind: 'asset-image', title: 'Cover.png', createdAt: 4, updatedAt: 4 };
+  await act(async () => {
+    const update = { ...chat, updatedAt: 5000, artifacts: [...chat.artifacts, image], messages: [
+      ...chat.messages,
+      { id: 'ask', role: 'user', text: 'Use the game asset catalog', createdAt: 3 },
+      { id: 'presentation:cover', role: 'assistant', text: '', artifactIds: [image.id], createdAt: 4 },
+    ] };
+    for (const listener of MockEventSource.instances.at(-1)!.listeners.get('chat') ?? []) {
+      listener({ data: JSON.stringify(update) } as MessageEvent);
+    }
+  });
+  await flush();
+  expect(container.textContent).toContain('Use the game asset catalog');
+  expect(container.querySelector('.om-sa-presented-assets')?.textContent).toBe('Cover.png');
+});
+
 it.each([
   { title: '3D model catalog', catalogDimension: undefined, suffix: '', filePath: 'assets/fern.glb', locale: 'en' as const },
   { title: 'Game asset catalog', catalogDimension: '2d' as const, suffix: '&dimension=2d&locale=zh-CN', filePath: 'assets/fern.png', locale: 'zh-CN' as const },
@@ -4974,8 +5050,8 @@ it.each([
     if (init?.method === 'POST' && /\/(?:super-agent|model-catalog)\//.test(path)) actionPosts.push(path);
     if (path === `${SUPER_AGENT_API}/chats/${chatId}`) return Response.json({ conversation: chat });
     if (path === `/motion-api/model-catalog/search?q=fern${suffix}`) return Response.json({ models: [{ id: 'fern1', title: 'Fern', provider: 'Library', downloadable: true }, sourceItem] });
-    if (path === '/motion-api/model-catalog/acquire' && String(init?.body).includes(sourceItem.id)) return Response.json({}, { status: 503 });
-    if (path === '/motion-api/model-catalog/acquire') return Response.json({ artifact: { id: 'model-file', kind: 'workspace-file', title: filePath, filePath, createdAt: 5000, updatedAt: 5000 } });
+    if (path === apiUrl('model-catalog/acquire') && String(init?.body).includes(sourceItem.id)) return Response.json({}, { status: 503 });
+    if (path === apiUrl('model-catalog/acquire')) return Response.json({ artifact: { id: 'model-file', kind: 'workspace-file', title: filePath, filePath, createdAt: 5000, updatedAt: 5000 } });
     return original(input, init);
   });
   globalThis.fetch = fetcher;
@@ -4990,7 +5066,9 @@ it.each([
     }
   });
   await flush();
-  expect(container.querySelector('.om-sa-presented-assets .om-sa-link')?.textContent).toBe(zh ? '游戏素材库' : 'Game asset catalog');
+  expect(container.querySelector('.om-sa-presented-assets')).toBeNull();
+  expect(container.querySelector('.om-model-catalog')?.getAttribute('aria-label')).toBe(zh ? '游戏素材库' : 'Game asset catalog');
+  expect(container.textContent).toContain(chat.messages[0].text);
   expect(container.innerHTML).not.toContain(title);
   const item = container.querySelectorAll('.om-model-grid li')[1];
   const editor = getComposerEditor();
@@ -5026,8 +5104,8 @@ it.each([
   const draftBeforeAcquire = editor.textContent;
   await act(async () => container.querySelector<HTMLButtonElement>(`button[aria-label="${expandViewer}"]`)!.click());
   await act(async () => container.querySelector<HTMLButtonElement>('.om-model-actions button')!.click());
-  expect(fetcher).toHaveBeenCalledWith('/motion-api/model-catalog/acquire', expect.objectContaining({ method: 'POST', body: JSON.stringify({ conversationId: chatId, id: 'fern1' }) }));
-  expect(actionPosts).toEqual(['/motion-api/model-catalog/acquire']);
+  expect(fetcher).toHaveBeenCalledWith(apiUrl('model-catalog/acquire'), expect.objectContaining({ method: 'POST', body: JSON.stringify({ conversationId: chatId, id: 'fern1' }) }));
+  expect(actionPosts).toEqual([apiUrl('model-catalog/acquire')]);
   expect(container.querySelector('.om-model-catalog')).toBeNull();
   expect(container.querySelector('.om-sa-viewer-tabs')?.textContent).toContain(filePath);
   expect(container.querySelector('[data-viewer-expanded]')).toBeNull();
@@ -7814,117 +7892,7 @@ function setupDesignStudioMocks({ assetLoadFailures = 0, extraVideoAssets = 0, a
   const turnBodies: any[] = [];
   let chatCounter = 0;
 
-  const designItems = [
-    {
-      id: 'tpl-proto-1',
-      kind: 'design-template',
-      title: 'Fintech Interactive Landing',
-      subtitle: 'prototype',
-      scenario: 'prototype',
-      previewUrl: '/motion-api/design/catalog/templates/tpl-proto-1/preview/index.html',
-      tags: ['saas', 'landing'],
-    },
-    {
-      id: 'tpl-mobile-1',
-      kind: 'design-template',
-      title: 'Fitness Tracker App',
-      subtitle: 'mobile-app',
-      scenario: 'mobile-app',
-      previewUrl: '/motion-api/design/catalog/templates/tpl-mobile-1/preview/index.html',
-      tags: ['mobile', 'health'],
-    },
-    {
-      id: 'tpl-deck-1',
-      kind: 'design-template',
-      title: 'Series A Pitch Deck',
-      subtitle: 'deck',
-      scenario: 'deck',
-      previewUrl: '/motion-api/design/catalog/templates/tpl-deck-1/preview/index.html',
-      tags: ['pitch', 'slides'],
-    },
-    {
-      id: 'tpl-doc-1',
-      kind: 'design-template',
-      title: 'Executive Finance Report',
-      subtitle: 'document',
-      scenario: 'document',
-      previewUrl: '/motion-api/design/catalog/templates/tpl-doc-1/preview/index.html',
-      tags: ['report', 'a4'],
-    },
-    {
-      id: 'tpl-clone-1',
-      kind: 'design-template',
-      title: 'Developer Docs Clone',
-      subtitle: 'web-clone',
-      scenario: 'web-clone',
-      previewUrl: '/motion-api/design/catalog/templates/tpl-clone-1/preview/index.html',
-      tags: ['docs', 'clone'],
-    },
-    {
-      id: 'tpl-live-1',
-      kind: 'design-template',
-      title: 'Live Sales Telemetry',
-      subtitle: 'live-artifact',
-      scenario: 'live-artifact',
-      previewUrl: '/motion-api/design/catalog/templates/tpl-live-1/preview/index.html',
-      tags: ['kpi', 'data'],
-    },
-    {
-      id: 'tpl-webgl-1',
-      kind: 'design-template',
-      title: '3D Shader Stage',
-      subtitle: 'webgl',
-      scenario: 'webgl',
-      previewUrl: '/motion-api/design/catalog/templates/tpl-webgl-1/preview/index.html',
-      tags: ['shader', '3d'],
-    },
-  ];
-  const designProjects = [
-    {
-      id: 'dproj-custom-1',
-      kind: 'design-project',
-      title: 'My Custom Landing',
-      subtitle: 'prototype',
-      scenario: 'prototype',
-      previewUrl: '/motion-api/design/raw/dproj-custom-1/index.html',
-    },
-  ];
-  const brandKits = sampleResources.items.filter(item => item.kind === 'brand-kit');
-  const designSkills = [
-    {
-      id: 'design-editorial',
-      kind: 'design-skill',
-      title: 'Editorial Layout Skill',
-      subtitle: 'document',
-      scenario: 'document',
-    },
-  ];
-  const assets = [
-    {
-      id: 'asset-poster-1',
-      kind: 'asset',
-      title: 'Product Hero Poster',
-      subtitle: 'image',
-      modality: 'image',
-      versionId: 'v1',
-      previewUrl: '/motion-api/assets/asset-poster-1/versions/v1/media',
-    },
-    {
-      id: 'asset-clip-1',
-      kind: 'asset',
-      title: 'Product Video',
-      modality: 'video',
-      versionId: 'v1',
-      previewUrl: '/motion-api/assets/asset-clip-1/versions/v1/file',
-    },
-    ...Array.from({ length: extraVideoAssets }, (_, index) => ({
-      id: `extra-video-${index + 1}`,
-      kind: 'asset',
-      title: `Extra Video ${index + 1}`,
-      modality: 'video',
-    })),
-  ];
-
+  const { designItems, designProjects, brandKits, designSkills, assets } = designFixtures(extraVideoAssets, sampleResources);
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -11140,6 +11108,43 @@ it('keeps Motion graphics inside video creation and separates its templates from
   expect(container.querySelector('.om-sa-active-mode-pill')).toBeNull();
   expect(container.querySelectorAll('.om-sa-motion-tab')).toHaveLength(5);
   expect(container.querySelectorAll('.om-sa-showcase-tab')).toHaveLength(8);
+});
+
+it('opens a project without a chat and binds the first Agent turn to the selected project after switching', async () => {
+  const changeChat = vi.fn();
+  const fallback = globalThis.fetch;
+  const sends: Record<string, unknown>[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input) === `${SUPER_AGENT_API}/chats` && init?.method === 'POST') {
+      sends.push(JSON.parse(String(init.body)));
+      return Response.json({ error: 'Test refusal' }, { status: 400 });
+    }
+    return fallback(input, init);
+  }) as typeof fetch;
+  const open = async (projectId: string) => {
+    await act(async () => root.render(
+      <I18nProvider>
+        <SuperAgentWorkspace active chatId={null} onChatIdChange={changeChat}
+          motionEntry={{ projectId, title: 'Movie ' + projectId, sessionId: 'session-' + projectId, chatId: null }}
+          requestedMode="motion" onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
+          onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
+      </I18nProvider>,
+    ));
+    await flush();
+  };
+  await open('first');
+  await open('second');
+  expect(container.querySelector('.om-sa-viewer iframe')?.getAttribute('src')).toContain('project=second');
+  expect(sends).toHaveLength(0);
+  expect(changeChat).not.toHaveBeenCalled();
+  await typeInComposer(getComposerEditor(), 'Change the title');
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-composer button[type="submit"], .om-sa-composer button[aria-label="Send"]')!.click());
+  await flush();
+  expect(sends).toHaveLength(1);
+  expect(sends[0]).toMatchObject({
+    initialArtifact: { kind: 'motion-project', projectId: 'second', sessionId: 'session-second' },
+    turn: { attachments: [{ kind: 'motion-project', id: 'second' }], interactionTrack: 'direct' },
+  });
 });
 
 it('embeds Motion Studio Editor in Super Agent without remounting on revision updates and supports selection attach + open-file', async () => {

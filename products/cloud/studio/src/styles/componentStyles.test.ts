@@ -54,6 +54,15 @@ describe("studio component styles", () => {
     expect(css).toContain(".motion-player-control-row");
   });
 
+  it("loads the same responsive card tracks in the lazy assets panel and the embedder", () => {
+    const panel = readFileSync(path.join(STYLES_DIR, "../components/sidebar/AssetsTab.tsx"), "utf8");
+    const embedder = readFileSync(path.join(STYLES_DIR, "components.css"), "utf8");
+    expect(panel).toContain('import "../../styles/mediaCardGrid.css"');
+    expect(embedder).toContain('@import "./mediaCardGrid.css"');
+    const grid = readFileSync(path.join(STYLES_DIR, "mediaCardGrid.css"), "utf8");
+    expect(rulesFor(grid, "hf-media-card-grid").some(({ body }) => /grid-template-columns:\s*repeat\(auto-fill,/.test(body))).toBe(true);
+  });
+
   it("loads the shared transport layout in each lazy player without relying on the embedder", () => {
     for (const entry of ["player/components/PlayerControls", "components/nle/MediaPreviewPlayer"]) {
       const source = readFileSync(path.join(STYLES_DIR, "..", entry + ".tsx"), "utf8");

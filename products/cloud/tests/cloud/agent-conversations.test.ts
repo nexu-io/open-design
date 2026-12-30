@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { CHAT_SAVE_CONFLICT, CHAT_TURN_HELD_ELSEWHERE, type StoredChat } from '../../src/contracts/agent-conversations.ts';
-import { createPgConversationStores } from '../../src/services/agent-conversations.ts';
+import { createPgConversationStores, findMotionProjectChat } from '../../src/services/agent-conversations.ts';
 import { createPgPilotTurnStores } from '../../src/services/agent-turns.ts';
 import type { SuperAgentPilotFailure } from '../../shared/super-agent.ts';
 
@@ -163,6 +163,28 @@ test('PostgreSQL conversation store: saves write only changed messages, versions
       assert.deepEqual(await b.uploads.read('u-odd'), { id: 'u-odd', name: 'file\ufffd.png' });
       await pool.query('DELETE FROM agent_preferences WHERE workspace_id = $1 AND user_id = $2', [owner.workspaceId, owner.userId]);
       await b.chats.remove('chat-2');
+
+      // A member can resume a project from a historical artifact or a newer project binding.
+      const projectId = randomUUID();
+      const motion = { kind: 'motion-project', projectId };
+      await a.chats.save({
+        ...chatWith('film', 'Movie', [{ ...message('u1', 'Edit this'), role: 'user' }]), artifacts: [motion],
+      }, { version: null });
+      await a.chats.save({ ...chatWith('empty', 'Empty', []), artifacts: [motion] }, { version: null });
+      assert.equal(await findMotionProjectChat(handle.db, owner, projectId), 'film');
+      assert.equal(await findMotionProjectChat(handle.db, other, projectId), null);
+      assert.equal(await findMotionProjectChat(handle.db, { ...owner, workspaceId: randomUUID() }, projectId), null);
+      await b.chats.remove('film');
+      assert.equal(await findMotionProjectChat(handle.db, owner, projectId), 'empty');
+      await b.chats.remove('empty');
+      assert.equal(await findMotionProjectChat(handle.db, owner, projectId), null);
+      await a.chats.save(chatWith('mounted', 'Mounted', []), { version: null });
+      await pool.query(
+        "INSERT INTO agent_chat_projects(workspace_id,user_id,chat_id,studio,project_id,access) VALUES($1,$2,'mounted','motion',$3,'rw')",
+        [owner.workspaceId, owner.userId, projectId],
+      );
+      assert.equal(await findMotionProjectChat(handle.db, owner, projectId), 'mounted');
+      await b.chats.remove('mounted');
 
       // listForSummary() omits heavy tool and reasoning rows at the SQL layer while preserving user/assistant rows (OPEND-6708).
       const mixed = chatWith('chat-summary', 'Summary Test', [

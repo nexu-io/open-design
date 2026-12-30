@@ -143,6 +143,45 @@ describe("audio asset audition", () => {
   });
 });
 
+it("keeps the cloud cover and its playback button in sync during audition", async () => {
+  render(<AudioRow {...props} compact cloudEditor used voiceover />);
+  const audio = PreviewAudio.instances[0];
+  act(() => audio.onloadedmetadata?.());
+  const cover = host.querySelector('[data-asset-type="audio"][data-voiceover]')!;
+  expect(cover.querySelector(".motion-asset-duration")?.textContent).toBe("00:24");
+  expect(cover.querySelector(".motion-asset-used")).not.toBeNull();
+  await toggle();
+  expect(button().getAttribute("aria-pressed")).toBe("true");
+  expect(audio.paused).toBe(false);
+  await toggle();
+  expect(button().getAttribute("aria-pressed")).toBe("false");
+  expect(audio.paused).toBe(true);
+});
+
+it("keeps cloud audio retry beside the filename without a second row", () => {
+  render(<AudioRow {...props} compact cloudEditor onAddAssetToTimeline={vi.fn()} />);
+  act(() => PreviewAudio.instances[0].onerror?.());
+  const retry = host.querySelector<HTMLButtonElement>('.motion-asset-caption [data-item-error-reload]')!;
+  expect(retry.getAttribute('aria-label')).toContain('reload');
+  expect(host.querySelector('.motion-audio-detail')).toBeNull();
+  act(() => retry.click());
+  expect(host.querySelector('[data-item-error-reload]')).toBeNull();
+  expect(PreviewAudio.instances).toHaveLength(2);
+});
+
+it('keeps the compact audio status before the name without time labels or usage ranges', async () => {
+  const usage = { asset: props.asset, clipId: 'a', targetId: 'a', start: 0, end: 37, localStart: 0, compositionPath: 'index.html' };
+  render(<AudioRow {...props} compact used displayName="Soundtrack" usages={[usage]} />);
+  const heading = host.querySelector('.motion-audio-heading')!;
+  expect(heading.textContent).toMatch(/^In useSoundtrack/);
+  expect(host.querySelector('.motion-audio-detail')).toBeNull();
+  await toggle();
+  expect(button().getAttribute('aria-pressed')).toBe('true');
+  render(<AudioRow {...props} compact meta={{ duration: 37 }} />);
+  expect(host.querySelector('.motion-audio-time')).toBeNull();
+  expect(host.querySelector('.motion-audio-unused')).toBeTruthy();
+});
+
 it('shows usage ranges instead of waveforms and stops audition before locating a range', async () => {
   const reveal = vi.fn();
   const usages = [

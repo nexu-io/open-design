@@ -25,6 +25,7 @@ import type { TimelineDropPlacement } from "../player/components/timelineCallbac
 import type { TimelineProps } from "../player/components/TimelineTypes";
 import { Dock } from "./dock/Dock";
 import { useStudioHost } from "../motion/StudioHost";
+import { useTranscriptServiceAvailable } from "../motion/useTranscriptServiceAvailable";
 import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
 
 type RenderClipContent = (
@@ -296,11 +297,14 @@ function EditorShellBody({
   const { compositionStack, updateCompositionStack, containerRef } = useNLEContext();
   const host = useStudioHost();
   const reviewCommentsEnabled = useCloudFeatureEnabled("reviewComments");
+  const transcriptAvailable = useTranscriptServiceAvailable();
   const dockPanels = useMemo(() => {
     const base = host?.mvpEditor ? MVP_PANEL_IDS : PANEL_IDS;
-    if (reviewCommentsEnabled) return host?.mvpEditor ? MVP_PANEL_IDS : undefined;
-    return base.filter(id => id !== "comments");
-  }, [host?.mvpEditor, reviewCommentsEnabled]);
+    if (reviewCommentsEnabled && transcriptAvailable) return base;
+    return base.filter(id =>
+      (id !== "comments" || reviewCommentsEnabled) && (id !== "transcript" || transcriptAvailable)
+    );
+  }, [host?.mvpEditor, reviewCommentsEnabled, transcriptAvailable]);
   // The workspace sidebar and conversation are outside this editor's geometry.
   // A mounted editor hidden by settings has zero width. Keep that signal so the
   // dock suspends fitting instead of treating the whole window as editor space.

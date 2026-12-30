@@ -4,16 +4,98 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { AssetsTab } from "./AssetsTab";
 import { usePlayerStore } from "../../player/store/playerStore";
+import { setCachedCloudDisklessMode } from "../../utils/cloudRuntime";
 
 vi.mock("../../utils/studioApiFetch", () => ({ studioApiFetch: vi.fn(async () => ({ ok: false })) }));
-vi.mock("./AudioRow", () => ({ AudioRow: ({ asset }: { asset: string }) => <div data-asset>{asset}</div> }));
+vi.mock("./AudioRow", () => ({
+  AudioRow: ({ asset, voiceover }: { asset: string; voiceover: boolean }) => (
+    <div data-asset data-voiceover={voiceover || undefined}>{asset}</div>
+  ),
+}));
 vi.mock("./AssetCard", () => ({
   AssetCard: ({ asset }: { asset: string }) => <div data-asset>{asset}</div>,
   FontRow: ({ asset }: { asset: string }) => <div data-asset>{asset}</div>,
 }));
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let root: ReturnType<typeof createRoot>;
-afterEach(() => { act(() => root?.unmount()); usePlayerStore.getState().reset(); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root?.unmount()); setCachedCloudDisklessMode(null); usePlayerStore.getState().reset(); document.body.innerHTML = ""; });
+
+it.each([true, false])("uses a single mixed grid in the cloud and keeps local groups (cloud=%s)", async cloud => {
+  setCachedCloudDisklessMode(cloud);
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  const assets = ["assets/logo.png", "assets/clip.mp4", "assets/music.wav", "assets/title.ttf"];
+  await act(async () => root.render(<AssetsTab projectId="test" assets={assets} />));
+  expect(host.querySelectorAll("[data-assets-category] h3")).toHaveLength(cloud ? 0 : 4);
+  if (cloud) {
+    expect(host.querySelectorAll(".hf-media-card-grid")).toHaveLength(1);
+    expect([...host.querySelectorAll(".hf-media-card-grid.grid > [data-asset]")].map(node => node.textContent))
+      .toEqual(["assets/clip.mp4", "assets/logo.png", "assets/music.wav", "assets/title.ttf"]);
+    return;
+  }
+  for (const category of ["images", "video"]) {
+    const grid = host.querySelector(`[data-assets-category="${category}"] .hf-media-card-grid`)!;
+    expect(grid.classList.contains("grid")).toBe(cloud);
+  }
+  for (const category of ["audio", "fonts"]) {
+    const group = host.querySelector(`[data-assets-category="${category}"]`)!;
+    expect(group.querySelector(".hf-media-card-grid")).toBeNull();
+  }
+});
+
+it("colors only explicit voiceovers from the current project", async () => {
+  setCachedCloudDisklessMode(true);
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  const assets = ["assets/mic.wav", "assets/voiceover.wav"];
+  usePlayerStore.setState({
+    timelineProjectId: "test",
+    elements: [{ id: "mic", tag: "audio", src: assets[0], start: 0, duration: 3, track: 0, timelineRole: "voiceover" }],
+  });
+  await act(async () => root.render(<AssetsTab projectId="test" assets={assets} />));
+  expect([...host.querySelectorAll("[data-voiceover]")].map(row => row.textContent)).toEqual(["assets/mic.wav"]);
+  act(() => usePlayerStore.setState({ timelineProjectId: "other" }));
+  expect(host.querySelector("[data-voiceover]")).toBeNull();
+});
+
+it("filters cloud assets in their default order without a sort control", async () => {
+  setCachedCloudDisklessMode(true);
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  const assets = ["assets/b.png", "assets/track.wav", "assets/a.png", "assets/title.ttf"];
+  await act(async () => root.render(<AssetsTab projectId="test" assets={assets} />));
+  const open = async (label: string) => {
+    await act(async () => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
+  };
+  const option = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
+    .find(row => row.textContent?.startsWith(name))!;
+  const results = () => [...host.querySelectorAll("[data-asset]")].map(row => row.textContent);
+  const input = host.querySelector<HTMLInputElement>("[data-panel-search-input]")!;
+  const search = (query: string) => act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, query);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await open("Filter");
+  expect([...document.querySelectorAll('[role="menuitemradio"]')].map(row => row.textContent?.replace(/\d+$/, "")))
+    .toEqual(["All", "Video", "Images", "Audio", "Fonts"]);
+  expect(option("All").getAttribute("aria-checked")).toBe("true");
+  expect(option("Video").getAttribute("aria-disabled")).toBe("true");
+  expect(option("Fonts").textContent).toContain("1");
+  await act(async () => option("Images").click());
+  expect(results()).toEqual(["assets/b.png", "assets/a.png"]);
+  expect(host.querySelector('button[aria-label="Sort"]')).toBeNull();
+  search("track.wav");
+  expect(results()).toEqual([]);
+  expect(host.textContent).toContain("No matching assets");
+  await open("Filter");
+  expect(option("Images").getAttribute("aria-checked")).toBe("true");
+  await act(async () => option("All").click());
+  expect(results()).toEqual(["assets/track.wav"]);
+  expect(input.value).toBe("track.wav");
+});
 
 it("keeps type filters and search without usage filters", async () => {
   usePlayerStore.setState({ elements: [{ id: "image", tag: "img", src: "assets/logo.png", start: 0, duration: 3, track: 0 }] });

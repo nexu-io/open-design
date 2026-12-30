@@ -1,3 +1,4 @@
+import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
 import { trackPreviewFeatureUsed } from "../utils/previewFeatureUsage";
 import { styleEditKind, withEditKind } from "../motion/editorTracking";
 import { useCallback, useRef } from "react";
@@ -168,6 +169,15 @@ export function useDomEditTextCommits({
       const typingKey = continuous ? `text:${getDomEditTargetKey(selection)}:${fieldKey ?? ''}` : undefined;
       const nextTextFields = buildNextDomTextFields(selection.textFields, value, fieldKey);
       const textCommit = planDomTextCommit(selection.textFields, nextTextFields, value);
+      // Generated captions use a copy of the cue text for the timeline label.
+      if (
+        getCachedCloudDisklessMode() &&
+        selection.dataAttributes["timeline-role"] === "caption" &&
+        selection.dataAttributes["caption-track"] &&
+        nextTextFields.length === 1 && nextTextFields[0].source === "self"
+      ) {
+        textCommit.operations.push({ type: "html-attribute", property: "data-label", value: value.slice(0, 200) });
+      }
       const iframe = previewIframeRef.current;
       const doc = iframe?.contentDocument;
       let editedElement: HTMLElement | null = null;

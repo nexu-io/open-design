@@ -80,6 +80,9 @@
 :root[data-motion-ui] .hf-dock .dv-groupview { border: 0; border-radius: 0; outline: 0; }
 :root[data-motion-ui] .dv-shell .dv-render-overlay { border-radius: 0; overflow: hidden; }
 :root[data-motion-ui] .hf-dock .dv-tabs-and-actions-container { border-bottom: 1px solid var(--motion-border-subtle); }
+:root[data-motion-ui] [data-cloud-motion-editor] .hf-dock .dv-tabs-and-actions-container:has([data-panel-zone="left"], [data-panel-zone="right"]) {
+  border-bottom-color: color-mix(in srgb, var(--motion-editor-divider) 60%, var(--motion-bg));
+}
 :root[data-motion-ui] .motion-timeline-toolbar { border-bottom: 0; }
 .motion-preview-viewport { margin-inline: var(--motion-space-12); overflow: clip; }
 :root[data-motion-ui] .hf-dock .dv-tabs-and-actions-container:has([data-preview-heading]) {

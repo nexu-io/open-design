@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Modal } from 'open-design-ui/modal';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { MotionEditorFrame, MotionStudioHost } from './MotionStudioHost';
+import { SA_MOTION_TOOLBAR_EVENT, type MotionToolbarHost } from './superAgentMotionBridge';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { preloadAllWorkspacePages } from '../router/lazyPages';
 import { translate } from '../i18n/I18n';
@@ -18,6 +19,13 @@ import { useWorkspaceChrome } from './WorkspaceChromeContext';
 import { WorkspaceFrame } from './WorkspaceFrame';
 import { recordBrowserDiagnostic } from './diagnostics';
 import type { ActiveAgentTurn } from './useWorkspace';
+// Vitest stubs inline CSS. Resolve the cloud entry and its actual imports for these DOM tests.
+vi.mock('../styles/cloudMotionEditor.css?inline', async () => {
+  const { compile } = await import('tailwindcss');
+  const { loadStylesheet, STYLES_DIR } = await import('../styles/styleSources');
+  const sheet = await compile('@import "./cloudMotionEditor.css";', { base: STYLES_DIR, loadStylesheet });
+  return { default: sheet.build([]) };
+});
 vi.mock('./assetClient', () => ({ assetRequest: vi.fn(async () => ({ assets: [], total: 0, nextOffset: null })) }));
 vi.mock('./tracking', () => ({ trackMotion: vi.fn(async () => 'queued') }));
 vi.mock('./AccountSettings', () => ({ useAccountSummary: () => ({ account: null }), getHostedAccountState: () => null }));
@@ -312,6 +320,52 @@ it('shows the workspace without a separate rail on direct editor links', async (
   expect(container.querySelector('.om-app-sidebar .motion-github-link')).toBeNull();
 });
 
+it.each([
+  { cloud: true, url: '/?project=demo', embedded: false, styled: true },
+  { cloud: true, url: '/?embed=1&hostChrome=1&superAgent=1&saBridge=fixture', embedded: true, styled: true },
+  { cloud: false, url: '/?project=demo', embedded: false, styled: false },
+  { cloud: true, url: '/?embed=1&hostChrome=1', embedded: true, styled: false },
+])('mounts editor styles only in cloud Motion (cloud=$cloud, $url)', ({ cloud, url, embedded, styled }) => {
+  const parent = embedded ? vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage: vi.fn() } as unknown as Window) : undefined;
+  const hadMotionUi = document.documentElement.hasAttribute('data-motion-ui');
+  try {
+    setCachedCloudDisklessMode(cloud);
+    history.replaceState(null, '', url);
+    document.documentElement.setAttribute('data-motion-ui', '');
+    const adapter = '../../../packages/design-system/studio/adapter.css';
+    layoutStyle = document.createElement('style');
+    layoutStyle.textContent = readFileSync(new URL(adapter, import.meta.url), 'utf8');
+    document.head.append(layoutStyle);
+    container.style.setProperty('--motion-focus', 'currentColor');
+    container.style.setProperty('--timeline-clip-selection', 'currentColor');
+    render(false, <>
+      <button className="timeline-clip is-selected" />
+      <button className="timeline-clip is-selected" data-active="" />
+      <button className="timeline-clip is-hovered" />
+      <button className="timeline-clip" data-testid="unselected" />
+      <div className="timeline-transition" />
+      <span className="motion-item-error-badge is-compact"><span className="motion-item-error-badge__reload" /></span>
+    </>);
+    const selected = container.querySelectorAll<HTMLButtonElement>('.timeline-clip.is-selected');
+    expect(selected).toHaveLength(2);
+    for (const clip of selected) {
+      clip.focus();
+      expect(getComputedStyle(clip).outlineStyle).toBe('solid');
+      expect(getComputedStyle(clip).outlineWidth).toBe(styled ? '3px' : '1px');
+    }
+    const hovered = container.querySelector<HTMLButtonElement>('.timeline-clip.is-hovered')!;
+    expect(getComputedStyle(hovered).outlineStyle).not.toBe('solid');
+    const unselected = container.querySelector<HTMLButtonElement>('[data-testid="unselected"]')!;
+    unselected.focus();
+    expect(getComputedStyle(unselected).outlineWidth).toBe('1px');
+    expect(getComputedStyle(container.querySelector('.timeline-transition')!).position === 'absolute').toBe(styled);
+    expect(getComputedStyle(container.querySelector('.motion-item-error-badge__reload')!).display === 'none').toBe(styled);
+  } finally {
+    if (!hadMotionUi) document.documentElement.removeAttribute('data-motion-ui');
+    parent?.mockRestore();
+  }
+});
+
 it.each([1440, 600])('leaves project navigation to the Super Agent host at %ipx', width => {
   const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage: vi.fn() } as unknown as Window);
   try {
@@ -319,9 +373,94 @@ it.each([1440, 600])('leaves project navigation to the Super Agent host at %ipx'
     history.replaceState(null, '', '/?embed=1&hostChrome=1&superAgent=1&saBridge=fixture#project/demo');
     render();
     expect(container.querySelector('.motion-studio-header')).not.toBeNull();
+    const header = container.querySelector('.motion-embedded-header')!;
+    const order = [
+      '.motion-viewer-navigation',
+      '.motion-header-leading [aria-label="撤销"]',
+      '.motion-header-leading [aria-label="重做"]',
+      '.motion-header-leading [role="status"]',
+      '.motion-header-project',
+      '.motion-header-trailing [aria-label="版本历史"]',
+      '.om-sa-motion-header-attach-btn',
+      '.motion-viewer-share',
+      '.motion-header-export',
+      '.motion-viewer-actions',
+    ];
+    const actions = header.querySelectorAll(order.join(', '));
+    expect(actions).toHaveLength(order.length);
+    order.forEach((selector, index) => expect(actions[index].matches(selector)).toBe(true));
+    expect(header.querySelectorAll('[aria-label="撤销"], [aria-label="重做"]')).toHaveLength(2);
+    act(() => header.querySelector<HTMLButtonElement>('[aria-label="撤销"]')!.click());
+    act(() => header.querySelector<HTMLButtonElement>('[aria-label="重做"]')!.click());
+    expect(state.undo).toHaveBeenCalledOnce();
+    expect(state.redo).toHaveBeenCalledOnce();
     expect(container.querySelector('.motion-project-navigation-trigger')).toBeNull();
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', altKey: true })); });
     expect(document.querySelector('#om-project-navigation')).toBeNull();
+  } finally {
+    parent.mockRestore();
+  }
+});
+
+it.each([true, false])('moves history only into a connected cloud Agent menu (cloud=%s)', async cloud => {
+  const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage: vi.fn() } as unknown as Window);
+  const frame = document.createElement('iframe');
+  vi.stubGlobal('frameElement', frame);
+  const host: { current?: MotionToolbarHost } = {};
+  frame.addEventListener(SA_MOTION_TOOLBAR_EVENT, event => {
+    host.current = (event as CustomEvent<MotionToolbarHost>).detail;
+    event.preventDefault();
+  });
+  try {
+    setCachedCloudDisklessMode(cloud);
+    history.replaceState(null, '', '/?embed=1&hostChrome=1&superAgent=1&saBridge=fixture#project/demo');
+    render();
+    // The mock frame belongs to this document. Avoid a circular frame tree during popover positioning.
+    vi.stubGlobal('frameElement', null);
+    const header = container.querySelector('.motion-embedded-header')!;
+    const trigger = header.querySelector<HTMLButtonElement>('[aria-label="版本历史"]');
+    expect(host.current).toBeTruthy();
+    if (!cloud) {
+      expect(host.current?.openHistory).toBeUndefined();
+      expect(trigger).not.toBeNull();
+      return;
+    }
+    expect(trigger).toBeNull();
+    expect(header.querySelector('.motion-header-trailing .motion-header-history-actions')).toBeNull();
+    expect(header.querySelectorAll('.motion-header-leading [aria-label="撤销"], .motion-header-leading [aria-label="重做"]')).toHaveLength(2);
+    const more = document.createElement('button');
+    host.current!.menuSlot.append(more);
+    await act(async () => host.current!.openHistory!(more));
+    expect(trackMotion).toHaveBeenCalledWith('ui_click', expect.objectContaining({ area: 'version_history', element: 'open_history' }));
+    await waitForMount(() => document.querySelector('[data-testid="history-popover"]'), 'version history popover');
+    const popover = document.querySelector('[data-testid="history-popover"]')!;
+    expect(popover.textContent).toContain('History versions');
+    act(() => popover.querySelector<HTMLButtonElement>('[aria-label="关闭"]')!.click());
+  } finally {
+    parent.mockRestore();
+  }
+});
+
+it('keeps undo and redo available in version history in a narrow Agent panel', () => {
+  const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage: vi.fn() } as unknown as Window);
+  try {
+    const matchMedia = window.matchMedia.bind(window);
+    const compact = Object.assign(new EventTarget(), { matches: true });
+    vi.stubGlobal('matchMedia', (query: string) => query === '(max-width: 420px)' ? compact : matchMedia(query));
+    history.replaceState(null, '', '/?embed=1&hostChrome=1&superAgent=1&saBridge=fixture#project/demo');
+    render();
+    const header = container.querySelector('.motion-embedded-header')!;
+    const edits = '[aria-label="撤销"], [aria-label="重做"]';
+    expect(header.querySelectorAll(edits)).toHaveLength(0);
+    act(() => header.querySelector<HTMLButtonElement>('[aria-label="版本历史"]')!.click());
+    const popover = document.querySelector('[data-testid="history-popover"]')!;
+    expect(popover.querySelectorAll(edits)).toHaveLength(2);
+    act(() => {
+      compact.matches = false;
+      compact.dispatchEvent(new Event('change'));
+    });
+    expect(popover.querySelectorAll(edits)).toHaveLength(0);
+    expect(header.querySelector('.motion-header-leading')!.querySelectorAll(edits)).toHaveLength(2);
   } finally {
     parent.mockRestore();
   }
@@ -333,6 +472,7 @@ it('preserves the host-owned toolbar in other embedded editors', () => {
     history.replaceState(null, '', '/?embed=1&hostChrome=1#project/demo');
     render();
     expect(container.querySelector('[data-host-chrome="true"]')).not.toBeNull();
+    expect(container.querySelectorAll('.motion-header-trailing [aria-label="撤销"], .motion-header-trailing [aria-label="重做"]')).toHaveLength(2);
     expect(container.querySelector('.motion-project-navigation-trigger')).toBeNull();
   } finally {
     parent.mockRestore();

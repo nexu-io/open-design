@@ -51,6 +51,78 @@ it('uses the same projected caption source in the panel, timeline and ordered tr
   expect(server.request.mock.calls.filter(([url]) => String(url).includes('/files/'))).toHaveLength(1);
 });
 
+it('persists one cue, a track and all subtitles independently without changing timing, text layers or visibility', async () => {
+  const { projectId, shell } = openProject();
+  const server = orderedEditFixture(projectId, { [path]: html });
+  const track = crypto.randomUUID(), translation = crypto.randomUUID(), title = crypto.randomUUID();
+  await editStudioCaptions(shell, { command: 'caption_add', transcriptId: track,
+    segments: [...segments, { id: 'end', text: 'Ending', start: 4, end: 6 }] });
+  await editStudioCaptions(shell, { command: 'caption_add', transcriptId: translation, segments, captionSettings: { visible: false } });
+  await editStudioCaptions(shell, { command: 'caption_add', transcriptId: title, segments, textKind: 'text' });
+  const cueId = `tr-${track}-end`;
+  const read = async () => (await readStudioCaptionTracks(projectId, path, undefined, true)).find(t => t.id === track)!.cueSettings!;
+  await editStudioCaptions(shell, { command: 'caption_update', transcriptId: track, appearanceTarget: { cueId },
+    captionSettings: { preset: 'card', scale: 1.5 } });
+  const cues = await read();
+  expect(cues[cueId]).toMatchObject({ preset: 'card', scale: 1.5 });
+  expect(cues[`transcript-${track}-line`]).toMatchObject({ preset: 'bar', scale: 1 });
+  await editStudioCaptions(shell, { command: 'caption_update', transcriptId: track, appearanceTarget: {},
+    captionSettings: { position: 'top' } });
+  expect((await read())[cueId]).toMatchObject({ position: 'top', preset: 'card' });
+  expect((await read())[`tr-${track}-line`]).toMatchObject({ position: 'top', preset: 'bar' });
+  await editStudioCaptions(shell, { command: 'caption_update', transcriptId: track, appearanceTarget: { cueId, applyToAll: true } });
+  const tracks = await readStudioCaptionTracks(projectId, path);
+  expect(tracks.find(t => t.id === track)?.settings).toMatchObject({ preset: 'card', position: 'top', scale: 1.5 });
+  expect(tracks.find(t => t.id === translation)?.settings).toMatchObject({ preset: 'card', position: 'top', scale: 1.5, visible: false });
+  expect(tracks.find(t => t.id === title)?.settings).toMatchObject({ preset: 'clean', position: 'center', scale: 1 });
+  expect(server.files[path]).toContain('data-start="4" data-duration="2"');
+  expect(server.files[path]).toContain('>Ending</div>');
+  const before = server.files[path];
+  await expect(editStudioCaptions(shell, { command: 'caption_update', transcriptId: track,
+    appearanceTarget: { cueId: 'missing', applyToAll: true } })).rejects.toThrow('Caption track no longer exists');
+  expect(server.files[path]).toBe(before);
+});
+
+it.each([true, false])('previews only the selected cue while the cloud write is pending (accepted=%s)', async accepted => {
+  const { projectId, shell } = openProject();
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const server = orderedEditFixture(projectId, { [path]: html }, async () => {
+    if (server.packets.length === 1) return;
+    await gate;
+    if (!accepted) return Response.json({ committed: [], failed: { id: server.packets.at(-1)![0]!.id, path,
+      status: 409, code: 'VERSION_CONFLICT', message: 'File changed before this edit' } });
+  });
+  const id = crypto.randomUUID();
+  await editStudioCaptions(shell, { command: 'caption_add', transcriptId: id,
+    segments: [...segments, { id: 'end', text: 'Ending', start: 4, end: 6 }] });
+  const before = server.files[path];
+  const postMessage = vi.fn();
+  const src = `https://preview.test/api/projects/${projectId}/preview?pt=preview`;
+  const frame = { isConnected: true, getAttribute: (key: string) => key === 'src' ? src : null, src,
+    contentWindow: { postMessage } } as unknown as HTMLIFrameElement;
+  shell.previewIframeRef.current = frame;
+  const cueId = `tr-${id}-end`;
+  const save = editStudioCaptions(shell, { command: 'caption_update', transcriptId: id, appearanceTarget: { cueId },
+    captionSettings: { preset: 'cinema', position: 'top' } });
+  await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(1));
+  const [draft, origin] = postMessage.mock.calls[0]!;
+  expect(origin).toBe('https://preview.test');
+  expect(draft).toMatchObject({ type: 'inspector-styles', phase: 'show', hfId: cueId,
+    sourceFile: path, fileVersion: await server.getVersion(path) });
+  expect(Object.fromEntries(draft.styles)).toMatchObject({
+    'font-family': 'Georgia,serif', 'background-color': 'transparent', top: '8%', bottom: 'auto',
+  });
+  expect(server.files[path]).toBe(before);
+  // The document can close while the writer waits for confirmation.
+  shell.previewIframeRef.current = null;
+  release();
+  if (accepted) await save;
+  else await expect(save).rejects.toThrow();
+  expect(postMessage.mock.calls.at(-1)![0]).toMatchObject({ phase: 'settle', editId: draft.editId, saved: accepted });
+  expect(server.files[path] === before).toBe(!accepted);
+});
+
 it('rolls back a rejected optimistic caption and accepts a fresh SRT import on the same file', async () => {
   const { projectId, shell, record } = openProject();
   let fail = true;

@@ -14,7 +14,7 @@ import {
 } from '../contracts/agent-conversations.ts';
 import type { Database } from '../db/client.ts';
 import { asInsert, asUpdate } from '../db/helpers.ts';
-import { agentChatMessages, agentChats, agentPreferences, agentUploads } from '../db/schema/agent-conversations.ts';
+import { agentChatMessages, agentChatProjects, agentChats, agentPreferences, agentUploads } from '../db/schema/agent-conversations.ts';
 import { agentTurns } from '../db/schema/agent-turns.ts';
 import { PROCESS_TURN_HOLDER, turnHolderValue } from './agent-turns.ts';
 
@@ -71,6 +71,31 @@ export function messageKey(id: string): string {
 
 /** A value for a jsonb column, in a form jsonb accepts. */
 const jsonb = (value: unknown): SQL => sql`${jsonbText(value)}::jsonb`;
+
+/** Resolve only this member's conversations. Earlier projects can predate the Pilot mount table. */
+export async function findMotionProjectChat(db: Database, owner: ConversationOwner, projectId: string): Promise<string | null> {
+  const hasArtifact = sql`${agentChats.data}->'artifacts' @> ${jsonb([{ kind: 'motion-project', projectId }])}`;
+  const hasHandoff = sql`${agentChats.data}->'externalHandoff' @> ${jsonb({ studio: 'motion', projectId })}`;
+  const hasProject = sql`exists (${db.select({ id: agentChatProjects.chatId }).from(agentChatProjects).where(and(
+    eq(agentChatProjects.workspaceId, agentChats.workspaceId),
+    eq(agentChatProjects.userId, agentChats.userId),
+    eq(agentChatProjects.chatId, agentChats.chatId),
+    eq(agentChatProjects.studio, 'motion'),
+    eq(agentChatProjects.projectId, projectId),
+  ))})`;
+  // Do not let an empty handoff displace a conversation with actual user instructions.
+  const hasMessages = sql`exists (${db.select({ id: agentChatMessages.messageId }).from(agentChatMessages).where(and(
+    eq(agentChatMessages.workspaceId, agentChats.workspaceId),
+    eq(agentChatMessages.userId, agentChats.userId),
+    eq(agentChatMessages.chatId, agentChats.chatId),
+    sql`${agentChatMessages.data}->>'role' = 'user'`,
+  ))})`;
+  const [match] = await db.select({ chatId: agentChats.chatId }).from(agentChats)
+    .where(and(eq(agentChats.workspaceId, owner.workspaceId), eq(agentChats.userId, owner.userId),
+      sql`(${hasArtifact} or ${hasHandoff} or ${hasProject})`))
+    .orderBy(desc(hasMessages), desc(agentChats.updatedAt), asc(agentChats.chatId)).limit(1);
+  return match?.chatId ?? null;
+}
 
 /** How this process last read or saved one message. */
 interface KnownMessage {

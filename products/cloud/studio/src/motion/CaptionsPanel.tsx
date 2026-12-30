@@ -8,6 +8,8 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { Checkbox } from '../components/ui/Checkbox';
 import { AutoCaptionsPanel } from './AutoCaptionsPanel';
 import { ManualTextPanel } from './ManualTextPanel';
+import { useCloudMotionEditor } from './cloudMotionEntry';
+import { CloudCaptionPanel } from './CloudCaptionPanel';
 import { CaptionAppearance } from './CaptionAppearance';
 import { useI18n } from '../i18n/I18n';
 import { useStudioShellContext, useStudioPlaybackContext } from '../contexts/StudioContext';
@@ -25,7 +27,8 @@ import { RiClosedCaptioningLine, RiFileTextLine, RiText } from 'open-design-ui/i
 
 export function CaptionsPanel() {
   const { projectId, activeCompPath } = useStudioShellContext();
-  return <CaptionControls key={`${projectId}:${activeCompPath}`} />;
+  const Panel = useCloudMotionEditor() ? CloudCaptionPanel : CaptionControls;
+  return <Panel key={`${projectId}:${activeCompPath}`} />;
 }
 function CaptionControls() {
   const { t } = useI18n(), shell = useStudioShellContext(), files = useFileManagerContext();

@@ -8,10 +8,14 @@ import * as motionBridge from './superAgentMotionBridge';
 
 const state = vi.hoisted(() => ({
   projectId: 'project-a', statusProjectId: 'project-a', sessionId: 'session-a', rendering: false, workspaceBusy: false, restoring: false, writeBlockedReason: '',
-  externalAgentSetup: true,
+  cloud: false, externalAgentSetup: true,
   save: vi.fn<() => Promise<void>>(), connect: vi.fn(), openInSuperAgent: vi.fn(),
   info: { name: 'OpenMotion', previewUrl: 'http://127.0.0.1:4567', dataDirectory: '/fixture/workspace',
     transport: { env: { SECRET: 'must-not-copy' } } },
+}));
+vi.mock('../utils/cloudRuntime', async importOriginal => ({
+  ...await importOriginal<typeof import('../utils/cloudRuntime')>(),
+  useCloudDisklessMode: () => state.cloud,
 }));
 vi.mock('../utils/cloudFeatures', () => ({ useExternalAgentSetupAvailable: () => state.externalAgentSetup }));
 vi.mock('../contexts/StudioContext', () => ({ useStudioShellContext: () => ({
@@ -30,7 +34,7 @@ const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement
 const render = () => act(async () => root.render(<I18nProvider initialLocale="en"><ProjectAgentAction /></I18nProvider>));
 beforeEach(async () => {
   state.projectId = state.statusProjectId = 'project-a'; state.sessionId = 'session-a'; state.rendering = state.restoring = state.workspaceBusy = false; state.writeBlockedReason = '';
-  state.externalAgentSetup = true;
+  state.cloud = false; state.externalAgentSetup = true;
   state.save.mockReset().mockResolvedValue(); state.connect.mockReset(); state.openInSuperAgent.mockReset();
   const host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   await render();
@@ -38,18 +42,24 @@ beforeEach(async () => {
 afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ''; vi.restoreAllMocks(); });
 async function open() { await act(async () => button('MCP').click()); }
 
-it('attaches the embedded Motion selection from a text-only button without sending the message', async () => {
+it.each([true, false])('uses an icon only in the cloud Agent and attaches without sending (cloud=%s)', async cloud => {
+  state.cloud = cloud;
   vi.spyOn(motionBridge, 'getSuperAgentMotionEmbedConfig').mockReturnValue({
     enabled: true, token: 'test', projectListInitiallyCollapsed: true,
   });
   const attach = vi.spyOn(motionBridge, 'requestMotionAttachToSuperAgent').mockImplementation(() => {});
   await render();
-  const action = button('Attach to chat');
-  expect(action.textContent?.trim()).toBe('Attach to chat');
-  expect(action.querySelector('svg')).toBeNull();
+  const action = button(cloud ? 'Add the element to the chat for editing' : 'Attach to chat');
+  expect(action.textContent?.trim()).toBe(cloud ? '' : 'Attach to chat');
+  expect(Boolean(action.querySelector('svg'))).toBe(cloud);
   await act(async () => action.click());
   expect(attach).toHaveBeenCalledTimes(1);
   expect(attach).toHaveBeenCalledWith({ mode: 'selection', sendImmediately: false });
+  state.writeBlockedReason = 'read-only';
+  await render();
+  expect(action.disabled).toBe(true);
+  await act(async () => action.click());
+  expect(attach).toHaveBeenCalledTimes(1);
 });
 
 it('waits for saves and copies the exact project and workspace without credentials', async () => {

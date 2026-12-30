@@ -4,7 +4,7 @@ import { RemixIcon } from "../../icons/RemixIcons";
 import { useMvpEditor } from "../../motion/StudioHost";
 import { useI18n } from "../../i18n/I18n";
 import type { PropertyPanelProps } from "./propertyPanelTypes";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTrackDesignInput } from "../../contexts/DesignPanelInputContext";
 import { Plus, X } from "../../icons/SystemIcons";
 import { getDomEditTargetKey, isTextEditableSelection, type DomEditSelection } from "./domEditing";
@@ -48,6 +48,7 @@ const CASE_OPTIONS = [
 ];
 
 function FlatTextFieldEditor({
+  captionPresets,
   field,
   styles,
   fontAssets,
@@ -57,6 +58,7 @@ function FlatTextFieldEditor({
   onPreviewTextFieldStyle,
   autoFocus = false,
 }: {
+  captionPresets?: ReactNode;
   field: DomEditSelection["textFields"][number];
   styles: Record<string, string>;
   fontAssets: ImportedFontAsset[];
@@ -76,6 +78,21 @@ function FlatTextFieldEditor({
   const align = getTextStyleValue(field, styles, "text-align", "start");
   const textTransform = getTextStyleValue(field, styles, "text-transform", "none");
   const fontStyle = getTextStyleValue(field, styles, "font-style", "normal");
+  const colorControl = (
+    <PromotableControl
+      channel={{ kind: "style", prop: "color" }}
+      enabled={field.source === "self"}
+    >
+      {({ value, onCommit }) => (
+        <ColorField
+          label={t("Color")}
+          value={value ?? getTextFieldColor(field, styles)}
+          onPreview={(next) => onPreviewTextFieldStyle?.(field.key, "color", next)}
+          onCommit={onCommit ?? ((next) => onSetTextFieldStyle(field.key, "color", next))}
+        />
+      )}
+    </PromotableControl>
+  );
 
   return (
     <>
@@ -91,6 +108,8 @@ function FlatTextFieldEditor({
           />
         )}
       </PromotableControl>
+      {captionPresets}
+      {captionPresets && colorControl}
       <PromotableControl
         channel={{ kind: "style", prop: "font-family" }}
         enabled={field.source === "self"}
@@ -175,7 +194,7 @@ function FlatTextFieldEditor({
         onReset={() => onSetTextFieldStyle(field.key, "line-height", "")}
       />
       </>}
-      <FlatSegmentedRow
+      {!captionPresets && <FlatSegmentedRow
         filled={mvp}
         label={t("Align")}
         options={ALIGN_OPTIONS.filter(option => !mvp || option.key !== "justify").map((option) => ({
@@ -202,7 +221,7 @@ function FlatTextFieldEditor({
           }
           onSetTextFieldStyle(field.key, "text-align", next);
         }}
-      />
+      />}
       {!mvp && (
         <FlatSegmentedRow
           label={t("Case · Style")}
@@ -226,24 +245,13 @@ function FlatTextFieldEditor({
           }}
         />
       )}
-      <PromotableControl
-        channel={{ kind: "style", prop: "color" }}
-        enabled={field.source === "self"}
-      >
-        {({ value, onCommit }) => (
-          <ColorField
-            label={t("Color")}
-            value={value ?? getTextFieldColor(field, styles)}
-            onPreview={(next) => onPreviewTextFieldStyle?.(field.key, "color", next)}
-            onCommit={onCommit ?? ((next) => onSetTextFieldStyle(field.key, "color", next))}
-          />
-        )}
-      </PromotableControl>
+      {!captionPresets && colorControl}
     </>
   );
 }
 
 export function FlatTextSection({
+  captionPresets,
   element,
   styles,
   fontAssets,
@@ -254,6 +262,7 @@ export function FlatTextSection({
   onAddTextField,
   onRemoveTextField,
 }: {
+  captionPresets?: ReactNode;
   element: DomEditSelection;
   styles: Record<string, string>;
   fontAssets: ImportedFontAsset[];
@@ -316,6 +325,7 @@ export function FlatTextSection({
           onRemove={onRemoveTextField}
         />
         <FlatTextFieldEditor
+          captionPresets={captionPresets}
           key={JSON.stringify([getDomEditTargetKey(element), activeField.key])}
           field={activeField}
           styles={styles}
@@ -333,6 +343,7 @@ export function FlatTextSection({
   return (
     <div className={fieldsClassName}>
       <FlatTextFieldEditor
+        captionPresets={captionPresets}
         key={JSON.stringify([getDomEditTargetKey(element), activeField.key])}
         field={activeField}
         styles={styles}

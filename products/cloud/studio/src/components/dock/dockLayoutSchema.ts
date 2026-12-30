@@ -55,24 +55,24 @@ function collectFloatingViews(floating: unknown, into: unknown[]): boolean {
   });
 }
 
-/** Retire the duplicate Text tab without resetting saved editor widths. */
-function migrateTextPanel(value: Record<string, unknown>): Record<string, unknown> | null {
-  if (!isRecord(value.panels) || !('text' in value.panels)) return value;
-  const legacy = value.panels.text;
-  if (!isRecord(legacy) || legacy.id !== 'text' || legacy.contentComponent !== DOCK_PANEL_COMPONENT) return null;
+/** Move an unavailable tab to Captions without resetting saved editor widths. */
+function migrateToCaptions(value: Record<string, unknown>, source: "text" | "transcript"): Record<string, unknown> | null {
+  if (!isRecord(value.panels) || !(source in value.panels)) return value;
+  const legacy = value.panels[source];
+  if (!isRecord(legacy) || legacy.id !== source || legacy.contentComponent !== DOCK_PANEL_COMPONENT) return null;
   const originalViews: unknown[] = [];
-  if (!isRecord(value.grid) || !collectLeafViews(value.grid.root, originalViews) || !collectFloatingViews(value.floatingGroups, originalViews) || !originalViews.includes('text')) return null;
+  if (!isRecord(value.grid) || !collectLeafViews(value.grid.root, originalViews) || !collectFloatingViews(value.floatingGroups, originalViews) || !originalViews.includes(source)) return null;
   const next = structuredClone(value);
   const panels = next.panels as Record<string, unknown>, grid = next.grid as Record<string, unknown>;
   const replace = !panels.captions;
   if (replace) panels.captions = { ...legacy, id: 'captions', title: 'Captions' };
-  delete panels.text;
+  delete panels[source];
   const groupIds: unknown[] = [];
   let captionGroup: unknown;
   const group = (data: unknown): boolean => {
     if (!isRecord(data) || !Array.isArray(data.views)) return false;
-    const wasActive = data.activeView === 'text';
-    data.views = data.views.flatMap(id => id === 'text' ? replace ? ['captions'] : [] : [id]);
+    const wasActive = data.activeView === source;
+    data.views = data.views.flatMap(id => id === source ? replace ? ['captions'] : [] : [id]);
     if (!(data.views as unknown[]).length) return false;
     if (wasActive) data.activeView = (data.views as unknown[]).includes('captions') ? 'captions' : (data.views as unknown[])[0];
     groupIds.push(data.id);
@@ -99,7 +99,10 @@ export function parseDockLayout(
   allowed: readonly PanelId[] = PANEL_IDS,
 ): SerializedDockview | null {
   if (!isRecord(value) || !isRecord(value.grid) || !isRecord(value.panels)) return null;
-  value = migrateTextPanel(value);
+  value = migrateToCaptions(value, "text");
+  if (isRecord(value) && !allowed.includes("transcript") && allowed.includes("captions")) {
+    value = migrateToCaptions(value, "transcript");
+  }
   if (!isRecord(value) || !isRecord(value.grid) || !isRecord(value.panels)) return null;
   const { grid, panels } = value;
   if (!hasGridShape(grid) || !panelsAreRegistered(panels, allowed)) return null;

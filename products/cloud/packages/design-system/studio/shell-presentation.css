@@ -1,4 +1,15 @@
 /* Shared Studio shell and standalone presentation rules. */
+/* The Agent shell and embedded editor render in separate documents. */
+[data-motion-studio] [data-cloud-motion-editor] {
+  --sa-pane-divider: color-mix(in srgb, var(--motion-border-subtle) 60%, var(--motion-bg));
+}
+
+[data-motion-studio] .motion-project-editor[data-cloud-motion-editor] {
+  --motion-editor-divider: var(--sa-pane-divider);
+  --timeline-row-border: var(--sa-pane-divider);
+  --timeline-gutter-border: var(--sa-pane-divider);
+}
+
 .motion-asset-stage {
   background: radial-gradient(ellipse at 50% 44%, var(--motion-asset-stage-center), var(--motion-asset-stage-edge) 90%);
 }

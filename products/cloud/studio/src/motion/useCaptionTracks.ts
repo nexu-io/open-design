@@ -8,7 +8,7 @@ import { useI18n } from '../i18n/I18n';
 import { editStudioCaptions, readStudioCaptionTracks, type StudioCaptionEdit } from './studioCaptionEdits';
 import { useCaptionWorkspace } from './captionWorkspace';
 
-export function useCaptionTracks(visible: boolean, previewRevision?: number) {
+export function useCaptionTracks(visible: boolean, previewRevision?: number, includeCues = false) {
   const shell = useStudioShellContext(), { t } = useI18n();
   const projectId = shell.projectId, compositionPath = shell.activeCompPath || 'index.html';
   const epoch = useCaptionWorkspace(s => s.epoch);
@@ -17,10 +17,10 @@ export function useCaptionTracks(visible: boolean, previewRevision?: number) {
   const refresh = useCallback(async (read?: RemoteFileRead) => {
     const request = ++sequence.current;
     try {
-      const result = await readStudioCaptionTracks(projectId, compositionPath, read);
+      const result = await readStudioCaptionTracks(projectId, compositionPath, read, includeCues);
       if (mounted.current && request === sequence.current) { setTracks(result); setFailed(false); setLoading(false); }
     } catch { if (mounted.current && request === sequence.current) { setFailed(true); setLoading(false); } }
-  }, [projectId, compositionPath]);
+  }, [projectId, compositionPath, includeCues]);
   useEffect(() => { mounted.current = true; setTracks([]); setLoading(true); return () => { mounted.current = false; sequence.current++; }; }, [refresh]);
   useEffect(() => { if (visible) void refresh(); }, [visible, refresh, epoch, previewRevision]);
   useEffect(() => {
@@ -44,5 +44,5 @@ export function useCaptionTracks(visible: boolean, previewRevision?: number) {
   };
   const change = (id: string, settings?: Partial<CaptionSettings>, remove = false) => mutate({ command: 'caption_update', transcriptId: id, captionSettings: settings, remove });
   const toggle = (visible: boolean) => mutate({ command: 'caption_toggle', visible });
-  return { tracks, loading, failed, refresh, change, toggle, disabled };
+  return { tracks, loading, failed, refresh, change, toggle, mutate, disabled };
 }

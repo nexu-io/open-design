@@ -1,6 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { clickMethod, trackStudioClick } from "../../motion/editorTracking";
 import { useMvpEditor } from "../../motion/StudioHost";
+import { useCloudMotionEditor } from "../../motion/cloudMotionEntry";
 import { useI18n } from "../../i18n/I18n";
 import { useRef, useEffect, memo, type ReactNode } from "react";
 import gsap from "gsap";
@@ -147,6 +148,7 @@ export const PlayerControls = memo(function PlayerControls({
   reviewControls,
 }: PlayerControlsProps) {
   const mvp = useMvpEditor();
+  const cloudEditor = useCloudMotionEditor();
   const { t } = useI18n();
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const duration = usePlayerStore((s) => s.duration);
@@ -181,7 +183,7 @@ export const PlayerControls = memo(function PlayerControls({
   const isBuffering =
     isPlaying && !previewLoadError && (mediaBuffering || assetReadinessPhase === "loading");
   const showFailedPill =
-    !previewLoadError && !assetFailureSuppressed && !assetFailureToastVisible && assetFailed.length > 0;
+    !cloudEditor && !previewLoadError && !assetFailureSuppressed && !assetFailureToastVisible && assetFailed.length > 0;
   const failedTooltip = showFailedPill
     ? assetFailed.map((item) => item.label).join(", ")
     : "";

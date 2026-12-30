@@ -2,6 +2,7 @@
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DomEditSelection, DomEditTextField } from "../components/editor/domEditing";
+import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
 import { mountReactHarness } from "./domSelectionTestHarness";
 import { useDomEditTextCommits, type UseDomEditTextCommitsParams } from "./useDomEditTextCommits";
 import { markStudioConflictReported, StudioFileConflictError } from "../utils/studioSaveDiagnostics";
@@ -126,6 +127,29 @@ afterEach(() => {
 });
 
 describe("useDomEditTextCommits", () => {
+  it.each([
+    [true, "caption", true],
+    [true, "text", false],
+    [false, "caption", false],
+  ] as const)("keeps the cloud caption label in the same edit (cloud=%s, role=%s)", async (cloud, role, syncLabel) => {
+    const selection = selectionFor(document.createElement("div"));
+    selection.dataAttributes = { "timeline-role": role, "caption-track": "track", label: "Old" };
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const value = '到的。 "A & B"' + "字".repeat(200);
+    setCachedCloudDisklessMode(cloud);
+    try {
+      const hook = renderTextCommitHook(commitParams({ domEditSelection: selection, persistDomEditOperations: persist }));
+      await act(async () => { await hook.handleDomTextCommit(value, "self"); });
+      expect(persist).toHaveBeenCalledTimes(1);
+      expect(persist.mock.calls[0][1]).toEqual([
+        { type: "text-content", property: "text", value },
+        ...(syncLabel ? [{ type: "html-attribute", property: "data-label", value: value.slice(0, 200) }] : []),
+      ]);
+    } finally {
+      setCachedCloudDisklessMode(null);
+    }
+  });
+
   function richTextProbe(
     html = '<h1 id="t">Old</h1>',
     overrides: (doc: Document) => Partial<UseDomEditTextCommitsParams> = () => ({}),

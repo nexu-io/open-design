@@ -1,5 +1,10 @@
+import { RemixIcon } from '../../icons/RemixIcons';
+import { IconButton } from 'open-design-ui/icon-button';
 import "../../../../packages/design-system/studio/audio-assets.css";
 import { Button } from "open-design-ui/button";
+import { AssetTileCaption, AssetUsedBadge } from "./AssetTileParts";
+import { AudioAssetCover } from "./AudioAssetCover";
+import { MediaDurationBadge } from "./MediaDurationBadge";
 import { AssetQuickAdd } from "./AssetQuickAdd";
 import { OverflowText } from "../ui/OverflowText";
 import { Tooltip } from "../ui/Tooltip";
@@ -15,7 +20,7 @@ import { ContextMenu } from "./AssetContextMenu";
 import { filename, formatDuration, type CopyFeedback } from "./assetHelpers";
 import { TIMELINE_ASSET_MIME } from "../../utils/timelineAssetDrop";
 import { usePlayerStore } from "../../player/store/playerStore";
-import { useAssetPreviewStore } from "../../utils/assetPreviewStore";
+import { useAssetPreviewActions } from "./useAssetPreviewActions";
 import { findClipForAsset, isPointerClick } from "../../utils/assetClickBehavior";
 import { resolveMediaPreviewUrl } from "../../player/components/thumbnailUtils";
 import { timelineClipFocusId } from "../../player/components/timelineNavigationIdentity";
@@ -33,6 +38,10 @@ export function AudioRow({
   asset,
   displayName,
   used,
+  compact = false,
+  cloudEditor = false,
+  voiceover = false,
+  coverDuration,
   optimizing = false,
   usages = [],
   onRevealUsage,
@@ -47,6 +56,10 @@ export function AudioRow({
   asset: string;
   displayName?: string;
   used: boolean;
+  compact?: boolean;
+  cloudEditor?: boolean;
+  voiceover?: boolean;
+  coverDuration?: number;
   optimizing?: boolean;
   usages?: readonly AssetUsage[];
   onRevealUsage?: (usage: AssetUsage) => void;
@@ -98,11 +111,7 @@ export function AudioRow({
 
   // CapCut-style click behavior: drag-threshold gate.
   const pointerDownRef = useRef<{ x: number; y: number } | null>(null);
-  const setSelectedElementId = usePlayerStore((s) => s.setSelectedElementId);
-  const requestTimelineFocus = usePlayerStore((s) => s.requestTimelineFocus);
-  const elements = usePlayerStore((s) => s.elements);
-  const setPreviewAsset = useAssetPreviewStore((s) => s.setPreviewAsset);
-  const clearPreviewAsset = useAssetPreviewStore((s) => s.clearPreviewAsset);
+  const { setSelectedElementId, requestTimelineFocus, elements, setPreviewAsset, clearPreviewAsset } = useAssetPreviewActions();
 
   // Legacy: reveal an existing clip. MVP: always preview the source. Otherwise open
   // the preview overlay. Shared by pointer-up and keyboard activation so the
@@ -151,6 +160,47 @@ export function AudioRow({
     [activateRow],
   );
 
+  const errorBadge = showAudioError && (
+    <ItemLoadErrorBadge
+      inline
+      compact
+      reloading={previewAssetFailed && previewAssetRetrying}
+      onReload={handleReloadAudio}
+    />
+  );
+  const usageLabel = <span className={used ? "motion-audio-used" : "motion-audio-unused"}>{t(used ? "In use" : "Unused")}</span>;
+  const editor = renaming && onRename && (
+    <InlineAssetRename displayName={displayName} asset={asset} onRename={onRename} onDone={() => setRenaming(false)} />
+  );
+  const playButton = (
+    <IconButton variant="plain"
+      type="button"
+      aria-label={playing || pending ? t("Pause preview of {name}", { name }) : t("Play preview of {name}", { name })}
+      aria-pressed={playing || pending}
+      aria-busy={pending || undefined}
+      draggable={false}
+      className={cloudEditor ? "motion-asset-listen" : "motion-audio-play-button"}
+      onPointerDown={e => e.stopPropagation()}
+      onPointerUp={e => e.stopPropagation()}
+      onClick={e => { e.stopPropagation(); void toggle(); }}
+      icon={<RemixIcon name={playing || pending ? "pause-fill" : "play-fill"} size={compact ? 14 : 16} />}
+    />
+  );
+  const progress = optimizing && (
+    <Tooltip label={t("Generating audio waveform in the background — ready to edit now")} wrap>
+      <span
+        data-asset-optimizing="true"
+        role="status"
+        className="inline-flex items-center gap-1 text-[9px] font-medium text-panel-text-3"
+      >
+        <span
+          aria-hidden="true"
+          className="inline-block w-2 h-2 rounded-full border border-border border-t-panel-text-2 animate-spin motion-reduce:animate-none"
+        />
+        {t("Optimizing")}
+      </span>
+    </Tooltip>
+  );
   return (
     <>
       <div
@@ -180,74 +230,63 @@ export function AudioRow({
           e.preventDefault();
           setContextMenu({ x: e.clientX, y: e.clientY });
         }}
-        className="motion-audio-row om-asset-action-row"
+        className={cloudEditor ? "motion-asset-card cursor-pointer" : "motion-audio-row om-asset-action-row"}
         data-used={used || undefined}
+        data-compact={compact || undefined}
+        data-cloud-audio={cloudEditor || undefined}
       >
-        <Button variant="plain"
-          type="button"
-          aria-label={playing || pending ? t("Pause preview of {name}", { name }) : t("Play preview of {name}", { name })}
-          aria-pressed={playing || pending}
-          aria-busy={pending || undefined}
-          draggable={false}
-          className="motion-audio-play-button"
-          onPointerDown={e => e.stopPropagation()}
-          onPointerUp={e => e.stopPropagation()}
-          onClick={e => { e.stopPropagation(); void toggle(); }}
-        >
-          {playing || pending ? <RiPauseFill size={16} /> : <RiPlayFill size={16} />}
-        </Button>
-        <div className="motion-audio-content">
-          <div className="motion-audio-heading">
-            {renaming && onRename ? <InlineAssetRename displayName={displayName} asset={asset} onRename={onRename} onDone={() => setRenaming(false)} /> :
-              <OverflowText text={name} className="motion-audio-name" />}
-            {onAddAssetToTimeline && <AssetQuickAdd compact asset={asset} onAdd={onAddAssetToTimeline} />}
-            <Button variant="plain" type="button" className="motion-audio-menu-button" aria-label={t("Actions for {value0}", { value0: name })} title={t("Actions for {value0}", { value0: name })} aria-haspopup="menu" onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); const rect = e.currentTarget.getBoundingClientRect(); setContextMenu({ x: rect.left, y: rect.bottom }); }}><RiMoreLine size={16} /></Button>
-          </div>
-          <div className="motion-audio-detail">
-            <div className="motion-audio-usages">
-              <span className={used ? "motion-audio-used" : "motion-audio-unused"}>{t(used ? "In use" : "Unused")}</span>
-              {optimizing && (
-                <Tooltip label={t("Generating audio waveform in the background — ready to edit now")} wrap>
-                  <span
-                    data-asset-optimizing="true"
-                    role="status"
-                    className="inline-flex items-center gap-1 text-[9px] font-medium text-panel-text-3"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="inline-block w-2 h-2 rounded-full border border-border border-t-panel-text-2 animate-spin motion-reduce:animate-none"
-                    />
-                    {t("Optimizing")}
-                  </span>
-                </Tooltip>
-              )}
-              {usages.length > 1 && <Button variant="plain" type="button" className="motion-audio-usage-toggle" aria-expanded={usageExpanded} aria-controls={usageListId}
-                onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()}
-                onClick={e => { e.stopPropagation(); setUsageExpanded(value => !value); }}>{t("{count} uses", { count: usages.length })}</Button>}
-              <span id={usageListId} className={usages.length > 1 ? "motion-audio-usage-list" : "contents"} hidden={usages.length > 1 && !usageExpanded}>
-              {(usages.length > 1 && !usageExpanded ? [] : usages).map((usage, index) => {
-                const start = formatDuration(usage.start) || "00:00", end = formatDuration(usage.end) || "00:00";
-                return <Button variant="plain" type="button" key={`${usage.clipId}-${index}`} className="motion-audio-usage-range"
-                  aria-label={t("Locate {name} at {start}–{end} on the timeline", { name, start, end })}
-                  onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()}
-                  onClick={e => { e.stopPropagation(); stop(); onRevealUsage?.(usage); }}>
-                  {start}–{end}
-                </Button>;
-              })}
-              </span>
+        {cloudEditor ? (
+          <>
+            <div className="motion-asset-thumbnail w-full aspect-video overflow-hidden relative"
+              data-asset-type="audio" data-voiceover={voiceover || undefined}>
+              {visible && !optimizing ? (
+                <AudioAssetCover asset={asset} projectId={projectId} sessionEpoch={sessionEpoch} revision={revision} />
+              ) : progress}
+              {used && <AssetUsedBadge />}
+              <MediaDurationBadge duration={duration || meta?.duration || coverDuration}
+                className="motion-asset-duration absolute top-1 right-1" />
+              {playButton}
+              {onAddAssetToTimeline && <AssetQuickAdd asset={asset} onAdd={onAddAssetToTimeline} />}
             </div>
-            {showAudioError ? (
-              <ItemLoadErrorBadge
-                inline
-                compact
-                reloading={previewAssetFailed && previewAssetRetrying}
-                onReload={handleReloadAudio}
-              />
-            ) : (
-              !used && <span className="motion-audio-time">{timeLabel}</span>
-            )}
-          </div>
-        </div>
+            <AssetTileCaption name={name} editor={editor} menuOpen={Boolean(contextMenu)} onMenu={setContextMenu}>
+              {errorBadge}
+            </AssetTileCaption>
+          </>
+        ) : (
+          <>
+            {playButton}
+            <div className="motion-audio-content">
+              <div className="motion-audio-heading">
+                {compact && usageLabel}
+                {editor || <OverflowText text={name} className="motion-audio-name" />}
+                {onAddAssetToTimeline && <AssetQuickAdd compact asset={asset} onAdd={onAddAssetToTimeline} />}
+                <IconButton variant="plain" type="button" className="motion-audio-menu-button" aria-label={t("Actions for {value0}", { value0: name })} title={t("Actions for {value0}", { value0: name })} aria-haspopup="menu" aria-expanded={Boolean(contextMenu)} onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); const rect = e.currentTarget.getBoundingClientRect(); setContextMenu({ x: rect.left, y: rect.bottom }); }} icon={<RemixIcon name="more-line" size={16} />} />
+              </div>
+              {(!compact || optimizing || showAudioError) && <div className="motion-audio-detail">
+                <div className="motion-audio-usages">
+                  {!compact && usageLabel}
+                  {progress}
+                  {!compact && usages.length > 1 && <Button variant="plain" type="button" className="motion-audio-usage-toggle" aria-expanded={usageExpanded} aria-controls={usageListId}
+                    onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()}
+                    onClick={e => { e.stopPropagation(); setUsageExpanded(value => !value); }}>{t("{count} uses", { count: usages.length })}</Button>}
+                  {!compact && <span id={usageListId} className={usages.length > 1 ? "motion-audio-usage-list" : "contents"} hidden={usages.length > 1 && !usageExpanded}>
+                  {(usages.length > 1 && !usageExpanded ? [] : usages).map((usage, index) => {
+                    const start = formatDuration(usage.start) || "00:00", end = formatDuration(usage.end) || "00:00";
+                    return <Button variant="plain" type="button" key={`${usage.clipId}-${index}`} className="motion-audio-usage-range"
+                      aria-label={t("Locate {name} at {start}–{end} on the timeline", { name, start, end })}
+                      onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()}
+                      onClick={e => { e.stopPropagation(); stop(); onRevealUsage?.(usage); }}>
+                      {start}–{end}
+                    </Button>;
+                  })}
+                  </span>}
+                </div>
+                {errorBadge}
+                {!showAudioError && !compact && !used && <span className="motion-audio-time">{timeLabel}</span>}
+              </div>}
+            </div>
+          </>
+        )}
       </div>
       <StudioToastViewport toasts={toasts} dismissToast={dismissToast} />
       {contextMenu && (

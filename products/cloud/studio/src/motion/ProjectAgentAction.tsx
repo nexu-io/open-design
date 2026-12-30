@@ -1,3 +1,6 @@
+import { IconButton } from 'open-design-ui/icon-button';
+import { RiAttachment2 } from 'open-design-ui/icons';
+import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { useExternalAgentSetupAvailable } from '../utils/cloudFeatures';
 import { Popover } from '@base-ui/react/popover';
 import { useEffect, useRef, useState } from 'react';
@@ -17,6 +20,7 @@ import { RiArrowRightUpLine, RiCloseLine, RiSparklingLine } from 'open-design-ui
 
 export function ProjectAgentAction() {
   const externalAgentSetup = useExternalAgentSetupAvailable();
+  const cloud = useCloudDisklessMode();
   const { t } = useI18n();
   const { projectId, waitForPendingDomEditSaves, writeBlockedReason } = useStudioShellContext();
   const { workspace, switchingDisabled, settingsOpen, openInSuperAgent } = useWorkspaceChrome();
@@ -58,18 +62,18 @@ export function ProjectAgentAction() {
   useEffect(() => setOpen(false), [projectId, settingsOpen]);
 
   if (getSuperAgentMotionEmbedConfig()) {
+    const attachLabel = t(cloud ? 'Add the element to the chat for editing' : 'Attach to chat');
+    const attach = {
+      className: 'om-sa-motion-header-attach-btn',
+      disabled: attachDisabled,
+      'aria-label': attachLabel,
+      onClick: () => requestMotionAttachToSuperAgent({ mode: 'selection', sendImmediately: false }),
+    };
     return (
-      <Tooltip label={attachDisabled && disabledReason ? disabledReason : t('Attach selection to Super Agent')} wrap={Boolean(attachDisabled && disabledReason)}>
-        <Button
-          variant="plain"
-          size="sm"
-          className="om-sa-motion-header-attach-btn"
-          disabled={attachDisabled}
-          aria-label={t('Attach to chat')}
-          onClick={() => requestMotionAttachToSuperAgent({ mode: 'selection', sendImmediately: false })}
-        >
-          {t('Attach to chat')}
-        </Button>
+      <Tooltip label={attachDisabled && disabledReason ? disabledReason : cloud ? attachLabel : t('Attach selection to Super Agent')} wrap={Boolean(attachDisabled && disabledReason)}>
+        {cloud
+          ? <IconButton {...attach} variant="plain" size="sm" data-icon-only icon={<RiAttachment2 size={16} />} />
+          : <Button {...attach} variant="plain" size="sm">{t('Attach to chat')}</Button>}
       </Tooltip>
     );
   }

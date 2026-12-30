@@ -1,6 +1,7 @@
 @import "../../../packages/design-system/studio/timeline-selection.css";
 @import "./shellPrimitives.css";
 @import "./playerControls.css";
+@import "./mediaCardGrid.css";
 
 /* Rules for Studio's components, for any page that renders them. Reads the tokens in
  * theme.css. The app shell (body, #root, preflight) stays in studio.css. */
@@ -11,15 +12,8 @@
 [data-preview-pan-surface]::view-transition-old(root) { animation: none; opacity: 1; }
 [data-preview-pan-surface]::view-transition-new(root) { animation: none; opacity: 0; }
 
-/* Assets and catalog tiles share column widths and spacing at every panel size. */
 .hf-media-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(120px, 100%), 1fr));
-  gap: 0.375rem;
-}
-
-.hf-media-card-grid > * {
-  min-width: 0;
 }
 
 .hf-media-card-grid .motion-asset-menu-button {

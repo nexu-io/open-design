@@ -1,3 +1,5 @@
+import { RemixIcon } from '../icons/RemixIcons';
+import { IconButton } from 'open-design-ui/icon-button';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Popover } from '../components/ui/Popover';
@@ -7,10 +9,12 @@ import { useStudioShellContext } from '../contexts/StudioContext';
 import { useFileManagerContext } from '../contexts/FileManagerContext';
 import { useDockLayoutStore } from '../components/dock/dockLayoutStore';
 import { usePlayerStore } from '../player/store/playerStore';
+import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { useTranscriptRecorder } from './useTranscriptRecorder';
 import { downloadTranscript, transcriptRequest } from './transcriptClient';
 import { useCaptionWorkspace } from './captionWorkspace';
 import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
+import { useCloudMotionEditor } from './cloudMotionEntry';
 import { useTranscriptServiceAvailable } from './useTranscriptServiceAvailable';
 import type { DirectoryModel } from '../../../shared/provider-directory';
 import { RiFileTextLine, RiMicLine, RiMusic2Line, RiPauseFill, RiPlayFill, RiText } from 'open-design-ui/icons';
@@ -23,6 +27,9 @@ function RecordingActions({ onAddToTimeline }: { onAddToTimeline: (path: string)
   const { t } = useI18n(), shell = useStudioShellContext(), files = useFileManagerContext(), chrome = useOptionalWorkspaceChrome();
   const error = useCallback((message: string) => shell.showToast(t(message), 'error'), [shell.showToast, t]);
   const recorder = useTranscriptRecorder(error, shell.projectId);
+  const cloud = useCloudDisklessMode();
+  const cloudEditor = useCloudMotionEditor();
+  const recordingLabel = t(cloudEditor ? 'Record audio' : 'Record voiceover');
   const transcriptServiceAvailable = useTranscriptServiceAvailable();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [url, setUrl] = useState(''), [playing, setPlaying] = useState(false);
   const musicInput = useRef<HTMLInputElement>(null);
@@ -76,21 +83,29 @@ function RecordingActions({ onAddToTimeline }: { onAddToTimeline: (path: string)
     finally { locked.current = false; if (alive.current) setBusy(false); }
   }
   return <div className="motion-timeline-caption-actions flex shrink-0 items-center gap-1 border-l border-transparent pl-2 ml-1">
-    <input ref={musicInput} type="file" accept="audio/*" hidden onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (!file || locked.current || disabled) return;
-      locked.current = true; setBusy(true); const composition = shell.activeCompPath;
-      void (async () => { try {
-        await shell.waitForPendingDomEditSaves(); if (!alive.current || current.current.activeCompPath !== composition) return;
-        const paths = await files.uploadProjectFiles([file], 'assets');
-        if (!paths.length) throw new Error('No media was imported. Check the file and try again.');
-        if (alive.current && current.current.activeCompPath === composition && !current.current.writeBlockedReason && !current.current.renderQueue.isRendering && await onAddToTimeline(paths[0])) shell.showToast(t('Music added to the timeline'), 'info');
-      } catch (e) { if (alive.current) error(e instanceof Error ? e.message : 'Could not add music'); }
-      finally { locked.current = false; if (alive.current) setBusy(false); } })();
-    }} />
-    <Tooltip label={t('Manual captions')}><Button size="xs" variant="ghost" aria-label={t('Manual captions')} disabled={disabled} icon={<RiText size={16} />} onClick={() => useCaptionWorkspace.getState().open(shell.projectId, { compositionPath: shell.activeCompPath || 'index.html', mode: 'manual' })} /></Tooltip>
-    <Tooltip label={t('Add music')}><Button size="xs" variant="ghost" aria-label={t('Add music')} disabled={disabled || busy || capturing} icon={<RiMusic2Line size={16} />} onClick={() => musicInput.current?.click()} /></Tooltip>
-    <Popover side="top" align="start" open={open} onOpenChange={value => { if (!capturing && !busy) setOpen(value); }} tooltip={t(capturing ? 'Recording…' : 'Record voiceover')} aria-label={t('Record voiceover')} trigger={<Button size="xs" variant={capturing ? 'primary' : 'ghost'} disabled={disabled && !capturing} aria-label={t('Record voiceover')} aria-pressed={capturing} icon={<RiMicLine size={16} />} />}>
+    {!cloud && (
+      <Tooltip label={t('Manual captions')}>
+        <IconButton size="md" variant="ghost" aria-label={t('Manual captions')} disabled={disabled}
+          icon={<RemixIcon name="text" size={16} />}
+          onClick={() => useCaptionWorkspace.getState().open(shell.projectId, { compositionPath: shell.activeCompPath || 'index.html', mode: 'manual' })} />
+      </Tooltip>
+    )}
+    {!cloudEditor && <>
+      <input ref={musicInput} type="file" accept="audio/*" hidden onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (!file || locked.current || disabled) return;
+        locked.current = true; setBusy(true); const composition = shell.activeCompPath;
+        void (async () => { try {
+          await shell.waitForPendingDomEditSaves(); if (!alive.current || current.current.activeCompPath !== composition) return;
+          const paths = await files.uploadProjectFiles([file], 'assets');
+          if (!paths.length) throw new Error('No media was imported. Check the file and try again.');
+          if (alive.current && current.current.activeCompPath === composition && !current.current.writeBlockedReason && !current.current.renderQueue.isRendering && await onAddToTimeline(paths[0])) shell.showToast(t('Music added to the timeline'), 'info');
+        } catch (e) { if (alive.current) error(e instanceof Error ? e.message : 'Could not add music'); }
+        finally { locked.current = false; if (alive.current) setBusy(false); } })();
+      }} />
+      <Tooltip label={t('Add music')}><IconButton size="md" variant="ghost" aria-label={t('Add music')} disabled={disabled || busy || capturing} icon={<RemixIcon name="music-2-line" size={16} />} onClick={() => musicInput.current?.click()} /></Tooltip>
+    </>}
+    <Popover side="top" align="start" open={open} onOpenChange={value => { if (!capturing && !busy) setOpen(value); }} tooltip={capturing ? t('Recording…') : recordingLabel} aria-label={recordingLabel} trigger={<IconButton size="md" variant={capturing ? 'primary' : 'ghost'} disabled={disabled && !capturing} aria-label={recordingLabel} aria-pressed={capturing} icon={<RemixIcon name="mic-line" size={16} />} />}>
       <div className="flex w-64 max-w-[calc(100vw-3rem)] flex-col gap-3" onKeyDown={e => e.stopPropagation()}>
-        <div className="flex items-center gap-2"><RiMicLine size={18} /><h2 className="text-step-14 font-semibold">{t('Record voiceover')}</h2></div>
+        <div className="flex items-center gap-2"><RemixIcon name="mic-line" size={18} /><h2 className="text-step-14 font-semibold">{recordingLabel}</h2></div>
         <p className="text-step-11 text-text-3">{t('Record, listen back, then add it at the playhead. Your recording stays local.')}</p>
         {capturing ? <>
           <span className="text-step-18 font-mono text-center" role="status">{recorder.state === 'recording' ? `${Math.floor(recorder.seconds / 60).toString().padStart(2, '0')}:${(recorder.seconds % 60).toString().padStart(2, '0')}` : t(recorder.state === 'encoding' ? 'Preparing recording…' : 'Waiting for microphone…')}</span>

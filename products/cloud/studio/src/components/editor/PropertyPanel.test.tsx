@@ -335,6 +335,39 @@ function expectInlineOpacity(host: HTMLElement) {
   expect(row?.querySelector('input[aria-label="Opacity value"][data-form-control="boxed"]')).not.toBeNull();
 }
 
+it("integrates the cloud caption controls into a single text group in editing order", async () => {
+  const { host, root } = await renderPanel(true, baseElement(), {
+    captionControls: {
+      scope: <div data-scope />,
+      code: "C2",
+      presets: <div data-presets />,
+      placement: <div data-placement />,
+    },
+  }, { mvp: true });
+  const body = host.querySelector("[data-flat-panel-body]")!;
+  expect(body.querySelectorAll("[data-flat-group-open]")).toHaveLength(1);
+  expect(body.querySelector("h3")).toBeNull();
+  const labels = Array.from(body.querySelectorAll(".text-panel-text-2 > .truncate"), el => el.textContent);
+  expect(labels).toEqual(expect.arrayContaining(["Text", "Color", "Font"]));
+  const order = ["[data-scope]", "textarea", "[data-presets]", "[data-flat-color-trigger]",
+    "[data-flat-font-trigger]", "[data-flat-row-boxed]", '[role="slider"][aria-label="Opacity"]', "[data-placement]"];
+  const fields = Array.from(body.querySelectorAll(order.join(",")));
+  expect(fields.map(node => order.find(selector => node.matches(selector)))).toEqual(order);
+  expect(body.querySelector('[aria-label="Align left"]')).toBeNull();
+  expectInlineOpacity(host);
+  act(() => root.unmount());
+});
+
+it("keeps alignment and the original field order for ordinary Motion text", async () => {
+  const { host, root } = await renderPanel(true, baseElement(), {}, { mvp: true });
+  const controls = host.querySelectorAll('[data-flat-font-trigger], [aria-label="Align left"], [data-flat-color-trigger]');
+  expect(host.querySelector("h3")?.textContent).toBe("Text");
+  expect(controls).toHaveLength(3);
+  expect(controls[0].hasAttribute("data-flat-font-trigger")).toBe(true);
+  expect(controls[1].getAttribute("aria-label")).toBe("Align left");
+  act(() => root.unmount());
+});
+
 describe("PropertyPanel — STUDIO_FLAT_INSPECTOR_ENABLED off", () => {
   it("renders the legacy header, not the flat header", async () => {
     const { host, root } = await renderPanel(false);

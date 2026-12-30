@@ -3,6 +3,7 @@ import { sameTimelineText } from "../lib/timelineText";
 
 const RENDERED_FIELDS: readonly (keyof TimelineElement)[] = [
   "id",
+  "label",
   "start",
   "duration",
   "track",

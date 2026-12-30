@@ -4,7 +4,16 @@ import { placeTranscriptSegments, timedSegment, parseTranscriptSubtitles, type T
 import { captionArtwork, captionSettings, type CaptionSettings } from '../../shared/caption-style.ts';
 
 export type CaptionPlacement = TranscriptPlacement;
-export type CaptionTrack = { id: string; kind: 'text' | 'caption'; track: number; label: string; cueCount: number; settings: CaptionSettings; locked: boolean };
+export type CaptionTrack = {
+  id: string; kind: 'text' | 'caption'; track: number; label: string; cueCount: number;
+  settings: CaptionSettings; locked: boolean; cueSettings?: Record<string, CaptionSettings>;
+};
+export type CaptionStyleDraft = {
+  elementId?: string;
+  hfId?: string;
+  styles: [string, string][];
+};
+type AppearanceTarget = { cueId?: string; applyToAll?: boolean };
 export type CaptionSourceCommand = 'caption_add' | 'caption_update' | 'caption_toggle';
 export interface CaptionSourceOptions {
   segments?: TranscriptSegment[];
@@ -12,6 +21,7 @@ export interface CaptionSourceOptions {
   timelineStart?: number;
   textKind?: 'text' | 'caption';
   captionSettings?: Partial<CaptionSettings>;
+  appearanceTarget?: AppearanceTarget;
   visible?: boolean;
   remove?: boolean;
 }
@@ -75,7 +85,7 @@ export function createCaptionSourceOperations({ decodeAuthoredAttribute, scanHtm
     return captionSettings({ preset: (value(tag, 'data-caption-preset') || (text ? 'clean' : 'bar')) as CaptionSettings['preset'], position: (value(tag, 'data-caption-position') || (text ? 'center' : 'bottom')) as CaptionSettings['position'], scale: Number(value(tag, 'data-caption-scale') || 1), pacing: (value(tag, 'data-caption-pacing') || 'sentence') as CaptionSettings['pacing'], visible: !tag.attributes.some(a => a.name === 'data-hidden') });
   }
   function settingsAttributes(settings: CaptionSettings) { return `data-caption-preset="${settings.preset}" data-caption-position="${settings.position}" data-caption-scale="${settings.scale}" data-caption-pacing="${settings.pacing}"${settings.visible ? '' : ' data-hidden'}`; }
-  function captionTracks(html: string, tags = compositionScope(html).tags): CaptionTrack[] {
+  function captionTracks(html: string, tags = compositionScope(html).tags, includeCues = false): CaptionTrack[] {
     const found = new Map<string, CaptionTrack>();
     for (const tag of tags) {
       const id = trackId(tag); if (!id) continue;
@@ -83,13 +93,29 @@ export function createCaptionSourceOperations({ decodeAuthoredAttribute, scanHtm
       const previous = found.get(id), settings = settingsFor(tag), locked = tag.attributes.some(a => a.name === 'data-timeline-locked');
       if (previous) { previous.cueCount += empty ? 0 : 1; previous.settings.visible ||= settings.visible; previous.locked ||= locked; }
       else found.set(id, { id, kind: trackKind(tag), track: Number(value(tag, 'data-track-index') || 0), label: value(tag, 'data-caption-label') || (trackKind(tag) === 'text' ? 'Text' : 'Captions'), cueCount: empty ? 0 : 1, settings, locked });
+      if (includeCues && !empty) {
+        const cues = found.get(id)!.cueSettings ??= Object.create(null);
+        // The aggregate visibility above may change as subsequent cues are read.
+        const cue = { ...settings };
+        for (const key of [value(tag, 'data-hf-id'), value(tag, 'id')]) if (key) cues[key] = cue;
+      }
     }
     return [...found.values()].sort((a, b) => a.track - b.track);
   }
 
   /** Change appearance in place: preserve authored cue timing, text, IDs and track keys. */
-  function updateCaptionTrackSource(html: string, id: string, patch: Partial<CaptionSettings>, remove = false) {
-    const scope = compositionScope(html), tags = scope.tags, selected = tags.filter(tag => trackId(tag) === id);
+  function updateCaptionTrackSource(html: string, id: string, patch: Partial<CaptionSettings>, remove = false, target?: AppearanceTarget, drafts?: CaptionStyleDraft[]) {
+    const scope = compositionScope(html), tags = scope.tags;
+    const track = tags.filter(tag => trackId(tag) === id);
+    const matches = target?.cueId === undefined ? track : track.filter(tag =>
+      value(tag, 'data-hf-id') === target.cueId || value(tag, 'id') === target.cueId);
+    if (!matches.length || (target?.cueId !== undefined && matches.length !== 1)) throw new Error('Caption track no longer exists');
+    const realCue = (tag: Tag) => value(tag, 'data-timeline-role') !== 'caption-empty';
+    const reference = target?.applyToAll ? matches.find(realCue) : undefined;
+    if (target && (remove || patch.visible !== undefined || patch.pacing !== undefined ||
+        (target.applyToAll && (!reference || trackKind(reference) !== 'caption')))) throw new Error('Invalid caption settings');
+    const selected = reference ? tags.filter(tag => trackId(tag) && trackKind(tag) === 'caption' && realCue(tag))
+      : target ? matches.filter(realCue) : matches;
     if (!selected.length) throw new Error('Caption track no longer exists');
     if (selected.some(tag => tag.attributes.some(a => a.name === 'data-timeline-locked'))) throw new Error('Unlock the caption track before changing it');
     if (remove) {
@@ -97,12 +123,53 @@ export function createCaptionSourceOperations({ decodeAuthoredAttribute, scanHtm
       if (!block || selected.some(tag => tag.start < block.start || tag.end > block.end)) throw new Error('Caption markers changed; remove individual clips in the timeline');
       return { content: html.slice(0, block.start) + html.slice(block.end), count: selected.length };
     }
+    const styles = (tag: Tag) => Object.fromEntries((value(tag, 'style') || '').split(';').filter(Boolean).map(entry => {
+      const i = entry.indexOf(':');
+      return [entry.slice(0, i).trim(), entry.slice(i + 1).trim()];
+    }));
+    const source = reference && styles(reference);
+    if (reference) {
+      const { preset, position, scale } = settingsFor(reference);
+      patch = { preset, position, scale };
+    }
+    const size = baseSize(tags);
     for (const tag of [...selected].reverse()) {
       const previous = settingsFor(tag), settings = captionSettings({ ...previous, ...patch });
       if (settings.pacing !== previous.pacing) throw new Error('Regenerate captions from the transcript to change pacing');
       let opening = html.slice(tag.start, tag.end);
-      const properties = Object.fromEntries((value(tag, 'style') || '').split(';').filter(Boolean).map(entry => { const i = entry.indexOf(':'); return [entry.slice(0, i).trim(), entry.slice(i + 1).trim()]; }));
-      if (patch.preset !== undefined || patch.scale !== undefined || patch.position !== undefined) Object.assign(properties, captionArtwork(settings, baseSize(tags)));
+      const original = styles(tag);
+      const properties = { ...original };
+      if (patch.preset !== undefined || patch.scale !== undefined || patch.position !== undefined) {
+        const artwork = captionArtwork(settings, size);
+        if (source) {
+          // Copy only caption appearance, never the clip's stacking, timing or visibility.
+          for (const key of [...Object.keys(artwork), 'opacity', 'letter-spacing', 'font-style', 'text-decoration',
+            'background-color', '-webkit-text-stroke', '-webkit-text-stroke-color', '-webkit-text-stroke-width']) {
+            if (key in source) properties[key] = source[key]!;
+            else if (key in artwork) properties[key] = artwork[key]!;
+            else delete properties[key];
+          }
+        } else if (target) {
+          // Keep manual font, color and placement edits when adjusting an independent control.
+          if (patch.position !== undefined) Object.assign(properties, { top: artwork.top, bottom: artwork.bottom });
+          if (patch.scale !== undefined) properties['font-size'] = artwork['font-size']!;
+          if (patch.preset !== undefined) {
+            delete properties['background-color'];
+            for (const key of ['font-family', 'font-weight', 'color', 'background', 'text-shadow', '--caption-highlight']) properties[key] = artwork[key]!;
+          }
+        } else Object.assign(properties, artwork);
+        if (drafts && target && trackKind(tag) === 'caption') {
+          // Use the exact values about to be saved, including the composition's scaled pixel size.
+          const changes: CaptionStyleDraft['styles'] = [];
+          for (const key of ['font-family', 'font-size', 'font-weight', 'text-align', 'text-shadow',
+            'color', 'top', 'bottom', '--caption-highlight', 'opacity']) {
+            if (original[key] !== properties[key]) changes.push([key, properties[key] ?? '']);
+          }
+          const fill = (style: Record<string, string>) => style['background-color'] ?? style.background ?? '';
+          if (fill(original) !== fill(properties)) changes.push(['background-color', fill(properties)]);
+          if (changes.length) drafts.push({ elementId: value(tag, 'id'), hfId: value(tag, 'data-hf-id'), styles: changes });
+        }
+      }
       const names = new Set(['style', 'data-caption-preset', 'data-caption-position', 'data-caption-scale', 'data-caption-pacing', 'data-hidden']);
       for (const attr of [...tag.attributes].reverse()) if (names.has(attr.name)) opening = opening.slice(0, attr.start - tag.start) + opening.slice(attr.end - tag.start);
       opening = opening.replace(/\s*>$/, ` style="${escape(styleText(properties))}" ${settingsAttributes(settings)}>`);
@@ -213,10 +280,10 @@ export function createCaptionSourceOperations({ decodeAuthoredAttribute, scanHtm
     for (const track of tracks) if (track.settings.visible !== visible) html = updateCaptionTrackSource(html, track.id, { visible }).content;
     return { content: html, count: tracks.reduce((sum, track) => sum + track.cueCount, 0), trackId: tracks[0]?.id };
   }
-  function editCaptionSource(html: string, command: CaptionSourceCommand, id: string, options: CaptionSourceOptions) {
+  function editCaptionSource(html: string, command: CaptionSourceCommand, id: string, options: CaptionSourceOptions, drafts?: CaptionStyleDraft[]) {
     if (command === 'caption_toggle') return toggleCaptionSource(html, id, Boolean(options.visible));
     if (command === 'caption_update') {
-      return { ...updateCaptionTrackSource(html, id, options.captionSettings ?? {}, options.remove === true), trackId: id };
+      return { ...updateCaptionTrackSource(html, id, options.captionSettings ?? {}, options.remove === true, options.appearanceTarget, drafts), trackId: id };
     }
     return { ...manualCaptionSource(html, id, { ...options, textKind: options.textKind === 'text' ? 'text' : 'caption' }), trackId: id };
   }

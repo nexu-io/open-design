@@ -86,7 +86,7 @@ export const MotionProjectArtifactView = forwardRef<
     if (!frame || !onToolbarHostChange) return;
     const handleToolbar = (event: Event) => {
       const host = (event as CustomEvent<MotionToolbarHost | null>).detail;
-      if (host && host.slot.ownerDocument !== frame.contentDocument) return;
+      if (host && [host.navigationSlot, host.shareSlot, host.menuSlot].some(slot => slot?.ownerDocument !== frame.contentDocument)) return;
       event.preventDefault();
       onToolbarHostChange(host);
     };

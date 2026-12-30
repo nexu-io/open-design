@@ -4,7 +4,7 @@ import { PANEL_DEFINITIONS } from '../components/dock/panelRegistry';
 import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
 
 /** Hidden dock tabs retain editing state without doing background discovery. */
-export function useCaptionSurfaceActive(panel: 'transcript' | 'captions' | 'timeline') {
+export function useCaptionSurfaceActive(panel: 'transcript' | 'captions' | 'timeline' | 'design') {
   const zone = PANEL_DEFINITIONS[panel].zone;
   const visible = useDockLayoutStore(
     state => state.visiblePanels.has(panel) && !(state.collapsedZones?.includes(zone) ?? false),

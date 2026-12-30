@@ -11,6 +11,7 @@ describe("timelineElementsChanged", () => {
   });
   const clip = { id: "v", tag: "video", start: 0, duration: 4, track: 1 };
   it.each([
+    ["label", { label: "Edited caption" }],
     ["muted", { muted: true }],
     ["sound", { hasAudio: true }],
     ["volume", { volume: 0 }],

@@ -1,7 +1,8 @@
-import { Button } from "open-design-ui/button";
+import { AssetTileCaption, AssetUsedBadge } from "./AssetTileParts";
 import { MediaDurationBadge } from "./MediaDurationBadge";
 import { AssetQuickAdd } from "./AssetQuickAdd";
 import { useMvpEditor } from "../../motion/StudioHost";
+import { FontSample } from "./FontSample";
 import { useI18n } from "../../i18n/I18n";
 /**
  * AssetCard and FontRow — visual asset tile / row components for the Assets panel.
@@ -27,7 +28,7 @@ import { ContextMenu } from "./AssetContextMenu";
 import { InlineAssetRename } from "./InlineAssetRename";
 import { usePlayerStore } from "../../player/store/playerStore";
 import { timelineClipFocusId } from "../../player/components/timelineNavigationIdentity";
-import { useAssetPreviewStore } from "../../utils/assetPreviewStore";
+import { useAssetPreviewActions } from "./useAssetPreviewActions";
 import { findClipForAsset, isPointerClick } from "../../utils/assetClickBehavior";
 import { basename, ext, type CopyFeedback } from "./assetHelpers";
 import { resolveMediaPreviewUrl } from "../../player/components/thumbnailUtils";
@@ -164,6 +165,7 @@ function useAssetVideoPoster({
 }
 
 export interface AssetCardProps {
+  cloudEditor?: boolean;
   projectId: string;
   asset: string;
   displayName?: string;
@@ -188,6 +190,7 @@ export interface AssetCardProps {
  */
 // fallow-ignore-next-line complexity
 export function AssetCard({
+  cloudEditor = false,
   projectId,
   asset,
   displayName,
@@ -252,13 +255,16 @@ export function AssetCard({
     duration: resolvedDuration,
   });
   const videoPosterUrl = videoPoster.decoded ?? localPreview;
+  // A media element can still show a paused frame when a range-based poster read fails.
+  const nativePoster = cloudEditor && isVideo && visible && !videoPosterUrl && !videoPoster.loading;
+  const [failedPoster, setFailedPoster] = useState<string | null>(null);
   const previewAssetFailed = usePlayerStore((s) =>
     matchesFailedPreviewAsset(s.assetReadinessFailed, asset),
   );
   const previewAssetRetrying = usePlayerStore((s) => s.assetReadinessRetrying);
   const itemError =
     (isImage && imgError && !localPreview) ||
-    (isVideo && !videoPosterUrl && videoPoster.error) ||
+    (isVideo && !videoPosterUrl && (cloudEditor ? failedPoster === serveUrl : videoPoster.error)) ||
     previewAssetFailed;
   const handleReloadItem = useCallback(() => {
     if (isImage && imgError) {
@@ -266,23 +272,20 @@ export function AssetCard({
       setImgLoaded(false);
       setImgRetryAttempt((attempt) => attempt + 1);
     }
-    if (isVideo && videoPoster.error) {
+    if (isVideo && (cloudEditor || videoPoster.error)) {
+      setFailedPoster(null);
       videoPoster.reload();
     }
     if (previewAssetFailed) {
       void triggerEditorAssetRetry();
     }
-  }, [imgError, isImage, isVideo, previewAssetFailed, videoPoster]);
+  }, [cloudEditor, imgError, isImage, isVideo, previewAssetFailed, videoPoster]);
 
   // Drag-threshold click gate: track pointer-down position so we can ignore
   // pointer-up events that followed a real drag gesture.
   const pointerDownRef = useRef<{ x: number; y: number } | null>(null);
 
-  const setSelectedElementId = usePlayerStore((s) => s.setSelectedElementId);
-  const requestTimelineFocus = usePlayerStore((s) => s.requestTimelineFocus);
-  const elements = usePlayerStore((s) => s.elements);
-  const setPreviewAsset = useAssetPreviewStore((s) => s.setPreviewAsset);
-  const clearPreviewAsset = useAssetPreviewStore((s) => s.clearPreviewAsset);
+  const { setSelectedElementId, requestTimelineFocus, elements, setPreviewAsset, clearPreviewAsset } = useAssetPreviewActions();
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     pointerDownRef.current = { x: e.clientX, y: e.clientY };
@@ -354,13 +357,15 @@ export function AssetCard({
           if (panelVisible) setHovered(true);
         }}
         onPointerLeave={() => setHovered(false)}
-        className={`cursor-pointer rounded-md overflow-hidden bg-neutral-900 transition-colors outline-hidden focus-visible:bg-neutral-800/60 ${
+        className={`motion-asset-card cursor-pointer rounded-md overflow-hidden bg-neutral-900 transition-colors outline-hidden focus-visible:bg-neutral-800/60 ${
           isCopied ? "bg-studio-accent/10" : "hover:bg-neutral-800"
         }`}
       >
         {/* Thumbnail */}
         <div
           className="motion-asset-thumbnail w-full aspect-video overflow-hidden bg-neutral-900 relative"
+          data-asset-type={isVideo ? "video" : "image"}
+          data-vector={isImage && extension === "SVG" || undefined}
           data-item-error={itemError ? "true" : undefined}
         >
           {((isImage && !imgLoaded && !imgError && !localPreview) ||
@@ -402,15 +407,14 @@ export function AssetCard({
                   }}
                 />
               )}
+              {nativePoster && !hovered && failedPoster !== serveUrl && (
+                <video aria-hidden="true" muted playsInline preload="metadata" draggable={false}
+                  src={serveUrl + "#t=0.1"} onError={() => setFailedPoster(serveUrl)}
+                  className="pointer-events-none absolute inset-0 w-full h-full object-cover" />
+              )}
               {hovered && panelVisible && (
-                <video
-                  src={serveUrl}
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
+                <video key="hover" src={serveUrl} autoPlay muted loop playsInline
+                  className="absolute inset-0 w-full h-full object-cover" />
               )}
             </>
           )}
@@ -421,10 +425,7 @@ export function AssetCard({
           )}
 
           {/* Current-composition usage badge — top-left */}
-          {used && (
-            <span className="absolute top-1 left-1 text-[9px] font-semibold leading-none px-1.5 py-[3px] rounded-sm bg-neutral-950/80 text-panel-text-1">
-              {t("In use")}</span>
-          )}
+          {used && <AssetUsedBadge />}
 
           {/* Background optimization badge — bottom-left while proxy/sprite derives on worker-media */}
           {optimizing && (
@@ -451,7 +452,7 @@ export function AssetCard({
           )}
 
           {/* Duration badge — top-right, media only */}
-          <MediaDurationBadge duration={resolvedDuration} className="absolute top-1 right-1" />
+          <MediaDurationBadge duration={resolvedDuration} className="motion-asset-duration absolute top-1 right-1" />
           {onAddAssetToTimeline && <AssetQuickAdd asset={asset} onAdd={onAddAssetToTimeline} />}
           {itemError && (
             <ItemLoadErrorBadge
@@ -461,16 +462,11 @@ export function AssetCard({
           )}
         </div>
 
-        {/* Match catalog caption spacing and typography; keep actions beside the name. */}
-        <div className="flex items-center gap-1 px-1.5 py-1.5">
-          {renaming && onRename ? <InlineAssetRename displayName={displayName} asset={asset} onRename={onRename} onDone={() => setRenaming(false)} /> : <Tooltip label={fullName} lines={3}>
-            <span className="min-w-0 flex-1 text-[10px] font-medium text-neutral-200 truncate leading-tight text-left">
-              {fullName}
-            </span>
-          </Tooltip>}
+        <AssetTileCaption name={fullName} menuOpen={Boolean(contextMenu)} onMenu={setContextMenu}
+          editor={renaming && onRename && <InlineAssetRename displayName={displayName} asset={asset}
+            onRename={onRename} onDone={() => setRenaming(false)} />}>
           <CopyChip feedback={copyFeedback} asset={asset} />
-          <Tooltip label={t("Actions for {value0}", { value0: fullName })} wrap><Button variant="plain" type="button" className="motion-asset-menu-button" aria-label={t("Actions for {value0}", { value0: fullName })} aria-haspopup="menu" onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); const rect = e.currentTarget.getBoundingClientRect(); setContextMenu({ x: rect.left, y: rect.bottom }); }}><RiMoreLine size={16} /></Button></Tooltip>
-        </div>
+        </AssetTileCaption>
       </div>
 
       {contextMenu && (
@@ -494,6 +490,7 @@ export function AssetCard({
 }
 
 export interface FontRowProps {
+  previewProjectId?: string;
   asset: string;
   displayName?: string;
   used: boolean;
@@ -504,10 +501,8 @@ export interface FontRowProps {
   onAddAssetToTimeline?: (path: string) => unknown;
 }
 
-/**
- * Compact row for font assets (no meaningful thumbnail; show ext badge + name).
- */
 export function FontRow({
+  previewProjectId,
   asset,
   displayName,
   used,
@@ -540,31 +535,47 @@ export function FontRow({
         }}
         onDragStart={(e) => writeAssetDragData(e, asset)}
         onContextMenu={(e) => openAssetContextMenu(e, setContextMenu)}
-        className={`om-asset-action-row px-2.5 py-1.5 flex items-center gap-2.5 cursor-pointer transition-colors outline-hidden focus-visible:bg-neutral-800/60 ${
+        className={previewProjectId ? "motion-asset-card cursor-pointer" : `om-asset-action-row px-2.5 py-1.5 flex items-center gap-2.5 cursor-pointer transition-colors outline-hidden focus-visible:bg-neutral-800/60 ${
           isCopied
             ? "bg-studio-accent/10 border-l-2 border-studio-accent"
             : "border-l-2 border-transparent hover:bg-neutral-800/50"
         }`}
       >
-        <div className="w-[50px] h-[32px] rounded-sm overflow-hidden bg-neutral-900 shrink-0 flex items-center justify-center">
-          <span className="text-[9px] font-medium text-text-muted">{extension}</span>
-        </div>
-        <div className="min-w-0 flex-1">
-          <span
-            className={`text-xs font-medium truncate block ${used ? "text-panel-text-1" : "text-panel-text-3"}`}
-          >
-            {name}
-          </span>
-          <div className="flex items-center gap-1.5">
-            <span className="text-[10px] text-neutral-600 truncate">{extension}</span>
-            {used && (
-              <span className="text-[9px] font-medium text-accent-ink bg-panel-accent/10 px-1.5 py-px rounded-sm">
-                {t("In use")}</span>
-            )}
-            <CopyChip feedback={copyFeedback} asset={asset} />
-          </div>
-        </div>
-        {onAddAssetToTimeline && <AssetQuickAdd asset={asset} onAdd={onAddAssetToTimeline} compact />}
+        {previewProjectId ? (
+          <>
+            <div className="motion-asset-thumbnail w-full aspect-video overflow-hidden relative" data-asset-type="font">
+              <FontSample projectId={previewProjectId} asset={asset} />
+              <span className="motion-asset-format">{extension}</span>
+              {used && <AssetUsedBadge />}
+              {onAddAssetToTimeline && <AssetQuickAdd asset={asset} onAdd={onAddAssetToTimeline} />}
+            </div>
+            <AssetTileCaption name={name} menuOpen={Boolean(contextMenu)} onMenu={setContextMenu}>
+              <CopyChip feedback={copyFeedback} asset={asset} />
+            </AssetTileCaption>
+          </>
+        ) : (
+          <>
+            <div data-font-cover className="w-[50px] h-[32px] rounded-sm overflow-hidden bg-neutral-900 shrink-0 flex items-center justify-center">
+              <span className="text-[9px] font-medium text-text-muted">{extension}</span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <span
+                className={`text-xs font-medium truncate block ${used ? "text-panel-text-1" : "text-panel-text-3"}`}
+              >
+                {name}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] text-neutral-600 truncate">{extension}</span>
+                {used && (
+                  <span className="text-[9px] font-medium text-accent-ink bg-panel-accent/10 px-1.5 py-px rounded-sm">
+                    {t("In use")}</span>
+                )}
+                <CopyChip feedback={copyFeedback} asset={asset} />
+              </div>
+            </div>
+            {onAddAssetToTimeline && <AssetQuickAdd asset={asset} onAdd={onAddAssetToTimeline} compact />}
+          </>
+        )}
       </div>
 
       {contextMenu && (

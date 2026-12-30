@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { ArcPathSegment, GsapAnimation } from "@hyperframes/parsers/gsap-parser";
 import type { DomEditSelection } from "./domEditing";
 import type { ImportedFontAsset, FontImportInput } from "./fontAssets";
@@ -34,6 +34,12 @@ export type AddMediaOverlayHandler = (
 ) => Promise<void>;
 
 export interface PropertyPanelProps {
+  captionControls?: {
+    scope: ReactNode;
+    code: string;
+    presets: ReactNode;
+    placement: ReactNode;
+  };
   projectId: string;
   projectDir: string | null;
   assets: string[];

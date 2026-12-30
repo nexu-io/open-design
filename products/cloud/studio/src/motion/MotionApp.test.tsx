@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { dispatchMotionToolbar } from './MotionStudioHost';
 import { MotionApp } from './MotionApp';
 import { preloadMotionProjectEditor } from './MotionProjectEditor';
 import { resolveWorkspaceProject } from './resolveWorkspaceRoute';
@@ -254,7 +255,134 @@ it('resolves a bookmark without switching another page globally', async () => {
   expect(fetcher.mock.calls[1][1]).toEqual({ method: 'POST', signal: expect.any(AbortSignal), priority: 'high' });
 });
 
-it('mounts a cloud bookmark while the independent sidebar catalog is still pending', async () => {
+it.each([null, 'existing-chat', 'deleted-chat'])('opens the cloud editor inside Agent with conversation %s and no automatic write', async chatId => {
+  const sessionId = '22222222-2222-2222-2222-222222222222';
+  const project = { id: 'motion:' + id, projectId: id, title: 'Film', kind: 'motion-project', createdAt: 1, updatedAt: 1 };
+  const historyText = 'Keep the original titles';
+  const conversation = {
+    id: chatId, title: 'Film chat', engine: 'codex', state: 'idle', createdAt: 1, updatedAt: 1,
+    messages: [{ id: 'user', role: 'user', text: historyText, createdAt: 1 }], approvals: [],
+    artifacts: [project, { ...project, id: 'other', projectId: 'other', title: 'Other film' },
+      { id: 'model-catalog', kind: 'model-catalog', title: 'Game asset catalog', createdAt: 2, updatedAt: 2, assetPresentationAt: 2 }],
+    activeArtifactId: 'model-catalog',
+  };
+  const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input), location.origin);
+    if (url.pathname.endsWith('/preview/open')) return Response.json({ projectId: id, sessionId, artifact: project });
+    if (url.pathname.endsWith('/agent-chat')) return Response.json({ projectId: id, chatId });
+    if (url.pathname.endsWith('/chats/existing-chat')) return Response.json({ conversation });
+    if (url.pathname.endsWith('/chats/deleted-chat')) return Response.json({ error: 'Gone' }, { status: 404 });
+    if (url.pathname.endsWith('/projects')) return Response.json({ activeId: id, projects: [{ id, title: project.title }] });
+    if (url.pathname.endsWith('/project/status')) return Response.json({ projectId: id, revision: 'one' });
+    return Response.json({ conversations: [], agents: [], items: [], games: [], models: [], runtimes: [] });
+  });
+  vi.stubGlobal('fetch', fetcher);
+  setCachedCloudDisklessMode(true);
+  history.replaceState(null, '', '/editor/' + id);
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<I18nProvider><MotionApp /></I18nProvider>));
+    await vi.waitFor(async () => {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+      const src = container.querySelector<HTMLIFrameElement>('.om-sa-viewer iframe')?.src;
+      expect(src).toContain('project=' + id);
+      expect(src).toContain('superAgent=1');
+      // The timeline and conversation messages load independently.
+      expect(container.querySelector('.om-sa-center-slot')?.textContent).toContain(chatId === 'existing-chat' ? historyText : 'Film');
+    }, { timeout: 5000 });
+    expect(container.querySelector('[data-viewer-project]')).toBeNull();
+    expect(container.querySelector('.om-sa-showcase-card')).toBeNull();
+    expect([...container.querySelectorAll('.om-sa-viewer-tab-btn')].map(tab => tab.textContent)).toEqual(['Film']);
+    const frame = container.querySelector<HTMLIFrameElement>('.om-sa-viewer iframe')!;
+    const doc = frame.contentDocument!;
+    const navigationSlot = doc.createElement('div');
+    const shareSlot = doc.createElement('div');
+    const menuSlot = doc.createElement('div');
+    doc.body.append(navigationSlot, shareSlot, menuSlot);
+    await act(async () => {
+      dispatchMotionToolbar(frame, {
+        navigationSlot, shareSlot, menuSlot,
+        layout: { disabled: false, selectedPreset: 'edit', selectPreset: vi.fn() },
+      });
+    });
+    const workspaceButton = navigationSlot.querySelector<HTMLButtonElement>('button[aria-label="Projects"]');
+    expect(workspaceButton).toBeTruthy();
+    const more = menuSlot.querySelector<HTMLButtonElement>('button[aria-label="Browser options"]')!;
+    await act(async () => more.click());
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    const press = (element: Element) => act(async () => {
+      element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    });
+    await press(more.querySelector('svg')!);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    await press(doc.body);
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    const preview = doc.createElement('iframe');
+    doc.body.append(preview);
+    await act(async () => more.click());
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    await act(async () => {
+      preview.focus();
+      frame.contentWindow!.dispatchEvent(new Event('blur'));
+    });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    preview.remove();
+    const chatPane = container.querySelector<HTMLElement>('.om-sa-center-slot')!;
+    expect(chatPane.dataset.motionAutoWidth).toBe('true');
+    const widenChat = () => act(async () => {
+      container.querySelector('.om-sa-resizer')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+    await widenChat();
+    expect(chatPane.dataset.motionAutoWidth).toBeUndefined();
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-app-sidebar-slot button[aria-label="Collapse sidebar"]')!.click());
+    expect(chatPane.dataset.motionAutoWidth).toBe('true');
+    await act(async () => chatPane.querySelector<HTMLButtonElement>('button[aria-label="Open sidebar"]')!.click());
+    await widenChat();
+    expect(chatPane.dataset.motionAutoWidth).toBeUndefined();
+    await act(async () => workspaceButton!.click());
+    const stage = frame.closest('.om-sa-viewer-stage')!;
+    const drawer = stage.querySelector('.motion-sidebar-drawer');
+    expect(stage.querySelector('.motion-sidebar-backdrop')).toBeTruthy();
+    expect(document.querySelectorAll('.motion-sidebar-drawer')).toHaveLength(1);
+    expect(container.querySelector('.om-sa-center-slot')?.closest('[inert], [aria-hidden="true"]')).toBeNull();
+    const composer = container.querySelector<HTMLElement>('.om-sa-center-slot .om-sa-composer-editor')!;
+    expect(composer.getAttribute('contenteditable')).toBe('true');
+    expect(composer.closest('[inert], [aria-hidden="true"]')).toBeNull();
+    expect(drawer?.querySelector('[aria-current="page"]')?.textContent).toContain('Film');
+    expect(drawer?.querySelector('input[type="search"]')).toBeTruthy();
+    expect(drawer?.querySelector('button[aria-label="New project"]')).toBeTruthy();
+    await act(async () => drawer!.querySelector<HTMLButtonElement>('button[aria-label="Close project list"]')!.click());
+    expect(document.querySelector('.motion-sidebar-drawer:not([data-closed])')).toBeNull();
+    expect(chatPane.dataset.motionAutoWidth).toBe('true');
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="View in full screen"]')!.click());
+    expect(container.querySelector('[data-viewer-expanded]')).toBeTruthy();
+    await act(async () => workspaceButton!.click());
+    expect(stage.querySelector('.motion-sidebar-drawer')).toBeTruthy();
+    await act(async () => stage.querySelector<HTMLElement>('.motion-sidebar-backdrop')!.click());
+    expect(stage.querySelector('.motion-sidebar-drawer:not([data-closed])')).toBeNull();
+    await act(async () => workspaceButton!.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-new-tab-btn')!.click());
+    expect(stage.querySelector('.motion-sidebar-drawer')).toBeNull();
+    const catalog = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-newtab-shortcuts button')]
+      .find(button => button.textContent?.includes('Game asset catalog'));
+    expect(catalog).toBeTruthy();
+    await act(async () => catalog!.click());
+    expect(stage.querySelector('.om-model-catalog')).toBeTruthy();
+    expect(container.querySelectorAll('.om-sa-viewer-tab-btn')).toHaveLength(2);
+    expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/projects/' + id + '/agent-chat'))).toBe(true);
+    expect(fetcher.mock.calls.filter(([url, init]) => String(url).includes('/chats') && init?.method === 'POST')).toHaveLength(0);
+    expect(preloadMotionProjectEditor).not.toHaveBeenCalled();
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    setCachedCloudDisklessMode(null);
+    history.replaceState(null, '', '/');
+  }
+});
+
+it.each(['embed=1', 'hostChrome=1', 'utm_source=local_agent&utm_medium=mcp'])('preserves direct loading for plugin links with %s while the sidebar catalog is pending', async flags => {
   const session = '22222222-2222-2222-2222-222222222222';
   const artifact = { id: '33333333-3333-3333-3333-333333333333', projectId: id, title: 'Film', kind: 'motion-project' };
   let confirmProject!: (response: Response) => void;
@@ -265,12 +393,13 @@ it('mounts a cloud bookmark while the independent sidebar catalog is still pendi
   });
   vi.stubGlobal('fetch', fetcher);
   setCachedCloudDisklessMode(true);
-  history.replaceState(null, '', '/?project=' + id);
+  history.replaceState(null, '', '/editor/' + id + '?session=' + session + '&openArtifact=1&' + flags + '#project/' + id);
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
   try {
     await act(async () => root.render(<I18nProvider><MotionApp /></I18nProvider>));
+    expect(fetcher.mock.calls.some(([url]) => url.includes('/agent-chat'))).toBe(false);
     expect(preloadMotionProjectEditor).toHaveBeenCalledOnce();
     const openCall = fetcher.mock.calls.findIndex(([url]) => url.includes('/preview/open'));
     expect(fetcher.mock.invocationCallOrder[openCall]).toBeLessThan(vi.mocked(preloadMotionProjectEditor).mock.invocationCallOrder[0]);
@@ -474,7 +603,7 @@ it('keeps chrome, sidebar search and geometry mounted while replacing only the p
   }
 });
 
-it('uses the authorized sidebar activation to mount its target without another preview open', async () => {
+it('uses the embedded authorized sidebar activation to mount its target without another preview open', async () => {
   const other = '22222222-2222-2222-2222-222222222222';
   const session = '33333333-3333-3333-3333-333333333333';
   const meta = document.createElement('meta');
@@ -483,7 +612,7 @@ it('uses the authorized sidebar activation to mount its target without another p
   meta.dataset.editorOpen = '1';
   document.head.append(meta);
   setCachedCloudDisklessMode(true);
-  history.replaceState(null, '', '/?project=' + id);
+  history.replaceState(null, '', '/?embed=1&project=' + id);
   const projects = [{ id, title: 'First' }, { id: other, title: 'Target' }];
   const result = (projectId: string) => ({
     projectId, sessionId: session,

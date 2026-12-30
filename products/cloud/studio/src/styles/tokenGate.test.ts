@@ -35,6 +35,8 @@ async function resolvable(candidates: string[]): Promise<Set<string>> {
     "../design/codeViewer.css",
     "../../../packages/opendesign-studio/src/components/cloud/cloud-ui.css",
     "../motion/scenarioNavigation.css",
+    "./mediaCardGrid.css",
+    "../motion/cloudCaptionPanel.css",
     "../motion/modelAssetPreview.css",
     "../motion/mediaModelPopover.css",
     "../motion/modelPickerMenu.css",

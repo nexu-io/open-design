@@ -732,13 +732,17 @@ describe('formatConsumerChatError and interrupted session error banner', () => {
     const css = fs.readFileSync(path.resolve(__dirname, './superAgent.css'), 'utf8');
     const leftHeadRule = css.match(/\.om-super-agent\[data-viewer-open\]:not\(\[data-viewer-expanded\]\)\s*>\s*\.om-sa-center-slot\s+\.om-sa-stream-head\s*\{[^}]*\}/)?.[0] ?? '';
     const rightBarRule = css.match(/\.om-super-agent\[data-viewer-open\]:not\(\[data-viewer-expanded\]\)\s*>\s*\.om-sa-viewer-slot\s+\.om-sa-viewer-tabs-bar\s*\{[^}]*\}/)?.[0] ?? '';
-    const resizerRule = css.match(/\.om-sa-resizer\s*\{[^}]*\}/)?.[0] ?? '';
-    expect(resizerRule).toContain('background: var(--sa-divider)');
-    expect(leftHeadRule).toContain('min-height: 44px');
-    expect(leftHeadRule).toContain('border-bottom: 1px solid var(--sa-divider)');
-    expect(rightBarRule).toContain('min-height: 44px');
+    const resizer = css;
+    expect(resizer.match(/\.om-sa-resizer\s*\{[^}]*\}/)?.[0]).toContain('background: var(--sa-divider)');
+    for (const rule of [leftHeadRule, rightBarRule]) {
+      expect(rule).toContain('min-height: 44px');
+      expect(rule).toContain('border-bottom: 1px solid var(--sa-pane-divider, var(--sa-divider))');
+    }
     expect(leftHeadRule).toContain('background: var(--motion-bg)');
     expect(rightBarRule).toContain('background: light-dark(var(--motion-panel), var(--motion-bg))');
-    expect(rightBarRule).toContain('border-bottom: 1px solid var(--sa-divider)');
+
+    const shell = fs.readFileSync(path.resolve(__dirname, '../../../packages/design-system/studio/shell-presentation.css'), 'utf8');
+    const cloudEditorRule = shell.match(/\[data-motion-studio\]\s+\[data-cloud-motion-editor\]\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(cloudEditorRule).toContain('--sa-pane-divider: color-mix(in srgb, var(--motion-border-subtle) 60%, var(--motion-bg))');
   });
 });

@@ -7,6 +7,7 @@ import { liveTime, usePlayerStore } from "../store/playerStore";
 import { registerRetryFailedAssetsHandler } from "../store/readinessSlice";
 import { PlayerControls } from "./PlayerControls";
 import { StudioHostContext } from "../../motion/StudioHost";
+import { setCachedCloudDisklessMode } from "../../utils/cloudRuntime";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 vi.mock('../../utils/studioTelemetry', () => ({ trackStudioEvent: vi.fn() }));
@@ -114,6 +115,7 @@ describe("PlayerControls preview seeking", () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
+  setCachedCloudDisklessMode(null);
 });
 
 describe("PlayerControls timecode", () => {
@@ -150,7 +152,28 @@ describe("PlayerControls buffering and asset-failure recovery", () => {
     expect(host.querySelector('[data-testid="player-buffering-indicator"]')).toBeNull();
   });
 
-  it("exposes a persistent retry pill when composition assets fail and triggers in-place retry", async () => {
+  it("leaves failed asset recovery to the toast in the cloud editor and still shows buffering", async () => {
+    await act(async () => {
+      setCachedCloudDisklessMode(true);
+      usePlayerStore.setState({
+        assetReadinessFailed: [
+          { id: "audio-0", label: "soundtrack.m4a", kind: "audio", reason: "timeout" },
+          { id: "img-0", label: "hero.png", kind: "image", reason: "error" },
+        ],
+      });
+      root.render(<StudioHostContext.Provider value={{ mvpEditor: true }}>
+        <PlayerControls onTogglePlay={() => {}} onSeek={onSeek} />
+      </StudioHostContext.Provider>);
+    });
+
+    expect(host.querySelector('[data-testid="player-asset-retry-pill"]')).toBeNull();
+    expect(host.querySelector(".motion-player-time")?.textContent).toContain("00:02");
+    expect(usePlayerStore.getState().assetReadinessFailed).toHaveLength(2);
+    act(() => usePlayerStore.setState({ mediaBuffering: true }));
+    expect(host.querySelector('[data-testid="player-buffering-indicator"]')).not.toBeNull();
+  });
+
+  it("keeps the retry pill and in-place retry outside the cloud editor", async () => {
     const gen = usePlayerStore.getState().beginAssetReadinessLoad();
     const retrySpy = vi.fn(async () => {
       usePlayerStore.getState().updateAssetReadiness(

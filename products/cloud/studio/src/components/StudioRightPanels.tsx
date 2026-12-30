@@ -1,4 +1,5 @@
 import { ReviewCommentsPanel } from '../motion/ReviewCommentsPanel';
+import { CloudCaptionProperties, useCloudCaptionInspector } from '../motion/CloudCaptionProperties';
 import { ReviewCommentsListSlot } from '../motion/ReviewPlayerControls';
 import { useI18n } from "../i18n/I18n";
 import { memo, useCallback } from "react";
@@ -165,6 +166,7 @@ export const StudioRightPanels = memo(function StudioRightPanels({
     onDismiss: onDismissBlockParams,
   });
   useCaptionDesignFocus(captionEditMode);
+  const captionInspector = useCloudCaptionInspector(!captionEditMode && !activeBlockParams && domEditGroupSelections.length <= 1);
 
   const handleApplyColorGradingScope = useApplyColorGradingScope(recordEdit, reloadPreview);
 
@@ -202,7 +204,7 @@ export const StudioRightPanels = memo(function StudioRightPanels({
       handleGsapConvertToKeyframes(animId, undefined, duration),
     [handleGsapConvertToKeyframes],
   );
-  const propertyPanel = (
+  const renderPropertyPanel = (captionControls?: PropertyPanelProps["captionControls"]) => (
     <DesignPanelPromoteProvider
       selection={domEditGroupSelections.length > 1 ? null : domEditSelection}
       projectId={projectId}
@@ -217,6 +219,7 @@ export const StudioRightPanels = memo(function StudioRightPanels({
       forceReloadSharedSdkSession={forceReloadSdkSession}
     >
       <PropertyPanel
+        captionControls={captionControls}
         projectId={projectId}
         projectDir={projectDir}
         assets={assets}
@@ -284,7 +287,9 @@ export const StudioRightPanels = memo(function StudioRightPanels({
     </DesignPanelPromoteProvider>
   );
 
-  let designBody = propertyPanel;
+  let designBody = captionInspector
+    ? <CloudCaptionProperties {...captionInspector} selection={domEditSelection}>{renderPropertyPanel}</CloudCaptionProperties>
+    : renderPropertyPanel();
   if (captionEditMode) {
     designBody = <CaptionPropertyPanel iframeRef={previewIframeRef} />;
   } else if (activeBlockParams) {

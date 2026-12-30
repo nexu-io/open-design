@@ -1,4 +1,6 @@
-import { Button } from "open-design-ui/button";
+import { Button } from 'open-design-ui/button';
+import { useCloudMotionEditor } from '../../motion/cloudMotionEntry';
+import { inspectCaptionTrack } from '../../motion/captionWorkspace';
 import { Tooltip } from "../../components/ui/Tooltip";
 import { useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../i18n/I18n';
@@ -21,6 +23,7 @@ export function TimelineTrackControls({ elements, track, number, label, hidden, 
   const { t } = useI18n();
   const edits = useTimelineEditContextOptional();
   const shell = useStudioShellContextOptional();
+  const cloud = useCloudMotionEditor();
   const readOnly = useTimelineReadOnlyPress();
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
@@ -36,12 +39,20 @@ export function TimelineTrackControls({ elements, track, number, label, hidden, 
   const kind = identity?.kind || trackKind(elements), code = identity?.code || `${kind}${number || 1}`;
   const name = t('Track {number}' , { number: number ?? '' });
   const badgeDescription = t(identity?.label || 'Track');
+  const compositionPath = shell?.activeCompPath || 'index.html';
+  const caption = cloud && kind === 'C' && shell && elements.find(el =>
+    el.timelineRole !== 'caption-empty' && (!el.sourceFile || el.sourceFile === compositionPath));
   const lockLabel = t(locked ? 'Unlock track' : 'Lock track');
   return <div className="motion-track-controls" aria-label={name}
     onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-    <Tooltip label={`${code} · ${badgeDescription} · ${label}`} wrap><span className="motion-track-kind motion-track-badge" data-track-kind={kind} data-main-track={identity?.isMain || undefined} aria-label={`${code} · ${badgeDescription}`}>
-      {code}
-    </span></Tooltip>
+    <Tooltip label={`${code} · ${caption ? t('Track style') : badgeDescription} · ${label}`} wrap>
+      {caption && shell ? <Button variant="plain" className="motion-track-kind motion-track-badge"
+        data-track-kind={kind} aria-label={`${code} · ${t('Track style')}`} onClick={() => {
+          inspectCaptionTrack({ projectId: shell.projectId, compositionPath, trackClipId: caption.key || caption.id });
+        }}>{code}</Button>
+        : <span className="motion-track-kind motion-track-badge" data-track-kind={kind}
+            data-main-track={identity?.isMain || undefined} aria-label={`${code} · ${badgeDescription}`}>{code}</span>}
+    </Tooltip>
     <Tooltip label={lockLabel} wrap><Button variant="plain" type="button" aria-label={`${lockLabel} · ${name}`}
       aria-pressed={locked} disabled={disabled || !edits.onSetElementsAttributeQuiet}
       onClick={() => void run(() => edits.onSetElementsAttributeQuiet?.(elements.map(element => ({ element, value: locked ? null : '' })), 'data-timeline-locked', locked ? 'Unlock track' : 'Lock track'))}>{locked ? <RiLockLine size={16} /> : <RiLockUnlockLine size={16} />}</Button></Tooltip>

@@ -8,7 +8,7 @@ import type {
 
 export const SA_MOTION_REQUEST_ATTACH_EVENT = 'om:sa-motion-request-attach';
 
-// The same-origin editor exposes a slot only while its header is mounted.
+// The same-origin editor exposes toolbar slots only while its header is mounted.
 export const SA_MOTION_TOOLBAR_EVENT = 'om:sa-motion-toolbar';
 
 export const motionLayoutPresets = [
@@ -18,8 +18,14 @@ export const motionLayoutPresets = [
 ] as const;
 export type MotionLayoutPreset = typeof motionLayoutPresets[number][0];
 
+export type MotionHistoryOpener = (trigger: HTMLButtonElement) => void;
+
 export interface MotionToolbarHost {
-  slot: HTMLDivElement;
+  beforeViewChange?: () => Promise<void>;
+  navigationSlot: HTMLDivElement;
+  shareSlot: HTMLDivElement;
+  menuSlot: HTMLDivElement;
+  openHistory?: MotionHistoryOpener;
   layout: {
     disabled: boolean;
     selectedPreset: MotionLayoutPreset;
