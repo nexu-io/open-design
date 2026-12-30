@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
-import { and, asc, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm';
 import { brandWebsite, publicBrandAddress } from '../../gateway/brand-network.ts';
 import { MAX_ASSET_BYTES } from '../../shared/asset-limits.ts';
 import type { AssetListInput, AssetReference, AssetVersion, LibraryAsset } from '../../shared/asset-library.ts';
@@ -176,6 +176,7 @@ export interface CompleteMultipartTicketResponse {
 }
 
 export interface ConfirmUploadTicketInput {
+  mcpImage?: boolean;
   name?: string;
   parentVersionId?: string;
   requestId?: string;
@@ -319,6 +320,8 @@ function singleBufferChunks(buffer: Buffer): AsyncIterable<Uint8Array> {
   };
 }
 
+class AssetByteLimitExceeded extends Error {}
+
 async function collectChunksBounded(body: AsyncIterable<Uint8Array>, maxBytes: number): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let total = 0;
@@ -326,7 +329,7 @@ async function collectChunksBounded(body: AsyncIterable<Uint8Array>, maxBytes: n
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     total += buf.byteLength;
     if (total > maxBytes) {
-      throw new Error(`Source exceeded inline thumbnail cap of ${maxBytes} bytes`);
+      throw new AssetByteLimitExceeded();
     }
     chunks.push(buf);
   }
@@ -1392,6 +1395,9 @@ export class AssetLibraryService {
     if (!ticket) {
       throw new CloudError('NOT_FOUND', 'Upload ticket not found', { status: 404, applied: false });
     }
+    if (ticket.resultPayload?.mcpImage === true) {
+      throw new CloudError('FORBIDDEN', 'Abort this upload through MCP.', { status: 403 });
+    }
     if (
       ticket.userId &&
       ticket.userId !== ctx.userId &&
@@ -1403,21 +1409,19 @@ export class AssetLibraryService {
         applied: false,
       });
     }
-    if (ticket.state === 'committed') {
-      return { uploadId: ticket.id, aborted: false };
-    }
-
     assertTenantScopedKey(ctx.workspaceId, ticket.s3StagingKey);
+    const [aborted] = await this.db.update(uploadTickets)
+      .set(asUpdate(uploadTickets, { state: 'expired', updatedAt: new Date() }))
+      .where(and(eq(uploadTickets.id, ticket.id), eq(uploadTickets.workspaceId, ctx.workspaceId),
+        eq(uploadTickets.state, 'issued')))
+      .returning({ id: uploadTickets.id });
+    if (!aborted) return { uploadId: ticket.id, aborted: false };
+
     const mp = ticket.resultPayload as { mode?: string; s3UploadId?: string } | null;
     if (mp?.mode === 'multipart' && typeof mp.s3UploadId === 'string' && this.storage.abortMultipartUpload) {
       await this.storage.abortMultipartUpload(ticket.s3StagingKey, mp.s3UploadId).catch(() => {});
     }
     await this.storage.deleteObject(ticket.s3StagingKey).catch(() => {});
-
-    await this.db
-      .update(uploadTickets)
-      .set(asUpdate(uploadTickets, { state: 'expired', updatedAt: new Date() }))
-      .where(and(eq(uploadTickets.id, ticket.id), eq(uploadTickets.workspaceId, ctx.workspaceId)));
 
     return { uploadId: ticket.id, aborted: true };
   }
@@ -1453,6 +1457,11 @@ export class AssetLibraryService {
     }
     const ticket = initialRows[0];
 
+    if (ticket.resultPayload?.mcpImage === true && (!input.mcpImage || ticket.userId !== ctx.userId ||
+        (ticket.state === 'issued' && ticket.resultPayload.phase !== 'ready'))) {
+      throw new CloudError('FORBIDDEN', 'Only the issuing MCP user can confirm a completed image upload.', { status: 403 });
+    }
+
     // Enforce ticket creator ownership unless caller is a workspace admin/owner.
     if (
       ticket.userId &&
@@ -1486,6 +1495,13 @@ export class AssetLibraryService {
       };
     }
 
+    if (ticket.state === 'failed') {
+      throw new CloudError('INVALID_ARGUMENT', ticket.error ?? 'Upload ticket has already failed', {
+        status: 400,
+        applied: false,
+      });
+    }
+
     if (ticket.state === 'expired' || ticket.expiresAt.getTime() <= Date.now()) {
       await this.db
         .update(uploadTickets)
@@ -1500,13 +1516,6 @@ export class AssetLibraryService {
       throw new CloudError('INVALID_ARGUMENT', 'Upload ticket has expired', { status: 410, applied: false });
     }
 
-    if (ticket.state === 'failed') {
-      throw new CloudError('INVALID_ARGUMENT', ticket.error ?? 'Upload ticket has already failed', {
-        status: 400,
-        applied: false,
-      });
-    }
-
     assertTenantScopedKey(ctx.workspaceId, ticket.s3StagingKey);
     const stagedHead = await this.storage.headObject(ticket.s3StagingKey);
     if (!stagedHead || stagedHead.contentLength <= 0) {
@@ -1514,6 +1523,10 @@ export class AssetLibraryService {
         status: 400,
         applied: false,
       });
+    }
+    if (input.mcpImage && (stagedHead.contentLength !== Number(ticket.maxBytes) ||
+        stagedHead.contentType !== ticket.expectedMimeType)) {
+      throw new CloudError('INVALID_ARGUMENT', 'Staged image size or content type changed.', { status: 400 });
     }
     if (stagedHead.contentLength > Number(ticket.maxBytes) || stagedHead.contentLength > MAX_ASSET_BYTES) {
       throw new CloudError('INVALID_ARGUMENT', 'Staged upload object exceeds declared byte limit', {
@@ -1637,6 +1650,7 @@ export class AssetLibraryService {
         jobId: txOutcome.jobId,
         workspaceId: ctx.workspaceId,
         uploadId: txOutcome.ticket.id,
+        ...(txOutcome.ticket.resultPayload?.mcpImage === true ? { mcpImage: true as const } : {}),
         userId: ctx.userId,
         ...(ctx.amrWorkspaceMemberId ? { ownerMemberId: ctx.amrWorkspaceMemberId } : {}),
         purpose: txOutcome.ticket.purpose,
@@ -1650,24 +1664,30 @@ export class AssetLibraryService {
         ...(effectiveExpectedSha256 ? { expectedSha256: effectiveExpectedSha256 } : {}),
       });
     } catch (error) {
-      // Revert ticket back to issued and mark job failed if queue dispatch fails.
-      await this.db
-        .update(jobs)
-        .set(
-          asUpdate(jobs, {
-            state: 'failed',
-            stage: 'failed',
-            errorCode: 'QUEUE_ENQUEUE_FAILED',
-            errorMessage: error instanceof Error ? error.message : 'Failed to enqueue upload_commit job',
-            terminalAt: new Date(),
-            updatedAt: new Date(),
-          }),
-        )
-        .where(and(eq(jobs.id, txOutcome.jobId), eq(jobs.workspaceId, ctx.workspaceId)));
-      await this.db
-        .update(uploadTickets)
-        .set(asUpdate(uploadTickets, { state: 'issued', resultPayload: null, updatedAt: new Date() }))
-        .where(and(eq(uploadTickets.id, uploadId), eq(uploadTickets.workspaceId, ctx.workspaceId)));
+      // A lost enqueue response can race a worker or a replacement confirmation.
+      // Only undo this dispatch while it still owns an unclaimed upload.
+      const jobId = txOutcome.jobId;
+      await this.db.transaction(async tx => {
+        const now = new Date();
+        const failed = await tx.update(jobs).set(asUpdate(jobs, {
+          state: 'failed',
+          stage: 'failed',
+          errorCode: 'QUEUE_ENQUEUE_FAILED',
+          errorMessage: error instanceof Error ? error.message : 'Failed to enqueue upload_commit job',
+          terminalAt: now,
+          updatedAt: now,
+        })).where(and(
+          eq(jobs.id, jobId), eq(jobs.workspaceId, ctx.workspaceId),
+          eq(jobs.state, 'queued'), isNull(jobs.claimToken),
+        ));
+        if (!failed.rowCount) return;
+        await tx.update(uploadTickets).set(asUpdate(uploadTickets, {
+          state: 'issued', resultPayload: txOutcome.ticket.resultPayload, updatedAt: now,
+        })).where(and(
+          eq(uploadTickets.id, uploadId), eq(uploadTickets.workspaceId, ctx.workspaceId),
+          eq(uploadTickets.state, 'uploaded'), sql`${uploadTickets.resultPayload}->>'jobId' = ${jobId}`,
+        ));
+      });
       throw error;
     }
 
@@ -2471,14 +2491,19 @@ export class AssetLibraryService {
     const body = await this.openFileBodyFromMetadata(ctx, metadata, { moveToShelf: false });
     let bytes: Buffer;
     try {
-      bytes = await collectChunksBounded(body, maxBytes);
+      // An overrun of a pinned version is a storage mismatch. Only the saved
+      // metadata can establish that the requested asset exceeds the caller's limit.
+      bytes = await collectChunksBounded(body, metadata.sizeBytes);
     } catch (error) {
       if (isCloudError(error)) throw error;
-      throw new CloudError(
-        'ASSET_TOO_LARGE',
-        `Asset '${reference.assetId}' exceeded the ${maxBytes}-byte bridge limit.`,
-        { status: 413, applied: false },
-      );
+      if (error instanceof AssetByteLimitExceeded) {
+        throw new CloudError('SERVICE_UNAVAILABLE', 'Asset bytes exceed the saved version size.', { status: 503, applied: false });
+      }
+      throw new CloudError('SERVICE_UNAVAILABLE', 'Asset stream interrupted.', { status: 503, applied: false, cause: error });
+    }
+    if (bytes.length !== metadata.sizeBytes ||
+        (metadata.sha256 && createHash('sha256').update(bytes).digest('hex') !== metadata.sha256.toLowerCase())) {
+      throw new CloudError('SERVICE_UNAVAILABLE', 'Asset bytes do not match the saved version.', { status: 503, applied: false });
     }
     return {
       assetId: metadata.assetId,
@@ -2486,7 +2511,7 @@ export class AssetLibraryService {
       filename: metadata.filename,
       mimeType: metadata.mimeType,
       sha256: metadata.sha256,
-      sizeBytes: bytes.byteLength,
+      sizeBytes: metadata.sizeBytes,
       bytes,
     };
   }

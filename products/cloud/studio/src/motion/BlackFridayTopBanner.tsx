@@ -1,3 +1,4 @@
+import { upgradeReadiness } from './upgradeReadiness';
 import { useCloudWebMode } from './entitlementModalBus';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Button } from 'open-design-ui/button';
@@ -51,8 +52,8 @@ export function resetBlackFridayImpression() { impressionReported = false; }
 export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onClose: () => void; onExpire?: () => void; trackingPage: CreativePage }) {
   const cloudWeb = useCloudWebMode();
   const { locale, t } = useI18n();
-  const { account, error: accountError } = useAccountSummary();
-  const accountPending = cloudWeb && account === null && !accountError;
+  const { account } = useAccountSummary();
+  const readiness = upgradeReadiness(account, cloudWeb && !isDesktopApp(), { annualOffer: true });
   const isUltra = account?.state === 'signed-in' && !account.billingUnavailable && isUltraPlanTier(account.plan);
   const isTeamNonOwner = account?.state === 'signed-in' && resolveWorkspaceBillingNotice(account).isTeamNonOwner;
   const [time, setTime] = useState(() => readBlackFridayCountdown());
@@ -65,7 +66,7 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   // fall back to native campaign rendering if Prism is unreachable (`error`).
   const cmsEmpty = cmsStatus === 'ready' && cmsNotices.length === 0;
   const cmsHidden = cmsPending || cmsEmpty;
-  const bannerHidden = isUltra || isTeamNonOwner || cmsHidden || accountPending;
+  const bannerHidden = isUltra || isTeamNonOwner || cmsHidden || readiness !== 'ready';
   const [slideIndex, setSlideIndex] = useState(0);
   const [rotationPaused, setRotationPaused] = useState(false);
   const activeCmsNotice = cmsNotices.length > 0 ? cmsNotices[slideIndex % cmsNotices.length] : null;
@@ -78,14 +79,14 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   }, [cmsEmpty, onExpire]);
 
   useEffect(() => {
-    if (cmsHidden || cmsNotices.length < 2 || rotationPaused) return;
+    if (bannerHidden || cmsNotices.length < 2 || rotationPaused) return;
     const timer = window.setInterval(() => {
       if (!document.hidden) {
         setSlideIndex((idx) => (idx + 1) % cmsNotices.length);
       }
     }, rotationMs);
     return () => window.clearInterval(timer);
-  }, [cmsHidden, cmsNotices.length, rotationMs, rotationPaused]);
+  }, [bannerHidden, cmsNotices.length, rotationMs, rotationPaused]);
 
   // Publish the banner's rendered height on its host container so first-screen layouts below it
   // can subtract it instead of overflowing the viewport. Removed again when the banner unmounts or CMS hides it.
@@ -112,7 +113,6 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   const routeCtxRef = useRef(routeCtx);
   routeCtxRef.current = routeCtx;
   const v2ImpressionReportedRef = useRef(false);
-  // Touchpoint 03: the exposure may fire before the account is read (plan `unknown`); clicks carry the plan.
   const yearEnd = yearEndFields('ye_03', { account, campaign: true });
   const markCheckoutReturn = useCheckoutReturnRefresh(trackingPage, 'bf_banner');
   useEffect(() => {

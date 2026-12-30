@@ -6,7 +6,6 @@ import {
   buildBrowserTracertConfig,
   buildBrowserTrackingRuntimeConfig,
   isClarityDisabledValue,
-  isCloudBrowserEventAllowed as isCloudBrowserEventAllowedShared,
   isCloudFullTrackingEnabled,
   normalizeTracertEnvironment,
   parseClarityProjectId,
@@ -38,7 +37,6 @@ import {
   V2_UUID_RE,
   deterministicV2EventId,
   generateRandomUuid,
-  normalizeHookId,
   normalizeWorkspaceType,
   sanitizeAppCommit,
   sanitizeSearchQuery,
@@ -59,6 +57,7 @@ import type {
   V2WorkCreatedProps,
   V2WorkUsableReachedProps,
 } from '../tracking/v2/contract.ts';
+import type { V2AuthJourneyStageProps } from '../tracking/v2/auth-journey.ts';
 import {
   InternalPrincipalsMatcher,
   ProdHostAllowlistGate,
@@ -69,6 +68,7 @@ import {
   type UnknownHostSummary,
 } from '../tracking/v2/ingest-helpers.ts';
 
+export { sanitizeBrowserDeviceId, sanitizeEntryId, sanitizeHookId } from './cloud-tracking-identifiers.ts';
 export {
   CLOUD_ALLOWED_STUDIO_EVENTS,
   CLOUD_V2_CLIENT_EVENTS,
@@ -185,12 +185,7 @@ export interface V2EmitMeta {
   readonly eventId?: string;
 }
 
-export function isCloudBrowserEventAllowed(
-  raw: unknown,
-  env: NodeJS.ProcessEnv = process.env,
-): boolean {
-  return isCloudBrowserEventAllowedShared(raw, env);
-}
+export { isCloudBrowserEventAllowed } from './cloud-tracking-policy.ts';
 
 export function cloudTrackingLockReason(
   env: NodeJS.ProcessEnv = process.env,
@@ -198,19 +193,6 @@ export function cloudTrackingLockReason(
   const telemetry = (runtimeEnv.with(env).get('telemetry') ?? '').toLowerCase();
   const dnt = (env.DO_NOT_TRACK ?? '').trim();
   return ['0', 'false', 'off'].includes(telemetry) || dnt === '1' ? 'environment' : null;
-}
-
-export function sanitizeHookId(value: string | null | undefined) {
-  return normalizeHookId(value);
-}
-
-export function sanitizeEntryId(value: string | null | undefined): string | undefined {
-  return sanitizeV2EntityId(value);
-}
-
-export function sanitizeBrowserDeviceId(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  return sanitizeV2Uuid(value);
 }
 
 export type McpBillingTrackingEventName =
@@ -255,6 +237,7 @@ export interface CloudTrackingHandle {
 
   // OpenDesign Server v2 Emitters (8 events — direct replacement, no legacy methods)
   trackWorkCreated(actor: V2ServerActorContext, props: V2WorkCreatedProps, meta?: V2EmitMeta): boolean;
+  trackAuthJourneyStage(actor: V2ServerActorContext, props: V2AuthJourneyStageProps, meta?: V2EmitMeta): boolean;
   trackWorkUsableReached(actor: V2ServerActorContext, props: V2WorkUsableReachedProps, meta?: V2EmitMeta): boolean;
   trackTurnFinished(actor: V2ServerActorContext, props: V2TurnFinishedProps, meta?: V2EmitMeta): boolean;
   trackToolCallFinished(actor: V2ServerActorContext, props: V2ToolCallFinishedProps, meta?: V2EmitMeta): boolean;
@@ -316,6 +299,7 @@ function disabledCloudTracking(
     allowsBrowserOrigin: () => false,
     acceptBrowserBatch: () => 0,
     trackWorkCreated: () => false,
+    trackAuthJourneyStage: () => false,
     trackWorkUsableReached: () => false,
     trackTurnFinished: () => false,
     trackToolCallFinished: () => false,
@@ -687,6 +671,7 @@ export function createCloudTracking(
     actor: V2ServerActorContext,
     props: Record<string, unknown>,
     meta?: V2EmitMeta,
+    allowServerAnonymousKey = false,
   ): boolean {
     if (!isActive()) return false;
     const spec = V2_EVENT_SPECS[eventName];
@@ -699,7 +684,9 @@ export function createCloudTracking(
     const accountId = sanitizeV2EntityId(actor.accountId) ?? null;
     const workspaceId = sanitizeV2EntityId(actor.workspaceId) ?? null;
     const deviceId = sanitizeV2Uuid(actor.deviceId) ?? null;
-    const anonymousKey = emitter === 'offline' ? sanitizeV2EntityId(actor.anonymousKey) ?? null : null;
+    const anonymousKey = (emitter === 'offline' || allowServerAnonymousKey)
+      ? sanitizeV2EntityId(actor.anonymousKey) ?? null
+      : null;
     const distinctId = accountId ?? deviceId ?? anonymousKey;
     if (!distinctId) {
       options.onDroppedEvent?.('missing_distinct_id', { eventName });
@@ -1067,6 +1054,17 @@ export function createCloudTracking(
         actor,
         props as unknown as Record<string, unknown>,
         meta,
+      );
+    },
+    trackAuthJourneyStage(actor, props, meta) {
+      return emitServerOrOfflineEvent(
+        'server',
+        'auth_journey_stage_reached',
+        deterministicV2EventId('auth_journey_stage_reached', props.journey_id, props.stage),
+        actor,
+        props as unknown as Record<string, unknown>,
+        meta,
+        true,
       );
     },
     trackWorkUsableReached(actor, props, meta) {

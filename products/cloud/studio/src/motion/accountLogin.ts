@@ -22,18 +22,8 @@ import { guestLoginFragment } from './guestAction';
 import { publicUrl } from '../utils/publicBase';
 import { mergedHostReturnTo } from '../utils/draftCarry';
 import { isAgentLanding } from './agentAttribution';
+import { stripLoginAttribution } from './authReturnPath';
 import { hasCampaign, readLoginCampaign, replaceLoginCampaign } from './loginReferral';
-
-function stripLoginAttribution(target: URL) {
-  const attribution = /^(?:utm_|od_|(?:ref|shareId|channel|creator_?link|tracking_context|device_id|entry_id|hook_id|gclid|gbraid|wbraid|fbclid|msclkid|ttclid|twclid|returnTo|callbackURL)$)/i;
-  for (const key of new Set(target.searchParams.keys())) {
-    if (attribution.test(key)) target.searchParams.delete(key);
-  }
-  const fragment = new URLSearchParams(target.hash.slice(1).replace(/^.*?\?/, ''));
-  for (const key of fragment.keys()) {
-    if (attribution.test(key)) target.hash = '';
-  }
-}
 
 export function buildLoginUrl(
   returnTo?: string,
@@ -41,6 +31,7 @@ export function buildLoginUrl(
     hookId?: string;
     entryId?: string;
     deviceId?: string;
+    trackingSuppressed?: boolean;
     studio?: string;
     studioId?: string;
     workType?: string;
@@ -56,7 +47,7 @@ export function buildLoginUrl(
     params.set('popup', '1');
     if (attribution.popupAttemptId) params.set('popup_id', attribution.popupAttemptId);
   }
-  const suppressed = isBrowserTrackingSuppressed();
+  const suppressed = attribution?.trackingSuppressed || isBrowserTrackingSuppressed();
   appendV2AuthHandoffParams(params, {
     hookId: attribution?.hookId,
     entryId: attribution?.entryId,

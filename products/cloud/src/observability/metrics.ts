@@ -118,6 +118,7 @@ const TURN_RESULTS = {
   PROCESS_EXITED: ['failed', 'process_exited'],
   NETWORK_ERROR: ['failed', 'network_error'],
   MODEL_ERROR: ['failed', 'model_error'],
+  SHELF_COMMIT_FAILED: ['failed', 'shelf_commit_failed'],
   PROTOCOL_ERROR: ['failed', 'protocol_error'],
   TURN_FAILED: ['failed', 'turn_failed'],
   OTHER: ['failed', 'other'],

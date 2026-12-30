@@ -1,7 +1,8 @@
+import type { VelaBlock } from '../services/vela-preflight.ts';
 import { classifyAudioKind } from '../../shared/audio-kind.ts';
 import type { AuthContext } from '../contracts/auth.ts';
 import type { jobs } from '../db/schema/jobs.ts';
-import type { Model, Modality } from '../../shared/gateway.ts';
+import { AUDIO_SAVE_PENDING_MESSAGE, SETTLED_AUDIO_MESSAGE, settledCloudAudio, type Model, type Modality } from '../../shared/gateway.ts';
 import { buildCloudBalanceLowGuidance, isInsufficientBalanceError } from '../services/media-balance-circuit.ts';
 
 export type ResolvedGenerationMode =
@@ -55,13 +56,32 @@ export function resolveGenerationModeAndModel(input: {
   return { mode, modelForValidation };
 }
 
+export function hasSettledAudioOutcome(row: typeof jobs.$inferSelect): boolean {
+  return settledCloudAudio({
+    model: { provider: 'opendesign' },
+    state: row.state,
+    modality: (row.inputPayload as { modality?: unknown } | null)?.modality,
+    errorCode: row.errorCode,
+    result: row.resultJson,
+    savePending: row.savePending,
+  });
+}
+
 export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unknown> => {
   const input = (row.inputPayload ?? {}) as Record<string, unknown>;
-  const result = (row.resultJson ?? {}) as Record<string, unknown>;
+  const settledAudio = hasSettledAudioOutcome(row);
+  const rawResult = (row.resultJson ?? {}) as Record<string, unknown>;
   const modality =
     input.modality === 'image' || input.modality === 'video' || input.modality === 'audio'
       ? input.modality
       : 'image';
+  const resultError = rawResult.error as { code?: unknown } | undefined;
+  const pendingAudioSave = row.savePending && modality === 'audio'
+    && (row.errorCode ?? resultError?.code) === 'audio_outcome_unknown';
+  const errorMessage = pendingAudioSave && row.state === 'failed' ? AUDIO_SAVE_PENDING_MESSAGE : row.errorMessage;
+  const result = pendingAudioSave && resultError?.code === 'audio_outcome_unknown'
+    ? { ...rawResult, error: { ...resultError, message: AUDIO_SAVE_PENDING_MESSAGE } }
+    : rawResult;
   const mode =
     typeof input.mode === 'string' && input.mode
       ? input.mode
@@ -87,6 +107,7 @@ export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unkn
       : typeof result.assetId === 'string' && typeof result.versionId === 'string'
         ? [{ assetId: result.assetId, versionId: result.versionId }]
         : [];
+  const preflight = row.state === 'failed' ? result.preflight as VelaBlock | undefined : undefined;
   const balanceLowGuidance =
     row.state === 'failed' && isInsufficientBalanceError(row.errorCode)
       ? buildCloudBalanceLowGuidance({
@@ -140,7 +161,7 @@ export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unkn
     assets: [],
     libraryAssets,
     remoteId: row.remoteId ?? null,
-    remoteTerminal: Boolean(row.remoteTerminal),
+    remoteTerminal: settledAudio || Boolean(row.remoteTerminal),
     savePending: row.savePending,
     ...(row.failureStage ? { failureStage: row.failureStage } : {}),
     requestId: row.requestId ?? null,
@@ -148,7 +169,9 @@ export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unkn
     ...(typeof result.assetId === 'string' ? { assetId: result.assetId } : {}),
     ...(typeof result.versionId === 'string' ? { versionId: result.versionId } : {}),
     ...(row.errorCode ? { errorCode: row.errorCode } : {}),
-    ...(row.errorMessage ? { error: row.errorMessage } : {}),
+    ...(settledAudio
+      ? { error: SETTLED_AUDIO_MESSAGE, retryable: false }
+      : errorMessage ? { error: errorMessage } : {}),
     ...(balanceLowGuidance
       ? {
           retryable: false,
@@ -157,6 +180,17 @@ export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unkn
           guidance: balanceLowGuidance.instruction,
         }
       : {}),
+    ...(preflight ? {
+      preflight,
+      retryable: false,
+      alternatives: preflight.alternatives,
+      guidance: row.errorMessage,
+      ...(preflight.upgradeUrl ? { upgradeUrl: preflight.upgradeUrl } : {}),
+      ...(preflight.rechargeUrl ? {
+        topupUrl: preflight.rechargeUrl,
+        topup: { ...balanceLowGuidance?.topup, url: preflight.rechargeUrl, instruction: row.errorMessage },
+      } : {}),
+    } : {}),
     createdAt: row.createdAt.getTime(),
     updatedAt: row.updatedAt.getTime(),
     ...(row.startedAt ? { startedAt: row.startedAt.getTime() } : {}),

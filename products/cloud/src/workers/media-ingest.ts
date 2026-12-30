@@ -1,3 +1,4 @@
+import { verifyUploadedImage } from './verify-uploaded-image.ts';
 import type { BlobScope } from '../contracts/storage.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
@@ -74,6 +75,8 @@ import type { Logger } from '../infra/logger.ts';
 import {
   buildPreviewProxyJobId,
   buildWaveformPeaksJobId,
+  retryUploadTransaction,
+  uploadDelivery,
   type QueueService,
 } from '../infra/queues.ts';
 import { jobChannel, projectChannel, type RedisEventBus } from '../infra/redis.ts';
@@ -114,7 +117,7 @@ import {
 } from '../services/shelf-asset-store.ts';
 import { runMediaDecoder } from './media-decoder.ts';
 import { isInvalidMedia, isLibraryLimit, isPermanentArchiveFailure, rejectInvalidMedia, TerminalMediaJobError } from './media-job-failure.ts';
-import { failMediaImport, isTransientStatus } from './media-import-failure.ts';
+import { activeUploadJob, failMediaImport, isTransientStatus } from './media-import-failure.ts';
 export { TerminalMediaImportError } from './media-import-failure.ts';
 export const DEFAULT_MAX_REDIRECTS = 3;
 export const DEFAULT_FETCH_IDLE_TIMEOUT_MS = 60_000;
@@ -1139,6 +1142,8 @@ async function promoteFileToLibraryOrProject(
     requestId?: string;
     expectedModality?: AssetModality;
     uploadId?: string;
+    claimToken?: string;
+    assertUploadLock?: () => Promise<void>;
     licenseBuffer?: Buffer | null;
     licenseFilename?: string | null;
     sourceSha256?: string;
@@ -1266,6 +1271,8 @@ async function promoteFileToLibraryOrProject(
   // Library files live in the workspace's Shelf library project (OPEND-6234); project files stay in the S3 CAS.
   // The asset and version IDs are fixed before the write so a retried job writes the same Shelf file once.
   const toLibrary = params.purpose === 'library_asset';
+  const directUploadId = toLibrary && deps.libraryQuotaHardBlockEnabled ? params.uploadId : undefined;
+  let commitQuotaLimitBytes = params.commitQuotaLimitBytes ?? deps.libraryQuotaLimitBytes;
   let libraryLocation: LibraryFileLocation | undefined;
   let storedInS3Fallback = false;
   const libraryIdSeed = params.libraryIdSeed ?? params.jobId;
@@ -1285,7 +1292,7 @@ async function promoteFileToLibraryOrProject(
         params.jobId,
         sizeBytes,
         deps.libraryQuotaReservationTtlSec,
-        params.commitQuotaLimitBytes ?? deps.libraryQuotaLimitBytes,
+        commitQuotaLimitBytes,
         true,
         deps.libraryQuotaFailOpen,
       );
@@ -1322,6 +1329,12 @@ async function promoteFileToLibraryOrProject(
         await fallbackLibraryToS3('shelf_file_bytes_limit');
       }
     }
+    if (directUploadId) {
+      commitQuotaLimitBytes = deps.libraryQuotaLimitBytes
+        ?? deps.libraryQuota?.settings.workspaceOverrides[params.workspaceId.toLowerCase()]
+        ?? await resolveWorkerLibraryQuotaLimit(deps.db, deps.libraryQuota, params.workspaceId)
+        ?? undefined;
+    }
   } else {
     await uploadCasBlobs();
   }
@@ -1339,7 +1352,7 @@ async function promoteFileToLibraryOrProject(
     .digest('hex');
 
   const committed = await retryOnBlobGcConflict(toLibrary && !storedInS3Fallback ? async () => {} : uploadCasBlobs, () =>
-    deps.db.transaction(async (tx) => {
+    retryUploadTransaction(() => deps.db.transaction(async (tx) => {
       const deltas: BlobRefDelta[] = [
         {
           sha256,
@@ -1669,7 +1682,11 @@ async function promoteFileToLibraryOrProject(
           });
         }
 
-        if (params.enforceLibraryQuotaAtCommit === true) await enforceLibraryQuotaAtCommit(tx, params.workspaceId, params.jobId, sizeBytes, deps.libraryQuotaReservationTtlSec, params.commitQuotaLimitBytes ?? deps.libraryQuotaLimitBytes, deps.libraryQuotaHardBlockEnabled, deps.libraryQuotaFailOpen);
+        if (directUploadId || params.enforceLibraryQuotaAtCommit === true) await enforceLibraryQuotaAtCommit(
+          tx, params.workspaceId, params.jobId, sizeBytes, deps.libraryQuotaReservationTtlSec,
+          commitQuotaLimitBytes, deps.libraryQuotaHardBlockEnabled, deps.libraryQuotaFailOpen,
+          directUploadId ? { id: directUploadId, versionId: libraryVersionId } : undefined,
+        );
 
         let assetId = params.targetAssetId;
         if (assetId) {
@@ -1752,25 +1769,7 @@ async function promoteFileToLibraryOrProject(
           : {}),
       };
 
-      if (params.uploadId) {
-        await tx
-          .update(uploadTickets)
-          .set(
-            asUpdate(uploadTickets, {
-              state: 'committed',
-              resultPayload,
-              updatedAt: now,
-            }),
-          )
-          .where(
-            and(
-              eq(uploadTickets.id, params.uploadId),
-              eq(uploadTickets.workspaceId, params.workspaceId),
-            ),
-          );
-      }
-
-      await tx
+      const completed = await tx
         .update(jobs)
         .set(
           asUpdate(jobs, {
@@ -1782,7 +1781,18 @@ async function promoteFileToLibraryOrProject(
             updatedAt: now,
           }),
         )
-        .where(and(eq(jobs.id, params.jobId), eq(jobs.workspaceId, params.workspaceId)));
+        .where(params.uploadId
+          ? activeUploadJob({ ...params, uploadId: params.uploadId }, params.claimToken ?? null)
+          : and(eq(jobs.id, params.jobId), eq(jobs.workspaceId, params.workspaceId)));
+
+      if (params.uploadId) {
+        // Roll back the whole version transaction if a redelivery took over.
+        if (completed.rowCount === 0) throw new Error('Upload claim superseded');
+        await tx.update(uploadTickets)
+          .set(asUpdate(uploadTickets, { state: 'committed', resultPayload, updatedAt: now }))
+          .where(and(eq(uploadTickets.id, params.uploadId), eq(uploadTickets.workspaceId, params.workspaceId)));
+        await params.assertUploadLock?.();
+      }
 
       return {
         assetId: createdAssetId,
@@ -1794,10 +1804,12 @@ async function promoteFileToLibraryOrProject(
         projectVersionNumber: committedProjectVersionNumber,
         resultPayload,
       };
-    }),
+    })),
   ).catch(async (error: unknown) => {
     // fail-open: remove a partially written Shelf object or register uncommitted S3 fallback blobs for GC before propagating.
     if (toLibrary && libraryLocation && libraryVersionId && isCloudError(error) && error.code === 'LIBRARY_QUOTA_EXCEEDED') {
+      // A replacement upload worker may have already committed this same deterministic path.
+      if (directUploadId) throw error;
       await requireLibrary(deps).remove(params.workspaceId, libraryLocation, libraryVersionId).catch(() => { /* fail-open: Shelf cleanup is best effort. */ });
     }
     if (toLibrary && storedInS3Fallback) {
@@ -1901,11 +1913,12 @@ export async function handleUploadCommitJob(
   deps: MediaIngestDeps,
   payload: MediaIngestPayloadMap['upload_commit'],
 ): Promise<Record<string, unknown>> {
-  const workDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-ingest-${payload.jobId}`);
+  const delivery = uploadDelivery(payload);
+  const claimToken = randomUUID();
+  const workDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-ingest-${payload.jobId}-${claimToken}`);
   const stagingKey = uploadStagingKey(payload.workspaceId, payload.uploadId);
   let licenseKey: string | null = null;
   let licenseFilename: string | null = null;
-  const claimToken = randomUUID();
 
   try {
     await mkdir(workDir, { recursive: true, mode: 0o700 });
@@ -1929,36 +1942,51 @@ export async function handleUploadCommitJob(
     licenseKey = ticket.licenseS3StagingKey ?? null;
     licenseFilename = ticket.licenseFilename ?? null;
 
-    const now = new Date();
-    await deps.db
-      .update(uploadTickets)
-      .set(asUpdate(uploadTickets, { state: 'processing', updatedAt: now }))
-      .where(and(eq(uploadTickets.id, ticket.id), eq(uploadTickets.workspaceId, payload.workspaceId)));
-
-    await deps.db
-      .update(jobs)
-      .set(
-        asUpdate(jobs, {
-          state: 'running',
-          stage: 'probing',
-          progress: 20,
-          workerId: deps.workerId,
-          claimToken,
-          startedAt: now,
-          updatedAt: now,
-        }),
-      )
-      .where(and(eq(jobs.id, payload.jobId), eq(jobs.workspaceId, payload.workspaceId)));
+    const claim = async (tx: DbExecutor) => {
+      const now = new Date();
+      const claimed = await tx.update(jobs).set(asUpdate(jobs, {
+        state: 'running', stage: 'probing', progress: 20, workerId: deps.workerId,
+        claimToken, startedAt: now, updatedAt: now,
+      })).where(activeUploadJob(payload, undefined));
+      if (claimed.rowCount === 0) throw new CloudError('INVALID_ARGUMENT', 'Upload is no longer active', { status: 400 });
+      await tx.update(uploadTickets)
+        .set(asUpdate(uploadTickets, { state: 'processing', updatedAt: now }))
+        .where(and(eq(uploadTickets.id, ticket.id), eq(uploadTickets.workspaceId, payload.workspaceId),
+          eq(uploadTickets.state, 'uploaded'),
+          sql`EXISTS (SELECT 1 FROM jobs WHERE id = ${payload.jobId} AND claim_token = ${claimToken} AND state = 'running')`));
+    };
+    if (delivery) {
+      await delivery.assertLock();
+      await retryUploadTransaction(() => deps.db.transaction(async tx => {
+        await claim(tx);
+        // A row lock wait may outlive our lease. Roll back both writes if it did.
+        await delivery.assertLock(true);
+      }));
+      delivery.claimToken = claimToken;
+    } else {
+      await claim(deps.db);
+    }
 
     const stagedFilePath = path.join(workDir, 'staged.bin');
     const maxBytes = Math.min(Number(ticket.maxBytes), MAX_ASSET_BYTES);
     const streamed = await streamS3ObjectToFile(deps.storage, stagingKey, stagedFilePath, maxBytes);
+
+    // A read can outlive the worker lock. Avoid repeating Shelf writes or
+    // progress events if a newer delivery has already taken over.
+    await delivery?.assertLock();
+    const owner = await deps.db.update(jobs).set(asUpdate(jobs, { progress: 45, updatedAt: new Date() }))
+      .where(activeUploadJob(payload, claimToken));
+    if (owner.rowCount === 0) throw new Error('Upload claim superseded');
 
     const expectedSha = payload.expectedSha256 ?? ticket.expectedSha256 ?? undefined;
     if (expectedSha && streamed.sha256 !== expectedSha) {
       throw new CloudError('INVALID_ARGUMENT', 'Uploaded object SHA-256 does not match expectedSha256', {
         status: 400,
       });
+    }
+
+    if (payload.mcpImage || ticket.resultPayload?.mcpImage === true) {
+      await verifyUploadedImage(stagedFilePath, streamed.bytes, ticket);
     }
 
     let licenseBuffer: Buffer | null = null;
@@ -2008,6 +2036,8 @@ export async function handleUploadCommitJob(
       requestId: payload.requestId ?? ticket.requestId ?? undefined,
       expectedModality: payload.expectedModality ?? ticket.expectedModality ?? undefined,
       uploadId: ticket.id,
+      claimToken,
+      assertUploadLock: delivery && (() => delivery.assertLock(true)),
       licenseBuffer,
       licenseFilename,
       sourceSha256: streamed.sha256,
@@ -2023,7 +2053,7 @@ export async function handleUploadCommitJob(
 
     return promoted;
   } catch (error) {
-    return await failMediaImport(deps, payload, error);
+    return await failMediaImport({ ...deps, claimToken }, payload, error);
   } finally {
     await rm(workDir, { recursive: true, force: true }).catch(() => {});
   }

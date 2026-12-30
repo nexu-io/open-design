@@ -20,12 +20,8 @@ import { RemixIcon } from '../icons/RemixIcons';
 import { ModelAssetPreview } from '../motion/ModelAssetPreview';
 import { useModelThumbnail } from '../motion/modelThumbnail';
 import { deterministicWaveform, resampleWaveform } from '../motion/soundPresets';
-import {
-  appendDownloadParam,
-  formatArtifactSubDetail,
-  safeFilenameSlug,
-  triggerFetchDownload,
-} from './ArtifactDeliverableCard';
+import { appendDownloadParam, formatArtifactSubDetail, safeFilenameSlug, triggerFetchDownload } from './ArtifactDeliverableCard';
+import { runTrackedSupportingMediaDownload } from './superAgentDownloadTracking';
 import { ParticleMatrixAudioCanvas, ParticleMatrixVisualCanvas } from './MediaLoadingParticles';
 import { formatAudioClock, normalizeMediaUrl, useInlineAudioPlayer } from './MediaPreviewLightbox';
 import {
@@ -323,7 +319,7 @@ function VisualAssetCard({
   const rawMediaDownloadUrl = artifact.downloadUrl || (artifact.url ? appendDownloadParam(artifact.url) : undefined);
   const mediaDownloadUrl = rawMediaDownloadUrl ? (normalizeMediaUrl(rawMediaDownloadUrl) ?? undefined) : undefined;
   const { downloadBusy, handleDownload } = useSupportingAssetDownload(
-    artifact, mediaDownloadUrl, downloadExtFor(artifact.kind), onNotify,
+    artifact, mediaDownloadUrl, downloadExtFor(artifact.kind), onNotify, { area: 'chat_action_card' },
   );
 
   useEffect(() => {
@@ -746,18 +742,7 @@ function AudioAssetRow({
 
   const handleDownload = async () => {
     if (!mediaDownloadUrl || downloadBusy) return;
-    setDownloadBusy(true);
-    try {
-      const filename = await triggerFetchDownload(
-        mediaDownloadUrl,
-        `${safeFilenameSlug(artifact.title, artifact.id)}.mp3`,
-      );
-      onNotify?.(t('Downloaded {name}', { name: filename }), 'info');
-    } catch (error) {
-      onNotify?.(error instanceof Error ? error.message : t('Download failed'), 'error');
-    } finally {
-      setDownloadBusy(false);
-    }
+    await runTrackedSupportingMediaDownload({ artifact, url: mediaDownloadUrl, fallbackFilename: `${safeFilenameSlug(artifact.title, artifact.id)}.mp3`, area: 'chat_action_card', optionValue: 'asset_audio', workType: 'other', triggerDownload: triggerFetchDownload, setBusy: setDownloadBusy, onNotify, t });
   };
 
   const effectiveDuration = audio.duration > 0 ? audio.duration : (artifact.durationSec ?? 0);
@@ -990,7 +975,7 @@ export function SupportingAssetLightbox({
   const rawMediaDownloadUrl = artifact?.downloadUrl || (artifact?.url ? appendDownloadParam(artifact.url) : undefined);
   const mediaDownloadUrl = rawMediaDownloadUrl ? (normalizeMediaUrl(rawMediaDownloadUrl) ?? undefined) : undefined;
   const { downloadBusy, handleDownload } = useSupportingAssetDownload(
-    artifact, mediaDownloadUrl, artifact ? downloadExtFor(artifact.kind) : 'png', onNotify,
+    artifact, mediaDownloadUrl, artifact ? downloadExtFor(artifact.kind) : 'png', onNotify, { area: 'modal' },
   );
 
   const currentIdx = artifact ? siblings.findIndex(item => item.id === artifact.id) : -1;

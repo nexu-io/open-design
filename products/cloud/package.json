@@ -97,6 +97,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "3.1173.0",
     "@aws-sdk/s3-request-presigner": "3.1173.0",
+    "@fastify/busboy": "3.2.7",
     "@google/model-viewer": "4.4.0",
     "@hono/node-server": "2.1.6",
     "@hyperframes/core": "0.9.7",
@@ -159,7 +160,7 @@
     "@lezer/javascript": "1.5.6",
     "@mcp-b/global": "5.0.1",
     "@modelcontextprotocol/ext-apps": "2.0.4",
-    "@opendesignai/harness": "0.9.1-alpha.0",
+    "@opendesignai/harness": "0.9.1-alpha.1",
     "@phosphor-icons/react": "2.1.10",
     "@sentry/react": "11.16.0",
     "@tailwindcss/vite": "4.3.3",

@@ -10,9 +10,11 @@ import { jobChannel, type RedisEventBus } from '../../src/infra/redis.ts';
 import { handleLoudnessNormalizeJob } from '../../src/workers/media-ingest.ts';
 import { attachMediaWorkerFailureHandlers } from '../../src/workers/media-worker-logging.ts';
 import { buildProjectApiPath } from '../../studio/src/utils/projectRouting.ts';
+import { registerProjectGsapCases } from './project-gsap-cases.ts';
 import type { createStudioTestEnv } from './studio-diskless.test.ts';
 
 export function registerStudioSaveCases(createEnv: typeof createStudioTestEnv) {
+  registerProjectGsapCases(createEnv);
   async function loudnessRoute() {
     const env = createEnv();
     const { projectId } = await env.workspace.createProject(env.auth, { title: 'Audio' });

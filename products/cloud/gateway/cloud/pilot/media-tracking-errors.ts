@@ -2,6 +2,7 @@
  * Failure and upstream error classification helpers for Cloud Pilot media tracking (OPEND-7848).
  */
 import { sanitizeDiagnosticErrorSummary } from '../../../shared/cloud-tracking-bridge.ts';
+import { CONCURRENCY_GATE_ERROR_CODES } from '../../../shared/monetization-gate.ts';
 import { sanitizeV2UpstreamErrorCode } from '../../../tracking/v2/contract.ts';
 import type {
   V2FailureCategory,
@@ -119,9 +120,8 @@ const INVALID_INPUT_CODES = new Set([
 ]);
 
 const USER_RATE_LIMIT_CODES = new Set([
-  'tier_limit_exceeded', 'video_concurrency_limit_exceeded', 'tenant_concurrency',
-  'workspace_concurrency', 'concurrency_limit', 'concurrency_limit_exceeded',
-  'too_many_concurrent_tasks', 'model_limit_exceeded',
+  ...CONCURRENCY_GATE_ERROR_CODES,
+  'tenant_concurrency', 'workspace_concurrency',
 ]);
 
 const UPSTREAM_RATE_LIMIT_CODES = new Set([
@@ -579,7 +579,12 @@ export function classifyPilotMediaFailure(
     return { outcome: 'failure', failureStage: 'queue', failureCode: 'queue_full', failureCategory: 'infra' };
   }
 
-  if (hasAnyCode(USER_RATE_LIMIT_CODES) || explicitCode.includes('tier_limit') || lower.includes('tier_limit')) {
+  if (
+    hasAnyCode(USER_RATE_LIMIT_CODES) ||
+    USER_RATE_LIMIT_CODES.has(explicitCategory) ||
+    explicitCode.includes('tier_limit') ||
+    lower.includes('tier_limit')
+  ) {
     return { outcome: 'failure', failureStage: 'upstream', failureCode: 'rate_limited', failureCategory: 'user' };
   }
 

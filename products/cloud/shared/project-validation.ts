@@ -79,8 +79,12 @@ export function isSha256Hex(value: unknown): value is string {
   return typeof value === 'string' && SHA256_REGEX.test(value);
 }
 
+export function isStableRequestId(value: unknown): value is string {
+  return typeof value === 'string' && STABLE_REQUEST_ID_REGEX.test(value);
+}
+
 export function validateStableRequestId(value: unknown): string {
-  if (typeof value !== 'string' || !STABLE_REQUEST_ID_REGEX.test(value)) {
+  if (!isStableRequestId(value)) {
     throw new Error('INVALID_ARGUMENT: Stable requestId required');
   }
   return value;
