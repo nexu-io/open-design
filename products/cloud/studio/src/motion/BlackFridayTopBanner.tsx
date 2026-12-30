@@ -68,6 +68,7 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   const cmsHidden = cmsPending || cmsEmpty;
   const bannerHidden = isUltra || isTeamNonOwner || cmsHidden || readiness !== 'ready';
   const [slideIndex, setSlideIndex] = useState(0);
+  const [slidePhase, setSlidePhase] = useState<'idle' | 'leaving' | 'entering'>('idle');
   const [rotationPaused, setRotationPaused] = useState(false);
   const activeCmsNotice = cmsNotices.length > 0 ? cmsNotices[slideIndex % cmsNotices.length] : null;
   const rotationMs = Math.max(1000, placements?.topNotices?.rotationMs ?? 5000);
@@ -80,12 +81,33 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
 
   useEffect(() => {
     if (bannerHidden || cmsNotices.length < 2 || rotationPaused) return;
+    let swapTimer: number | undefined;
+    let settleTimer: number | undefined;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const timer = window.setInterval(() => {
-      if (!document.hidden) {
+      if (document.hidden) return;
+      if (reducedMotion) {
         setSlideIndex((idx) => (idx + 1) % cmsNotices.length);
+        return;
       }
+      setSlidePhase('leaving');
+      swapTimer = window.setTimeout(() => {
+        setSlideIndex((idx) => (idx + 1) % cmsNotices.length);
+        setSlidePhase('entering');
+        settleTimer = window.setTimeout(() => {
+          setSlidePhase('idle');
+        }, 380);
+      }, 190);
     }, rotationMs);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      if (swapTimer !== undefined) window.clearTimeout(swapTimer);
+      if (settleTimer !== undefined) window.clearTimeout(settleTimer);
+      setSlidePhase('idle');
+    };
   }, [bannerHidden, cmsNotices.length, rotationMs, rotationPaused]);
 
   // Publish the banner's rendered height on its host container so first-screen layouts below it
@@ -341,7 +363,11 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
           onClose={() => closeBanner('pointer')}
         />
       ) : (
-        <div className={styles.content}>
+        <div
+          key={activeCmsNotice?.id ?? 'default'}
+          className={styles.content}
+          data-slide-phase={slidePhase}
+        >
           {activeCmsNotice?.contentHtml ? (
             <PlacementShadowHtml
               className={styles.offer}

@@ -19,10 +19,13 @@
   min-width: 0;
   box-sizing: border-box;
   padding: var(--motion-space-24) var(--motion-space-12) var(--motion-space-14);
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--motion-radius-xl);
   background: var(--motion-campaign-card-background);
-  background-clip: padding-box;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-origin: border-box;
+  background-clip: border-box;
   color: var(--motion-text);
   box-shadow: var(--motion-campaign-card-box-shadow);
   text-align: center;

@@ -10,4 +10,4 @@ These fonts are served locally. No remote font service is used.
 
 Instrument Serif (Latin, regular and italic) is distributed under the SIL Open Font License 1.1. See Instrument-Serif-OFL.txt. Source: @fontsource/instrument-serif 5.3.0.
 
-Unbounded (Latin, 900 normal) is distributed under the SIL Open Font License 1.1. See Unbounded-OFL.txt. Source: https://github.com/googlefonts/unbounded.
+Unbounded (Latin, 600, 700, 900 normal) is distributed under the SIL Open Font License 1.1. See Unbounded-OFL.txt. Source: https://github.com/googlefonts/unbounded.

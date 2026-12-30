@@ -4,6 +4,7 @@
   --motion-font-sans: "Albert Sans", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --motion-font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
   --motion-font-display: "Albert Sans", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --motion-promo-font-display: "Unbounded", "Albert Sans", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --motion-font-serif: "DM Serif Text", Georgia, "Songti SC", serif;
   --motion-creation-home-title-size: clamp(32px, 3.5cqi, 40px);
   --motion-creation-home-accent: #81fc58;
@@ -185,6 +186,7 @@
   --motion-ease-standard: cubic-bezier(0.33, 0, 0.67, 1);
   --motion-glass-backdrop: blur(28px) saturate(1.8);
   --motion-scrim-backdrop: blur(50px);
+  --motion-promo-modal-backdrop: blur(10px);
   --motion-media-preview-backdrop: blur(4px);
   --motion-control-disabled: color-mix(in srgb, var(--motion-strong) 30%, var(--motion-panel));
   --motion-text-step-9: 9px;
@@ -253,7 +255,7 @@
   --motion-option-height: 36px;
   --motion-input-warning-border: #FF8D02;
   --motion-promo-slate-void: #000000;
-  --motion-promo-slate-surface: #16181c;
+  --motion-promo-slate-surface: #08090b;
   --motion-promo-slate-edge: #a8caf0;
   --motion-promo-slate-mid: #608aba;
   --motion-promo-slate-deep: #22426a;
@@ -273,8 +275,8 @@
   --motion-promo-green-light-base: #d4f9d0;
   --motion-promo-green-light-vivid-base: #b4f2ae;
   --motion-promo-green-light-soft: #eefdec;
-  --motion-promo-green-dark-base: #1a1c1e;
-  --motion-promo-green-dark-card: #181a1c;
+  --motion-promo-green-dark-base: #101216;
+  --motion-promo-green-dark-card: #0d0d10;
   --motion-promo-green-track-a: #9ef2a4;
   --motion-promo-green-track-b: #2ec260;
 }
@@ -462,13 +464,14 @@
   --motion-promo-green-pill-bg: #cff7cb;
   --motion-promo-green-pill-fg: #064918;
   --motion-promo-green-pill-border: #7cd678;
-  --motion-promo-green-cta: #5ee660;
-  --motion-promo-green-cta-hover: #4ad94d;
-  --motion-promo-green-cta-ink: #071b09;
+  --motion-promo-green-cta: #111111;
+  --motion-promo-green-cta-hover: #26282e;
+  --motion-promo-green-cta-ink: #ffffff;
   --motion-promo-mono-cta: #111111;
   --motion-promo-mono-cta-hover: #26282e;
   --motion-promo-mono-cta-ink: #ffffff;
   --motion-promo-card-surface: #ffffff;
+  --motion-promo-modal-surface: #ffffff;
   --motion-promo-kv-bg: #f2f3f5;
   --motion-promo-kv-border: #e7e8ec;
 }
@@ -656,15 +659,16 @@
   --motion-promo-green-pill-bg: rgba(154, 251, 146, 0.15);
   --motion-promo-green-pill-fg: #d6ffd2;
   --motion-promo-green-pill-border: #34603b;
-  --motion-promo-green-cta: #64ef66;
-  --motion-promo-green-cta-hover: #53e656;
-  --motion-promo-green-cta-ink: #061808;
+  --motion-promo-green-cta: #ffffff;
+  --motion-promo-green-cta-hover: #ebedf2;
+  --motion-promo-green-cta-ink: #0d0d10;
   --motion-promo-mono-cta: #ffffff;
   --motion-promo-mono-cta-hover: #ebedf2;
   --motion-promo-mono-cta-ink: #0d0d10;
-  --motion-promo-card-surface: #1e2022;
-  --motion-promo-kv-bg: #1c1e21;
-  --motion-promo-kv-border: #2a2d32;
+  --motion-promo-card-surface: #121318;
+  --motion-promo-modal-surface: #121316;
+  --motion-promo-kv-bg: #14151a;
+  --motion-promo-kv-border: #1f2128;
 }
 @media (prefers-color-scheme: dark) {
   :where([data-motion-ui]:not([data-theme]):not([data-motion-studio])) {
@@ -851,14 +855,15 @@
     --motion-promo-green-pill-bg: rgba(154, 251, 146, 0.15);
     --motion-promo-green-pill-fg: #d6ffd2;
     --motion-promo-green-pill-border: #34603b;
-    --motion-promo-green-cta: #64ef66;
-    --motion-promo-green-cta-hover: #53e656;
-    --motion-promo-green-cta-ink: #061808;
+    --motion-promo-green-cta: #ffffff;
+    --motion-promo-green-cta-hover: #ebedf2;
+    --motion-promo-green-cta-ink: #0d0d10;
     --motion-promo-mono-cta: #ffffff;
     --motion-promo-mono-cta-hover: #ebedf2;
     --motion-promo-mono-cta-ink: #0d0d10;
-    --motion-promo-card-surface: #1e2022;
-    --motion-promo-kv-bg: #1c1e21;
-    --motion-promo-kv-border: #2a2d32;
+    --motion-promo-card-surface: #121318;
+    --motion-promo-modal-surface: #121316;
+    --motion-promo-kv-bg: #14151a;
+    --motion-promo-kv-border: #1f2128;
   }
 }

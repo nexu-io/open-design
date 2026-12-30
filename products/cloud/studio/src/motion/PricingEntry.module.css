@@ -135,9 +135,9 @@
 }
 
 :global([data-theme="paper"]) .trigger[data-campaign="year-end"] {
-  border-color: var(--motion-promo-green-border);
+  border: 0;
   background: var(--motion-promo-green-light-soft);
-  color: var(--motion-promo-green-cta-ink);
+  color: var(--motion-promo-green-ink);
 }
 
 :global([data-theme="paper"]) .trigger[data-campaign="year-end"]::before {
@@ -161,16 +161,16 @@
   opacity: 0.62;
   background-image: radial-gradient(
     ellipse 44% 78% at 50% 112%,
-    color-mix(in srgb, var(--motion-promo-green-cta) 78%, transparent) 0%,
-    color-mix(in srgb, var(--motion-promo-green-light-glow) 44%, transparent) 42%,
+    color-mix(in srgb, var(--motion-promo-green-light-glow) 84%, transparent) 0%,
+    color-mix(in srgb, var(--motion-promo-green-light-mid) 52%, transparent) 42%,
     transparent 82%
   );
 }
 
 :global([data-theme="paper"]) .trigger[data-campaign="year-end"]:hover {
-  border-color: var(--motion-promo-green-border-hover);
+  border: 0;
   background: var(--motion-promo-green-light-soft);
-  color: var(--motion-promo-green-cta-ink);
+  color: var(--motion-promo-green-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -230,8 +230,8 @@
 }
 
 :global([data-theme="paper"]) .badge {
+  border: 0;
   background: var(--motion-neutral-n0);
-  border-color: var(--motion-promo-green-pill-border);
 }
 
 :global([data-theme="paper"]) .badgeText {
