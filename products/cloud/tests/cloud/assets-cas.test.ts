@@ -699,7 +699,10 @@ describe('AssetLibraryService: Presigned Tickets, Confirm Ownership, URL Import 
 describe('Asset & Export Hono Routes: Direct HEAD Metadata, Proxied File Reads, Export Snapshots & SSE', () => {
   it('searches generated images by model display name while preserving raw model searches', async () => {
     const date = new Date();
-    const versions = ['opendesign:nano-banana-3', 'nano-banana-3-pro', 'seedream-5.5'].map((model, index) => ({
+    const versions = [
+      'opendesign:nano-banana-3', 'nano-banana-3-pro', 'seedream-5.5',
+      'account:seedream-5.0-pro', 'seedream-5.0', 'nano-banana-2', 'gpt-image-2',
+    ].map((model, index) => ({
       assetId: String(index), id: `v${index}`, model, source: 'generated', createdAt: date,
     }));
     const assetRows = versions.map(({ assetId, id }) => ({
@@ -710,10 +713,15 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, Proxied File Reads, 
       const service = new AssetLibraryService({ db, storage: new MemoryStorage(), queues: { enqueueMediaIngest: async () => ({}) as never } });
       return (await service.listAssets(authFor(), { query })).assets.map(asset => asset.id);
     };
-    assert.deepEqual(await search('nano'), ['0', '1']);
+    assert.deepEqual(await search('nano'), ['0', '1', '5']);
     assert.deepEqual(await search('Nano Banana 3'), ['0']);
     assert.deepEqual(await search('  NANO   banana3 PRO  '), ['1']);
     assert.deepEqual(await search('Seedream 5.5'), ['2']);
+    assert.deepEqual(await search('seedream-5.0-pro'), ['3']);
+    assert.deepEqual(await search('Seedream 5.0 Pro'), ['3']);
+    assert.deepEqual(await search('Seedream 5.0'), ['4']);
+    assert.deepEqual(await search('Nano Banana 2'), ['5']);
+    assert.deepEqual(await search('GPT Image 2'), ['6']);
   });
 
   it('filters by the current audio version and persisted generation mode before counting and paging', async () => {
