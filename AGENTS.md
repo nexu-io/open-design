@@ -26,6 +26,21 @@
 - `CODEOWNERS` anchors: `contracts/legacy-handoff-v1.json`, `packages/desktop-core/src/dst/invariants.ts`, `e2e/quarantine.json`.
 - `Y -> Z -> W -> X`: Keep Phase 1 changes focused on pure core (`Y`) + DST/real-adapter oracles (`Z`) before fanning out parallel adapters (`X`).
 
+## Changing the Client
+
+Before editing `apps/desktop`, `packages/`, `packaging` or `contracts`, read `.agents/skills/desktop-client/SKILL.md`: which layer a change belongs in, quit and account-switch pitfalls, and which checks to run.
+
+## Changing Cloud Web UI (`products/cloud/`)
+
+Before editing UI or styles under `products/cloud/`, read `products/cloud/AGENTS.md` together with `.agents/skills/odui-apply/SKILL.md` and `.agents/skills/odui-check/SKILL.md`. Shared controls and design tokens come from `open-design-ui` and are enforced by `open-design-ui-lint` (`odui-lint`) and `design:check`:
+
+```bash
+npm --prefix products/cloud run design:check
+npm --prefix products/cloud run design:lint
+npm --prefix products/cloud/packages/opentv-studio run lint:ui
+npm --prefix products/cloud/packages/workflow-apps-web run lint:ui
+```
+
 ## Commands
 
 ```bash

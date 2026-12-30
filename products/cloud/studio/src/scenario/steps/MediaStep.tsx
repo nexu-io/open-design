@@ -1,3 +1,4 @@
+import { captureChatSubmission } from '../../motion/chatOwner';
 import { Button } from 'open-design-ui/button';
 import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { assetDownloadUrl, assetMediaUrl, assetUploadAccept, type AssetReference, type LibraryAsset } from '../../../../shared/asset-library';
@@ -366,8 +367,10 @@ export function MediaStep(props: StepProps) {
     try {
       const uploaded: LibraryAsset[] = [];
       const { current, signal } = captureUpload();
+      if (!current()) return;
+      const submission = captureChatSubmission();
       const summary = await uploadLibraryBatch(files, current, {
-        upload: file => uploadLibraryAsset(file, modality === 'video' ? { modality: 'video', signal } : { signal }),
+        upload: file => uploadLibraryAsset(file, { submission, signal, modality: modality === 'video' ? 'video' : undefined }),
         onUploaded: asset => uploaded.push(asset),
       });
       if (!summary || !current()) return;

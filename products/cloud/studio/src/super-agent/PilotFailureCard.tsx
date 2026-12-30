@@ -484,9 +484,7 @@ export function PilotFailureCard({
 
   const statusTag = readyToContinue
     ? { label: t('Ready'), tone: 'done' as const }
-    : topUp
-      ? { label: t('Credits required'), tone: 'warn' as const }
-      : null;
+    : null;
 
   const footHint = !readyToContinue && topUp && (checking || checkoutOpened)
     ? t(checking ? 'Checking balance…' : 'After topping up, return here to continue.')

@@ -1,3 +1,4 @@
+import { usePendingAction } from './usePendingAction';
 import { Button } from 'open-design-ui/button';
 import { useState, type ReactNode } from 'react';
 import { hostedDesignImport } from '../../../shared/external-game-mcp';
@@ -25,6 +26,7 @@ export function McpHostedGameSteps({ agent, children, tools, enabled, onCopy }: 
   onCopy: (text: string, capability: string) => Promise<boolean>;
 }) {
   const { t } = useI18n();
+  const copy = usePendingAction();
   const [fallback, setFallback] = useState<string | null>(null);
 
   return (
@@ -38,12 +40,13 @@ export function McpHostedGameSteps({ agent, children, tools, enabled, onCopy }: 
         <div className="om-mcp-media-starters">
           {starters.map(({ capability, tools: required, title, prompt }) => (
             <Button type="button" variant="plain" className="om-mcp-stage-step om-mcp-media-starter" key={capability}
-              disabled={!enabled || !required.every(tool => tools.has(tool))} title={t('Copy example prompt')}
-              onClick={async () => {
+              loading={copy.pending === capability}
+              disabled={copy.pending !== null || !enabled || !required.every(tool => tools.has(tool))} title={t('Copy example prompt')}
+              onClick={() => void copy.run(capability, async () => {
                 const text = t(prompt);
                 setFallback(await onCopy(text, capability) ? null : text);
-              }}>
-              <span className="om-mcp-stage-step-head">{t(title)}<RiFileCopyLine size={16} aria-hidden="true" /></span>
+              })}>
+              <span className="om-mcp-stage-step-head">{t(title)}{copy.pending !== capability && <RiFileCopyLine size={16} aria-hidden="true" />}</span>
               <span className="om-mcp-stage-step-desc">{t(prompt)}</span>
             </Button>
           ))}

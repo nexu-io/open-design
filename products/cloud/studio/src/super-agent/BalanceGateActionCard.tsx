@@ -38,7 +38,9 @@ export interface BalanceGateActionCardProps {
   resolvedStudio: ResolvedGateStudio;
   account: AccountSummary | null | undefined;
   onRotateEntryId: () => void;
-  onRecovered?: () => void | Promise<unknown>;
+  onRecovered?: (source?: 'retry') => void | Promise<unknown>;
+  onBegin?: () => void;
+  retry?: () => void;
   /** Force direct checkout links instead of opening a stacked monetization modal (used by Cloud-native cards such as OpenTV). */
   directLinks?: boolean;
   /** Optional status hint displayed on the left side of the footer (e.g. while checking balance). */
@@ -65,7 +67,7 @@ export function BalanceGateActionCard({
   resolvedStudio,
   account,
   onRotateEntryId,
-  onRecovered,
+  onRecovered, onBegin, retry,
   directLinks,
   footHint,
   onCheckoutOpened,
@@ -292,8 +294,12 @@ export function BalanceGateActionCard({
     const className = isPrimary
       ? 'om-sa-deliverable-btn om-sa-action-card-btn'
       : 'om-sa-action-card-ghost om-sa-action-card-btn';
+    if (isPrimary && retry) {
+      label = t('Retry');
+      onButtonClick = retry;
+    }
     const content = isPrimary ? <span>{label}</span> : label;
-    if (useDirectLinks) {
+    if (useDirectLinks && !(isPrimary && retry)) {
       return (
         <a
           className={className}
@@ -303,8 +309,8 @@ export function BalanceGateActionCard({
           data-primary={isPrimary || undefined}
           data-cta={cta}
           aria-describedby={isPrimary ? descriptionId : undefined}
-          onClick={onAnchorClick}
-          onAuxClick={event => { if (event.button === 1) onAnchorClick(event); }}
+          onClick={event => { onBegin?.(); onAnchorClick(event); }}
+          onAuxClick={event => { if (event.button === 1) { onBegin?.(); onAnchorClick(event); } }}
         >
           {content}
         </a>
@@ -318,7 +324,7 @@ export function BalanceGateActionCard({
         data-primary={isPrimary || undefined}
         data-cta={cta}
         aria-describedby={isPrimary ? descriptionId : undefined}
-        onClick={onButtonClick}
+        onClick={() => { if (!retry) onBegin?.(); onButtonClick(); }}
       >
         {content}
       </Button>
@@ -362,9 +368,6 @@ export function BalanceGateActionCard({
           </span>
           <strong>{title}</strong>
         </div>
-        <span className="om-sa-action-card-tag" data-tone="warn">
-          {t('Credits required')}
-        </span>
       </div>
 
       <div className="om-sa-action-card-body om-sa-action-card-copy">

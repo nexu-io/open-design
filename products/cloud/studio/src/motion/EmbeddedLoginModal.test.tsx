@@ -266,10 +266,14 @@ it('starts a new flow when the address changes on a later step', async () => {
   await submit();
   expect([title(), action()]).toEqual(['Welcome back', 'Log in']);
   await fill('password', 'first-password');
+  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Show password"]')!.click());
+  expect(host.querySelector('input[autocomplete="current-password"]')?.getAttribute('type')).toBe('text');
   await fill('email', 'second@example.test');
+  expect(host.querySelector('input[autocomplete="current-password"]')).toBeNull();
   expect(host.querySelector('input[type="password"]')).toBeNull();
   expect(action()).toBe('Continue');
   await fill('email', 'First@example.test');
+  // A password typed after an address change starts hidden again.
   expect(host.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe('');
   expect(action()).toBe('Log in');
   await fill('email', 'second@example.test');
@@ -627,6 +631,29 @@ it('asks the browser to pan when only the visual viewport shrinks and the dialog
   resize(454);
   expect(reveal).toHaveBeenCalledOnce();
   expect(document.activeElement).toBe(field);
+});
+
+it('keeps the legacy embedded login open after a backdrop click', async () => {
+  const onClose = vi.fn();
+  await render({ onClose });
+  const dialog = host.querySelector('dialog')!;
+  vi.spyOn(dialog, 'getBoundingClientRect').mockReturnValue(new DOMRect(50, 50, 400, 400));
+  const point = (target: Element, type: string, x: number) =>
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: 80, pointerId: 1, button: 0 }));
+  await act(async () => {
+    point(dialog.querySelector('input')!, 'pointerdown', 120);
+    point(dialog, 'click', 5);
+    point(dialog, 'pointerdown', 55);
+    point(dialog, 'click', 55);
+    point(dialog, 'pointerdown', 5);
+    point(dialog, 'click', 100);
+  });
+  expect(onClose).not.toHaveBeenCalled();
+  await act(async () => {
+    point(dialog, 'pointerdown', 5);
+    point(dialog, 'click', 5);
+  });
+  expect(onClose).not.toHaveBeenCalled();
 });
 
 it('preserves GUEST_STUDIO_AUTOSUBMIT_KEY and runs onAuthSuccess once for explicit studio_generate sign-in', async () => {

@@ -5,6 +5,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { apiUrl } from '../../../shared/api-paths';
 import { PILOT_AGENT_ID, PILOT_RUNTIME_ID, type AgentRuntimeDescriptor } from '../../../shared/agent-runtimes';
 import { SUPER_AGENT_API, type SuperAgentChat } from '../../../shared/super-agent';
 import { NearScreenIntersectionObserver } from '../hooks/intersectionObserverTestUtils';
@@ -152,7 +153,7 @@ it('forces permissionMode auto on cloud turns even when localStorage has on-requ
   setCachedCloudDisklessMode(true);
   writeStudioUiPreferences({ superAgentPermissionMode: 'on-request' });
 
-  const turnPayloads: Array<Record<string, unknown>> = [];
+  const turns: Array<{ payload: Record<string, unknown>; headers: Headers }> = [];
   const chatId = '22222222-2222-4222-8222-222222222222';
   const existingChat: SuperAgentChat = {
     id: chatId,
@@ -176,6 +177,9 @@ it('forces permissionMode auto on cloud turns even when localStorage has on-requ
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = (init?.method ?? 'GET').toUpperCase();
+    if (url.startsWith(apiUrl('account/summary'))) {
+      return Response.json({ authenticated: true, user: { id: 'cloud-user' }, activeWorkspace: { id: 'cloud-workspace' } });
+    }
     if (url.startsWith('/cloud-api/games')) return Response.json({ games: [], counts: {}, total: 0, nextOffset: null });
     if (url.startsWith('/cloud-api/settings/agents')) return Response.json({ agents: [PILOT_AGENT] });
     if (url.startsWith('/cloud-api/agent-runtimes')) {
@@ -199,7 +203,10 @@ it('forces permissionMode auto on cloud turns even when localStorage has on-requ
       return Response.json({ conversation: existingChat });
     }
     if (url === `${SUPER_AGENT_API}/chats/${chatId}/turn` && method === 'POST') {
-      turnPayloads.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+      turns.push({
+        payload: JSON.parse(String(init?.body ?? '{}')),
+        headers: new Headers(init?.headers),
+      });
       return Response.json({ conversation: { ...existingChat, permissionMode: 'auto', state: 'running', updatedAt: 2010 } });
     }
     return Response.json({});
@@ -257,10 +264,12 @@ it('forces permissionMode auto on cloud turns even when localStorage has on-requ
     sendBtn!.click();
   });
   await vi.waitFor(() => {
-    expect(turnPayloads.length).toBeGreaterThan(0);
+    expect(turns).toHaveLength(1);
   }, { timeout: 5000 });
 
-  expect(turnPayloads[0].permissionMode).toBe('auto');
+  expect(turns[0].payload.permissionMode).toBe('auto');
+  expect(turns[0].headers.get('x-studio-draft-user-id')).toBe('cloud-user');
+  expect(turns[0].headers.get('x-studio-draft-workspace-id')).toBe('cloud-workspace');
 });
 
 it('forces permissionMode auto on local Agent turns even when localStorage has on-request saved', async () => {

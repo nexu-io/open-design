@@ -519,19 +519,19 @@ describe('E07 monetization gate card full coverage, audience split, and studio a
     expect(onResumeAfterAccount).toHaveBeenCalledTimes(1);
     expect(onResumeAfterAccount).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'pilot-quota', kind: 'top_up' }),
-      { key: 'pilot-quota:chat-pilot-resume:201' },
+      { key: 'pilot-quota:chat-pilot-resume:201', submission: expect.objectContaining({ binding: expect.any(Object) }) },
     );
     expect(container!.querySelector('[data-recovered="true"]')).not.toBeNull();
   });
 
   it.each([
-    { plan: 'plus', expectedTarget: 'pro', expectedTag: 'Pro or above' },
-    { plan: 'pro', expectedTarget: 'max', expectedTag: 'Max' },
-    { plan: 'max', expectedTarget: 'ultra', expectedTag: 'Ultra' },
-    { plan: 'ultra', expectedTarget: undefined, expectedTag: 'Upgrade plan' },
+    { plan: 'plus', expectedTarget: 'pro', expectedRequired: 'Pro or above' },
+    { plan: 'pro', expectedTarget: 'max', expectedRequired: 'Max' },
+    { plan: 'max', expectedTarget: 'ultra', expectedRequired: 'Ultra' },
+    { plan: 'ultra', expectedTarget: undefined, expectedRequired: undefined },
   ] as const)(
     'carries next tier into upgrade_tier gate and keeps paid $plan modal off Plus copy',
-    async ({ plan, expectedTarget, expectedTag }) => {
+    async ({ plan, expectedTarget, expectedRequired }) => {
       vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true })));
       vi.mocked(gatewayClient.gatewayRequest).mockResolvedValue({ state: 'signed-in', plan, balance: '5.00' });
 
@@ -558,7 +558,10 @@ describe('E07 monetization gate card full coverage, audience split, and studio a
 
       const dialog = document.querySelector<HTMLElement>('[data-testid="balance-gate-dialog"]')!;
       expect(dialog).not.toBeNull();
-      expect(dialog.querySelector('.om-mg-tag')?.textContent).toBe(expectedTag);
+      expect(dialog.querySelector('.om-mg-tag')).toBeNull();
+      if (expectedRequired) {
+        expect(dialog.textContent).toContain(expectedRequired);
+      }
       expect(dialog.textContent).not.toContain('Upgrade to Plus');
       expect(dialog.textContent).not.toContain('Plus or above');
       expect(dialog.textContent).not.toContain('Plus and above');
@@ -706,7 +709,7 @@ describe('E07 monetization gate card full coverage, audience split, and studio a
     const card = container!.querySelector('.om-sa-pilot-failure-card');
     expect(card).not.toBeNull();
     expect(card!.getAttribute('data-paid')).toBe('true');
-    expect(card!.querySelector('.om-sa-action-card-tag[data-tone="warn"]')?.textContent).toBe('Credits required');
+    expect(card!.querySelector('.om-sa-action-card-tag[data-tone="warn"]')).toBeNull();
 
     // Even if a stray balance gate modal was open, clicking Top up credits closes it and jumps directly.
     openBalanceGate({ reason: 'insufficient_balance', hookId: 'failure_card_topup' });

@@ -86,7 +86,6 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
   const original = window.fetch;
   const initialGuest = isKnownCloudGuest();
   let userId: string | undefined;
-  let expiredOwner: string | null | undefined;
   let probeGeneration = 0;
   let accountNotice = 0;
   let sequence = 0;
@@ -106,7 +105,6 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
     const changed = view.owner !== undefined && view.owner !== next;
     // A workspace switch still rebinds SWR, but must not reset the same user's open project.
     const leaving = changed && (!userId || guest || data.user?.id !== userId);
-    if (changed) expiredOwner = guest ? view.owner : undefined;
     userId = guest ? undefined : data.user?.id;
     confirmed = Math.max(order, confirmed);
     clearTimeout(retry);
@@ -158,7 +156,6 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
     controller = undefined;
     clearTimeout(retry);
     userId = undefined;
-    expiredOwner = undefined;
     verifiedWorkspaceEpoch = undefined;
     publish({ owner: null, revision: view.revision + Number(!view.guest), masked: false, guest: true });
   };
@@ -189,20 +186,18 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
     }
     const order = ++sequence, probeId = probeGeneration, revision = view.revision, notice = accountNotice;
     const response = await original.call(window, input, init);
-    if (write && owner && (response.status === 409 || response.status === 401)) {
-      // fail-open: unrelated conflicts, including non-JSON responses, belong to the caller.
+    if (write && (response.status === 409 || response.status === 401 && owner)) {
+      // Keep draft conflicts intact for the composer. Uploads must stop on either veto.
+      // fail-open: unrelated non-JSON conflicts belong to their caller.
       const failure = await response.clone().json().catch(() => null);
-      if (failure?.errorCode === (response.status === 409 ? 'studio_owner_changed' : 'auth_required')) {
+      const uploadRefused = response.status === 409 && apiRelativePath(path)?.startsWith('/assets/uploads/')
+        && (failure?.code === 'DRAFT_OWNER_MISMATCH' || failure?.code === 'DRAFT_WORKSPACE_MISMATCH');
+      if (uploadRefused || failure?.errorCode === (response.status === 409 ? 'studio_owner_changed' : 'auth_required')) {
         if (!view.masked && owner === view.owner && revision === view.revision && notice === accountNotice) {
+          // Let motionApi capture the expired owner before verification clears the account cache.
+          if (response.status === 401 && method === 'POST' && isVerifiedPrivateWorkspace() && getPrivateSwrIdentity()
+            && /^\/(?:projects|sessions(?:\/[^/]+\/artifacts)?)$/.test(apiRelativePath(path) ?? '')) return response;
           verifyPrivateSession(true);
-        }
-        if (response.status === 401 && method === 'POST'
-          && /^\/(?:projects|sessions(?:\/[^/]+\/artifacts)?)$/.test(apiRelativePath(path) ?? '')) {
-          // A concurrent probe may already have confirmed this expiry. Only the
-          // original owner or its immediate guest transition can recover the write.
-          await pending;
-          if (owner === view.owner && revision === view.revision) return response;
-          if (view.guest && expiredOwner === owner && revision + 1 === view.revision) return response;
         }
         throw cancelled();
       }

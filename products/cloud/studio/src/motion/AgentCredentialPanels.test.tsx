@@ -74,7 +74,7 @@ async function mountPanels({ ready = Promise.resolve(), local, initial = first, 
     if (url === MCP_STATUS_API) return Response.json({ publicEndpoint: '/mcp', tokens: issued ? [summary] : [] });
     if (url === MCP_TOKENS_API) {
       issued = true;
-      return Response.json({ summary, configs: { streamableHttpJson: 'fixture-json' } });
+      return Response.json({ summary, configs: { streamableHttpJson: 'fixture-json', claudeCli: 'fixture-cli' } });
     }
     if (url === TRIGGERS_API && init?.method === 'POST') {
       scheduled = true;

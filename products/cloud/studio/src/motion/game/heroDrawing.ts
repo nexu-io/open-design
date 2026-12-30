@@ -6,6 +6,7 @@ import { gameFetch } from '../../gameHostBoundary/api';
 import type { AssetReference } from '../../../../shared/asset-library';
 import { modelReferenceLimit, type GenerationJob, type Model, type ProviderState } from '../../../../shared/gateway';
 import type { HeroAiSubject, HeroAiView } from '../../../../shared/game-contract';
+import { generationSubmission, type ChatSubmission } from '../../../../shared/chat-submission';
 import { assetRequest } from '../assetClient';
 import { loadGateway } from '../gatewayClient';
 import { generationAccountPrompt } from '../imageMenuModels';
@@ -167,6 +168,8 @@ export type DrawnPicture = { blob: Blob; saved: AssetReference; jobId: string; d
  */
 export async function drawPicture(model: HeroDrawModel, prompt: string, options: {
   signal?: AbortSignal; title?: string; parameters?: Record<string, unknown>; references?: AssetReference[];
+  /** The account of the click. Without it the request belongs to whoever is signed in when it is sent. */
+  submission?: ChatSubmission;
 } = {}): Promise<DrawnPicture> {
   const startedAt = Date.now();
   if (options.signal?.aborted) throw new HeroDrawError('cancelled');
@@ -174,7 +177,8 @@ export async function drawPicture(model: HeroDrawModel, prompt: string, options:
     action: 'generate', requestId: crypto.randomUUID(), modality: 'image', prompt, model: model.id, mode: model.mode,
     parameters: options.parameters ?? drawingParameters(model), ...(options.title ? { name: options.title } : {}),
     ...(options.references?.length ? { references: options.references } : {}),
-  });
+    ...(options.submission ? { [generationSubmission]: options.submission } : {}),
+  }, 'game');
   return finishJob(submitted.job, startedAt, options.signal);
 }
 
@@ -235,7 +239,7 @@ async function finishJob(first: GenerationJob, startedAt: number, signal?: Abort
 }
 
 /** Submits one hero drawing and waits for it. Rejects with a HeroDrawError on failure, timeout or cancellation. */
-export async function drawHero(model: HeroDrawModel, prompt: string, options: { signal?: AbortSignal; title?: string } = {}): Promise<HeroDrawResult> {
+export async function drawHero(model: HeroDrawModel, prompt: string, options: { signal?: AbortSignal; title?: string; submission?: ChatSubmission } = {}): Promise<HeroDrawResult> {
   const startedAt = Date.now();
   const picture = await drawPicture(model, prompt, { ...options, parameters: drawingParameters(model) });
   const hero = await heroPictureFrom(picture.blob);

@@ -1876,7 +1876,7 @@ export type FilmReview = Pick<StoredReview, 'status'> & {
   issues: Array<StoredReview['issues'][number] & { shotNumber: number }>;
 };
 export type FilmBatch = { useCastReferences?: boolean; model: string; batchId: string; preview: boolean; retake?: { nodeId: string; asset: string } };
-export type FilmQuote = FilmBatch & { referencedShots?: number; referenceImages?: number; expiresAt: number; quoteId: string; credits: string; count: number; estimated: boolean };
+export type FilmQuote = FilmBatch & { referencedShots?: number; referenceImages?: number; expiresAt: number; quoteId: string; credits: string; costUsd?: number; count: number; estimated: boolean };
 export function cloudProduction(source: string, run: string) {
   const base = '/remake/adapt/' + encodeURIComponent(source) + '/' + encodeURIComponent(run) + '/production';
   const post = (body: unknown) => ({ method: 'POST', body: JSON.stringify(body) });
@@ -1884,7 +1884,7 @@ export function cloudProduction(source: string, run: string) {
     read: () => request<ProductionSnapshot>(base, { cache: 'no-store' }),
     models: () => request<{ models: ProductionModel[] }>(base + '/models'),
     quote: async (batch: FilmBatch): Promise<FilmQuote> => ({
-      ...batch, ...await request<Pick<FilmQuote, 'credits'|'count'|'estimated'|'quoteId'|'expiresAt'|'referencedShots'|'referenceImages'>>(base + '/quote', post(batch)),
+      ...batch, ...await request<Pick<FilmQuote, 'credits'|'costUsd'|'count'|'estimated'|'quoteId'|'expiresAt'|'referencedShots'|'referenceImages'>>(base + '/quote', post(batch)),
     }),
     confirm: ({ model, batchId, preview, retake, quoteId, expiresAt, estimated, useCastReferences }: FilmQuote) =>
       request(base + '/quote', post({ model, batchId, preview, retake, quoteId, expiresAt, acceptEstimate: estimated, useCastReferences })),

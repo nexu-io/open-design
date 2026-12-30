@@ -1,7 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { manualSubmission, type ChatSubmission } from '../../../shared/chat-submission';
+import { clearCardRetry, hasCardRetry, takeWorkspaceRetry, canRetryCard } from '../utils/chatConflict';
+import type { ConversationPromptEditorHandle } from './ConversationPromptEditor';
+import { getPrivateAccountLeaveEpoch } from '../motion/swrCache';
+import { captureChatSubmission, onceChatAccountBound } from '../motion/chatOwner';
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
 import type { AccountSummary } from '../../../shared/provider-directory';
-import type { SuperAgentActionCard } from '../../../shared/super-agent';
-import { notifyAccountChanged, useAccountLifetime } from '../gameHostBoundary/account';
+import type { SuperAgentActionCard, SuperAgentResourceAttachment } from '../../../shared/super-agent';
+import { notifyAccountChanged, subscribeAccountChanged, useAccountLifetime } from '../gameHostBoundary/account';
 import { gatewayRequest } from '../motion/gatewayClient';
 import { useAccountSummary } from '../motion/AccountSettings';
 import { openEntitlementModal, useCloudWebMode } from '../motion/entitlementModalBus';
@@ -11,8 +16,9 @@ import { newCampaignEntryId } from '../motion/campaignAttribution';
 import { reportEntitlementRefresh } from '../motion/pageTracking';
 import { notifyProvidersChanged } from '../motion/useProviderDirectory';
 import { accountHandoffReducer, planMediaEntitlement, type AccountHandoffState } from './accountHandoff';
+import { subscribeRejectedDraftReady } from './rejectedChatDraft';
 
-export type AccountHandoffResume = (card: SuperAgentActionCard, account: { plan?: string; key: string }) => void | Promise<unknown>;
+export type AccountHandoffResume = (card: SuperAgentActionCard, account: { plan?: string; key: string; submission?: ChatSubmission }) => void | Promise<unknown>;
 // Allow the full 15-minute device authorization window, matching the gateway's backstop.
 const LOGIN_TIMEOUT = 16 * 60_000;
 const UPGRADE_TIMEOUT = 20 * 60_000;
@@ -20,7 +26,7 @@ const UPGRADE_TIMEOUT = 20 * 60_000;
 // The conversation stream unmounts while the preview is expanded. In-flight handoffs live here, keyed by
 // chat + turn + card (gateway card ids repeat across turns and chats), so a remounted card picks up its
 // pending request, polling and deadline instead of falling back to idle; resumes stay once per key.
-type HandoffSession = { state: AccountHandoffState; entryId: string; deadline: number; plansEntryId: string | null };
+type HandoffSession = { submission?: ChatSubmission; state: AccountHandoffState; entryId: string; deadline: number; plansEntryId: string | null };
 
 /**
  * Same touchpoint hook ids as the commercialization gates (#24), so one funnel covers these cards. Publish sign-in
@@ -72,6 +78,7 @@ export function useAccountHandoff(
   const deadline = useRef(0);
   const key = useRef(handoffKey);
   key.current = handoffKey;
+  const submission = useRef<ChatSubmission | undefined>(undefined);
   const resume = useRef(onResume);
   resume.current = onResume;
   const templateContextRef = useRef(templateContext);
@@ -90,7 +97,7 @@ export function useAccountHandoff(
       entryId.current = newCampaignEntryId();
       setEntryIdState(entryId.current);
     }
-    if (persisted(next)) sessions.set(key.current, { state: next, entryId: entryId.current, deadline: deadline.current, plansEntryId: plansEntryId.current });
+    if (persisted(next)) sessions.set(key.current, { submission: submission.current, state: next, entryId: entryId.current, deadline: deadline.current, plansEntryId: plansEntryId.current });
     else sessions.delete(key.current);
   }, []);
   const isCurrent = useCallback((run: number) => !lifetime?.aborted && mounted.current && generation.current === run, [lifetime]);
@@ -103,8 +110,10 @@ export function useAccountHandoff(
   ), [readAccount, signInOnly]);
   const notify = useCallback(() => {
     notifyProvidersChanged();
-    notifyAccountChanged();
-  }, []);
+    // A hosted read already publishes identity changes. A second notification
+    // would invalidate the same chat and clear the user's unrelated draft.
+    if (!cloud || !submission.current?.binding.owner) notifyAccountChanged();
+  }, [cloud]);
 
   // Confirms the local sign-in, then lets the reducer pick resume / plans / polling. The login POST is
   // idempotent, so a remounted card whose start step was cut short simply runs it again with the same entryId.
@@ -158,6 +167,7 @@ export function useAccountHandoff(
     mounted.current = true;
     const run = ++generation.current;
     const saved = sessions.get(handoffKey);
+    submission.current = saved?.submission;
     if (saved) {
       entryId.current = saved.entryId;
       deadline.current = saved.deadline;
@@ -180,6 +190,11 @@ export function useAccountHandoff(
     // A restored card never resumes by itself. Its initial read only changes the idle CTA.
     void readAccount().then(summary => {
       if (summary && isCurrent(run) && current.current.status === 'idle') {
+        if (hasCardRetry(handoffKey)) {
+          submission.current = captureChatSubmission();
+          transition({ status: 'failed', reason: 'continue_failed', plan: summary.plan });
+          return;
+        }
         if (signInOnly) { setAlreadySignedIn(summary.state === 'signed-in'); return; }
         const signedIn = summary.state === 'signed-in' && !summary.billingUnavailable;
         setAlreadySignedIn(signedIn && planMediaEntitlement(summary.plan) === 'included');
@@ -187,11 +202,18 @@ export function useAccountHandoff(
       }
     }).catch(() => {});
     return () => { mounted.current = false; generation.current++; };
-  }, [handoffKey, isCurrent, readAccount, runStart, signInOnly]);
+  }, [handoffKey, isCurrent, readAccount, runStart, signInOnly, transition]);
 
   const start = useCallback(async (target: SuperAgentActionCard = card) => {
     if (!mounted.current || !['idle', 'failed'].includes(current.current.status)) return;
     const previous = current.current;
+    if (previous.status === 'failed' && previous.reason === 'continue_failed' && submission.current) {
+      if (!canRetryCard(submission.current)) return;
+      submission.current = manualSubmission(submission.current) ?? captureChatSubmission();
+      transition({ status: 'resuming', plan: previous.plan });
+      return;
+    }
+    submission.current ??= captureChatSubmission();
     const reopenPlans = previous.status === 'failed' && previous.phase === 'upgrade';
     const run = ++generation.current;
     polling.current = null;
@@ -239,6 +261,7 @@ export function useAccountHandoff(
     if (lifetime?.aborted || !mounted.current || !(status === 'opening_plan' || status === 'idle' || upgradeFailed)) return;
     ++generation.current;
     polling.current = null;
+    submission.current ??= captureChatSubmission();
     deadline.current = Date.now() + UPGRADE_TIMEOUT;
     plansEntryId.current = entryId.current;
     attempts.current++;
@@ -282,19 +305,21 @@ export function useAccountHandoff(
     if (state.status !== 'resuming' || (lifetime && current.current !== state)) return;
     const run = generation.current;
     const resumeKey = key.current;
+    const draft = submission.current;
     let runOnce = resumeRuns.get(resumeKey);
     if (!runOnce) {
       // Reserved before the callback runs (Strict Mode, remounts). It still runs if this mount goes away first;
       // the workspace's stable requestId keeps a re-send idempotent.
-      runOnce = Promise.resolve().then(() => lifetime?.aborted ? undefined : resume.current?.(card, { plan: state.plan, key: resumeKey })).then(() => undefined);
+      runOnce = Promise.resolve().then(() => lifetime?.aborted ? undefined : resume.current?.(card, { plan: state.plan, key: resumeKey, ...(draft && { submission: draft }) })).then(() => undefined);
       resumeRuns.set(resumeKey, runOnce);
       runOnce.catch(() => { if (resumeRuns.get(resumeKey) === runOnce) resumeRuns.delete(resumeKey); });
     }
     runOnce.then(() => {
+      clearCardRetry(resumeKey);
       if (isCurrent(run)) transition({ status: 'done' });
     }, error => {
       // Signed in fine; only the follow-up send failed. Retry re-sends the same continuation.
-      if (isCurrent(run)) transition({ status: 'failed', reason: 'continue_failed', message: error instanceof Error ? error.message : undefined });
+      if (isCurrent(run)) transition({ status: 'failed', reason: 'continue_failed', plan: state.plan, message: error instanceof Error ? error.message : undefined });
     });
   }, [state, card, isCurrent, lifetime, transition]);
 
@@ -322,4 +347,38 @@ export function useAccountHandoff(
     state, alreadySignedIn, signedInForPlans, entryId: entryIdState, hookId: hookId.current,
     beginAttempt, start, retry: () => start(card), cancel, refresh, openPlans,
   };
+}
+
+export function useDraftRecovery(
+  active: boolean,
+  scope: string,
+  seed: unknown,
+  composerRef: RefObject<ConversationPromptEditorHandle | null>,
+  attachmentsRef: RefObject<SuperAgentResourceAttachment[]>,
+  setText: (text: string) => void,
+  restoreAccount: () => boolean,
+) {
+  const ownerEpoch = getPrivateAccountLeaveEpoch();
+  const [publication, refresh] = useState(0);
+  const restore = useEffectEvent((epoch: number) => {
+    // A change notification can precede the editor reset. Let the new scope handle recovery.
+    if (!active || epoch !== getPrivateAccountLeaveEpoch()) return;
+    const editor = composerRef.current;
+    if (!editor || editor.getSnapshot().text || attachmentsRef.current.length || restoreAccount() || seed) return;
+    takeWorkspaceRetry(text => {
+      editor.setStructuredContent(text, [], [], { resetHistory: true });
+      if (editor.getSnapshot().text !== text) return false;
+      setText(text);
+      return true;
+    });
+  });
+  useEffect(() => {
+    if (!active) return;
+    const attempt = () => refresh(n => n + 1);
+    const offBound = onceChatAccountBound(attempt);
+    const offChanged = subscribeAccountChanged(attempt);
+    const offDraft = subscribeRejectedDraftReady(attempt);
+    return () => { offBound(); offChanged(); offDraft(); };
+  }, [active, scope, ownerEpoch]);
+  useEffect(() => { restore(ownerEpoch); }, [active, seed, scope, ownerEpoch, publication]);
 }

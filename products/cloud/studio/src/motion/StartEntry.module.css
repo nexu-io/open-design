@@ -1,4 +1,4 @@
-.icon { flex: none; color: var(--motion-brand); }
+.icon { flex: none; color: var(--motion-promo-green-accent); }
 .positioner {
   z-index: 150;
 }

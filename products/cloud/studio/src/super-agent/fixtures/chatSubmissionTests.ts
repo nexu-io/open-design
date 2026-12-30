@@ -1,0 +1,678 @@
+import * as entitlements from '../../motion/entitlementModalBus';
+import { getMonetizationGateSnapshot, closeMonetizationGate } from '../../motion/monetization/monetizationGateBus';
+import { resetAccountHandoffSessions } from '../useAccountHandoff';
+import { readStorage, writeStorage } from '../../gameHostBoundary/storage';
+import * as conflicts from '../../utils/chatConflict';
+import { workspaceRetryKey } from '../../../../shared/chat-submission';
+import * as agentClient from '../superAgentClient';
+import { communityGames } from '../../motion/game/gameCatalog';
+import * as remix from '../../motion/game/prepareRemixTemplate';
+import * as skins from '../../motion/game/gameSkins';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, onTestFinished, vi } from 'vitest';
+import { SUPER_AGENT_API, type SuperAgentChat } from '../../../../shared/super-agent';
+import { setCachedCloudDisklessMode } from '../../utils/cloudRuntime';
+import { PRIVATE_SCOPE_STORAGE_KEY } from '../../motion/privateAccountStorage';
+import { dispatchPrivateAccountChanged, setPrivateSwrIdentity, subscribePrivateAccountChanged } from '../../motion/swrCache';
+import { bindChatAccount } from '../../motion/chatOwner';
+import { queueSuperAgentHandoff } from '../../motion/superAgentHandoff';
+
+export function registerChatSubmissionTests(
+  getContainer: () => HTMLDivElement,
+  getComposerEditor: (element: ParentNode) => HTMLElement,
+  setup: () => {
+    handoffChat: SuperAgentChat;
+    unmount: () => PromiseLike<unknown>;
+    render: (id: string | null, strict?: boolean) => PromiseLike<unknown>;
+    createStarted: () => boolean;
+    settleCreate: (response: Response) => void;
+    onChatIdChange: unknown;
+  },
+  typeInComposer: (editor: HTMLElement, value: string, options?: { clear?: boolean }) => Promise<void>,
+) {
+  it('retries a local auth failure on another Agent without sending cloud ownership headers', async () => {
+    setCachedCloudDisklessMode(false);
+    onTestFinished(() => setCachedCloudDisklessMode(null));
+    const harness = setup();
+    const chat: SuperAgentChat = {
+      ...harness.handoffChat, state: 'failed', engine: 'codex', errorCode: 'AUTH_ERROR',
+      error: 'Agent authentication required. Sign in to the local Agent CLI and try again.',
+      messages: [{ id: 'user', role: 'user', text: 'Make a game', createdAt: 1 }],
+    };
+    const agents = ['codex', 'claude'].map(id => ({ id, label: id, installed: true, auth: 'signed-in', models: [] }));
+    const path = `${SUPER_AGENT_API}/chats/${chat.id}`;
+    const fallback = globalThis.fetch;
+    const turns: RequestInit[] = [];
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/agent-runtimes')) return Response.json({
+        runtimes: [{ id: 'local', kind: 'local-direct', name: 'Local', status: 'online', agents, runnableAgentIds: ['codex', 'claude'] }],
+      });
+      if (url.includes('/settings/agents')) return Response.json({ agents });
+      if (url === path) return Response.json({ conversation: chat });
+      if (url === path + '/turn' && init?.method === 'POST') turns.push(init);
+      return fallback(input, init);
+    };
+    await harness.render(chat.id);
+    const button = await vi.waitFor(() => {
+      const action = getContainer().querySelector<HTMLButtonElement>('[data-switch-engine="claude"]');
+      expect(action).toBeTruthy();
+      return action!;
+    });
+    await act(async () => button.click());
+    await vi.waitFor(() => expect(turns).toHaveLength(1));
+    expect(JSON.parse(String(turns[0]!.body))).toMatchObject({ text: 'Make a game', engine: 'claude' });
+    const headers = new Headers(turns[0]!.headers);
+    expect(headers.has('x-studio-draft-user-id')).toBe(false);
+    expect(headers.has('x-studio-draft-workspace-id')).toBe(false);
+  });
+
+  for (const kind of ['sign_in', 'web_publish_sign_in', 'top_up', 'upgrade_tier', 'concurrency_limit', 'billing_attention'] as const) {
+    it.each(['account', 'workspace'])('retries ' + kind + ' on its card after %s conflict without editing the composer', async change => {
+      const harness = setup();
+      const chat = harness.handoffChat;
+      const card = { id: kind + change, kind, entry: 'agent_media_signed_out' as const, provider: 'account' as const,
+        ...(kind === 'web_publish_sign_in' && { targetKind: 'game' as const, targetId: 'game-id' }) };
+      chat.messages = [
+        { id: 'prompt', role: 'user', text: 'Make the original', createdAt: 1000 },
+        { id: 'blocked', role: 'tool', text: 'Blocked', createdAt: 1001, toolEvent: {
+          callId: 'blocked', tool: 'openmotion_media', label: 'Generate image', status: 'completed', actionCard: card,
+        } },
+        { id: 'explain', role: 'assistant', text: 'Continue when ready.', createdAt: 1002 },
+      ];
+      const localGate = kind === 'top_up' ? vi.spyOn(entitlements, 'useCloudWebMode').mockReturnValue(false) : undefined;
+      const bind = (userId: string, id: string) => bindChatAccount({
+        state: 'signed-in', userId, activeWorkspace: { id },
+      } as Parameters<typeof bindChatAccount>[0]);
+      setCachedCloudDisklessMode(true);
+      bind('first', 'shared');
+      onTestFinished(() => {
+        localGate?.mockRestore();
+        closeMonetizationGate();
+        bindChatAccount(null);
+        setPrivateSwrIdentity(null);
+        setCachedCloudDisklessMode(null);
+      });
+      const current = change === 'account' ? { user: 'second', workspace: 'shared', label: 'Second' }
+        : { user: 'first', workspace: 'next', label: 'First' };
+      let account = { user: 'first', workspace: 'shared' };
+      const conflict = Promise.withResolvers<void>();
+      const posts: Array<{ user: string | null; workspace: string | null; body: Record<string, unknown> }> = [];
+      const fallback = globalThis.fetch;
+      globalThis.fetch = async (input, init) => {
+        const path = SUPER_AGENT_API + '/chats/' + chat.id;
+        if (String(input) === path) return Response.json({ conversation: chat });
+        if (String(input).includes('/settings/account')) return Response.json({ state: 'signed-in', plan: 'plus', consoleUrl: '' });
+        if (String(input).includes('/account/summary')) return Response.json({ authenticated: true, user: { id: account.user }, activeWorkspace: { id: account.workspace }, billing: { plan: 'plus' } });
+        if (String(input) === path + '/turn' && init?.method === 'POST') {
+          const headers = new Headers(init.headers);
+          const user = headers.get('x-studio-draft-user-id');
+          const workspace = headers.get('x-studio-draft-workspace-id');
+          posts.push({ user, workspace, body: JSON.parse(String(init.body)) });
+          if (posts.length > 1 && user === account.user && workspace === account.workspace) return Response.json({ conversation: chat });
+          await conflict.promise;
+          return Response.json({ current, code: change === 'account' ? 'DRAFT_OWNER_MISMATCH' : 'DRAFT_WORKSPACE_MISMATCH' }, { status: 409 });
+        }
+        return fallback(input, init);
+      };
+      const container = getContainer();
+      const button = () => container.querySelector<HTMLButtonElement>(`.om-sa-action-card[data-kind="${kind}"] [data-primary]`)!;
+      await harness.render(chat.id);
+      await vi.waitFor(() => expect(button()).toBeTruthy());
+      const draft = () => act(async () => queueSuperAgentHandoff({
+        prompt: 'Unsent work', newChat: false, autoSend: false,
+        attachments: [{ id: 'private', kind: 'asset', title: 'keep.png', modality: 'image', versionId: 'v1' }],
+      }));
+      if (change === 'account') await draft();
+      const checkDraft = () => {
+        expect(getComposerEditor(container).textContent).toBe(change === 'account' ? 'Unsent work' : '');
+        if (change === 'account') expect(container.textContent).toContain('keep.png');
+        expect(readStorage('session', workspaceRetryKey) ?? '').not.toContain('please ');
+      };
+      checkDraft();
+      await act(async () => button().click());
+      const recovered = getMonetizationGateSnapshot()?.onRecovered;
+      if (recovered) bind(current.user, current.workspace);
+      let pending: Promise<unknown> | undefined;
+      await act(async () => { if (recovered) pending = Promise.resolve(recovered()); });
+      await vi.waitFor(() => expect(posts).toHaveLength(1));
+      await act(async () => {
+        conflict.resolve();
+        if (pending) await expect(pending).rejects.toThrow();
+      });
+      expect(posts[0]).toMatchObject({ user: 'first', workspace: 'shared', body: { attachments: [] } });
+      expect(posts[0].body.hiddenInstructions).toBeTruthy();
+      if (kind === 'web_publish_sign_in') expect(posts[0].body.hiddenInstructions).toContain('target: game game-id');
+      checkDraft();
+      if (recovered) {
+        await act(async () => { await expect(Promise.resolve(recovered())).rejects.toThrow(); });
+        expect(posts).toHaveLength(1);
+      }
+      if (change === 'workspace') {
+        await harness.unmount();
+        resetAccountHandoffSessions();
+        account = current;
+        bind(current.user, current.workspace);
+        setPrivateSwrIdentity({ userId: current.user, workspaceId: current.workspace });
+        await harness.render(chat.id);
+      }
+      await vi.waitFor(() => expect(button()?.textContent).toContain('Retry'));
+      if (change === 'account') {
+        bind('second', 'shared');
+        await act(async () => button().click());
+        expect(posts).toHaveLength(1);
+        bind('first', 'shared');
+      }
+      await act(async () => { const retry = button(); retry.click(); retry.click(); });
+      await vi.waitFor(() => expect(posts).toHaveLength(2));
+      const { requestId, ...body } = posts[0].body;
+      expect(posts[1]).toMatchObject({ user: account.user, workspace: account.workspace, body });
+      if (change === 'account') expect(posts[1].body.requestId).toBe(requestId);
+      checkDraft();
+    });
+  }
+
+  it('keeps the click owner and prompt when the account changes while waiting for a save', async () => {
+    const harness = setup();
+    const gameId = 'pending-copy';
+    const chat = harness.handoffChat;
+    const prompt = 'Original edit';
+    chat.artifacts = [{ id: 'game:' + gameId, kind: 'game-project', projectId: gameId, title: 'Copy', createdAt: 1, updatedAt: 1 }];
+    chat.messages = [{ id: 'original', role: 'user', text: prompt, createdAt: 1 }];
+    const save = Promise.withResolvers<undefined>();
+    const flush = vi.spyOn(skins, 'flushPendingRemixSaves').mockReturnValue(save.promise);
+    const bind = (userId: string) => bindChatAccount({
+      state: 'signed-in', userId, activeWorkspace: { id: 'shared' },
+    } as Parameters<typeof bindChatAccount>[0]);
+    setCachedCloudDisklessMode(true);
+    bind('first');
+    skins.startAgentEdit(gameId, { prompt, kind: 'gameplay' });
+    skins.finishAgentEdit(gameId);
+    onTestFinished(() => { skins.clearAgentEdit(gameId); bindChatAccount(null); setPrivateSwrIdentity(null); setCachedCloudDisklessMode(null); });
+    const fallback = globalThis.fetch;
+    const writes: string[][] = [];
+    const targets: unknown[] = [];
+    globalThis.fetch = async (input, init) => {
+      if (String(input).includes("/account/summary")) return Response.json({ authenticated: true, user: { id: "first" }, activeWorkspace: { id: "shared" } });
+      const path = SUPER_AGENT_API + '/chats/' + chat.id;
+      if (String(input) === path) return Response.json({ conversation: chat });
+      if (String(input) === path + '/turn' && init?.method === 'POST') {
+        targets.push(JSON.parse(String(init.body)).attachments);
+        writes.push([new Headers(init.headers).get('x-studio-draft-user-id')!, JSON.parse(String(init.body)).text]);
+        if (writes.length > 1) return Response.json({ conversation: chat });
+        return Response.json({ code: 'DRAFT_OWNER_MISMATCH', current: {
+          user: 'second', workspace: 'shared', label: 'Second',
+        } }, { status: 409 });
+      }
+      return fallback(input, init);
+    };
+    await harness.render(chat.id);
+    const button = await vi.waitFor(() => {
+      const action = getContainer().querySelector<HTMLButtonElement>('[data-testid="remix-again"]');
+      expect(action).toBeTruthy();
+      return action!;
+    });
+    const next = button.textContent!.trim();
+    await act(async () => button.click());
+    expect(flush).toHaveBeenCalledWith(gameId);
+    expect(writes).toEqual([]);
+    bind('second');
+    await act(async () => save.resolve(undefined));
+    await vi.waitFor(() => expect(writes).toEqual([['first', next]]));
+    expect(getComposerEditor(getContainer()).textContent).toBe('');
+    await act(async () => getContainer().querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    expect(writes).toHaveLength(1);
+    await act(async () => {
+      bind('first');
+      setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+      dispatchPrivateAccountChanged(false);
+    });
+    await vi.waitFor(() => expect(getComposerEditor(getContainer()).textContent).toBe(next));
+    expect(document.body.textContent).toContain('Switch back to the original account');
+    await act(async () => getContainer().querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    await vi.waitFor(() => expect(writes).toEqual([['first', next], ['first', next]]));
+    expect(targets[0]).toHaveLength(1);
+    expect(targets[1]).toEqual(targets[0]);
+  });
+
+  it.each(['before', 'after', 'occupied', 'different user', 'StrictMode', 'workspace switch'])('restores a workspace retry with account hydration (%s)', async timing => {
+    const harness = setup();
+    const container = getContainer();
+    const prompt = 'Keep this workspace draft';
+    const current = { user: 'first', workspace: 'next', label: 'First' };
+    const writes: string[][] = [];
+    const fallback = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (init?.method === 'POST' && String(input).startsWith(SUPER_AGENT_API + '/chats')) {
+        const headers = new Headers(init.headers);
+        const body = JSON.parse(String(init.body));
+        writes.push([headers.get('x-studio-draft-workspace-id')!, (body.turn ?? body).text]);
+        if (writes.length > 1) return Response.json({ conversation: harness.handoffChat, turnStarted: true });
+      }
+      return fallback(input, init);
+    };
+    onTestFinished(() => { bindChatAccount(null); setPrivateSwrIdentity(null); setCachedCloudDisklessMode(null); });
+    setCachedCloudDisklessMode(true);
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+    await harness.render(null);
+    await act(async () => queueSuperAgentHandoff({ prompt, autoSend: false, newChat: false }));
+    await vi.waitFor(() => expect(getComposerEditor(container).textContent).toBe(prompt));
+    if (timing !== 'workspace switch') writeStorage('local', PRIVATE_SCOPE_STORAGE_KEY, 'first:next');
+    const send = () => act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    await send();
+    await vi.waitFor(() => expect(harness.createStarted()).toBe(true));
+    await act(async () => harness.settleCreate(Response.json({ code: 'DRAFT_WORKSPACE_MISMATCH', current }, { status: 409 })));
+    expect(readStorage('session', workspaceRetryKey)).toContain(prompt);
+    await harness.unmount();
+    const { resetAccountSummaryCacheForTest, useAccountSummary } = await import('../../motion/AccountSettings');
+    resetAccountSummaryCacheForTest();
+    let workspace = timing === 'workspace switch' ? 'shared' : 'next';
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: workspace });
+    const summary = Promise.withResolvers<void>();
+    const previousFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (!String(input).includes('/account/summary')) return previousFetch(input, init);
+      await summary.promise;
+      const id = timing === 'different user' ? 'second' : 'first';
+      return Response.json({ authenticated: true, user: { id }, activeWorkspace: { id: workspace } });
+    };
+    const accountRoot = createRoot(document.createElement('div'));
+    let refresh!: ReturnType<typeof useAccountSummary>['refresh'];
+    const Account = () => { refresh = useAccountSummary().refresh; return null; };
+    onTestFinished(() => { act(() => accountRoot.unmount()); resetAccountSummaryCacheForTest(); });
+    const changed = vi.fn();
+    onTestFinished(subscribePrivateAccountChanged(changed));
+    await act(async () => accountRoot.render(createElement(Account)));
+    if (timing === 'before') await act(async () => summary.resolve());
+    const strict = timing === 'StrictMode';
+    const take = vi.spyOn(conflicts, 'takeWorkspaceRetry');
+    await harness.render(null, strict);
+    if (strict) expect(take).toHaveBeenCalledTimes(2);
+    if (timing === 'occupied') {
+      await typeInComposer(getComposerEditor(container), 'replacement');
+      await act(async () => summary.resolve());
+      expect(getComposerEditor(container).textContent).toBe('replacement');
+      await typeInComposer(getComposerEditor(container), '', { clear: true });
+      expect(getComposerEditor(container).textContent).toBe('');
+      await act(async () => { await refresh(); });
+      expect(changed).not.toHaveBeenCalled();
+      expect(getComposerEditor(container).textContent).toBe('');
+      await act(async () => dispatchPrivateAccountChanged(false));
+      expect(getComposerEditor(container).textContent).toBe(prompt);
+      return;
+    }
+    if (timing !== 'before') {
+      expect(getComposerEditor(container).textContent).toBe('');
+      take.mockClear();
+      await act(async () => summary.resolve());
+      await harness.render(null, strict);
+    }
+    if (timing === 'workspace switch') {
+      expect(getComposerEditor(container).textContent).toBe('');
+      expect(readStorage('session', workspaceRetryKey)).toContain(prompt);
+      workspace = 'next';
+      await act(async () => { await refresh(); });
+      expect(changed).toHaveBeenCalledOnce();
+      expect(take).toHaveReturnedWith(prompt);
+    }
+    if (timing === 'different user') {
+      expect(changed).toHaveBeenCalled();
+      expect(readStorage('session', workspaceRetryKey)).toBeNull();
+      expect(getComposerEditor(container).textContent).toBe('');
+      expect(writes).toEqual([['shared', prompt]]);
+      return;
+    }
+    if (timing !== 'workspace switch') expect(changed).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(getComposerEditor(container).textContent).toBe(prompt));
+    expect(readStorage('session', workspaceRetryKey)).toBeNull();
+    expect(writes).toEqual([['shared', prompt]]);
+    if (strict) {
+      expect(take).toHaveBeenCalledOnce();
+      await typeInComposer(getComposerEditor(container), '', { clear: true });
+      await act(async () => { await refresh(); });
+      expect(take).toHaveBeenCalledOnce();
+      expect(getComposerEditor(container).textContent).toBe('');
+      return;
+    }
+    await send();
+    await vi.waitFor(() => expect(writes).toEqual([['shared', prompt], ['next', prompt]]));
+  });
+
+  const cloudRuntimes = () => Response.json({
+    deploymentMode: 'cloud', localDirectAvailable: false, defaultRuntimeId: 'service:pilot',
+    runtimes: [{ id: 'service:pilot', kind: 'remote-service', status: 'online', name: 'Cloud', runnableAgentIds: ['codex'],
+      agents: [{ id: 'codex', label: 'Codex', installed: true, auth: 'signed-in', models: [{ id: 'gpt-5', label: 'GPT-5' }] }] }],
+  });
+
+  it.each(['account', 'workspace', 'account and back', 'balance refresh', 'replacement account'])('keeps the Send owner across a pending attachment PATCH (%s)', async change => {
+    const harness = setup();
+    const chat = harness.handoffChat;
+    const path = SUPER_AGENT_API + '/chats/' + chat.id;
+    const bind = (userId: string, id: string) => bindChatAccount({
+      state: 'signed-in', userId, activeWorkspace: { id },
+    } as Parameters<typeof bindChatAccount>[0]);
+    setCachedCloudDisklessMode(true);
+    onTestFinished(() => { bindChatAccount(null); setPrivateSwrIdentity(null); setCachedCloudDisklessMode(null); });
+    const publishScope = change === 'balance refresh' || change === 'replacement account';
+    let account = 'first';
+    const publish = (userId: string) => {
+      account = userId;
+      bind(userId, 'shared');
+      setPrivateSwrIdentity({ userId, workspaceId: 'shared' });
+    };
+    if (publishScope) publish('first');
+    else bind('first', 'shared');
+
+    // A playable template copy is saved as an artifact on the open chat before its turn starts.
+    const template = { ...communityGames[0], id: 'starter', external: undefined, multiplayer: false, templatePublicationId: 'test-publication' };
+    vi.spyOn(remix, 'prepareRemixTemplate').mockReturnValue({ selectedGameTemplate: template, briefs: undefined });
+    const patch = vi.spyOn(agentClient, 'updateSuperAgentChat');
+    const turn = vi.spyOn(agentClient, 'startSuperAgentTurn');
+    const save = Promise.withResolvers<Response>();
+    const fallback = globalThis.fetch;
+    const turns: RequestInit[] = [];
+    let saving: RequestInit | undefined;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes('/agent-runtimes')) return cloudRuntimes();
+      if (publishScope && url.includes('/account/summary')) {
+        return Response.json({ authenticated: true, user: { id: account }, activeWorkspace: { id: 'shared' } });
+      }
+      if (url.endsWith('/games/starter/remix')) return Response.json({
+        game: { ...template, id: 'copy', source: 'mine', status: 'ready', remixOf: template.id }, agentInstruction: 'Edit this copy.',
+      });
+      if (url === path && init?.method === 'PATCH') {
+        saving = init;
+        return save.promise;
+      }
+      if (url === path) return Response.json({ conversation: chat });
+      if (url === path + '/turn' && init?.method === 'POST') {
+        turns.push(init);
+        return Response.json({ conversation: chat });
+      }
+      return fallback(input, init);
+    };
+    await harness.render(chat.id);
+    await act(async () => queueSuperAgentHandoff({
+      prompt: 'Change the background', mode: 'game', newChat: false, autoSend: false,
+      attachments: [{ kind: 'asset', id: 'source', title: 'source.png', modality: 'image', versionId: 'v1' }],
+    }));
+    await act(async () => {
+      getContainer().querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click();
+      await vi.waitFor(() => expect(saving).toBeDefined());
+    });
+    expect(JSON.parse(String(saving!.body))).toMatchObject({ addArtifact: { projectId: 'copy' } });
+    expect(turns).toHaveLength(0);
+
+    await act(async () => {
+      if (change === 'balance refresh') dispatchPrivateAccountChanged(false);
+      else if (change === 'replacement account') publish('second');
+      else {
+        // Change the confirmed binding alone so cache invalidation cannot mask a late owner lookup.
+        if (change === 'workspace') bind('first', 'other');
+        else bind('second', 'shared');
+        if (change === 'account and back') bind('first', 'shared');
+      }
+    });
+    await act(async () => save.resolve(Response.json({ conversation: chat })));
+    if (change === 'replacement account') {
+      const container = getContainer();
+      expect(turns).toHaveLength(0);
+      expect(getComposerEditor(container).textContent).toBe('');
+      expect(container.textContent).not.toContain('Change the background');
+      expect(container.textContent).not.toContain('source.png');
+      expect(container.querySelector('[aria-label="source.png"]')).toBeNull();
+      // An account switch exits the conversation. Only its original owner can recover it on reopening.
+      await harness.render(null);
+      await act(async () => publish('first'));
+      await harness.render(chat.id);
+      await vi.waitFor(() => expect(getComposerEditor(container).textContent).toBe('Change the background'));
+      expect(turns).toHaveLength(0);
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    }
+    await vi.waitFor(() => expect(turns).toHaveLength(1));
+    expect(JSON.parse(String(turns[0].body)).text).toBe('Change the background');
+    expect(JSON.parse(String(turns[0].body)).attachments).toEqual([
+      expect.objectContaining({ id: 'source' }), expect.objectContaining({ id: 'copy' }),
+    ]);
+    for (const request of [saving!, turns[0]]) {
+      const headers = new Headers(request.headers);
+      expect(headers.get('x-studio-draft-user-id')).toBe('first');
+      expect(headers.get('x-studio-draft-workspace-id')).toBe('shared');
+    }
+    // A fresh lookup after A → B → A would have the same header values but a different binding.
+    if (change !== 'replacement account') expect(turn.mock.calls[0][2]?.binding).toBe(patch.mock.calls[0][2]?.binding);
+  });
+
+  it.each(['returned', 'still away', 'switch during read', 'occupied', 'server switched', 'other workspace', 'stale storage', 'failed read'])(
+    'recovers a late owner rejection only after fresh verification (%s)', async scenario => {
+      const harness = setup();
+      const container = getContainer();
+      const editor = () => getComposerEditor(container);
+      const publish = (userId: string) => {
+        bindChatAccount({ state: 'signed-in', userId, activeWorkspace: { id: 'shared' } } as Parameters<typeof bindChatAccount>[0]);
+        setPrivateSwrIdentity({ userId, workspaceId: 'shared' });
+      };
+      onTestFinished(() => { bindChatAccount(null); setPrivateSwrIdentity(null); setCachedCloudDisklessMode(null); });
+      setCachedCloudDisklessMode(true);
+      publish('first');
+      const fallback = globalThis.fetch;
+      const writes: string[] = [];
+      const verification = Promise.withResolvers<Response>();
+      const read = vi.fn(() => verification.promise);
+      let rejected = false;
+      globalThis.fetch = async (input, init) => {
+        if (String(input).includes('/agent-runtimes')) return cloudRuntimes();
+        if (rejected && String(input).includes('/account/summary')) return read();
+        if (init?.method === 'POST' && String(input).startsWith(SUPER_AGENT_API + '/chats')) {
+          writes.push(new Headers(init.headers).get('x-studio-draft-user-id')!);
+        }
+        return fallback(input, init);
+      };
+      const prompt = 'Late private brief';
+      queueSuperAgentHandoff({ prompt, autoSend: true, hiddenInstructions: 'Private notes',
+        attachments: [{ id: 'source', kind: 'asset', title: 'private.png', modality: 'image', versionId: 'v1' }] });
+      await harness.render(null);
+      await vi.waitFor(() => expect(harness.createStarted()).toBe(true));
+      await act(async () => publish('second'));
+      if (scenario !== 'still away') await act(async () => publish('first'));
+      rejected = true;
+      await act(async () => harness.settleCreate(Response.json({
+        code: 'DRAFT_OWNER_MISMATCH', current: { user: 'second', workspace: 'shared' },
+      }, { status: 409 })));
+      expect(editor().textContent).toBe('');
+      expect(container.textContent).not.toContain('private.png');
+      expect(container.querySelector('.om-sa-motion-media-thumb[aria-label="private.png"]')).toBeNull();
+      if (scenario === 'switch during read') await act(async () => publish('second'));
+      if (scenario === 'occupied') await typeInComposer(editor(), 'New draft');
+      if (scenario === 'stale storage') writeStorage('local', PRIVATE_SCOPE_STORAGE_KEY, 'second:shared');
+      await act(async () => {
+        const id = scenario === 'server switched' || scenario === 'still away' ? 'second' : 'first';
+        const workspace = scenario === 'other workspace' ? 'other' : 'shared';
+        verification.resolve(scenario === 'failed read' ? new Response(null, { status: 503 })
+          : Response.json({ authenticated: true, user: { id }, activeWorkspace: { id: workspace } }));
+      });
+      if (scenario === 'returned') {
+        expect(editor().textContent).toBe(prompt);
+        expect(container.querySelector('.om-sa-motion-media-thumb[aria-label="private.png"]')).toBeTruthy();
+        await harness.unmount();
+        await harness.render(null);
+      }
+      if (scenario !== 'still away') expect(read).toHaveBeenCalledOnce();
+      expect(editor().textContent).toBe(scenario === 'occupied' ? 'New draft' : '');
+      expect(container.textContent).not.toContain('private.png');
+      expect(container.querySelector('.om-sa-motion-media-thumb[aria-label="private.png"]')).toBeNull();
+      expect(writes).toEqual(['first']);
+    },
+  );
+
+  it.each([true, false])('restores a rejected queue edit without creating a turn (still queued: %s)', async present => {
+    const harness = setup();
+    const chat = harness.handoffChat;
+    const path = SUPER_AGENT_API + '/chats/' + chat.id;
+    const target = path + '/queue/q1';
+    chat.queuedMessages = [{
+      id: 'q1', requestId: 'queued', createdAt: 1, updatedAt: 1, text: 'Keep the reference',
+      attachments: [{ kind: 'asset', id: 'source', title: 'source.png', versionId: 'v1', modality: 'image' }],
+      segments: [{ type: 'text', text: 'Keep the reference ' },
+        { type: 'mention', attachmentKey: 'asset:source:v1', label: 'source.png', kind: 'asset' }],
+    }];
+    const bind = (userId: string) => {
+      bindChatAccount({ state: 'signed-in', userId, activeWorkspace: { id: 'shared' } } as Parameters<typeof bindChatAccount>[0]);
+      setPrivateSwrIdentity({ userId, workspaceId: 'shared' });
+    };
+    onTestFinished(() => { bindChatAccount(null); setPrivateSwrIdentity(null); setCachedCloudDisklessMode(null); });
+    setCachedCloudDisklessMode(true);
+    bind('first');
+    const fallback = globalThis.fetch;
+    const writes: string[] = [];
+    const patches: unknown[] = [];
+    const rejected = Promise.withResolvers<Response>();
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes('/agent-runtimes')) return cloudRuntimes();
+      if (url.startsWith(SUPER_AGENT_API + '/chats') && ['POST', 'PATCH'].includes(init?.method ?? '')) {
+        writes.push(init!.method + ' ' + url);
+        patches.push(JSON.parse(String(init?.body)));
+        if (writes.length === 1) return rejected.promise;
+      }
+      if (url.startsWith(path)) return Response.json({ conversation: chat });
+      return fallback(input, init);
+    };
+    const container = getContainer();
+    const save = () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click();
+    await harness.render(chat.id);
+    const edit = '.om-sa-queue-actions [aria-label="Edit"]';
+    await vi.waitFor(() => expect(container.querySelector(edit)).toBeTruthy());
+    await act(async () => container.querySelector<HTMLButtonElement>(edit)!.click());
+    await act(async () => save());
+    await vi.waitFor(() => expect(writes).toEqual(['PATCH ' + target]));
+    await act(async () => bind('second'));
+    await act(async () => rejected.resolve(Response.json({
+      code: 'DRAFT_OWNER_MISMATCH', current: { user: 'second', workspace: 'shared', label: 'Second' },
+    }, { status: 409 })));
+    expect(getComposerEditor(container).textContent).not.toContain('Keep the reference');
+    await harness.unmount();
+    const original = chat.queuedMessages[0]!;
+    chat.queuedMessages = present ? [{ ...original, text: 'Server copy', segments: [], attachments: [] }] : [];
+    bind('first');
+    await harness.render(chat.id);
+    await vi.waitFor(() => expect(getComposerEditor(container).textContent).toContain('Keep the reference'));
+    expect(writes).toEqual(['PATCH ' + target]);
+    if (!present) {
+      expect(document.body.textContent).toContain('This message is no longer queued');
+      return;
+    }
+    await act(async () => save());
+    await vi.waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]).toBe('PATCH ' + target);
+    expect(patches[1]).toMatchObject({ segments: original.segments, attachments: original.attachments });
+  });
+
+  it.each(['account', 'workspace', 'logout', 'stale tab', 'new input'])('isolates the rejected brief and attachment during chat creation (%s)', async change => {
+    const container = getContainer();
+    const bind = (userId: string, id: string) => bindChatAccount({
+      state: 'signed-in', userId, activeWorkspace: { id },
+    } as Parameters<typeof bindChatAccount>[0]);
+    const current = change !== 'workspace'
+      ? { user: 'second', workspace: 'shared', label: 'Second' }
+      : { user: 'first', workspace: 'other', label: 'First' };
+    const harness = setup();
+    const fallback = globalThis.fetch;
+    const writes: string[][] = [];
+    globalThis.fetch = async (input, init) => {
+      if (String(input).includes('/agent-runtimes')) return cloudRuntimes();
+      if (init?.method === 'POST' && String(input).startsWith(SUPER_AGENT_API + '/chats')) {
+        const headers = new Headers(init.headers);
+        const body = JSON.parse(String(init.body));
+        if (writes.length && change !== 'workspace') retryTurn = body.turn ?? body;
+        writes.push([headers.get('x-studio-draft-user-id')!, headers.get('x-studio-draft-workspace-id')!, (body.turn ?? body).text]);
+        if (writes.length > 1) return Response.json({ conversation: harness.handoffChat, turnStarted: true });
+      }
+      return fallback(input, init);
+    };
+    onTestFinished(() => { bindChatAccount(null); setPrivateSwrIdentity(null); setCachedCloudDisklessMode(null); });
+    setCachedCloudDisklessMode(true);
+    bind('first', 'shared');
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+    let retryTurn: unknown;
+    const prompt = 'Keep this brief';
+    queueSuperAgentHandoff({ autoSend: true, prompt, requestId: 'stable', hiddenInstructions: 'Keep the brief',
+      attachments: [{ id: 'source', kind: 'asset', title: 'source.png', modality: 'image', versionId: 'v1' }] });
+    await harness.render(null);
+    await vi.waitFor(() => expect(harness.createStarted()).toBe(true));
+    const switchTo = async (userId: string, workspaceId: string) => act(async () => {
+      bind(userId, workspaceId);
+      setPrivateSwrIdentity({ userId, workspaceId });
+    });
+    if (change !== 'stale tab') await switchTo(current.user, current.workspace);
+    if (change === 'new input') await typeInComposer(getComposerEditor(container), 'New user message');
+    await act(async () => harness.settleCreate(Response.json({
+      code: change !== 'workspace' ? 'DRAFT_OWNER_MISMATCH' : 'DRAFT_WORKSPACE_MISMATCH', current,
+    }, { status: 409 })));
+    if (change !== 'workspace') {
+      expect(getComposerEditor(container).textContent).toBe(change === 'new input' ? 'New user message' : '');
+      expect(container.textContent).not.toContain('source.png');
+      expect(container.querySelector('.om-sa-motion-media-thumb[aria-label="source.png"]')).toBeNull();
+      expect(container.textContent).not.toContain(prompt);
+      expect(document.body.textContent).toContain('Switch back to the original account');
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+      if (change === 'new input') {
+        await vi.waitFor(() => expect(writes[1]).toEqual(['second', 'shared', 'New user message']));
+        expect(retryTurn).not.toHaveProperty('hiddenInstructions');
+        expect(retryTurn).toMatchObject({ attachments: [] });
+        return;
+      }
+      expect(writes).toEqual([['first', 'shared', prompt]]);
+      await harness.unmount();
+      if (change === 'logout') {
+        bindChatAccount(null);
+        setPrivateSwrIdentity(null);
+        await switchTo('first', 'shared');
+        await harness.render(null);
+        expect(getComposerEditor(container).textContent).toBe('');
+        expect(container.textContent).not.toContain('source.png');
+        expect(container.querySelector('.om-sa-motion-media-thumb[aria-label="source.png"]')).toBeNull();
+        return;
+      }
+      await switchTo('first', 'other');
+      await harness.render(null);
+      expect(getComposerEditor(container).textContent).toBe('');
+      await switchTo('first', 'shared');
+    }
+    await vi.waitFor(() => expect(getComposerEditor(container).textContent).toBe(prompt));
+    expect(container.querySelector('.om-sa-motion-media-thumb[aria-label="source.png"]')).toBeTruthy();
+    expect(writes).toEqual([['first', 'shared', prompt]]);
+    if (change === 'workspace') expect(document.body.textContent).toContain('Your workspace changed');
+    if (change === 'workspace') {
+      await harness.unmount();
+      await harness.render(null);
+      await vi.waitFor(() => expect(getComposerEditor(container).textContent).toBe(prompt));
+      expect(writes).toHaveLength(1);
+    }
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    await vi.waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]).toEqual(['first', change === 'workspace' ? 'other' : 'shared', prompt]);
+    if (change !== 'workspace') expect(retryTurn).toMatchObject({ hiddenInstructions: 'Keep the brief', attachments: [{ id: 'source' }] });
+    expect(harness.onChatIdChange).toHaveBeenCalledTimes(1);
+  });
+}
+
+export async function submitTrialDrawing(button: HTMLButtonElement) {
+  await act(async () => {
+    bindChatAccount({ state: 'signed-in', userId: 'first', activeWorkspace: { id: 'shared' } } as Parameters<typeof bindChatAccount>[0]);
+    button.click();
+    bindChatAccount({ state: 'signed-in', userId: 'second', activeWorkspace: { id: 'next' } } as Parameters<typeof bindChatAccount>[0]);
+  });
+}
+
+export function expectTrialSubmissionOwner(chatId: string) {
+  for (const path of [`${SUPER_AGENT_API}/chats`, `${SUPER_AGENT_API}/chats/${chatId}/turn`]) {
+    const writes = vi.mocked(globalThis.fetch).mock.calls.filter(([url, init]) => String(url) === path && init?.method === 'POST');
+    expect(writes).toHaveLength(1);
+    const headers = new Headers(writes[0]![1]!.headers);
+    expect(headers.get('x-studio-draft-user-id')).toBe('first');
+    expect(headers.get('x-studio-draft-workspace-id')).toBe('shared');
+  }
+}

@@ -6,9 +6,12 @@ import type { AuthKeyValueCache } from './key-value-cache.ts';
 import { readBrowserSessionToken } from './session.ts';
 import { sha256Hex, type MembershipResolution } from './store.ts';
 import type { Context } from 'hono';
-import type { AppConfig } from '../infra/config.ts';
+import { isProductionCloudConfig, type AppConfig } from '../infra/config.ts';
+import { isSyntheticTraffic } from '../observability/metrics.ts';
+import type { AuthRoutesDeps } from './routes.ts';
 import { finishOidcProbe } from './oidc-diagnostics.ts';
 import { readLoginInvitation } from '../../tracking/landing-attribution.ts';
+import { isBotUserAgent } from '../../tracking/v2/ingest-helpers.ts';
 import { V2_HEADER_NAMES, V2_COOKIE_NAMES } from '../../tracking/v2/enums.ts';
 import { normalizeStudio, normalizeWorkType, sanitizeV2ShortText, sanitizeV2EntityId, sanitizeV2Uuid } from '../../tracking/v2/contract.ts';
 import type { OidcJourneyStageEvent, VerifiedOidcTransaction } from './oidc.ts';
@@ -17,17 +20,35 @@ export function isAuthJourneyTrackingSuppressed(dnt: string | undefined, gpc: st
   return dnt === '1' || gpc === '1' || tracking === 'off';
 }
 
-type JourneyActor = Pick<V2ServerActorContext, 'accountId' | 'workspaceId' | 'workspaceType' | 'email' | 'deviceId'>;
+type JourneyDeps = Pick<AuthRoutesDeps, 'config' | 'cloudTracking' | 'cache'>;
+type JourneyActor = Pick<V2ServerActorContext, 'accountId' | 'workspaceId' | 'workspaceType' | 'email' | 'deviceId' | 'isBot' | 'isSynthetic'>;
+
+export function isTrustedSynthetic(c: Context, config: AppConfig): boolean {
+  // Standalone auth routes can run without the API middleware that classifies the request.
+  return c.get('isSynthetic') ?? isSyntheticTraffic({
+    url: c.req.url,
+    headers: c.req.raw.headers,
+    remoteAddress: (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress,
+    authToken: config.SYNTHETIC_PROBE_TOKEN,
+    allowUntrustedMarkers: !isProductionCloudConfig(config),
+  });
+}
 
 export type AuthJourneyEmitter = (
   event: OidcJourneyStageEvent,
   context?: JourneyActor,
 ) => void;
 
-export function createAuthJourneyEmitter(tracking: CloudTrackingHandle | undefined): AuthJourneyEmitter {
+export function createAuthJourneyEmitter(deps: JourneyDeps, c: Context): AuthJourneyEmitter {
+  const isBot = isBotUserAgent(c.req.header('user-agent'));
+  const isSynthetic = isTrustedSynthetic(c, deps.config);
   return (event, context) => {
     try {
-      emitAuthJourneyStage(tracking, event, context);
+      emitAuthJourneyStage(deps.cloudTracking, event, {
+        ...context,
+        ...(isBot ? { isBot: true } : {}),
+        ...(isSynthetic ? { isSynthetic: true } : {}),
+      });
     } catch {
       // fail-open: telemetry failures must never interrupt authentication.
     }
@@ -130,21 +151,21 @@ export async function takeJourney(cache: AuthKeyValueCache | undefined, key: str
 }
 
 export async function probe(
-  c: Context, cache: AuthKeyValueCache | undefined, tracking: CloudTrackingHandle | undefined,
-  cookies: Record<string, string>, authenticated: boolean,
+  c: Context, deps: JourneyDeps, cookies: Record<string, string>, authenticated: boolean,
 ) {
+  const { cache, cloudTracking: tracking } = deps;
   if (!tracking || tracking.isEnabled?.() === false || !authenticated || c.req.header('authorization')) return;
   const token = readBrowserSessionToken(cookies);
   if (!token) return;
   const journey = await takeJourney(cache, sha256Hex(token));
-  if (journey && !suppressed(c)) createAuthJourneyEmitter(tracking)({ ...journey, stage: 'first_probe_succeeded' });
+  if (journey && !suppressed(c)) createAuthJourneyEmitter(deps, c)({ ...journey, stage: 'first_probe_succeeded' });
 }
 
 export function htmlProbe(
   c: Context, config: AppConfig, cache: AuthKeyValueCache, tracking: CloudTrackingHandle | undefined,
   cookies: Record<string, string>, authenticated: boolean,
 ) {
-  if (authenticated) void probe(c, cache, tracking, cookies, true);
+  if (authenticated) void probe(c, { config, cache, cloudTracking: tracking }, cookies, true);
   return finishOidcProbe(config, cookies, authenticated);
 }
 
@@ -194,4 +215,24 @@ export function loginHandoff(c: Context, cookies: Record<string, string>) {
     sanitizeV2Uuid(cookies[V2_COOKIE_NAMES.testRunId]);
   if (testRunId) v2Handoff.test_run_id = testRunId;
   return { dntSuppressed, hookId, entryId, deviceId, v2Handoff };
+}
+
+export function oneTapIdentifiers(
+  c: Context, rawBody: Record<string, unknown>, baseAttribution?: { hookId?: string; entryId?: string } | null,
+) {
+  const explicitV2HookId =
+    baseAttribution?.hookId ??
+    sanitizeHookId(typeof rawBody.hookId === 'string' ? rawBody.hookId : undefined) ??
+    sanitizeHookId(c.req.header(V2_HEADER_NAMES.hookId));
+  const v2HookId = explicitV2HookId ?? 'onetap_prompt';
+  const explicitV2EntryId =
+    baseAttribution?.entryId ??
+    sanitizeEntryId(typeof rawBody.entryId === 'string' ? rawBody.entryId : undefined) ??
+    sanitizeEntryId(c.req.header(V2_HEADER_NAMES.entryId));
+  // AMR's v2 signin_finished validator strictly requires `entry_id` whenever `hook_id` is sent.
+  const v2EntryId = explicitV2EntryId ?? (v2HookId ? randomUUID() : undefined);
+  const v2AttemptId =
+    sanitizeV2EntityId(typeof rawBody.attemptId === 'string' ? rawBody.attemptId : undefined) ??
+    sanitizeV2EntityId(c.req.header(V2_HEADER_NAMES.attemptId));
+  return { explicitV2HookId, explicitV2EntryId, v2HookId, v2EntryId, v2AttemptId };
 }

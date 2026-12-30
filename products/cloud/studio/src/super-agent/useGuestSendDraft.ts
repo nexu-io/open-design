@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { GameCard } from '../../../shared/game-contract';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { sanitizeV2EntityId, sanitizeV2Uuid } from '../../../tracking/v2/contract.ts';
 import type { V2Page, V2PageScene, V2Studio } from '../../../tracking/v2/enums.ts';
 import { useGuestSendPermission } from '../gameHostBoundary/guestSend';
 import { currentReturnToPath } from '../motion/authRecoveryStore';
-import { trackV2ElementViewed } from '../motion/trackingV2';
+import type { resolveInstantSignInContext } from './instantStarterComposer';
 import type { DraftStudio } from './composerDraftTypes';
-import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './ModeComposerControls';
+import { send as sendMotionReport } from '../motion/reporting';
+import { trackV2ElementClicked, trackV2ElementViewed } from '../motion/trackingV2';
+import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './modeComposerHelpers';
 import type { MotionGallerySelection, SuperAgentCreationModeId } from './ModeResourceShowcase';
 import type { MotionSelection } from './motionComposerTracking';
 import { consumeGuestDraft, logoutRevision, publicAttachments, useGuestDraftBackup, type GuestDraft } from '../utils/guestDraftStore';
@@ -112,14 +114,15 @@ export function useGuestSendDraftLifecycle(params: {
   awaitingCloudIdentity: boolean;
   hasMessages: boolean;
   draftStudio: DraftStudio | null;
-  identity: string;
+  content: string;
+  localMotionFiles: readonly File[];
   canSubmit: boolean;
   submittingRef: MutableRefObject<boolean>;
   activeModeId: SuperAgentCreationModeId | null | undefined;
   gameTemplateId: string | undefined;
   routeCtx: { page: V2Page; scene?: V2PageScene; studio: V2Studio; suppressed: boolean };
   getPageHideSnapshot: () => { hasSavedDraft: boolean; serializedDraft: string };
-  onAutoSubmit: () => void | Promise<unknown>;
+  onAutoSubmit: (key: string) => void | Promise<unknown>;
 }) {
   const {
     active,
@@ -127,7 +130,8 @@ export function useGuestSendDraftLifecycle(params: {
     awaitingCloudIdentity,
     hasMessages,
     draftStudio,
-    identity,
+    content,
+    localMotionFiles,
     canSubmit,
     submittingRef,
     activeModeId,
@@ -138,7 +142,11 @@ export function useGuestSendDraftLifecycle(params: {
   } = params;
   const permission = useGuestSendPermission();
   const [pending, setPending] = useState<string | null>(null);
-  const expected = useRef<string | null>(null);
+  // Compare the selection by reference, even for batched replacements with identical metadata.
+  const identity = useMemo(() => ({ content, localMotionFiles }), [content, localMotionFiles]);
+  const latest = useRef(identity);
+  latest.current = identity;
+  const expected = useRef<typeof identity | null>(null);
   // Guest text stays in this editor after sign-in, so a refresh must keep it until it is sent.
   // Signing out or changing accounts moves the revision and ends that.
   const [mountRevision] = useState(logoutRevision);
@@ -148,7 +156,12 @@ export function useGuestSendDraftLifecycle(params: {
   }, [cloudGuest]);
   const latestStudio = useRef(draftStudio);
   latestStudio.current = draftStudio;
-  useGuestDraftBackup(active, identity, () => (cloudGuest
+  // Text written before a sign-out in this tab belongs to the previous visitor.
+  const writtenRevision = useRef(mountRevision);
+  useEffect(() => {
+    if (cloudGuest) writtenRevision.current = logoutRevision();
+  }, [cloudGuest, content]);
+  useGuestDraftBackup(active, content, () => ((cloudGuest && writtenRevision.current !== undefined && writtenRevision.current === logoutRevision())
     || (carried.current && !hasMessages && mountRevision !== undefined && mountRevision === logoutRevision()))
     // Media modes without a studio hand their live text to the next page.
     && (draftStudio !== null || latestStudio.current === null)
@@ -172,7 +185,10 @@ export function useGuestSendDraftLifecycle(params: {
 
   // One-shot idempotent auto-send after a guest signs in from an explicit Send click.
   useEffect(() => {
-    if (!pending) return;
+    if (!pending) {
+      expected.current = null;
+      return;
+    }
     expected.current ??= identity;
     if (!active || hasMessages || expected.current !== identity) {
       permission?.revoke(pending);
@@ -196,7 +212,7 @@ export function useGuestSendDraftLifecycle(params: {
         ...(autoWorkId ? { work_id: autoWorkId } : {}),
       }, { viewKey: `guest_autosend:${claimedKey}`, studio: activeModeId === 'game' ? 'game' : routeCtx.studio });
     }
-    void onAutoSubmitRef.current();
+    void onAutoSubmitRef.current(claimedKey);
   }, [
     pending, permission,
     active,
@@ -236,5 +252,28 @@ export function useGuestSendDraftLifecycle(params: {
     }, { viewKey: `guest_draft_resumed:${restoredEntryId ?? restoredWorkId ?? saved.modeId ?? 'default'}`, studio: picked ? 'game' : routeCtx.studio });
   }
 
-  return { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, verifyingLogin: permission?.verifying };
+  function canRedirect(references: number, uploading: boolean, reportIncomplete: () => void) {
+    if (!references && !localMotionFiles.length && !uploading) return true;
+    reportIncomplete();
+    return false;
+  }
+
+  return {
+    hosted: permission?.hosted ? permission : null, canRedirect, startAutoSend, clearPendingAutoSend, onGuestDraftRestored,
+    verifyingLogin: permission?.verifying, isUnchanged: () => latest.current === identity,
+  };
+}
+
+export function trackGuestSignIn(
+  { hookId, entryId, studioId }: ReturnType<typeof resolveInstantSignInContext>,
+  routeCtx: { page: V2Page; scene?: V2PageScene },
+) {
+  sendMotionReport('ui_click', {
+    page_name: 'creative_studio', area: studioId ? 'game_composer' : 'asset_create',
+    element: 'sign_in', hook_id: hookId, entry_id: entryId, ...(studioId ? { studio_id: studioId } : {}),
+  });
+  trackV2ElementClicked({
+    page: routeCtx.page, ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
+    area: 'composer', element: 'sign_in', hook_id: 'onboarding_signin', entry_id: entryId,
+  }, { studio: studioId ?? 'super_agent', workType: studioId === 'game' ? 'game' : 'none' });
 }

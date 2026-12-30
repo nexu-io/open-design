@@ -134,20 +134,22 @@ it('reports Super Agent game market open, filter, search, and remix events match
     }),
   ]);
 
-  const showcaseTabs = [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-game-showcase-tabs [role="tab"]')];
-  expect(showcaseTabs.map(tab => tab.textContent)).toEqual(['Leaderboards', 'Templates', 'Community', 'Free assets']);
-  const leaderboardTab = showcaseTabs.find(tab => tab.textContent === 'Leaderboards');
-  const templatesTab = showcaseTabs.find(tab => tab.textContent === 'Templates');
-  const communityTab = showcaseTabs.find(tab => tab.textContent === 'Community');
-  expect(templatesTab?.getAttribute('aria-selected')).toBe('true');
+  const channelTabs = [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-game-showcase-tab')];
+  expect(channelTabs.map(tab => tab.textContent)).toEqual(['Free assets', 'Leaderboards', 'Community']);
+  const leaderboardTab = channelTabs.find(tab => tab.textContent === 'Leaderboards');
+  const allGamesTab = [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-game-showcase-tabs [role="tab"]')].find(
+    tab => tab.querySelector('span')?.textContent === 'All games',
+  );
+  const communityTab = channelTabs.find(tab => tab.textContent === 'Community');
+  expect(leaderboardTab?.getAttribute('aria-selected')).toBe('false');
 
   // Visiting Leaderboards must not reset the template query or emit another search result.
   await act(async () => { leaderboardTab!.click(); });
   const activePanel = '[role="tabpanel"]:not([inert]):not([hidden])';
   expect(container!.querySelector(`${activePanel} .om-game-boards`)).not.toBeNull();
-  expect(container!.querySelector(`${activePanel} input[aria-label="Search games"]`)).toBeNull();
-  await act(async () => { templatesTab!.click(); });
-  const activeSearchInput = container!.querySelector<HTMLInputElement>(`${activePanel} input[aria-label="Search games"]`);
+  expect(container!.querySelector('input[aria-label="Search games"]')).toBeNull();
+  await act(async () => { allGamesTab!.click(); });
+  const activeSearchInput = container!.querySelector<HTMLInputElement>('input[aria-label="Search games"]');
   expect(activeSearchInput?.value).toBe('zzznomatch');
   await act(async () => { vi.advanceTimersByTime(1600); });
   expect(sent.filter(row => row.event === 'game_search_result')).toHaveLength(searches.length);
@@ -176,7 +178,7 @@ it('reports Super Agent game market open, filter, search, and remix events match
     setter?.call(activeSearchInput, 'fangk');
     activeSearchInput!.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  const clearBtn = container!.querySelector<HTMLButtonElement>(`${activePanel} .om-sa-game-search-clear`);
+  const clearBtn = container!.querySelector<HTMLButtonElement>('.om-sa-game-search-clear');
   expect(clearBtn).toBeTruthy();
   await act(async () => {
     activeSearchInput!.dispatchEvent(new FocusEvent('blur', { bubbles: true, relatedTarget: clearBtn }));

@@ -1,3 +1,7 @@
+import { chatHeaders, type ChatSubmission } from '../../../shared/chat-submission';
+import { captureChatSubmission, generationSubmission } from './chatOwner';
+import type { MediaWorkbench } from '../../../shared/media-workbench';
+import { assetRequestContext } from '../../../shared/asset-request-context';
 import { gatewayRequest } from './gatewayClient';
 import type { LibraryAsset } from '../../../shared/asset-library';
 import type { GenerationJob } from '../../../shared/gateway';
@@ -29,7 +33,7 @@ import {
 import { isCurrentPrivateView, readPrivateView, subscribePrivateView } from './privateSession';
 import {
   getPrivateAccountLeaveEpoch, getPrivateCacheEpoch, getPrivateStorageEpoch,
-  isCurrentPrivateAccount, isCurrentPrivateStorageEpoch, subscribePrivateStorageInvalidation,
+  isCurrentPrivateAccount, isCurrentPrivateStorageEpoch, subscribePrivateStorageInvalidation, waitForPrivateOwnerVerification,
 } from './swrCache';
 import { isClientCacheEnabled } from '../utils/clientCacheMode';
 import {
@@ -92,27 +96,41 @@ export function prefetchAssetHistory(): void {
   });
 }
 
-export async function assetRequest<T>(args: Record<string, unknown>): Promise<T> {
+export async function assetRequest<T>(
+  { draftEpoch = getPrivateStorageEpoch(), [generationSubmission]: captured, ...args }: Record<string, unknown> & { draftEpoch?: number; [generationSubmission]?: ChatSubmission },
+  context?: ChatSubmission | MediaWorkbench,
+): Promise<T> {
+  const workbench = typeof context === 'string' ? context : undefined;
+  let submission = typeof context === 'object' ? context : captured;
   const action = typeof args.action === 'string' ? args.action : '';
   const isRead = action === 'list' || action === 'get' || action === 'jobs';
   if (!isRead) {
+    if (!isCurrentPrivateStorageEpoch(draftEpoch)) throw new DOMException('The active workspace changed.', 'AbortError');
     invalidateAssetListCache();
     invalidateAssetHistoryCache();
   }
   const epoch = getPrivateCacheEpoch();
-  const result = await gatewayRequest<T>('phase1/call', 'POST', { name: 'openmotion_assets_use', arguments: args, channel: 'gui' }, isRead ? { suppressAuthRecovery: true } : undefined);
-  if (epoch !== getPrivateCacheEpoch()) throw new DOMException('The active workspace changed.', 'AbortError');
+  if (action === 'generate' || action === 'resume' || action === 'retry_save') submission ??= captureChatSubmission();
+  const result = await gatewayRequest<T>('phase1/call', 'POST', {
+    name: 'openmotion_assets_use', arguments: args, channel: 'gui', ...assetRequestContext(args, workbench),
+  }, isRead ? { suppressAuthRecovery: true } : submission ? { submission, rejectRedirects: true } : undefined);
+  // A balance refresh invalidates cached reads even when the owner of an accepted job hasn't changed.
+  if (action === 'generate') await waitForPrivateOwnerVerification(draftEpoch);
+  if ((action !== 'generate' && epoch !== getPrivateCacheEpoch()) || (!isRead && !isCurrentPrivateStorageEpoch(draftEpoch))) {
+    throw new DOMException('The active workspace changed.', 'AbortError');
+  }
   return result;
 }
 
 type LibraryUploadOptions = {
+  submission?: ChatSubmission;
   assetId?: string;
   parentVersionId?: string;
   modality?: 'video';
   signal?: AbortSignal;
   onProgress?: (update: CloudFileUploadProgress) => void;
   /** Optional same-origin staging for new, single-part assets when the direct PUT fails. */
-  stageFallback?: (file: File, mimeType: string, signal?: AbortSignal) => Promise<{ uploadId: string; requestId: string }>;
+  stageFallback?: (file: File, mimeType: string, signal: AbortSignal | undefined, ownerHeaders: Record<string, string>) => Promise<{ uploadId: string; requestId: string }>;
 };
 
 function libraryMultipartStorageKey(
@@ -128,7 +146,7 @@ function isConfirmedLibraryAsset(asset: LibraryAsset | undefined, modality?: 'vi
     && asset.versions.some(version => version?.id === asset.currentVersionId));
 }
 
-export async function uploadLibraryAsset(file: File, { assetId, parentVersionId, modality, signal, onProgress, stageFallback }: LibraryUploadOptions = {}) {
+export async function uploadLibraryAsset(file: File, { assetId, parentVersionId, modality, signal, onProgress, stageFallback, submission }: LibraryUploadOptions = {}) {
   if (file.size > MAX_ASSET_BYTES) throw new AssetUploadError('rejected', 'size');
   if (!file.size) throw new AssetUploadError('rejected', 'unreadable');
   if (file.type === 'image/svg+xml' || /\.svgz?$/i.test(file.name)) {
@@ -142,14 +160,21 @@ export async function uploadLibraryAsset(file: File, { assetId, parentVersionId,
     const current = () => isCurrentPrivateView(view) && isCurrentPrivateAccount(owner);
     if (!current()) throw new AssetUploadError('rejected');
     const controller = new AbortController();
-    const cancelIfStale = () => { if (!current()) controller.abort(); };
+    const cancelIfStale = () => {
+      if (readPrivateView().masked || !current()) controller.abort();
+    };
     const unsubscribeView = subscribePrivateView(cancelIfStale);
     const unsubscribeStorage = subscribePrivateStorageInvalidation(cancelIfStale);
     try {
       return await uploadCloudLibraryAsset(file, {
-        assetId, parentVersionId, modality, onProgress, stageFallback,
+        assetId, parentVersionId, modality, onProgress, stageFallback, submission,
         signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
       }, current);
+    } catch (error) {
+      // Multipart helpers can turn an owner refusal into an ordinary transfer failure.
+      // Keep the selection cancelled even if verification has already restored the same owner.
+      if (controller.signal.aborted && current()) throw controller.signal.reason;
+      throw error;
     } finally {
       unsubscribeView();
       unsubscribeStorage();
@@ -191,10 +216,12 @@ function committedFailure(data: ConfirmUploadPayload) {
  */
 async function uploadCloudLibraryAsset(
   file: File,
-  { assetId, parentVersionId, modality, signal, onProgress, stageFallback }: LibraryUploadOptions,
+  { assetId, parentVersionId, modality, signal, onProgress, stageFallback, submission }: LibraryUploadOptions,
   current: () => boolean,
 ): Promise<LibraryAsset> {
   if (signal?.aborted) throw new AssetUploadError('rejected');
+  const ownerHeaders = await chatHeaders(submission);
+  if (!current() || signal?.aborted) throw new AssetUploadError('rejected');
   const mimeType = inferUploadMimeType(file);
   const multipart = file.size >= MULTIPART_THRESHOLD_BYTES;
   const storageKey = libraryMultipartStorageKey(file, { assetId, parentVersionId, modality });
@@ -213,8 +240,9 @@ async function uploadCloudLibraryAsset(
   if (multipart) {
     const saved = currentStorageOwner() ? readSavedMultipartSession(storageKey) : null;
     if (saved) {
-      const probe = await probeMultipartResumeSession(saved.uploadId, signal);
-      if (!current() || signal?.aborted || probe.status === 'aborted') throw new AssetUploadError('rejected');
+      const probe = await probeMultipartResumeSession(saved.uploadId, signal, ownerHeaders);
+      if (!current() || signal?.aborted) throw new AssetUploadError('rejected');
+      if (probe.status === 'aborted') throw new DOMException('Upload cancelled', 'AbortError');
       if (probe.status === 'resumable') {
         resumedSessionParts = probe.payload;
         uploadId = saved.uploadId;
@@ -242,7 +270,7 @@ async function uploadCloudLibraryAsset(
           ...(modality ? { expectedModality: modality } : {}),
           ...(multipart ? { multipart: true, partSize: MULTIPART_DEFAULT_PART_BYTES } : {}),
         },
-        signal,
+        signal, ownerHeaders,
       );
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') throw error;
@@ -272,6 +300,7 @@ async function uploadCloudLibraryAsset(
 
   const transfer = multipartTicket
     ? await uploadMultipartPartsResumable({
+        ownerHeaders,
         uploadId,
         file,
         partSize: multipartPartSize,
@@ -292,7 +321,7 @@ async function uploadCloudLibraryAsset(
     }
     // The failed ticket was aborted before confirm. Only confirm the replacement
     // ticket, using the same worker validation and commit path as direct uploads.
-    const staged = await stageFallback(file, mimeType, signal);
+    const staged = await stageFallback(file, mimeType, signal, ownerHeaders);
     uploadId = staged.uploadId;
     requestId = staged.requestId;
     if (!uploadId || !requestId || signal?.aborted || !currentStorageOwner()) {
@@ -308,7 +337,7 @@ async function uploadCloudLibraryAsset(
   const deadline = Date.now() + UPLOAD_COMMIT_MAX_WAIT_MS;
   let committed: ConfirmUploadPayload;
   try {
-    const confirm = await confirmUploadTicket(uploadId, confirmBody, signal);
+    const confirm = await confirmUploadTicket(uploadId, confirmBody, signal, ownerHeaders);
     if (!confirm.ok) {
       // A concurrent confirmation may have committed and cleaned up the staging object.
       if (confirm.status === 400 && confirm.data.error === 'Staged upload object was not found in storage') {
@@ -319,7 +348,7 @@ async function uploadCloudLibraryAsset(
     if (confirm.data.state === 'failed') throw committedFailure(confirm.data);
     if (confirm.data.state === 'committed') committed = confirm.data;
     else {
-      const poll = await pollUploadConfirmation({ uploadId, body: confirmBody, deadline, signal });
+      const poll = await pollUploadConfirmation({ ownerHeaders, uploadId, body: confirmBody, deadline, signal });
       if (poll.state === 'failed') throw committedFailure(poll.data);
       if (poll.state === 'error') throw uploadPollError(poll.status, poll.data);
       if (poll.state !== 'committed') throw new AssetUploadError('unknown');
@@ -371,6 +400,7 @@ export async function importLibraryAssetFromUrl({
       name: resolvedName,
       requestId: crypto.randomUUID(),
     },
+    { submission: captureChatSubmission(), rejectRedirects: true },
   );
   invalidateAssetListCache();
   return payload;

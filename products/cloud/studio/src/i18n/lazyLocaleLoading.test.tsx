@@ -362,6 +362,23 @@ describe('per-locale lazy i18n loading', () => {
     expect(translate('zh-CN', 'Publish project preview')).toBe('发布工程预览');
   });
 
+  it('translates chat conflicts before loading the Agent workspace', async () => {
+    const { chatConflict } = await import('../utils/chatConflict');
+    const current = { user: 'second', workspace: 'shared', label: 'CurrentUser' };
+    for (const locale of NON_ENGLISH_LOCALES) {
+      await ensureLocaleNamespaces(locale, ['core']);
+      expect(isLocaleNamespaceLoaded(locale, 'super-agent')).toBe(false);
+      const message = (code: string) => chatConflict({ status: 409, code, current }, (key, vars) => translate(locale, key, vars));
+      const account = message('DRAFT_OWNER_MISMATCH');
+      expect(account, locale).toBeTruthy();
+      expect(account, locale).not.toContain(current.label);
+      expect(account, locale).not.toBe('Account changed. Nothing was sent. Switch back to the original account to retry.');
+      const workspace = message('DRAFT_WORKSPACE_MISMATCH');
+      expect(workspace, locale).toBeTruthy();
+      expect(workspace, locale).not.toBe('Your workspace changed. Refresh the page and send again.');
+    }
+  });
+
   it('localizes creation controls and modes with only Agent route namespaces loaded', async () => {
     const agentNamespaces = LAZY_PAGE_I18N_MANIFEST['super-agent/SuperAgentWorkspace.tsx'];
     for (const locale of NON_ENGLISH_LOCALES) {

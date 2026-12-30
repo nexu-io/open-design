@@ -122,6 +122,13 @@ export const I18N_EXTENSION_SOURCES: readonly I18nExtensionSource[] = [
   { kind: 'multi-locale-json', path: 'studio/src/i18n/desktop-platform-ui.json', namespace: 'core' },
 ];
 
+// A conflict can appear before either Studio or standalone Game loads the Agent dictionary.
+export const CHAT_CONFLICT_KEYS = [
+  'Your workspace changed. Refresh the page and send again.',
+  'Your workspace changed. Nothing was sent. Check your workspace before sending again.',
+  'Account changed. Nothing was sent. Switch back to the original account to retry.',
+] as const;
+
 export const COMPOSITION_ERROR_MESSAGES: readonly string[] = [
   'The project HTML is nested too deeply. Reduce the nesting and try again.',
   'Cannot read composition HTML. Check the root element in index.html and its linked compositions.',
@@ -139,6 +146,7 @@ export const COMPOSITION_ERROR_MESSAGES: readonly string[] = [
 export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   // The chat viewer and the editor both offer recovery of unsaved changes.
   'Unsaved changes', 'Discard changes',
+  ...CHAT_CONFLICT_KEYS,
   // The top-bar feedback dialog shares these labels with lazy feature modules.
   'Bilibili', 'Other', 'Sending…',
   // Shared by Game Studio and HTML Explore.
@@ -147,6 +155,8 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Auto (Recommended)',
   'Uses {model}',
   'Image model',
+  'Image model (home composer)',
+  'Video model',
   'Supports image reference & edit',
   'Smart',
   'Parameter settings',
@@ -188,6 +198,7 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Account credits in USD',
   'Account menu',
   'Account models and your own providers can be selected side by side.',
+  'Account refreshed',
   'Actions for {title}',
   'Ad-revenue game',
   'Advanced parameters',
@@ -267,7 +278,9 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Could not revoke token',
   'Could not save. Try again.',
   'Could not sign out',
+  'Could not start sign-in',
   'Could not start Super Agent',
+  'Could not update account',
   'Could not update conversation',
   'Couldn\'t load your plan and balance. Account models are unaffected and can be used as usual.',
   'Couldn\'t open your browser. Try again.',
@@ -481,6 +494,7 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Token copied',
   'Token name',
   'Token revoked',
+  'Tokens refreshed',
   'Transcription response',
   'Try an idea',
   'Try now',
@@ -494,6 +508,7 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Upgrade (generation offer)',
   'Upgrade to Plus',
   'Upgrade to Plus (subscription offer)',
+  'Upload failed',
   'Upload files',
   'Upload files…',
   'Use a Bearer token to connect external MCP Agents or evaluation runners when OAuth 2.1 is unavailable.',

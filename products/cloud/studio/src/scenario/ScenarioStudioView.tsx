@@ -1,4 +1,5 @@
-import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch, subscribePrivateStorageInvalidation } from '../motion/swrCache';
+import { captureChatResponseScope } from '../utils/chatResponseScope';
+import { subscribePrivateStorageInvalidation } from '../motion/swrCache';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
@@ -8,6 +9,7 @@ import { buildScenarioRunProgress, type ScenarioLifecycleStatus, type ScenarioSt
 import { FieldInput } from '../components/ui/FormField';
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem } from '../components/ui/Menu';
 import type { useToast } from '../hooks/useToast';
+import { captureChatSubmission } from '../motion/chatOwner';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { useUnsentContent } from '../motion/unsentContent';
@@ -81,7 +83,7 @@ export type ScenarioStudioViewProps = {
   onOpenDesignProject(id: string): void; onOpenMotionProject(id: string): Promise<boolean>;
   onOpenStudioScene?(target: StudioDestination, prompt: string): void;
   onCopyAgentPrompt(customPrompt?: string): Promise<boolean>;
-  onRunInSuperAgent?(idea?: string): Promise<{ chatId: string; runId: string | null } | null>;
+  onRunInSuperAgent?(idea?: string, submission?: ReturnType<typeof captureChatSubmission>): Promise<{ chatId: string; runId: string | null } | null>;
   onOpenAgentChat?(chatId: string): void;
   onExportBundle(options?: PoolExportOptions): Promise<ScenarioBundleReceipt | null>;
   onDownloadBundle?(): Promise<void>; exportState?: ScenarioStudioExportState | null; exportingBundle: boolean;
@@ -828,13 +830,9 @@ export function ScenarioStudioView({
     if (retryingStepId) return;
     setRetryingStepId(stepId);
     try {
-      if (onRetryStep) {
-        await onRetryStep(stepId, iteration);
-      } else if (onOpenStepInManual) {
-        onOpenStepInManual(stepId);
-      } else if (onSwitchToManual) {
-        onSwitchToManual();
-      }
+      if (onRetryStep) await onRetryStep(stepId, iteration);
+      else if (onOpenStepInManual) onOpenStepInManual(stepId);
+      else onSwitchToManual?.();
     } finally {
       setRetryingStepId(null);
     }
@@ -860,6 +858,7 @@ export function ScenarioStudioView({
       toast.showToast(t('Fill in {field} first', { field: t('Product or source URL') }), 'error', 'feedback');
       return;
     }
+    const submission = onRunInSuperAgent && captureChatSubmission();
     setMaking(true);
     try {
       if (!(await productSyncRef.current())) return;
@@ -868,9 +867,9 @@ export function ScenarioStudioView({
         return;
       }
       if (onRunInSuperAgent) {
-        const storageEpoch = getPrivateStorageEpoch();
-        const started = await onRunInSuperAgent(latest.current.idea);
-        if (started && isCurrentPrivateStorageEpoch(storageEpoch)) {
+        const scope = captureChatResponseScope(submission);
+        const started = await onRunInSuperAgent(latest.current.idea, submission);
+        if (started && scope.current()) {
           reportAdsClick('ads_workbench', 'create_asset', { sceneId: scenario.id });
           const task: AgentTask = { chatId: started.chatId, runId: started.runId, state: 'running' };
           if (!runIdRef.current || !task.runId || runIdRef.current === task.runId) {
@@ -905,6 +904,7 @@ export function ScenarioStudioView({
   };
 
   const uploadFiles = async (files: File[]) => {
+    const submission = captureChatSubmission();
     if (!files.length) return;
     const current = captureUploadOwner();
     setUploading(true);
@@ -934,7 +934,7 @@ export function ScenarioStudioView({
         }
         try {
           if (!current()) return;
-          const asset = await uploadLibraryAsset(ready);
+          const asset = await uploadLibraryAsset(ready, { submission });
           if (!current()) return;
           uploadSummary.uploaded += 1;
           items.push({

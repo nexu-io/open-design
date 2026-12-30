@@ -14,7 +14,10 @@ const runtimes = [{ status: 'online', agents: [{ models: [{ id: 'test/model', la
 vi.mock('./useAgentRuntimes', () => ({ useAgentRuntimes: () => ({ data: { runtimes } }) }));
 vi.mock('./AccountSettings', () => ({ useAccountSummary: () => ({ account: mockAccount }) }));
 vi.mock('../i18n/I18n', () => ({ useI18n: () => ({ locale: 'en', t: (s: string) => s }) }));
-vi.mock('./authRecoveryStore', () => ({ recordAuthReturnExpectation: vi.fn() }));
+vi.mock('./authRecoveryStore', () => ({
+  beginGuestRecoveryLogin: vi.fn(() => false),
+  recordAuthReturnExpectation: vi.fn(),
+}));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

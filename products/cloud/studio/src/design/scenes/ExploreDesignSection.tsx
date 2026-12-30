@@ -12,7 +12,8 @@ import { trackV2ElementClicked } from '../../motion/trackingV2';
 import { sanitizeSnakeEnum, sanitizeV2EntityId } from '../../../../tracking/v2/contract.ts';
 import { useIntegrationInfo } from '../../motion/useIntegrationInfo';
 import { useCloudAccountEpoch, useIsKnownCloudGuest } from '../../utils/cloudRuntime';
-import { DesignApiError, designClient, setPendingDesignRecreateTemplate } from '../designClient';
+import { createDesignFromTemplate, isDesignAuthError } from '../designWrites';
+import { designClient, setPendingDesignRecreateTemplate } from '../designClient';
 import { DesignTemplateDetailModal } from '../DesignTemplateDetailModal';
 import { ScaledPreviewThumb } from '../ScaledPreviewThumb';
 import type { DesignTabId } from './DesignSceneTabs';
@@ -87,11 +88,11 @@ export const ExploreDesignSection = memo(function ExploreDesignSection({
     if (remixing) return;
     setRemixing(true);
     try {
-      const { project } = await designClient.createProject({ scenario: tpl.scenario, templateId: tpl.id });
+      const projectId = await createDesignFromTemplate(tpl);
       setPreviewIdx(null);
-      onOpenProject(project.id);
+      onOpenProject(projectId);
     } catch (err) {
-      if (err instanceof DesignApiError && err.status === 401 && isCloudWebMode()) {
+      if (isDesignAuthError(err) && isCloudWebMode()) {
         promptGuestRemix(tpl, 'session_expired');
         return;
       }

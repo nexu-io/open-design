@@ -22,11 +22,17 @@ test('mounted clients route account operations to the host and isolate late tuni
   const entry = resolve(dir, 'entry.ts');
   writeFileSync(entry, `
     export * as chats from '../../../studio/src/super-agent/superAgentClient';
+    export * as handoff from '../../../studio/src/motion/superAgentHandoff';
+    export { recoverRejectedHandoff } from '../../../studio/src/super-agent/optimisticHandoff';
+    export { takeRejectedDraft } from '../../../studio/src/super-agent/rejectedChatDraft';
+    export { installCache } from '../src/host/storage/swrCache';
     export { buildHostedChannelPackage } from '../../../studio/src/super-agent/gamePublish/gamePackage';
     export { wechatClient } from '../../../studio/src/super-agent/gamePublish/wechatClient';
     export { bindGameHost } from '../src/host/binding';
     export { gatewayRequest } from '../../../studio/src/motion/gatewayClient';
     export { assetRequest } from '../../../studio/src/motion/assetClient';
+    export { captureChatSubmission } from '../../../studio/src/motion/chatOwner';
+    export { drawPicture } from '../../../studio/src/motion/game/heroDrawing';
     export { motionApi } from '../../../studio/src/motion/useWorkspace';
     export { useAgentRuntimes, useCloudPickerReturns, notifyRuntimesChanged } from '../../../studio/src/motion/useAgentRuntimes';
     export { useMediaCatalog } from '../../../studio/src/motion/useMediaCatalog';
@@ -66,6 +72,51 @@ test('mounted clients route account operations to the host and isolate late tuni
     detachAccount();
     accountMount.abort();
   }
+  await t.test('a handoff rechecks the click before fetch and restores rejected drafts through the shell', async t => {
+    const { host, state, account } = await mount(t, signedIn());
+    ui.bindGameHost(host);
+    ui.installCache(account, host.signal);
+    host.api = { request: t.mock.fn() };
+    ui.handoff.queueSuperAgentHandoff({ prompt: 'Private', autoSend: true });
+    const entry = ui.handoff.consumeSuperAgentHandoffEntry();
+    const pending = ui.chats.createSuperAgentChat({}, entry.payload.submission);
+    state.change(signedIn('next'));
+    await assert.rejects(pending, { name: 'AbortError' });
+    assert.equal(host.api.request.mock.callCount(), 0);
+    const current = { user: 'user', workspace: 'next' };
+    const draft = ui.recoverRejectedHandoff('/', entry, { status: 409, code: 'DRAFT_WORKSPACE_MISMATCH', current });
+    assert.equal(draft.text, 'Private');
+    assert.deepEqual(draft.submission.binding.owner, current);
+
+    ui.handoff.queueSuperAgentHandoff({ prompt: 'Retry', autoSend: true });
+    const retry = ui.handoff.consumeSuperAgentHandoffEntry();
+    assert.equal(ui.recoverRejectedHandoff('/', retry, { status: 409, code: 'DRAFT_OWNER_MISMATCH' }), 'held');
+    assert.equal(ui.takeRejectedDraft('/'), undefined);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(host.session.getAccount.mock.calls.at(-1).arguments, [{ refresh: true }]);
+    assert.equal(ui.takeRejectedDraft('/').text, 'Retry');
+    assert.equal(ui.takeRejectedDraft('/'), undefined);
+    assert.equal(host.api.request.mock.callCount(), 0);
+  });
+  await t.test('a drawing keeps the account of the click', async t => {
+    const { host, state, account } = await mount(t, signedIn());
+    ui.bindGameHost(host);
+    ui.installCache(account, host.signal);
+    const requests = [];
+    host.storage.generation = () => 0;
+    host.api = { request: async (_url, init) => {
+      requests.push(init);
+      return Response.json({ job: { id: 'job', state: 'failed' } });
+    } };
+    const submission = ui.captureChatSubmission();
+    state.change(signedIn('next'));
+    await assert.rejects(ui.drawPicture({ id: 'account:image', provider: 'account', modelId: 'image', mode: 'text-to-image' }, 'A robot', { submission }));
+    assert.equal(requests.length, 1);
+    const headers = new Headers(requests[0].headers);
+    assert.equal(headers.get('x-studio-draft-user-id'), 'user');
+    assert.equal(headers.get('x-studio-draft-workspace-id'), 'first');
+    assert.equal(JSON.parse(requests[0].body).arguments.action, 'generate');
+  });
   for (const diskless of [true, false]) {
     await t.test(diskless ? 'cloud skips unknown account plan refresh' : 'local consumers share plan discovery', async t => {
       const window = testWindow(t);
@@ -283,6 +334,15 @@ test('mounted clients route account operations to the host and isolate late tuni
   await ui.assetRequest({ action: 'list' });
   assert.equal(calls.at(-1).url, base + '/phase1/call');
   assert.equal(JSON.parse(calls.at(-1).init.body).arguments.action, 'list');
+  const drawingArgs = { action: 'generate', modality: 'image', parameters: { mediaWorkbench: 'design' } };
+  await ui.assetRequest(drawingArgs, 'game');
+  assert.deepEqual(JSON.parse(calls.at(-1).init.body), {
+    name: 'openmotion_assets_use', channel: 'gui', arguments: drawingArgs, mediaWorkbench: 'game',
+  });
+  await ui.assetRequest(drawingArgs);
+  assert.equal(JSON.parse(calls.at(-1).init.body).mediaWorkbench, undefined);
+  await ui.assetRequest({ action: 'status', jobId: 'one' }, 'game');
+  assert.equal(JSON.parse(calls.at(-1).init.body).mediaWorkbench, undefined);
   await ui.motionApi('/games?limit=3', {}, 'one two');
   assert.equal(calls.at(-1).url, base + '/games?limit=3&projectId=one%20two');
   await assert.rejects(ui.webPublishClient.list(), ui.WebPublishApiError);
@@ -385,9 +445,16 @@ async function verifyChatRequests(t, { chats, wechatClient }, host) {
   const uploadId = '73f4622b-92ac-429d-8044-19c41ef00eb0';
   const uploadUrl = 'https://storage.invalid/object';
   const uploads = productApiPrefix('game') + '/super-agent/uploads/';
+  const requests = [];
+  let sessionUser = 'user';
   const fetch = async (url, init) => {
     assert.equal(init.method, 'POST');
+    assert.equal(url.origin, host.route.current().origin);
+    const headers = new Headers(init.headers);
+    const user = headers.get('x-studio-draft-user-id');
+    requests.push([url.pathname, headers.get('x-studio-draft-state'), user, headers.get('x-studio-draft-workspace-id')]);
     if (url.pathname === uploads + 'tickets') {
+      if (user && user !== sessionUser) return Response.json({ code: 'DRAFT_OWNER_MISMATCH' }, { status: 409 });
       assert.deepEqual(JSON.parse(init.body), {
         name: file.name, relativePath: 'folder/' + file.name, chatId, sizeBytes: file.size, mimeType: file.type,
       });
@@ -399,11 +466,20 @@ async function verifyChatRequests(t, { chats, wechatClient }, host) {
   host.api = createGameApi({ ...host, origin: host.route.current().origin, sdk: { fetch } });
   const put = t.mock.method(globalThis, 'fetch', async (url, init) => {
     assert.equal(url.href, uploadUrl);
+    assert.equal(init.method, 'PUT');
+    assert.deepEqual([...new Headers(init.headers)], [['content-type', 'application/octet-stream']]);
     assert.equal(init.body, file);
     return new Response();
   });
   const attachment = await chats.uploadSuperAgentFile(file, 'folder/' + file.name, { chatId });
   assert.deepEqual(attachment, { id: 'saved' });
+  const owner = ['owned', 'user', 'first'];
+  assert.deepEqual(requests, [[uploads + 'tickets', ...owner], [uploads + uploadId + '/confirm', ...owner]]);
+  // The cookie has changed but the mounted account has not received the notification yet.
+  sessionUser = 'second';
+  const next = new File(['next'], 'second.txt', { type: 'text/plain' });
+  await assert.rejects(chats.uploadSuperAgentFile(next, next.name, { chatId }), /HTTP 409/);
+  assert.deepEqual(requests.slice(2), [[uploads + 'tickets', ...owner]]);
   assert.equal(put.mock.callCount(), 1);
   put.mock.restore();
   const previous = globalThis.EventSource;

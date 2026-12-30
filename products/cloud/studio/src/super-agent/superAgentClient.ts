@@ -1,3 +1,7 @@
+import { AcceptedChatOutsideScope, assertChatDispatch, captureChatResponseScope } from '../utils/chatResponseScope';
+import type { NewChat } from './chatSend';
+import { captureChatSubmission } from '../motion/chatOwnerBinding';
+import { chatHeaders, type ChatSubmission } from '../../../shared/chat-submission';
 import { deletedChatIds } from './deletedChats';
 import type { BrowserScreenshotResult } from '../../../shared/browser';
 import type { PreviewKind } from '../../../shared/game-asset-preview';
@@ -8,13 +12,9 @@ import type {
   SuperAgentArtifact,
   SuperAgentChat,
   SuperAgentChatSummary,
-  SuperAgentEngine,
-  SuperAgentExternalHandoff,
   SuperAgentExternalTaskSummary,
   SuperAgentFeedbackReason,
   SuperAgentFeedbackScene,
-  SuperAgentIntent,
-  SuperAgentInteractionTrack,
   SuperAgentModeId,
   SuperAgentPermissionMode,
   SuperAgentPreferences,
@@ -72,6 +72,7 @@ function synchronizeCacheOwner(): string {
 }
 
 const chatCache = new Map<string, { value: SuperAgentChat; expiresAt: number }>();
+const chatSnapshotListeners = new Set<(chat: SuperAgentChat) => void>();
 const inflightChats = new Map<string, Promise<{ conversation: SuperAgentChat }>>();
 
 let chatListCache: { value: SuperAgentChatSummary[]; externalTasks: SuperAgentExternalTaskSummary[]; expiresAt: number } | null = null;
@@ -144,6 +145,8 @@ export function isStaleSuperAgentSnapshot(current: SuperAgentChat | null | undef
 
 export function seedCachedSuperAgentChat(chat: SuperAgentChat, source: ChatSnapshotSource = 'snapshot'): void {
   synchronizeCacheOwner();
+  // A turn can start over HTTP before the stream sends anything, even without a cache.
+  for (const listener of chatSnapshotListeners) listener(chat);
   if (!isClientCacheEnabled()) return;
   const existing = chatCache.get(chat.id)?.value;
   if (isStaleSuperAgentSnapshot(existing, chat)) return;
@@ -202,15 +205,21 @@ export function prefetchSuperAgentWorkspace(): void {
   }
 }
 
-async function saRequest<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
+async function saRequest<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal, submission?: ChatSubmission): Promise<T> {
   const owner = synchronizeCacheOwner();
+  const scope = submission && owner !== 'local' ? captureChatResponseScope(submission) : undefined;
+  const headers = submission ? await chatHeaders(submission) : {};
+  assertChatDispatch(method, path, submission);
   const response = await gameFetch(`${SUPER_AGENT_API}${path}`, {
     method,
     ...(signal ? { signal } : {}),
-    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }),
   });
   const text = await response.text();
-  if (owner !== superAgentCacheOwner()) throw new DOMException('The active workspace changed.', 'AbortError');
+  if (owner !== superAgentCacheOwner() && response.status !== 409) {
+    if (!submission || !response.ok) throw new DOMException('The active workspace changed.', 'AbortError');
+    if (!getCachedCloudDisklessMode() || !scope?.hydrated()) throw new AcceptedChatOutsideScope();
+  }
   let data: any = {};
   try {
     data = text ? JSON.parse(text) : {};
@@ -219,7 +228,7 @@ async function saRequest<T>(path: string, method = 'GET', body?: unknown, signal
   }
   if (!response.ok) {
     const error = new Error(typeof data?.error === 'string' ? data.error : `Request failed (${response.status})`);
-    throw Object.assign(error, { status: response.status, ...(typeof data?.code === 'string' ? { code: data.code } : {}) });
+    throw Object.assign(error, { status: response.status, current: data?.current, ...(typeof data?.code === 'string' ? { code: data.code } : {}) });
   }
   return data as T;
 }
@@ -390,27 +399,7 @@ export async function dismissExternalSuperAgentTask(studio: 'game', projectId: s
   return saRequest<{ dismissed: boolean }>(`/external-tasks/${encodeURIComponent(studio)}/${encodeURIComponent(projectId)}/dismiss`, 'POST');
 }
 
-export async function createSuperAgentChat(body: {
-  title?: string;
-  intent?: SuperAgentIntent;
-  initialArtifact?: Partial<SuperAgentArtifact>;
-  externalHandoff?: SuperAgentExternalHandoff;
-  runtimeId?: string;
-  engine?: SuperAgentEngine;
-  model?: string;
-  permissionMode?: SuperAgentPermissionMode;
-  interactionTrack?: SuperAgentInteractionTrack;
-  supportsChoiceCard?: boolean;
-  /** Originating public share link ID (`share_id`) carried into Super Agent `work_created.ref_share_id`. */
-  refShareId?: string;
-  /** Creating again with the same ID returns the same conversation. */
-  requestId?: string;
-  /**
-   * The first message, started in the same request. If it cannot start, the conversation is not kept and the
-   * request fails with the turn's error (OPEND-6641).
-   */
-  turn?: SuperAgentTurnInput;
-} = {}) {
+export async function createSuperAgentChat(body: NewChat = {}, submission?: ChatSubmission) {
   invalidateChatListCache();
   const resolvedRefShareId = body.refShareId ?? readV2ShareReferral().refShareId;
   const payload = resolvedRefShareId && body.refShareId === undefined
@@ -418,7 +407,7 @@ export async function createSuperAgentChat(body: {
     : body;
   let res: { conversation: SuperAgentChat; turnStarted?: boolean };
   try {
-    res = await saRequest<{ conversation: SuperAgentChat; turnStarted?: boolean }>('/chats', 'POST', payload);
+    res = await saRequest<{ conversation: SuperAgentChat; turnStarted?: boolean }>('/chats', 'POST', payload, undefined, submission);
   } catch (error) {
     // Another tab may have listed the conversation before the server removed it.
     invalidateChatListCache();
@@ -428,12 +417,12 @@ export async function createSuperAgentChat(body: {
   // A server from before OPEND-6641 (still serving during a rolling deploy) creates the conversation and ignores
   // the message: start it the old way.
   if (body.turn && res?.conversation && !res.turnStarted) {
-    return { conversation: (await startSuperAgentTurn(res.conversation.id, body.turn)).conversation };
+    return { conversation: (await startSuperAgentTurn(res.conversation.id, body.turn, submission)).conversation };
   }
   return { conversation: res.conversation };
 }
 
-export async function getSuperAgentChat(id: string, { fresh = false }: { fresh?: boolean } = {}) {
+export async function getSuperAgentChat(id: string, { fresh = false, signal }: { fresh?: boolean; signal?: AbortSignal } = {}) {
   synchronizeCacheOwner();
   if (!fresh && isClientCacheEnabled()) {
     const cached = chatCache.get(id);
@@ -441,11 +430,14 @@ export async function getSuperAgentChat(id: string, { fresh = false }: { fresh?:
       return { conversation: cached.value };
     }
   }
+  const path = `/chats/${encodeURIComponent(id)}`;
+  // A subscription owns its cancellable read. Only show() can commit it after checking for newer frames.
+  if (signal) return saRequest<{ conversation: SuperAgentChat }>(path, 'GET', undefined, signal);
   const existing = inflightChats.get(id);
   if (existing) return existing;
 
   const gen = chatCacheGeneration;
-  const run = saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}`).then(res => {
+  const run = saRequest<{ conversation: SuperAgentChat }>(path).then(res => {
     if (isClientCacheEnabled() && gen === chatCacheGeneration && res?.conversation) {
       seedCachedSuperAgentChat(res.conversation);
     }
@@ -467,9 +459,10 @@ export async function updateSuperAgentChat(
     addArtifact?: Partial<SuperAgentArtifact>;
     removeArtifactId?: string;
   },
+  submission?: ChatSubmission,
 ) {
   invalidateChatListCache();
-  const res = await saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}`, 'PATCH', patch);
+  const res = await saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}`, 'PATCH', patch, undefined, submission);
   if (res?.conversation) seedCachedSuperAgentChat(res.conversation, 'http-patch');
   return res;
 }
@@ -483,9 +476,9 @@ export async function deleteSuperAgentChat(id: string) {
   return result;
 }
 
-export async function startSuperAgentTurn(id: string, input: SuperAgentTurnInput) {
+export async function startSuperAgentTurn(id: string, input: SuperAgentTurnInput, submission?: ChatSubmission) {
   invalidateChatListCache();
-  const res = await saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}/turn`, 'POST', input);
+  const res = await saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}/turn`, 'POST', input, undefined, submission);
   if (res?.conversation) seedCachedSuperAgentChat(res.conversation);
   return res;
 }
@@ -501,9 +494,9 @@ export async function switchSuperAgentChatModel(id: string, model: string, reque
   return res;
 }
 
-export async function enqueueSuperAgentMessage(id: string, input: SuperAgentTurnInput) {
+export async function enqueueSuperAgentMessage(id: string, input: SuperAgentTurnInput, submission?: ChatSubmission) {
   invalidateChatListCache();
-  const res = await saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}/queue`, 'POST', input);
+  const res = await saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}/queue`, 'POST', input, undefined, submission);
   if (res?.conversation) seedCachedSuperAgentChat(res.conversation);
   return res;
 }
@@ -512,12 +505,13 @@ export async function updateSuperAgentQueuedMessage(
   id: string,
   queueId: string,
   patch: Omit<Partial<SuperAgentTurnInput>, 'mode'> & { mode?: SuperAgentModeId | null },
+  submission?: ChatSubmission,
 ) {
   invalidateChatListCache();
   const res = await saRequest<{ conversation: SuperAgentChat }>(
     `/chats/${encodeURIComponent(id)}/queue/${encodeURIComponent(queueId)}`,
     'PATCH',
-    patch,
+    patch, undefined, submission,
   );
   if (res?.conversation) seedCachedSuperAgentChat(res.conversation, 'http-patch');
   return res;
@@ -533,12 +527,12 @@ export async function deleteSuperAgentQueuedMessage(id: string, queueId: string)
   return res;
 }
 
-export async function sendSuperAgentQueuedMessageNow(id: string, queueId: string) {
+export async function sendSuperAgentQueuedMessageNow(id: string, queueId: string, submission?: ChatSubmission) {
   invalidateChatListCache();
   const res = await saRequest<{ conversation: SuperAgentChat }>(
     `/chats/${encodeURIComponent(id)}/queue/${encodeURIComponent(queueId)}/send`,
     'POST',
-    {},
+    {}, undefined, submission,
   );
   if (res?.conversation) seedCachedSuperAgentChat(res.conversation);
   return res;
@@ -556,13 +550,14 @@ export async function approveSuperAgentAction(
   approvalId: string,
   accepted: boolean,
   alwaysAllow = false,
+  submission?: ChatSubmission,
 ) {
   invalidateChatListCache();
   const res = await saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}/approve`, 'POST', {
     approvalId,
     accepted,
     ...(alwaysAllow ? { alwaysAllow: true } : {}),
-  });
+  }, undefined, submission);
   if (res?.conversation) seedCachedSuperAgentChat(res.conversation);
   return res;
 }
@@ -571,6 +566,8 @@ export async function approveSuperAgentAction(
 const EVENT_SOURCE_CLOSED = 2;
 const STREAM_REOPEN_BASE_MS = 1_000;
 const STREAM_REOPEN_MAX_MS = 30_000;
+const STREAM_RETRY_MS = 15_000;
+const STREAM_SILENCE_MS = 45_000;
 
 export function subscribeSuperAgentChat(
   id: string,
@@ -580,17 +577,32 @@ export function subscribeSuperAgentChat(
   if (typeof EventSource === 'undefined') return () => {};
   const owner = synchronizeCacheOwner();
   let source: EventSource;
-  let current: SuperAgentChat | null = null;
-  /** The SSE ID of the event `current` came from; a patch applies only to that state. */
-  let currentEventId = '';
+  // HTTP receipts can advance the watchdog state, but only SSE frames can be patch bases.
+  let current = peekCachedSuperAgentChat(id);
+  let patchBase: { chat: SuperAgentChat; eventId: string } | null = null;
+  let lastActivityAt = 0;
+  let watchdog: ReturnType<typeof setTimeout> | null = null;
+  let resyncInFlight: AbortController | null = null;
   let closed = false;
   let reopenTimer: ReturnType<typeof setTimeout> | null = null;
   let reopenAttempt = 0;
   let unsubscribeOwner = () => {};
   let unsubscribeDispose = () => {};
+  const cancelResync = () => {
+    resyncInFlight?.abort();
+    resyncInFlight = null;
+  };
+  const stopWatchdog = () => {
+    if (watchdog !== null) clearTimeout(watchdog);
+    watchdog = null;
+  };
   const close = () => {
     if (closed) return;
     closed = true;
+    chatSnapshotListeners.delete(trackSnapshot);
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibilityChange);
+    stopWatchdog();
+    cancelResync();
     if (reopenTimer !== null) clearTimeout(reopenTimer);
     reopenTimer = null;
     source.close();
@@ -603,76 +615,134 @@ export function subscribeSuperAgentChat(
     close();
     return false;
   };
+  const isActive = () => current?.state === 'running' || current?.state === 'waiting';
+  const updateWatchdog = (minDelay = 0) => {
+    const hidden = typeof document !== 'undefined' && document.hidden;
+    if (closed || hidden || !isActive() || source.readyState === EVENT_SOURCE_CLOSED) {
+      stopWatchdog();
+      return;
+    }
+    if (watchdog !== null || resyncInFlight) return;
+    const remaining = STREAM_SILENCE_MS - (Date.now() - lastActivityAt);
+    watchdog = setTimeout(() => {
+      watchdog = null;
+      if (Date.now() - lastActivityAt >= STREAM_SILENCE_MS) void resync();
+      else updateWatchdog();
+    }, Math.max(minDelay, remaining));
+  };
+  const onVisibilityChange = () => updateWatchdog();
+  const trackSnapshot = (next: SuperAgentChat) => {
+    if (next.id !== id || next === current || !isCurrent() || isStaleSuperAgentSnapshot(current, next)) return;
+    current = next;
+    updateWatchdog();
+  };
   const show = (next: SuperAgentChat) => {
     current = next;
     seedCachedSuperAgentChat(next);
     onChat(next);
   };
+  const showFrame = (next: SuperAgentChat, eventId: string) => {
+    patchBase = { chat: next, eventId };
+    if (isStaleSuperAgentSnapshot(current, next)) return;
+    show(next);
+    updateWatchdog();
+  };
   const open = () => {
-    current = null;
-    currentEventId = '';
-    source = createGameEventSource(`${SUPER_AGENT_API}/chats/${encodeURIComponent(id)}/events`);
-    source.addEventListener('chat', event => {
-      if (!isCurrent()) return;
+    patchBase = null;
+    lastActivityAt = Date.now();
+    const stream = createGameEventSource(`${SUPER_AGENT_API}/chats/${encodeURIComponent(id)}/events`);
+    source = stream;
+    updateWatchdog();
+    const recordFrame = () => {
+      if (source !== stream || !isCurrent()) return false;
+      lastActivityAt = Date.now();
+      // Even a frame in the same millisecond supersedes a pending silence check.
+      if (resyncInFlight) {
+        cancelResync();
+        updateWatchdog();
+      }
+      return true;
+    };
+    stream.addEventListener('ping', recordFrame);
+    stream.addEventListener('chat', event => {
+      if (!recordFrame()) return;
       reopenAttempt = 0;
       try {
-        show(JSON.parse((event as MessageEvent).data) as SuperAgentChat);
-        currentEventId = (event as MessageEvent).lastEventId;
+        showFrame(JSON.parse((event as MessageEvent).data) as SuperAgentChat, (event as MessageEvent).lastEventId);
       } catch {
         /* ignore malformed frame */
       }
     });
     // While a turn runs the server sends only what changed since its previous event.
-    source.addEventListener('chat-patch', event => {
-      if (!isCurrent()) return;
+    stream.addEventListener('chat-patch', event => {
+      if (!recordFrame()) return;
       let next: SuperAgentChat | null = null;
       try {
         const patch = JSON.parse((event as MessageEvent).data) as SuperAgentChatPatch;
-        if (current && patch.base === currentEventId) next = applyChatPatch(current, patch);
+        if (patchBase && patch.base === patchBase.eventId) next = applyChatPatch(patchBase.chat, patch);
       } catch {
         /* resubscribe below */
       }
       if (next) {
-        show(next);
-        currentEventId = (event as MessageEvent).lastEventId;
+        showFrame(next, (event as MessageEvent).lastEventId);
         return;
       }
       // This view missed an event: subscribe again for the whole conversation.
       source.close();
       if (!closed) open();
     });
-    source.onerror = () => {
-      if (!isCurrent()) return;
+    stream.onerror = () => {
+      if (source !== stream || !isCurrent()) return;
       onError?.();
       // The browser retries a dropped stream by itself, but a stream answered with an error status (a 503
       // during a rolling deploy) stays closed for good.
-      if (source.readyState === EVENT_SOURCE_CLOSED) reopenAfterClose();
+      if (stream.readyState === EVENT_SOURCE_CLOSED) {
+        stopWatchdog();
+        reopenAfterClose();
+      }
     };
   };
   const reopenAfterClose = () => {
-    if (closed || reopenTimer !== null) return;
+    if (closed || reopenTimer !== null || resyncInFlight) return;
     const delay = Math.min(STREAM_REOPEN_MAX_MS, STREAM_REOPEN_BASE_MS * 2 ** reopenAttempt);
     reopenAttempt += 1;
     reopenTimer = setTimeout(() => {
       reopenTimer = null;
-      if (!isCurrent()) return;
-      // EventSource hides the status that closed it. The conversation request tells a conversation that is
-      // gone or no longer readable apart from a restarting or briefly unavailable server.
-      void getSuperAgentChat(id, { fresh: true }).then(
-        () => {
-          if (isCurrent()) open();
-        },
-        (error: unknown) => {
-          if (!isCurrent()) return;
-          const status = (error as { status?: unknown } | null)?.status;
-          if (status === 401 || status === 403 || status === 404) return;
-          if ((error as { name?: unknown } | null)?.name === 'AbortError') return;
-          reopenAfterClose();
-        },
-      );
+      void resync();
     }, delay);
   };
+  // A stream can close while the watchdog is reading. Let that same request drive recovery.
+  const resync = async () => {
+    if (!isCurrent() || resyncInFlight || reopenTimer !== null) return;
+    const stream = source;
+    const controller = new AbortController();
+    resyncInFlight = controller;
+    let res: { conversation: SuperAgentChat } | undefined;
+    try {
+      res = await getSuperAgentChat(id, { fresh: true, signal: controller.signal });
+    } catch (error) {
+      if (controller.signal.aborted || !isCurrent()) return;
+      const failure = error as { status?: unknown; name?: unknown } | null;
+      const status = failure?.status;
+      if (status === 401 || status === 403 || status === 404 || failure?.name === 'AbortError') close();
+    } finally {
+      if (resyncInFlight === controller) resyncInFlight = null;
+    }
+    if (controller.signal.aborted || !isCurrent() || source !== stream) return;
+    if (!res?.conversation) {
+      if (stream.readyState === EVENT_SOURCE_CLOSED) reopenAfterClose();
+      else updateWatchdog(STREAM_RETRY_MS);
+      return;
+    }
+    if (!isStaleSuperAgentSnapshot(current, res.conversation)) show(res.conversation);
+    if (!isCurrent() || source !== stream) return;
+    // Even a completed turn needs a live stream for the next turn in this conversation.
+    stream.close();
+    open();
+  };
   open();
+  chatSnapshotListeners.add(trackSnapshot);
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibilityChange);
   unsubscribeDispose = onGameApiDispose(close);
   unsubscribeOwner = subscribeSuperAgentCacheOwner(() => { isCurrent(); });
   return close;
@@ -707,13 +777,16 @@ export async function uploadSuperAgentAnnotationImage(
   dataUrl: string,
   previewSessionId = 'preview',
   signal?: AbortSignal,
+  submission = captureChatSubmission(),
 ): Promise<{ id: string; screenshotUrl: string; screenshotPath: string }> {
   const endpoint = chatId
     ? `${SUPER_AGENT_API}/chats/${encodeURIComponent(chatId)}/annotations`
     : `${SUPER_AGENT_API}/preview-annotations/${encodeURIComponent(previewSessionId)}`;
+  const headers = await chatHeaders(submission);
+  assertChatDispatch('POST', '/uploads', submission);
   const response = await gameFetch(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify({ dataUrl }),
     signal,
   });
@@ -727,6 +800,7 @@ export async function tryUploadSuperAgentAnnotationScreenshot(
   chatId: string | null,
   capture: (signal: AbortSignal) => Promise<string | null>,
   previewSessionId?: string,
+  submission = captureChatSubmission(),
 ) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -743,7 +817,7 @@ export async function tryUploadSuperAgentAnnotationScreenshot(
     const compressed = await compressAnnotationPngDataUrl(dataUrl);
     if (estimateDataUrlDecodedBytes(compressed) >= ANNOTATION_PNG_MAX_BYTES) return null;
     controller.signal.throwIfAborted();
-    return uploadSuperAgentAnnotationImage(chatId, compressed, previewSessionId, controller.signal);
+    return uploadSuperAgentAnnotationImage(chatId, compressed, previewSessionId, controller.signal, submission);
   };
   try {
     return await Promise.race([upload(), deadline]);
@@ -799,7 +873,7 @@ function uploadPath(file: File): string {
 export async function uploadSuperAgentFile(
   file: File,
   relativePath?: string,
-  options?: { chatId?: string; signal?: AbortSignal },
+  options?: { chatId?: string; signal?: AbortSignal; submission?: ChatSubmission },
 ): Promise<SuperAgentResourceAttachment> {
   if (!getCachedCloudDisklessMode() && isMediaLibraryCandidate(file)) {
     try {
@@ -826,9 +900,13 @@ export async function uploadSuperAgentFile(
     throw new Error('Uploaded file cannot be empty');
   }
   const chatId = options?.chatId?.trim();
+  const submission = options?.submission ?? captureChatSubmission();
+  const headers = submission ? await chatHeaders(submission) : {};
+  assertChatDispatch('POST', '/uploads', submission);
   const response = await gameFetch(`${SUPER_AGENT_API}/uploads`, {
     method: 'POST',
     headers: {
+      ...headers,
       'Content-Type': file.type || 'application/octet-stream',
       'X-File-Name': encodeURIComponent(file.name || 'uploaded-file.txt'),
       'X-File-Path': encodeURIComponent(relativePath || uploadPath(file)),
@@ -839,7 +917,7 @@ export async function uploadSuperAgentFile(
   });
   const value = await response.json().catch(() => null);
   if (!response.ok || !value?.attachment) {
-    throw new Error(value?.error || `HTTP ${response.status}`);
+    throw Object.assign(new Error(value?.error || `HTTP ${response.status}`), { status: response.status });
   }
   return value.attachment as SuperAgentResourceAttachment;
 }

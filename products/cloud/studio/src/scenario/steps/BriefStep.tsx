@@ -115,7 +115,12 @@ export function BriefStep({
 
   // Reset form when scenario or run id changes
   const runId = run?.id ?? null;
+  const formKey = `${scenario.id}:${runId}`;
+  const formKeyRef = useRef(formKey);
   useEffect(() => {
+    // Reconnecting a hidden editor runs this again. Its unsaved text still belongs to the same run.
+    if (formKeyRef.current === formKey) return;
+    formKeyRef.current = formKey;
     dirtyFieldsRef.current.clear();
     setValues(initialBriefValues(scenario.briefFields, run?.brief, locale));
     setPromptsExpanded(false);

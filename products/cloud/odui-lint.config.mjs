@@ -3,6 +3,7 @@ export default {
   include: [
     'studio/src',
     'packages/game/src',
+    'packages/game-model-preview',
     'packages/opendesign-studio/src',
     'packages/opendesign-share-web/src',
   ],

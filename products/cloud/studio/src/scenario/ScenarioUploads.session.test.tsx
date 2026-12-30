@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
 import { installPrivateSession, readPrivateView, verifyPrivateSession } from '../motion/privateSession';
+import { acceptVerifiedSession, resetAccountSummaryCacheForTest } from '../motion/AccountSettings';
 import { setPrivateSwrIdentity } from '../motion/swrCache';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { ScenarioWorkspace } from './ScenarioWorkspace';
@@ -30,14 +31,12 @@ it.each(['manual', 'studio', 'product'] as const)('ends the %s selection when th
       });
     }
     const data = path === '/auth/me'
-      ? { authenticated: true, user: { id: owner }, activeWorkspaceId: 'one' }
+      ? { authenticated: true, user: { id: owner }, activeWorkspace: { id: 'one' } }
       : { run, runs: [run], assets: [], products: [] };
     return Response.json(data, { headers: { 'X-Studio-Owner': owner } });
   });
   setCachedCloudDisklessMode(true);
-  const dispose = installPrivateSession(account => {
-    setPrivateSwrIdentity({ userId: account?.user?.id, workspaceId: 'one' });
-  });
+  const dispose = installPrivateSession(acceptVerifiedSession);
   try {
     await act(async () => verifyPrivateSession());
     await act(async () => root.render(<I18nProvider initialLocale="en">
@@ -64,6 +63,7 @@ it.each(['manual', 'studio', 'product'] as const)('ends the %s selection when th
   } finally {
     await act(async () => root.unmount());
     dispose();
+    resetAccountSummaryCacheForTest();
     setPrivateSwrIdentity(null);
     setCachedCloudDisklessMode(null);
     vi.unstubAllGlobals();
@@ -85,6 +85,9 @@ it.each(['pool', 'drop', 'media', 'product'] as const)('binds %s tickets and ass
   vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
     const owner = new Headers(init?.headers).get('X-Studio-Owner')!;
     if (path.endsWith('/tickets')) {
+      const headers = new Headers(init?.headers);
+      expect(headers.get('x-studio-draft-user-id')).toBe('one');
+      expect(headers.get('x-studio-draft-workspace-id')).toBe(owner);
       tickets.push(owner);
       return Response.json({ uploadId: 'up', uploadUrl: 'https://storage.test/put' });
     }
@@ -96,14 +99,12 @@ it.each(['pool', 'drop', 'media', 'product'] as const)('binds %s tickets and ass
     const args = JSON.parse(String(init?.body ?? '{}')).arguments?.scenario;
     const run = makeRun({ id: args?.runId ?? RUN_ID });
     const data = path === '/auth/me'
-      ? { authenticated: true, user: { id: 'one' }, activeWorkspaceId: workspace }
+      ? { authenticated: true, user: { id: 'one' }, activeWorkspace: { id: workspace } }
       : { run, runs: [run], asset, poolItemIds: ['photo'], assets: [], products: [] };
     return Response.json(data, { headers: { 'X-Studio-Owner': workspace } });
   });
   setCachedCloudDisklessMode(true);
-  const dispose = installPrivateSession(account => {
-    setPrivateSwrIdentity({ userId: account?.user?.id, workspaceId: account?.activeWorkspaceId });
-  });
+  const dispose = installPrivateSession(acceptVerifiedSession);
   const verify = async (next: string) => {
     workspace = next;
     await act(async () => verifyPrivateSession(true));
@@ -176,6 +177,7 @@ it.each(['pool', 'drop', 'media', 'product'] as const)('binds %s tickets and ass
   } finally {
     await act(async () => root.unmount());
     dispose();
+    resetAccountSummaryCacheForTest();
     setPrivateSwrIdentity(null);
     setCachedCloudDisklessMode(null);
     vi.unstubAllGlobals();

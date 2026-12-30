@@ -1,10 +1,138 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { ChatSubmission } from '../../../shared/chat-submission';
+import type { SkillParameters } from './skillCatalog';
 import type { AssetDraft } from './AssetComposer';
-import { getPrivateSwrIdentity } from './swrCache';
-import { clearGuestStudioAutoSubmit, retireUnclaimedStudioIntent } from './authRecoveryStore';
+import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateAccount, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity, waitForPrivateOwnerVerification } from './swrCache';
+import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
+import { clearGuestStudioAutoSubmit, matchesAuthReturnPath, retireUnclaimedStudioIntent, type AuthPendingDraft } from './authRecoveryStore';
 import { deferGuestLoginReturn, guestActionStore, verifyGuestLoginReturn } from './guestAction';
-import type { useAccountSummary } from './AccountSettings';
+import { useAccountSummary } from './AccountSettings';
 import { subscribeStudioDraftReset } from './studioDraftSession';
+
+// Keep retries outside the hidden route. The session notice starts the initial coalesced read.
+export function useOwnerVerification(refresh: (billing: boolean, coalesce: boolean) => Promise<unknown>) {
+  const checking = useSyncExternalStore(subscribePrivateSwrIdentity, isVerifyingPrivateOwner, () => false);
+  useVisibilityPolling(async () => {
+    if (!isVerifyingPrivateOwner()) return;
+    if (navigator.onLine === false) throw new Error('Offline');
+    await refresh(false, true);
+    // The summary hook reports transient failures as an empty result. Back off until verified.
+    if (isVerifyingPrivateOwner()) throw new Error('Account verification pending');
+  }, { enabled: checking, immediate: false, intervalMs: 2000 });
+  useEffect(() => {
+    if (!checking) return;
+    const reconnect = () => { if (isVerifyingPrivateOwner()) void refresh(false, true); };
+    window.addEventListener('online', reconnect);
+    return () => window.removeEventListener('online', reconnect);
+  }, [checking, refresh]);
+  return checking;
+}
+
+// A media mode may already be hidden by Activity when verification starts.
+// Watch the request until it settles, even while the editor's effects are disconnected.
+function watchDraftOwner(epoch: number, interrupt: () => void) {
+  const unsubscribe = subscribePrivateSwrIdentity(() => {
+    if (isCurrentPrivateAccount(epoch)) return;
+    unsubscribe();
+    interrupt();
+  });
+  return unsubscribe;
+}
+
+export function useAssetUploadSession(homeMedia: boolean) {
+  const owner = getPrivateAccountLeaveEpoch();
+  const stopWatching = useRef<() => void>(undefined);
+  const uploadSession = useRef(0);
+  const pickerSession = useRef(0);
+  const uploadingRef = useRef(false);
+  const [uploading, setUploading] = useState(false);
+  const [extendingVideoId, setExtendingVideoId] = useState<string | null>(null);
+  const interrupt = () => {
+    stopWatching.current?.();
+    uploadSession.current++;
+    pickerSession.current++;
+    uploadingRef.current = false;
+    setUploading(false);
+    setExtendingVideoId(null);
+  };
+  const beginUpload = () => {
+    if (!isCurrentPrivateAccount(owner)) return;
+    stopWatching.current = watchDraftOwner(owner, interrupt);
+    uploadingRef.current = true;
+    setUploading(true);
+    return uploadSession.current;
+  };
+  const endUpload = (session: number) => {
+    if (session !== uploadSession.current) return;
+    stopWatching.current?.();
+    uploadingRef.current = false;
+    setUploading(false);
+  };
+  useEffect(() => () => {
+    if (!homeMedia || isVerifyingPrivateOwner()) interrupt();
+  }, [homeMedia]);
+  return { uploading, uploadingRef, uploadSession, pickerSession, beginUpload, endUpload, extendingVideoId, setExtendingVideoId };
+}
+
+export function useGenerationSubmit(homeMedia = false) {
+  const draftEpoch = getPrivateStorageEpoch();
+  const submitRef = useRef<(autoRetry?: { submission?: ChatSubmission }) => Promise<void>>(async () => {});
+  const [busy, setBusy] = useState(false);
+  const mounted = useRef(true);
+  const generation = useRef<{ pending: boolean } | null>(null);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      // Activity disconnects effects while verification hides the editor.
+      if (homeMedia || isVerifyingPrivateOwner()) return;
+      generation.current = null;
+      setBusy(false);
+    };
+  }, [homeMedia]);
+  const beginGeneration = (retry = false) => {
+    const attempt = retry ? generation.current : { pending: false };
+    if (!attempt || generation.current?.pending || !isCurrentPrivateStorageEpoch(draftEpoch)) return;
+    attempt.pending = true;
+    generation.current = attempt;
+    setBusy(true);
+    let interrupted = false;
+    const stopWatching = subscribePrivateSwrIdentity(() => {
+      if (isVerifyingPrivateOwner()) interrupted = true;
+      if (draftEpoch === getPrivateStorageEpoch()) return;
+      stopWatching();
+      if (generation.current !== attempt) return;
+      generation.current = null;
+      setBusy(false);
+    });
+    const isCurrent = () => generation.current === attempt && isCurrentPrivateStorageEpoch(draftEpoch);
+    const waitForOwner = () => waitForPrivateOwnerVerification(draftEpoch);
+    // A Generate again click still preparing its first request hasn't submitted anything yet.
+    const canStart = () => !interrupted && isCurrent();
+    const finish = () => {
+      stopWatching();
+      attempt.pending = false;
+      if (generation.current === attempt) setBusy(false);
+    };
+    const onRecovered = async (submission?: ChatSubmission) => {
+      if (!mounted.current || attempt.pending || !isCurrent()) return;
+      // A failed retry leaves this callback live for Try again. Success consumes it.
+      await submitRef.current({ submission });
+      if (generation.current === attempt) generation.current = null;
+    };
+    return { isCurrent, waitForOwner, canStart, onRecovered, draftEpoch, finish };
+  };
+  return { busy, setBusy, mounted, submitRef, beginGeneration };
+}
+
+export function useOpeningDraft({ pathname, search, hash }: Pick<Location, 'pathname' | 'search' | 'hash'>) {
+  const [opening, setOpening] = useState<{ draft: AuthPendingDraft; epoch: number } | null>(null);
+  useEffect(() => subscribePrivateStorageInvalidation(() => setOpening(null)), []);
+  useEffect(() => {
+    if (opening && !matchesAuthReturnPath(opening.draft.returnTo)) setOpening(null);
+  }, [opening, pathname, search, hash]);
+  return [opening, setOpening] as const;
+}
 
 export function useGuestAction() {
   return useSyncExternalStore(guestActionStore.subscribe, guestActionStore.approved, () => null);
@@ -14,8 +142,9 @@ export function useGuestLoginStatus() {
   return useSyncExternalStore(guestActionStore.subscribe, guestActionStore.status, () => null);
 }
 
-export function useGuestLoginReturn(status: ReturnType<typeof useGuestLoginStatus>, summary: ReturnType<typeof useAccountSummary>) {
-  const { account, error, refresh } = summary;
+export function useGuestLoginReturn() {
+  const status = useGuestLoginStatus();
+  const { account, error, refresh } = useAccountSummary({ eager: Boolean(status) });
   useEffect(() => {
     if (status !== 'checking') return;
     const timeout = window.setTimeout(deferGuestLoginReturn, 10_000);
@@ -28,7 +157,7 @@ export function useGuestLoginReturn(status: ReturnType<typeof useGuestLoginStatu
     const retry = window.setTimeout(() => { void refresh(false, true); }, 1000);
     return () => window.clearTimeout(retry);
   }, [status, account, error, refresh]);
-  return status === 'checking';
+  return { accountError: error, checkingLogin: status === 'checking', hostedAccount: account, refreshHostedAccount: refresh };
 }
 
 /** A guest navigation into login must keep the one-shot intent until the account is known. */
@@ -37,6 +166,13 @@ function leaveSignedInPage() {
 }
 
 export function useStudioDraftBoundary(pathname = window.location.pathname) {
+  const ownerEpoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateAccountLeaveEpoch, () => 0);
+  // Replace the map on departure so callbacks on retired pages can never write into the new one.
+  const ownerDrafts = useMemo(() => ({
+    ownerEpoch,
+    studioDrafts: { current: new Map<string, AssetDraft>() },
+    skillBriefs: { current: new Map<string, SkillParameters>() },
+  }), [ownerEpoch]);
   const previousPath = useRef(pathname);
   useLayoutEffect(() => {
     if (previousPath.current !== pathname) leaveSignedInPage();
@@ -46,7 +182,7 @@ export function useStudioDraftBoundary(pathname = window.location.pathname) {
     window.addEventListener('pagehide', leaveSignedInPage);
     return () => window.removeEventListener('pagehide', leaveSignedInPage);
   }, []);
-  const studioDrafts = useRef(new Map<string, AssetDraft>());
+  const { studioDrafts, skillBriefs } = ownerDrafts;
   const [studioVisit, setStudioVisit] = useState(0);
   // Opening a seeded Studio scene changes studioVisit but must preserve the library draft.
   const [assetLibraryEpoch, setAssetLibraryEpoch] = useState(0);
@@ -54,6 +190,6 @@ export function useStudioDraftBoundary(pathname = window.location.pathname) {
     studioDrafts.current.clear();
     setAssetLibraryEpoch(epoch => epoch + 1);
     setStudioVisit(visit => visit + 1);
-  }, retireUnclaimedStudioIntent), []);
-  return { studioDrafts, studioVisit, setStudioVisit, assetLibraryEpoch };
+  }, retireUnclaimedStudioIntent), [studioDrafts, skillBriefs]);
+  return { ...ownerDrafts, studioVisit, setStudioVisit, assetLibraryEpoch };
 }

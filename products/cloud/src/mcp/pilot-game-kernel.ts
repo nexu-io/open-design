@@ -72,7 +72,7 @@ function buildScopedKernelTool(
     properties.params = {
       ...baseParams,
       properties: {
-        ...((baseParams.properties as Args | undefined) ?? {}),
+        ...(baseParams.properties as Args | undefined),
         ...options.paramsProperties,
       },
     };
@@ -161,7 +161,7 @@ export const pilotDesignReadSchema = buildScopedKernelTool(
 ).inputSchema;
 
 /**
- * The 4 multimodal generation/discovery/job tools owned by Pilot's built-in session runtime.
+ * The 7 multimodal generation/discovery/job/search tools owned by Pilot's built-in session runtime.
  * Session MCP MUST NEVER expose these tool names so Pilot's built-ins take the raw names with zero `mcp__app__*` collision.
  */
 export const PILOT_RESERVED_MEDIA_TOOL_NAMES: ReadonlySet<string> = new Set([
@@ -169,6 +169,9 @@ export const PILOT_RESERVED_MEDIA_TOOL_NAMES: ReadonlySet<string> = new Set([
   'opendesign_capability_run',
   'opendesign_job_read',
   'opendesign_job_write',
+  'opendesign_image_search',
+  'opendesign_image_import',
+  'opendesign_web_search',
 ]);
 
 /**
@@ -234,8 +237,8 @@ export function inferPilotToolStudio(name: string, rawArgs: Args): Args {
 
 /**
  * Unified OpenDesign Kernel v2 tools exposed on every cloud Pilot turn.
- * Exposes all 11 cloud-safe workspace Kernel v2 tools (15 base tools minus the 4 Pilot-owned built-in media/job tools)
- * while strictly excluding Pilot-owned media/job tools, local-only automation, BYOK setup, host FS import, and sandbox-mounted file read/write.
+ * Exposes all 11 cloud-safe workspace Kernel v2 tools (excluding the 7 Pilot-owned built-in media/job/search tools)
+ * while strictly excluding Pilot-owned media/job/search tools, local-only automation, BYOK setup, host FS import, and sandbox-mounted file read/write.
  */
 const pilotPublishDescription = 'Publish or check publication status for a mounted game or design when explicitly requested. REDLINE: never auto-publish during drafting; validate first. target=local_market with action=publish publishes a game to its workspace market. target=cloud_web supports read-only action=status|deploy_status to inspect live HTTPS share status (creating, updating, or stopping public HTTPS links requires user confirmation in Studio\'s Publish/Share panel; WeChat Mini Game CLI is local-only and unavailable in cloud).';
 

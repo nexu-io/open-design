@@ -22,14 +22,13 @@ import type { AssetDraft } from './AssetComposer';
 import type { StudioCreation } from './CreativeWorkspace';
 import { emptyParameters, type ParameterDraft } from './GenerationParameters';
 import { ResizablePane } from './ResizablePane';
-import { assetRequest } from './assetClient';
+import { getPrivateStorageEpoch } from './swrCache';
+import { requestStudioGeneration } from './studioAssetGeneration';
 import { resolveFailureCardGate } from './monetization/monetizationGateBus';
 import { SoundComposer, resolveSoundModels } from './SoundComposer';
 import { SoundPlayerDock, useSoundPlayer, type SoundPlayableTrack } from './SoundPlayerDock';
 import {
-  SOUND_MUSIC_RECIPES,
-  SOUND_SFX_STARTERS,
-  SOUND_SPEECH_SCRIPTS,
+  SOUND_MUSIC_RECIPES, SOUND_SFX_STARTERS, SOUND_SPEECH_SCRIPTS,
   deterministicWaveform,
   estimateSpeechSeconds,
   resampleWaveform,
@@ -925,14 +924,15 @@ export function SoundStudioWorkspace({
     onCreated(job);
   };
 
+  const draftEpoch = getPrivateStorageEpoch();
   const retryFailedSoundJob = async (job: GenerationJob) => {
     if (onRetryJob) {
       const next = await onRetryJob(job);
       if (next) handleCreated(next);
       return;
     }
-    const result = await assetRequest<{ job: GenerationJob }>({
-      action: 'generate',
+    const result = await requestStudioGeneration(studio, {
+      action: 'generate', draftEpoch,
       requestId: crypto.randomUUID(),
       modality: 'audio',
       prompt: job.prompt,
@@ -1488,7 +1488,7 @@ export function SoundStudioWorkspace({
                             <div className="om-sound-starter-copy">
                               <div className="om-sound-row-title-line">
                                 <strong>{t(starter.title)}</strong>
-                                <span className="om-sound-mono-readout">{starter.durationSeconds}s</span>
+                                <span className="om-sound-mono-readout">{t('{value}s', { value: starter.durationSeconds })}</span>
                                 {starter.loop && <span className="om-badge">{t('Loop')}</span>}
                               </div>
                               <p className="om-sound-row-desc">{t(starter.prompt)}</p>
@@ -1511,7 +1511,7 @@ export function SoundStudioWorkspace({
                               <div className="om-sound-starter-copy">
                                 <div className="om-sound-row-title-line">
                                   <strong>{t(item.title)}</strong>
-                                  <span className="om-sound-mono-readout">~{seconds}s</span>
+                                  <span className="om-sound-mono-readout">~{t('{value}s', { value: seconds })}</span>
                                 </div>
                                 <p className="om-sound-row-desc">{localized}</p>
                               </div>

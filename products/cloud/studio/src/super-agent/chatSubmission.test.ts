@@ -1,0 +1,252 @@
+import { startBackgroundSuperAgentTask } from './backgroundSuperAgentTask';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { chatHeaders, manualSubmission } from '../../../shared/chat-submission';
+import { bindChatAccount, captureChatSubmission } from '../motion/chatOwner';
+import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
+import { consumeSuperAgentHandoff, queueSuperAgentHandoff } from '../motion/superAgentHandoff';
+import { createSuperAgentChat, enqueueSuperAgentMessage, startSuperAgentTurn } from './superAgentClient';
+
+const bind = (userId: string, id: string) => bindChatAccount({
+  state: 'signed-in', userId, activeWorkspace: { id },
+} as Parameters<typeof bindChatAccount>[0]);
+const turn = { text: 'Keep this draft', requestId: 'first-turn' };
+beforeEach(() => setCachedCloudDisklessMode(true));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  bindChatAccount(null);
+  setCloudAuthHint(null);
+  setCachedCloudDisklessMode(null);
+});
+
+it.each([['second', 'shared'], ['first', 'other']])('pins Home through a queued handoff and fallback turn for %s/%s', async (user, workspace) => {
+  bind('first', 'shared');
+  queueSuperAgentHandoff({ prompt: turn.text, autoSend: true });
+  const sent: Headers[] = [];
+  const created = Promise.withResolvers<Response>();
+  vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
+    sent.push(new Headers(init.headers));
+    if (sent.length === 1) return created.promise;
+    return Response.json({ code: 'DRAFT_OWNER_MISMATCH', current: { user, workspace } }, { status: 409 });
+  }));
+  const draft = consumeSuperAgentHandoff()!.submission;
+  const request = createSuperAgentChat({ turn }, draft);
+  await vi.waitFor(() => expect(sent).toHaveLength(1));
+  bind(user, workspace);
+  created.resolve(Response.json({ conversation: { id: 'chat' } }));
+  await expect(request).rejects.toMatchObject({ status: 409 });
+  await expect(enqueueSuperAgentMessage('chat', turn, draft)).rejects.toMatchObject({ status: 409 });
+  expect(sent.map(h => [h.get('x-studio-draft-user-id'), h.get('x-studio-draft-workspace-id')]))
+    .toEqual(Array(3).fill(['first', 'shared']));
+});
+
+it('keeps the first guest login even on manual retry after a conflict', async () => {
+  setCloudAuthHint('guest');
+  const draft = captureChatSubmission()!;
+  bind('first', 'shared');
+  bind('second', 'shared');
+  draft.ownerMismatch = { revision: draft.session?.revision };
+  expect((await chatHeaders(draft))['x-studio-draft-user-id']).toBe('first');
+  expect((await chatHeaders(manualSubmission(draft)))['x-studio-draft-user-id']).toBe('first');
+  expect((await chatHeaders(draft))['x-studio-draft-user-id']).toBe('first');
+});
+
+it.each([['first', 'shared'], ['second', 'shared'], ['first', 'other']])(
+  'keeps the first observed account when a cold read fails and recovers as %s/%s', async (user, workspace) => {
+    const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
+    resetAccountSummaryCacheForTest();
+    const first = Promise.withResolvers<Response>();
+    const fetch = vi.fn().mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce(Response.json({ authenticated: true, user: { id: user }, activeWorkspace: { id: workspace } }))
+      .mockResolvedValueOnce(Response.json({}));
+    vi.stubGlobal('fetch', fetch);
+    const draft = captureChatSubmission();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    bind('first', 'shared');
+    bind(user, workspace);
+    first.reject(new TypeError('Offline'));
+    await startSuperAgentTurn('chat', turn, draft);
+    const writes = fetch.mock.calls.filter(([, init]) => init.method === 'POST');
+    expect(writes).toHaveLength(1);
+    const headers = new Headers(writes[0][1].headers);
+    expect([headers.get('x-studio-draft-user-id'), headers.get('x-studio-draft-workspace-id')]).toEqual(['first', 'shared']);
+  },
+);
+
+it('requires a new click when only the retry can identify an account', async () => {
+  const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
+  resetAccountSummaryCacheForTest();
+  const retry = Promise.withResolvers<Response>();
+  const fetch = vi.fn().mockRejectedValueOnce(new TypeError('Offline')).mockReturnValueOnce(retry.promise)
+    .mockImplementation(async () => Response.json({}));
+  vi.stubGlobal('fetch', fetch);
+  const draft = captureChatSubmission();
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  bind('second', 'shared');
+  retry.resolve(Response.json({ authenticated: true, user: { id: 'second' }, activeWorkspace: { id: 'shared' } }));
+  await expect(startSuperAgentTurn('chat', turn, draft)).rejects.toThrow('Could not update account');
+  await expect(startSuperAgentTurn('chat', turn, draft)).rejects.toThrow('Could not update account');
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await startSuperAgentTurn('chat', turn, manualSubmission(draft) ?? captureChatSubmission());
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+it.each([['second', 'shared'], ['first', 'other']])('retains the workflow click before a save and a switch to %s/%s', async (user, workspace) => {
+  bind('first', 'shared');
+  const submission = captureChatSubmission();
+  const save = Promise.withResolvers<void>();
+  const request = save.promise.then(() => startBackgroundSuperAgentTask({ prompt: turn.text, submission }, { cloudMode: true }));
+  const fetch = vi.fn().mockResolvedValue(Response.json({ code: 'DRAFT_OWNER_MISMATCH' }, { status: 409 }));
+  vi.stubGlobal('fetch', fetch);
+  bind(user, workspace);
+  save.resolve();
+  await expect(request).rejects.toMatchObject({ status: 409 });
+  const headers = new Headers(fetch.mock.calls[0][1].headers);
+  expect([headers.get('x-studio-draft-user-id'), headers.get('x-studio-draft-workspace-id')]).toEqual(['first', 'shared']);
+});
+
+it('starts cold account hydration on click before a delayed send is dispatched', async () => {
+  const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
+  resetAccountSummaryCacheForTest();
+  const response = Promise.withResolvers<Response>();
+  const read = vi.fn().mockReturnValue(response.promise);
+  vi.stubGlobal('fetch', read);
+  const draft = captureChatSubmission();
+  await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+  bind('second', 'shared');
+  response.resolve(Response.json({ authenticated: true, user: { id: 'first' }, activeWorkspace: { id: 'shared' } }));
+  expect((await chatHeaders(draft))['x-studio-draft-user-id']).toBe('first');
+  expect((await chatHeaders(captureChatSubmission()))['x-studio-draft-user-id']).toBe('second');
+});
+
+it('keeps an unreadable submission pending without dispatching an untagged write', async () => {
+  const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
+  resetAccountSummaryCacheForTest();
+  const read = vi.fn().mockRejectedValue(new TypeError('Offline'));
+  vi.stubGlobal('fetch', read);
+  const draft = captureChatSubmission();
+  await expect(startSuperAgentTurn('chat', turn, draft)).rejects.toThrow('Could not update account');
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(read.mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true);
+  bind('first', 'shared');
+  read.mockResolvedValueOnce(Response.json({}));
+  await startSuperAgentTurn('chat', turn, manualSubmission(draft) ?? captureChatSubmission());
+  expect(read).toHaveBeenCalledTimes(3);
+  expect(new Headers(read.mock.calls[2][1].headers).get('x-studio-draft-user-id')).toBe('first');
+});
+
+it('rejects a cloud turn when a successful account response lacks an owner', async () => {
+  const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
+  resetAccountSummaryCacheForTest();
+  const read = vi.fn(async () => Response.json({}));
+  vi.stubGlobal('fetch', read);
+  await expect(startSuperAgentTurn('chat', turn, captureChatSubmission())).rejects.toThrow('Could not update account');
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(read).toHaveBeenCalledWith(expect.stringContaining('/account/summary'), expect.objectContaining({ method: 'GET' }));
+});
+
+it('pins a file batch and its failed retries to the owner at selection', async () => {
+  const { selectUploads, uploadBatch } = await import('./composerUploads');
+  const { uploadSuperAgentFile } = await import('./superAgentClient');
+  const owners: (string | null)[][] = [];
+  const first = Promise.withResolvers<Response>();
+  const ok = () => Response.json({ attachment: { kind: 'file', id: 'one', title: 'one' } });
+  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+    const headers = new Headers(init.headers);
+    owners.push([headers.get('x-studio-draft-user-id'), headers.get('x-studio-draft-workspace-id')]);
+    if (owners.length === 1) return first.promise;
+    return owners.length < 4 ? Response.json({ error: 'Account changed' }, { status: 409 }) : ok();
+  });
+  bind('first', 'shared');
+  const files = ['one', 'two'].map(name => new File(['content'], name));
+  const options = { id: 1, signal: new AbortController().signal, t: (key: string) => key, insert: vi.fn() };
+  const batch = uploadBatch(selectUploads({ files }), options);
+  await vi.waitFor(() => expect(owners).toHaveLength(1));
+  bind('second', 'next');
+  first.resolve(ok());
+  const { failed } = await batch;
+  expect(failed).toHaveLength(1);
+  await uploadBatch(selectUploads({ retry: failed }), options);
+  await uploadSuperAgentFile(files[0]!);
+  expect(owners).toEqual([['first', 'shared'], ['first', 'shared'], ['first', 'shared'], ['second', 'next']]);
+  expect(options.insert).toHaveBeenCalledOnce();
+});
+
+it.each(['chat', null])('pins annotation uploads before capture for %s', async chatId => {
+  const { tryUploadSuperAgentAnnotationScreenshot } = await import('./superAgentClient');
+  const captured = Promise.withResolvers<string>();
+  const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ id: 'shot' }));
+  vi.stubGlobal('fetch', fetch);
+  bind('first', 'shared');
+  const upload = tryUploadSuperAgentAnnotationScreenshot(chatId, () => captured.promise);
+  bind('second', 'next');
+  captured.resolve('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB');
+  expect(await upload).toMatchObject({ id: 'shot' });
+  const headers = new Headers(fetch.mock.calls[0]![1].headers);
+  expect(headers.get('x-studio-draft-state')).toBe('owned');
+  expect(headers.get('x-studio-draft-user-id')).toBe('first');
+  expect(headers.get('x-studio-draft-workspace-id')).toBe('shared');
+});
+
+it.each(['personal-agent/turns?locale=en', 'personal-agent/sessions/chat/action?locale=en'])(
+  'pins the click account for Odi writes to %s', async path => {
+    const { gatewayRequest } = await import('../motion/gatewayClient');
+    bind('first', 'shared');
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({}));
+    vi.stubGlobal('fetch', fetch);
+    const sending = gatewayRequest(path, 'POST', { text: 'Continue' }, { submission: captureChatSubmission() });
+    bind('second', 'other');
+    await sending;
+    const headers = new Headers(fetch.mock.calls[0][1]?.headers);
+    expect(headers.get('x-studio-draft-user-id')).toBe('first');
+    expect(headers.get('x-studio-draft-workspace-id')).toBe('shared');
+  },
+);
+
+it.each(['personal-agent/turns?locale=en', 'personal-agent/sessions/chat/action?locale=en'])(
+  'holds Odi writes to %s while the click owner is being verified', async path => {
+    const { gatewayRequest } = await import('../motion/gatewayClient');
+    const { beginPrivateOwnerVerification, setPrivateSwrIdentity } = await import('../motion/swrCache');
+    const fetch = vi.fn(async () => Response.json({}));
+    vi.stubGlobal('fetch', fetch);
+    bind('first', 'shared');
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+    try {
+      const sending = gatewayRequest(path, 'POST', {}, { submission: captureChatSubmission() });
+      beginPrivateOwnerVerification();
+      await expect(sending).rejects.toMatchObject({ name: 'AbortError' });
+      await expect(gatewayRequest(path, 'POST', {})).rejects.toMatchObject({ name: 'AbortError' });
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      setPrivateSwrIdentity(null);
+    }
+  },
+);
+
+it.each(['design', 'tv'] as const)('keeps the %s companion owner even without an automatic turn', async mode => {
+  bind('first', 'shared');
+  queueSuperAgentHandoff({ mode, prompt: '', autoSend: false, initialArtifact: { id: 'project' } });
+  bind('second', 'other');
+  expect(await chatHeaders(consumeSuperAgentHandoff()!.submission)).toMatchObject({
+    'x-studio-draft-user-id': 'first', 'x-studio-draft-workspace-id': 'shared',
+  });
+});
+
+it('pins a library upload across ticket and confirmation without tagging the storage PUT', async () => {
+  const { uploadLibraryAsset } = await import('../motion/assetClient');
+  bind('first', 'shared');
+  const submission = captureChatSubmission();
+  const calls: Headers[] = [];
+  vi.stubGlobal('XMLHttpRequest', undefined);
+  vi.stubGlobal('fetch', vi.fn(async (input, init) => {
+    calls.push(new Headers(init?.headers));
+    if (String(input).endsWith('/tickets')) {
+      bind('second', 'other');
+      return Response.json({ uploadId: 'ticket', uploadUrl: 'https://storage.invalid/file', method: 'PUT' });
+    }
+    if (String(input).endsWith('/confirm')) return Response.json({ applied: false }, { status: 409 });
+    return new Response(null);
+  }));
+  await expect(uploadLibraryAsset(new File(['image'], 'image.png', { type: 'image/png' }), { submission })).rejects.toThrow();
+  expect(calls.map(headers => [headers.get('x-studio-draft-user-id'), headers.get('x-studio-draft-workspace-id')]))
+    .toEqual([['first', 'shared'], [null, null], ['first', 'shared']]);
+});

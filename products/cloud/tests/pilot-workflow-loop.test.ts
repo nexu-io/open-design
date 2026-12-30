@@ -22,6 +22,7 @@ import {
 } from '../gateway/cloud/scenario-runs.ts';
 import { setGameShelfForTesting } from '../gateway/cloud/shelf/client.ts';
 import { setLibraryAccess } from '../gateway/cloud/shelf/library-index.ts';
+import { pilotFailureMessage } from '../gateway/cloud/pilot/messages.ts';
 import { writeBackPilotWorkflowTurn } from '../gateway/cloud/pilot/workflow-writeback.ts';
 import { ScenarioRuns } from '../gateway/scenario-runs.ts';
 import type { ScenarioRecordStore } from '../src/contracts/scenario-store.ts';
@@ -590,8 +591,8 @@ test('writeBackPilotWorkflowTurn syncs assets (with pending receipt poll), Desig
     assert.equal(replay.addedPoolCount, 0);
   }));
 
-test('writeBackPilotWorkflowTurn reconciles late-confirming pending Shelf receipts after foreground polling finishes', () =>
-  fixture(async store => {
+function checkLateReceipt(state: 'idle' | 'failed') {
+  return fixture(async store => {
     const records = memoryScenarioStore();
     const runs = new ScenarioRuns(store.directory, undefined, undefined, records);
     const { run } = await runs.create({
@@ -601,25 +602,28 @@ test('writeBackPilotWorkflowTurn reconciles late-confirming pending Shelf receip
     });
 
     let pollCount = 0;
+    const chat = {
+      state,
+      error: state === 'failed' ? pilotFailureMessage('shelf_commit_failed') : undefined,
+      id: 'chat-wb-late',
+      messages: [
+        {
+          id: 'u-late',
+          role: 'user' as const,
+          text: 'Make promo video from https://brand.example.com/p/video-lamp',
+          createdAt: 100,
+          attachments: [{ kind: 'workflow' as const, id: 'black-friday', runId: run.id, title: 'Promo Kit' }],
+        },
+      ],
+      artifacts: [],
+    };
     const result = await writeBackPilotWorkflowTurn({
-      chat: {
-        id: 'chat-wb-late',
-        messages: [
-          {
-            id: 'u-late',
-            role: 'user',
-            text: 'Make promo video from https://brand.example.com/p/video-lamp',
-            createdAt: 100,
-            attachments: [{ kind: 'workflow', id: 'black-friday', runId: run.id, title: 'Promo Kit' }],
-          },
-        ],
-        artifacts: [],
-      },
+      chat,
       directory: store.directory,
       turnStartedAt: 100,
       turnUserMessageId: 'u-late',
       pilotRequestId: 'req-late-1',
-      outcomeState: 'idle',
+      outcomeState: state,
       indexedReceipts: [{ path: 'videos/promo-cut.mp4', status: 'pending', jobId: 'job-slow-video' }],
       outputsProjectId: 'shelf-outputs-late',
       outputsCommittedRevision: 'rev-late-1',
@@ -661,12 +665,20 @@ test('writeBackPilotWorkflowTurn reconciles late-confirming pending Shelf receip
     const lateAdded = await result.reconcilePromise;
     assert.equal(lateAdded, 1);
     assert.equal(pollCount, 4);
+    assert.equal(chat.state, state);
+    if (state === 'failed') assert.match(chat.error ?? '', /couldn’t confirm/);
+    else assert.equal(chat.error, undefined);
 
     const reconciled = (await runs.get(run.id)).run;
     assert.equal(reconciled.pool.length, 1);
     assert.equal(reconciled.pool[0].kind, 'video');
     assert.equal(reconciled.steps['sales-film'].iterations.length, 1);
-  }));
+  });
+}
+
+for (const state of ['idle', 'failed'] as const) {
+  test(`a late Shelf asset receipt updates the pool but preserves the ${state} turn result`, () => checkLateReceipt(state));
+}
 
 test('writeBackPilotWorkflowTurn never marks deliverables complete on failed or anti-bot stopped turns', () =>
   fixture(async store => {
@@ -724,8 +736,8 @@ test('writeBackPilotWorkflowTurn never marks deliverables complete on failed or 
 
 test('Cloud Pilot keeps 0 added L1/L2 bytes and 100% static Kernel v2 tool schemas across workflow runs', () => {
   const instructions = buildPilotInstructions();
-  assert.equal(PILOT_INSTRUCTIONS_VERSION, 46);
-  assert.ok(Buffer.byteLength(instructions, 'utf8') <= PILOT_INSTRUCTIONS_MAX_BYTES);
+  assert.equal(PILOT_INSTRUCTIONS_VERSION, 49);
+  assert.ok(Buffer.byteLength(instructions, 'utf8') < PILOT_INSTRUCTIONS_MAX_BYTES);
   assert.equal(pilotTurnKernelTools.length, 11);
   assert.ok(!pilotTurnKernelTools.some(tool => tool.name.startsWith('openmotion_')));
   assert.equal(JSON.stringify(pilotTurnKernelTools), JSON.stringify(pilotTurnKernelTools));

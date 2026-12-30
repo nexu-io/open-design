@@ -89,3 +89,35 @@ test('optional browser auth rejects a stale owner before dispatch and labels onl
   assert.equal(guest.headers.has('X-Studio-Owner'), false);
   assert.deepEqual(players, [user.id, undefined]);
 });
+
+test('the tab and draft must both match the session and cannot select a workspace', async () => {
+  const config = makeGatewayConfig();
+  const store = new InMemoryAuthStore();
+  const { user, workspace } = store.seedWorkspace({ role: 'owner' });
+  const browser = await createBrowserSession(store, { userId: user.id, workspaceId: workspace.id });
+  const app = new Hono<AuthEnv>();
+  const path = apiUrl('projects');
+  const calls: string[] = [];
+  app.post(path, createAuthMiddleware({ config, store }), c => {
+    calls.push(c.get('auth').workspaceId);
+    return c.json({ ok: true });
+  });
+  const write = (headers: Record<string, string>) => app.request(path, {
+    method: 'POST',
+    headers: { origin: config.APP_PUBLIC_ORIGIN, cookie: `${SESSION_COOKIE_NAME}=${browser.token}`, ...headers },
+  });
+  const tab = { 'X-Studio-Owner': studioOwnerLabel(session(user.id, workspace.id)) };
+  const draft = { 'x-studio-draft-user-id': user.id, 'x-studio-draft-workspace-id': workspace.id };
+  const staleTab = await write({ ...draft, 'X-Studio-Owner': studioOwnerLabel(session('previous', workspace.id)) });
+  assert.equal(staleTab.status, 409);
+  assert.equal((await staleTab.json()).errorCode, 'studio_owner_changed');
+  const staleDraft = await write({ ...tab, ...draft, 'x-studio-draft-workspace-id': 'previous' });
+  assert.equal(staleDraft.status, 409);
+  assert.equal((await staleDraft.json()).code, 'DRAFT_WORKSPACE_MISMATCH');
+  for (const headers of [tab, { ...tab, ...draft }]) {
+    assert.equal((await write({ ...headers, 'x-openmotion-workspace-id': 'previous' })).status, 409);
+  }
+  assert.deepEqual(calls, []);
+  assert.equal((await write({ ...tab, ...draft })).status, 200);
+  assert.deepEqual(calls, [workspace.id]);
+});

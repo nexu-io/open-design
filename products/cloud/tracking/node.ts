@@ -404,6 +404,8 @@ export type PosthogEventIdentity = {
   user_id?: string;
 };
 export async function postTracertBatch(options: {
+  /** One-shot senders need to distinguish rejection from a terminal queue acknowledgement. */
+  dropRejected?: boolean;
   endpoint: TracertEndpoint;
   batch: readonly unknown[];
   scopeId?: string;
@@ -436,6 +438,7 @@ export async function postTracertBatch(options: {
     const receipt = await response.json() as { results?: Array<{ status?: string }> };
     if (!Array.isArray(receipt.results) || receipt.results.length !== options.batch.length) return 'retry';
     if (receipt.results.some(item => item?.status === 'retry')) return 'retry';
+    if (options.dropRejected && receipt.results.some(item => item?.status === 'rejected')) return 'drop';
     return receipt.results.every(item => item?.status === 'accepted' || item?.status === 'rejected')
       ? 'accepted'
       : 'retry';

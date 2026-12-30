@@ -3,7 +3,7 @@ import type { AccountSummary } from '../../../shared/provider-directory';
 import { resolvePendingCloudDisklessMode } from '../utils/cloudRuntime';
 import { isDesktopApp, startDesktopBrowserLogin } from '../utils/platformHost';
 import {
-  clearAuthReturnExpectation,
+  beginGuestRecoveryLogin, clearAuthReturnExpectation,
   clearGuestStudioAutoSubmit,
   currentReturnToPath,
   recordAuthReturnExpectation,
@@ -88,6 +88,7 @@ export function navigateToHostedLogin(
     onNavigate?: (url: string) => void;
   } = {},
 ): Promise<boolean> {
+  beginGuestRecoveryLogin();
   const returnTo = options.returnTo ?? currentReturnToPath();
   recordAuthReturnExpectation({
     returnTo,
@@ -130,6 +131,7 @@ export async function startAccountLogin(
   attribution: EntryAttribution & { workType?: string; onAuthCancel?: () => void; onAuthSuccess?: () => void },
   // A composer that reports a modal open leaves the next provider click to the dialog.
   onStart?: (opensModal: boolean) => void,
+  onRedirect?: () => void,
 ): Promise<AccountSummary | undefined> {
   if (attribution.hookId !== 'studio_generate') clearGuestStudioAutoSubmit();
   const returnTo = currentReturnToPath();
@@ -154,11 +156,12 @@ export async function startAccountLogin(
       mode: 'guest', hookId: isEntitlementHookId(attribution.hookId) ? attribution.hookId : 'other_hook',
       entryId: attribution.entryId, returnTo,
       attribution: { studioId: attribution.studioId, workType: attribution.workType },
-      ...(attribution.onAuthSuccess ? { onAuthSuccess: attribution.onAuthSuccess } : {}),
+      ...(attribution.onAuthSuccess ? { onAuthSuccess: attribution.onAuthSuccess, resumeNotice: attribution.modality === 'video' ? undefined : 'generation' } : {}),
       ...(attribution.onAuthCancel ? { onAuthCancel: attribution.onAuthCancel } : {}),
     }, { signInClickReported: !onStart });
     return;
   }
+  beginGuestRecoveryLogin();
   const loginUrl = buildLoginUrl(returnTo, attribution);
   recordAuthReturnExpectation({ returnTo, hookId: attribution.hookId });
   try {
@@ -167,6 +170,7 @@ export async function startAccountLogin(
     clearAuthReturnExpectation();
     throw error;
   }
+  onRedirect?.();
 }
 
 /** Create is the default workspace. Keep the offer off existing chats and editor modes. */

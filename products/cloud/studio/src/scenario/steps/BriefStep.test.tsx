@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { Activity, act, useRef, useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StepIteration } from '../../../../shared/scenario-runs';
 import { I18nProvider } from '../../i18n/I18n';
+import { getPrivateAccountLeaveEpoch, beginPrivateOwnerVerification, isVerifyingPrivateOwner, setPrivateSwrIdentity, subscribePrivateSwrIdentity } from '../../motion/swrCache';
+import type { BriefSaveRef } from '../stepContract';
+import { useScenarioRun, type UseScenarioRunResult } from '../useScenarioRun';
 import { BriefStep } from './BriefStep';
 import { createStepProps, makeBaseRun, mountStep, setFieldValue } from './stepTestHelpers';
 
@@ -444,5 +447,112 @@ describe('BriefStep', () => {
     expect(mocks.mutate).toHaveBeenCalledWith('brief-autosave', 'update_brief', {
       brief: { productName: 'Holiday Weekender Tote' },
     });
+  });
+
+  it.each([
+    ['another account', 'new draft'], ['another account', 'saved run'],
+    ['the same owner', 'new draft'], ['the same owner', 'saved run'],
+  ])('writes nothing while the account is checked and hands unsaved text only to its owner (%s, %s)', async (next, kind) => {
+    vi.useFakeTimers();
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'one' });
+    const run = makeBaseRun('black-friday', { brief: { productName: 'Old Tote' } });
+    const saved = kind === 'saved run';
+    const text = 'Unsaved Tote';
+    let online = false;
+    const calls: { command: string; brief?: Record<string, unknown> }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const { command, brief } = JSON.parse(String(init?.body)).arguments.scenario;
+      calls.push({ command, brief });
+      if (command === 'list') return Response.json({ runs: [], nextOffset: null });
+      if (command !== 'get' && !online) return Response.json({ error: 'offline' }, { status: 503 });
+      return Response.json({ run: { ...run, brief: { ...run.brief, ...brief } } });
+    }));
+    const errors = vi.spyOn(console, 'error');
+    const writes = () => calls.filter(call => call.command !== 'get' && call.command !== 'list');
+    const { props } = createStepProps('black-friday', 'brief', { run: null });
+    const created = vi.fn();
+    let api!: UseScenarioRunResult;
+    function Editor() {
+      const briefSaveRef: BriefSaveRef = useRef(null);
+      api = useScenarioRun({ scenarioId: 'black-friday', runId: saved ? run.id : null, active: true, locale: 'en',
+        t: message => message, onRunCreated: created, onToast: vi.fn(), briefSaveRef });
+      // The fixture's export menu is always open and traps focus when the editor comes back.
+      return api.loading ? null : <BriefStep {...props} renderExportMenu={() => null} run={api.run} api={api} briefSaveRef={briefSaveRef} />;
+    }
+    function Page() {
+      const checking = useSyncExternalStore(subscribePrivateSwrIdentity, isVerifyingPrivateOwner);
+      const owner = useSyncExternalStore(subscribePrivateSwrIdentity, getPrivateAccountLeaveEpoch);
+      return <Activity key={owner} mode={checking ? 'hidden' : 'visible'}><Editor /></Activity>;
+    }
+    const mounted = await mountStep(<Page />);
+    const field = () => mounted.container.querySelector<HTMLInputElement>('#brief-black-friday-productName');
+    try {
+      await act(async () => { setFieldValue(field()!, text); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(850); });
+      expect(writes().length).toBeGreaterThan(0);
+      online = true;
+      calls.length = 0;
+
+      await act(async () => { beginPrivateOwnerVerification(); });
+      await expect(api.startNewRun()).rejects.toMatchObject({ name: 'AbortError' });
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(writes()).toEqual([]);
+
+      const same = next === 'the same owner';
+      await act(async () => { setPrivateSwrIdentity(same ? { userId: 'first', workspaceId: 'one' } : { userId: 'second', workspaceId: 'two' }); });
+      expect(field()!.value === text).toBe(same);
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      if (same) {
+        expect(writes().at(-1)).toEqual({ command: 'update_brief', brief: { productName: text } });
+        expect(field()!.value).toBe(text);
+      } else {
+        expect(writes()).toEqual([]);
+        expect(created).not.toHaveBeenCalled();
+      }
+    } finally {
+      expect(errors.mock.calls.flat().filter(value => value instanceof Error)).toEqual([]);
+      errors.mockRestore();
+      await mounted.unmount();
+      setPrivateSwrIdentity(null);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('does not publish a run or a draft copy that finishes after its account left', async () => {
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'one' });
+    const run = makeBaseRun('black-friday');
+    const create = Promise.withResolvers<Response>();
+    const commands: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const { command } = JSON.parse(String(init?.body)).arguments.scenario;
+      commands.push(command);
+      return command === 'create' ? create.promise : Response.json({ runs: [], nextOffset: null });
+    }));
+    const created = vi.fn();
+    const brief = Promise.withResolvers<string | undefined>();
+    let api!: UseScenarioRunResult;
+    function Hook() {
+      const briefSaveRef: BriefSaveRef = useRef(() => brief.promise);
+      api = useScenarioRun({ scenarioId: 'black-friday', runId: null, active: true, locale: 'en',
+        t: message => message, onRunCreated: created, onToast: vi.fn(), briefSaveRef });
+      return null;
+    }
+    const mounted = await mountStep(<Hook />);
+    try {
+      const saving = api.mutate('brief', 'update_brief', { brief: { productName: 'Private' } });
+      const copying = api.startNewRun();
+      expect(commands).toEqual(['list', 'create']);
+      await act(async () => { setPrivateSwrIdentity({ userId: 'second', workspaceId: 'two' }); });
+      const outcome = Promise.allSettled([saving, copying]);
+      await act(async () => { create.resolve(Response.json({ run })); brief.resolve(undefined); await outcome; });
+      expect((await outcome).map(result => result.status)).toEqual(['rejected', 'rejected']);
+      expect(commands).toEqual(['list', 'create']);
+      expect(created).not.toHaveBeenCalled();
+      expect(api.run).toBeNull();
+    } finally {
+      await mounted.unmount();
+      setPrivateSwrIdentity(null);
+      vi.unstubAllGlobals();
+    }
   });
 });

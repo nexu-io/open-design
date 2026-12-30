@@ -1,3 +1,4 @@
+import { captureChatSubmission } from '../motion/chatOwner';
 import { useState } from 'react';
 import type { PoolRef } from '../../../shared/scenario-runs';
 import { assetUploadMessage, blockedUploadMessage, recordAssetUploadFailure, type AssetUploadSummary } from '../i18n/assetUploadMessages';
@@ -36,10 +37,11 @@ export function usePoolUploads(owner: number, onAddItems: AssetPoolPanelProps['o
       const toAdd: { ref: PoolRef; label: string; stepId: null; source: 'upload' }[] = [];
       const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
 
+      const submission = captureChatSubmission();
       for (const file of files) {
         if (!current()) return;
         try {
-          const uploaded = await uploadLibraryAsset(file, { signal });
+          const uploaded = await uploadLibraryAsset(file, { submission, signal });
           toAdd.push({
             ref: {
               type: 'asset',

@@ -1,3 +1,5 @@
+import { captureChatSubmission } from '../motion/chatOwner';
+import { chatHeaders } from '../../../shared/chat-submission';
 import type { RemoteFileRead } from "./remoteFileReads";
 import { motionApi } from '../motion/useWorkspace';
 import { useI18n } from "../i18n/I18n";
@@ -285,6 +287,7 @@ export function useFileManager({
   const uploadProjectFiles = useCallback(
     async (files: Iterable<File>, dir?: string, entryPoint?: ImportEntryPoint, attempt?: ManualImportAttempt): Promise<string[]> => {
       const pid = projectIdRef.current;
+      const submission = captureChatSubmission();
       let fileList = Array.from(files);
       if (!pid || fileList.length === 0 || (attempt && manualImportsInFlight.current.has(pid))) return [];
       const uploadController = new AbortController();
@@ -393,6 +396,7 @@ export function useFileManager({
                 return preview;
               });
               const upload = uploadCloudProjectFile({
+                submission,
                 projectId: pid,
                 file: entry.file,
                 targetPath: entry.targetPath,
@@ -470,7 +474,7 @@ export function useFileManager({
           const formData = new FormData();
           for (const file of legacyFiles) formData.append('file', file);
           const qs = dir ? `?dir=${encodeURIComponent(dir)}` : '';
-          const res = await studioApiFetch(`/api/projects/${encodeURIComponent(pid)}/upload${qs}`, { method: 'POST', body: formData, signal: uploadController.signal });
+          const res = await studioApiFetch(`/api/projects/${encodeURIComponent(pid)}/upload${qs}`, { method: 'POST', headers: await chatHeaders(submission), body: formData, signal: uploadController.signal });
           if (res.ok) {
             const data: UploadResponse = await res.json();
             legacyPaths = Array.isArray(data.files) ? data.files : [];

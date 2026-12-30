@@ -64,7 +64,7 @@ vi.mock('./entitlementAttribution', async importOriginal => {
 });
 
 import { ExploreBlackFridayHero } from './ExploreBlackFridayHero';
-import { Magi2LaunchModal } from './Magi2LaunchModal';
+import { Magi2LaunchModal, normalizeLaunchBodyHtml } from './Magi2LaunchModal';
 import { V2RouteContext } from '../router/V2RouteContext';
 import { trackMotion } from './tracking';
 import { trackV2ElementClicked, trackV2ElementViewed } from './trackingV2';
@@ -192,7 +192,10 @@ describe('OpenGame cloud/main Year-End LaunchModal visibility, tracking, and dai
       act(() => vi.advanceTimersToNextFrame());
 
       expect(document.querySelector('[data-testid="magi2-launch-modal"]')).not.toBeNull();
-      expect(document.querySelector('[data-testid="magi2-launch-modal-video"]')?.getAttribute('preload')).toBe('none');
+      const modalVideo = document.querySelector<HTMLVideoElement>('[data-testid="magi2-launch-modal-video"]');
+      expect(modalVideo?.getAttribute('preload')).toBe('none');
+      // Video src stays detached during initial paint so the multi-MB MP4 never races with LCP.
+      expect(modalVideo?.getAttribute('src')).toBeNull();
       expect(document.activeElement).not.toBe(document.querySelector('[data-testid="magi2-launch-modal-cta"]'));
       expect(vi.mocked(trackMotion)).toHaveBeenCalledWith('surface_view', {
         page_name: 'explore',
@@ -337,6 +340,39 @@ describe('OpenGame cloud/main Year-End LaunchModal visibility, tracking, and dai
 
     const end = endOfLocalDay(new Date(2026, 10, 30, 13, 45, 10));
     expect([end.getFullYear(), end.getMonth(), end.getDate(), end.getHours(), end.getMinutes()]).toEqual([2026, 11, 1, 0, 0]);
+  });
+
+  it('preserves mixed text, inline tags, nested headings, and special elements in normalizeLaunchBodyHtml and avoids modal backdrop blur', () => {
+    const mixed = normalizeLaunchBodyHtml(
+      '<div><h2>Year-End Sale</h2><div><span>50% off</span> for the first <span>3 months</span> only</div></div>',
+    );
+    expect(mixed).toBe('<div><h2>Year-End Sale</h2><p>50% off for the first 3 months only</p></div>');
+
+    const boldAndSpans = normalizeLaunchBodyHtml(
+      '<div><h2>Year-End Sale</h2><div><b>365</b><span>Days</span><span style="background:rgba(255,255,255,0.1)">10 Flagships</span></div></div>',
+    );
+    expect(boldAndSpans).toBe('<div><h2>Year-End Sale</h2><p>365 Days · 10 Flagships</p></div>');
+
+    const lineBreak = normalizeLaunchBodyHtml(
+      '<div><h2>Year-End Sale</h2><div>365<br>Days</div></div>',
+    );
+    expect(lineBreak).toBe('<div><h2>Year-End Sale</h2><p>365 Days</p></div>');
+
+    // Nested h2 inside an inner wrapper passes through untouched instead of duplicating headline text.
+    const nestedHeadingHtml = '<div><div><h2>Year-End Sale</h2></div><p>Limited time</p></div>';
+    expect(normalizeLaunchBodyHtml(nestedHeadingHtml)).toBe(nestedHeadingHtml);
+
+    // Media and special placement controls pass through untouched.
+    const withImage = '<div><h2>Year-End Sale</h2><p><img src="https://example.com/a.png" alt="promo">Save 60%</p></div>';
+    expect(normalizeLaunchBodyHtml(withImage)).toBe(withImage);
+    const withClose = '<div><h2>Year-End Sale</h2><span data-placement-close="">Close</span></div>';
+    expect(normalizeLaunchBodyHtml(withClose)).toBe(withClose);
+
+    // Modal scrims remain uniform opaque/tinted overlays without frosted-glass backdrop blur.
+    const launchCss = readFileSync(resolve(import.meta.dirname, './Magi2LaunchModal.module.css'), 'utf8');
+    const gateCss = readFileSync(resolve(import.meta.dirname, './monetization/monetizationGate.css'), 'utf8');
+    expect(launchCss).not.toContain('backdrop-filter');
+    expect(gateCss).not.toContain('backdrop-filter');
   });
 
   it('inherits canonical page/scene from V2RouteContext and suppresses v2 exposure when route is suppressed', () => {

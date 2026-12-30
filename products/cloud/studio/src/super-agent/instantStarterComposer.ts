@@ -1,3 +1,4 @@
+import type { ChatSubmission } from '../../../shared/chat-submission';
 import { useEffect } from 'react';
 import type { DesignScenarioId } from '../../../shared/design-project';
 import type { GameGenre } from '../../../shared/game-contract';
@@ -33,7 +34,7 @@ import {
   type PromptStarterStudio,
 } from './studioPromptStarters';
 import { resolveStarterPromptTabAttribution } from './starterPromptAttribution';
-import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './ModeComposerControls';
+import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './modeComposerHelpers';
 
 type RouteTrackingCtx = {
   page: V2Page;
@@ -43,6 +44,7 @@ type RouteTrackingCtx = {
 };
 
 export type InstantHandoffExtras = {
+  submission?: ChatSubmission;
   extraAttachments?: SuperAgentResourceAttachment[];
   segments?: SuperAgentPromptSegment[];
 };
@@ -313,6 +315,7 @@ function trackComposerSignInClick(
 }
 
 export async function tryRunInstantStarterSubmit<TDraft>(params: {
+  submission?: ChatSubmission;
   hasChat: boolean;
   editingQueuedId: string | null;
   attachments: readonly SuperAgentResourceAttachment[];
@@ -408,6 +411,7 @@ export async function tryRunInstantStarterSubmit<TDraft>(params: {
       clearAfterSubmit();
       markFollow();
       const ok = await onHandoffInstantStarter(handoff, {
+        submission: params.submission,
         ...(capped.length > 0 ? { extraAttachments: capped } : {}),
         ...(followUpSegments ? { segments: followUpSegments } : {}),
       });
