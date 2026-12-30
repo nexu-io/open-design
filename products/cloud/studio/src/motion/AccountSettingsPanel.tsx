@@ -7,6 +7,7 @@ import { getCachedCloudDisklessMode, resolvePendingCloudDisklessMode, useCloudDi
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import type { V2Area, V2Page } from '../../../tracking/v2/enums.ts';
 import { trackV2ElementClicked, trackV2ElementViewedWithEntryId } from './trackingV2';
+import { usePendingAction } from './usePendingAction';
 import { startAccountLogin } from './accountLogin';
 import { isSigningOut, useSigningOut } from './hostedSignout';
 import { mergedSignoutEnabled } from './odSessionChannel';
@@ -188,7 +189,25 @@ type AccountAction = 'login' | 'logout' | 'cancel';
  * A finished sign-in reloads the provider directory and announces itself; plan details load with a billing refresh.
  */
 export function useAccountSignIn(area: GuideArea, showToast: ShowToast, provider?: { id: string; custom?: boolean; protocol?: string }) {
-  const { t } = useI18n(), state = useAccountSummary(), [busy, setBusy] = useState(false), previous = useRef<string | undefined>(undefined);
+  const { t } = useI18n(), state = useAccountSummary(), previous = useRef<string | undefined>(undefined);
+  const { pending, run } = usePendingAction();
+  const [redirecting, setRedirecting] = useState(false);
+  const busy = pending !== null || redirecting;
+  // A location assignment returns before navigation. Release on departure (including
+  // BFCache) or let the user retry a stalled/cancelled handoff.
+  useEffect(() => {
+    if (!redirecting) return;
+    const reset = () => setRedirecting(false);
+    const timer = window.setTimeout(() => {
+      reset();
+      showToast(t('Could not start sign-in'), 'error');
+    }, 8000);
+    window.addEventListener('pagehide', reset);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pagehide', reset);
+    };
+  }, [redirecting, showToast, t]);
   const lastSignInAttributionRef = useRef<EntryAttribution | undefined>(undefined);
   const { account, refresh } = state;
   const accountState = account?.state;
@@ -220,6 +239,7 @@ export function useAccountSignIn(area: GuideArea, showToast: ShowToast, provider
         },
       );
     }
+    return billingOk;
   }, [account, refresh, inGenerator]);
   const trackAction = (
     element: Parameters<typeof tracking.reportSettingsClick>[1],
@@ -268,8 +288,13 @@ export function useAccountSignIn(area: GuideArea, showToast: ShowToast, provider
     // The composer replaces its sign-in card when the catalog reloads. Resolve the plan first.
     if (inGenerator) void billing.then(notifyProvidersChanged);
   }, [accountState, activeWorkspaceId, hostedAccountPage, inGenerator, refresh]);
-  async function action(name: AccountAction, cardAttribution?: EntryAttribution, fallbackEntryId?: string, options?: { v2Area?: V2Area }) {
-    if (name === 'logout' && isSigningOut()) return;
+  function action(...args: Parameters<typeof performAction>) {
+    if (redirecting || isSigningOut()) return;
+    // Merged sign-out already owns a session-scoped lock that a new login can retire.
+    if (args[0] === 'logout' && mergedSignoutEnabled()) return performAction(...args);
+    return run(args[0], () => performAction(...args));
+  }
+  async function performAction(name: AccountAction, cardAttribution?: EntryAttribution, fallbackEntryId?: string, options?: { v2Area?: V2Area }) {
     const fallbackSignInHook = accountState === 'reauth-required'
       ? 'session_expired_401'
       : inGenerator
@@ -289,34 +314,33 @@ export function useAccountSignIn(area: GuideArea, showToast: ShowToast, provider
     }
     if (!cardAttribution) trackAction(name === 'login' ? 'sign_in' : name === 'logout' ? 'sign_out' : 'cancel_sign_in', true, attribution, false, options?.v2Area);
     const shared = name === 'logout' && mergedSignoutEnabled();
-    if (!shared) setBusy(true);
     try {
       if (shared || (name === 'logout' && await resolvePendingCloudDisklessMode())) {
         await signOutHostedAccount({ skipProviderRefresh: inGenerator, account: state.account }).catch(() =>
           showToast(shared ? t('Sign-out failed. Please try again.') : t('Could not sign out'), 'error'));
         return;
       }
-      const updated = attribution ? await startAccountLogin(attribution)
+      const updated = attribution ? await startAccountLogin(attribution, undefined, () => setRedirecting(true))
         : await gatewayRequest<AccountSummary>('settings/account/' + name, 'POST', {});
       if (!updated) return;
       state.setAccount(updated);
       if (!inGenerator) notifyProvidersChanged();
       dispatchPrivateAccountChanged(false);
     }
-    catch (error) { showToast(error instanceof Error ? error.message : t('Could not update account'), 'error'); }
-    finally { if (!shared) setBusy(false); }
+    catch { showToast(t(name === 'login' ? 'Could not start sign-in' : 'Could not update account'), 'error'); }
   }
   const trackBrowserSignIn = () => trackAction('open_browser_signin', false, lastSignInAttributionRef.current);
-  return { state, busy, action, subscription, refreshBilling, trackBrowserSignIn };
+  return { state, busy, loggingOut: pending === 'logout', action, subscription, refreshBilling, trackBrowserSignIn };
 }
 
 /** Signed out: the multimodal sign-in guide. Otherwise the sign-in status card: browser authorization, expiry, failure, connected. */
-export function AccountStatus({ account, busy: localBusy, action, showToast, renderSignIn, onOpenBrowserSignIn, v2Page = 'account' }: {
-  account: AccountSummary; busy: boolean; action: (name: AccountAction, cardAttribution?: EntryAttribution, fallbackEntryId?: string, options?: { v2Area?: V2Area }) => void | Promise<void>; showToast: ShowToast;
+export function AccountStatus({ account, busy: localBusy, loggingOut = false, action, showToast, renderSignIn, onOpenBrowserSignIn, v2Page = 'account' }: {
+  account: AccountSummary; busy: boolean; loggingOut?: boolean; action: (name: AccountAction, cardAttribution?: EntryAttribution, fallbackEntryId?: string, options?: { v2Area?: V2Area }) => void | Promise<void>; showToast: ShowToast;
   renderSignIn?: () => ReactNode; onOpenBrowserSignIn?: () => void; v2Page?: V2Page;
 }) {
   const { t } = useI18n();
   const signingOut = useSigningOut(), busy = localBusy || signingOut;
+  const copy = usePendingAction();
   const [linkCopied, setLinkCopied] = useState(false);
   const copyTimerRef = useRef<number | undefined>(undefined);
   const signInGuideEntryIdRef = useRef<string | undefined>(undefined);
@@ -346,8 +370,8 @@ export function AccountStatus({ account, busy: localBusy, action, showToast, ren
   const signInIcon = expired || failure
     ? (retry ? <RiRefreshLine size={17} /> : <RiLoginBoxLine size={17} />)
     : <span className="om-opendesign-mark" aria-hidden="true" />;
-  const signOut = <AccountSignoutButton busy={busy} signingOut={signingOut} onSignOut={() => void action('logout')} />;
-  const signIn = <Button size="sm" variant="ghost" className="om-button h-auto" data-primary disabled={busy} onClick={() => void action('login', undefined, signInGuideEntryIdRef.current ?? signInGuideEntryId, showSignInGuide ? { v2Area: 'entitlement_gate' } : undefined)}>{signInIcon}{t(retry ? 'Retry' : expired || failure ? 'Sign in again' : 'Sign in with OpenDesign')}</Button>;
+  const signOut = <AccountSignoutButton busy={busy} signingOut={signingOut || loggingOut} onSignOut={() => void action('logout')} />;
+  const signIn = <Button size="sm" variant="ghost" className="om-button h-auto" data-primary disabled={busy} icon={signInIcon} loading={busy && !signingOut && !loggingOut} onClick={() => void action('login', undefined, signInGuideEntryIdRef.current ?? signInGuideEntryId, showSignInGuide ? { v2Area: 'entitlement_gate' } : undefined)}>{t(retry ? 'Retry' : expired || failure ? 'Sign in again' : 'Sign in with OpenDesign')}</Button>;
   // When the service cannot install the sign-in component itself, this command installs it where the service looks,
   // independent of the terminal's PATH; Retry then finds it without a restart.
   const command = failure === 'connector_unavailable' ? account.connectorInstall?.command : undefined;
@@ -357,7 +381,12 @@ export function AccountStatus({ account, busy: localBusy, action, showToast, ren
   }
   async function copyAuthorizationUrl() {
     if (!authUrl) return;
-    const copied = await copyTextToClipboard(authUrl);
+    let copied: boolean;
+    try {
+      copied = await copyTextToClipboard(authUrl);
+    } catch {
+      copied = false;
+    }
     if (copied) {
       setLinkCopied(true);
       if (copyTimerRef.current !== undefined) window.clearTimeout(copyTimerRef.current);
@@ -373,7 +402,7 @@ export function AccountStatus({ account, busy: localBusy, action, showToast, ren
   }
   // The connector opens the activation page itself; the link is the fallback, and leads only when opening failed.
   const browserLink = authUrl && <a className="om-button" data-primary={account.browserOpened === false || undefined} href={authUrl} target="_blank" rel="noreferrer" onClick={() => (onOpenBrowserSignIn ? onOpenBrowserSignIn() : tracking.reportSettingsClick('account', 'open_browser_signin', {}, { v2Page }))}>{t('Continue in browser')}<RiExternalLinkLine size={15} /></a>;
-  const copyAuthLinkButton = authUrl && <Button size="sm" variant="ghost" className="om-button h-auto" onClick={() => void copyAuthorizationUrl()}>{linkCopied ? <RiCheckLine size={15} /> : <RiFileCopyLine size={15} />}{t(linkCopied ? 'Sign-in link copied' : 'Copy sign-in link')}</Button>;
+  const copyAuthLinkButton = authUrl && <Button size="sm" variant="ghost" className="om-button h-auto" icon={linkCopied ? <RiCheckLine size={15} /> : <RiFileCopyLine size={15} />} loading={copy.pending === 'link'} onClick={() => void copy.run('link', copyAuthorizationUrl)}>{t(linkCopied ? 'Sign-in link copied' : 'Copy sign-in link')}</Button>;
   const modelProvidersEnabled = useCloudFeatureEnabled('modelProviders');
   if (showSignInGuide) return renderSignIn ? renderSignIn() : <SignInGuide action={signIn} entryId={signInGuideEntryId} viewKey={pendingSignInEntryId} onEntryIdResolved={handleSignInGuideEntryIdResolved} v2Page={v2Page} />;
   const signedInSubtitle = modelProvidersEnabled
@@ -384,19 +413,25 @@ export function AccountStatus({ account, busy: localBusy, action, showToast, ren
     {authUrl && <><p className="om-muted">{t('Or copy this link to open it in another browser:')}</p><pre className="om-code-block" data-account-auth-url>{authUrl}</pre></>}
     {account.error && <p className="om-muted" role="alert">{t(account.error)}</p>}
     {command && <pre className="om-code-block">{command}</pre>}</div>
-    <div className="om-settings-actions">{signedIn ? signOut : pending ? <>{browserLink}{copyAuthLinkButton}<Button size="sm" variant="ghost" className="om-button h-auto" disabled={busy || syncing} onClick={() => void action('cancel')}>{t('Cancel')}</Button></> : expired ? <>{signIn}{signOut}</> : <>{signIn}{command && <Button size="sm" variant="ghost" className="om-button h-auto" onClick={() => void copyCommand()}>{t('Copy command')}</Button>}{failure === 'credentials_rejected' && <a className="om-button" href={`${GITHUB_REPOSITORY}/issues/new/choose`} target="_blank" rel="noreferrer">{t('Report an issue')}<RiExternalLinkLine size={15} /></a>}</>}</div>
+    <div className="om-settings-actions">{signedIn ? signOut : pending ? <>{browserLink}{copyAuthLinkButton}<Button size="sm" variant="ghost" className="om-button h-auto" loading={localBusy && !loggingOut} disabled={busy || syncing} onClick={() => void action('cancel')}>{t('Cancel')}</Button></> : expired ? <>{signIn}{signOut}</> : <>{signIn}{command && <Button size="sm" variant="ghost" className="om-button h-auto" loading={copy.pending === 'command'} onClick={() => void copy.run('command', copyCommand)}>{t('Copy command')}</Button>}{failure === 'credentials_rejected' && <a className="om-button" href={`${GITHUB_REPOSITORY}/issues/new/choose`} target="_blank" rel="noreferrer">{t('Report an issue')}<RiExternalLinkLine size={15} /></a>}</>}</div>
   </section>;
 }
 
 export function AccountSettings({ subscription = false, openProviders, openFreeImages, onHome }: { openFreeImages?: (modelId: string) => void; subscription?: boolean; openProviders: () => void; onHome?: () => void }) {
-  const { t } = useI18n(), toast = useToast(), { state, busy, action, subscription: subscriptionOpener, refreshBilling, trackBrowserSignIn } = useAccountSignIn('account', toast.showToast);
+  const { t } = useI18n(), toast = useToast(), { state, busy, loggingOut, action, subscription: subscriptionOpener, refreshBilling, trackBrowserSignIn } = useAccountSignIn('account', toast.showToast);
   const cloud = useCloudDisklessMode(), modelProvidersEnabled = useCloudFeatureEnabled('modelProviders');
   const visit = useMemo(() => createOfferVisit({ settingsSection: subscription ? 'subscription' : 'account' }), [subscription]);
-  const [refreshing, setRefreshing] = useState(false);
+  const refresh = usePendingAction();
+  const refreshing = refresh.pending === 'usage';
   const signedIn = state.account?.state === 'signed-in';
   async function refreshUsage() {
-    tracking.reportSettingsClick('account', 'refresh_billing'); setRefreshing(true);
-    try { await refreshBilling(); } finally { setRefreshing(false); }
+    tracking.reportSettingsClick('account', 'refresh_billing');
+    const ok = await refreshBilling();
+    toast.showToast(ok ? t('Account refreshed') : t('Could not update account'), ok ? 'info' : 'error');
+  }
+  async function retryAccount() {
+    const updated = await state.refresh(true);
+    toast.showToast(updated ? t('Account refreshed') : t('Could not load settings'), updated ? 'info' : 'error');
   }
   const account = state.account as CloudAccountSummary | null;
   const billingNotice = resolveWorkspaceBillingNotice(account);
@@ -434,7 +469,7 @@ export function AccountSettings({ subscription = false, openProviders, openFreeI
         </Button>
       </header>
     )}
-    {state.error ? <SettingsError retry={() => void state.refresh(true)} /> : !account ? <SettingsLoading /> : <>
+    {state.error ? <SettingsError loading={refresh.pending !== null} retry={() => void refresh.run('retry', retryAccount)} /> : !account ? <SettingsLoading /> : <>
       <div className="om-account-identity" data-clarity-mask="true">
         {signedIn ? (
           <UserAvatar
@@ -460,14 +495,14 @@ export function AccountSettings({ subscription = false, openProviders, openFreeI
       <McpAccountRecoveryBanner account={account} signedIn={signedIn} busy={busy} subscription={subscription} fallbackLink={subscriptionOpener.link}
         onOpenBilling={(attr, billing) => { void subscriptionOpener.openSubscription('view_plans', attr, attr.entryId, { v2Area: 'entitlement_gate', billing }); }}
         onStartSignIn={(attr, opts) => { void action('login', attr, attr.entryId, opts); }} />
-      {(!subscription || !signedIn) && <AccountStatus account={account} busy={busy} action={action} showToast={toast.showToast} onOpenBrowserSignIn={trackBrowserSignIn}
+      {(!subscription || !signedIn) && <AccountStatus account={account} busy={busy} loggingOut={loggingOut} action={action} showToast={toast.showToast} onOpenBrowserSignIn={trackBrowserSignIn}
         renderSignIn={() => <SubscriptionGuide kind="sign-in" visit={visit}>
-          <Button variant="plain" title={t('Sign in with OpenDesign')} disabled={busy} onClick={() => void action('login', reportOfferClick(visit, 'sign_in'))}>
-            {t('Sign in now')}<RiArrowRightUpLine size={12} />
+          <Button variant="plain" title={t('Sign in with OpenDesign')} loading={busy} onClick={() => void action('login', reportOfferClick(visit, 'sign_in'))}>
+            {t('Sign in now')}{!busy && <RiArrowRightUpLine size={12} />}
           </Button>
         </SubscriptionGuide>} />}
       {subscription ? <>
-        <section className="om-settings-section"><div className="om-settings-row"><h2 className="om-subtitle">{t('Subscription & usage')}</h2>{signedIn && <Tooltip label={t('Refresh account')} wrap><Button size="xs" variant="ghost" className="motion-icon-button" aria-label={t('Refresh account')} disabled={refreshing} aria-busy={refreshing} onClick={() => void refreshUsage()} icon={(refreshing ? <RiLoader4Line size={17} className={refreshing ? 'animate-spin motion-reduce:animate-none' : undefined} /> : <RiRefreshLine size={17} className={refreshing ? 'animate-spin motion-reduce:animate-none' : undefined} />)} /></Tooltip>}</div>
+        <section className="om-settings-section"><div className="om-settings-row"><h2 className="om-subtitle">{t('Subscription & usage')}</h2>{signedIn && <Tooltip label={t('Refresh account')} wrap><Button size="xs" variant="ghost" className="motion-icon-button" aria-label={t('Refresh account')} disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh.run('usage', refreshUsage)} icon={(refreshing ? <RiLoader4Line size={17} className={refreshing ? 'animate-spin motion-reduce:animate-none' : undefined} /> : <RiRefreshLine size={17} className={refreshing ? 'animate-spin motion-reduce:animate-none' : undefined} />)} /></Tooltip>}</div>
           {billingRestricted && (
             <div className="om-card om-settings-row" role="status" data-testid="subscription-billing-permission-notice">
               <p className="om-muted" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
@@ -512,7 +547,7 @@ export function AccountSettings({ subscription = false, openProviders, openFreeI
               </Button>}
             </div>
           </div>}
-          {signedIn && account.billingUnavailable && <div className="om-settings-row"><p className="om-muted">{t(account.billingError?.status === 403 ? "The billing service declined this request. Open Manage subscription to check your plan in OpenDesign." : "Couldn't load your plan and balance. Account models are unaffected and can be used as usual.")}</p><Button size="sm" variant="ghost" className="om-button h-auto" disabled={refreshing} aria-busy={refreshing} onClick={() => void refreshUsage()}>{refreshing ? <RiLoader4Line size={15} className={refreshing ? 'animate-spin motion-reduce:animate-none' : undefined} /> : <RiRefreshLine size={15} className={refreshing ? 'animate-spin motion-reduce:animate-none' : undefined} />}{t('Refresh')}</Button></div>}
+          {signedIn && account.billingUnavailable && <div className="om-settings-row"><p className="om-muted">{t(account.billingError?.status === 403 ? "The billing service declined this request. Open Manage subscription to check your plan in OpenDesign." : "Couldn't load your plan and balance. Account models are unaffected and can be used as usual.")}</p><Button size="sm" variant="ghost" className="om-button h-auto" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh.run('usage', refreshUsage)}>{refreshing ? <RiLoader4Line size={15} className={refreshing ? 'animate-spin motion-reduce:animate-none' : undefined} /> : <RiRefreshLine size={15} className={refreshing ? 'animate-spin motion-reduce:animate-none' : undefined} />}{t('Refresh')}</Button></div>}
           {signedIn && !billingRestricted && plan !== 'free' && <>{subscriptionOpener.button('manage_subscription')}{!plan && subscriptionOpener.link}</>}
         </section><AccountTierUpgradeBar account={account} />
       </> : <>
@@ -540,20 +575,25 @@ function WorkspaceTokens({ showToast }: { showToast: ShowToast }) {
   const [tokensError, setTokensError] = useState(false);
   const [tokenName, setTokenName] = useState('');
   const [tokenExpiryDays, setTokenExpiryDays] = useState('90');
-  const [creatingToken, setCreatingToken] = useState(false);
-  const [revokingId, setRevokingId] = useState<string | null>(null);
+  const { pending, run } = usePendingAction();
+  const copy = usePendingAction();
+  const creatingToken = pending === 'create';
   const [createdToken, setCreatedToken] = useState<{ token: string; name: string } | null>(null);
 
-  async function loadTokens() {
+  async function loadTokens(manual = false) {
     if (!mounted.current) return;
     const request = ++latestRead.current;
     try {
       const response = await gatewayRequest<{ tokens: PersonalAccessTokenRecord[] }>('tokens');
       if (request !== latestRead.current) return;
-      setTokens(Array.isArray(response.tokens) ? response.tokens : []);
+      if (!Array.isArray(response.tokens)) throw new Error('Invalid token list');
+      setTokens(response.tokens);
       setTokensError(false);
+      if (manual) notify(t('Tokens refreshed'), 'info');
     } catch {
-      if (request === latestRead.current) setTokensError(true);
+      if (request !== latestRead.current) return;
+      setTokensError(true);
+      if (manual) notify(t('Could not load personal access tokens.'), 'error');
     }
   }
 
@@ -570,14 +610,17 @@ function WorkspaceTokens({ showToast }: { showToast: ShowToast }) {
     if (mounted.current) showToast(message, tone);
   }
 
-  async function createToken(event: FormEvent) {
+  function submitToken(event: FormEvent) {
     event.preventDefault();
+    void run('create', createToken);
+  }
+
+  async function createToken() {
     const trimmed = tokenName.trim();
     if (!trimmed) {
       notify(t('Enter a name for this token'), 'error');
       return;
     }
-    setCreatingToken(true);
     try {
       const expiresInDays = tokenExpiryDays === 'never' ? null : Number(tokenExpiryDays);
       // Omit explicit `scopes` so `createPat()` intersects DEFAULT_PAT_SCOPES with the user's live workspace role.
@@ -592,35 +635,34 @@ function WorkspaceTokens({ showToast }: { showToast: ShowToast }) {
         expiresInDays,
       });
       if (!mounted.current) return;
+      if (!response.token) throw new Error('Missing token');
       setCreatedToken({ token: response.token, name: response.name ?? response.record?.name ?? trimmed });
       setTokenName('');
       await loadTokens();
       notify(t('Personal access token created'), 'info');
-    } catch (error) {
-      notify(error instanceof Error ? error.message : t('Could not create token'), 'error');
-    } finally {
-      setCreatingToken(false);
+    } catch {
+      notify(t('Could not create token'), 'error');
     }
   }
 
   async function revokeToken(id: string) {
-    setRevokingId(id);
     try {
       await gatewayRequest(`tokens/${encodeURIComponent(id)}`, 'DELETE');
       await loadTokens();
       notify(t('Token revoked'), 'info');
-    } catch (error) {
-      notify(error instanceof Error ? error.message : t('Could not revoke token'), 'error');
-    } finally {
-      setRevokingId(null);
+    } catch {
+      notify(t('Could not revoke token'), 'error');
     }
   }
 
   async function copyCreatedToken() {
     if (!createdToken) return;
-    const copied = await copyTextToClipboard(createdToken.token);
-    if (copied) notify(t('Token copied'), 'info');
-    else notify(t('Could not copy token'), 'error');
+    try {
+      if (!await copyTextToClipboard(createdToken.token)) throw new Error('Clipboard unavailable');
+      notify(t('Token copied'), 'info');
+    } catch {
+      notify(t('Could not copy token'), 'error');
+    }
   }
 
   const activeTokens = (tokens ?? []).filter(item => !item.revokedAt);
@@ -637,7 +679,9 @@ function WorkspaceTokens({ showToast }: { showToast: ShowToast }) {
             variant="ghost"
             className="motion-icon-button"
             aria-label={t('Refresh tokens')}
-            onClick={() => void loadTokens()}
+            loading={pending === 'refresh' || (tokens === null && !tokensError)}
+            disabled={pending !== null}
+            onClick={() => void run('refresh', () => loadTokens(true))}
             icon={<RiRefreshLine size={17} />}
           />
         </Tooltip>
@@ -648,8 +692,8 @@ function WorkspaceTokens({ showToast }: { showToast: ShowToast }) {
           <div className="om-settings-row">
             <strong>{t('Copy your new token now')} · {createdToken.name}</strong>
             <div className="om-settings-actions">
-              <Button size="sm" variant="ghost" className="om-button h-auto" data-primary onClick={() => void copyCreatedToken()}>
-                <RiFileCopyLine size={15} />{t('Copy token')}
+              <Button size="sm" variant="ghost" className="om-button h-auto" data-primary icon={<RiFileCopyLine size={15} />} loading={copy.pending !== null} disabled={pending?.startsWith('revoke:')} onClick={() => void copy.run('copy', copyCreatedToken)}>
+                {t('Copy token')}
               </Button>
               <Button size="xs"
                 variant="ghost"
@@ -665,7 +709,7 @@ function WorkspaceTokens({ showToast }: { showToast: ShowToast }) {
         </div>
       )}
 
-      <form className="om-card om-card-stack" onSubmit={event => void createToken(event)}>
+      <form className="om-card om-card-stack" onSubmit={submitToken}>
         <div className="om-settings-row">
           <label className="om-label" style={{ flex: 1 }}>
             {t('Token name')}
@@ -695,8 +739,7 @@ function WorkspaceTokens({ showToast }: { showToast: ShowToast }) {
         </div>
         <div className="om-settings-row">
           <span className="om-muted">{t('Scopes')}: {DEFAULT_PAT_SCOPES.join(', ')}</span>
-          <Button size="sm" variant="ghost" className="om-button h-auto" data-primary type="submit" disabled={creatingToken || !tokenName.trim()}>
-            <RiLockLine size={15} />
+          <Button size="sm" variant="ghost" className="om-button h-auto" data-primary type="submit" icon={<RiLockLine size={15} />} loading={creatingToken} disabled={pending !== null || copy.pending !== null || !tokenName.trim()}>
             {t(creatingToken ? 'Creating token…' : 'Create token')}
           </Button>
         </div>
@@ -722,10 +765,11 @@ function WorkspaceTokens({ showToast }: { showToast: ShowToast }) {
               <Button size="sm"
                 variant="ghost"
                 className="om-button h-auto"
-                disabled={revokingId === item.id}
-                onClick={() => void revokeToken(item.id)}
+                loading={pending === `revoke:${item.id}`}
+                disabled={pending !== null || copy.pending !== null}
+                onClick={() => void run(`revoke:${item.id}`, () => revokeToken(item.id))}
               >
-                {t(revokingId === item.id ? 'Revoking…' : 'Revoke')}
+                {t(pending === `revoke:${item.id}` ? 'Revoking…' : 'Revoke')}
               </Button>
             </div>
           ))
