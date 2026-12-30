@@ -30,7 +30,7 @@ import { canonicalV2TurnId } from '../../../tracking/v2/contract.ts';
 import type { CloudDataOwner } from '../../../shared/cloud-data-dir.ts';
 import { PILOT_MODEL_AUTH_FAILED_MESSAGE } from '../../../shared/pilot-errors.ts';
 import { SUPER_AGENT_TURN_TIMEOUT_MS, isPaidGenerationPolicy, type PilotMediaPolicy, type SuperAgentChat, type SuperAgentPilotInput } from '../../../shared/super-agent.ts';
-import { withPilotFailureReason, type PilotTurnFailure } from './failure-reason.ts';
+import { pilotTerminalCode, withPilotFailureReason, type PilotTurnFailure } from './failure-reason.ts';
 import { formatTvGuardNotice, isTvGuardStopReason, type TvGuardNoticeKind, type TvGuardStopReason } from './tv-policy.ts';
 import { evaluateBlockedSocialVideoTurn, type BlockedSocialVideoTurnAttachment, type BlockedSocialVideoTurnMatch } from './social-url-guard.ts';
 import type { PilotTurnTokens } from '../../../src/auth/pilot-turn-token.ts';
@@ -218,7 +218,7 @@ export type PilotResumeOutcome = PilotTurnOutcome | { state: 'unreachable' };
 export type PilotInputSettlement =
   /** `finalCursor` is the input's last event. */
   | { kind: 'completed'; finalCursor: string }
-  | { kind: 'failed'; reason: string }
+  | { kind: 'failed'; reason: string; errorCode?: string }
   | { kind: 'cancelled' }
   | { kind: 'running' }
   /** Pilot does not hold the input or its session. */
@@ -267,28 +267,21 @@ function isUncertain(error: unknown): boolean {
   return errorCode(error) === 'result_uncertain' || (error as { uncertain?: unknown } | null)?.uncertain === true;
 }
 
-function failedTurn(error: string, code?: string | null): PilotTurnFailure {
+function failedTurn(error: string, code?: string | null, inputErrorCode?: string): PilotTurnFailure {
+  const failure: PilotTurnFailure = { state: 'failed', error };
+  const terminalCode = pilotTerminalCode(code, inputErrorCode);
+  if (terminalCode) failure.terminalCode = terminalCode;
   if (isPilotModelUnavailableCode(code)) {
-    return withPilotFailureReason(
-      {
-        state: 'failed',
-        error,
-        pilotFailure: { code: 'model_unavailable', canContinue: false, guidance: 'choose_model' },
-      },
-      code,
-    );
+    failure.pilotFailure = { code: 'model_unavailable', canContinue: false, guidance: 'choose_model' };
+  } else if (code === 'insufficient_balance' || code === 'quota_exceeded') {
+    failure.error = PILOT_MESSAGES.quotaExceeded;
+    failure.pilotFailure = { code: 'quota_exceeded', canContinue: false, guidance: 'top_up' };
+  } else if (code === 'rate_limited') {
+    failure.error = PILOT_MESSAGES.rateLimited;
+  } else if (code === 'model_not_entitled') {
+    failure.pilotFailure = { code, canContinue: false, guidance: 'upgrade' };
   }
-  switch (code) {
-    case 'timeout': return withPilotFailureReason({ state: 'failed', error, terminalCode: 'TIMEOUT' }, code);
-    case 'interrupted': return withPilotFailureReason({ state: 'failed', error, terminalCode: 'INTERRUPTED' }, code);
-    case 'network': return withPilotFailureReason({ state: 'failed', error, terminalCode: 'NETWORK_ERROR' }, code);
-    case 'insufficient_balance':
-    case 'quota_exceeded':
-      return withPilotFailureReason({ state: 'failed', error: PILOT_MESSAGES.quotaExceeded, pilotFailure: { code: 'quota_exceeded', canContinue: false, guidance: 'top_up' } }, code);
-    case 'rate_limited': return withPilotFailureReason({ state: 'failed', error: PILOT_MESSAGES.rateLimited }, code);
-    case 'model_not_entitled': return withPilotFailureReason({ state: 'failed', error, pilotFailure: { code, canContinue: false, guidance: 'upgrade' } }, code);
-    default: return withPilotFailureReason({ state: 'failed', error }, code);
-  }
+  return withPilotFailureReason(failure, code);
 }
 
 function sessionErrorMessage(error: unknown): string {
@@ -432,7 +425,7 @@ export async function settlePilotInput(
   switch (status.state) {
     case 'completed': return { kind: 'completed', finalCursor: status.finalCursor };
     case 'cancelled': return { kind: 'cancelled' };
-    case 'failed': return { kind: 'failed', reason: status.reason };
+    case 'failed': return { kind: 'failed', reason: status.reason, ...(status.error?.code ? { errorCode: status.error.code } : {}) };
     case 'queued':
     case 'processing':
       return { kind: 'running' };
@@ -892,7 +885,7 @@ async function followToEnd(input: {
   log('Pilot did not complete the input', { chatId: chat.id, requestId: record.requestId, state: final.state, reason: final.reason });
   return final.state === 'cancelled'
     ? failedTurn(PILOT_MESSAGES.turnCancelled)
-    : failedTurn(pilotFailureMessage(final.reason, final.error?.retryable), final.reason);
+    : failedTurn(pilotFailureMessage(final.reason, final.error?.retryable), final.reason, final.error?.code);
 }
 
 function validMediaPolicy(policy: PilotMediaPolicy | undefined): PilotMediaPolicy {
@@ -1176,7 +1169,7 @@ export async function runPilotTurn(
       if (settled.kind === 'unreachable') return withPilotFailureReason({ state: 'failed', error: PILOT_MESSAGES.unavailable }, 'pilot_unavailable');
       if (settled.kind === 'running') return { state: 'failed', error: PILOT_MESSAGES.previousTurnRunning };
       if (!sameInput) deps.onEarlierInputSettled?.(settled.kind === 'failed'
-        ? failedTurn(pilotFailureMessage(settled.reason), settled.reason)
+        ? failedTurn(pilotFailureMessage(settled.reason), settled.reason, settled.errorCode)
         : { state: settled.kind === 'completed' ? 'idle' : 'cancelled' });
       // An input Pilot does not hold has no events to step over.
       await clearActiveInput(earlier.requestId, settled.kind === 'absent'
