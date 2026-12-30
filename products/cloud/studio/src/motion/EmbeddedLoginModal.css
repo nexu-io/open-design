@@ -61,6 +61,7 @@
 
 .om-embedded-auth .om-auth-surface { flex-shrink: 0; }
 .om-embedded-auth-loading { display: flex; align-items: center; justify-content: center; gap: var(--motion-space-8); padding-block: var(--motion-space-32); }
+.om-embedded-auth-loading .motion-loading-mark { width: auto; min-width: 0; height: var(--motion-space-24); aspect-ratio: 1705 / 291; }
 .om-embedded-auth-google { width: 100%; min-width: 0; }
 
 @media (width < 960px) {

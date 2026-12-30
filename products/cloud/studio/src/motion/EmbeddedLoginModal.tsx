@@ -6,7 +6,6 @@ import { Alert } from 'open-design-ui/alert';
 import { authCaptureAttributes } from '../../../packages/observability/auth-privacy';
 import { Button } from 'open-design-ui/button';
 import { useI18n } from '../i18n/I18n';
-import { OpenDesignLoadingMark } from '../components/ui/OpenDesignLoadingMark';
 import { buildLoginUrl, probeHostedAccountAfterSignIn, useAccountSummary } from './AccountSettings';
 import { cancelAuthPendingIntent, clearAuthReturnExpectation, clearGuestStudioAutoSubmit, currentReturnToPath, readAuthPendingDraft, recordAuthReturnExpectation, saveAuthPendingDraft } from './authRecoveryStore';
 import { EmbeddedAuthForm, type EmbeddedAuthFormProps } from './EmbeddedAuthForm';
@@ -24,7 +23,7 @@ import { directEmail } from '../api/directEmail';
 import { isCurrentPrivateStorageEpoch } from './swrCache';
 import { beginStudioLogin } from './hostedPopupLogin';
 import { publicUrl } from '../utils/publicBase';
-import { RiCloseLine } from 'open-design-ui/icons';
+import { RiCloseLine, RiLoader4Line } from 'open-design-ui/icons';
 
 // Keep every direct sign-in control inside the same private surface.
 const directCaptureAttributes = hostedPopupApi ? {
@@ -398,8 +397,11 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
         {(!configuration || redirecting) && <div className="om-embedded-auth-heading">
           <h1>{t('Welcome to OpenDesign')}</h1>
         </div>}
-        {redirecting && <div className="om-embedded-auth-loading" role="status"><OpenDesignLoadingMark height={28} /><span>{t('Connecting…')}</span></div>}
-        {!redirecting && !configuration && !failed && <div className="om-embedded-auth-loading" role="status"><OpenDesignLoadingMark height={28} /><span>{t('Connecting…')}</span></div>}
+        {(redirecting || (!configuration && !failed)) && <div className="om-embedded-auth-loading" role="status">
+          <span className="motion-loading-mark" aria-hidden="true" />
+          <RiLoader4Line size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          <span>{t('Connecting…')}</span>
+        </div>}
         {failed && !redirecting && direct && <div className="om-auth-surface om-auth-failed">
           <Alert variant="error" compact className="w-full">{t('Check your internet connection and try again.')}</Alert>
           <Button size="sm" variant="primary" type="button" onClick={() => restart(savedEmail)}>{t('Retry')}</Button>
