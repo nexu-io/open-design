@@ -4,6 +4,10 @@ import { sanitizeSafeText } from '../../../../../packages/opentv-contracts/text-
 import { standaloneApiPrefix } from '../../../../../packages/opentv-shared/api-prefix.ts';
 import type { WorkspaceActor } from '../../../../../packages/opentv-shared/cloud-contracts.ts';
 import {
+  extractCatalogSpeechVoices,
+} from '../../../../../packages/opentv-shared/speech-selection.ts';
+import type { SpeechVoiceOption } from '../../../../../packages/opentv-shared/types.ts';
+import {
   isContentPolicyCode,
   mapStatusToFailureCode,
   type CloudMonitor,
@@ -219,7 +223,7 @@ export interface CloudCatalogModelEntry {
   providerKind: 'opendesign-account';
   modality: 'image' | 'video' | 'audio' | 'text';
   audioSubKind?: 'tts' | 'music' | 'sfx';
-  voices?: string[];
+  voices?: SpeechVoiceOption[];
   defaultVoice?: string;
   categories: string[];
   description: string;
@@ -338,36 +342,8 @@ export function resolveCatalogRowModality(
 function catalogSpeechVoices(
   row: Record<string, unknown>,
   caps: Record<string, unknown>,
-): { voices: string[]; defaultVoice?: string } {
-  const schema = row.input_schema as { properties?: { voice?: { enum?: unknown; default?: unknown } } } | undefined;
-  const parameters = row.parameters as { voice?: { enum?: unknown; default?: unknown } } | undefined;
-  const capGroup = caps.voices && typeof caps.voices === 'object' && !Array.isArray(caps.voices)
-    ? (caps.voices as { values?: unknown; default?: unknown })
-    : undefined;
-  let voices: string[] = [];
-  for (const values of [
-    schema?.properties?.voice?.enum,
-    row.voices,
-    Array.isArray(caps.voices) ? caps.voices : capGroup?.values,
-    parameters?.voice?.enum,
-  ]) {
-    if (!Array.isArray(values)) continue;
-    const ids = values.map(value => typeof value === 'string' ? value : value?.id ?? value?.voice_id)
-      .filter((id): id is string => typeof id === 'string' && !!id.trim()).map(id => id.trim());
-    if (ids.length) {
-      voices = [...new Set(ids)];
-      break;
-    }
-  }
-  const preferred = schema?.properties?.voice?.default
-    ?? caps.default_voice
-    ?? capGroup?.default
-    ?? parameters?.voice?.default;
-  const declaredDefault = typeof preferred === 'string' ? preferred.trim() : '';
-  const defaultVoice = declaredDefault && (!voices.length || voices.includes(declaredDefault))
-    ? declaredDefault
-    : undefined;
-  return { voices, ...(defaultVoice ? { defaultVoice } : {}) };
+): { voices: SpeechVoiceOption[]; defaultVoice?: string } {
+  return extractCatalogSpeechVoices(row, caps);
 }
 
 const NON_IMAGE_3D_OPERATION_RE = /^(?:text_to_model|image_to_model|multiview_to_model|retopology|texture|uv|rig)$/i;

@@ -2,6 +2,8 @@ import {
   createContext, forwardRef, useCallback, useContext, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState,
   type CSSProperties,
 } from 'react';
+import { INTERACTIVE_PREVIEW_POLICY } from '../../../../../shared/design-preview-runner';
+import { useDesignPreviewRunner } from './useDesignPreviewRunner';
 import { getCloudVisualEditCopy } from './visual-edit-copy';
 import { useCloudToolbar } from './CloudToolbarButton';
 import { Button } from 'open-design-ui/button';
@@ -274,7 +276,9 @@ export function CloudDocument(props: Props) {
   stagedAssetsRef.current = stagedAssets;
   const latestTextRef = useRef(text);
   latestTextRef.current = text;
-  const inlineTextEditedRef = useRef(false);
+  const historyRef = useRef(history);
+  historyRef.current = history;
+  const inlineEditDepthsRef = useRef<Set<number>>(new Set());
   const hasUnsavedChangesRef = useRef(state.hasUnsavedChanges);
   hasUnsavedChangesRef.current = state.hasUnsavedChanges;
   const activePathRef = useRef(path);
@@ -382,6 +386,7 @@ export function CloudDocument(props: Props) {
         : controller.readFileText(path, options);
     void read.then((value: string) => {
       if (abort.signal.aborted) return;
+      inlineEditDepthsRef.current.clear();
       setText(value);
       setHistory(createVisualHistory(value));
       setPreviewMarkup(value);
@@ -436,6 +441,7 @@ export function CloudDocument(props: Props) {
     manual = visual,
     overwrite = false,
     telemetrySaveMode?: 'visual' | 'manual',
+    saveOrigin?: 'visual' | 'sketch' | 'speaker_notes' | 'source',
   ) => {
     if (!writable || saving || agentBusy) return false;
     if (!overwrite && hasConflict) return false;
@@ -479,22 +485,31 @@ export function CloudDocument(props: Props) {
         ...(expectedRevision !== undefined && { expectedRevision }),
         ...(telemetrySaveMode !== undefined && { telemetrySaveMode }),
       });
+      const currentDepth = historyRef.current?.past.length ?? 0;
+      const hadInlineTextEdit = Array.from(inlineEditDepthsRef.current).some(depth => depth > 0 && depth <= currentDepth);
+      const isVisualSave = saveOrigin !== 'sketch'
+        && saveOrigin !== 'speaker_notes'
+        && saveOrigin !== 'source'
+        && manual
+        && html
+        && !sketch
+        && !source
+        && telemetrySaveMode !== 'manual';
       stagedAssetsRef.current = new Map();
       setStagedAssets(stagedAssetsRef.current);
+      inlineEditDepthsRef.current.clear();
       setText(staged.html);
       setHistory(createVisualHistory(staged.html));
       setRestoreScrollY(previewRef.current?.getScrollY());
       setPreviewMarkup(staged.html);
       setPanelSyncVersion(n => n + 1);
-      if (manual) {
-        const optionValue = inlineTextEditedRef.current ? 'inline_text' : 'visual';
-        inlineTextEditedRef.current = false;
+      if (isVisualSave) {
         workbenchHost()?.track('element_clicked', {
           page: 'studio',
           area: 'design_editor',
           element: 'visual_save',
           work_id: cloud.project.projectId,
-          option_value: optionValue,
+          option_value: hadInlineTextEdit ? 'inline_text' : 'visual',
         });
       }
       if (visualEditing) {
@@ -511,11 +526,11 @@ export function CloudDocument(props: Props) {
       setSaving(false);
     }
   }, [
-    writable, saving, agentBusy, hasConflict, html, visual, controller, path, file.contentType,
-    locale, state.remoteHeadRevision, state.headRevision, visualEditing, toolbar,
+    writable, saving, agentBusy, hasConflict, html, sketch, source, visual, controller, path, file.contentType,
+    locale, state.remoteHeadRevision, state.headRevision, visualEditing, toolbar, cloud.project.projectId,
   ]);
 
-  const handleApplyVisualPatch = useCallback((patch: CloudVisualPatch, options?: CloudVisualApplyOptions) => {
+  const handleApplyVisualPatch = useCallback((patch: CloudVisualPatch, options?: CloudVisualApplyOptions & { isInlineText?: boolean }) => {
     if (!writable || saving || agentBusy || !history) return;
     const targetSelector = options?.target?.selector ?? selected?.selector;
     const targetElementId = options?.target ? options.target.elementId : selected?.elementId;
@@ -523,6 +538,11 @@ export function CloudDocument(props: Props) {
     const { html: nextHtml, applied } = applyVisualPatchToHtml(history.present, targetSelector, patch, targetElementId);
     if (!applied) return;
     const nextHistory = pushVisualSnapshot(history, nextHtml, { coalesceKey: options?.coalesceKey });
+    const nextDepth = nextHistory.past.length;
+    for (const depth of Array.from(inlineEditDepthsRef.current)) {
+      if (depth >= nextDepth) inlineEditDepthsRef.current.delete(depth);
+    }
+    if (options?.isInlineText) inlineEditDepthsRef.current.add(nextDepth);
     setHistory(nextHistory); setText(nextHtml); setVisual(true); setError('');
     controller.setDirty(isVisualHistoryDirty(nextHistory));
     if (options?.skipLiveDom) {
@@ -568,6 +588,7 @@ export function CloudDocument(props: Props) {
     previewRef.current?.stopInlineEdit();
     stagedAssetsRef.current = new Map();
     setStagedAssets(stagedAssetsRef.current);
+    inlineEditDepthsRef.current.clear();
     controller.setDirty(false);
     setError('');
     if (hasConflict) {
@@ -1179,7 +1200,7 @@ export function CloudDocument(props: Props) {
             dirty={state.hasUnsavedChanges}
             saving={saving}
             onSceneChange={(scene: unknown) => edit(serializeExcalidrawSketchScene(scene, path), true)}
-            onSave={(scene: unknown) => save(scene ? serializeExcalidrawSketchScene(scene, path) : text, true)}
+            onSave={(scene: unknown) => save(scene ? serializeExcalidrawSketchScene(scene, path) : text, true, false, undefined, 'sketch')}
           />
         ) : preview && !source ? (
           <div
@@ -1268,11 +1289,12 @@ export function CloudDocument(props: Props) {
               onSyncPreviewMarkup={syncPreviewMarkupToLatest} onShortcut={handleVisualShortcut}
               onPinsLayout={handlePinsLayout}
               onInlineText={(selector, elementId, nextText) => handleApplyVisualPatch(
-                { text: nextText }, { coalesceKey: `${selector}:text`, target: { selector, elementId }, skipLiveDom: true },
+                { text: nextText }, { coalesceKey: `${selector}:text`, target: { selector, elementId }, skipLiveDom: true, isInlineText: true },
               )}
               onInlineEnd={changed => {
                 if (!changed) return;
-                inlineTextEditedRef.current = true;
+                const depth = historyRef.current?.past.length ?? 0;
+                if (depth > 0) inlineEditDepthsRef.current.add(depth);
                 workbenchHost()?.track('element_clicked', {
                   page: 'studio',
                   area: 'design_editor',
@@ -1431,7 +1453,7 @@ export function CloudDocument(props: Props) {
             value={text} filePath={path} readOnly={!writable || saving || agentBusy}
             ariaLabel={t('fileViewer.source')}
             onChange={next => { setSelected(null); edit(next, false); }}
-            onSave={() => { if (hasUnsavedChangesRef.current && latestTextRef.current !== undefined) void save(latestTextRef.current, false); }}
+            onSave={() => { if (hasUnsavedChangesRef.current && latestTextRef.current !== undefined) void save(latestTextRef.current, false, false, undefined, 'source'); }}
           />
         ) : (
           <textarea
@@ -1441,7 +1463,7 @@ export function CloudDocument(props: Props) {
             onKeyDown={event => {
               if ((event.ctrlKey || event.metaKey) && event.key === 's') {
                 event.preventDefault();
-                if (state.hasUnsavedChanges) void save(text, false);
+                if (state.hasUnsavedChanges) void save(text, false, false, undefined, 'source');
               }
             }}
           />
@@ -1455,7 +1477,7 @@ export function CloudDocument(props: Props) {
             readOnly={!canSave || Boolean(cloud.workspaceReadOnly) || state.hasUnsavedChanges}
             // Keep wire source='visual' so saving notes does not bump documentRevision and remount the deck iframe,
             // while classifying failure/lost-draft telemetry as 'manual' to match unsavedNotes tracking.
-            onSave={updated => save(updated, true, false, 'manual')}
+            onSave={updated => save(updated, true, false, 'manual', 'speaker_notes')}
           />
         )}
         {writable && !visualEditing && !showAnnotateControls && (source || state.hasUnsavedChanges) && (
@@ -1939,9 +1961,7 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
   // - interactivePreview: opaque `null` origin (`allow-scripts` only) with a single authoritative CSP
   //   allowing inline/inlined project scripts while blocking network egress and host access.
   // - static DOM-inspect mode: scriptless `allow-same-origin` for Visual Edit, Annotate and Comments.
-  const policy = interactivePreview
-    ? "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline' blob:; img-src data: blob:; font-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'; connect-src 'none'"
-    : STATIC_PREVIEW_POLICY;
+  const policy = interactivePreview ? INTERACTIVE_PREVIEW_POLICY : STATIC_PREVIEW_POLICY;
   const runtimeAssetUrls = useMemo(() => {
     const merged = new Map<string, string>();
     if (loaded?.urls) {
@@ -2032,35 +2052,48 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     };
   }, [hasPreview, inspect, visualEdit, interactivePreview, reloadSeq]);
 
+  function interactiveLoaded() {
+    setFrameLoaded(true);
+    if (slideCountRef.current > 1 && activeSlideIndexRef.current > 0) {
+      try {
+        iframeRef.current?.contentWindow?.postMessage({
+          type: 'od:preview-step-slide',
+          index: activeSlideIndexRef.current,
+          delta: 0,
+        }, '*');
+      } catch {
+        restoringSlide.current = false;
+      }
+    }
+  }
+  function interactiveRestarting() {
+    setFrameLoaded(false);
+    restoringSlide.current = activeSlideIndexRef.current > 0;
+  }
+  const { runner, failed } = useDesignPreviewRunner(
+    iframeRef, interactivePreview ? effectiveSrcDoc : undefined, reloadSeq,
+    interactiveLoaded, interactiveRestarting,
+  );
+  if (failed) return <div role="alert">{t('fileViewer.versions.previewFailed')}</div>;
   if (effectiveSrcDoc === undefined) {
     return <div className={styles.previewLoading} data-preview-loading="true" role="status" aria-busy="true" />;
   }
 
   return (
     <iframe
-      key={`${reloadSeq}:${interactivePreview ? 'interactive' : 'static'}`}
+      key={runner?.id ?? `${reloadSeq}:${interactivePreview ? 'interactive' : 'static'}`}
       ref={iframeRef}
       title={t('common.preview')}
       data-preview-mode={interactivePreview ? 'interactive' : 'static'}
       sandbox={interactivePreview ? 'allow-scripts' : 'allow-same-origin'}
       referrerPolicy="no-referrer"
-      srcDoc={effectiveSrcDoc}
+      src={runner?.src}
+      srcDoc={runner ? undefined : effectiveSrcDoc}
       onErrorCapture={() => setFrameLoaded(false)}
       onLoad={event => {
         if (event.currentTarget !== iframeRef.current) return;
         if (interactivePreview) {
-          setFrameLoaded(true);
-          if (slideCountRef.current > 1 && activeSlideIndexRef.current > 0) {
-            try {
-              event.currentTarget.contentWindow?.postMessage({
-                type: 'od:preview-step-slide',
-                index: activeSlideIndexRef.current,
-                delta: 0,
-              }, '*');
-            } catch {
-              restoringSlide.current = false;
-            }
-          }
+          if (!runner) interactiveLoaded();
           return;
         }
         const iframe = event.currentTarget;

@@ -324,3 +324,79 @@ describe("Studio export tracking", () => {
     expect(JSON.stringify(sent.mock.calls)).not.toContain("scenes");
   });
 });
+
+describe("export failure cooldown", () => {
+  it("treats 429 as a rejection and backs off without an unknown job or terminal result", async () => {
+    vi.useFakeTimers();
+    try {
+      const post = vi.fn(() => new Response("Rate limited", { status: 429, headers: { "Retry-After": "45" } }));
+      stubServer(post);
+      const mounted = await mount();
+      const start = () => act(async () => { await mounted.api().startRender({ format: "gif" }); });
+      await start();
+      expect(mounted.api().actionError).toContain("temporarily paused");
+      expect(mounted.api().retryAt).toBe(Date.now() + 45_000);
+      expect(mounted.api().jobs).toEqual([]);
+      expect(events("studio_export_request_result")).toMatchObject([{ outcome: "rejected" }]);
+      expect(events("studio_export_result")).toEqual([]);
+      act(() => mounted.api().dismissActionError());
+      await start();
+      expect(post).toHaveBeenCalledTimes(1);
+      act(() => vi.advanceTimersByTime(45_000));
+      expect(mounted.api().actionError).toBeNull();
+      await start();
+      expect(post).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("recognizes a cooldown code and lets a saved version through immediately", async () => {
+    let versionId = "v1";
+    const post = vi.fn()
+      .mockImplementationOnce(() => Response.json({
+        code: "EXPORT_FAILURE_COOLDOWN", details: { scope: "version", versionId, revision: "r1", retryAfterSeconds: 90 },
+      }, { status: 409 }))
+      .mockImplementation(() => Response.json({ jobId: "new-version" }));
+    stubServer(post);
+    const fetch = globalThis.fetch;
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => url.endsWith("/signature")
+      ? Promise.resolve(Response.json({ versionId, revision: "r1" })) : fetch(url, init));
+    const mounted = await mount();
+    const start = () => act(async () => { await mounted.api().startRender({ format: "gif" }); });
+    await start();
+    expect(mounted.api().actionError).toContain("Save your changes");
+    await start();
+    expect(post).toHaveBeenCalledTimes(1);
+    versionId = "v2";
+    await start();
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(mounted.api().actionError).toBeNull();
+    expect(mounted.api().jobs[0]?.nativeJobId).toBe("new-version");
+  });
+
+  it("backs off across projects and formats for an account cooldown", async () => {
+    const post = vi.fn(() => Response.json({
+      code: "EXPORT_FAILURE_COOLDOWN", details: { scope: "user" },
+    }, { status: 429, headers: { "Retry-After": "120" } }));
+    stubServer(post);
+    const mounted = await mount();
+    await act(async () => { await mounted.api().startRender({ format: "gif" }); });
+    mounted.switchProject("other");
+    await act(async () => { await mounted.api().startRender({ format: "mp4" }); });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(mounted.api().actionError).toContain("temporarily paused");
+  });
+
+  it.each([{ gifLoop: -1 }, { gifLoop: 1.5 }, { gifLoop: 65536 }, { fps: 0 }, { engine: "browser" }])(
+    "blocks invalid GIF options before submitting %j", async options => {
+      const post = vi.fn(() => Response.json({ jobId: "unexpected" }));
+      stubServer(post);
+      const mounted = await mount();
+      await act(async () => { await mounted.api().startRender({ format: "gif", ...options }); });
+      expect(post).not.toHaveBeenCalled();
+      expect(mounted.api().actionError).toContain("GIF");
+      expect(mounted.api().jobs).toEqual([]);
+    },
+  );
+});

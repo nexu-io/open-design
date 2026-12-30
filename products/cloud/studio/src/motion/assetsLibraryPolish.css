@@ -7,11 +7,11 @@
   opacity: 0;
   pointer-events: none;
 }
-[data-motion-studio] .om-asset-tile:is(:hover, :focus-within) .om-asset-duration-badge {
+[data-motion-studio] .om-asset-tile:has(.om-asset-card-quick-actions):is(:hover, :focus-within) .om-asset-duration-badge {
   opacity: 0;
   pointer-events: none;
 }
-[data-motion-studio] .om-asset-tile:is(:hover, :focus-within) .om-project-cover-badges {
+[data-motion-studio] .om-asset-tile:has(.om-asset-cover-cta-bar):is(:hover, :focus-within) .om-project-cover-badges {
   opacity: 0;
 }
 .om-asset-cover-cta-frame {
@@ -47,8 +47,10 @@
 }
 [data-motion-studio] .om-asset-tile:is(:hover, :focus-within) .om-asset-cover-cta-bar {
   opacity: 1;
-  pointer-events: auto;
   transform: translateY(0);
+}
+[data-motion-studio] .om-asset-tile:is(:hover, :focus-within) .om-asset-cover-cta-btn {
+  pointer-events: auto;
 }
 [data-motion-studio] .om-asset-tile .om-asset-cover-cta-btn {
   display: inline-flex;
@@ -63,13 +65,13 @@
   border: 1px solid var(--motion-border);
   border-radius: var(--motion-radius-full);
   background: var(--motion-raised);
-  backdrop-filter: blur(8px);
   color: var(--motion-strong);
   font-size: var(--motion-text-step-10);
   font-weight: var(--motion-weight-medium);
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
+  pointer-events: none;
   transition:
     background var(--motion-duration-fast) var(--motion-ease-out),
     border-color var(--motion-duration-fast) var(--motion-ease-out),

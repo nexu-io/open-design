@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempDisposableSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempDisposableSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { SourceMap } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { checkAddition } from './check.mjs';
 import { stage } from './stage.mjs';
@@ -16,6 +17,34 @@ const repo = resolve(import.meta.dirname, '../..');
 const electron = JSON.parse(readFileSync(join(repo, 'apps/desktop/package.json'))).devDependencies.electron;
 const adapter = 'node_modules/@open-design/desktop-adapters/dist/telemetry/';
 const core = 'node_modules/@open-design/desktop-core/dist/';
+
+async function retryJournal(run, timeout = 10_000) {
+  const deadline = performance.now() + timeout;
+  for (;;) {
+    try { return run(); }
+    catch (error) {
+      const remaining = deadline - performance.now();
+      if (error?.code !== 'EBUSY' || remaining <= 0) throw error;
+      await delay(Math.min(50, remaining));
+      if (performance.now() >= deadline) throw error;
+    }
+  }
+}
+
+test('journal retries only transient lock contention within its deadline', async () => {
+  const busy = Object.assign(Error('busy'), { code: 'EBUSY' });
+  let attempts = 0;
+  assert.equal(await retryJournal(() => {
+    if (++attempts === 1) throw busy;
+    return 'on';
+  }), 'on');
+  assert.equal(attempts, 2);
+  await assert.rejects(retryJournal(() => { throw busy; }, 0), error => error === busy);
+  const other = Error('invalid journal');
+  attempts = 0;
+  await assert.rejects(retryJournal(() => { attempts++; throw other; }), error => error === other);
+  assert.equal(attempts, 1);
+});
 
 test('matches a staged exception to the original TypeScript with no message, local paths or source in the app', async () => {
   using dir = mkdtempDisposableSync(join(realpathSync(tmpdir()), 'symbol-test-'));
@@ -52,15 +81,23 @@ test('matches a staged exception to the original TypeScript with no message, loc
   } finally { Error.stackTraceLimit = limit; }
 
   const instance = { root: dir.path, target: 'a'.repeat(64), platform: 'win32', arch: 'x64', chip: 'x64',
-    channel: 'test', version: '1.0.0-beta.6', hourlyLimit: 10 };
-  const run = createJournal(instance);
-  run('allow', 1);
-  run({ fault: 'main.crashed', frames }, 2);
-  const journal = readFileSync(join(dir.path, 'health-test.json'), 'utf8');
+    channel: 'test', version: '1.0.0-beta.7', hourlyLimit: 10 };
+  // Staging can exhaust the first SQLite lock budget on slow Windows disks.
+  // Replay from empty state since commands mutate memory before persisting.
+  // Keep the SQLite lock files so retries don't repeat their cold creation.
+  const { journal, packet } = await retryJournal(() => {
+    rmSync(join(dir.path, 'health-test-consent.json'), { force: true });
+    rmSync(join(dir.path, 'health-test.json'), { force: true });
+    const run = createJournal(instance);
+    run('allow', 1);
+    run({ fault: 'main.crashed', frames }, 2);
+    const journal = readFileSync(join(dir.path, 'health-test.json'), 'utf8');
+    const reopened = createJournal(instance);
+    reopened('open', 3);
+    const packet = reopened('next', 4).send;
+    return { journal, packet };
+  });
   assert.doesNotMatch(journal, /example.invalid|Unhandled|file:|https?:|\.js|assertNever/);
-  const reopened = createJournal(instance);
-  reopened('open', 3);
-  const packet = reopened('next', 4).send;
   const wire = envelope(packet, 'test');
   assert.doesNotMatch(wire, /example.invalid|Unhandled|file:|https?:|\\|\.map/);
   const event = JSON.parse(wire.split('\n')[2]);

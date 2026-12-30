@@ -1,5 +1,5 @@
 import { Button } from 'open-design-ui/button';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { currentProductId } from '../../../shared/product-identity';
 import type { AccountSummary } from '../../../shared/provider-directory';
 import type { WebPublicationRecord, WebPublishMode, WebPublishStatusResponse, WebPublishTargetKind } from '../../../shared/web-publish';
@@ -23,6 +23,7 @@ import { buildShareQrDataUrl } from './webPublishQr';
 import { WebPublishStatsStrip } from './WebPublishStatsStrip';
 import { normalizeWebPublishStats } from './webPublishStats';
 import { webPublishActionLabel, webPublishLinkAccessDescription, webPublishNotifyMessage, webPublishSignedOutDescription } from './webPublishMotionCopy';
+import { WebPublishCommunityAction } from './WebPublishCommunityAction';
 import './webPublishPopover.css';
 import { RiCheckLine, RiCheckboxCircleLine, RiCloseLine, RiErrorWarningLine, RiExternalLinkLine, RiLink, RiLoader4Line, RiRefreshLine, RiShareForwardLine, RiSparklingLine, RiUploadLine } from 'open-design-ui/icons';
 
@@ -162,6 +163,7 @@ export function WebPublishPopover({
   onNotify, onCopyUrl, onOpenAccount, onStatusChange, onOpenChange, triggerPlaysCount,
 }: WebPublishPopoverProps) {
   const { t, locale } = useI18n();
+  const SubmitToExploreButton = useContext(WebPublishCommunityAction);
   const sharePlayStatsEnabled = useCloudFeatureEnabled('sharePlayStats');
   const isMotion = targetKind === 'motion';
   const showPlayStats = targetKind === 'game' && sharePlayStatsEnabled;
@@ -800,6 +802,7 @@ export function WebPublishPopover({
                 {isMotion && status?.freshness === 'outdated' && (
                   <div className="om-web-publish-row-text"><span>{t('Updates this link with your current saved project.')}</span></div>
                 )}
+                {SubmitToExploreButton && <SubmitToExploreButton targetKind={targetKind} targetId={targetId} filePath={filePath || pub.entryPath} slug={pub.slug} shareUrl={pub.url ?? undefined} title={title || status?.title || pub.name} onNotify={onNotify} />}
                 {status?.freshness === 'outdated' && (
                   <Button size="sm"
                     variant="ghost"

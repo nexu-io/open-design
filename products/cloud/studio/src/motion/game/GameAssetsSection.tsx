@@ -285,7 +285,6 @@ function GameAssetTile({
             className="om-asset-cover-cta-btn"
             data-testid="project-card-quick-create"
             aria-label={t('Create from asset')}
-            title={t('Create from asset')}
             onClick={event => {
               event.stopPropagation();
               actions.onCreateWithProject!(game);

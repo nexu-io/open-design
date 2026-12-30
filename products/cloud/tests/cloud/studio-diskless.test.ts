@@ -1,5 +1,8 @@
+import { registerProjectCreationCases, type StudioTestOptions } from './studio-project-creation-cases.ts';
 import assert from 'node:assert/strict';
+import { buildProjectApiPath } from '../../studio/src/utils/projectRouting.ts';
 import { registerPreviewMemoryCases } from './preview-memory-cases.ts';
+import { registerExportCooldownCases } from './export-cooldown-cases.ts';
 import { registerStudioSaveCases } from './studio-save-cases.ts';
 import { McpToolDispatcher } from '../../src/mcp/tool-dispatcher.ts';
 import { parseConfig } from '../../src/infra/config.ts';
@@ -478,6 +481,11 @@ function evalW(row: Row, raw: string, params: unknown[]): boolean {
   if (terms.length > 1) return terms.every((t) => evalW(row, t, params));
   const term = stripP(terms[0]);
   let m: RegExpExecArray | null;
+  if ((m = /^(.+?) ->> '([^']+)' (=|IS DISTINCT FROM) (.+)$/i.exec(term))) {
+    const value = (row[colName(m[1])] as Row | undefined)?.[m[2]];
+    const matches = value != null && String(value) === evalSc(m[4], params);
+    return m[3] === '=' ? matches : !matches;
+  }
   if ((m = /^([\s\S]+?)\s+is\s+null$/i.exec(term))) return row[colName(m[1])] == null;
   if ((m = /^([\s\S]+?)\s+is\s+not\s+null$/i.exec(term))) return row[colName(m[1])] != null;
   if ((m = /^([\s\S]+?)\s+in\s*\(([\s\S]+)\)$/i.exec(term))) {
@@ -533,7 +541,7 @@ class MockStorage implements StoragePort {
   presignGetCalls = 0;
 
   async putObject(key: string, body: Buffer | Uint8Array | Readable | string, contentType: string): Promise<void> {
-    const buf = Buffer.isBuffer(body) ? body : typeof body === 'string' ? Buffer.from(body) : Buffer.from(body as Uint8Array);
+    const buf = body instanceof Readable ? Buffer.concat(await body.toArray()) : Buffer.from(body);
     this.objects.set(key, { body: buf, contentType });
   }
   async putBlobIfAbsent(key: string, body: Buffer, contentType: string): Promise<{ uploaded: boolean }> {
@@ -566,12 +574,7 @@ class MockStorage implements StoragePort {
   async ensureBucketAndCors(): Promise<void> {}
 }
 
-export function createStudioTestEnv(options?: {
-  renderProgressKeepaliveMs?: number;
-  programmatic?: boolean;
-  fontCatalog?: Parameters<typeof createDisklessStudioApp>[0]['fontCatalog'];
-  cloudTracking?: Parameters<typeof createDisklessStudioApp>[0]['cloudTracking'];
-}) {
+export function createStudioTestEnv(options?: StudioTestOptions) {
   const pgClient = new StudioTestPgClient();
   const db = drizzle({ client: pgClient as never, schema }) as unknown as Database;
   const storage = new MockStorage();
@@ -663,6 +666,7 @@ export function createStudioTestEnv(options?: {
   });
 
   const projectsApp = createProjectsRouter({
+    catalog: options?.catalog,
     workspace,
     files,
     history,
@@ -675,6 +679,8 @@ export function createStudioTestEnv(options?: {
   const archivesApp = createArchivesRouter({ archives, resolveAuth: () => auth });
 
   return {
+    db,
+    queues,
     pgClient,
     storage,
     hotTextCache,
@@ -936,6 +942,8 @@ describe('Pure In-Memory Hyperframes Engines (Bundle, Lint, Info, Timeline)', ()
 });
 
 describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSAP mutations, Render, Media)', () => {
+  registerProjectCreationCases(createStudioTestEnv);
+
   it('acknowledges the project event stream after its subscriptions are ready', async () => {
     const env = createStudioTestEnv();
     const project = await env.workspace.createProject(env.auth, { title: 'History stream' });
@@ -1252,6 +1260,7 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
   });
 
   registerStudioSaveCases(createStudioTestEnv);
+  registerExportCooldownCases(createStudioTestEnv);
   registerPreviewMemoryCases(createStudioTestEnv);
   it('accepts ordered web edits even without patch storage and keeps semantic execution behind programmatic entry points', async t => {
     const env = createStudioTestEnv();
@@ -1494,7 +1503,7 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
     assert.equal(deletions[0].version, DELETED_VERSION);
   });
 
-  it('answers HEAD /preview/* and HEAD /render/:jobId/view DIRECTLY (never 302) while GET binary returns 302 with Cache-Control & Vary', async () => {
+  it('redirects GETs by default, streams explicit render downloads and cancels upstream on disconnect', async () => {
     const env = createStudioTestEnv();
     const created = await env.workspace.createProject(env.auth, { title: 'Media Preview' });
 
@@ -1548,7 +1557,7 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
       input_payload: { outputName: 'Media_Preview.mp4' },
       result_json: {
         s3Key: renderKey,
-        filename: 'Media_Preview.mp4',
+        filename: '示例.mp4',
         mimeType: 'video/mp4',
         sizeBytes: 987654,
         sha256: renderSha,
@@ -1591,6 +1600,33 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
     const getRenderDownload = await env.studioApp.request(`/api/render/${jobId}/download`);
     assert.equal(getRenderDownload.status, 302);
     assert.ok(getRenderDownload.headers.get('location')?.includes('attachment'));
+
+    const url = `/api/render/${jobId}/download?delivery=stream`;
+    for (const method of ['HEAD', 'GET']) {
+      const missing = await env.studioApp.request(url, { method });
+      assert.equal(missing.status, 404);
+      assert.ok(!(await missing.text()).includes(renderKey));
+    }
+    await env.storage.putObject(renderKey, Buffer.alloc(987654), 'video/mp4');
+    const head = await env.studioApp.request(url, { method: 'HEAD' });
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get('content-length'), '987654');
+    assert.equal(head.body, null);
+    const download = await env.studioApp.request(url);
+    assert.equal(download.status, 200);
+    assert.equal(download.headers.get('location'), null);
+    assert.match(download.headers.get('content-disposition')!, /attachment;.*filename\*=UTF-8''%E7%A4%BA%E4%BE%8B.mp4/);
+    assert.equal((await download.arrayBuffer()).byteLength, 987654);
+    const invalid = await env.studioApp.request(url, { headers: { Range: 'bytes=987654-' } });
+    assert.equal(invalid.status, 416);
+    assert.equal(invalid.headers.get('content-range'), 'bytes */987654');
+    const upstream = new Readable({ read() {} });
+    env.storage.getObjectStream = async () => ({ stream: upstream });
+    const controller = new AbortController();
+    const pending = await env.studioApp.request(url, { signal: controller.signal });
+    assert.equal(pending.status, 200);
+    controller.abort();
+    assert.equal(upstream.destroyed, true);
   });
 
   it('persists a GSAP mutation into the scene template that Studio reopens', async () => {
@@ -1884,14 +1920,15 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
       resolveAuth: () => env.auth,
       skipDeterministicFonts: true,
     });
-    const failedRender = await failingStudio.request(`/api/projects/${created.projectId}/render`, {
+    const renderPath = buildProjectApiPath(created.projectId, '/render');
+    const failedRender = await failingStudio.request(renderPath, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ format: 'mp4' }),
     });
     assert.equal(failedRender.status, 500);
     // Subsequent render on healthy studio must succeed (NOT 409 EXPORT_BUSY!).
-    const retryRender = await env.studioApp.request(`/api/projects/${created.projectId}/render`, {
+    const retryRender = await env.studioApp.request(renderPath, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ format: 'mp4', composition: 'index.html', variables: { theme: 'dark' } }),
@@ -2320,11 +2357,18 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
     assert.equal(rendersList.renders.find((r) => r.id === failedJobId)?.status, 'failed');
     assert.equal(rendersList.renders.find((r) => r.id === workerJobId)?.bytes, 123456);
 
+    await env.storage.putObject(exportKey(env.auth.workspaceId, workerJobId, 'worker-out.mp4'), Buffer.alloc(123456), 'video/mp4');
     const downloadByFilename = await env.studioApp.request(
       `/api/projects/${created.projectId}/renders/file/worker-out.mp4?download=1`,
     );
     assert.equal(downloadByFilename.status, 302);
     assert.ok(downloadByFilename.headers.get('location')?.includes('attachment'));
+
+    const streamDownloadByFilename = await env.studioApp.request(
+      `/api/projects/${created.projectId}/renders/file/worker-out.mp4?download=1&delivery=stream`,
+    );
+    assert.equal(streamDownloadByFilename.status, 200);
+    assert.ok(streamDownloadByFilename.headers.get('content-disposition')?.includes('attachment'));
 
     // 4. HEAD on /thumbnail and /image-thumbnail/* answered directly (200 on hit, 204 on ?cached=1 miss, NEVER 302).
     const imgBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

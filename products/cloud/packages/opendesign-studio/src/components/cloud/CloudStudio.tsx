@@ -32,7 +32,8 @@ export type CloudZoomPreset = 'fit' | 50 | 75 | 100 | 125 | 150;
 
 const ZOOM_PRESETS: readonly CloudZoomPreset[] = ['fit', 50, 75, 100, 125, 150];
 
-type StudioProps = Pick<CloudEditorProps, 'cloud' | 'state' | 'comments' | 'source' | 'onSourceChange' | 'onReload'> & {
+type StudioProps = Pick<CloudEditorProps, 'cloud' | 'state' | 'comments' | 'source' | 'onReload'> & {
+  onSourceChange: (source: boolean) => boolean | void;
   editorRef: Ref<HTMLElement>;
   onFilesOpenChange: (open: boolean) => void;
   companion: boolean;
@@ -46,7 +47,7 @@ type StudioProps = Pick<CloudEditorProps, 'cloud' | 'state' | 'comments' | 'sour
   path?: string;
   panel?: CloudPanel;
   filesView?: boolean;
-  onFilesViewChange?: (open: boolean) => void;
+  onFilesViewChange?: (open: boolean) => boolean | void;
   viewport?: CloudViewportPreset;
   onViewportChange?: (next: CloudViewportPreset) => void;
   zoom?: CloudZoomPreset;
@@ -175,22 +176,31 @@ export function CloudStudio({
       <Tabs className={styles.modes} size="mini" variant="capsule" value={filesView ? 'files' : source ? 'source' : 'preview'}
         onValueChange={value => {
           const currentMode = filesView ? 'files' : source ? 'source' : 'preview';
+          closeDrawer();
+          if (value === 'files') {
+            if (onFilesViewChange?.(true) === false) return;
+            if (value !== currentMode) {
+              workbenchHost()?.track('element_clicked', {
+                page: 'studio',
+                area: 'design_editor',
+                element: 'section_select',
+                work_id: project.projectId,
+                option_value: 'files',
+              });
+            }
+            return;
+          }
+          if (onFilesViewChange?.(false) === false) return;
+          if (onSourceChange(value === 'source') === false) return;
           if (value !== currentMode) {
             workbenchHost()?.track('element_clicked', {
               page: 'studio',
               area: 'design_editor',
               element: 'section_select',
               work_id: project.projectId,
-              option_value: value === 'source' ? 'source' : value === 'files' ? 'files' : 'preview',
+              option_value: value === 'source' ? 'source' : 'preview',
             });
           }
-          closeDrawer();
-          if (value === 'files') {
-            onFilesViewChange?.(true);
-            return;
-          }
-          onFilesViewChange?.(false);
-          onSourceChange(value === 'source');
         }}>
         <TabsList aria-label={project.title}>
           {renderModeTab('preview', <RiEyeLine />, t('common.preview'))}

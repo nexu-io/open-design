@@ -108,6 +108,9 @@ export function useAssetBrowser({ kind, revision = 0, active = true, lockedSourc
   const [authRequired, setAuthRequired] = useState(() => cloudGuest);
   const lastReportedSearchRef = useRef<string | null>(null);
   useEffect(() => {
+    if (!query.trim()) lastReportedSearchRef.current = null;
+  }, [query]);
+  useEffect(() => {
     const onAccountChanged = () => {
       setResult(undefined);
       setLastLoaded(undefined);
@@ -162,19 +165,24 @@ export function useAssetBrowser({ kind, revision = 0, active = true, lockedSourc
           setResult(settled);
           setLastLoaded(settled);
           const trimmedQuery = query.trim();
-          if (trackSearch && page === 0 && trimmedQuery && lastReportedSearchRef.current !== requestKey) {
-            lastReportedSearchRef.current = requestKey;
-            trackV2SearchFinished(
-              {
-                search_id: newTrackingId(),
-                search_scope: 'asset',
-                query_text: trimmedQuery,
-                result_count: next.total,
-                filter_category: kind === 'all' ? 'all' : 'other',
-                duration_ms: Math.max(0, Date.now() - startedAt),
-              },
-              { studio: 'none', workType: 'none' },
-            );
+          const searchReportKey = `${kind}|${effectiveAudioKind}|${trimmedQuery}|${source}|${sort}|${search.submitSeq}`;
+          if (trackSearch && page === 0 && trimmedQuery && lastReportedSearchRef.current !== searchReportKey) {
+            lastReportedSearchRef.current = searchReportKey;
+            try {
+              trackV2SearchFinished(
+                {
+                  search_id: newTrackingId(),
+                  search_scope: 'asset',
+                  query_text: trimmedQuery,
+                  result_count: next.total,
+                  filter_category: kind === 'all' ? 'all' : kind === 'video' ? 'video' : 'other',
+                  duration_ms: Math.max(0, Date.now() - startedAt),
+                },
+                { studio: 'none', workType: 'none' },
+              );
+            } catch {
+              // fail-open: telemetry must not interrupt or discard search results
+            }
           }
         })
         .catch((failure: unknown) => {
@@ -198,8 +206,8 @@ export function useAssetBrowser({ kind, revision = 0, active = true, lockedSourc
     }
     const timer = setTimeout(runFetch, query ? 180 : 0);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [active, cloudGuest, kind, listArgs, page, query, revision, retry, requestKey, submitted, submitSeq, trackSearch]);
-  return { kind, audioKind: effectiveAudioKind, setAudioKind, query, setQuery, submitQuery, source, setSource, sort, setSort, data, settledData: lastLoaded, stale, loading: loading || (stale && !error && !authRequired), error, authRequired, page, setPage, retry: () => setRetry(v => v + 1) };
+  }, [active, cloudGuest, effectiveAudioKind, kind, listArgs, page, query, revision, retry, requestKey, search.submitSeq, sort, source, submitted, submitSeq, trackSearch]);
+  return { kind, audioKind: effectiveAudioKind, setAudioKind, query, setQuery, submitQuery, searchSubmitSeq: search.submitSeq, submitted, source, setSource, sort, setSort, data, settledData: lastLoaded, stale, loading: loading || (stale && !error && !authRequired), error, authRequired, page, setPage, retry: () => setRetry(v => v + 1) };
 }
 /** Source filter choices. Media found in games and saved exports exist only in the cloud library, so local Studio omits them. */
 export function useAssetSourceOptions() {

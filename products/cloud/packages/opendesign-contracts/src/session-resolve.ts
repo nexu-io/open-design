@@ -42,6 +42,8 @@ export interface OpenGameSessionResolveRequest {
 export interface OpenGameSessionResolveResponse {
   authenticated: true;
   mode: 'oidc' | 'dev';
+  authMethod?: 'session' | 'pat' | 'dev';
+  scopes?: string[];
   sessionId: string;
   credentialRevision: string;
   user: {

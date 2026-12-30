@@ -43,6 +43,21 @@ function centered(): Rectangle {
   };
 }
 
+// Leave part of the opener visible even when its frame fills the work area.
+function cascade(frame: Rectangle): Rectangle {
+  const area = screen.getDisplayMatching(frame).workArea;
+  const step = 32;
+  function axis(position: number, size: number, start: number, span: number) {
+    const length = Math.min(size, span, Math.max(480, span - step));
+    const end = start + span - length;
+    const offset = position + step <= end || position - start < end - position ? step : -step;
+    return [Math.max(start, Math.min(end, position + offset)), length] as const;
+  }
+  const [x, width] = axis(frame.x, frame.width, area.x, area.width);
+  const [y, height] = axis(frame.y, frame.height, area.y, area.height);
+  return { x, y, width, height };
+}
+
 export function createWindowState(root: string) {
   const file = new SafeJsonFile({
     filePath: join(root, "window-state.json"), schema, currentReaderVersion: 1, currentWriterVersion: 1,
@@ -55,8 +70,10 @@ export function createWindowState(root: string) {
 
   // Account switches construct the replacement before destroying the outgoing window.
   let current: (() => State) | undefined;
-  return function attachWindowState(win: BrowserWindow): void {
-    const saved = current?.() ?? read();
+  return function attachWindowState(win: BrowserWindow, opener?: BrowserWindow): void {
+    const saved = opener
+      ? { bounds: cascade(opener.getBounds()), maximized: false, fullscreen: false }
+      : current?.() ?? read();
     let bounds = saved ? visibleBounds(saved.bounds) : centered();
     let stable = bounds;
     let maximized = saved?.maximized ?? false;

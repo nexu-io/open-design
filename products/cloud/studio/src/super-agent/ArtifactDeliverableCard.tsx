@@ -1,6 +1,4 @@
 import { apiPath } from '../../../shared/public-base';
-import { sanitizeV2EntityId } from '../../../tracking/v2/contract';
-import { trackV2ElementClicked } from '../motion/trackingV2';
 import { formatMotionDeliverableSubtitle, MotionDeliverableCardTitle, resolveDeliverableStageVideoUrl } from './motionExportCardPresentation';
 import { VideoFrameThumbnail } from '../components/ui/VideoFrameThumbnail';
 import { downloadGameFile } from './gameDownload';
@@ -42,6 +40,7 @@ import { Menu, MenuItem } from '../components/ui/Menu';
 import { Tooltip } from '../components/ui/Tooltip';
 import { WebPublishPopover } from '../components/WebPublishPopover';
 import { resolveRemixOutputRevision } from '../motion/game/gameSkins';
+import { trackSuperAgentDownloadClick } from './superAgentDownloadTracking';
 import { designClient } from '../design/designClient';
 import { ScaledPreviewThumb } from '../design/ScaledPreviewThumb';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
@@ -51,7 +50,7 @@ import { useAccountSummary } from '../motion/AccountSettings';
 import { modelDisplayLabel } from '../motion/generationLabels';
 import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from '../motion/swrCache';
 import { isMediaArtifact, mediaDownloadExtension, type MotionExportVersionMeta } from './assetPresentation';
-import { resolveMotionExportDownloadUrl, resolveMotionExportPlayUrl } from './motionExportUrls';
+import { handleMotionExportDownload, resolveMotionExportDownloadUrl, resolveMotionExportPlayUrl } from './motionExportUrls';
 import { buildGamePublishOpenInput, resolveGameCloudTarget, resolvePublishableGameId } from './gamePublish/gamePublishEntry';
 import { gamePublishActions, useGamePublishSession } from './gamePublish/gamePublishStore';
 import { copyTextToClipboard } from '../utils/clipboard';
@@ -83,13 +82,7 @@ export type ArtifactDeliverableMeta = {
   primaryActionIcon: string;
 };
 
-export type ArtifactCloudTarget = {
-  targetKind: WebPublishTargetKind;
-  revision?: string;
-  targetId: string;
-  embedUrl?: string;
-  filePath?: string;
-};
+export type ArtifactCloudTarget = { targetKind: WebPublishTargetKind; revision?: string; targetId: string; embedUrl?: string; filePath?: string };
 
 export function artifactDeliverableMeta(artifact: SuperAgentArtifact): ArtifactDeliverableMeta {
   switch (artifact.kind) {
@@ -944,6 +937,7 @@ export function ArtifactDeliverableCard({
 
   const handlePrimaryAction = () => {
     if (isDirectExportDownload && artifact.downloadUrl) {
+      trackSuperAgentDownloadClick(artifact, { optionValue: 'workspace_file' });
       void handleDirectDownload(normalizeMediaUrl(artifact.downloadUrl) ?? artifact.downloadUrl, artifact.title);
       return;
     }
@@ -1084,6 +1078,7 @@ export function ArtifactDeliverableCard({
 
   const handleGameExport = async () => {
     if (!artifact.projectId || exportBusy) return;
+    trackSuperAgentDownloadClick(artifact, { element: 'download_export', optionValue: 'game_zip', workType: 'game' });
     setExportBusy(true);
     try {
       const revision = await resolveRemixOutputRevision(artifact.projectId, resolveGameCloudTarget(artifact)?.revision);
@@ -1104,18 +1099,10 @@ export function ArtifactDeliverableCard({
 
   const handleCloudDesignExport = async (format: CloudExportFormat) => {
     if (!artifact.projectId || exportBusy) return;
-    if (format === 'png' || format === 'jpg') {
-      trackV2ElementClicked(
-        {
-          page: 'chat',
-          area: 'design_studio',
-          element: 'export_start',
-          work_id: sanitizeV2EntityId(artifact.projectId),
-          option_value: format,
-        },
-        { studio: 'design', workType: 'design' },
-      );
-    }
+    trackSuperAgentDownloadClick(artifact, {
+      element: 'export',
+      optionValue: format === 'print-pdf' ? 'pdf' : format,
+    });
     // Open the print window synchronously inside the click gesture so browsers do not block it across awaits.
     let printWindow: Window | null = null;
     if (format === 'print-pdf') {
@@ -1178,18 +1165,6 @@ export function ArtifactDeliverableCard({
           },
         };
         const filename = await runCloudDesignBrowserExport(format, exportOpts);
-        if (format === 'png' || format === 'jpg') {
-          trackV2ElementClicked(
-            {
-              page: 'chat',
-              area: 'design_studio',
-              element: 'download_export',
-              work_id: sanitizeV2EntityId(artifact.projectId),
-              option_value: format,
-            },
-            { studio: 'design', workType: 'design' },
-          );
-        }
         onNotify?.(t('Exported {name}', { name: filename }), 'info');
       } finally {
         if (exportAbortRef.current === abortController) {
@@ -1220,6 +1195,7 @@ export function ArtifactDeliverableCard({
       await handleCloudDesignExport(cloudFormat);
       return;
     }
+    trackSuperAgentDownloadClick(artifact, { element: 'export', optionValue: format });
     setExportBusy(true);
     try {
       const filename = await designClient.downloadExport(artifact.projectId, {
@@ -1278,7 +1254,7 @@ export function ArtifactDeliverableCard({
     }
   }, [exportBusy, onNotify, t]);
 
-  const handleDownloadMediaArtifact = useCallback((target: SuperAgentArtifact) => {
+  const handleDownloadMediaArtifact = useCallback((target: SuperAgentArtifact, area: 'chat_action_card' | 'modal' = 'chat_action_card') => {
     const url = resolveMediaDownloadUrl(target, cloud);
     if (!url) return;
     const targetTvRef = parseExplicitTvAssetArtifactUrl(target.downloadUrl || target.url);
@@ -1286,6 +1262,7 @@ export function ArtifactDeliverableCard({
       ? (targetTvRef.workspaceId ?? contextTvWorkspaceId ?? activeTvWorkspaceId ?? undefined)
       : undefined;
     const init = tvWs ? { headers: { [OPENTV_WORKSPACE_HEADER]: tvWs } } : undefined;
+    trackSuperAgentDownloadClick(target, { area });
     const ext = mediaDownloadExtension(target.kind);
     void handleDirectDownload(url, `${safeFilenameSlug(target.title, target.id)}.${ext}`, init);
   }, [activeTvWorkspaceId, cloud, contextTvWorkspaceId, handleDirectDownload]);
@@ -1505,7 +1482,15 @@ export function ArtifactDeliverableCard({
       {!hasDesignStageOverlayActions && designExportMenu}
 
       {mediaDownloadUrl && artifact.kind === 'motion-export' ? (
-        <a className="om-sa-deliverable-btn" href={mediaDownloadUrl} download>
+        <a
+          className="om-sa-deliverable-btn"
+          href={mediaDownloadUrl}
+          download
+          onClick={event => {
+            trackSuperAgentDownloadClick(artifact, { optionValue: 'motion_export' });
+            handleMotionExportDownload(event, cloud, artifact.title, () => onNotify?.(t('Download failed'), 'error'));
+          }}
+        >
           <RiDownload2Line size={13} /><span>{t('Download')}</span>
         </a>
       ) : mediaDownloadUrl && !isDirectExportDownload && (
@@ -1539,12 +1524,10 @@ export function ArtifactDeliverableCard({
           type="button"
           className="om-sa-deliverable-btn"
           disabled={exportBusy}
-          onClick={() =>
-            void handleDirectDownload(
-              `/motion-api/brand-kits/${encodeURIComponent(artifact.kitId!)}/files/package.zip`,
-              `${safeFilenameSlug(artifact.title, artifact.kitId!)}.zip`,
-            )
-          }
+          onClick={() => {
+            trackSuperAgentDownloadClick(artifact, { element: 'download_package', optionValue: 'brand_kit_zip', workType: 'design' });
+            void handleDirectDownload(`/motion-api/brand-kits/${encodeURIComponent(artifact.kitId!)}/files/package.zip`, `${safeFilenameSlug(artifact.title, artifact.kitId!)}.zip`);
+          }}
         >
           {exportBusy ? <RiLoader4Line size={13} className={exportBusy ? 'om-sa-deliverable-spin' : undefined} /> : <RiDownload2Line size={13} className={exportBusy ? 'om-sa-deliverable-spin' : undefined} />}
           <span>{t('Export ZIP')}</span>
@@ -1763,7 +1746,7 @@ export function ArtifactDeliverableCard({
           formatSubtitle={item => formatArtifactCardSubtitle(item, t)}
           resolveDownloadUrl={target => resolveMediaDownloadUrl(target, cloud)}
           downloadBusy={exportBusy}
-          onDownload={handleDownloadMediaArtifact}
+          onDownload={target => handleDownloadMediaArtifact(target, 'modal')}
           onOpenInAssets={onOpenInAssets}
           onOpenArtifactId={onOpenArtifactId}
         />

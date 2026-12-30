@@ -192,7 +192,6 @@ export function AssetCardHoverOverlay({
                 className="om-asset-cover-cta-btn"
                 data-testid="asset-card-quick-create"
                 aria-label={t('Create from asset')}
-                title={t('Create from asset')}
                 onClick={event => {
                   event.stopPropagation();
                   cardActions.onReuse!(asset);
@@ -210,7 +209,6 @@ export function AssetCardHoverOverlay({
                 className="om-asset-cover-cta-btn"
                 data-testid="asset-card-quick-last-frame"
                 aria-label={t(cardActions.continuingLastFrameAssetId === asset.id ? 'Extracting last frame…' : 'Continue from last frame')}
-                title={t(cardActions.continuingLastFrameAssetId === asset.id ? 'Extracting last frame…' : 'Continue from last frame')}
                 disabled={cardActions.continuingLastFrameAssetId === asset.id}
                 onClick={event => {
                   event.stopPropagation();

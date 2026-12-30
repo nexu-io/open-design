@@ -107,25 +107,17 @@ describe('ArtifactDeliverableCard cloud PNG/JPG export', () => {
       fallbackTitle: 'Launch Poster',
     }));
     expect(onNotify).toHaveBeenCalledWith('Exported Poster.jpg', 'info');
+    expect(trackSpy).toHaveBeenCalledTimes(2);
     expect(trackSpy).toHaveBeenNthCalledWith(
       1,
-      { page: 'chat', area: 'design_studio', element: 'export_start', work_id: 'd-poster-1', option_value: 'png' },
-      { studio: 'design', workType: 'design' },
+      { page: 'chat', area: 'chat_action_card', element: 'export', work_id: 'd-poster-1', option_value: 'png' },
+      { studio: 'super_agent', workType: 'design' },
     );
     expect(trackSpy).toHaveBeenNthCalledWith(
       2,
-      { page: 'chat', area: 'design_studio', element: 'download_export', work_id: 'd-poster-1', option_value: 'png' },
-      { studio: 'design', workType: 'design' },
+      { page: 'chat', area: 'chat_action_card', element: 'export', work_id: 'd-poster-1', option_value: 'jpg' },
+      { studio: 'super_agent', workType: 'design' },
     );
-    expect(trackSpy).toHaveBeenNthCalledWith(
-      3,
-      { page: 'chat', area: 'design_studio', element: 'export_start', work_id: 'd-poster-1', option_value: 'jpg' },
-      { studio: 'design', workType: 'design' },
-    );
-    expect(trackSpy).toHaveBeenNthCalledWith(
-      4,
-      { page: 'chat', area: 'design_studio', element: 'download_export', work_id: 'd-poster-1', option_value: 'jpg' },
-      { studio: 'design', workType: 'design' },
-    );
+    expect(trackSpy).not.toHaveBeenCalledWith(expect.objectContaining({ element: 'download_export' }), expect.anything());
   });
 });

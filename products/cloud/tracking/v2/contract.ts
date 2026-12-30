@@ -7,6 +7,9 @@ import { creationHooks } from './legacyHooks.ts';
 
 import { sha256Bytes } from './sha256.ts';
 import { isV2PlatformScopeConflict } from './attribution.ts';
+import { AUTH_JOURNEY_STAGE_EVENT_SPEC, type V2AuthJourneyStageProps } from './auth-journey.ts';
+import { type V2PageViewedProps } from './page-event.ts';
+export { type V2PageViewedProps } from './page-event.ts';
 export { normalizeWorkspaceType } from './attribution.ts';
 import {
   TRACKING_V2_PRODUCT,
@@ -168,25 +171,6 @@ export interface V2CommonEnvelope {
   device_type: V2DeviceType | null;
   os: string | null;
   browser: string | null;
-}
-
-export interface V2PageViewedProps {
-  page: V2Page;
-  scene?: V2PageScene;
-  work_id?: string;
-  template_id?: string;
-  share_id?: string;
-  is_owner_view?: boolean;
-  referrer_kind?: V2ReferrerKind;
-  utm_source?: string;
-  utm_medium?: string;
-  utm_campaign?: string;
-  utm_content?: string;
-  utm_term?: string;
-  ref_share_id?: string;
-  ref_work_id?: string;
-  referral_code?: string;
-  load_ms?: number;
 }
 
 export interface V2ElementViewedProps {
@@ -424,6 +408,7 @@ export interface V2EventPropertiesMap {
   element_viewed: V2ElementViewedProps;
   element_clicked: V2ElementClickedProps;
   signin_finished: V2SigninFinishedProps;
+  auth_journey_stage_reached: V2AuthJourneyStageProps;
   search_finished: V2SearchFinishedProps;
   work_created: V2WorkCreatedProps;
   work_usable_reached: V2WorkUsableReachedProps;
@@ -676,6 +661,7 @@ export const V2_EVENT_SPECS: Readonly<Record<V2EventName, V2EventSpec>> = {
       duration_ms: REQ_NONNEG_INT,
     },
   },
+  auth_journey_stage_reached: AUTH_JOURNEY_STAGE_EVENT_SPEC,
   search_finished: {
     name: 'search_finished',
     priority: 'P1',
@@ -972,7 +958,7 @@ export function sanitizeAppCommit(raw: string | null | undefined): string {
 }
 
 const CREDENTIAL_TOKEN_BODY_SOURCE =
-  '(?:om_pat_[A-Za-z0-9_-]{8,}|(?:sk|pk|rk|SK|PK|RK|pat|PAT)[_-][A-Za-z0-9_-]{6,}|(?:ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9]{6,}|github_pat_[A-Za-z0-9_]{6,}|ph[cx]_[A-Za-z0-9]{12,}|xox[baprs]-[A-Za-z0-9-]{6,}|AIza[0-9A-Za-z_-]{16,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]{4,}(?:\\.[A-Za-z0-9_-]+)?)';
+  '(?:om_hu_[A-Za-z0-9_-]{43}|om_pat_[A-Za-z0-9_-]{8,}|(?:sk|pk|rk|SK|PK|RK|pat|PAT)[_-][A-Za-z0-9_-]{6,}|(?:ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9]{6,}|github_pat_[A-Za-z0-9_]{6,}|ph[cx]_[A-Za-z0-9]{12,}|xox[baprs]-[A-Za-z0-9-]{6,}|AIza[0-9A-Za-z_-]{16,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]{4,}(?:\\.[A-Za-z0-9_-]+)?)';
 const CREDENTIAL_TOKEN_RE = new RegExp(`(?<![A-Za-z0-9_])${CREDENTIAL_TOKEN_BODY_SOURCE}`);
 const CREDENTIAL_TOKEN_REPLACE_RE = new RegExp(`(?<![A-Za-z0-9_])${CREDENTIAL_TOKEN_BODY_SOURCE}`, 'g');
 const BEARER_TOKEN_RE = /(?<![A-Za-z0-9_])bearer\s+\S+/i;
@@ -1339,7 +1325,7 @@ export function normalizeStudio(raw: string | null | undefined): V2Studio {
   const norm = raw.trim().toLowerCase();
   if ((V2_STUDIOS as readonly string[]).includes(norm)) return norm as V2Studio;
   if (norm === 'opengame' || norm === 'games') return 'game';
-  if (norm === 'openmotion' || norm === 'video' || norm === 'cinema' || norm === 'ads' || norm === 'openads' || norm === 'marketing' || norm === 'sound' || norm === 'audio') return 'motion';
+  if (norm === 'openmotion' || norm === 'video' || norm === 'cinema' || norm === 'sound' || norm === 'audio' || norm === 'ads' || norm === 'openads' || norm === 'open_ads' || norm === 'marketing' || norm === 'ad_studio' || norm === 'short-drama' || norm === 'shortdrama' || norm === 'short_drama' || norm === 'drama' || norm === 'tv' || norm === 'opentv') return 'motion';
   if (norm === 'opendesign' || norm === 'open_design' || norm === 'image') return 'design';
   if (norm === 'agent' || norm === 'chat' || norm === 'super-agent' || norm === 'pilot') return 'super_agent';
   if (norm === 'personal-agent' || norm === 'personal_agent') return 'odi';

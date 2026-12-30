@@ -13,6 +13,7 @@ import { findMediaStudio } from '../../../shared/studio-catalog';
 import { sceneDestination, studioDestination, type StudioDestination } from './creativeStudios';
 import type { AssetDraft } from './AssetComposer';
 import type { ModelHub } from './modelHubs';
+import { useUnsentContent } from './unsentContent';
 import { useNanoPrompts } from './model-hubs/useNanoPrompts';
 import catalog from './model-hubs/nano-banana-3/catalog.json';
 import { RiArrowLeftLine, RiArrowLeftSLine, RiArrowRightLine, RiArrowRightSLine, RiArrowRightUpLine, RiCloseLine, RiFileCopyLine, RiImageLine, RiSearchLine, RiSparklingLine } from 'open-design-ui/icons';
@@ -37,6 +38,7 @@ function packMasonry<T extends { aspectRatio: number }>(items: T[], columnCount:
   return cols;
 }
 
+const DEFAULT_BRAND_TITLE = 'HYDRA 3 BOTANICAL SERUM';
 const INITIAL_AESTHETIC_VISIBLE = 28;
 const AESTHETIC_PAGE_STEP = 28;
 
@@ -115,7 +117,8 @@ export function NanoBananaModelHubView({
   const [coreTab, setCoreTab] = useState<CoreFeatureTab>('layers');
   const [inpaintSplit, setInpaintSplit] = useState(52);
   const [layerMode, setLayerMode] = useState<LayerSubTab>('cutout');
-  const [brandTitle, setBrandTitle] = useState('HYDRA 3 BOTANICAL SERUM');
+  const [brandTitle, setBrandTitle] = useState(DEFAULT_BRAND_TITLE);
+  useUnsentContent(() => Boolean(brandTitle.trim()) && brandTitle.trim() !== DEFAULT_BRAND_TITLE);
   const [brandHex, setBrandHex] = useState(catalog.colorTextSwatches[0]);
   const [upscaleRes, setUpscaleRes] = useState<UpscaleRes>('2K');
   const [upscaleZoom, setUpscaleZoom] = useState(145);
@@ -441,7 +444,7 @@ export function NanoBananaModelHubView({
                     {`HEX · ${brandHex} · Albert Sans`}
                   </span>
                   <div className="om-nb3-poster-overlay">
-                    <strong className="om-nb3-poster-title">{brandTitle || 'HYDRA 3 BOTANICAL SERUM'}</strong>
+                    <strong className="om-nb3-poster-title">{brandTitle || DEFAULT_BRAND_TITLE}</strong>
                     <span className="om-nb3-poster-sub">
                       {t('Precision multilingual poster typography locked to your brand HEX palette')}
                     </span>
@@ -494,8 +497,8 @@ export function NanoBananaModelHubView({
                       variant="plain"
                       className="om-nb3-panel-cta"
                       onClick={() => launchFeaturePrompt(
-                        `Editorial skincare campaign poster featuring a botanical serum bottle with crisp headline typography "${brandTitle.trim() || 'HYDRA 3 BOTANICAL SERUM'}" locked to brand accent color ${brandHex}, studio lighting, 8K print clarity.`,
-                        brandTitle.trim() || 'HYDRA 3 BOTANICAL SERUM',
+                        `Editorial skincare campaign poster featuring a botanical serum bottle with crisp headline typography "${brandTitle.trim() || DEFAULT_BRAND_TITLE}" locked to brand accent color ${brandHex}, studio lighting, 8K print clarity.`,
+                        brandTitle.trim() || DEFAULT_BRAND_TITLE,
                         COLOR_TEXT_POSTER_URL,
                         'text-to-image',
                       )}

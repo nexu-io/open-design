@@ -2,6 +2,7 @@
 import { act, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AMR_VERIFIED_SPEECH_VOICES } from '../../../shared/amr-media-contract';
 import type { LibraryAsset } from '../../../shared/asset-library';
 import type { GenerationJob, Model } from '../../../shared/gateway';
 import { defaultCapabilities } from '../../../shared/capability-registry';
@@ -29,6 +30,7 @@ import {
   parseVoiceChoice,
   resolveSavedVoiceName,
   togglePromptTag,
+  voiceCharacterDetail,
 } from './soundPresets';
 import { resolveVoicePreview } from './voicePreviews';
 import { SOUND_TABS, classifyAudioTrackTab, isSfxModel, type SoundTabId } from './soundTabs';
@@ -1166,6 +1168,22 @@ describe('SoundStudioWorkspace', () => {
     for (const [locale, entries] of Object.entries(soundStudioUi)) {
       for (const label of labels) expect(entries, `${locale}: ${label}`).toHaveProperty([label]);
     }
+  });
+
+  it('translates every built-in speech picker voice detail in each locale', () => {
+    const kokoro = kokoroSpeech.generationOptions?.fields.find(field => field.key === 'voice');
+    expect(kokoro?.choices?.length).toBeGreaterThan(0);
+    const choices = [...Object.values(AMR_VERIFIED_SPEECH_VOICES).flat(), ...kokoro!.choices!];
+    const details = new Set(choices.map(choice => {
+      const { value, detail } = parseVoiceChoice(choice);
+      return voiceCharacterDetail(value, detail);
+    }));
+    for (const [locale, entries] of Object.entries(soundStudioUi)) {
+      for (const detail of details) expect(entries, `${locale}: ${detail}`).toHaveProperty([detail]);
+    }
+    expect([...details].map(detail => translate('zh-CN', detail))).toEqual(
+      expect.arrayContaining(['中文女声', '中文男声', '英文女声', '英文男声']),
+    );
   });
 
   it('keeps Sound Studio translations complete across all supported locales without invalid terminology', () => {
