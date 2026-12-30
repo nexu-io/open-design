@@ -1,10 +1,12 @@
 import { fireAndLog } from "@open-design/desktop-adapters";
 import projectText from "./project-text.json" with { type: "json" };
-import { unchangedEditor, windowCloseAction, type KernelEffect } from "@open-design/desktop-core";
+import { draftAnswer, unchangedDraft, unchangedEditor, windowCloseAction, type KernelEffect } from "@open-design/desktop-core";
 import { useChinese, options } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
 import { hasUnsent, trackEdits } from "./unsent.js";
+import { readDrafts, settleDrafts } from "./draft-status.js";
+import type { DraftStatus } from "@open-design/bridge-contract";
 import { isStudioRecovery } from "./studio-recovery.js";
 import { flushDeadline } from "./shutdown.js";
 
@@ -70,6 +72,7 @@ type Answer = Decision | "ask" | "unresponsive";
 type Snapshot = {
   win: BrowserWindow;
   revision?: number | null;
+  drafts: DraftStatus | null;
   unresponsive?: boolean;
   forced: boolean;
   retry: boolean;
@@ -112,7 +115,7 @@ export function editorSnapshot(win: BrowserWindow, allowRecovery = false): Snaps
     return value;
   }
   return {
-    win, forced: false, retry: document.retry,
+    win, forced: false, retry: document.retry, drafts: null,
     current() {
       if (!sameDocument()) return false;
       // The old context can disappear before did-navigate. Only a committed
@@ -121,7 +124,10 @@ export function editorSnapshot(win: BrowserWindow, allowRecovery = false): Snaps
       document.retry = true;
       return false;
     },
-    async capture(includeDraft = true) { this.revision = await read(includeDraft); },
+    async capture(includeDraft = true) {
+      this.drafts = includeDraft ? await readDrafts(view) : await settleDrafts(view, 5000);
+      this.revision = await read(includeDraft || draftAnswer(this.drafts, false) === "saved");
+    },
     async valid(includeDraft = true, closing: boolean | "probe" = false) {
       if (this.forced || checked) return this.current();
       if (!this.current()) return false;
@@ -131,7 +137,9 @@ export function editorSnapshot(win: BrowserWindow, allowRecovery = false): Snaps
         // Subscribe before the last read. A flush must never wait for a renderer.
         if (closing) void view.executeJavaScriptInIsolatedWorld(999, [{ code: `window.watchLeave(${this.revision},${++nextLeave})` }])
           .then(changed => { if (changed === true) edited = true; }, () => { watchLost = true; });
-        const unchanged = unchangedEditor(this.revision, await read(includeDraft));
+        const editor = await read(includeDraft || draftAnswer(this.drafts, false) === "saved");
+        const unchanged = unchangedEditor(this.revision, editor) &&
+          (!this.drafts || unchangedDraft(this.drafts, await readDrafts(view)));
         if (closing && !unchanged) edited = true;
         checked = closing === "probe" && unchanged;
         return this.current() && unchanged;
@@ -176,7 +184,7 @@ async function confirmLoadedEditor(snapshot: Snapshot, signal?: AbortSignal, rea
 
 export async function lockForLeave(win: BrowserWindow, signal?: AbortSignal, closing = false): Promise<Permission | undefined> {
   const snapshot = editorSnapshot(win, closing);
-  const decision = decide(win, await probeLeave(win, now() + 5000, signal, false, snapshot, closing), closing ? snapshot : "signIn");
+  const decision = decide(win, await probeLeave(win, now() + 5000, signal, false, snapshot, closing, !closing), closing ? snapshot : "signIn");
   if (decision === "cancel" || signal?.aborted || win.isDestroyed()) return;
   if (!closing && decision === "discard" && snapshot.revision === undefined) {
     if (!await confirmLoadedEditor(snapshot, signal, "signIn") || signal?.aborted || win.isDestroyed()) return;
@@ -216,7 +224,7 @@ function decide(win: BrowserWindow, answer: Answer, closing?: Snapshot | "hide" 
   } catch { return "cancel"; }
 }
 
-function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, updating = false, snapshot?: Snapshot, closing = false): Promise<Answer> {
+function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, updating = false, snapshot?: Snapshot, closing = false, switching = false): Promise<Answer> {
   const view = win.webContents;
   return new Promise(resolve => {
     let settled = false;
@@ -266,7 +274,14 @@ function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, 
         lockEditor(win);
         return confirmClose();
       }
-      if (await hasUnsent(view, updating)) return confirmClose();
+      // Leave time for the page's own unload handlers after a slow save.
+      const drafts = await settleDrafts(view, deadline - now() - 1500, switching);
+      if (snapshot) snapshot.drafts = drafts;
+      if (settled || win.isDestroyed()) return;
+      const answer = draftAnswer(drafts, switching);
+      if (answer === "unsaved") return confirmClose();
+      const saved = answer === "saved";
+      if (await hasUnsent(view, updating, saved)) return confirmClose();
       if (settled || win.isDestroyed()) return;
       attachProbe(view);
       // Preview risk is part of the single update question. Only ordinary
@@ -294,7 +309,8 @@ function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, 
       if (vetoed || !allowed.every(Boolean) ||
           frames.length !== current.length || frames.some(frame => !current.includes(frame))) return confirmClose();
       // Also catch edits made while a slow beforeunload handler ran.
-      if (await hasUnsent(view, updating)) return confirmClose();
+      if (saved && !unchangedDraft(drafts, await readDrafts(view))) return confirmClose();
+      if (await hasUnsent(view, updating, saved)) return confirmClose();
       if (settled || win.isDestroyed()) return;
       // Keep the same timer through the final read. Each clean window can
       // finish and watch for edits while its siblings are still responding.

@@ -35,10 +35,10 @@
 }
 
 .om-pa-stage {
+  --om-pa-hop-duration: calc(2 * var(--motion-duration-slow));
   --om-pa-onboarding-max-width: 620px;
   --om-pa-conversation-max-width: 700px;
   --om-pa-conversation-inset: var(--motion-space-20);
-  --om-pa-avatar-size: 26px;
   position: relative;
   container-type: size;
   display: flex;
@@ -56,31 +56,80 @@
   position: relative;
   flex-shrink: 0;
   width: 100%;
-  min-height: 48px;
+  height: var(--motion-space-44);
   box-sizing: border-box;
   display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: var(--motion-space-12) var(--motion-space-20) var(--motion-space-10);
-  border-bottom: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-8);
+  padding-inline: var(--motion-space-16);
   background: var(--motion-workspace);
   z-index: 12;
 }
 
 .om-pa-topbar[data-compact='true'] {
-  align-items: center;
   justify-content: flex-end;
-  min-height: 44px;
-  padding: var(--motion-space-6) var(--motion-space-16);
-}
-
-.om-pa-topbar[data-compact='true'] .om-pa-topbar-actions {
-  position: static;
 }
 
 :root[data-motion-ui][data-motion-studio] .om-pa-topbar .om-pa-dot-orb {
-  width: 56px;
-  height: 52px;
+  /* Center the top-heavy artwork optically without shrinking its hit target. */
+  position: relative;
+  top: var(--motion-space-2);
+  width: var(--motion-space-40);
+  height: var(--motion-space-40);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .om-pa-identity-stack[data-arriving] .om-pa-dot-orb {
+    z-index: 1;
+    animation: om-pa-dock-avatar var(--om-pa-hop-duration) linear;
+  }
+
+  .om-pa-identity-stack[data-arriving] .om-pa-identity-info {
+    animation: om-pa-reveal-identity var(--motion-duration-fast) var(--motion-ease-out) var(--om-pa-hop-duration) backwards;
+  }
+}
+
+/* Anticipate at the measured greeting, rise before crossing, then settle on the header. */
+@keyframes om-pa-dock-avatar {
+  0% {
+    pointer-events: none;
+    transform: translate(var(--om-pa-from-x), var(--om-pa-from-y)) scale(var(--om-pa-from-scale));
+    animation-timing-function: var(--motion-ease-standard);
+  }
+  15% {
+    transform: translate(calc(var(--om-pa-from-x) + 5px), calc(var(--om-pa-from-y) + 9px))
+      rotate(7deg) scale(calc(var(--om-pa-from-scale) * 1.14), calc(var(--om-pa-from-scale) * .8));
+  }
+  22% {
+    transform: translate(calc(var(--om-pa-from-x) * .96), calc(var(--om-pa-from-y) * .84))
+      rotate(-12deg) scale(calc(var(--om-pa-from-scale) * .9), var(--om-pa-from-scale));
+  }
+  33% {
+    transform: translate(calc(var(--om-pa-from-x) * .74), calc(var(--om-pa-from-y) * .35 + 5px))
+      rotate(-20deg) scale(calc(.4 + var(--om-pa-from-scale) * .56), calc(.4 + var(--om-pa-from-scale) * .67));
+  }
+  47% {
+    transform: translate(calc(var(--om-pa-from-x) * .425), calc(var(--om-pa-from-y) * .08 + 4px))
+      rotate(-21deg) scale(calc(.7 + var(--om-pa-from-scale) * .34), calc(.7 + var(--om-pa-from-scale) * .29));
+  }
+  61% {
+    transform: translate(calc(var(--om-pa-from-x) * .142), 3px) rotate(-11deg) scale(calc(.9 + var(--om-pa-from-scale) * .1));
+    animation-timing-function: var(--motion-ease-out);
+  }
+  76% { transform: translateY(5px) rotate(8deg); }
+  80% {
+    transform: translateY(6px) rotate(6deg) scale(1.17, .8);
+    animation-timing-function: var(--motion-ease-out);
+  }
+  89% { transform: translateY(-5px) rotate(-5deg) scale(.94, 1.09); }
+  96% { transform: translateY(1px) scale(1.04, .96); }
+  100% { transform: none; pointer-events: none; }
+}
+
+@keyframes om-pa-reveal-identity {
+  from { opacity: 0; transform: translateX(var(--motion-space-6)); }
+  to { opacity: 1; transform: none; }
 }
 
 :root[data-motion-ui][data-motion-studio] .om-pa-empty-identity .om-pa-dot-orb {
@@ -89,19 +138,27 @@
   height: var(--om-pa-greeting-size);
 }
 
-.om-pa-identity-stack,
-.om-pa-empty-identity {
+.om-pa-identity-stack {
   display: flex;
-  width: fit-content;
-  max-width: min(260px, calc(100% - 160px));
-  min-width: 0;
-  flex-direction: column;
   align-items: center;
-  gap: var(--motion-space-2);
-  pointer-events: auto;
+  min-width: 0;
+  gap: var(--motion-space-8);
+}
+
+.om-pa-identity-stack .om-pa-identity-info {
+  padding: 0;
+}
+
+.om-pa-identity-stack .om-pa-identity-title-row {
+  order: -1;
 }
 
 .om-pa-empty-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  width: fit-content;
   max-width: 100%;
   gap: var(--motion-space-4);
   /* Reserve the wheel's lower edge even before opening so the heading stays put. */
@@ -170,16 +227,9 @@
 }
 
 .om-pa-topbar-actions {
-  position: absolute;
-  top: 8px;
-  right: 16px;
   display: flex;
   align-items: center;
   gap: var(--motion-space-4);
-  padding: var(--motion-space-4) var(--motion-space-4) var(--motion-space-4) var(--motion-space-6);
-  border-radius: var(--motion-radius-pill);
-  background: var(--motion-workspace);
-  pointer-events: auto;
   flex-wrap: nowrap;
   flex-shrink: 0;
 }
@@ -224,9 +274,7 @@
 
 @container (max-width: 780px) {
   .om-pa-topbar-actions {
-    right: var(--motion-space-8);
     gap: 0;
-    padding: var(--motion-space-4);
   }
 
   :root[data-motion-ui][data-motion-studio] .om-pa-top-ch-btn {
@@ -250,42 +298,20 @@
 }
 
 @container (max-width: 480px) {
-  .om-pa-topbar:not([data-compact='true']) {
-    padding-top: calc(var(--motion-control) + var(--motion-space-12));
+  .om-pa-topbar {
+    padding-inline: var(--motion-space-8);
   }
 
-  .om-pa-identity-stack {
-    max-width: calc(100% - 24px);
+  .om-pa-identity-stack .om-pa-identity-meta {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
   }
 }
 
 @container (max-height: 360px) {
-  .om-pa-stage .om-pa-topbar {
-    min-height: var(--motion-space-44);
-    padding-block: 0;
-  }
-
-  .om-pa-topbar:not([data-compact='true']) {
-    justify-content: space-between;
-    align-items: center;
-    padding-inline: var(--motion-space-12);
-  }
-
-  .om-pa-topbar-actions {
-    position: static;
-  }
-
-  .om-pa-identity-stack {
-    flex-direction: row;
-    flex: 1 1 auto;
-    max-width: none;
-  }
-
-  :root[data-motion-ui][data-motion-studio] .om-pa-topbar .om-pa-dot-orb {
-    width: var(--motion-control);
-    height: var(--motion-control);
-  }
-
   .om-pa-stage .om-pa-stream-scroll {
     min-height: var(--motion-space-48);
     padding-block: var(--motion-space-4);
@@ -416,6 +442,7 @@
 }
 
 .om-pa-time-divider {
+  min-height: 1lh;
   margin: var(--motion-space-10) 0 var(--motion-space-4);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-medium);
@@ -424,7 +451,7 @@
   user-select: none;
 }
 
-/* Avatars and actions occupy separate grid cells, leaving the full column for the bubble. */
+/* The bubble spans the full column above its actions and timestamp. */
 .om-pa-msg-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -447,24 +474,8 @@
   display: contents;
 }
 
-.om-pa-msg-avatar-slot:empty {
-  display: none;
-}
-
-.om-pa-msg-avatar-slot {
-  grid-area: var(--om-pa-avatar-row, 1) / 1;
-  width: var(--om-pa-avatar-size);
-  height: var(--om-pa-avatar-size);
-  margin-inline-start: var(--om-pa-avatar-offset, 0px);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  align-self: start;
-  margin-top: var(--motion-space-8);
-}
-
 .om-pa-msg-bubble-wrap {
-  grid-area: 2 / 1 / 3 / -1;
+  grid-area: 1 / 1 / 2 / -1;
   justify-self: start;
   position: relative;
   display: flex;
@@ -681,7 +692,7 @@
 /* Float grouped actions in the gap unless reaction pills already occupy it. */
 @media (hover: hover) {
   .om-pa-msg-row[data-grouped-next='true']:not(:has(.om-pa-msg-reactions)) {
-    grid-template-rows: auto auto var(--motion-space-8);
+    grid-template-rows: auto var(--motion-space-8);
     row-gap: 0;
   }
 
@@ -704,7 +715,7 @@
 }
 
 .om-pa-msg-rail {
-  grid-area: 3 / 1;
+  grid-area: 2 / 1;
   display: inline-flex;
   align-items: center;
   gap: var(--motion-space-2);
@@ -900,7 +911,7 @@
 }
 
 .om-pa-msg-meta-bar {
-  grid-area: 3 / 2;
+  grid-area: 2 / 2;
   min-width: 0;
   display: inline-flex;
   align-items: center;
@@ -914,17 +925,12 @@
   transition: opacity var(--motion-duration-fast) var(--motion-ease-out);
 }
 
-.om-pa-msg-meta-visible {
-  opacity: 1;
-}
-
 .om-pa-msg-row:hover .om-pa-msg-meta-bar,
 .om-pa-msg-row:focus-within .om-pa-msg-meta-bar,
 .om-pa-msg-row[data-rail-open='true'] .om-pa-msg-meta-bar {
   opacity: 1;
 }
 
-.om-pa-msg-meta-visible .om-pa-msg-time,
 .om-pa-msg-row:hover .om-pa-msg-time,
 .om-pa-msg-row:focus-within .om-pa-msg-time,
 .om-pa-msg-row[data-rail-open='true'] .om-pa-msg-time {
@@ -1161,8 +1167,6 @@
 @media (min-width: 768px) {
   .om-application[data-host-chrome="false"] .om-pa-canvas:not([data-drawer-open="true"]) .om-pa-stage {
     --om-pa-conversation-inset: var(--motion-space-64);
-    --om-pa-avatar-row: 2;
-    --om-pa-avatar-offset: calc(-1 * (var(--om-pa-avatar-size) + var(--motion-space-8)));
   }
 }
 

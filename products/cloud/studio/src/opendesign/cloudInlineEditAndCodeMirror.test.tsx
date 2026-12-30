@@ -86,7 +86,7 @@ describe('B2 + B3: Design canvas inline text editing, extended styles, and CodeM
     doc.body.appendChild(selectBox);
 
     const updates: string[] = [];
-    let ended = 0;
+    const endedChanges: boolean[] = [];
     let saved = 0;
     const session = startCanvasInlineTextEdit({
       target: heading,
@@ -95,7 +95,7 @@ describe('B2 + B3: Design canvas inline text editing, extended styles, and CodeM
       onLiveText: text => updates.push(text),
       onSyncOutline: () => {},
       onSaveShortcut: () => { saved++; },
-      onEnd: () => { ended++; },
+      onEnd: changed => { endedChanges.push(changed); },
     });
 
     expect(heading.getAttribute('data-od-inline-editing')).toBe('true');
@@ -109,11 +109,11 @@ describe('B2 + B3: Design canvas inline text editing, extended styles, and CodeM
     expect(saved).toBe(1);
 
     heading.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(ended).toBe(1);
+    expect(endedChanges).toEqual([true]);
     expect(heading.hasAttribute('contenteditable')).toBe(false);
     expect(heading.hasAttribute('data-od-inline-editing')).toBe(false);
     session.stop(); // idempotent
-    expect(ended).toBe(1);
+    expect(endedChanges).toEqual([true]);
   });
 
   it('B2-b: applies and serializes extended typography & border styles and renders controls in CloudVisualEditPanel', async () => {

@@ -451,6 +451,7 @@ export const V2_ELEMENTS = [
   'invite_teammates', 'manage_members', 'create_workspace',
   'nav_odi', 'nav_channels', 'channel_connect_cta', 'channel_bot_test', 'channel_bot_save', 'channel_pair_confirm', 'channel_unbind', 'odi_approval_confirm', 'odi_approval_reject', 'odi_artifact_download', 'odi_open_channels',
   'scene_select', 'scene_clear', 'send_button', 'send_enter',
+  'add_reference', 'inline_text_edit', 'visual_save',
 ] as const;
 export type V2Element = string;
 
@@ -513,7 +514,8 @@ export const V2_OPTION_VALUES = [
   'invite_teammates', 'invite_teammates_header', 'invite_teammates_presence', 'invite_teammates_publish', 'invite_teammates_publish_copied', 'invite_teammates_export', 'invite_teammates_comments', 'invite_teammates_assets', 'invite_teammates_card', 'manage_members', 'create_workspace',
   'feishu', 'discord', 'slack', 'odi', 'channels', 'source_all', 'source_template', 'source_blank', 'source_import', 'source_duplicate', 'updated_desc', 'created_desc', 'updated_asc', 'title_asc', 'title_desc',
   'explain', 'launch', 'social', 'logo', 'type', 'prompt', 'prompt_edited', 'random_inspiration', 'random_inspiration_edited', 'starter_prompt', 'starter_prompt_edited', 'use_template', 'use_template_edited', 'paste', 'unknown',
-  'asset_image', 'asset_video', 'asset_audio', 'asset_3d', 'motion_export', 'game_zip', 'brand_kit_zip', 'workspace_file', 'kit_zip', 'zip', 'pdf', 'png', 'pptx', 'open_design',
+  '3d', 'audio', 'png', 'jpg', 'resend_turn', 'preview', 'source', 'files', 'inline_text', 'visual', 'direct', 'agent',
+  'asset_image', 'asset_video', 'asset_audio', 'asset_3d', 'motion_export', 'game_zip', 'brand_kit_zip', 'workspace_file', 'kit_zip', 'zip', 'pdf', 'pptx', 'open_design',
 ] as const;
 export type V2OptionValue = string;
 
@@ -663,6 +665,8 @@ export const V2_GENERATION_FAILURE_CODES = [
   'policy_blocked', 'input_policy_rejected', 'output_policy_rejected',
   'rate_limited',
   'queue_full',
+  'request_state_unknown',
+  'server_busy',
   'upstream_error',
   'upstream_timeout',
   'download_failed',

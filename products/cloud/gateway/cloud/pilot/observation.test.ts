@@ -13,35 +13,44 @@ test('Pilot grant IDs take precedence for observation without changing MCP token
   const grant = { workspace: 'pilot-workspace', actor: 'pilot-user' };
   const owner = { workspaceId: grant.workspace, userId: grant.actor };
   const issuer = { issue: async () => { throw new Error('Unexpected issue'); }, revoke: async () => {} };
-  assert.deepEqual(pilotTurnIdentity(directory, '/data', grant, issuer), { owner, turnToken: { ...store, issuer } });
+  assert.deepEqual(pilotTurnIdentity(directory, '/data', grant, issuer), { owner, hasAmrGrant: true, turnToken: { ...store, issuer } });
   assert.deepEqual(pilotTurnIdentity(directory, '/data'), { owner: store });
-  assert.deepEqual(pilotTurnIdentity('/local', undefined, grant, issuer), { owner });
+  assert.deepEqual(pilotTurnIdentity('/local', undefined, grant, issuer), { owner, hasAmrGrant: true });
   assert.equal(pilotTurnIdentity('/data/ws/invalid/u/user', '/data', undefined, issuer).turnToken, undefined);
 });
 
-test('The installed Pilot SDK serializes observation IDs for ordinary and controlled inputs', async t => {
+test('The installed Pilot SDK preserves verified routing for ordinary and controlled inputs', async t => {
   const client = createPilotClient({ PILOT_URLS: 'http://127.0.0.1:1', PILOT_TICKET: 'test' });
   assert.ok(client);
   const observationContext = { chatId: 'chat', workId: 'work', turnId: 'turn', userId: 'user', workspaceId: 'ws' };
   const requests: unknown[] = [];
   t.mock.method(globalThis, 'fetch', async (_url: unknown, init: RequestInit) => {
     const body = JSON.parse(String(init.body));
-    requests.push([body.requestId, body.observationContext]);
+    assert.equal(body.mediaProduct, undefined);
+    requests.push([body.requestId, body.observationContext, body.mediaPolicy]);
     return Response.json({ commandId: 'command', requestId: body.requestId });
   });
-  await client.sendInput('session', 'Hello', 'ordinary', { observationContext }).execute();
-  await client.sendControlledInput('session', 'Hello', 'controlled', {
-    observationContext,
+  const ordinary = { observationContext, mediaProduct: 'design', mediaPolicy: { version: 1, mode: 'auto' } } as const;
+  const controlled = {
+    observationContext, mediaProduct: 'game',
     mediaPolicy: { version: 1, mode: 'ask', failFastOnApproval: false, approvalTimeoutMs: 300_000 },
-  }).execute();
-  assert.deepEqual(requests, [['ordinary', observationContext], ['controlled', observationContext]]);
+  } as const;
+  const unbound = { observationContext, mediaPolicy: { version: 1, mode: 'forbid', mediaProduct: 'design' } } as const;
+  await client.sendInput('session', 'Hello', 'ordinary', ordinary).execute();
+  await client.sendControlledInput('session', 'Hello', 'controlled', controlled).execute();
+  await client.sendInput('session', 'Hello', 'unbound', unbound).execute();
+  assert.deepEqual(requests, [
+    ['ordinary', observationContext, { version: 1, mode: 'auto', mediaProduct: 'design' }],
+    ['controlled', observationContext, { ...controlled.mediaPolicy, mediaProduct: 'game' }],
+    ['unbound', observationContext, { version: 1, mode: 'forbid' }],
+  ]);
 });
 
 type Send = {
   sessionId: string;
   requestId: string;
   controlled: boolean;
-  options: { observationContext?: unknown; mediaPolicy: { mode: string } };
+  options: { mediaProduct?: string; observationContext?: unknown; mediaPolicy: { mode: string } };
 };
 
 function fixture(id = 'chat-one', failures: string[] = []) {
@@ -173,4 +182,74 @@ test('Authorization failure during session resolution prevents both sends', asyn
     assert.equal(result.state, 'failed');
   }
   assert.equal(sends.length, 0);
+});
+
+for (const controlled of [true, false]) {
+  test('Pilot binds only a verified media target across products in one workspace, controlled=' + controlled, async () => {
+    const { chat, sends, deps, session } = fixture();
+    deps.owner = { workspaceId: 'workspace', userId: 'actor' };
+    deps.hasAmrGrant = true;
+    for (const studio of ['game', 'design'] as const) {
+      const record = { studio, projectId: studio, shelfProjectId: 'shelf-' + studio, access: 'rw' as const, addedAt: 1 };
+      session.projects.push(record);
+      session.mediaTarget = { ...record };
+      chat.messages.push({
+        id: studio, role: 'user', text: 'Make a cover', createdAt: 1,
+        attachments: [{ kind: studio === 'game' ? 'game-project' : 'design-project', id: studio, title: studio }],
+      });
+      const input = {
+        requestId: studio, text: 'Make a cover', mediaPolicy: { version: 1, mode: 'ask' },
+        mediaProduct: 'forged', observationContext: { userId: 'forged' },
+        ...(controlled ? { approvalUiEnabled: true as const } : {}),
+      } as const;
+      assert.equal((await runPilotTurn({ chat, turnUserMessageId: studio }, input, deps)).state, 'idle');
+      const sent = sends.at(-1)!;
+      assert.equal(sent.controlled, controlled);
+      assert.equal(sent.options.mediaProduct, studio);
+      assert.deepEqual(sent.options.observationContext, {
+        ...deps.owner, chatId: chat.id, workId: studio, turnId: pilotInputRequestId(chat.id, studio),
+      });
+    }
+  });
+}
+
+test('A local owner, missing target, or legacy retry cannot enable SDK routing', async () => {
+  for (const scenario of ['local', 'missing', 'legacy', 'changed'] as const) {
+    const { chat, session, deps, sends } = fixture();
+    deps.owner = { workspaceId: 'workspace', userId: 'actor' };
+    deps.hasAmrGrant = scenario !== 'local';
+    const target = { studio: 'design' as const, projectId: 'd1', shelfProjectId: 's1', access: 'rw' as const, addedAt: 0 };
+    session.projects.push(target);
+    if (scenario !== 'missing') session.mediaTarget = target;
+    chat.activeArtifactId = 'd';
+    chat.artifacts.push({ id: 'd', title: 'Design', kind: 'design-project', projectId: 'd1', createdAt: 1, updatedAt: 1 });
+    const input = { requestId: 'again', text: 'Video', mediaPolicy: { version: 1, mode: 'auto' }, mediaProduct: 'design' } as const;
+    if (scenario === 'legacy' || scenario === 'changed') {
+      chat.remote = { activeInput: {
+        requestId: pilotInputRequestId(chat.id, input.requestId), sessionId: session.sessionId, startedAt: 1,
+        mediaPolicy: input.mediaPolicy, ...(scenario === 'changed' ? { mediaProduct: 'game' as const } : {}),
+      } };
+    }
+    const result = await runPilotTurn({ chat }, input, deps);
+    if (scenario === 'changed') {
+      assert.equal(result.state, 'failed');
+      assert.equal(sends.length, 0);
+    } else {
+      assert.equal(result.state, 'idle');
+      assert.equal(sends[0].options.mediaProduct, undefined);
+    }
+  }
+});
+
+test('Rebuilt sessions cannot silently change the admitted product', async () => {
+  const { chat, session, sends, deps } = fixture('rebuild', ['not_found']);
+  deps.owner = { workspaceId: 'workspace', userId: 'actor' };
+  deps.hasAmrGrant = true;
+  chat.activeArtifactId = 'd';
+  chat.artifacts.push({ id: 'd', title: 'Design', kind: 'design-project', projectId: 'd1', createdAt: 1, updatedAt: 1 });
+  session.mediaTarget = { studio: 'design', projectId: 'd1', shelfProjectId: 's1', access: 'rw', addedAt: 0 };
+  session.projects.push(session.mediaTarget);
+  deps.sessions.rebuildSession = async () => ({ ...session, sessionId: 'new', mediaTarget: undefined });
+  assert.equal((await runPilotTurn({ chat }, { requestId: 'attempt', text: 'Generate' }, deps)).state, 'failed');
+  assert.deepEqual(sends.map(s => s.options.mediaProduct), ['design']);
 });

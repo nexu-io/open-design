@@ -26,7 +26,7 @@ function contentKey(draft: AssetDraft) {
   ]));
 }
 
-function isUnsent(draft: AssetDraft) {
+export function isUnsent(draft: AssetDraft) {
   const key = contentKey(draft);
   return key !== undefined && key !== draft.submittedContentKey;
 }
