@@ -14,6 +14,7 @@ import {
   createAuthRoutes,
   type AuthEnv,
 } from '../../src/auth/index.ts';
+import { metricsRegistry, resetMetricsForTests } from '../../src/observability/metrics.ts';
 import { saveJourney } from '../../src/auth/journey.ts';
 import { OidcAttempt } from '../../src/auth/oidc-diagnostics.ts';
 import { createCloudTracking, type CloudTrackingHandle } from '../../src/cloud-tracking.ts';
@@ -110,6 +111,34 @@ function extractCookieValue(setCookieHeaders: string[], name: string): string | 
 }
 
 describe('Auth journey instrumentation', () => {
+  it('keeps Googlebot login stages in analytics but excludes them from the external auth funnel', async t => {
+    resetMetricsForTests();
+    const events: Array<{ event: string; properties: Record<string, unknown> }> = [];
+    const cloudTracking = createCloudTracking('1.0.0', trackingEnv, {
+      posthogFetch: async (_input, init) => {
+        events.push(...JSON.parse(String(init?.body)).batch);
+        return Response.json({ status: 1 });
+      },
+    });
+    t.after(() => cloudTracking.shutdown());
+    const { app } = await createOidcHarness({ cloudTracking });
+    const login = (userAgent: string) => app.request('/auth/login?hook_id=header_signin&studio=game', {
+      headers: { 'user-agent': userAgent },
+    });
+    const metric = 'opengame_tracking_v2_events_total{event_name="auth_journey_stage_reached",emitter="server",surface="cloud_web"}';
+    assert.equal((await login('Googlebot/2.1')).status, 302);
+    await cloudTracking.flush();
+    assert.deepEqual(events.map(e => e.properties.stage), ['entry_start', 'oidc_begin']);
+    for (const { event, properties } of events) {
+      assert.equal(event, 'auth_journey_stage_reached');
+      assert.equal(properties.is_bot, false);
+      assert.equal('isBot' in properties, false);
+    }
+    assert.ok((await metricsRegistry.metrics()).includes(`${metric} 0\n`));
+    assert.equal((await login('Mozilla/5.0')).status, 302);
+    assert.ok((await metricsRegistry.metrics()).includes(`${metric} 2\n`));
+  });
+
   it('emits first_probe_succeeded once when the HTML fallback consumes the callback marker', async (t: TestContext) => {
     const { config, store, cache, oidc, setLatestNonce } = await createOidcHarness();
     const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'om-oidc-probe-'));

@@ -9,6 +9,7 @@ import type { Context } from 'hono';
 import type { AppConfig } from '../infra/config.ts';
 import { finishOidcProbe } from './oidc-diagnostics.ts';
 import { readLoginInvitation } from '../../tracking/landing-attribution.ts';
+import { isBotUserAgent } from '../../tracking/v2/ingest-helpers.ts';
 import { V2_HEADER_NAMES, V2_COOKIE_NAMES } from '../../tracking/v2/enums.ts';
 import { normalizeStudio, normalizeWorkType, sanitizeV2ShortText, sanitizeV2EntityId, sanitizeV2Uuid } from '../../tracking/v2/contract.ts';
 import type { OidcJourneyStageEvent, VerifiedOidcTransaction } from './oidc.ts';
@@ -17,17 +18,18 @@ export function isAuthJourneyTrackingSuppressed(dnt: string | undefined, gpc: st
   return dnt === '1' || gpc === '1' || tracking === 'off';
 }
 
-type JourneyActor = Pick<V2ServerActorContext, 'accountId' | 'workspaceId' | 'workspaceType' | 'email' | 'deviceId'>;
+type JourneyActor = Pick<V2ServerActorContext, 'accountId' | 'workspaceId' | 'workspaceType' | 'email' | 'deviceId' | 'isBot'>;
 
 export type AuthJourneyEmitter = (
   event: OidcJourneyStageEvent,
   context?: JourneyActor,
 ) => void;
 
-export function createAuthJourneyEmitter(tracking: CloudTrackingHandle | undefined): AuthJourneyEmitter {
+export function createAuthJourneyEmitter(tracking: CloudTrackingHandle | undefined, c: Context): AuthJourneyEmitter {
+  const isBot = isBotUserAgent(c.req.header('user-agent'));
   return (event, context) => {
     try {
-      emitAuthJourneyStage(tracking, event, context);
+      emitAuthJourneyStage(tracking, event, isBot ? { ...context, isBot: true } : context);
     } catch {
       // fail-open: telemetry failures must never interrupt authentication.
     }
@@ -137,7 +139,7 @@ export async function probe(
   const token = readBrowserSessionToken(cookies);
   if (!token) return;
   const journey = await takeJourney(cache, sha256Hex(token));
-  if (journey && !suppressed(c)) createAuthJourneyEmitter(tracking)({ ...journey, stage: 'first_probe_succeeded' });
+  if (journey && !suppressed(c)) createAuthJourneyEmitter(tracking, c)({ ...journey, stage: 'first_probe_succeeded' });
 }
 
 export function htmlProbe(

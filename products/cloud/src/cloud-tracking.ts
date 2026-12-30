@@ -162,6 +162,8 @@ export interface BrowserBatchContext {
 }
 
 export interface V2ServerActorContext {
+  /** Request-level bot detection only affects metrics. Server analytics always retain is_bot=false. */
+  readonly isBot?: boolean;
   readonly accountId?: string | null;
   /** AMR external workspace ID (`external_workspace_id`). */
   readonly workspaceId?: string | null;
@@ -239,7 +241,7 @@ export interface CloudTrackingHandle {
   browserConfig(): BrowserTrackingRuntimeConfig;
   setInternalPrincipalsMatcher(matcher: InternalPrincipalsMatcher): void;
   flushUnknownHostSummary(now?: Date): UnknownHostSummary;
-  allowsBrowserOrigin(origin: string | null): boolean;
+  allowsBrowserOrigin(origin: string | null, options?: { recordMetric?: boolean }): boolean;
   acceptBrowserBatch(payload: unknown, context?: BrowserBatchContext): number;
 
   // OpenDesign Server v2 Emitters (8 events — direct replacement, no legacy methods)
@@ -622,8 +624,12 @@ export function createCloudTracking(
     flushTimer.unref?.();
   }
 
-  function reportDrop(reason: string, detail: { eventName?: string; event?: string; [key: string]: unknown }) {
-    recordTrackingV2Dropped({ reason, eventName: detail.eventName ?? detail.event });
+  function reportDrop(
+    reason: string,
+    detail: { eventName?: string; event?: string; [key: string]: unknown },
+    recordMetric = true,
+  ) {
+    if (recordMetric) recordTrackingV2Dropped({ reason, eventName: detail.eventName ?? detail.event });
     options.onDroppedEvent?.(reason, detail);
   }
 
@@ -762,12 +768,12 @@ export function createCloudTracking(
     }) as unknown as V2EventRecord;
 
     const accepted = enqueueValidated(record);
-    if (accepted) mirrorAcceptedEvent(record, actor.isSynthetic);
+    if (accepted) mirrorAcceptedEvent(record, actor);
     return accepted;
   }
 
-  function mirrorAcceptedEvent(record: V2EventRecord, isSynthetic?: boolean): void {
-    if (record.is_internal || record.is_bot || isSynthetic === true) return;
+  function mirrorAcceptedEvent(record: V2EventRecord, actor: Pick<V2ServerActorContext, 'isBot' | 'isSynthetic'>): void {
+    if (record.is_internal || record.is_bot || actor.isBot || actor.isSynthetic === true) return;
     // Lost reconciliation events can be replayed after dedup cache eviction or a restart.
     if ('outcome' in record && record.outcome === 'lost') return;
 
@@ -794,10 +800,10 @@ export function createCloudTracking(
     }
   }
 
-  function allowsBrowserOrigin(origin: string | null): boolean {
+  function allowsBrowserOrigin(origin: string | null, { recordMetric = true } = {}): boolean {
     const hostCheck = hostGate.checkClientHost(trackingEnv, origin);
     if (!hostCheck.allowed) {
-      reportDrop('prod_host_not_allowlisted', { host: hostCheck.hostname });
+      reportDrop('prod_host_not_allowlisted', { host: hostCheck.hostname }, recordMetric);
     }
     return hostCheck.allowed;
   }
@@ -1052,7 +1058,7 @@ export function createCloudTracking(
         }
 
         if (enqueueValidated(record)) {
-          mirrorAcceptedEvent(record, context.isSynthetic);
+          mirrorAcceptedEvent(record, context);
           accepted += 1;
         }
       }

@@ -158,6 +158,7 @@ const V2_FUNNEL_EVENTS = [
   'page_viewed', 'work_created', 'work_usable_reached', 'turn_finished',
   'generation_finished', 'export_finished', 'share_created', 'auth_journey_stage_reached',
 ] as const;
+// Unlisted drop reasons intentionally share 'other' to keep label cardinality bounded.
 const V2_DROP_REASONS = new Set([
   'validation_failed', 'prod_host_not_allowlisted', 'missing_distinct_id',
   'missing_client_device_or_visit_id', 'invalid_emitter_or_owner', 'tracert_capture_error', 'other',

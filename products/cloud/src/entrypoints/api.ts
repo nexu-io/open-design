@@ -4943,7 +4943,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
         !cloudTracking.isEnabled() ||
         c.req.header('dnt') === '1' ||
         c.req.header('sec-gpc') === '1' ||
-        !cloudTracking.allowsBrowserOrigin(origin ?? c.req.header('host') ?? requestOrigin)
+        !cloudTracking.allowsBrowserOrigin(origin ?? c.req.header('host') ?? requestOrigin, { recordMetric: false })
       ) {
         return c.body(null, 204);
       }
