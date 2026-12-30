@@ -541,7 +541,8 @@ export function GameStudio({
       hydrateCloudInteractions(communityGames);
     } else {
       void loadBundledGames().then(bundled => {
-        if (!studioMountedRef.current) return;
+        // A recovered server catalog is authoritative even without personal games.
+        if (!studioMountedRef.current || loaded.current) return;
         setGames(current => current.some(game => game.source === 'mine') ? current : bundled);
         hydrateCloudInteractions([...communityGames, ...bundled]);
       }, () => {
