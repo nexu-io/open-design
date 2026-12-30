@@ -92,9 +92,18 @@ export function isSkillResource(item: SuperAgentResourceAttachment) {
 
 // Scene groupings use catalog IDs so switching languages keeps the same skills.
 export const skillScenes = [
-  { label: 'Suggested skills', match: /^(ecommerce-image-workflow|video-hyperframes|frontend-design|brandkit|card-xiaohongshu|ui-animation)$/ },
-  { label: 'E-commerce ads', match: /brand|ecommerce|product|card|social|logo|marketing|广告|商品/i },
-  { label: 'Product promotion skills', match: /product|launch|logo|brandkit|release-notes|video-hyperframes|产品宣传/i },
+  { label: 'Suggested skills', match: /^(ecommerce-image-workflow|video-hyperframes|frontend-design|brandkit|card-xiaohongshu|ui-animation|motionmaxxing|openmotion-design-styles|openmotion-growth-teardown)$/ },
+  { label: 'E-commerce ads', match: /brand|ecommerce|product|card|social|logo|marketing|sale-|marketplace|广告|商品/i },
+  { label: 'Product promotion skills', match: /product|launch|logo|brandkit|promo|carousel|release-notes|video-hyperframes|产品宣传/i },
   { label: 'Short films', match: /cinema|video|drama|frame-|vfx|story|motion|短剧|影视/i },
   { label: 'Prototype design skills', match: /frontend|web-|ui-|design|animate|app-|prototype|界面|原型/i },
 ];
+
+export function skillsForScene(items: SuperAgentResourceAttachment[], scene: number) {
+  if (scene === -2) return items.filter(item => item.kind === 'design-skill');
+  if (scene === -3) return items.filter(item => item.kind === 'skill' && item.tags?.includes('Motion'));
+  if (scene === -4) return items.filter(item => item.kind === 'workflow');
+  if (scene < 0) return items;
+  const matches = items.filter(item => skillScenes[scene].match.test(item.id));
+  return matches.length || scene !== 0 ? matches : items;
+}

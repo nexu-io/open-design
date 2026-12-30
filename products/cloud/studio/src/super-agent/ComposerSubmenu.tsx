@@ -1,4 +1,4 @@
-import { skillDisplay, skillScenes } from './skillDisplay';
+import { skillDisplay, skillScenes, skillsForScene } from './skillDisplay';
 import { SkillIcon } from './SkillIcon';
 import { RemixIcon } from '../icons/RemixIcons';
 import { Button } from 'open-design-ui/button';
@@ -39,7 +39,7 @@ export function ComposerSubmenu({
   const search = useRef<HTMLInputElement>(null);
   const listId = useId();
   const [query, setQuery] = useState('');
-  const { result, retry, loadMore } = useComposerResources(kind, open, locale, query);
+  const { result, retry, loadMore } = useComposerResources(kind, open, locale, query, showScenes);
   const [cursor, setCursor] = useState(0);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const placeholder = {
@@ -63,11 +63,7 @@ export function ComposerSubmenu({
   }, [matchChineseTitles, chineseReady]);
   const items = useMemo(() => {
     if (isLibrary) return result?.items ?? [];
-    if (showScenes && scene >= 0) {
-      const catalog = result?.items ?? [];
-      const matches = catalog.filter(item => skillScenes[scene].match.test(item.id));
-      return matches.length || scene !== 0 ? matches : catalog;
-    }
+    if (showScenes) return skillsForScene(result?.items ?? [], scene);
     const terms = query.trim().toLowerCase().split(/\s+/);
     return (result?.items ?? []).filter(item => {
       if (isProject && selectedKeys.has(resourceKey(item))) return false;

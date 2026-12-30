@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { CreationSkillsContext, type CreationLibrary } from '../router/CreationSkillsContext';
 import { seedHomeDraft } from './homeDraft.test-utils';
 import { typeInComposer, isTemplateCatalogRequest, checkSceneFilters, checkTemplateReplacement } from './motionComposer.test-utils';
 import { act, useState } from 'react';
@@ -1082,11 +1083,21 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
 });
 
 it('switches home skill recommendations without duplicating the mention and opens the skills page', async () => {
-  const chrome = await import('../motion/WorkspaceChromeContext');
-  const openSkills = vi.fn();
-  vi.spyOn(chrome, 'useOptionalWorkspaceChrome').mockReturnValue({ openSkills } as unknown as import('../motion/WorkspaceChromeContext').WorkspaceChrome);
   setupDesignStudioMocks();
-  await renderNewConversation(null, vi.fn());
+  const changeChat = vi.fn();
+  function CreationHost() {
+    const [library, open] = useState<CreationLibrary | null>(null);
+    return (
+      <CreationSkillsContext.Provider value={open}>
+        <SuperAgentWorkspace active chatId={null} onChatIdChange={changeChat}
+          onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
+          onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
+        {library?.render(() => open(null))}
+      </CreationSkillsContext.Provider>
+    );
+  }
+  await act(async () => root.render(<I18nProvider initialLocale="en"><CreationHost /></I18nProvider>));
+  await flush();
   const buttons = container.querySelectorAll<HTMLButtonElement>('.om-home-skills button');
   for (const index of [0, 1, 1]) {
     await act(async () => buttons[index].click());
@@ -1097,8 +1108,21 @@ it('switches home skill recommendations without duplicating the mention and open
   await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-remove-skill')!.click());
   await flush();
   expect(getComposerEditor(container).querySelector('.om-sa-inline-mention')).toBeNull();
+  await typeInComposer(getComposerEditor(container), 'Keep this brief');
+  await act(async () => buttons[0].click());
+  await flush();
   await act(async () => buttons[6].click());
-  expect(openSkills).toHaveBeenCalledWith(null, buttons[6]);
+  const library = '.om-creation-skills';
+  await vi.waitFor(() => expect(container.querySelector(library)?.textContent).toContain('Editorial Layout Skill'));
+  expect(container.querySelector(library)?.textContent).toContain('Design style library');
+  const card = [...container.querySelectorAll(library + ' article')].find(node => node.textContent?.includes('Editorial Layout Skill'))!;
+  await act(async () => card.querySelector('button')!.click());
+  await flush();
+  expect(container.querySelector(library)).toBeNull();
+  expect(getComposerEditor(container).textContent).toContain('Keep this brief');
+  expect(getComposerEditor(container).querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+  expect(getComposerEditor(container).textContent).toContain('Editorial Layout Skill');
+  expect(changeChat).not.toHaveBeenCalled();
   expect(document.querySelector('[data-skill-scenes]')).toBeNull();
 });
 
@@ -1112,6 +1136,7 @@ it('opens the home Skill picker and inserts a selected skill into the Agent draf
   expect(document.querySelector('[data-skill-scenes] [role="searchbox"]')).toBeNull();
   await act(async () => document.querySelector<HTMLButtonElement>('.om-skill-scenes button')!.click());
   await vi.waitFor(() => expect(document.querySelector('[data-skill-scenes]')?.textContent).toContain('Editorial Layout Skill'));
+  expect(document.querySelector('[data-skill-scenes]')?.textContent).toContain('Design style library');
   const picker = '[data-composer-submenu][data-source="skills"]';
   await vi.waitFor(() => expect(document.querySelector(picker)?.textContent).toContain('Editorial Layout Skill'));
   const option = [...document.querySelectorAll<HTMLElement>(`${picker} [role="option"]`)]

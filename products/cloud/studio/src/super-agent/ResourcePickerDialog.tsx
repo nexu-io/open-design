@@ -76,6 +76,7 @@ export function resourceImagePreviewUrl(
     case 'social-template':
     case 'game-project':
     case 'design-skill':
+    case 'skill':
     case 'browser-annotation':
       return raw;
     case 'asset':

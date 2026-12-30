@@ -1,4 +1,8 @@
-import { createContext } from 'react';
+import { createContext, type ReactNode } from 'react';
 
-// The creation surface owns this library so its draft and navigation stay in place.
-export const CreationSkillsContext = createContext<((trigger: HTMLElement) => void) | null>(null);
+// Keep the library in the creation slot without importing composer code into the shell.
+export type CreationLibrary = {
+  trigger: HTMLElement;
+  render: (close: () => void) => ReactNode;
+};
+export const CreationSkillsContext = createContext<((library: CreationLibrary) => void) | null>(null);

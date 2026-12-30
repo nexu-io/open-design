@@ -37,11 +37,11 @@ vi.mock('./lazyPages', async importOriginal => {
     ...(await importOriginal<typeof import('./lazyPages')>()),
     LazySuperAgentWorkspace: function Agent() {
       const open = useContext(CreationSkillsContext);
-      return <><Page label="Game page" /><button data-more-skills onClick={event => open?.(event.currentTarget)}>More skills</button></>;
+      return <><Page label="Game page" /><button data-more-skills onClick={event => open?.({
+        trigger: event.currentTarget,
+        render: close => <button data-close-skills onClick={close}>Close</button>,
+      })}>More skills</button></>;
     },
-    LazySkillsPage: ({ onClose, onSkillChange }: { onClose: () => void; onSkillChange: (id: string) => void }) => (
-      <><button data-skill-card onClick={() => onSkillChange('example')}>Example</button><button data-close-skills onClick={onClose}>Close</button></>
-    ),
     LazySettingsCenter: () => <Page label="Settings page" />,
     LazyChannelSettings: () => <Page label="Odi page" />,
     LazyCreativeWorkspace: () => <Page label="Creative workspace" />,
@@ -174,7 +174,6 @@ it('keeps the composer mounted while browsing skills and closes back to Create w
   const open = container.querySelector<HTMLButtonElement>('[data-more-skills]')!;
   await act(async () => open.click());
   expect(open.closest('.om-super-agent-host')?.hasAttribute('hidden')).toBe(true);
-  await act(async () => container.querySelector<HTMLButtonElement>('[data-skill-card]')!.click());
   await act(async () => container.querySelector<HTMLButtonElement>('[data-close-skills]')!.click());
   expect(container.querySelector('[data-more-skills]')).toBe(open);
   expect(open.closest('.om-super-agent-host')?.hasAttribute('hidden')).toBe(false);

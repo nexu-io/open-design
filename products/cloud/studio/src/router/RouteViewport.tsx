@@ -1,4 +1,4 @@
-import { CreationSkillsContext } from './CreationSkillsContext';
+import { CreationSkillsContext, type CreationLibrary } from './CreationSkillsContext';
 import { htmlCommunityAvailable } from '../utils/htmlCommunityAvailable';
 import type { ExploreCampaign } from '../motion/campaignAttribution';
 import { Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
@@ -311,13 +311,11 @@ export function RouteViewport({
   }), [accountEpoch]);
   useUnsentContent(() => Boolean(homeBriefRef.current.trim()) || Boolean(adsDraft.brief.current?.heroUrl.trim()) || [...skillBriefs.current.values()].some(hasSkillBriefContent));
   const designProjectCompanionActive = Boolean(designStudioCloudActive && page.designProject);
-  const [creationLibrary, setCreationLibrary] = useState<{ visit: number; trigger: HTMLElement } | null>(null);
-  const [creationSkillId, setCreationSkillId] = useState<string | null>(null);
+  const [creationLibrary, setCreationLibrary] = useState<(CreationLibrary & { visit: number }) | null>(null);
   const showCreationSkills = creationLibrary !== null && creationLibrary.visit === agentHomeVisit
     && superAgentActive && !page.superAgentChat && !page.superAgentMode && !assetsOpen;
-  const openCreationSkills = useCallback((trigger: HTMLElement) => {
-    setCreationSkillId(null);
-    setCreationLibrary({ visit: agentHomeVisit, trigger });
+  const openCreationSkills = useCallback((library: CreationLibrary) => {
+    setCreationLibrary({ visit: agentHomeVisit, ...library });
   }, [agentHomeVisit]);
   useLayoutEffect(() => {
     if (creationLibrary && !showCreationSkills) setCreationLibrary(null);
@@ -1023,7 +1021,15 @@ export function RouteViewport({
         </RouteSurface>
       </KeepAliveSlot>}
 
-      {(showCreationSkills || skillsOpen || page.specialty) &&
+      {showCreationSkills && (
+        <div className="om-skills-host om-route-surface">
+          <RouteSurface surface="skills">
+            {creationLibrary.render(closeCreationSkills)}
+          </RouteSurface>
+        </div>
+      )}
+
+      {(skillsOpen || page.specialty) &&
         !(page.specialty?.id === 'game' && !skillsOpen) &&
         !(page.specialty?.id === 'tv' && !skillsOpen) &&
         !(page.specialty?.id === 'ads' && !skillsOpen) &&
@@ -1038,11 +1044,11 @@ export function RouteViewport({
                 key={`${accountEpoch}:${page.specialty?.id ?? 'skills'}`}
                 studio={page.specialty ?? undefined}
                 onExplore={returnToExplore}
-                onClose={showCreationSkills ? closeCreationSkills : skillsOpen ? closeSkills : undefined}
-                skillId={showCreationSkills ? creationSkillId : page.skill}
+                onClose={skillsOpen ? closeSkills : undefined}
+                skillId={page.skill}
                 routeCategory={page.skills ? page.skillCategory : undefined}
                 onCategoryChange={skillCategory => navigatePage({ skillCategory }, true)}
-                onSkillChange={showCreationSkills ? setCreationSkillId : skill => navigatePage({ skill })}
+                onSkillChange={skill => navigatePage({ skill })}
                 hasProject={Boolean(projectId)}
               />
             </RouteSurface>

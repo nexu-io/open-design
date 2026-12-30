@@ -1,11 +1,11 @@
-import { useContext } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { CreationSkillsContext } from '../router/CreationSkillsContext';
 import { Button } from 'open-design-ui/button';
 import './homeSkills.css';
 import { designRoutes } from '../../../shared/design-project';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { useI18n } from '../i18n/I18n';
-import { useOptionalWorkspaceChrome } from '../motion/WorkspaceChromeContext';
+import { CreationSkillLibrary } from './CreationSkillLibrary';
 import { RemixIcon } from '../icons/RemixIcons';
 import { skillDisplay } from './skillDisplay';
 
@@ -26,8 +26,14 @@ export type HomeSkills = {
 
 export function HomePromptOptions({ skills }: { skills: HomeSkills }) {
   const openCreationSkills = useContext(CreationSkillsContext);
-  const chrome = useOptionalWorkspaceChrome();
   const { locale, t } = useI18n();
+  const [pending, setPending] = useState<SuperAgentResourceAttachment | null>(null);
+  // The hidden composer has no live editor ref until its keep-alive slot resumes.
+  useEffect(() => {
+    if (!pending) return;
+    setPending(null);
+    skills.onSelect(pending);
+  }, [pending, skills]);
   return (
     <div className="om-home-options" data-composer-source>
       <div className="om-home-skills" role="group" aria-label={t('Recommended skills')}>
@@ -41,10 +47,15 @@ export function HomePromptOptions({ skills }: { skills: HomeSkills }) {
             </Button>
           );
         })}
-        <Button variant="plain" type="button" onClick={event => {
-            if (openCreationSkills) openCreationSkills(event.currentTarget);
-            else chrome?.openSkills(null, event.currentTarget);
-          }}>
+        <Button variant="plain" type="button" disabled={skills.disabled} onClick={event => openCreationSkills?.({
+          trigger: event.currentTarget,
+          render: close => (
+            <CreationSkillLibrary selectedId={skills.selectedId} onClose={close} onSelect={item => {
+              setPending(item);
+              close();
+            }} />
+          ),
+        })}>
           {t('More skills')} <RemixIcon name="arrow-right-s-line" size={15} />
         </Button>
       </div>
