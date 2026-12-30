@@ -1,3 +1,4 @@
+import { mediaSubmissionFailure } from '../../../../../tracking/v2/media-failure.ts';
 import { standaloneApiPrefix } from '../../../../../packages/opentv-shared/api-prefix.ts';
 import { createHash } from 'node:crypto';
 import type { WorkspaceActor } from '../../../../../packages/opentv-shared/cloud-contracts.ts';
@@ -43,7 +44,7 @@ async function readUpstreamErrorCode(response: Response): Promise<string | undef
     void reader.cancel().catch(() => {});
   }
   const text = Buffer.concat(chunks).toString('utf8').trim();
-  if (!text.startsWith('{')) return undefined;
+  if (!text.startsWith('{')) return mediaSubmissionFailure(text)?.failureCode;
   try {
     return extractErrorCodeFromJson(JSON.parse(text));
   } catch {
@@ -370,17 +371,22 @@ export function amr(
         let inlineContentPolicy = false;
         let inlineConcurrencyLimit = false;
         let inlineErrorCode: string | undefined;
+        let submission: ReturnType<typeof mediaSubmissionFailure>;
         try {
           const parsed = (await response.clone().json()) as Record<string, unknown> | null;
           if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
             const parsedStatus = typeof parsed.status === 'string' ? parsed.status.trim().toLowerCase() : '';
             if (parsedStatus === 'failed') {
               inlineErrorCode = extractErrorCodeFromJson(parsed);
+              submission = mediaSubmissionFailure(inlineErrorCode);
             }
             if (parsedStatus === 'failed' && isContentPolicyCode(inlineErrorCode)) {
               inlineContentPolicy = true;
             } else if (parsedStatus === 'failed' && isConcurrencyLimitCode(inlineErrorCode)) {
               inlineConcurrencyLimit = true;
+            } else if (submission) {
+              // A failed submission can still include the original task ID.
+              validPayload = false;
             } else if (modality === 'text') {
               const firstChoice = Array.isArray(parsed.choices)
                 ? (parsed.choices[0] as { message?: { content?: unknown } } | undefined)
@@ -414,7 +420,7 @@ export function amr(
             ? 'content_policy'
             : inlineConcurrencyLimit
               ? 'concurrency_limit_exceeded'
-              : 'upstream_error';
+              : submission?.failureCode ?? 'upstream_error';
         monitor?.recordMultimodal({
           modality,
           outcome: validPayload ? 'ok' : 'error',

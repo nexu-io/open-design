@@ -1380,3 +1380,35 @@ test('concurrency limit 429s map to concurrency_limit_exceeded while genuine 429
     /opentv_multimodal_requests_total\{product="opentv",surface="cloud",caller_source="web",modality="video",outcome="error",failure_code="rate_limited"\} 1\b/,
   );
 });
+
+test('OpenTV keeps submission codes in AMR and Pilot telemetry without changing public errors', async t => {
+  const logs: StructuredLogEntry[] = [];
+  const monitor = metrics(baseEnv, {
+    role: 'worker-gen', listen: false, collectDefaultMetrics: false, logSink: entry => logs.push(entry),
+  });
+  t.after(() => monitor.close());
+  const actor = { appUserId: 'u1', workspaceId: 'mr16cfa8a7zuuplzimqto9ow', memberId: 'm1', role: 'owner', writable: true };
+  for (const [code, status, publicCode] of [
+    ['request_state_unknown', 409, 'REQUEST_STATE_UNKNOWN'],
+    ['server_busy', 503, 'MEDIA_UNAVAILABLE'],
+  ] as const) {
+    assert.equal(normalizeFailureCode(code.toUpperCase()), code);
+    const response = async () => Response.json({ error: { code } }, { status });
+    const service = amr(baseEnv, response, monitor);
+    const result = await service.submit(actor, 'idem-' + code, '{}', 'video');
+    assert.equal(result.status, status);
+    assert.deepEqual(await result.json(), { error: { code } });
+    const pilotMedia = media(baseEnv, response, monitor, 'internal_pilot');
+    await assert.rejects(() => pilotMedia.models(actor), { message: publicCode });
+    const inline = amr(baseEnv, async () => Response.json({
+      status: 'failed', error: code, task_id: 'original',
+    }), monitor);
+    await inline.submit(actor, 'inline-' + code, '{}', 'video');
+    const failures = logs.filter(e => e.event === 'multimodal_upstream_failure' && e.upstream_error_code === code);
+    assert.deepEqual(failures.map(e => e.http_status), [status, status, 200]);
+    assert.ok(failures.every(e => e.failure_code === code));
+  }
+  assert.equal(normalizeFailureCode('UPSTREAM_REQUEST_STATE_UNKNOWN'), 'request_state_unknown');
+  assert.equal(mapStatusToFailureCode(409), 'conflict');
+  assert.equal(mapStatusToFailureCode(503), 'service_unavailable');
+});

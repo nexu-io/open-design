@@ -665,6 +665,8 @@ export const V2_GENERATION_FAILURE_CODES = [
   'policy_blocked', 'input_policy_rejected', 'output_policy_rejected',
   'rate_limited',
   'queue_full',
+  'request_state_unknown',
+  'server_busy',
   'upstream_error',
   'upstream_timeout',
   'download_failed',

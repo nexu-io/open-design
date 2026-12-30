@@ -14,6 +14,7 @@ import type { AssetReference } from '../../shared/asset-library.ts';
 import { AUDIO_SAVE_PENDING_MESSAGE } from '../../shared/gateway.ts';
 import { normalizeClientApp, normalizeStudio, normalizeWorkType, normalizeWorkspaceType, sanitizeV2EntityId, sanitizeV2UpstreamErrorCode } from '../../tracking/v2/contract.ts';
 import type { V2FailureCategory, V2GenerationFailureCode, V2GenerationFailureStage, V2Modality } from '../../tracking/v2/enums.ts';
+import { mediaSubmissionFailure } from '../../tracking/v2/media-failure.ts';
 import type { CloudTrackingHandle } from '../cloud-tracking.ts';
 import { defaultVisibilityForWorkspace } from '../auth/resource-visibility.ts';
 import {
@@ -414,6 +415,9 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
       }
     }
   };
+
+  const upstreamTrackingCode = (upstreamCode?: string, gatewayCode?: string) =>
+    mediaSubmissionFailure(upstreamCode, gatewayCode)?.failureCode ?? upstreamCode;
 
   const emitMediaResult = (
     jobState: 'completed' | 'failed' | 'cancelled',
@@ -1207,7 +1211,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
           emitMediaResult('failed', 0, {
             errorCode,
             stage: 'upstream',
-            upstreamErrorCode: pollResult.error?.upstreamCode,
+            upstreamErrorCode: upstreamTrackingCode(pollResult.error?.upstreamCode, errorCode),
             errorMessage,
             outcomeUnknown,
           });
@@ -1327,7 +1331,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
           emitMediaResult('failed', 0, {
             errorCode,
             stage: 'upstream',
-            upstreamErrorCode: pollResult.error?.upstreamCode,
+            upstreamErrorCode: upstreamTrackingCode(pollResult.error?.upstreamCode, errorCode),
             errorMessage,
             outcomeUnknown,
           });
@@ -1952,7 +1956,10 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
           emitMediaResult('failed', 0, {
             errorCode: finalCode,
             stage: currentStage,
-            upstreamErrorCode: rawUpstreamCode,
+            // A local crash or worker cap has no upstream response to attribute.
+            upstreamErrorCode: claimedFromRunning && error instanceof GatewayError && error.status !== undefined
+              ? upstreamTrackingCode(rawUpstreamCode, error.code)
+              : rawUpstreamCode,
             gateway: error instanceof GatewayError ? error : undefined,
             errorMessage,
             error,

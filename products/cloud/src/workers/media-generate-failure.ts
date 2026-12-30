@@ -2,6 +2,7 @@ import { CONCURRENCY_GATE_ERROR_CODES } from '../../shared/monetization-gate.ts'
 import { extractInvalidInputTrackingFields } from '../services/media-preflight-guidance.ts';
 import { normalizeGatewayErrorCode, OUTCOME_UNKNOWN_CODES, type GatewayError } from '../services/model-gateway.ts';
 import type { V2FailureCategory, V2GenerationFailureCode, V2GenerationFailureStage } from '../../tracking/v2/enums.ts';
+import { mediaSubmissionFailure } from '../../tracking/v2/media-failure.ts';
 import { policyRejectionFailure, type PolicyRejectionPhase } from '../../tracking/v2/policy-rejection.ts';
 
 const WORKER_INFRA_UNAVAILABLE_CODES = new Set([
@@ -9,7 +10,7 @@ const WORKER_INFRA_UNAVAILABLE_CODES = new Set([
   'WALLET_UNAVAILABLE', 'WALLET_ADMISSION_UNAVAILABLE', 'BILLING_UNAVAILABLE', 'BILLING_SERVICE_UNAVAILABLE',
   'ENTITLEMENT_UNAVAILABLE', 'ENTITLEMENT_CHECK_UNAVAILABLE', 'GRANT_SERVICE_UNAVAILABLE', 'SIGNUP_GRANT_SERVICE_UNAVAILABLE',
   'WORKSPACE_TASK_LEASE_UNAVAILABLE', 'PAID_MEDIA_QUOTE_UNAVAILABLE', 'MEDIA_SUBMIT_UNCONFIRMED',
-  'REQUEST_STATE_UNKNOWN', 'MEDIA_EXECUTION_UNKNOWN', 'AUDIO_OUTCOME_UNKNOWN',
+  'MEDIA_EXECUTION_UNKNOWN', 'AUDIO_OUTCOME_UNKNOWN',
   'MEDIA_UNAVAILABLE', 'CATALOG_UNAVAILABLE', 'GENERATION_QUEUE_UNAVAILABLE', 'MEDIA_WORKER_UNAVAILABLE',
   'PRICING_UNAVAILABLE', 'AUTH_UNAVAILABLE', 'IDENTITY_UNAVAILABLE', 'AGENT_TURN_CHECK_UNAVAILABLE',
   'EXACT_PRICE_REQUIRED', 'GENERATION_DISPATCH_FAILED',
@@ -73,6 +74,9 @@ export function classifyMediaGenerationFailure(
               ? 'upstream'
               : null;
   const mappedStage: V2GenerationFailureStage = explicitStage ?? (savePending ? 'save' : 'upstream');
+
+  const submission = mediaSubmissionFailure(options?.upstreamCode, rawCode);
+  if (submission) return { failureStage: mappedStage, ...submission };
 
   if (has(WORKER_INFRA_UNAVAILABLE_CODES)) {
     return { failureStage: mappedStage, failureCode: 'upstream_error', failureCategory: 'infra' };
@@ -206,6 +210,8 @@ export function mediaFailureDetails(failureCode: V2GenerationFailureCode, failur
       error_reason: gateway?.invalidReason ?? fallback.errorReason,
     };
   }
+  const submission = mediaSubmissionFailure(failureCode);
+  if (submission) return { error_code: submission.failureCode };
   const code = errorCode?.toLowerCase();
   if (code && (OUTCOME_UNKNOWN_CODES.has(code) || code === 'idempotency_key_reused')) {
     return { error_code: code };

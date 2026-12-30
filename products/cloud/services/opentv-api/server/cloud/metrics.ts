@@ -18,6 +18,7 @@ import * as prometheus from 'prom-client';
 import type { ZodError } from 'zod';
 import { OPENTV_INTERNAL_PREFIX, OPENTV_PREVIEW_PREFIX } from '../../../../packages/opentv-contracts/index.ts';
 import { isContentPolicyCode } from '../../../../packages/opentv-shared/content-policy.ts';
+import { mediaSubmissionFailure } from '../../../../tracking/v2/media-failure.ts';
 import { cloudPrefix } from '../../../../packages/opentv-shared/cloud-contracts.ts';
 import { setActiveTraceContextProvider, type ExternalTraceContext } from '../providers/amr-request.ts';
 
@@ -31,7 +32,7 @@ export type OpenTvModality = 'video' | 'image' | 'audio' | 'text' | 'catalog' | 
 export type OpenTvFailureCode =
   | 'none' | 'invalid_input' | 'content_policy' | 'unauthorized' | 'forbidden' | 'insufficient_balance'
   | 'quote_required' | 'not_found' | 'conflict' | 'concurrency_limit_exceeded' | 'rate_limited' | 'timeout'
-  | 'upstream_error' | 'service_unavailable' | 'other';
+  | 'request_state_unknown' | 'server_busy' | 'upstream_error' | 'service_unavailable' | 'other';
 
 export interface MultimodalFailureLogParams {
   readonly event?: string;
@@ -59,7 +60,7 @@ const ALLOWED_MODALITIES = new Set<string>(['video', 'image', 'audio', 'text', '
 const ALLOWED_FAILURE_CODES = new Set<string>([
   'none', 'invalid_input', 'content_policy', 'unauthorized', 'forbidden', 'insufficient_balance',
   'quote_required', 'not_found', 'conflict', 'concurrency_limit_exceeded', 'rate_limited', 'timeout',
-  'upstream_error', 'service_unavailable', 'other',
+  'request_state_unknown', 'server_busy', 'upstream_error', 'service_unavailable', 'other',
 ]);
 const CONCURRENCY_LIMIT_CODES = new Set<string>([
   'concurrency_limit_exceeded',
@@ -227,6 +228,8 @@ export function sanitizeUpstreamErrorCode(raw?: string | null): string | undefin
 export function normalizeFailureCode(raw?: string | null): OpenTvFailureCode {
   if (!raw) return 'other';
   const normalized = raw.trim().toLowerCase();
+  const submission = mediaSubmissionFailure(normalized);
+  if (submission) return submission.failureCode;
   if (ALLOWED_FAILURE_CODES.has(normalized)) return normalized as OpenTvFailureCode;
   if (isContentPolicyCode(normalized)) return 'content_policy';
   if (isConcurrencyLimitCode(normalized)) return 'concurrency_limit_exceeded';
@@ -246,6 +249,8 @@ export function normalizeFailureCode(raw?: string | null): OpenTvFailureCode {
 
 export function mapStatusToFailureCode(status: number, rawCode?: string): OpenTvFailureCode {
   if (status < 400) return 'none';
+  const submission = mediaSubmissionFailure(rawCode);
+  if (submission) return submission.failureCode;
   if (status === 400 || status === 422) {
     return isContentPolicyCode(rawCode) ? 'content_policy' : 'invalid_input';
   }
@@ -998,7 +1003,8 @@ export function metrics(env: NodeJS.ProcessEnv, options: MetricsOptions = {}) {
       const callerSource = params.callerSource ?? activeExecutionStorage.getStore()?.getCallerSource() ?? 'web';
       const modality = ALLOWED_MODALITIES.has(params.modality) ? params.modality : 'other';
       const failureCode = ALLOWED_FAILURE_CODES.has(params.failureCode) ? params.failureCode : 'other';
-      const upstreamErrorCode = sanitizeUpstreamErrorCode(params.upstreamErrorCode);
+      const upstreamErrorCode = mediaSubmissionFailure(params.upstreamErrorCode)?.failureCode
+        ?? sanitizeUpstreamErrorCode(params.upstreamErrorCode);
       const httpStatus =
         typeof params.httpStatus === 'number' && Number.isInteger(params.httpStatus) && params.httpStatus >= 100 && params.httpStatus <= 599
           ? params.httpStatus
