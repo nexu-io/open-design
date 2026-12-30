@@ -20,7 +20,7 @@ import { RemixIcon } from '../icons/RemixIcons';
 import { preloadWorkspacePage } from '../router/lazyPages';
 import { prefetchStudioTarget } from '../router/routePrefetch';
 import { useOptionalAgentTasks } from '../super-agent/AgentTasksContext';
-import { ConversationRowContent, conversationTaskTooltip, ExternalTaskRowContent, externalTaskTooltip } from '../super-agent/ConversationSidebar';
+import { TaskRowButton } from '../super-agent/ConversationSidebar';
 import { getDesktopBridge, isDesktopApp, openExternalUrl, useDesktopChrome } from '../utils/platformHost';
 import { lazyWithChunkReload } from '../utils/chunkReload';
 import { ApplicationAccountMenu } from './ApplicationChrome';
@@ -217,33 +217,26 @@ const SidebarTasksSection = memo(function SidebarTasksSection({
 
   const renderExternalRow = (item: SuperAgentExternalTaskSummary) => {
     const isActive = item.studio === 'game' && item.projectId === activeGameId;
-    const tip = externalTaskTooltip(item, t);
     return (
       <div key={item.id} className="om-sa-chat-row" data-external="true" data-active={isActive || undefined}>
-        <Tooltip label={tip.label} description={tip.description} side="right" delay={220}>
-          <Button
-            variant="plain"
-            type="button"
-            className="om-sa-chat-row-btn"
-            aria-current={isActive ? 'page' : undefined}
-            onClick={() => {
-              trackV2ElementClicked(
-                {
-                  page: routeCtx.page,
-                  ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
-                  area: 'workspace_rail',
-                  element: 'select_task',
-                  option_value: 'external_game',
-                  work_id: sanitizeV2EntityId(item.projectId),
-                },
-                { studio: 'game', workType: 'game' },
-              );
-              onSelectExternalGame?.(item.projectId);
-            }}
-          >
-            <ExternalTaskRowContent item={item} />
-          </Button>
-        </Tooltip>
+        <TaskRowButton
+          item={item}
+          aria-current={isActive ? 'page' : undefined}
+          onClick={() => {
+            trackV2ElementClicked(
+              {
+                page: routeCtx.page,
+                ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
+                area: 'workspace_rail',
+                element: 'select_task',
+                option_value: 'external_game',
+                work_id: sanitizeV2EntityId(item.projectId),
+              },
+              { studio: 'game', workType: 'game' },
+            );
+            onSelectExternalGame?.(item.projectId);
+          }}
+        />
         {dismissExternalTask && (
           <Menu
             modal={false}
@@ -323,37 +316,28 @@ const SidebarTasksSection = memo(function SidebarTasksSection({
       );
     }
 
-    const tip = conversationTaskTooltip(item, t);
     return (
       <div key={item.id} className="om-sa-chat-row" data-active={isActive || undefined}>
-        <Tooltip label={tip.label} description={tip.description} side="right" delay={220}>
-          <Button
-            variant="plain"
-            type="button"
-            className="om-sa-chat-row-btn"
-            aria-current={isActive ? 'page' : undefined}
-            onPointerEnter={() => prefetchTask?.(item.id)}
-            onFocus={() => prefetchTask?.(item.id)}
-            onClick={() => {
-              trackV2ElementClicked(
-                {
-                  page: routeCtx.page,
-                  ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
-                  area: 'workspace_rail',
-                  element: 'select_task',
-                  option_value: 'chat',
-                },
-                { studio: 'super_agent' },
-              );
-              onSelectChat(item.id);
-            }}
-          >
-            <ConversationRowContent
-              item={item}
-              resultRead={taskResultRead ? taskResultRead(item) : true}
-            />
-          </Button>
-        </Tooltip>
+        <TaskRowButton
+          item={item}
+          resultRead={taskResultRead ? taskResultRead(item) : true}
+          aria-current={isActive ? 'page' : undefined}
+          onPointerEnter={() => prefetchTask?.(item.id)}
+          onFocus={() => prefetchTask?.(item.id)}
+          onClick={() => {
+            trackV2ElementClicked(
+              {
+                page: routeCtx.page,
+                ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
+                area: 'workspace_rail',
+                element: 'select_task',
+                option_value: 'chat',
+              },
+              { studio: 'super_agent' },
+            );
+            onSelectChat(item.id);
+          }}
+        />
         <Menu
           modal={false}
           side="bottom"

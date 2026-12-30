@@ -291,8 +291,11 @@ describe('External MCP mirror sidebar and explicit handoff', () => {
         </I18nProvider>,
       );
     });
-    await flush();
-    await flush();
+    // Wait for the lazy panel to mount before checking the handoff state.
+    await vi.waitFor(async () => {
+      await act(flush);
+      expect(container.querySelector('.om-sa-external-handoff')).toBeTruthy();
+    }, { timeout: 3000 });
 
     // No empty chat auto-created; read-only handoff panel shown and composer detached.
     expect(createdPayloads).toHaveLength(0);
