@@ -98,6 +98,10 @@ export const API_ERROR_CODES = [
   'ARTIFACT_PUBLICATION_BLOCKED',
   'UPSTREAM_UNAVAILABLE',
   'RATE_LIMITED',
+  // Hard quota or workspace credit exhaustion (distinct from transient rate
+  // limiting). Mapped to HTTP 429; retrying the identical request will not
+  // recover until the user refills credits or switches model/service.
+  'QUOTA_EXCEEDED',
   // PR #974 round-4: desktop-paired daemon received an import request
   // but the desktop main process has not yet registered its HMAC secret
   // over sidecar IPC (startup race or daemon-restart-mid-session). The

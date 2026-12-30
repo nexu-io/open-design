@@ -888,6 +888,16 @@ export interface RunFinishedProps extends Omit<RunCreatedProps, 'area'> {
   prompt_context_window_tokens?: number;
   prompt_prior_session_usage_source?: 'agent_session' | 'unknown';
   prompt_prior_session_input_tokens?: number;
+  /** Pre-send context budget & deterministic compaction telemetry. */
+  context_compacted?: boolean;
+  context_budget_action?:
+    | 'pass'
+    | 'compacted'
+    | 'session_reset_and_compacted'
+    | 'rejected_prompt_too_large';
+  context_estimated_tokens_before?: number;
+  context_estimated_tokens_after?: number;
+  context_budget_tokens?: number;
 }
 
 export interface LangfuseReportResultProps {
