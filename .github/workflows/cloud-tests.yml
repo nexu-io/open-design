@@ -5,10 +5,10 @@ name: cloud-tests
 on:
   push:
     branches: [next]
-    paths: ["products/cloud/**", ".github/workflows/cloud-tests.yml", ".github/scripts/cloud-test-report.mjs"]
+    paths: ["products/cloud/**", ".github/workflows/cloud-tests.yml", ".github/scripts/cloud-test-report.mjs", ".github/scripts/exit-after-tests.mjs"]
   pull_request:
     branches: [next]
-    paths: ["products/cloud/**", ".github/workflows/cloud-tests.yml", ".github/scripts/cloud-test-report.mjs"]
+    paths: ["products/cloud/**", ".github/workflows/cloud-tests.yml", ".github/scripts/cloud-test-report.mjs", ".github/scripts/exit-after-tests.mjs"]
 
 permissions: {}
 
@@ -52,8 +52,7 @@ jobs:
       HYPERFRAMES_BROWSER_PATH: /usr/bin/google-chrome
       HYPERFRAMES_FFMPEG_PATH: /usr/bin/ffmpeg
       HYPERFRAMES_FFPROBE_PATH: /usr/bin/ffprobe
-      # Some tests leave timers or sockets open.
-      NODE_TEST: node --experimental-strip-types --test --test-force-exit --test-timeout=240000 --test-reporter=dot --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=${{ github.workspace }}/results.xml
+      NODE_TEST: node --experimental-strip-types --import ${{ github.workspace }}/.github/scripts/exit-after-tests.mjs --test --test-timeout=240000 --test-reporter=dot --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=${{ github.workspace }}/results.xml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
