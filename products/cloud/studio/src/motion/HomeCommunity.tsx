@@ -13,7 +13,7 @@ import './homeLanding.css';
 
 
 /**
- * The general Community page, reached from the home top bar. It is not tied to one studio; this release it
+ * The general Community page, reached from Explore or the sidebar. It is not tied to one studio; this release it
  * carries the game community feed, and other studios' posts join it later.
  */
 export function HomeCommunity({ onOpenGame, onOpenAgent, footer }: { onOpenGame: (gameId: string) => void; onOpenAgent: () => void; footer?: ReactNode }) {

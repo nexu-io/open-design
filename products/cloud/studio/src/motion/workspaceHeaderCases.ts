@@ -82,13 +82,13 @@ export function registerWorkspaceHeaderCases(getFixture: () => HeaderFixture) {
     await act(async () => viewAll()!.click());
     await waitForMount(() => container.querySelector('.om-home-community'), 'community feed');
     expect(location.pathname + location.search).toBe('/explore/community');
-    expect(container.querySelector('.om-home-topnav')).not.toBeNull();
-    expect(container.querySelector('.om-app-sidebar')).toBeNull();
+    expect(container.querySelector('.om-home-topnav')).toBeNull();
+    expect(container.querySelector('.om-app-sidebar')).not.toBeNull();
     await act(async () => container.querySelector<HTMLButtonElement>('[data-home-community] .om-community-back')!.click());
     await waitForMount(() => location.pathname === '/explore', 'standalone Explore');
     expect(location.search).toBe('');
-    expect(container.querySelector('.om-home-topnav')).not.toBeNull();
-    expect(container.querySelector('.om-app-sidebar')).toBeNull();
+    expect(container.querySelector('.om-home-topnav')).toBeNull();
+    expect(container.querySelector('.om-app-sidebar')).not.toBeNull();
     expect(viewAll()?.closest('main')?.hidden).toBe(false);
   });
 

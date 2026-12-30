@@ -1,3 +1,4 @@
+import { htmlCommunityAvailable } from '../utils/htmlCommunityAvailable';
 import { workspaceSearchTargets } from './workspaceSearchTargets';
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
 import { Button } from 'open-design-ui/button';
@@ -486,7 +487,7 @@ export type AppNavigationProps = {
   onOpenOdi?: () => void;
   onOpenAgentStart?: (mode: SuperAgentRouteMode | null) => void;
   onSelectChat: (chatId: string) => void;
-  onOpenPage: (page: 'explore' | 'inspiration' | 'html-community' | 'profile' | 'mcp' | 'plugins' | 'agent', client?: McpClient) => void;
+  onOpenPage: (page: 'explore' | 'inspiration' | 'community' | 'html-community' | 'profile' | 'mcp' | 'plugins' | 'agent', client?: McpClient) => void;
   onNavigate: (destination: StudioDestination | null) => void;
   onNavigateSound?: (destination: StudioDestination, soundTab?: SoundTabId | null) => void;
   onChooseStudio: (studio: CreativeStudio, kind?: Modality) => void;
@@ -895,8 +896,9 @@ export function AppSidebar({
 
   const isModalityActive = (kind: Modality) => {
     if (kind === 'audio') {
-      return destination?.scene.modality === 'audio';
+      return Boolean(soundTab) || destination?.scene.modality === 'audio';
     }
+    if (kind === 'video' && cinemaActive && workspaceOnly) return true;
     const studio = mediaStudios.find(item => item.primaryModality === kind);
     return Boolean(studio && destination?.landing && destination.studio.id === studio.id);
   };
@@ -998,6 +1000,12 @@ export function AppSidebar({
     </Button>
   );
 
+  const openMore = (target: 'html-community' | 'community' | 'plugins') => {
+    reportCreativeClick(trackingPage, 'creative_nav', 'nav_more', {
+      navTarget: target === 'html-community' ? 'html_community' : target, inOverflow: true,
+    }, undefined, { rail: routeCtx });
+    navigateAndClose(() => onOpenPage(target));
+  };
   const onBrandClick = () => {
     if (!routeCtx.suppressed) trackV2ElementClicked({
       page: routeCtx.page, scene: routeCtx.scene, area: 'workspace_rail', element: 'brand_logo', nav_target: 'home',
@@ -1678,6 +1686,21 @@ export function AppSidebar({
           </div>
             </>
           )}
+          <Menu
+            modal={false}
+            side="right"
+            align="start"
+            aria-label={t('More')}
+            className="om-selection-panel om-menu-panel"
+            trigger={<Button variant="plain" type="button" className="om-app-sidebar-item" onPointerEnter={closeFlyoutNow}>
+              <RiMore2Line size={16} />
+              <span className="om-app-sidebar-item-label">{t('More')}</span>
+            </Button>}
+          >
+            {htmlCommunityAvailable() && <MenuItem onClick={() => openMore('html-community')}>{t('HTML Hub', undefined, 'home nav')}</MenuItem>}
+            {gamesEnabled && <MenuItem onClick={() => openMore('community')}>{t('Community', undefined, 'home nav')}</MenuItem>}
+            <MenuItem onClick={() => openMore('plugins')}>{t('Plugins')}</MenuItem>
+          </Menu>
         </nav>
 
         <SectionErrorBoundary section="sidebar-tasks" resetKey={currentPage}>
@@ -1734,21 +1757,10 @@ export function AppCollapsedTopBar({
   mediaTabs,
   onNewTask,
   triggerHost,
-  underTopNav = false,
   sidebarCollapsed = true,
   variant = 'bar',
   overDarkHero = false,
   onExpand,
-  currentPage,
-  activeChatId,
-  specialty,
-  motionActive,
-  designActive,
-  cinemaActive,
-  shortDramaActive,
-  scenarioActive,
-  soundTab,
-  destination,
   openSettings,
   settings,
   trackingPage,
@@ -1787,7 +1799,6 @@ export function AppCollapsedTopBar({
 > & {
   mediaTabs?: ReactNode;
   triggerHost?: HTMLSpanElement | null;
-  underTopNav?: boolean;
   sidebarCollapsed?: boolean;
   variant?: 'bar' | 'overlay';
   overDarkHero?: boolean;
@@ -1804,32 +1815,8 @@ export function AppCollapsedTopBar({
     });
     onNewTask();
   };
-  const agentTasks = useOptionalAgentTasks();
   const isOverlay = variant === 'overlay';
   const showPageIdentity = !isOverlay && pageTitle !== null;
-  const activeChatIntent = currentPage === 'agent' && activeChatId
-    ? agentTasks?.conversations.find(item => item.id === activeChatId)?.intent ?? null
-    : null;
-  const activeStudioContext = useEffectiveStudioContext({
-    currentPage,
-    activeChatId,
-    specialty,
-    motionActive,
-    designActive,
-    cinemaActive,
-    shortDramaActive,
-    scenarioActive,
-    destination,
-    soundTab,
-    activeChatIntent,
-  });
-  const studioTitles: Record<string, string> = {
-    game: 'Game Studio', motion: 'Motion Studio', design: 'Design Studio', tv: 'Short Drama Studio', ads: 'Marketing Studio',
-  };
-  const effectiveTitle = pageTitle ?? (underTopNav
-    ? t((activeStudioContext && studioTitles[activeStudioContext]) || 'Workspace')
-    : undefined);
-
   const expandButton = (
     <Tooltip label={t('Open sidebar')} side="bottom">
       <Button size="xs"
@@ -1860,7 +1847,6 @@ export function AppCollapsedTopBar({
     <header
       className="om-app-collapsed-bar"
       data-variant={variant}
-      data-under-top-nav={underTopNav || undefined}
       data-over-dark-hero={overDarkHero || undefined}
       data-sidebar-collapsed={sidebarCollapsed || undefined}
     >
@@ -1871,8 +1857,8 @@ export function AppCollapsedTopBar({
           </div>
         )}
         {showPageIdentity && sidebarCollapsed && <span className="om-app-collapsed-divider" aria-hidden="true" />}
-        {showPageIdentity && (effectiveTitle ? (
-          <span className="om-app-collapsed-title">{effectiveTitle}</span>
+        {showPageIdentity && (pageTitle ? (
+          <span className="om-app-collapsed-title">{pageTitle}</span>
         ) : sidebarCollapsed ? (
           <Button variant="plain" type="button" className="om-app-brand" ref={navView('brand_logo')} onClick={onBrandClick} aria-label={`OpenDesign · ${t('Create', undefined, 'sidebar')}`}>
             <BrandLogo variant="editor" compact />
@@ -1882,28 +1868,26 @@ export function AppCollapsedTopBar({
       </div>
 
       {mediaTabs}
-      {!underTopNav && (
-        <div className="om-app-collapsed-bar-right">
-          <div className={isOverlay ? 'om-app-overlay-cluster' : 'om-app-collapsed-actions'}>
-            {sidebarCollapsed && (
-              <div className="om-app-header-links">
-                <TopBarRouterLink trackingPage={trackingPage} />
-                <TopBarGitHubLink trackingPage={trackingPage} />
-                <PricingEntry trackingPage={trackingPage} layout="header" />
-              </div>
-            )}
-            {sidebarCollapsed && (
-              <ApplicationAccountMenu
-                variant="header"
-                settings={settings}
-                openSettings={openSettings}
-                trackingPage={trackingPage}
-              />
-            )}
-          </div>
-          <DesktopWindowControls />
+      <div className="om-app-collapsed-bar-right">
+        <div className={isOverlay ? 'om-app-overlay-cluster' : 'om-app-collapsed-actions'}>
+          {sidebarCollapsed && (
+            <div className="om-app-header-links">
+              <TopBarRouterLink trackingPage={trackingPage} />
+              <TopBarGitHubLink trackingPage={trackingPage} />
+              <PricingEntry trackingPage={trackingPage} layout="header" />
+            </div>
+          )}
+          {sidebarCollapsed && (
+            <ApplicationAccountMenu
+              variant="header"
+              settings={settings}
+              openSettings={openSettings}
+              trackingPage={trackingPage}
+            />
+          )}
         </div>
-      )}
+        <DesktopWindowControls />
+      </div>
     </header>
   );
 }

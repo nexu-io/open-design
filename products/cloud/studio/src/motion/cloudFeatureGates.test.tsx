@@ -372,7 +372,7 @@ describe('Cloud Phase 1 feature gates', () => {
 
     await act(() => vi.dynamicImportSettled());
     expect(container.querySelector('textarea[aria-label="Create anything"]')).not.toBeNull();
-    expect(container.querySelector('.om-home-topnav')!.textContent).toContain('MCP');
+    expect(container.querySelector('.om-app-sidebar')!.textContent).toContain('MCP');
     expect(container.querySelector('.om-capability-index')!.textContent).not.toContain('Connect Agent');
     expect(container.textContent).not.toContain('Connect OpenDesign MCP');
 
@@ -435,10 +435,10 @@ describe('Cloud Phase 1 feature gates', () => {
     await mountApp('/explore');
 
     await act(() => vi.dynamicImportSettled());
-    const header = container.querySelector('.om-home-topnav')!;
+    const header = container.querySelector('.om-app-sidebar')!;
     const headerButtons = [...header.querySelectorAll('button')].map(el => el.getAttribute('aria-label') || el.querySelector('.om-app-sidebar-item-label')?.textContent || el.textContent?.trim());
-    expect(headerButtons).toContain('Explore');
-    expect(headerButtons).toContain('Marketing Studio');
+    expect(headerButtons).toContain('Explore inspiration');
+    expect(headerButtons).toContain('Marketing & Ads');
     expect(headerButtons).toContain('Image');
     expect(headerButtons).toContain('Video');
     expect(headerButtons).toContain('MCP');

@@ -340,7 +340,7 @@ describe('Studio UI layout regressions', () => {
     expect(barBlock?.[1]).not.toContain('width: auto;');
 
     const sidebarCss = readStudioCss('./appSidebar.css');
-    expect(sidebarCss).toContain('.om-app-stage-body > :is(.om-stage-top-right-bar, .om-app-collapsed-bar[data-variant=\'bar\']:not([data-under-top-nav=\'true\'])) {');
+    expect(sidebarCss).toContain('.om-app-stage-body > :is(.om-stage-top-right-bar, .om-app-collapsed-bar[data-variant=\'bar\']) {');
     expect(sidebarCss).not.toContain('.om-stage-top-right-bar:has(> [data-media-tabs]:not(:empty))');
     const scrollTimelineBlock = sidebarCss.match(
       /@supports \(timeline-scope: --stage-scroll\) and \(animation-timeline: scroll\(\)\)\s*\{([\s\S]*?)animation: stage-header-glass/,

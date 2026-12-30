@@ -198,7 +198,6 @@ function openmotionPreloadMainPlugin() {
         explore: buildRouteSpec(
           [
             ['ExploreStudios', '/studio/src/motion/ExploreStudios.tsx'],
-            ['HomeTopNav', '/studio/src/motion/HomeTopNav.tsx'],
             ['HomeLanding', '/studio/src/motion/HomeLanding.tsx'],
           ],
           [findAsset('yearend-arcade-pov-violet', '.webp')],
@@ -206,14 +205,12 @@ function openmotionPreloadMainPlugin() {
         design: buildRouteSpec(
           [
             ['DesignScenePage', '/studio/src/design/scenes/DesignScenePage.tsx'],
-            ['HomeTopNav', '/studio/src/motion/HomeTopNav.tsx'],
           ],
           [findAsset('studio-glass-sculpture', '.avif')],
         ),
         game: buildRouteSpec(
           [
             agentChunk,
-            ['HomeTopNav', '/studio/src/motion/HomeTopNav.tsx'],
           ],
           [],
         ),

@@ -60,7 +60,7 @@ describe('Explore performance and media delivery budgets', () => {
     expect(source).toMatch(/from\s+['"]\.\.\/motion\/game\/gameCommunityNavigation['"]/);
   });
 
-  it('reserves layout heights eagerly to prevent CLS on Explore, Design Studio, and top navigation', () => {
+  it('reserves layout heights eagerly to prevent CLS on Explore and Design Studio', () => {
     const explore = readRepoFile('studio/src/motion/ExploreStudios.tsx');
     expect(explore).not.toContain('<Suspense fallback={null}><HomeLanding');
     expect(explore).toContain('minHeight:');
@@ -73,7 +73,7 @@ describe('Explore performance and media delivery budgets', () => {
     expect(designCss).toContain('.om-design-template-grid-loading');
 
     const sidebarCss = readRepoFile('studio/src/motion/appSidebar.css');
-    expect(sidebarCss).toContain('.om-home-topnav-placeholder');
+    expect(sidebarCss).not.toContain('.om-home-topnav');
   });
 
   it('defers HomeLanding ambient model-card preview videos until after window load and idle', () => {
