@@ -117,7 +117,7 @@ test('OPEND-8246: single-event P0 counters pre-initialize zero baseline series i
   }
 });
 
-test('OPEND-8246: registers all 6 metrics on /metrics, enforces bounded enum labels, and normalizes internal routes', async () => {
+test('OPEND-8246: registers backend metrics on /metrics, enforces bounded enum labels, and normalizes internal routes', async () => {
   const obs = createCloudObservability({ NODE_ENV: 'test' }, { accessLogs: false });
 
   obs.metrics.recordDraftLossConfirmed('unrecognized_reason_xyz');
@@ -786,6 +786,53 @@ test('OPEND-8246: confirmed draft loss is recorded post-COMMIT and does not doub
       1,
     );
   }
+});
+
+test('export tracking counts delivery outcomes independently of the HTTP response', { timeout: 5000 }, async t => {
+  const obs = createCloudObservability({ NODE_ENV: 'test' }, { accessLogs: false });
+  const name = 'opendesign_cloud_api_tracking_v2_events_total';
+  const baseline = await obs.renderMetrics();
+  for (const outcome of ['sent', 'skipped', 'failed']) {
+    assert.ok(baseline.body.includes(`${name}{event_name="export_finished",outcome="${outcome}"} 0\n`));
+  }
+  const { db, shelf, projectId } = await seedProject(t);
+  const deps: Parameters<typeof handleProjectExport>[2] = {
+    workspaceId: OWNER.workspaceId, authorizeDesign: createMockAuthorizeDesign(OWNER),
+    db, shelf, metrics: obs.metrics, trackExport: () => 'sent',
+  };
+  const server = createServer((req, res) => handleProjectExport(req, res, deps));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const addr = server.address();
+  assert(addr && typeof addr !== 'string');
+  const url = `http://127.0.0.1:${addr.port}/api/design/projects/${projectId}/export?format=html`;
+  const verifyExport = async () => {
+    const response = await fetch(url);
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /<h1>Hello<\/h1>/);
+  };
+  await verifyExport();
+  deps.trackExport = () => 'skipped';
+  await verifyExport();
+  deps.trackExport = () => 'invalid';
+  await verifyExport();
+  deps.trackExport = () => { throw new Error('load failed'); };
+  await verifyExport();
+  deps.trackExport = async () => { throw new Error('network failure'); };
+  await verifyExport();
+  for (const [outcome, count] of Object.entries({ sent: 1, skipped: 1, failed: 3 })) {
+    assert.equal(await metricValue(obs, name, { event_name: 'export_finished', outcome }), count);
+  }
+
+  obs.metrics.recordTrackingV2Event({ eventName: 'unbounded-event', outcome: 'unbounded-outcome' } as never);
+  const rendered = await obs.renderMetrics();
+  assert.doesNotMatch(rendered.body, /unbounded-/);
+  assert.ok(rendered.body.includes(`${name}{event_name="other",outcome="failed"} 1\n`));
+  const brokenMetric = t.mock.method(obs.metrics, 'recordTrackingV2Event', () => { throw new Error('metric failed'); });
+  deps.trackExport = () => 'sent';
+  await verifyExport();
+  assert.equal(brokenMetric.mock.callCount(), 1);
 });
 
 test('OPEND-8246: design export records HTML/ZIP success, mid-stream ZIP stream_error, and client_aborted', async t => {
