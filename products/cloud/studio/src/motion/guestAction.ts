@@ -1,4 +1,4 @@
-import { matchesAuthReturnPath } from './authReturnPath';
+import { matchesAuthReturnPath, samePageIgnoringAttribution } from './authReturnPath';
 import { studioHref } from '../utils/publicBase';
 import { CARRY_GUEST_SEND_DRAFT_KEY as draftKey } from '../../../shared/draft-carry';
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
@@ -35,7 +35,7 @@ function onReturnPage(action: Action) {
 }
 
 function current(action: Action) {
-  return action.path === path() && onReturnPage(action) && action.revision === readStorage('local', STUDIO_LOGOUT_REVISION);
+  return samePageIgnoringAttribution(action.path, path()) && onReturnPage(action) && action.revision === readStorage('local', STUDIO_LOGOUT_REVISION);
 }
 
 function publish(next: Permission | null) {
