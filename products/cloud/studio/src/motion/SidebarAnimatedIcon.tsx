@@ -126,6 +126,7 @@ export function SidebarAnimatedIcon({ name, size = 18 }: { name: string; size?: 
       );
 
     case 'drama-slate-line':
+    case 'clapperboard-line':
       return (
         <svg {...common} className="om-sidebar-anim-icon om-ic-drama" data-sidebar-icon={name}>
           <g className="om-ic-clap-top">

@@ -1584,6 +1584,12 @@ it('lists primary destinations in the browse top bar and switches to the Super A
   expect(railDestinations).toEqual(['Explore inspiration', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio', 'Video', 'Image', 'Audio']);
   expect([...railNav.querySelectorAll('[data-badge]')].map(node => [node.getAttribute('data-studio'), node.getAttribute('data-badge')])).toEqual([['tv', 'NEW']]);
   expect(railNav.querySelector('[data-studio="ads"] [data-sidebar-icon]')?.getAttribute('data-sidebar-icon')).toBe('ads-studio-line');
+  const tvIcon = railNav.querySelector('[data-studio="tv"] svg.om-sidebar-anim-icon.om-ic-drama');
+  expect(tvIcon?.getAttribute('data-sidebar-icon')).toBe('drama-slate-line');
+  expect(tvIcon?.querySelector('.om-ic-clap-top')).not.toBeNull();
+  for (const buttonEl of railNav.querySelectorAll('button')) {
+    expect(buttonEl.querySelector('svg.om-sidebar-anim-icon')).not.toBeNull();
+  }
   const createAction = container.querySelector('.om-app-sidebar .om-app-sidebar-new-task')!;
   expect(createAction.querySelector('.om-app-sidebar-item-label')?.textContent?.trim()).toBe('Create');
   expect(createAction.querySelector('[data-sidebar-icon]')?.getAttribute('data-sidebar-icon')).toBe('sparkling-square-line');
