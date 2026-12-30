@@ -2241,14 +2241,22 @@ test('Pilot counts only authored Motion and independent saved media in a mixed t
   });
 }));
 
-for (const authored of [true, false]) {
-  test(`Pilot counts an early design save only for an authored entry (authored=${authored})`, t => fixture(async store => {
+for (const [existing, edit] of [
+  [false, 'entry'], [false, 'README.md'], [true, 'README.md'], [true, 'scratch.js'], [true, 'entry'],
+] as const) {
+  test(`Pilot counts an early design save only for a content change (${existing ? 'authored' : 'blank'} deck, ${edit})`, t => fixture(async store => {
+    const changed = edit === 'entry';
     const usable: CloudBridgeWorkUsableEvent[] = [];
     const turns = trackPilotTurns(t, store.directory, undefined, usable);
     const pilot = new FakePilot();
     await cloudService(store, pilot, async ({ service, runtime }) => {
       const designs = designProjectsFor(store.directory);
       const project = await designs.create({ requestId: 'early-design', title: 'Launch deck', scenario: 'deck' });
+      const directory = designs.projectDir(project.id);
+      if (existing) {
+        await writeFile(path.join(directory, project.entry), '<h1>Original</h1>');
+        assert.ok((await designs.recordAgentChange(project.id)).contentChanged);
+      }
       const chat = await service().create({ engine: 'codex' });
       await chatProjectStoreFor(store.directory).add(chat.id, {
         studio: 'design', projectId: project.id, shelfProjectId: 'shelf-d', access: 'rw',
@@ -2256,9 +2264,10 @@ for (const authored of [true, false]) {
       const requestId = pilotInputRequestId(chat.id, 'early');
       await service().start(chat.id, { requestId: 'early', text: 'Polish the deck' }, runtime);
       await until(() => pilot.inputs.has(requestId), 'Pilot holds the input');
-      await writeFile(path.join(designs.projectDir(project.id), authored ? project.entry : 'README.md'), '<h1>Launch</h1>');
+      await writeFile(path.join(directory, changed ? project.entry : edit), '<h1>Launch</h1>');
       const saved = await designs.recordAgentChange(project.id, '', { chatId: chat.id, pilotRequestId: requestId });
       assert.ok(saved.version);
+      assert.equal(saved.contentChanged, changed);
       const { tool, finish } = pilotMediaTurn(pilot);
       const id = `design:${project.id}`;
       tool('opendesign_present', { studio: 'design', target: 'artifact', projectId: project.id }, {
@@ -2275,10 +2284,10 @@ for (const authored of [true, false]) {
       assert.equal(done.state, 'idle');
       assert.deepEqual(done.artifacts.filter(item => item.id === id).map(item => item.presentedAt), [presentedAt]);
       assert.equal(turns[0]?.isWorkModified, true);
-      assert.equal(turns[0]?.isUsableAfterTurn, authored);
-      assert.deepEqual(turns[0]?.savedDelivery?.kinds, authored ? ['ppt'] : []);
+      assert.equal(turns[0]?.isUsableAfterTurn, changed);
+      assert.deepEqual(turns[0]?.savedDelivery?.kinds, changed ? ['ppt'] : []);
       assert.deepEqual(usable.map(event => [event.workId, event.workType, event.verification, event.dedupKey]),
-        authored ? [[project.id, 'ppt', 'preview_verified', `design:${saved.project.revision}`]] : []);
+        changed ? [[project.id, 'ppt', 'preview_verified', `design:${saved.project.revision}`]] : []);
     });
   }));
 }

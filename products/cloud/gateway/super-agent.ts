@@ -9462,6 +9462,7 @@ export class SuperAgentConversations {
         if (existingCard) {
           if (!recorded?.savedVersionId) continue;
           rememberSave();
+          if (!recorded.contentChanged) continue;
         }
         const detail = recorded?.project ?? await designs.get(project.projectId);
         // Never auto-deliver an unmodified blank starter placeholder as a completed artifact card.

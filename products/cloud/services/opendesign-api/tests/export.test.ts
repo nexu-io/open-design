@@ -155,12 +155,13 @@ test('a configured wildcard only permits HTTPS subdomains of its exact suffix', 
   assert.equal(calls.length, 0);
 });
 
-test('only hosted origins, configured hosts or explicit opt-in authorize the default collector', async t => {
+test('production hosts authorize the default collector and infer production', async t => {
   const { calls } = captureExports(t);
   for (const env of [
     { LENS_ENVIRONMENT: 'prod', APP_PUBLIC_ORIGIN: 'https://apps.open-design.ai' },
+    { NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://apps.open-design.ai' },
     { NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://open-design.ai' },
-    { NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://new.cloud.open-design.ai' },
+    { NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://cloud.open-design.ai' },
     { APP_PUBLIC_ORIGIN: 'https://studio.example.test', APP_TRACKING_PROD_HOSTS: '*.example.test' },
     {
       APP_PUBLIC_ORIGIN: 'https://example.test',
@@ -168,7 +169,6 @@ test('only hosted origins, configured hosts or explicit opt-in authorize the def
       APP_TRACKING_PROD_HOSTS: '*.example.test',
     },
     { APP_MERGED_SITE_ORIGIN: 'https://host.example.test', APP_TRACKING_PROD_HOSTS: 'other.example.test,host.example.test' },
-    { TRACERT_ENABLED: 'true', APP_PUBLIC_ORIGIN: 'https://studio.example.test' },
   ]) {
     await trackExport(completedExport, env);
     assert.equal(calls.length, 1);
@@ -178,6 +178,58 @@ test('only hosted origins, configured hosts or explicit opt-in authorize the def
     assert.equal(body.spmA, 3);
     assert.equal(body.batch[0]!.context.environment, 'prod');
     assert.equal(body.batch[0]!.properties.env, 'production');
+  }
+});
+
+test('non-production origins require opt-in and infer test even in production containers', async t => {
+  const { calls } = captureExports(t);
+  for (const host of [
+    'test.open-design.ai', 'staging.open-design.ai', 'apps-test.open-design.ai',
+    'new.cloud.open-design.ai', 'studio.example.test',
+  ]) {
+    const env = { NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://' + host };
+    await trackExport(completedExport, env);
+    assert.equal(calls.length, 0, host);
+    for (const settings of [
+      { TRACERT_ENABLED: 'true' },
+      { APP_TRACERT_ENDPOINT: 'https://app.example.test/events' },
+      { TRACERT_ENDPOINT: 'https://standalone.example.test/events' },
+    ]) {
+      await trackExport(completedExport, { ...env, ...settings });
+      assert.equal(calls.length, 1, host);
+      const event = calls.shift()!.body.batch[0]!;
+      assert.equal(event.context.environment, 'test', host);
+      assert.equal(event.properties.env, 'test', host);
+    }
+  }
+});
+
+test('standalone credentials follow only the standalone collector, never APP or the public fallback', async t => {
+  const { calls, env } = captureExports(t);
+  const app = 'https://app.example.test/events';
+  const standalone = 'https://standalone.example.test';
+  for (const credentials of [
+    { TRACERT_WRITE_KEY: 'standalone-key', TRACERT_SCOPE_ID: 'export-team' },
+    { LENS_TRACERT_WRITE_KEY: 'standalone-key', LENS_SCOPE_ID: 'export-team' },
+  ]) {
+    const settings = { ...env, ...credentials, APP_TRACERT_ENDPOINT: app };
+    for (const route of ['TRACERT_ENDPOINT', 'LENS_TRACERT_ENDPOINT', 'TRACERT_API_HOST', 'LENS_TRACERT_API_HOST']) {
+      const url = route.endsWith('API_HOST') ? standalone + '/t/events' : standalone + '/ingest';
+      await trackExport(completedExport, { ...settings, [route]: standalone + '/ingest' });
+      assert.equal(calls.length, 1, route);
+      const call = calls.shift()!;
+      assert.equal(call.url, url);
+      assert.equal(call.authorization, 'Bearer standalone-key');
+      assert.equal(call.body.scope_id, 'export-team');
+    }
+    await trackExport(completedExport, settings);
+    await trackExport(completedExport, { ...env, ...credentials });
+    assert.deepEqual(calls.map(call => call.url), [app, 'https://tracert-analytics.com/t/events']);
+    for (const call of calls.splice(0)) {
+      assert.equal(call.authorization, null);
+      assert.equal(call.body.scope_id, undefined);
+      assert.equal(JSON.stringify(call.body).includes('standalone-key'), false);
+    }
   }
 });
 
@@ -203,7 +255,7 @@ test('explicit collectors use the standalone API routing, authentication, scope 
     assert.equal(properties.env, production ? 'production' : 'test');
     assert.equal(properties.test_run_id, production ? undefined : env.APP_TRACKING_TEST_RUN_ID);
   }
-  await expectCollector('https://lens.example/t/events', 'lens-key', 'team_1', true);
+  await expectCollector('https://lens.example/t/events', 'lens-key', 'team_1', false);
   env.TRACERT_API_HOST = 'https://api.example:8443/base';
   env.TRACERT_WRITE_KEY = 'api-key';
   env.LENS_SCOPE_ID = 'tenant-A.v2';
@@ -215,7 +267,7 @@ test('explicit collectors use the standalone API routing, authentication, scope 
   env.TRACERT_ENDPOINT = 'https://collector.example/events';
   delete env.TRACERT_ENVIRONMENT;
   delete env.LENS_ENVIRONMENT;
-  await expectCollector('https://collector.example/events', 'api-key', 'tenant-A.v2', true);
+  await expectCollector('https://collector.example/events', 'api-key', 'tenant-A.v2', false);
   env.TRACERT_ENDPOINT = 'http://collector.example.test:8080/events';
   env.TRACERT_ENVIRONMENT = 'staging';
   await expectCollector('http://collector.example.test:8080/events', 'api-key', 'tenant-A.v2', false);
@@ -224,7 +276,8 @@ test('explicit collectors use the standalone API routing, authentication, scope 
 test('invalid explicit settings and opt-outs never fall back to the public or unscoped collector', async t => {
   const { calls, env } = captureExports(t);
   for (const overrides of [
-    { APP_TRACERT_ENDPOINT: 'http://collector.example', TRACERT_ENDPOINT: 'https://other.example' },
+    { APP_TRACERT_ENDPOINT: 'http://collector.example' },
+    { APP_TRACERT_ENDPOINT: 'https://app.example.test/events', TRACERT_ENDPOINT: 'ftp://invalid.example.test' },
     { TRACERT_API_HOST: 'ftp://collector.example' }, { LENS_TRACERT_API_HOST: '/relative' },
     { TRACERT_ENDPOINT: 'https://collector.example/?x=1', TRACERT_API_HOST: 'https://api.example' },
     { LENS_TRACERT_ENDPOINT: 'https://user@collector.example' },
@@ -252,7 +305,7 @@ test('empty or whitespace Tracert overrides preserve the hosted default collecto
   await event(2);
 });
 
-test('standalone exports prefer APP, then Tracert, then Lens settings and skip blank overrides', async t => {
+test('standalone routes take precedence while APP overrides the site and environment', async t => {
   const { track, calls, env } = captureExports(t);
   async function expectExport(url: string, spmA: number, environment: 'production' | 'test') {
     await track(completedExport);
@@ -294,15 +347,16 @@ test('standalone exports prefer APP, then Tracert, then Lens settings and skip b
   env.APP_TRACKING_ENV = 'test';
   env.APP_TRACERT_ENDPOINT = '/app/events';
   env.APP_TRACERT_SPM_A = '9';
-  await expectExport('https://open-design.ai/app/events', 9, 'test');
+  await expectExport('https://collector.example/events', 9, 'test');
 });
 
-test('relative Tracert endpoints use the public origin and APP settings take precedence', async t => {
+test('relative Tracert and APP endpoints use the public origin', async t => {
   const { track, calls, env } = captureExports(t);
   env.APP_PUBLIC_ORIGIN = 'https://open-design.ai/studio';
   env.TRACERT_ENDPOINT = ' /collector ';
   env.TRACERT_SPMA = ' 7 ';
   await track(completedExport);
+  delete env.TRACERT_ENDPOINT;
   env.APP_TRACERT_ENDPOINT = '/t/events';
   env.APP_TRACERT_SPM_A = '3';
   await track(completedExport);
