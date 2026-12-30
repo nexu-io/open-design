@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import type { MotionRemix } from './StudioShowcase';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
 import type { SuperAgentDesignModuleId } from '../../../shared/super-agent';
 import { prioritizeVisibleCovers } from './prioritizeVisibleCovers';
@@ -18,6 +19,8 @@ import seedanceVideo from './art/home-seedance-2-6.mp4?no-inline';
 import remakeArt from './art/home-recreate.webp';
 import './creationHome.css';
 import { RiArrowRightUpLine } from 'open-design-ui/icons';
+
+const HomeShowcase = lazy(() => import('./HomeShowcase'));
 
 type Starter = {
   key: string;
@@ -49,13 +52,16 @@ const FEATURED_STARTERS: (Starter & { art: string; description: string })[] = [
   { key: 'prototype', id: 'design', designModule: 'prototype', art: prototypeArt, title: 'Interactive Prototype', description: 'Create clickable prototypes' },
 ];
 
-export function CreationHome({ active, composer, examples, templates, onModeIntent, onHomePrompt, onEnterMode, onOpenModelHub }: {
+export function CreationHome({ active, composer, examples, templates, onModeIntent, onHomePrompt, onEnterMode, onOpenModelHub, onOpenGame, onProductImage, onMotionRemix }: {
   active: boolean;
   composer: ReactNode;
   examples: ReactNode;
   templates: ReactNode;
   onModeIntent?: () => void;
   onHomePrompt: (prompt: string) => void;
+  onOpenGame?: (id?: string) => void;
+  onMotionRemix?: MotionRemix;
+  onProductImage?: (file: File) => void;
   onOpenModelHub?: (id: string) => void;
   onEnterMode: (mode: SuperAgentCreationModeId, designModule?: SuperAgentDesignModuleId, patch?: Partial<ModeComposerOptions>) => void;
 }) {
@@ -158,6 +164,10 @@ export function CreationHome({ active, composer, examples, templates, onModeInte
           </Button>
         ))}
       </div>
+      <Suspense fallback={null}>
+        <HomeShowcase active={active} onOpenModelHub={onOpenModelHub} onOpenGame={onOpenGame}
+          onMotionRemix={onMotionRemix} onProductImage={onProductImage} onPrototype={onHomePrompt} />
+      </Suspense>
       {templates}
     </div>
   );

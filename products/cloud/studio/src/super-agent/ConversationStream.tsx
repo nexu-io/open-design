@@ -479,7 +479,7 @@ export function ConversationStream({
   onOpenAgentSettings: () => void;
   onOpenRuntimeSettings?: () => void;
   onOpenModelSettings?: () => void;
-  onOpenGameStudio?: () => void;
+  onOpenGameStudio?: (gameId?: string) => void;
   onOpenModelHub?: (id: string) => void;
   homeTemplates?: ReactNode;
   onOpenMcp?: () => void;
@@ -3647,6 +3647,22 @@ export function ConversationStream({
             </Suspense>
           ) : (
             <CreationHome
+              onOpenGame={onOpenGameStudio}
+              onMotionRemix={({ id, name, poster, prompt }) => {
+                const item = { kind: 'motion-template' as const, id, title: name, previewUrl: poster };
+                const retained = attachmentsRef.current.filter(resource => resource.kind !== 'motion-template');
+                if (retained.length >= MAX_TURN_ATTACHMENTS) {
+                  onError(t('Remove an attachment to make room for the template.'));
+                  return;
+                }
+                for (const mention of composerRef.current?.getSnapshot().mentions ?? []) {
+                  if (mention.kind === 'motion-template') composerRef.current?.removeMentionByKey(resourceKey(mention));
+                }
+                applyHomeExample(prompt);
+                updatePickedResources([...retained, item]);
+                handleApplyTemplate({ remix: true });
+              }}
+              onProductImage={file => void runUploads({ files: [file] })}
               active={active}
               templates={homeTemplates}
               onModeIntent={() => { void warmModule(() => import('./ModeResourceShowcase')); }}
