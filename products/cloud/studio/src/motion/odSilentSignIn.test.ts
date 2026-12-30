@@ -302,7 +302,10 @@ describe('merged host page fallback', () => {
 
   describe('single-prefix passthrough', () => {
     let now = 1_800_000_000_000;
+    const check = vi.fn();
     beforeEach(() => {
+      check.mockReset().mockResolvedValue({ type: 'opaqueredirect', status: 0 });
+      vi.stubGlobal('fetch', check);
       useMergedSite();
       const meta = document.querySelector<HTMLMetaElement>('meta[name="od-public-base"]')!;
       meta.dataset.api = meta.dataset.auth = meta.dataset.assets = '/studio';
@@ -317,6 +320,26 @@ describe('merged host page fallback', () => {
       document.cookie = 'om_handoff_failed_' + attempt + '=1; Path=/studio';
       await signedOutVisit();
     }
+
+    it.each([
+      ['a proxy error', () => check.mockResolvedValue(new Response(null, { status: 502 }))],
+      ['a refused check', () => check.mockResolvedValue(new Response('Forbidden', { status: 403 }))],
+      ['a network failure', () => check.mockRejectedValue(new TypeError('Failed to fetch'))],
+    ])('keeps the guest on the page after %s', async (_name, fail) => {
+      fail();
+      expect(await signedOutVisit()).toBe(false);
+      expect(navigations).toEqual([]);
+      expect(safeLocalStorage()?.getItem(OD_SILENT_SIGNIN_PAGE_FALLBACK_KEY + '.inFlight')).toBeNull();
+      const [url, init] = check.mock.calls[0];
+      expect(url).toBe('/studio/auth/legacy-handoff/start?check=1');
+      expect(init).toMatchObject({ redirect: 'manual', credentials: 'omit' });
+    });
+
+    it('does not navigate if the visitor signs out during the check', async () => {
+      check.mockImplementation(async () => { optOutOfOdSilentSignIn(); return { type: 'opaqueredirect' }; });
+      await signedOutVisit();
+      expect(navigations).toEqual([]);
+    });
 
     it('skips only the landing when another tab abandoned authorization', async () => {
       await signedOutVisit();

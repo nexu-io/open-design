@@ -219,6 +219,7 @@ export const odSilentSignInPage = {
 
 const handoffLeaseKey = OD_SILENT_SIGNIN_PAGE_FALLBACK_KEY + '.inFlight';
 const handoffLeaseMs = 15_000;
+const HANDOFF_CHECK_TIMEOUT_MS = 3000;
 const targetsKey = OD_SILENT_SIGNIN_PAGE_FALLBACK_KEY + '.targets';
 
 function isPassthrough(): boolean {
@@ -268,12 +269,30 @@ function watchHandoff(lease: string, remaining: number): void {
   window.addEventListener('storage', onRelease);
 }
 
+/**
+ * The page cannot recover once it has left for a route that fails, so first confirm that the redirect reaches the
+ * browser through every proxy on the way.
+ */
+async function handoffRedirects(): Promise<boolean> {
+  const base = readPublicBase();
+  if (!base) return false;
+  try {
+    const response = await fetch(apiPath(OD_LEGACY_HANDOFF_START_PATH + '?check=1', base), {
+      cache: 'no-store', credentials: 'omit', redirect: 'manual', signal: AbortSignal.timeout(HANDOFF_CHECK_TIMEOUT_MS),
+    });
+    return response.type === 'opaqueredirect';
+  } catch {
+    // fail-open: Stay on the guest page when the hand-off cannot be reached.
+    return false;
+  }
+}
+
 async function startSilentSignInPageFallback(): Promise<void> {
   if (!isPassthrough()) {
     navigateToHandoff(false);
     return;
   }
-  if (navigator.onLine === false) return;
+  if (navigator.onLine === false || !(await handoffRedirects())) return;
   const start = () => {
     if (isOdSilentSignInOptedOut()) return;
     const lease = readStorage(handoffLeaseKey);
