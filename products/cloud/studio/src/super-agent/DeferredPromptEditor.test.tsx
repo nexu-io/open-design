@@ -70,6 +70,8 @@ it('keeps cold inputs usable until Lexical can take over without interrupting co
       motion.current!.insertMention(skill, { singleSkill: true });
       expect(motion.current!.getSnapshot().mentions).toEqual([skill]);
       expect(motion.current!.getSnapshot().text).toBe('@Product ');
+      motion.current!.removeMentionByKey('design-skill:product:');
+      expect(motion.current!.getSnapshot().text).toBe('');
       motion.current!.setPlainText('saved Motion prompt');
       motion.current!.appendPrompt('extra');
       motion.current!.insertMention(attachment);

@@ -26,7 +26,7 @@ import {
 } from 'lexical';
 import { useEffect, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { type SuperAgentResourceAttachment } from '../../../shared/super-agent';
-import { $createMentionNode, MentionNode } from './ComposerMention';
+import { $createMentionNode, $removeSkillMention, MentionNode } from './ComposerMention';
 import { isSkillResource } from './skillDisplay';
 import { composerInput, composerTrigger, COMPOSER_FRAGMENT_MIME, extractClipboardFiles, readComposerFragment } from './composerInput';
 export type { ComposerSnapshot } from './composerSnapshot';
@@ -171,7 +171,7 @@ function EditorPlugins({
                 event!.preventDefault();
                 if (singleSkill && parsed.mentions.some(isSkillResource)) {
                   for (const node of $nodesOfType(MentionNode)) {
-                    if (isSkillResource(node.getAttachment())) node.remove();
+                    if (isSkillResource(node.getAttachment())) $removeSkillMention(node);
                   }
                 }
                 const byKey = new Map(parsed.mentions.map(m => [resourceAttachmentKey(m), m]));

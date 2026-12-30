@@ -1,5 +1,6 @@
 import {
   $applyNodeReplacement,
+  $isTextNode,
   DecoratorNode,
   type DOMExportOutput,
   type EditorConfig,
@@ -107,4 +108,12 @@ export function $createMentionNode(attachment: SuperAgentResourceAttachment): Me
 
 export function $isMentionNode(node: LexicalNode | null | undefined): node is MentionNode {
   return node instanceof MentionNode;
+}
+
+// Skill insertion adds one separator before the prompt. Removing or replacing
+// the chip must leave an otherwise empty editor ready for Tab completion.
+export function $removeSkillMention(node: MentionNode) {
+  const next = node.getNextSibling();
+  if ($isTextNode(next) && next.getTextContent().startsWith(' ')) next.spliceText(0, 1, '');
+  node.remove();
 }

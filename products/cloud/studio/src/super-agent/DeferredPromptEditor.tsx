@@ -21,6 +21,25 @@ function plain(text: string): ComposerSnapshot {
   return { text, segments: text ? [{ type: 'text', text }] : [], mentions: [] };
 }
 
+// Match Lexical's chip removal while the editor chunk is loading.
+function removeMentions(segments: ComposerSnapshot['segments'], remove: (segment: ComposerSnapshot['segments'][number]) => boolean) {
+  const kept: ComposerSnapshot['segments'] = [];
+  let trimSeparator = false;
+  for (const segment of segments) {
+    if (segment.type === 'mention' && remove(segment)) {
+      trimSeparator = isSkillResource(segment);
+      continue;
+    }
+    if (trimSeparator && segment.type === 'text' && segment.text.startsWith(' ')) {
+      if (segment.text.length > 1) kept.push({ type: 'text', text: segment.text.slice(1) });
+    } else {
+      kept.push(segment);
+    }
+    trimSeparator = false;
+  }
+  return kept;
+}
+
 // Keep the native field editable until the chunk is ready, including during IME composition.
 // Imperative draft restores can arrive before focus or while the import is in flight.
 export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredPromptEditor({ eager, ...props }, ref) {
@@ -135,7 +154,7 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
       const inserted = previous
         ? current.segments.map(s => s === previous ? mention : s)
         : spliceDraft(current, from, end, [mention, { type: 'text', text: space }], mentions).segments;
-      const segments = options?.singleSkill ? inserted.filter(s => s === mention || !isSkill(s)) : inserted;
+      const segments = options?.singleSkill ? removeMentions(inserted, s => s !== mention && isSkill(s)) : inserted;
       const snapshot = snapshotFromSegments(segments, mentions);
       if (options?.handoffUpload && handoff?.submit != null && !handoff.consumed) handoff.submit = snapshot.text;
       const before = segments.slice(0, segments.indexOf(mention));
@@ -145,7 +164,7 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
     },
     removeMentionByKey(key) {
       const { segments, mentions } = draft.current;
-      const kept = segments.filter(segment => segment.type !== 'mention' || segment.attachmentKey !== key);
+      const kept = removeMentions(segments, segment => segment.type === 'mention' && segment.attachmentKey === key);
       if (kept.length !== segments.length) replace(snapshotFromSegments(kept, mentions));
     },
     clearTrigger() {

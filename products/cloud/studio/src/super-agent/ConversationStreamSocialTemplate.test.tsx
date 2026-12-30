@@ -124,6 +124,7 @@ function createHarness(
   failFirstSend = false,
 ) {
   const sends: Array<{ text: string; meta?: Record<string, unknown> }> = [];
+  const onHasDraftChange = vi.fn();
   let setAttachmentsExternal: ((next: SuperAgentResourceAttachment[]) => void) | null = null;
   let setSeedExternal: ((seed: { id: number; text: string; preserveExistingText?: boolean } | null) => void) | null = null;
   let latestAttachments: SuperAgentResourceAttachment[] = initialAttachments;
@@ -153,6 +154,7 @@ function createHarness(
           } : null}
           composerScopeKey={scope}
           draftOwner={draftOwner}
+          onHasDraftChange={onHasDraftChange}
           draftStudio={studio === 'chat' ? null : studio}
           routedChatId={studio === 'chat' ? 'new-chat' : null}
           requestedMode={studio === 'design' ? 'design' : null}
@@ -202,6 +204,7 @@ function createHarness(
 
   return {
     sends,
+    onHasDraftChange,
     getAttachments: () => latestAttachments,
     rerender: renderNow,
     switchAccount() {
@@ -969,6 +972,42 @@ it.each(['outside', 'Escape', 'navigation', 'failed send', 'sent', 'cleared', 'a
   await close();
   await openSkillPreview(openLibrary, second);
   expect(input().textContent).toBe(action === 'account change' ? '' : 'Independent preview');
+});
+
+it.each(['cleared', 'sent', 'account change'])('retains a failed preview until it is removed: %s', async action => {
+  const openLibrary = vi.fn<(library: CreationLibrary) => void>();
+  const harness = createHarness([], openLibrary, 'create', true);
+  const item = { kind: 'workflow', id: 'campaign', title: 'Campaign' } as const;
+  const brief = 'Unsent🎬 '.repeat(1100);
+  const dialog = () => document.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
+  const input = () => dialog().querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  const click = async (selector: string) => {
+    await act(async () => dialog().querySelector<HTMLButtonElement>(selector)!.click());
+    await flush();
+  };
+  await flush();
+  await openSkillPreview(openLibrary, item);
+  await typeInComposer(input(), brief);
+  await click('.om-sa-send-btn');
+  await click('.om-creation-skill-dialog-close');
+  expect(editor().textContent).toBe('');
+  expect(harness.onHasDraftChange).toHaveBeenLastCalledWith(true);
+  harness.visit('design');
+  await flush();
+  harness.visit('create');
+  await flush();
+  await openSkillPreview(openLibrary, item);
+  expect(input().textContent).toBe(brief);
+  if (action === 'sent') {
+    await click('.om-sa-send-btn');
+  } else {
+    if (action === 'cleared') await typeInComposer(input(), '', { clear: true });
+    await click('.om-creation-skill-dialog-close');
+    if (action === 'account change') harness.switchAccount();
+  }
+  await flush();
+  expect(harness.onHasDraftChange).toHaveBeenLastCalledWith(false);
+  expect(harness.sends).toHaveLength(action === 'sent' ? 2 : 1);
 });
 
 it.each(['single', 'multiple'])('replaces the selected workflow with a pasted skill and keeps the brief and photo: %s', async scenario => {

@@ -1368,7 +1368,12 @@ export function ConversationStream({
   };
 
   useLayoutEffect(() => {
-    if (detail && !detailItem) setDetail(null);
+    if (detail && !detailItem) {
+      // History navigation can leave the library mounted after its dialog
+      // loses the original thread. Release the library without swapping drafts.
+      setDetail(null);
+      detail.back();
+    }
   }, [detail, detailItem]);
   const parkDraft = (draft: ComposerDraft): ParkedDraft => ({
     ...draft,
@@ -1481,6 +1486,7 @@ export function ConversationStream({
     if (previous.draftOwner !== draftOwner) {
       unsentPreviews.current.clear();
       mediaPreviews.current.clear();
+      if (detailItem) detail?.back();
       setDetail(null);
       resetSelection({ discardPending: true });
       handleDraftOwnerTransition({
@@ -1649,13 +1655,14 @@ export function ConversationStream({
     || ((isHomeComposer || motionTabs) && attachments.some(isMotionMedia));
   const hasSocialTemplate = attachments.some(att => att.kind === 'social-template');
   const hasDraft = Boolean(text.trim() || cloneUrl || hasMotionMedia || hasSocialTemplate) || inlineMentions.length > 0 || hasBrowserAnnotation || hasGameStudioBrief;
-  useUnsentContent(() => uploading || activeChoiceCardDraftRef.current?.isDirty === true || hasBrowserAnnotation || localMotionFiles.length > 0
+  const hasPreviewDrafts = unsentPreviews.current.size > 0 || Array.from(mediaPreviews.current.values()).some(drafts => drafts.size > 0);
+  useUnsentContent(() => hasPreviewDrafts || uploading || activeChoiceCardDraftRef.current?.isDirty === true || hasBrowserAnnotation || localMotionFiles.length > 0
     || hasUnsentDraft(captureComposerDraft({ text, segments, mentions: inlineMentions }, attachments))
     || parkedDrafts().length > 0
     || Object.entries(readPersistedStudioDrafts<AssetDraft>()).some(([key, draft]) =>
       (key.startsWith('home-') || key.startsWith('media-')) && isUnsentAssetDraft(draft)));
   useGameDraftGuard(hasDraft || attachments.length > 0 || uploading);
-  useReportKeepAliveState(Boolean(scaffoldingGame || effectivePendingSubmission || uploading || attachments.length > 0 || cloneUrl || localMotionFiles.length > 0 || hasGameStudioBrief || selectedStarter || hasManualComposerDraft({ text, segments, mentions: inlineMentions }, exampleDraftRef.current) || Array.from(studioDrafts.current.values()).some(draft => draft.attachments.length > 0 || Boolean(draft.starter || draft.modeOptions.gameTemplate || designReferenceUrl(draft.modeOptions)) || hasManualComposerDraft(draft, draft.example))), onHasDraftChange);
+  useReportKeepAliveState(Boolean(hasPreviewDrafts || scaffoldingGame || effectivePendingSubmission || uploading || attachments.length > 0 || cloneUrl || localMotionFiles.length > 0 || hasGameStudioBrief || selectedStarter || hasManualComposerDraft({ text, segments, mentions: inlineMentions }, exampleDraftRef.current) || Array.from(studioDrafts.current.values()).some(draft => draft.attachments.length > 0 || Boolean(draft.starter || draft.modeOptions.gameTemplate || designReferenceUrl(draft.modeOptions)) || hasManualComposerDraft(draft, draft.example))), onHasDraftChange);
   const waitingForBriefRuntime = Boolean(pendingGameBrief.current && selection.runtimeId !== PILOT_RUNTIME_ID);
   const mediaMode = isHomeComposer && creationType !== 'agent';
   const isInstantPreviewMode = isInstantStarterChat(chat);

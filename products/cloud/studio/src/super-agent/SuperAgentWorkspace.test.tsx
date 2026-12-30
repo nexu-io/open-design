@@ -1321,20 +1321,22 @@ async function renderSkillLibraryHost() {
       </CreationSkillsContext.Provider>
     );
   }
-  await act(async () => root.render(<I18nProvider initialLocale="en"><CreationHost /></I18nProvider>));
+  const renderHost = () => act(async () => root.render(<I18nProvider initialLocale="en"><CreationHost /></I18nProvider>));
+  await renderHost();
   await flush();
-  return { changeChat, setDetailOpen };
+  return { changeChat, setDetailOpen, renderHost };
 }
 
-it('opens and closes Skill details without replacing the Agent brief in a media thread', async () => {
+it.each(['close', 'back'])('opens and closes Skill details in a media thread via %s', async action => {
   const threads = await import('../composer/mediaThreads');
   const useThreads = threads.useMediaThreads;
   const thread: import('../composer/mediaThreads').MediaThread = {
     id: 'image-thread', turns: [{ kind: 'image', scene: 'text-to-image', ids: ['image-turn'] }],
   };
-  const spy = vi.spyOn(threads, 'useMediaThreads').mockImplementation(() => ({ ...useThreads(false), active: thread }));
+  let inThread = true;
+  const spy = vi.spyOn(threads, 'useMediaThreads').mockImplementation(() => ({ ...useThreads(false), active: inThread ? thread : undefined }));
   onTestFinished(() => { spy.mockRestore(); });
-  const { changeChat, setDetailOpen } = await renderSkillLibraryHost();
+  const { changeChat, setDetailOpen, renderHost } = await renderSkillLibraryHost();
   await switchCreationMode('Image generation', 'agent');
   const brief = 'Keep this image thread brief';
   await typeInComposer(getComposerEditor(), brief);
@@ -1348,13 +1350,22 @@ it('opens and closes Skill details without replacing the Agent brief in a media 
   const dialog = document.querySelector<HTMLElement>('.om-creation-skill-dialog');
   expect(dialog?.querySelector('h2')?.textContent).toBe('Editorial Layout Skill');
   await typeInComposer(dialog!.querySelector<HTMLElement>('.om-sa-composer-editor')!, 'Private preview');
-  await act(async () => dialog!.querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+  if (action === 'back') {
+    inThread = false;
+    await renderHost();
+  } else {
+    await act(async () => dialog!.querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+  }
   await flush();
   expect(setDetailOpen).toHaveBeenLastCalledWith(false);
   expect(document.querySelector('.om-creation-skill-dialog')).toBeNull();
   await act(async () => container.querySelector<HTMLButtonElement>('.om-creation-skills header [aria-label="Close"]')!.click());
   await flush();
-  expect(getComposerEditor().textContent).toBe(brief);
+  expect(getComposerEditor().textContent).toBe(inThread ? brief : '');
+  if (!inThread) {
+    await typeInComposer(getComposerEditor(), 'New Create brief');
+    expect(getComposerEditor().textContent).toBe('New Create brief');
+  }
   expect(changeChat).not.toHaveBeenCalled();
 });
 
@@ -1413,6 +1424,44 @@ it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and s
   expect(getComposerEditor(container).textContent).toContain('Editorial Layout Skill');
   expect(changeChat).not.toHaveBeenCalled();
   expect(document.querySelector('[data-skill-scenes]')).toBeNull();
+});
+
+it.each(['@', 'paste'])('accepts a Tab example after removing a skill replaced through %s', async source => {
+  setupDesignStudioMocks();
+  await renderNewConversation(null, vi.fn());
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
+  await flush();
+  const editor = getComposerEditor();
+  if (source === '@') {
+    await typeInComposer(editor, '@Editorial');
+    const option = () => [...document.querySelectorAll<HTMLButtonElement>('.om-sa-mention-row')]
+      .find(row => row.textContent?.includes('Editorial Layout Skill'));
+    await vi.waitFor(async () => { await flush(); expect(option()).toBeTruthy(); }, { timeout: 3000 });
+    await act(async () => option()!.click());
+  } else {
+    const { COMPOSER_FRAGMENT_MIME } = await import('./composerInput');
+    const fragment = JSON.stringify({
+      segments: [{ type: 'mention', attachmentKey: 'workflow:campaign:', label: 'Campaign', kind: 'workflow' }],
+      mentions: [{ kind: 'workflow', id: 'campaign', title: 'Campaign' }],
+    });
+    await act(async () => {
+      editor.focus();
+      editor.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+        clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? fragment : '' },
+      }));
+    });
+  }
+  await flush();
+  expect(editor.querySelector('.om-sa-inline-mention')?.textContent).toContain(source === '@' ? 'Editorial' : 'Campaign');
+  await act(async () => editor.querySelector<HTMLButtonElement>('.om-sa-remove-skill')!.click());
+  await flush();
+  expect(editor.textContent).toBe('');
+  await act(async () => {
+    editor.focus();
+    editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+  });
+  await flush();
+  expect(editor.textContent?.trim()).toBeTruthy();
 });
 
 it('replaces a recommended skill through @ in the submitted Create turn', async () => {
