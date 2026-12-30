@@ -1,3 +1,4 @@
+import { wasStartupHidden } from '../utils/initialPageLoad';
 import { WorkspaceSidebar } from './WorkspaceSidebar';
 import { captureReturnFocusTarget, focusReturnTarget, type ReturnFocusTarget } from './exploreViewState';
 import { RouteLoadingFallback } from '../router/RouteViewportSettings';
@@ -1000,11 +1001,25 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     v2RouteArrival?.workType,
   ]);
   const v2InitialLoadReportedRef = useRef(false);
+  const initialLoad = useRef<{ key: string; ms: number | undefined; hydrating: boolean } | null>(null);
   const v2RouteArrivalRef = useRef(v2RouteArrival);
   v2RouteArrivalRef.current = v2RouteArrival;
   const editorPendingHydrationRef = useRef(editorPendingHydration);
   editorPendingHydrationRef.current = editorPendingHydration;
   useEffect(() => {
+    // Measure the first rendered arrival independently of tracking activation
+    // and editor identity hydration. Keep attribution even for discarded timings.
+    const key = v2RouteArrivalRef.current?.arrivalKey;
+    const first = initialLoad.current;
+    if (!first && key && !hostChrome && typeof performance !== 'undefined') {
+      initialLoad.current = { key, ms: Math.max(0, Math.round(performance.now())), hydrating: editorPendingHydration };
+    } else if (first) {
+      // Resolving the initial editor identity is still the same arrival. A later
+      // navigation (even back to the original key) must never inherit its time.
+      if (first.hydrating && key?.startsWith('studio:editor:')) first.key = key;
+      if (first.key !== key) first.ms = undefined;
+      first.hydrating &&= editorPendingHydration;
+    }
     const emitArrival = () => {
       const arrival = v2RouteArrivalRef.current;
       if (!arrival) {
@@ -1014,8 +1029,8 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       if (hostChrome || editorPendingHydrationRef.current || !isTrackingV2Active()) return;
       const isInitialArrival = !v2InitialLoadReportedRef.current;
       const attr = captureV2AttributionFromLocation();
-      const loadMs = isInitialArrival && typeof performance !== 'undefined'
-        ? Math.max(0, Math.round(performance.now()))
+      const loadMs = isInitialArrival && initialLoad.current?.key === arrival.arrivalKey && !wasStartupHidden()
+        ? initialLoad.current?.ms
         : undefined;
       const status = trackV2PageViewed(
         {

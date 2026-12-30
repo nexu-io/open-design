@@ -7,7 +7,7 @@ import { TimelineHistoryButtons } from '../components/TimelineHistoryButtons';
 import { mountedCanvasVersion } from '../components/editor/isolatedSourceTarget';
 import { usePlayerStore } from '../player/store/playerStore';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
-import { saveCloudTimeline } from '../utils/cloudTimelineEdit';
+import { saveCloudTimeline, timelineAttributeCommand } from '../utils/cloudTimelineEdit';
 import { submitStudioCommands } from '../utils/projectEditBatch';
 import { trackStudioPendingEdit } from '../utils/studioPendingEdits';
 import { StudioFileConflictError } from '../utils/studioSaveDiagnostics';
@@ -136,4 +136,20 @@ it('moves a timeline clip again after undo when the navigation read had not caug
   await move(3);
   expect(db.packets.at(-1)?.[0]?.files[0]?.baseVersion).toBe(version);
   expect(db.files[path]).toMatch(/data-start="3"/);
+});
+
+it('restores the previous gain with one toolbar Undo after loudness normalization', async () => {
+  const project = 'history-loudness', path = 'index.html';
+  const {db, capture, clickUndo, steps} = await editor(project, path, null);
+  const gain = (value: string) => saveCloudTimeline(project, [{
+    path, command: timelineAttributeCommand([{target: {id: 'picture'}, value}], 'data-volume'),
+  }], async () => {}, async () => {}, 'Normalize loudness');
+  await gain('0.5');
+  capture();
+  const original = db.files[path];
+  await gain('2');
+  expect(db.files[path]).toContain('data-volume="2"');
+  await act(() => clickUndo());
+  expect(steps()).toBe(1);
+  expect(db.files[path]).toBe(original);
 });

@@ -52,24 +52,56 @@ Use the same management credential with `GET /motion-api/mcp/tokens` to list tok
 
 ### Hosted OpenGame
 
-Open **MCP · Connect Agent** in Studio to connect an external client to the hosted `/mcp` endpoint using Streamable HTTP. The public `/connect/integration` route provides connection metadata. Authorize the client in your workspace. OAuth uses `mcp:tools` for the connection, `projects:read` and `projects:write` for game access, and `assets:read` and `media:generate` for media. If you connected before game access was available, authorize again to grant the project scopes. Run `tools/list` to see the tools available to your client.
+Open **MCP · Connect Agent** in Studio to connect an external client to the hosted `/mcp` endpoint using Streamable HTTP. The public `/connect/integration` route provides connection metadata. Authorize the client in your workspace. OAuth uses `mcp:tools` for the connection, `projects:read` and `projects:write` for project access, and `assets:read` and `media:generate` for media, plus `assets:write` for local image uploads. If you connected before game access was available, authorize again to grant the project scopes. Run `tools/list` to see the tools available to your client.
 
 | Tool | Supported actions |
 | --- | --- |
 | `opendesign_project_read` | `list` the game, design, or TV projects (`studio="game"`, `"design"`, or `"tv"`) you can access in this workspace or `get` one by `projectId` and read its current version/revision |
 | `opendesign_project_write` | `create` an owned game, design, or TV project (`studio="game"`, `"design"`, or `"tv"`) with a title and a stable `requestId` (design accepts optional `scenario`, `templateId`, `designSystemId`; TV accepts optional `aspectRatio`, `templateId`, `prompt`, plus `update_meta`) |
 | `opendesign_file_read` | `list` game or design files or `read` a UTF-8 file by relative `path`. Supply `versionId` to pin the read. |
-| `opendesign_file_write` | `write` up to 100 UTF-8 source files together as one version, up to 8 MiB per batch. Supply `expectedVersionId` and a stable `requestId`. |
+| `opendesign_file_write` | `write` (the action may be omitted for Design only) up to 100 UTF-8 source files together as one version, up to 8 MiB per batch. For Design only, `import_asset` copies one pinned workspace asset up to 16 MiB. Supply `expectedVersionId` and a stable `requestId`. |
 | `opendesign_studio_action` | Run cloud TV Studio actions (`studio="tv"`): `canvas_author` (zero-spend node/edge authoring), `stage_produce` (`dryRun=true` quote preview or human-confirmed `quoteId`), `adapt_drama`, and `interactive_story` when enabled. |
 | `opendesign_verify` | Run read-only TV Studio audits (`studio="tv"`, `verifier="canvas_audit"` or `"interactive_audit"`) before paid production. |
 | `opendesign_present` | Use `studio="game"` or `"design"`, `target="share"`, and `projectId` to manage a public link. Supply `versionId` only for `action="publish"`. The other actions are `status`, `stop`, and `resume`. |
 | `opendesign_catalog` | Read-only `list`, `search`, or `get` for `kind="templates"`, `studio="motion"`, `category="social-viral"`. External clients receive public template metadata only (`recipeAccess="public_only"`). |
-| `openmotion_media_use` | `inspect`, `reference`, `models` |
-| `openmotion_assets_use` | `generate`, `jobs`, `status`, `get`, `read`, `cancel`, `retry_save`, `resume` |
+| `openmotion_media_use` | `inspect`, `reference`, `models`, `estimate` (read-only) |
+| `openmotion_assets_use` | `generate`, `jobs`, `status`, `get`, `read`, `cancel`, `retry_save`, `resume`, `prepare_upload`, `confirm_upload`, `abort_upload` |
 | `get_balance_and_plans` | Read-only check of current OpenDesign plan, spendable USD balance, multimodal entitlement, and available upgrade/top-up options (`assets:read`). |
 | `create_topup_checkout` | Mint a workspace-bound 15-minute signed checkout shortlink and localized USD billing card for plan upgrade or pay-as-you-go top-up (`assets:read`). |
 
+To check a price before generating an image, video or audio, select a live model with `action=models`. Use the same workspace, `media:generate` permission, prompt, parameters and pinned references as `openmotion_assets_use` generation. The read-only quote needs no `requestId`, submits no job and neither charges nor reserves quota.
+
+```text
+openmotion_media_use({"action":"estimate","model":"<live-video-model-id>","modality":"video","prompt":"Sunset","parameters":{"duration":5,"resolution":"720p"}})
+```
+
+Read `model`, `modality`, `mode`, normalized `parameters`, `quantity`, `totalUsd` and optional `expiresAt` and `quoteId`. When `exact=false`, only `estimatedUsd` is available. Label it as an estimate. Final charges depend on actual provider usage. The hosted MCP client limits quotes to one output, even when the upstream model supports multiple outputs. Multi-output requests, unpinned asset IDs, non-SDR video, unsupported audio toggles and unrecognized parameters return `quote_unavailable`.
+
+The quote accepts the following settings when supported by the selected model. The same limits apply to resolved defaults. Pin any image references by asset and version.
+
+| Request | Quotable `parameters` |
+| --- | --- |
+| Image | `n=1`, `quality`, `web_search`, `thinking_level` and either `size` or the pair `aspect_ratio` and `resolution` (also accepted together under `output`) |
+| Video | Positive whole seconds in `duration`, `resolution`, `ratio`, `dynamic_range="sdr"` and `generate_audio` only when the catalog explicitly sets `supports_audio_toggle=true` |
+| Speech | `voice`. The prompt supplies the character count. |
+| Music | Positive integer `duration` in seconds or `music_length_ms` in milliseconds |
+| Sound effects | Integer `duration_seconds` from 1 to 30 |
+
+Omit `generate_audio` when toggle support is unknown. Both explicit values require support. If a provider rejects video settings, external MCP generation stops without resubmitting different settings. Check the job with `openmotion_assets_use(action="status")` for the rejected field when available. Balance and checkout cards show general examples. Use the quote for the specific request.
+
+Before paid generation, show the user the price and settings and wait for explicit approval. Requote and ask again if the quote expires or the settings, prompt, model or references change. On `quote_unavailable`, explain that the price is unknown and stop. Never assume generation is free. Check the model catalog before trying another quote. The client follows this approval flow. The generation API does not enforce it.
+
+To upload a local image, ask “Upload my local cover.png to workspace Assets and return its assetId and versionId.” An editor or higher needs a writable workspace and `mcp:tools` plus `assets:write`. Existing connections keep their scopes. Authorize again for uploads. Use PNG, JPEG, static WebP or GIF (up to 120 frames), with at most 64 million pixels across all frames and 16 MiB per file. Images in team workspaces are visible to the team by default. Uploads use workspace storage and cost no generation credits.
+
+1. Call `openmotion_assets_use` with `action=prepare_upload`, a stable `requestId`, the basename `filename`, `mimeType`, exact `sizeBytes` and lowercase hex `sha256`. Changed parameters require a new ID.
+2. For `issued`, PUT raw bytes to `uploadUrl` with the returned headers within five minutes. Finish sending the body in 60 seconds. On HTTP 429, retry the same PUT before expiry. Keep the one-time authorization header private. Never forward the MCP token. If a sandbox blocks networking, ask for permission for this upload only or upload in Studio Assets. Preparing again replaces an unused credential without extending expiry.
+3. For `ready`, call `confirm_upload` with `uploadId` and the original `requestId`. Repeat while queued or processing. Only `committed` returns the saved `assetId` and `versionId`. This does not edit a project. If interrupted before confirmation, call `abort_upload` with both IDs. After failure, abort or expiry, start with a fresh request ID.
+
+Each API process can buffer four image PUTs at once (64 MiB of raw image data). HTTP 429 here signals local memory pressure before the upload ticket is claimed. The same credential remains usable until claimed or expired. Retry with backoff before expiry. This limit provides no per-user fairness or shared quota across replicas. PostgreSQL coordinates the single-use ticket across replicas.
+
 For media generation, use a stable `requestId` for each asset. A queued job only confirms submission. Poll `openmotion_assets_use` with `action=status` and the original `jobId` before starting another batch. Check `job.state` and `job.errorCode` even when the tool call succeeds. If `error.stopBatch` is true or `error.code` or `job.errorCode` is `insufficient_balance`, pause new submissions and ask the user to check available credits. Keep tracking jobs already submitted. Do not retry automatically. If the user explicitly asks to generate again after resolving the balance issue, use a new `requestId`. Reusing the original `requestId` returns the failed job.
+
+For [media recovery](#media-recovery), stop polling settled Cloud audio tasks. Do not call `resume` on them.
 
 For example, ask your Agent to **make a game where I catch falling stars, save it, and open its private preview in Game Studio**. Substitute the IDs returned by earlier calls for the placeholders. Use a fresh request ID for each new creation or edit and reuse it when retrying that same request.
 
@@ -96,6 +128,20 @@ opendesign_present({"studio":"game","target":"share","action":"status","projectI
 opendesign_present({"studio":"game","target":"share","action":"stop","projectId":"<projectId>"})
 opendesign_present({"studio":"game","target":"share","action":"resume","projectId":"<projectId>"})
 ```
+
+#### Use a saved image in a design
+
+Ask your Agent to **import my selected image from Assets, use it on my Design page and open the private preview**. Authorize `assets:read` and `projects:write` in the same workspace, plus `projects:read` to inspect the page. Choose the exact `assetId` and `versionId` from the completed generation or `openmotion_assets_use(action="get")`. Read the project and its HTML before editing.
+
+For example, import a PNG into a project with a root-level `index.html`. Replace the placeholders with the saved IDs and the current project revision.
+
+```json
+{"studio":"design","action":"import_asset","projectId":"<projectId>","expectedVersionId":"<projectVersionId>","requestId":"hero-import-1","assetId":"<assetId>","versionId":"<assetVersionId>","path":"assets/hero.png"}
+```
+
+Send this to `opendesign_file_write`. Omit `path` for an automatic filename or use a project-relative path with the original extension. The saved MIME type must match the extension. PNG, JPEG and WebP also require the matching file signature. This check does not decode the entire image. Imports over 16 MiB return `ASSET_TOO_LARGE`. Local paths and URLs are unsupported. The result contains `path` and the new project `versionId`. Insert `<img src="assets/hero.png" alt="Hero">` using that path relative to the HTML file. Save the edited HTML with `action="write"`, the returned project version as `expectedVersionId` and a fresh `requestId`. Open `studioUrl` to preview.
+
+Use a unique request ID within each project for both text and import writes. If the result is `applied: "unknown"`, read the live project files first. A write may have reached Shelf before its version was recorded. Retry only with identical arguments. A committed import returns its original path and revision even if the source was removed, provided you still have the required permissions. On `REQUEST_ID_CONFLICT`, use a fresh ID for the changed request. On `VERSION_CONFLICT`, reread and merge before retrying. For an unavailable asset or version, verify the workspace and select an accessible saved version.
 
 Media downloads from Assets require the authorized bearer token. Pilot uses its own turn-scoped game contract on this endpoint.
 
@@ -412,7 +458,15 @@ For Free/Go accounts, when `upgrade: { url, entryId, plan: 'plus', instruction }
 
 ### Preferred generation
 
-For NEW generated media, use openmotion_media_use inspect/reference/models to discover configured capabilities, then openmotion_assets_use generate with the full model ID, status with the original jobId, get/read at a pinned assetId/versionId, and import_to_project only for selected film assets. No project is required for standalone generation. Use openmotion_assets only when tools/list lacks the preferred name; it has no read, so inspect adopted local media with available tools. Keep old media_use jobs on their original Tool/projectId/jobId and never import their project files twice. Image references pin exact image versions: image models with supportsImageReference edit with up to their maxInputImages (one for local Codex), and video models that report maxInputImages take one image as the first frame; first-and-last-frame video is unavailable. Use resume with the original jobId and a stable requestId to check a failed/interrupted Cloud or OpenDesign account media task (image, video, audio) with a known remoteId, without uploading inputs or submitting another paid generation. Cancelled jobs and confirmed remote failures cannot resume. Use retry_save only for retained local outputs (savePending); regeneration is a separate paid request requiring authorization. Studio offers Check original task for Cloud and account video/audio jobs and Continue download for account images. Account media recovery reads the original remote task without re-submitting; images and audio with `size_bytes` stream to a retained partial file with up to three download attempts (Range requests require a strong ETag, matching asset identity and verified local checkpoint; otherwise the same output is downloaded from zero). Draft edits do not change the task. Signed URLs are refreshed in memory and are never persisted. Reference counts follow the selected model before any reference file is read; there is no fixed library count ceiling. Local Codex editing remains one image, video remains one first frame, and project referenceAsset remains image-only. Follow the shared generation boundary in production/materials. Keep credentials in Settings, obtain missing spend consent, explain unsupported capabilities and proposed alternatives, and do not silently downgrade. Regenerate only within the asset count and spend the user explicitly approved, including any retries they approved; otherwise ask before another paid request; unknown outcomes require original-job inspection, not a new paid submission.
+For NEW generated media, use openmotion_media_use inspect/reference/models to discover configured capabilities, then openmotion_assets_use generate with the full model ID, status with the original jobId, get/read at a pinned assetId/versionId, and import_to_project only for selected film assets. No project is required for standalone generation. Use openmotion_assets only when tools/list lacks the preferred name; it has no read, so inspect adopted local media with available tools. Keep old media_use jobs on their original Tool/projectId/jobId and never import their project files twice. Image references pin exact image versions: image models with supportsImageReference edit with up to their maxInputImages (one for local Codex), and video models that report maxInputImages take one image as the first frame; first-and-last-frame video is unavailable.
+
+#### Media recovery
+
+Use resume with the original jobId and a stable requestId to check an eligible failed/interrupted Cloud or OpenDesign account media task (image, video, audio) with a known remoteId, without uploading inputs or submitting another paid generation. Cancelled jobs and confirmed remote failures cannot resume.
+
+A failed or cancelled Cloud audio task with `audio_outcome_unknown` and no pending save is terminal (`remoteTerminal=true`, `retryable=false`). Do not resume or poll it again. For `resume`, MCP returns HTTP 200 with `isError=true` and `structuredContent.error.status=409`. Only the direct API returns HTTP 409. Studio no longer offers “Check original task”.
+
+If `savePending` is true, use `retry_save` to save the existing output. Local recovery requires retained files. Regeneration is a separate paid request requiring authorization. Studio offers “Check original task” for eligible Cloud jobs and account video/audio jobs, and “Continue download” for account images. Account media recovery reads the original remote task without re-submitting; images and audio with `size_bytes` stream to a retained partial file with up to three download attempts (Range requests require a strong ETag, matching asset identity and verified local checkpoint; otherwise the same output is downloaded from zero). Draft edits do not change the task. Signed URLs are refreshed in memory and are never persisted. Reference counts follow the selected model before any reference file is read; there is no fixed library count ceiling. Local Codex editing remains one image, video remains one first frame, and project referenceAsset remains image-only. Follow the shared generation boundary in production/materials. Keep credentials in Settings, obtain missing spend consent, explain unsupported capabilities and proposed alternatives, and do not silently downgrade. Regenerate only within the asset count and spend the user explicitly approved, including any retries they approved; otherwise ask before another paid request. For other unknown outcomes, inspect the original job. Never resubmit automatically.
 
 ## Transcript commands
 

@@ -19,6 +19,16 @@ export type ReviewAction = ReviewTarget & {
   actorId: string; messageId: string; decision: Exclude<ReviewResult['decision'], 'expired'> | 'refresh'; eventId: string; nonce: string;
 };
 
+/** The isolated viewer needs only its own origin and secret, not the Feishu review setup. */
+export function previewSettings(config: ReviewConfig) {
+  const previewOrigin = normalizeStrictHttpsCspOrigin(config.PREVIEW_PUBLIC_ORIGIN);
+  const appOrigin = config.APP_PUBLIC_ORIGIN;
+  const secret = config.HTML_COMMUNITY_REVIEW_PREVIEW_SECRET?.trim();
+  if (!secret || !previewOrigin || !appOrigin || !URL.canParse(appOrigin) ||
+      new URL(previewOrigin).hostname === new URL(appOrigin).hostname) return;
+  return { appOrigin, previewOrigin, secret };
+}
+
 export function reviewSettings(config: ReviewConfig, logger?: Pick<Logger, 'warn'>) {
   const { FEISHU_APP_ID: appId, FEISHU_APP_SECRET: secret, FEISHU_HTML_REVIEW_CHAT_ID: chatId,
     FEISHU_HTML_REVIEW_ENCRYPT_KEY: encryptKey, FEISHU_HTML_REVIEW_VERIFICATION_TOKEN: token } = config;
@@ -29,14 +39,9 @@ export function reviewSettings(config: ReviewConfig, logger?: Pick<Logger, 'warn
     }
     return;
   }
-  const previewOrigin = normalizeStrictHttpsCspOrigin(config.PREVIEW_PUBLIC_ORIGIN);
-  const appOrigin = config.APP_PUBLIC_ORIGIN;
-  const previewSecret = config.HTML_COMMUNITY_REVIEW_PREVIEW_SECRET?.trim();
-  if (!appId?.trim() || !secret?.trim() || !chatId?.trim() || !encryptKey?.trim() || !token?.trim() ||
-      !previewSecret || !previewOrigin || !appOrigin || !URL.canParse(appOrigin) ||
-      new URL(previewOrigin).hostname === new URL(appOrigin).hostname) return;
-  return { appId, secret, chatId, encryptKey, token, reviewers: new Set(ids),
-    preview: { appOrigin, previewOrigin, secret: previewSecret } };
+  const preview = previewSettings(config);
+  if (!appId?.trim() || !secret?.trim() || !chatId?.trim() || !encryptKey?.trim() || !token?.trim() || !preview) return;
+  return { appId, secret, chatId, encryptKey, token, reviewers: new Set(ids), preview };
 }
 
 const labels = { approved: reviewCopy.approved, rejected: reviewCopy.rejected, taken_down: reviewCopy.takenDown };

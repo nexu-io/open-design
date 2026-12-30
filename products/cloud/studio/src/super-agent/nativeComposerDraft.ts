@@ -1,0 +1,75 @@
+import { resourceAttachmentKey } from '../../../shared/resourceAttachmentKey';
+import type { ComposerSnapshot } from './composerSnapshot';
+
+type Segment = ComposerSnapshot['segments'][number];
+
+function label(segment: Segment) {
+  return segment.type === 'mention' ? '@' + segment.label : segment.text;
+}
+
+export function snapshotFromSegments(segments: Segment[], attachments: ComposerSnapshot['mentions']): ComposerSnapshot {
+  const normalized: Segment[] = [];
+  const keys = new Set<string>();
+  for (const segment of segments) {
+    const last = normalized.at(-1);
+    if (segment.type === 'mention') keys.add(segment.attachmentKey);
+    else if (!segment.text) continue;
+    else if (last?.type === 'text') {
+      normalized[normalized.length - 1] = { type: 'text', text: last.text + segment.text };
+      continue;
+    }
+    normalized.push(segment);
+  }
+  const mentions = new Map(attachments.map(item => [resourceAttachmentKey(item), item]));
+  return {
+    text: segments.map(label).join(''),
+    segments: normalized,
+    mentions: [...mentions.values()].filter(item => keys.has(resourceAttachmentKey(item))),
+  };
+}
+
+// Preserve intact mention tokens on either side of an edit. A partial token is plain text.
+function sliceSegments(draft: ComposerSnapshot, start: number, end: number): Segment[] {
+  const segments: Segment[] = [];
+  let offset = 0;
+  for (const segment of draft.segments) {
+    const value = label(segment);
+    const part = value.slice(Math.max(0, start - offset), Math.max(0, end - offset));
+    if (part) segments.push(part === value ? segment : { type: 'text', text: part });
+    offset += value.length;
+  }
+  return segments;
+}
+
+export function spliceDraft(draft: ComposerSnapshot, start: number, end: number, insert: Segment[], mentions = draft.mentions) {
+  return snapshotFromSegments([
+    ...sliceSegments(draft, 0, start), ...insert, ...sliceSegments(draft, end, draft.text.length),
+  ], mentions);
+}
+
+export function reconcileInput(draft: ComposerSnapshot, text: string, caret: number) {
+  const previous = draft.text;
+  if (previous === text) return draft;
+  if (!draft.mentions.length) return { text, segments: text ? [{ type: 'text' as const, text }] : [], mentions: [] };
+  let start = 0;
+  let suffix = 0;
+  while (suffix < text.length - caret && suffix < previous.length &&
+    previous[previous.length - suffix - 1] === text[text.length - suffix - 1]) suffix++;
+  while (start < Math.min(previous.length, text.length) - suffix && previous[start] === text[start]) start++;
+  const inserted = text.slice(start, text.length - suffix);
+  return spliceDraft(draft, start, previous.length - suffix, inserted ? [{ type: 'text', text: inserted }] : []);
+}
+
+export function nativeSelection(field: HTMLElement | null) {
+  const selection = window.getSelection();
+  if (!field || !selection?.rangeCount) return;
+  const range = selection.getRangeAt(0);
+  if (!field.contains(range.commonAncestorContainer)) return;
+  const before = range.cloneRange();
+  before.selectNodeContents(field);
+  before.setEnd(range.startContainer, range.startOffset);
+  const start = before.toString().length;
+  const end = start + range.toString().length;
+  const backward = !range.collapsed && selection.anchorNode === range.endContainer && selection.anchorOffset === range.endOffset;
+  return { start, end, backward };
+}

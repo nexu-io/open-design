@@ -10,7 +10,7 @@ import { getMonetizationGateSnapshot } from '../motion/monetization/monetization
 import { EntitlementModalHost } from '../motion/EntitlementModalHost';
 import { markExternalCheckoutPending } from '../motion/entitlementModalBus';
 import { AgentSettings } from '../motion/AgentSettings';
-import { setPrivateSwrIdentity } from '../motion/swrCache';
+import { dispatchPrivateAccountChanged, setPrivateSwrIdentity } from '../motion/swrCache';
 import { notifyRuntimesChanged, resetAgentRuntimesCacheForTest, useAgentRuntimes } from '../motion/useAgentRuntimes';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import { clearSuperAgentCache } from './superAgentClient';
@@ -475,6 +475,71 @@ it('does not trigger a duplicate GET or hook state reset when passive refresh({ 
   });
   expect(mock.runtimeCalls()).toBe(2);
   expect(latestState).toEqual({ loading: false, error: false, hasData: true });
+});
+
+function emptyGrantResponse() {
+  const payload = makeRuntimesPayload();
+  Object.assign(payload.runtimes[0], {
+    emptyModelGrant: true, runnableAgentIds: [], agents: [{ ...PILOT_AGENT, models: [] }],
+  });
+  return Response.json(payload);
+}
+
+async function switchScope(userId: string, workspaceId: string) {
+  await act(async () => {
+    setPrivateSwrIdentity({ userId, workspaceId });
+    dispatchPrivateAccountChanged(false);
+  });
+}
+
+it.each([
+  ['account', 'b', 'one'],
+  ['workspace', 'a', 'two'],
+])('retires empty grants when switching %s even if both directory attempts fail', async (_, userId, workspaceId) => {
+  vi.useFakeTimers();
+  setPrivateSwrIdentity({ userId: 'a', workspaceId: 'one' });
+  const fetchDirectory = vi.fn(async () => new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(emptyGrantResponse());
+  globalThis.fetch = fetchDirectory;
+  let state!: ReturnType<typeof useAgentRuntimes>;
+  function Harness() {
+    state = useAgentRuntimes();
+    return null;
+  }
+  await act(async () => { root.render(<Harness />); });
+  expect(state.data?.runtimes[0]?.emptyModelGrant).toBe(true);
+  await switchScope(userId, workspaceId);
+  await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+  expect(fetchDirectory).toHaveBeenCalledTimes(3);
+  expect(state.data).toBeNull();
+  expect(state.error).toBe(true);
+  expect(state.loading).toBe(false);
+
+  await switchScope('a', 'one');
+  await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+  expect(state.data).toBeNull();
+  expect(state.error).toBe(true);
+  fetchDirectory.mockResolvedValueOnce(emptyGrantResponse());
+  await act(async () => { state.refresh(); });
+  expect(state.data?.runtimes[0]?.emptyModelGrant).toBe(true);
+  expect(state.error).toBe(false);
+});
+
+it('ignores a late empty grant from the previous account', async () => {
+  setPrivateSwrIdentity({ userId: 'a', workspaceId: 'one' });
+  let finish!: (response: Response) => void;
+  globalThis.fetch = vi.fn(async () => Response.json(makeRuntimesPayload()))
+    .mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }));
+  let state!: ReturnType<typeof useAgentRuntimes>;
+  function Harness() {
+    state = useAgentRuntimes();
+    return null;
+  }
+  await act(async () => { root.render(<Harness />); });
+  await switchScope('b', 'one');
+  expect(state.data).toEqual(makeRuntimesPayload());
+  await act(async () => { finish(emptyGrantResponse()); });
+  expect(state.data).toEqual(makeRuntimesPayload());
 });
 
 function foregroundEvent(type: 'focus' | 'visibilitychange') {

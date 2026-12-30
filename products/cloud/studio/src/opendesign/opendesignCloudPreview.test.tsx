@@ -838,6 +838,53 @@ describe('OPEND-7989 source edit, externalRevision sync, reload, and version his
     return { container, renderWorkspace };
   }
 
+  it('uses a fresh isolated runner only for interactive previews when Studio supplies an origin', async () => {
+    const backend = createCloudBackendMock();
+    vi.stubGlobal('fetch', backend.mockFetch);
+    const { container, renderWorkspace } = createWorkspace(backend);
+    const meta = document.createElement('meta');
+    meta.name = 'openmotion-preview-origin';
+    meta.content = 'https://preview.example.test';
+    const settings = window.happyDOM.settings;
+    const interceptor = settings.fetch.interceptor;
+    settings.fetch.interceptor = { beforeAsyncRequest: async ({ window }) => new window.Response('<!doctype html>') };
+    document.head.append(meta);
+    try {
+      await renderWorkspace('1:100', 0);
+      const frame = container.querySelector('iframe')!;
+      expect(frame.src).toMatch(/^https:\/\/preview\.example\.test\/api\/design-preview-runner\.html#[a-f0-9-]+$/);
+      expect(frame.hasAttribute('srcdoc')).toBe(false);
+      expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
+      await renderWorkspace('1:100', 1);
+      const reopened = container.querySelector('iframe')!;
+      expect(reopened.src).not.toBe(frame.src);
+
+      // The project reloads itself: its frame reports an empty runner without the identifier.
+      const report = async (id: string, source: Window | null, origin = 'null') => act(async () => {
+        window.dispatchEvent(new MessageEvent('message', { data: { type: 'od:preview-runner', id }, source, origin }));
+      });
+      await report(new URL(reopened.src).hash.slice(1), reopened.contentWindow);
+      await report('', window);
+      await report('', reopened.contentWindow, 'https://untrusted.example.org');
+      expect(container.querySelector('iframe')).toBe(reopened);
+      await report('', reopened.contentWindow);
+      const restarted = container.querySelector('iframe')!;
+      expect(restarted).not.toBe(reopened);
+      expect(restarted.src).toMatch(/design-preview-runner\.html#[a-f0-9-]+$/);
+      expect(restarted.src).not.toBe(reopened.src);
+      const comments = container.querySelector<HTMLButtonElement>('button[aria-label="Comments"]')!;
+      await act(async () => comments.click());
+      await flushUi();
+      const inspection = container.querySelector('iframe')!;
+      expect(inspection.getAttribute('sandbox')).toBe('allow-same-origin');
+      expect(inspection.hasAttribute('src')).toBe(false);
+      expect(inspection.srcdoc).toContain('Initial Title');
+    } finally {
+      meta.remove();
+      settings.fetch.interceptor = interceptor;
+    }
+  });
+
   it('OPEND-9723 gates screenshots on the latest preview through overlapping reloads and a failed read', async () => {
     const backend = createCloudBackendMock();
     const reads: Array<(response: Response) => void> = [];
@@ -1032,6 +1079,46 @@ describe('OPEND-7989 source edit, externalRevision sync, reload, and version his
 });
 
 describe('OPEND-7990 single authoritative CSP and mutually exclusive interactive vs static preview sandboxes', () => {
+  it('keeps interactive link clicks in srcdoc and respects author handlers', () => {
+    const doc = document.implementation.createHTMLDocument('preview');
+    const location = new URL('about:srcdoc');
+    const navigate = vi.spyOn(location, 'href', 'set');
+    const srcDoc = buildInteractivePreviewSrcDoc('<body></body>', "script-src 'unsafe-inline'");
+    for (const [, script] of srcDoc.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+      new Function('addEventListener', 'location', script!)(doc.addEventListener.bind(doc), location);
+    }
+    const click = (markup: string, init: MouseEventInit = {}, handled = false) => {
+      doc.body.innerHTML = markup;
+      const target = Array.from(doc.body.querySelectorAll('*')).at(-1)!;
+      if (handled) target.addEventListener('click', event => event.preventDefault());
+      // A plain event avoids happy-dom opening links before the document listener runs.
+      const event = Object.assign(new Event('click', { bubbles: true, cancelable: true }), init);
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    for (const hash of ['#menu', '#menu', '#', '#', '#top', '#菜单', '#a%20b']) {
+      navigate.mockClear();
+      expect(click(`<a href="${hash}"><span>Go</span></a>`)).toBe(true);
+      expect(navigate).toHaveBeenCalledExactlyOnceWith('about:srcdoc' + hash);
+      expect(location.href).toBe(new URL('about:srcdoc' + hash).href);
+    }
+    expect(click('<svg><a href="#svg"><text>Go</text></a></svg>')).toBe(true);
+    expect(location.hash).toBe('#svg');
+    expect(click('<a href="other.html">Next</a>')).toBe(true);
+    expect(click('<a href="https://example.com" target="_self">Visit</a>')).toBe(true);
+    expect(click('<a href="#handled">Go</a>', {}, true)).toBe(true);
+    expect(click('<button>Go</button>')).toBe(false);
+    expect(click('<a href="#modified">Go</a>', { ctrlKey: true })).toBe(false);
+    expect(click('<a href="file" download>Save</a>')).toBe(false);
+    expect(click('<a href="javascript:void(0)">Run</a>')).toBe(false);
+    expect(click('<a href="other.html" target="_blank">Open</a>')).toBe(false);
+    expect(location.hash).toBe('#svg');
+
+    location.href = 'https://preview.example.test/design/index.html?v=1#old';
+    expect(click('<a href="#menu">Menu</a>')).toBe(true);
+    expect(location.href).toBe('https://preview.example.test/design/index.html?v=1#menu');
+  });
+
   it('strips author CSP meta tags so static and interactive srcdoc outputs always emit strictly one CSP meta', () => {
     const authorHtml = [
       '<!doctype html><html><head>',
@@ -2655,6 +2742,13 @@ describe('ODC-66 / ODC-174 Deck fit-zoom sizing and interactive slide navigation
     };
     return { listeners, fakeParent, parentMessages, press, scrollTo, getScrollY: () => scrollY };
   }
+
+  it('reports the visible slide after fragment navigation', () => {
+    const { listeners, scrollTo, parentMessages } = mountSlideReporter();
+    scrollTo({ top: 720 });
+    listeners.get('hashchange')![0]!(new Event('hashchange'));
+    expect(parentMessages.at(-1)).toEqual({ type: 'od:preview-slide', index: 1 });
+  });
 
   it('accumulates three synchronous iframe key presses in either direction and respects native navigation', () => {
     vi.useFakeTimers();

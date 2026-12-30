@@ -3,6 +3,8 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { DESIGN_RUNNER_PATH, INTERACTIVE_PREVIEW_POLICY } from '../../shared/design-preview-runner.ts';
 import { COMMUNITY_MORE_GAMES, CURATED_COMMUNITY_SHOWCASE } from '../../shared/community-games.ts';
 import { motionGuidePreviewUrl } from '../../shared/template-motion-guide-document.ts';
 import { EXTERNAL_PLAYABLE_PROVIDER_HOSTS } from '../../shared/external-playable-feed.ts';
@@ -148,6 +150,62 @@ describe('Studio document CSP frame-src allowlist', () => {
     }
     assert.equal((await app.request(path.href, { method: 'POST' })).status, 403);
     assert.notEqual((await app.request(motionGuidePreviewUrl('https://app.open-design.ai', 'a'.repeat(64)))).status, 200);
+  });
+
+  it('accepts one design document port only from the embedding Studio on the isolated host', async () => {
+    const studio = 'https://app.open-design.ai';
+    const merged = 'https://merged.example.org';
+    const preview = 'https://preview.open-design.ai';
+    const { app } = createApiApp({
+      config: makeConfig({ APP_MERGED_SITE_ORIGIN: merged }), logger: createLogger({ level: 'error' }),
+      db: {} as never, storage: {} as never, queues: {} as never, eventBus: {} as never,
+      authStore: new InMemoryAuthStore(), authCache: new InMemoryAuthCache(), disableWelcomeBootstrap: true,
+    });
+    const url = preview + DESIGN_RUNNER_PATH;
+    const response = await app.request(url);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-security-policy'),
+      `sandbox allow-scripts; ${INTERACTIVE_PREVIEW_POLICY}; frame-ancestors ${studio} ${merged}`);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('set-cookie'), null);
+    assert.equal((await app.request(url, { method: 'POST' })).status, 403);
+    assert.equal(await (await app.request(url, { method: 'HEAD' })).text(), '');
+    assert.notEqual((await app.request(studio + DESIGN_RUNNER_PATH)).status, 200);
+
+    const script = (await response.text()).match(/<script>([\s\S]+)<\/script>/)![1]!;
+    for (const origin of [studio, merged]) {
+      const announced: object[] = [];
+      const parent = { postMessage: (value: object) => announced.push(value) };
+      const messages: string[] = [];
+      const writes: string[] = [];
+      const port = {
+        postMessage: (value: string) => messages.push(value),
+        onmessage: null as null | ((event: { data: string }) => void),
+      };
+      const listeners = new Map<string, (event: object) => void>();
+      runInNewContext(script, {
+        parent, window: {}, location: { hash: '#frame-id', href: url + '#frame-id' },
+        history: { replaceState: (_state: null, _title: string, href: string) => assert.equal(href, url) },
+        addEventListener: listeners.set.bind(listeners), removeEventListener: listeners.delete.bind(listeners),
+        document: { open() {}, write: (value: string) => writes.push(value), close() {} },
+      });
+      assert.deepEqual(JSON.parse(JSON.stringify(announced)), [{ type: 'od:preview-runner', id: 'frame-id' }]);
+      const connect = (source: object, sender: string) => listeners.get('message')?.({
+        source, origin: sender, data: 'od:preview-connect', ports: [port],
+      });
+      connect(parent, 'null');
+      connect(parent, 'https://untrusted.example.org');
+      connect({}, origin);
+      assert.equal(port.onmessage, null);
+      assert.deepEqual(messages, []);
+      connect(parent, origin);
+      connect(parent, origin);
+      assert.deepEqual(messages, ['frame-id']);
+      const deliver = (data: string) => port.onmessage?.({ data });
+      deliver('first');
+      deliver('second');
+      assert.deepEqual(writes, ['first']);
+    }
   });
 
   it('allows only the exact Turnstile origin for enabled, enforcing embedded-auth documents', () => {

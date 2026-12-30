@@ -1,4 +1,5 @@
 import { parseHTMLContent } from '@hyperframes/core/compiler';
+import { readCompositionTree } from './composition-error.ts';
 import { CANVAS_DIMENSIONS } from '@hyperframes/parsers';
 import {
   readDataDurationSeconds,
@@ -310,10 +311,12 @@ export function timelineInMemory(
       origin,
       startCache: new Map(),
     };
-    const subRows = topLevelElements(toDomStructureNode(subRoot)).map((node) => describeRow(subScope, node, 1));
-    return subRows
-      .flatMap((row) => cutRow(row, slots))
-      .sort((a, b) => a.absStart - b.absStart);
+    return readCompositionTree(() =>
+      topLevelElements(toDomStructureNode(subRoot))
+        .map((node) => describeRow(subScope, node, 1))
+        .flatMap((row) => cutRow(row, slots))
+        .sort((a, b) => a.absStart - b.absStart),
+    );
   };
 
   const describeRow = (scope: Scope, node: DomStructureNode, depth: number): RawRow => {
@@ -408,9 +411,11 @@ export function timelineInMemory(
   };
 
   const topRows = rootEl
-    ? topLevelElements(toDomStructureNode(rootEl))
-        .map((node) => describeRow(rootScope, node, 0))
-        .sort((a, b) => a.absStart - b.absStart)
+    ? readCompositionTree(() =>
+        topLevelElements(toDomStructureNode(rootEl))
+          .map((node) => describeRow(rootScope, node, 0))
+          .sort((a, b) => a.absStart - b.absStart),
+      )
     : [];
 
   // Flatten rows into ordered tracks matching `hyperframes timeline --json`
