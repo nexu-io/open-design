@@ -103,7 +103,7 @@ function MotionAppContent() {
   const [ready, setReady] = useState<(WorkspaceRoute & { previewLease?: PreparedPreviewLease }) | null>(null);
   const cloudEditor = isCloudMotionWeb(getCachedCloudDisklessMode(), routerLocation.search);
   const motionTarget = cloudEditor && !settingsPage && !libraryOnly && ready?.artifact ? ready : null;
-  const motionEntry = useCloudMotionEntry(motionTarget);
+  const { motionEntry, lookupFailed, retryLookup } = useCloudMotionEntry(motionTarget);
   const previewScope = useMemo(() => {
     if (cloudEditor) return undefined;
     if (ready?.previewLease) return ready.previewLease;
@@ -255,7 +255,7 @@ function MotionAppContent() {
       writeWorkspaceHistory(url, true);
     }
   }, []);
-  const shellLoading = (!ready && !routeError && !libraryOnly && !settingsPage) || Boolean(motionTarget && !motionEntry);
+  const shellLoading = (!ready && !routeError && !libraryOnly && !settingsPage) || Boolean(motionTarget && !motionEntry && !lookupFailed);
   return <WorkspaceFrame waitForSaves={noPendingSaves} projectId={ready?.artifact?.projectId ?? (routeError ? undefined : projectId ?? undefined)}
     sessionId={libraryOnly ? undefined : ready?.sessionId ?? sessionId ?? undefined} onNavigate={onNavigate}
     motionEntry={motionEntry} onInvalidProject={onInvalidProject}
@@ -264,7 +264,7 @@ function MotionAppContent() {
       <EditorOpeningGateHost
         layout={loadingLayout}
         shellLoading={shellLoading}
-        suppressed={Boolean(routeError) || libraryOnly || settingsPage}
+        suppressed={Boolean(routeError) || lookupFailed || libraryOnly || settingsPage}
         targetProjectId={ready?.artifact?.projectId ?? null}
       >
         {routeError?.kind === 'auth_required' ? (
@@ -281,6 +281,10 @@ function MotionAppContent() {
               <a className="om-button" href="/editor">{t('Open active project')}</a>
             </RecoveryScreen>
           </>
+        ) : lookupFailed ? (
+          <RecoveryScreen title={t('Could not open project')} message={t('Could not continue the conversation. Try again.')}>
+            <Button size="sm" variant="ghost" className="om-button h-auto" data-primary onClick={retryLookup}>{t('Retry')}</Button>
+          </RecoveryScreen>
         ) : ready?.artifact && cloudEditor ? null : ready ? ready.artifact ? (
             <InitialPreviewLeaseContext.Provider value={previewScope}>
               <EditorOpeningHeadContext.Provider value={ready.openingHead}>

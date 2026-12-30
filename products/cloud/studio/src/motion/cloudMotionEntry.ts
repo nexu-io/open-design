@@ -29,7 +29,8 @@ export type CloudMotionEntry = {
 };
 
 export function useCloudMotionEntry(route: WorkspaceRoute | null) {
-  const [resolved, setResolved] = useState<{ route: WorkspaceRoute; entry: CloudMotionEntry } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [resolved, setResolved] = useState<{ route: WorkspaceRoute; entry: CloudMotionEntry | null } | null>(null);
   useEffect(() => {
     const project = route?.artifact;
     if (!route || !project) {
@@ -47,20 +48,35 @@ export function useCloudMotionEntry(route: WorkspaceRoute | null) {
       } });
     };
     // The Studio session identifies the project container, not the Agent conversation.
-    const timeout = window.setTimeout(() => {
-      finish(null);
+    const fail = () => {
+      if (controller.signal.aborted) return;
+      setResolved({ route, entry: null });
       controller.abort();
-    }, 5000);
+    };
+    const timeout = window.setTimeout(fail, 5000);
     void motionApi<{ projectId: string; chatId: string | null }>(
       `/projects/${encodeURIComponent(projectId)}/agent-chat`,
       { signal: controller.signal, suppressAuthRecovery: true },
-    ).then(result => finish(result.projectId === projectId && typeof result.chatId === 'string' ? result.chatId : null))
-      .catch(() => finish(null))
+    ).then(result => {
+      if (result.projectId !== projectId || (result.chatId !== null && (typeof result.chatId !== 'string' || !result.chatId.trim()))) {
+        fail();
+        return;
+      }
+      finish(result.chatId);
+    }).catch(fail)
       .finally(() => window.clearTimeout(timeout));
     return () => {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [route]);
-  return resolved?.route === route ? resolved.entry : undefined;
+  }, [route, attempt]);
+  const current = resolved?.route === route ? resolved : undefined;
+  return {
+    motionEntry: current?.entry ?? undefined,
+    lookupFailed: current?.entry === null,
+    retryLookup: () => {
+      setResolved(null);
+      setAttempt(value => value + 1);
+    },
+  };
 }

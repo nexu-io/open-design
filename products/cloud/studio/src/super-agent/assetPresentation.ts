@@ -455,6 +455,13 @@ export function filterDuplicateTurnExportAssets(
 // Use the acknowledged project state, never its display name or a pending request.
 function visibleMotionArtifacts(artifacts: SuperAgentArtifact[], messages: SuperAgentChat['messages']) {
   if (!artifacts.some(card => card.kind === 'motion-project')) return artifacts;
+  const archived = archivedMotionProjectIds(messages);
+  return archived.size
+    ? artifacts.filter(card => card.kind !== 'motion-project' || !card.projectId || !archived.has(card.projectId))
+    : artifacts;
+}
+
+export function archivedMotionProjectIds(messages: SuperAgentChat['messages']) {
   const archived = new Set<string>();
   for (const { toolEvent: event } of messages) {
     if (event?.status !== 'completed' || event.tool !== 'opendesign_project_write' || !event.outputPreview) continue;
@@ -469,9 +476,7 @@ function visibleMotionArtifacts(artifacts: SuperAgentArtifact[], messages: Super
     if (result.trashed === true) archived.add(result.projectId);
     if (result.trashed === false) archived.delete(result.projectId);
   }
-  return archived.size
-    ? artifacts.filter(card => card.kind !== 'motion-project' || !card.projectId || !archived.has(card.projectId))
-    : artifacts;
+  return archived;
 }
 
 // The caller has already assigned each card to one user turn. A different

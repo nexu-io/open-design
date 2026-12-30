@@ -4881,7 +4881,7 @@ it('prompts a hosted guest to sign in before opening a game asset catalog in a n
     && /(?:super-agent\/chats|model-catalog\/open)$/.test(String(input)))).toBe(false);
 });
 
-it.each(['motion:film', 'model-catalog'])('restores a direct cloud Agent Motion chat with only its film tab (saved %s)', async activeArtifactId => {
+it.each(['motion:film', 'model-catalog', 'motion:archived'])('restores a direct cloud Agent Motion chat with only its film tab (saved %s)', async activeArtifactId => {
   setCachedCloudDisklessMode(true);
   setCloudAuthHint('authenticated');
   onTestFinished(() => { setCloudAuthHint(null); setCachedCloudDisklessMode(null); });
@@ -4889,9 +4889,14 @@ it.each(['motion:film', 'model-catalog'])('restores a direct cloud Agent Motion 
   const catalog: SuperAgentArtifact = { id: 'model-catalog', kind: 'model-catalog', title: 'Game asset catalog', assetPresentationAt: 2, createdAt: 2, updatedAt: 2 };
   const chat: SuperAgentChat = {
     ...sampleChat, id: 'dfafafaf-aaaa-bbbb-cccc-333333333333', state: 'idle', intent: 'video', approvals: [],
-    artifacts: [{ ...motion, id: 'motion:old', projectId: 'old', title: 'Previous film' }, motion, catalog], activeArtifactId, updatedAt: 4000,
+    artifacts: [{ ...motion, id: 'motion:old', projectId: 'old', title: 'Previous film' }, motion, { ...motion, id: 'motion:archived', projectId: 'archived', title: 'Archived' }, catalog], activeArtifactId, updatedAt: 4000,
     messages: [{ id: 'presentation:model-catalog', role: 'assistant', text: '', artifactIds: [catalog.id], createdAt: 2 }],
   };
+  chat.messages.push({
+    id: 'archive', role: 'tool', text: '', createdAt: 3,
+    toolEvent: { callId: 'archive', tool: 'opendesign_project_write', label: 'Archive', status: 'completed',
+      outputPreview: JSON.stringify({ studio: 'motion', projectId: 'archived', trashed: true }) },
+  });
   const original = globalThis.fetch;
   globalThis.fetch = vi.fn(async (input, init) => String(input) === `${SUPER_AGENT_API}/chats/${chat.id}`
     ? Response.json({ conversation: chat }) : original(input, init));
@@ -4934,6 +4939,15 @@ it.each(['motion:film', 'model-catalog'])('restores a direct cloud Agent Motion 
     .find(button => button.textContent?.includes('Game asset catalog'));
   await act(async () => openCatalog!.click());
   expect(container.querySelector('.om-model-catalog')).toBeTruthy();
+  expect(container.querySelector('[data-motion-split]')).toBeNull();
+  const film = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-viewer-tab-btn')]
+    .find(tab => tab.textContent === motion.title);
+  await act(async () => film!.click());
+  expect(chatPane.dataset.motionAutoWidth).toBe('true');
+  const preference = localStorage.getItem('motion.super-agent.viewer-ratio.v1');
+  await resize();
+  expect(chatPane.dataset.motionAutoWidth).toBeUndefined();
+  expect(localStorage.getItem('motion.super-agent.viewer-ratio.v1')).toBe(preference);
 });
 
 it.each([false, true])('keeps the film tab when acquiring a catalog asset (reuse chat: %s)', async reuse => {

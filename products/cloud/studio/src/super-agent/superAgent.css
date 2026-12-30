@@ -667,14 +667,14 @@
   flex-direction: column;
 }
 
-.om-super-agent[data-viewer-open][data-stage-viewer]:not([data-viewer-expanded]) > .om-sa-center-slot {
+.om-super-agent[data-viewer-open][data-motion-split]:not([data-viewer-expanded]) > .om-sa-center-slot {
   flex: 1 1 340px;
   min-width: min(320px, 100%);
 }
 
 /* Use the stage's minimum chat width and let the editor grow until dragged.
    Keep the same specificity so the stacked layout below still takes over. */
-.om-super-agent[data-viewer-open][data-stage-viewer]:not([data-viewer-expanded]) > .om-sa-center-slot:where([data-motion-auto-width]) {
+.om-super-agent[data-viewer-open][data-motion-split]:not([data-viewer-expanded]) > .om-sa-center-slot:where([data-motion-auto-width]) {
   flex: 0 0 0;
 }
 

@@ -255,6 +255,50 @@ it('resolves a bookmark without switching another page globally', async () => {
   expect(fetcher.mock.calls[1][1]).toEqual({ method: 'POST', signal: expect.any(AbortSignal), priority: 'high' });
 });
 
+it.each(['server error', 'timeout', 'wrong project'])('blocks a new conversation until a failed lookup is retried (%s)', async failure => {
+  const sessionId = '22222222-2222-2222-2222-222222222222';
+  const artifact = { id: 'motion:' + id, projectId: id, title: 'Film', kind: 'motion-project' };
+  let attempts = 0;
+  let late!: (response: Response) => void;
+  const writes: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input), location.origin).pathname;
+    if (path.endsWith('/preview/open')) return Response.json({ projectId: id, sessionId, artifact });
+    if (path.endsWith('/agent-chat')) {
+      if (++attempts > 1) return Response.json({ projectId: id, chatId: null });
+      if (failure === 'timeout') return new Promise<Response>(resolve => { late = resolve; });
+      if (failure === 'wrong project') return Response.json({ projectId: 'other', chatId: null });
+      return Response.json({ error: 'Unavailable' }, { status: 503 });
+    }
+    if (init?.method === 'POST' && path.includes('/super-agent/')) writes.push(path);
+    return Response.json({ conversations: [], agents: [], items: [], games: [], models: [], runtimes: [], projects: [] });
+  }));
+  setCachedCloudDisklessMode(true);
+  history.replaceState(null, '', '/editor/' + id);
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<I18nProvider><MotionApp /></I18nProvider>));
+    const retry = () => container.querySelector<HTMLButtonElement>('.om-recovery-actions button[data-primary]');
+    await vi.waitFor(() => expect(retry()).toBeTruthy(), { timeout: 8000 });
+    expect(container.querySelector('.om-sa-composer-editor')).toBeNull();
+    await act(async () => retry()!.click());
+    await vi.waitFor(() => expect(container.querySelector('.om-sa-composer-editor')).toBeTruthy());
+    if (failure === 'timeout') {
+      await act(async () => late(Response.json({ projectId: id, chatId: 'stale-chat' })));
+    }
+    expect(attempts).toBe(2);
+    expect(container.querySelector('.om-sa-stream-title')?.textContent).toContain('Film');
+    expect(writes).toEqual([]);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    setCachedCloudDisklessMode(null);
+    history.replaceState(null, '', '/');
+  }
+}, 15000);
+
 it.each([null, 'existing-chat', 'deleted-chat'])('opens the cloud editor inside Agent with conversation %s and no automatic write', async chatId => {
   const sessionId = '22222222-2222-2222-2222-222222222222';
   const project = { id: 'motion:' + id, projectId: id, title: 'Film', kind: 'motion-project', createdAt: 1, updatedAt: 1 };
