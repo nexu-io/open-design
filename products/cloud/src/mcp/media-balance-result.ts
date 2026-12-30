@@ -26,16 +26,17 @@ export function isBalanceRefusal(error: unknown): boolean {
 export function balanceStopResult(
   result?: Record<string, unknown>,
   error?: unknown,
-  context?: { readonly modality?: Modality; readonly host?: string; readonly consoleUrl?: string },
+  context?: { readonly modality?: Modality; readonly host?: string; readonly consoleUrl?: string; readonly includeTopup?: boolean },
 ): McpToolCallResponse {
-  const errorDetails = isCloudError(error) ? error.details : undefined;
+  const includeTopup = context?.includeTopup !== false;
+  const errorDetails = includeTopup && isCloudError(error) ? error.details : undefined;
   const hasTopup = Boolean(errorDetails && typeof errorDetails.topupUrl === 'string' && errorDetails.topupUrl);
   const job = isArgumentObject(result?.job) ? result.job : undefined;
   const jobModality =
     job && (job.modality === 'image' || job.modality === 'video' || job.modality === 'audio')
       ? job.modality
       : context?.modality;
-  const guidance = hasTopup
+  const guidance = hasTopup || !includeTopup
     ? undefined
     : buildCloudBalanceLowGuidance({
         modality: jobModality,
@@ -43,16 +44,16 @@ export function balanceStopResult(
         host: context?.host,
         consoleUrl: context?.consoleUrl,
       });
-  const details = hasTopup
+  const details = !guidance
     ? errorDetails
     : {
         ...(errorDetails ?? {}),
         retryable: false,
-        reason: guidance!.reason,
-        instruction: guidance!.instruction,
-        topupUrl: guidance!.topupUrl,
-        topupLink: guidance!.topupLink,
-        topup: guidance!.topup,
+        reason: guidance.reason,
+        instruction: guidance.instruction,
+        topupUrl: guidance.topupUrl,
+        topupLink: guidance.topupLink,
+        topup: guidance.topup,
       };
   const topupUrl = typeof details?.topupUrl === 'string' ? details.topupUrl : undefined;
   const message = topupUrl
@@ -66,7 +67,7 @@ export function balanceStopResult(
       message,
       retryable: false,
       stopBatch: true,
-      details,
+      ...(details ? { details } : {}),
       ...(!result ? { applied: false, outcomeUnknown: false } : {}),
     },
   };

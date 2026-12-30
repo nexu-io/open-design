@@ -345,7 +345,9 @@ export class McpBillingHandler {
     ctx: McpBillingDispatchContext,
     reason: McpBillingReason,
     options: { modality?: string; studioId?: string; jobId?: string },
-  ): Promise<McpBillingGuidance> {
+  ): Promise<McpBillingGuidance | null> {
+    // Two grants for the same user and job can have different scopes.
+    if (!hasScope(ctx.auth, 'assets:read')) return null;
     const cacheKey = options.jobId
       ? `${ctx.auth.workspaceId}:${ctx.auth.userId}:${options.jobId}`
       : null;
@@ -432,6 +434,7 @@ export class McpBillingHandler {
       studioId: 'assets',
       ...(jobId ? { jobId } : {}),
     });
+    if (!guidance) return normalized;
     return {
       ...normalized,
       billing: guidance,

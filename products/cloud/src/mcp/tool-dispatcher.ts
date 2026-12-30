@@ -104,6 +104,7 @@ import type {
 import { mapGameChannelExportFormat } from '../routes/games/publication.ts';
 import {
   hasMinRole,
+  hasScope,
   resolveAuthClientAppRaw,
   type AuthContext,
 } from '../contracts/auth.ts';
@@ -543,6 +544,7 @@ export class McpToolDispatcher {
       // A successful status lookup can still report a terminal funding refusal.
       emitToolFinished('failure', { failureCode: 'insufficient_balance', failureCategory: 'user', metricOutcome: 'ok' });
       const stopped = balanceStopResult(result, error, {
+        includeTopup: hasScope(ctx.auth, 'assets:read'),
         modality: requestedModality,
         host: ctx.clientName ?? ctx.clientInfo?.name,
         consoleUrl: this.config.OPENDESIGN_CONSOLE_URL,
@@ -1143,6 +1145,15 @@ export class McpToolDispatcher {
             modality: typeof argsObj.modality === 'string' ? argsObj.modality : 'all',
             studioId: typeof argsObj.studio === 'string' ? argsObj.studio : 'assets',
           });
+          if (!guidance) {
+            // Use the standard message without the matching scope.
+            const message = billingReason === 'tier_model_not_entitled'
+              ? 'The current plan does not include this request. Choose another model or check plan access.'
+              : 'Check billing in OpenDesign Console before retrying.';
+            return formatErrorResult(new GatewayError(error.code, message, {
+              status: error.status ?? 402, outcomeUnknown: false,
+            }));
+          }
           const payload = {
             error: {
               code: error.code,
