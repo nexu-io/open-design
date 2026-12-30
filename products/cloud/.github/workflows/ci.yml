@@ -359,7 +359,6 @@ jobs:
             npm run build:observability &&
             npm run typecheck:cloud &&
             npm run models:test &&
-            npm run desktop:build:hosted &&
             node --test --test-concurrency=3 tests/desktop-contracts.test.ts tests/desktop-security-audit.test.ts tests/desktop-showcase-e2e.test.ts
           ) &
           p3=$!

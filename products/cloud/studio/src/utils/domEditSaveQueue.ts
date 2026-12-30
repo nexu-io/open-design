@@ -22,6 +22,8 @@ export interface DomEditSaveQueue {
   enqueue: <T>(save: () => Promise<T>) => Promise<T>;
   waitForIdle: () => Promise<DomEditSaveDrainResult>;
   isIdle: () => boolean;
+  /** The last write failed or conflicted, and none has succeeded since. */
+  hasFailed: () => boolean;
   reset: () => void;
   destroy: () => void;
 }
@@ -109,6 +111,8 @@ export function createDomEditSaveQueue(options: DomEditSaveQueueOptions = {}): D
     },
 
     isIdle: () => queuedCount === 0,
+
+    hasFailed: () => drainError != null,
 
     reset,
 

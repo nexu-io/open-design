@@ -3431,4 +3431,74 @@ describe('Super Agent short-drama conversation', () => {
     await httpPort.listModelCapabilities!(actor);
     assert.equal(capturedAppUserId, 'app-user-9269');
   });
+
+  it('OPEND-9230: stage_produce(dryRun=true) returns two-decimal USD fields and token-billing display note for text-only batches', async () => {
+    const graph = sampleCanvasGraph();
+    const mock = createMockTvPort(graph);
+    const basePreview = mock.port.previewQuote;
+    mock.port.previewQuote = async (actor, req) => {
+      const card = await basePreview(actor, req);
+      if (req.nodeId === 'txt_only') {
+        return {
+          ...card,
+          baselineCost: '0',
+          baselineCostUsd: 0,
+          retakeCap: '0',
+          retakeCapUsd: 0,
+          usageBilledTextNodeCount: 1,
+          pricedNodeIds: ['txt_only'],
+        };
+      }
+      return {
+        ...card,
+        baselineCost: '181660',
+        baselineCostUsd: 18.166,
+        retakeCap: '36332',
+        retakeCapUsd: 3.6332,
+      };
+    };
+
+    const dispatcher = new McpToolDispatcher(makeCloudConfig(), { pilotTv: mock.port });
+    const auth = makePilotAuth();
+
+    const paidRes = await dispatcher.dispatch(
+      'opendesign_studio_action',
+      {
+        studio: 'tv',
+        action: 'stage_produce',
+        projectId: 'tv-proj-1',
+        requestId: 'req-9230-paid',
+        params: { dryRun: true, stage: 'production' },
+      },
+      { auth, supportsMcpAppsUi: false },
+    );
+    assert.notEqual(paidRes.isError, true, JSON.stringify(paidRes.structuredContent));
+    const paidPayload = paidRes.structuredContent as Record<string, unknown>;
+    assert.equal(paidPayload.estimatedCostUsd, 18.166);
+    assert.equal(paidPayload.estimatedCostFormatted, '$18.17');
+    assert.equal(paidPayload.retakeCapUsd, 3.6332);
+    assert.equal(paidPayload.retakeCapFormatted, '$3.63');
+    assert.match(String(paidPayload.pricingDisplayNote), /\$18\.17/);
+    assert.match(String(paidPayload.pricingDisplayNote), /never raw credits integers/i);
+    assert.equal((paidPayload.quote as TvInternalQuoteCard).baselineCostUsd, 18.166);
+    assert.equal((paidPayload.quote as TvInternalQuoteCard).retakeCapUsd, 3.6332);
+
+    const textRes = await dispatcher.dispatch(
+      'opendesign_studio_action',
+      {
+        studio: 'tv',
+        action: 'stage_produce',
+        projectId: 'tv-proj-1',
+        requestId: 'req-9230-text',
+        params: { dryRun: true, nodeId: 'txt_only' },
+      },
+      { auth, supportsMcpAppsUi: false },
+    );
+    assert.notEqual(textRes.isError, true, JSON.stringify(textRes.structuredContent));
+    const textPayload = textRes.structuredContent as Record<string, unknown>;
+    assert.equal(textPayload.estimatedCostUsd, 0);
+    assert.equal(textPayload.estimatedCostFormatted, 'Billed by actual token usage');
+    assert.equal(textPayload.usageBilledTextNodeCount, 1);
+    assert.match(String(textPayload.pricingDisplayNote), /actual LLM token usage/i);
+  });
 });

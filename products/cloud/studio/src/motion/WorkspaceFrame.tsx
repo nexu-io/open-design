@@ -448,7 +448,9 @@ function WorkspaceFrameInner({ children, motionEntry, waitForSaves, projectId, s
     navigatePage({ explore: true, community: null, medium: null, templates: false });
     requestAnimationFrame(() => applicationRef.current?.querySelector<HTMLButtonElement>('.om-app-sidebar-slot:not([data-collapsed="true"]) .om-app-brand, .om-app-collapsed-bar .om-app-brand, .om-app-collapsed-bar button')?.focus());
   }, [navigatePage]);
-  const openHtmlCommunity = useCallback((itemId?: string | null) => navigatePage({ htmlCommunity: true, htmlCommunityItem: itemId ?? null, settings: null, templates: false, template: null }), [navigatePage]);
+  const openHtmlCommunity = useCallback((itemId?: string | null, workspaceRail = false) => {
+    navigatePage({ htmlCommunity: true, htmlCommunityItem: itemId ?? null, workspaceRail, settings: null, templates: false, template: null });
+  }, [navigatePage]);
   const openProfile = useCallback((tab?: 'links' | 'saved' | 'following') => navigatePage({ profile: true, profileTab: tab ?? null, settings: null, templates: false, template: null }), [navigatePage]);
   const closeSettings = () => {
     const settingsSource = workspaceSettingsSource();
@@ -1100,7 +1102,7 @@ function WorkspaceFrameInner({ children, motionEntry, waitForSaves, projectId, s
       navigatePage({ explore: true, workspaceRail: true, community: null, medium: null, templates: false });
       return;
     }
-    if (target === 'html-community') { openHtmlCommunity(); return; }
+    if (target === 'html-community') { openHtmlCommunity(null, dockWorkspaceRail); return; }
     if (target === 'profile') { openProfile(); return; }
     if (target === 'plugins') {
       navigatePage({ plugins: true, skill: null, settings: null, templates: false, template: null });
@@ -1268,6 +1270,8 @@ function WorkspaceFrameInner({ children, motionEntry, waitForSaves, projectId, s
   const showCollapsedWorkspaceBar = dockWorkspaceRail && !appSidebarOpen;
   const showTopHeader = showMobileNavigation || showCollapsedWorkspaceBar;
   const communityHeader = navPage.workspaceRail && routerLocation.pathname.replace(/\/$/, '') === HOME_COMMUNITY_PATH;
+  const workspaceExplore = navPage.workspaceRail && !navTemplatesPage && !navSettings
+    && (navPage.explore || navPage.htmlCommunity) && !communityHeader;
   const mediaTabs = (isMediaToolPage || communityHeader) && !showHomeTopNav ? <div data-media-tabs ref={setMediaTabsHost} /> : null;
   const gamePreviewHeader = !hostChrome && !navSettings && !navTemplatesPage && (navPage.specialty?.id === 'game' || Boolean(navPage.superAgent && navPage.superAgentMode === 'game')) && activeGameId != null;
   const sessionHeader = gamePreviewHeader || (!hostChrome && navSuperAgentActive && Boolean(navPage.superAgentChat));
@@ -1480,7 +1484,7 @@ function WorkspaceFrameInner({ children, motionEntry, waitForSaves, projectId, s
               onDismissOpening={() => setOpening(null)}
               onResumePendingDraft={resumePendingDraft}
             />}
-            <div className="om-app-stage-body">
+            <div className="om-app-stage-body" data-workspace-explore={workspaceExplore || undefined}>
               {!hostChrome && !showTopHeader && !showHomeTopNav && <DesktopWindowControls floating />}
               {!hostChrome && !showTopHeader && !showHomeTopNav && !editorRoute && !sessionHeader && <StageTopRightBar mediaTabs={mediaTabs} trackingPage={navTrackingPage}>
                 <ApplicationAccountMenu variant="header" settings={settings} openSettings={openSettings} trackingPage={navTrackingPage} />

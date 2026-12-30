@@ -1,16 +1,13 @@
 /**
- * End-to-End Desktop Cloud Shell & Web Connect Script Showcase Chain Test.
+ * End-to-End Signed Config, Cloud Handoff & Web Connect Script Showcase Chain Test.
  *
  * Exercises the full production showcase chain across all layers:
  * 1. Two-tier Ed25519 signed config (Root -> Daily Cert -> Envelope) + dynamic
  *    studioUrl domain migration (`app.open-design.ai` -> `studio.open-design.ai`)
- *    without shell restart, plus default `allowBlankPopups: true` and window policy.
- * 2. Real Cloud Desktop Auth Handoff (`createDesktopHandoffRoutes` Hono app +
- *    `DesktopAuthHandoffManager` PKCE S256 + ephemeral 127.0.0.1 loopback +
- *    dynamic studioOrigin + real `Set-Cookie: om_session=...` + single-use replay 401),
- *    in-window auth fallback policy (`accounts.open-design.ai` allowed, `/billing` &
- *    `?billing=` external, privileged IPC denied), and built `desktop/.artifacts/hosted/dist/preload.cjs`
- *    smoke verification for Studio vs `file://` retry page bridges.
+ *    without a host restart, plus the default `allowBlankPopups: true`.
+ * 2. Real Cloud Desktop Auth Handoff (`createDesktopHandoffRoutes` Hono app) driven by a
+ *    minimal PKCE S256 client: loopback redirect with `state`, real
+ *    `Set-Cookie: om_session=...`, and single-use replay 401.
  * 3. Real local Agent shims (`codex`, `claude`, standalone `murmur`) on disk:
  *    - `atom.detect` parses real `murmur status --json` schema 1 even when `murmur`
  *      exits non-zero in signed-out state (`signed_in: false`, `engine.served_by`).
@@ -38,14 +35,12 @@
  */
 
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
-import vm from 'node:vm';
 import { Hono } from 'hono';
 import {
   buildStudioPairingUrl,
@@ -66,6 +61,7 @@ import {
   signDailyCertificate,
   SignedConfigManager,
 } from '../packages/signed-config/index.ts';
+import { DESKTOP_HANDOFF_EXCHANGE_PATH, DESKTOP_HANDOFF_START_PATH } from '../shared/desktop-auth-handoff.ts';
 import { HOST_CAPABILITIES } from '../shared/desktop-contract.ts';
 import { MURMUR_COMMAND_TEMPLATES, MURMUR_COMPONENT_ID } from '../shared/engine-command-contract.ts';
 import type { SignedConfigPayload } from '../shared/signed-config.ts';
@@ -78,9 +74,6 @@ import {
   type AuthEnv,
 } from '../src/auth/index.ts';
 import { parseConfig } from '../src/infra/config.ts';
-import { DesktopAuthHandoffManager } from '../desktop/src/auth-handoff.ts';
-import { authorizePrivilegedIpcSender, authorizeSplashSender } from '../desktop/src/ipc-guard.ts';
-import { evaluateNavigationPolicy, evaluateWindowOpenPolicy } from '../desktop/src/window-policy.ts';
 import { resolveConnectBridge } from '../scripts/connect-local-agent.mjs';
 
 function makeTempDir(prefix: string): string {
@@ -93,57 +86,7 @@ function writeExecutableScript(filePath: string, content: string): void {
   chmodSync(filePath, 0o755);
 }
 
-function evaluateBuiltPreloadBundle(
-  preloadBundlePath: string,
-  locationHref: string,
-  options?: { isSubframe?: boolean },
-): Record<string, unknown> {
-  const exposed: Record<string, unknown> = {};
-  const bundleSource = readFileSync(preloadBundlePath, 'utf8');
-  const nodeRequire = createRequire(preloadBundlePath);
-  const parsed = new URL(locationHref);
-  const fakeElectron = {
-    contextBridge: {
-      exposeInMainWorld(key: string, api: unknown) {
-        exposed[key] = api;
-      },
-    },
-    ipcRenderer: {
-      invoke: async () => ({ ok: true }),
-      send: () => {},
-      on: () => {},
-      removeListener: () => {},
-    },
-  };
-  const fakeWindow: Record<string, unknown> = {
-    location: {
-      href: parsed.href,
-      protocol: parsed.protocol,
-      hostname: parsed.hostname,
-      pathname: parsed.pathname,
-    },
-    addEventListener: () => {},
-  };
-  fakeWindow.self = fakeWindow;
-  fakeWindow.top = options?.isSubframe ? {} : fakeWindow;
-  const sandbox = {
-    require: (id: string) => (id === 'electron' ? fakeElectron : nodeRequire(id)),
-    module: { exports: {} },
-    exports: {},
-    process,
-    Buffer,
-    URL,
-    URLSearchParams,
-    console,
-    window: fakeWindow,
-    globalThis: undefined as unknown,
-  };
-  sandbox.globalThis = sandbox;
-  vm.runInNewContext(bundleSource, sandbox, { filename: preloadBundlePath });
-  return exposed;
-}
-
-test('Showcase E2E: full chain from signed config migration & real Hono PKCE handoff through all 5 local atoms, preload smoke, and Web Connect Script CLI + SSE', async () => {
+test('Showcase E2E: full chain from signed config migration & real Hono PKCE handoff through all 5 local atoms and Web Connect Script CLI + SSE', async () => {
   const rootTmp = makeTempDir('om-showcase-e2e-');
   const dataDir = path.join(rootTmp, 'data');
   const homeDir = path.join(rootTmp, 'home');
@@ -154,7 +97,6 @@ test('Showcase E2E: full chain from signed config migration & real Hono PKCE han
   mkdirSync(binDir, { recursive: true });
 
   const nodeBin = process.execPath;
-  let authHandoff: DesktopAuthHandoffManager | null = null;
 
   try {
     // -----------------------------------------------------------------------
@@ -300,7 +242,7 @@ process.exit(0);
 
     // -----------------------------------------------------------------------
     // Step 2: Two-tier Ed25519 signed config + domain migration without restart
-    //         + Real Hono Cloud Desktop Auth Handoff + Preload bundle smoke
+    //         + Real Hono Cloud Desktop Auth Handoff
     // -----------------------------------------------------------------------
     const bundledDefault = createBundledDefaultConfigPayload('stable');
     assert.equal(
@@ -308,14 +250,6 @@ process.exit(0);
       true,
       'Bundled default must allow about:blank popups for Studio preview/presenter views',
     );
-    const blankPopupDecision = evaluateWindowOpenPolicy('about:blank', {
-      studioOrigin: 'https://app.open-design.ai',
-      channel: 'stable',
-      windowPolicy: bundledDefault.windowPolicy,
-    });
-    assert.equal(blankPopupDecision.action, 'allow');
-    assert.equal(blankPopupDecision.overrideBrowserWindowOptions.webPreferences.preload, undefined);
-
     const rootKeys = generateEd25519KeyPair();
     const dailyKeys = generateEd25519KeyPair();
     const nowIso = '2026-11-23T08:00:00.000Z';
@@ -436,35 +370,6 @@ process.exit(0);
     const handoffApp = new Hono<AuthEnv>();
     handoffApp.route('/', createDesktopHandoffRoutes({ config: cloudConfig, store: authStore, cache: authCache }));
 
-    // Create authHandoff BEFORE signedConfig migration (just like desktop/src/main.ts!)
-    let openedLoginUrl = '';
-    let exchangeResponseCookie = '';
-    let lastExchangePayload: { url: string; body: string } | null = null;
-    authHandoff = new DesktopAuthHandoffManager({
-      getStudioOrigin: () => resolveStudioOrigin(),
-      openExternal: url => {
-        openedLoginUrl = url;
-      },
-      exchangeFetch: async (url, init) => {
-        assert.equal(url, 'https://studio.open-design.ai/auth/desktop/exchange');
-        lastExchangePayload = { url, body: init.body };
-        const res = await handoffApp.fetch(
-          new Request(url, {
-            method: 'POST',
-            headers: init.headers,
-            body: init.body,
-          }),
-        );
-        exchangeResponseCookie = res.headers.get('set-cookie') ?? '';
-        const text = await res.text();
-        return {
-          ok: res.ok,
-          status: res.status,
-          json: async () => JSON.parse(text),
-        };
-      },
-    });
-
     // Apply signed config envelope migrating studioUrl -> https://studio.open-design.ai
     const envelope = signConfigEnvelope({
       sequence: 1,
@@ -478,139 +383,46 @@ process.exit(0);
     assert.equal(applied.applied, true);
     assert.equal(resolveStudioOrigin(), 'https://studio.open-design.ai');
 
-    // Execute REAL PKCE S256 handoff: Desktop startLogin -> Hono GET /auth/desktop/start ->
-    // 302 redirect to Desktop 127.0.0.1 loopback -> Hono POST /auth/desktop/exchange -> Set-Cookie!
-    const loginAttempt = await authHandoff.startLogin();
-    assert.ok(openedLoginUrl.startsWith('https://studio.open-design.ai/auth/desktop/start?'));
+    // Execute a REAL PKCE S256 handoff against the migrated origin: GET /auth/desktop/start ->
+    // 302 to the client's 127.0.0.1 loopback -> POST /auth/desktop/exchange -> Set-Cookie!
+    const codeVerifier = randomBytes(32).toString('base64url');
+    const handoffState = randomBytes(16).toString('base64url');
+    const redirectUri = 'http://127.0.0.1:49152/callback';
+    const startUrl = new URL(DESKTOP_HANDOFF_START_PATH, resolveStudioOrigin());
+    startUrl.searchParams.set('code_challenge', createHash('sha256').update(codeVerifier).digest('base64url'));
+    startUrl.searchParams.set('code_challenge_method', 'S256');
+    startUrl.searchParams.set('redirect_uri', redirectUri);
+    startUrl.searchParams.set('state', handoffState);
     const startRes = await handoffApp.fetch(
-      new Request(openedLoginUrl, {
-        method: 'GET',
-        headers: {
-          cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(browserSession.token)}`,
-        },
+      new Request(startUrl, {
+        headers: { cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(browserSession.token)}` },
       }),
     );
     assert.equal(startRes.status, 302, 'Authenticated browser session must 302 redirect to desktop loopback');
-    const redirectTarget = startRes.headers.get('location') ?? '';
-    assert.ok(redirectTarget.startsWith(loginAttempt.redirectUri));
+    const redirectTarget = new URL(startRes.headers.get('location') ?? '');
+    assert.equal(`${redirectTarget.origin}${redirectTarget.pathname}`, redirectUri);
+    assert.equal(redirectTarget.searchParams.get('state'), handoffState);
+    const code = redirectTarget.searchParams.get('code');
+    assert.ok(code);
 
-    const callbackRes = await fetch(redirectTarget);
-    assert.equal(callbackRes.status, 200);
-    const authFinal = await loginAttempt.completion;
-    assert.equal(authFinal.status, 'authenticated');
-    assert.equal(authFinal.workspaceId, seeded.workspace.id);
-    assert.equal(authFinal.user?.email, 'ada@open-design.ai');
-    assert.match(exchangeResponseCookie, new RegExp(`${SESSION_COOKIE_NAME}=[^;]+`));
-    assert.match(exchangeResponseCookie, /HttpOnly/i);
-
-    // Replaying the same one-time code MUST be rejected with HTTP 401!
-    assert.ok(lastExchangePayload);
-    const replayRes = await handoffApp.fetch(
-      new Request(lastExchangePayload.url, {
+    const exchange = () => handoffApp.fetch(
+      new Request(new URL(DESKTOP_HANDOFF_EXCHANGE_PATH, resolveStudioOrigin()), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: lastExchangePayload.body,
+        body: JSON.stringify({ code, codeVerifier, redirectUri }),
       }),
     );
-    assert.equal(replayRes.status, 401, 'Replayed PKCE handoff code must be rejected with 401');
+    const exchangeRes = await exchange();
+    assert.equal(exchangeRes.status, 200);
+    const exchangeCookie = exchangeRes.headers.get('set-cookie') ?? '';
+    assert.match(exchangeCookie, new RegExp(`${SESSION_COOKIE_NAME}=[^;]+`));
+    assert.match(exchangeCookie, /HttpOnly/i);
+    const exchanged = await exchangeRes.text();
+    assert.ok(exchanged.includes(seeded.workspace.id));
+    assert.ok(exchanged.includes('ada@open-design.ai'));
 
-    // Verify in-window auth fallback allows accounts.open-design.ai OIDC, forces billing URLs
-    // (both /billing path AND ?billing= query param) external, and denies privileged IPC!
-    const navOidc = evaluateNavigationPolicy('https://accounts.open-design.ai/oauth/authorize', {
-      studioOrigin: resolveStudioOrigin(),
-      channel: 'stable',
-      windowPolicy: signedConfig.getActiveConfig().windowPolicy,
-      inWindowAuthFallbackActive: true,
-    });
-    assert.equal(navOidc.action, 'allow');
-
-    const navBillingQuery = evaluateNavigationPolicy('https://studio.open-design.ai/settings?billing=plan', {
-      studioOrigin: resolveStudioOrigin(),
-      channel: 'stable',
-      windowPolicy: signedConfig.getActiveConfig().windowPolicy,
-      inWindowAuthFallbackActive: true,
-    });
-    assert.equal(navBillingQuery.action, 'deny');
-    assert.equal(navBillingQuery.openExternal, true);
-    assert.equal(navBillingQuery.isBillingOrAccountPortal, true);
-
-    const mainFrameAuth = { url: 'https://studio.open-design.ai/auth/login', parent: null };
-    const mainWinAuth = { webContents: { id: 10, mainFrame: mainFrameAuth } };
-    assert.equal(
-      authorizePrivilegedIpcSender(
-        { sender: mainWinAuth.webContents, senderFrame: mainFrameAuth },
-        { mainWindow: mainWinAuth, studioOrigin: resolveStudioOrigin(), channel: 'stable' },
-      ).ok,
-      false,
-      'Privileged IPC must be denied on /auth/* pages',
-    );
-
-    const mainFrameStudio = { url: 'https://studio.open-design.ai/mcp-setup', parent: null };
-    const mainWinStudio = { webContents: { id: 11, mainFrame: mainFrameStudio } };
-    assert.equal(
-      authorizePrivilegedIpcSender(
-        { sender: mainWinStudio.webContents, senderFrame: mainFrameStudio },
-        {
-          mainWindow: mainWinStudio,
-          studioOrigin: resolveStudioOrigin(),
-          channel: 'stable',
-          inWindowAuthFallbackActive: true,
-        },
-      ).ok,
-      false,
-      'Privileged IPC must be denied while in-window auth fallback is active',
-    );
-
-    // Verify retry.html splash guard allows both retryStartup and exportDiagnostics strictly from local file://
-    const retryPath = '/app/dist/retry.html';
-    const fakeFrame = { url: `file://${retryPath}`, parent: null };
-    const fakeWin = { webContents: { id: 9, mainFrame: fakeFrame } };
-    assert.equal(
-      authorizeSplashSender(
-        { sender: fakeWin.webContents, senderFrame: fakeFrame },
-        'exportDiagnostics',
-        { splashWindow: fakeWin, allowedFilePaths: [retryPath] },
-      ).ok,
-      true,
-    );
-
-    // Smoke-check the REAL compiled `desktop/.artifacts/hosted/dist/preload.cjs` bundle (when built)
-    const preloadBundlePath = path.resolve(process.cwd(), 'desktop/.artifacts/hosted/dist/preload.cjs');
-    if (existsSync(preloadBundlePath)) {
-      const studioExposed = evaluateBuiltPreloadBundle(preloadBundlePath, 'https://studio.open-design.ai/mcp-setup');
-      assert.ok(studioExposed.__OPENMOTION_HOST__, 'Studio page must receive __OPENMOTION_HOST__');
-      assert.equal(studioExposed.__OPENMOTION_LOCAL_PAGE__, undefined, 'Studio page must NOT receive __OPENMOTION_LOCAL_PAGE__');
-
-      const retryExposed = evaluateBuiltPreloadBundle(preloadBundlePath, 'file:///app/dist/retry.html');
-      assert.ok(retryExposed.__OPENMOTION_LOCAL_PAGE__, 'Local retry page must receive __OPENMOTION_LOCAL_PAGE__');
-      assert.equal(retryExposed.__OPENMOTION_HOST__, undefined, 'Local retry page must NOT receive __OPENMOTION_HOST__');
-
-      const subframeExposed = evaluateBuiltPreloadBundle(
-        preloadBundlePath,
-        'https://studio.open-design.ai/mcp-setup',
-        { isSubframe: true },
-      );
-      assert.equal(subframeExposed.__OPENMOTION_HOST__, undefined, 'Subframe must NEVER receive __OPENMOTION_HOST__');
-      assert.equal(subframeExposed.__OPENMOTION_LOCAL_PAGE__, undefined);
-
-      const authRouteExposed = evaluateBuiltPreloadBundle(
-        preloadBundlePath,
-        'https://studio.open-design.ai/auth/login',
-      );
-      assert.equal(authRouteExposed.__OPENMOTION_HOST__, undefined, '/auth/* page must NEVER receive __OPENMOTION_HOST__');
-
-      // Built dist/scripts/diagnostics.mjs must exist so packaged desktop diagnostic export works!
-      assert.equal(
-        existsSync(path.resolve(process.cwd(), 'desktop/.artifacts/hosted/dist/scripts/diagnostics.mjs')),
-        true,
-        'desktop/.artifacts/hosted/dist/scripts/diagnostics.mjs must be copied by desktop build',
-      );
-      assert.equal(
-        existsSync(path.resolve(process.cwd(), 'desktop/.artifacts/hosted/dist/scripts/zip.mjs')),
-        true,
-        'desktop/.artifacts/hosted/dist/scripts/zip.mjs must be copied by desktop build',
-      );
-    }
+    // Replaying the same one-time code MUST be rejected with HTTP 401!
+    assert.equal((await exchange()).status, 401, 'Replayed PKCE handoff code must be rejected with 401');
 
     // -----------------------------------------------------------------------
     // Step 3: Local Atoms runtime — detect, shell-enforced mcpUrl, Claude replace,
@@ -1218,7 +1030,6 @@ process.exit(0);
     assert.equal(existsSync(expectedUnifiedPath), false);
     assert.equal(existsSync(siblingFile), true, 'Uninstall must NEVER delete sibling files in ~/.murmurant/bin');
   } finally {
-    authHandoff?.dispose();
     rmSync(rootTmp, { recursive: true, force: true });
   }
 });

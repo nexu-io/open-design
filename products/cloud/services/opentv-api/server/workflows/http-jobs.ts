@@ -89,7 +89,11 @@ export function operationFailure(error: unknown): ({ status: 400 | 401 | 402 | 4
   if (error instanceof OpenDesignMediaError) {
     if (error.status === 429) return { status: 429, code: error.limitCode };
     if (error.billing) {
-      return { status: error.billing.code === 'tier_limit_exceeded' ? 403 : 402, billing: error.billing };
+      return {
+        status: error.billing.code === 'tier_limit_exceeded' ? 403 : 402,
+        billing: error.billing,
+        ...(error.requiredUsd !== undefined ? { requiredUsd: error.requiredUsd } : {}),
+      };
     }
     if (error.authExpired) return { status: 401, authExpired: true };
   }

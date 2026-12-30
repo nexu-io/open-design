@@ -29,9 +29,14 @@ export interface TvStageQuoteCardData {
   batchId: string;
   stage?: string;
   baselineCost: string;
+  baselineCostUsd?: number;
   fullEstimate?: string;
+  fullEstimateUsd?: number;
   retakeCap: string;
+  retakeCapUsd?: number;
   retakeCapPercent?: number;
+  /** Count of text/script nodes in this batch billed separately by actual LLM token usage. */
+  usageBilledTextNodeCount?: number;
   nodeId?: string;
   nodeIds?: string[];
   pricedNodeIds: string[];
@@ -138,6 +143,15 @@ function readValidNonNegativeInt(value: unknown): number | undefined {
   if (typeof value === 'string' && TV_NON_NEGATIVE_INT_RE.test(value.trim())) {
     const parsed = Number(value.trim());
     return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined;
+  }
+  return undefined;
+}
+
+function readValidNonNegativeNumber(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value.trim());
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
   }
   return undefined;
 }
@@ -296,7 +310,12 @@ export function parseTvStageQuoteFromToolEvent(
       const expectedRevision = readValidRevision(quote.expectedRevision);
       const batchId = readValidString(quote.batchId, TV_SAFE_ID_RE);
       const baselineCost = readValidString(quote.baselineCost, TV_NON_NEGATIVE_INT_RE);
+      const baselineCostUsd = readValidNonNegativeNumber(quote.baselineCostUsd);
       const retakeCap = readValidString(quote.retakeCap, TV_NON_NEGATIVE_INT_RE);
+      const retakeCapUsd = readValidNonNegativeNumber(quote.retakeCapUsd);
+      const usageBilledTextNodeCount = readValidNonNegativeInt(
+        quote.usageBilledTextNodeCount ?? root.usageBilledTextNodeCount,
+      );
       if (!quoteId || !canvasId || !expectedRevision || !batchId || !baselineCost || !retakeCap) {
         return null;
       }
@@ -340,8 +359,11 @@ export function parseTvStageQuoteFromToolEvent(
         batchId,
         stage: (typeof quote.stage === 'string' && quote.stage.trim()) || inputStage,
         baselineCost,
+        ...(baselineCostUsd !== undefined ? { baselineCostUsd } : {}),
         retakeCap,
+        ...(retakeCapUsd !== undefined ? { retakeCapUsd } : {}),
         retakeCapPercent,
+        ...(usageBilledTextNodeCount && usageBilledTextNodeCount > 0 ? { usageBilledTextNodeCount } : {}),
         ...(rawNodeId && !rawNodeIds ? { nodeId: rawNodeId } : {}),
         ...(rawNodeIds && rawNodeIds.length > 1 ? { nodeIds: rawNodeIds } : rawNodeIds?.length === 1 ? { nodeId: rawNodeIds[0] } : {}),
         pricedNodeIds,
@@ -380,7 +402,10 @@ export function parseTvStageQuoteFromToolEvent(
   const expectedRevision = readValidRevision(extractClosedJsonString(rawOutput, 'expectedRevision'));
   const batchId = readValidString(extractClosedJsonString(rawOutput, 'batchId'), TV_SAFE_ID_RE);
   const baselineCost = readValidString(extractClosedJsonString(rawOutput, 'baselineCost'), TV_NON_NEGATIVE_INT_RE);
+  const baselineCostUsd = readValidNonNegativeNumber(extractClosedJsonNumber(rawOutput, 'baselineCostUsd'));
   const retakeCap = readValidString(extractClosedJsonString(rawOutput, 'retakeCap'), TV_NON_NEGATIVE_INT_RE);
+  const retakeCapUsd = readValidNonNegativeNumber(extractClosedJsonNumber(rawOutput, 'retakeCapUsd'));
+  const usageBilledTextNodeCount = readValidNonNegativeInt(extractClosedJsonNumber(rawOutput, 'usageBilledTextNodeCount'));
   if (!canvasId || !baselineCost) return null;
 
   const nodeIdsInfo = extractClosedJsonStringArray(rawOutput, 'nodeIds');
@@ -417,8 +442,11 @@ export function parseTvStageQuoteFromToolEvent(
     batchId: batchId ?? '',
     stage: inputStage,
     baselineCost,
+    ...(baselineCostUsd !== undefined ? { baselineCostUsd } : {}),
     retakeCap: retakeCap ?? '0',
+    ...(retakeCapUsd !== undefined ? { retakeCapUsd } : {}),
     retakeCapPercent,
+    ...(usageBilledTextNodeCount && usageBilledTextNodeCount > 0 ? { usageBilledTextNodeCount } : {}),
     ...(nodeId && !parsedNodeIds ? { nodeId } : {}),
     ...(parsedNodeIds && parsedNodeIds.length > 1 ? { nodeIds: parsedNodeIds } : parsedNodeIds?.length === 1 ? { nodeId: parsedNodeIds[0] } : {}),
     pricedNodeIds: pricedInfo.closed && pricedInfo.values
@@ -507,7 +535,7 @@ export function extractTurnTvStageQuotes(
   user?: SuperAgentMessage,
 ): TvStageQuoteCardData[] {
   const byScope = new Map<string, TvStageQuoteCardData>();
-  const estimates = new Map<string, { cost: string; ids: Set<string> }>();
+  const estimates = new Map<string, { cost: string; costUsd?: number; ids: Set<string> }>();
   let breakdown: TvStageQuoteCardData[] = [];
   for (const item of workItems) {
     const parsed = parseTvStageQuoteFromToolEvent(item.toolEvent, artifacts, executedQuoteIds);
@@ -520,12 +548,17 @@ export function extractTurnTvStageQuotes(
           const result = asRecord(JSON.parse(event.outputPreview));
           const quote = asRecord(result?.quote);
           const cost = readValidString(quote?.baselineCost, TV_NON_NEGATIVE_INT_RE);
+          const costUsd = readValidNonNegativeNumber(quote?.baselineCostUsd ?? result?.estimatedCostUsd);
           const ids = readValidIdList(quote?.pricedNodeIds);
           const project = extractProjectIdFromInput(event.inputPreview);
           if (result?.studio === 'tv' && result.action === 'stage_produce' && result.dryRun === true
             && result.estimateOnly === true && result.confirmationRequired === false && project
             && quote && !quote.nodeId && !quote.nodeIds && cost && ids && new Set(ids).size === quote.totalCanvasNodeCount) {
-            estimates.set(JSON.stringify([project, quote.canvasId, quote.expectedRevision]), { cost, ids: new Set(ids) });
+            estimates.set(JSON.stringify([project, quote.canvasId, quote.expectedRevision]), {
+              cost,
+              ...(costUsd !== undefined ? { costUsd } : {}),
+              ids: new Set(ids),
+            });
           }
         } catch { /* Clipped estimates are not reliable totals. */ }
       }
@@ -553,7 +586,12 @@ export function extractTurnTvStageQuotes(
     return estimate && isPartialTvStageQuote(card) && estimate.ids.size === card.totalCanvasNodeCount
       && card.pricedNodeIds.length && card.pricedNodeIds.every(id => estimate.ids.has(id))
       && BigInt(estimate.cost) >= BigInt(card.baselineCost)
-      ? { ...card, fullEstimate: estimate.cost } : card;
+      ? {
+          ...card,
+          fullEstimate: estimate.cost,
+          ...(estimate.costUsd !== undefined ? { fullEstimateUsd: estimate.costUsd } : {}),
+        }
+      : card;
   });
 }
 
@@ -747,9 +785,16 @@ function receiptKey(workspace: string, card: TvStageQuoteCardData) {
 
 export function rememberTvQuoteRefresh(workspace: string, original: TvStageQuoteCardData, confirmed: TvStageQuoteCardData) {
   if (original.quoteId === confirmed.quoteId) return;
-  const { quoteId, batchId, retakeCap, remainingUnfinishedNodeCount } = confirmed;
+  const { quoteId, batchId, retakeCap, retakeCapUsd, remainingUnfinishedNodeCount, usageBilledTextNodeCount } = confirmed;
   try {
-    writeStorage('session', receiptKey(workspace, original), JSON.stringify({ quoteId, batchId, retakeCap, remainingUnfinishedNodeCount }));
+    writeStorage('session', receiptKey(workspace, original), JSON.stringify({
+      quoteId,
+      batchId,
+      retakeCap,
+      ...(retakeCapUsd !== undefined ? { retakeCapUsd } : {}),
+      remainingUnfinishedNodeCount,
+      ...(usageBilledTextNodeCount && usageBilledTextNodeCount > 0 ? { usageBilledTextNodeCount } : {}),
+    }));
   } catch { /* A disabled storage area must not interrupt a successful confirmation. */ }
 }
 
@@ -766,10 +811,23 @@ export async function readTvQuoteRefresh(workspace: string, original: TvStageQuo
     if (!row || row.project_id !== original.projectId || row.quote_id !== id || row.batch_id !== ref.batchId) return 'unknown';
     const baselineCost = readValidString(row.baseline_cost, TV_NON_NEGATIVE_INT_RE);
     if (!baselineCost) return 'unknown';
-    return { ...original, quoteId: id, baselineCost, fullEstimate: undefined,
+    const baselineCostUsd = readValidNonNegativeNumber(row.baselineCostUsd);
+    const retakeCapUsd = readValidNonNegativeNumber(row.retakeCapUsd ?? ref.retakeCapUsd);
+    const usageBilledTextNodeCount = readValidNonNegativeInt(ref.usageBilledTextNodeCount);
+    return {
+      ...original,
+      quoteId: id,
+      baselineCost,
+      baselineCostUsd,
+      fullEstimate: undefined,
+      fullEstimateUsd: undefined,
       remainingUnfinishedNodeCount: readValidNonNegativeInt(ref.remainingUnfinishedNodeCount),
-      retakeCap: readValidString(ref.retakeCap, TV_NON_NEGATIVE_INT_RE) ?? '0',
-      alreadyExecutedInChat: true, canConfirmInChat: false };
+      retakeCap: readValidString(row.retakeCap ?? ref.retakeCap, TV_NON_NEGATIVE_INT_RE) ?? '0',
+      retakeCapUsd,
+      ...(usageBilledTextNodeCount && usageBilledTextNodeCount > 0 ? { usageBilledTextNodeCount } : { usageBilledTextNodeCount: undefined }),
+      alreadyExecutedInChat: true,
+      canConfirmInChat: false,
+    };
   } catch { return 'unknown'; }
 }
 
@@ -995,7 +1053,10 @@ export async function refreshTvStageQuote(
 
     const quoteId = readValidString(payload.quoteId, TV_QUOTE_ID_RE);
     const baselineCost = readValidString(payload.baselineCost, TV_NON_NEGATIVE_INT_RE);
+    const baselineCostUsd = readValidNonNegativeNumber(payload.baselineCostUsd);
     const retakeCap = readValidString(payload.retakeCap, TV_NON_NEGATIVE_INT_RE);
+    const retakeCapUsd = readValidNonNegativeNumber(payload.retakeCapUsd);
+    const usageBilledTextNodeCount = readValidNonNegativeInt(payload.usageBilledTextNodeCount);
     const expectedRevision = readValidRevision(payload.expectedRevision) ?? latestRevision;
     const batchId = readValidString(payload.batchId, TV_SAFE_ID_RE) ?? nextBatchId;
     if (!quoteId || !baselineCost || !retakeCap) {
@@ -1020,8 +1081,12 @@ export async function refreshTvStageQuote(
         expectedRevision,
         batchId,
         fullEstimate: undefined,
+        fullEstimateUsd: undefined,
         baselineCost,
+        baselineCostUsd,
         retakeCap,
+        retakeCapUsd,
+        usageBilledTextNodeCount: usageBilledTextNodeCount && usageBilledTextNodeCount > 0 ? usageBilledTextNodeCount : undefined,
         ...(rawNodeId && !rawNodeIds ? { nodeId: rawNodeId, nodeIds: undefined } : {}),
         ...(rawNodeIds && rawNodeIds.length > 1
           ? { nodeIds: rawNodeIds, nodeId: undefined }
