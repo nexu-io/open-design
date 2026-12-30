@@ -16,7 +16,7 @@ import { cloudProjectAccess } from '../../collab/cloud-project';
 import { CloudProjectActions } from './CloudProjectActions';
 import { migrationCopy } from './migration-copy';
 import { workspaceReadOnlyCopy, workspaceReadOnlyMessage, workspaceReadOnlyState } from './workspace-readonly-copy';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../i18n';
 import { navigate, registerNavigationGuard, useRoute } from '../../router';
@@ -31,7 +31,7 @@ import {
   peekCachedWorkspaceProjects,
   setCachedWorkspaceProjects,
 } from '../../providers/design-cloud-cache';
-import { CloudDesignLanding } from './CloudDesignLanding';
+import { CloudDesignLanding, type CloudCatalogFilterRailProps } from './CloudDesignLanding';
 import {
   createDesignCloudProjectController, type DesignCloudProjectController, type DesignCloudSessionState,
 } from '../../providers/design-cloud-controller';
@@ -72,6 +72,7 @@ export function CloudWorkspace({
   hideWorkspaceControls = false,
   catalogToolsHost,
   activeScenario,
+  renderCatalogFilterRail,
   externalRevision,
   externalReloadKey,
   onAttachTemplate,
@@ -90,6 +91,7 @@ export function CloudWorkspace({
   hideWorkspaceControls?: boolean;
   catalogToolsHost?: HTMLElement | null;
   activeScenario?: string;
+  renderCatalogFilterRail?: (props: CloudCatalogFilterRailProps) => ReactNode;
   externalRevision?: string;
   externalReloadKey?: number;
   onAttachTemplate?: (item: DesignTemplate) => void;
@@ -119,6 +121,7 @@ export function CloudWorkspace({
         hideWorkspaceControls={hideWorkspaceControls}
         catalogToolsHost={catalogToolsHost}
         activeScenario={activeScenario}
+        renderCatalogFilterRail={renderCatalogFilterRail}
         onAttachTemplate={onAttachTemplate}
         onAttachSystem={onAttachSystem}
         onSelectImageCategory={onSelectImageCategory}
@@ -150,6 +153,7 @@ function Projects({
   hideWorkspaceControls = false,
   catalogToolsHost,
   activeScenario,
+  renderCatalogFilterRail,
   onAttachTemplate,
   onAttachSystem,
   onSelectImageCategory,
@@ -162,6 +166,7 @@ function Projects({
   hideWorkspaceControls?: boolean;
   catalogToolsHost?: HTMLElement | null;
   activeScenario?: string;
+  renderCatalogFilterRail?: (props: CloudCatalogFilterRailProps) => ReactNode;
   onAttachTemplate?: (item: DesignTemplate) => void;
   onAttachSystem?: (item: DesignSystemSummary) => void;
   onSelectImageCategory?: () => void;
@@ -425,6 +430,7 @@ function Projects({
       <CloudDesignLanding hosted={hosted} pilotEnabled={pilotEnabled} client={client} templates={templates} systems={designSystems}
         projects={projects} trashedProjects={trashedProjects} workspaceReadOnly={workspaceReadOnly} isGuest={isGuest} creating={creating}
         catalogOnly={catalogOnly} activeScenario={activeScenario} headerTools={catalogToolsHost === undefined ? catalogHeaderTools : undefined}
+        renderCatalogFilterRail={renderCatalogFilterRail}
         onAttachTemplate={onAttachTemplate} onAttachSystem={onAttachSystem}
         onSelectImageCategory={onSelectImageCategory} onSelectScenarioCategory={onSelectScenarioCategory}
         create={create}

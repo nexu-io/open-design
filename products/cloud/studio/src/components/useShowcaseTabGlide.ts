@@ -76,12 +76,12 @@ export function useShowcaseTabGlide(
   useLayoutEffect(() => {
     const track = trackRef.current;
     if (!track || typeof ResizeObserver !== 'function') return;
-    let lastWidth = track.getBoundingClientRect().width;
+    let lastRect = track.getBoundingClientRect();
     const observer = new ResizeObserver(() => {
-      const nextWidth = track.getBoundingClientRect().width;
+      const nextRect = track.getBoundingClientRect();
       // Ignore tiny 1-4px micro-shifts from font-weight changes during tab clicks so an active glide isn't snapped mid-flight.
-      if (Math.abs(nextWidth - lastWidth) <= 4) return;
-      lastWidth = nextWidth;
+      if (Math.abs(nextRect.width - lastRect.width) <= 4 && Math.abs(nextRect.height - lastRect.height) <= 4) return;
+      lastRect = nextRect;
       measure(true, true);
     });
     observer.observe(track);

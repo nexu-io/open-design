@@ -60,7 +60,7 @@
 .om-sfr-media-shimmer {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 0;
   pointer-events: none;
   opacity: 1;
   transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -78,10 +78,15 @@
 
 /* Smooth float-in bloom when ScaledPreviewThumb iframe finishes painting */
 .om-design-card-thumb > .om-design-thumb-art {
-  z-index: 2;
+  z-index: 1;
   transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
               transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
+}
+
+/* Keep annotation selection overlays and corner badges painted above the live preview layer */
+.om-design-card-thumb > :not(.om-design-thumb-skeleton-layer):not(.om-design-thumb-art) {
+  z-index: 2;
 }
 
 .om-design-card-thumb:not([data-loaded="true"]) > .om-design-thumb-art {

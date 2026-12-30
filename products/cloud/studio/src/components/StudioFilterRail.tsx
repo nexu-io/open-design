@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Button } from 'open-design-ui/button';
 import { RiArrowDownSLine } from 'open-design-ui/icons';
 import { useI18n } from '../i18n/I18n';
@@ -19,12 +19,18 @@ export type StudioFilterRailItem = {
   className?: string;
 };
 
+export function studioFilterTabId(prefix: string, itemId: string): string {
+  return `${prefix}-tab-${itemId.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+}
+
 export function StudioFilterRail({
   items,
   activeId,
   scopeKey,
   onSelect,
   ariaLabel,
+  idPrefix,
+  getPanelId,
   primaryIds,
   maxPrimary = 5,
   selectionMode = 'tab',
@@ -41,6 +47,10 @@ export function StudioFilterRail({
   scopeKey: string;
   onSelect: (id: string) => void;
   ariaLabel: string;
+  /** Optional prefix for deterministic tab DOM ids (for tabpanel aria-labelledby association). */
+  idPrefix?: string;
+  /** Optional resolver returning the controlled tabpanel id for a given item id. */
+  getPanelId?: (id: string) => string | undefined;
   /** Explicit set of item IDs to keep visible on the main rail; remaining items move into "More". */
   primaryIds?: ReadonlySet<string>;
   /** Maximum number of primary tabs before collapsing overflow into "More" (skipped if only 1 item would overflow). */
@@ -56,6 +66,8 @@ export function StudioFilterRail({
   trailing?: ReactNode;
 }) {
   const { t, locale } = useI18n();
+  const generatedId = useId();
+  const resolvedIdPrefix = idPrefix ?? generatedId;
   const [moreOpen, setMoreOpen] = useState(false);
   const [stuck, setStuck] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -170,7 +182,35 @@ export function StudioFilterRail({
     onSelect(id);
   };
 
-  const renderItemButton = (item: StudioFilterRailItem, isOverflow: boolean) => {
+  const hasActivePrimary = primaryItems.some(item => item.id === activeId);
+
+  const handleTablistKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (selectionMode !== 'tab' || primaryItems.length === 0) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target as HTMLElement | null;
+    if (!target || target.closest('.om-sfr-more-popover')) return;
+    const currentTab = target.closest<HTMLElement>('[role="tab"]:not(.om-sfr-more-item)');
+    if (!currentTab) return;
+    const currentIndex = primaryItems.findIndex(item => studioFilterTabId(resolvedIdPrefix, item.id) === currentTab.id);
+    if (currentIndex < 0) return;
+
+    let nextIndex = -1;
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % primaryItems.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + primaryItems.length) % primaryItems.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = primaryItems.length - 1;
+    else return;
+
+    event.preventDefault();
+    const nextItem = primaryItems[nextIndex];
+    if (!nextItem) return;
+    handleSelect(nextItem.id);
+    const nextId = studioFilterTabId(resolvedIdPrefix, nextItem.id);
+    const nextButton = document.getElementById(nextId);
+    nextButton?.focus();
+  };
+
+  const renderItemButton = (item: StudioFilterRailItem, isOverflow: boolean, index: number) => {
     const selected = activeId === item.id;
     const classes = [
       'om-sfr-tab',
@@ -179,14 +219,22 @@ export function StudioFilterRail({
       item.className,
       isOverflow ? 'om-sfr-more-item' : undefined,
     ].filter(Boolean).join(' ');
+    const tabDomId = selectionMode === 'tab' ? studioFilterTabId(resolvedIdPrefix, item.id) : undefined;
+    const tabIndex = selectionMode === 'tab' && !isOverflow
+      ? (selected || (!hasActivePrimary && index === 0) ? 0 : -1)
+      : undefined;
+    const controlsId = selectionMode === 'tab' ? getPanelId?.(item.id) : undefined;
 
     return (
       <Button
         key={item.id}
+        id={tabDomId}
         variant="plain"
         type="button"
         role={selectionMode === 'tab' ? 'tab' : undefined}
+        tabIndex={tabIndex}
         aria-selected={selectionMode === 'tab' ? selected : undefined}
+        aria-controls={controlsId}
         aria-current={selectionMode === 'nav' && selected ? 'page' : undefined}
         data-tab-id={item.tabId}
         data-active={selected || undefined}
@@ -217,7 +265,7 @@ export function StudioFilterRail({
           }}
         />
       )}
-      {primaryItems.map(item => renderItemButton(item, false))}
+      {primaryItems.map((item, index) => renderItemButton(item, false, index))}
       {overflowItems.length > 0 && (
         <div className="om-sfr-more-wrap">
           <Popover
@@ -245,7 +293,7 @@ export function StudioFilterRail({
             }
           >
             <div className="om-sfr-more-menu">
-              {overflowItems.map(item => renderItemButton(item, true))}
+              {overflowItems.map((item, index) => renderItemButton(item, true, index))}
             </div>
           </Popover>
         </div>
@@ -265,6 +313,7 @@ export function StudioFilterRail({
         data-studio-filter-rail="true"
         data-stuck={sticky && stuck ? 'true' : undefined}
         data-headroom-hidden={sticky && stuck && hidden ? 'true' : undefined}
+        onFocusCapture={() => setHidden(false)}
         {...barDataAttrs}
       >
         {selectionMode === 'nav' ? (
@@ -283,6 +332,7 @@ export function StudioFilterRail({
             role="tablist"
             aria-label={ariaLabel}
             data-glide-ready={pill ? 'true' : undefined}
+            onKeyDown={handleTablistKeyDown}
           >
             {trackContent}
           </div>

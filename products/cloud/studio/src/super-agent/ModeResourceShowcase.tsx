@@ -1,5 +1,5 @@
 import { resourceSearchHaystack, isResearchReportTemplate, isResearchBoardTemplate, isResearchDeckTemplate, isResearchTemplate } from './researchTemplates';
-import { StudioFilterRail, type StudioFilterRailItem } from '../components/StudioFilterRail';
+import { StudioFilterRail, studioFilterTabId, type StudioFilterRailItem } from '../components/StudioFilterRail';
 import { ResourceShowcaseThumb } from './ResourceShowcaseThumb';
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
 import { embeddedEditors } from '../gameHostBoundary/editor';
@@ -722,7 +722,7 @@ type GameSort = 'relevance' | 'plays' | 'newest';
 const MAX_COVER_LOAD_CACHE = 1200;
 
 const DESIGN_GALLERY_PRIMARY_FILTER_IDS = new Set(['all', 'prototype', 'deck', 'mobile-app', 'webgl']);
-const GAME_GALLERY_PRIMARY_FILTER_IDS = new Set(['all', 'top-earning', 'channel:assets', 'channel:leaderboards', 'channel:news']);
+const GAME_GALLERY_PRIMARY_FILTER_IDS = new Set(['all', 'top-earning', 'channel:assets', 'channel:leaderboards', 'channel:news', 'community']);
 const GAME_GENRE_PRIORITY_ORDER = ['shooter', 'casual', 'platformer', 'strategy', 'story', 'puzzle', 'racing', 'horror', 'simulation', 'roguelike', 'rpg', 'arcade'] as const;
 
 const LazyOpenDesignCatalogSurface = lazyWithChunkReload(
@@ -1824,13 +1824,17 @@ export function ModeResourceShowcase({
     </SectionErrorBoundary>
   </Suspense>;
 
-  function renderShowcaseTabs(templates: ReactNode, unifiedGameRail?: ReactNode) {
+  function gameTabPanelId(tab: string) {
+    return `${templateHeadingId}-game-panel-${tab}`;
+  }
+
+  function renderShowcaseTabs(templates: ReactNode, unifiedGameRail?: ReactNode, activeGameTabDomId?: string) {
     if (mode.id !== 'game') return templates;
     return (
       <div className="om-sa-game-showcase">
         {unifiedGameRail}
         {gameShowcaseTab === 'leaderboards' && (
-          <div role="tabpanel">
+          <div role="tabpanel" id={gameTabPanelId('leaderboards')} aria-labelledby={activeGameTabDomId}>
             <SectionErrorBoundary section="showcase-game-leaderboards" resetKey={locale}>
               <GameLeaderboards
                 games={publishedGameTemplates}
@@ -1863,17 +1867,17 @@ export function ModeResourceShowcase({
           </div>
         )}
         {gameShowcaseTab === 'templates' && (
-          <div role="tabpanel" className="om-sa-game-template-panel">
+          <div role="tabpanel" id={gameTabPanelId('templates')} aria-labelledby={activeGameTabDomId} className="om-sa-game-template-panel">
             <SectionErrorBoundary section="showcase-templates" resetKey={activeFilter}>{templates}</SectionErrorBoundary>
           </div>
         )}
         {gameDiscoveryAvailable && gameShowcaseTab === 'assets' && (
-          <div role="tabpanel">
+          <div role="tabpanel" id={gameTabPanelId('assets')} aria-labelledby={activeGameTabDomId}>
             <SectionErrorBoundary section="showcase-game-assets"><GameAssets3D onUse={handleToggleFreeGameAsset} selectedIds={selectedFreeGameAssetIds} /></SectionErrorBoundary>
           </div>
         )}
         {gameDiscoveryAvailable && gameShowcaseTab === 'news' && (
-          <div role="tabpanel">
+          <div role="tabpanel" id={gameTabPanelId('news')} aria-labelledby={activeGameTabDomId}>
             {renderGameNews()}
           </div>
         )}
@@ -2332,6 +2336,7 @@ export function ModeResourceShowcase({
               const railActiveId = mode.id === 'game' && gameShowcaseTab !== 'templates'
                 ? `channel:${gameShowcaseTab}`
                 : activeFilter;
+              const railIdPrefix = `${templateHeadingId}-sfr`;
               return (
                 <StudioFilterRail
                   items={railItems}
@@ -2339,6 +2344,10 @@ export function ModeResourceShowcase({
                   scopeKey={mode.id === 'game' ? 'game' : `${mode.id}:${modeOptions?.designFormat ?? ''}`}
                   onSelect={selectFilterTab}
                   ariaLabel={mode.id === 'game' ? t('Game Studio') : t('Template filters')}
+                  idPrefix={railIdPrefix}
+                  getPanelId={mode.id === 'game'
+                    ? (id => gameTabPanelId(id.startsWith('channel:') ? id.slice('channel:'.length) : 'templates'))
+                    : undefined}
                   primaryIds={isDesignGallery ? DESIGN_GALLERY_PRIMARY_FILTER_IDS : mode.id === 'game' ? GAME_GALLERY_PRIMARY_FILTER_IDS : undefined}
                   maxPrimary={5}
                   barClassName={mode.id === 'game' ? 'om-sa-showcase-bar om-sa-game-showcase-nav' : 'om-sa-showcase-bar'}
@@ -2395,6 +2404,9 @@ export function ModeResourceShowcase({
           };
 
           const unifiedGameRail = mode.id === 'game' ? renderFilterBar() : undefined;
+          const activeGameTabDomId = mode.id === 'game'
+            ? studioFilterTabId(`${templateHeadingId}-sfr`, gameShowcaseTab !== 'templates' ? `channel:${gameShowcaseTab}` : activeFilter)
+            : undefined;
           return renderShowcaseTabs(<>
             {mode.id !== 'game' && renderFilterBar()}
 
@@ -2722,7 +2734,7 @@ export function ModeResourceShowcase({
             {[0, 1, 2, 3].map(slot => <div key={slot} className="om-sa-showcase-skeleton"><Skeleton style={{ aspectRatio: '16 / 9' }} /></div>)}
           </div>
         )}
-        </>, unifiedGameRail);
+        </>, unifiedGameRail, activeGameTabDomId);
         })()}
         </>)}
       </section>

@@ -29,13 +29,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  box-sizing: border-box;
   width: fit-content;
   max-width: 100%;
   margin-inline: auto;
   padding: var(--motion-space-4) var(--motion-space-5);
   gap: var(--motion-space-4);
-  border-radius: var(--motion-radius-full);
+  border-radius: var(--motion-radius-xl);
   background: transparent;
   border: 1px solid transparent;
   box-shadow: none;
@@ -85,10 +86,14 @@
   isolation: isolate;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: var(--motion-space-2);
   padding: 0;
   margin: 0;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   overflow: visible;
   overflow-x: visible;
   overflow-y: visible;
@@ -222,7 +227,7 @@
   flex-shrink: 0;
 }
 
-.om-sfr-more-trigger {
+:root [data-studio-filter-rail="true"] .om-sfr-more-trigger {
   position: relative;
   z-index: 1;
   display: inline-flex;
@@ -318,11 +323,15 @@
 [data-studio-filter-rail="true"] :is(.om-sa-design-bar-controls, .om-sa-game-bar-controls, .om-ads-collection-tools) {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: var(--motion-space-4);
   padding-inline-start: 0;
-  margin-inline-start: var(--motion-space-4);
+  margin-inline-start: 0;
   border-inline-start: 0;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Quiet borderless collapsible search across Design, Motion, Game, and Marketing Studios */
@@ -330,7 +339,9 @@
 :root .om-sume-templates-section [data-studio-filter-rail="true"] .om-ads-template-search {
   width: 34px;
   min-width: 34px;
-  flex: 0 0 auto;
+  max-width: 100%;
+  flex: 0 1 auto;
+  box-sizing: border-box;
   height: 34px;
   min-height: 34px;
   padding: 0 var(--od-space-10);
@@ -363,7 +374,8 @@
 
 :root [data-studio-filter-rail="true"] :is(.om-sa-design-search, .om-sa-game-search, .om-ads-template-search):is(:focus-within, [data-has-value="true"], :has([data-has-value="true"])),
 :root .om-sume-templates-section [data-studio-filter-rail="true"] .om-ads-template-search:is(:focus-within, [data-has-value="true"], :has([data-has-value="true"])) {
-  width: 184px;
+  width: min(184px, 100%);
+  max-width: 100%;
   padding: 0 var(--motion-space-12);
   gap: var(--motion-space-6);
   background: color-mix(in srgb, var(--motion-text) 8%, transparent);
@@ -526,7 +538,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   [data-studio-filter-rail="true"] .om-sa-showcase-tab-glide {
-    display: none;
+    display: block;
+    transition: none;
   }
   [data-studio-filter-rail="true"],
   [data-studio-filter-rail="true"] :is(.om-sa-design-search, .om-sa-game-search, .om-ads-template-search),
@@ -539,12 +552,10 @@
 }
 
 @media (max-width: 720px) {
-  [data-studio-filter-rail="true"] {
-    flex-wrap: wrap;
+  :root [data-studio-filter-rail="true"] {
     border-radius: var(--motion-radius-step-16);
   }
-  [data-studio-filter-rail="true"] .om-sfr-tabs {
-    flex-wrap: wrap;
-    justify-content: center;
+  :root [data-studio-filter-rail="true"] :is(.om-sa-design-search, .om-sa-game-search, .om-ads-template-search):is(:focus-within, [data-has-value="true"], :has([data-has-value="true"])) {
+    width: min(184px, calc(100vw - var(--motion-space-48)));
   }
 }

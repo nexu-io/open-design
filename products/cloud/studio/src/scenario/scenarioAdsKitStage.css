@@ -941,30 +941,6 @@
   outline-offset: 2px;
 }
 
-.om-sume-templates-section .om-ads-template-search {
-  height: 32px;
-  border-radius: 9px;
-  background: var(--motion-raised) !important;
-  border: 1px solid color-mix(in srgb, var(--motion-strong) 10%, transparent) !important;
-  box-shadow: var(--motion-shadow-xs) !important;
-}
-
-.om-sume-templates-section .om-ads-template-search:focus-within {
-  background: var(--motion-raised) !important;
-  border-color: color-mix(in srgb, var(--motion-strong) 22%, transparent) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--motion-strong) 5%, transparent) !important;
-}
-
-:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"])) .om-sume-templates-section .om-ads-template-search {
-  background: var(--motion-entitlement-surface-card) !important;
-  border-color: color-mix(in srgb, var(--motion-neutral-n0) 7%, transparent) !important;
-}
-
-:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"])) .om-sume-templates-section .om-ads-template-search:focus-within {
-  background: var(--motion-chrome-active) !important;
-  border-color: color-mix(in srgb, var(--motion-neutral-n0) 14%, transparent) !important;
-}
-
 @media (max-width: 820px) {
   .om-sume-topbar-float {
     position: static;

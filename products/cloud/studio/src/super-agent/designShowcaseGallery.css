@@ -59,7 +59,8 @@
 }
 
 .om-sa-showcase-card[data-design-gallery="true"]:focus-visible {
-  outline: none;
+  outline: 2px solid var(--motion-accent);
+  outline-offset: 2px;
   box-shadow: var(--motion-shadow-lg);
 }
 
