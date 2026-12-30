@@ -50,28 +50,53 @@ describe('Commerce director contract', () => {
     assert.match(plan.srt, /水滴落在桌上/);
   });
 
+  it('keeps the director location independent of cast and dialogue across the Python bridge', async () => {
+    const input = {
+      title: '测试', requestId: 'test', config, script, commerce: commerceSchedule(script, 6),
+      hasSceneReference: true, visualReferenceCount: 3,
+    };
+    const visualRequirements = '图1、图3只参考店铺环境。图2为店主肖像。';
+    const planner = (await commercePlanner({ ...input, visualRequirements }))!;
+    assert.match(planner.instructions, /scenePrompt.*空景/);
+    assert.match(planner.instructions, /sceneReferenceIndices.*混合用途/);
+    assert.equal(JSON.parse(planner.text).artDirection.requirements, visualRequirements);
+    const scenePrompt = '水彩店铺，右窗暖光，后墙为原木色搁架。';
+    const answer = { ...output, scenePrompt, sceneReferenceIndices: [3, 0, '2', 3, 1.5, 4, 1] };
+    const plan = await planner.complete(answer, planner.model);
+    assert.equal(plan.scenePrompt, scenePrompt);
+    assert.deepEqual(plan.sceneReferenceIndices, [1, 3]);
+    assert.equal(plan.continuityNote, output.continuity);
+    const legacy = await planner.complete(output, planner.model);
+    assert.equal(legacy.scenePrompt, undefined);
+    assert.deepEqual(legacy.beats, plan.beats);
+    assert.equal(legacy.srt, plan.srt);
+    const unlabeled = (await commercePlanner(input))!;
+    assert.deepEqual((await unlabeled.complete(answer, unlabeled.model)).sceneReferenceIndices, []);
+  });
+
   it('guides long reads and carries a voice across cuts without changing the template or replayed shots', async () => {
     const read = '不用砍价，只要每天访问活动页面，完成简单任务参与抽奖，抽到就能1元带回家，';
     const sentence = read.slice(0, -1) + '。';
-    const source = [`店主：${read.repeat(2)}`, `客人：${sentence}`, `客人：${sentence}`, `店主：${sentence}`].join('\n');
+    const source = ['店主：' + read, '店主：' + read, '客人：' + sentence, '客人：' + sentence, '店主：' + sentence]
+      .map((line, i) => '(' + (i + 1) + ') 9s\n' + line).join('\n');
     const planner = (await prepare(source, '轻松自然'))!;
     const { scenes, direction } = JSON.parse(planner.text);
     assert.equal(direction, '轻松自然');
     assert.deepEqual(scenes.map((s: { duration: number }) => s.duration), [9, 9, 9, 9, 9]);
-    assert.deepEqual(scenes[0].lines, [{ id: '1.1', text: read, start: 0.08 }]);
+    assert.deepEqual(scenes[0].lines, [{ id: '1.1', text: read, start: 0.1 }]);
     assert.match(scenes[0].pacing, /camera/);
-    assert.ok(scenes[0].pacing.includes('0.08–1.20s, 1.20–3.86s, 3.86–6.52s, 6.52–8.92s'));
+    assert.ok(scenes[0].pacing.includes('0.10–2.81s, 2.81–4.71s, 4.71–6.43s'));
     assert.match(scenes[0].pacing, /下段接着说/);
     assert.match(scenes[1].pacing, /承接上段/);
     assert.doesNotMatch(scenes[1].pacing, /下段接着说/); // New speaker.
     assert.doesNotMatch(scenes[3].pacing, /承接上段/); // Same speaker, complete previous sentence.
     const shots = Array.from({ length: 5 }, () => ({ name: '口播', camera: '0秒 店主示范。' }));
     const plan = await planner.complete({ ...output, shots }, planner.model);
-    verifyDramaSourceTimeline(source, 6, plan.beats, 'smart', plan.templateId, plan.maxClipSec, plan.voiceReadings);
+    verifyDramaSourceTimeline(source, 6, plan.beats, 'original', plan.templateId, plan.maxClipSec, plan.voiceReadings);
     assert.equal(plan.beats[0].camera, shots[0].camera);
     assert.doesNotMatch(plan.beats[0].visualPrompt, /承接上段|分组连读|下段接着说/);
     const prompts = plan.beats.map(shot => compileDramaAdVideoPrompt({ plan, shot }));
-    assert.match(prompts[0], /0\.08–1\.20s.*下段接着说/);
+    assert.match(prompts[0], /0\.10–2\.81s.*下段接着说/);
     assert.match(prompts[1], /承接上段/);
     assert.doesNotMatch(prompts[2], /承接上段|下段接着说/);
     assert.equal(prompts[0].split(read).length, 2);
@@ -97,15 +122,16 @@ describe('Commerce director contract', () => {
     verifyDramaSourceTimeline(fixed, 6, plan.beats, 'original', plan.templateId, plan.maxClipSec, plan.voiceReadings);
     assert.deepEqual(plan.beats.map(b => b.durationSec), [9, 4, 6]);
     const [regular, dense, sparse] = plan.beats.map(shot => compileDramaAdVideoPrompt({ plan, shot }));
-    assert.equal(regular.match(/\d+\.\d+–\d+\.\d+s/gu)?.length, 4);
+    assert.match(regular, /0\.10–2\.92s, 2\.92–4\.64s, 4\.64–7\.03s/);
     assert.equal(regular.match(/1,299\.90元/gu)?.length, 1);
     assert.match(regular, /按语意连贯说完/);
     assert.match(dense, /台词密集.*避免吞字/);
-    assert.match(sparse, /无声反应/);
+    assert.match(sparse, /边说边做/);
+    assert.doesNotMatch(sparse, /无声反应填补/);
     assert.doesNotMatch(sparse, /分组连读/);
     const short = (await prepare('店主：这个是39块9，今天就能发货，要不要试试？'))!;
     const shortPlan = await short.complete({ ...output, shots: output.shots.slice(0, 1) }, short.model);
-    assert.equal(shortPlan.templateId, 'commerce-dialogue/locked');
+    assert.equal(shortPlan.templateId, 'commerce-dialogue/feed');
     assert.match(compileDramaAdVideoPrompt({ plan: shortPlan, shot: shortPlan.beats[0] }), /分组连读/);
   });
 
@@ -138,14 +164,14 @@ describe('Commerce director contract', () => {
     const payload = JSON.parse(planner.text);
     assert.equal(payload.direction, '改成郊外露营');
     assert.deepEqual(payload.scenes, plain.scenes);
-    assert.deepEqual(payload.scenes.map((s: { duration: number }) => s.duration), [8, 9, 10, 9, 9, 8]);
+    assert.deepEqual(payload.scenes.map((s: { duration: number }) => s.duration), [8, 10, 9, 9, 10]);
     const shots = payload.scenes.map((_: unknown, i: number) => ({ name: String(i), camera: '0秒 户外露营，切手部近景。' }));
     const response = {
       ...output, characters: ['女孩', '外星人'], cast: '女孩和外星人三视图', continuity: '女孩和外星人在营地。', shots,
     };
     const plan = await planner.complete(response, planner.model);
     verifyDramaSourceTimeline(commerceSampleScript, 6, plan.beats, 'smart', plan.templateId, plan.maxClipSec, plan.voiceReadings);
-    assert.equal(plan.templateId, 'commerce-dialogue');
+    assert.equal(plan.templateId, 'commerce-dialogue/feed');
     assert.doesNotMatch(plan.beats[0].visualPrompt, /胡桃木|牛皮纸/);
     const legacy = await planner.complete({ ...response, characters: undefined }, planner.model);
     assert.equal(legacy.turnaroundPrompt, response.cast);
@@ -205,7 +231,7 @@ describe('Commerce director contract', () => {
     ].join('\n');
     const schedule = commerceSchedule(newYearScript, 6, undefined, undefined, 5);
     assert.ok(schedule);
-    assert.equal(schedule.templateId, 'commerce-dialogue/locked');
+    assert.equal(schedule.templateId, 'commerce-dialogue/feed');
     assert.equal(schedule.maxClipSec, 5);
     assert.ok(schedule.timeline.shots.every(s => s.durationSec >= 4 && s.durationSec <= 5));
     const planner = (await commercePlanner({

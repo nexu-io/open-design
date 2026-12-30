@@ -6,11 +6,13 @@ import type { Model } from '../../../shared/gateway';
 import type { WorkflowAppRunRecord } from '../../../shared/workflow-apps';
 import { useI18n } from '../i18n/I18n';
 import { dramaVideoWarning, fmtUsd } from './dramaAdHelpers';
+import { runVideoSpecs } from './dramaQuoteSpecs';
+import { useDramaQuotes, type DramaQuoteSpec } from './useDramaQuotes';
 
 export interface RerollCharge {
   readonly scope: string;
   readonly target: string;
-  readonly estimate?: number;
+  readonly specs: readonly (DramaQuoteSpec | undefined)[];
   readonly shot?: { index: number; batch: boolean };
 }
 
@@ -34,8 +36,15 @@ export function DramaRerollDialog({ run, charge, model, onClose, onConfirm }: Dr
   const edited = Boolean(editor && prompt !== editor.text);
   const warning = edited && shot ? dramaVideoWarning(model, [shot], t, [], [run.input.aspectRatio ?? '9:16']) : undefined;
   const invalid = edited && (!prompt || draft.length > MAX_DRAMA_SHOT_EDIT || Boolean(warning));
+  const specs = edited && shot ? runVideoSpecs(run, model, [{ ...shot, promptEdited: true }]) : charge.specs;
+  const seconds = charge.shot && specs.length ? specs.reduce<number | undefined>(
+    (sum, spec) => sum !== undefined && spec?.durationSec ? sum + spec.durationSec : undefined, 0,
+  ) : undefined;
+  const quotes = useDramaQuotes(specs);
+  const estimate = specs.length ? quotes.total(specs) : undefined;
+  const disabled = invalid || quotes.loading;
   const confirm = () => {
-    if (invalid) return false;
+    if (disabled || !quotes.current()) return false;
     onConfirm(edited && shot && turnaround
       ? { slot: shot.slot, version: shot.version, turnaroundVersion: turnaround.version, prompt }
       : undefined);
@@ -48,17 +57,17 @@ export function DramaRerollDialog({ run, charge, model, onClose, onConfirm }: Dr
       labels={{ close: t('Close'), cancel: t('Cancel'), confirm: t('Reroll') }}
       onOpenChange={open => { if (!open) onClose(); }}
       onConfirm={confirm}
-      footer={editor ? (
+      footer={(
         <>
           <Button type="button" variant="outline" onClick={onClose}>{t('Cancel')}</Button>
-          <Button type="button" variant="primary" disabled={invalid} onClick={confirm}>{t('Reroll')}</Button>
+          <Button type="button" variant="primary" disabled={disabled} onClick={confirm}>{t('Reroll')}</Button>
         </>
-      ) : undefined}
+      )}
     >
       <strong>{run.title}</strong>
       <div>
         {charge.target}
-        {shot && <span className="tabular-nums"> · {shot.durationSec}s · {run.input.aspectRatio ?? '9:16'}</span>}
+        {seconds !== undefined && <span className="tabular-nums"> · {seconds}s · {run.input.aspectRatio ?? '9:16'}</span>}
       </div>
       {editor && shot && (
         <div className="my-3">
@@ -81,7 +90,8 @@ export function DramaRerollDialog({ run, charge, model, onClose, onConfirm }: Dr
         </div>
       )}
       <div>
-        {charge.estimate === undefined ? t('Estimate unavailable') : t('Est. {usd}', { usd: fmtUsd(charge.estimate) })}
+        {quotes.loading ? t('Estimating…')
+          : estimate === undefined ? t('Estimate unavailable') : t('Est. {usd}', { usd: fmtUsd(estimate) })}
         {' '}{t('Actual charges may vary.')}
       </div>
     </Modal>
