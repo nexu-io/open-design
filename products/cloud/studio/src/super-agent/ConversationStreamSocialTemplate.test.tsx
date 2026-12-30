@@ -14,6 +14,7 @@ import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { ConversationStream } from './ConversationStream';
 import { typeInComposer } from './motionComposer.test-utils';
 import { mergeSocialHandoffAttachments } from './socialTemplateComposer';
+import { MAX_TURN_ATTACHMENTS } from './composerUploads';
 
 const cloudState = vi.hoisted(() => ({ guest: false }));
 vi.mock('../utils/cloudRuntime', async importOriginal => ({
@@ -184,7 +185,7 @@ function createHarness(initialAttachments: SuperAgentResourceAttachment[] = []) 
           true,
           item => `${item.kind}:${item.id}:${item.versionId ?? ''}`,
         );
-        setAttachmentsExternal!(merged);
+        setAttachmentsExternal!(merged.slice(0, MAX_TURN_ATTACHMENTS));
         setSeedExternal!({ id: seedSeq++, text: note, preserveExistingText: true });
       });
       await flush();
@@ -205,21 +206,42 @@ async function pickHomeStarter(label: string) {
   await flush();
 }
 
+async function pickMotionRemix() {
+  for (let i = 0; i < 100 && !container!.querySelector('.motion-remix'); i++) {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+  }
+  await act(async () => container!.querySelector<HTMLButtonElement>('.motion-remix')!.click());
+}
+
 it.each([1, 29])('replaces a social template with a motion remix while keeping %i photos and notes', async count => {
   const photos = Array.from({ length: count }, (_, i) => ({ ...USER_PHOTO, id: 'photo-' + i }));
   const harness = createHarness(photos);
   await flush();
   await harness.applySocialRemix('Keep the product label');
-  for (let i = 0; i < 100 && !container!.querySelector('.motion-remix'); i++) {
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
-  }
-  await act(async () => container!.querySelector<HTMLButtonElement>('.motion-remix')!.click());
+  await pickMotionRemix();
   expect(harness.getAttachments()).toEqual([...photos, expect.objectContaining({ kind: 'motion-template' })]);
   await act(async () => sendBtn().click());
   await flush();
   expect(harness.sends[0].text).toContain('Keep the product label');
   expect(harness.sends[0].meta?.overrideAttachments).toEqual([...photos, expect.objectContaining({ kind: 'motion-template' })]);
   expect(JSON.stringify(harness.sends[0])).not.toContain('surprise-unboxing');
+});
+
+it.each([28, 29])('replaces a motion remix with a social template before capping %i photos', async count => {
+  const photos = Array.from({ length: count }, (_, i) => ({ ...USER_PHOTO, id: 'photo-' + i }));
+  const harness = createHarness(photos);
+  await flush();
+  await typeInComposer(editor(), 'Keep the product label');
+  await pickMotionRemix();
+  expect(harness.getAttachments().at(-1)?.kind).toBe('motion-template');
+  await harness.applySocialRemix('Add snow');
+  await act(async () => sendBtn().click());
+  await flush();
+  expect(harness.sends).toHaveLength(1);
+  expect(harness.sends[0].meta?.overrideAttachments).toEqual([...photos, SOCIAL_TEMPLATE]);
+  expect(harness.sends[0].text).toContain('Keep the product label');
+  expect(harness.sends[0].text).toContain('Add snow');
+  expect(harness.sends[0].text).not.toContain('Create a set of ads');
 });
 
 it('replaces an untouched Apex Drift home starter when remixing a social template without a note', async () => {

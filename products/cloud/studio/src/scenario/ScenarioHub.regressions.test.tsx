@@ -224,6 +224,34 @@ describe('ScenarioHub review regressions', () => {
     }
   });
 
+  it('keeps the first product upload when the other picker is used after sign-in', async () => {
+    safeSessionStorage()?.setItem('om-ads-reselect-product-photo', String(Date.now() + 60_000));
+    const handoff = vi.fn();
+    const upload = Promise.withResolvers<{ id: string; currentVersionId: string }>();
+    hubMockState.uploadLibraryAsset.mockReturnValueOnce(upload.promise).mockRejectedValue(new Error('offline'));
+    await act(async () => root.render(
+      <I18nProvider initialLocale="en">
+        <AdsPhotoHandoff.Provider value={handoff}><ProductPhotoButton active /></AdsPhotoHandoff.Provider>
+      </I18nProvider>,
+    ));
+    const retry = document.querySelector<HTMLButtonElement>('.hf-toast-viewport button')!;
+    expect(retry.disabled).toBe(false);
+    const input = host.querySelector<HTMLInputElement>('input[type=file]')!;
+    const select = async (name: string) => {
+      const file = new File(['test'], name, { type: 'image/png' });
+      Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+      await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    };
+    await select('first.png');
+    expect(retry.disabled).toBe(true);
+    expect(input.disabled).toBe(true);
+    await act(async () => retry.click());
+    await select('second.png');
+    await act(async () => upload.resolve({ id: 'first', currentVersionId: 'v1' }));
+    expect(hubMockState.uploadLibraryAsset).toHaveBeenCalledOnce();
+    expect(handoff).toHaveBeenCalledExactlyOnceWith({ name: 'first.png', reference: { assetId: 'first', versionId: 'v1' } });
+  });
+
   it('keeps the picker available without navigating on cancellation or failed upload', async () => {
     const handoff = vi.fn();
     hubMockState.uploadLibraryAsset.mockRejectedValue(new Error('offline'));

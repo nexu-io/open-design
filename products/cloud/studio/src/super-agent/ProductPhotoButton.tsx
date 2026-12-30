@@ -102,14 +102,16 @@ export function ProductPhotoButton({ active }: { active: boolean }) {
 
   if (!openAds) return null;
   return <>
-    <input ref={input} type="file" accept="image/*" hidden onChange={event => {
+    <input ref={input} type="file" accept="image/*" hidden disabled={!!selection} onChange={event => {
       const selected = event.currentTarget.files?.[0];
       event.currentTarget.value = '';
-      if (!selected) return;
+      if (!selected || selection) return;
       if (!selected.type.startsWith('image/')) {
         showToast(t('Please drop or paste an image file (JPG, PNG, WebP)'), 'error', 'feedback');
         return;
       }
+      const recovery = toasts.find(toast => toast.action?.key === RESELECT_AFTER_LOGIN && !toast.leaving);
+      if (recovery) dismissToast(recovery.id);
       const account = getPrivateAccountLeaveEpoch();
       const start = () => setSelection({ file: selected, account });
       // Start known guests' sign-in while the browser still has user activation.
