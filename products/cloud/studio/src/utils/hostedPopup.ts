@@ -4,6 +4,8 @@ import { safeLocalStorage } from './safeStorage';
 /** The document sets this once. Provider responses, query parameters and drafts never select the API. */
 function readHostedPopupOrigin() {
   if (typeof document === 'undefined' || window.top !== window) return null;
+  // The desktop app signs in through the system browser. Its 1.0 shell exposes no bridge here, only Electron's UA.
+  if (/\bElectron\/\d/.test(navigator.userAgent)) return null;
   const markers = document.head.querySelectorAll('meta[data-hosted-popup-origin]');
   if (markers.length !== 1) return null;
   const value = markers[0].getAttribute('data-hosted-popup-origin');

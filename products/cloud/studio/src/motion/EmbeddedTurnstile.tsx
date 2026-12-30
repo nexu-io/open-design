@@ -22,35 +22,46 @@ type TurnstileApi = {
 };
 
 const scriptUrl = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+const scriptReady = 'motion:turnstile-ready';
 const getApi = () => {
   const api = (window as Window & { turnstile?: TurnstileApi }).turnstile;
   return typeof api?.render === 'function' && typeof api.remove === 'function' ? api : undefined;
 };
 let scriptLoad: Promise<TurnstileApi> | undefined;
+let scriptRequests = 0;
+
+function requestScript(): Promise<TurnstileApi> {
+  return new Promise<TurnstileApi>((resolve, reject) => {
+    const script = document.createElement('script');
+    const settle = () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener(scriptReady, settle);
+      const api = getApi();
+      if (api) resolve(api);
+      else reject(new Error('Security check unavailable'));
+    };
+    // Leave a slow request in place. It may still arrive while the next one is pending.
+    const timeout = window.setTimeout(settle, 15_000);
+    // Browsers attach a repeated URL to the request that is still stalled, so each retry needs its own.
+    script.src = scriptRequests ? `${scriptUrl}&retry=${scriptRequests}` : scriptUrl;
+    scriptRequests++;
+    script.async = true;
+    script.onload = () => {
+      settle();
+      // A response without a usable API must not end a request that is still pending.
+      if (getApi()) window.dispatchEvent(new Event(scriptReady));
+    };
+    script.onerror = () => { script.remove(); settle(); };
+    window.addEventListener(scriptReady, settle);
+    document.head.append(script);
+  });
+}
 
 function loadTurnstile(): Promise<TurnstileApi> {
   const existing = getApi();
   if (existing) return Promise.resolve(existing);
-  if (scriptLoad) return scriptLoad;
-  scriptLoad = new Promise<TurnstileApi>((resolve, reject) => {
-    const script = document.createElement('script');
-    const finish = (api?: TurnstileApi) => {
-      window.clearTimeout(timeout);
-      script.onload = null;
-      script.onerror = null;
-      if (api) resolve(api);
-      else {
-        script.remove();
-        reject(new Error('Security check unavailable'));
-      }
-    };
-    const timeout = window.setTimeout(() => finish(), 15_000);
-    script.src = scriptUrl;
-    script.async = true;
-    script.onload = () => finish(getApi());
-    script.onerror = () => finish();
-    document.head.append(script);
-  }).catch(error => {
+  // One stalled or dropped request should not end sign-in, so ask once more before reporting it.
+  scriptLoad ??= requestScript().catch(requestScript).catch(error => {
     scriptLoad = undefined;
     throw error;
   });

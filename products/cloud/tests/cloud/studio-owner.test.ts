@@ -2,9 +2,12 @@ import { apiUrl } from '../../shared/api-paths.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Hono } from 'hono';
-import type { AuthEnv } from '../../src/auth/middleware.ts';
-import { studioOwner, studioOwnerHeaders } from '../../src/auth/studio-owner.ts';
+import { createAuthMiddleware, optionalBrowserAuth, type AuthEnv } from '../../src/auth/middleware.ts';
+import { createBrowserSession, SESSION_COOKIE_NAME } from '../../src/auth/session.ts';
+import { InMemoryAuthStore } from '../../src/auth/store.ts';
+import { studioOwner, studioOwnerHeaders, studioOwnerLabel } from '../../src/auth/studio-owner.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
+import { makeGatewayConfig } from './gateway-config.fixture.ts';
 
 function session(userId: string, workspaceId: string): AuthContext {
   return { authMethod: 'session_cookie', authMode: 'oidc', userId, workspaceId, scopes: [], role: 'viewer', entry: 'web' };
@@ -50,4 +53,39 @@ test('guest and unauthorized responses carry no ownership assertion', async () =
   assert.equal(unauthorized.status, 401);
   assert.equal(guest.headers.get('Cache-Control'), 'public, max-age=300');
   for (const response of [guest, unauthorized]) assert.equal(response.headers.has('X-Studio-Owner'), false);
+});
+
+test('optional browser auth rejects a stale owner before dispatch and labels only signed-in plays', async () => {
+  const config = makeGatewayConfig();
+  const store = new InMemoryAuthStore();
+  const { user, workspace } = store.seedWorkspace({ role: 'owner' });
+  const browser = await createBrowserSession(store, { userId: user.id, workspaceId: workspace.id });
+  const owner = studioOwnerLabel(session(user.id, workspace.id));
+  const app = new Hono<AuthEnv>();
+  const path = apiUrl('games/example/play');
+  const players: (string | undefined)[] = [];
+  app.use('*', studioOwner);
+  app.post(path, optionalBrowserAuth(createAuthMiddleware({ config, store }), () => true), c => {
+    players.push(c.get('auth')?.userId);
+    return c.json({ ok: true });
+  });
+  const play = (token: string, label: string) => app.request(path, {
+    method: 'POST',
+    headers: { origin: config.APP_PUBLIC_ORIGIN, cookie: `${SESSION_COOKIE_NAME}=${token}`, 'X-Studio-Owner': label },
+  });
+
+  const rejected = await play(browser.token, studioOwnerLabel(session(user.id, 'previous-workspace')));
+  assert.equal(rejected.status, 409);
+  assert.equal((await rejected.json() as { errorCode: string }).errorCode, 'studio_owner_changed');
+  assert.deepEqual(players, []);
+
+  const signedIn = await play(browser.token, owner);
+  assert.equal(signedIn.status, 200);
+  assert.equal(signedIn.headers.get('X-Studio-Owner'), owner);
+  assert.deepEqual(players, [user.id]);
+
+  const guest = await play('expired', owner);
+  assert.equal(guest.status, 200);
+  assert.equal(guest.headers.has('X-Studio-Owner'), false);
+  assert.deepEqual(players, [user.id, undefined]);
 });
