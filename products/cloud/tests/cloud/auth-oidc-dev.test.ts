@@ -660,6 +660,44 @@ describe('PAT Lifecycle & Strict Scope Non-Escalation', () => {
 });
 
 describe('OAuth 2.1 Proxy & Delegated Modes (RFC 9728, RFC 8414, DCR, PKCE S256, Rotation, Revoke)', () => {
+  it('keeps OpenDesign image upload consent in Chinese regardless of Accept-Language', async () => {
+    const config = makeConfig({ APP_PRODUCT: 'opengame', MCP_OAUTH_MODE: 'proxy' });
+    const store = new InMemoryAuthStore();
+    const { user, workspace } = store.seedWorkspace({ role: 'editor' });
+    const session = await createBrowserSession(store, { userId: user.id, workspaceId: workspace.id });
+    const app = new Hono<AuthEnv>();
+    app.route('/', createAuthRoutes({ config, store, cache: new InMemoryAuthCache() }));
+
+    const redirectUri = 'https://chatgpt.com/connector_platform_oauth_redirect';
+    const registration = await app.request('/oauth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_name: 'Test Client', redirect_uris: [redirectUri], token_endpoint_auth_method: 'none' }),
+    });
+    assert.equal(registration.status, 201);
+    const client = (await registration.json()) as { client_id: string };
+    const query = new URLSearchParams({
+      client_id: client.client_id,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      code_challenge: generatePkcePair().codeChallenge,
+      code_challenge_method: 'S256',
+      scope: 'mcp:tools assets:write',
+      resource: 'https://motion.example.test/mcp',
+    });
+
+    for (const language of ['en-US,en;q=0.9,zh-CN;q=0.8', 'zh-CN', undefined]) {
+      const headers = new Headers({ Cookie: `${SESSION_COOKIE_NAME}=${session.token}` });
+      if (language) headers.set('Accept-Language', language);
+      const response = await app.request(`/oauth/authorize?${query}`, { headers });
+      assert.equal(response.status, 200);
+      const html = await response.text();
+      assert.doesNotMatch(html, /Upload images to this workspace|Images use workspace storage/, language);
+      assert.match(html, /上传图片到此工作区的素材库/, language);
+      assert.match(html, /上传的图片会占用工作区存储空间，在团队工作区中默认对团队可见。不支持动态 WebP。GIF 最多 120 帧，所有帧合计不超过 6400 万像素。/, language);
+    }
+  });
+
   it('completes full DCR -> PKCE authorize -> token exchange -> refresh rotation -> revocation flow', async () => {
     const config = makeConfig({ MCP_OAUTH_MODE: 'proxy' });
     const store = new InMemoryAuthStore();
