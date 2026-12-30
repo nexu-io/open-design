@@ -192,6 +192,8 @@ function openmotionPreloadMainPlugin() {
         locales[localeCode][namespace] = `/${entry.fileName}`;
       }
 
+      const meta = findChunk('meta', '/openmotion-i18n/meta.js');
+      const coreKeys = findChunk('core-keys', '/openmotion-i18n/core-keys.js');
       const agentChunk: [string, string] = ['SuperAgentWorkspace', '/studio/src/super-agent/SuperAgentWorkspace.tsx'];
       const manifest = {
         agent: buildRouteSpec([agentChunk], [findAsset('game-reference', '.webp')]),
@@ -217,6 +219,10 @@ function openmotionPreloadMainPlugin() {
           ],
           [],
         ),
+        messageIndex: {
+          meta: meta && `/${meta.fileName}`,
+          coreKeys: coreKeys && `/${coreKeys.fileName}`,
+        },
         ...(Object.keys(locales).length > 0 ? { locales } : {}),
       };
 
