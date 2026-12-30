@@ -115,7 +115,7 @@
   border-color: var(--motion-border);
 }
 
-.om-dla-badge-warn {
+[data-motion-studio] .om-badge.om-dla-badge-warn {
   color: var(--motion-warning);
   background: var(--motion-warning-soft);
   border-color: transparent;
