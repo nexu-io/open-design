@@ -24,10 +24,12 @@ Produce striking, legible single-frame promotional visuals—either as standalon
    - When creating promotional art for an existing game or product, read its summary (highlights, verified screenshots, palette) first; inspect read-only source files if the summary is missing or stale. Never mutate the source project.
    - Lock exact brand name spelling (CJK/Latin), hero hex palette, visual motif, and requested aspect ratio (`1:1`, `3:4`, `9:16`, `16:9`) before generating.
    - **High-leverage clarification slots (slot dictionary only — trigger rules live in L1):** Only when L1 triggers a clarifying turn, ask at most 2 missing dimensions from: focal subject & mood, and format/aspect ratio (never re-ask details already stated or in composer options).
-2. **Compose with focal discipline:**
+2. **Compose with focal discipline & anti-AI-gloss craft:**
    - Commit to **one hero focal subject + one crisp headline** (+ at most one concise subtitle). Keep edges and store badge safe zones clear of critical text or faces.
+   - Place badges, tags, or typography only over calm negative space, an intentional dark/light scrim, or a dedicated typographic band—anchored cleanly inside image/canvas bounds with consistent inset margins, never crossing edges or covering faces/product logos.
    - Keep text rendered inside generated images concise (brand/game title only) and inspect every glyph visually—never ship corrupted or clipped CJK/Latin characters.
-   - For product photo compositing (e.g., transparent bottle onto dark plinth banner), pass the exact original product image as reference and lock product geometry, labels, and packaging text faithfully.
+   - For product photo compositing (e.g., transparent bottle onto dark plinth banner) or real-world subjects, pass the exact authentic product image as reference (or verify via web research when available) and lock product geometry, labels, and packaging text faithfully—never substitute a generic AI look-alike.
+   - **For editable HTML/SVG posters:** Bind `:root` OKLch palette tokens (1 dominant ground, 1 accent, at most 2 contrasting typefaces—distinct display + clean body), enforce paired WCAG AA contrast (`>= 4.5:1`), zero default Tailwind indigo/purple washes, zero emoji icons, zero orphaned 1–2 character widows on display headlines, and localized `./assets/` images only (no external placeholder CDNs).
 3. **Visual quality check before delivery:**
    - Verify exact dimensions/aspect ratio, unclipped edges, clean figure-ground contrast, accurate brand/title spelling, and zero stray UI chrome or watermarks.
    - Save the final image cleanly as a real file under the active project/output path and report only verified results.

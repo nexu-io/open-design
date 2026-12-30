@@ -16,12 +16,12 @@ Measure real visual identity tokens from reference websites or existing artifact
 1. **Extract from truth, never guess from memory:**
    - When given a live URL, screenshots, or an existing Game/Prototype, measure actual rendered colors, font families, spacing, contrast, and voice directly from the source. If an anti-bot or login wall blocks a live URL, pause and ask the user rather than guessing.
    - Never mutate the referenced source project while extracting its brand tokens.
-2. **Lock a compact 6-field Brand Spec:**
+2. **Lock a compact 6-field Brand Spec (never regress to generic Inter + Tailwind indigo):**
    - Official name & slogan (exact CJK & Latin spelling)
-   - 3–5 semantic color roles (dominant ground, secondary surface, primary text, secondary text, 1 primary accent—all WCAG AA contrast-checked)
-   - Typography pairing (display/headline + body + tabular numerals)
-   - 3 concrete visual motif cues (surface texture, grid/stroke feel, lighting/mood)
-   - Brand voice (3 adjectives + explicit anti-patterns)
+   - Six semantic color tokens in `oklch()` (`--bg`, `--surface`, `--fg`, `--muted`, `--border`, `--accent`, plus paired hover/focus foreground-background contrast checked to WCAG AA `>= 4.5:1` text / `>= 3:1` icons)
+   - Typography pairing (distinct display/headline + readable body + monospace/`tabular-nums`)
+   - 3–5 concrete visual motif rules (surface texture, grid/stroke weight, radius discipline, lighting/mood)
+   - Brand voice (3 adjectives + explicit anti-patterns to ban)
    - Canonical visual anchors (hero cover/logo/screenshot references)
 3. **Propagate consistently across deliverables:**
    - Apply identical hex tokens, typography feel, and naming across every downstream artifact (website/prototype, pitch PPT, standalone poster/logo PNG, motion promo video, voiceover audio) while honoring each deliverable's native craft standards.
