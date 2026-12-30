@@ -59,6 +59,15 @@ function buildOverrides(model: {
   return entries;
 }
 
+interface CaptionWrite {
+  pid: string;
+  seq: number;
+  body: string;
+}
+
+// A closed editor whose last write failed stays reported until another editor takes over.
+let releaseFailedWrite: (() => void) | null = null;
+
 /**
  * Auto-saves caption overrides to caption-overrides.json on every model change.
  * Also provides loadOverrides for reading existing overrides on edit mode entry.
@@ -78,6 +87,41 @@ export function useCaptionSync(projectId: string | null) {
   const editSeqRef = useRef(0);
   const inFlightRef = useRef<Promise<void> | null>(null);
 
+  const lastWriteRef = useRef<CaptionWrite | null>(null);
+  const nextWriteRef = useRef<CaptionWrite | null>(null);
+
+  const send = useCallback((write: CaptionWrite) => {
+    lastWriteRef.current = write;
+    inFlightRef.current = studioApiFetch(
+      buildProjectApiPath(write.pid, `/files/${encodeURIComponent("caption-overrides.json")}`),
+      {
+        method: "PUT",
+        headers: { "Content-Type": "text/plain", ...studioWriteHeaders() },
+        body: write.body,
+      },
+    )
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        // A newer edit may have re-armed the debounce while this PUT was in
+        // flight — its beforeunload/unmount flush still needs pending=true.
+        if (editSeqRef.current === write.seq) pendingRef.current = false;
+        const s = useCaptionStore.getState();
+        if (s.syncError) s.setSyncError(null);
+      })
+      .catch((error: unknown) => {
+        // Caption auto-save is a data-loss path: surface it to the user, not
+        // just telemetry. pendingRef stays true so beforeunload still warns.
+        trackEvent("studio_caption_autosave_failed", { error: String(error) });
+        useCaptionStore.getState().setSyncError("Caption changes couldn't be saved");
+      })
+      .finally(() => {
+        inFlightRef.current = null;
+        const next = nextWriteRef.current;
+        nextWriteRef.current = null;
+        if (next) send(next);
+      });
+  }, []);
+
   const save = useCallback(() => {
     const state = useCaptionStore.getState();
     // Note: deliberately no isEditMode guard — exiting caption mode (or any
@@ -93,40 +137,21 @@ export function useCaptionSync(projectId: string | null) {
       return;
     }
 
-    const seqAtSave = editSeqRef.current;
-    const overrides = buildOverrides(state.model);
-
-    const request = studioApiFetch(
-      buildProjectApiPath(pid, `/files/${encodeURIComponent("caption-overrides.json")}`),
-      {
-        method: "PUT",
-        headers: { "Content-Type": "text/plain", ...studioWriteHeaders() },
-        body: JSON.stringify(overrides, null, 2),
-      },
-    )
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        // A newer edit may have re-armed the debounce while this PUT was in
-        // flight — its beforeunload/unmount flush still needs pending=true.
-        if (editSeqRef.current === seqAtSave) pendingRef.current = false;
-        const s = useCaptionStore.getState();
-        if (s.syncError) s.setSyncError(null);
-      })
-      .catch((error: unknown) => {
-        // Caption auto-save is a data-loss path: surface it to the user, not
-        // just telemetry. pendingRef stays true so beforeunload still warns.
-        trackEvent("studio_caption_autosave_failed", { error: String(error) });
-        useCaptionStore.getState().setSyncError("Caption changes couldn't be saved");
-      })
-      .finally(() => {
-        if (inFlightRef.current === request) inFlightRef.current = null;
-      });
-    inFlightRef.current = request;
-  }, []);
+    const write = { pid, seq: editSeqRef.current, body: JSON.stringify(buildOverrides(state.model), null, 2) };
+    // Overlapping writes could land in the wrong order, so only the newest one waits its turn.
+    if (inFlightRef.current) nextWriteRef.current = write;
+    else send(write);
+  }, [send]);
 
   // Auto-save on model changes with 800ms debounce
   useMountEffect(() => {
     let prevModel = useCaptionStore.getState().model;
+    let closed = false;
+    releaseFailedWrite?.();
+    releaseFailedWrite = null;
+    const settled = async () => {
+      while (inFlightRef.current) await inFlightRef.current;
+    };
 
     const unsub = useCaptionStore.subscribe((state) => {
       if (!state.isEditMode || state.model === prevModel || !state.model) return;
@@ -141,7 +166,10 @@ export function useCaptionSync(projectId: string | null) {
       if (debounceRef.current) clearTimeout(debounceRef.current);
       pendingRef.current = true;
       editSeqRef.current++;
-      debounceRef.current = setTimeout(save, 800);
+      debounceRef.current = setTimeout(() => {
+        debounceRef.current = null;
+        save();
+      }, 800);
     });
 
     // Warn before the tab closes while an edit is unsaved.
@@ -158,15 +186,19 @@ export function useCaptionSync(projectId: string | null) {
     window.addEventListener("beforeunload", handleBeforeUnload);
 
     const unregister = registerDraftSource({
-      status: () => (pendingRef.current ? "saving" : "saved"),
+      status: () => {
+        if (!pendingRef.current) return "saved";
+        return inFlightRef.current || debounceRef.current ? "saving" : "unsaved";
+      },
       async flush() {
-        // Two overlapping writes could land in the wrong order.
-        while (inFlightRef.current) await inFlightRef.current;
+        await settled();
         if (!pendingRef.current) return;
         if (debounceRef.current) clearTimeout(debounceRef.current);
         debounceRef.current = null;
-        save();
-        await inFlightRef.current;
+        // The store may hold another project once this editor is closed.
+        if (!closed) save();
+        else if (lastWriteRef.current) send(lastWriteRef.current);
+        await settled();
       },
     });
 
@@ -182,9 +214,15 @@ export function useCaptionSync(projectId: string | null) {
         debounceRef.current = null;
         if (pendingRef.current) save();
       }
-      // The final write outlives this editor. Report it until it settles.
-      if (inFlightRef.current) void inFlightRef.current.finally(unregister);
-      else unregister();
+      closed = true;
+      // The final write outlives this editor. Report it until it is saved.
+      if (!pendingRef.current) unregister();
+      else
+        void settled().then(() => {
+          if (!pendingRef.current) return unregister();
+          releaseFailedWrite?.();
+          releaseFailedWrite = unregister;
+        });
       useCaptionStore.getState().setRetrySave(null);
     };
   });

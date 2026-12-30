@@ -58,29 +58,51 @@ it('flushes a pending caption edit and keeps a failed one unsaved', async () => 
   expect(request).toHaveBeenCalledTimes(2);
 });
 
-it('never overlaps caption writes and reports the last one after the editor closes', async () => {
+function Captions() {
+  useCaptionSync('project');
+  return null;
+}
+const editCaptions = (width: number) => act(async () => useCaptionStore.setState({
+  isEditMode: true, sourceFilePath: 'captions.html',
+  model: { width, height: 1, duration: 1, segments: new Map(), groups: new Map(), groupOrder: [] } as never,
+}));
+// Telemetry shares fetch and must not count as a caption write.
+function stubCaptionWrites(write: () => Promise<Response>) {
+  const request = vi.fn(write);
+  vi.stubGlobal('fetch', async (url: string) => (String(url).includes('caption-overrides') ? request() : new Response('{}')));
+  return request;
+}
+
+it('never overlaps caption writes from a flush, the debounce or a closing editor', async () => {
   const replies: (() => void)[] = [];
-  const request = vi.fn(() => new Promise<Response>(resolve => { replies.push(() => resolve(new Response('{}'))); }));
-  vi.stubGlobal('fetch', request);
-  function Captions() {
-    useCaptionSync('project');
-    return null;
-  }
+  const request = stubCaptionWrites(() => new Promise<Response>(resolve => { replies.push(() => resolve(new Response('{}'))); }));
   await render(<Captions />);
-  const edit = () => act(async () => useCaptionStore.setState({
-    isEditMode: true, sourceFilePath: 'captions.html',
-    model: { width: 1, height: 1, duration: 1, segments: new Map(), groups: new Map(), groupOrder: [] } as never,
-  }));
-  await edit();
+  await editCaptions(1);
   const first = flushDesktopDrafts(5000);
   await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
-  await edit();
-  const second = flushDesktopDrafts(5000);
-  await act(async () => { await Promise.resolve(); });
-  expect(request).toHaveBeenCalledTimes(1);
+  await editCaptions(2);
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 900)); });
+  await editCaptions(3);
   await render(null);
+  expect(request).toHaveBeenCalledTimes(1);
   expect(desktopDraftStatus().state).toBe('saving');
-  while (replies.length) await act(async () => { replies.shift()!(); await new Promise(resolve => setTimeout(resolve)); });
-  await Promise.all([first, second]);
+  await act(async () => { replies.shift()!(); });
+  await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  expect(desktopDraftStatus().state).toBe('saving');
+  await act(async () => { replies.shift()!(); });
   await vi.waitFor(() => expect(desktopDraftStatus().state).toBe('saved'));
+  await first;
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it('keeps a failed caption write reported after the editor closes, and can retry it', async () => {
+  let status = 500;
+  const request = stubCaptionWrites(async () => new Response('{}', { status }));
+  await render(<Captions />);
+  await editCaptions(1);
+  await render(null);
+  await vi.waitFor(() => expect(desktopDraftStatus().state).toBe('unsaved'));
+  status = 200;
+  await act(async () => { expect((await flushDesktopDrafts(1000)).state).toBe('saved'); });
+  expect(request).toHaveBeenCalledTimes(2);
 });

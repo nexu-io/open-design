@@ -45,11 +45,10 @@ function onEdit(event: Event) {
   revision++;
   // Removing a field mid-composition can swallow its compositionend.
   if (event instanceof InputEvent && !event.isComposing) composing = false;
-  const field = editable(event.target);
-  if (!field || strayFields.has(field)) return;
   // Nothing reads the status in a browser, so release removed fields here too.
   for (const old of strayFields) if (!old.isConnected) strayFields.delete(old);
-  strayFields.add(field);
+  const field = editable(event.target);
+  if (field) strayFields.add(field);
 }
 
 function onComposition(event: Event) {

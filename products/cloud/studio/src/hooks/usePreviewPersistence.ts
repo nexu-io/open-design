@@ -17,6 +17,7 @@ import {
   flushStudioPendingEdits,
   hasStudioPendingEdits,
   isStudioEditSaving,
+  subscribeStudioEditSaving,
   type StudioPendingEditsDrainResult,
 } from "../utils/studioPendingEdits";
 import { registerDraftSource } from "../utils/desktopDrafts";
@@ -193,11 +194,22 @@ export function usePreviewPersistence({
   }, []);
 
   useMountEffect(() => {
+    // Some edits never enter the queue, so their failure shows only in the drain result.
+    let drainFailed = false;
+    const unsubscribe = subscribeStudioEditSaving(() => {
+      if (isStudioEditSaving()) drainFailed = false;
+    });
     const unregister = registerDraftSource({
-      status: () => (isStudioEditSaving() || domEditSaveQueueRef.current?.isIdle() === false ? "saving" : "saved"),
-      flush: () => drainPendingDomEditSaves(),
+      status: () => {
+        if (isStudioEditSaving() || domEditSaveQueueRef.current?.isIdle() === false) return "saving";
+        return drainFailed || domEditSaveQueueRef.current?.hasFailed() ? "unsaved" : "saved";
+      },
+      async flush() {
+        drainFailed = (await drainPendingDomEditSaves()).status !== "clean";
+      },
     });
     return () => {
+      unsubscribe();
       unregister();
       domEditSaveQueueRef.current?.destroy();
     };
