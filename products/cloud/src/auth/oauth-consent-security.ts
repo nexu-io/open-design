@@ -1,12 +1,12 @@
-import { isAllowedNativeAppScheme } from './oauth21.ts';
+import { isAllowedOAuthNativeAppScheme } from './oauth21.ts';
 import type { Context } from 'hono';
 import { sha256Hex, timingSafeStringEqual, type AuthKeyValueCache } from './store.ts';
 
 // Browsers can enforce form-action on the redirect after a same-origin POST.
 function consentFormAction(redirectUri: string): string {
   const url = new URL(redirectUri);
-  // Native callbacks have opaque origins. Only emit a recognized scheme source.
-  if (isAllowedNativeAppScheme(url.protocol)) return url.protocol;
+  // Native origins are opaque. Emit only this callback's syntax-checked scheme.
+  if (isAllowedOAuthNativeAppScheme(url.protocol)) return url.protocol;
   // URL permits CSP delimiters and wildcards in hosts. Fail closed for those.
   if ((url.protocol === 'https:' || url.protocol === 'http:') &&
       (/^[a-z0-9.-]+$/.test(url.hostname) || url.hostname === '[::1]')) {

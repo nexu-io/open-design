@@ -1,4 +1,5 @@
 import { imageUploadConsent } from './image-upload-consent.ts';
+import { nativeAppConsentWarning } from './native-app-consent.ts';
 import {
   DEFAULT_PAT_SCOPES,
   type AuthContext,
@@ -81,6 +82,57 @@ export function isAllowedNativeAppScheme(protocol: string): boolean {
     ALLOWED_NATIVE_APP_SCHEMES.has(normalized) ||
     REVERSE_DNS_SCHEME_RE.test(normalized)
   );
+}
+
+// Browser internals, network protocols and OS launchers are not desktop sign-in callbacks.
+// Check these before the reverse-DNS rule (e.g. x-apple.systempreferences).
+const RESERVED_CALLBACK_SCHEMES = new Set([
+  'http', 'https', 'javascript', 'vbscript', 'data', 'file', 'blob', 'about', 'view-source', 'jar',
+  'filesystem', 'resource', 'content', 'intent', 'cid', 'urn', 'uuid', 'feed', 'feeds', 'podcast',
+  'chrome', 'chromium', 'edge', 'devtools', 'extension', 'browser', 'brave', 'opera', 'vivaldi',
+  'firefox', 'safari', 'webkit', 'applewebdata', 'wyciwyg', 'place', 'cached-favicon', 'page-icon',
+  'isolated-app', 'externalfile', 'android-app', 'android.resource', 'googlechrome', 'googlechromes',
+  'googlechrome-x-callback', 'msedge', 'read', 'reader',
+  'ws', 'wss', 'ftp', 'ftps', 'sftp', 'tftp', 'gopher', 'ssh', 'telnet', 'smb', 'cifs', 'afp',
+  'ldap', 'ldaps', 'rlogin', 'tn3270', 'nfs', 'vnc', 'rdp', 'dav', 'davs', 'webdav', 'webdavs',
+  'rtsp', 'rtsps', 'rtmp', 'magnet',
+  'mailto', 'tel', 'callto', 'sms', 'smsto', 'mms', 'mmsto', 'sip', 'sips', 'facetime',
+  'telprompt', 'imessage', 'messages', 'message', 'news', 'nntp', 'snews', 'irc', 'ircs',
+  'xmpp', 'aim', 'skype', 'webcal', 'webcals', 'ical', 'geo', 'maps',
+  // Windows shell, legacy URL monikers and application handlers.
+  'shell', 'search', 'search-ms', 'windowsdefender', 'cmd', 'powershell', 'wscript', 'cscript',
+  'mshta', 'res', 'mk', 'hcp', 'mhtml', 'its', 'msits', 'script', 'outlook', 'onenote',
+  'onenote-cmd', 'word', 'excel', 'powerpoint', 'calculator', 'bingmaps', 'windowsfeedback',
+  'bingweather', 'msnim', 'mshelp', 'microsoft.windows.camera', 'microsoft.windows.photos',
+  'microsoft.windows.store', 'zune', 'zunevideo', 'zunemusic', 'xbox', 'xboxgames', 'xboxliveapp',
+  // macOS Launch Services, system applications and stores.
+  'applescript', 'shortcuts', 'automator', 'finder', 'help', 'x-man-page', 'x-help-script',
+  'x-dictionary', 'x-web-search', 'x-coredata', 'x-finder', 'dict', 'photos', 'photos-redirect',
+  'addressbook', 'calshow', 'reminders', 'notes', 'mobilenotes', 'prefs', 'app-prefs',
+  'itms', 'itmss', 'itunes', 'macappstore', 'macappstores', 'appstore', 'music', 'podcasts', 'videos',
+]);
+const RESERVED_CALLBACK_PREFIXES = [
+  'ms-', 'microsoft-', 'windows-', 'chrome-', 'chromium-', 'edge-', 'moz-', 'safari-', 'webkit-',
+  'brave-', 'opera-', 'vivaldi-', 'firefox-', 'msedge-', 'facetime-', 'x-safari-',
+  'x-apple-', 'x-apple.', 'x-webkit-', 'itms-', 'itmss-',
+];
+
+// Only OAuth callbacks can use unlisted schemes. MCP Origins still require isAllowedNativeAppScheme.
+export function isAllowedOAuthNativeAppScheme(protocol: string): boolean {
+  // URL.protocol is lowercase. Require a single CSP scheme source with no empty labels.
+  if (!/^[a-z][a-z0-9+-]*(?:\.[a-z0-9+-]+)*:$/.test(protocol)) return false;
+  const scheme = protocol.slice(0, -1);
+  // Windows treats a single letter followed by a colon as a drive designator.
+  return scheme.length > 1
+    && !RESERVED_CALLBACK_SCHEMES.has(scheme)
+    && !RESERVED_CALLBACK_PREFIXES.some(prefix => scheme.startsWith(prefix));
+}
+
+/** Display and audit fields for a validated OAuth redirect. Never include path or query. */
+export function unlistedOAuthCallback(raw: string): { scheme: string; hostname: string } | null {
+  const url = URL.parse(raw);
+  if (!url || !isAllowedOAuthNativeAppScheme(url.protocol) || isAllowedNativeAppScheme(url.protocol)) return null;
+  return { scheme: url.protocol.slice(0, -1), hostname: url.hostname };
 }
 
 // `cb.example.` and `cb.example` are the same DNS name; `URL.hostname` keeps the terminal dot.
@@ -266,12 +318,13 @@ export function isAllowedOAuthRedirectUri(raw: string): boolean {
   if (parsed.protocol === 'http:') {
     return LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase());
   }
+  // URL strips tabs, newlines and surrounding C0 controls. Check the original input as well.
+  if (!isAllowedOAuthNativeAppScheme(parsed.protocol) || raw !== raw.trim() || /\p{Cc}/u.test(raw)) return false;
   if (isAllowedNativeAppScheme(parsed.protocol)) {
-    const hasAuthorityOrPath =
-      parsed.hostname.length > 0 || (parsed.pathname.length > 0 && parsed.pathname !== '/');
-    return hasAuthorityOrPath;
+    return parsed.hostname.length > 0 || (parsed.pathname.length > 0 && parsed.pathname !== '/');
   }
-  return false;
+  // Only known schemes retain the path-only callback form.
+  return parsed.hostname.length > 0 && !/[\s\\#]|%(?![a-f\d]{2})/i.test(raw);
 }
 
 export function isOAuthAccessToken(token: string): boolean {
@@ -422,6 +475,10 @@ export async function validateAuthorizeRequest(
     throw new CloudError('INVALID_ARGUMENT', 'redirect_uri does not match registered client', {
       status: 400,
     });
+  }
+  // Older registrations may include a now-reserved reverse-DNS handler.
+  if (!isAllowedOAuthRedirectUri(params.redirectUri)) {
+    throw new CloudError('INVALID_ARGUMENT', 'Invalid redirect_uri', { status: 400 });
   }
   if (isOAuthClientBlocked(client, cfg.blockedHttpsHosts)) {
     throw new CloudError('INVALID_ARGUMENT', 'OAuth client is blocked', { status: 400 });
@@ -849,6 +906,26 @@ const MCP_CLIENT_GLYPH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="curre
 
 const CHECK_ICON_SVG = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>`;
 
+function renderRedirectNotice(redirectUri?: string, verified?: boolean, language?: string): string {
+  const unlisted = redirectUri ? unlistedOAuthCallback(redirectUri) : null;
+  if (unlisted) {
+    const warning = nativeAppConsentWarning(language);
+    return `<span class="ui-badge ui-badge--warning">${escapeHtml(warning.title)}</span>
+        <b class="redirect-host">${escapeHtml(unlisted.scheme)}://${escapeHtml(unlisted.hostname)}</b>
+        <strong>${escapeHtml(warning.detail)}</strong>`;
+  }
+  const unverifiedHttpsHost = redirectUri && !verified ? httpsRedirectHostname(redirectUri) : null;
+  if (unverifiedHttpsHost) {
+    return `<span class="ui-badge ui-badge--warning">域名未验证</span>
+        <span>·</span>
+        <span>回调至 <b class="redirect-host">${escapeHtml(unverifiedHttpsHost)}</b></span>`;
+  }
+  const label = redirectUri ? formatRedirectHostLabel(redirectUri) : 'Local application';
+  return `<span class="ui-badge unverified-pill">应用名未经验证</span>
+        <span>·</span>
+        <span>回调至 ${escapeHtml(label)}</span>`;
+}
+
 export function renderOAuthConsentHtml(input: {
   language?: string;
   productName?: 'OpenDesign' | 'OpenGame' | 'OpenMotion';
@@ -891,18 +968,7 @@ export function renderOAuthConsentHtml(input: {
     .map((scope) => `<code class="ui-badge scope-pill">${escapeHtml(scope)}</code>`)
     .join('');
 
-  const redirectHostLabel = input.redirectUri
-    ? formatRedirectHostLabel(input.redirectUri)
-    : 'Local application';
-  const unverifiedHttpsHost =
-    input.redirectUri && !input.redirectHostVerified ? httpsRedirectHostname(input.redirectUri) : null;
-  const clientSubHtml = unverifiedHttpsHost
-    ? `<span class="ui-badge ui-badge--warning">域名未验证</span>
-        <span>·</span>
-        <span>回调至 <b class="redirect-host">${escapeHtml(unverifiedHttpsHost)}</b></span>`
-    : `<span class="ui-badge unverified-pill">应用名未经验证</span>
-        <span>·</span>
-        <span>回调至 ${escapeHtml(redirectHostLabel)}</span>`;
+  const clientSubHtml = renderRedirectNotice(input.redirectUri, input.redirectHostVerified, input.language);
   const primaryAccountName = input.userDisplayName || input.userEmail || '当前登录账号';
   const secondaryAccountEmail =
     input.userEmail && input.userEmail !== primaryAccountName ? input.userEmail : null;

@@ -763,6 +763,7 @@ describe('Streamable HTTP /mcp Multi-Replica Sessions, 23 Tools, Security & 10 M
     assert.equal(foreignOrigin.status, 403);
 
     for (const [idx, blockedOrigin] of [
+      'workbuddy://workbuddy',
       'file:///tmp/index.html',
       'jar:file:///tmp/x',
       'ms-msdt:/id',
