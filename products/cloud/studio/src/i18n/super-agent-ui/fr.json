@@ -107,7 +107,7 @@
   "Auto-approve tool runs": "Approuver automatiquement",
   "Paid media generation is disabled for this message. No paid media request was sent.": "La génération de médias payants est désactivée pour ce message. Aucune demande de média payant n’a été envoyée.",
   "Paid media approval is temporarily unavailable. No paid media request was sent. If you accept charges, enable automatic media generation and choose Auto-approve tool runs (Always allow), or try again later.": "L’approbation des médias payants est temporairement indisponible. Aucune demande de média payant n’a été envoyée. Si vous acceptez les frais, activez la génération automatique de médias et l’approbation automatique des outils (Toujours autoriser), ou réessayez plus tard.",
-  "Estimated cost: {credits} credits": "Coût estimé : {credits} crédits",
+  "Estimated cost: {amount}": "Coût estimé : {amount}",
   "Paid media approval": "Approbation de médias payants",
   "Paid media approved.": "Génération de médias payants approuvée.",
   "Paid media declined.": "Génération de médias payants refusée.",
@@ -2005,5 +2005,8 @@
   "Social template": "Modèle social",
   "Creative notes (optional)": "Notes créatives (facultatif)",
   "Leave blank to follow the template, or describe your twist": "Laissez vide pour suivre le modèle ou décrivez votre variante",
-  "Create a video using the “{title}” template.": "Créez une vidéo à partir du modèle « {title} »."
+  "Create a video using the “{title}” template.": "Créez une vidéo à partir du modèle « {title} ».",
+  "Billed by actual token usage": "Facturé selon l’utilisation réelle des jetons",
+  "Confirm & run": "Confirmer et lancer",
+  "Includes {count} text node(s) billed separately by actual token usage.": "Inclut {count} nœud(s) texte facturé(s) séparément selon l’utilisation réelle des jetons."
 }

@@ -49,7 +49,7 @@ for (const name of ['generate_media', 'retry_save_generation'] as const) {
     assert.ok(delays[0]! > STALE_MS - 15_000 && delays[0]! <= STALE_MS - 10_000);
     assert.deepEqual(row, before, 'an unexpired claim must stay untouched');
 
-    row.updatedAt = new Date(Date.now() - STALE_MS);
+    row.updatedAt = new Date(Date.now() - STALE_MS - 1_000);
     assert.equal((await deliver(name)).state, 'cancelled');
     assert.equal(row.state, 'cancelled');
     assert.equal(row.claimToken, null);
@@ -62,7 +62,7 @@ it('does not resubmit or report a clean cancellation when the upstream request s
   await deliver();
   assert.equal(delays.length, 1);
 
-  row.updatedAt = new Date(Date.now() - STALE_MS);
+  row.updatedAt = new Date(Date.now() - STALE_MS - 1_000);
   await assert.rejects(deliver(), { code: 'request_state_unknown' });
   assert.equal(row.state, 'failed');
   assert.equal(row.claimToken, null);

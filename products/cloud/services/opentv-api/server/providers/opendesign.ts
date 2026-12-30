@@ -33,6 +33,7 @@ import { REPO_ROOT } from '../paths.ts';
 import type { VideoSpec } from '../../../../packages/opentv-shared/workflow-scope.ts';
 import { canUsePersonalSummary } from '../../../../packages/opentv-shared/workspace-billing.ts';
 import { mediaLimitMessage, type MediaLimit } from '../../../../packages/opentv-shared/media-limit.ts';
+import { extractRequiredUsdFromError, formatQuoteUsd } from '../../../../packages/opentv-contracts/quote-usd.ts';
 import type { LinkBilling } from '../../../../packages/opentv-shared/link-billing.ts';
 import {
   cleanOpenDesignOutboundUrl,
@@ -2574,6 +2575,7 @@ export class OpenDesignMediaError extends Error {
   readonly limitCode?: MediaLimit;
   readonly status: number;
   readonly retryAfterMs?: number;
+  readonly requiredUsd?: number;
   readonly billing?: LinkBilling;
   readonly authExpired?: boolean;
 
@@ -2588,14 +2590,14 @@ export class OpenDesignMediaError extends Error {
     const policy = contentPolicyCategory(errText);
     const blocked = status === 403 && policy;
     const code = status === 402 ? 'insufficient_balance' : status === 403 && !blocked ? 'tier_limit_exceeded' : limit;
-    const requiredCredits = status === 402 ? /required\s+credits\s*[:=]\s*(\d+)/i.exec(errText)?.[1] : undefined;
+    const requiredUsd = status === 402 ? extractRequiredUsdFromError(errText) : undefined;
     const baseMessage = mediaLimitMessage(code, false);
     const unknownState = status === 409 ? parseUnknownRequestState(errText) : undefined;
     const message = blocked
       ? '内容未通过审核，请调整后再试。'
       : baseMessage
-        ? requiredCredits
-          ? `${baseMessage} (Required credits: ${requiredCredits})`
+        ? requiredUsd !== undefined
+          ? `${baseMessage} (Required: ${formatQuoteUsd(requiredUsd)})`
           : baseMessage
         : unknownState?.isUnknownState
           ? unknownState.taskId
@@ -2607,12 +2609,14 @@ export class OpenDesignMediaError extends Error {
     this.limitCode = limit;
     this.status = status;
     this.retryAfterMs = retryAfterMs;
+    this.requiredUsd = requiredUsd;
     if (status === 402 || (status === 403 && !blocked)) {
       const destination = new URL(cleanOpenDesignOutboundUrl(status === 402 ? 'billing_recharge' : 'billing_plan'));
       if (workspaceId) destination.searchParams.set('workspaceId', workspaceId);
       this.billing = {
         code: status === 402 ? 'insufficient_balance' : 'tier_limit_exceeded',
         rechargeUrl: destination.href,
+        ...(requiredUsd !== undefined ? { requiredUsd } : {}),
       };
     } else if (status === 401) {
       this.authExpired = true;

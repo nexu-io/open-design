@@ -49,8 +49,8 @@ export const BUILTIN_CONFIG_FIELD_TYPES: readonly BuiltinConfigFieldType[] = ['r
  * thumbprints authorized to sign first-party components (such as the Murmur
  * engine and future Local Bridge Daemon).
  *
- * Production desktop builds inject the real publisher Team ID and Windows
- * Authenticode thumbprints at bundle time via `desktop/scripts/build.mjs`.
+ * A bundler can inject the real publisher Team ID and Windows Authenticode
+ * thumbprints by defining the constants below at bundle time.
  */
 declare const __OPENMOTION_MURMUR_APPLE_TEAM_ID__: string | undefined;
 declare const __OPENMOTION_MURMUR_WIN_THUMBPRINTS__: string | undefined;

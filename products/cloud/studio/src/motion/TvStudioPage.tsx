@@ -16,6 +16,7 @@ import { useI18n } from '../i18n/I18n';
 import { useIsKnownCloudGuest } from '../utils/cloudRuntime';
 import { useAccountSummary } from './AccountSettings';
 import { buildLoginUrl, navigateToHostedLogin } from './accountLogin';
+import { registerCanvasFrame } from '../utils/desktopDrafts';
 import { useUnsentContent } from './unsentContent';
 import { useAgentRuntimes } from './useAgentRuntimes';
 import './tvStudio.css';
@@ -82,6 +83,7 @@ export function TvStudioPage({
   const frameRef = useRef<HTMLIFrameElement>(null);
   const unsentSources = useRef(new Set<string>());
   useUnsentContent(() => unsentSources.current.size > 0);
+  useEffect(() => registerCanvasFrame(() => frameRef.current), []);
   const activeRef = useRef(active);
   const wasActiveRef = useRef(active);
   activeRef.current = active;

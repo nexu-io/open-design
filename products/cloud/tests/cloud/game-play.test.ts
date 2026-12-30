@@ -1370,3 +1370,43 @@ it('keeps public card lists scoped to locale, publication and live visibility wi
   large.title = 'Smaller';
   assert.equal(JSON.parse(await catalog.cardList('fr')).games[0].title, large.title);
 });
+
+it('PublicGameCatalog.cards batches up to 24 public cards in requested order with locale slimming', async () => {
+  const makeCard = (id: string, title: string, frTitle: string): GameCard => ({
+    id, title, description: 'Desc', controls: 'Tap', source: 'template', status: 'published', genre: 'racing',
+    style: null, setting: null, multiplayer: false, maxPlayers: 1, cover: `/covers/${id}.webp`, playUrl: `/play/${id}`,
+    plays: 0, likes: 0, dislikes: 0, reaction: 0, favorite: false, remixOf: null,
+    createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    i18n: { en: { title }, fr: { title: frTitle, description: 'Fr' }, de: { title: `DE ${title}` } },
+  });
+  const cards = new Map<string, GameCard>();
+  const ids = new Set<string>();
+  for (let i = 1; i <= 30; i++) {
+    const id = `game-${i}`;
+    ids.add(id);
+    cards.set(id, makeCard(id, `Game ${i}`, `Jeu ${i}`));
+  }
+  const source = new BuiltinTemplateGameSource({
+    cacheDir: null,
+    resolveTemplatesRoot: async () => ({ dir: '', fromPrism: true, publicationId: 'batch-1', gameIds: ids, cards }),
+  });
+  const catalog = new PublicGameCatalog(source);
+  const app = new Hono();
+  app.get('/games/cards', c => catalog.cards(c));
+
+  const emptyRes = await app.request('/games/cards');
+  assert.equal(emptyRes.status, 200);
+  assert.match(emptyRes.headers.get('cache-control') ?? '', /^public,\s*max-age=60/);
+  assert.deepEqual(await emptyRes.json(), { games: [] });
+
+  const orderedRes = await app.request('/games/cards?ids=game-3,game-1,game-3,missing-id&locale=fr');
+  assert.equal(orderedRes.status, 200);
+  const orderedBody = await orderedRes.json() as { games: GameCard[] };
+  assert.deepEqual(orderedBody.games.map(g => g.id), ['game-3', 'game-1']);
+  assert.deepEqual(Object.keys(orderedBody.games[0].i18n ?? {}), ['fr']);
+
+  const manyIds = Array.from({ length: 30 }, (_, i) => `game-${i + 1}`).join(',');
+  const cappedRes = await app.request(`/games/cards?ids=${manyIds}&locale=en`);
+  const cappedBody = await cappedRes.json() as { games: GameCard[] };
+  assert.equal(cappedBody.games.length, 24);
+});

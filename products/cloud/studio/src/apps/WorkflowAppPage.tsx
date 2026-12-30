@@ -1,21 +1,32 @@
+import { Suspense } from 'react';
 import { Button } from 'open-design-ui/button';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
-import '../motion/assets.css';
+import { warmModule } from '../utils/chunkLoadRecovery';
+import { lazyWithChunkReload } from '../utils/chunkReload';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { WorkflowAppsHostPage } from './WorkflowAppsHostPage';
 import { DramaAdIntakePanel } from './DramaAdIntakePanel';
-import { DramaAdModals } from './DramaAdModals';
 import { TurnaroundReview } from './TurnaroundImage';
-import { DramaAdQueuePanel } from './DramaAdQueuePanel';
-import { DramaAdStagePanel } from './DramaAdStagePanel';
-import { SchemaWorkflowAppMain } from './SchemaWorkflowAppMain';
 import { useWorkflowAppWorkbench } from './useWorkflowAppWorkbench';
 import './workflowApps.css';
-import './workflowAppsStage.css';
+
+const loadDramaAdQueuePanel = () =>
+  import('./DramaAdQueuePanel').then((m) => ({ default: m.DramaAdQueuePanel }));
+const loadDramaAdStagePanel = () =>
+  import('./DramaAdStagePanel').then((m) => ({ default: m.DramaAdStagePanel }));
+const loadSchemaWorkflowAppMain = () =>
+  import('./SchemaWorkflowAppMain').then((m) => ({ default: m.SchemaWorkflowAppMain }));
+const loadDramaAdModals = () =>
+  import('./DramaAdModals').then((m) => ({ default: m.DramaAdModals }));
+
+const LazyDramaAdQueuePanel = lazyWithChunkReload(loadDramaAdQueuePanel);
+const LazyDramaAdStagePanel = lazyWithChunkReload(loadDramaAdStagePanel);
+const LazySchemaWorkflowAppMain = lazyWithChunkReload(loadSchemaWorkflowAppMain);
+const LazyDramaAdModals = lazyWithChunkReload(loadDramaAdModals);
 
 interface WorkflowAppPageProps {
   readonly slug?: string | null;
@@ -35,6 +46,15 @@ export function WorkflowAppPage({ slug, onSelectApp }: WorkflowAppPageProps) {
 function LegacyWorkflowAppPage({ slug }: { readonly slug?: string | null }) {
   const { t } = useI18n();
   const wb = useWorkflowAppWorkbench(slug);
+  const anyModalOpen =
+    wb.cloneModalOpen || wb.exportModalOpen || wb.pricingModalOpen || Boolean(wb.lightboxUrl);
+  const warmQueueAndStage = () => {
+    void warmModule(loadDramaAdQueuePanel);
+    void warmModule(loadDramaAdStagePanel);
+  };
+  const warmModals = () => {
+    void warmModule(loadDramaAdModals);
+  };
 
   return (
     <div className="od-wa-page">
@@ -57,6 +77,8 @@ function LegacyWorkflowAppPage({ slug }: { readonly slug?: string | null }) {
               aria-expanded={wb.queueOpen}
               aria-controls={wb.queueOpen ? 'od-wa-queue' : undefined}
               icon={<RemixIcon name="stack-line" size={15} />}
+              onMouseEnter={warmQueueAndStage}
+              onFocus={warmQueueAndStage}
               onClick={() => wb.setQueueOpen((open) => !open)}
             >
               {t('24h Queue')}
@@ -73,6 +95,8 @@ function LegacyWorkflowAppPage({ slug }: { readonly slug?: string | null }) {
               variant="plain"
               type="button"
               className="od-wa-slot-pill"
+              onMouseEnter={warmModals}
+              onFocus={warmModals}
               onClick={() => wb.setPricingModalOpen(true)}
             >
               <span className="od-wa-pulse-dot" aria-hidden="true" />
@@ -125,6 +149,7 @@ function LegacyWorkflowAppPage({ slug }: { readonly slug?: string | null }) {
             liveVideoModels={wb.liveVideoModels}
             selectedImageModel={wb.selectedImageModel}
             selectedVideoModel={wb.selectedVideoModel}
+            catalogLoading={wb.catalogLoading}
             previewCatalogNeeded={wb.previewCatalogNeeded}
             catalogProviders={wb.catalogProviders}
             unifiedCloudOnly={wb.unifiedCloudOnly}
@@ -166,109 +191,119 @@ function LegacyWorkflowAppPage({ slug }: { readonly slug?: string | null }) {
           />
 
           {wb.queueOpen && (
-            <DramaAdQueuePanel
-              queueScope={wb.queueScope}
-              queueFilter={wb.queueFilter}
-              queueCounts={wb.queueCounts}
-              filteredRuns={wb.filteredRuns}
-              selectedRun={wb.selectedRun}
-              todayCompleted={wb.todayCompletedCount}
-              runVideoModelLabel={wb.runVideoModelLabel}
-              onScopeChange={wb.setQueueScope}
-              onFilterChange={wb.setQueueFilter}
-              onManualRefresh={wb.refreshManual}
-              onBatchApprove={() => void wb.handleBatchApprove()}
-              onSelectRun={wb.showRun}
-              onOpenExport={() => wb.setExportModalOpen(true)}
-            />
+            <Suspense fallback={null}>
+              <LazyDramaAdQueuePanel
+                queueScope={wb.queueScope}
+                queueFilter={wb.queueFilter}
+                queueCounts={wb.queueCounts}
+                filteredRuns={wb.filteredRuns}
+                selectedRun={wb.selectedRun}
+                todayCompleted={wb.todayCompletedCount}
+                runVideoModelLabel={wb.runVideoModelLabel}
+                onScopeChange={wb.setQueueScope}
+                onFilterChange={wb.setQueueFilter}
+                onManualRefresh={wb.refreshManual}
+                onBatchApprove={() => void wb.handleBatchApprove()}
+                onSelectRun={wb.showRun}
+                onOpenExport={() => wb.setExportModalOpen(true)}
+              />
+            </Suspense>
           )}
 
           {wb.stageOpen && (
-            <DramaAdStagePanel
-              activeSlug={wb.activeSlug}
-              selectedRun={wb.selectedRun}
-              selectedRunPreset={wb.selectedRunPreset}
-              selectedRunCastUsd={wb.selectedRunCastUsd}
-              rerollPreset={wb.rerollPreset}
-              modelCheckWarning={wb.modelCheckWarning}
-              alternativeVideoModels={wb.alternativeVideoModels}
-              selectedVideoModel={wb.selectedVideoModel}
-              stageTab={wb.stageTab}
-              deliverMode={wb.deliverMode}
-              castAdjustNote={wb.castAdjustNote}
-              viewingCastVersion={wb.viewingCastVersion}
-              runVideoModelLabel={wb.runVideoModelLabel}
-              onStageTabChange={wb.setStageTab}
-              onDeliverModeChange={wb.setDeliverMode}
-              onCastAdjustNoteChange={wb.setCastAdjustNote}
-              onViewingCastVersionChange={wb.setViewingCastVersion}
-              onOpenLightbox={wb.setLightboxUrl}
-              onOpenClone={() => { wb.setCloneScenes([]); wb.setClonePersonas([]); wb.setCloneModalOpen(true); }}
-              onOpenExport={() => wb.setExportModalOpen(true)}
-              onCloseStage={() => {
-                wb.setStageOpen(false);
-                window.requestAnimationFrame(() => wb.queueButtonRef.current?.focus());
-              }}
-              onConfirmRun={(run) => void wb.handleConfirmRun(run)}
-              onRerollCast={(run) => void wb.handleRerollCast(run)}
-              onRerollShot={wb.handleRerollShot}
-              onRetryStitch={(run) => void wb.handleRetryStitch(run)}
-              recoveringClips={wb.recoveringClips}
-              retryingClips={wb.retryingClips}
-              onRecoverClips={(run) => void wb.handleRecoverClips(run)}
-              onCancelRun={(run) => void wb.handleCancelRun(run)}
-            />
+            <Suspense fallback={null}>
+              <LazyDramaAdStagePanel
+                activeSlug={wb.activeSlug}
+                selectedRun={wb.selectedRun}
+                selectedRunPreset={wb.selectedRunPreset}
+                selectedRunCastUsd={wb.selectedRunCastUsd}
+                rerollPreset={wb.rerollPreset}
+                modelCheckWarning={wb.modelCheckWarning}
+                alternativeVideoModels={wb.alternativeVideoModels}
+                selectedVideoModel={wb.selectedVideoModel}
+                stageTab={wb.stageTab}
+                deliverMode={wb.deliverMode}
+                castAdjustNote={wb.castAdjustNote}
+                viewingCastVersion={wb.viewingCastVersion}
+                runVideoModelLabel={wb.runVideoModelLabel}
+                onStageTabChange={wb.setStageTab}
+                onDeliverModeChange={wb.setDeliverMode}
+                onCastAdjustNoteChange={wb.setCastAdjustNote}
+                onViewingCastVersionChange={wb.setViewingCastVersion}
+                onOpenLightbox={wb.setLightboxUrl}
+                onOpenClone={() => { wb.setCloneScenes([]); wb.setClonePersonas([]); wb.setCloneModalOpen(true); }}
+                onOpenExport={() => wb.setExportModalOpen(true)}
+                onCloseStage={() => {
+                  wb.setStageOpen(false);
+                  window.requestAnimationFrame(() => wb.queueButtonRef.current?.focus());
+                }}
+                onConfirmRun={(run) => void wb.handleConfirmRun(run)}
+                onRerollCast={(run) => void wb.handleRerollCast(run)}
+                onRerollShot={wb.handleRerollShot}
+                onRetryStitch={(run) => void wb.handleRetryStitch(run)}
+                recoveringClips={wb.recoveringClips}
+                retryingClips={wb.retryingClips}
+                onRecoverClips={(run) => void wb.handleRecoverClips(run)}
+                onCancelRun={(run) => void wb.handleCancelRun(run)}
+              />
+            </Suspense>
           )}
         </main>
         </TurnaroundReview>
       ) : (
-        <SchemaWorkflowAppMain
-          activeSlug={wb.activeSlug}
-          activeApp={wb.activeApp}
-          formTitle={wb.formTitle}
-          formValues={wb.formValues}
-          runs={wb.runs}
-          submitting={wb.submitting}
-          onFormTitleChange={wb.setFormTitle}
-          onFormValueChange={(key, value) => wb.setFormValues((prev) => ({ ...prev, [key]: value }))}
-          onSubmit={() => void wb.handleSubmitSchemaForm()}
-          onRefresh={wb.refreshManual}
-        />
+        <Suspense fallback={null}>
+          <LazySchemaWorkflowAppMain
+            activeSlug={wb.activeSlug}
+            activeApp={wb.activeApp}
+            formTitle={wb.formTitle}
+            formValues={wb.formValues}
+            runs={wb.runs}
+            submitting={wb.submitting}
+            onFormTitleChange={wb.setFormTitle}
+            onFormValueChange={(key, value) => wb.setFormValues((prev) => ({ ...prev, [key]: value }))}
+            onSubmit={() => void wb.handleSubmitSchemaForm()}
+            onRefresh={wb.refreshManual}
+          />
+        </Suspense>
       )}
 
-      <DramaAdModals
-        activeSlug={wb.activeSlug}
-        selectedRun={wb.selectedRun}
-        selectedRunPreset={wb.selectedRunPreset}
-        concurrencyLimit={wb.concurrencyLimit}
-        pricingRows={wb.pricingRows}
-        selectedShotCounts={wb.selectedShotCounts}
-        cloneModalOpen={wb.cloneModalOpen}
-        cloneCount={wb.cloneCount}
-        cloneScenes={wb.cloneScenes}
-        clonePersonas={wb.clonePersonas}
-        exportModalOpen={wb.exportModalOpen}
-        exportIncludes={wb.exportIncludes}
-        pricingModalOpen={wb.pricingModalOpen}
-        lightboxUrl={wb.lightboxUrl}
-        onCloneModalOpenChange={wb.setCloneModalOpen}
-        onCloneCountChange={wb.setCloneCount}
-        onToggleCloneScene={(scene) =>
-          wb.setCloneScenes((prev) => (prev.includes(scene) ? prev.filter((s) => s !== scene) : [...prev, scene]))
-        }
-        onToggleClonePersona={(persona) =>
-          wb.setClonePersonas((prev) =>
-            prev.includes(persona) ? prev.filter((p) => p !== persona) : [...prev, persona],
-          )
-        }
-        onSubmitCloneVariants={() => void wb.handleCloneVariants()}
-        onExportModalOpenChange={wb.setExportModalOpen}
-        onToggleExportInclude={(key, on) =>
-          wb.setExportIncludes((prev) => (on ? [...prev, key] : prev.filter((k) => k !== key)))
-        }
-        onPricingModalOpenChange={wb.setPricingModalOpen}
-        onCloseLightbox={() => wb.setLightboxUrl(null)}
-      />
+      {anyModalOpen && (
+        <Suspense fallback={null}>
+          <LazyDramaAdModals
+            activeSlug={wb.activeSlug}
+            selectedRun={wb.selectedRun}
+            selectedRunPreset={wb.selectedRunPreset}
+            concurrencyLimit={wb.concurrencyLimit}
+            pricingRows={wb.pricingRows}
+            selectedShotCounts={wb.selectedShotCounts}
+            cloneModalOpen={wb.cloneModalOpen}
+            cloneCount={wb.cloneCount}
+            cloneScenes={wb.cloneScenes}
+            clonePersonas={wb.clonePersonas}
+            exportModalOpen={wb.exportModalOpen}
+            exportIncludes={wb.exportIncludes}
+            pricingModalOpen={wb.pricingModalOpen}
+            lightboxUrl={wb.lightboxUrl}
+            onCloneModalOpenChange={wb.setCloneModalOpen}
+            onCloneCountChange={wb.setCloneCount}
+            onToggleCloneScene={(scene) =>
+              wb.setCloneScenes((prev) => (prev.includes(scene) ? prev.filter((s) => s !== scene) : [...prev, scene]))
+            }
+            onToggleClonePersona={(persona) =>
+              wb.setClonePersonas((prev) =>
+                prev.includes(persona) ? prev.filter((p) => p !== persona) : [...prev, persona],
+              )
+            }
+            onSubmitCloneVariants={() => void wb.handleCloneVariants()}
+            onExportModalOpenChange={wb.setExportModalOpen}
+            onToggleExportInclude={(key, on) =>
+              wb.setExportIncludes((prev) => (on ? [...prev, key] : prev.filter((k) => k !== key)))
+            }
+            onPricingModalOpenChange={wb.setPricingModalOpen}
+            onCloseLightbox={() => wb.setLightboxUrl(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

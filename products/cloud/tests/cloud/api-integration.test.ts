@@ -4,6 +4,7 @@ import { verifyMediaDiscovery } from './media-quote-api-cases.ts';
 import { registerMediaQueue100ApiCases } from './media-queue-100-api-cases.ts';
 import { assertStudioFeatureMeta } from './studio-feature-meta.ts';
 import { registerMergedPreviewOriginCases } from './merged-preview-origin-cases.ts';
+import { registerVelaWorkbenchCases } from './vela-workbench-api-cases.ts';
 import { registerPrismReadinessCases } from './prism-readiness-api-cases.ts';
 import { connectMcp, registerAccountApiCases } from './signup-grant-api-cases.ts';
 import { registerSeedance26VideoCases } from './seedance26-api-cases.ts';
@@ -746,7 +747,9 @@ it('returns an uncacheable 413 for oversized user feedback without an unhandled 
 });
 
 registerImageUploadCases(createApiFixture);
-registerAccountApiCases(createApiFixture, SILENT_LOGGER, 'opengame');
+const gameProduct = 'opengame';
+registerAccountApiCases(createApiFixture, SILENT_LOGGER, gameProduct);
+registerVelaWorkbenchCases(createApiFixture, gameProduct);
 
 describe('Cloud read ownership', () => {
   it('isolates project reads across OpenGame workspaces', async (t) => {
@@ -3918,6 +3921,21 @@ describe('Cloud API Entrypoint — Static Assets, Read-Only GSAP & API 404 vs SP
       assert.match(
         isolatedHtml,
         /<link rel="preconnect" href="https:\/\/r\.open-design\.ai" crossorigin>/,
+      );
+      assert.equal(
+        (isolatedHtml.match(/rel="preconnect" href="https:\/\/r\.open-design\.ai"/g) ?? []).length,
+        1,
+      );
+      const isolatedAgent = await isolated.app.request('/agent');
+      assert.equal(isolatedAgent.status, 200);
+      const isolatedAgentHtml = await isolatedAgent.text();
+      assert.doesNotMatch(
+        isolatedAgentHtml,
+        /<link rel="preconnect" href="https:\/\/preview\.example\.test"/,
+      );
+      assert.equal(
+        (isolatedAgentHtml.match(/rel="preconnect" href="https:\/\/r\.open-design\.ai"/g) ?? []).length,
+        1,
       );
     }
   });

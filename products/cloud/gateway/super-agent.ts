@@ -9438,7 +9438,7 @@ export class SuperAgentConversations {
     const deliveryProjects = promoted ? [...projects, promoted] : projects;
     for (const project of deliveryProjects) {
       if (project.studio !== 'design') continue;
-      const shown = active.chat.artifacts.some(item => item.kind === 'design-project' && item.projectId === project.projectId);
+      const shown = active.chat.artifacts.findLast(item => item.kind === 'design-project' && item.projectId === project.projectId);
       const writableShelf = project.access === 'rw' && Boolean(project.shelfProjectId);
       if (shown && !writableShelf) continue;
       try {
@@ -9456,9 +9456,13 @@ export class SuperAgentConversations {
           (active.mutatedDesignIds ??= new Set()).add(project.projectId);
           (active.savedDesignVersions ??= new Map()).set(project.projectId, id);
         };
-        if (shown && !version) {
+        // opendesign_present may have saved this exact revision earlier in the turn.
+        // Reuse its card, but still verify the entry and preview before counting delivery.
+        const existingCard = !version ? shown : undefined;
+        if (existingCard) {
+          if (!recorded?.savedVersionId) continue;
           rememberSave();
-          continue;
+          if (!recorded.contentChanged) continue;
         }
         const detail = recorded?.project ?? await designs.get(project.projectId);
         // Never auto-deliver an unmodified blank starter placeholder as a completed artifact card.
@@ -9474,13 +9478,13 @@ export class SuperAgentConversations {
           });
           continue;
         }
-        const presented = await this.presentChatArtifact(
+        const presented = existingCard ?? await this.presentChatArtifact(
           active,
           await this.resolvePresentedArtifact({ kind: 'design-project', projectId: project.projectId }),
           false,
         );
         (active.touchedDesignIds ??= new Set()).add(project.projectId);
-        rememberSave();
+        if (!existingCard) rememberSave();
 
         // Emit `work_usable_reached(verification="preview_verified")` only after all 3 server-verified gates pass:
         // (1) real non-empty authored/template entry file persisted in snapshot (never an unedited blank starter stub),
@@ -9489,7 +9493,7 @@ export class SuperAgentConversations {
         const hasAuthoredContent = isAuthoredDesignProject({
           source: detail.source,
           versionLabel: detail.versionLabel,
-          hasNewVersion: Boolean(version),
+          hasNewVersion: Boolean(version || recorded?.savedVersionId),
         });
         const hasPersistedEntry = hasAuthoredContent && hasPersistedDesignEntry(detail);
         const hasPreviewableCard = Boolean(presented?.url || detail.previewUrl)
@@ -9503,8 +9507,9 @@ export class SuperAgentConversations {
         }
         if (hasPersistedEntry && hasPreviewableCard && !verificationBlocked) {
           (active.deliveredDesignIds ??= new Set()).add(project.projectId);
-          if (recorded?.contentChanged && version && project.shelfProjectId && detail.revision
-            && (!version.revision || version.revision === revisions[project.shelfProjectId])) {
+          const savedNow = recorded?.contentChanged && version && project.shelfProjectId
+            && (!version.revision || version.revision === revisions[project.shelfProjectId]);
+          if (detail.revision && (existingCard || savedNow)) {
             active.pilotDelivery?.candidates.set(presented.id, detail.revision);
           }
           if (bridge && deliveryActor) {
