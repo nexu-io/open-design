@@ -48,6 +48,20 @@
         "run": "od-harness init --check",
         "when": [".agents/**", ".claude/**", ".codex/**", ".gitattributes", "package.json", ".harness/config.json"],
         "quick": true
+      },
+      {
+        "id": "odui-lint",
+        "run": "odui-lint --base \"$HARNESS_BASE_REF\"",
+        "when": [
+          "studio/src/**",
+          "packages/game/src/**",
+          "packages/game-model-preview/**",
+          "packages/opendesign-studio/src/**",
+          "packages/opendesign-share-web/src/**",
+          "odui-lint.config.mjs"
+        ],
+        "quick": true,
+        "findingExitCodes": [1]
       }
     ]
   }

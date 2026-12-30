@@ -36,7 +36,7 @@
     "design:tokens": "node --experimental-strip-types scripts/design-tokens.ts",
     "design:check": "node --experimental-strip-types scripts/design-check.ts",
     "design:lint": "odui-lint --changed",
-    "design:lint:ci": "odui-lint --base origin/cloud/opendesign --head HEAD",
+    "design:lint:ci": "odui-lint --base origin/next --head HEAD",
     "pretest": "npm run build:studio",
     "prepackage:plugin": "npm run build:studio",
     "test:cold-home": "node studio/tests/e2e/cold-home.mjs",

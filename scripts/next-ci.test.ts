@@ -75,3 +75,12 @@ it("passes next-gate only for successful desktop checks or a proven product-only
   }
   assert.deepEqual(passed, ["success/true/skipped", "success/false/success"]);
 });
+
+it("wires cloud design checks and odui-lint into opengame-checks", () => {
+  const cloudCi = readFileSync(join(import.meta.dirname, "../.github/workflows/opengame-checks.yml"), "utf8");
+  assert.match(cloudCi, /\n  design:\n/);
+  assert.match(cloudCi, /npm run design:check/);
+  assert.match(cloudCi, /node --test tests\/ui-metrics\.test\.ts/);
+  assert.match(cloudCi, /npm run design:lint -- --base "\$BASE_SHA" --head HEAD --github-annotations/);
+  assert.match(cloudCi, /npm --prefix packages\/workflow-apps-web run lint:ui -- --base "\$BASE_SHA" --head HEAD --github-annotations/);
+});
