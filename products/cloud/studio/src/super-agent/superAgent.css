@@ -12068,9 +12068,9 @@ button.om-sa-stream-title:hover:not(:disabled) {
   }
 }
 
-/* Use the existing space above the headline. Wrapped tools grow in flow. */
-.om-sa-stream[data-mode='design'] .om-sa-mode-showcase:has(> .om-sa-design-tools-slot),
-.om-sa-stream[data-mode='design'] .om-sa-mode-showcase[data-design-layout='tabs']:has(> .om-sa-design-tools-slot) {
+/* Use the existing space above the headline only when the tools slot has mounted content. */
+.om-sa-stream[data-mode='design'] .om-sa-mode-showcase:has(> .om-sa-design-tools-slot:not(:empty)),
+.om-sa-stream[data-mode='design'] .om-sa-mode-showcase[data-design-layout='tabs']:has(> .om-sa-design-tools-slot:not(:empty)) {
   padding-block-start: 0;
 }
 
@@ -12078,7 +12078,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   min-block-size: max(40px, var(--sa-showcase-top) - var(--motion-space-18));
 }
 
-.om-sa-stream[data-mode='design'] .om-sa-design-tools-slot + .om-sa-mode-hero {
+.om-sa-stream[data-mode='design'] .om-sa-design-tools-slot:not(:empty) + .om-sa-mode-hero {
   padding-block-start: 0;
 }
 

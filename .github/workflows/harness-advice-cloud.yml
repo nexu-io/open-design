@@ -38,13 +38,15 @@ jobs:
           package-manager-cache: false
       - name: Install public tools from the lockfile
         run: |
-          # A full install needs private packages. Knip loads the build, test and database configs.
+          # A full install needs private packages. Knip loads the build, test and database configs;
+          # verify.extra also runs odui-lint on changed UI files.
           mkdir "$RUNNER_TEMP/tools"
-          jq '{name: "harness-tools", version: "0.0.0", private: true, devDependencies: (.devDependencies | {
+          jq '{name, version, private: true, devDependencies: (.devDependencies | {
             "@opendesignai/harness", jscpd, knip, oxlint, vite, vitest, "@vitejs/plugin-react",
-            "@tailwindcss/vite", esbuild, "drizzle-kit"})}' package.json > "$RUNNER_TEMP/tools/package.json"
+            "@tailwindcss/vite", esbuild, "drizzle-kit", "open-design-ui", "open-design-ui-lint",
+            tailwindcss})}' package.json > "$RUNNER_TEMP/tools/package.json"
           cp package-lock.json "$RUNNER_TEMP/tools/"
-          npm ci --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund
+          (cd "$RUNNER_TEMP/tools" && npm ci --ignore-scripts --no-audit --no-fund)
           mv "$RUNNER_TEMP/tools/node_modules" node_modules
       - name: Compare with the PR base
         run: |

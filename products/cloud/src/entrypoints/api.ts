@@ -448,6 +448,7 @@ import { ShutdownCoordinator, closeHttpServerWithDrain, retireDrainingSockets } 
 import { StorageService } from '../infra/storage.ts';
 import { parseStudioCspExtraFrameOrigins } from '../infra/studio-csp.ts';
 import { applyIsolatedPreviewHeaders, buildStudioDocumentSecurityHeaders, normalizeCspOrigin, oneTapGuestProbeMeta, studioDocumentPolicies, hostedPopupMeta, hostedPopupOrigin } from './studio-document-headers.ts';
+import { createStudioAssetFallback } from './studio-asset-fallback.ts';
 import { missingStudioBuildAssetResponse } from './studio-build-assets.ts';
 export { buildStudioDocumentSecurityHeaders };
 import {
@@ -4649,9 +4650,11 @@ export function createApiApp(deps: CreateApiAppDeps): {
     previewOrigin: previewHostIsolationEnabled && previewOriginUrl ? previewOriginUrl.origin : null,
   });
 
+  const archive = config.STUDIO_ASSET_ARCHIVE_ENABLED ? createStudioAssetFallback(storage, logger) : null;
   const handleStaticPath = async (c: Context) => {
+    const pathname = new URL(c.req.url).pathname;
     const response = await serveStaticAsset(
-      new URL(c.req.url).pathname,
+      pathname,
       runtimeRoot,
       c.req.method === 'HEAD',
       {
@@ -4660,6 +4663,9 @@ export function createApiApp(deps: CreateApiAppDeps): {
         acceptEncoding: c.req.header('accept-encoding'),
       },
     );
+    if (archive && response?.status === 404) {
+      return await archive(pathname, c.req.method, c.req.raw.headers) ?? response;
+    }
     if (response) return response;
     return c.notFound();
   };
