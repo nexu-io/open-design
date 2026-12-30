@@ -1582,9 +1582,20 @@ it('lists primary destinations in the browse top bar and switches to the Super A
   expect(container.querySelector('.om-app-sidebar-new-task')?.getAttribute('aria-current')).toBe('page');
   const railNav = container.querySelector('.om-app-sidebar nav.om-app-sidebar-nav')!;
   const railDestinations = [...railNav.querySelectorAll('button')].map(node => node.querySelector('.om-app-sidebar-item-label')?.textContent?.trim());
-  expect(railDestinations).toEqual(['Explore inspiration', 'HTML Community', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio']);
+  expect(railDestinations).toEqual(['Explore', 'HTML Community', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio']);
   expect([...railNav.querySelectorAll('[data-badge]')].map(node => [node.getAttribute('data-studio'), node.getAttribute('data-badge')])).toEqual([['tv', 'NEW']]);
   expect(railNav.querySelector('[data-studio="ads"] [data-sidebar-icon]')?.getAttribute('data-sidebar-icon')).toBe('ads-studio-line');
+  const tvIcon = railNav.querySelector('[data-studio="tv"] svg.om-sidebar-anim-icon.om-ic-drama');
+  expect(tvIcon?.getAttribute('data-sidebar-icon')).toBe('drama-slate-line');
+  expect(tvIcon?.querySelector('.om-ic-clap-top')).not.toBeNull();
+  const animatedRailLabels = new Set(['Explore', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio']);
+  const animatedButtons = [...railNav.querySelectorAll('button')].filter(buttonEl =>
+    buttonEl.hasAttribute('data-studio') || animatedRailLabels.has(buttonEl.querySelector('.om-app-sidebar-item-label')?.textContent?.trim() ?? ''),
+  );
+  expect(animatedButtons).toHaveLength(animatedRailLabels.size);
+  for (const buttonEl of animatedButtons) {
+    expect(buttonEl.querySelector('svg.om-sidebar-anim-icon')).not.toBeNull();
+  }
   const createAction = container.querySelector('.om-app-sidebar .om-app-sidebar-new-task')!;
   expect(createAction.querySelector('.om-app-sidebar-item-label')?.textContent?.trim()).toBe('Create');
   expect(createAction.querySelector('[data-sidebar-icon]')?.getAttribute('data-sidebar-icon')).toBe('sparkling-square-line');
@@ -1644,11 +1655,11 @@ it('keeps Explore in the workspace from the inspiration shortcut and full-width 
     expect(location.pathname).toBe('/explore');
     expect(page()).toMatchObject({ explore: true, workspaceRail: true });
     expect(container.querySelector('.om-home-topnav')).toBeNull();
-    expect([...container.querySelectorAll('.om-app-sidebar button[aria-current="page"]')]).toEqual([button('Explore inspiration')]);
+    expect([...container.querySelectorAll('.om-app-sidebar button[aria-current="page"]')]).toEqual([button('Explore')]);
   };
 
   const { trackMotion } = await (await import('./reporting')).loadReportingTransport();
-  await click('Explore inspiration');
+  await click('Explore');
   expect(trackMotion).toHaveBeenCalledWith('ui_click', expect.objectContaining({
     area: 'creative_nav', element: 'nav_explore', nav_target: 'explore', nav_layout: 'sidebar',
   }));
@@ -1702,9 +1713,9 @@ it('keeps Community next to inspiration in the workspace and selects just the cu
   expect(communityIcon.hasAttribute('data-filled')).toBe(false);
   await click('HTML Community');
   expectCommunity();
-  await click('Explore inspiration');
+  await click('Explore');
   expect(page()).toMatchObject({ explore: true, workspaceRail: true });
-  expect([...sidebar.querySelectorAll('[aria-current="page"]')]).toEqual([button('Explore inspiration')]);
+  expect([...sidebar.querySelectorAll('[aria-current="page"]')]).toEqual([button('Explore')]);
   expect(communityIcon.hasAttribute('data-filled')).toBe(false);
   await traverse(-1);
   expectCommunity();
@@ -1722,7 +1733,7 @@ it('hides the Community shortcut when HTML hosting is disabled', async () => {
   try {
     history.replaceState(null, '', '/explore?entry=workspace');
     await mount();
-    expect(button('Explore inspiration')).toBeTruthy();
+    expect(button('Explore')).toBeTruthy();
     expect(button('HTML Community')).toBeUndefined();
   } finally {
     runtime.remove();
@@ -1771,7 +1782,7 @@ it('localizes every top navigation destination and workspace rail label in Chine
   const railNav = container.querySelector('.om-app-sidebar nav.om-app-sidebar-nav')!;
   const railDestinations = [...railNav.querySelectorAll('button')].map(node => node.querySelector('.om-app-sidebar-item-label')?.textContent?.trim());
   expect(railNav.querySelector('[role="group"][aria-label="快速生成"]')).toBeNull();
-  expect(railDestinations).toEqual(['灵感探索', 'HTML 社区', '资产库', 'MCP', '营销广告', '影视漫剧', '视频工作室', '设计工作室', '游戏工作室']);
+  expect(railDestinations).toEqual(['探索', 'HTML 社区', '资产库', 'MCP', '营销广告', '影视漫剧', '视频工作室', '设计工作室', '游戏工作室']);
   expect(container.querySelector('.om-app-sidebar-tasks .om-sa-chat-empty')?.textContent).toBe('创作任务会记录在这里');
   expect(container.querySelector('.om-app-sidebar .om-app-sidebar-new-task .om-app-sidebar-item-label')?.textContent?.trim()).toBe('创作');
 });

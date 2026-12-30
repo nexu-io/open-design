@@ -16,7 +16,7 @@ import * as tracking from './pageTracking';
 import { trackV2ElementClicked, trackV2ElementViewed, trackV2SearchFinished } from './trackingV2';
 import { newTrackingId } from './reporting';
 import { destinationTarget, reportCreativePageView, reportHubClick } from './exploreTracking';
-import { type CSSProperties, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentProps, type ComponentType, createElement, type CSSProperties, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Skeleton } from '../components/ui/Skeleton';
 import { ensureActiveLocaleNamespaces } from '../i18n/messages';
 import { assetMediaUrl, assetVersion, type AssetReferenceRole, type LibraryAsset } from '../../../shared/asset-library';
@@ -28,7 +28,7 @@ import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { useToast } from '../hooks/useToast';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { AssetBrowserContent, useAssetBrowser, type AssetKind } from './AssetBrowser';
-import type { ComponentProps } from 'react';
+import { lazyWithChunkReload } from '../utils/chunkReload';
 import { AssetsBulkActionBar, AssetsDetailActivityPanel, AssetsInviteBanner, AssetsLibraryDialogs, AssetsLibraryHeader, pickDetailActivityJob } from './AssetsLibraryOverlays';
 import type { AssetsReferencePicker as AssetsReferencePickerComponent } from './AssetsReferencePicker';
 import { useAssetsLibraryActions } from './useAssetsLibraryActions';
@@ -72,6 +72,7 @@ import { AssetGenerationPlaceholder } from './AssetGenerationPlaceholder';
 import { MediaGenerationHistory } from './MediaGenerationHistory';
 import { useAssetJobRecovery } from './useAssetJobRecovery';
 import { assetRequest, uploadLibraryAsset } from './assetClient';
+import { requestStudioGeneration } from './studioAssetGeneration';
 import { captureVideoLastFrame } from './videoLastFrame';
 import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from './swrCache';
 import { peekCachedAssetHistory, saveCachedAssetHistory } from './assetCache';
@@ -116,69 +117,71 @@ import { publicUrl } from '../utils/publicBase';
 import { RiFolderOpenLine, RiLoginBoxLine } from 'open-design-ui/icons';
 
 // Split mutually-exclusive AssetsPage sub-surfaces so /studio/assets, /create/*, and /sound
-// only download the workspace UI they actually render.
-let assetComposerPromise: Promise<{ default: typeof AssetComposerComponent }> | null = null;
-function loadAssetComposer() {
-  assetComposerPromise ??= import('./AssetComposer').then(mod => {
-    return { default: mod.AssetComposer };
-  });
-  return assetComposerPromise;
+// only download the workspace UI they actually render. Failures clear the pending cache and
+// route through lazyWithChunkReload so RouteErrorBoundary retries recover cleanly.
+export function createRetryableSubsurface<T extends ComponentType<any>>(importer: () => Promise<{ default: T }>) {
+  let ready: T | undefined;
+  let pending: Promise<{ default: T }> | null = null;
+  const load = () => {
+    if (ready) return Promise.resolve({ default: ready });
+    pending ??= importer()
+      .then(mod => {
+        ready = mod.default;
+        return mod;
+      })
+      .finally(() => {
+        pending = null;
+      });
+    return pending;
+  };
+  const Lazy = lazyWithChunkReload(load);
+  function Component(props: ComponentProps<T>) {
+    // Keep the same component type for the lifetime of a mounted sub-surface so
+    // a subsequent render after preload completes never remounts active state.
+    const [View] = useState(() => ready ?? Lazy);
+    return createElement(View, props);
+  }
+  return { Component, load };
 }
-const LazyAssetComposer = lazy(loadAssetComposer);
 
-let assetDetailWorkspacePromise: Promise<{ default: typeof AssetDetailWorkspaceComponent }> | null = null;
-function loadAssetDetailWorkspace() {
-  assetDetailWorkspacePromise ??= import('./AssetDetailWorkspace').then(mod => {
-    return { default: mod.AssetDetailWorkspace };
-  });
-  return assetDetailWorkspacePromise;
-}
-const LazyAssetDetailWorkspace = lazy(loadAssetDetailWorkspace);
+const assetComposerSubsurface = createRetryableSubsurface(
+  () => import('./AssetComposer').then(mod => ({ default: mod.AssetComposer })),
+);
+const LazyAssetComposer = assetComposerSubsurface.Component;
 
-let soundStudioWorkspacePromise: Promise<{ default: typeof SoundStudioWorkspaceComponent }> | null = null;
-function loadSoundStudioWorkspace() {
-  soundStudioWorkspacePromise ??= import('./SoundStudioWorkspace').then(mod => {
-    return { default: mod.SoundStudioWorkspace };
-  });
-  return soundStudioWorkspacePromise;
-}
-const LazySoundStudioWorkspace = lazy(loadSoundStudioWorkspace);
+const assetDetailWorkspaceSubsurface = createRetryableSubsurface(
+  () => import('./AssetDetailWorkspace').then(mod => ({ default: mod.AssetDetailWorkspace })),
+);
+const LazyAssetDetailWorkspace = assetDetailWorkspaceSubsurface.Component;
 
-let audioStudioLandingPromise: Promise<{ default: typeof AudioStudioLandingComponent }> | null = null;
-function loadAudioStudioLanding() {
-  audioStudioLandingPromise ??= import('./AudioStudioLanding').then(mod => {
-    return { default: mod.AudioStudioLanding };
-  });
-  return audioStudioLandingPromise;
-}
-const LazyAudioStudioLanding = lazy(loadAudioStudioLanding);
+const soundStudioWorkspaceSubsurface = createRetryableSubsurface(
+  () => import('./SoundStudioWorkspace').then(mod => ({ default: mod.SoundStudioWorkspace })),
+);
+const LazySoundStudioWorkspace = soundStudioWorkspaceSubsurface.Component;
 
-let studioIdeasPromise: Promise<{ default: typeof StudioIdeasComponent }> | null = null;
-function loadStudioIdeas() {
-  studioIdeasPromise ??= import('./StudioIdeas').then(mod => {
-    return { default: mod.StudioIdeas };
-  });
-  return studioIdeasPromise;
-}
-const LazyStudioIdeas = lazy(loadStudioIdeas);
+const audioStudioLandingSubsurface = createRetryableSubsurface(
+  () => import('./AudioStudioLanding').then(mod => ({ default: mod.AudioStudioLanding })),
+);
+const LazyAudioStudioLanding = audioStudioLandingSubsurface.Component;
 
-let assetsReferencePickerPromise: Promise<{ default: typeof AssetsReferencePickerComponent }> | null = null;
-function loadAssetsReferencePicker() {
-  assetsReferencePickerPromise ??= import('./AssetsReferencePicker').then(mod => {
-    return { default: mod.AssetsReferencePicker };
-  });
-  return assetsReferencePickerPromise;
-}
-const LazyAssetsReferencePicker = lazy(loadAssetsReferencePicker);
+const studioIdeasSubsurface = createRetryableSubsurface(
+  () => import('./StudioIdeas').then(mod => ({ default: mod.StudioIdeas })),
+);
+const LazyStudioIdeas = studioIdeasSubsurface.Component;
+
+const assetsReferencePickerSubsurface = createRetryableSubsurface(
+  () => import('./AssetsReferencePicker').then(mod => ({ default: mod.AssetsReferencePicker })),
+);
+const LazyAssetsReferencePicker = assetsReferencePickerSubsurface.Component;
 
 export function preloadAssetsPageSubsurfaces(): Promise<void> {
   return Promise.all([
-    loadAssetComposer(),
-    loadAssetDetailWorkspace(),
-    loadSoundStudioWorkspace(),
-    loadAudioStudioLanding(),
-    loadStudioIdeas(),
-    loadAssetsReferencePicker(),
+    assetComposerSubsurface.load(),
+    assetDetailWorkspaceSubsurface.load(),
+    soundStudioWorkspaceSubsurface.load(),
+    audioStudioLandingSubsurface.load(),
+    studioIdeasSubsurface.load(),
+    assetsReferencePickerSubsurface.load(),
   ]).then(() => {});
 }
 
@@ -705,12 +708,12 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       return typeof mod.loadGateway === 'function' ? (await mod.loadGateway()).models : undefined;
     });
     assertRetryEpoch(accountEpoch, getPrivateCacheEpoch);
-    const { job: next } = await assetRequest<{ job: GenerationJob }>(request);
+    const { job: next } = await requestStudioGeneration(studio, request);
     assertRetryEpoch(accountEpoch, getPrivateCacheEpoch);
     registerGeneratedJob(next);
   };
   const retryFailedSoundJob = async (job: GenerationJob) => {
-    const { job: next } = await assetRequest<{ job: GenerationJob }>({
+    const { job: next } = await requestStudioGeneration(studio, {
       action: 'generate',
       requestId: crypto.randomUUID(),
       modality: 'audio',
@@ -1126,7 +1129,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     && placeholderJobs.some(job => job.id === taskIds.direct);
   const inDock = (isImageDockStudio || homeMedia) && !selected;
   const composerProps: ComponentProps<typeof AssetComposerComponent> = {
-    studio: studioForm, dockCardRef: inDock ? dockCardRef : undefined, composerLayout: inDock ? 'dock' : 'sidebar', dockHeader: inDock ? studio?.dockSceneSwitcher : undefined, dockCollapsed: canCollapseDock && dockCollapsed, canCollapseDock, onDockCollapsedChange: setDockCollapsedState, active, draft, setDraft, promptAppliedToken, agentReferences, setAgentReferences, jobs, showCurrentJob: Boolean(selected) || (!mediaGenerations && !selectedJobInGallery), mode, onMode: next => { if (next !== mode) tracking.reportAssetsClick('asset_create', 'mode_switch', { task_mode: next }); setMode(next); }, taskIds, history, selectingTask,
+    studio: studioForm, generationStudio: studio, dockCardRef: inDock ? dockCardRef : undefined, composerLayout: inDock ? 'dock' : 'sidebar', dockHeader: inDock ? studio?.dockSceneSwitcher : undefined, dockCollapsed: canCollapseDock && dockCollapsed, canCollapseDock, onDockCollapsedChange: setDockCollapsedState, active, draft, setDraft, promptAppliedToken, agentReferences, setAgentReferences, jobs, showCurrentJob: Boolean(selected) || (!mediaGenerations && !selectedJobInGallery), mode, onMode: next => { if (next !== mode) tracking.reportAssetsClick('asset_create', 'mode_switch', { task_mode: next }); setMode(next); }, taskIds, history, selectingTask,
     onNew: () => {
       if (!studio) { clearGuestStudioAutoSubmit('assets/create'); clearPersistedStudioDraft('assets/create'); }
       startDraft(mode === 'agent' ? draft : { modality: draft.modality, prompt: '', references: [] }, mode);
@@ -1298,12 +1301,18 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     if (kind === 'trash') return false;
     return renderedMediaAssets.length > 0 || (showAllProjectsShelf && hasRenderedProjectCreateAction);
   }, [studio, workspaceReadOnly, chrome?.openInSuperAgent, selected, libraryActions.bulkSelecting, inProjectTab, hasRenderedProjectCreateAction, kind, renderedMediaAssets, showAllProjectsShelf]);
-  const hasRenderedLastFrameAction = useMemo(() => {
-    if (studio || workspaceReadOnly) return false;
-    if (selected) return !selected.trashedAt && selected.modality === 'video' && Boolean(version);
+  const hasRenderedGridLastFrameAction = useMemo(() => {
+    if (studio || workspaceReadOnly || selected) return false;
     if (libraryActions.bulkSelecting || inProjectTab || kind === 'trash') return false;
     return renderedMediaAssets.some(asset => asset.modality === 'video');
-  }, [studio, workspaceReadOnly, selected, version, libraryActions.bulkSelecting, inProjectTab, kind, renderedMediaAssets]);
+  }, [studio, workspaceReadOnly, selected, libraryActions.bulkSelecting, inProjectTab, kind, renderedMediaAssets]);
+  const reportLastFrameActionViewed = useCallback(() => {
+    if (studio || !active || signedOutLibrary || localGuestEntry) return;
+    trackV2ElementViewed(
+      { page: 'home', scene: 'my_works', area: 'assets_library', element: 'use_as_reference' },
+      { studio: 'none', workType: 'none', viewKey: 'assets_library_video_last_frame' },
+    );
+  }, [studio, active, signedOutLibrary, localGuestEntry]);
   useEffect(() => {
     if (studio || !active || signedOutLibrary || localGuestEntry || !hasRenderedCreateAction) return;
     trackV2ElementViewed(
@@ -1312,12 +1321,9 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     );
   }, [studio, active, signedOutLibrary, localGuestEntry, hasRenderedCreateAction]);
   useEffect(() => {
-    if (studio || !active || signedOutLibrary || localGuestEntry || !hasRenderedLastFrameAction) return;
-    trackV2ElementViewed(
-      { page: 'home', scene: 'my_works', area: 'assets_library', element: 'use_as_reference' },
-      { studio: 'none', workType: 'none', viewKey: 'assets_library_video_last_frame' },
-    );
-  }, [studio, active, signedOutLibrary, localGuestEntry, hasRenderedLastFrameAction]);
+    if (!hasRenderedGridLastFrameAction) return;
+    reportLastFrameActionViewed();
+  }, [hasRenderedGridLastFrameAction, reportLastFrameActionViewed]);
   const lastReportedSearchKeyRef = useRef<string | null>(null);
   const searchTimingRef = useRef<{ key: string; startedAt: number } | null>(null);
   const trimmedSearchQuery = browser.query.trim();
@@ -1645,6 +1651,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
         void continueFromVideoLastFrame(selected, version.id);
       } : undefined}
       continuingLastFrame={extendingVideoId === selected.id}
+      onLastFrameActionVisible={!studio && active && !signedOutLibrary && !localGuestEntry ? reportLastFrameActionViewed : undefined}
       onOpenReference={reference => { void openReference(reference); }}
       onUpload={workspaceReadOnly ? undefined : () => { tracking.reportAssetsClick('asset_detail', 'upload', { modality: selected.modality }); replace.current?.click(); }}
       onDownload={() => { tracking.reportAssetsClick('asset_detail', 'download_asset', { modality: selected.modality }); toast.showToast(t('Download started'), 'info'); }}

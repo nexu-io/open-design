@@ -1,4 +1,6 @@
+import { CloudError } from '../contracts/errors.ts';
 import { directorCast, directorReadings, directorSlots, withDirectorVoices } from './workflow-app-drama-casting.ts';
+import { dramaPlannerVisuals } from './workflow-app-drama-visual.ts';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { commerceSchedule, fitCommerceSchedule } from '../../shared/drama-ad-template.ts';
@@ -6,7 +8,7 @@ import { incompatibleDramaClip } from '../../shared/drama-ad-video.ts';
 import type { Model } from '../../shared/gateway.ts';
 import { isDramaVoiceOnly } from '../../shared/drama-ad-timeline.ts';
 import type { WorkflowAppDramaAdConfig, WorkflowAppDramaPlan } from '../../shared/workflow-apps.ts';
-import { dialogueFromBeatLines, estimateDramaSpeechSeconds, loadDramaAdDirectorSkill } from './workflow-app-drama-director.ts';
+import { dialogueFromBeatLines, directorScene, estimateDramaSpeechSeconds, loadDramaAdDirectorSkill } from './workflow-app-drama-director.ts';
 import { buildSrtFromBeats, type WorkflowAppLlmPlanInput } from './workflow-app-runner-helpers.ts';
 
 const director = fileURLToPath(new URL('./commerce-dialogue/bridge.py', import.meta.url));
@@ -30,10 +32,19 @@ export function checkTemplateModel(
   }
 }
 
+const ESTIMATE_CHANGED = 'The video estimate changed. Review the new clip count and price before generating.';
+
+/** Legacy callers without a quote did not approve expanding the app's clip budget. */
+export function checkUnquotedFeed(cfg: WorkflowAppDramaAdConfig, timeline?: Schedule['timeline']): void {
+  if (timeline && timeline.shots.length > cfg.shotCount) {
+    throw new CloudError('INVALID_ARGUMENT', ESTIMATE_CHANGED, { status: 400 });
+  }
+}
+
 /** Refuse a changed clip count or duration before a paid call, even after a catalog refresh. */
 export function verifyDramaEstimate(estimate: readonly number[], shots: readonly { durationSec: number }[]): void {
   if (estimate.length !== shots.length || shots.some((shot, i) => shot.durationSec !== estimate[i])) {
-    throw new Error('The video estimate changed. Review the new clip count and price before generating.');
+    throw new Error(ESTIMATE_CHANGED);
   }
 }
 
@@ -44,6 +55,8 @@ export function confirmTemplateEstimate(
   if (estimate) {
     schedule = fitCommerceSchedule(schedule, templateVideo(models, cfg), cfg.aspectRatio) ?? capped ?? schedule;
     verifyDramaEstimate(estimate, schedule.timeline.shots);
+  } else if (schedule.templateId === 'commerce-dialogue/feed') {
+    checkUnquotedFeed(cfg, schedule.timeline);
   }
   checkTemplateModel(models, cfg, schedule.timeline.shots);
   return schedule;
@@ -83,7 +96,7 @@ async function invoke<T>(data: object): Promise<T> {
 
 function toPlan(
   { timeline, templateId, durationChoicesSec, maxClipSec }: Schedule,
-  plan: DirectedPlan, aspectRatio: string, modelUsed: string, delivery: string[],
+  plan: DirectedPlan, aspectRatio: string, modelUsed: string, delivery: string[], visualStyle: string,
 ): WorkflowAppDramaPlan {
   if (plan.scenes.length !== timeline.shots.length || plan.videos.length !== plan.scenes.length) {
     throw new Error('Director scene count changed. Review the script before generating.');
@@ -103,8 +116,9 @@ function toPlan(
     };
   });
   return {
-    templateId, title: plan.title, visualStyle: plan.videos[0].prompt.split('。')[0],
-    turnaroundPrompt: plan.cast, continuityNote: plan.continuity, lockedKeywords: plan.keywords,
+    templateId, title: plan.title, visualStyle,
+    turnaroundPrompt: visualStyle && !plan.cast.includes(visualStyle) ? visualStyle + '\n' + plan.cast : plan.cast,
+    continuityNote: plan.continuity, lockedKeywords: plan.keywords,
     sourceTimeline: true, timingVersion: 2, timingMode: timeline.timingMode, modelUsed,
     ...(durationChoicesSec && { durationChoicesSec }),
     ...(maxClipSec && { maxClipSec }),
@@ -120,7 +134,7 @@ function clauseRanges(text: string, start: number, end: number): string[] {
   const weights = clauses.map(clause => estimateDramaSpeechSeconds([clause])).filter(weight => weight > 0);
   if (weights.length < 2) return [];
   const total = weights.reduce((a, b) => a + b, 0);
-  const span = Math.min(end - start, total / MIN_SPEECH_SHARE);
+  const span = Math.min(end - start, total + 0.2);
   if (span < 2.5) return [];
   let elapsed = 0;
   let from = start;
@@ -136,8 +150,8 @@ function clauseRanges(text: string, start: number, end: number): string[] {
   return ranges;
 }
 
-// When natural delivery occupies less than 60% of the slot, leave time
-// for a reaction instead of asking the model to stretch every syllable.
+// A fixed slot may exceed the speech it contains. Keep the spoken clauses
+// near their natural duration even if the script reserves time for action.
 const MIN_SPEECH_SHARE = 0.6;
 
 function guidePacing(shots: Schedule['timeline']['shots']): string[] {
@@ -187,6 +201,7 @@ export async function commercePlanner(input: WorkflowAppLlmPlanInput) {
   const meta = loadDramaAdDirectorSkill().meta.zh.pacing;
   const cues = guidePacing(schedule.timeline.shots);
   const payload = JSON.parse(request.text) as { scenes: { pacing?: string }[] };
+  Object.assign(payload, dramaPlannerVisuals(input));
   if (input.hasSceneReference) Object.assign(payload, {
     environment: 'A fixed location image accompanies video shots. Keep the same geometry, entrances and light across angles. Avoid inventing set changes. Respect any location change explicitly written in the script.',
   });
@@ -212,7 +227,9 @@ export async function commercePlanner(input: WorkflowAppLlmPlanInput) {
       const delivery = guidePacing(timeline.shots).map(cue => cue && meta.performance + cue);
       const resolved = { ...timeline, roles };
       return {
-        ...toPlan({ ...schedule, timeline: resolved }, plan, source.aspectRatio, model, delivery),
+        ...toPlan({ ...schedule, timeline: resolved }, plan, source.aspectRatio, model, delivery,
+          typeof answer.visualStyle === 'string' ? answer.visualStyle.trim().slice(0, 400) : ''),
+        ...directorScene(answer, input),
         ...(voiceReadings && { voiceReadings }),
       };
     },

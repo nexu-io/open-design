@@ -18,13 +18,29 @@
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  padding: var(--motion-space-24) var(--motion-space-8) var(--motion-space-16);
-  border: 1px solid transparent;
+  padding: var(--motion-space-24) var(--motion-space-12) var(--motion-space-14);
+  border: 0;
   border-radius: var(--motion-radius-xl);
   background: var(--motion-campaign-card-background);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-origin: border-box;
+  background-clip: border-box;
   color: var(--motion-text);
   box-shadow: var(--motion-campaign-card-box-shadow);
   text-align: center;
+  overflow: hidden;
+  transition: box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card:hover,
+.card:focus-within {
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--motion-promo-green-glow) 38%, transparent);
+}
+
+:global([data-theme="paper"]) .card:hover,
+:global([data-theme="paper"]) .card:focus-within {
+  box-shadow: 0 10px 22px -14px color-mix(in srgb, var(--motion-promo-green-light-glow) 42%, transparent);
 }
 
 .body {
@@ -70,7 +86,7 @@
   border: 0;
   border-radius: var(--motion-radius-md);
   background: var(--motion-campaign-action);
-  color: var(--motion-on-brand);
+  color: var(--motion-promo-mono-cta-ink);
   font-family: var(--motion-font-sans);
   font-size: var(--motion-text-sm);
   font-weight: var(--motion-weight-semibold);
@@ -89,13 +105,13 @@
 }
 
 .cta.cta:hover:not(:disabled) {
-  background: var(--motion-campaign-action-hover) !important;
-  color: var(--motion-on-brand) !important;
+  background: var(--motion-campaign-action-hover);
+  color: var(--motion-promo-mono-cta-ink);
 }
 
 .cta.cta:active:not(:disabled) {
-  background: var(--motion-campaign-action-active) !important;
-  color: var(--motion-on-brand) !important;
+  background: var(--motion-campaign-action-active);
+  color: var(--motion-promo-mono-cta-ink);
 }
 
 .cta:focus-visible {
@@ -120,10 +136,7 @@
 
 .dismissBtn.dismissBtn:hover:not(:disabled) {
   color: var(--motion-strong);
-  background: light-dark(
-    color-mix(in srgb, var(--motion-text) 8%, transparent),
-    var(--motion-hover)
-  );
+  background: transparent;
 }
 
 .dismissBtn:focus-visible {

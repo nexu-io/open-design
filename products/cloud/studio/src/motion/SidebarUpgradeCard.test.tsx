@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { I18nProvider } from '../i18n/I18n';
+import { I18nProvider, languages, translate, type Locale } from '../i18n/I18n';
 import { preloadAllLocales } from '../i18n/messages';
 import { studioEvents } from '../../../tracking/events.ts';
 import { validProperties } from '../../../tracking/core.ts';
@@ -47,7 +49,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const render = async (node: ReactNode, locale: 'zh-CN' | 'en' = 'zh-CN') => {
+const render = async (node: ReactNode, locale: Locale = 'zh-CN') => {
   await act(async () => {
     root.render(<I18nProvider initialLocale={locale}>{node}</I18nProvider>);
   });
@@ -400,4 +402,44 @@ it('stays mutually exclusive with active post-login $0.1 signup grant card and r
   );
   expect(container.querySelector('[data-testid="sidebar-signup-grant-active-card"]')).toBeNull();
   expect(container.querySelector('section[aria-label="Upgrade plan"]')).not.toBeNull();
+});
+
+it('preserves up-to-365-day duration qualification for guest, free, and monthly users across all 11 locales and keeps WCAG-AA perk contrast', async () => {
+  // Guest (English)
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-out' })));
+  await render(<SidebarUpgradeCard key="en-guest" trackingPage="explore" />, 'en');
+  expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('non-annual-free');
+  expect(container.textContent).toContain('up to 365 days');
+  expect(container.textContent).not.toContain('· 365d');
+
+  // Free (English)
+  resetAccountSummaryCacheForTest();
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'free' })));
+  await render(<SidebarUpgradeCard key="en-free" trackingPage="explore" />, 'en');
+  expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('non-annual-free');
+  expect(container.textContent).toContain('up to 365 days');
+
+  // Monthly paid (English)
+  resetAccountSummaryCacheForTest();
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'pro', billingInterval: 'month' })));
+  await render(<SidebarUpgradeCard key="en-monthly" trackingPage="explore" />, 'en');
+  expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('non-annual-paid');
+  expect(container.textContent).toContain('up to 365d unlimited');
+
+  // All 11 locales must retain a ceiling/upper-bound qualifier alongside 365 on both keys.
+  const qualifierPattern = /(up to|最高|最大|최대|bis|jusqu[’']à|до|hasta|até|fino a|kadar)/i;
+  for (const { locale } of languages) {
+    const flagshipLine = translate(locale, '**10 flagships unlimited** up to 365 days');
+    const monthlyLine = translate(locale, '**Nano Banana 3 & HappyWan** up to 365d unlimited');
+    expect(flagshipLine, `flagship duration missing 365 in ${locale}`).toContain('365');
+    expect(flagshipLine, `flagship duration missing upper-bound qualifier in ${locale}`).toMatch(qualifierPattern);
+    expect(monthlyLine, `monthly duration missing 365 in ${locale}`).toContain('365');
+    expect(monthlyLine, `monthly duration missing upper-bound qualifier in ${locale}`).toMatch(qualifierPattern);
+  }
+
+  // Regular perk text must use opaque semantic text tokens (no translucent dim washout).
+  const css = readFileSync(resolve(import.meta.dirname, './SidebarUpgradeCard.module.css'), 'utf8');
+  expect(css).toMatch(/\.perk\s*\{[^}]*color:\s*var\(--motion-muted\);/);
+  expect(css).toMatch(/:global\(\[data-theme="paper"\]\)\s+\.perk[\s\S]*?color:\s*var\(--motion-text\);/);
+  expect(css).not.toMatch(/\.perk\s*\{[^}]*color-mix\(in srgb,\s*var\(--motion-dim\)/);
 });

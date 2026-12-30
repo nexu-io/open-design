@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { captureLandingAttribution } from '../../../tracking/browser-attribution';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { consumeExternalCheckoutPending } from './entitlementModalBus';
@@ -691,4 +693,14 @@ it('persists TemplateAttributionContext in sessionStorage with 24h TTL, preserve
   } finally {
     clearActiveTemplateAttribution();
   }
+});
+
+it('keeps BlackFridayTopBanner stretched link intact on hover and guards gradient text for forced-colors', () => {
+  const bannerCss = readFileSync(resolve(import.meta.dirname, './BlackFridayTopBanner.module.css'), 'utf8');
+  const ctaBlock = bannerCss.match(/\.cta\s*\{([^}]*)\}/)?.[1] ?? '';
+  const ctaHoverBlock = bannerCss.match(/\.banner:hover\s+\.cta,\s*\.cta:hover\s*\{([^}]*)\}/)?.[1] ?? '';
+  expect(ctaBlock).not.toMatch(/\b(position|transform|filter|will-change|contain)\s*:/);
+  expect(ctaHoverBlock).not.toMatch(/\b(position|transform|filter|will-change|contain)\s*:/);
+  expect(bannerCss).toMatch(/\.cta::after\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0;/);
+  expect(bannerCss).toMatch(/@media\s*\(forced-colors:\s*none\)\s*\{[\s\S]*\.timerSeg[\s\S]*\.offer/);
 });

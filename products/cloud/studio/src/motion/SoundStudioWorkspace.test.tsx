@@ -1440,7 +1440,7 @@ describe('SoundStudioWorkspace', () => {
       await renderSound(studio, options);
       expect(submit().disabled).toBe(false);
       await act(async () => submit().click());
-      expect(assetRequestMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', model: model.id }));
+      expect(assetRequestMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', model: model.id }), 'sound');
       expect(modal).not.toHaveBeenCalled();
 
       signedIn = false;
@@ -1524,7 +1524,7 @@ describe('SoundStudioWorkspace', () => {
       if (changed) expect(assetRequestMock).not.toHaveBeenCalled();
       else expect(assetRequestMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
         action: 'generate', modality: 'audio', prompt, model: accountMusic.id,
-      }));
+      }), 'sound');
       expect(hasPendingGuestStudioAutoSubmit('sound/music')).toBe(false);
     } finally {
       fetchSpy.mockRestore();
@@ -1595,7 +1595,7 @@ describe('SoundStudioWorkspace', () => {
         prompt,
         model: elevenSpeech.id,
         parameters: expect.objectContaining({ voice: nonDefaultVoice }),
-      }));
+      }), 'sound');
       expect(hasPendingGuestStudioAutoSubmit('sound/speech')).toBe(false);
     } finally {
       fetchSpy.mockRestore();
@@ -1738,7 +1738,7 @@ describe('SoundStudioWorkspace', () => {
         prompt,
         model: elevenSpeech.id,
         parameters: expect.objectContaining({ voice: sarahVoice.value }),
-      }));
+      }), 'sound');
     } finally {
       fetchSpy.mockRestore();
       clearGuestStudioAutoSubmit(draftKey);
@@ -1780,7 +1780,7 @@ describe('SoundStudioWorkspace', () => {
         await act(async () => submit.click());
         expect(modal).not.toHaveBeenCalled();
         if (locked) expect(assetRequestMock).not.toHaveBeenCalled();
-        else expect(assetRequestMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', model: model.id }));
+        else expect(assetRequestMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', model: model.id }), 'sound');
       } finally {
         unsubscribe();
         await act(async () => resetAccountSummaryCacheForTest());
@@ -2086,7 +2086,7 @@ describe('SoundStudioWorkspace', () => {
       action: 'generate',
       model: cloudEleven.id,
       parameters: expect.objectContaining({ voice: '21m00Tcm4TlvDq8ikWAM' }),
-    }));
+    }), 'sound');
 
     // 2. Recreating a historical custom-voice track keeps custom voice hidden and preserves other valid params (speed).
     assetRequestMock.mockClear();
@@ -2100,7 +2100,7 @@ describe('SoundStudioWorkspace', () => {
       model: cloudEleven.id,
       prompt: 'Recreate me cleanly.',
       parameters: expect.objectContaining({ voice: '21m00Tcm4TlvDq8ikWAM', speed: 1.1 }),
-    }));
+    }), 'sound');
 
     // 3. BytePlus TTS 2.0 also hides Custom voice ID while keeping Vivi selectable.
     await renderSound(cloudSpeechStudio(cloudByteplus.id), { assets: [], initialPrompt: '你好世界', locale: 'zh-CN' });
