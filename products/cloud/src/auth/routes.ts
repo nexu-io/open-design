@@ -11,7 +11,7 @@ import { LANDING_ATTRIBUTION_KEYS, readLoginInvitation, sanitizeLandingAttributi
 import { createHmac, randomUUID } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
-import { sanitizeBrowserDeviceId, sanitizeEntryId, sanitizeHookId, type CloudTrackingHandle } from '../cloud-tracking.ts';
+import { sanitizeBrowserDeviceId, type CloudTrackingHandle } from '../cloud-tracking.ts';
 import { V2_COOKIE_NAMES, V2_HEADER_NAMES } from '../../tracking/v2/enums.ts';
 import { normalizeStudio, normalizeWorkType, sanitizeV2EntityId, sanitizeV2Uuid } from '../../tracking/v2/contract.ts';
 import { isProductionCloudConfig, type AppConfig } from '../infra/config.ts';
@@ -1220,7 +1220,6 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   });
 
   app.get('/auth/me', authMiddleware, async (c) => {
-    void authJourney.probe(c, deps.cache, deps.cloudTracking, parseCookies(c.req.header('cookie')), true);
     const auth = getAuthContext(c);
     const workspaces = await syncAmrWorkspacesForUser(
       {
@@ -1232,6 +1231,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       auth,
       { bypassCache: true },
     );
+    void authJourney.probe(c, deps.cache, deps.cloudTracking, parseCookies(c.req.header('cookie')), true);
     return c.json({
       authenticated: true,
       authMode: auth.authMode,
@@ -1350,6 +1350,11 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         // Keep explicit intent for the same window as the binding, until exchange.
         if (explicit) await rememberExplicitOneTapChallenge(deps.cache, browserBindingHash, bindingTtlSec);
         await rememberIssuedOneTapBinding(deps.cache, challenge.challengeId, browserBindingHash, bindingTtlSec);
+        if (!authJourney.suppressed(c)) {
+          const journey = { journeyId: randomUUID(), transport: 'onetap' as const, attemptId: sanitizeV2EntityId(attemptId) };
+          emitJourneyStage({ ...journey, stage: 'entry_start' });
+          void authJourney.saveJourney(deps.cache, 'onetap:' + browserBindingHash, journey, bindingTtlSec);
+        }
         const cookieName = oneTapChallengeCookieName(challenge.challengeId);
         const headers = new Headers({
           'content-type': 'application/json; charset=utf-8',
@@ -1537,20 +1542,8 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           sanitizeBrowserDeviceId(rawBody.deviceId) ??
           sanitizeBrowserDeviceId(c.req.header(V2_HEADER_NAMES.deviceId)) ??
           sanitizeBrowserDeviceId(cookies[V2_COOKIE_NAMES.deviceId]));
-      const explicitV2HookId =
-        baseAttribution?.hookId ??
-        sanitizeHookId(typeof rawBody.hookId === 'string' ? rawBody.hookId : undefined) ??
-        sanitizeHookId(c.req.header(V2_HEADER_NAMES.hookId));
-      const v2HookId = explicitV2HookId ?? 'onetap_prompt';
-      const explicitV2EntryId =
-        baseAttribution?.entryId ??
-        sanitizeEntryId(typeof rawBody.entryId === 'string' ? rawBody.entryId : undefined) ??
-        sanitizeEntryId(c.req.header(V2_HEADER_NAMES.entryId));
-      // AMR's v2 signin_finished validator strictly requires `entry_id` whenever `hook_id` is sent.
-      const v2EntryId = explicitV2EntryId ?? (v2HookId ? randomUUID() : undefined);
-      const v2AttemptId =
-        sanitizeV2EntityId(typeof rawBody.attemptId === 'string' ? rawBody.attemptId : undefined) ??
-        sanitizeV2EntityId(c.req.header(V2_HEADER_NAMES.attemptId));
+      const { explicitV2HookId, explicitV2EntryId, v2HookId, v2EntryId, v2AttemptId } =
+        authJourney.oneTapIdentifiers(c, rawBody, baseAttribution);
       const v2Studio = c.req.header(V2_HEADER_NAMES.studio)
         ? normalizeStudio(c.req.header(V2_HEADER_NAMES.studio))
         : undefined;
@@ -1749,6 +1742,12 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           headers.append('Set-Cookie', clearCookie(matchedCookieName, secureCookie, matchedCookiePath));
         }
 
+        if (!authJourney.suppressed(c)) {
+          void authJourney.takeJourney(deps.cache, 'onetap:' + browserBindingHash).then(journey => {
+            if (journey) authJourney.established(deps.cache, emitJourneyStage,
+              { ...journey, hookId: v2HookId, entryId: v2EntryId }, session.tokenHash, membership);
+          });
+        }
         return new Response(
           JSON.stringify({
             authenticated: true,

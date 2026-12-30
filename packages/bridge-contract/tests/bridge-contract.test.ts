@@ -5,6 +5,7 @@ import {
   BRAKE_EXCLUDED_SUBCODES,
   CanonicalErrorSchema,
   DistributionManifestSchema,
+  DraftStatusSchema,
   ERROR_CATALOG,
   ERROR_FAMILIES,
   HostInfoSchema,
@@ -118,4 +119,12 @@ describe("@open-design/bridge-contract", () => {
     assert.equal(emitted.schemaVersion, 1);
     assert.equal(emitted.capabilities[0]?.name, "host.ping");
   });
+});
+
+it("accepts only a bounded draft state with no page content", () => {
+  assert.ok(DraftStatusSchema.safeParse({ state: "saved", revision: 0, localOnly: true }).success);
+  for (const value of [null, {}, { state: "saved" }, { state: "clean", revision: 0 }, { state: "saved", revision: -1 },
+    { state: "saved", revision: 0.5 }, { state: "saved", revision: 0, localOnly: false }, { state: "saved", revision: 0, text: "x" }]) {
+    assert.equal(DraftStatusSchema.safeParse(value).success, false);
+  }
 });

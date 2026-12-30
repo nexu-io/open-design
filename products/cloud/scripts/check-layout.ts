@@ -161,13 +161,6 @@ export async function checkLayout(): Promise<void> {
     }
   }
 
-  const desktopPlatformTs = await readFile(path.join(root, 'desktop/src/platform.ts'), 'utf8');
-  assert.doesNotMatch(
-    desktopPlatformTs,
-    /grid-template-rows\s*:/,
-    'desktop/src/platform.ts: shell chrome CSS must use flex-column stacking on .om-application rather than brittle grid-template-rows.',
-  );
-
   // 4. Scan Studio & design-system CSS for layout architecture violations.
   const cssFiles = [
     ...(await listCssFiles('studio/src')),

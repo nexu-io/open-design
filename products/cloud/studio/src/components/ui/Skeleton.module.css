@@ -1,17 +1,40 @@
 @keyframes odui-skeleton-shimmer {
-  0% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
+  0% { transform: translate3d(-100%, 0, 0); }
+  100% { transform: translate3d(100%, 0, 0); }
 }
 
 /* Studio imports `open-design-ui/tokens.css` rather than `open-design-ui/theme.css`,
- * so mirror the package's reduced-motion-safe shimmer keyframes for `SkeletonBlock`. */
+ * so mirror the package's reduced-motion-safe shimmer keyframes for `SkeletonBlock`.
+ * Drive the sweep with a GPU-composited `transform` on `::after` instead of animating
+ * `background-position`, which otherwise forces main-thread style/paint recalcs every frame
+ * across all mounted (including offscreen) skeleton placeholders. */
+.skeleton {
+  contain: strict;
+  overflow: hidden;
+}
+
 .skeleton[data-animation="true"] {
   background-color: var(--od-skeleton-base);
-  background-image: linear-gradient(90deg, var(--od-skeleton-base) 25%, var(--od-skeleton-highlight) 37%, var(--od-skeleton-base) 63%);
-  background-size: 400% 100%;
+}
+
+.skeleton[data-animation="true"]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--od-skeleton-highlight) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-100%, 0, 0);
+  will-change: transform;
   animation: odui-skeleton-shimmer 1.4s cubic-bezier(0.34, 0.69, 0.1, 1) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton[data-animation="true"] { animation: none; }
+  .skeleton[data-animation="true"]::after {
+    animation: none;
+    display: none;
+  }
 }

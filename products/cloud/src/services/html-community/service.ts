@@ -12,6 +12,7 @@ import {
   type HtmlCommunityFeedResponse,
   type HtmlCommunityItem,
   type HtmlCommunityReactionId,
+  type HtmlCommunitySeoTemplates,
   type HtmlCommunitySortMode,
   type HtmlCommunityStats,
   type HtmlCommunityVisibility,
@@ -166,7 +167,13 @@ export class HtmlCommunityService extends HtmlModerationService {
   }
 
   getLocalizedSeoOverrides(locale: string, category: HtmlCommunityCategory | null): {
-    hubCopyOverride: { seoTitle: string; seoDescription: string; heading: string; brandSuffix: string } | null;
+    hubCopyOverride: {
+      seoTitle: string;
+      seoDescription: string;
+      heading: string;
+      brandSuffix: string;
+      seoTemplates?: HtmlCommunitySeoTemplates;
+    } | null;
     categoryCopyOverride: { label: string; seoTitle: string; seoDescription: string } | null;
   } {
     return {

@@ -107,7 +107,7 @@
   "Auto-approve tool runs": "自动批准工具调用",
   "Paid media generation is disabled for this message. No paid media request was sent.": "本条消息已禁止付费媒体生成，未发送任何付费媒体请求。",
   "Paid media approval is temporarily unavailable. No paid media request was sent. If you accept charges, enable automatic media generation and choose Auto-approve tool runs (Always allow), or try again later.": "暂时无法确认付费媒体生成，未发送任何付费媒体请求。如果你接受费用，请启用自动多模态生成并选择「自动批准工具调用」（始终允许），或稍后再试。",
-  "Estimated cost: {credits} credits": "预计消耗：{credits} 积分",
+  "Estimated cost: {amount}": "预计费用：{amount}",
   "Paid media approval": "付费媒体审批",
   "Paid media approved.": "已批准付费媒体生成。",
   "Paid media declined.": "已拒绝付费媒体生成。",
@@ -1999,5 +1999,8 @@
   "Social template": "社媒模板",
   "Creative notes (optional)": "创意备注（可选）",
   "Leave blank to follow the template, or describe your twist": "留空即可复刻，也可以写下你想改的场景或动作",
-  "Create a video using the “{title}” template.": "使用「{title}」模板生成同款短片。"
+  "Create a video using the “{title}” template.": "使用「{title}」模板生成同款短片。",
+  "Billed by actual token usage": "按实际 token 用量计费",
+  "Confirm & run": "确认并生成",
+  "Includes {count} text node(s) billed separately by actual token usage.": "另含 {count} 个文本节点，将按实际 token 用量单独计费。"
 }

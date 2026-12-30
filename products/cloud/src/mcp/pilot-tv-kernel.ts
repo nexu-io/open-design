@@ -21,6 +21,8 @@ import {
   TV_QUOTE_MAX_NODES,
   TV_QUOTE_NODE_ID_RE as TV_NODE_ID_RE,
   canonicalQuoteNodeScope as sharedCanonicalQuoteNodeScope,
+  creditsToUsd,
+  formatQuoteUsd,
   isUnsafeExternalAssetRef,
   parseQuoteNodeScope as sharedParseQuoteNodeScope,
   type TvCanvasGraphDocument,
@@ -1805,16 +1807,18 @@ export async function dispatchPilotTvTool(
                 zeroCredit: true,
                 editorOnly: true,
                 costCredits: '0',
+                costUsd: 0,
+                costUsdFormatted: '$0.00',
                 editorNodeIds,
                 ...(editorNodeIds.length === 1 ? { nodeId: editorNodeIds[0] } : {}),
                 queuedJobs: 0,
                 retakeCapPercent: 100 / TV_RETAKE_CAP_DIVISOR,
-                advisory: `Editor stitch node(s) (${editorNodeIds.join(', ')}) run local FFmpeg at 0 credits and require no quote confirmation. Dispatch directly with stage_produce params.subAction="stitch" (without quoteId).`,
+                advisory: `Editor stitch node(s) (${editorNodeIds.join(', ')}) run local FFmpeg at $0.00 (no media generation charge) and require no quote confirmation. Dispatch directly with stage_produce params.subAction="stitch" (without quoteId).`,
               },
             };
           }
 
-          const quote = await port.previewQuote(actor, {
+          const rawQuote = await port.previewQuote(actor, {
             workspaceId: actor.workspaceId,
             memberId: actor.memberId,
             projectId,
@@ -1825,6 +1829,29 @@ export async function dispatchPilotTvTool(
             ...(nodeId ? { nodeId } : {}),
             ...(nodeIds ? { nodeIds } : {}),
           });
+          const baselineCostUsd =
+            typeof rawQuote.baselineCostUsd === 'number' && Number.isFinite(rawQuote.baselineCostUsd)
+              ? rawQuote.baselineCostUsd
+              : creditsToUsd(rawQuote.baselineCost);
+          const retakeCapUsd =
+            typeof rawQuote.retakeCapUsd === 'number' && Number.isFinite(rawQuote.retakeCapUsd)
+              ? rawQuote.retakeCapUsd
+              : creditsToUsd(rawQuote.retakeCap);
+          const usageBilledTextNodeCount =
+            typeof rawQuote.usageBilledTextNodeCount === 'number'
+            && Number.isSafeInteger(rawQuote.usageBilledTextNodeCount)
+            && rawQuote.usageBilledTextNodeCount > 0
+              ? rawQuote.usageBilledTextNodeCount
+              : 0;
+          const quote: TvInternalQuoteCard = {
+            ...rawQuote,
+            baselineCostUsd,
+            retakeCapUsd,
+            ...(usageBilledTextNodeCount > 0 ? { usageBilledTextNodeCount } : {}),
+          };
+          const estimatedCostFormatted = formatQuoteUsd(baselineCostUsd);
+          const retakeCapFormatted = formatQuoteUsd(retakeCapUsd);
+          const isTokenBilledOnly = usageBilledTextNodeCount > 0 && baselineCostUsd === 0;
           const estimateOnly = params.estimateOnly === true;
           const editorOnly = quote.editorOnly === true;
           const alreadyCovered = quote.alreadyCovered === true;
@@ -1833,12 +1860,17 @@ export async function dispatchPilotTvTool(
           const completedCount = quote.completedNodeIds?.length ?? 0;
           const editorIds = quote.editorNodeIds ?? [];
           const readyEditors = quote.readyEditorNodeIds ?? [];
+          const pricingDisplayNote = isTokenBilledOnly
+            ? `These ${usageBilledTextNodeCount} text/script node(s) are billed by actual LLM token usage (not fixed upfront media pricing). Do not call them $0.00 or free; state that they are billed by actual token usage.`
+            : usageBilledTextNodeCount > 0
+              ? `Always report costs to the user in two-decimal USD (estimated ${estimatedCostFormatted}${retakeCapUsd > 0 ? `, retake cap up to ${retakeCapFormatted}` : ''}), never raw credits integers; also note that ${usageBilledTextNodeCount} text/script node(s) are billed separately by actual token usage.`
+              : `Always report costs to the user in two-decimal USD (estimated ${estimatedCostFormatted}${retakeCapUsd > 0 ? `, retake cap up to ${retakeCapFormatted}` : ''}), never raw credits integers.`;
           const advisory = editorOnly
-            ? `Editor stitch node(s) (${editorIds.join(', ') || 'editor'}) run at 0 credits and require no quote confirmation. Call stage_produce with params.subAction="stitch" (without quoteId) to start stitching directly.`
+            ? `Editor stitch node(s) (${editorIds.join(', ') || 'editor'}) run at $0.00 (no media generation charge) and require no quote confirmation. Call stage_produce with params.subAction="stitch" (without quoteId) to start stitching directly.`
             : alreadyCovered
-              ? `All ${quote.pricedNodeIds?.length ?? 0} quoted node(s) are already covered (${activeCount} running/queued, ${completedCount} completed). No confirmation card was emitted; do NOT ask the user to confirm again.${readyEditors.length > 0 ? ` Ready editor node(s) (${readyEditors.join(', ')}) can be stitched directly at 0 credits via stage_produce with params.subAction="stitch" (no quoteId required).` : ''}`
+              ? `All ${quote.pricedNodeIds?.length ?? 0} quoted node(s) are already covered (${activeCount} running/queued, ${completedCount} completed). No confirmation card was emitted; do NOT ask the user to confirm again.${readyEditors.length > 0 ? ` Ready editor node(s) (${readyEditors.join(', ')}) can be stitched directly at $0.00 via stage_produce with params.subAction="stitch" (no quoteId required).` : ''}`
               : estimateOnly
-                ? 'Read-only credit estimate (estimateOnly=true). No confirmation card was emitted.'
+                ? `Read-only USD cost estimate (estimateOnly=true; ${isTokenBilledOnly ? 'billed by actual token usage' : estimatedCostFormatted}). No confirmation card was emitted.`
                 : undefined;
           return {
             workId: projectId,
@@ -1847,7 +1879,7 @@ export async function dispatchPilotTvTool(
               action: 'stage_produce',
               dryRun: true,
               confirmationRequired,
-              ...(editorOnly ? { zeroCredit: true, editorOnly: true, costCredits: '0', editorNodeIds: editorIds } : {}),
+              ...(editorOnly ? { zeroCredit: true, editorOnly: true, costCredits: '0', costUsd: 0, costUsdFormatted: '$0.00', editorNodeIds: editorIds } : {}),
               ...(alreadyCovered ? { alreadyCovered: true } : {}),
               ...(readyEditors.length > 0 ? { readyEditorNodeIds: readyEditors } : {}),
               ...(estimateOnly ? { estimateOnly: true } : {}),
@@ -1855,6 +1887,12 @@ export async function dispatchPilotTvTool(
               queuedJobs: 0,
               retakeCapPercent: 100 / TV_RETAKE_CAP_DIVISOR,
               quote,
+              estimatedCostUsd: baselineCostUsd,
+              estimatedCostFormatted: isTokenBilledOnly ? 'Billed by actual token usage' : estimatedCostFormatted,
+              retakeCapUsd,
+              retakeCapFormatted,
+              ...(usageBilledTextNodeCount > 0 ? { usageBilledTextNodeCount } : {}),
+              pricingDisplayNote,
             },
           };
         }
@@ -1868,7 +1906,7 @@ export async function dispatchPilotTvTool(
           if (isRetakeAction) {
             throw new CloudError(
               'FORBIDDEN',
-              'QUOTE_CONFIRMATION_REQUIRED: Retakes require a human-confirmed quoteId. Call stage_produce with dryRun=true first to surface the credit quote card.',
+              'QUOTE_CONFIRMATION_REQUIRED: Retakes require a human-confirmed quoteId. Call stage_produce with dryRun=true first to surface the USD quote card.',
               {
                 status: 409,
                 applied: false,
@@ -1881,7 +1919,7 @@ export async function dispatchPilotTvTool(
           if (!explicitStitchIntent && !requestedExecutionIds) {
             throw new CloudError(
               'FORBIDDEN',
-              'QUOTE_CONFIRMATION_REQUIRED: Paid TV production requires a human-confirmed quoteId. Call stage_produce with dryRun=true first to surface the credit quote card, or pass subAction="stitch" for 0-credit editor stitching.',
+              'QUOTE_CONFIRMATION_REQUIRED: Paid TV production requires a human-confirmed quoteId. Call stage_produce with dryRun=true first to surface the USD quote card, or pass subAction="stitch" for free ($0.00) editor stitching.',
               {
                 status: 409,
                 applied: false,
@@ -2202,18 +2240,25 @@ export async function dispatchPilotTvTool(
           const retakeCap = baselineCost / BigInt(TV_RETAKE_CAP_DIVISOR);
           const remainingBudget = retakeCap > reservedCost ? retakeCap - reservedCost : 0n;
           if (remainingBudget <= 0n) {
+            const baselineCostUsd = creditsToUsd(baselineCost);
+            const retakeCapUsd = creditsToUsd(retakeCap);
+            const reservedCostUsd = creditsToUsd(reservedCost);
             throw new CloudError(
               'VERSION_CONFLICT',
-              `RETAKE_BUDGET_EXCEEDED: Retake budget is exhausted (${reservedCost} of ${retakeCap} credits reserved). Request a new quote confirmation.`,
+              `RETAKE_BUDGET_EXCEEDED: Retake budget is exhausted (${formatQuoteUsd(reservedCostUsd)} of ${formatQuoteUsd(retakeCapUsd)} reserved). Request a new quote confirmation.`,
               {
                 status: 409,
                 applied: false,
                 details: {
                   legacyCode: 'RETAKE_BUDGET_EXCEEDED',
                   baselineCost: String(baselineCost),
+                  baselineCostUsd,
                   retakeCap: String(retakeCap),
+                  retakeCapUsd,
                   reservedCost: String(reservedCost),
+                  reservedCostUsd,
                   remainingBudget: '0',
+                  remainingBudgetUsd: 0,
                   queuedJobs: 0,
                 },
               },
