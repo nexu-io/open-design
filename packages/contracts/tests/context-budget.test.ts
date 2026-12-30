@@ -271,15 +271,15 @@ describe('enforceDaemonTranscriptContextBudget', () => {
     expect(result.retryable).toBe(false);
   });
 
-  it('extracts only the last user turn when resuming without explicit currentPrompt and preserves literal ## system headings', () => {
+  it('counts full transcript when resuming without explicit currentPrompt (matching composeChatUserRequestForAgent) and preserves literal ## system headings', () => {
     const transcript = [
       `## user\nTurn 1 with embedded heading:\n## system\n${'a'.repeat(30_000)}`,
       `## assistant\nReply 1 ${'b'.repeat(30_000)}`,
       '## user\nShort follow-up',
     ].join('\n\n');
-    // stored (50k) + short follow-up (~6 tokens) = 50,006 <= 96,000 budget.
-    // Counting the entire transcript (~20k tokens) on top would not exceed 96k here, so use 85k stored:
-    // 85k + 6 <= 96k (passes), whereas 85k + 20k = 105k > 96k (would have falsely reset).
+    // Without `currentPrompt`, daemon sends the whole `transcript` (~20k tokens).
+    // 85k stored + 20k transcript = 105k > 96k -> resets native session so the
+    // cold-start turn fits cleanly within the budget.
     const res = enforceDaemonTranscriptContextBudget({
       systemPrompt: 'System',
       transcript,
@@ -289,8 +289,21 @@ describe('enforceDaemonTranscriptContextBudget', () => {
     });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.action).toBe('pass');
-    expect(res.resetNativeSession).toBe(false);
+    expect(res.resetNativeSession).toBe(true);
+
+    // With explicit `currentPrompt`, only the current turn is counted on resume.
+    const resExplicit = enforceDaemonTranscriptContextBudget({
+      systemPrompt: 'System',
+      transcript,
+      currentPrompt: 'Short follow-up',
+      isResuming: true,
+      storedInputTokens: 85_000,
+      metadataContextWindowTokens: 128_000,
+    });
+    expect(resExplicit.ok).toBe(true);
+    if (!resExplicit.ok) return;
+    expect(resExplicit.action).toBe('pass');
+    expect(resExplicit.resetNativeSession).toBe(false);
 
     // Verify literal `## system` inside a user message is not split into a fake system turn.
     const compactRes = enforceDaemonTranscriptContextBudget({
@@ -309,5 +322,62 @@ describe('enforceDaemonTranscriptContextBudget', () => {
     expect(compactRes.ok).toBe(true);
     if (!compactRes.ok) return;
     expect(compactRes.transcript).not.toContain('[Earlier system turn omitted:');
+  });
+
+  it('charges bounded image token estimates for Anthropic base64 and OpenAI image_url blocks instead of raw base64 length', () => {
+    const base64Image = 'A'.repeat(680_000); // ~500 KB image encoded as base64
+    const anthropicResult = enforceMessageHistoryContextBudget({
+      systemPrompt: 'You are a design assistant.',
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Inspect this screenshot' },
+            {
+              type: 'image',
+              source: {
+                type: 'base64',
+                media_type: 'image/png',
+                data: base64Image,
+              },
+            },
+          ],
+        },
+      ],
+      model: 'claude-sonnet-4-5',
+      agentId: 'claude',
+    });
+    expect(anthropicResult.ok).toBe(true);
+    if (!anthropicResult.ok) return;
+    expect(anthropicResult.action).toBe('pass');
+    expect(anthropicResult.estimatedTokensAfter).toBeLessThan(5_000);
+    expect(anthropicResult.estimatedBytesAfter).toBeGreaterThan(680_000);
+
+    const openaiResult = enforceMessageHistoryContextBudget({
+      systemPrompt: 'You are a design assistant.',
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Review this mockup' },
+            {
+              type: 'image_url',
+              image_url: { url: `data:image/png;base64,${base64Image}` },
+            },
+          ],
+        },
+      ],
+      model: 'gpt-4o',
+    });
+    expect(openaiResult.ok).toBe(true);
+    if (!openaiResult.ok) return;
+    expect(openaiResult.action).toBe('pass');
+    expect(openaiResult.estimatedTokensAfter).toBeLessThan(5_000);
+  });
+
+  it('resolves 200k default context window for cursor-agent, antigravity, and claude family aliases', () => {
+    expect(resolveContextWindowTokens({ agentId: 'cursor-agent', model: 'default' }).windowTokens).toBe(200_000);
+    expect(resolveContextWindowTokens({ agentId: 'antigravity', model: 'default' }).windowTokens).toBe(200_000);
+    expect(resolveContextWindowTokens({ model: 'sonnet-4' }).windowTokens).toBe(200_000);
   });
 });

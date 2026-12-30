@@ -14,11 +14,12 @@ export const CONTEXT_BUDGET_DEFAULT_WINDOW_TOKENS = 128_000;
 export const CONTEXT_BUDGET_LARGE_FAMILY_WINDOW_TOKENS = 200_000;
 export const CONTEXT_BUDGET_MIN_BACKOFF_TOKENS = 16_000;
 export const CONTEXT_BUDGET_BACKOFF_RATIO = 0.7;
+export const CONTEXT_BUDGET_IMAGE_BLOCK_TOKENS = 1_600;
 
 const HISTORICAL_BLOCK_MAX_CHARS = 1_500;
 const HISTORICAL_TURN_MAX_CHARS = 4_000;
 const PLACEHOLDER_PREVIEW_MAX_CHARS = 120;
-const LARGE_FAMILY_MODEL_RE = /\b(?:claude|gemini)\b/i;
+const LARGE_FAMILY_MODEL_RE = /\b(?:claude|gemini|sonnet|opus|haiku)\b/i;
 const TRANSCRIPT_TURN_HEADER_RE = /^## (user|assistant)\r?$/gm;
 const LONG_CODE_OR_TOOL_BLOCK_RE =
   /(```[\s\S]*?```|<tool_result\b[\s\S]*?<\/tool_result>|<output\b[\s\S]*?<\/output>)/gi;
@@ -169,7 +170,9 @@ export function resolveContextWindowTokens(input: {
   if (
     LARGE_FAMILY_MODEL_RE.test(modelText) ||
     agentText === 'claude' ||
-    agentText === 'gemini'
+    agentText === 'gemini' ||
+    agentText === 'cursor-agent' ||
+    agentText === 'antigravity'
   ) {
     return {
       windowTokens: CONTEXT_BUDGET_LARGE_FAMILY_WINDOW_TOKENS,
@@ -228,19 +231,81 @@ function serializeContentForBudget(content: unknown): string {
   }
 }
 
-function measureMessagesPayload(
-  systemPrompt: string,
-  messages: ReadonlyArray<ContextBudgetMessageLike>,
-): { bytes: number; tokens: number } {
-  let bytes = utf8ByteLength(systemPrompt);
-  for (const message of messages) {
-    bytes += utf8ByteLength(message.role) + 8;
-    bytes += utf8ByteLength(serializeContentForBudget(message.content));
+function isStructuredImageBlock(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const rec = value as Record<string, unknown>;
+  return (
+    rec.type === 'image' ||
+    rec.type === 'image_url' ||
+    rec.type === 'input_image'
+  );
+}
+
+function measureContentForBudget(content: unknown): { bytes: number; tokens: number } {
+  if (typeof content === 'string') {
+    const bytes = utf8ByteLength(content);
+    let imageBlocks = 0;
+    const stripped = content.replace(BASE64_BLOB_RE, () => {
+      imageBlocks += 1;
+      return '';
+    });
+    if (imageBlocks === 0) {
+      return {
+        bytes,
+        tokens: bytes === 0 ? 0 : Math.ceil(bytes / 3),
+      };
+    }
+    const textBytes = utf8ByteLength(stripped);
+    return {
+      bytes,
+      tokens:
+        (textBytes === 0 ? 0 : Math.ceil(textBytes / 3)) +
+        imageBlocks * CONTEXT_BUDGET_IMAGE_BLOCK_TOKENS,
+    };
   }
+  if (content === null || content === undefined) {
+    return { bytes: 0, tokens: 0 };
+  }
+  if (Array.isArray(content)) {
+    let bytes = 2; // []
+    let tokens = 0;
+    for (const block of content) {
+      const serialized = serializeContentForBudget(block);
+      const blockBytes = utf8ByteLength(serialized);
+      bytes += blockBytes + 1;
+      if (isStructuredImageBlock(block)) {
+        // Vision models bill images per tile/pixel rather than raw base64
+        // character length; keep real wire bytes for the transport cap while
+        // charging a bounded per-image token estimate.
+        tokens += CONTEXT_BUDGET_IMAGE_BLOCK_TOKENS;
+      } else {
+        tokens += blockBytes === 0 ? 0 : Math.ceil(blockBytes / 3);
+      }
+    }
+    return { bytes, tokens };
+  }
+  const serialized = serializeContentForBudget(content);
+  const bytes = utf8ByteLength(serialized);
   return {
     bytes,
     tokens: bytes === 0 ? 0 : Math.ceil(bytes / 3),
   };
+}
+
+function measureMessagesPayload(
+  systemPrompt: string,
+  messages: ReadonlyArray<ContextBudgetMessageLike>,
+): { bytes: number; tokens: number } {
+  const sysBytes = utf8ByteLength(systemPrompt);
+  let bytes = sysBytes;
+  let tokens = sysBytes === 0 ? 0 : Math.ceil(sysBytes / 3);
+  for (const message of messages) {
+    const roleBytes = utf8ByteLength(message.role) + 8;
+    const contentMetrics = measureContentForBudget(message.content);
+    bytes += roleBytes + contentMetrics.bytes;
+    tokens += Math.ceil(roleBytes / 3) + contentMetrics.tokens;
+  }
+  return { bytes, tokens };
 }
 
 function truncateHistoricalTextBlocks(text: string): { text: string; truncatedCount: number } {
@@ -639,7 +704,14 @@ export function enforceDaemonTranscriptContextBudget(input: {
 
   if (input.isResuming) {
     const resumeOverhead = input.resumeSystemOverhead ?? '';
-    const turnBytes = utf8ByteLength(resumeOverhead) + utf8ByteLength(currentPromptText);
+    // Match `composeChatUserRequestForAgent`: when `currentPrompt` is omitted
+    // on a resumed session, the daemon sends the full `message` (`transcript`),
+    // so count the actual payload that will be transmitted.
+    const resumeUserText =
+      typeof input.currentPrompt === 'string' && input.currentPrompt.length > 0
+        ? input.currentPrompt
+        : input.transcript;
+    const turnBytes = utf8ByteLength(resumeOverhead) + utf8ByteLength(resumeUserText);
     const turnTokens = turnBytes === 0 ? 0 : Math.ceil(turnBytes / 3);
     const stored =
       typeof input.storedInputTokens === 'number' &&
