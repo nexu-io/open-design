@@ -125,6 +125,8 @@ const completedExport = {
   startedMs: 1000, finishedMs: 1100, outcome: 'success',
 } as const;
 
+const wildcardOnlyDomain = 'powerformer.net';
+
 test('unconfigured standalone exports succeed without sending identifiers to any collector', async t => {
   const { track, calls, env } = captureExports(t, { NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://studio.customer.dev' });
   const sender = t.mock.fn(track);
@@ -138,8 +140,8 @@ test('unconfigured standalone exports succeed without sending identifiers to any
   assert.equal((await f.get('format=zip')).status, 200);
   assert.equal(sender.mock.callCount(), 2);
   await sender.mock.calls[1]!.result;
-  for (const origin of ['', 'https://open-design.ai.evil.dev', 'https://evilpowerformer.net', 'http://open-design.ai',
-    'https://open-design.ai@customer.dev', 'https://powerformer.net', 'https://open-design.app']) {
+  for (const origin of ['', 'https://open-design.ai.evil.dev', `https://lookalike${wildcardOnlyDomain}`, 'http://open-design.ai',
+    'https://open-design.ai@customer.dev', `https://${wildcardOnlyDomain}`, 'https://open-design.app']) {
     env.APP_PUBLIC_ORIGIN = origin;
     await track(completedExport);
   }
@@ -152,7 +154,7 @@ test('only hosted origins, configured hosts or explicit opt-in authorize the def
     { LENS_ENVIRONMENT: 'prod', APP_PUBLIC_ORIGIN: 'https://apps.open-design.ai' },
     { NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://open-design.ai' },
     { NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://new.cloud.open-design.ai' },
-    { APP_PUBLIC_ORIGIN: 'https://custom.dev', APP_MERGED_SITE_ORIGIN: 'https://custom.dev, https://studio.powerformer.net' },
+    { APP_PUBLIC_ORIGIN: 'https://custom.dev', APP_MERGED_SITE_ORIGIN: `https://custom.dev, https://export-fixture.${wildcardOnlyDomain}` },
     { APP_MERGED_SITE_ORIGIN: 'https://host.customer.dev', APP_TRACKING_PROD_HOSTS: 'other.dev,host.customer.dev' },
     { TRACERT_ENABLED: 'true', APP_PUBLIC_ORIGIN: 'https://custom.dev' },
   ]) {
