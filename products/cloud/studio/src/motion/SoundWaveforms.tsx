@@ -158,7 +158,12 @@ export function InteractiveWaveform({
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let rafId = 0;
+    let inView = true;
+    const shouldRun = () => inView && (typeof document === 'undefined' || !document.hidden);
+
     const tick = (nowMs: number) => {
+      rafId = 0;
+      if (!shouldRun()) return;
       const targetBlend = isLive ? 1 : 0;
       const blendRate = isLive ? 0.15 : 0.09;
       motionBlendRef.current += (targetBlend - motionBlendRef.current) * blendRate;
@@ -250,8 +255,32 @@ export function InteractiveWaveform({
       }
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const syncLoop = () => {
+      if (shouldRun()) {
+        if (!rafId && (isLive || motionBlendRef.current > 0.004)) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+      } else if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const host = hostRef.current;
+    const observer = host && typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(entries => {
+          inView = Boolean(entries[0]?.isIntersecting);
+          syncLoop();
+        })
+      : null;
+    if (host) observer?.observe(host);
+    document.addEventListener('visibilitychange', syncLoop);
+    syncLoop();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', syncLoop);
+    };
   }, [active, playing, dragRatio, audioRef, duration, progress, offsetX, contentWidth, hostWidth, baseMetrics, applyStaticBars]);
 
   const pointerRatio = (clientX: number, el: HTMLElement): number | undefined => {

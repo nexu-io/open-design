@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AMR_VERIFIED_SPEECH_VOICES } from '../../../shared/amr-media-contract';
 import type { LibraryAsset } from '../../../shared/asset-library';
 import type { GenerationJob, Model } from '../../../shared/gateway';
@@ -22,6 +22,7 @@ import { CreativeWorkspace, type StudioCreation } from './CreativeWorkspace';
 import { account, completeRedirect, loginRedirect, prepareRedirect } from '../../tests/guestLoginTestHarness';
 import { clearGuestStudioAutoSubmit, clearPersistedStudioDraft, hasPendingGuestStudioAutoSubmit, readPersistedStudioDrafts } from './authRecoveryStore';
 import { useMediaCatalog } from './useMediaCatalog';
+import { preloadAssetsPageSubsurfaces } from './AssetsPage';
 import { SoundSceneTabs } from './SoundSceneTabs';
 import { SoundStudioWorkspace } from './SoundStudioWorkspace';
 import {
@@ -314,6 +315,8 @@ describe('SoundSceneTabs', () => {
     expect(onSelectTab).toHaveBeenCalledWith('dubbing');
   });
 });
+
+beforeAll(() => preloadAssetsPageSubsurfaces());
 
 describe('SoundStudioWorkspace', () => {
   let host: HTMLDivElement;

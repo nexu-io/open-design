@@ -3,8 +3,8 @@
 import { simulateBrowserEvent } from '../utils/motionLaneTestUtils';
 import { act, type ComponentProps, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
-import { AssetsPage } from './AssetsPage';
+import { afterEach, beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
+import { AssetsPage, preloadAssetsPageSubsurfaces } from './AssetsPage';
 import type { AssetComposer } from './AssetComposer';
 import { assetRequest } from './assetClient';
 import { gatewayRequest, loadGateway } from './gatewayClient';
@@ -37,6 +37,7 @@ let root: Root, container: HTMLDivElement, composer: ComponentProps<typeof Asset
 let jobs: GenerationJob[], chats: AssetChatSummary[], offline: boolean;
 let delayedJobs: ReturnType<typeof deferred<{ jobs: GenerationJob[] }>> | undefined;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+beforeAll(() => preloadAssetsPageSubsurfaces());
 beforeEach(() => {
   vi.useFakeTimers(); vi.clearAllMocks(); jobs = []; chats = []; offline = false; delayedJobs = undefined; submitted = job();
   // Keep page and billing CTA telemetry inside the DOM test.

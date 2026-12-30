@@ -17,7 +17,17 @@ import { resolveWorkspaceBillingNotice } from './monetization/monetizationGateBu
 import { reportHubCardImpression, reportHubClick, reportHubPromoPillViewV2 } from './exploreTracking';
 import { yearEndFields } from './yearEndTracking';
 import { isUltraPlanTier } from './yearEndFlagships';
-import nanoCatalog from './model-hubs/nano-banana-3/catalog.json';
+type NanoCatalogData = typeof import('./model-hubs/nano-banana-3/catalog.json');
+let resolvedNanoCatalog: NanoCatalogData | null = null;
+let nanoCatalogPromise: Promise<NanoCatalogData> | null = null;
+export function loadNanoCatalog(): Promise<NanoCatalogData> {
+  nanoCatalogPromise ??= import('./model-hubs/nano-banana-3/catalog.json').then(mod => {
+    const data = ('default' in mod ? (mod as { default: NanoCatalogData }).default : mod) as NanoCatalogData;
+    resolvedNanoCatalog = data;
+    return data;
+  });
+  return nanoCatalogPromise;
+}
 import {
   isMediaShowcaseHubId,
   mediaShowcaseHubsForModality,
@@ -59,8 +69,14 @@ const VIDEO_ALL_SEQUENCE: readonly MediaShowcaseHubId[] = [
   'happywan', 'seedance-2-5', 'seedance-2-6', 'happywan', 'seedance-2-5', 'seedance-2-6', 'gemini-4',
 ];
 
-function hubShowcaseEntries(hub: ModelHub, target: MediaShowcaseHubTarget, isZh: boolean): ShowcaseCaseEntry[] {
+function hubShowcaseEntries(
+  hub: ModelHub,
+  target: MediaShowcaseHubTarget,
+  isZh: boolean,
+  nanoCatalog: NanoCatalogData | null,
+): ShowcaseCaseEntry[] {
   if (hub.id === 'nano-banana-3' && hub.primaryDestination) {
+    if (!nanoCatalog) return [];
     const destination = hub.primaryDestination;
     const categories = new Map(nanoCatalog.aestheticCategories.map(category => [category.id, category.en]));
     return nanoCatalog.aestheticTemplates.map(item => ({
@@ -257,6 +273,17 @@ export function StudioCommunityShowcase({
   ));
 
   const isZh = (locale ?? '').toLowerCase().startsWith('zh');
+  const needsNanoCatalog = modality === 'image';
+  const [nanoCatalog, setNanoCatalog] = useState<NanoCatalogData | null>(() => (needsNanoCatalog ? resolvedNanoCatalog : null));
+  useEffect(() => {
+    if (!needsNanoCatalog || nanoCatalog) return;
+    let cancelled = false;
+    void loadNanoCatalog().then(data => {
+      if (!cancelled) setNanoCatalog(data);
+    });
+    return () => { cancelled = true; };
+  }, [needsNanoCatalog, nanoCatalog]);
+
   const modelHubsForModality = useMemo(
     () => targets
       .map(target => ({ target, hub: findModelHub(target.id) }))
@@ -266,13 +293,13 @@ export function StudioCommunityShowcase({
 
   const cases: readonly ShowcaseCaseEntry[] = useMemo(() => {
     if (selectedHub && selectedTarget) {
-      return hubShowcaseEntries(selectedHub, selectedTarget, isZh);
+      return hubShowcaseEntries(selectedHub, selectedTarget, isZh, nanoCatalog);
     }
     return interleaveCaseLists(
-      modelHubsForModality.map(({ target, hub }) => ({ id: target.id, items: hubShowcaseEntries(hub, target, isZh) })),
+      modelHubsForModality.map(({ target, hub }) => ({ id: target.id, items: hubShowcaseEntries(hub, target, isZh, nanoCatalog) })),
       modality === 'video' ? VIDEO_ALL_SEQUENCE : undefined,
     );
-  }, [selectedHub, selectedTarget, modelHubsForModality, isZh, modality]);
+  }, [selectedHub, selectedTarget, modelHubsForModality, isZh, modality, nanoCatalog]);
 
   // Landing links carry a template ID, never the full prompt. Consume it once so a
   // refresh or tab switch cannot reapply a template over the user's edits.

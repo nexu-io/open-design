@@ -12,7 +12,7 @@ import { MotionApp } from './MotionApp';
 import { useWorkspaceChrome } from './WorkspaceFrame';
 import { trackMotion } from './tracking';
 import { preloadAllWorkspacePages } from '../router/lazyPages';
-import { AssetsPage } from './AssetsPage';
+import { AssetsPage, preloadAssetsPageSubsurfaces } from './AssetsPage';
 import { CaptionsPanel } from './CaptionsPanel';
 import { TimelineCaptionActions } from './TimelineCaptionActions';
 import { TimelineCaptionsMenu } from './TimelineCaptionsMenu';
@@ -107,7 +107,7 @@ let root: Root;
 let container: HTMLDivElement;
 let fetcher: Mock<(input: string, init?: RequestInit) => Promise<Response>>;
 
-beforeAll(() => preloadAllWorkspacePages());
+beforeAll(() => Promise.all([preloadAllWorkspacePages(), preloadAssetsPageSubsurfaces()]));
 
 beforeEach(() => {
   localStorage.clear();

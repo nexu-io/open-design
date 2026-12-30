@@ -3,20 +3,21 @@
 import { simulateBrowserEvent } from '../utils/motionLaneTestUtils';
 import { act, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import type { GenerationJob } from '../../../shared/gateway';
 import { renderPublicBaseMeta, resetPublicBaseCache } from '../../../shared/public-base';
 import { acquireMediaJobReporter, useMediaJobReporter } from './mediaJobReporter';
 import { DesktopPreviewFrame } from '../components/DesktopPreviewFrame';
 import { installPublicBaseRouting } from '../utils/publicBase';
 import { WORKSPACE_LOCATION_CHANGED, writeWorkspaceHistory } from '../utils/workspaceHistory';
-import { AssetsPage } from './AssetsPage';
+import { AssetsPage, preloadAssetsPageSubsurfaces } from './AssetsPage';
 import { assetRequest } from './assetClient';
 import { gatewayRequest } from './gatewayClient';
 import { readWorkspacePage, workspacePageHref } from './workspacePageRouting';
 
 vi.mock('./WorkspaceFrame', () => ({ useWorkspaceChrome: () => ({}) }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+beforeAll(() => preloadAssetsPageSubsurfaces());
 vi.mock('./assetClient', () => ({ assetRequest: vi.fn(), uploadLibraryAsset: vi.fn() }));
 vi.mock('./gatewayClient', () => ({ gatewayRequest: vi.fn(), peekCachedGateway: vi.fn(), loadGateway: vi.fn(async () => ({ models: [], status: { providers: [], routes: {} } })) }));
 vi.mock('../i18n/I18n', () => ({ useI18n: () => ({ t: (text: string) => text, formatDate: () => 'Today' }) }));
