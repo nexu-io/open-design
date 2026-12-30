@@ -50,7 +50,7 @@ it('flushes a pending caption edit and keeps a failed one unsaved', async () => 
   }
   await render(<Captions />);
   const model = { width: 1, height: 1, duration: 1, segments: new Map(), groups: new Map(), groupOrder: [] };
-  await act(async () => useCaptionStore.setState({ isEditMode: true, sourceFilePath: 'captions.html', model: model as never }));
+  await act(async () => useCaptionStore.setState({ isEditMode: true, sourceFilePath: 'captions.html', model: model as never, future: [] }));
   expect(desktopDraftStatus().state).toBe('saving');
   await act(async () => { expect((await flushDesktopDrafts(1000)).state).toBe('unsaved'); });
   status = 200;
@@ -63,7 +63,7 @@ function Captions() {
   return null;
 }
 const editCaptions = (x: number) => act(async () => useCaptionStore.setState({
-  isEditMode: true, sourceFilePath: 'captions.html', model: captionModel(x) as never,
+  isEditMode: true, sourceFilePath: 'captions.html', model: captionModel(x) as never, future: [],
 }));
 const captionModel = (x: number) => ({
   width: 1, height: 1, duration: 1, groupOrder: ['g'], groups: new Map([['g', { segmentIds: ['s'] }]]),
@@ -112,44 +112,50 @@ it('keeps a failed caption write reported after the editor closes, and can retry
   expect(request).toHaveBeenCalledTimes(2);
 });
 
-it('names the caption version it replaces and never overwrites a newer one', async () => {
-  let stored = { version: '"v1"', content: '[]' };
-  let loseReply = false;
-  const request = stubCaptionWrites(async (init) => {
-    if (init.method !== 'PUT') return Response.json(stored);
-    if (new Headers(init.headers).get('If-Match') !== stored.version)
-      return Response.json({ currentVersion: stored.version, currentContent: stored.content }, { status: 409 });
-    stored = { version: `"v${Number(stored.version.slice(2, -1)) + 1}"`, content: String(init.body) };
-    if (!loseReply) return Response.json({ version: stored.version });
-    loseReply = false;
-    throw new TypeError('offline');
-  });
+it('does not write captions until someone edits them', async () => {
+  const request = stubCaptionWrites(async (init) => Response.json(
+    init.method === 'PUT' ? {} : { content: JSON.stringify([{ wordId: 'w0', x: 22 }, { wordId: 'gone', x: 5 }]) }));
+  const writes = () => request.mock.calls.filter(([init]) => init.method === 'PUT').map(([init]) => writtenX(init));
   let sync!: ReturnType<typeof useCaptionSync>;
   function Loaded() {
     sync = useCaptionSync('project');
     return null;
   }
   await render(<Loaded />);
-  await act(async () => useCaptionStore.setState({ sourceFilePath: 'captions.html', model: captionModel(0) as never }));
-  await act(async () => { await sync.loadOverrides(); });
-  const flush = async () => {
-    let state = '';
-    await act(async () => { ({ state } = await flushDesktopDrafts(1000)); });
-    return state;
-  };
-  await editCaptions(1);
-  await editCaptions(2);
-  expect(await flush()).toBe('saved');
-  loseReply = true;
-  await editCaptions(3);
-  expect(await flush()).toBe('unsaved');
-  expect(await flush()).toBe('saved');
-  expect(stored.version).toBe('"v3"');
+  const store = useCaptionStore.getState;
+  await act(async () => {
+    store().setModel(captionModel(0) as never);
+    store().setSourceFilePath('captions.html');
+    store().setEditMode(true);
+    await sync.loadOverrides();
+  });
+  expect(store().model?.segments.get('s')?.style.x).toBe(22);
+  expect(desktopDraftStatus().state).toBe('saved');
+  store().retrySave?.();
+  await act(async () => { await flushDesktopDrafts(1000); });
+  expect(writes()).toEqual([]);
 
-  stored = { version: '"v9"', content: '["someone else"]' };
-  await editCaptions(4);
-  expect(await flush()).toBe('unsaved');
-  expect(stored.content).toBe('["someone else"]');
-  expect(useCaptionStore.getState().syncError).toContain('changed elsewhere');
-  expect(request).toHaveBeenCalled();
+  await act(async () => store().updateSegmentStyle('s', { x: 40 }));
+  await act(async () => store().updateSegmentStyle('s', { x: 41 }));
+  expect(desktopDraftStatus().state).toBe('saving');
+  await act(async () => { await flushDesktopDrafts(1000); });
+  await act(async () => { store().undo(); });
+  await act(async () => { await flushDesktopDrafts(1000); });
+  expect(writes()).toEqual([41, 22]);
+});
+
+it('keeps a failed caption write after switching compositions', async () => {
+  let status = 503;
+  const request = stubCaptionWrites(async () => new Response('{}', { status }));
+  await render(<Captions />);
+  await editCaptions(99);
+  await act(async () => {
+    useCaptionStore.getState().retrySave?.();
+    useCaptionStore.getState().reset();
+  });
+  await vi.waitFor(() => expect(desktopDraftStatus().state).toBe('unsaved'));
+  await act(async () => { expect((await flushDesktopDrafts(1000)).state).toBe('unsaved'); });
+  status = 200;
+  await act(async () => { expect((await flushDesktopDrafts(1000)).state).toBe('saved'); });
+  expect(request.mock.calls.map(([init]) => writtenX(init))).toEqual([99, 99, 99]);
 });

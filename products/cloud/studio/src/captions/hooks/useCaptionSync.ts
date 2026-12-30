@@ -65,14 +65,6 @@ interface CaptionWrite {
   body: string;
 }
 
-interface CaptionWriteReply {
-  version?: string;
-  currentVersion?: string | null;
-  currentContent?: string | null;
-}
-
-class CaptionConflictError extends Error {}
-
 // A closed editor whose last write failed stays reported until another editor takes over.
 let releaseFailedWrite: (() => void) | null = null;
 
@@ -85,9 +77,6 @@ export function useCaptionSync(projectId: string | null) {
   projectIdRef.current = projectId;
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Flag to suppress auto-save during loadOverrides
-  const suppressSaveRef = useRef(false);
-
   // True while an edit is debounced or a PUT is in flight — guards tab close.
   const pendingRef = useRef(false);
   // Bumped on every new edit: a PUT's success may only clear the pending flag
@@ -98,9 +87,6 @@ export function useCaptionSync(projectId: string | null) {
   const lastWriteRef = useRef<CaptionWrite | null>(null);
   const nextWriteRef = useRef<CaptionWrite | null>(null);
 
-  // Version this editor last loaded or saved per project; null means the file does not exist.
-  const versionsRef = useRef(new Map<string, string | null>());
-
   const send = useCallback((write: CaptionWrite) => {
     // Overlapping writes could land in the wrong order, so only the newest one waits its turn.
     if (inFlightRef.current) {
@@ -108,25 +94,16 @@ export function useCaptionSync(projectId: string | null) {
       return;
     }
     lastWriteRef.current = write;
-    const version = versionsRef.current.get(write.pid);
     inFlightRef.current = studioApiFetch(
       buildProjectApiPath(write.pid, `/files/${encodeURIComponent("caption-overrides.json")}`),
       {
         method: "PUT",
-        headers: { "Content-Type": "text/plain", ...studioWriteHeaders(),
-          // Cloud projects reject a write that does not name the version it replaces.
-          ...(version ? { "If-Match": version } : { "If-None-Match": "*" }) },
+        headers: { "Content-Type": "text/plain", ...studioWriteHeaders() },
         body: write.body,
       },
     )
-      .then(async (res) => {
-        const reply = (await res.json().catch(() => null)) as CaptionWriteReply | null;
-        // The file already holds this text when only the reply to an earlier try was lost.
-        const landed = res.status === 409 && reply?.currentContent === write.body;
-        if (res.status === 409 && !landed) throw new CaptionConflictError();
-        if (!res.ok && !landed) throw new Error(`HTTP ${res.status}`);
-        const saved = landed ? reply?.currentVersion : (reply?.version ?? res.headers.get("etag"));
-        if (saved) versionsRef.current.set(write.pid, saved);
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         // A newer edit may have re-armed the debounce while this PUT was in
         // flight — its beforeunload/unmount flush still needs pending=true.
         if (editSeqRef.current === write.seq) pendingRef.current = false;
@@ -137,11 +114,7 @@ export function useCaptionSync(projectId: string | null) {
         // Caption auto-save is a data-loss path: surface it to the user, not
         // just telemetry. pendingRef stays true so beforeunload still warns.
         trackEvent("studio_caption_autosave_failed", { error: String(error) });
-        useCaptionStore.getState().setSyncError(
-          error instanceof CaptionConflictError
-            ? "Captions changed elsewhere. Reload to edit the latest version"
-            : "Caption changes couldn't be saved",
-        );
+        useCaptionStore.getState().setSyncError("Caption changes couldn't be saved");
       })
       .finally(() => {
         inFlightRef.current = null;
@@ -157,7 +130,9 @@ export function useCaptionSync(projectId: string | null) {
     // path that fires the flush) must still write the last edits; the model
     // survives exit, and after a store reset it is null anyway.
     if (!state.model || !state.sourceFilePath) {
-      pendingRef.current = false;
+      // A composition switch wrote the last edits before clearing them. Retry that write if it failed.
+      if (pendingRef.current && lastWriteRef.current?.seq === editSeqRef.current) send(lastWriteRef.current);
+      else pendingRef.current = false;
       return;
     }
     const pid = projectIdRef.current;
@@ -171,7 +146,7 @@ export function useCaptionSync(projectId: string | null) {
 
   // Auto-save on model changes with 800ms debounce
   useMountEffect(() => {
-    let prevModel = useCaptionStore.getState().model;
+    let { model: prevModel, future: prevFuture } = useCaptionStore.getState();
     let closed = false;
     releaseFailedWrite?.();
     releaseFailedWrite = null;
@@ -180,14 +155,12 @@ export function useCaptionSync(projectId: string | null) {
     };
 
     const unsub = useCaptionStore.subscribe((state) => {
-      if (!state.isEditMode || state.model === prevModel || !state.model) return;
+      // Every edit, undo and redo replaces the redo stack. Opening a composition
+      // or loading its overrides only sets the model, and must not write the file.
+      const edited = state.model !== prevModel && state.future !== prevFuture;
       prevModel = state.model;
-
-      // Skip save when loadOverrides just updated the model
-      if (suppressSaveRef.current) {
-        suppressSaveRef.current = false;
-        return;
-      }
+      prevFuture = state.future;
+      if (!edited || !state.isEditMode || !state.model) return;
 
       if (debounceRef.current) clearTimeout(debounceRef.current);
       pendingRef.current = true;
@@ -228,8 +201,13 @@ export function useCaptionSync(projectId: string | null) {
       },
     });
 
-    // Let the caption error banner retry the save directly.
-    useCaptionStore.getState().setRetrySave(save);
+    // For the caption error banner, and for a composition switch, which calls it even without an edit.
+    useCaptionStore.getState().setRetrySave(() => {
+      if (!pendingRef.current) return;
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+      save();
+    });
 
     return () => {
       unsub();
@@ -259,19 +237,13 @@ export function useCaptionSync(projectId: string | null) {
     const pid = projectIdRef.current;
     if (!pid) return;
 
-    let data: { content?: string; version?: string };
-    const lastWrite = lastWriteRef.current;
+    let data: { content?: string };
     try {
       const res = await studioApiFetch(
         buildProjectApiPath(pid, `/files/${encodeURIComponent("caption-overrides.json")}`),
       );
-      const unwritten = () => lastWriteRef.current === lastWrite && !inFlightRef.current;
-      if (res.status === 404 && unwritten()) versionsRef.current.set(pid, null);
       if (!res.ok) return; // no overrides file yet — normal
       data = await res.json();
-      const version = data.version ?? res.headers.get("etag");
-      // A write that started meanwhile knows a newer version than this reply.
-      if (version && unwritten()) versionsRef.current.set(pid, version);
     } catch {
       return; // network failure fetching an optional file — nothing to restore
     }
@@ -321,7 +293,6 @@ export function useCaptionSync(projectId: string | null) {
         newSegments.set(segId, { ...seg, style });
       }
 
-      suppressSaveRef.current = true;
       useCaptionStore.getState().setModel({ ...model, segments: newSegments });
     } catch {
       // File exists but is unreadable — previous edits would silently not load.
