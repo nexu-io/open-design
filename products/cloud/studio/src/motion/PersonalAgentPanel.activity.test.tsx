@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as taskContext from '../contexts/AgentTasksContext';
 import { makeSnapshot } from './personalAgentFixtures';
 import { I18nProvider } from '../i18n/I18n';
-import { jsonResponse } from './personalAgent.test-utils';
+import { apiUrl } from '../../../shared/api-paths';
+import { flushMicrotasks, jsonResponse, setNativeValue } from './personalAgent.test-utils';
 import { PersonalAgentPanel } from './PersonalAgentPanel';
 import { clearPrivateSwrCache } from './swrCache';
 
@@ -29,6 +30,45 @@ afterEach(() => {
 });
 
 describe('Odi sidebar and activity updates', () => {
+  it('keeps the avatar in the header across grouped replies and typing', async () => {
+    const snapshot = makeSnapshot();
+    const first = snapshot.messages[0]!;
+    snapshot.messages.push(
+      { ...first, id: 'question', role: 'user', text: 'What is next?' },
+      { ...first, id: 'answer', text: 'Review the draft.' },
+      { ...first, id: 'followup', text: 'One more thing.' },
+      { ...first, id: 'pending', role: 'user', text: 'A saved request' },
+    );
+    const turn = Promise.withResolvers<Response>();
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes(apiUrl('personal-agent/turns')) ? turn.promise : jsonResponse(snapshot),
+    ));
+    await act(async () => {
+      root.render(<I18nProvider initialLocale="zh-CN"><PersonalAgentPanel channels={[]} /></I18nProvider>);
+    });
+    await flushMicrotasks();
+    const logo = container.querySelector('.om-pa-topbar .om-pa-dot-orb');
+    expect(logo).not.toBeNull();
+    expect(container.querySelector('.om-pa-stream-scroll .om-pa-mini-icon')).toBeNull();
+
+    const editor = container.querySelector<HTMLTextAreaElement>('.om-pa-composer textarea')!;
+    await act(async () => setNativeValue(editor, 'Continue'));
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-pa-send-circle')!.click());
+    expect(container.querySelector('.om-pa-typing-row .om-pa-thinking-dots')).not.toBeNull();
+    expect(container.querySelector('.om-pa-msg-avatar-slot')).toBeNull();
+    expect(container.querySelector('.om-pa-topbar .om-pa-dot-orb')).toBe(logo);
+
+    snapshot.messages.push(
+      { ...first, id: 'next-question', role: 'user', text: 'Continue' },
+      { ...first, id: 'next-answer', text: 'Here is the update.' },
+    );
+    await act(async () => turn.resolve(jsonResponse({ state: snapshot })));
+    await flushMicrotasks();
+    expect(container.querySelector('.om-pa-typing-row')).toBeNull();
+    expect(container.querySelector('.om-pa-stream-scroll .om-pa-mini-icon')).toBeNull();
+    expect(container.querySelector('.om-pa-topbar .om-pa-dot-orb')).toBe(logo);
+  });
+
   it.each([-1, 1])('compares the Odi ISO timestamp to sidebar milliseconds (offset %i)', async offset => {
     const snapshot = makeSnapshot();
     const session = snapshot.sessions[0]!;

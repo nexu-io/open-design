@@ -838,10 +838,6 @@
   animation: om-pa-bubble-enter var(--motion-duration-normal) var(--motion-ease-out);
 }
 
-.om-pa-typing-avatar {
-  animation: om-pa-avatar-breathe 2.2s ease-in-out infinite;
-}
-
 .om-pa-msg-thinking {
   display: inline-flex;
   flex-direction: row;
@@ -899,15 +895,6 @@
   }
 }
 
-@keyframes om-pa-avatar-breathe {
-  0%, 100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-2px) scale(1.05);
-  }
-}
-
 @keyframes om-pa-thinking-pulse {
   0%, 80%, 100% {
     opacity: 0.3;
@@ -921,8 +908,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .om-pa-msg-pending .om-pa-msg,
-  .om-pa-typing-row,
-  .om-pa-typing-avatar {
+  .om-pa-typing-row {
     animation: none;
   }
 

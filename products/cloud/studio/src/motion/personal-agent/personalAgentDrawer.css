@@ -354,14 +354,7 @@
   display: flex;
   align-items: center;
   gap: var(--motion-space-4);
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.om-pa-composer-left::-webkit-scrollbar {
-  display: none;
+  flex: 1 0 auto;
 }
 
 :root[data-motion-ui][data-motion-studio] .om-pa-composer-pill {

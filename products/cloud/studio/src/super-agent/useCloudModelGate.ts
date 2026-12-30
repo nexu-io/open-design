@@ -7,7 +7,7 @@ import { openModelPickerPricing } from '../motion/ModelPickerMenu';
 export function useCloudModelGate({
   studioId, onGuestPick, onOpenChange, onRefreshRuntimes, emptyModelGrant, locale, account, cloudWeb,
 }: {
-  studioId: 'super_agent' | 'game' | 'motion' | 'design' | 'tv';
+  studioId: 'super_agent' | 'game' | 'motion' | 'design' | 'odi' | 'tv';
   onGuestPick?: (entryId: string) => void;
   onOpenChange: (open: boolean) => void;
   onRefreshRuntimes?: () => void;

@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { Suspense, useEffect, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import type { ChannelPlatform } from '../../../../shared/channels';
@@ -9,11 +9,16 @@ import type {
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { loadStudioLauncherModelPicker } from '../../router/pageImports';
+import type { LauncherAgentSelection } from '../../super-agent/StudioLauncherModelPicker';
+import { lazyWithChunkReload } from '../../utils/chunkReload';
 import { ChannelPlatformIcon, ChannelsHubIcon } from '../ChannelPlatformIcon';
 import { resolveActiveStudioContext } from '../useEffectiveStudioContext';
 import { PersonalAgentCommandPalette } from './PersonalAgentCommandPalette';
 import type { PaletteGroup, PaletteItem, PaletteTrigger } from './commandPalette';
 import { navigateInternal, type AttachedTarget } from './personalAgentHelpers';
+
+const LazyStudioLauncherModelPicker = lazyWithChunkReload(loadStudioLauncherModelPicker, { viteOnly: true });
 
 const ROTATING_PROMPT_PLACEHOLDERS = [
   'Generate a set of cyberpunk product launch posters',
@@ -52,6 +57,8 @@ type PersonalAgentDockProps = {
   onPickPlatform: (platform: ChannelPlatform) => void;
   onManageChannels: () => void;
   sending: boolean;
+  onSelectionChange: (selection: LauncherAgentSelection | null) => void;
+  onGuestModelPick: () => void;
   onSend: () => void;
 };
 
@@ -85,6 +92,8 @@ export function PersonalAgentDock({
   onPickPlatform,
   onManageChannels,
   sending,
+  onSelectionChange,
+  onGuestModelPick,
   onSend,
 }: PersonalAgentDockProps) {
   const { t } = useI18n();
@@ -366,6 +375,15 @@ export function PersonalAgentDock({
               </Tooltip>
             </div>
 
+            <Suspense fallback={null}>
+              <LazyStudioLauncherModelPicker
+                active={!authPending}
+                disabled={composerLocked || sending}
+                studioId="odi"
+                onSelectionChange={onSelectionChange}
+                onGuestPick={onGuestModelPick}
+              />
+            </Suspense>
             <Tooltip label={t('Send')} side="top">
               <Button
                 variant="plain"

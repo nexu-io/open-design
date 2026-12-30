@@ -16,6 +16,7 @@ import type {
   PersonalAgentSchedulePatchInput,
   PersonalAgentSessionAction,
   PersonalAgentStateSnapshot,
+  PersonalAgentTurnInput,
   PersonalAgentTurnResponse,
 } from '../../../../shared/personal-agent';
 import type { RouteBriefs } from '../unsentContent';
@@ -52,6 +53,7 @@ type UsePersonalAgentActionsArgs = {
   setDrawerOpen: Dispatch<SetStateAction<boolean>>;
   openDrawerTo: (tab: DrawerTab) => void;
   briefs: RouteBriefs;
+  model?: string;
   composerText: string;
   setComposerText: Dispatch<SetStateAction<string>>;
   setCursorPos: Dispatch<SetStateAction<number>>;
@@ -100,6 +102,7 @@ export function usePersonalAgentActions({
   setDrawerOpen,
   openDrawerTo,
   briefs,
+  model,
   composerText,
   setComposerText,
   setCursorPos,
@@ -245,28 +248,26 @@ export function usePersonalAgentActions({
       setReplyTarget(null);
     }
     const turnStartedAt = typeof performance !== 'undefined' ? performance.now() : 0;
+    const recordTurn = (outcome: 'ok' | 'error', dispatchedAsync: boolean) => {
+      recordPerformanceMetric(
+        'odi.turn_response_ms',
+        Math.max(0, Math.round((typeof performance !== 'undefined' ? performance.now() : 0) - turnStartedAt)),
+        { unit: 'millisecond', attributes: { outcome, dispatched_async: dispatchedAsync } },
+      );
+    };
     try {
       const res = await odiRequest<PersonalAgentTurnResponse>('personal-agent/turns', 'POST', {
         text,
+        ...(model ? { model } : {}),
         ...(attachedTarget?.chatId ? { activeWorkerChatId: attachedTarget.chatId } : {}),
         ...(activeReply ? { replyToMessageId: activeReply.messageId } : {}),
-      });
+      } satisfies PersonalAgentTurnInput);
       if (sendEpochRef.current !== activeSendEpoch) return;
       const dispatchedAsync = Boolean(
         (res as PersonalAgentTurnResponse & { dispatchedBackground?: boolean }).dispatchedBackground
         || res.assistantMessage?.toolCalls?.some((call) => call.name === 'sessions_dispatch'),
       );
-      recordPerformanceMetric(
-        'odi.turn_response_ms',
-        Math.max(0, Math.round((typeof performance !== 'undefined' ? performance.now() : 0) - turnStartedAt)),
-        {
-          unit: 'millisecond',
-          attributes: {
-            outcome: 'ok',
-            dispatched_async: dispatchedAsync,
-          },
-        },
-      );
+      recordTurn('ok', dispatchedAsync);
       applySnapshot(res.state, {
         forceRefresh: true,
         touchedChatId: res.assistantMessage?.activeWorkerChatId ?? attachedTarget?.chatId ?? undefined,
@@ -276,17 +277,7 @@ export function usePersonalAgentActions({
       setReaction({ mood: hasFailedTool ? 'concerned' : 'happy' });
     } catch (err) {
       if (sendEpochRef.current !== activeSendEpoch) return;
-      recordPerformanceMetric(
-        'odi.turn_response_ms',
-        Math.max(0, Math.round((typeof performance !== 'undefined' ? performance.now() : 0) - turnStartedAt)),
-        {
-          unit: 'millisecond',
-          attributes: {
-            outcome: 'error',
-            dispatched_async: false,
-          },
-        },
-      );
+      recordTurn('error', false);
       if (send && briefs.odiSend === send && !briefs.odi) {
         briefs.odi = { text: composerText, target: attachedTarget };
         briefs.restoreOdi?.(briefs.odi);

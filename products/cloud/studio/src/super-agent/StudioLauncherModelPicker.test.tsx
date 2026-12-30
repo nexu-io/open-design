@@ -179,6 +179,31 @@ describe('StudioLauncherModelPicker', () => {
     expect(onSelectionChange.mock.calls.every(([sel]) => sel === null)).toBe(true);
   });
 
+  it('passes the restored and explicitly selected cloud model to Odi direct turns', async () => {
+    mockState.runtimesDir = { runtimes: [PILOT_RUNTIME], defaultRuntimeId: PILOT_RUNTIME_ID };
+    const onSelectionChange = vi.fn();
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <StudioLauncherModelPicker active studioId="odi" onSelectionChange={onSelectionChange} />
+        </I18nProvider>,
+      );
+    });
+    expect(onSelectionChange).toHaveBeenLastCalledWith(expect.objectContaining({ model: 'cloud-last-model' }));
+    await act(async () => {
+      mockState.pickerOnChange?.({
+        runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'cloud-picked-model', reasoning: 'default',
+      });
+    });
+    expect(onSelectionChange).toHaveBeenLastCalledWith(expect.objectContaining({ model: 'cloud-picked-model' }));
+    await act(async () => {
+      mockState.pickerOnChange?.({
+        runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'default', reasoning: 'default',
+      });
+    });
+    expect(onSelectionChange).toHaveBeenLastCalledWith(null);
+  });
+
   it('emits an explicit agentSelection only after user selection and resets to null on account change', async () => {
     const onSelectionChange = vi.fn();
     mockState.runtimesDir = {
