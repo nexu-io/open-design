@@ -79,6 +79,16 @@ export interface WorkflowAppRunnerDeps {
   readonly excludeSteps?: readonly string[];
 }
 
+function dramaMediaJobs(port: WorkflowAppRunnerDeps['mediaJobs']): WorkflowAppRunnerDeps['mediaJobs'] {
+  return {
+    submitGeneration: (actor, input, context) =>
+      port.submitGeneration(actor, input, { ...context, workflowApp: 'drama-ad' }),
+    getJob: (actor, jobId) => port.getJob(actor, jobId),
+    cancelJob: (actor, jobId) => port.cancelJob(actor, jobId),
+    resumeJob: port.resumeJob?.bind(port),
+  };
+}
+
 export class WorkflowAppRunner {
   private readonly store: WorkflowAppsStore;
   private readonly mediaJobs: WorkflowAppRunnerDeps['mediaJobs'];
@@ -119,7 +129,7 @@ export class WorkflowAppRunner {
   }
 
   sceneImage(actor: AuthContext, request: Parameters<typeof dramaScene>[2]) {
-    return dramaScene({ mediaJobs: this.mediaJobs, resolveProducts: this.resolveProducts, listModels: this.listModels },
+    return dramaScene({ mediaJobs: dramaMediaJobs(this.mediaJobs), resolveProducts: this.resolveProducts, listModels: this.listModels },
       actor, request);
   }
 
@@ -299,7 +309,7 @@ export class WorkflowAppRunner {
       await advanceDramaAdRun(
         {
           store: this.store,
-          mediaJobs: this.mediaJobs,
+          mediaJobs: dramaMediaJobs(this.mediaJobs),
           listModels: this.listModels,
           resolveProducts: this.resolveProducts,
           readAssetBytes: this.readAssetBytes,

@@ -22,7 +22,7 @@ import type { AssetDraft } from './AssetComposer';
 import type { StudioCreation } from './CreativeWorkspace';
 import { emptyParameters, type ParameterDraft } from './GenerationParameters';
 import { ResizablePane } from './ResizablePane';
-import { assetRequest } from './assetClient';
+import { requestStudioGeneration } from './studioAssetGeneration';
 import { resolveFailureCardGate } from './monetization/monetizationGateBus';
 import { SoundComposer, resolveSoundModels } from './SoundComposer';
 import { SoundPlayerDock, useSoundPlayer, type SoundPlayableTrack } from './SoundPlayerDock';
@@ -931,7 +931,7 @@ export function SoundStudioWorkspace({
       if (next) handleCreated(next);
       return;
     }
-    const result = await assetRequest<{ job: GenerationJob }>({
+    const result = await requestStudioGeneration(studio, {
       action: 'generate',
       requestId: crypto.randomUUID(),
       modality: 'audio',

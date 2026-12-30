@@ -3610,7 +3610,7 @@ it('signs in a known cloud guest directly before account resolves, preserves pre
       prompt,
       model: flare.id,
       parameters: { quality: 'high' },
-    }));
+    }), 'design');
     expect(hasPendingGuestStudioAutoSubmit(draftKey)).toBe(false);
 
     // Switching scenes or navigating away in the SPA after an aborted redirect disarms auto-submit while preserving the draft.
