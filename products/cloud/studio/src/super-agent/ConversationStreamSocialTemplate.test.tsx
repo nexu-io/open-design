@@ -117,7 +117,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], openLibrary: ((library: CreationLibrary) => void) | null = null, initialStudio: 'create' | 'design' = 'create') {
+function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], openLibrary: ((library: CreationLibrary) => void) | null = null, initialStudio: 'create' | 'design' | 'chat' = 'create') {
   const sends: Array<{ text: string; meta?: Record<string, unknown> }> = [];
   let setAttachmentsExternal: ((next: SuperAgentResourceAttachment[]) => void) | null = null;
   let setSeedExternal: ((seed: { id: number; text: string; preserveExistingText?: boolean } | null) => void) | null = null;
@@ -524,7 +524,7 @@ function guestPreviewSession() {
   const requests: EntitlementModalRequest[] = [];
   const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
   const item = { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' } as const;
-  async function redirect(outcome: 'success' | 'cancel' | 'interrupted' | 'refresh', withSend = true, studio: 'create' | 'design' = 'create') {
+  async function redirect(outcome: 'success' | 'cancel' | 'interrupted' | 'refresh', withSend = true, studio: 'create' | 'design' | 'chat' = 'create') {
     await flush();
     if (outcome !== 'refresh') {
       expect(requests).toHaveLength(1);
@@ -645,6 +645,80 @@ it.each(['refresh', 'cancel', 'success', 'interrupted', 'navigation'] as const)(
       await flush();
     }
     expect(restored.sends).toHaveLength(outcome === 'success' ? 1 : 0);
+  } finally {
+    dispose();
+  }
+});
+
+it.each(['new', 'edited', 'cleared'])('keeps an open preview when switching directly to Design and back: %s', async scenario => {
+  const { openLibrary, item, redirect, dispose, writePreview } = guestPreviewSession();
+  try {
+    let harness = createHarness([], openLibrary);
+    await flush();
+    await typeInComposer(editor(), 'Original Create text');
+    if (scenario !== 'new') {
+      await writePreview(item, 'Earlier text', true);
+      harness = await redirect('cancel');
+    }
+    await openSkillPreview(openLibrary, item);
+    const preview = () => document.querySelector<HTMLElement>('.om-creation-skill-dialog .om-sa-composer-editor')!;
+    const latest = scenario === 'cleared' ? '' : 'Latest text';
+    await typeInComposer(preview(), latest, { clear: true });
+    expect(preview().textContent).toBe(latest);
+    history.replaceState(null, '', '/studios/design');
+    harness.visit('design');
+    await flush();
+    history.replaceState(null, '', '/agent');
+    harness.visit('create');
+    await flush();
+    for (const reload of [false, true]) {
+      if (reload) harness = await redirect('refresh');
+      expect(editor().textContent).toBe('Original Create text');
+      await openSkillPreview(openLibrary, item);
+      expect(preview().textContent).toBe(latest);
+      expect(harness.sends).toHaveLength(0);
+    }
+  } finally {
+    dispose();
+  }
+});
+
+it.each(['short', 'long', 'other preview', 'account change'])('keeps the original Create brief through a reload of the submitted preview chat: %s', async scenario => {
+  const { openLibrary, item, redirect, dispose, writePreview } = guestPreviewSession();
+  const brief = scenario === 'short' ? 'A' : '原稿🎨'.repeat(3000);
+  const other = { kind: 'workflow', id: 'campaign', title: 'Campaign' } as const;
+  try {
+    createHarness([], openLibrary);
+    await flush();
+    await typeInComposer(editor(), brief);
+    if (scenario === 'other preview') {
+      await writePreview(other, 'Still editing', true);
+      await redirect('cancel');
+    }
+    await writePreview(item, 'Send once', true);
+    const sent = await redirect('success');
+    expect(sent.sends).toHaveLength(1);
+    expect(sent.sends[0].text).toContain('Send once');
+    history.replaceState(null, '', '/agent?chat=new-chat');
+    sent.visit('chat');
+    await flush();
+    if (scenario === 'account change') setPrivateSwrIdentity({ userId: 'other', workspaceId: 'other' });
+    const restored = await redirect('refresh', false, 'chat');
+    expect(editor().textContent).toBe('');
+    history.replaceState(null, '', '/agent');
+    restored.visit('create');
+    await flush();
+    expect(editor().textContent).toBe(scenario === 'account change' ? '' : brief);
+    expect(restored.getAttachments()).toEqual([]);
+    await openSkillPreview(openLibrary, item);
+    expect(document.querySelector('.om-creation-skill-dialog .om-sa-composer-editor')?.textContent).toBe('');
+    if (scenario === 'other preview') {
+      await act(async () => document.querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+      await flush();
+      await openSkillPreview(openLibrary, other);
+      expect(document.querySelector('.om-creation-skill-dialog .om-sa-composer-editor')?.textContent).toBe('Still editing');
+    }
+    expect(restored.sends).toHaveLength(0);
   } finally {
     dispose();
   }

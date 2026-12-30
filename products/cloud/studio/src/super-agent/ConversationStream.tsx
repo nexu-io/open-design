@@ -639,6 +639,7 @@ export function ConversationStream({
   const mentionMenuSourceRef = useRef(mentionMenuSource);
   mentionMenuSourceRef.current = mentionMenuSource;
   type ParkedDraft = ComposerDraft & {
+    guestHome?: GuestSendDraftBuildInput;
     sampleKey: string | null;
     request: typeof pendingDraftRequestIdRef.current;
     firstSend: typeof firstSendRef.current;
@@ -1416,6 +1417,9 @@ export function ConversationStream({
     } else if (previous.draftKey && !editingQueuedId) {
       const content = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
       // A route change bypasses closeDetail. Park the underlying Create draft.
+      if (detail?.scope === previous.effectiveScopeKey && (cloudGuest || unsentPreviews.current.has(resourceKey(detail.item)))) {
+        rememberSkillPreview(detail.item, content.text);
+      }
       const snapshot = detail?.scope === previous.effectiveScopeKey
         ? detail.home
         : parkDraft(captureComposerDraft(content, previous.attachments));
@@ -1592,14 +1596,17 @@ export function ConversationStream({
   // Only an explicit preview send can carry its fixed skill. All other redirects
   // and reloads restore Create with the unsent preview text parked separately.
   const guestWorkspaceDraftInput = (sendingPreview = false): GuestSendDraftBuildInput => {
-    if (!detailItem && !isHomeComposer) return guestDraftInput();
+    if (!detailItem && draftStudio !== 'create' && (!isHomeComposer || activeUploadChatId)) return guestDraftInput();
     const pending = new Map(unsentPreviews.current);
     if (detailItem) {
       // The current send carries its own text. Only park the other skills alongside it.
       if (sendingPreview || !text) pending.delete(resourceKey(detailItem));
       else pending.set(resourceKey(detailItem), text);
     }
-    const content = detailItem && detail && !sendingPreview ? detail.guestHome : guestDraftInput();
+    // A successful preview can clear its editor before the route switches to the
+    // new chat. The outgoing Create slot must back up the brief parked underneath.
+    const parked = draftStudio === 'create' ? studioDrafts.current.get('create')?.guestHome : undefined;
+    const content = detailItem && detail && !sendingPreview ? detail.guestHome : parked ?? guestDraftInput();
     return { ...content, skillPreviews: Array.from(pending, ([skillKey, text]) => ({ skillKey, text })) };
   };
   const { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, approvedSendId, verifyingLogin } = useGuestSendDraftLifecycle({
@@ -3098,7 +3105,7 @@ export function ConversationStream({
         if (ok && detail && detailItem && effectiveScopeKeyRef.current === scopeAtStart && previousDraft.current.draftOwner === draftOwner) {
           // The first send can materialize its chat without a scope change, so
           // the navigation effect may never get a chance to park Create.
-          studioDrafts.current.set('create', detail.home);
+          studioDrafts.current.set('create', { ...detail.home, guestHome: detail.guestHome });
           unsentPreviews.current.delete(resourceKey(detailItem));
           setDetail(null);
         }
