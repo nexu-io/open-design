@@ -11,7 +11,7 @@ import type { DraftProductPhoto, DraftScriptItem, PlannedDraft } from './dramaAd
 // Never replace a pinned image or start a second order for a pending scene.
 export function shouldGenerateScene(draft: PlannedDraft, image?: Model, video?: Model) {
   if (draft.scenePhoto || draft.sceneJob || !supportsDramaSceneReference(video, Boolean(draft.productPhoto && !draft.templateId))) return false;
-  const ratios = image && generationOptions(image, Boolean(draft.visualPhotos?.length))
+  const ratios = image && generationOptions(image, Boolean(draft.visualPhotos?.some(p => p.status === 'ready' && p.target === 'scene')))
     ?.fields.find(field => field.key === 'aspect_ratio')?.choices;
   return !ratios?.length || ratios.some(choice => choice.value === (draft.aspectRatio ?? '9:16'));
 }
@@ -28,8 +28,17 @@ export function visualWarning(drafts: readonly PlannedDraft[], enabled: boolean,
     if (photos.some(p => p.status !== 'ready')) return t('Replace or remove the flagged references.');
     const ready = photos.filter(p => p.status === 'ready');
     if (new Set(ready.map(p => JSON.stringify(p.reference))).size !== ready.length) return t('Remove duplicate references.');
-    if (ready.length && !supportsDramaImageReferences(image, draft.productPhoto?.status === 'ready'
-      ? [...ready, draft.productPhoto] : ready)) return t('Remove references or choose an image model that supports them.');
+    if (ready.some(p => !p.target)) return t('Choose a use for each reference image.');
+    const cast = ready.filter(p => p.target === 'turnaround');
+    const scene = ready.filter(p => p.target === 'scene');
+    if (scene.length && !draft.generateScene && !draft.scenePhoto) {
+      return t('Change models or remove the scene references.');
+    }
+    if (draft.productPhoto?.status === 'ready') cast.push(draft.productPhoto);
+    if ((ready.length && !supportsDramaImageReferences(image, cast)) ||
+        (draft.generateScene && !supportsDramaImageReferences(image, scene))) {
+      return t('Remove references or choose an image model that supports them.');
+    }
   }
 }
 
@@ -63,7 +72,12 @@ export async function copyRunDraft(run: WorkflowAppRunRecord, t: Translate): Pro
     return { status: 'ready', name, reference, mimeType: version.mimeType, sizeBytes: version.bytes };
   };
   const [visualPhotos, productPhoto, scenePhoto] = await Promise.all([
-    Promise.all((input.visualReferences ?? []).map((ref, i) => photo(ref, t('Image {n}', { n: i + 1 })))),
+    Promise.all((input.visualReferences ?? []).map(async (ref, i) => {
+      const result = await photo(ref, t('Image {n}', { n: i + 1 }));
+      const target = input.visualReferenceTargets?.[i] ??
+        (run.state.plan?.sceneReferenceIndices?.includes(i + 1) ? 'scene' as const : undefined);
+      return result.status === 'ready' ? { ...result, target } : result;
+    })),
     input.productReference && photo(input.productReference, t('Product photo')),
     input.sceneReference && photo(input.sceneReference, t('Scene image')),
   ]);

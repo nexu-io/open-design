@@ -9,6 +9,7 @@ import type {
   WorkflowAppDramaPlan,
   WorkflowAppPlanBeat,
   WorkflowAppPlanCharacter,
+  WorkflowAppRunInput,
 } from '../../shared/workflow-apps.ts';
 import { amrPilotAuthFromConfig, type AmrPilotAuthClient, type AmrPilotGrant } from '../auth/amr-pilot-auth.ts';
 import type { AuthContext } from '../contracts/auth.ts';
@@ -100,6 +101,7 @@ export function normalizeParsedDramaPlan(
     readonly script?: string;
     readonly visualRequirements?: string;
     readonly visualReferenceCount?: number;
+    readonly visualReferenceTargets?: WorkflowAppRunInput['visualReferenceTargets'];
     readonly timingMode?: WorkflowAppDramaPlan['timingMode'];
     readonly targetDurationsSec?: readonly number[];
     readonly maxClipSec?: number;

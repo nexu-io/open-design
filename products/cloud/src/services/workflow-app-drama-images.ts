@@ -1,3 +1,4 @@
+import { visualSourceIndices } from '../../shared/drama-ad-visual.ts';
 import { MAX_GENERATION_PROMPT_LENGTH } from '../../shared/asset-limits.ts';
 import type { Model } from '../../shared/gateway.ts';
 import type {
@@ -63,9 +64,7 @@ function imageInputs(run: WorkflowAppRunRecord, target: Target) {
   }
   const redraw = mode === 'regenerate' && Boolean(image?.feedback);
   const editing = mode === 'adjust' || mode === 'reference';
-  const sourceIndices = target === 'scene' && !editing
-    ? (input.visualReferences ?? []).flatMap((_, i) => state.plan?.sceneReferenceIndices?.includes(i + 1) ? [i + 1] : [])
-    : undefined;
+  const sourceIndices = editing ? undefined : visualSourceIndices(input, target, state.plan?.sceneReferenceIndices);
   const visuals = {
     productReference: target === 'turnaround' ? input.productReference : undefined,
     visualReferences: editing ? extra : sourceIndices

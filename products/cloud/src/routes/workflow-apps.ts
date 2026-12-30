@@ -138,7 +138,7 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
     return c.json(
       {
         bootstrap: {
-          ...(found.orchestratorKind === 'drama_ad' && { dramaImageReview: true }),
+          ...(found.orchestratorKind === 'drama_ad' && { dramaImageReview: true, dramaReferenceTargets: true }),
           workspaceId: auth.workspaceId,
           userId: auth.userId,
           role: auth.role,

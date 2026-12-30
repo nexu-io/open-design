@@ -337,7 +337,7 @@ export function parseCreateBatchInput(raw: unknown): {
   if (obj.productReference !== undefined && rawItems[0] !== obj) {
     throw new CloudError('INVALID_ARGUMENT', 'Attach productReference to an individual script.', { status: 400 });
   }
-  if ((obj.visualReferences !== undefined || obj.visualRequirements !== undefined) && rawItems[0] !== obj) {
+  if ((obj.visualReferences !== undefined || obj.visualRequirements !== undefined || obj.visualReferenceTargets !== undefined) && rawItems[0] !== obj) {
     throw new CloudError('INVALID_ARGUMENT', 'Attach visual direction to an individual script.', { status: 400 });
   }
 
@@ -360,6 +360,10 @@ export function parseCreateBatchInput(raw: unknown): {
     const sceneReference = parseImageReference(item.sceneReference, i, 'sceneReference');
     if (item.generateScene !== undefined && (typeof item.generateScene !== 'boolean' || (item.generateScene && sceneReference))) {
       throw new CloudError('INVALID_ARGUMENT', 'Choose an uploaded scene or generate a scene, never both.', { status: 400 });
+    }
+    const visuals = parseDramaVisuals(item, i);
+    if (visuals.visualReferenceTargets?.includes('scene') && !item.generateScene && !sceneReference) {
+      throw new CloudError('INVALID_ARGUMENT', 'Scene references require a new scene image.', { status: 400 });
     }
     const aspectRatio = frame(item.aspectRatio, `items[${i}].aspectRatio`) ?? defaultRatio;
     const timingMode = item.timingMode;
@@ -411,7 +415,7 @@ export function parseCreateBatchInput(raw: unknown): {
 
     items.push({
       title,
-      ...parseDramaVisuals(item, i),
+      ...visuals,
       ...(aspectRatio && { aspectRatio }),
       ...(Array.isArray(adapted) ? { adaptedDurationsSec: adapted } : {}),
       ...(typeof target === 'number' ? { targetDurationSec: target, timingMode: 'smart' as const }

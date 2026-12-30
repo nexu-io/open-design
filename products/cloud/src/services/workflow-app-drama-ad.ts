@@ -1,3 +1,4 @@
+import { visualSourceIndices } from '../../shared/drama-ad-visual.ts';
 import { incompatibleDramaClip } from '../../shared/drama-ad-video.ts';
 import { dramaDurations } from '../../shared/drama-ad-video-options.ts';
 import { planDramaScript } from '../../shared/drama-ad-timeline.ts';
@@ -35,7 +36,7 @@ import {
   verifyDramaSourceTimeline,
 } from './workflow-app-drama-director.ts';
 import { advanceDramaImages, needsDramaImageOrder } from './workflow-app-drama-images.ts';
-import { checkReviewVersions } from './workflow-app-drama-review.ts';
+import { checkReviewVersions, reviewedSceneInput } from './workflow-app-drama-review.ts';
 import { advanceDramaShots } from './workflow-app-drama-media.ts';
 import { WorkflowAppLeaseLostError } from './workflow-app-llm.ts';
 import { checkTemplateModel, confirmTemplateEstimate, verifyDramaEstimate } from './workflow-app-drama-template.ts';
@@ -172,6 +173,7 @@ export async function advanceDramaAdRun(
         hasSceneReference: Boolean(run.input.sceneReference || run.input.generateScene),
         visualRequirements: run.input.visualRequirements,
         visualReferenceCount: run.input.visualReferences?.length,
+        visualReferenceTargets: run.input.visualReferenceTargets,
         adaptationNote: run.input.adaptationNote,
         config: cfg,
         requestId,
@@ -185,6 +187,9 @@ export async function advanceDramaAdRun(
       throw error;
     }
 
+    if (run.input.visualReferenceTargets) {
+      plan = { ...plan, sceneReferenceIndices: visualSourceIndices(run.input, 'scene') };
+    }
     if (estimate) verifyDramaEstimate(estimate, plan.beats);
     if (schedule && plan.templateId !== schedule.templateId) {
       throw new Error('The packaged director is unavailable. No images or videos were submitted.');
@@ -296,8 +301,10 @@ export async function advanceDramaAdRun(
         return;
       }
       // Each image order rechecks its own filtered references in prepareDramaImage.
+      // Previously queued redraws can still carry the superseded scene pin.
+      const input = state.scene?.status === 'pending' ? reviewedSceneInput(run.input, state.scene) : run.input;
       liveModels = hasReferences
-        ? await preflightDramaProducts(ctx, actor, app, [run.input], true, Boolean(state.plan.templateId))
+        ? await preflightDramaProducts(ctx, actor, app, [input], true, Boolean(state.plan.templateId))
         : await loadLiveModels(ctx, actor);
       checkDramaLandscape(app, [run.input], liveModels);
       if (state.plan.templateId) checkTemplateModel(liveModels, cfg, state.shots ?? []);

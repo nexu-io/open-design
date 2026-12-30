@@ -4,7 +4,7 @@ import { DRAMA_VISUAL_LIMITS, type DramaImageEditMode, type DramaReviewReference
 import { CloudError } from '../contracts/errors.ts';
 import { detectDramaScriptLanguage, loadDramaAdDirectorSkill } from './workflow-app-drama-director.ts';
 
-type VisualInput = Pick<WorkflowAppRunInput, 'visualReferences' | 'visualRequirements' | 'productReference'>;
+type VisualInput = Pick<WorkflowAppRunInput, 'visualReferences' | 'visualReferenceTargets' | 'visualRequirements' | 'productReference'>;
 type ImageTarget = 'turnaround' | 'scene';
 
 export function parseImageReference(raw: unknown, index: number, field: string): DramaReviewReference | undefined {
@@ -28,6 +28,11 @@ export function parseDramaVisuals(raw: Record<string, unknown>, index = 0): Omit
   if (!Array.isArray(refs) || refs.length > maxReferences) {
     throw new CloudError('INVALID_ARGUMENT', `Attach up to ${maxReferences} visual references per script.`, { status: 400 });
   }
+  const targets = raw.visualReferenceTargets;
+  if (targets !== undefined && (!Array.isArray(targets) || !refs.length || targets.length !== refs.length ||
+      targets.some(value => value !== 'turnaround' && value !== 'scene'))) {
+    throw new CloudError('INVALID_ARGUMENT', 'Choose one purpose for each visual reference.', { status: 400 });
+  }
   const images: DramaReviewReference[] = [];
   for (const [i, value] of refs.entries()) {
     const image = parseImageReference(value, index, `visualReferences[${i}]`);
@@ -39,17 +44,21 @@ export function parseDramaVisuals(raw: Record<string, unknown>, index = 0): Omit
   return {
     ...(note.trim() && { visualRequirements: note.trim() }),
     ...(images.length && { visualReferences: images }),
+    ...(Array.isArray(targets) && { visualReferenceTargets: targets }),
   };
 }
 
 /** The planner receives art direction only. It never sees asset IDs or the photos as script lines. */
-export function dramaPlannerVisuals(input: { visualRequirements?: string; visualReferenceCount?: number }) {
+export function dramaPlannerVisuals(input: Pick<VisualInput, 'visualRequirements' | 'visualReferenceTargets'> & {
+  visualReferenceCount?: number;
+}) {
   const requirements = input.visualRequirements?.trim();
   if (!requirements && !input.visualReferenceCount) return {};
   return {
     artDirection: {
       requirements,
       referenceCount: input.visualReferenceCount ?? 0,
+      ...(input.visualReferenceTargets && { referenceTargets: input.visualReferenceTargets }),
       scope: 'Use the requested medium, appearance, wardrobe, lighting and setting ahead of default art direction. Keep static descriptions in the image briefs. In video, identify subjects by their names and approved images. Numbered photos are supplied to the image generator in upload order. Do not guess their contents or repeat photo numbers in camera prompts. Preserve the script, cast, speaker assignments, spoken words, timing and product reveal. Never turn these notes into dialogue, captions or on-screen text.',
     },
   };

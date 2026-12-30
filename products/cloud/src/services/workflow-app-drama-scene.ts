@@ -42,6 +42,9 @@ export async function dramaScene(
   } else {
     const { requestId, imageModel, aspectRatio, description, script, confirmed } = request.order;
     const visuals = parseDramaVisuals(request.order);
+    if (visuals.visualReferenceTargets?.includes('turnaround')) {
+      throw new CloudError('INVALID_ARGUMENT', 'Standalone scenes accept only scene references.', { status: 400 });
+    }
     if (confirmed !== true || !isUuid(requestId) || typeof imageModel !== 'string' || !imageModel.trim() ||
         (aspectRatio !== '9:16' && aspectRatio !== '16:9') || typeof description !== 'string' ||
         typeof script !== 'string' || description.length > 1500 ||

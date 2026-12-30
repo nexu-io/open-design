@@ -382,6 +382,8 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
   const selectedClips = useMemo(() => selectedDrafts.flatMap((draft) => draft.plan.shots), [selectedDrafts]);
   const batchWarning = selectedDrafts.length ? models.modelCheckWarning
     ?? targetDurationWarning(selectedDrafts, t)
+    ?? (bootstrap?.dramaReferenceTargets !== true && selectedDrafts.some(d => d.visualPhotos?.length)
+      ? t('This server does not support the new production settings yet.') : undefined)
     ?? visualWarning(selectedDrafts, production, models.selectedImageModel, t)
     ?? productPhotoWarning(selectedDrafts, models.selectedImageModel, models.selectedVideoModel, t)
     ?? dramaVideoWarning(models.selectedVideoModel, selectedClips, t, models.alternativeVideoModels.filter(model =>
@@ -507,12 +509,13 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
       if (epoch !== getPrivateAccountLeaveEpoch()) return;
       applyRunChanges(res.runs, 'insert');
       if (production && res.runs.length === selectedDrafts.length) {
-        // Retire only the exact draft objects accepted by this request. Keep unsent edits.
+        // Only remove submitted drafts and untouched placeholders from this request's snapshot.
         setTitleOffset(count => count + res.runs.length);
-        const accepted = new Set(draftInputs.filter(d => d.selected && d.script.trim()));
+        const retired = new Set(draftInputs.filter(d => d.script.trim() ? d.selected :
+          !d.title && !d.aspectRatio && d.targetDurationSec === undefined && !d.timingMode &&
+          !d.productPhoto && !d.scenePhoto && !d.visualPhotos?.length && !d.visualRequirements && !d.sceneJob));
         const next = nextDraft(selectedDrafts.find(d => d.id === activeDraft?.id) ?? selectedDrafts[0]);
-        setDrafts(prev => [...prev.filter(d => !accepted.has(d) && (d.script.trim() || d.title || d.productPhoto ||
-          d.scenePhoto || d.visualPhotos?.length || d.visualRequirements || d.sceneJob)), next]);
+        setDrafts(prev => [...prev.filter(d => !retired.has(d)), next]);
         setActiveDraftId(next.id);
         setQueueFilter('all');
       }

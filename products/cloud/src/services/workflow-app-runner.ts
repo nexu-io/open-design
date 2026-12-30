@@ -179,12 +179,12 @@ export class WorkflowAppRunner {
       const resolved = await resolveImages(deps, actor, [reference]);
       return resolved(reference).mimeType;
     }
-    const { state } = updateReviewImage(run, edit, new Date().toISOString());
+    const { input, state } = updateReviewImage(run, edit, new Date().toISOString());
     // prepareDramaImage validates the actual inputs for this revision, which can
     // be much smaller than the original sheet's reference list.
-    const models = await preflightDramaProducts(deps, actor, app, [run.input], true, Boolean(state.plan?.templateId));
+    const models = await preflightDramaProducts(deps, actor, app, [input], true, Boolean(state.plan?.templateId));
     await prepareDramaImage(
-      deps, actor, { ...run, state }, dramaAdConfig(app, run.input),
+      deps, actor, { ...run, input, state }, dramaAdConfig(app, input),
       models.length ? models : await this.listModels?.(actor) ?? [], edit.target,
     );
     return undefined;

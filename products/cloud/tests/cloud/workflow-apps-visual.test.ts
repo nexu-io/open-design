@@ -65,6 +65,11 @@ describe('Visual requirements and ordered input photos', () => {
   it('rejects cross-script leakage, non-drama workflows, raw URLs and invalid image versions before creating runs', async () => {
     const { media, submit, runner, plans } = setup();
     for (const bad of [
+      { visualReferences: [setting], visualReferenceTargets: ['scene'] },
+      { visualReferences: [setting], visualReferenceTargets: ['cast'] },
+      { visualReferences: [setting], visualReferenceTargets: [] },
+      { visualReferences: [setting], visualReferenceTargets: 'scene' },
+      { visualReferenceTargets: ['turnaround'] },
       { visualRequirements: {} }, { visualRequirements: 'x'.repeat(DRAMA_VISUAL_LIMITS.maxRequirementChars + 1) },
       { visualReferences: null }, { visualReferences: 'file:///test.png' }, { visualReferences: [actorPhoto, null] },
       { visualReferences: [actorPhoto, { ...actorPhoto, assetId: actorPhoto.assetId.toUpperCase() }] },
@@ -74,12 +79,40 @@ describe('Visual requirements and ordered input photos', () => {
       assert.equal((await submit({ items: [script, { ...script, ...bad }] })).status, 400);
     }
     assert.equal((await submit({ ...visual, items: [script] })).status, 400);
+    assert.equal((await submit({ visualReferenceTargets: ['scene'], items: [script] })).status, 400);
     assert.equal((await submit({ ...visual, title: 'No source' })).status, 400);
     assert.equal((await submit({ ...script, visualRequirements }, '/christmas-avatar/runs')).status, 400);
     assert.equal((await submit({ ...script, visualReferences: [actorPhoto] }, '/christmas-avatar/runs')).status, 400);
     assert.equal(await runner.tickOnce(), false);
     assert.deepEqual(plans, []);
     assert.deepEqual(media.submittedRequestIds, []);
+  });
+
+  it('honors explicit assignments without written notes, even if the planner picks the wrong image', async () => {
+    const { media, submit, runner, settings, store, plans } = setup();
+    settings.models = [{ ...image, maxInputImages: 1 }, video];
+    const body = { ...script, generateScene: true, mode: 'confirm_turnaround', visualReferences: [setting, actorPhoto] };
+    for (const target of ['scene', 'turnaround']) {
+      assert.equal((await submit({ ...body, visualReferenceTargets: [target, target] })).status, 400);
+    }
+    assert.equal(plans.length, 0);
+    const visualReferenceTargets = ['scene', 'turnaround'];
+    const res = await submit({ ...body, visualReferenceTargets });
+    assert.equal(res.status, 201);
+    const { runs } = await res.json() as { runs: WorkflowAppRunRecord[] };
+    await runner.tickOnce();
+    await runner.tickOnce();
+    const run = await store.getRun(settings.auth, 'drama-ad', runs[0].runId);
+    assert.deepEqual(plans[0].visualReferenceTargets, visualReferenceTargets);
+    assert.deepEqual(run?.state.plan?.sceneReferenceIndices, [1]);
+    const jobs = [...media.jobsById.values()];
+    assert.equal(jobs.length, 2);
+    const scene = jobs.find(job => job.requestId.includes('_scene_'))!;
+    const cast = jobs.find(job => job !== scene)!;
+    assert.deepEqual(scene.references, [setting]);
+    assert.deepEqual(cast.references, [actorPhoto]);
+    assert.match(scene.prompt, /图1 = 画面要求中的参考图1/);
+    assert.match(cast.prompt, /图1 = 画面要求中的参考图2|Image 1 = .*2/);
   });
 
   it('checks every pinned photo, the additional product slot and future scene slot before a paid plan', async () => {
@@ -188,6 +221,8 @@ describe('Visual requirements and ordered input photos', () => {
     const { media, submit, settings, plans } = setup();
     const order = { ...item, confirmed: true, requestId: randomUUID(), description: '一间修理铺', aspectRatio: '9:16' };
     const scene = () => submit(order, '/drama-ad/scene');
+    assert.equal((await submit({ ...order, visualReferenceTargets: ['turnaround', 'scene'] }, '/drama-ad/scene')).status, 400);
+    assert.equal(media.submittedRequestIds.length, 0);
     settings.missing = setting.versionId;
     assert.equal((await scene()).status, 404);
     settings.missing = '';

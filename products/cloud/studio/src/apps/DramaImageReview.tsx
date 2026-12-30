@@ -1,3 +1,4 @@
+import { visualSourceIndices } from '../../../shared/drama-ad-visual';
 import { Button } from 'open-design-ui/button';
 import { Modal } from 'open-design-ui/modal';
 import { Tab, TabPanel, Tabs, TabsList } from 'open-design-ui/tabs';
@@ -144,8 +145,8 @@ export function DramaImageReview({ run, imageModel, onEdit, onConfirm, preview, 
   const editing = dialog?.mode === 'regenerate';
   const adjustable = editing && currentAvailable(dialog.target);
   const productCount = editing && dialog.target === 'turnaround' && run.input.productReference ? 1 : 0;
-  const originals = editing && dialog.target === 'scene' ? run.state.plan?.sceneReferenceIndices : run.input.visualReferences;
-  const referenceCount = productCount + (method === 'regenerate' ? originals?.length ?? 0
+  const originals = editing ? visualSourceIndices(run.input, dialog.target, run.state.plan?.sceneReferenceIndices) : [];
+  const referenceCount = productCount + (method === 'regenerate' ? originals.length
     : method === 'adjust' ? 1 + ready.length : Math.max(1, ready.length));
   const unsupported = editing && imageModel && (referenceCount > modelReferenceLimit(imageModel) ||
     uploaded.some(photo => !supportsDramaProductReference(imageModel, photo)));

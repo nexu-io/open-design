@@ -55,9 +55,10 @@ export function imageQuoteSpec(model: Model | undefined, kind: 'cast' | 'scene',
 
 export function draftImageSpecs(draft: PlannedDraft, model: Model | undefined): Spec[] {
   const ratio = draft.aspectRatio ?? '9:16';
-  const inputs = draft.visualPhotos?.length ?? 0;
-  const images = [imageQuoteSpec(model, 'cast', ratio, inputs + Number(Boolean(draft.productPhoto)))];
-  if (draft.generateScene && !draft.scenePhoto) images.push(imageQuoteSpec(model, 'scene', ratio, inputs));
+  const photos = draft.visualPhotos ?? [];
+  const count = (target: 'turnaround' | 'scene') => photos.filter(p => p.status === 'ready' && p.target === target).length;
+  const images = [imageQuoteSpec(model, 'cast', ratio, count('turnaround') + Number(Boolean(draft.productPhoto)))];
+  if (draft.generateScene && !draft.scenePhoto) images.push(imageQuoteSpec(model, 'scene', ratio, count('scene')));
   return images;
 }
 

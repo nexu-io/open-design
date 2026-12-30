@@ -7,6 +7,9 @@
  * - `studio/` (thin iframe host shell + legacy fallback during cutover)
  */
 
+import type { DramaReviewReference, WorkflowAppTurnaroundState } from './drama-image-review.ts';
+export type * from './drama-image-review.ts';
+
 export const WORKFLOW_APPS_API_PREFIX = '/api/workflow-apps';
 export const WORKFLOW_APPS_UI_PREFIX = '/workflow-apps-ui';
 
@@ -310,57 +313,6 @@ export interface WorkflowAppRunStepRecord {
   readonly error?: string;
 }
 
-export type DramaImageEditMode = 'adjust' | 'regenerate' | 'reference';
-
-interface DramaImageDirection {
-  /** A full redraw brief survives incremental edits. Restore it with the selected asset. */
-  readonly redrawRequirements?: string;
-  /** Only standalone visual instructions can be reused outside the photo order. */
-  readonly videoDirection?: string;
-}
-
-export interface WorkflowAppTurnaroundVersion extends DramaImageDirection {
-  readonly version: number;
-  readonly prompt: string;
-  readonly note?: string;
-  readonly mediaJobId?: string;
-  readonly assetId?: string;
-  readonly versionId?: string;
-  readonly url?: string;
-  readonly createdAt: string;
-}
-
-export type DramaReviewReference = { readonly assetId: string; readonly versionId: string };
-export type DramaReviewVersions = { readonly turnaround: number; readonly scene?: number };
-export type DramaReviewImageEdit = {
-  readonly target: 'turnaround' | 'scene';
-  readonly version: number;
-} & (
-  | { readonly action: 'regenerate'; readonly confirmed: true; readonly mode?: DramaImageEditMode; readonly feedback?: string; readonly references?: readonly DramaReviewReference[] }
-  | { readonly action: 'replace'; readonly replacement: DramaReviewReference }
-  | { readonly action: 'restore'; readonly restoreVersion: number }
-);
-
-export interface WorkflowAppTurnaroundState extends DramaImageDirection {
-  readonly editMode?: DramaImageEditMode;
-  readonly editBase?: DramaReviewReference;
-  /** Additional inputs bound only to the requested revision of this image. */
-  readonly editReferences?: readonly DramaReviewReference[];
-  readonly version: number;
-  readonly prompt: string;
-  readonly mediaJobId?: string;
-  readonly assetId?: string;
-  readonly versionId?: string;
-  readonly url?: string;
-  readonly status: WorkflowAppStepStatus;
-  readonly progress?: number;
-  readonly stage?: string;
-  readonly confirmedAt?: string;
-  readonly feedback?: string;
-  readonly error?: string;
-  readonly versions?: readonly WorkflowAppTurnaroundVersion[];
-}
-
 export interface WorkflowAppShotVersion {
   readonly version: number;
   readonly mediaJobId?: string;
@@ -439,6 +391,8 @@ export interface WorkflowAppRunInput {
   readonly visualRequirements?: string;
   /** Pinned, one-based in prompt order. The dedicated product photo is separate. */
   readonly visualReferences?: readonly DramaReviewReference[];
+  /** Same order and length as visualReferences. Older clients supplied only a written direction. */
+  readonly visualReferenceTargets?: readonly ('turnaround' | 'scene')[];
   /** Immutable image version used for the environment across this script's clips and retries. */
   readonly sceneReference?: { readonly assetId: string; readonly versionId: string };
   /** Explicit opt-in. Older runs never acquire a second billable image on resume. */
@@ -505,6 +459,8 @@ export interface WorkflowAppModelOption {
 export interface WorkflowAppBootstrapInfo {
   /** New clients must never send a paid multi-image job to a legacy runner. */
   readonly dramaImageReview?: boolean;
+  /** Older APIs ignore the assignment and would charge for a different set of inputs. */
+  readonly dramaReferenceTargets?: boolean;
   readonly workspaceId: string;
   readonly userId: string;
   readonly role: string;

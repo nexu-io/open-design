@@ -1,3 +1,4 @@
+import { visualSourceIndices } from '../../../shared/drama-ad-visual';
 import type { DramaRetrySplit } from '../../../shared/drama-ad-video';
 import type { Model } from '../../../shared/gateway';
 import { findDramaAdModelPreset, type WorkflowAppRunRecord as Run, type WorkflowAppShotState as Shot } from '../../../shared/workflow-apps';
@@ -19,7 +20,7 @@ export function approvalOrder(run: Run, models: readonly Model[]) {
 
 export function legacyCastOrder(run: Run, image: Model | undefined, videos: readonly Model[]) {
   const input = run.input;
-  const refs = (input.visualReferences?.length ?? 0) + Number(Boolean(input.productReference));
+  const refs = visualSourceIndices(input, 'turnaround').length + Number(Boolean(input.productReference));
   const cast = imageQuoteSpec(image, 'cast', input.aspectRatio ?? '9:16', refs);
   const order = approvalOrder(run, videos);
   // A successful automatic turnaround releases only not-yet-submitted jobs.

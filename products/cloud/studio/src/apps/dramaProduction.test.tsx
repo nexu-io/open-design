@@ -8,6 +8,7 @@ import {
 } from '../../../shared/workflow-apps';
 import { I18nProvider } from '../i18n/I18n';
 import type { LoadedGateway } from '../motion/gatewayCache';
+import { UnsentContent } from '../motion/unsentContent';
 import * as assets from '../motion/assetClient';
 import * as media from '../motion/useMediaCatalog';
 import * as gateway from '../motion/gatewayClient';
@@ -33,6 +34,7 @@ const image: Model = {
 const sample = '(1) 5s\n店员：欢迎光临。';
 let root: Root;
 let container: HTMLDivElement;
+const checks = new Set<() => boolean>();
 
 beforeEach(() => {
   container = document.createElement('div');
@@ -59,6 +61,8 @@ async function start(
   runs: WorkflowAppRunRecord[] = [],
   locale: 'en' | 'zh-CN' = 'en',
   videoModel: Model = dual,
+  missingQuote?: 'image' | 'video',
+  targets = enabled,
 ) {
   const catalog: LoadedGateway = {
     mode: 'opendesign', models: [image, videoModel],
@@ -74,9 +78,10 @@ async function start(
     const url = String(input);
     if (url.endsWith('/models/estimate-batch')) {
       const { items } = JSON.parse(String(init?.body));
-      return Response.json({ estimates: items.map(({ id, nodeType }: { id: string; nodeType: string }) => ({
-        id, costUsd: nodeType === 'image' ? 0.018 : 0.4, exact: false, waived: false, batchCount: 1,
-      })) });
+      return Response.json({ estimates: items.map(({ id, nodeType }: { id: string; nodeType: string }) => {
+        if (nodeType === missingQuote) return { id, error: 'estimate_unavailable' };
+        return { id, costUsd: nodeType === 'image' ? 0.018 : 0.4, exact: false, waived: false, batchCount: 1 };
+      }) });
     }
     if (url.startsWith(runsPath + '/') && init?.method === 'POST') {
       submitted.push({ url, ...JSON.parse(String(init.body)) });
@@ -89,11 +94,16 @@ async function start(
     if (url === workflowAppsApiPath()) return Response.json({ apps: BUILTIN_WORKFLOW_APPS });
     if (url.startsWith(runsPath + '?')) return Response.json({ runs });
     if (url === workflowAppsApiPath('/drama-ad/bootstrap')) {
-      return Response.json({ bootstrap: { ...actor, dramaImageReview: enabled, concurrencyLimit: 2, activeRuns: 0, todayCompleted: 0, modelPresets: DRAMA_AD_MODEL_PRESETS } });
+      return Response.json({ bootstrap: { ...actor, dramaImageReview: enabled, dramaReferenceTargets: targets,
+        concurrencyLimit: 2, activeRuns: 0, todayCompleted: 0, modelPresets: DRAMA_AD_MODEL_PRESETS } });
     }
     return Response.json({}, { status: 404 });
   }));
-  await act(async () => root.render(<I18nProvider initialLocale={locale}><WorkflowAppPage slug="drama-ad" /></I18nProvider>));
+  await act(async () => root.render(
+    <UnsentContent.Provider value={{ checks, request: vi.fn() }}>
+      <I18nProvider initialLocale={locale}><WorkflowAppPage slug="drama-ad" /></I18nProvider>
+    </UnsentContent.Provider>,
+  ));
   return submitted;
 }
 
@@ -236,8 +246,73 @@ it('only submits automatic video generation after opting out of review and confi
   expect(requests).toMatchObject([{ mode: 'auto', items: [{ script: sample, generateScene: true }] }]);
 });
 
-it('quotes both images, sends the exact references in selection order and leaves a clean script for the next order', async () => {
+it.each(['image', 'video'] as const)('requires a quote for the adjusted batch stage when %s pricing fails', async missing => {
+  vi.useFakeTimers();
+  vi.spyOn(pricing, 'useDramaQuoteOwner').mockReturnValue({ workspaceId: 'external', scope: 'owner' });
+  const requests = await start(true, [], 'en', dual, missing);
+  const adjusted = '李明：我和老周好久没见过面了，你什么时候有时间，我请你们去看电影吧！';
+  await typeScript(adjusted);
+  await act(async () => button('New script').click());
+  await typeScript(sample);
+  await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+  expect(container.textContent).toContain('Adjusted for magi-2');
+  const skip = checkbox('Skip image review and generate video directly');
+  await act(async () => skip.click());
+  expect(button('Queue for automatic production').disabled).toBe(true);
+  await act(async () => skip.click());
+  const queue = button('Queue cast and scenes');
+  expect(queue.disabled).toBe(missing === 'image');
+  await act(async () => queue.click());
+  expect(requests).toEqual([]);
+  if (missing === 'image') return;
+  expect(dialog().textContent).toContain('Adjusted for magi-2');
+  expect(dialog().textContent).toContain('Images now (4) · $0.072');
+  expect(dialog().textContent).toContain('No video estimate for magi-2.');
+  await act(async () => button('Queue cast and scenes', dialog()).click());
+  expect(requests).toMatchObject([{ mode: 'confirm_turnaround', items: [
+    { script: adjusted, adaptedDurationsSec: [5] }, { script: sample },
+  ] }]);
+});
+
+async function setDuration() {
+  await act(async () => button('Auto match').click());
+  const duration = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'))
+    .find(item => item.textContent === '45s');
+  await act(async () => duration!.click());
+}
+
+it('protects a frame or duration choice on exit without warning for the default blank draft', async () => {
+  await start();
+  const unsent = () => [...checks].some(check => check());
+  expect(unsent()).toBe(false);
+  await act(async () => button('Landscape 16:9').click());
+  expect(unsent()).toBe(true);
+  await act(async () => button('Portrait 9:16').click());
+  expect(unsent()).toBe(false);
+  await setDuration();
+  expect(unsent()).toBe(true);
+});
+
+it('keeps empty scripts with just a chosen frame or duration when another script is queued', async () => {
   const requests = await start();
+  await act(async () => button('Landscape 16:9').click());
+  await act(async () => button('New script').click());
+  await setDuration();
+  await act(async () => button('New script').click());
+  await typeScript();
+  await act(async () => button('Queue cast and scenes').click());
+  await act(async () => button('Queue cast and scenes', dialog()).click());
+  expect(requests).toMatchObject([{ items: [{ script: sample }] }]);
+  const drafts = container.querySelectorAll<HTMLButtonElement>('.od-wa-draft-select');
+  expect(drafts).toHaveLength(3);
+  await act(async () => drafts[0].click());
+  expect(button('Landscape 16:9').getAttribute('aria-selected')).toBe('true');
+  await act(async () => drafts[1].click());
+  expect(container.querySelector('.od-wa-duration')?.textContent).toContain('45s');
+});
+
+it.each([true, false])('protects ordered image assignments when server support is %s', async targets => {
+  const requests = await start(true, [], 'en', dual, undefined, targets);
   const fileAsset = (id: string) => ({
     id, name: id, modality: 'image' as const, currentVersionId: 'v1', createdAt: 0, updatedAt: 0,
     versions: [{ id: 'v1', createdAt: 0, source: 'upload' as const, filename: id, mimeType: 'image/png',
@@ -258,6 +333,19 @@ it('quotes both images, sends the exact references in selection order and leaves
   });
   expect(button('Queue cast and scenes').disabled).toBe(true);
   await act(async () => release(fileAsset('shop')));
+  expect(button('Queue cast and scenes').disabled).toBe(true);
+  if (!targets) {
+    expect(container.textContent).toContain('This server does not support the new production settings yet.');
+    expect(requests).toHaveLength(0);
+    return;
+  }
+  expect(container.textContent).toContain('Choose a use for each reference image.');
+  for (const label of ['Scene image', 'Character / style']) {
+    await act(async () => button('Choose use').click());
+    const choice = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'))
+      .find(option => option.textContent === label);
+    await act(async () => choice!.click());
+  }
   expect(button('Queue cast and scenes').disabled).toBe(false);
   await act(async () => button('Queue cast and scenes').click());
   expect(requests).toHaveLength(0);
@@ -266,6 +354,7 @@ it('quotes both images, sends the exact references in selection order and leaves
   expect(requests).toMatchObject([{ mode: 'confirm_turnaround', items: [{
     script: sample, generateScene: true, visualRequirements: 'Use Image 1 for the shop and Image 2 for lighting.',
     visualReferences: [{ assetId: 'shop', versionId: 'v1' }, { assetId: 'look', versionId: 'v1' }],
+    visualReferenceTargets: ['scene', 'turnaround'],
   }] }]);
   expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Script Intake"]')!.value).toBe('');
   expect(container.querySelectorAll('.od-wa-ref-item')).toHaveLength(2);

@@ -64,11 +64,20 @@ it('keeps the camera reference count independent of the number of generated imag
   const draft: PlannedDraft = {
     ...analyzeDraft({ id: 'a', title: '', selected: true, script: '(1) 5s\n店员：欢迎光临。' }),
     aspectRatio: '16:9', templateId: 'commerce-dialogue', generateScene: true,
-    visualPhotos: [photo], productPhoto: { ...photo, reference: { assetId: 'product', versionId: 'v2' } },
+    visualPhotos: [{ ...photo, target: 'turnaround' }, { ...photo, target: 'scene', reference: { assetId: 'set', versionId: 'v3' } }],
+    productPhoto: { ...photo, reference: { assetId: 'product', versionId: 'v2' } },
   };
   expect(draftImageSpecs(draft, image)).toMatchObject([
     { aspectRatio: '3:2', resolution: '1K', inputImages: 2 },
     { aspectRatio: '16:9', resolution: '2K', inputImages: 1 },
+  ]);
+  const castOnly = { ...draft, visualPhotos: draft.visualPhotos?.slice(0, 1) };
+  expect(draftImageSpecs(castOnly, image)).toMatchObject([
+    { resolution: '1K', inputImages: 2 }, { resolution: '1K', inputImages: 0 },
+  ]);
+  const sceneOnly = { ...draft, productPhoto: undefined, visualPhotos: draft.visualPhotos?.slice(1) };
+  expect(draftImageSpecs(sceneOnly, image)).toMatchObject([
+    { resolution: '2K', inputImages: 0 }, { resolution: '2K', inputImages: 1 },
   ]);
   expect(draftVideoSpecs(draft, video)).toMatchObject([{ durationSec: 5, inputImages: 2 }]);
   const pinned = { ...draft, scenePhoto: photo, generateScene: false, templateId: undefined };

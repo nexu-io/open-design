@@ -1,3 +1,4 @@
+import { visualSourceIndices } from '../../shared/drama-ad-visual.ts';
 import {
   workflowAssetContentPath,
   type DramaReviewImageEdit,
@@ -45,6 +46,14 @@ export function checkReviewBatch(
 }
 
 export function reviewedSceneInput(input: WorkflowAppRunInput, scene?: WorkflowAppTurnaroundState) {
+  // A fresh scene order supersedes the old pin. Keep its version in history,
+  // reserving a video reference slot until the new asset is ready.
+  if (input.sceneReference && scene && scene.status !== 'succeeded' &&
+      (scene.editMode === 'regenerate' || scene.editMode === 'reference')) {
+    const next = { ...input, generateScene: true };
+    delete next.sceneReference;
+    return next;
+  }
   if (scene?.status !== 'succeeded' || !scene.assetId || !scene.versionId) return input;
   // This exact version also drives video retries, alternate model checks and clones.
   const next = { ...input, sceneReference: { assetId: scene.assetId, versionId: scene.versionId } };
@@ -128,7 +137,8 @@ export function updateReviewImage(run: WorkflowAppRunRecord, edit: DramaReviewIm
     const redrawRequirements = mode === 'regenerate' && feedback ? feedback : current.redrawRequirements;
     const instructions = mode === 'regenerate' ? redrawRequirements : feedback;
     // Photo indices are local to each order. Only carry standalone notes to the video.
-    const usesPhotos = references.length || (mode === 'regenerate' && run.input.visualReferences?.length);
+    const usesPhotos = references.length || (mode === 'regenerate' &&
+      visualSourceIndices(run.input, edit.target, run.state.plan?.sceneReferenceIndices).length);
     const videoDirection = edit.mode && !usesPhotos ? instructions : undefined;
     const outputs = { ...run.state.outputs };
     delete outputs[edit.target];
@@ -145,7 +155,8 @@ export function updateReviewImage(run: WorkflowAppRunRecord, edit: DramaReviewIm
       steps: upsertStep(steps, 'confirm_turnaround', { status: 'pending', finishedAt: undefined }),
     };
     // A manual repair cancels auto-render consent, even if the original order used auto.
-    return { state, review: 'pending' as const };
+    const input = edit.target === 'scene' ? reviewedSceneInput(run.input, state.scene) : run.input;
+    return { input, state, review: 'pending' as const };
   }
   const replacement = reviewReplacement(run, edit)!;
   const restored = edit.action === 'restore' ? versions.find(v => v.version === edit.restoreVersion) : undefined;

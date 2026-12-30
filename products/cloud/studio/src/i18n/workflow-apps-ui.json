@@ -363,7 +363,13 @@
     "Subtitled final reference": "带字幕成片参考",
     "Timecoded subtitles": "带时间码的字幕",
     "3:2 character & product turnaround": "3:2 角色与商品三视图",
-    "Director storyboard & prompts": "导演分镜与提示词"
+    "Director storyboard & prompts": "导演分镜与提示词",
+    "Use for Image {n}": "参考图{n}的用途",
+    "Choose use": "选择用途",
+    "Character / style": "人物 / 风格",
+    "Choose a use for each reference image.": "请为每张参考图选择用途。",
+    "Change models or remove the scene references.": "当前模型组合无法生成固定场景图，请更换模型或移除场景参考图。",
+    "Remove the fixed scene to generate a new one from scene references.": "正在沿用固定场景图。移除后可根据场景参考图重新生成。"
   },
   "ja": {
     "Review before rendering": "動画生成前の確認",
@@ -729,7 +735,13 @@
     "Subtitled final reference": "字幕付き完成見本",
     "Timecoded subtitles": "タイムコード付き字幕",
     "3:2 character & product turnaround": "3:2 のキャラクターと商品の三面図",
-    "Director storyboard & prompts": "監督用の絵コンテとプロンプト"
+    "Director storyboard & prompts": "監督用の絵コンテとプロンプト",
+    "Use for Image {n}": "画像{n}の用途",
+    "Choose use": "用途を選択",
+    "Character / style": "人物 / スタイル",
+    "Choose a use for each reference image.": "各参照画像の用途を選択してください。",
+    "Change models or remove the scene references.": "モデルを変更するか、背景の参照画像を削除してください。",
+    "Remove the fixed scene to generate a new one from scene references.": "背景の参照画像から再生成するには、固定の背景画像を削除してください。"
   },
   "ko": {
     "Review before rendering": "영상 생성 전 검토",
@@ -1095,7 +1107,13 @@
     "Subtitled final reference": "자막이 있는 최종 참고 영상",
     "Timecoded subtitles": "타임코드 자막",
     "3:2 character & product turnaround": "3:2 캐릭터 및 제품 삼면도",
-    "Director storyboard & prompts": "감독용 스토리보드 및 프롬프트"
+    "Director storyboard & prompts": "감독용 스토리보드 및 프롬프트",
+    "Use for Image {n}": "이미지 {n} 용도",
+    "Choose use": "용도 선택",
+    "Character / style": "인물 / 스타일",
+    "Choose a use for each reference image.": "참조 이미지별로 용도를 선택하세요.",
+    "Change models or remove the scene references.": "모델을 변경하거나 배경 참조 이미지를 삭제하세요.",
+    "Remove the fixed scene to generate a new one from scene references.": "배경 참조 이미지로 새로 생성하려면 고정 배경을 삭제하세요."
   },
   "de": {
     "Review before rendering": "Vor der Videoerstellung prüfen",
@@ -1467,7 +1485,13 @@
     "Subtitled final reference": "Endfassung mit Untertiteln als Referenz",
     "Timecoded subtitles": "Untertitel mit Zeitcodes",
     "3:2 character & product turnaround": "Figuren- und Produktansichten in 3:2",
-    "Director storyboard & prompts": "Storyboard und Prompts für die Regie"
+    "Director storyboard & prompts": "Storyboard und Prompts für die Regie",
+    "Use for Image {n}": "Verwendung von Bild {n}",
+    "Choose use": "Zweck wählen",
+    "Character / style": "Figur / Stil",
+    "Choose a use for each reference image.": "Wähle für jedes Referenzbild einen Zweck aus.",
+    "Change models or remove the scene references.": "Wechsle die Modelle oder entferne die Szenenreferenzen.",
+    "Remove the fixed scene to generate a new one from scene references.": "Entferne die feste Szene, um aus den Szenenreferenzen eine neue zu erstellen."
   },
   "fr": {
     "Review before rendering": "Vérification avant génération",
@@ -1839,7 +1863,13 @@
     "Subtitled final reference": "Version finale sous-titrée de référence",
     "Timecoded subtitles": "Sous-titres horodatés",
     "3:2 character & product turnaround": "Planche 3:2 des personnages et produits",
-    "Director storyboard & prompts": "Storyboard et consignes de réalisation"
+    "Director storyboard & prompts": "Storyboard et consignes de réalisation",
+    "Use for Image {n}": "Utilisation de l’image {n}",
+    "Choose use": "Choisir un usage",
+    "Character / style": "Personnage / style",
+    "Choose a use for each reference image.": "Précisez l’usage de chaque image de référence.",
+    "Change models or remove the scene references.": "Changez de modèle ou retirez les références du décor.",
+    "Remove the fixed scene to generate a new one from scene references.": "Retirez le décor fixe pour en créer un autre à partir des références."
   },
   "ru": {
     "Review before rendering": "Проверка перед генерацией",
@@ -2215,7 +2245,13 @@
     "Subtitled final reference": "Итоговый образец с субтитрами",
     "Timecoded subtitles": "Субтитры с таймкодами",
     "3:2 character & product turnaround": "Персонажи и товар в трёх ракурсах, 3:2",
-    "Director storyboard & prompts": "Режиссёрская раскадровка и промпты"
+    "Director storyboard & prompts": "Режиссёрская раскадровка и промпты",
+    "Use for Image {n}": "Назначение изображения {n}",
+    "Choose use": "Выбрать цель",
+    "Character / style": "Персонаж / стиль",
+    "Choose a use for each reference image.": "Укажите назначение каждого референса.",
+    "Change models or remove the scene references.": "Смените модели или удалите референсы локации.",
+    "Remove the fixed scene to generate a new one from scene references.": "Удалите закреплённую локацию, чтобы создать новую по референсам."
   },
   "es": {
     "Review before rendering": "Revisión previa a la generación",
@@ -2587,7 +2623,13 @@
     "Subtitled final reference": "Referencia final subtitulada",
     "Timecoded subtitles": "Subtítulos con códigos de tiempo",
     "3:2 character & product turnaround": "Vistas de personajes y productos en 3:2",
-    "Director storyboard & prompts": "Guion gráfico e indicaciones de dirección"
+    "Director storyboard & prompts": "Guion gráfico e indicaciones de dirección",
+    "Use for Image {n}": "Uso de la imagen {n}",
+    "Choose use": "Elegir uso",
+    "Character / style": "Personaje / estilo",
+    "Choose a use for each reference image.": "Elige un uso para cada imagen de referencia.",
+    "Change models or remove the scene references.": "Cambia de modelo o quita las referencias del escenario.",
+    "Remove the fixed scene to generate a new one from scene references.": "Quita el escenario fijo para generar otro a partir de las referencias."
   },
   "pt-BR": {
     "Review before rendering": "Revisão antes de gerar",
@@ -2959,7 +3001,13 @@
     "Subtitled final reference": "Referência final com legendas",
     "Timecoded subtitles": "Legendas com códigos de tempo",
     "3:2 character & product turnaround": "Vistas de personagens e produtos em 3:2",
-    "Director storyboard & prompts": "Storyboard e instruções de direção"
+    "Director storyboard & prompts": "Storyboard e instruções de direção",
+    "Use for Image {n}": "Uso da imagem {n}",
+    "Choose use": "Escolher uso",
+    "Character / style": "Personagem / estilo",
+    "Choose a use for each reference image.": "Escolha um uso para cada imagem de referência.",
+    "Change models or remove the scene references.": "Troque de modelo ou remova as referências de cenário.",
+    "Remove the fixed scene to generate a new one from scene references.": "Remova o cenário fixo para gerar outro usando as referências de cenário."
   },
   "it": {
     "Review before rendering": "Revisione prima della generazione",
@@ -3328,7 +3376,13 @@
     "Subtitled final reference": "Riferimento finale con sottotitoli",
     "Timecoded subtitles": "Sottotitoli con codici temporali",
     "3:2 character & product turnaround": "Viste di personaggi e prodotti in 3:2",
-    "Director storyboard & prompts": "Storyboard e indicazioni di regia"
+    "Director storyboard & prompts": "Storyboard e indicazioni di regia",
+    "Use for Image {n}": "Uso dell’immagine {n}",
+    "Choose use": "Scegli uso",
+    "Character / style": "Personaggio / stile",
+    "Choose a use for each reference image.": "Scegli un uso per ogni immagine di riferimento.",
+    "Change models or remove the scene references.": "Cambia modello o rimuovi i riferimenti dell’ambientazione.",
+    "Remove the fixed scene to generate a new one from scene references.": "Rimuovi l’ambientazione fissa per generarne una nuova dai riferimenti."
   },
   "tr": {
     "Review before rendering": "Oluşturmadan önce incele",
@@ -3694,6 +3748,12 @@
     "Subtitled final reference": "Altyazılı son örnek",
     "Timecoded subtitles": "Zaman kodlu altyazılar",
     "3:2 character & product turnaround": "3:2 karakter ve ürün görünümleri",
-    "Director storyboard & prompts": "Yönetmen taslağı ve istemler"
+    "Director storyboard & prompts": "Yönetmen taslağı ve istemler",
+    "Use for Image {n}": "Görsel {n} kullanım amacı",
+    "Choose use": "Amaç seç",
+    "Character / style": "Karakter / stil",
+    "Choose a use for each reference image.": "Her referans görseli için bir kullanım amacı seçin.",
+    "Change models or remove the scene references.": "Modelleri değiştirin veya sahne referanslarını kaldırın.",
+    "Remove the fixed scene to generate a new one from scene references.": "Referanslardan yeni bir sahne oluşturmak için sabit sahneyi kaldırın."
   }
 }

@@ -14,6 +14,7 @@ import {
   type WorkflowAppPlanBeat,
   type WorkflowAppPlanCharacter,
   type WorkflowAppRunMode,
+  type WorkflowAppRunInput,
   type WorkflowAppRunRecord,
   type WorkflowAppRunState,
   type WorkflowAppRunStepRecord,
@@ -127,6 +128,7 @@ export interface WorkflowAppLlmPlanInput {
   readonly hasProductReference?: boolean;
   readonly visualRequirements?: string;
   readonly visualReferenceCount?: number;
+  readonly visualReferenceTargets?: WorkflowAppRunInput['visualReferenceTargets'];
   readonly adaptationNote?: string;
   readonly config: WorkflowAppDramaAdConfig;
   readonly requestId: string;

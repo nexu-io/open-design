@@ -239,6 +239,7 @@ export function DramaAdIntakePanel({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   useUnsentContent(() => drafts.some(item =>
     item.script.trim() || item.title.trim() || item.visualRequirements?.trim() ||
+    item.aspectRatio === '16:9' || item.targetDurationSec !== undefined ||
     [item.productPhoto, item.scenePhoto, ...item.visualPhotos ?? []].some(photo =>
       photo?.status === 'ready' || photo?.status === 'uploading',
     ),
@@ -280,7 +281,7 @@ export function DramaAdIntakePanel({
   const stageUsd = reviewFirst ? prices.images : prices.total;
   const fitNotice = fittedClipNotice(drafts, selectedVideoModel, t);
   const disabled = submitting || selectedDraftCount === 0 || tooManyScripts || Boolean(batchWarning) ||
-    prices.loading || Boolean(fitNotice && prices.total === undefined);
+    prices.loading || Boolean(fitNotice && stageUsd === undefined);
   const confirmCharge = fitNotice || production || (stageUsd === undefined && !onSignIn);
   const combined = sceneCount > 0 || (selectedDraftCount === 0 && production && activeDraft?.generateScene && !activeDraft.scenePhoto);
   const stageName = reviewFirst && combined
@@ -295,6 +296,8 @@ export function DramaAdIntakePanel({
     : t('Queue for automatic production ({count})', { count: selectedDraftCount });
   const videoEstimate = reviewFirst && prices.video !== undefined && prices.total !== undefined
     ? t('Est. video: {video} · Total: {total}', { video: fmtUsd(prices.video), total: fmtUsd(prices.total) }) : undefined;
+  const missingVideoEstimate = prices.video === undefined && selectedVideoModel
+    ? t('No video estimate for {model}.', { model: selectedVideoModel.label }) : undefined;
   const [review, setReview] = useState<{ drafts: typeof drafts; scope: string }>();
   const scope = JSON.stringify([quoteScope, selectedImageModel?.id, selectedVideoModel?.id, runMode, prices.total, stageUsd]);
   useLayoutEffect(() => {
@@ -404,7 +407,7 @@ export function DramaAdIntakePanel({
           placeholder={t('Describe characters, location and style. Paste or drop images, then refer to Image 1, Image 2…')}
           pinnedScene={production && !activeDraft.sceneJob ? activeDraft.scenePhoto : undefined}
           onRemoveScene={() => onSceneUpload(null)}
-          photos={activeDraft.visualPhotos ?? []} update={onVisualPhotosChange} onSignIn={onSignIn}
+          chooseTargets={production} photos={activeDraft.visualPhotos ?? []} update={onVisualPhotosChange} onSignIn={onSignIn}
           disabled={submitting} preview={onPreviewProductPhoto} maxChars={DRAMA_VISUAL_LIMITS.maxRequirementChars}
           onChange={visualRequirements => onUpdateActiveDraft({ visualRequirements })} />}
         <ProductPhotoField
@@ -629,7 +632,7 @@ export function DramaAdIntakePanel({
             </div>}
             <div>{reviewFirst ? t('Video generation starts after approval and is billed separately.')
               : t('This includes automatic video generation without image review.')}</div>
-            {videoEstimate && <div>{videoEstimate}</div>}
+            {(videoEstimate || missingVideoEstimate) && <div>{videoEstimate ?? missingVideoEstimate}</div>}
             <div>{t('Actual charges may vary.')}</div>
           </Modal>
         )}
@@ -661,7 +664,7 @@ export function DramaAdIntakePanel({
                 prices.images === undefined && t('Image estimate unavailable.'),
                 !reviewFirst && prices.images !== undefined && prices.video === undefined &&
                   t('Images now ({count})', { count: selectedDraftCount + sceneCount }) + ' ' + fmtUsd(prices.images),
-                prices.video === undefined && selectedVideoModel && t('No video estimate for {model}.', { model: selectedVideoModel.label }),
+                missingVideoEstimate,
                 t('Actual charges may vary.'),
               ].filter(Boolean).join(' · ')}
             </>

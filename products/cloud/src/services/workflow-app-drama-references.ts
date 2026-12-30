@@ -1,3 +1,4 @@
+import { visualSourceIndices } from '../../shared/drama-ad-visual.ts';
 import {
   incompatibleDramaClip, supportsDramaImageReferences, supportsDramaProductReference, supportsDramaSceneReference,
 } from '../../shared/drama-ad-video.ts';
@@ -123,8 +124,18 @@ export async function preflightReferences(
       throw new CloudError('INVALID_ARGUMENT', 'Select an image model that accepts a product photo.', { status: 400 });
     }
     if (!videoOnly) {
-      checkImageInputs(image, dramaImageReferences(item, 'turnaround').map(getPhoto));
-      if (item.generateScene) sceneImageParameters(image, config.aspectRatio, Boolean(item.visualReferences?.length));
+      const inputs = (target: 'turnaround' | 'scene') =>
+        visualSourceIndices(item, target).map(index => getPhoto(item.visualReferences![index - 1]));
+      const castInputs = inputs('turnaround');
+      if (photo) castInputs.push(photo);
+      checkImageInputs(image, castInputs);
+      if (item.generateScene) {
+        const sceneInputs = inputs('scene');
+        checkImageInputs(image, sceneInputs);
+        // For old untagged requests the director selects the subset after planning.
+        sceneImageParameters(image, config.aspectRatio, item.visualReferenceTargets
+          ? sceneInputs.length > 0 : Boolean(item.visualRequirements && item.visualReferences?.length));
+      }
     }
     if ((scene || item.generateScene) && !supportsDramaSceneReference(video, Boolean(photo && !sheetOnly), scene)) {
       throw new CloudError('INVALID_ARGUMENT', 'Choose a video model that accepts all reference images.', { status: 400 });

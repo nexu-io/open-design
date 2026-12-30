@@ -26,6 +26,7 @@ export type DraftProductPhoto =
   | { readonly status: 'failed'; readonly name?: string; readonly unconfirmed?: boolean }
   | {
       readonly status: 'ready';
+      readonly target?: NonNullable<WorkflowAppRunInput['visualReferenceTargets']>[number];
       readonly name: string;
       readonly mimeType: string;
       readonly sizeBytes: number;
@@ -269,6 +270,8 @@ export function fittedClipNotice(drafts: readonly PlannedDraft[], model: Model |
 }
 
 export function draftRunItem(draft: PlannedDraft, title: string, videoModel?: string) {
+  const visuals = draft.visualPhotos?.filter(photo => photo.status === 'ready') ?? [];
+  const targets = visuals.flatMap(photo => photo.target ? [photo.target] : []);
   return {
     title,
     script: draft.script,
@@ -278,8 +281,9 @@ export function draftRunItem(draft: PlannedDraft, title: string, videoModel?: st
     ...(videoModel && draft.timingMode === 'smart' && draft.plan.shots.length
       ? { adaptedDurationsSec: draft.plan.shots.map(shot => shot.durationSec) } : {}),
     ...(draft.visualRequirements?.trim() && { visualRequirements: draft.visualRequirements.trim() }),
-    ...(draft.visualPhotos?.length && {
-      visualReferences: draft.visualPhotos.flatMap(photo => photo.status === 'ready' ? [photo.reference] : []),
+    ...(visuals.length && {
+      visualReferences: visuals.map(photo => photo.reference),
+      ...(targets.length === visuals.length && { visualReferenceTargets: targets }),
     }),
     ...(draft.generateScene && !draft.scenePhoto && { generateScene: true }),
     ...(draft.scenePhoto?.status === 'ready' ? { sceneReference: draft.scenePhoto.reference } : {}),
