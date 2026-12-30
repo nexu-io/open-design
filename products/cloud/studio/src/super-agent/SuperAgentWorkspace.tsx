@@ -2568,7 +2568,7 @@ export function SuperAgentWorkspace({
       workingDir?: string;
     },
   ): Promise<boolean> => {
-    if (!activeChat) return false;
+    if (!activeChat || (routedChatIdRef.current && activeChat.id !== routedChatIdRef.current)) return false;
     beginSending();
     try {
       const res = await updateSuperAgentQueuedMessage(activeChat.id, queueId, {

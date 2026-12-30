@@ -298,6 +298,19 @@ export function isExplicitNoCreateAdvisoryPrompt(text: string | null | undefined
   return EXPLICIT_NO_CREATE_ADVISORY_RE.test(trimmed);
 }
 
+function isFeatureModeDraftKey(key: string | null): boolean {
+  return Boolean(
+    key
+    && key !== 'create'
+    && key !== 'game'
+    && key !== 'motion'
+    && key !== 'design'
+    && !key.startsWith('chat:')
+    && !key.startsWith('media:')
+    && !key.startsWith('create:np:'),
+  );
+}
+
 export function ConversationStream({
   catalogComposerRef,
   active = true,
@@ -646,6 +659,7 @@ export function ConversationStream({
   const liveComposerStateRef = useRef({ text, mentions: inlineMentions });
   liveComposerStateRef.current = { text, mentions: inlineMentions };
   const initialRecoveryCheckedRef = useRef(false);
+  const clearedModeSourceRef = useRef<DraftKey | null>(null);
   const prevInlineKeysRef = useRef<Set<string>>(new Set());
   const prevChatIdRef = useRef<string | undefined>(chat?.id);
   const autoFocusedHandoffRef = useRef<string | null>(null);
@@ -1393,6 +1407,13 @@ export function ConversationStream({
     initialRecoveryCheckedRef.current = true;
     const drafts = studioDrafts.current;
     if (previous.effectiveScopeKey === effectiveScopeKey && previous.draftOwner === draftOwner) {
+      if (previous.draftKey !== draftKey) {
+        clearedModeSourceRef.current = draftKey === 'create'
+          && isFeatureModeDraftKey(previous.draftKey)
+          && previous.homeVisit === homeVisit
+          ? previous.draftKey
+          : null;
+      }
       if (
         isInitialMount
         && draftKey
@@ -1434,6 +1455,7 @@ export function ConversationStream({
       return { text, segments, mentions: inlineMentions };
     };
     if (previous.draftOwner !== draftOwner) {
+      clearedModeSourceRef.current = null;
       resetSelection({ discardPending: true });
       handleDraftOwnerTransition({
         previousUserId: previous.draftAccountUserId,
@@ -1448,6 +1470,7 @@ export function ConversationStream({
       drafts.clear();
       clearFailedSubmissionDraftsForOwner(previous.draftOwner);
     } else if (isHomeNewTaskReset) {
+      clearedModeSourceRef.current = null;
       if (previous.draftKey === 'create' && draftKey === 'create') {
         bumpPlainHomeResetSeq(draftOwner);
         deleteFailedSubmissionDraft(draftOwner, 'create');
@@ -1460,18 +1483,25 @@ export function ConversationStream({
       detachedComposerSnapshotRef.current = null;
       if (composerRef.current) composerOwnerKeyRef.current = draftKey;
       return;
-    } else if (previous.draftKey && !editingQueuedId) {
-      const content = readOutgoingDraftContent(previous.draftKey);
-      const snapshot = captureComposerDraft(content, previous.attachments);
-      if (hasUnsentDraft(snapshot) || (!previous.draftKey.startsWith('chat:') && !previous.draftKey.startsWith('media:') && !previous.draftKey.startsWith('create:np:'))) {
-        drafts.set(previous.draftKey, {
-          ...snapshot,
-          sampleKey: autoSampleKeyRef.current,
-          request: pendingDraftRequestIdRef.current,
-          firstSend: firstSendRef.current,
-        });
-      } else {
-        drafts.delete(previous.draftKey);
+    } else {
+      const fromFeatureModeToHome = draftKey === 'create'
+        && isFeatureModeDraftKey(previous.draftKey)
+        && previous.homeVisit === homeVisit
+        && !isDiscardedNewProject;
+      clearedModeSourceRef.current = fromFeatureModeToHome ? previous.draftKey : null;
+      if (previous.draftKey && !editingQueuedId) {
+        const content = readOutgoingDraftContent(previous.draftKey);
+        const snapshot = captureComposerDraft(content, previous.attachments);
+        if (hasUnsentDraft(snapshot) || (!previous.draftKey.startsWith('chat:') && !previous.draftKey.startsWith('media:') && !previous.draftKey.startsWith('create:np:'))) {
+          drafts.set(previous.draftKey, {
+            ...snapshot,
+            sampleKey: autoSampleKeyRef.current,
+            request: pendingDraftRequestIdRef.current,
+            firstSend: firstSendRef.current,
+          });
+        } else {
+          drafts.delete(previous.draftKey);
+        }
       }
     }
     detachedComposerSnapshotRef.current = null;
@@ -1480,9 +1510,19 @@ export function ConversationStream({
       pendingComposerRestoreRef.current = null;
     }
     if (!isHomeNewTaskReset && previous.draftOwner === draftOwner) {
-      const localSaved = draftKey ? drafts.get(draftKey) : undefined;
+      const isBlockedDraftKey = Boolean(
+        draftKey && (
+          (draftKey.startsWith('chat:') && deletedChatIds.has(draftKey.slice('chat:'.length)))
+          || (draftKey.startsWith('create:np:') && isNewProjectVisitDiscarded(Number(draftKey.slice('create:np:'.length))))
+        ),
+      );
+      if (isBlockedDraftKey && draftKey) {
+        drafts.delete(draftKey);
+        deleteFailedSubmissionDraft(draftOwner, draftKey);
+      }
+      const localSaved = draftKey && !isBlockedDraftKey ? drafts.get(draftKey) : undefined;
       if (draftKey) drafts.delete(draftKey);
-      const failedSaved = draftKey ? consumeFailedSubmissionDraft(draftOwner, draftKey) : undefined;
+      const failedSaved = draftKey && !isBlockedDraftKey ? consumeFailedSubmissionDraft(draftOwner, draftKey) : undefined;
       saved = localSaved && hasUnsentDraft(localSaved)
         ? localSaved
         : (failedSaved ?? localSaved);
@@ -1534,7 +1574,7 @@ export function ConversationStream({
     pendingDraftRequestIdRef.current = saved?.request ?? null;
     firstSendRef.current = saved?.firstSend ?? null;
     autoSampleKeyRef.current = saved?.sampleKey ?? null;
-    setEditingQueuedId(saved?.editingQueuedId ?? null);
+    setEditingQueuedId(!loadFailed ? (saved?.editingQueuedId ?? null) : null);
     const resolvedSaved = saved
       ? (!hasUnsentDraft(saved) && saved.modeId === null && initialResolvedMode.modeId !== null
           ? {
@@ -1546,7 +1586,8 @@ export function ConversationStream({
             }
           : saved)
       : undefined;
-    const isSameStudioNewProject = !resolvedSaved
+    const isSameStudioNewProject = previous.draftOwner === draftOwner
+      && !resolvedSaved
       && Boolean(draftKey?.startsWith('create:np:'))
       && (previous.draftKey === 'create' || Boolean(previous.draftKey?.startsWith('create:np:')));
     applyComposerDraft(resolvedSaved ?? {
@@ -1620,13 +1661,11 @@ export function ConversationStream({
   useEffect(() => {
     if (
       editingQueuedId
-      && chat
-      && (!activeUploadChatId || chat.id === activeUploadChatId)
-      && !queuedMessages.some(item => item.id === editingQueuedId)
+      && (loadFailed || (chat && (!activeUploadChatId || chat.id === activeUploadChatId) && !queuedMessages.some(item => item.id === editingQueuedId)))
     ) {
       setEditingQueuedId(null);
     }
-  }, [editingQueuedId, chat, activeUploadChatId, queuedMessages]);
+  }, [editingQueuedId, loadFailed, chat, activeUploadChatId, queuedMessages]);
 
   const hasBrowserAnnotation = attachments.some(att => att.kind === 'browser-annotation');
   const hasAttachedGameProject = attachments.some(att => att.kind === 'game-project');
@@ -1685,7 +1724,7 @@ export function ConversationStream({
     selectedStarterId, hasRunner: Boolean(onRunInstantStarter), exampleDraft: exampleDraftRef.current, text, studio: starterStudio, locale, t,
   });
   const signInToSend = !sessionRetry && cloudGuest && !editingQueuedId && !instantStarterMatch;
-  const canSubmit = !sessionRetry && hasDraft && !signInToSend && !waitingForBriefRuntime && !sending && !effectivePendingSubmission && !uploading && !stopping && !scaffoldingGame && !hasPendingApproval && !loading && (Boolean(editingQueuedId) || Boolean(instantStarterMatch) || isInstantPreviewMode || runnableEngines.length > 0);
+  const canSubmit = !sessionRetry && !loadFailed && hasDraft && !signInToSend && !waitingForBriefRuntime && !sending && !effectivePendingSubmission && !uploading && !stopping && !scaffoldingGame && !hasPendingApproval && !loading && (Boolean(editingQueuedId) || Boolean(instantStarterMatch) || isInstantPreviewMode || runnableEngines.length > 0);
   const [startingSignIn, setStartingSignIn] = useState(false);
   const cloudGuestRef = useRef(cloudGuest); cloudGuestRef.current = cloudGuest;
   const guestSignInIntentRef = useRef<string | null>(null);
@@ -2366,7 +2405,11 @@ export function ConversationStream({
     }
   };
 
-  const applyRecoveredDraftToLiveComposer = (snapshot: ParkedSubmissionDraft, targetKey: DraftKey | null) => {
+  const applyRecoveredDraftToLiveComposer = (
+    snapshot: ParkedSubmissionDraft,
+    targetKey: DraftKey | null,
+    options?: { crossSubmitGuard?: boolean },
+  ) => {
     const currentSnap = composerRef.current?.getSnapshot();
     const pendingRestore = targetKey && pendingComposerRestoreRef.current?.key === targetKey
       ? pendingComposerRestoreRef.current
@@ -2374,10 +2417,13 @@ export function ConversationStream({
     const liveHasTextOrMentions = currentSnap
       ? Boolean(currentSnap.text.trim() || currentSnap.mentions.length > 0)
       : Boolean(liveComposerStateRef.current.text.trim() || liveComposerStateRef.current.mentions.length > 0);
+    const hasInFlightNewerSubmit = (options?.crossSubmitGuard || (snapshot.scopeKey !== undefined && effectiveScopeKeyRef.current !== snapshot.scopeKey))
+      && Boolean(effectivePendingSubmissionRef.current || submittingRef.current);
     if (
       liveHasTextOrMentions
       || attachmentsRef.current.length > 0
       || (pendingRestore && (pendingRestore.text.trim() || pendingRestore.attachments.length > 0))
+      || hasInFlightNewerSubmit
     ) {
       return;
     }
@@ -2459,6 +2505,11 @@ export function ConversationStream({
     const matchesLiveDraftKey = targetKey !== null && currentDraftKeyRef.current === targetKey;
     if (!matchesLiveScope && !matchesLiveDraftKey) {
       if (!targetKey) return;
+      if (currentDraftKeyRef.current === 'create' && clearedModeSourceRef.current === targetKey) {
+        clearedModeSourceRef.current = null;
+        applyRecoveredDraftToLiveComposer({ ...entry, modeId: null }, 'create');
+        return;
+      }
       const parked = studioDrafts.current.get(targetKey);
       if (parked && hasUnsentDraft(parked)) return;
       studioDrafts.current.set(targetKey, entry);
@@ -2492,7 +2543,12 @@ export function ConversationStream({
         return true;
       }
       if (currentDraftKeyRef.current === targetKey) {
-        applyRecoveredDraftRef.current(recovered, targetKey);
+        applyRecoveredDraftRef.current(recovered, targetKey, { crossSubmitGuard: true });
+        return true;
+      }
+      if (currentDraftKeyRef.current === 'create' && clearedModeSourceRef.current === targetKey) {
+        clearedModeSourceRef.current = null;
+        applyRecoveredDraftRef.current({ ...recovered, modeId: null }, 'create', { crossSubmitGuard: true });
         return true;
       }
       const parked = studioDrafts.current.get(targetKey);

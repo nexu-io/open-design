@@ -4,6 +4,7 @@ import { hasUnsentDraft, type ComposerDraft } from './composerDraftTypes';
 import { superAgentCacheOwner } from './superAgentClient';
 
 export type ParkedSubmissionDraft = ComposerDraft & {
+  scopeKey?: string;
   sampleKey: string | null;
   request: { text: string; requestId: string } | null;
   firstSend: { id: string; key: string } | null;

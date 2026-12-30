@@ -23,6 +23,7 @@ import { editorProjectIdFromPath } from '../../../shared/spa-routes';
 import { apiUrl } from '../../../shared/api-paths';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
+import { setPrivateSwrIdentity } from './swrCache';
 import { navigateWorkspaceHistory, workspaceHistoryIndex, writeWorkspaceHistory } from '../utils/workspaceHistory';
 import { observeStudioSavedAt } from '../utils/studioSaveState';
 import { preloadAllWorkspacePages } from '../router/lazyPages';
@@ -179,7 +180,7 @@ beforeEach(() => {
   });
   vi.stubGlobal('fetch', fetcher);
 });
-afterEach(() => { act(() => root.unmount()); container.remove(); setCachedCloudDisklessMode(null); setCloudFeatureOverridesForTest(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); history.replaceState(null, '', '/'); });
+afterEach(() => { act(() => root.unmount()); container.remove(); setPrivateSwrIdentity(null); setCachedCloudDisklessMode(null); setCloudFeatureOverridesForTest(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); history.replaceState(null, '', '/'); });
 
 it.each(['/settings/account', '/settings/account?utm_source=campaign'])('returns to /agent from a direct account entry at %s', async url => {
   history.replaceState(null, '', url);
@@ -4033,6 +4034,182 @@ it.each([
   });
   expect(editor().textContent).toBe('Replacement edit');
   expect(container.querySelector(`.om-sa-stream[data-mode="${expectedMode}"]`)).not.toBeNull();
+}, 20_000);
+
+it.each([
+  ['sign-out', null],
+  ['workspace switch', { userId: 'user-1', workspaceId: 'ws-2' }],
+] as const)('clears editor Undo history after desktop New Project on %s', async (_label, nextOwner) => {
+  const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  const bridge: UniversalHostBridge = {
+    info: async () => ({
+      hostKind: 'desktop', shellVersion: '1.0.0', contractVersion: '1.0.0',
+      platform: 'darwin', arch: 'arm64', releaseChannel: 'stable', isPackaged: true,
+    }),
+    capabilities: async () => [{ name: HOST_CAPABILITIES.WINDOW, version: '1.0.0', status: 'available' }],
+    invoke: async () => hostOk({}),
+    subscribe: (capability, event, callback) => {
+      const key = `${capability}:${event}`;
+      let set = listeners.get(key);
+      if (!set) { set = new Set(); listeners.set(key, set); }
+      set.add(callback);
+      return () => { set?.delete(callback); };
+    },
+  };
+  window.__OPENMOTION_HOST__ = bridge;
+  try {
+    setCachedCloudDisklessMode(true);
+    setPrivateSwrIdentity({ userId: 'user-1', workspaceId: 'ws-1' });
+    mockDraftUpload(fetcher);
+    const baseFetcher = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation(async (input: string, init?: RequestInit) => {
+      const { pathname } = new URL(input, location.origin);
+      if (pathname.endsWith('/account/summary')) {
+        return Response.json({
+          authenticated: true,
+          authMode: 'oidc',
+          user: { id: 'user-1', email: 'ada@example.com', displayName: 'Ada', appUserId: 'app-ada' },
+          plan: 'free',
+        });
+      }
+      return baseFetcher(input, init);
+    });
+    history.replaceState(null, '', '/agent');
+    await mount();
+    await waitForMount(() => listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`)?.size, 'desktop menu subscription');
+
+    const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+    await waitForMount(editor, 'Home composer');
+    await typeInComposer(editor(), 'Confidential synthetic draft');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded attachment');
+    expect(editor().textContent).toContain('Confidential synthetic draft');
+    expect(editor().textContent).toContain('notes.txt');
+
+    // File -> New Project opens a second New Project visit while preserving Undo for the same owner.
+    await act(async () => {
+      for (const cb of listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`) ?? []) cb('new-project');
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(editor().textContent).toBe('');
+
+    // Changing owner (sign-out or workspace switch) while New Project is open must clear Lexical Undo history.
+    await act(async () => {
+      setPrivateSwrIdentity(nextOwner, nextOwner === null);
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    const lexicalEditor = getNearestEditorFromDOMNode(editor())!;
+    await act(async () => { lexicalEditor.dispatchCommand(UNDO_COMMAND, undefined); });
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+  } finally {
+    delete window.__OPENMOTION_HOST__;
+  }
+}, 20_000);
+
+it('visibly restores a failed Audio draft after Clear mode and ignores stale unmount failures over newer in-flight submits', async () => {
+  setCachedCloudDisklessMode(true);
+  mockDraftUpload(fetcher);
+  const pendingCreateResolvers: Array<() => void> = [];
+  const baseFetcher = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation(async (input: string, init?: RequestInit) => {
+    const { pathname } = new URL(input, location.origin);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    if (pathname.endsWith('/account/summary')) {
+      return Response.json({
+        authenticated: true,
+        authMode: 'oidc',
+        user: { id: 'user-1', email: 'ada@example.com', displayName: 'Ada', appUserId: 'app-ada' },
+        plan: 'free',
+      });
+    }
+    if (pathname.endsWith('/agent-runtimes')) {
+      return Response.json({
+        deploymentMode: 'cloud',
+        localDirectAvailable: false,
+        runtimes: [{
+          id: 'pilot', kind: 'cloud', name: 'Pilot', status: 'online',
+          agents: [{ id: 'pilot', label: 'Pilot', icon: 'pilot', installed: true, auth: 'signed-in', models: [] }],
+          runnableAgentIds: ['pilot'],
+        }],
+      });
+    }
+    if (pathname.endsWith('/super-agent/chats') && method === 'POST') {
+      await new Promise<void>(resolve => { pendingCreateResolvers.push(resolve); });
+      return new Response(JSON.stringify({ error: 'Upstream failure' }), {
+        status: 500, headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (pathname.endsWith('/super-agent/chats')) {
+      return Response.json({ conversations: [] });
+    }
+    return baseFetcher(input, init);
+  });
+
+  history.replaceState(null, '', '/agent?mode=audio');
+  await mount(0);
+  const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  const sendButton = () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!;
+
+  // 1. Return from Explore while pending, click Clear mode, then fail 500 -> visible Home composer restores prompt & attachment.
+  await waitForMount(editor, 'audio composer');
+  await typeInComposer(editor(), 'Audio draft cleared mode');
+  await uploadDraftAttachment(container);
+  await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded attachment');
+  const expectedClearedDraft = editor().textContent!;
+  await waitForMount(() => !sendButton().disabled, 'enabled Send button');
+  await act(async () => { sendButton().click(); });
+  await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending audio send');
+
+  await click('Explore inspiration');
+  await traverse(-1);
+  expect(location.pathname + location.search).toBe('/agent?mode=audio');
+  await waitForMount(() => button('Clear mode'), 'Clear mode button');
+  await click('Clear mode');
+  expect(location.pathname + location.search).toBe('/agent');
+  expect(editor().textContent).toBe('');
+
+  await act(async () => {
+    pendingCreateResolvers.shift()!();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  await waitForMount(() => editor().textContent === expectedClearedDraft, 'visibly restored draft after Clear mode');
+  expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+
+  // 2. Unmount while old request is pending, remount and submit a newer prompt -> old 500 must not overwrite newer in-flight submit.
+  await act(async () => writeWorkspaceHistory('/agent?mode=coding'));
+  await waitForMount(() => container.querySelector('.om-sa-stream[data-mode="coding"]'), 'coding mode');
+  await typeInComposer(editor(), 'Old unmounted coding prompt');
+  await waitForMount(() => !sendButton().disabled, 'enabled Send button (old)');
+  await act(async () => { sendButton().click(); });
+  await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending old coding send');
+
+  await click('Explore inspiration');
+  await act(async () => { root.unmount(); });
+  root = createRoot(container);
+  await traverse(-1);
+  expect(location.pathname + location.search).toBe('/agent?mode=coding');
+  await mount(1);
+  await waitForMount(editor, 'remounted coding composer');
+  await typeInComposer(editor(), 'Newer in-flight coding prompt');
+  await waitForMount(() => !sendButton().disabled, 'enabled Send button (new)');
+  await act(async () => { sendButton().click(); });
+  await waitForMount(() => pendingCreateResolvers.length >= 2, 'pending new coding send');
+
+  // Settle OLD request with 500 while NEW request is still in-flight: composer must stay clear, not overwritten by old prompt.
+  await act(async () => {
+    pendingCreateResolvers.shift()!();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(editor().textContent).toBe('');
+
+  // Settle NEW request with 500: restores the NEWER prompt, never the old one.
+  await act(async () => {
+    pendingCreateResolvers.shift()!();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  await waitForMount(() => editor().textContent === 'Newer in-flight coding prompt', 'restored newer prompt');
+  expect(editor().textContent).toBe('Newer in-flight coding prompt');
 }, 20_000);
 
 it('keeps separate drafts across workspace destinations and direct visits to OpenAds', async () => {
