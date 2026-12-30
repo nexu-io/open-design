@@ -411,7 +411,7 @@ export function createPgWorkflowAppsStore(db: Database): WorkflowAppsStore {
         );
       const targets = rows.map(toRunRecord);
       checkReviewBatch(targets, reviewVersions);
-      if (preflight) await preflight(targets.map(run => run.input));
+      if (preflight) await preflight(targets);
       if (!targets.length) return [];
       // The preflight can race a replacement. Roll the entire approval back if
       // a single snapshot is stale so a retry cannot accidentally spend twice.

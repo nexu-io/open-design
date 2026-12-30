@@ -2,7 +2,7 @@ import type { commerceSchedule } from '../../shared/drama-ad-template.ts';
 import { dramaLineBreak, splitDialogueRow } from '../../shared/drama-ad-cues.ts';
 import { isDramaTimingHeader, isDramaVoiceOnly, planDramaScript, type DramaScriptPlan } from '../../shared/drama-ad-timeline.ts';
 import { timedCaptionCues } from './workflow-app-captions.ts';
-import { dialogueFromBeatLines, loadDramaAdDirectorSkill } from './workflow-app-drama-director.ts';
+import { dialogueFromBeatLines, directorScene, loadDramaAdDirectorSkill } from './workflow-app-drama-director.ts';
 import {
   BUILTIN_WORKFLOW_APPS,
   extractDramaScriptSpeakers,
@@ -359,6 +359,10 @@ export function createDefaultWorkflowAppLlmPort(
                   timingMode: timeline.timingMode,
                   performanceDirection: dramaPlannerTimingDirection(timeline),
                   ...(input.hasProductReference ? { hasProductReference: true } : {}),
+                  ...(input.hasSceneReference && {
+                    scenePrompt: 'Return a self-contained empty environment description with only layout, materials, lighting and style. Omit subjects, action, dialogue and merchandise.',
+                    sceneReferenceIndices: 'Return only 1-based photo indices explicitly designated solely for the location, or an empty array.',
+                  }),
                   ...dramaPlannerVisuals(input),
                   shotDurationSec: timeline.shots.length || input.targetDurationsSec ? undefined : input.config.shotDurationSec,
                   aspectRatio: input.config.aspectRatio,
@@ -410,6 +414,7 @@ export function createDefaultWorkflowAppLlmPort(
             : compileDramaAdPlanFallback(input).characters;
         return {
           title: String(parsed.title || input.title),
+          ...directorScene(parsed, input),
           visualStyle: String(parsed.visualStyle || `${input.config.aspectRatio} short drama`),
           characters,
           beats,

@@ -144,7 +144,8 @@ export function DramaImageReview({ run, imageModel, onEdit, onConfirm, preview, 
   const editing = dialog?.mode === 'regenerate';
   const adjustable = editing && currentAvailable(dialog.target);
   const productCount = editing && dialog.target === 'turnaround' && run.input.productReference ? 1 : 0;
-  const referenceCount = productCount + (method === 'regenerate' ? run.input.visualReferences?.length ?? 0
+  const originals = editing && dialog.target === 'scene' ? run.state.plan?.sceneReferenceIndices : run.input.visualReferences;
+  const referenceCount = productCount + (method === 'regenerate' ? originals?.length ?? 0
     : method === 'adjust' ? 1 + ready.length : Math.max(1, ready.length));
   const unsupported = editing && imageModel && (referenceCount > modelReferenceLimit(imageModel) ||
     uploaded.some(photo => !supportsDramaProductReference(imageModel, photo)));

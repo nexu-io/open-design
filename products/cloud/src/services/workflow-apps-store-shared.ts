@@ -163,7 +163,7 @@ export interface WorkflowAppsStore {
     appSlug: string,
     runIds?: readonly string[],
     feedback?: string,
-    preflight?: (inputs: readonly WorkflowAppRunInput[]) => Promise<void>,
+    preflight?: (runs: readonly WorkflowAppRunRecord[]) => Promise<void>,
     reviewVersions?: Readonly<Record<string, DramaReviewVersions>>,
   ): Promise<WorkflowAppRunRecord[]>;
   reviewImage(

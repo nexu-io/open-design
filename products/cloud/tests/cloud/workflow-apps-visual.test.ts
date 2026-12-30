@@ -41,7 +41,8 @@ function setup() {
     mediaJobs: media.port,
     llm: { async planDramaAd(input) {
       plans.push(input);
-      return compileDramaAdPlanFallback(input);
+      return { ...compileDramaAdPlanFallback(input),
+        scenePrompt: '修理铺的空景，木门在窗户左边，侧光照亮青砖。', sceneReferenceIndices: [2] };
     } },
     async listModels() { return settings.models; },
     async resolveProducts(actor, refs) {
@@ -154,9 +155,10 @@ describe('Visual requirements and ordered input photos', () => {
     const jobs = [...media.jobsById.values()];
     assert.equal(jobs.length, 2);
     const scene = jobs.find(job => job.requestId.includes('_scene_'))!;
-    assert.deepEqual(scene.references, [actorPhoto, setting]);
-    assert.ok(scene.prompt.includes(visualRequirements));
-    assert.doesNotMatch(scene.prompt, /图3为商品/);
+    assert.deepEqual(scene.references, [setting]);
+    assert.match(scene.prompt, /修理铺的空景，木门在窗户左边/);
+    assert.match(scene.prompt, /图1 = 画面要求中的参考图2/);
+    assert.doesNotMatch(scene.prompt, /人物参考图|图3为商品|Host|Thanks for coming|Cast:|Scene context|Continuity:/);
     assert.deepEqual(jobs.find(job => job !== scene)!.references, [actorPhoto, setting, product]);
 
     const adjust = () => submit({

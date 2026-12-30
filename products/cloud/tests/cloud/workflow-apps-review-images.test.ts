@@ -37,7 +37,9 @@ function setup(polls = 0, llm?: WorkflowAppLlmPort) {
         ...ref, modality: 'image', mimeType: 'image/jpeg', sizeBytes: 512,
       }));
     },
-    llm: llm ?? { async planDramaAd(input) { return compileDramaAdPlanFallback(input); } },
+    llm: llm ?? { async planDramaAd(input) {
+      return { ...compileDramaAdPlanFallback(input), scenePrompt: 'A bookshop with a skylight and oak shelves.' };
+    } },
     readAssetBytes: async () => Buffer.from('clip'),
     stitcher: {
       async stitchDramaAd() {
@@ -72,7 +74,9 @@ test('generate, edit only the cast, replace and restore the set, then render the
   assert.equal(initial.state.spentUsd, 0.08);
   assert.equal(initial.input.generateScene, undefined);
   assert.equal(initial.input.sceneReference?.assetId, initial.state.scene?.assetId);
-  assert.deepEqual(jobs().map(j => j.references), [[original], [original]]);
+  assert.deepEqual(jobs().map(j => j.references), [[original], []]);
+  assert.match(jobs()[1].prompt, /bookshop with a skylight/);
+  assert.doesNotMatch(jobs()[1].prompt, /Reader|Clerk|Which book|That one|Cast:|Scene context|Continuity:/);
   assert.equal((await action('confirm', {})).status, 409);
   assert.equal((await action('reroll-cast', {})).status, 409);
   const glasses = photo();
@@ -390,7 +394,8 @@ test('the Chinese template keeps final art and timing through a single clip revi
       assert.match(planner.instructions, /artDirection/);
       assert.match(planner.instructions, /动作.*口播|切镜接动作/);
       return planner.complete({
-        title: '一封信', visualStyle: '工笔画', characters: ['小蒋'], cast: '工笔画，红色上衣。',
+        title: '一封信', visualStyle: '工笔画，红衣信使', characters: ['小蒋'], cast: '工笔画，红色上衣。',
+        scenePrompt: '工笔画空院落，正门内开，青砖黛瓦。', sceneReferenceIndices: [],
         continuity: '小蒋，明亮的女中音。', shots: [
           { name: '进门', camera: '小蒋进门。' }, { name: '递信', camera: '小蒋把信递出去。' },
         ],
@@ -399,7 +404,8 @@ test('the Chinese template keeps final art and timing through a single clip revi
   });
   const { read, edit, action } = await start({ script: '(1) 4s\n小蒋：有人在家吗？\n(2) 4s\n小蒋：您的信到了。' });
   assert.equal((await read()).status, 'awaiting_confirmation');
-  assert.match(jobs()[1].prompt, /工笔画/);
+  assert.match(jobs()[1].prompt, /工笔画空院落，正门内开/);
+  assert.doesNotMatch(jobs()[1].prompt, /小蒋|信使|红色上衣|女中音|有人在家|您的信|图1/);
   const request = { version: 1, mode: 'adjust', action: 'regenerate', confirmed: true };
   assert.equal((await edit({ ...request, target: 'turnaround', feedback: '水墨画风，青色上衣。' })).status, 200);
   await runner.tickOnce();
@@ -433,4 +439,30 @@ test('the Chinese template keeps final art and timing through a single clip revi
       ...second, camera: changed.prompt, visualPrompt: second.visualPrompt.replace(second.camera, changed.prompt),
     }],
   });
+});
+
+test('a missing director location never sends story text to an image model or pays for the sibling image', async () => {
+  const { start, jobs } = setup(0, { async planDramaAd(input) {
+    return { ...compileDramaAdPlanFallback(input), scenePrompt: '   ' };
+  } });
+  const { read } = await start();
+  const result = await read();
+  assert.equal(result.status, 'failed');
+  assert.match(result.errorMessage ?? '', /empty location description/);
+  assert.equal(jobs().length, 0);
+});
+
+test('a full scene redraw follows its new brief without replaying dialogue or actor references', async () => {
+  const { start, runner, jobs } = setup();
+  const { edit } = await start({ visualReferences: [photo()] });
+  const response = await edit({
+    target: 'scene', version: 1, action: 'regenerate', mode: 'regenerate',
+    confirmed: true, feedback: 'An empty bamboo pavilion by a river',
+  });
+  assert.equal(response.status, 200);
+  await runner.tickOnce();
+  const revised = jobs()[2];
+  assert.match(revised.prompt, /bamboo pavilion/);
+  assert.doesNotMatch(revised.prompt, /bookshop|Reader|Clerk|Which book|That one|Cast:|Scene context|Continuity:/);
+  assert.deepEqual(revised.references, []);
 });

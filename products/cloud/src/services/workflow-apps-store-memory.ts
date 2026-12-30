@@ -326,7 +326,7 @@ export function createMemoryWorkflowAppsStore(): WorkflowAppsStore {
             (!runIds || runIds.length === 0 || runIds.includes(r.runId)),
         );
       checkReviewBatch(targets, reviewVersions);
-      if (preflight) await preflight(targets.map(run => run.input));
+      if (preflight) await preflight(targets);
       if (targets.some(run => runRows.get(keyOf(owner.workspaceId, run.runId))?.run !== run)) {
         throw new CloudError('VERSION_CONFLICT', 'The queue changed before approval.', { status: 409 });
       }

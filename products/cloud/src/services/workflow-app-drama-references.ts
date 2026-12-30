@@ -82,26 +82,40 @@ export async function preflightReferences(
   inputs: readonly WorkflowAppRunInput[],
   configure: (app: WorkflowAppDefinition, item: WorkflowAppRunInput) => WorkflowAppDramaAdConfig,
   videoOnly = false,
-  useSheetOnly?: boolean,
+  useSheetOnly?: boolean | ReadonlyMap<WorkflowAppRunInput, boolean>,
 ): Promise<readonly Model[]> {
   const items = inputs.filter(hasDramaReferences);
   if (!items.length) return [];
   if (app.orchestratorKind !== 'drama_ad') {
     throw new CloudError('INVALID_ARGUMENT', 'Reference images require a drama ad script.', { status: 400 });
   }
-  const getPhoto = await resolveImages(deps, actor, items.flatMap(item => [
-    ...dramaImageReferences(item, 'turnaround'), ...(item.sceneReference ? [item.sceneReference] : []),
-  ]));
+  const checks = items.map(item => {
+    const config = configure(app, item);
+    const planned = typeof useSheetOnly === 'boolean' ? useSheetOnly : useSheetOnly?.get(item);
+    // Only preplanning may infer a template. Legacy video jobs without a
+    // template identifier still attach their product as a separate input.
+    const sheetOnly = planned ?? (!videoOnly && Boolean(commerceSchedule(
+      item.script || item.title, config.shotCount, item.timingMode, item.adaptationNote,
+      undefined, item.targetDurationSec === undefined ? undefined : item.adaptedDurationsSec,
+    )));
+    // Inspiration photos are inputs to image generation only. Template videos
+    // already carry the product in the approved sheet; other videos attach it.
+    const product = videoOnly && sheetOnly ? undefined : item.productReference;
+    const photos = videoOnly ? [] : dramaImageReferences(item, 'turnaround');
+    if (videoOnly && product) photos.push(product);
+    if (item.sceneReference) photos.push(item.sceneReference);
+    return { item, config, sheetOnly, product, photos };
+  });
+  const getPhoto = await resolveImages(deps, actor, checks.flatMap(check => check.photos));
   const unavailable = (cause?: unknown) => new CloudError(
     'SERVICE_UNAVAILABLE', 'Cannot check reference image model support. Please retry.', { status: 503, cause },
   );
   if (!deps.listModels) throw unavailable();
   const models = await deps.listModels(actor).catch(cause => { throw unavailable(cause); });
   if (!models.length) throw unavailable();
-  for (const item of items) {
-    const photo = item.productReference && getPhoto(item.productReference);
+  for (const { item, config, sheetOnly, product } of checks) {
+    const photo = product && getPhoto(product);
     const scene = item.sceneReference && getPhoto(item.sceneReference);
-    const config = configure(app, item);
     // A producer's reference must never be silently dropped or routed to another model.
     const image = models.find(m => m.modality === 'image' && m.modelId === config.imageModel);
     const video = models.find(m => m.modality === 'video' && m.modelId === config.videoModel);
@@ -112,10 +126,6 @@ export async function preflightReferences(
       checkImageInputs(image, dramaImageReferences(item, 'turnaround').map(getPhoto));
       if (item.generateScene) sceneImageParameters(image, config.aspectRatio, Boolean(item.visualReferences?.length));
     }
-    const sheetOnly = useSheetOnly ?? Boolean(commerceSchedule(
-      item.script || item.title, config.shotCount, item.timingMode, item.adaptationNote,
-      undefined, item.targetDurationSec === undefined ? undefined : item.adaptedDurationsSec,
-    ));
     if ((scene || item.generateScene) && !supportsDramaSceneReference(video, Boolean(photo && !sheetOnly), scene)) {
       throw new CloudError('INVALID_ARGUMENT', 'Choose a video model that accepts all reference images.', { status: 400 });
     }

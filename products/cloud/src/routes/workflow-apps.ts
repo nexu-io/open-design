@@ -96,7 +96,11 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
     if (!run || (!hasDramaReferences(run.input) && run.input.aspectRatio !== '16:9')) return;
     const found = await deps.store.getApp(slug, auth.workspaceId);
     if (!found) throw new CloudError('NOT_FOUND', 'Workflow app not found', { status: 404 });
-    await deps.runner.preflightProducts(auth, found, [videoModel ? { ...run.input, videoModel } : run.input], videoOnly);
+    if (videoOnly) {
+      await deps.runner.preflightVideos(auth, found, [videoModel ? { ...run, input: { ...run.input, videoModel } } : run]);
+    } else {
+      await deps.runner.preflightProducts(auth, found, [run.input]);
+    }
   }
 
   app.get('/', async (c) => {
@@ -305,7 +309,7 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
       throw new CloudError('INVALID_ARGUMENT', 'Select the runs to approve.', { status: 400 });
     }
     const runs = await deps.store.confirmRunsBatch(workspaceOwner(auth), slug, runIds, feedback,
-      inputs => deps.runner.preflightProducts(auth, found, inputs, true), parseReviewBatch(body.reviewVersions));
+      targets => deps.runner.preflightVideos(auth, found, targets), parseReviewBatch(body.reviewVersions));
     if (runs.length > 0) deps.runner.nudge();
     return c.json({ approvedCount: runs.length, runs }, 200);
   });

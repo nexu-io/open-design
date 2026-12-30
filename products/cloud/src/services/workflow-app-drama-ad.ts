@@ -295,9 +295,9 @@ export async function advanceDramaAdRun(
       if (!(await ctx.store.renewRunLease(run.workspaceId, run.runId, ctx.workerId, ctx.leaseMs))) {
         return;
       }
-      const revising = [state.turnaround, state.scene].some(image => image?.status === 'pending' && image.editReferences);
+      // Each image order rechecks its own filtered references in prepareDramaImage.
       liveModels = hasReferences
-        ? await preflightDramaProducts(ctx, actor, app, [run.input], revising, Boolean(state.plan.templateId))
+        ? await preflightDramaProducts(ctx, actor, app, [run.input], true, Boolean(state.plan.templateId))
         : await loadLiveModels(ctx, actor);
       checkDramaLandscape(app, [run.input], liveModels);
       if (state.plan.templateId) checkTemplateModel(liveModels, cfg, state.shots ?? []);

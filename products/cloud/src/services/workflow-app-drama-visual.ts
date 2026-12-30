@@ -67,7 +67,7 @@ export function dramaImageReferences(
 
 export function dramaImagePrompt(
   basePrompt: string, input: VisualInput, target: ImageTarget, feedback?: string,
-  previous?: DramaReviewReference, mode?: DramaImageEditMode,
+  previous?: DramaReviewReference, mode?: DramaImageEditMode, sourceIndices?: readonly number[],
 ): string {
   const requirements = input.visualRequirements?.trim();
   const changes = feedback?.trim();
@@ -82,7 +82,7 @@ export function dramaImagePrompt(
     previous && labels.preserve,
     labels[target],
     ...photos.map((_, i) => (previous ? labels.editReference : labels.reference)
-      .replace('{index}', String(i + 1)).replace('{source}', String(i + 1))),
+      .replace('{index}', String(i + 1)).replace('{source}', String(sourceIndices?.[i] ?? i + 1))),
     target === 'turnaround' && input.productReference && labels.product.replace('{index}', String(photos.length + 1)),
     !previous && requirements && labels.requirements + '\n' + JSON.stringify(requirements),
     !previous && basePrompt,
