@@ -124,7 +124,7 @@ export function resolvePreloadLocaleNamespaces(
     if (page === null) {
       return EDITOR_LOCALE_NAMESPACES;
     }
-    if (page === '404') return ['core'];
+    if (page === '404' || page === 'asset-access') return ['core'];
     if (page === 'explore') return ROUTE_LOCALE_NAMESPACES.explore;
     if (page === 'html' || page === 'profile') return ['core'];
     if (page === 'agent') return ROUTE_LOCALE_NAMESPACES.agent;
