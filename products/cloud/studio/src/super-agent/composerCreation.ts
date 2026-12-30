@@ -4,7 +4,7 @@ import { type SuperAgentArtifact, type SuperAgentDesignModuleId, type SuperAgent
 import { type StudioPromptStarter } from './studioPromptStarters';
 import { findStarterBundledGame } from '../motion/game/starterBundledGames';
 import { type SuperAgentCreationModeId } from './ModeResourceShowcase';
-import { DEFAULT_MODE_COMPOSER_OPTIONS, designScenarioOptionsPatch, type ModeComposerOptions } from './ModeComposerControls';
+import { DEFAULT_MODE_COMPOSER_OPTIONS, designScenarioOptionsPatch, type ModeComposerOptions } from './modeComposerHelpers';
 
 const PRIMARY_PROJECT_ARTIFACT_KINDS = new Set<SuperAgentArtifact['kind']>([
   'game-project',

@@ -3219,13 +3219,10 @@
       "count": 11
     },
     "od/no-product-literal": {
-      "count": 3
+      "count": 2
     },
     "od/no-product-token": {
-      "count": 86
-    },
-    "od/no-swallowed-catch": {
-      "count": 1
+      "count": 68
     }
   },
   "shared/kernel-mode.ts": {
@@ -3981,10 +3978,10 @@
       "count": 3
     },
     "od/no-product-literal": {
-      "count": 4
+      "count": 3
     },
     "od/no-product-token": {
-      "count": 25
+      "count": 24
     },
     "od/no-raw-fetch": {
       "count": 1
@@ -4124,7 +4121,7 @@
       "count": 2
     },
     "od/no-product-token": {
-      "count": 44
+      "count": 42
     },
     "unicorn/no-useless-spread": {
       "count": 3
@@ -4399,7 +4396,7 @@
       "count": 1
     },
     "od/no-product-token": {
-      "count": 2
+      "count": 1
     },
     "od/no-swallowed-catch": {
       "count": 5
@@ -7852,7 +7849,7 @@
   },
   "studio/src/motion/assetClient.test.ts": {
     "od/no-api-path-literal": {
-      "count": 41
+      "count": 27
     },
     "od/no-raw-storage": {
       "count": 9
@@ -12501,7 +12498,7 @@
   },
   "tests/capability-center.test.ts": {
     "od/no-api-path-literal": {
-      "count": 116
+      "count": 115
     },
     "od/no-error-message-match": {
       "count": 1

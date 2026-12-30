@@ -154,7 +154,13 @@ describe('cloud media three-clock isolation, pacing gate & crash recovery', () =
       assert.equal(row.startedAt, null);
 
       phase = 'accepted';
+      const probeCleanupIds: Array<string | null> = [];
+      coordination.clearConcurrencyProbe = async () => {
+        probeCleanupIds.push(row.remoteId);
+        throw new Error('Redis unavailable after successful submit');
+      };
       const step3 = await runStep();
+      assert.deepEqual(probeCleanupIds, ['amr_coop_poll_1']);
       assert.equal(step3.state, 'polling');
       assert.equal(promotedCount, 1, 'must promote BullMQ priority to 0 immediately upon remoteId persistence');
       assert.equal(row.state, 'running', 'sleeping Phase 3 job stays running so UI never flickers to queued');
