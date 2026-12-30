@@ -3455,18 +3455,18 @@ it('keeps desktop New Project drafts recoverable after Back -> Explore -> Home w
     await uploadDraftAttachment(container);
     await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'fifth upload');
     const sourcesDraft = editor().textContent!;
-    // Push `/explore` directly from the New Project entry carrying `newProjectVisit`, then push 49 more entries
-    // so only the original New Project entry at `k` ages past the 50-entry window (`index = k + 50`), while a leaked `/explore` copy at `k + 1` stays within 50 (`49 < 50`).
+    const newProjectIndex = workspaceHistoryIndex()!;
     await act(async () => {
       await navigateWorkspaceHistory('/explore', false, { page: null, settings: null });
-      for (let i = 0; i < 49; i++) {
-        await navigateWorkspaceHistory(i === 48 ? '/explore?medium=image' : (i % 2 === 0 ? '/assets' : '/explore'));
+      for (let step = 0; step < 48; step++) {
+        await navigateWorkspaceHistory(step === 47 ? '/explore?medium=image' : (step % 2 === 0 ? '/assets' : '/explore'));
       }
     });
     expect(location.pathname).toBe('/explore');
     await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
     await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
     expect(location.pathname).toBe('/agent');
+    expect(workspaceHistoryIndex()).toBe(newProjectIndex + 50);
     await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'recovered after sources push');
     expect(editor().textContent).toBe(sourcesDraft);
   } finally {
