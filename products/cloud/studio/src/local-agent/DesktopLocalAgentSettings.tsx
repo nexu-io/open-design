@@ -1,4 +1,3 @@
-import { Badge } from 'open-design-ui/badge';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import {
@@ -14,7 +13,9 @@ import {
   RiShieldCheckLine,
   RiTerminalBoxLine,
 } from 'open-design-ui/icons';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { cn } from '../components/ui/cn';
+import { fieldBase, fieldText } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { Tab, TabPanel, Tabs, TabsIndicator, TabsList } from '../components/ui/Tabs';
 import { StudioToastViewport } from '../components/StudioToastViewport';
@@ -48,6 +49,26 @@ import { DESKTOP_TEXT_PROVIDER_PRESETS, isConfiguredTextProvider } from './deskt
 import './desktopLocalAgent.css';
 
 type SettingsTab = 'agents' | 'text' | 'media' | 'legacy';
+
+const INPUT_BOX_CLASS = cn(fieldBase, 'focus-within:ring-0 data-[preview-state=focus]:ring-0');
+const INPUT_TEXT_CLASS = cn(fieldText, 'px-0');
+
+function StatusPill({
+  tone,
+  children,
+}: {
+  tone: 'success' | 'warning' | 'neutral';
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={cn('om-badge', tone === 'warning' && 'om-dla-badge-warn')}
+      data-active={tone === 'success' ? 'true' : undefined}
+    >
+      {children}
+    </span>
+  );
+}
 
 function providerStatusTone(
   authStatus: 'ready' | 'login-required' | 'needs-key' | 'not-installed' | 'unknown',
@@ -274,9 +295,9 @@ export function DesktopLocalAgentSettings() {
           </p>
         </div>
         <div className="om-dla-head-actions">
-          <Badge variant={readyProvidersCount > 0 ? 'success' : 'neutral'} size="sm">
+          <StatusPill tone={readyProvidersCount > 0 ? 'success' : 'neutral'}>
             {t('{count} ready', { count: readyProvidersCount })}
-          </Badge>
+          </StatusPill>
           <Button
             variant="plain"
             type="button"
@@ -350,9 +371,9 @@ export function DesktopLocalAgentSettings() {
                                 {/^\d/.test(provider.version) ? `v${provider.version}` : provider.version}
                               </span>
                             )}
-                            <Badge variant={providerStatusTone(provider.authStatus)} size="sm">
+                            <StatusPill tone={providerStatusTone(provider.authStatus)}>
                               {t(providerStatusLabel(provider.authStatus))}
-                            </Badge>
+                            </StatusPill>
                           </div>
                           <span className="om-dla-provider-sub">
                             {provider.detail || t('Install locally and sign in via terminal')}
@@ -406,7 +427,7 @@ export function DesktopLocalAgentSettings() {
                     )}
                   </p>
                 </div>
-                <Badge variant={snapshot.cloudMcp.connected ? 'success' : 'neutral'} size="sm">
+                <StatusPill tone={snapshot.cloudMcp.connected ? 'success' : 'neutral'}>
                   {snapshot.cloudMcp.connected
                     ? t('Connected{tools}', {
                         tools: snapshot.cloudMcp.toolCount
@@ -414,7 +435,7 @@ export function DesktopLocalAgentSettings() {
                           : '',
                       })
                     : t('Not connected')}
-                </Badge>
+                </StatusPill>
               </div>
 
               <div className="om-dla-provider-row">
@@ -508,115 +529,125 @@ export function DesktopLocalAgentSettings() {
                 </div>
               </div>
 
-              <div className="om-dla-form-grid">
-                <div className="om-dla-field">
-                  <span className="om-dla-field-label">{t('Provider preset')}</span>
-                  <Select
-                    label={t('Provider preset')}
-                    value={presetId}
-                    onCommit={applyTextPreset}
-                    options={DESKTOP_TEXT_PROVIDER_PRESETS.map(p => ({
-                      value: p.id,
-                      label: p.label,
-                    }))}
-                  />
+              <div className="om-dla-card">
+                <div className="om-dla-form-grid">
+                  <div className="om-dla-field">
+                    <span className="om-dla-field-label">{t('Provider preset')}</span>
+                    <Select
+                      label={t('Provider preset')}
+                      value={presetId}
+                      onCommit={applyTextPreset}
+                      options={DESKTOP_TEXT_PROVIDER_PRESETS.map(p => ({
+                        value: p.id,
+                        label: p.label,
+                      }))}
+                    />
+                  </div>
+                  <div className="om-dla-field">
+                    <span className="om-dla-field-label">{t('Protocol')}</span>
+                    <Select
+                      label={t('Protocol')}
+                      value={textProtocol}
+                      onCommit={value => setTextProtocol(value as ByokTextProtocol)}
+                      options={[
+                        { value: 'openai', label: 'OpenAI-Compatible' },
+                        { value: 'anthropic', label: 'Anthropic Messages' },
+                        { value: 'google', label: 'Google Gemini' },
+                        { value: 'azure', label: 'Azure OpenAI' },
+                        { value: 'ollama', label: 'Ollama (Local)' },
+                        { value: 'aihubmix', label: 'AiHubMix' },
+                        { value: 'senseaudio', label: 'SenseAudio' },
+                      ]}
+                    />
+                  </div>
+                  <div className="om-dla-field">
+                    <span className="om-dla-field-label">{t('Display name')}</span>
+                    <Input
+                      size="small"
+                      className={INPUT_BOX_CLASS}
+                      inputClassName={INPUT_TEXT_CLASS}
+                      value={textLabel}
+                      onValueChange={setTextLabel}
+                      placeholder="OpenAI"
+                    />
+                  </div>
+                  <div className="om-dla-field">
+                    <span className="om-dla-field-label">{t('Default model')}</span>
+                    <Input
+                      size="small"
+                      className={INPUT_BOX_CLASS}
+                      inputClassName={INPUT_TEXT_CLASS}
+                      value={textModel}
+                      onValueChange={setTextModel}
+                      placeholder="gpt-5"
+                    />
+                  </div>
+                  <div className="om-dla-field">
+                    <span className="om-dla-field-label">{t('Base URL')}</span>
+                    <Input
+                      size="small"
+                      className={INPUT_BOX_CLASS}
+                      inputClassName={INPUT_TEXT_CLASS}
+                      value={textBaseUrl}
+                      onValueChange={setTextBaseUrl}
+                      placeholder="https://api.openai.com/v1"
+                    />
+                  </div>
+                  <div className="om-dla-field">
+                    <span className="om-dla-field-label">{t('API key (local Keychain)')}</span>
+                    <Input
+                      size="small"
+                      type="password"
+                      className={INPUT_BOX_CLASS}
+                      inputClassName={INPUT_TEXT_CLASS}
+                      value={textApiKey}
+                      onValueChange={setTextApiKey}
+                      placeholder={
+                        editingTextId
+                          ? t('Leave blank to keep existing key')
+                          : textRequiresKey
+                            ? 'sk-...'
+                            : t('Optional for Ollama')
+                      }
+                    />
+                  </div>
                 </div>
-                <div className="om-dla-field">
-                  <span className="om-dla-field-label">{t('Protocol')}</span>
-                  <Select
-                    label={t('Protocol')}
-                    value={textProtocol}
-                    onCommit={value => setTextProtocol(value as ByokTextProtocol)}
-                    options={[
-                      { value: 'openai', label: 'OpenAI-Compatible' },
-                      { value: 'anthropic', label: 'Anthropic Messages' },
-                      { value: 'google', label: 'Google Gemini' },
-                      { value: 'azure', label: 'Azure OpenAI' },
-                      { value: 'ollama', label: 'Ollama (Local)' },
-                      { value: 'aihubmix', label: 'AiHubMix' },
-                      { value: 'senseaudio', label: 'SenseAudio' },
-                    ]}
-                  />
-                </div>
-                <div className="om-dla-field">
-                  <span className="om-dla-field-label">{t('Display name')}</span>
-                  <Input
-                    size="small"
-                    value={textLabel}
-                    onValueChange={setTextLabel}
-                    placeholder="OpenAI"
-                  />
-                </div>
-                <div className="om-dla-field">
-                  <span className="om-dla-field-label">{t('Default model')}</span>
-                  <Input
-                    size="small"
-                    value={textModel}
-                    onValueChange={setTextModel}
-                    placeholder="gpt-5"
-                  />
-                </div>
-                <div className="om-dla-field">
-                  <span className="om-dla-field-label">{t('Base URL')}</span>
-                  <Input
-                    size="small"
-                    value={textBaseUrl}
-                    onValueChange={setTextBaseUrl}
-                    placeholder="https://api.openai.com/v1"
-                  />
-                </div>
-                <div className="om-dla-field">
-                  <span className="om-dla-field-label">{t('API key (local Keychain)')}</span>
-                  <Input
-                    size="small"
-                    type="password"
-                    value={textApiKey}
-                    onValueChange={setTextApiKey}
-                    placeholder={
-                      editingTextId
-                        ? t('Leave blank to keep existing key')
-                        : textRequiresKey
-                          ? 'sk-...'
-                          : t('Optional for Ollama')
-                    }
-                  />
-                </div>
-              </div>
 
-              <div className="om-dla-form-footer">
-                <span className="om-muted">
-                  {t('Pi Agent runs in-process locally and calls your endpoint directly.')}
-                </span>
-                <div className="om-dla-row-actions">
-                  {editingTextId && (
+                <div className="om-dla-form-footer">
+                  <span className="om-muted">
+                    {t('Pi Agent runs in-process locally and calls your endpoint directly.')}
+                  </span>
+                  <div className="om-dla-row-actions">
+                    {editingTextId && (
+                      <Button
+                        variant="plain"
+                        type="button"
+                        className="om-dla-btn-tonal"
+                        onClick={() => applyTextPreset(presetId)}
+                      >
+                        <span>{t('Cancel')}</span>
+                      </Button>
+                    )}
                     <Button
                       variant="plain"
                       type="button"
                       className="om-dla-btn-tonal"
-                      onClick={() => applyTextPreset(presetId)}
+                      disabled={busyKey === 'test-text'}
+                      onClick={() => void handleTestText()}
                     >
-                      <span>{t('Cancel')}</span>
+                      <span>{busyKey === 'test-text' ? t('Testing…') : t('Test connection')}</span>
                     </Button>
-                  )}
-                  <Button
-                    variant="plain"
-                    type="button"
-                    className="om-dla-btn-tonal"
-                    disabled={busyKey === 'test-text'}
-                    onClick={() => void handleTestText()}
-                  >
-                    <span>{busyKey === 'test-text' ? t('Testing…') : t('Test connection')}</span>
-                  </Button>
-                  <Button
-                    variant="plain"
-                    type="button"
-                    className="om-dla-btn-primary"
-                    disabled={busyKey === 'save-text'}
-                    onClick={() => void handleSaveText()}
-                  >
-                    <RiAddLine size={14} />
-                    <span>{editingTextId ? t('Update provider') : t('Save provider')}</span>
-                  </Button>
+                    <Button
+                      variant="plain"
+                      type="button"
+                      className="om-dla-btn-primary"
+                      disabled={busyKey === 'save-text'}
+                      onClick={() => void handleSaveText()}
+                    >
+                      <RiAddLine size={14} />
+                      <span>{editingTextId ? t('Update provider') : t('Save provider')}</span>
+                    </Button>
+                  </div>
                 </div>
               </div>
             </section>
@@ -634,9 +665,7 @@ export function DesktopLocalAgentSettings() {
                             <span>{row.label}</span>
                             <code>{row.defaultModel}</code>
                             {row.isDefault && (
-                              <Badge variant="success" size="sm">
-                                {t('Default')}
-                              </Badge>
+                              <StatusPill tone="success">{t('Default')}</StatusPill>
                             )}
                           </div>
                           <span className="om-dla-provider-sub">
@@ -719,52 +748,54 @@ export function DesktopLocalAgentSettings() {
                 </div>
               </div>
 
-              <div className="om-dla-routing-stack">
-                <div className="om-dla-field">
-                  <span className="om-dla-field-label">{t('Routing strategy')}</span>
-                  <Select
-                    label={t('Routing strategy')}
-                    value={snapshot.mediaRoutingMode}
-                    onCommit={value =>
-                      void runAction(
-                        'routing-mode',
-                        () => updateDesktopMediaRouting({ mediaRoutingMode: value as MediaRoutingMode }),
-                        t('Routing strategy updated'),
-                      )
-                    }
-                    options={[
-                      { value: 'byok-first', label: t('BYOK first (fall back to Cloud MCP)') },
-                      { value: 'cloud-only', label: t('Cloud MCP only') },
-                    ]}
-                  />
-                </div>
-                <div className="om-dla-form-grid om-dla-form-grid--three">
-                  {(['image', 'video', 'audio'] as const).map(modality => {
-                    const eligible = snapshot.mediaProviders.filter(p => p.modalities.includes(modality));
-                    return (
-                      <div key={modality} className="om-dla-field">
-                        <span className="om-dla-field-label">
-                          {modality === 'image'
-                            ? t('Image default')
-                            : modality === 'video'
-                              ? t('Video default')
-                              : t('Audio default')}
-                        </span>
-                        <Select
-                          label={modality}
-                          value={snapshot.defaultMediaProviders[modality] ?? '__auto__'}
-                          onCommit={value => void handleModalityDefault(modality, value)}
-                          options={[
-                            { value: '__auto__', label: t('Auto') },
-                            ...eligible.map(item => ({
-                              value: item.providerId,
-                              label: item.hasApiKey ? `${item.label} ✓` : item.label,
-                            })),
-                          ]}
-                        />
-                      </div>
-                    );
-                  })}
+              <div className="om-dla-card">
+                <div className="om-dla-routing-stack">
+                  <div className="om-dla-field">
+                    <span className="om-dla-field-label">{t('Routing strategy')}</span>
+                    <Select
+                      label={t('Routing strategy')}
+                      value={snapshot.mediaRoutingMode}
+                      onCommit={value =>
+                        void runAction(
+                          'routing-mode',
+                          () => updateDesktopMediaRouting({ mediaRoutingMode: value as MediaRoutingMode }),
+                          t('Routing strategy updated'),
+                        )
+                      }
+                      options={[
+                        { value: 'byok-first', label: t('BYOK first (fall back to Cloud MCP)') },
+                        { value: 'cloud-only', label: t('Cloud MCP only') },
+                      ]}
+                    />
+                  </div>
+                  <div className="om-dla-form-grid om-dla-form-grid--three">
+                    {(['image', 'video', 'audio'] as const).map(modality => {
+                      const eligible = snapshot.mediaProviders.filter(p => p.modalities.includes(modality));
+                      return (
+                        <div key={modality} className="om-dla-field">
+                          <span className="om-dla-field-label">
+                            {modality === 'image'
+                              ? t('Image default')
+                              : modality === 'video'
+                                ? t('Video default')
+                                : t('Audio default')}
+                          </span>
+                          <Select
+                            label={modality}
+                            value={snapshot.defaultMediaProviders[modality] ?? '__auto__'}
+                            onCommit={value => void handleModalityDefault(modality, value)}
+                            options={[
+                              { value: '__auto__', label: t('Auto') },
+                              ...eligible.map(item => ({
+                                value: item.providerId,
+                                label: item.hasApiKey ? `${item.label} ✓` : item.label,
+                              })),
+                            ]}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </section>
@@ -780,13 +811,13 @@ export function DesktopLocalAgentSettings() {
                     <div key={row.providerId} className="om-dla-media-card">
                       <div className="om-dla-media-card-head">
                         <strong>{row.label}</strong>
-                        <Badge variant={row.hasApiKey ? 'success' : 'neutral'} size="sm">
+                        <StatusPill tone={row.hasApiKey ? 'success' : 'neutral'}>
                           {row.hasApiKey
                             ? row.source === 'env'
                               ? t('Env key')
                               : row.keyMask || t('Configured')
                             : t('Not set')}
-                        </Badge>
+                        </StatusPill>
                       </div>
                       <div className="om-dla-modalities">
                         {row.modalities.map(mod => (
@@ -799,6 +830,8 @@ export function DesktopLocalAgentSettings() {
                         <>
                           <Input
                             size="small"
+                            className={INPUT_BOX_CLASS}
+                            inputClassName={INPUT_TEXT_CLASS}
                             value={mediaBaseUrl}
                             onValueChange={setMediaBaseUrl}
                             placeholder={row.baseUrl}
@@ -806,6 +839,8 @@ export function DesktopLocalAgentSettings() {
                           />
                           <Input
                             size="small"
+                            className={INPUT_BOX_CLASS}
+                            inputClassName={INPUT_TEXT_CLASS}
                             value={mediaModel}
                             onValueChange={setMediaModel}
                             placeholder={row.defaultModel || t('Default model')}
@@ -814,6 +849,8 @@ export function DesktopLocalAgentSettings() {
                           <Input
                             size="small"
                             type="password"
+                            className={INPUT_BOX_CLASS}
+                            inputClassName={INPUT_TEXT_CLASS}
                             value={mediaApiKey}
                             onValueChange={setMediaApiKey}
                             placeholder={row.hasApiKey ? t('Leave blank to keep key') : t('Paste API key')}
@@ -908,22 +945,21 @@ export function DesktopLocalAgentSettings() {
                     )}
                   </p>
                 </div>
-                <Badge
-                  variant={
+                <StatusPill
+                  tone={
                     snapshot.legacyScan.foundLegacyDir ||
                     snapshot.legacyScan.mediaEntries.length > 0 ||
                     snapshot.legacyScan.textHints.length > 0
                       ? 'success'
                       : 'neutral'
                   }
-                  size="sm"
                 >
                   {snapshot.legacyScan.foundLegacyDir ||
                   snapshot.legacyScan.mediaEntries.length > 0 ||
                   snapshot.legacyScan.textHints.length > 0
                     ? t('Config detected')
                     : t('No legacy config found')}
-                </Badge>
+                </StatusPill>
               </div>
 
               {(snapshot.legacyScan.foundLegacyDir ||
@@ -984,39 +1020,41 @@ export function DesktopLocalAgentSettings() {
                 </div>
               )}
 
-              <div className="om-dla-field">
-                <span className="om-dla-field-label">
-                  {t('Manual fallback · paste models.json / provider JSON')}
-                </span>
-                <textarea
-                  className="om-dla-textarea"
-                  value={legacyPayload}
-                  onChange={event => setLegacyPayload(event.target.value)}
-                  placeholder='{"providers": {...}}'
-                />
-              </div>
-              <div className="om-dla-row-actions">
-                <Button
-                  variant="plain"
-                  type="button"
-                  className="om-dla-btn-primary"
-                  disabled={!legacyPayload.trim() || busyKey === 'legacy-paste'}
-                  onClick={() =>
-                    void runAction('legacy-paste', async () => {
-                      const res = await importDesktopLegacyPaste(legacyPayload);
-                      setLegacyPayload('');
-                      toast.showToast(
-                        t('Imported {text} text and {media} media provider(s)', {
-                          text: res.importedTextCount,
-                          media: res.importedMediaCount,
-                        }),
-                        'info',
-                      );
-                    })
-                  }
-                >
-                  <span>{t('Import pasted JSON')}</span>
-                </Button>
+              <div className="om-dla-card">
+                <div className="om-dla-field">
+                  <span className="om-dla-field-label">
+                    {t('Manual fallback · paste models.json / provider JSON')}
+                  </span>
+                  <textarea
+                    className="om-dla-textarea"
+                    value={legacyPayload}
+                    onChange={event => setLegacyPayload(event.target.value)}
+                    placeholder='{"providers": {...}}'
+                  />
+                </div>
+                <div className="om-dla-row-actions">
+                  <Button
+                    variant="plain"
+                    type="button"
+                    className="om-dla-btn-primary"
+                    disabled={!legacyPayload.trim() || busyKey === 'legacy-paste'}
+                    onClick={() =>
+                      void runAction('legacy-paste', async () => {
+                        const res = await importDesktopLegacyPaste(legacyPayload);
+                        setLegacyPayload('');
+                        toast.showToast(
+                          t('Imported {text} text and {media} media provider(s)', {
+                            text: res.importedTextCount,
+                            media: res.importedMediaCount,
+                          }),
+                          'info',
+                        );
+                      })
+                    }
+                  >
+                    <span>{t('Import pasted JSON')}</span>
+                  </Button>
+                </div>
               </div>
             </section>
           </div>

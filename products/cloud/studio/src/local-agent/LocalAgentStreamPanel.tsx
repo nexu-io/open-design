@@ -1,4 +1,3 @@
-import { Badge } from 'open-design-ui/badge';
 import { Button } from 'open-design-ui/button';
 import {
   RiAddLine,
@@ -11,6 +10,7 @@ import {
   RiSettings3Line,
 } from 'open-design-ui/icons';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { cn } from '../components/ui/cn';
 import { Select } from '../components/ui/Select';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useLocalAgentCopy } from './useLocalAgentCopy';
@@ -557,9 +557,9 @@ export function LocalAgentStreamPanel({
               <span>{connectingMcp ? t('Authorizing…') : t('Connect MCP')}</span>
             </Button>
           ) : (
-            <Badge variant="success" size="sm">
+            <span className="om-badge" data-active="true">
               {t('MCP ready')}
-            </Badge>
+            </span>
           )}
           <Button
             variant="plain"
@@ -629,9 +629,7 @@ export function LocalAgentStreamPanel({
                         <code>{detail.session.model}</code>
                       )}
                       {msg.status === 'streaming' && (
-                        <Badge variant="neutral" size="sm">
-                          {t('Working…')}
-                        </Badge>
+                        <span className="om-badge">{t('Working…')}</span>
                       )}
                     </div>
 
@@ -648,18 +646,15 @@ export function LocalAgentStreamPanel({
                           <div key={trace.callId} className="om-dla-tool-card">
                             <div className="om-dla-tool-head">
                               <span>{trace.name}</span>
-                              <Badge
-                                variant={
-                                  trace.status === 'completed'
-                                    ? 'success'
-                                    : trace.status === 'failed'
-                                      ? 'neutral'
-                                      : 'warning'
-                                }
-                                size="sm"
+                              <span
+                                className={cn(
+                                  'om-badge',
+                                  trace.status === 'running' && 'om-dla-badge-warn',
+                                )}
+                                data-active={trace.status === 'completed' ? 'true' : undefined}
                               >
                                 {trace.route ?? 'local'} · {trace.status}
-                              </Badge>
+                              </span>
                             </div>
                             {trace.resultSummary && (
                               <div className="om-dla-tool-preview">{trace.resultSummary}</div>

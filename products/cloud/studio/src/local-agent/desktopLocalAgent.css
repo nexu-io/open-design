@@ -4,6 +4,7 @@
 
 .om-dla-page {
   min-width: 0;
+  padding-bottom: var(--motion-space-48);
 }
 
 .om-dla-page h1,
@@ -16,8 +17,8 @@
 .om-dla-tab-stack {
   display: flex;
   flex-direction: column;
-  gap: var(--motion-space-20);
-  padding-top: var(--motion-space-20);
+  gap: var(--motion-space-32);
+  padding-top: var(--motion-space-24);
   min-width: 0;
 }
 
@@ -48,13 +49,25 @@
   padding-top: var(--motion-space-2);
 }
 
+/* Transparent structural section — avoids box-in-box nesting around card lists/grids. */
 .om-dla-section {
   display: flex;
   flex-direction: column;
   gap: var(--motion-space-16);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Single-surface elevated card for standalone forms and routing controls. */
+.om-dla-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-20);
   padding: var(--motion-space-20) var(--motion-space-24);
-  border-radius: var(--motion-radius-xl);
+  border-radius: var(--motion-radius-lg);
   background: var(--motion-panel);
+  border: 1px solid var(--motion-border-subtle);
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -82,7 +95,7 @@
 .om-dla-provider-list {
   display: flex;
   flex-direction: column;
-  gap: var(--motion-space-12);
+  gap: var(--motion-space-16);
 }
 
 .om-dla-provider-row {
@@ -90,10 +103,22 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--motion-space-16);
-  padding: var(--motion-space-14) var(--motion-space-16);
+  padding: var(--motion-space-16) var(--motion-space-20);
   border-radius: var(--motion-radius-lg);
-  background: var(--motion-inset);
+  background: var(--motion-panel);
+  border: 1px solid var(--motion-border-subtle);
   min-width: 0;
+  transition: border-color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-dla-provider-row:hover {
+  border-color: var(--motion-border);
+}
+
+.om-dla-badge-warn {
+  color: var(--motion-warning);
+  background: var(--motion-warning-soft);
+  border-color: transparent;
 }
 
 .om-dla-provider-lead {
@@ -209,26 +234,28 @@
 .om-dla-routing-stack {
   display: flex;
   flex-direction: column;
-  gap: var(--motion-space-16);
+  gap: var(--motion-space-18);
   width: 100%;
 }
 
 .om-dla-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--motion-space-16);
+  column-gap: var(--motion-space-16);
+  row-gap: var(--motion-space-18);
   width: 100%;
 }
 
 .om-dla-form-grid--three {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--motion-space-14);
+  column-gap: var(--motion-space-16);
+  row-gap: var(--motion-space-16);
 }
 
 .om-dla-field {
   display: flex;
   flex-direction: column;
-  gap: var(--motion-space-6);
+  gap: var(--motion-space-8);
   min-width: 0;
 }
 
@@ -267,24 +294,31 @@
 .om-dla-media-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--motion-space-14);
+  column-gap: var(--motion-space-16);
+  row-gap: var(--motion-space-20);
 }
 
 .om-dla-media-card {
   display: flex;
   flex-direction: column;
-  gap: var(--motion-space-12);
-  padding: var(--motion-space-16);
+  gap: var(--motion-space-14);
+  padding: var(--motion-space-18) var(--motion-space-20);
   border-radius: var(--motion-radius-lg);
-  background: var(--motion-inset);
+  background: var(--motion-panel);
+  border: 1px solid var(--motion-border-subtle);
   min-width: 0;
+  transition: border-color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-dla-media-card:hover {
+  border-color: var(--motion-border);
 }
 
 .om-dla-media-card-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--motion-space-10);
+  gap: var(--motion-space-12);
 }
 
 .om-dla-media-card-head strong {
