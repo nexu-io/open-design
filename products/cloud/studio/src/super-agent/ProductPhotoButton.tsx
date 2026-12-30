@@ -9,7 +9,7 @@ import { handleAdsMonetizationError } from '../scenario/adsMonetization';
 import { isKnownCloudGuest, useIsCloudAuthHydrating, useIsKnownCloudGuest } from '../utils/cloudRuntime';
 
 export function ProductPhotoButton({ active }: { active: boolean }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   const openAds = useContext(AdsPhotoHandoff);
   const guest = useIsKnownCloudGuest();
@@ -73,7 +73,7 @@ export function ProductPhotoButton({ active }: { active: boolean }) {
     {error && <small role="alert">{error}</small>}
     <Button variant="plain" type="button" className="showcase-upload" disabled={!!selection} aria-busy={!!selection}
       onClick={() => input.current?.click()}>
-      {selection ? t('Uploading…') : locale.startsWith('zh') ? '上传商品图' : t('Upload product image')}
+      {selection ? t('Uploading…') : t('Upload product image')}
     </Button>
   </>;
 }

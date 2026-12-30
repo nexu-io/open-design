@@ -56,12 +56,12 @@ export default function GameShowcase({ active, onOpenGame }: {
   return (
     <section className="showcase-row game-showcase" aria-labelledby="home-game-heading">
       <header ref={banner} data-collection-banner="game" className="showcase-copy">
-        <h2 id="home-game-heading">爆款游戏，一键复刻</h2>
-        <span>挑一款试玩，换个角色、改改玩法，做成你自己的游戏。</span>
+        <h2 id="home-game-heading">{t('Remix a hit game in one click')}</h2>
+        <span>{t('Try a game, swap characters and change the rules to make it yours.')}</span>
         <Button variant="plain" type="button" className="showcase-upload" onClick={() => {
           reportCreativeClick('explore', 'explore_collection', 'open_studio', { studio: 'game' });
           onOpenGame();
-        }}>挑个游戏</Button>
+        }}>{t('Pick a game')}</Button>
       </header>
       <div className="game-stage" ref={setStage}
         onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}
@@ -96,7 +96,7 @@ export default function GameShowcase({ active, onOpenGame }: {
             return (
               <Button type="button" variant="plain" key={game.id} className="game-slide"
                 data-offset={offset} tabIndex={offset ? -1 : 0} aria-hidden={Math.abs(offset) > 1 || undefined}
-                aria-label={(offset ? '切换至' : '试玩') + title}
+                aria-label={offset ? t('Show game {title}', { title }) : t('Try game {title}', { title })}
                 onClick={e => {
                   if (dragged.current && e.detail) return;
                   if (offset) return go(i);

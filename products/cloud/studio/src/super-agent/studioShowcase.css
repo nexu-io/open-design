@@ -70,8 +70,7 @@
 .om-motion-gallery dialog video{max-height:75dvh;width:100%;border-radius:10px;display:block}
 .om-motion-gallery header{display:flex;align-items:center;justify-content:space-between;padding:0 4px 10px;font-weight:600}
 .om-motion-gallery header button{background:var(--motion-neutral-n10);color:var(--motion-neutral-n0);border:0;border-radius:50%;width:30px;height:30px;font-size:20px;cursor:pointer}
-.om-motion-gallery .showcase-copy { width: max-content; }
-.om-motion-gallery .showcase-copy strong { white-space: nowrap; }
+.om-motion-gallery .showcase-copy { width: max-content; max-width: 34%; }
 @container showcase (max-width: 420px) {
   .om-motion-gallery .showcase-copy strong { grid-column: 1 / -1; font-size: min(19px, 8cqw); }
   .om-motion-gallery .showcase-copy .showcase-upload { grid-row: 2; }
@@ -117,7 +116,7 @@
   .showcase-row { flex-direction:column; }
   .om-motion-gallery { flex-direction:column; }
   .om-motion-gallery .wall { width:100%; flex:none; }
-  :is(.showcase-row, .om-motion-gallery) .showcase-copy { width:100%; display:grid; grid-template-columns:1fr auto; align-items:end; }
+  :is(.showcase-row, .om-motion-gallery) .showcase-copy { width:100%; max-width:100%; display:grid; grid-template-columns:1fr auto; align-items:end; }
   .showcase-copy span { grid-column:1; margin-bottom:0; }
   .showcase-copy :is(b, .showcase-upload) { grid-column:2; grid-row:1/3; }
 }
@@ -135,8 +134,16 @@
   color: var(--motion-creation-showcase-shadow);
   font-size: clamp(13px, 1.14cqw, 17px);
   font-weight: 600;
-  line-height: clamp(36px, 3.3cqw, 46px);
-  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  height: auto;
+  min-height: clamp(36px, 3.3cqw, 46px);
+  line-height: 1.25;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
   text-decoration: none;
 }
 :root[data-motion-ui][data-motion-studio] .om-studio-showcase .showcase-copy .showcase-upload:hover { background: var(--motion-neutral-n3) !important; color: var(--motion-creation-showcase-shadow) !important; }

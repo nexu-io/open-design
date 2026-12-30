@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/I18n';
 import { Button } from 'open-design-ui/button';
 import { useEffect, useState } from 'react';
 import { useNearViewport } from '../hooks/useNearViewport';
@@ -38,6 +39,7 @@ const demoSteps = [
 ] as const;
 
 export function PrototypeShowcase({ active, onCreate }: { active: boolean; onCreate: () => void }) {
+  const { t } = useI18n();
   const [art, setArt] = useState<HTMLDivElement | null>(null);
   const [manual, setManual] = useState(false);
   const visible = useNearViewport(art, '0px');
@@ -93,7 +95,7 @@ export function PrototypeShowcase({ active, onCreate }: { active: boolean; onCre
 
   const shelf = albums.map((_, i) => i).filter(i => i !== index);
   const likeButton = (
-    <Button className="proto-like" type="button" variant="plain" aria-label="收藏" aria-pressed={liked}
+    <Button className="proto-like" type="button" variant="plain" aria-label={t('Favorite track')} aria-pressed={liked}
       onClick={() => setFavorites(prev => prev.includes(index) ? prev.filter(i => i !== index) : [index, ...prev])}>
       {liked ? '♥' : '♡'}
     </Button>
@@ -123,7 +125,7 @@ export function PrototypeShowcase({ active, onCreate }: { active: boolean; onCre
             <span>{index === i && playing ? 'Ⅱ' : '▶'}</span>
           </Button>
         ))}
-        {!favorites.length && <small>点击手机上的爱心收藏音乐</small>}
+        {!favorites.length && <small>{t('Tap the heart on the phone to save a track.')}</small>}
       </div>
     </section>
   );
@@ -131,7 +133,7 @@ export function PrototypeShowcase({ active, onCreate }: { active: boolean; onCre
     <section className="showcase-row prototype-showcase">
       <div ref={setArt} className="proto-art" data-playing={playing}
         onPointerDownCapture={() => setManual(true)} onFocusCapture={() => setManual(true)}
-        role="group" aria-label="音乐应用交互原型示例">
+        role="group" aria-label={t('Interactive music app demo')}>
         <div className="proto-app">
           <div className="proto-side">
             <div className="proto-brand"><i />pulse</div>
@@ -144,7 +146,7 @@ export function PrototypeShowcase({ active, onCreate }: { active: boolean; onCre
           <div className="proto-desk" key={page}>
             {page !== 'Home' ? collection : (
               <>
-                <Button variant="plain" className="proto-banner" type="button" onClick={toggle} aria-label="模拟播放" aria-pressed={playing}>
+                <Button variant="plain" className="proto-banner" type="button" onClick={toggle} aria-label={t('Simulate playback')} aria-pressed={playing}>
                   <img key={album.name} src={album.cover} alt="" />
                   <div>FEATURED MIX</div>
                   <strong>{album.name}</strong>
@@ -171,11 +173,11 @@ export function PrototypeShowcase({ active, onCreate }: { active: boolean; onCre
               <strong>{album.name}</strong>
               <small>{artists[index]}</small>
               {likeButton}
-              <Slider className="proto-progress" label="播放进度" min={0} max={100} value={progress} onCommit={setProgress} />
+              <Slider className="proto-progress" label={t('Track position')} min={0} max={100} value={progress} onCommit={setProgress} />
               <div className="proto-controls">
-                <Button variant="plain" type="button" onClick={() => change(-1)} aria-label="上一首">◀◀</Button>
-                <Button variant="plain" type="button" onClick={toggle} aria-label="模拟播放" aria-pressed={playing}>{playing ? 'Ⅱ' : '▶'}</Button>
-                <Button className="proto-next" variant="plain" type="button" onClick={() => change(1)} aria-label="下一首">▶▶</Button>
+                <Button variant="plain" type="button" onClick={() => change(-1)} aria-label={t('Previous track')}>◀◀</Button>
+                <Button variant="plain" type="button" onClick={toggle} aria-label={t('Simulate playback')} aria-pressed={playing}>{playing ? 'Ⅱ' : '▶'}</Button>
+                <Button className="proto-next" variant="plain" type="button" onClick={() => change(1)} aria-label={t('Next track')}>▶▶</Button>
               </div>
             </>
           ) : (
@@ -183,13 +185,13 @@ export function PrototypeShowcase({ active, onCreate }: { active: boolean; onCre
               {collection}
               <div className="proto-mini">
                 <Button type="button" variant="plain" className="proto-mini-title" onClick={() => setPage('Home')}
-                  aria-label={`返回播放器 · ${album.name}`}>
+                  aria-label={t('Return to player · {title}', { title: album.name })}>
                   <img src={album.cover} alt="" />
                   <strong>{album.name}</strong>
                 </Button>
                 {likeButton}
                 <Button variant="plain" type="button" className="proto-mini-play" onClick={toggle}
-                  aria-label="模拟播放" aria-pressed={playing}>{playing ? 'Ⅱ' : '▶'}</Button>
+                  aria-label={t('Simulate playback')} aria-pressed={playing}>{playing ? 'Ⅱ' : '▶'}</Button>
                 <i style={{ width: progress + '%' }} />
               </div>
             </div>
@@ -202,9 +204,9 @@ export function PrototypeShowcase({ active, onCreate }: { active: boolean; onCre
         </div>}
       </div>
       <div className="showcase-copy">
-        <strong>不会写代码，也能做应用</strong>
-        <span>说说你想做的 App 或网站，<br />生成原型，像用户一样操作一遍。</span>
-        <Button variant="plain" type="button" className="showcase-upload" onClick={onCreate}>动手试试</Button>
+        <strong>{t('Build an app without code')}</strong>
+        <span>{t('Describe your app or site and try the prototype as a user would.')}</span>
+        <Button variant="plain" type="button" className="showcase-upload" onClick={onCreate}>{t('Try it out')}</Button>
       </div>
     </section>
   );

@@ -42,22 +42,22 @@ function CampaignKit({ active }: { active: boolean }) {
 const motionExamples = [
   {
     id: 'motion-9fc27ae8-90f1-4745-af4f-00f390c206a2',
-    prompt: '参考这条广告的布局和镜头节奏，为我的产品制作一套广告。产品链接和卖点是：',
-    name: 'Ad Studio：贴链接出整套广告',
+    prompt: 'Create a set of ads for my product using the layout and pacing of this ad. Product link and key benefits:',
+    name: 'Ad Studio from a product link',
     src: 'https://r.open-design.ai/files/abc83f47046889dcb995a5816bf6e240a46e19a759f45508f9616410c5f205c6',
     poster: 'https://r.open-design.ai/files/90f3eb860e34299b2c39c00f0284fb95bdbb15a9e82d537bd1462ed035be8c7a',
   },
   {
     id: 'motion-46f34492-8ba1-4ba5-ac6e-4b4a13c80373',
-    prompt: '参考这条品牌片的文字动效、光影和转场，制作一条品牌短片。品牌和主题是：',
+    prompt: 'Create a short brand film using the text animation, lighting and transitions in this video. Brand and theme:',
     name: 'Aesthetics',
     src: 'https://r.open-design.ai/files/4809294d3cc0fe08f51909002ccf415d64d1334609088bd67d5dcac52851e1b7',
     poster: 'https://r.open-design.ai/files/7b1792797ce5d80635ecf6f76b5bd87c502bf01a338d46005484c3bb9aaba229',
   },
   {
     id: 'starter-wallet',
-    prompt: '参考这条手机应用广告，制作一条 12 秒的 9:16 竖屏宣传片，展示应用界面和核心功能。应用介绍：',
-    name: '钱包应用',
+    prompt: 'Use this app ad as a reference for a 12-second vertical 9:16 video showing the interface and main features. App description:',
+    name: 'Wallet app',
     src: assetPath('/motion-starters/starter-wallet.mp4'),
     poster: assetPath('/motion-starters/starter-wallet.jpg'),
   },
@@ -66,8 +66,8 @@ const motionExamples = [
 export type MotionRemix = (example: typeof motionExamples[number]) => void;
 
 function MotionGallery({ active, onRemix }: { active: boolean; onRemix?: MotionRemix }) {
-  const { t, locale } = useI18n();
-  const label = locale.startsWith('zh') ? '做同款' : t('Remix');
+  const { t } = useI18n();
+  const label = t('Remix');
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const visible = useNearViewport(root, active, { rootMargin: '0px' });
   const [autoplay, setAutoplay] = useState(false);
@@ -87,14 +87,14 @@ function MotionGallery({ active, onRemix }: { active: boolean; onRemix?: MotionR
   return (
     <section ref={setRoot} className="om-motion-gallery">
       <div className="showcase-copy">
-        <strong>告别抽卡，每一帧都能改</strong>
-        <span>海量品牌模板，想改哪里，就改哪里。</span>
-        <a className="showcase-upload" href={publicUrl('/studios/motion')}>挑个模版</a>
+        <strong>{t('Edit every frame')}</strong>
+        <span>{t('Start with a brand template and customize any detail.')}</span>
+        <a className="showcase-upload" href={publicUrl('/studios/motion')}>{t('Pick a template')}</a>
       </div>
       <div className="wall">
         {motionExamples.map(example => (
           <div className="motion-example" key={example.id}>
-            <Button variant="plain" type="button" className="piece" aria-label={example.name}
+            <Button variant="plain" type="button" className="piece" aria-label={t(example.name)}
               onClick={() => {
                 setPreview(example);
                 dialog.current?.showModal();
@@ -106,15 +106,15 @@ function MotionGallery({ active, onRemix }: { active: boolean; onRemix?: MotionR
               <img src={example.poster} loading="lazy" alt="" />
             </Button>
             {onRemix && (
-              <Button variant="plain" type="button" className="motion-remix" aria-label={label + ' · ' + example.name}
-                onClick={() => onRemix(example)}>{label}</Button>
+              <Button variant="plain" type="button" className="motion-remix" aria-label={label + ' · ' + t(example.name)}
+                onClick={() => onRemix({ ...example, name: t(example.name), prompt: t(example.prompt) })}>{label}</Button>
             )}
           </div>
         ))}
       </div>
-      <dialog ref={dialog} aria-label="模板预览" onClose={() => setPreview(null)}
+      <dialog ref={dialog} aria-label={t('Template preview')} onClose={() => setPreview(null)}
         onClick={e => { if (e.target === dialog.current) dialog.current?.close(); }}>
-        <header>{preview?.name}<Button variant="plain" type="button" aria-label="关闭" onClick={() => dialog.current?.close()}>×</Button></header>
+        <header>{preview && t(preview.name)}<Button variant="plain" type="button" aria-label={t('Close')} onClick={() => dialog.current?.close()}>×</Button></header>
         {preview && <video muted loop autoPlay playsInline controls src={preview.src} />}
       </dialog>
     </section>
@@ -123,6 +123,7 @@ function MotionGallery({ active, onRemix }: { active: boolean; onRemix?: MotionR
 
 // OpenDesign TV · 朝代系列-唐《盛世长安》 by AIGC野生包, silent excerpt.
 function DramaShowcase({ active }: { active: boolean }) {
+  const { t } = useI18n();
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [started, setStarted] = useState(false);
   const nearby = useNearViewport(video, active, { rootMargin: '900px 0px' });
@@ -140,14 +141,14 @@ function DramaShowcase({ active }: { active: boolean }) {
   }, [visible, video]);
 
   return (
-    <section className="showcase-drama" aria-label="短剧工作室">
+    <section className="showcase-drama" aria-label={t('Short Drama Studio')}>
       <video ref={setVideo} src={changanVideo} preload={nearby ? 'auto' : 'none'}
         muted loop playsInline aria-hidden="true" onPlaying={() => setStarted(true)} />
       {!started && <img src={changanPoster} alt="" fetchPriority="high" />}
       <a className="drama-copy" href={publicUrl('/short-drama')}>
-        <strong>一个人就是一个剧组</strong>
-        <span>从剧本、分镜到成片，拍出你的第一集。</span>
-        <b>进入短剧工作室</b>
+        <strong>{t('Your own film crew')}</strong>
+        <span>{t('Take your first episode from script to storyboard to final cut.')}</span>
+        <b>{t('Open Short Drama Studio')}</b>
       </a>
     </section>
   );
@@ -159,13 +160,14 @@ export function StudioShowcase({ active, onOpenGame, onMotionRemix, onPrototype 
   onMotionRemix?: MotionRemix;
   onPrototype: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="om-studio-showcase">
       <DramaShowcase active={active} />
       <div className="showcase-row">
         <div className="showcase-copy">
-          <strong>一张图，出全套营销</strong>
-          <span>一周的活5分钟完成</span>
+          <strong>{t('One photo, a full campaign')}</strong>
+          <span>{t('A week of work in five minutes')}</span>
           <ProductPhotoButton active={active} />
         </div>
         <CampaignKit active={active} />
