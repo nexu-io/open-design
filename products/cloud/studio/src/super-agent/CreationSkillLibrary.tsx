@@ -5,7 +5,7 @@ import { RiCloseLine, RiSearchLine } from 'open-design-ui/icons';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { ChipRail } from '../motion/game/ChipRail';
 import { Skeleton } from '../components/ui/Skeleton';
-import { useI18n } from '../i18n/I18n';
+import { ensureLocaleNamespaces, translate, useI18n } from '../i18n/I18n';
 import { ResourceThumbnail, resourceDisplaySubtitle, resourceDisplayTitle, resourceKey } from './ResourcePickerDialog';
 import { skillDisplay, skillScenes, skillsForScene } from './skillDisplay';
 import { ShowcaseTabGlide } from './ShowcaseTabGlide';
@@ -22,6 +22,12 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect, onDetail }
   const { locale, t } = useI18n();
   const [scene, setScene] = useState(-1);
   const [query, setQuery] = useState('');
+  const searchChinese = !locale.startsWith('zh') && /\p{Script=Han}/u.test(query);
+  const [chineseReady, setChineseReady] = useState(false);
+  useEffect(() => {
+    if (!searchChinese || chineseReady) return;
+    void ensureLocaleNamespaces('zh-CN', ['skills']).then(() => setChineseReady(true)).catch(() => {});
+  }, [searchChinese, chineseReady]);
   const { result, retry } = useComposerResources('skills', true, locale, '', true);
   const scroll = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -40,7 +46,8 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect, onDetail }
     const display = skillDisplay(item, locale);
     const title = resourceDisplayTitle(display, t);
     const subtitle = resourceDisplaySubtitle(display, t);
-    const text = [title, subtitle, item.id, item.title, item.subtitle, item.kind, ...(item.tags ?? [])].join(' ').toLowerCase();
+    const chineseTitle = searchChinese && chineseReady ? translate('zh-CN', skillDisplay(item, 'zh-CN').title) : undefined;
+    const text = [title, subtitle, chineseTitle, item.id, item.title, item.subtitle, item.kind, ...(item.tags ?? [])].join(' ').toLowerCase();
     return { item, title, subtitle, text };
   }).filter(card => terms.every(term => card.text.includes(term)));
 

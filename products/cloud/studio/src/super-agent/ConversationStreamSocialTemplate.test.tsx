@@ -117,7 +117,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], openLibrary: ((library: CreationLibrary) => void) | null = null, initialStudio: 'create' | 'design' | 'chat' = 'create') {
+function createHarness(
+  initialAttachments: SuperAgentResourceAttachment[] = [],
+  openLibrary: ((library: CreationLibrary) => void) | null = null,
+  initialStudio: 'create' | 'design' | 'chat' = 'create',
+  failFirstSend = false,
+) {
   const sends: Array<{ text: string; meta?: Record<string, unknown> }> = [];
   let setAttachmentsExternal: ((next: SuperAgentResourceAttachment[]) => void) | null = null;
   let setSeedExternal: ((seed: { id: number; text: string; preserveExistingText?: boolean } | null) => void) | null = null;
@@ -170,7 +175,7 @@ function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], 
           onChangePermissionMode={vi.fn()}
           onSend={async (text, meta) => {
             sends.push({ text, meta: meta as Record<string, unknown> | undefined });
-            return true;
+            return !failFirstSend || sends.length > 1;
           }}
           onStop={vi.fn()}
           onApprove={vi.fn()}
@@ -526,7 +531,7 @@ it.each([
   }
 });
 
-function guestPreviewSession() {
+function guestPreviewSession(failFirstSend = false) {
   const originalPath = location.pathname + location.search + location.hash;
   history.replaceState(null, '', '/agent');
   cloudState.guest = true;
@@ -557,7 +562,7 @@ function guestPreviewSession() {
       expect(consumeAuthCancelledFromUrl()).toBe(true);
     }
     root = createRoot(container!);
-    const restored = createHarness([], openLibrary, studio);
+    const restored = createHarness([], openLibrary, studio, failFirstSend && outcome === 'success');
     await flush();
     return restored;
   }
@@ -742,6 +747,61 @@ it.each([
       await flush();
       await openSkillPreview(openLibrary, other);
       expect(document.querySelector('.om-creation-skill-dialog .om-sa-composer-editor')?.textContent).toBe(leave ? '' : otherText);
+    }
+    expect(restored.sends).toHaveLength(0);
+  } finally {
+    dispose();
+  }
+});
+
+it.each(['short', 'long', 'retry', 'logout', 'account change'])('keeps unsent previews after reloading an ordinary Create chat: %s', async scenario => {
+  const { openLibrary, item, redirect, dispose, writePreview } = guestPreviewSession(scenario === 'retry');
+  const leave = scenario === 'logout' || scenario === 'account change';
+  const previews = [
+    [item, scenario === 'long' ? '预览🎨'.repeat(3000) : 'X'],
+    [{ kind: 'workflow', id: 'campaign', title: 'Campaign' }, 'Other preview'],
+  ] as const;
+  const close = async () => {
+    await act(async () => document.querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+    await flush();
+  };
+  try {
+    createHarness([], openLibrary);
+    await flush();
+    for (const [skill, text] of previews) {
+      await writePreview(skill, text, false);
+      await close();
+    }
+    await typeInComposer(editor(), 'Ordinary Create brief');
+    await act(async () => sendBtn().click());
+    const sent = await redirect('success');
+    if (scenario === 'retry') {
+      expect(editor().textContent).toBe('Ordinary Create brief');
+      await act(async () => sendBtn().click());
+      await flush();
+    }
+    expect(sent.sends.map(send => send.text)).toEqual(Array(scenario === 'retry' ? 2 : 1).fill('Ordinary Create brief'));
+    sent.showMessages();
+    await flush();
+    const saved = JSON.parse(readStorage('session', 'om:sa-guest-send-draft')!);
+    expect(saved).toMatchObject({ text: '', returnTo: '/agent', skillPreviews: previews.map(([, text]) => ({ text })) });
+    expect(saved.autoSend).toBeUndefined();
+    expect(saved.idempotencyKey).toBeUndefined();
+    history.replaceState(null, '', '/agent?chat=new-chat');
+    sent.visit('chat');
+    await flush();
+    if (scenario === 'account change') setPrivateSwrIdentity({ userId: 'other', workspaceId: 'other' });
+    if (scenario === 'logout') setPrivateSwrIdentity(null);
+    const restored = await redirect('refresh', false, 'chat');
+    history.replaceState(null, '', '/agent');
+    restored.visit('create');
+    await flush();
+    expect(editor().textContent).toBe('');
+    expect(restored.getAttachments()).toEqual([]);
+    for (const [skill, text] of previews) {
+      await openSkillPreview(openLibrary, skill);
+      expect(document.querySelector('.om-creation-skill-dialog .om-sa-composer-editor')?.textContent).toBe(leave ? '' : text);
+      await close();
     }
     expect(restored.sends).toHaveLength(0);
   } finally {

@@ -2353,6 +2353,10 @@ export function ConversationStream({
     if (!canSubmit || submittingRef.current) return;
     submittingRef.current = true;
     const scopeAtStart = effectiveScopeKeyRef.current;
+    // Only a preview submission leaves an unsent brief underneath it. For an
+    // ordinary Create send, keep just the page address for any unsubmitted previews.
+    const remainingCreate = detailItem ? detail?.guestHome
+      : isHomeComposer && unsentPreviews.current.size ? { returnTo: currentReturnToPath() } : null;
     const submittedDraftRequest = pendingDraftRequestIdRef.current;
     pendingDraftRequestIdRef.current = null;
     const submittedBrief = pendingGameBrief.current;
@@ -3106,15 +3110,15 @@ export function ConversationStream({
           interactionTrack: enableCreativeAlign ? 'creative-align' : 'direct',
           supportsChoiceCard: enableCreativeAlign,
         });
-        if (ok && detail && detailItem && effectiveScopeKeyRef.current === scopeAtStart && previousDraft.current.draftOwner === draftOwner) {
-          // The first send can materialize its chat without a scope change, so
-          // the navigation effect may never get a chance to park Create.
-          studioDrafts.current.set('create', { ...detail.home, guestHome: detail.guestHome });
-          unsentPreviews.current.delete(resourceKey(detailItem));
+        if (ok && remainingCreate && effectiveScopeKeyRef.current === scopeAtStart && previousDraft.current.draftOwner === draftOwner) {
+          if (detail && detailItem) {
+            // The first send can materialize its chat without a scope change.
+            studioDrafts.current.set('create', { ...detail.home, guestHome: detail.guestHome });
+            unsentPreviews.current.delete(resourceKey(detailItem));
+            setDetail(null);
+          }
           // Messages can disable the page-leave backup before the URL changes.
-          // Save only the remaining Create work, with no send intent.
-          saveRemainingGuestDraft({ ...detail.guestHome, skillPreviews: previewTexts(unsentPreviews.current) });
-          setDetail(null);
+          saveRemainingGuestDraft(remainingCreate, previewTexts(unsentPreviews.current));
         }
         if (!ok) {
           if (canMergeChoiceCardDraft && activeCardDraft) {

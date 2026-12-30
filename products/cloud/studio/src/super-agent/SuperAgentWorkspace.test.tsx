@@ -1305,6 +1305,15 @@ it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and s
   await vi.waitFor(() => expect(container.querySelector(library)?.textContent).toContain('Editorial Layout Skill'));
   expect(container.querySelector(library + ' header [aria-pressed="true"]')?.textContent).toBe('All');
   expect(container.querySelector(library)?.textContent).toContain('Design style library');
+  const search = container.querySelector<HTMLInputElement>(library + ' input')!;
+  for (const query of ['Sale countdown', 'openmotion-sale-countdown', '大促倒计时', '']) {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, query);
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await vi.waitFor(() => expect(container.querySelector(library + ' .om-skill-open[aria-label="Sale countdown"]')).toBeTruthy());
+    expect(container.querySelector(library)?.textContent?.includes('Editorial Layout Skill')).toBe(!query);
+  }
   const card = [...container.querySelectorAll(library + ' article')].find(node => node.textContent?.includes('Editorial Layout Skill'))!;
   await act(async () => card.querySelector<HTMLButtonElement>('button[aria-label="Use Editorial Layout Skill"]')!.click());
   await flush();
