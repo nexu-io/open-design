@@ -14,6 +14,9 @@ describe('drama-ad initial load performance guards', () => {
     expect(source).not.toMatch(/import\s+\{[^}]*SchemaWorkflowAppMain[^}]*\}\s+from\s+['"]\.\/SchemaWorkflowAppMain['"]/);
     expect(source).toContain('lazyWithChunkReload(loadDramaAdQueuePanel)');
     expect(source).toContain('lazyWithChunkReload(loadSchemaWorkflowAppMain)');
+    expect(source).toContain('warmModule(loadDramaAdQueuePanel)');
+    expect(source).toContain('warmModule(loadDramaAdStagePanel)');
+    expect(source).toContain('warmModule(loadDramaAdModals)');
   });
 
   it('retains workflowAppsStage.css on schema-form workflow app routes', () => {

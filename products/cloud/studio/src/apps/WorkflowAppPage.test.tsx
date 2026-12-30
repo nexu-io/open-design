@@ -17,6 +17,7 @@ import { I18nProvider, translate, type Locale } from '../i18n/I18n';
 import * as assetClient from '../motion/assetClient';
 import { invalidateGatewayCache } from '../motion/gatewayClient';
 import { dispatchPrivateAccountChanged } from '../motion/swrCache';
+import * as chunkLoadRecovery from '../utils/chunkLoadRecovery';
 import { makeSampleRun } from './workflowAppRun.fixture';
 import { WorkflowAppPage } from './WorkflowAppPage';
 import { buildExportTreePreview, estimateDraftBatch, runPricingPreset, turnaroundUnitUsd } from './dramaAdHelpers';
@@ -1602,6 +1603,45 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     } finally {
       runtimeMeta.remove();
       authMeta.remove();
+    }
+  });
+
+  it('uses warmModule for Queue and Slots hover/focus prefetch so failed background downloads keep unsaved scripts intact', async () => {
+    await renderWorkbench();
+    const editor = container.querySelector<HTMLTextAreaElement>('section[aria-label="Script Intake"] textarea')!;
+    await enterDialogue(editor, 'My unsaved script');
+
+    vi.useFakeTimers();
+    const reload = vi.fn();
+    const dispose = chunkLoadRecovery.bindVitePreloadErrorReload(
+      window,
+      { storage: window.sessionStorage, reload },
+    );
+    const warmSpy = vi.spyOn(chunkLoadRecovery, 'warmModule').mockImplementation(async () => {
+      const err = new Error('blocked chunk download');
+      await chunkLoadRecovery.loadOptionalModule(async () => {
+        window.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload: err }));
+        throw err;
+      }).catch(() => {});
+    });
+
+    try {
+      const queueBtn = button('24h Queue');
+      const slotsBtn = button('Slots');
+
+      await act(async () => {
+        queueBtn.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        queueBtn.focus();
+        slotsBtn.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        slotsBtn.focus();
+        await vi.runAllTimersAsync();
+      });
+
+      expect(warmSpy).toHaveBeenCalledTimes(6);
+      expect(reload).not.toHaveBeenCalled();
+      expect(editor.value).toBe('My unsaved script');
+    } finally {
+      dispose();
     }
   });
 });

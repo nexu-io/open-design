@@ -4,6 +4,7 @@ import { StudioToastViewport } from '../components/StudioToastViewport';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
+import { warmModule } from '../utils/chunkLoadRecovery';
 import { lazyWithChunkReload } from '../utils/chunkReload';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
@@ -47,6 +48,13 @@ function LegacyWorkflowAppPage({ slug }: { readonly slug?: string | null }) {
   const wb = useWorkflowAppWorkbench(slug);
   const anyModalOpen =
     wb.cloneModalOpen || wb.exportModalOpen || wb.pricingModalOpen || Boolean(wb.lightboxUrl);
+  const warmQueueAndStage = () => {
+    void warmModule(loadDramaAdQueuePanel);
+    void warmModule(loadDramaAdStagePanel);
+  };
+  const warmModals = () => {
+    void warmModule(loadDramaAdModals);
+  };
 
   return (
     <div className="od-wa-page">
@@ -69,8 +77,8 @@ function LegacyWorkflowAppPage({ slug }: { readonly slug?: string | null }) {
               aria-expanded={wb.queueOpen}
               aria-controls={wb.queueOpen ? 'od-wa-queue' : undefined}
               icon={<RemixIcon name="stack-line" size={15} />}
-              onMouseEnter={() => { void loadDramaAdQueuePanel(); void loadDramaAdStagePanel(); }}
-              onFocus={() => { void loadDramaAdQueuePanel(); void loadDramaAdStagePanel(); }}
+              onMouseEnter={warmQueueAndStage}
+              onFocus={warmQueueAndStage}
               onClick={() => wb.setQueueOpen((open) => !open)}
             >
               {t('24h Queue')}
@@ -87,8 +95,8 @@ function LegacyWorkflowAppPage({ slug }: { readonly slug?: string | null }) {
               variant="plain"
               type="button"
               className="od-wa-slot-pill"
-              onMouseEnter={() => { void loadDramaAdModals(); }}
-              onFocus={() => { void loadDramaAdModals(); }}
+              onMouseEnter={warmModals}
+              onFocus={warmModals}
               onClick={() => wb.setPricingModalOpen(true)}
             >
               <span className="od-wa-pulse-dot" aria-hidden="true" />
