@@ -332,7 +332,9 @@ describe('merged host page fallback', () => {
       expect(navigations).toEqual([]);
       expect(safeLocalStorage()?.getItem(OD_SILENT_SIGNIN_PAGE_FALLBACK_KEY + '.inFlight')).toBeNull();
       const [url, init] = check.mock.calls[0];
-      expect(url).toBe('/studio/auth/legacy-handoff/start?check=1');
+      expect(url).toBe('/studio/auth/legacy-handoff/start?' + new URLSearchParams({
+        check: '1', returnTo: location.pathname + location.search,
+      }));
       expect(init).toMatchObject({ redirect: 'manual', credentials: 'omit' });
     });
 

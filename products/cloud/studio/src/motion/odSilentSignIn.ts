@@ -276,8 +276,9 @@ function watchHandoff(lease: string, remaining: number): void {
 async function handoffRedirects(): Promise<boolean> {
   const base = readPublicBase();
   if (!base) return false;
+  const params = new URLSearchParams({ check: '1', returnTo: window.location.pathname + window.location.search });
   try {
-    const response = await fetch(apiPath(OD_LEGACY_HANDOFF_START_PATH + '?check=1', base), {
+    const response = await fetch(apiPath(OD_LEGACY_HANDOFF_START_PATH + '?' + params, base), {
       cache: 'no-store', credentials: 'omit', redirect: 'manual', signal: AbortSignal.timeout(HANDOFF_CHECK_TIMEOUT_MS),
     });
     return response.type === 'opaqueredirect';
