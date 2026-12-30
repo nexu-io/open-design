@@ -192,8 +192,8 @@ export async function handleJoinOrClaimCommand(params: {
     statusLabel: copy.joinSuccessStatus,
     cardTone: 'done',
     text: ownerClaim
-      ? (isZh ? '你已成为这个 Odi 的拥有者。发布申请和额度提醒会私聊发给你。'
-        : 'You are now the owner of this Odi. Publication requests and credit notices will arrive here.')
+      ? (isZh ? '你已成为这个 Odi 的拥有者。发布申请和扣费明细会私聊发给你。'
+        : 'You are now the owner of this Odi. Publication requests and charge receipts will arrive here.')
       : copy.joinSuccessText,
     footer: ownerClaim ? undefined : copy.joinSuccessFooter,
     brandPortals: buildOpenDesignStudioPortals(publicOrigin, isZh, deps.mergedSiteBase),

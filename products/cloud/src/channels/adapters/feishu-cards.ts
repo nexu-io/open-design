@@ -317,6 +317,14 @@ function resolveFeishuFileType(filename: string, mimeType: string): string {
   return 'stream';
 }
 
+export function billingMention(message: OutboundChannelMessage, plain = false): string {
+  const { billingAlert, billingOwner, billingAction, feishuAuthor } = message.contextMeta ?? {};
+  if (!billingAlert || typeof billingOwner !== 'string' || !/^ou_[A-Za-z0-9_-]+$/.test(billingOwner)
+    || billingOwner === feishuAuthor || typeof billingAction !== 'string') return '';
+  const mention = plain ? '<at user_id="' + billingOwner + '"></at>' : '<at id=' + billingOwner + '></at>';
+  return '\n' + mention + ' ' + billingAction;
+}
+
 export function buildFeishuCardPayload(
   message: OutboundChannelMessage,
   uploadedImages: readonly UploadedFeishuImage[] = [],
@@ -332,13 +340,13 @@ export function buildFeishuCardPayload(
     || (!hasExplicitTitle
       ? `${OPENDESIGN_BRAND.slogan} · ${copy.brandTagline}`
       : undefined);
-  const tag = feishuStatusTag(message.cardTone, message.statusLabel, isZh)
+  const tag = message.contextMeta?.billingAlert ? null : feishuStatusTag(message.cardTone, message.statusLabel, isZh)
     ?? (!hasExplicitTitle ? { text: OPENDESIGN_BRAND.name, color: 'blue' } : null);
 
   const author = message.contextMeta?.feishuAuthor;
   const mention = typeof author === 'string' && /^ou_[A-Za-z0-9_-]+$/.test(author) ? `<at id=${author}></at> ` : '';
   const elements: Array<Record<string, unknown>> = [
-    { tag: 'markdown', content: mention + (sanitizedText || ' ') },
+    { tag: 'markdown', content: mention + (sanitizedText || ' ') + billingMention(message) },
   ];
 
   for (const img of uploadedImages) {

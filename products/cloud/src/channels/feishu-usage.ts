@@ -2,7 +2,7 @@ import { feishuAdapter, feishuBaseUrl, getFeishuTenantToken } from './adapters/f
 import type { OwnerAmrIdentityResolver } from './cloud-runtime-helpers.ts';
 import type { ChannelRouterDeps } from './router-helpers.ts';
 import {
-  isBoundChannelOwner, type ChannelAdapter, type ChannelOwner, type ChannelSuperAgentTurnResult, type InboundChannelEvent,
+  isBoundChannelOwner, type ChannelAdapter, type DecryptedChannel, type OutboundChannelMessage, type ChannelOwner, type ChannelSuperAgentTurnResult, type InboundChannelEvent,
 } from './types.ts';
 
 type UsageOptions = {
@@ -73,10 +73,10 @@ function label(value: unknown, limit: number): string {
   return clean.length > limit ? clean.slice(0, limit) + '…' : clean;
 }
 
-async function memberName(
+async function findGroupMember(
   request: typeof fetch, chatUrl: string, headers: Record<string, string>, senderId: string,
-): Promise<string> {
-  if (!/^ou_[A-Za-z0-9_-]+$/.test(senderId)) return '';
+): Promise<{ name: string } | null> {
+  if (!/^ou_[A-Za-z0-9_-]+$/.test(senderId)) return null;
   const signal = AbortSignal.timeout(3000);
   const query = new URLSearchParams({ member_id_type: 'open_id', page_size: '100' });
   for (let page = 0; page < 5; page++) {
@@ -88,11 +88,94 @@ async function memberName(
     };
     if (body.code !== 0 || !Array.isArray(body.data?.items)) break;
     const match = body.data.items.find(item => item.member_id === senderId);
-    if (match) return label(match.name, 40);
+    if (match) return { name: label(match.name, 40) };
     if (!body.data.has_more || !body.data.page_token) break;
     query.set('page_token', body.data.page_token);
   }
-  return '';
+  return null;
+}
+
+async function groupDetails(
+  channel: DecryptedChannel, chatId: string, memberId: string, request: typeof fetch,
+) {
+  if (!/^oc_[A-Za-z0-9_-]+$/.test(chatId)) return { group: '', member: null };
+  const token = await getFeishuTenantToken(channel, request);
+  const headers = { Authorization: 'Bearer ' + token };
+  const url = feishuBaseUrl(channel.config.domain) + '/open-apis/im/v1/chats/' + chatId;
+  const [group, member] = await Promise.all([
+    request(url, { headers, redirect: 'error', signal: AbortSignal.timeout(2500) }).then(async response => {
+      if (!response.ok) return '';
+      const body = await response.json() as { code?: number; data?: { name?: string } };
+      return body.code === 0 ? label(body.data?.name, 64) : '';
+    }).catch(() => ''),
+    findGroupMember(request, url, headers, memberId).catch(() => null),
+  ]);
+  return { group, member };
+}
+
+function uniqueRecipient(channel: DecryptedChannel): string | undefined {
+  const recipients = channel.config.allowedSenders.filter(id =>
+    /^ou_[A-Za-z0-9_-]+$/.test(id) && isBoundChannelOwner(channel.config, id));
+  return recipients.length === 1 ? recipients[0] : undefined;
+}
+
+// The throttle covers both delivery paths. A membership lookup failure must never
+// expose a private account in the group or suppress the original sender's error.
+export async function prepareFeishuBillingAlert(
+  deps: ChannelRouterDeps, owner: ChannelOwner, event: InboundChannelEvent,
+  card: OutboundChannelMessage, adapter: Pick<ChannelAdapter, 'sendMessage'> = feishuAdapter,
+): Promise<void> {
+  const code = card.contextMeta?.errorCode;
+  if (event.platform !== 'feishu' || event.chatType !== 'group' || card.chatId !== event.chatId
+    || (code !== 'BILLING_INSUFFICIENT_CREDITS' && code !== 'BILLING_DAILY_LIMIT_EXCEEDED')) return;
+  const daily = code === 'BILLING_DAILY_LIMIT_EXCEEDED';
+  const key = 'billing-alert:' + event.chatId + ':' + code;
+  let claimed = false;
+  try {
+    const channel = await deps.store.getByOwner(owner, event.channelId);
+    if (!channel?.enabled || channel.platform !== 'feishu') return;
+    const zh = channel.config.domain !== 'lark';
+    const reason = zh
+      ? (daily ? '今天的创作额度已用完，明天再试试吧。' : '当前积分不足，暂时无法继续创作。')
+      : (daily ? 'The daily creation limit has been reached. Try again tomorrow.' : 'There are not enough credits to continue.');
+    const action = zh
+      ? (daily ? '如需继续创作，请调整使用额度。' : '请帮忙补充积分。')
+      : (daily ? 'Please adjust the daily limit to continue.' : 'Please add credits to continue.');
+    card.title = zh ? '这次创作未完成' : 'Creation could not finish';
+    card.text = reason;
+    card.contextMeta = { ...card.contextMeta, feishuAuthor: event.senderId, billingAlert: true };
+    const recipient = uniqueRecipient(channel);
+    if (!recipient) {
+      card.text += zh ? '请联系 Odi 拥有者。' : ' Contact the Odi owner.';
+      return;
+    }
+    if (recipient === event.senderId) {
+      card.text += '\n' + action;
+      return;
+    }
+    claimed = await deps.coordinator.claimEventDedup(event.channelId, key, 30 * 60);
+    if (!claimed) return;
+    const request = deps.fetchImpl ?? fetch;
+    const { group, member } = await groupDetails(channel, event.chatId, recipient, request)
+      .catch(() => ({ group: '', member: null }));
+    if (member) {
+      card.contextMeta.billingOwner = recipient;
+      card.contextMeta.billingAction = action;
+      return;
+    }
+    await adapter.sendMessage(channel, {
+      chatId: recipient, contextMeta: { receiveIdType: 'open_id', billingAlert: true },
+      forceCard: true, cardTone: 'info',
+      title: (zh ? '群聊创作未完成' : 'Group creation could not finish') + (group ? ' · ' + group : ''),
+      text: (daily ? (zh ? '今天的创作额度已用完。' : 'The daily creation limit has been reached.')
+        : (zh ? '当前积分不足，群成员暂时无法继续创作。' : 'Group members cannot continue due to insufficient credits.'))
+        + '\n' + action,
+    }, request);
+  } catch {
+    if (claimed) await deps.coordinator.releaseEventDedup?.(event.channelId, key).catch(() => {});
+    deps.logger?.warn('Feishu owner alert unavailable', { channelId: event.channelId });
+    card.text += /[\u4e00-\u9fff]/.test(card.text) ? '请联系 Odi 拥有者。' : ' Contact the Odi owner.';
+  }
 }
 
 function receiptText(
@@ -132,31 +215,15 @@ export async function notifyFeishuUsage(
     const charges = await deps.readUsage(owner, ids);
     const channel = await deps.store.getByOwner(owner, event.channelId);
     if (!channel?.enabled || channel.platform !== 'feishu') return;
-    const recipients = channel.config.allowedSenders.filter(id =>
-      /^ou_[A-Za-z0-9_-]+$/.test(id) && isBoundChannelOwner(channel.config, id));
-    if (recipients.length !== 1) return;
-    const recipient = recipients[0]!;
-    let group = '';
+    const recipient = uniqueRecipient(channel);
+    if (!recipient) return;
     const self = recipient === event.senderId;
-    let author = label(event.senderName, 40);
-    if (charges.size && /^oc_[A-Za-z0-9_-]+$/.test(event.chatId)) {
-      try {
-        const request = deps.fetchImpl ?? fetch;
-        const token = await getFeishuTenantToken(channel, request);
-        const headers = { Authorization: 'Bearer ' + token };
-        const chatUrl = feishuBaseUrl(channel.config.domain) + '/open-apis/im/v1/chats/' + event.chatId;
-        [group, author] = await Promise.all([
-          request(chatUrl, { headers, redirect: 'error', signal: AbortSignal.timeout(2500) }).then(async response => {
-            if (!response.ok) return '';
-            const body = await response.json() as { code?: number; data?: { name?: string } };
-            return body.code === 0 ? label(body.data?.name, 64) : '';
-          }).catch(() => ''),
-          author || self ? author : memberName(request, chatUrl, headers, event.senderId).catch(() => ''),
-        ]);
-      } catch {
-        // Missing group or profile permissions must not suppress a verified debit.
-      }
-    }
+    const known = label(event.senderName, 40);
+    const { group, member } = charges.size
+      ? await groupDetails(channel, event.chatId, known || self ? '' : event.senderId, deps.fetchImpl ?? fetch)
+        .catch(() => ({ group: '', member: null }))
+      : { group: '', member: null };
+    const author = known || member?.name || '';
     for (const [id, credits] of charges) {
       if (!pending.has(id)) continue;
       const key = 'media-debit:' + id;

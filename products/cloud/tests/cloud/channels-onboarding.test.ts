@@ -1557,3 +1557,83 @@ test('Delayed Feishu settlement retries only missing debits and stops after ten 
   assert.equal(sent.length, 2);
   assert.match(sent[1]!, /120 积分/);
 });
+
+test('Feishu billing alerts mention a verified owner or DM them once per group and reason for 30 minutes', async t => {
+  const { prepareFeishuBillingAlert } = await import('../../src/channels/feishu-usage.ts');
+  const { buildChannelErrorOutbound } = await import('../../src/channels/error-presenter.ts');
+  const { buildFeishuCardPayload } = await import('../../src/channels/adapters/feishu.ts');
+  const { formatDirectTurnResult } = await import('../../src/channels/router-helpers.ts');
+  const store = makeMemoryStore();
+  const coordinator = createLocalChannelCoordinator();
+  const owner = { workspaceId: 'ws', ownerId: 'creator' };
+  const deps = {
+    store, coordinator, runner: makeStubRunner(), publicOrigin: 'https://studio.example.test',
+    fetchImpl: async (url: RequestInfo | URL) => {
+      const path = String(url);
+      if (path.includes('tenant_access_token')) return Response.json({ code: 0, tenant_access_token: 'mock' });
+      if (path.includes('/oc_denied/')) return new Response(null, { status: 403 });
+      if (!path.includes('/members?')) return Response.json({ code: 0, data: { name: '产品群' } });
+      if (path.includes('/oc_present/')) {
+        return Response.json({ code: 0, data: path.includes('page_token=')
+          ? { items: [{ member_id: 'ou_owner' }] }
+          : { items: [{ member_id: 'ou_guest' }], has_more: true, page_token: 'next' } });
+      }
+      return Response.json({ code: 0, data: { items: [] } });
+    },
+  };
+  const service = createChannelService({ ...deps, router: createChannelRouter(deps) });
+  const created = await service.create(owner, {
+    platform: 'feishu', credentials: { appId: 'cli_alert', appSecret: 'mock' },
+    config: { accessPolicy: 'open', allowedSenders: ['ou_owner', 'ou_guest'], collaboratorSenders: ['ou_guest'] },
+  });
+  const event = {
+    platform: 'feishu' as const, channelId: created.channel.id, chatId: 'oc_present', threadKey: 'thread',
+    chatType: 'group' as const, eventId: 'e', isMentioned: true, senderId: 'ou_guest', text: '做海报',
+  };
+  const low = 'BILLING_INSUFFICIENT_CREDITS';
+  const daily = 'BILLING_DAILY_LIMIT_EXCEEDED';
+  const sent: import('../../src/channels/types.ts').OutboundChannelMessage[] = [];
+  let broken = false;
+  const adapter: Pick<import('../../src/channels/types.ts').ChannelAdapter, 'sendMessage'> = {
+    sendMessage: async (_, message) => {
+      if (broken) throw new Error('DM blocked');
+      sent.push(message);
+      return {};
+    },
+  };
+  const alert = async (chatId: string, code = low, senderId = 'ou_guest') => {
+    const card = buildChannelErrorOutbound({ platform: 'feishu', chatType: 'group', chatId, code, isZh: true });
+    await prepareFeishuBillingAlert(deps, owner, { ...event, senderId, chatId }, card, adapter);
+    const json = JSON.stringify(buildFeishuCardPayload(card));
+    assert.doesNotMatch(json, /指南|https:|BILLING_|充值|工作区/);
+    return json;
+  };
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const concurrent = await Promise.all([alert('oc_present'), alert('oc_present')]);
+  assert.equal(concurrent.filter(body => body.includes('<at id=ou_owner>')).length, 1);
+  for (const body of concurrent) assert.match(body, /<at id=ou_guest>.*当前积分不足/);
+  assert.match(await alert('oc_present', daily), /<at id=ou_owner>.*调整使用额度/);
+  assert.equal(sent.length, 0);
+  t.mock.timers.tick(1_799_999);
+  assert.doesNotMatch(await alert('oc_present', low, 'ou_other'), /ou_owner/);
+  t.mock.timers.tick(1);
+  assert.match(await alert('oc_present'), /<at id=ou_owner>.*补充积分/);
+  assert.doesNotMatch(await alert('oc_absent'), /ou_owner/);
+  assert.doesNotMatch(await alert('oc_absent'), /ou_owner/);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]?.chatId, 'ou_owner');
+  assert.equal(sent[0]?.contextMeta?.receiveIdType, 'open_id');
+  assert.match(sent[0]!.title!, /产品群/);
+  assert.doesNotMatch(await alert('oc_denied', daily), /ou_owner/);
+  assert.match(sent[1]!.text, /调整使用额度/);
+  broken = true;
+  assert.match(await alert('oc_failed'), /联系 Odi 拥有者/);
+  broken = false;
+  await alert('oc_failed');
+  assert.equal(sent.length, 3);
+  assert.equal((await alert('oc_present', low, 'ou_owner')).match(/<at id=ou_owner>/g)?.length, 1);
+  const result = { chatId: 'task', state: 'failed' as const, assistantText: '', error: daily, artifacts: [], approvals: [] };
+  await formatDirectTurnResult(deps, owner, event, result, true);
+  const failure = await formatDirectTurnResult(deps, owner, event, result, false);
+  assert.match(JSON.stringify(buildFeishuCardPayload(failure)), /<at id=ou_owner>.*调整使用额度/);
+});

@@ -29,7 +29,8 @@ import {
   isImageFileArtifact,
   isInternalWorkspaceFileContentUrl,
 } from './motion-export-dedup.ts';
-import { usageOriginKey } from './feishu-usage.ts';
+import { buildChannelErrorOutbound } from './error-presenter.ts';
+import { prepareFeishuBillingAlert, usageOriginKey } from './feishu-usage.ts';
 import type { PersonalAgentChannelPort } from './personal-agent-port.ts';
 import type {
   ChannelAdapter,
@@ -454,6 +455,16 @@ export async function formatDirectTurnResult(
 
   if (result.state === 'failed') {
     if (event.platform === 'feishu' && event.chatType === 'group') {
+      const failure = buildChannelErrorOutbound({
+        platform: event.platform, chatType: event.chatType, chatId: event.chatId,
+        threadId: event.threadId, replyToMessageId: event.messageId, isZh,
+        error: result.error, contextMeta: baseMeta,
+        code: /^BILLING_(INSUFFICIENT_CREDITS|DAILY_LIMIT_EXCEEDED)$/.test(result.error ?? '') ? result.error : undefined,
+      });
+      if (failure.contextMeta?.billingAlert) {
+        if (!dryRun) await prepareFeishuBillingAlert(deps, owner, event, failure);
+        return finalize(failure);
+      }
       return finalize({
         chatId: event.chatId, threadId: event.threadId, replyToMessageId: event.messageId,
         title: copy.turnFailedTitle, forceCard: true, cardTone: 'error',

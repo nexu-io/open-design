@@ -22,6 +22,7 @@ import type {
   OutboundChannelMessage,
 } from '../types.ts';
 import {
+  billingMention,
   buildFeishuCardPayload,
   feishuBaseUrl,
   isChineseFeishuText,
@@ -604,7 +605,10 @@ export const feishuAdapter: ChannelAdapter = {
       if (message.title) fallbackLines.push(message.title);
       if (message.subtitle) fallbackLines.push(message.subtitle);
       const safeBody = sanitizeFeishuCardMarkdown(message.text, { hasUploadedImages: uploadedImages.length > 0 });
-      if (safeBody) fallbackLines.push(safeBody);
+      const author = message.contextMeta?.feishuAuthor;
+      const sender = message.contextMeta?.billingAlert && typeof author === 'string' && /^ou_[A-Za-z0-9_-]+$/.test(author)
+        ? '<at user_id="' + author + '"></at> ' : '';
+      if (safeBody) fallbackLines.push(sender + safeBody + billingMention(message, true));
       const safeFallbackLinks = (message.links ?? []).filter((link) => /^https?:\/\//i.test(link.url));
       if (safeFallbackLinks.length > 0) {
         fallbackLines.push(safeFallbackLinks.map((link) => `🔗 ${link.label}: ${link.url}`).join('\n'));

@@ -1,4 +1,4 @@
-import { notifyFeishuUsage } from './feishu-usage.ts';
+import { notifyFeishuUsage, prepareFeishuBillingAlert } from './feishu-usage.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { ChannelPairingRecord, ChannelSimulateResult } from '../../shared/channels.ts';
 import { DEFAULT_PERSONAL_AGENT_NAME } from '../../shared/personal-agent.ts';
@@ -127,11 +127,13 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
     error: unknown;
     interaction: ReturnType<typeof createChannelInteraction>;
     logLabel: string;
+    dryRun: boolean;
+    adapter: ChannelAdapter;
   }): Promise<ChannelSimulateResult> {
     const { channel, event, isZh, error, interaction, logLabel } = params;
     const errOutbound = rewriteOutboundChannelMessageForMergedSite(
       buildChannelErrorOutbound({
-        platform: channel.platform,
+        platform: channel.platform, chatType: event.chatType,
         chatId: event.chatId,
         threadId: event.threadId,
         replyToMessageId: event.messageId,
@@ -149,6 +151,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       errorCode: errOutbound.contextMeta?.errorCode,
       error: error instanceof Error ? error.message : String(error),
     });
+    if (!params.dryRun) await prepareFeishuBillingAlert(deps, ownerOf(channel), event, errOutbound, params.adapter);
     await addRetry(channel, event, errOutbound);
     await interaction.fail(errOutbound);
     return {
@@ -795,6 +798,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
         };
       } catch (error) {
         return handleTurnError({
+          dryRun, adapter,
           channel,
           event,
           isZh: isChinesePrompt(event.text),
@@ -1098,6 +1102,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
         });
       }
       return handleTurnError({
+        dryRun, adapter,
         channel, event, isZh: isZhPrompt, error, interaction: directInteraction, logLabel: 'Direct channel turn failed',
       });
     } finally {
