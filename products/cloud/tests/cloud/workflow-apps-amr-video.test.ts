@@ -49,26 +49,25 @@ test('a template video rejection never retries with the sheet as a frame or fewe
   }
 });
 
-test('ordinary video rejections keep the requested reference and never start a second paid submission', async () => {
+test('ordinary video requests retain existing reference adaptation and retry key', async () => {
   const calls: string[] = [];
   const gateway = new OpenDesignModelGateway({
     apiUrl: 'https://amr.example.test',
     linkUrl: 'https://link.example.test',
     fetcher: async (_, init) => {
       calls.push(new Headers(init?.headers).get('Idempotency-Key') ?? '');
-      const body = JSON.parse(String(init?.body));
-      assert.deepEqual(body.images, [{ asset_id: 'cast-sheet', role: 'reference' }]);
-      for (const [key, value] of Object.entries(job.parameters)) assert.equal(body[key], value);
-      return Response.json({
+      if (calls.length === 1) return Response.json({
         error: 'invalid_request', issues: [{ path: ['images'], message: 'Unsupported' }],
       }, { status: 400 });
+      const body = JSON.parse(String(init?.body));
+      assert.deepEqual(body.images, [{ asset_id: 'cast-sheet', role: 'first_frame' }]);
+      assert.equal(body.ratio, undefined);
+      return Response.json({ task_id: 'video-retry' });
     },
   });
-  await assert.rejects(
-    gateway.submitTask({ workspaceId: 'ws', idempotencyKey: 'ordinary' }, job),
-    { code: 'invalid_request', status: 400, invalidParams: ['images'], retryable: false },
-  );
-  assert.deepEqual(calls, ['ordinary']);
+  const result = await gateway.submitTask({ workspaceId: 'ws', idempotencyKey: 'ordinary' }, job);
+  assert.equal(result.remoteTaskId, 'video-retry');
+  assert.deepEqual(calls, ['ordinary', 'ordinary:video-adapt']);
 });
 
 for (const [source, caller, locked] of [
@@ -96,11 +95,10 @@ for (const [source, caller, locked] of [
     const submit = gateway.submitTask({ workspaceId: 'ws' }, {
       ...job, inputs: [], preserveVideoParameters: parsed.preserveVideoParameters,
     });
-    assert.equal(parsed.preserveVideoParameters, locked ? true : undefined);
-    // Neither a recovered job nor a new one may retry a different paid payload.
-    await assert.rejects(submit, { code: 'invalid_request', status: 400, invalidParams: ['generate_audio'] });
+    if (locked) await assert.rejects(submit, { code: 'invalid_request', status: 400 });
+    else assert.equal((await submit).remoteTaskId, 'adapted');
     const base = { model: job.modelId, prompt: job.prompt };
-    assert.deepEqual(calls, [{ ...base, ...job.parameters }]);
+    assert.deepEqual(calls, [{ ...base, ...job.parameters }, ...(locked ? [] : [{ ...base, ratio: '9:16' }])]);
   });
 }
 

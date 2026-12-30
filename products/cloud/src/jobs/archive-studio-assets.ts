@@ -11,6 +11,8 @@ import { STUDIO_ASSET_PREFIX as prefix, studioAssetMime } from '../entrypoints/s
 
 const manifestKey = prefix + '.archive/manifest.json';
 const lockKey = prefix + '.archive/lock';
+const waitingKey = prefix + '.archive/waiting';
+const leaseMs = 120_000;
 const retentionMs = 7 * 24 * 60 * 60 * 1000;
 const manifestSchema = z.object({
   current: z.array(z.string()),
@@ -30,11 +32,17 @@ async function acquire(storage: StorageService) {
   const client = storage.internalClient;
   const target = { Bucket: storage.bucket, Key: lockKey };
   const owner = randomUUID();
+  let waitingFor: string | undefined;
   for (;;) {
+    const started = Date.now();
     try {
       const { ETag } = await client.send(new PutObjectCommand({ ...target, Body: owner, IfNoneMatch: '*' }));
       if (!ETag) throw new Error('Missing Studio archive lease ETag');
-      return () => client.send(new DeleteObjectCommand({ ...target, IfMatch: ETag }));
+      return {
+        etag: ETag,
+        expires: started + leaseMs - 10_000,
+        release: () => client.send(new DeleteObjectCommand({ ...target, IfMatch: ETag })),
+      };
     } catch (error) {
       if ((error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode !== 412) throw error;
     }
@@ -43,9 +51,14 @@ async function acquire(storage: StorageService) {
       return undefined;
     });
     // The command has a four-minute hard deadline, including time waiting here.
-    if (lock?.ETag && lock.LastModified && Date.now() - lock.LastModified.getTime() > 600_000) {
+    if (lock?.ETag && lock.LastModified && Date.now() - lock.LastModified.getTime() > leaseMs) {
       await client.send(new DeleteObjectCommand({ ...target, IfMatch: lock.ETag }));
     } else {
+      // A waiting rollback may need an expired file. Defer this owner's cleanup.
+      if (lock?.ETag && waitingFor !== lock.ETag) {
+        await storage.putObject(waitingKey, lock.ETag, 'text/plain');
+        waitingFor = lock.ETag;
+      }
       await sleep(500);
     }
   }
@@ -63,16 +76,24 @@ async function forEachAsset(names: string[], run: (name: string) => Promise<void
 export async function archiveStudioAssets(storage: StorageService, directory: string, now = Date.now) {
   const logger = createLogger();
   const counts = { uploaded: 0, skipped: 0, deleted: 0 };
-  const deadline = import.meta.main ? setTimeout(() => {
-    logger.error('Studio asset archive exceeded four minutes', counts);
+  const timeout = () => {
+    logger.error('Studio asset archive incomplete: deadline exceeded', counts);
     process.exit(0);
-  }, 240_000) : undefined;
+  };
+  const deadline = import.meta.main ? setTimeout(timeout, 240_000) : undefined;
   try {
     const entries = await readdir(directory, { recursive: true, withFileTypes: true });
     const current = entries.filter(entry => entry.isFile() && !/\.map$/i.test(entry.name))
       .map(entry => path.relative(directory, path.join(entry.parentPath, entry.name)).split(path.sep).join('/')).sort();
     if (!current.length) throw new Error('Empty Studio build');
-    const release = await acquire(storage);
+    const lease = await acquire(storage);
+    // Bound work from the start of the successful PUT, allowing for S3 timestamp rounding.
+    const remaining = lease.expires - Date.now();
+    const limit = import.meta.main ? setTimeout(timeout, remaining) : undefined;
+    // Timers may run late after a process pause. Check again before each mutation.
+    function assertActive() {
+      if (Date.now() >= lease.expires) throw new Error('Studio archive lease expired');
+    }
     try {
       const keys = new Set(await storage.listKeys(prefix));
       const previous = keys.has(manifestKey)
@@ -82,35 +103,54 @@ export async function archiveStudioAssets(storage: StorageService, directory: st
       counts.skipped = current.length - missing.length;
       await forEachAsset(missing, async name => {
         const mime = studioAssetMime(name) ?? 'application/octet-stream';
-        await storage.putObject(assetKey(name), await readFile(path.join(directory, name)), mime);
+        const data = await readFile(path.join(directory, name));
+        assertActive();
+        await storage.putObject(assetKey(name), data, mime);
         counts.uploaded++;
       });
 
       const timestamp = now();
       const retired = new Map<string, number>(Object.entries(previous.retired));
       for (const name of previous.current) retired.set(name, timestamp);
+      for (const key of keys) {
+        if (!key.startsWith(prefix) || key.startsWith(prefix + '.archive/')) continue;
+        const name = key.slice(prefix.length);
+        if (!retired.has(name)) retired.set(name, timestamp);
+      }
       for (const name of current) retired.delete(name);
       const serialize = () => JSON.stringify({ current, retired: Object.fromEntries(retired) });
       // Persist rollback protection even if a subsequent cleanup request fails.
       const next = serialize();
-      if (next !== JSON.stringify(previous)) await storage.putObject(manifestKey, next, 'application/json');
+      const save = (body: string) => {
+        assertActive();
+        return storage.putObject(manifestKey, body, 'application/json');
+      };
+      if (next !== JSON.stringify(previous)) await save(next);
 
       const expired = [...retired].filter(([, since]) => timestamp - since > retentionMs);
+      if (expired.length && await storage.headObject(waitingKey)
+        && (await storage.getObjectBuffer(waitingKey)).toString() === lease.etag) {
+        expired.length = 0;
+      }
       await forEachAsset(expired.map(([name]) => name), async name => {
-        const key = assetKey(name);
+        // Inventory may include non-build files. Never normalize a path out of the prefix.
+        if (name.startsWith('.archive/') || name.split('/').some(part => part === '.' || part === '..')) return;
+        const key = prefix + name;
         if (keys.has(key)) {
+          assertActive();
           await storage.deleteObject(key);
           counts.deleted++;
         }
         retired.delete(name);
       });
-      if (expired.length) await storage.putObject(manifestKey, serialize(), 'application/json');
+      if (expired.length) await save(serialize());
     } finally {
-      await release();
+      clearTimeout(limit);
+      await lease.release();
     }
     logger.info('Studio asset archive complete', counts);
   } catch (error) {
-    logger.error('Studio asset archive failed', { ...counts, error: sanitizeLogErrorMessage(error) });
+    logger.error('Studio asset archive failed and is incomplete', { ...counts, error: sanitizeLogErrorMessage(error) });
   } finally {
     clearTimeout(deadline);
   }
@@ -129,7 +169,7 @@ if (import.meta.main) {
       await archiveStudioAssets(storage, 'studio/build/editor-assets');
     }
   } catch (error) {
-    createLogger().error('Studio asset archive startup failed', { error: sanitizeLogErrorMessage(error) });
+    createLogger().error('Studio asset archive skipped because startup failed', { error: sanitizeLogErrorMessage(error) });
   } finally {
     storage?.close();
   }

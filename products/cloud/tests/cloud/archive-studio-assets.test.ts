@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { once } from 'node:events';
-import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { buffer } from 'node:stream/consumers';
@@ -14,6 +14,7 @@ import { createMergedSiteTestApp, createMergedSiteTestRuntime } from './merged-s
 
 const prefix = 'studio-editor-assets/';
 const manifest = prefix + '.archive/manifest.json';
+const lock = prefix + '.archive/lock';
 const day = 86400_000;
 
 // Exercise the production S3 client over HTTP, including conditional writes.
@@ -24,6 +25,9 @@ async function fixture(t: TestContext) {
   const writes: string[] = [];
   const types = new Map<string, string | undefined>();
   const deleted: string[] = [];
+  const oversized = new Set<unknown>();
+  let lockReads = 0;
+  const etag = () => '"' + objects.get(lock)?.toString() + '"';
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, 'http://localhost');
     const key = decodeURIComponent(url.pathname.slice('/test/'.length));
@@ -42,12 +46,22 @@ async function fixture(t: TestContext) {
       }
       objects.set(key, data);
       types.set(key, req.headers['content-type']);
-      if (!key.endsWith('/lock')) writes.push(key);
-      res.writeHead(200, { ETag: '"etag"' }).end();
+      if (key !== lock && key !== prefix + '.archive/waiting') writes.push(key);
+      res.writeHead(200, { ETag: etag() }).end();
     } else if (req.method === 'DELETE') {
+      if (key === lock && req.headers['if-match'] !== etag()) return res.writeHead(412).end();
       objects.delete(key);
       if (!key.endsWith('/lock')) deleted.push(key);
       res.writeHead(204).end();
+    } else if (req.method === 'HEAD' && objects.has(key)) {
+      // Bound the test even if a retry keeps waiting for the abandoned lock.
+      const killed = key === lock && objects.get(key)!.toString() === 'killed';
+      if (killed && ++lockReads > 1) return res.writeHead(403).end();
+      res.writeHead(200, { ETag: etag(), 'Last-Modified': new Date(Date.now() - (killed ? 125_000 : 0)).toUTCString() }).end();
+    } else if (key === prefix + 'oversized.js') {
+      oversized.add(res);
+      res.once('close', () => oversized.delete(res));
+      res.writeHead(200, { 'Content-Length': 32 * 1024 * 1024 + 1 }).flushHeaders();
     } else if (objects.has(key)) {
       res.end(objects.get(key));
     } else {
@@ -67,7 +81,7 @@ async function fixture(t: TestContext) {
     server.close();
     await rm(root, { recursive: true, force: true });
   });
-  return { root, directory, storage, objects, writes, types, deleted, endpoint };
+  return { root, directory, storage, objects, writes, types, deleted, endpoint, oversized };
 }
 
 test('Vite build B serves build A through the archive, then expires it seven days after replacement', async t => {
@@ -140,5 +154,81 @@ test('command exits zero after a failed upload and leaves the last manifest inta
   assert.deepEqual(writes, []);
   const result = await run('true');
   assert.match(result.stderr, /Studio asset archive failed/);
+  assert.match(result.stderr, /incomplete/);
+  assert.equal(result.stderr.trim().split('\n').length, 1);
+  assert.deepEqual(objects.get(manifest), previous);
+});
+
+test('untracked uploads get seven days from discovery and archive metadata stays private', async t => {
+  const { directory, storage, objects, deleted } = await fixture(t);
+  const archive = (days: number) => archiveStudioAssets(storage, directory, () => days * day);
+  objects.set(prefix + 'partial.js', Buffer.from('partial'));
+  objects.set(prefix + '.archive/other', Buffer.from('metadata'));
+  objects.set('studio-editor-assets-other/partial.js', Buffer.from('outside'));
+  await archive(30);
+  assert.deepEqual(deleted, []);
+  assert.deepEqual(JSON.parse(objects.get(manifest)!.toString()).retired, { 'partial.js': 30 * day });
+  await archive(37);
+  assert.deepEqual(deleted, []);
+  await archive(38);
+  assert.deepEqual(deleted, [prefix + 'partial.js']);
+});
+
+test('a retry reclaims an abandoned lease with time left to upload', async t => {
+  const { directory, storage, objects } = await fixture(t);
+  objects.set(lock, Buffer.from('killed'));
+  await archiveStudioAssets(storage, directory);
+  assert.ok(objects.has(prefix + 'index-fixture.js'));
+  assert.ok(objects.has(manifest));
+  assert.ok(!objects.has(lock));
+});
+
+test('repeated oversized reads close unfinished S3 responses', async t => {
+  const { storage, oversized } = await fixture(t);
+  for (let i = 0; i < 5; i++) {
+    await assert.rejects(storage.getObjectBuffer(prefix + 'oversized.js', 32 * 1024 * 1024), {
+      code: 'INVALID_ARGUMENT', status: 413,
+    });
+  }
+  await t.waitFor(() => assert.equal(oversized.size, 0));
+});
+
+test('cleanup defers expiry while a rollback waits for the lease', async t => {
+  const { root, storage, directory, objects, deleted } = await fixture(t);
+  const a = 'index-fixture.js';
+  objects.set(prefix + a, Buffer.from('A'));
+  objects.set(manifest, Buffer.from(JSON.stringify({ current: [], retired: { [a]: 0 } })));
+  const other = path.join(root, 'other');
+  await mkdir(other);
+  await writeFile(path.join(other, 'other.js'), 'B');
+  const list = storage.listKeys.bind(storage);
+  const started = Promise.withResolvers<void>();
+  t.mock.method(storage, 'listKeys', async (key: string) => {
+    started.resolve();
+    await t.waitFor(() => assert.ok(objects.has(prefix + '.archive/waiting')));
+    return list(key);
+  }, { times: 1 });
+  const first = archiveStudioAssets(storage, other);
+  await started.promise;
+  await Promise.all([first, archiveStudioAssets(storage, directory)]);
+  assert.deepEqual(deleted, []);
+  assert.ok(objects.has(prefix + 'other.js'));
+  assert.deepEqual(JSON.parse(objects.get(manifest)!.toString()).current, [a]);
+});
+
+test('a job stalled during inventory cannot publish or delete after its lease expires', async t => {
+  const { directory, storage, objects, deleted } = await fixture(t);
+  const previous = Buffer.from(JSON.stringify({ current: [], retired: { 'old.js': 0 } }));
+  objects.set(manifest, previous);
+  objects.set(prefix + 'old.js', Buffer.from('old'));
+  const list = storage.listKeys.bind(storage);
+  t.mock.method(storage, 'listKeys', async (key: string) => {
+    const keys = await list(key);
+    const resumed = Date.now() + 125_000;
+    t.mock.method(Date, 'now', () => resumed);
+    return keys;
+  });
+  await archiveStudioAssets(storage, directory);
+  assert.deepEqual(deleted, []);
   assert.deepEqual(objects.get(manifest), previous);
 });
