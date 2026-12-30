@@ -2,7 +2,7 @@
  * OpenDesign Tracking v2 — Collector / Ingest Helpers.
  *
  * Implements:
- * - Client-only User-Agent & bot detection (NEVER invoked on server/offline events)
+ * - Client User-Agent parsing and request-level bot detection for metrics
  * - Client-only coarse geo extraction from trusted edge headers (never stores raw IP)
  * - Internal principal matcher (account / device / email_domain)
  * - Three Environment Leak Gates (Section 7.2)
@@ -21,12 +21,16 @@ export interface ParsedClientUa {
 const BOT_UA_RE =
   /\b(?:bot|crawler|spider|slurp|bingpreview|mediapartners-google|googlebot|baiduspider|yandexbot|duckduckbot|facebookexternalhit|twitterbot|discordbot|telegrambot|slackbot|whatsapp|linkedinbot|applebot|semrushbot|ahrefsbot|mj12bot|dotbot|petalbot|bytespider|gptbot|claudebot|headlesschrome|phantomjs|puppeteer|playwright|selenium|webdriver|curl|wget|python-requests|httpclient|go-http-client|node-fetch|undici|axios|postmanruntime)\b/i;
 
+export function isBotUserAgent(ua: string | null | undefined): boolean {
+  return Boolean(ua && BOT_UA_RE.test(ua));
+}
+
 export function parseClientUserAgent(ua: string | null | undefined): ParsedClientUa {
   if (!ua || !ua.trim()) {
     return { isBot: false, deviceType: 'unknown', os: null, browser: null };
   }
   const s = ua.trim();
-  const isBot = BOT_UA_RE.test(s);
+  const isBot = isBotUserAgent(s);
 
   let deviceType: V2DeviceType = 'desktop';
   if (/ipad|tablet|playbook|silk|(?:android(?!.*mobi))/i.test(s)) {

@@ -40,7 +40,7 @@ export function registerWorkspaceHeaderCases(getFixture: () => HeaderFixture) {
     expect(container.querySelector('[data-media-tabs] .om-asset-tabs')).not.toBeNull();
     expect(container.querySelector('.om-back-to-explore')).toBeNull();
     expect(container.querySelector('.om-studio-bar[data-video-bar]')?.getAttribute('data-empty')).toBe('true');
-    await click('Explore inspiration');
+    await click('Explore');
     expect(location.pathname).toBe('/explore');
   });
 

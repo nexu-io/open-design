@@ -270,6 +270,8 @@ describe('Studio UI layout regressions', () => {
     const topbarRule = odiCss.match(/^\.om-pa-topbar\s*\{([^}]*)\}/m)?.[1] ?? '';
     expect(topbarRule).toContain('position: relative;');
     expect(topbarRule).toContain('flex-shrink: 0;');
+    expect(topbarRule).toContain('height: var(--motion-space-44);');
+    expect(topbarRule).toContain('justify-content: space-between;');
     expect(topbarRule).toContain('var(--motion-workspace)');
     expect(topbarRule).not.toContain('position: absolute;');
     expect(topbarRule).not.toContain('background: transparent;');
@@ -307,7 +309,7 @@ describe('Studio UI layout regressions', () => {
     const grouped = core.match(
       /@media \(hover: hover\)\s*\{\s*\.om-pa-msg-row\[data-grouped-next='true'\]:not\(:has\(\.om-pa-msg-reactions\)\)\s*\{([^}]+)\}/,
     )?.[1];
-    expect(grouped).toContain('grid-template-rows: auto auto var(--motion-space-8);');
+    expect(grouped).toContain('grid-template-rows: auto var(--motion-space-8);');
     expect(grouped).toContain('row-gap: 0;');
     expect(core).toMatch(/\.om-pa-msg-row\[data-grouped-next='true'\] \.om-pa-msg-rail\s*\{[^}]*justify-self: start;/);
     expect(core).toMatch(/\.om-pa-msg-row\[data-grouped-next='true'\]\[data-role='user'\] \.om-pa-msg-rail\s*\{[^}]*justify-self: end;/);

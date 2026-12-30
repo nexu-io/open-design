@@ -125,6 +125,22 @@ const completedExport = {
   startedMs: 1000, finishedMs: 1100, outcome: 'success',
 } as const;
 
+test('standalone tracking reports skips, invalid events and delivery failures without retrying', async t => {
+  const env = { TRACERT_ENABLED: 'true', APP_TRACKING_ENV: 'test', APP_TRACKING_TEST_RUN_ID: crypto.randomUUID() };
+  const send = t.mock.method(globalThis, 'fetch', async () => Response.json({ results: [{ status: 'accepted' }] }));
+  assert.equal(await trackExport(completedExport, { ...env, DO_NOT_TRACK: '1' }), 'skipped');
+  assert.equal(await trackExport(completedExport, { ...env, TRACERT_SPMA: 'x'.repeat(257) }), 'invalid');
+  assert.equal(send.mock.callCount(), 0);
+  assert.equal(await trackExport(completedExport, env), 'sent');
+  send.mock.mockImplementation(async () => Response.json({ results: [{ status: 'rejected' }] }));
+  assert.equal(await trackExport(completedExport, env), 'invalid');
+  send.mock.mockImplementation(async () => new Response(null, { status: 503 }));
+  await assert.rejects(trackExport(completedExport, env), /delivery failed/);
+  send.mock.mockImplementation(async () => { throw new Error('offline'); });
+  await assert.rejects(trackExport(completedExport, env), /delivery failed/);
+  assert.equal(send.mock.callCount(), 4);
+});
+
 test('unconfigured standalone exports succeed without sending identifiers to any collector', async t => {
   const { track, calls, env } = captureExports(t, { NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://studio.example.test' });
   const sender = t.mock.fn(track);
@@ -460,7 +476,7 @@ test('throwing, rejecting or stalled tracking cannot change or delay export resp
 
   const rejecting = await fixture(t, undefined, async () => { throw new Error('rejected'); });
   assert.equal((await rejecting.get('format=zip')).status, 200);
-  const stalled = await fixture(t, undefined, () => new Promise<void>(() => {}));
+  const stalled = await fixture(t, undefined, () => new Promise<never>(() => {}));
   assert.equal(await (await stalled.get('format=html')).text(), 'hello');
 });
 
@@ -481,7 +497,7 @@ test('an interrupted ZIP stream reports one packaging failure even after sending
 
 test('only HTML and ZIP are offered, format validation precedes all lookups', async t => {
   assert.deepEqual(CLOUD_EXPORT_FORMATS, ['html', 'zip']);
-  const track = t.mock.fn(() => {});
+  const track = t.mock.fn(() => 'sent' as const);
   const f = await fixture(t, undefined, track);
   for (const query of ['', 'format=', 'format=pptx', 'format=opendesign', 'format=zip&format=pdf', 'format=html&format=html']) {
     await failure(await f.get(query), 400, 'INVALID_ARGUMENT');
