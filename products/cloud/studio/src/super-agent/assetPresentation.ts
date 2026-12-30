@@ -477,7 +477,7 @@ export function archivedMotionProjectIds(messages: SuperAgentChat['messages'], f
     if (result?.studio !== 'motion' || typeof result.projectId !== 'string') continue;
     // Assets can restore a film without posting a tool event. A fresh project access
     // check supersedes older history for that link only. Later archives still apply.
-    if (film?.verifiedAt != null && result.projectId === film.projectId && createdAt <= film.verifiedAt) continue;
+    if (film?.verifiedAt != null && result.projectId === film.projectId && (event.finishedAt ?? createdAt) <= film.verifiedAt) continue;
     if (result.trashed === true) archived.add(result.projectId);
     if (result.trashed === false) archived.delete(result.projectId);
   }
