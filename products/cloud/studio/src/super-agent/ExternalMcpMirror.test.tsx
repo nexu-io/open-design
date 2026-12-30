@@ -295,6 +295,10 @@ describe('External MCP mirror sidebar and explicit handoff', () => {
       );
     });
 
+    // Let useRequestedGameDeepLink finish loading the game runtime inside act.
+    await act(async () => {
+      await import('../motion/game/gameCatalogRuntime');
+    });
     const panel = await waitForElement('.om-sa-external-handoff');
     // No empty chat auto-created; read-only handoff panel shown and composer detached.
     expect(createdPayloads).toHaveLength(0);
