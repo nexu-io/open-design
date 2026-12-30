@@ -51,7 +51,6 @@
 }
 
 /* Compensate for the transparent margins without changing button or row geometry. */
-.om-pa-topbar .om-pa-sprig,
 .om-pa-mini-icon svg {
   transform: scale(1.18);
 }

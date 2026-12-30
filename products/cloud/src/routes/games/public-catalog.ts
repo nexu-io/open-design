@@ -41,6 +41,29 @@ export class PublicGameCatalog {
     return body;
   }
 
+  /** Batch lookup of up to 24 public game cards by comma-separated IDs (avoids N+1 card fanout). */
+  async cards(c: Context) {
+    const params = new URL(c.req.url).searchParams;
+    const rawIds = params.get('ids') ?? '';
+    const ids = [...new Set(rawIds.split(',').map(id => id.trim()).filter(Boolean))].slice(0, 24);
+    if (!ids.length) {
+      c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+      return c.json({ games: [] });
+    }
+    const locale = params.get('locale')?.trim() || '';
+    const { games } = await this.source.catalog();
+    const byId = new Map(games.map(game => [game.id, game]));
+    for (const game of communityGames) {
+      if (!byId.has(game.id)) byId.set(game.id, game);
+    }
+    const picked = ids.flatMap(id => {
+      const match = byId.get(id);
+      return match ? [match] : [];
+    });
+    c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    return c.json({ games: locale ? slimGameCardsForLocale(picked, locale) : picked });
+  }
+
   async respond(c: Context) {
     c.header('Cache-Control', 'private, no-store');
     const params = new URL(c.req.url).searchParams;

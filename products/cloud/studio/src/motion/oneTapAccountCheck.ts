@@ -40,8 +40,8 @@ export function useOneTapAccountCheck() {
 }
 
 /** Only an explicit guest response allows an automatic credential exchange. */
-export async function probeBrowserSession(signal?: AbortSignal) {
-  const response = await browserRequest('/auth/session', {
+export async function probeBrowserSession(trackingSuppressed: boolean, signal?: AbortSignal) {
+  const response = await browserRequest(trackingSuppressed ? '/auth/session?tracking=off' : '/auth/session', {
     method: 'GET', credentials: 'same-origin', cache: 'no-store', ...(signal ? { signal } : {}),
   });
   if (response.status === 401) return 'unauthorized';

@@ -3,6 +3,7 @@ import { usesHostedStudioAccount } from '../utils/cloudFeatures';
 import { activeSignupGrant, defaultSignupGrantImageModel, signupGrantImageModel, signupGrantSupportsImage } from '../../../shared/signup-grant';
 import type { useAccountSummary } from './AccountSettings';
 import type { AssetDraft } from './AssetComposer';
+import type { StudioCreation } from './CreativeWorkspace';
 import { creationModels } from './creationModels';
 import { guestMediaCatalog, withGuestSignupGrantModels } from './guestMediaCatalog';
 import { hasIncludedMediaAccess, isUnifiedCloudGateway } from './imageMenuModels';
@@ -12,11 +13,12 @@ import { useSignupGrantOffer } from './useSignupGrantOffer';
 export function useCreationModels(
   catalog: Parameters<typeof creationModels>[0],
   draft: AssetDraft,
-  destination: Parameters<typeof creationModels>[3],
+  studio: Pick<StudioCreation, 'destination' | 'homeMediaControls'> | undefined,
   account: ReturnType<typeof useAccountSummary>['account'],
   cloudWeb: boolean,
   hostedGuest: boolean,
 ) {
+  const destination = studio?.destination;
   const modelId = destination?.model ?? draft.model;
   const grantScene = cloudWeb && destination?.scene.id === 'text-to-image' && destination.studio.id === 'design'
     && draft.modality === 'image' && !draft.target;
@@ -60,6 +62,7 @@ export function useCreationModels(
   }
   const resolvedModels = creationModels(
     gateway, draft.modality, modelId, destination, draft.references.length, draft.preferredModel, activeGrant, guestOffer,
+    Boolean(studio?.homeMediaControls),
   );
   return { gateway, resolvedModels, grant, activeGrant, guestOffer, guestGrantSignup, previewCatalog };
 }

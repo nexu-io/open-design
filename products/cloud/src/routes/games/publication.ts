@@ -904,6 +904,7 @@ export function publicPreviewRoutes(
       {
         host: resolvedHost,
         userAgent: c.req.header('user-agent') ?? null,
+        isSynthetic: c.get('isSynthetic'),
         doNotTrack: c.req.header('dnt') === '1' || c.req.header('sec-gpc') === '1',
         traceId: c.req.header('x-od-trace-id') ?? c.req.header('x-request-id') ?? null,
         headers: geoHeaders,

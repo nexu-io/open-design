@@ -1,4 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog';
+import './workflowAppsStage.css';
 import { Button, buttonClasses, buttonSizes } from 'open-design-ui/button';
 import { Modal } from 'open-design-ui/modal';
 import type { DramaAdModelPreset, WorkflowAppRunRecord } from '../../../shared/workflow-apps';

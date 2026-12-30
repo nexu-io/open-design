@@ -8,7 +8,7 @@ import type { CloudAccountSummary, CloudSummaryApiResponse, CloudWorkspaceSummar
 import {
   dispatchCloudSignOutAccountChanged, hasDocumentCloudAuthMeta, isCloudSignOutDispatch, isKnownCloudGuest, markInitialAccountHydrationEvent, setCloudAuthHint, subscribeStudioWindowEvent, useCloudDisklessMode, useIsKnownCloudGuest
 } from '../utils/cloudRuntime';
-import { finishLaneLogout, markOdSilentSignInResolved, pendingGameLogout, resetOdSilentSignInAfterSignIn, startOdSilentSignInIfEligible } from './odSilentSignIn';
+import { finishLaneLogout, isSignInTrackingSuppressed, markOdSilentSignInResolved, pendingGameLogout, resetOdSilentSignInAfterSignIn, startOdSilentSignInIfEligible } from './odSilentSignIn';
 import { suppressOneTapAfterConfirmedLogout } from './googleOneTap';
 import { hadAuthenticatedSession, markAuthenticatedSession, pendingRecoveryOwner } from './authRecoveryStore';
 import { cancelHostedPopup, hostedPopupPending } from '../utils/hostedPopup';
@@ -511,7 +511,7 @@ export async function probeHostedAccountAfterSignIn(): Promise<CloudAccountSumma
   const change = hostedAccountChange;
   const pending = pendingGameLogout();
   try {
-    const state = await probeBrowserSession();
+    const state = await probeBrowserSession(isSignInTrackingSuppressed());
     if (change !== hostedAccountChange) return null;
     if (state === 'guest' || (pending && state === 'unauthorized')) {
       if (pending) finishLaneLogout(pending.raw);

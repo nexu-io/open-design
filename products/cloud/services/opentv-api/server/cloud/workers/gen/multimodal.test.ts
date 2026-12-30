@@ -3969,6 +3969,20 @@ it('emits structured multimodal_upstream_failure logs during inspectDue poll fai
     assert.equal(pollLogs[0]?.attempt, undefined, 'poll HTTP failures must not conflate canvas order_seq with retry attempt');
     assert.doesNotMatch(JSON.stringify(pollLogs), /sk-secret/);
 
+    for (const [code, response] of [
+      ['request_state_unknown', Response.json({ error: { code: 'request_state_unknown' } }, { status: 409 })],
+      ['server_busy', Response.json({ status: 'failed', task_id: 'vwt_poll_1', error: 'server_busy' })],
+    ] as const) {
+      await inspectDue(db, createAmr(env, async () => response, monitor), {
+        bus,
+        media: { cancel: async () => 'cancelled' as const, save: async () => ({ sha: 'a'.repeat(64), size: 1 }) },
+        logMultimodalFailure: monitor.logMultimodalFailure,
+      }, true);
+      const failure = logs.find(e => e.phase === 'poll' && e.upstream_error_code === code);
+      assert.equal(failure?.failure_code, code);
+      assert.equal(failure.http_status, response.status);
+    }
+
     // Inline HTTP 200 status="failed" concurrency-limit payload must also invoke paceConcurrencyLimit.
     const paceCalls: Array<{ ws: string; modality: string; jobId: string; cooldownMs: number }> = [];
     const inlineDb = {

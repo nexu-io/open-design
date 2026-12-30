@@ -4,6 +4,9 @@ import { resetAccountHandoffSessions } from '../useAccountHandoff';
 import { readStorage, writeStorage } from '../../gameHostBoundary/storage';
 import * as conflicts from '../../utils/chatConflict';
 import { workspaceRetryKey } from '../../../../shared/chat-submission';
+import * as agentClient from '../superAgentClient';
+import { communityGames } from '../../motion/game/gameCatalog';
+import * as remix from '../../motion/game/prepareRemixTemplate';
 import * as skins from '../../motion/game/gameSkins';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -342,6 +345,75 @@ export function registerChatSubmissionTests(
       agents: [{ id: 'codex', label: 'Codex', installed: true, auth: 'signed-in', models: [{ id: 'gpt-5', label: 'GPT-5' }] }] }],
   });
 
+  it.each(['account', 'workspace', 'account and back'])('keeps the Send owner across a pending attachment PATCH (%s)', async change => {
+    const harness = setup();
+    const chat = harness.handoffChat;
+    const path = SUPER_AGENT_API + '/chats/' + chat.id;
+    const bind = (userId: string, id: string) => bindChatAccount({
+      state: 'signed-in', userId, activeWorkspace: { id },
+    } as Parameters<typeof bindChatAccount>[0]);
+    setCachedCloudDisklessMode(true);
+    onTestFinished(() => { bindChatAccount(null); setCachedCloudDisklessMode(null); });
+    bind('first', 'shared');
+
+    // A playable template copy is saved as an artifact on the open chat before its turn starts.
+    const template = { ...communityGames[0], id: 'starter', external: undefined, multiplayer: false, templatePublicationId: 'test-publication' };
+    vi.spyOn(remix, 'prepareRemixTemplate').mockReturnValue({ selectedGameTemplate: template, briefs: undefined });
+    const patch = vi.spyOn(agentClient, 'updateSuperAgentChat');
+    const turn = vi.spyOn(agentClient, 'startSuperAgentTurn');
+    const save = Promise.withResolvers<Response>();
+    const fallback = globalThis.fetch;
+    const turns: RequestInit[] = [];
+    let saving: RequestInit | undefined;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes('/agent-runtimes')) return cloudRuntimes();
+      if (url.endsWith('/games/starter/remix')) return Response.json({
+        game: { ...template, id: 'copy', source: 'mine', status: 'ready', remixOf: template.id }, agentInstruction: 'Edit this copy.',
+      });
+      if (url === path && init?.method === 'PATCH') {
+        saving = init;
+        return save.promise;
+      }
+      if (url === path) return Response.json({ conversation: chat });
+      if (url === path + '/turn' && init?.method === 'POST') {
+        turns.push(init);
+        return Response.json({ conversation: chat });
+      }
+      return fallback(input, init);
+    };
+    await harness.render(chat.id);
+    await act(async () => queueSuperAgentHandoff({
+      prompt: 'Change the background', mode: 'game', newChat: false, autoSend: false,
+      attachments: [{ kind: 'asset', id: 'source', title: 'source.png', modality: 'image', versionId: 'v1' }],
+    }));
+    await act(async () => {
+      getContainer().querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click();
+      await vi.waitFor(() => expect(saving).toBeDefined());
+    });
+    expect(JSON.parse(String(saving!.body))).toMatchObject({ addArtifact: { projectId: 'copy' } });
+    expect(turns).toHaveLength(0);
+
+    // Change the confirmed binding alone so cache invalidation cannot mask a late owner lookup.
+    await act(async () => {
+      if (change === 'workspace') bind('first', 'other');
+      else bind('second', 'shared');
+      if (change === 'account and back') bind('first', 'shared');
+    });
+    await act(async () => save.resolve(Response.json({ conversation: chat })));
+    await vi.waitFor(() => expect(turns).toHaveLength(1));
+    expect(JSON.parse(String(turns[0].body)).attachments).toEqual([
+      expect.objectContaining({ id: 'source' }), expect.objectContaining({ id: 'copy' }),
+    ]);
+    for (const request of [saving!, turns[0]]) {
+      const headers = new Headers(request.headers);
+      expect(headers.get('x-studio-draft-user-id')).toBe('first');
+      expect(headers.get('x-studio-draft-workspace-id')).toBe('shared');
+    }
+    // A fresh lookup after A → B → A would have the same header values but a different binding.
+    expect(turn.mock.calls[0][2]?.binding).toBe(patch.mock.calls[0][2]?.binding);
+  });
+
   it.each(['returned', 'still away', 'switch during read', 'occupied', 'server switched', 'other workspace', 'stale storage', 'failed read'])(
     'recovers a late owner rejection only after fresh verification (%s)', async scenario => {
       const harness = setup();
@@ -380,6 +452,7 @@ export function registerChatSubmissionTests(
       }, { status: 409 })));
       expect(editor().textContent).toBe('');
       expect(container.textContent).not.toContain('private.png');
+      expect(container.querySelector('.om-sa-motion-media-thumb[aria-label="private.png"]')).toBeNull();
       if (scenario === 'switch during read') await act(async () => publish('second'));
       if (scenario === 'occupied') await typeInComposer(editor(), 'New draft');
       if (scenario === 'stale storage') writeStorage('local', PRIVATE_SCOPE_STORAGE_KEY, 'second:shared');
@@ -391,13 +464,14 @@ export function registerChatSubmissionTests(
       });
       if (scenario === 'returned') {
         expect(editor().textContent).toBe(prompt);
-        expect(container.textContent).toContain('private.png');
+        expect(container.querySelector('.om-sa-motion-media-thumb[aria-label="private.png"]')).toBeTruthy();
         await harness.unmount();
         await harness.render(null);
       }
       if (scenario !== 'still away') expect(read).toHaveBeenCalledOnce();
       expect(editor().textContent).toBe(scenario === 'occupied' ? 'New draft' : '');
       expect(container.textContent).not.toContain('private.png');
+      expect(container.querySelector('.om-sa-motion-media-thumb[aria-label="private.png"]')).toBeNull();
       expect(writes).toEqual(['first']);
     },
   );
@@ -509,6 +583,7 @@ export function registerChatSubmissionTests(
     if (change !== 'workspace') {
       expect(getComposerEditor(container).textContent).toBe(change === 'new input' ? 'New user message' : '');
       expect(container.textContent).not.toContain('source.png');
+      expect(container.querySelector('.om-sa-motion-media-thumb[aria-label="source.png"]')).toBeNull();
       expect(container.textContent).not.toContain(prompt);
       expect(document.body.textContent).toContain('Switch back to the original account');
       await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
@@ -527,6 +602,7 @@ export function registerChatSubmissionTests(
         await harness.render(null);
         expect(getComposerEditor(container).textContent).toBe('');
         expect(container.textContent).not.toContain('source.png');
+        expect(container.querySelector('.om-sa-motion-media-thumb[aria-label="source.png"]')).toBeNull();
         return;
       }
       await switchTo('first', 'other');
@@ -535,7 +611,7 @@ export function registerChatSubmissionTests(
       await switchTo('first', 'shared');
     }
     await vi.waitFor(() => expect(getComposerEditor(container).textContent).toBe(prompt));
-    expect(container.textContent).toContain('source.png');
+    expect(container.querySelector('.om-sa-motion-media-thumb[aria-label="source.png"]')).toBeTruthy();
     expect(writes).toEqual([['first', 'shared', prompt]]);
     if (change === 'workspace') expect(document.body.textContent).toContain('Your workspace changed');
     if (change === 'workspace') {

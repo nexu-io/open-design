@@ -113,10 +113,9 @@ describe('Landscape drama delivery', () => {
     const parameters = { duration: 5, ratio: '16:9' };
     const resolved = resolveGenerationParameters(model, parameters, inputs);
     validateGenerationOptions(model, resolved, true);
-    const payload = await buildAmrVideoSubmitPayload({
-      input: { jobId: 'clip', modality: 'video', mode: 'text-to-video', modelId: model.modelId, prompt: 'Film', parameters, inputs },
-      resolved, modelForValidation: model, hydrateVideoModel: async () => undefined,
-    });
+    const payload = buildAmrVideoSubmitPayload({
+      jobId: 'clip', modality: 'video', mode: 'text-to-video', modelId: model.modelId, prompt: 'Film', parameters, inputs,
+    }, resolved);
     assert.equal(payload.ratio, '16:9');
     assert.deepEqual(payload.images, inputs.map(input => ({ role: 'reference', asset_id: input.remoteAssetId })));
   });

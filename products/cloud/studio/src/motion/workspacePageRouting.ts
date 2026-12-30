@@ -200,8 +200,9 @@ export function readWorkspacePage(search: string, hash = '', pathname = '', capa
   const studio: StudioDestination | null = landing ? sceneDestination(landing, null, model)
     : studioKind ? { ...studioDestination(studioKind, extendedSoundTab?.backingScene ?? sceneId, model, capabilities), ...(home ? { home: true as const } : {}), ...(isAudioTab && !home ? { mediaTab: true as const } : {}) } : null;
   const templates = query.get('templates') === '1';
-  const workspaceRail = query.get('entry') === 'workspace'
-    && (templates || page === 'explore' || page === 'model-hub' || page === 'skills' || page === 'mcp' || cinemaLanding || studio?.studio.surface === 'media');
+  const workspaceRail = page === 'html'
+    || (query.get('entry') === 'workspace'
+      && (templates || page === 'explore' || page === 'model-hub' || page === 'skills' || page === 'mcp' || cinemaLanding || studio?.studio.surface === 'media'));
   if (studio && workspaceRail) {
     studio.workspaceRail = true;
   }
@@ -353,7 +354,8 @@ export function workspacePageHref(
     // The logo opens standalone Explore. Only explicit sidebar links opt Explore into the workspace.
     const fromWorkspace = patch.workspaceRail || currentSearchPage === 'agent' || current.workspaceRail;
     page.workspaceRail = Boolean(
-      ((page.explore || (patch.settings === 'mcp' && !patch.mcpInSettings)) && patch.workspaceRail)
+      page.htmlCommunity
+      || ((page.explore || (patch.settings === 'mcp' && !patch.mcpInSettings)) && patch.workspaceRail)
       || patch.studio?.workspaceRail
       || (fromWorkspace && (patch.modelHub || patch.cinemaLanding || patch.skills || patch.studio?.studio.surface === 'media')),
     );
@@ -618,5 +620,9 @@ export function workspacePageHref(
   // Closing a collection or switching destinations also dismisses its current detail.
   const template = patch.templates === false ? patch.template : page.template;
   if (template) url.searchParams.set('template', template);
+  // The media fragment belongs to one creation session, never to a new destination.
+  if (url.hash.startsWith('#media-') && (url.pathname !== '/agent' || page.superAgentMode || patch.superAgent)) {
+    url.hash = '';
+  }
   return url.pathname + url.search + url.hash;
 }

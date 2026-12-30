@@ -4,12 +4,16 @@ import { IconButton } from 'open-design-ui/icon-button';
 import { useEffect, useMemo, useState } from 'react';
 import { HTML_COMMUNITY_BRAND_NAME } from '../../../../shared/html-community';
 import { MCP_STATUS_API, type McpHttpStatus } from '../../../../shared/mcp-http';
-import { studioApiFetch } from '../../utils/studioApiFetch';
+import { FileDropPhysics } from '../../components/ui/file-drop-physics';
 import { Menu, MenuItem } from '../../components/ui/Menu';
+import { studioApiFetch } from '../../utils/studioApiFetch';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { useIntegrationInfo } from '../useIntegrationInfo';
+import heroBackdropArt from './hero-backdrop.webp';
 import { buildHtmlCommunityMcpSnippets, type HtmlMcpTabId } from './htmlCommunityMcp';
+import { extractDroppedFiles } from './htmlDropIngestion';
+import { useHtmlCommunityLayout } from './htmlCommunityLayout';
 
 const MCP_TABS: ReadonlyArray<{ id: HtmlMcpTabId; icon: string; label: string; hint: string }> = [
   {
@@ -45,8 +49,10 @@ type HtmlCommunityHeroProps = {
   onDragOver: () => void;
   onDragLeave: () => void;
   onDropFiles: (dataTransfer: DataTransfer | null) => void;
-  onOpenUpload: () => void;
+  onSelectFiles: (files: File[], source?: 'drop' | 'picker') => void;
   onOpenProfile: () => void;
+  onOpenUpload: () => void;
+  onOpenPasteUpload?: () => void;
   onOpenMcpModal: () => void;
   onCloseMcpModal: () => void;
   onOpenMcpSettings: () => void;
@@ -98,12 +104,15 @@ export function HtmlCommunityHero({
   onDragOver,
   onDragLeave,
   onDropFiles,
-  onOpenUpload,
+  onSelectFiles,
   onOpenProfile,
+  onOpenUpload,
+  onOpenPasteUpload,
   onOpenMcpModal,
   onCloseMcpModal,
   onOpenMcpSettings,
 }: HtmlCommunityHeroProps) {
+  const layout = useHtmlCommunityLayout();
   const { t } = useI18n();
   const [mcpTab, setMcpTab] = useState<HtmlMcpTabId>('remote');
   const [copiedMcp, setCopiedMcp] = useState(false);
@@ -111,8 +120,25 @@ export function HtmlCommunityHero({
   const [mcpStatus, setMcpStatus] = useState<McpHttpStatus | null>(null);
   const { info: integrationInfo } = useIntegrationInfo();
 
+  const dropLabels = useMemo(() => ({
+    dropIdle: t('Drop .html, folder, or .zip here'),
+    dropActive: t('Drop to upload'),
+    chooseFilesAria: t('Choose HTML or ZIP files to upload'),
+    upToFiles: (max: number) => t('Up to {max} files', { max }),
+    doneProgress: (done: number, total: number) => t('{done} of {total} done', { done, total }),
+    uploaded: t('Ready'),
+    uploading: t('Parsing'),
+    failed: t('Could not read this file. Click to retry.'),
+    skipped: (count: number, maxMb: number) => t('{count} files skipped (unsupported type or over {maxMb} MB)', { count, maxMb }),
+    maxFilesReached: (max: number) => t('Only {max} files at a time', { max }),
+    retryAria: (name: string) => t('Retry {name}', { name }),
+    removeAria: (name: string) => t('Remove {name}', { name }),
+  }), [t]);
+
+  // Only the local server has a status endpoint. Cloud integration info already carries the MCP URL.
+  const hasMcpStatus = integrationInfo !== null && integrationInfo.deployment?.type !== 'cloud';
   useEffect(() => {
-    if (!mcpModalOpen) return;
+    if (!mcpModalOpen || !hasMcpStatus) return;
     let cancelled = false;
     void studioApiFetch(MCP_STATUS_API)
       .then(res => (res.ok ? res.json() : null))
@@ -126,7 +152,7 @@ export function HtmlCommunityHero({
         return null;
       });
     return () => { cancelled = true; };
-  }, [mcpModalOpen]);
+  }, [mcpModalOpen, hasMcpStatus]);
 
   const mcpSnippets = useMemo(
     () => buildHtmlCommunityMcpSnippets(integrationInfo, mcpStatus),
@@ -149,74 +175,124 @@ export function HtmlCommunityHero({
           onDropFiles(e.dataTransfer);
         }}
       >
-        <HeroBackdropSvg />
-        <div className="om-html-hero-inner">
-          <div className="om-html-hero-eyebrow-row">
-            <div className="om-html-hero-eyebrow">
-              <span className="om-html-hero-dot" aria-hidden="true" />
-              <span>{t('Vibe Creation')}</span>
+        {layout === 'workspace' ? (
+          <>
+            <img src={heroBackdropArt} alt="" aria-hidden="true" className="om-html-hero-backdrop-img" />
+            <div className="om-html-hero-inner">
+              <div className="om-html-hero-copy">
+                {hasDetailOpen
+                  ? <div className="om-html-hero-title">{t('Free HTML Hosting & Interactive Creation Community')}</div>
+                  : <h1 className="om-html-hero-title">{t('Free HTML Hosting & Interactive Creation Community')}</h1>}
+                <p className="om-html-hero-sub">
+                  {t('Explore open-source HTML works, games, prototypes, slide decks, and dashboards')}
+                </p>
+              </div>
+
+              <div className="om-html-hero-drop-wrap">
+                <FileDropPhysics
+                  title={t('Upload & Publish HTML')}
+                  badge={t('FREE')}
+                  hint={t('Supports a single .html file, a folder, or a .zip bundle')}
+                  accept=".html,.htm,.zip,text/html,application/zip"
+                  maxFiles={6}
+                  maxSizeMb={25}
+                  labels={dropLabels}
+                  extractDroppedFiles={extractDroppedFiles}
+                  onDragStateChange={isOver => {
+                    if (isOver) onDragOver();
+                    else onDragLeave();
+                  }}
+                  immediateHandoff
+                  onBatchComplete={onSelectFiles}
+                  footer={(
+                    <div className="om-html-hero-strip">
+                      <Button type="button" variant="plain" className="om-html-hero-strip-btn" onClick={onOpenPasteUpload ?? onOpenUpload}>
+                        <RemixIcon name="code-s-slash-line" size={14} />
+                        <span>{t('Paste HTML')}</span>
+                      </Button>
+                      <span className="om-html-hero-strip-sep" aria-hidden="true" />
+                      <Button type="button" variant="plain" className="om-html-hero-strip-btn" onClick={onOpenMcpModal}>
+                        <RemixIcon name="plug-line" size={14} />
+                        <span>{t('Agent MCP & CLI')}</span>
+                      </Button>
+                    </div>
+                  )}
+                />
+              </div>
             </div>
-          </div>
+          </>
+        ) : (
+          <>
+            <HeroBackdropSvg />
+            <div className="om-html-hero-inner">
+              <div className="om-html-hero-eyebrow-row">
+                <div className="om-html-hero-eyebrow">
+                  <span className="om-html-hero-dot" aria-hidden="true" />
+                  <span>{t('Vibe Creation')}</span>
+                </div>
+              </div>
 
-          {hasDetailOpen
-            ? <div className="om-html-hero-title">{t('Free HTML Hosting & Interactive Creation Community')}</div>
-            : <h1 className="om-html-hero-title">{t('Free HTML Hosting & Interactive Creation Community')}</h1>}
-          <p className="om-html-hero-sub">
-            {t('Explore open-source HTML works, games, prototypes, slide decks, and dashboards. Upload any HTML, folder, or ZIP for free cloud hosting, live preview, review comments, and one-click remix.')}
-          </p>
+              {hasDetailOpen
+                ? <div className="om-html-hero-title">{t('Free HTML Hosting & Interactive Creation Community')}</div>
+                : <h1 className="om-html-hero-title">{t('Free HTML Hosting & Interactive Creation Community')}</h1>}
+              <p className="om-html-hero-sub">
+                {t('Explore open-source HTML works, games, prototypes, slide decks, and dashboards. Upload any HTML, folder, or ZIP for free cloud hosting, live preview, review comments, and one-click remix.')}
+              </p>
 
-          <div className="om-html-hero-actions">
-            <Button type="button" variant="plain" className="om-html-hero-cta" onClick={onOpenUpload}>
-              <RemixIcon name="upload-2-line" size={16} />
-              <span>{t('Upload & Publish HTML')}</span>
-              <span className="om-html-free-badge">{t('FREE')}</span>
-            </Button>
-            <Button type="button" variant="plain" className="om-html-hero-secondary-cta" onClick={onOpenProfile}>
-              <RemixIcon name="user-3-line" size={15} />
-              <span>{t('My Profile & Links')}</span>
-            </Button>
-            <div className="om-html-hero-more-wrap">
-              <Menu
-                align="end"
-                aria-label={t('More actions')}
-                trigger={
-                  <IconButton
-                    type="button"
-                    size="lg"
-                    variant="plain"
-                    className="om-html-hero-more-btn"
+              <div className="om-html-hero-actions">
+                <Button type="button" variant="plain" className="om-html-hero-cta" onClick={onOpenUpload}>
+                  <RemixIcon name="upload-2-line" size={16} />
+                  <span>{t('Upload & Publish HTML')}</span>
+                  <span className="om-html-free-badge">{t('FREE')}</span>
+                </Button>
+                <Button type="button" variant="plain" className="om-html-hero-secondary-cta" onClick={onOpenProfile}>
+                  <RemixIcon name="user-3-line" size={15} />
+                  <span>{t('My Profile & Links')}</span>
+                </Button>
+                <div className="om-html-hero-more-wrap">
+                  <Menu
+                    align="end"
                     aria-label={t('More actions')}
-                    icon={<RemixIcon name="more-line" size={18} />}
-                  />
-                }
-              >
-                <MenuItem icon={<RemixIcon name="user-3-line" size={14} />} onClick={onOpenProfile}>
-                  {t('My Profile & Links')}
-                </MenuItem>
-                <MenuItem icon={<RemixIcon name="plug-line" size={14} />} onClick={onOpenMcpModal}>
-                  {t('Agent MCP & CLI')}
-                </MenuItem>
-              </Menu>
-            </div>
-          </div>
+                    trigger={
+                      <IconButton
+                        type="button"
+                        size="lg"
+                        variant="plain"
+                        className="om-html-hero-more-btn"
+                        aria-label={t('More actions')}
+                        icon={<RemixIcon name="more-line" size={18} />}
+                      />
+                    }
+                  >
+                    <MenuItem icon={<RemixIcon name="user-3-line" size={14} />} onClick={onOpenProfile}>
+                      {t('My Profile & Links')}
+                    </MenuItem>
+                    <MenuItem icon={<RemixIcon name="plug-line" size={14} />} onClick={onOpenMcpModal}>
+                      {t('Agent MCP & CLI')}
+                    </MenuItem>
+                  </Menu>
+                </div>
+              </div>
 
-          <div className="om-html-hero-strip">
-            <Button type="button" variant="plain" className="om-html-hero-strip-btn" onClick={onOpenUpload}>
-              <RemixIcon name="upload-2-line" size={13} />
-              <span>{t('Drop .html, folder, or .zip here')}</span>
-            </Button>
-            <span className="om-html-hero-strip-sep" aria-hidden="true" />
-            <Button type="button" variant="plain" className="om-html-hero-strip-btn" onClick={onOpenMcpModal}>
-              <RemixIcon name="plug-line" size={13} />
-              <span>{t('Agent MCP & CLI')}</span>
-            </Button>
-          </div>
-        </div>
+              <div className="om-html-hero-strip">
+                <Button type="button" variant="plain" className="om-html-hero-strip-btn" onClick={onOpenUpload}>
+                  <RemixIcon name="upload-2-line" size={13} />
+                  <span>{t('Drop .html, folder, or .zip here')}</span>
+                </Button>
+                <span className="om-html-hero-strip-sep" aria-hidden="true" />
+                <Button type="button" variant="plain" className="om-html-hero-strip-btn" onClick={onOpenMcpModal}>
+                  <RemixIcon name="plug-line" size={13} />
+                  <span>{t('Agent MCP & CLI')}</span>
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
       </section>
 
       {mcpModalOpen && (
         <Dialog.Root open onOpenChange={next => { if (!next) onCloseMcpModal(); }}>
-          <Dialog.Portal>
+          <Dialog.Portal data-html-layout={layout}>
             <Dialog.Backdrop className="om-design-dialog-backdrop om-html-dialog-backdrop" />
             <Dialog.Popup className="om-html-mcp-dialog" aria-label={t('Agent MCP & CLI')}>
               <div className="flex shrink-0 items-center justify-between gap-2">

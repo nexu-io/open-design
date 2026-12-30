@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
-import { act, type ReactNode } from 'react';
+import { registerFrameUploadCases } from './assetFrameUploadTestCases';
+import { Activity, act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { beginPrivateOwnerVerification, setPrivateSwrIdentity } from './swrCache';
 import { AssetsPage } from './AssetsPage';
 import type { AssetDraft } from './AssetComposer';
 import { assetRequest, uploadLibraryAsset } from './assetClient';
@@ -20,12 +22,13 @@ let lastComposerOnCreated: ((job: import('../../../shared/gateway').GenerationJo
 let lastComposerOnClose: (() => void) | undefined;
 let lastShowCurrentJob: boolean | undefined;
 let lastComposerLayout: 'sidebar' | 'dock' | undefined;
+let lastComposerOnUploadReference: ((role?: 'first_frame' | 'last_frame') => void) | undefined;
 let lastComposerOnUploadFiles: ((files: File[], source?: 'drop' | 'paste', target?: { mode: 'frames'; supportsEndFrame: boolean }) => void) | undefined;
 let lastComposerUploadingReferences: boolean | undefined;
 let lastComposerDockCollapsed: boolean | undefined;
 let lastComposerCanCollapseDock: boolean | undefined;
 let lastComposerOnDockCollapsedChange: ((collapsed: boolean) => void) | undefined;
-vi.mock('./AssetComposer', () => ({ AssetComposer: ({ draft, composerLayout, onReference, onUploadFiles, uploadingReferences, onCreated, onClose, showCurrentJob, dockCollapsed, canCollapseDock, onDockCollapsedChange }: { draft: AssetDraft; composerLayout?: 'sidebar' | 'dock'; onReference: () => void; onUploadFiles?: (files: File[], source?: 'drop' | 'paste', target?: { mode: 'frames'; supportsEndFrame: boolean }) => void; uploadingReferences?: boolean; onCreated: (job: import('../../../shared/gateway').GenerationJob) => void; onClose: () => void; showCurrentJob?: boolean; dockCollapsed?: boolean; canCollapseDock?: boolean; onDockCollapsedChange?: (collapsed: boolean) => void }) => { lastComposerOnCreated = onCreated; lastComposerOnClose = onClose; lastShowCurrentJob = showCurrentJob; lastComposerLayout = composerLayout; lastComposerOnUploadFiles = onUploadFiles; lastComposerUploadingReferences = uploadingReferences; lastComposerDockCollapsed = dockCollapsed; lastComposerCanCollapseDock = canCollapseDock; lastComposerOnDockCollapsedChange = onDockCollapsedChange; return <><input aria-label="Creation draft" data-prompt={draft.prompt} data-reference-count={draft.references.length} data-dock-collapsed={dockCollapsed ? 'true' : 'false'} /><button onClick={() => onReference()}>References</button></>; } }));
+vi.mock('./AssetComposer', () => ({ AssetComposer: ({ draft, composerLayout, onReference, onUploadReference, onUploadFiles, uploadingReferences, onCreated, onClose, showCurrentJob, dockCollapsed, canCollapseDock, onDockCollapsedChange }: { draft: AssetDraft; composerLayout?: 'sidebar' | 'dock'; onReference: () => void; onUploadReference?: typeof lastComposerOnUploadReference; onUploadFiles?: (files: File[], source?: 'drop' | 'paste', target?: { mode: 'frames'; supportsEndFrame: boolean }) => void; uploadingReferences?: boolean; onCreated: (job: import('../../../shared/gateway').GenerationJob) => void; onClose: () => void; showCurrentJob?: boolean; dockCollapsed?: boolean; canCollapseDock?: boolean; onDockCollapsedChange?: (collapsed: boolean) => void }) => { lastComposerOnCreated = onCreated; lastComposerOnClose = onClose; lastShowCurrentJob = showCurrentJob; lastComposerLayout = composerLayout; lastComposerOnUploadReference = onUploadReference; lastComposerOnUploadFiles = onUploadFiles; lastComposerUploadingReferences = uploadingReferences; lastComposerDockCollapsed = dockCollapsed; lastComposerCanCollapseDock = canCollapseDock; lastComposerOnDockCollapsedChange = onDockCollapsedChange; return <><input aria-label="Creation draft" data-prompt={draft.prompt} data-reference-count={draft.references.length} data-dock-collapsed={dockCollapsed ? 'true' : 'false'} /><button onClick={() => onReference()}>References</button></>; } }));
 vi.mock('./AssetTaskHistory', () => ({ AssetTaskMenu: () => null }));
 vi.mock('./assetClient', () => ({ assetRequest: vi.fn(), uploadLibraryAsset: vi.fn() }));
 let accountState = 'signed-in';
@@ -2196,54 +2199,11 @@ it('extracts a video last frame from the Video Generations card and loads it as 
   ]);
 });
 
-it('assigns first_frame and last_frame roles for dropped/pasted files in video frames mode and rejects extras', async () => {
-  const { mediaEditorDestination } = await import('./creativeStudios');
-  const dualFrameVideo = {
-    id: 'opendesign:seedance-2.5', provider: 'opendesign', modelId: 'seedance-2.5',
-    label: 'Seedance 2.5', modality: 'video' as const, mode: 'image-to-video', source: 'live' as const,
-    supportsImageReference: true, maxInputImages: 4,
-    capabilities: { video: { firstFrame: true, lastFrame: true, referenceImages: true, maxReferenceImages: 4 } },
-  };
-  const remember = vi.fn();
-  const studio = {
-    destination: mediaEditorDestination('image-to-video', dualFrameVideo.id),
-    catalog: {
-      catalog: { models: [dualFrameVideo], status: { routes: {}, providers: [{ id: 'opendesign', label: 'OpenDesign Cloud', available: true }] } },
-      failed: false, retry: vi.fn(),
-    },
-    remember,
-    chooseModel: vi.fn(),
-  };
-
-  await act(async () => root.render(<AssetsPage active studio={studio} />)); await flush();
-  const frameA = { ...fixture('frame-a'), name: 'Frame A' };
-  const frameB = { ...fixture('frame-b'), name: 'Frame B' };
-  vi.mocked(uploadLibraryAsset).mockResolvedValueOnce(frameA).mockResolvedValueOnce(frameB);
-
-  // Drop 3 images into frames mode: assigns first_frame + last_frame and skips the 3rd with a toast.
-  await act(async () => {
-    lastComposerOnUploadFiles?.([
-      new File(['a'], 'a.png', { type: 'image/png' }),
-      new File(['b'], 'b.png', { type: 'image/png' }),
-      new File(['c'], 'c.png', { type: 'image/png' }),
-    ], 'drop', { mode: 'frames', supportsEndFrame: true });
-  });
-  await flush();
-
-  expect(uploadLibraryAsset).toHaveBeenCalledTimes(2);
-  expect(remember.mock.lastCall?.[0].references).toEqual([
-    { name: frameA.name, reference: { assetId: frameA.id, versionId: frameA.currentVersionId, role: 'first_frame' } },
-    { name: frameB.name, reference: { assetId: frameB.id, versionId: frameB.currentVersionId, role: 'last_frame' } },
-  ]);
-  expect(document.body.textContent).toContain('Reference limit reached.');
-
-  // Pasting another image once both frame slots are filled does not upload a 3rd file.
-  await act(async () => {
-    lastComposerOnUploadFiles?.([new File(['d'], 'd.png', { type: 'image/png' })], 'paste', { mode: 'frames', supportsEndFrame: true });
-  });
-  await flush();
-  expect(uploadLibraryAsset).toHaveBeenCalledTimes(2);
-});
+registerFrameUploadCases(() => ({
+  root, container, flush, layout: lastComposerLayout,
+  uploadReference: lastComposerOnUploadReference!,
+  uploadFiles: lastComposerOnUploadFiles!,
+}));
 
 it('opens Community showcase inside Image and Video generators, syncs composer models, and remixes templates in place', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -3091,4 +3051,77 @@ it('offers a secondary Explore inspiration CTA in the cloud Library guest empty 
   } finally {
     setCachedCloudDisklessMode(null);
   }
+});
+
+async function renderHomeVideo() {
+  const { mediaEditorDestination } = await import('./creativeStudios');
+  const model = {
+    id: 'opendesign:doubao-seedance-2-0-260128', provider: 'opendesign', modelId: 'doubao-seedance-2-0-260128', label: 'Seedance 2.0',
+    modality: 'video' as const, mode: 'text-to-video', source: 'live' as const, maxInputImages: 2,
+  };
+  const catalog = { models: [model], status: { routes: {}, providers: [{ id: 'opendesign', label: 'OpenDesign Cloud', available: true }] } };
+  const remember = vi.fn();
+  const editor = <AssetsPage active studio={{
+    destination: mediaEditorDestination('text-to-video', model.id),
+    catalog: { catalog, failed: false, retry: vi.fn() }, remember, chooseModel: vi.fn(),
+    homeMediaControls: { mode: 'Video generation', feature: 'All-in-one', scrollRef: { current: null } },
+  }} />;
+  const renderMode = (mode: 'visible' | 'hidden') => act(async () => root.render(<Activity mode={mode}>{editor}</Activity>));
+  await renderMode('visible');
+  await flush();
+  return { remember, renderMode };
+}
+
+it('stops home video uploads on verification even when the mode is already hidden', async () => {
+  const owner = { userId: 'first', workspaceId: 'team' };
+  setPrivateSwrIdentity(owner);
+  try {
+    const { renderMode, remember } = await renderHomeVideo();
+    const file = new File(['clip'], 'ref.mp4', { type: 'video/mp4' });
+    const pending = deferred<LibraryAsset>();
+    vi.mocked(uploadLibraryAsset).mockReturnValueOnce(pending.promise);
+    await act(async () => { lastComposerOnUploadFiles!([file], 'drop'); });
+    expect(uploadLibraryAsset).toHaveBeenCalledOnce();
+    await renderMode('hidden');
+    await act(async () => { beginPrivateOwnerVerification(); });
+    const input = container.querySelector<HTMLInputElement>('input[data-reference-upload="true"]')!;
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(uploadLibraryAsset).toHaveBeenCalledOnce();
+    await act(async () => { setPrivateSwrIdentity(owner); });
+    await renderMode('visible');
+    expect(lastComposerUploadingReferences).toBe(false);
+    await act(async () => pending.resolve({ ...fixture('late'), modality: 'video' }));
+    expect(remember.mock.lastCall?.[0].references).toEqual([]);
+    expect(uploadLibraryAsset).toHaveBeenCalledOnce();
+
+    // A normal mode switch must still accept a new upload for the verified owner.
+    const fresh = deferred<LibraryAsset>();
+    vi.mocked(uploadLibraryAsset).mockReturnValueOnce(fresh.promise);
+    await act(async () => { lastComposerOnUploadFiles!([file], 'drop'); });
+    await renderMode('hidden');
+    await act(async () => fresh.resolve({ ...fixture('fresh'), modality: 'video' }));
+    await renderMode('visible');
+    expect(remember.mock.lastCall?.[0].references).toMatchObject([{ reference: { assetId: 'fresh' } }]);
+    expect(lastComposerUploadingReferences).toBe(false);
+  } finally {
+    setPrivateSwrIdentity(null);
+  }
+});
+
+it('uploads a reference clip unchanged in home video creation and enforces the clip limit', async () => {
+  const { remember } = await renderHomeVideo();
+  expect(lastComposerLayout).toBe('dock');
+  const input = container.querySelector<HTMLInputElement>('input[data-reference-upload="true"]')!;
+  expect(input.accept).toContain('video/mp4');
+  const file = new File(['clip'], 'ref.mp4', { type: 'video/mp4' });
+  vi.mocked(uploadLibraryAsset).mockResolvedValueOnce({ ...fixture('clip'), modality: 'video' });
+  Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+  await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+  await flush();
+  expect(vi.mocked(uploadLibraryAsset).mock.lastCall?.[0]).toBe(file);
+  expect(remember.mock.lastCall?.[0].references).toMatchObject([{ reference: { assetId: 'clip' }, isVideo: true }]);
+  vi.mocked(uploadLibraryAsset).mockClear();
+  await act(async () => { lastComposerOnUploadFiles!([file], 'drop'); });
+  expect(uploadLibraryAsset).not.toHaveBeenCalled();
 });

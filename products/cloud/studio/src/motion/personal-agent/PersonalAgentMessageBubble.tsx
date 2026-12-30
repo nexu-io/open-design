@@ -15,7 +15,6 @@ import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { ChannelPlatformIcon } from '../ChannelPlatformIcon';
-import { OdiMiniIcon } from '../PersonalAgentAvatar';
 import { PersonalAgentArtifacts } from './PersonalAgentArtifacts';
 
 const LazySimpleMarkdown = lazy(() =>
@@ -81,7 +80,6 @@ function groupReactions(reactions: readonly PersonalAgentMessageReaction[] | und
 export type PersonalAgentMessageBubbleProps = {
   msg: PersonalAgentMessage;
   assistantName: string;
-  showAvatar: boolean;
   groupedPrev: boolean;
   groupedNext: boolean;
   highlighted: boolean;
@@ -108,7 +106,6 @@ export type PersonalAgentMessageBubbleProps = {
 export function PersonalAgentMessageBubble({
   msg,
   assistantName,
-  showAvatar,
   groupedPrev,
   groupedNext,
   highlighted,
@@ -177,11 +174,6 @@ export function PersonalAgentMessageBubble({
       data-rail-open={railOpen ? 'true' : undefined}
     >
       <div className="om-pa-msg-stage" data-role={msg.role}>
-        {!isUser && (
-          <span className="om-pa-msg-avatar-slot" aria-hidden="true">
-            {showAvatar && <OdiMiniIcon size={24} />}
-          </span>
-        )}
         <div className="om-pa-msg-bubble-wrap" data-role={msg.role}>
           <article
             className="om-pa-msg"

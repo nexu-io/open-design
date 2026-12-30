@@ -9,6 +9,7 @@ export interface EmptyStateAction {
   icon?: string | ReactNode;
   emphasis?: 'primary' | 'tonal' | 'quiet';
   disabled?: boolean;
+  loading?: boolean;
 }
 
 export interface EmptyStateProps {
@@ -80,10 +81,11 @@ export function EmptyState({
                 className="om-empty-state-btn"
                 data-emphasis={emphasis}
                 data-size={size}
+                loading={action.loading}
                 disabled={action.disabled}
                 onClick={action.onClick}
               >
-                {actionIcon}
+                {!action.loading && actionIcon}
                 {action.label}
               </Button>
             );
