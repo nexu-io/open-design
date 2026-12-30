@@ -10896,10 +10896,10 @@ div.om-studio-output:hover {
   gap: var(--motion-space-8);
 }
 
-.om-ads-template-search {
+.om-ads-template-search:not([data-studio-filter-rail="true"] .om-ads-template-search) {
   width: 210px;
-  border-color: var(--om-fr-whisper) !important;
-  background: var(--om-fr-surface) !important;
+  border-color: var(--om-fr-whisper);
+  background: var(--om-fr-surface);
 }
 
 .om-ads-justified-rows {

@@ -12,13 +12,8 @@ import type { AgentRunEvent } from '../../../shared/agent-runtimes.ts';
 import { isMountableProjectId, projectMountPath, SANDBOX_PROJECTS_DIR } from '../../../shared/agent-projects.ts';
 import { CONCURRENCY_GATE_ERROR_CODES } from '../../../shared/monetization-gate.ts';
 import type { SuperAgentFileOperation, SuperAgentLiveMediaModality, SuperAgentLiveMediaRemoteEndpoint } from '../../../shared/super-agent.ts';
-import {
-  normalizePilotMediaStage,
-  normalizePilotMediaState,
-  parsePilotEventTimestampMs,
-  resolvePilotRemoteMediaEndpoint,
-  type PilotMediaJobState,
-} from './media-event-metadata.ts';
+import { extractImportedStockFileOperations } from '../../../shared/pilot-image-tool-semantics.ts';
+import { normalizePilotMediaStage, normalizePilotMediaState, parsePilotEventTimestampMs, resolvePilotRemoteMediaEndpoint, type PilotMediaJobState } from './media-event-metadata.ts';
 export { resolvePilotRemoteMediaEndpoint, type PilotMediaJobState };
 import { outputsRelativePath } from '../shelf/outputs.ts';
 import { classifyPaidMediaApprovalError } from './approval-errors.ts';
@@ -586,7 +581,9 @@ function generatedMediaFiles(
   gameId: string | undefined,
   outputsFileUrl?: PilotOutputsFileUrl,
 ): SuperAgentFileOperation[] {
-  if (!PILOT_MEDIA_TOOLS.has(tool) || !ok || !output || typeof output !== 'object') return [];
+  if (!ok || !output || typeof output !== 'object') return [];
+  if (tool === 'opendesign_image_import') return extractImportedStockFileOperations(output, gameId, pilotGameAssetPlayUrl, outputsFileUrl);
+  if (!PILOT_MEDIA_TOOLS.has(tool)) return [];
   const rec = asRecord(output);
   if (!rec) return [];
 

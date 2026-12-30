@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { INITIAL_WORKFLOW_RUNS_LIMIT, shouldReloadWorkbenchOnAuth } from './dramaAdHelpers';
 
 describe('drama-ad initial load performance guards', () => {
-  it('keeps WorkflowAppPage initial chunk free of full assets.css and dormant queue/stage/modal/schema imports', () => {
+  it('keeps WorkflowAppPage initial chunk free of full assets.css and static queue/stage/modal/schema imports', () => {
     const source = readFileSync(path.resolve(__dirname, 'WorkflowAppPage.tsx'), 'utf8');
     expect(source).not.toMatch(/import\s+['"]\.\.\/motion\/assets\.css['"]/);
     expect(source).not.toMatch(/import\s+['"]\.\/workflowAppsStage\.css['"]/);
@@ -14,8 +14,9 @@ describe('drama-ad initial load performance guards', () => {
     expect(source).not.toMatch(/import\s+\{[^}]*SchemaWorkflowAppMain[^}]*\}\s+from\s+['"]\.\/SchemaWorkflowAppMain['"]/);
     expect(source).toContain('lazyWithChunkReload(loadDramaAdQueuePanel)');
     expect(source).toContain('lazyWithChunkReload(loadSchemaWorkflowAppMain)');
-    expect(source).toContain('warmModule(loadDramaAdQueuePanel)');
-    expect(source).toContain('warmModule(loadDramaAdStagePanel)');
+    // The two visible panes now load independently on mount. Only the modal is speculative.
+    expect(source).toContain('lazyWithChunkReload(loadDramaAdStagePanel)');
+    expect(source).toContain('lazyWithChunkReload(loadDramaAdModals)');
     expect(source).toContain('warmModule(loadDramaAdModals)');
   });
 

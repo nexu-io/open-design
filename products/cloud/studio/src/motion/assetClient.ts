@@ -1,6 +1,7 @@
 import { chatHeaders, type ChatSubmission } from '../../../shared/chat-submission';
 import { captureChatSubmission, generationSubmission } from './chatOwner';
-import { assetRequestContext, type AssetGenerationWorkbench } from '../../../shared/asset-request-context';
+import type { MediaWorkbench } from '../../../shared/media-workbench';
+import { assetRequestContext } from '../../../shared/asset-request-context';
 import { gatewayRequest } from './gatewayClient';
 import type { LibraryAsset } from '../../../shared/asset-library';
 import type { GenerationJob } from '../../../shared/gateway';
@@ -93,7 +94,7 @@ export function prefetchAssetHistory(): void {
 
 export async function assetRequest<T>(
   { [generationSubmission]: captured, ...args }: Record<string, unknown> & { [generationSubmission]?: ChatSubmission },
-  context?: ChatSubmission | AssetGenerationWorkbench,
+  context?: ChatSubmission | MediaWorkbench,
 ): Promise<T> {
   const workbench = typeof context === 'string' ? context : undefined;
   let submission = typeof context === 'object' ? context : captured;
@@ -120,7 +121,7 @@ type LibraryUploadOptions = {
   signal?: AbortSignal;
   onProgress?: (update: CloudFileUploadProgress) => void;
   /** Optional same-origin staging for new, single-part assets when the direct PUT fails. */
-  stageFallback?: (file: File, mimeType: string, signal?: AbortSignal) => Promise<{ uploadId: string; requestId: string }>;
+  stageFallback?: (file: File, mimeType: string, signal: AbortSignal | undefined, ownerHeaders: Record<string, string>) => Promise<{ uploadId: string; requestId: string }>;
 };
 
 function libraryMultipartStorageKey(
@@ -282,7 +283,7 @@ async function uploadCloudLibraryAsset(
     }
     // The failed ticket was aborted before confirm. Only confirm the replacement
     // ticket, using the same worker validation and commit path as direct uploads.
-    const staged = await stageFallback(file, mimeType, signal);
+    const staged = await stageFallback(file, mimeType, signal, ownerHeaders);
     uploadId = staged.uploadId;
     requestId = staged.requestId;
     if (!uploadId || !requestId || signal?.aborted || !currentStorageOwner()) {

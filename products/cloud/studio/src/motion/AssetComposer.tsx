@@ -1,3 +1,4 @@
+import type { ChatSubmission } from '../../../shared/chat-submission';
 import { captureChatSubmission, generationSubmission } from './chatOwner';
 import { videoReferenceLimits } from '../../../shared/video-reference';
 import { asFramePair } from './homeMediaDraft';
@@ -30,7 +31,7 @@ import { Popover } from '../components/ui/Popover';
 import { Skeleton } from '../components/ui/Skeleton';
 import { RemixIcon } from '../icons/RemixIcons';
 import { gatewayRequest, type Modality } from './gatewayClient';
-import { assetRequest } from './assetClient';
+import { requestStudioGeneration } from './studioAssetGeneration';
 import { SwapIcon } from '../icons/SwapIcon';
 import { AssetTaskHistory } from './AssetTaskHistory';
 import type { AssetChatSummary, AssetTaskMode } from './assetTasks';
@@ -93,7 +94,9 @@ import { RiAddLine, RiArrowDownSLine, RiArrowRightLine, RiChat1Line, RiCheckLine
 export interface AssetGuideExample { title: string; prompt: string; poster: string; clip?: string; posterAspect?: number }
 export interface AssetDraftSource { remixSource?: RemixSource; hubId?: string; templateId?: string; promptEdited?: boolean; initialPrompt?: string }
 export interface AssetDraft { submittedContentKey?: number; chosenModel?: string; chosenParameterKeys?: string[]; source?: AssetDraftSource; modality: Modality; prompt: string; capabilityOptions?: Record<string, string>; relight?: RelightChoices; videoChoices?: Record<string, string>; shotPreferences?: { aspect?: string; duration?: number }; preferredModel?: string; model?: string; parameters?: Record<string, unknown>; batchCount?: number; target?: { asset: LibraryAsset; versionId: string }; guideExample?: AssetGuideExample; references: { reference: AssetReference; name: string; isVideo?: boolean }[] }
-export function AssetComposer({ active, studio, composerLayout, dockHeader, dockCardRef, dockCollapsed = false, canCollapseDock = false, onDockCollapsedChange, draft, setDraft, promptAppliedToken = 0, agentReferences, setAgentReferences, jobs, showCurrentJob = true, mode, onMode, taskIds, history, selectingTask, onNew, onChatChanged, onChatStarted, onCancel, onView, onRetrySave, onResume, onRetryJob, onReference, onUploadReference, onUploadFiles, uploadingReferences = false, onCreated, onError, onInfo, onClose }: {
+export function AssetComposer({ active, studio, generationStudio = studio, composerLayout, dockHeader, dockCardRef, dockCollapsed = false, canCollapseDock = false, onDockCollapsedChange, draft, setDraft, promptAppliedToken = 0, agentReferences, setAgentReferences, jobs, showCurrentJob = true, mode, onMode, taskIds, history, selectingTask, onNew, onChatChanged, onChatStarted, onCancel, onView, onRetrySave, onResume, onRetryJob, onReference, onUploadReference, onUploadFiles, uploadingReferences = false, onCreated, onError, onInfo, onClose }: {
+  // An asset edit keeps its workbench, but uses the library form and catalog.
+  generationStudio?: Pick<StudioCreation, 'destination'>;
   active: boolean; studio?: StudioCreation; composerLayout?: 'sidebar' | 'dock'; dockHeader?: ReactNode; dockCardRef?: RefObject<HTMLDivElement | null>; dockCollapsed?: boolean; canCollapseDock?: boolean; onDockCollapsedChange?: (collapsed: boolean) => void; promptAppliedToken?: number; draft: AssetDraft; setDraft: Dispatch<SetStateAction<AssetDraft>>; jobs: GenerationJob[]; showCurrentJob?: boolean;
   agentReferences: AssetDraft['references']; setAgentReferences: (references: AssetDraft['references']) => void;
   mode: AssetTaskMode; onMode: (mode: AssetTaskMode) => void; taskIds: { direct?: string; agent?: string };
@@ -475,8 +478,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     ? t('Please upload the first frame')
     : undefined;
   const promptReady = Boolean(draft.prompt.trim() || promptOptional);
-  const submitRef = useRef<(autoRetry?: boolean) => Promise<void>>(async () => {});
-  const submit = async (autoRetry = false) => {
+  const submit = async (autoRetry?: { submission?: ChatSubmission }): Promise<void> => {
     if (exhaustedGrant) { openGrantPricing('quota_exhausted'); return; }
     if (!selected || accountNotIncluded || !promptReady || busy || uploadingReferences || invalidReferences || capabilityBlocked) return;
     // Recheck the absolute expiry at click time even when an idle tab hasn't rerendered.
@@ -487,6 +489,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     setSubmitError(null);
     setBusy(true);
     const submitEpoch = getPrivateCacheEpoch();
+    const submission = autoRetry ? autoRetry.submission : captureChatSubmission();
     const jobScope = cloudWeb && selected.provider === 'opendesign' && selected.modelId === NB3_LITE_MODEL ? getPrivateSwrIdentity() : null;
     const studioContext = studio
       ? { studio: studio.destination.studio.id, scene: studio.destination.scene.id, model: selected.id, ...(activeCapability ? { capabilityId: activeCapability.id } : {}) }
@@ -556,8 +559,9 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       const requestIds = Array.from({ length: runCount }, () => crypto.randomUUID());
       if (!autoRetry && draft.modality === 'video') reportSeedanceRequests(requestIds, selected.modelId, sourceContext, v2Page, v2Scene, v2StudioCtx);
       if (!autoRetry && coveredByGrant && !submittedReferences.length) trackFreeGenerateClick(selected.modelId);
-      const submission = captureChatSubmission();
-      const createJob = (requestId: string) => assetRequest<{ job: GenerationJob }>({ ...baseRequest, requestId, ...(submission ? { [generationSubmission]: submission } : {}) });
+      const createJob = (requestId: string) => requestStudioGeneration(generationStudio, {
+        ...baseRequest, requestId, ...(submission ? { [generationSubmission]: submission } : {}),
+      });
       if (runCount <= 1) {
         const result = await createJob(requestIds[0]);
         trackNb3GiftJob(result.job.id, jobScope);
@@ -626,7 +630,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
           provider: selected.provider,
           onRecovered: () => {
             if (!mounted.current) return;
-            return submitRef.current(true);
+            return submitRef.current({ submission });
           },
         },
         { openModal: mounted.current },
@@ -638,6 +642,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       }
     } finally { setBusy(false); }
   };
+  const submitRef = useRef(submit);
   submitRef.current = submit;
   const autoSubmitDraftKey = studio?.draftKey ?? (cloudWeb ? 'assets/create' : undefined);
   const { signInInFlightRef, runGuestSignIn } = useGuestStudioSignIn({

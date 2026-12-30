@@ -35,6 +35,27 @@ function retainControls(layer: AtRule) {
   if (layer.nodes) layer.replaceWith(...layer.nodes);
 }
 
+const promoMaterialFallbacks: Record<string, string> = {
+  "promo-vivid-bg": `radial-gradient(ellipse 114% 78% at 50% 112%, color-mix(in srgb, light-dark(${tokens.shared["promo-green-light-glow"]}, ${tokens.shared["promo-green-halo"]}) 90%, transparent) 0%, color-mix(in srgb, light-dark(${tokens.shared["promo-green-light-mid"]}, ${tokens.shared["promo-green-glow"]}) 68%, transparent) 28%, color-mix(in srgb, light-dark(${tokens.shared["promo-green-light-base"]}, ${tokens.shared["promo-green-mid"]}) 32%, transparent) 56%, transparent 94%), linear-gradient(180deg, light-dark(${tokens.shared["promo-green-light-soft"]}, ${tokens.shared["promo-green-dark-card"]}) 20%, color-mix(in srgb, light-dark(${tokens.shared["promo-green-light-base"]}, ${tokens.shared["promo-green-deep"]}) 64%, transparent) 60%, light-dark(${tokens.shared["promo-green-light-vivid-base"]}, ${tokens.shared["promo-green-glow"]}) 100%)`,
+  "promo-strip-bg": `radial-gradient(ellipse 108% 60% at 50% 112%, color-mix(in srgb, light-dark(${tokens.shared["promo-green-light-glow"]}, ${tokens.shared["promo-green-halo"]}) 72%, transparent) 0%, color-mix(in srgb, light-dark(${tokens.shared["promo-green-light-mid"]}, ${tokens.shared["promo-green-glow"]}) 42%, transparent) 32%, color-mix(in srgb, light-dark(${tokens.shared["promo-green-light-base"]}, ${tokens.shared["promo-green-mid"]}) 16%, transparent) 60%, transparent 86%), linear-gradient(180deg, light-dark(${tokens.shared["neutral-n0"]}, ${tokens.shared["promo-green-dark-base"]}) 30%, color-mix(in srgb, light-dark(${tokens.shared["promo-green-light-soft"]}, ${tokens.shared["promo-green-glow"]}) 20%, light-dark(${tokens.shared["promo-green-light-soft"]}, ${tokens.shared["promo-green-dark-base"]})) 66%, color-mix(in srgb, light-dark(${tokens.shared["promo-green-light-base"]}, ${tokens.shared["promo-green-glow"]}) 36%, light-dark(${tokens.shared["promo-green-light-base"]}, ${tokens.shared["promo-green-dark-base"]})) 100%)`,
+  "promo-max-card-bg": `radial-gradient(ellipse 116% 56% at 50% 104%, color-mix(in srgb, light-dark(${tokens.shared["promo-green-light-glow"]}, ${tokens.shared["promo-green-halo"]}) 90%, transparent) 0%, color-mix(in srgb, light-dark(${tokens.shared["promo-green-light-mid"]}, ${tokens.shared["promo-green-glow"]}) 70%, transparent) 28%, color-mix(in srgb, light-dark(${tokens.shared["promo-green-light-base"]}, ${tokens.shared["promo-green-mid"]}) 38%, transparent) 54%, transparent 92%), linear-gradient(180deg, light-dark(${tokens.shared["neutral-n0"]}, ${tokens.shared["promo-green-dark-card"]}) 44%, color-mix(in srgb, light-dark(${tokens.shared["promo-green-light-soft"]}, ${tokens.shared["promo-green-deep"]}) 52%, transparent) 72%, light-dark(${tokens.shared["promo-green-light-vivid-base"]}, ${tokens.shared["promo-green-glow"]}) 100%)`,
+};
+
+function resolvePromoFallback(role: string): string | null {
+  if (Object.hasOwn(tokens.shared, role)) {
+    return tokens.shared[role as keyof typeof tokens.shared];
+  }
+  if (Object.hasOwn(tokens.themes.light, role) && Object.hasOwn(tokens.themes.dark, role)) {
+    const light = tokens.themes.light[role as keyof typeof tokens.themes.light];
+    const dark = tokens.themes.dark[role as keyof typeof tokens.themes.dark];
+    return `light-dark(${light}, ${dark})`;
+  }
+  if (Object.hasOwn(promoMaterialFallbacks, role)) {
+    return promoMaterialFallbacks[role]!;
+  }
+  return null;
+}
+
 export function productCss(): Plugin {
   return {
     postcssPlugin: "game:product-css",
@@ -61,13 +82,13 @@ export function productCss(): Plugin {
         const animation = /(?:^|-)animation(?:-name)?$/i.test(decl.prop);
         const parsed = valueParser(decl.value);
         parsed.walk((node) => {
-          // The shell alias table lacks these newer roles. Use the shared
-          // design source for them until the shell supplies their values.
+          // The shell alias table lacks these newer roles. Use the shared,
+          // theme, or promo material design source until the shell supplies them.
           if (node.type === "function" && node.value === "var" && node.nodes.length === 1) {
-            const role = node.nodes[0].value.match(/^--motion-(creation-home-[\w-]+|yearend-arcade-[\w-]+|radius-step-16|weight-step-650)$/)?.[1];
-            if (role && Object.hasOwn(tokens.shared, role)) {
-              const value = tokens.shared[role as keyof typeof tokens.shared];
-              node.nodes.push(...valueParser(", " + value).nodes);
+            const role = node.nodes[0].value.match(/^--motion-(creation-home-[\w-]+|yearend-arcade-[\w-]+|promo-[\w-]+|radius-step-16|weight-step-650)$/)?.[1];
+            const fallback = role ? resolvePromoFallback(role) : null;
+            if (fallback) {
+              node.nodes.push(...valueParser(", " + fallback).nodes);
               return false;
             }
           }

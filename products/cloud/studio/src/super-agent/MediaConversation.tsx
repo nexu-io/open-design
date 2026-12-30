@@ -12,6 +12,7 @@ import type { AssetDraft } from '../motion/AssetComposer';
 import { assetPromptForReuse, extractPresetOptionsFromPrompt } from '../motion/assetPromptForReuse';
 import { assetRequest } from '../motion/assetClient';
 import { captureChatSubmission, generationSubmission } from '../motion/chatOwner';
+import { requestStudioGeneration } from '../motion/studioAssetGeneration';
 import { clearPersistedStudioDraft, readPersistedStudioDrafts } from '../motion/authRecoveryStore';
 import { isFeatureScene, mediaEditorDestination } from '../motion/creativeStudios';
 import { loadGateway } from '../motion/gatewayClient';
@@ -197,7 +198,10 @@ export default function MediaConversation({ thread, media, active, headerNavigat
         const request = command === 'retry_save' ? { action: command, jobId: job.id, requestId: 'save-' + job.id }
           : await buildRetryAssetRequest(job, [], getPrivateCacheEpoch, async () => (await loadGateway()).models);
         assertRetryEpoch(epoch, getPrivateCacheEpoch);
-        const { job: next } = await assetRequest<{ job: GenerationJob }>({ ...request, ...(submission ? { [generationSubmission]: submission } : {}) });
+        const ownedRequest = submission ? { ...request, [generationSubmission]: submission } : request;
+        const { job: next } = command === 'retry_save'
+          ? await assetRequest<{ job: GenerationJob }>(ownedRequest)
+          : await requestStudioGeneration({ destination: mediaEditorDestination(source.scene) }, ownedRequest);
         if (command === 'retry_save') media.merge([next]);
         else media.append(thread.id, [next], source);
       }

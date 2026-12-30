@@ -508,6 +508,7 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Upgrade (generation offer)',
   'Upgrade to Plus',
   'Upgrade to Plus (subscription offer)',
+  'Upload failed',
   'Upload files',
   'Upload files…',
   'Use a Bearer token to connect external MCP Agents or evaluation runners when OAuth 2.1 is unavailable.',
