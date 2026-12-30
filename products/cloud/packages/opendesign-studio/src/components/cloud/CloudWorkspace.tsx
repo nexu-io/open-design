@@ -11,7 +11,7 @@ import { cloudLabels } from '../../collab/cloud-labels';
 import { CloudProjectActions } from './CloudProjectActions';
 import { migrationCopy } from './migration-copy';
 import { workspaceReadOnlyCopy, workspaceReadOnlyMessage, workspaceReadOnlyState } from './workspace-readonly-copy';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../i18n';
 import { navigate, useRoute } from '../../router';
@@ -27,27 +27,24 @@ import {
   setCachedWorkspaceProjects,
 } from '../../providers/design-cloud-cache';
 import { CloudDesignLanding } from './CloudDesignLanding';
+import { preloadableComponent } from '../../../../../shared/preloadableComponent';
 // Both browser entries lazy-load this module only for a cloud workspace.
 import './cloud-ui.css';
 import styles from './CloudProjectsHome.module.css';
 
 // Lazy-load the heavy editor/viewer/pilot/migration subtrees so catalog-only Design Studio
 // landings never download CodeMirror, Hyperframes, Linkedom, or FileViewer upfront.
-let resolvedCloudProjectSession: typeof import('./CloudProjectSession').default | null = null;
-let cloudProjectSessionPromise: Promise<{ default: typeof import('./CloudProjectSession').default }> | null = null;
-function loadCloudProjectSession() {
-  cloudProjectSessionPromise ??= import('./CloudProjectSession').then(mod => {
-    resolvedCloudProjectSession = mod.default;
-    return mod;
-  });
-  return cloudProjectSessionPromise;
-}
+const cloudProjectSession = preloadableComponent(() => import('./CloudProjectSession'));
 export function preloadCloudProjectSession(): Promise<void> {
-  return loadCloudProjectSession().then(() => {});
+  return cloudProjectSession.load().then(() => {});
 }
-const LazyCloudProjectSession = lazy(loadCloudProjectSession);
-const LazyCloudMemberConsole = lazy(() => import('./CloudMemberConsole').then(m => ({ default: m.CloudMemberConsole })));
-const LazyDesktopMigrationModal = lazy(() => import('./DesktopMigrationModal').then(m => ({ default: m.DesktopMigrationModal })));
+const LazyCloudProjectSession = cloudProjectSession.Component;
+const LazyCloudMemberConsole = preloadableComponent(
+  () => import('./CloudMemberConsole').then(m => ({ default: m.CloudMemberConsole })),
+).Component;
+const LazyDesktopMigrationModal = preloadableComponent(
+  () => import('./DesktopMigrationModal').then(m => ({ default: m.DesktopMigrationModal })),
+).Component;
 
 function openProject({ projectId }: DesignProjectSummary) {
   navigate({ kind: 'project', projectId, fileName: null });
@@ -135,10 +132,9 @@ export function CloudWorkspace({
     );
   }
   const key = JSON.stringify([workspaceId, workspaceMemberId, route.projectId]);
-  const ProjectSessionComponent = resolvedCloudProjectSession ?? LazyCloudProjectSession;
   return (
     <Suspense fallback={<div className={styles.state} role="status" aria-busy="true" />}>
-      <ProjectSessionComponent key={key} projectAuthorizationKey={key} client={client} context={actions.context}
+      <LazyCloudProjectSession key={key} projectAuthorizationKey={key} client={client} context={actions.context}
         authenticated={authenticated}
         projectId={route.projectId} fileName={route.fileName} pilotEnabled={pilotEnabled && !companion}
         workspaceRevoked={workspaceRevoked} externalRevision={externalRevision} externalReloadKey={externalReloadKey}

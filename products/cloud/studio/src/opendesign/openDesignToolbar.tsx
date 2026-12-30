@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, type ComponentProps, type ReactNode } from 'react';
+import { Suspense, useMemo, type ComponentProps, type ReactNode } from 'react';
 import { useToast } from '../hooks/useToast';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { CloudToolbarProvider, type CloudToolbarPopoverProps } from '../../../packages/opendesign-studio/src/components/cloud/CloudToolbarButton';
@@ -11,28 +11,22 @@ import { Select } from '../components/ui/Select';
 import { Toggle } from '../components/ui/Toggle';
 import { Tooltip } from '../components/ui/Tooltip';
 import { CloudCodeEditor } from './CloudCodeEditor';
+import { preloadableComponent } from '../utils/preloadableComponent';
 
 // Defer ColorField so catalog-only Design Studio routes do not eagerly download
 // editor inspector color/hyperframes/linkedom chunks on initial load.
-let resolvedColorField: typeof PropertyPanelColorField | null = null;
-let colorFieldPromise: Promise<{ default: typeof PropertyPanelColorField }> | null = null;
-function loadColorField() {
-  colorFieldPromise ??= import('../components/editor/propertyPanelColor').then(module => {
-    resolvedColorField = module.ColorField;
-    return { default: module.ColorField };
-  });
-  return colorFieldPromise;
-}
+const colorField = preloadableComponent(
+  () => import('../components/editor/propertyPanelColor').then(module => ({ default: module.ColorField })),
+);
 export function preloadOpenDesignColorField(): Promise<void> {
-  return loadColorField().then(() => {});
+  return colorField.load().then(() => {});
 }
-const LazyColorField = lazy(loadColorField);
+const LazyColorField = colorField.Component;
 
 function CloudColorField(props: ComponentProps<typeof PropertyPanelColorField>) {
-  const ColorFieldComponent = resolvedColorField ?? LazyColorField;
   return (
     <Suspense fallback={<FieldInput aria-label={props.label} value={props.value} disabled={props.disabled} readOnly />}>
-      <ColorFieldComponent {...props} />
+      <LazyColorField {...props} />
     </Suspense>
   );
 }
