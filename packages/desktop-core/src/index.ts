@@ -88,7 +88,7 @@ export {
   admitFault, dailyFaultLimit, dailyResultLimit, healthBudget, healthDayMs, healthFaults, nextHealthRequest, processFault, retryHealth, terminalHealth,
   type HealthBudget, type HealthFault,
 } from "./health.js";
-export { unchangedEditor } from "./leave.js";
+export { draftAnswer, unchangedDraft, unchangedEditor, type DraftAnswer } from "./leave.js";
 export {
   earlyJobResponseMs, jobProofReady, jobReportRetryable, recentJobResponses, reduceJobProof,
   type JobObservation, type JobProof, type JobResponseRef,
