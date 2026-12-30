@@ -53,16 +53,55 @@ describe('Tracking v2 product attribution for route arrivals', () => {
     expect(gaps).toEqual([]);
   });
 
-  it('resolves /studios/ads specialty arrivals to studio:ads with motion studio attribution', () => {
-    const arrival = resolveV2PageArrival(readWorkspacePage('', '', '/studios/ads'), {
+  it('resolves /studios/ads and /scenarios to motion+workflows and /short-drama to motion+short_drama under locked 2.0 studio enum', () => {
+    const adsArrival = resolveV2PageArrival(readWorkspacePage('', '', '/studios/ads'), {
       templatesPage: false,
       standaloneMcp: false,
       pathname: '/studios/ads',
     });
-    expect(arrival).toEqual({
+    expect(adsArrival).toEqual({
       arrivalKey: 'studio:ads',
       page: 'studio',
       scene: 'workflows',
+      studio: 'motion',
+      workType: 'motion',
+    });
+
+    const scenarioArrival = resolveV2PageArrival(readWorkspacePage('', '', '/scenarios'), {
+      templatesPage: false,
+      standaloneMcp: false,
+      pathname: '/scenarios',
+    });
+    expect(scenarioArrival).toEqual({
+      arrivalKey: 'studio:scenarios',
+      page: 'studio',
+      scene: 'workflows',
+      studio: 'motion',
+      workType: 'motion',
+    });
+
+    const dramaArrival = resolveV2PageArrival(readWorkspacePage('', '', '/short-drama'), {
+      templatesPage: false,
+      standaloneMcp: false,
+      pathname: '/short-drama',
+    });
+    expect(dramaArrival).toEqual({
+      arrivalKey: 'studio:short-drama',
+      page: 'studio',
+      scene: 'short_drama',
+      studio: 'motion',
+      workType: 'motion',
+    });
+
+    const canonicalTvArrival = resolveV2PageArrival(readWorkspacePage('', '', '/studios/tv'), {
+      templatesPage: false,
+      standaloneMcp: false,
+      pathname: '/studios/tv',
+    });
+    expect(canonicalTvArrival).toEqual({
+      arrivalKey: 'studio:tv',
+      page: 'studio',
+      scene: 'short_drama',
       studio: 'motion',
       workType: 'motion',
     });

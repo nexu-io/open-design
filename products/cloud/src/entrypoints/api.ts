@@ -27,6 +27,8 @@ import { createTrailerDispatch, startTrailerCleanup } from '../services/trailer-
 import { createTrailerBroker, type ScopedRecording } from '../services/trailer-broker.ts';
 import { pgTrailerJournal } from '../services/trailer-journal.ts';
 import { TRAILER_ENDPOINT } from '../contracts/trailer-recording.ts';
+import { DESIGN_RUNNER_PATH } from '../../shared/design-preview-runner.ts';
+import { designPreviewRunner } from '../routes/design-preview-runner.ts';
 import { HTML_PASTE_PREVIEW_PATH } from '../../shared/html-paste-preview.ts';
 import { htmlPastePreview } from '../routes/html-community/paste-preview.ts';
 import { motionGuidePreview } from '../routes/motion-guide-preview.ts';
@@ -204,7 +206,7 @@ import {
   isMutatingMethod,
   parseCookies,
 } from '../auth/session.ts';
-import { finishOidcProbe } from '../auth/oidc-diagnostics.ts';
+import { htmlProbe } from '../auth/journey.ts';
 import { intersectScopesWithRole, timingSafeStringEqual } from '../auth/store.ts';
 import { PILOT_TURN_SCOPES, preventAuthStorage, resolveOptionalTrackingAuth } from '../auth/middleware.ts';
 import { trackingTurnRuns, trackingWorks, workFeedback } from '../db/schema/tracking-v2.ts';
@@ -4087,7 +4089,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     );
   }
   // Tracking ingestion, public share beacons, and guest game plays share one limiter and one
-  // client-IP resolver so proxy hops, header fallbacks and bucket eviction never drift across surfaces.
+  // client-IP resolver so proxy hops, socket fallbacks and bucket eviction never drift across surfaces.
   const sharePreviewTrackingOptions = {
     cloudTracking,
     rateLimiter: requestRateLimiter,
@@ -4135,6 +4137,14 @@ export function createApiApp(deps: CreateApiAppDeps): {
 
     if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
       return rejectIsolated(`Method ${method} is blocked on the isolated preview origin.`);
+    }
+
+    if (pathname === DESIGN_RUNNER_PATH && method !== 'OPTIONS') {
+      const studios = [appOriginUrl.origin, ...mergedSiteOrigins(config.APP_MERGED_SITE_ORIGIN)];
+      return applyIsolatedPreviewHeaders(
+        designPreviewRunner(studios, method === 'HEAD'),
+        appOriginUrl.origin, corsAllowedOriginSet, requestOrigin,
+      );
     }
 
     if (htmlCommunityEnabled && pathname === HTML_PASTE_PREVIEW_PATH && method !== 'OPTIONS') {
@@ -4807,12 +4817,8 @@ export function createApiApp(deps: CreateApiAppDeps): {
       c.header('Access-Control-Allow-Origin', originHeader);
       c.header('Vary', 'Origin');
     }
-    const resolveClientIp = (): string =>
-      resolveTrustedClientIp(c.req.raw.headers, {
-        trustProxyHops: config.TRUST_PROXY_HOPS,
-        fallback: 'local',
-      });
-    if (!(await checkTrackingRateLimit(resolveClientIp()))) {
+    const ip = resolveTrustedClientIp(c, config.TRUST_PROXY_HOPS);
+    if (!(await checkTrackingRateLimit(ip))) {
       return c.json({ error: 'Too many tracking requests' }, 429);
     }
     if (!cloudTracking.isEnabled()) {
@@ -4919,7 +4925,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       ) {
         return c.body(null, 204);
       }
-      const ip = resolveTrustedClientIp(c.req.raw.headers, { trustProxyHops: config.TRUST_PROXY_HOPS, fallback: 'local' });
+      const ip = resolveTrustedClientIp(c, config.TRUST_PROXY_HOPS);
       if (!(await checkTrackingRateLimit(ip))) return c.json({ error: 'Too many tracking requests' }, 429);
       // fail-open: malformed JSON returns null for explicit 400 validation below
       const raw = await c.req.json().catch(() => null);
@@ -4958,7 +4964,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
         !cloudTracking.allowsBrowserOrigin(origin ?? c.req.header('host') ?? requestOrigin)) {
         return c.json({ accepted: false }, 202);
       }
-      const ip = resolveTrustedClientIp(c.req.raw.headers, { trustProxyHops: config.TRUST_PROXY_HOPS, fallback: 'local' });
+      const ip = resolveTrustedClientIp(c, config.TRUST_PROXY_HOPS);
       if (!(await checkTrackingRateLimit(ip))) return c.json({ error: 'Too many tracking requests' }, 429);
 
       const report = parseWebMcpTrackingReport(await c.req.json().catch(() => null));
@@ -6004,11 +6010,6 @@ export function createApiApp(deps: CreateApiAppDeps): {
   const CATALOG_SEARCH_GLOBAL_LIMIT_PER_MIN = 300;
   const CATALOG_SEARCH_MAX_CONCURRENT_PER_CLIENT = 2;
   const inFlightCatalogSearches = new Map<string, number>();
-  const resolveCatalogClientIp = (c: Context): string =>
-    resolveTrustedClientIp(c.req.raw.headers, {
-      trustProxyHops: config.TRUST_PROXY_HOPS,
-      fallback: 'local',
-    });
   const checkCatalogSearchRateLimit = (clientIp: string): Promise<boolean> =>
     requestRateLimiter.allow('model-catalog-search', clientIp, {
       perKeyLimit: CATALOG_SEARCH_RATE_LIMIT_PER_MIN,
@@ -6021,7 +6022,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   for (const prefix of ['/cloud-api', '/motion-api']) {
     // Catalog reads use shared assets and do not need a workspace or the data disk.
     app.get(`${prefix}/model-catalog/search`, async c => {
-      const clientIp = resolveCatalogClientIp(c);
+      const clientIp = resolveTrustedClientIp(c, config.TRUST_PROXY_HOPS);
       if (!(await checkCatalogSearchRateLimit(clientIp))) {
         c.header('Retry-After', '60');
         return c.json({ error: 'Too many catalog searches, please retry shortly' }, 429);
@@ -6477,7 +6478,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       const originAgentClusterHeaders: Record<string, string> = previewHostIsolationEnabled
         ? { 'Origin-Agent-Cluster': '?1' } : {};
       const clearProbe = headOnly || hasValidBrowserSession === undefined
-        ? undefined : finishOidcProbe(config, browserCookies, hasValidBrowserSession);
+        ? undefined : htmlProbe(c, config, authCache, cloudTracking, browserCookies, hasValidBrowserSession);
       const htmlCacheHeaders = {
         ...(clearProbe ? { 'Set-Cookie': clearProbe } : {}),
         'Cache-Control': config.AUTH_MODE === 'oidc' ? 'private, no-cache' : 'no-cache',

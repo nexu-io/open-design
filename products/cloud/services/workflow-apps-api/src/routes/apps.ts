@@ -23,7 +23,7 @@ import {
 } from '@open-design/workflow-apps-contracts';
 import { actorToSnapshot, WorkflowRunConflictError, type WorkflowAppsStore } from '../db/store.ts';
 import type { WorkflowAppsMetrics } from '../metrics.ts';
-import { buildInitialRunState, cancelInFlightAmrJobs } from '../orchestrator/runner.ts';
+import { buildInitialRunState, cancelInFlightAmrJobs, hasUnresolvedTask } from '../orchestrator/runner.ts';
 import type { WorkflowObjectStorage } from '../storage/s3.ts';
 
 export interface AppsEnv {
@@ -449,7 +449,9 @@ export function mountWorkflowAppsRoutes(
           if (existingShots.length === 0) {
             throw new WorkflowRunConflictError('No video shots exist yet for this run');
           }
-          const targets = existingShots.filter((shot) => (retryAllFailed ? shot.status === 'failed' : shot.index === shotIndex));
+          const targets = existingShots.filter((shot) =>
+            retryAllFailed ? shot.status === 'failed' || hasUnresolvedTask(shot) : shot.index === shotIndex,
+          );
           if (targets.length === 0) {
             throw new WorkflowRunConflictError(
               retryAllFailed ? 'No failed shots available to retry' : `Shot ${shotIndex} not found in this run`,
@@ -467,11 +469,14 @@ export function mountWorkflowAppsRoutes(
             steps: run.state.steps.map((s) =>
               s.id === 'shots' || s.id === 'stitch' ? { ...s, status: 'pending', error: undefined, finishedAt: undefined } : s,
             ),
-            shots: existingShots.map((shot) =>
-              rerolledSlots.has(shot.slot)
-                ? { ...shot, version: shot.version + 1, status: 'pending', mediaJobId: undefined, error: undefined, progress: 0 }
-                : shot,
-            ),
+            shots: existingShots.map((shot) => {
+              if (!rerolledSlots.has(shot.slot)) return shot;
+              const reset = { ...shot, error: undefined, progress: 0 };
+              // Read the accepted task again first. A replacement needs AMR to report that task as failed.
+              return hasUnresolvedTask(shot)
+                ? { ...reset, status: 'running' }
+                : { ...reset, version: shot.version + 1, status: 'pending', stage: undefined, mediaJobId: undefined };
+            }),
           };
         },
         nextVideoModel ? (run) => ({ ...run.input, videoModel: nextVideoModel }) : undefined,

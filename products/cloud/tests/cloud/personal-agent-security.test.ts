@@ -597,6 +597,87 @@ test('AMR billing preflight emits normalized structured errorCode while preservi
   assert.equal(softCredits.errorCode, 'BILLING_INSUFFICIENT_CREDITS');
 });
 
+test('legacy AMR billing preflight blocks 2xx responses that do not explicitly allow the turn', async () => {
+  const check = (body: string, status = 200) => preflightWorkspaceBilling({
+    baseUrl: 'http://amr.internal:8080',
+    workspaceId: OWNER_A.workspaceId,
+    internalToken: 'internal-tok',
+    fetchImpl: (async () => new Response(body, { status })) as typeof fetch,
+  });
+
+  const unrecognized = [
+    '',
+    '<html>Bad gateway</html>',
+    '{}',
+    '[]',
+    'null',
+    '"available"',
+    '1',
+    'true',
+    JSON.stringify({ allowed: 'true' }),
+    JSON.stringify({ allowed: null }),
+    JSON.stringify({ balanceUsd: '5.00', funding: 'wallet' }),
+    JSON.stringify({ error: 'billing_upstream_error' }),
+    JSON.stringify({ fundingCheck: 'unknown' }),
+    JSON.stringify({ error: 'billing_upstream_error', fundingCheck: 'available' }),
+    JSON.stringify({ error: { code: 'unknown_failure', message: 'upstream detail' } }),
+  ];
+  for (const body of unrecognized) {
+    const result = await check(body);
+    assert.equal(result.allowed, false, body);
+    assert.equal(result.status, 502, body);
+    assert.equal(result.code, 'billing_upstream_error', body);
+    assert.equal(result.errorCode, 'BILLING_SERVICE_UNAVAILABLE', body);
+
+    // The gate never reaches the paid model and reports a non-retryable service error.
+    let innerCalls = 0;
+    const blocked: BillingPreflightBlockedEvent[] = [];
+    const brain = createAmrGatedBrainPort({
+      inner: { async runTurn() { innerCalls += 1; return { text: 'must not run' }; } },
+      amrBaseUrl: 'http://amr.internal:8080',
+      internalToken: 'internal-tok',
+      fetchImpl: (async () => new Response(body, { status: 200 })) as typeof fetch,
+      onPreflightBlocked: (ev) => blocked.push(ev),
+    });
+    await assert.rejects(
+      () => brain.runTurn({
+        owner: OWNER_A,
+        instructions: 'Odi',
+        contextBlock: '',
+        history: [],
+        userText: 'hi',
+        requestId: 'req-unrecognized-200',
+        tools: [],
+        async executeTool() { return { ok: true, output: {} }; },
+      }),
+      (err: unknown) => isCloudError(err)
+        && err.code === 'SERVICE_UNAVAILABLE'
+        && err.status === 502
+        && err.retryable === false
+        && err.details?.errorCode === 'BILLING_SERVICE_UNAVAILABLE',
+      body,
+    );
+    assert.equal(innerCalls, 0, body);
+    assert.equal(blocked.length, 1, body);
+    assert.equal(blocked[0]?.status, 502, body);
+    assert.equal(blocked[0]?.code, 'billing_upstream_error', body);
+    assert.equal(blocked[0]?.reason, 'upstream_error', body);
+  }
+
+  assert.equal((await check(JSON.stringify({ allowed: true }))).allowed, true);
+  assert.equal((await check(JSON.stringify({ fundingCheck: 'available' }))).allowed, true);
+  assert.equal((await check(JSON.stringify({ allowed: false, fundingCheck: 'available' }))).allowed, false);
+  const denied = await check(JSON.stringify({ allowed: false }));
+  assert.equal(denied.allowed, false);
+  assert.equal(denied.status, 403);
+  const limited = await check(JSON.stringify({ code: 'usage_limit_exceeded' }));
+  assert.equal(limited.allowed, false);
+  assert.equal(limited.status, 422);
+  const broke = await check(JSON.stringify({ code: 'insufficient_balance' }));
+  assert.equal(broke.allowed, false);
+  assert.equal(broke.status, 402);
+});
+
 test('AMR internal billing summary preflight and 401 never produce QUOTA_EXCEEDED or BILLING_DAILY_LIMIT_EXCEEDED', async () => {
   assert.equal(resolveBillingErrorCode(401), 'BILLING_SERVICE_UNAUTHENTICATED');
   assert.equal(resolveBillingErrorCode(401, 'unauthenticated'), 'BILLING_SERVICE_UNAUTHENTICATED');

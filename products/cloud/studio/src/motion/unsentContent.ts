@@ -1,7 +1,19 @@
 import { createContext, useContext, useInsertionEffect } from 'react';
+import type { AttachedTarget } from './personal-agent/personalAgentHelpers';
+
+// The route can unmount before the account menu is opened. Keep only the
+// unsent fields, scoped to the same workspace lifetime as the media drafts.
+export type OdiDraft = { text: string; target: AttachedTarget | null };
+export type RouteBriefs = {
+  epoch: number;
+  odi?: OdiDraft;
+  odiSend?: symbol;
+  restoreOdi?: (draft: OdiDraft) => void;
+};
+export const RouteBriefsContext = createContext<RouteBriefs | null>(null);
 
 type Check = () => boolean;
-type RequestSignout = (trigger: HTMLElement | null, signOut: () => void, closeMenu?: () => void) => void;
+type RequestSignout = (trigger: HTMLElement | null, signOut: () => void | Promise<void>, closeMenu?: () => void) => void;
 
 export const UnsentContent = createContext<{
   checks: Set<Check>;

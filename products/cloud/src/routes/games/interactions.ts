@@ -73,10 +73,7 @@ function derivePlayActorKey(
   trustProxyHops: number,
 ): string {
   if (auth) return `user:${auth.userId}`;
-  // Same trusted-proxy resolution as tracking ingestion: right-to-left `X-Forwarded-For` hops
-  // with an `X-Real-IP` fallback, so a proxy that only sets `X-Real-IP` still yields one bucket
-  // per guest instead of putting everybody behind it into a single shared bucket.
-  const ip = resolveTrustedClientIp(c.req.raw.headers, { trustProxyHops, fallback: 'direct' });
+  const ip = resolveTrustedClientIp(c, trustProxyHops, 'direct');
   const ua = (c.req.header('user-agent') ?? '').slice(0, 64);
   return `guest:${ip}:${ua}`;
 }
