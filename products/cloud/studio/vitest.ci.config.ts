@@ -20,35 +20,6 @@ const cuts: Record<string, string[]> = {
     'switches Design modules from the deck and updates the footer without a duplicate module picker',
   ],
 };
-// vmThreads keeps each file isolated without loading every module again, which saves a third of the CPU time.
-// These files need the real Node globals or timing, so they keep the pool that `npm test` uses.
-const ownThread = [
-  'src/bootLoading.test.ts',
-  'src/components/editor/TopologyLens.test.tsx',
-  'src/design/design.test.tsx',
-  'src/hooks/timelineEditingHelpers.test.ts',
-  'src/hooks/useClipboard.source.test.ts',
-  'src/motion/AccountSettings.test.tsx',
-  'src/motion/Magi2LaunchModal.test.tsx',
-  'src/motion/SoundStudioWorkspace.test.tsx',
-  'src/motion/Transcript.test.tsx',
-  'src/motion/googleOneTap.test.tsx',
-  'src/motion/magi2LaunchModalSuppression.test.tsx',
-  'src/motion/observability.test.ts',
-  'src/motion/odSilentSignIn.test.ts',
-  'src/motion/videoLastFrame.test.ts',
-  'src/opendesign/opendesignCloudExport.test.tsx',
-  'src/opendesign/opendesignCloudPreview.test.tsx',
-  'src/opendesign/opendesignCollabAndWorkspace.test.tsx',
-  'src/player/hooks/useTimelinePlayer.shadowReload.test.ts',
-  'src/player/sceneSwap.test.ts',
-  'src/render/isolatedBrowserExport.test.ts',
-  'src/startupFailureEntry.test.ts',
-  'src/super-agent/CloudModelSwitch.test.tsx',
-  'src/super-agent/gamePublish/taptapPublish.test.ts',
-  'src/utils/studioUrlState.test.ts',
-  'src/utils/useDeferredIframeSource.test.tsx',
-];
 const [shard, shards] = process.env.SHARD!.split('/').map(Number);
 let next = 1;
 /** Where this shard's part starts and where the next one starts, by file. */
@@ -63,14 +34,10 @@ for (const [name, titles] of Object.entries(cuts)) {
   next += titles.length + 1;
 }
 
-const config = mergeConfig(base, {
+export default mergeConfig(base, {
   test: {
     env: { TEST_PARTS: JSON.stringify(parts) },
     runner: path.join(import.meta.dirname, 'vitest.ci.runner.ts'),
-    projects: [
-      { extends: true, test: { name: 'vm', pool: 'vmThreads', setupFiles: ['vitest.ci.setup.ts'], include: base.test!.include, exclude: ownThread } },
-      { extends: true, test: { name: 'threads', include: ownThread } },
-    ],
     sequence: {
       sequencer: class extends BaseSequencer {
         async shard(files: TestSpecification[]) {
@@ -81,5 +48,3 @@ const config = mergeConfig(base, {
     },
   },
 });
-config.test.include = []; // Projects add to this list, so each one names its own files.
-export default config;
