@@ -278,10 +278,11 @@ export function registerWorkspaceHeaderCases(getFixture: () => HeaderFixture) {
   });
 
   it('opens Game Studio workspace search beside the attachment actions with the keyboard', async () => {
-    const { container, mount } = getFixture();
+    const { container, mount, waitForMount } = getFixture();
     history.replaceState(null, '', '/studios/game');
     await mount();
     await act(async () => container.querySelector<HTMLButtonElement>('[data-mention-trigger="plus"]')!.click());
+    await waitForMount(() => document.querySelector('.om-sa-mention-list'), 'attachment actions');
     const list = document.querySelector<HTMLElement>('.om-sa-mention-list')!;
     const press = async (target: HTMLElement, key: string) => {
       await act(async () => { target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); });

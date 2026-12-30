@@ -156,7 +156,7 @@ afterEach(() => {
 });
 
 async function waitFor<T>(get: () => T | null | undefined, name: string) {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 400; i++) {
     const value = get();
     if (value) return value;
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 15)); });

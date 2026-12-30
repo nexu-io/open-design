@@ -32,25 +32,30 @@ jobs:
       fail-fast: false
       matrix:
         suite: [studio]
-        shard: [1/16, 2/16, 3/16, 4/16, 5/16, 6/16, 7/16, 8/16, 9/16, 10/16, 11/16, 12/16, 13/16, 14/16, 15/16, 16/16]
+        shard: [1/24, 2/24, 3/24, 4/24, 5/24, 6/24, 7/24, 8/24, 9/24, 10/24, 11/24, 12/24, 13/24, 14/24, 15/24, 16/24, 17/24, 18/24, 19/24, 20/24, 21/24, 22/24, 23/24, 24/24]
         include:
-          - { suite: runtime, shard: 1/12 }
-          - { suite: runtime, shard: 2/12 }
-          - { suite: runtime, shard: 3/12 }
-          - { suite: runtime, shard: 4/12 }
-          - { suite: runtime, shard: 5/12 }
-          - { suite: runtime, shard: 6/12 }
-          - { suite: runtime, shard: 7/12 }
-          - { suite: runtime, shard: 8/12 }
-          - { suite: runtime, shard: 9/12 }
-          - { suite: runtime, shard: 10/12 }
-          - { suite: runtime, shard: 11/12 }
-          - { suite: runtime, shard: 12/12 }
+          - { suite: runtime, shard: 1/16 }
+          - { suite: runtime, shard: 2/16 }
+          - { suite: runtime, shard: 3/16 }
+          - { suite: runtime, shard: 4/16 }
+          - { suite: runtime, shard: 5/16 }
+          - { suite: runtime, shard: 6/16 }
+          - { suite: runtime, shard: 7/16 }
+          - { suite: runtime, shard: 8/16 }
+          - { suite: runtime, shard: 9/16 }
+          - { suite: runtime, shard: 10/16 }
+          - { suite: runtime, shard: 11/16 }
+          - { suite: runtime, shard: 12/16 }
+          - { suite: runtime, shard: 13/16 }
+          - { suite: runtime, shard: 14/16 }
+          - { suite: runtime, shard: 15/16 }
+          - { suite: runtime, shard: 16/16 }
           # Only this job spends a minute on the Studio bundle.
           - { suite: runtime-build, shard: 1/1 }
-          - { suite: cloud, shard: 1/3 }
-          - { suite: cloud, shard: 2/3 }
-          - { suite: cloud, shard: 3/3 }
+          - { suite: cloud, shard: 1/4 }
+          - { suite: cloud, shard: 2/4 }
+          - { suite: cloud, shard: 3/4 }
+          - { suite: cloud, shard: 4/4 }
           - { suite: design-api, shard: 1/3 }
           - { suite: design-api, shard: 2/3 }
           - { suite: design-api, shard: 3/3 }
@@ -172,7 +177,7 @@ jobs:
           key: cloud-test-failures-${{ github.event.pull_request.base.sha }}
           restore-keys: cloud-test-failures-
       - name: Compare
-        run: node .github/scripts/cloud-test-report.mjs results 35 failures.txt
+        run: node .github/scripts/cloud-test-report.mjs results 48 failures.txt
       - name: Keep the failures on next
         if: github.event_name == 'push' # Skipped when results are missing, because Compare fails then.
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

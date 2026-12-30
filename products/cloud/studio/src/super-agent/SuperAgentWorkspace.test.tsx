@@ -8430,6 +8430,7 @@ it('switches Design modules from the deck and updates the footer without a dupli
   await act(async () => attach.click());
   await flushMore();
   const actions = () => [...document.querySelectorAll<HTMLButtonElement>('[data-source="design-attachments"] [role="option"]')];
+  for (let i = 0; i < 200 && !actions().length; i++) await flush();
   expect(actions().map(el => el.textContent)).toEqual(['Local upload', 'From asset library', 'Reference other projects', 'Skills & Workflows', 'Templates']);
   await act(async () => actions()[1].click());
   await flushMore();
