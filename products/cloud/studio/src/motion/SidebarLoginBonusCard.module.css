@@ -35,12 +35,20 @@
 
 .card:hover,
 .card:focus-within {
-  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--motion-promo-green-glow) 38%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--motion-promo-green-glow) 20%, transparent),
+    0 6px 24px -4px color-mix(in srgb, var(--motion-promo-green-glow) 20%, transparent),
+    0 2px 14px -2px color-mix(in srgb, var(--motion-promo-green-glow) 20%, transparent),
+    inset 0 -1px 0 0 color-mix(in srgb, var(--motion-promo-green-glow) 20%, transparent);
 }
 
 :global([data-theme="paper"]) .card:hover,
 :global([data-theme="paper"]) .card:focus-within {
-  box-shadow: 0 10px 22px -14px color-mix(in srgb, var(--motion-promo-green-light-glow) 42%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--motion-promo-green-light-glow) 20%, transparent),
+    0 6px 22px -4px color-mix(in srgb, var(--motion-promo-green-light-glow) 20%, transparent),
+    0 2px 12px -2px color-mix(in srgb, var(--motion-promo-green-light-glow) 20%, transparent),
+    inset 0 -1px 0 0 color-mix(in srgb, var(--motion-promo-green-light-glow) 20%, transparent);
 }
 
 .body {
@@ -92,7 +100,9 @@
   font-weight: var(--motion-weight-semibold);
   line-height: 1;
   cursor: pointer;
-  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    box-shadow var(--motion-duration-fast) var(--motion-ease-out);
 }
 
 .ctaArrow {
@@ -107,6 +117,11 @@
 .cta.cta:hover:not(:disabled) {
   background: var(--motion-campaign-action-hover);
   color: var(--motion-promo-mono-cta-ink);
+  box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--motion-promo-green-glow) 20%, transparent);
+}
+
+:global([data-theme="paper"]) .cta.cta:hover:not(:disabled) {
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--motion-promo-green-light-glow) 20%, transparent);
 }
 
 .cta.cta:active:not(:disabled) {

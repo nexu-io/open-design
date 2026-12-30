@@ -278,6 +278,7 @@ export function UltraLowBalanceTopUpMenuItem({
   return (
     <MenuItem
       className={styles.ultraTopUpItem}
+      data-sidebar-upgrade-control="true"
       data-testid="account-ultra-topup"
       data-placement-id={ACCOUNT_MENU_ULTRA_TOPUP_PLACEMENT_ID}
       render={
@@ -504,14 +505,15 @@ export function YearEndAccountMenuItem({
     ? t(tierOffer.lowQuotaTitleKey)
     : lowQuota
       ? t('Quota running low · Up to 60% off')
-      : t('Year-End · Up to 60% Off');
+      : t('Year-End Sale');
   const subtitleText = tierOffer
     ? t(tierOffer.lowQuotaSubtitleKey)
-    : t('10 flagships up to 365 days unlimited');
+    : t('10 flagships unlimited');
 
   return (
     <MenuItem
       className={styles.yearEndItem}
+      data-sidebar-upgrade-control="true"
       data-low-quota={lowQuota ? 'true' : undefined}
       data-target-plan={tierOffer?.targetPlan}
       data-placement-id={placementId}
@@ -533,7 +535,7 @@ export function YearEndAccountMenuItem({
             <span>{subtitleText}</span>
           </span>
         </span>
-        {campaign && <span className={styles.yearEndBadge}>{t('60% off')}</span>}
+        {campaign && <span className={styles.yearEndBadge}>{lowQuota ? t('60% off') : t('Up to 60% off')}</span>}
       </span>
     </MenuItem>
   );

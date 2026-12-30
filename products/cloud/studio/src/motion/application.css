@@ -169,7 +169,32 @@
   height: 16px;
   background: var(--motion-border-subtle);
 }
-.om-account-menu { width: 274px; max-width: calc(100vw - 24px); }
+.om-account-menu { width: 236px; max-width: calc(100vw - 24px); }
+/* Pure neutral charcoal floating surface harmonized with the dark Studio canvas (zero blue tint),
+ * with a tighter vertical rhythm so all account rows fit cleanly without triggering scrollbars. */
+:root[data-motion-ui][data-motion-studio] :is(.om-account-menu, .om-account-submenu).om-menu-panel.om-selection-panel.hf-od-floating-surface {
+  background-color: light-dark(var(--motion-bg), var(--motion-video-ink));
+  border-color: light-dark(var(--motion-border-subtle), var(--motion-border-faint));
+  border-radius: var(--motion-radius-xl);
+  padding: var(--motion-space-6);
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--motion-text) 15%, transparent) transparent;
+}
+:root[data-motion-ui][data-motion-studio] :is(.om-account-menu, .om-account-submenu).om-menu-panel :is([role="menuitem"], [role="menuitemradio"]) {
+  min-height: 28px;
+  padding: var(--motion-space-4) var(--motion-space-10);
+  gap: var(--motion-space-10);
+  border-radius: var(--motion-radius-md);
+  font-size: var(--motion-text-sm);
+}
+:root[data-motion-ui][data-motion-studio] :is(.om-account-menu, .om-account-submenu).om-menu-panel :is([role="menuitem"], [role="menuitemradio"]):not(:disabled, [data-disabled], [aria-disabled="true"], [data-sidebar-upgrade-control]):is(:hover, :focus-visible, [data-highlighted]) {
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+}
+:root[data-motion-ui][data-motion-studio] :is(.om-account-menu, .om-account-submenu).om-menu-panel [role="separator"] {
+  margin-block: var(--motion-space-4);
+  background: transparent;
+  border-color: light-dark(var(--motion-border-subtle), var(--motion-border-faint));
+}
 /* Signed in: a round avatar framed by the remaining-credits ring, with exact concentric alignment and no outer border. */
 [data-motion-studio] :is(.om-app-header, .om-home-topnav, .om-stage-top-right-bar, .om-app-collapsed-bar, .om-session-actions) .om-account-trigger .om-avatar[data-round],
 [data-motion-studio] :is(.om-app-header, .om-home-topnav, .om-stage-top-right-bar, .om-app-collapsed-bar, .om-session-actions) .om-account-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) .om-avatar[data-round] {
