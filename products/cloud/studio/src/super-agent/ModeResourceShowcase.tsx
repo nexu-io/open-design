@@ -43,6 +43,7 @@ import { GameAssets3D } from '../motion/game/GameAssets3D';
 import { ChipRail } from '../motion/game/ChipRail';
 import { DesignModuleDeck } from './DesignModuleDeck';
 import { GameGenreDeck } from './GameGenreDeck';
+import { ShowcaseTabGlide } from './ShowcaseTabGlide';
 import { useShowcaseTabGlide } from './useShowcaseTabGlide';
 import sneakerCover from '../scenario/ad-templates/trend-glacier-sneaker.webp';
 import fragranceCover from '../scenario/ad-templates/curated-s-fragrance-duo.webp';
@@ -2144,20 +2145,6 @@ export function ModeResourceShowcase({
     `${mode.id}:${modeOptions?.designFormat ?? ''}:${gameShowcaseTab}`,
     filterLayoutSig,
   );
-  const filterGlideIndicator = filterGlidePill && (
-    <span
-      className="om-sa-showcase-tab-glide"
-      data-featured={filterGlidePill.featured || undefined}
-      data-instant={filterGlidePill.instant || undefined}
-      aria-hidden="true"
-      style={{
-        transform: `translate3d(${filterGlidePill.x}px, ${filterGlidePill.y}px, 0)`,
-        width: `${filterGlidePill.width}px`,
-        height: `${filterGlidePill.height}px`,
-      }}
-    />
-  );
-
   const heroCopy = (
     <div
       className="om-sa-mode-hero-copy"
@@ -2460,7 +2447,7 @@ export function ModeResourceShowcase({
                   aria-label={t('Template filters')}
                   data-glide-ready={filterGlidePill ? 'true' : undefined}
                 >
-                  {filterGlideIndicator}
+                  <ShowcaseTabGlide pill={filterGlidePill} />
                   {tabButtons}
                 </ChipRail>
               )
@@ -2479,7 +2466,7 @@ export function ModeResourceShowcase({
                     aria-label={t('Template filters')}
                     data-glide-ready={filterGlidePill ? 'true' : undefined}
                   >
-                    {filterGlideIndicator}
+                    <ShowcaseTabGlide pill={filterGlidePill} />
                     {tabButtons}
                   </div>
                 </HorizontalRail>

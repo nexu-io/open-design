@@ -8,6 +8,8 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { useI18n } from '../i18n/I18n';
 import { ResourceThumbnail, resourceDisplaySubtitle, resourceDisplayTitle, resourceKey } from './ResourcePickerDialog';
 import { skillDisplay, skillScenes, skillsForScene } from './skillDisplay';
+import { ShowcaseTabGlide } from './ShowcaseTabGlide';
+import { useShowcaseTabGlide } from './useShowcaseTabGlide';
 import { useComposerResources } from './useComposerResources';
 import './creationSkillLibrary.css';
 
@@ -32,6 +34,7 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect }: {
     ...(result?.items.some(item => item.kind === 'workflow') ? [{ id: -4, label: t('Workflows') }] : []),
     ...skillScenes.map((option, id) => ({ id, label: t(option.label) })),
   ];
+  const { trackRef, pill } = useShowcaseTabGlide(String(scene), 'creation-skills', filters.map(f => f.label).join('|'));
   const cards = skillsForScene(result?.items ?? [], scene).map(item => {
     const display = skillDisplay(item, locale);
     const title = resourceDisplayTitle(display, t);
@@ -48,9 +51,11 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect }: {
       }
     }}>
       <header>
-        <ChipRail className="om-creation-skills-scenes" role="group" aria-label={t('Skill library')}>
+        <ChipRail className="om-sa-showcase-tabs om-creation-skills-scenes" role="group" aria-label={t('Skill library')}
+          trackRef={trackRef} data-glide-ready={pill ? 'true' : undefined}>
+          <ShowcaseTabGlide pill={pill} />
           {filters.map(({ label, id }) => (
-            <Button key={id} variant="plain" type="button" aria-pressed={scene === id}
+            <Button key={id} className="om-sa-showcase-tab" data-active={scene === id || undefined} variant="plain" type="button" aria-pressed={scene === id}
               onClick={() => setScene(id)}>{label}</Button>
           ))}
         </ChipRail>

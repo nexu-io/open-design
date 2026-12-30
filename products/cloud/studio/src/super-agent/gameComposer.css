@@ -415,10 +415,12 @@
 }
 
 /* Match Design Studio & Motion Studio's borderless soft-pill filter tabs instead of boxed store chips. */
+:root .om-creation-skills .om-chip-rail > .om-creation-skills-scenes,
 :root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs {
   gap: var(--motion-space-4);
 }
 
+:root .om-creation-skills .om-chip-rail > .om-creation-skills-scenes > .om-sa-showcase-tab,
 :root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab {
   gap: var(--od-space-6);
   padding: 0 var(--motion-space-12);
@@ -431,6 +433,7 @@
   box-shadow: none;
 }
 
+:root .om-creation-skills .om-chip-rail > .om-creation-skills-scenes > .om-sa-showcase-tab:not([data-active]):not([aria-selected='true']):hover,
 :root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab:not([data-active]):not([aria-selected='true']):hover {
   border: 0;
   background: light-dark(color-mix(in srgb, var(--motion-text) 8%, transparent), var(--motion-hover));
@@ -438,6 +441,7 @@
 }
 
 :root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab[aria-selected='true'],
+:root .om-creation-skills .om-chip-rail > .om-creation-skills-scenes > .om-sa-showcase-tab[data-active],
 :root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab[data-active] {
   border: 0;
   background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), var(--motion-chrome-active));
@@ -625,6 +629,7 @@
   .om-sa-showcase-tabs[data-glide-ready='true'] > .om-sa-showcase-tab[aria-selected='true'],
   .om-sa-showcase-tabs[data-glide-ready='true'] > .om-sa-showcase-tab[data-active]:is(:hover, :focus-visible),
   .om-sa-showcase-tabs[data-glide-ready='true'] > .om-sa-showcase-tab[aria-selected='true']:is(:hover, :focus-visible),
+  :root .om-creation-skills .om-chip-rail > .om-creation-skills-scenes[data-glide-ready='true'] > .om-sa-showcase-tab[data-active],
   :root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs[data-glide-ready='true'] > .om-sa-showcase-tab[data-active],
   :root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs[data-glide-ready='true'] > .om-sa-showcase-tab[aria-selected='true'],
   :root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs[data-glide-ready='true'] > .om-sa-showcase-tab[data-featured][data-active],
