@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type 
 import { assetMediaUrl, assetVersion, type AssetVersion, type LibraryAsset } from '../../../shared/asset-library';
 import { classifyAudioKind, type AudioKind } from '../../../shared/audio-kind';
 import { externalBalanceCards, hasSavedGeneration, isExternalBalanceFailure, matchesGenerationQuery, rememberActiveJobs } from './assetTasks';
-import { resumableJob, type GenerationJob, type Model } from '../../../shared/gateway';
+import { SETTLED_AUDIO_MESSAGE, resumableJob, settledCloudAudio, type GenerationJob, type Model } from '../../../shared/gateway';
 import { generationOptions, sanitizeSpeechVoiceParameters } from '../../../shared/generation-options';
 import { formatDuration } from '../components/sidebar/assetHelpers';
 import { Menu, MenuItem, MenuSeparator } from '../components/ui/Menu';
@@ -240,7 +240,7 @@ function SoundFailedRow({
   const resumable = resumableJob(job);
   const cancelled = job.state === 'cancelled' && !job.savePending;
 
-  const diagnostic = formatGenerationJobError(job.error, t);
+  const diagnostic = formatGenerationJobError(settledCloudAudio(job) ? SETTLED_AUDIO_MESSAGE : job.error, t);
 
   const retrySave = async () => {
     if (!onRetrySave || retrying) return;
@@ -610,7 +610,7 @@ export function SoundStudioWorkspace({
       if (typeFilter !== 'all' && classifyAudioKind(job.model.id, job.model.mode, 'generated', `${job.model.modelId} ${job.model.label}`) !== typeFilter) return false;
       if (job.state === 'queued' || job.state === 'running') return true;
       if (isExternalBalanceFailure(job)) return balanceCards.has(job.id);
-      if (job.savePending || resumableJob(job)) return true;
+      if (job.savePending || resumableJob(job) || settledCloudAudio(job)) return true;
       return sessionSet.has(job.id);
     });
   }, [jobs, sessionJobIds, observedJobIds, dismissedJobIds, browser.page, browser.source, browser.query, typeFilter]);

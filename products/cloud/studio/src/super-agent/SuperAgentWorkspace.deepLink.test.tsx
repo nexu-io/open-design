@@ -8,7 +8,8 @@ import { setPrivateSwrIdentity } from '../motion/swrCache';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import { preloadArtifactBrowserPane, SuperAgentWorkspace } from './SuperAgentWorkspace';
 import { clearSuperAgentCache, superAgentCacheOwner } from './superAgentClient';
-import { DEEP_LINK_OWNER_WAIT_MS } from './useRequestedGameDeepLink';
+import { isTrialGameArtifact } from './gamePublish/gamePublishEntry';
+import { DEEP_LINK_OWNER_WAIT_MS, useRequestedGameDeepLink } from './useRequestedGameDeepLink';
 
 const ownedGame = { ...communityGames[0], id: 'cold-owned', title: 'Cold owned', source: 'mine' as const,
   external: undefined, multiplayer: false, status: 'ready', playUrl: '/cloud-api/games/cold-owned/play/index.html' };
@@ -106,4 +107,30 @@ it('reads the card immediately for a known guest without waiting for an owner', 
   await settle();
   expect(cardOwners.length).toBeGreaterThan(0);
   expect(cardOwners.every(owner => owner.startsWith('cloud:|'))).toBe(true);
+});
+
+it('opens an unpinned community game offline with a bundled cover and no catalog source', async () => {
+  const id = 'community-little-prince';
+  const resolve = vi.fn();
+  const root = createRoot(document.createElement('div'));
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  setCachedCloudDisklessMode(false);
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  function Link() {
+    useRequestedGameDeepLink({ active: true, gameId: id, publicationId: null, owner: 'local', guest: false,
+      handled: { current: null }, onClear: vi.fn(), onResolve: resolve });
+    return null;
+  }
+  try {
+    await act(async () => { root.render(<Link />); });
+    await vi.dynamicImportSettled();
+    expect(resolve).toHaveBeenCalledWith(expect.objectContaining({ id, cover: expect.stringContaining('little-prince.webp') }), id, undefined);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(isTrialGameArtifact({ id, kind: 'game-project', projectId: id, title: 'Trial', url: '', createdAt: 1, updatedAt: 1 })).toBe(true);
+  } finally {
+    act(() => root.unmount());
+    setCachedCloudDisklessMode(null);
+    vi.unstubAllGlobals();
+  }
 });

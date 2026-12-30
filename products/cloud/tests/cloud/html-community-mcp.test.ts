@@ -64,7 +64,7 @@ async function setup(t: TestContext, paid = false, enabled: boolean | null | str
   app.route('/', createHtmlAgentUploadRoutes({ ...htmlAgent, authDeps, authenticate: createMcpBearerAuthMiddleware(authDeps) }));
   app.route('/', createMcpHttpRoutes({ config, dispatcher, auth: authDeps, sessionStore: new InMemoryMcpSessionStore() }));
   app.route('/publish-approval', publishApprovalRoutes(approvals, authenticate, origin));
-  app.route('/motion-api/html-community', createHtmlCommunityRoutes({ service, authenticate, authStore, limiter,
+  app.route('/motion-api/html-community', createHtmlCommunityRoutes({ service, authenticate, authStore, limiter, publicUrl: (_request, path) => origin + path,
     trustProxyHops: 0, playOrigin: origin, frameAncestors: "'self'" }));
   const invoke = async (action: string, params = {}, approvalId?: string, actor = auth) => {
     const result = await dispatcher.dispatch('opendesign_publish', { target, action, params, ...(approvalId ? { approvalId } : {}) }, { auth: actor, supportsMcpAppsUi: false });

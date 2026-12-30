@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, memo, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { observeStartupVisibility } from '../utils/initialPageLoad';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TRACKING_RUNTIME_CONFIG_ELEMENT_ID, buildBrowserTrackingRuntimeConfig } from '../../../shared/tracking-runtime-config.ts';
@@ -2675,6 +2676,60 @@ describe('OpenDesign Tracking v2 — OPEND-6953 Track 2 regressions (R1, R2, R5,
       root!.render(createElement(WorkspaceFrame, { waitForSaves: async () => {}, ...props }, createElement('div')));
     });
   }
+
+  it('reports the first visible render time even when tracking activates much later', async () => {
+    const { events } = stubTrackingFetch();
+    window.history.replaceState({}, '', '/editor');
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(421.6);
+    await renderWorkspaceFrame();
+    expect(isTrackingV2Active()).toBe(false);
+    clock.mockReturnValue(15_000);
+    configureTrackingV2(v2RuntimeConfig());
+    await flushTrackingV2();
+    expect(events.find(event => event.event_name === 'page_viewed')?.properties.load_ms).toBe(422);
+  });
+
+  it('omits the original load time after a project switch before activation', async () => {
+    const { events } = stubTrackingFetch();
+    window.history.replaceState({}, '', '/editor');
+    await renderWorkspaceFrame({ projectId: 'first' });
+    await renderWorkspaceFrame({ projectId: 'second' });
+    configureTrackingV2(v2RuntimeConfig());
+    await flushTrackingV2();
+    const views = events.filter(event => event.event_name === 'page_viewed');
+    expect(views).toHaveLength(1);
+    expect(views[0]!.properties.work_id).toBe('second');
+    expect(views[0]!.properties).not.toHaveProperty('load_ms');
+  });
+
+  it.each(['before boot', 'during hydration'])('keeps page_viewed without load_ms when hidden %s', async when => {
+    const { events } = stubTrackingFetch();
+    window.history.replaceState({}, '', '/editor');
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue(when === 'before boot' ? 'hidden' : 'visible');
+    try {
+      observeStartupVisibility(document);
+      if (when === 'before boot') visibility.mockReturnValue('visible');
+      await renderWorkspaceFrame({ blocked: true });
+      if (when === 'during hydration') {
+        const changeVisibility = (target: Document, state: DocumentVisibilityState) => {
+          visibility.mockReturnValue(state);
+          target.dispatchEvent(new Event('visibilitychange'));
+        };
+        changeVisibility(document, 'hidden');
+        changeVisibility(document, 'visible');
+      }
+      configureTrackingV2(v2RuntimeConfig());
+      await renderWorkspaceFrame({ blocked: false, projectId: 'proj-1' });
+      await flushTrackingV2();
+      const views = events.filter(event => event.event_name === 'page_viewed');
+      expect(views).toHaveLength(1);
+      expect(views[0]!.properties).toMatchObject({ page: 'studio', work_id: 'proj-1' });
+      expect(views[0]!.properties).not.toHaveProperty('load_ms');
+    } finally {
+      Reflect.deleteProperty(document, 'studioWasHidden');
+    }
+  });
 
   it('R5a: WorkspaceFrame defers blocked /editor arrival, hydrates proj-1 with external referrer, and stamps SPA referrer_kind=internal on project switch', async () => {
     const { events } = stubTrackingFetch();

@@ -43,7 +43,7 @@ test('only an explicit reserved version can relabel a disposable signing checkou
   for (const RUNNER_OS of ['Windows', 'macOS']) {
     const env = { RUNNER_OS };
     const [first, second] = rehearsalVersions;
-    for (const args of [[env], [env, first, second], [env, '1.0.0-beta.6'],
+    for (const args of [[env], [env, first, second], [env, '1.0.0-beta.7'],
       [{ ...env, GITHUB_REF: 'refs/heads/next-beta-publish' }, first],
       [{ ...env, OD_INTERNAL_OUT: '' }, first], [{ RUNNER_OS: 'Linux' }, first]]) {
       assert.notEqual(invoke(...args), 0);

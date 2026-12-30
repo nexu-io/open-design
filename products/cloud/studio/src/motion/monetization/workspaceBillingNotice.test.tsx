@@ -12,6 +12,7 @@ import type { CloudAccountSummary } from '../cloudAccountTypes';
 import * as pageTracking from '../pageTracking';
 import { PricingEntry } from '../PricingEntry';
 import { SidebarUpgradeCard } from '../SidebarUpgradeCard';
+import * as trackingV2 from '../trackingV2';
 import { configureTrackingV2, flushTrackingV2, resetTrackingV2ForTests } from '../trackingV2';
 import * as upgradeRouting from '../upgradeRouting';
 import { useDramaAdModels } from '../../apps/useDramaAdModels';
@@ -35,10 +36,13 @@ vi.mock('../AccountSettings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../AccountSettings')>();
   return {
     ...actual,
-    useAccountSummary: () => ({
+    useAccountSummary: (options?: Parameters<typeof actual.useAccountSummary>[0]) => ({
       account: accountMock.current,
       error: false,
-      refresh: vi.fn(async () => accountMock.current),
+      refresh: vi.fn(async () => {
+        options?.onRefreshSettled?.(accountMock.current);
+        return accountMock.current;
+      }),
       setAccount: vi.fn(),
     }),
   };
@@ -254,8 +258,9 @@ describe('StudioFreeGateCard team non-owner hydration & impression guard', () =>
       // 2. Hydrates as Team non-owner -> stays hidden.
       accountMock.current = {
         state: 'signed-in',
+        appUserId: 'usr_billing',
         plan: 'free',
-        activeWorkspace: { id: 'ws-team', slug: 'acme', name: 'Acme Design Team', role: 'editor', workspaceType: 'team' },
+        activeWorkspace: { externalWorkspaceId: 'ws_billing', id: 'ws-team', slug: 'acme', name: 'Acme Design Team', role: 'editor', workspaceType: 'team' },
       };
       await act(async () => {
         root.render(
@@ -269,8 +274,9 @@ describe('StudioFreeGateCard team non-owner hydration & impression guard', () =>
       // 3. Hydrates as Team owner -> renders normally.
       accountMock.current = {
         state: 'signed-in',
+        appUserId: 'usr_billing',
         plan: 'free',
-        activeWorkspace: { id: 'ws-team', slug: 'acme', name: 'Acme Design Team', role: 'owner', workspaceType: 'team' },
+        activeWorkspace: { externalWorkspaceId: 'ws_billing', id: 'ws-team', slug: 'acme', name: 'Acme Design Team', role: 'owner', workspaceType: 'team' },
       };
       await act(async () => {
         root.render(
@@ -279,7 +285,7 @@ describe('StudioFreeGateCard team non-owner hydration & impression guard', () =>
           </I18nProvider>,
         );
       });
-      expect(container.querySelector('section')).not.toBeNull();
+      expect(container.querySelector('section a[href]')).not.toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -315,14 +321,100 @@ describe('Team non-owner monetization boundaries across MonetizationGateModal, P
     vi.useRealTimers();
   });
 
+  const maxAccount = {
+    state: 'signed-in', authMode: 'oidc', appUserId: 'user-one', plan: 'max', billingInterval: 'month',
+    activeWorkspace: { externalWorkspaceId: 'space-one' },
+  } as const;
+
+  it.each(['header', 'gate'])('rebuilds the %s Ultra handoff from the latest hosted fallback on click', async surface => {
+    vi.stubGlobal('__OM_SOURCE_PRODUCT__', 'opengame');
+    const checkout = vi.spyOn(trackingV2, 'appendV2CheckoutParams');
+    setHostedSubscriptionAccount(maxAccount);
+    await act(async () => {
+      openMonetizationGate({ kind: 'concurrency', recommendedPlan: 'ultra' });
+      root.render(<I18nProvider initialLocale="en">
+        {surface === 'header' ? <PricingEntry trackingPage="explore" /> : <MonetizationGateModal />}
+      </I18nProvider>);
+    });
+    const link = document.querySelector<HTMLAnchorElement>(surface === 'header'
+      ? 'a[data-layout="header"]' : '[data-testid="monetization-gate-cta"]')!;
+    const initial = new URL(link.href);
+    expect(checkout.mock.calls.every(([, options]) => !options.persistAuthContext)).toBe(true);
+    expect(initial.searchParams.get('od_entry_id')).toBeTruthy();
+    expect(initial.pathname).toBe('/auth/upgrade-handoff');
+    expect(initial.searchParams.get('plan')).toBe('ultra');
+    expect(initial.searchParams.get('billing_cycle')).toBe('monthly');
+    expect(initial.searchParams.get('expectedAppUserId')).toBe('user-one');
+    expect(initial.searchParams.get('expectedExternalWorkspaceId')).toBe('space-one');
+
+    setHostedSubscriptionAccount({ ...maxAccount, activeWorkspace: null });
+    const blocked = new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true });
+    await act(async () => { link.dispatchEvent(blocked); });
+    expect(blocked.defaultPrevented).toBe(true);
+    expect(checkout.mock.calls.every(([, options]) => !options.persistAuthContext)).toBe(true);
+
+    setHostedSubscriptionAccount({
+      ...maxAccount, appUserId: 'user-two', billingInterval: 'year', activeWorkspace: { externalWorkspaceId: 'space-two' },
+    });
+    let clicked = '';
+    document.addEventListener('click', () => { clicked = link.href; }, { once: true });
+    link.addEventListener('click', event => event.preventDefault(), { once: true });
+    await act(async () => { link.click(); });
+    const params = new URL(clicked).searchParams;
+    expect(checkout.mock.calls.filter(([, options]) => options.persistAuthContext)).toHaveLength(1);
+    expect(params.get('od_entry_id')).toBe(initial.searchParams.get('od_entry_id'));
+    expect(params.get('requireAuth')).toBe('1');
+    expect(params.get('expectedAppUserId')).toBe('user-two');
+    expect(params.get('expectedExternalWorkspaceId')).toBe('space-two');
+    for (const key of ['plan', 'plan_id']) expect(params.get(key)).toBe('ultra');
+    for (const key of ['interval', 'billing_interval', 'billing_cycle']) expect(params.get(key)).toBe('yearly');
+  });
+
+  it('keeps both entries pending for partial React identity and neutral for unavailable billing despite a cached Max offer', async () => {
+    vi.stubGlobal('__OM_SOURCE_PRODUCT__', 'opengame');
+    setHostedSubscriptionAccount(maxAccount);
+    accountMock.current = { state: 'signed-in', plan: 'max', appUserId: 'live', consoleUrl: '' };
+    const render = () => root.render(<I18nProvider initialLocale="en">
+      <PricingEntry trackingPage="explore" />
+      <MonetizationGateModal />
+    </I18nProvider>);
+    await act(async () => {
+      openMonetizationGate({ kind: 'concurrency', recommendedPlan: 'ultra', billingCycle: 'yearly' });
+      render();
+    });
+    const entries = () => document.querySelectorAll<HTMLAnchorElement>('a[data-layout="header"], [data-testid="monetization-gate-cta"]');
+    expect(entries()).toHaveLength(0);
+    accountMock.current = {
+      ...accountMock.current, billingUnavailable: true,
+      activeWorkspace: { externalWorkspaceId: 'space-live', id: 'live', name: 'Live', slug: 'live', role: 'owner' },
+    };
+    await act(async () => { render(); });
+    expect(entries()).toHaveLength(2);
+    for (const link of entries()) {
+      const params = new URL(link.href).searchParams;
+      expect(link.textContent).toBe('View plans');
+      expect(params.get('expectedAppUserId')).toBe('live');
+      expect(params.get('expectedExternalWorkspaceId')).toBe('space-live');
+      for (const key of ['plan', 'plan_id', 'interval', 'billing_interval', 'billing_cycle', 'od_campaign_id']) expect(params.has(key)).toBe(false);
+    }
+
+    accountMock.current = { ...accountMock.current, billingUnavailable: false, billingInterval: 'month' };
+    await act(async () => { render(); });
+    const header = container.querySelector<HTMLAnchorElement>('a[data-layout="header"]')!;
+    const gate = document.querySelector<HTMLAnchorElement>('[data-testid="monetization-gate-cta"]')!;
+    expect(new URL(header.href).searchParams.get('billing_cycle')).toBe('monthly');
+    expect(new URL(gate.href).searchParams.get('billing_cycle')).toBe('yearly');
+  });
+
   it.each(['admin', 'editor', 'viewer'] as const)(
     'hides self-serve CTA & campaign promo and shows workspace owner notice in MonetizationGateModal for team %s across all gate kinds',
     async (role) => {
       accountMock.current = {
         state: 'signed-in',
+        appUserId: 'usr_billing',
         plan: 'free',
         balance: '0.00',
-        activeWorkspace: { id: 'ws-team', slug: 'acme', name: 'Acme Design Team', role, workspaceType: 'team' },
+        activeWorkspace: { externalWorkspaceId: 'ws_billing', id: 'ws-team', slug: 'acme', name: 'Acme Design Team', role, workspaceType: 'team' },
       };
       await act(async () => {
         root.render(
@@ -360,9 +452,10 @@ describe('Team non-owner monetization boundaries across MonetizationGateModal, P
   ])('keeps MonetizationGateModal CTA and localized zh-CN 4 折 badge for %s', async (_label, activeWorkspace) => {
     accountMock.current = {
       state: 'signed-in',
+      appUserId: 'usr_billing',
       plan: 'free',
       balance: '0.00',
-      activeWorkspace,
+      activeWorkspace: { ...activeWorkspace, externalWorkspaceId: 'ws_billing' },
     };
     await act(async () => {
       root.render(
@@ -383,8 +476,9 @@ describe('Team non-owner monetization boundaries across MonetizationGateModal, P
   it('hides topbar PricingEntry for team non-owner while rendering it for team owner and personal free', async () => {
     accountMock.current = {
       state: 'signed-in',
+      appUserId: 'usr_billing',
       plan: 'free',
-      activeWorkspace: { id: 'ws-team', slug: 'acme', name: 'Acme Design Team', role: 'editor', workspaceType: 'team' },
+      activeWorkspace: { externalWorkspaceId: 'ws_billing', id: 'ws-team', slug: 'acme', name: 'Acme Design Team', role: 'editor', workspaceType: 'team' },
     };
     await act(async () => {
       root.render(
@@ -397,8 +491,9 @@ describe('Team non-owner monetization boundaries across MonetizationGateModal, P
 
     accountMock.current = {
       state: 'signed-in',
+      appUserId: 'usr_billing',
       plan: 'free',
-      activeWorkspace: { id: 'ws-personal', slug: 'personal', name: 'Personal', role: 'owner', workspaceType: 'personal' },
+      activeWorkspace: { externalWorkspaceId: 'ws_billing', id: 'ws-personal', slug: 'personal', name: 'Personal', role: 'owner', workspaceType: 'personal' },
     };
     await act(async () => {
       root.render(

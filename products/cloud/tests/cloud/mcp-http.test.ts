@@ -310,6 +310,7 @@ describe('Streamable HTTP /mcp Multi-Replica Sessions, 23 Tools, Security & 10 M
     assert.deepEqual(await namesFor({ ...auth, scopes: ['mcp:tools', 'projects:read'] }), [projects, files, studioAction, verify, present, 'opendesign_catalog']);
     assert.deepEqual(await namesFor({ ...auth, scopes: ['mcp:tools', 'projects:write'] }), [create, write, studioAction, present]);
     assert.deepEqual(await namesFor({ ...auth, scopes: ['mcp:tools', 'media:generate'] }), ['openmotion_assets_use']);
+    assert.deepEqual(await namesFor({ ...auth, scopes: ['mcp:tools', 'assets:write'] }), ['openmotion_assets_use']);
     assert.deepEqual(await namesFor({ ...auth, role: 'viewer' }), ['openmotion_media_use', 'openmotion_assets_use', 'get_balance_and_plans', 'create_topup_checkout', projects, files, studioAction, verify, present, 'opendesign_catalog']);
     assert.deepEqual(await namesFor({ ...auth, scopes: ['projects:read'] }), []);
 
@@ -1036,6 +1037,37 @@ describe('Streamable HTTP /mcp Multi-Replica Sessions, 23 Tools, Security & 10 M
 });
 
 describe('3-Way Cloud openmotion_import_assets & Streamable HTTP Config Contracts', () => {
+  it('keeps library image tickets out of the legacy project import queue', async () => {
+    const workspaceId = randomUUID();
+    const projectId = randomUUID();
+    const auth: AuthContext = {
+      workspaceId, userId: randomUUID(), role: 'editor', scopes: [...PAT_SCOPES], authMode: 'oidc', authMethod: 'pat',
+    };
+    const store = new InMemoryImportAssetsStore();
+    store.activeProjects.add(`${workspaceId}:${projectId}`);
+    const stagedSizes = new Map<string, number>();
+    let enqueued = false;
+    const service = new CloudImportAssetsService({
+      store, storage: createMockStorage(stagedSizes), config: makeMcpConfig(),
+      queues: { async enqueueMediaIngest() { enqueued = true; return {} as never; } },
+    });
+    const { tickets } = await service.prepareUpload(auth, {
+      action: 'prepare_upload', projectId, requestId: 'image',
+      files: [{ itemId: 'image', filename: 'cover.png', mimeType: 'image/png', bytes: 512 }],
+    });
+    const ticketId = tickets[0].ticketId;
+    const ticket = store.tickets.get(`${workspaceId}:${ticketId}`)!;
+    Object.assign(ticket, { targetProjectId: null, resultPayload: { mcpImage: true, phase: 'ready' } });
+    stagedSizes.set(ticket.s3StagingKey, 512);
+    const result = await service.execute(auth, {
+      projectId, requestId: 'project-import', items: [{ itemId: 'image', source: { kind: 'upload_ticket', ticketId } }],
+    });
+    assert.equal(enqueued, false);
+    assert.ok('items' in result);
+    assert.equal(result.items[0].error?.code, 'FORBIDDEN');
+    assert.equal(ticket.state, 'issued');
+  });
+
   it('supports prepare_upload + upload_ticket, SSRF-checked url, zero-copy library_asset, and rejects legacy sourcePath', async () => {
     const config = makeMcpConfig();
     const importStore = new InMemoryImportAssetsStore();

@@ -107,7 +107,7 @@
   "Auto-approve tool runs": "ツール実行を自動承認",
   "Paid media generation is disabled for this message. No paid media request was sent.": "このメッセージでは有料メディア生成が無効です。有料メディアのリクエストは送信されていません。",
   "Paid media approval is temporarily unavailable. No paid media request was sent. If you accept charges, enable automatic media generation and choose Auto-approve tool runs (Always allow), or try again later.": "現在、有料メディアの承認は利用できません。有料メディアのリクエストは送信されていません。料金に同意する場合は自動メディア生成を有効にしてツールの自動承認（常に許可）を選択するか、しばらくしてからお試しください。",
-  "Estimated cost: {credits} credits": "推定費用：{credits} クレジット",
+  "Estimated cost: {amount}": "推定費用：{amount}",
   "Paid media approval": "有料メディアの承認",
   "Paid media approved.": "有料メディアの生成を承認しました。",
   "Paid media declined.": "有料メディアの生成を拒否しました。",
@@ -1999,5 +1999,8 @@
   "Social template": "SNSテンプレート",
   "Creative notes (optional)": "クリエイティブメモ（任意）",
   "Leave blank to follow the template, or describe your twist": "空欄のままならそのまま再現、アレンジしたい内容も書けます",
-  "Create a video using the “{title}” template.": "「{title}」テンプレートを使って動画を作成してください。"
+  "Create a video using the “{title}” template.": "「{title}」テンプレートを使って動画を作成してください。",
+  "Billed by actual token usage": "実際のトークン使用量に応じて課金",
+  "Confirm & run": "確認して生成",
+  "Includes {count} text node(s) billed separately by actual token usage.": "実際のトークン使用量に応じて別途課金されるテキストノード {count} 件を含みます。"
 }

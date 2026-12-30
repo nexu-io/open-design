@@ -12,7 +12,7 @@ const SENSITIVE_KEY_SEGMENTS = new Set([
   'password', 'passwords', 'passwd', 'pwd', 'secret', 'secrets', 'token', 'tokens', 'authorization',
   'cookie', 'cookies', 'pat', 'apikey', 'accesskey', 'secretkey', 'privatekey', 'credential', 'credentials',
 ]);
-const SENSITIVE_KEY_PAIRS = new Set(['api:key', 'access:key', 'secret:key', 'private:key', 'set:cookie']);
+const SENSITIVE_KEY_PAIRS = new Set(['upload:url', 'api:key', 'access:key', 'secret:key', 'private:key', 'set:cookie']);
 
 /** Segment/word-boundary-aware matcher for credential-like field names across snake/kebab/dot/camelCase. */
 export function isSensitiveKey(key: string): boolean {

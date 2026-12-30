@@ -1,3 +1,4 @@
+import { exportDownloadResponse } from '../../services/export-download.ts';
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -30,6 +31,9 @@ import {
   getMimeType,
 } from '../etag.ts';
 import { assertValidUuid, loadProjectOrThrow } from '../../services/project-files-service.ts';
+import { projectVersionFiles } from '../../db/schema/project-files.ts';
+import { exportCompositionPath, validateGifOptions } from '../../services/export-options.ts';
+import { checkExportCooldown } from '../../services/export-cooldown.ts';
 import { loadExportArchives, type ExportArchiveStatus } from '../../services/export-archive.ts';
 import {
   isJobInputSynthetic,
@@ -192,7 +196,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
     const auth = await getAuthContext(c, deps, { scope: 'exports:write', minRole: 'editor' });
     const synthetic = deps.isSynthetic?.(c) === true;
     const projectId = c.req.param('id');
-    const body = ((await c.req.json().catch(() => ({}))) ?? {}) as EncoderOptionsBody & {
+    const body = ((await c.req.json().catch(() => ({}))) ?? {}) as EncoderOptionsBody & Record<string, unknown> & {
       format?: string;
       quality?: string;
       fps?: number;
@@ -203,7 +207,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
       telemetryOptOut?: boolean;
     };
 
-    const compositionPath =
+    const requestedComposition =
       typeof body.compositionPath === 'string' && body.compositionPath.trim()
         ? body.compositionPath.trim()
         : typeof body.composition === 'string' && body.composition.trim()
@@ -216,6 +220,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
         : undefined;
 
     const format = parseFormat(body.format);
+    validateGifOptions(format, body);
     const parsedEncoder = parseEncoderOptions(body, format);
     if (parsedEncoder.ok === false) {
       return c.json({ error: parsedEncoder.error }, 400);
@@ -259,6 +264,22 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
     if (requestId) {
       const replayed = await replayExisting(requestId);
       if (replayed) return replayed;
+    }
+
+    const compositionPath = format === 'gif' ? exportCompositionPath(format, requestedComposition) : requestedComposition;
+    if (format === 'gif') {
+      const [entry] = await deps.db.select({ sizeBytes: projectVersionFiles.sizeBytes })
+        .from(projectVersionFiles)
+        .where(and(
+          eq(projectVersionFiles.workspaceId, auth.workspaceId),
+          eq(projectVersionFiles.projectId, project.id),
+          eq(projectVersionFiles.versionId, project.currentVersionId),
+          eq(projectVersionFiles.path, compositionPath ?? 'index.html'),
+        ))
+        .limit(1);
+      if (!entry?.sizeBytes) {
+        throw new CloudError('INVALID_PATH', 'GIF composition is missing or empty.', { applied: false });
+      }
     }
 
     // Each explicit export is its own task, so active exports never refuse a new one (OPEND-6731).
@@ -344,6 +365,12 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
       }
     }
 
+    const actorUserId = auth.appUserId ?? auth.userId;
+    await checkExportCooldown(deps.db, {
+      workspaceId: auth.workspaceId, projectId: project.id, versionId: project.currentVersionId,
+      revision: project.revision.trim(), format, userId: actorUserId,
+    });
+
     const telemetryOptOut = body.telemetryOptOut === true;
     let workId: string | null = null;
     if (!telemetryOptOut && deps.workRounds) {
@@ -354,13 +381,12 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
     const jobId = randomUUID();
     const now = new Date();
     const deadlineAt = new Date(now.getTime() + 30 * 60_000);
-    const actorUserId = auth.appUserId ?? auth.userId;
     const stem = renderFilenameStem(project.title);
     const filename = `${stem}-${jobId.slice(0, 6)}.${format}`;
     const settings: Record<string, unknown> = {
       format,
       ...(typeof body.quality === 'string' ? { quality: body.quality } : {}),
-      ...(typeof body.fps === 'number' && Number.isFinite(body.fps) ? { fps: body.fps } : {}),
+      ...((format === 'gif' && body.fps !== undefined) || (typeof body.fps === 'number' && Number.isFinite(body.fps)) ? { fps: body.fps } : {}),
       ...encoderJobOptions(parsedEncoder.options),
       ...(parsedEncoder.options.gifLoop !== undefined ? { gifLoop: parsedEncoder.options.gifLoop } : {}),
       ...(variables ? { variables } : {}),
@@ -973,8 +999,15 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
     return c.json({ ok: true, deleted: true });
   });
 
+  const download = (request: Request, artifact: NonNullable<ReturnType<typeof resolveRenderArtifactMeta>>) =>
+    exportDownloadResponse(request, deps.storage, {
+      ...artifact,
+      mimeType: artifact.contentType,
+      etag: artifact.sha256 ? formatVersionFromSha256(artifact.sha256) : undefined,
+    });
+
   // GET & HEAD /api/render/:jobId/:action{view|download}
-  // Hono v4 dispatches HEAD via GET; answer HEAD DIRECTLY from PG metadata — NEVER 302 to GET-signed S3 URL!
+  // Hono v4 dispatches HEAD via GET; by default, answer HEAD directly from PG metadata — NEVER 302 to GET-signed S3 URL!
   app.get('/api/render/:jobId/:action{view|download}', async (c) => {
     const auth = await getAuthContext(c, deps, { scope: 'projects:read' });
     const jobId = c.req.param('jobId');
@@ -992,6 +1025,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
 
     const action = c.req.param('action');
 
+    if (action === 'download' && c.req.query('delivery') === 'stream') return download(c.req.raw, artifact);
     if (c.req.method === 'HEAD') {
       c.header('Content-Type', artifact.contentType);
       c.header('Content-Length', String(artifact.sizeBytes));
@@ -1068,6 +1102,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
 
     const isDownload = c.req.query('download') === '1' || c.req.query('download') === 'true';
 
+    if (isDownload && c.req.query('delivery') === 'stream') return download(c.req.raw, artifact);
     if (c.req.method === 'HEAD') {
       c.header('Content-Type', artifact.contentType);
       c.header('Content-Length', String(artifact.sizeBytes));

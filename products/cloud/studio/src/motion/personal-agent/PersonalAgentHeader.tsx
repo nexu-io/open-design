@@ -5,7 +5,7 @@ import { Popover } from '../../components/ui/Popover';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
-import { ChannelPlatformIcon, ChannelsHubIcon } from '../ChannelPlatformIcon';
+import { ChannelPlatformIcon } from '../ChannelPlatformIcon';
 import { HelpMenu } from '../AppsCornerEntries';
 import { PersonalAgentAvatar, type AgentExpression } from '../PersonalAgentAvatar';
 import { navigateInternal, type AlertItem } from './personalAgentHelpers';
@@ -94,7 +94,7 @@ export function PersonalAgentHeader({
                     ))}
                   </span>
                 ) : (
-                  <ChannelsHubIcon size={15} />
+                  <RemixIcon name="chat-1-line" size={16} />
                 )}
                 <span>
                   {enabledChannelCount > 0

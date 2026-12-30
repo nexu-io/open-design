@@ -10,7 +10,7 @@ import {
 } from '../../../../shared/super-agent';
 import { landingLocaleToStudioLocale, normalizeStudioLocale } from '../../../../shared/studio-locale';
 import { translate, type Locale, type Translate } from '../../i18n/messages';
-import { composeBrief, coverUrl, gameTrialPath, genreLabels, settingLabels, styleLabels, worldSettingLabels } from './gameCatalogRuntime';
+import { composeBrief, coverUrl, gameTrialPath, genreLabels, settingLabels, styleLabels, worldSettingLabels } from './gameCardMeta';
 
 export function gamePlayPath(id: string): string {
   return gameTrialPath(id);

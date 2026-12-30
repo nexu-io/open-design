@@ -11,6 +11,7 @@ import { offlineMessage } from '../motion/modelPreviewSource';
 import { repositorySupportLinks } from '../motion/githubRepository';
 import { gameGenreLabels } from '../../../shared/game-contract';
 import { HOME_COMMUNITY_I18N_NAMESPACES } from '../motion/homeRoutes';
+import { importLocaleChunk } from './importLocaleChunk';
 import navigationCopy from './studio-navigation-ui.json';
 import {
   I18nProvider,
@@ -66,6 +67,20 @@ describe('per-locale lazy i18n loading', () => {
 
   afterAll(async () => {
     await preloadAllLocales();
+  });
+
+  it('recognizes all canonical keys with only the active core dictionary and shared metadata', async () => {
+    const { knownMessageDeltas } = await import('virtual:openmotion-i18n/meta');
+    const { hashMessageKey } = await import('./manifest');
+    const { default: canonical } = await import('virtual:openmotion-i18n/locale/zh-CN');
+    let hash = 0;
+    const shared = new Set(knownMessageDeltas.map(delta => (hash += delta)));
+    const omitted = Object.keys(canonical).filter(key => !shared.has(hashMessageKey(key)));
+    expect(omitted).toContain('Preview');
+    for (const locale of NON_ENGLISH_LOCALES) {
+      const core = await importLocaleChunk(locale);
+      expect(omitted.filter(key => !Object.hasOwn(core, key)), locale).toEqual([]);
+    }
   });
 
   it('requires zero locale chunks for English and still resolves isKnownMessage and legacy Chinese backend strings', async () => {

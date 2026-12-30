@@ -12,6 +12,9 @@ function emptyStats(): HtmlCommunityStats {
   return { views: 0, plays: 0, likes: 0, remixes: 0, comments: 0, shares: 0, reactions: {} };
 }
 
+/** Published design, game and motion links by slug. */
+export const publicationOwners = new Map<string, string>();
+
 export function createInMemoryHtmlCommunityStore(): HtmlCommunityStorePort {
   const deployments: { authorId: string; at: number }[] = [];
   const locks = new Map<string, Promise<void>>();
@@ -54,6 +57,9 @@ export function createInMemoryHtmlCommunityStore(): HtmlCommunityStorePort {
     },
     async getSubmission(idOrSlug) {
       return submissions.get(idOrSlug) ?? [...submissions.values()].find((item) => item.slug === idOrSlug) ?? null;
+    },
+    async findPublicationOwner(slug) {
+      return publicationOwners.get(slug) ?? null;
     },
     async getSubmissionsByIds(ids) {
       return ids.map((id) => submissions.get(id)).filter((item): item is HtmlCommunityItem => Boolean(item));

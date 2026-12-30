@@ -288,13 +288,15 @@ export function SoundParameters({
   const renderDurationField = (field: GenerationOption) => {
     const current = valueOf(field);
     const unit = durationUnitsPerSecond(field);
+    const min = (field.min ?? unit) / unit;
+    const max = field.max === undefined ? undefined : field.max / unit;
     const currentNum = typeof current === 'number' ? current / unit : undefined;
     const presets = tabId === 'sfx' || field.key === 'duration_seconds' ? SFX_DURATION_PRESETS : DURATION_PRESETS;
     return (
       <div className="om-sound-param-field" key={field.key}>
         <div className="om-sound-param-head">
-          <label className="om-sound-field-label" htmlFor={`${idPrefix}-${field.key}`}>
-            {t('Duration')}
+          <label className="om-sound-field-label" id={`${idPrefix}-${field.key}-label`} htmlFor={`${idPrefix}-${field.key}`}>
+            {tabId === 'music' && max !== undefined ? t('Duration ({min}–{max} seconds)', { min, max }) : t('Duration')}
           </label>
           {currentNum !== undefined && <span className="om-sound-mono-readout">{currentNum}s</span>}
         </div>
@@ -330,7 +332,14 @@ export function SoundParameters({
             className="om-sound-duration-input"
             id={`${idPrefix}-${field.key}`}
             aria-label={t('Custom duration (seconds)')}
-            // Keep out-of-range values until blur/submit like the native number input; InputNumber's min/max clamp immediately while typing.
+            aria-describedby={tabId === 'music' && max !== undefined ? `${idPrefix}-${field.key}-label` : undefined}
+            // Expose bounds on the editable input. InputNumber's own min/max would clamp while typing.
+            ref={input => {
+              if (!input) return;
+              input.min = String(min);
+              if (max === undefined) input.removeAttribute('max');
+              else input.max = String(max);
+            }}
             step={(field.step ?? unit) / unit}
             disabled={disabled}
             placeholder="--"

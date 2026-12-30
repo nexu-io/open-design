@@ -267,7 +267,7 @@ export function McpConnectionPage({
   const manual = info
     ? desktop
       ? claudeDesktopManualConnection(info, language)
-      : manualConnection(info, client.host, language)
+      : manualConnection(info, client.host, language, t)
     : '';
   const cursorDeeplink = client.id === 'cursor' ? buildCursorDeeplink(info) : null;
   const cloudConfig = info && httpTransport && supported && !desktop ? integrationConfig(info, client.host) : null;

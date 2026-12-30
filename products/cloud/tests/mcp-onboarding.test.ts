@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mcpCapabilities, mcpScenarios, platformExportExample, mcpBenefits, mcpReviewGuide, mcpFaq, mcpClientComparison } from '../studio/src/motion/mcpCapabilities.ts';
+import { cloudMcpCapabilities, cloudMcpFaq } from '../studio/src/motion/mcpCloudGuide.ts';
 import { assetNamingInstruction } from '../shared/asset-names.ts';
+import { settledAudioInstruction } from '../shared/external-media-mcp.ts';
 import { phase1Tools } from '../shared/phase1-tools.ts';
 import { cloudPhase1Tools } from '../shared/cloud-phase1-tools.ts';
 import { agentGuide, buildCloudIntegrationInfo, claudeDesktopManualConnection, integrationConfig, isIntegrationInfo, isStreamableHttpTransport, manualConnection, setupPrompt, supportsChatgptCloud, type IntegrationInfo } from '../shared/integration.ts';
@@ -138,6 +140,7 @@ test('connection guidance exposes the maintained media workflow without asking f
   const info: IntegrationInfo = { name: 'OpenMotion', version: '1.0.0', dataDirectory: '/fixture/data', previewUrl: 'http://127.0.0.1:4567', tools: phase1Tools,
     transport: { type: 'stdio', command: 'node', args: ['/fixture/mcp.ts'], cwd: '/fixture', env: { APP_DATA_DIR: '/fixture/data' } } };
   const guide = agentGuide(info, 'codex');
+  assert.ok(guide.includes(settledAudioInstruction));
   const v2Info: IntegrationInfo = { ...info, kernelMode: 'v2', mcpProfile: 'opendesign', tools: [{ name: 'opendesign_discover', description: 'Discover the workspace' }] };
   for (const text of [agentGuide(v2Info, 'codex'), setupPrompt(v2Info, 'codex', 'en')]) {
     assert.match(text, /opendesign_discover\(target="workspace"\)/);
@@ -146,6 +149,9 @@ test('connection guidance exposes the maintained media workflow without asking f
   assert.ok(guide.includes(reviewCommentsPrompt({ dataDirectory: info.dataDirectory, previewUrl: info.previewUrl })));
   for (const operation of ['openmotion_capability_discover', 'openmotion_capability_run', 'openmotion_job_manage', 'openmotion_asset_manage', 'openmotion_media_use', 'inspect', 'reference', 'models', 'schema', 'generate', 'status', 'cancel', 'requestId', 'jobId']) assert.ok(guide.includes(operation), operation);
   const profiles = JSON.parse(readFileSync(new URL('../shared/mcp-profiles.json', import.meta.url), 'utf8'));
+  for (const profile of ['phase1', 'phase1-cloud']) {
+    assert.ok(profiles[profile].instructions.includes(settledAudioInstruction), profile);
+  }
   for (const metaTool of ['openmotion_capability_discover', 'openmotion_capability_run', 'openmotion_job_manage', 'openmotion_asset_manage']) {
     assert.ok(profiles.phase1.instructions.includes(metaTool), `phase1.instructions: ${metaTool}`);
   }
@@ -160,7 +166,22 @@ test('connection guidance exposes the maintained media workflow without asking f
 test('media example preserves setup and task continuation across supported languages', async () => {
   const media = mcpCapabilities.find(capability => capability.id === 'media')!;
   const translations = loadMcpUiTranslations();
-  assert.match(media.prompt, /inspect/);
+  const cloud = cloudMcpCapabilities.find(capability => capability.id === 'media')!;
+  assert.match(media.prompt, /not-included.*entitledModelIds or capabilities.*live model for the requested modality.*no upgrade entry.*continue/);
+  assert.match(media.prompt, /Only if .*no matching live entitlement.*upgrade.url/);
+  assert.doesNotMatch(cloud.prompt, /entitledModelIds or capabilities|no upgrade entry|upgrade.url|settingsHandoff/);
+  for (const { prompt } of [media, cloud]) {
+    assert.match(prompt, /may incur charges.*required paid generation consent before submitting/);
+    assert.doesNotMatch(prompt, /Free and Go do not include/);
+    for (const [locale, messages] of Object.entries(translations)) {
+      const required = prompt === cloud.prompt
+        ? ['modality', 'mediaEntitlement', 'action=models', 'source=live', 'capabilities.available', 'upgrade.instruction', 'entry=agent_media_upgrade_go', 'entry=agent_media_upgrade_free']
+        : ['upgrade.url', 'settingsHandoff'];
+      for (const token of ['not-included', 'entitledModelIds', 'capabilities', 'inspect', ...required]) {
+        assert.ok(messages[prompt]?.includes(token), `${locale}: ${token}`);
+      }
+    }
+  }
   assert.match(media.prompt, /Plus or above/);
   assert.match(media.prompt, /settingsHandoff from inspect.*page handoff/);
   assert.match(media.prompt, /not-included.*openmotion_open_preview with target=providers and entry=agent_media_upgrade_go for Go or entry=agent_media_upgrade_free for Free/);
@@ -179,7 +200,7 @@ test('media example preserves setup and task continuation across supported langu
   assert.match(chinesePrompt, /agent_media_upgrade_go.*agent_media_upgrade_free.*升级到 Plus.*agent_media_signed_out.*使用 OpenDesign 登录.*agent_media_key_rejected.*agent_media_handbook/);
   for (const [locale, messages] of Object.entries(translations) as [string, Record<string, string>][]) {
     const prompt = messages[media.prompt];
-    for (const token of ['upgrade.url', 'settingsHandoff', 'inspect', 'entry=agent_media_upgrade_go', 'entry=agent_media_upgrade_free']) {
+    for (const token of ['entry=agent_media_upgrade_go', 'entry=agent_media_upgrade_free']) {
       assert.ok(prompt?.includes(token), `${locale}: ${token}`);
     }
   }
@@ -191,6 +212,7 @@ test('media example preserves setup and task continuation across supported langu
   assert.match(setup, /## Media handbook handoff/);
   assert.match(setup, /settingsHandoff.*openmotion_open_preview.*target: "providers".*page handoff/);
   assert.match(setup, /signed-in account.*available: true.*unknown/);
+  assert.match(setup, /not-included.*entitledModelIds.*requested modality.*without asking to upgrade/);
   assert.match(setup, /not-included.*agent_media_upgrade_go.*agent_media_upgrade_free.*Upgrade to Plus.*directly/);
   assert.match(setup, /first present it as a clickable.*Upgrade to Plus \/ 升级到 Plus/);
   assert.match(setup, /confirms payment.*inspect again.*original request/);
@@ -356,6 +378,45 @@ test('library handbook capability documents single maxEdge and batch contact-she
   assert.match(library.prompt, /contact sheet.*action=read items=/);
 });
 
+test('MCP recovery instructions distinguish settled Cloud audio from interrupted tasks and pending saves', () => {
+  assert.match(settledAudioInstruction, /failed or cancelled Cloud audio task with audio_outcome_unknown and no pending save is terminal/);
+  assert.match(settledAudioInstruction, /remoteTerminal=true.*retryable=false/);
+  assert.match(settledAudioInstruction, /do not resume or poll it again/i);
+  assert.match(settledAudioInstruction, /resume.*409.*Studio no longer offers .*Check original task/);
+  assert.match(settledAudioInstruction, /MCP.*HTTP 200.*isError=true.*structuredContent\.error\.status=409/);
+  assert.match(settledAudioInstruction, /direct API.*HTTP 409/);
+  const reference = readFileSync(new URL('../docs/mcp-phase1-tools.md', import.meta.url), 'utf8');
+  assert.ok(reference.replaceAll('`', '').includes(settledAudioInstruction));
+  for (const tools of [phase1Tools, cloudPhase1Tools()]) {
+    for (const name of ['openmotion_assets', 'openmotion_assets_use', 'openmotion_media_use']) {
+      const { description } = tools.find(tool => tool.name === name)!;
+      assert.match(description, /resume.*original jobId.*stable requestId.*eligible.*remoteId/);
+      assert.match(description, /retry_save.*savePending|savePending.*retry_save/);
+      assert.ok(description.includes(settledAudioInstruction), name);
+    }
+  }
+});
+
+test('both library examples and FAQs explain settled Cloud audio in every MCP locale', () => {
+  const translations = loadMcpUiTranslations();
+  for (const [capabilities, faq] of [[cloudMcpCapabilities, cloudMcpFaq], [mcpCapabilities, mcpFaq]] as const) {
+    const library = capabilities.find(item => item.id === 'library')!;
+    const [question, answer] = faq.find(([q]) => q === 'Can I resume a Cloud audio task with an unknown result?')!;
+    assert.match(library.prompt, /action=resume.*original jobId.*stable requestId/);
+    assert.match(answer, /savePending.*retry_save/);
+    const messages = [library.description, library.prompt, answer];
+    for (const key of messages) assert.ok(key.includes(settledAudioInstruction));
+    for (const [locale, values] of Object.entries(translations)) {
+      assert.ok(values[question]?.trim(), locale);
+      for (const key of messages) {
+        for (const token of ['audio_outcome_unknown', 'remoteTerminal=true', 'retryable=false', 'HTTP 200', 'isError=true', 'structuredContent.error.status=409', 'HTTP 409']) {
+          assert.ok(values[key]?.includes(token), locale + ' missing ' + token);
+        }
+      }
+    }
+  }
+});
+
 test('capability-center handbook documents live sound-effects, 3d-asset (.glb), and 3d-world capabilities with spend approval and requestId resumption', () => {
   const center = mcpCapabilities.find(item => item.id === 'capability-center')!;
   assert.match(center.description, /sound effects/i);
@@ -420,6 +481,7 @@ test('cloud Streamable HTTP guidance describes cloud media import and deferred o
     tools: [{ name: 'openmotion_get_project', description: 'Read a workspace project.' }],
   });
   const cloudGuide = agentGuide(cloudInfo, 'codex');
+  assert.ok(cloudGuide.includes(settledAudioInstruction));
   const grantPolicy = cloudGuide.split('\n').find(line => line.includes('requireSignupGrant=true'))!;
   assert.doesNotMatch(cloudGuide, /yellow flower/i);
   for (const token of ['action=inspect', 'eligible model', 'user', 'once', 'unique requestId', 'same jobId', 'signupImageCredit', 'pricing', 'signup_grant_restricted', 'retryable=false', 'allowed', 'defaultValue', 'new requestId']) {
@@ -490,5 +552,72 @@ test('signup credit instructions use the hosted grant-only option and cover reco
     for (const token of ['action=inspect', 'requireSignupGrant=true', 'requestId', 'jobId', 'signupImageCredit', 'signup_grant_restricted', 'retryable=false', 'allowed', 'defaultValue', 'quality', 'size']) {
       assert.ok(values[scenario.prompt]?.includes(token), token);
     }
+  }
+});
+
+test('hosted MCP pricing is discoverable and the localized example only requests a quote', async () => {
+  const { hostedMediaQuote } = await import('../studio/src/motion/mcpCapabilities.ts');
+  const { renderCloudInstallGuide } = await import('../src/services/cloud-onboarding.ts');
+  const options = { product: 'opengame', publicOrigin: 'https://game.example.test' } as const;
+  const info = buildCloudIntegrationInfo({ ...options, authMode: 'oidc', version: '1', tools: [] });
+  const install = await renderCloudInstallGuide({ ...options, runtimeRoot: '.' });
+  assert.match(install, /action=estimate/);
+  assert.ok(agentGuide(info, 'codex').includes(hostedMediaQuote.prompt));
+  assert.match(info.tools.find(tool => tool.name === 'openmotion_media_use')!.description, /quote_unavailable/);
+  const locales = JSON.parse(readFileSync(new URL('../studio/src/i18n/mcp-migration-ui.json', import.meta.url), 'utf8'));
+  for (const locale of NON_ENGLISH_LOCALES) {
+    const strings = locales[locale];
+    assert.ok(strings[hostedMediaQuote.title]);
+    assert.match(strings[hostedMediaQuote.prompt], /action=models.*action=estimate/);
+    assert.doesNotMatch(strings[hostedMediaQuote.prompt], /action=generate/);
+    assert.match(strings[hostedMediaQuote.help], /media:generate/);
+  }
+});
+
+test('hosted media instructions require a fresh price and consent before paid generation', async () => {
+  const { renderCloudInstallGuide } = await import('../src/services/cloud-onboarding.ts');
+  const options = { product: 'opengame', publicOrigin: 'https://game.example.test' } as const;
+  const info = buildCloudIntegrationInfo({ ...options, authMode: 'oidc', version: '1', tools: [] });
+  const install = await renderCloudInstallGuide({ ...options, runtimeRoot: '.' });
+  const guide = agentGuide(info, 'codex').split('## Cloud Asset Import')[1];
+  for (const instructions of [
+    ...info.tools.filter(tool => ['openmotion_media_use', 'openmotion_assets_use'].includes(tool.name)).map(tool => tool.description),
+    install, guide,
+  ]) {
+    assert.match(instructions, /action=estimate.*show the price.*wait for.*approval/i);
+    assert.match(instructions, /requote.*expir.*settings change/i);
+    assert.match(instructions, /quote_unavailable.*tell the user.*free.*stop/i);
+  }
+  assert.match(install, /action=models.*action=estimate.*approval.*action=generate/s);
+  assert.match(guide, /models.*action=estimate.*approval.*openmotion_assets_use generate/s);
+});
+
+test('hosted MCP documents its own one-output limit', () => {
+  const text = readFileSync(new URL('../docs/mcp-phase1-tools.md', import.meta.url), 'utf8');
+  assert.match(text, /hosted MCP.*one output.*quote_unavailable/i);
+  assert.doesNotMatch(text, /pricing service supports one output/);
+});
+
+test('hosted setup instructions wait for the brief and price approval', () => {
+  const info = buildCloudIntegrationInfo({ product: 'opengame', publicOrigin: 'https://game.example.test', authMode: 'oidc', version: '1', tools: [] });
+  for (const locale of ['en', 'zh-CN'] as const) {
+    assert.match(setupPrompt(info, 'codex', locale), /action=models.*action=estimate.*quote_unavailable/s);
+  }
+});
+
+test('hosted MCP describes image upload actions, recovery and a localized starter', async () => {
+  const { hostedImageUpload } = await import('../studio/src/motion/mcpCapabilities.ts');
+  const { hostedOpenGameTools } = await import('../shared/integration.ts');
+  const { imageUploadActions } = await import('../shared/mcp-image-upload.ts');
+  const tool = hostedOpenGameTools.find(tool => tool.name === hostedImageUpload.tools[0]);
+  assert.ok(tool && 'actions' in tool);
+  for (const action of imageUploadActions) assert.ok(tool.actions.includes(action));
+  assert.match(tool.description, /sandbox.*assets:write/);
+  const copy = JSON.parse(readFileSync(new URL('../studio/src/i18n/mcp-image-upload.json', import.meta.url), 'utf8'));
+  for (const locale of NON_ENGLISH_LOCALES) {
+    const messages = copy[locale];
+    assert.ok(messages[hostedImageUpload.title], locale);
+    assert.match(messages[hostedImageUpload.prompt], /cover\.png.*assetId.*versionId/);
+    assert.match(messages[hostedImageUpload.description], /16 MiB.*assets:write.*Codex/);
   }
 });

@@ -4,17 +4,18 @@ import { z } from "zod";
 import { dialog, type BrowserWindow } from "electron";
 import { deriveAccountKey, SafeJsonFile } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
-import { studio, projectId } from "./project-route.js";
+import { studio, recentProject, type RecentProject } from "./project-route.js";
 
 const schema = z.strictObject({
   id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+  kind: z.enum(["agent", "design", "tv"]).optional(),
   visited: z.number().int().nonnegative(),
 });
 const lifetime = 30 * 86400_000;
 
 export function attachRecentProject(
   win: BrowserWindow, runtime: DesktopShellRuntime, zh: boolean, ready: () => boolean,
-  navigate: (project: { id: string }) => void,
+  navigate: (project: RecentProject) => void,
 ): () => Promise<void> {
   const labels = zh ? projectText.zh : projectText.en;
   const view = win.webContents;
@@ -30,10 +31,9 @@ export function attachRecentProject(
   });
   function remember() {
     const owner = account()?.activeAccountId;
-    const url = view.getURL();
-    const id = url.startsWith(studio) && projectId(url);
-    if (!owner || !id) return;
-    try { file(owner).write({ id, visited: Date.now() }); }
+    const project = recentProject(view.getURL());
+    if (!owner || !project) return;
+    try { file(owner).write({ ...project, visited: Date.now() }); }
     catch { return; } // fail-open: optional history must never block editing or startup.
   }
   let pending: AbortController | undefined;
@@ -76,12 +76,28 @@ export function attachRecentProject(
       const identity = await read("auth/me");
       if (!valid()) return;
       if (identity?.authenticated !== true || identity.user?.id !== current.activeAccountId) throw Error("Account changed");
-      // The catalog requires projects:read and excludes trashed projects.
-      const catalog = await read("api/projects");
-      if (!Array.isArray(catalog?.projects) || !catalog.projects.some((p: { id?: unknown }) => p?.id === saved.id)) {
-        throw Error("Project unavailable");
+      const { kind, id } = saved;
+      let allowed: boolean;
+      switch (kind) {
+        case "agent":
+          allowed = (await read("cloud-api/super-agent/chats/" + id))?.conversation?.id === id;
+          break;
+        case "design":
+          allowed = (await read("api/design/projects/" + id))?.projectId === id;
+          break;
+        case "tv":
+          allowed = (await read("api/opentv/projects/" + id))?.project?.id === id;
+          break;
+        default: {
+          // Legacy files have no kind. The catalog excludes trashed projects.
+          const catalog = await read("api/projects");
+          allowed = Array.isArray(catalog?.projects) && catalog.projects.some((p: { id?: unknown }) => p?.id === id);
+        }
       }
-      if (valid() && !signal.aborted && projectId(view.getURL()) !== saved.id) navigate({ id: saved.id });
+      if (!allowed) throw Error("Project unavailable");
+      if (!valid() || signal.aborted) return;
+      const active = recentProject(view.getURL());
+      if (active?.id !== id || active.kind !== kind) navigate(kind ? { kind, id } : { id });
     } catch {
       message(labels.denied);
     } finally { pending = undefined; }

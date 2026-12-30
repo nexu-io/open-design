@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, lte, sql } from 'drizzle-orm';
 import type { V2BillingRoute, V2Caller } from '../../tracking/v2/enums.ts';
 import { CloudError } from '../contracts/errors.ts';
 import type { JobProgressEvent } from '../contracts/events.ts';
@@ -9,6 +9,7 @@ import { asUpdate } from '../db/helpers.ts';
 import type { AssetModality } from '../db/schema/blobs-assets.ts';
 import { jobs } from '../db/schema/jobs.ts';
 import type { Logger } from '../infra/logger.ts';
+import { claimInterruptedSubmission, type SubmissionCheckpoint } from './media-submission-checkpoint.ts';
 import type { LibraryFileLocation } from '../services/shelf-asset-store.ts';
 import { parseLocation } from './media-location.ts';
 import type { MediaQueueCoordinationStore } from './media-queue-coordination.ts';
@@ -91,6 +92,12 @@ export interface ParsedGenerationInput {
   cachedUploadedInputs: UploadedReferenceRecord[];
 }
 
+export function isLegacyMcpJob(raw: Record<string, unknown>): boolean {
+  // Pilot also used these MCP surfaces. Preserve the settings without inferring caller identity.
+  return raw.caller === undefined && raw.preserveVideoParameters === undefined
+    && (raw.entrySurface === 'mcp_media_use' || raw.entrySurface === 'mcp_assets_use');
+}
+
 export function parseMediaGenerationInput(raw: Record<string, unknown>): ParsedGenerationInput {
   const modalityRaw = raw.modality;
   if (modalityRaw !== 'image' && modalityRaw !== 'video' && modalityRaw !== 'audio') {
@@ -159,7 +166,8 @@ export function parseMediaGenerationInput(raw: Record<string, unknown>): ParsedG
 
   return {
     ...(raw.requireSignupGrant === true ? { requireSignupGrant: true } : {}),
-    ...(modalityRaw === 'video' && raw.preserveVideoParameters === true ? { preserveVideoParameters: true } : {}),
+    ...(modalityRaw === 'video' && (raw.caller === 'external_client' || raw.preserveVideoParameters === true || isLegacyMcpJob(raw))
+      ? { preserveVideoParameters: true } : {}),
     modality: modalityRaw,
     mode,
     modelId,
@@ -241,7 +249,8 @@ export function parseMediaGenerationInput(raw: Record<string, unknown>): ParsedG
 }
 
 export type ClaimMediaJobOutcome =
-  | { kind: 'claimed'; row: typeof jobs.$inferSelect }
+  | { kind: 'claimed'; row: typeof jobs.$inferSelect; recovering?: SubmissionCheckpoint }
+  | { kind: 'submission_leased'; delayMs: number }
   | { kind: 'cap_exceeded'; row: typeof jobs.$inferSelect }
   | { kind: 'poll_cap_exceeded'; row: typeof jobs.$inferSelect }
   | { kind: 'skipped'; terminal?: boolean; pendingSaveRetry?: PersistedSavePendingRetry }
@@ -275,71 +284,64 @@ export async function claimOrTakeOverMediaJob(params: {
   if (queuedClaim.kind === 'claimed') return { kind: 'claimed', row: queuedClaim.job };
   if (queuedClaim.kind === 'cap_exceeded') return { kind: 'cap_exceeded', row: queuedClaim.job };
 
-  let candidate: typeof jobs.$inferSelect | undefined;
-  if (typeof db.select === 'function') {
-    const retryQuery = db.select().from(jobs).where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId)));
+  const readCandidate = async () => {
+    if (typeof db.select !== 'function') return undefined;
+    const retryQuery = db
+      .select()
+      .from(jobs)
+      .where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId)));
     const retryRows = typeof retryQuery?.limit === 'function' ? await retryQuery.limit(1) : await retryQuery;
-    candidate = Array.isArray(retryRows) ? (retryRows[0] as typeof jobs.$inferSelect | undefined) : undefined;
-  }
-
-  if (!candidate || typeof candidate.id !== 'string' || (candidate.state !== 'running' && candidate.state !== 'cancelling')) {
-    const pendingSaveRetry = extractQueuedSavePendingRetry(candidate);
+    return Array.isArray(retryRows) ? (retryRows[0] as typeof jobs.$inferSelect | undefined) : undefined;
+  };
+  const isStale = (row: typeof jobs.$inferSelect) =>
+    row.claimToken !== null
+    && row.updatedAt instanceof Date
+    && now.getTime() - row.updatedAt.getTime() >= staleClaimTimeoutMs;
+  const snapshot = await readCandidate();
+  if (
+    !snapshot
+    || typeof snapshot.id !== 'string'
+    || (snapshot.state !== 'running' && snapshot.state !== 'cancelling')
+  ) {
+    const pendingSaveRetry = extractQueuedSavePendingRetry(snapshot);
     return {
       kind: 'skipped',
-      terminal: candidate?.state === 'cancelled' || candidate?.state === 'failed',
+      terminal: snapshot?.state === 'cancelled' || snapshot?.state === 'failed',
       ...(pendingSaveRetry ? { pendingSaveRetry } : {}),
     };
   }
 
-  if (retrySave && (!candidate.savePending || !candidate.remoteId)) {
+  if (retrySave && (!snapshot.savePending || !snapshot.remoteId)) {
     return { kind: 'skipped' };
   }
-  if (retrySave && expectedSaveRetry && !matchesExpectedSavePendingRetry(candidate.inputPayload, expectedSaveRetry)) {
+  if (retrySave && expectedSaveRetry && !matchesExpectedSavePendingRetry(snapshot.inputPayload, expectedSaveRetry)) {
     return { kind: 'skipped' };
   }
 
-  const isUnlockedPollWakeup = !retrySave && candidate.claimToken === null && Boolean(candidate.remoteId);
-  const isStaleCrashTakeover =
-    candidate.claimToken !== null
-    && candidate.updatedAt instanceof Date
-    && now.getTime() - candidate.updatedAt.getTime() >= staleClaimTimeoutMs;
+  // SQL now() retains sub-millisecond precision on cancellation. Wait through
+  // the last partial millisecond before testing the stale cutoff in PostgreSQL.
+  if (snapshot.state === 'cancelling' && snapshot.claimToken && snapshot.updatedAt instanceof Date
+    && params.canDeferPollWakeup && snapshot.updatedAt.getTime() + staleClaimTimeoutMs >= now.getTime()) {
+    return { kind: 'submission_leased', delayMs: Math.max(10, snapshot.updatedAt.getTime() + staleClaimTimeoutMs - now.getTime()) };
+  }
 
-  if (isStaleCrashTakeover && !candidate.remoteId) {
-    const unknownMsg =
-      'Worker interrupted before upstream task confirmation; check workspace assets before retrying';
-    const failedUnknown = await db
-      .update(jobs)
-      .set(
-        asUpdate(jobs, {
-          state: 'failed',
-          stage: 'failed',
-          failureStage: 'generate',
-          remoteTerminal: false,
-          savePending: false,
-          errorCode: 'request_state_unknown',
-          errorMessage: unknownMsg,
-          workerId: null,
-          claimToken: null,
-          terminalAt: now,
-          updatedAt: now,
-        }),
-      )
-      .where(
-        and(
-          eq(jobs.id, jobId),
-          eq(jobs.workspaceId, workspaceId),
-          eq(jobs.state, candidate.state),
-          eq(jobs.claimToken, candidate.claimToken!),
-        ),
-      )
-      .returning();
-    if (failedUnknown.length === 0) {
+  let candidate = snapshot;
+  if (!snapshot.remoteId) {
+    const stale = isStale(snapshot);
+    const outcome = await claimInterruptedSubmission(params, snapshot, now, stale);
+    if (outcome) return outcome;
+    if (!stale) return { kind: 'skipped' };
+    // The owner may have persisted an ID or yielded to polling since our read.
+    const latest = await readCandidate();
+    if (!latest?.remoteId) {
       return { kind: 'skipped' };
     }
-    return { kind: 'crashed_pre_submit', row: candidate, message: unknownMsg };
+    candidate = latest;
   }
 
-  if ((isUnlockedPollWakeup || isStaleCrashTakeover) && candidate.remoteId) {
+  if (candidate.state !== 'running' && candidate.state !== 'cancelling') return { kind: 'skipped' };
+  const isUnlockedPollWakeup = !retrySave && candidate.claimToken === null && Boolean(candidate.remoteId);
+  if ((isUnlockedPollWakeup || isStale(candidate)) && candidate.remoteId) {
     const nextStage = candidate.stage && candidate.stage !== 'claiming' ? candidate.stage : retrySave ? 'saving' : 'polling';
     const buildClaimPatch = (state: 'running' | 'cancelling') =>
       asUpdate(jobs, {
@@ -408,6 +410,10 @@ export async function claimOrTakeOverMediaJob(params: {
           eq(jobs.id, jobId),
           eq(jobs.workspaceId, workspaceId),
           eq(jobs.state, candidate.state),
+          eq(jobs.remoteId, candidate.remoteId),
+          candidate.state === 'cancelling' && candidate.claimToken !== null
+            ? lte(jobs.updatedAt, new Date(now.getTime() - staleClaimTimeoutMs))
+            : eq(jobs.updatedAt, candidate.updatedAt),
           candidate.claimToken === null ? isNull(jobs.claimToken) : eq(jobs.claimToken, candidate.claimToken),
           retrySave && expectedSaveRetry ? buildSavePendingRetryMatchWhere(expectedSaveRetry) : undefined,
         ),
@@ -538,6 +544,7 @@ export async function tryCooperativeMediaBusyRequeue(params: {
     ...(params.uploadedInputsSnapshot.length > 0 ? { __cachedUploadedInputs: params.uploadedInputsSnapshot } : {}),
   };
 
+  delete nextInputPayload.__velaSubmission;
   const updatedQueued = await params.db
     .update(jobs)
     .set(
@@ -794,4 +801,23 @@ export async function yieldCooperativeMediaPoll(params: {
     progress: params.nextProgress,
     delayMs: params.delayMs,
   };
+}
+
+/** Update queue hints only after the remote task ID is durably recorded. */
+export async function markMediaInFlight(
+  deps: { coordination?: MediaQueueCoordinationStore; promoteToInFlightPriority?: () => Promise<void>; logger: Logger },
+  workspaceId: string, modality: AssetModality, jobId: string,
+): Promise<void> {
+  try {
+    await deps.coordination?.clearConcurrencyProbe?.(workspaceId, modality);
+  } catch {
+    // The probe also expires by TTL.
+    deps.logger.warn('Failed to clear media concurrency probe', { jobId, workspaceId });
+  }
+  try {
+    await deps.promoteToInFlightPriority?.();
+  } catch {
+    // The accepted task remains recoverable at its previous priority.
+    deps.logger.warn('Failed to promote in-flight media job', { jobId, workspaceId });
+  }
 }

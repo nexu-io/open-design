@@ -7,7 +7,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { AccountSummary } from '../../../shared/provider-directory';
 import { I18nProvider, type Locale } from '../i18n/I18n';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
-import { AccountSettings, fetchAccountSummary, readHostedAccountSummary, resetAccountSummaryCacheForTest, syncHostedActiveWorkspace, useAccountSummary } from './AccountSettings';
+import { fetchAccountSummary, readHostedAccountSummary, resetAccountSummaryCacheForTest, syncHostedActiveWorkspace, useAccountSummary } from './AccountSettings';
+import { AccountSettings } from './AccountSettingsPanel';
 import { getHostedSubscriptionAccount, setHostedSubscriptionAccount } from './accountOffer';
 import { notifyRuntimesChanged, resetAgentRuntimesCacheForTest, useAgentRuntimes } from './useAgentRuntimes';
 import { openPlansDialogWith } from './upgradeRouting';
@@ -64,7 +65,7 @@ it.each([false, true])('opens hosted sign-in from the Account offer with trackin
     expect(login.pathname).toBe('/auth/login');
     expect(Object.fromEntries(login.searchParams)).toEqual({
       returnTo, surface: 'cloud_web',
-      ...(suppressed ? { tracking: 'off' } : { hook_id: 'onboarding_signin', entry_id: entryId, device_id: expect.stringMatching(uuid) }),
+      ...(suppressed ? { tracking: 'off' } : { hook_id: 'onboarding_signin', entry_id: entryId, journey_id: entryId, device_id: expect.stringMatching(uuid) }),
     });
     expect(hooks.request.mock.calls.every(([, method]) => method !== 'POST')).toBe(true);
   } finally {
@@ -789,7 +790,7 @@ it('omits the retired Account upgrade card for signed-in Free accounts', async (
 });
 
 it('shares the exact entry_id between SignInGuide and UpgradeGuide element_viewed and their CTA clicks', async () => {
-  const { AccountStatus, UpgradeGuide, useAccountSignIn } = await import('./AccountSettings');
+  const { AccountStatus, UpgradeGuide, useAccountSignIn } = await import('./AccountSettingsPanel');
   setCachedCloudDisklessMode(false);
   resetAccountSummaryCacheForTest();
   setPrivateSwrIdentity(null);

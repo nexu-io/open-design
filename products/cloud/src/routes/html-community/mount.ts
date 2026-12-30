@@ -1,3 +1,4 @@
+import { publicServerPath, resolveMergedSiteBase, type MergedSiteConfig } from '../../infra/merged-site.ts';
 import type { Redis } from 'ioredis';
 import { createSeoQuota } from '../../services/html-community/seo-quota.ts';
 import type { PublishApprovals } from '../../../shared/publish-approval.ts';
@@ -37,7 +38,7 @@ import { createHtmlSnapshotHostRoutes } from './snapshot-host.ts';
 
 export { resolveHtmlCommunityLegacyRedirect };
 
-type HtmlMountConfig = ReviewConfig & {
+type HtmlMountConfig = ReviewConfig & MergedSiteConfig & {
   PREVIEW_PUBLIC_ORIGIN?: string;
   objectStorageConfigured?: boolean;
   APP_DATA_DIR?: string;
@@ -180,6 +181,10 @@ export function mountHtmlCommunityApiRoutes(
     createHtmlCommunityRoutes({
       service: deps.service,
       authenticate: deps.authenticate,
+      publicUrl: (request, path) => {
+        const base = resolveMergedSiteBase(deps.config, request);
+        return base ? base.origin + publicServerPath(path, base) : new URL(path, deps.config.APP_PUBLIC_ORIGIN).href;
+      },
       authStore: deps.authStore,
       gateway: deps.gateway,
       limiter: deps.limiter,

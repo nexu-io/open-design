@@ -23,7 +23,7 @@ import { ModelEditor, modelKindLabel } from './ModelEditor';
 import { modelDisplayLabel, modelMediaCapabilities, shouldShowInlineModelId } from './modelMediaCapabilities';
 import { ModelCatalog } from './ModelCatalog';
 import { apiKeyError, apiUrlError, providerNameError } from './settingsValidation';
-import { AccountStatus, useAccountSignIn } from './AccountSettings';
+import { AccountStatus, useAccountSignIn } from './AccountSettingsPanel';
 import { RiAccountCircleLine, RiAddLine, RiArrowLeftLine, RiArrowRightLine, RiCheckLine, RiCheckboxCircleLine, RiCloseLine, RiExternalLinkLine, RiEyeLine, RiEyeOffLine, RiFilter3Line, RiInformationLine, RiMore2Line, RiRefreshLine, RiSearchLine } from "open-design-ui/icons";
 export { kindLabels, modelKindLabel } from './ModelEditor';
 const categories = [{ id: 'all', label: 'All providers' }, { id: 'configured', label: 'Configured' }, { id: 'multimodal', label: 'Multimodal' }, { id: 'language', label: 'Language' }, { id: 'media', label: 'Media' }, { id: 'local', label: 'Local' }, { id: 'custom', label: 'Custom' }];

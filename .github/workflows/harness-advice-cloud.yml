@@ -1,0 +1,70 @@
+name: Harness advice (cloud)
+
+# harness-advice.yml skips products/, and GitHub ignores workflows inside it.
+on:
+  pull_request:
+    branches: [next]
+    paths: ["products/cloud/**", ".github/workflows/harness-advice-cloud.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harness-advice-cloud-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  advice:
+    name: od-harness for products/cloud (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GIT_LFS_SKIP_SMUDGE: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Make products/cloud the repository root
+        run: |
+          # The harness reads its config, baseline and CODEOWNERS from the Git root.
+          commit() { git -c user.name=ci -c user.email=ci@example.invalid commit-tree "$@"; }
+          base=$(commit "$(git rev-parse HEAD^1:products/cloud)" -m base)
+          head=$(commit "$(git rev-parse HEAD:products/cloud)" -p "$base" -m head)
+          git checkout --quiet --detach "$head"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install public tools from the lockfile
+        run: |
+          # A full install needs private packages. Knip loads the build, test and database configs.
+          mkdir "$RUNNER_TEMP/tools"
+          jq '{name: "harness-tools", version: "0.0.0", private: true, devDependencies: (.devDependencies | {
+            "@opendesignai/harness", jscpd, knip, oxlint, vite, vitest, "@vitejs/plugin-react",
+            "@tailwindcss/vite", esbuild, "drizzle-kit"})}' package.json > "$RUNNER_TEMP/tools/package.json"
+          cp package-lock.json "$RUNNER_TEMP/tools/"
+          npm ci --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund
+          mv "$RUNNER_TEMP/tools/node_modules" node_modules
+      - name: Compare with the PR base
+        run: |
+          # Advisory mode exits 0 on findings and fails only when a check could not run.
+          env -u GITHUB_STEP_SUMMARY node_modules/.bin/od-harness verify --ci --base "$(git rev-parse HEAD^1)" \
+            --advisory --result-file "$RUNNER_TEMP/harness.json" > /dev/null 2> "$RUNNER_TEMP/harness.log" ||
+            { grep -v '^::warning' "$RUNNER_TEMP/harness.log"; exit 1; }
+          # Lint also lists, and annotates, violations older than this PR. Show only those on changed lines.
+          jq -r '
+            def safe: tostring | gsub("[[:cntrl:]]"; " ") | .[:400];
+            # Lines starting with "Frozen at" are per-file totals of the same violations.
+            def new: select(.severity != "notice" and .isNew != false and (.message | startswith("Frozen at") | not));
+            if ["lint-scope", "lint", "size", "ratchet", "clones", "unused"] - [.checks[].id] != []
+              then error("Incomplete harness report") end
+            | [.checks[].diagnostics[] | new
+              | "    products/cloud/\(.file | safe):\(.line // "-")  \(.rule // .kind | safe)"] as $rows
+            | (if $rows == [] then "### 没有新增问题 · No new findings"
+               else "### 有新增问题 · Advisory only", "    File:line  Rule", $rows[:1000][] end),
+              "", (.checks[] | "- \(.id) \(.status) (\([.diagnostics[] | new] | length) new)")
+          ' "$RUNNER_TEMP/harness.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Report unavailable verification
+        if: failure()
+        run: echo '### 没跑成 · Verification unavailable' >> "$GITHUB_STEP_SUMMARY"

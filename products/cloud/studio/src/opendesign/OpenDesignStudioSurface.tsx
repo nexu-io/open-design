@@ -10,6 +10,7 @@ import type { SuperAgentDesignModuleId, SuperAgentResourceAttachment } from '../
 import { useI18n as useHostI18n } from '../i18n/I18n';
 import { useShownStudioTheme } from '../utils/studioTheme';
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
+import { registerDraftSource } from '../utils/desktopDrafts';
 import { queueSuperAgentHandoff } from '../motion/superAgentHandoff';
 import { buildLoginUrl, navigateToHostedLogin } from '../motion/accountLogin';
 import { startDirectAccountSignIn } from '../motion/directSignIn';
@@ -211,6 +212,8 @@ export default function OpenDesignStudioSurface({
   const setHasUnsavedDraft = useCallback((dirty: boolean) => {
     unsavedRef.current = dirty;
   }, []);
+  // Saving a design is the user's choice, so the desktop client may only ask, never flush it.
+  useEffect(() => registerDraftSource({ status: () => (unsavedRef.current ? 'unsaved' : 'saved') }), []);
 
   const { runtime, failed, workspaceRevoked, refresh, select, logout } = useCloudWorkspaceSession({
     shouldHoldRevokedWorkspace: () => unsavedRef.current,

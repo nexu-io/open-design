@@ -5,7 +5,7 @@ import type { SuperAgentArtifact } from '../../../shared/super-agent';
 import { gameFetch, gameResourceUrl } from '../gameHostBoundary/api';
 import { gamePortalRoot } from '../gameHostBoundary/chrome';
 import { appendDownloadParam, safeFilenameSlug } from './ArtifactDeliverableCard';
-import { downloadGameFile } from './gameDownload';
+import { downloadGameFile, parseDispositionFilename } from './gameDownload';
 import { zipStore } from './gamePublish/gamePackage';
 import { normalizeMediaUrl, resolveArtifactMediaUrl } from './MediaPreviewLightbox';
 import { resolveMotionExportDownloadUrl } from './motionExportUrls';
@@ -143,19 +143,6 @@ function extractExtension(raw?: string | null): string | null {
   const base = cleaned.split('/').pop() ?? cleaned;
   const match = /\.([a-z0-9]{1,8})$/i.exec(base);
   return match ? match[1].toLowerCase() : null;
-}
-
-function parseDispositionFilename(disposition: string): string | null {
-  const utf8Match = /filename\*=UTF-8''([^;\s]+)/i.exec(disposition);
-  if (utf8Match?.[1]) {
-    try {
-      return decodeURIComponent(utf8Match[1]);
-    } catch {
-      // fail-open: malformed percent-encoding in Content-Disposition falls back to plain filename
-    }
-  }
-  const plainMatch = /filename="([^"]+)"/i.exec(disposition);
-  return plainMatch?.[1] ?? null;
 }
 
 function extensionFromContentType(contentType: string | null): string | null {

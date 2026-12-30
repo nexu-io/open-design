@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { validateGifOptions } from '../services/export-options.ts';
+import { apiErrorResponse } from '../entrypoints/api-error-response.ts';
 import type { ExportExpectation } from '../../shared/export-spec.ts';
 import { assertWorkspaceWritable, hasMinRole, hasScope, isWriteScope, type AuthContext, type PatScope } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
@@ -121,9 +122,8 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
   const exportsOnly = deps.exportsOnly === true;
 
   app.onError((error, c) => {
-    if (isCloudError(error)) {
-      return c.json(error.toJSON(), error.status as ContentfulStatusCode);
-    }
+    const response = apiErrorResponse(error, c);
+    if (response) return response;
     return c.json(
       {
         code: 'INTERNAL_ERROR',
@@ -140,6 +140,10 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
     const projectId = requireParam(c, 'projectId');
     const body = await readOptionalJsonBody(c);
 
+    const format = (body.format ?? 'mp4') as ExportFormat;
+    validateGifOptions(format, body);
+    const settings = body.settings && typeof body.settings === 'object' && !Array.isArray(body.settings)
+      ? body.settings as Record<string, unknown> : undefined;
     const started = await exportService.startExport(auth, projectId, {
       expectedRevision: body.expectedRevision as string | undefined,
       expectedVersionId: body.expectedVersionId as string | undefined,
@@ -147,12 +151,13 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
       idempotencyKey: body.idempotencyKey as string | undefined,
       compositionPath: (body.compositionPath ?? body.composition) as string | undefined,
       outputName: (body.outputName ?? body.filename) as string | undefined,
-      format: body.format as ExportFormat | undefined,
+      format,
       phase1: typeof body.phase1 === 'boolean' ? body.phase1 : undefined,
-      settings:
-        body.settings && typeof body.settings === 'object' && !Array.isArray(body.settings)
-          ? (body.settings as Record<string, unknown>)
-          : undefined,
+      settings: format === 'gif' && (body.gifLoop !== undefined || body.fps !== undefined) ? {
+        ...(body.gifLoop !== undefined && { gifLoop: body.gifLoop }),
+        ...(body.fps !== undefined && { fps: body.fps }),
+        ...settings,
+      } : settings,
       expected: body.expected as ExportExpectation | undefined,
       workId: body.workId as string | undefined,
       exportRoute: 'studio',
@@ -197,7 +202,7 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
 
   // GET & HEAD /projects/:projectId/renders/file/:filename
   // NOTE: Hono routes HEAD through GET handlers (`c.req.method === 'HEAD'`).
-  // Answer HEAD directly from PG metadata (NEVER redirect HEAD to a GET-signed S3 URL!).
+  // By default, answer HEAD directly from PG metadata (NEVER redirect HEAD to a GET-signed S3 URL!).
   if (!exportsOnly) {
     app.get('/projects/:projectId/renders/file/:filename', async (c) => {
     const auth = resolveAuth(c, deps);
@@ -205,6 +210,13 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
     const projectId = requireParam(c, 'projectId');
     const filename = requireParam(c, 'filename');
     const meta = await exportService.getExportFileMetadataByName(auth, projectId, filename);
+    const isDownload =
+      c.req.query('download') !== undefined &&
+      c.req.query('download') !== '0' &&
+      c.req.query('download') !== 'false';
+    if (isDownload && c.req.query('delivery') === 'stream') {
+      return exportService.downloadExportFile(auth, meta.jobId, c.req.raw);
+    }
     if (c.req.method === 'HEAD') {
       return new Response(null, {
         status: 200,
@@ -218,10 +230,6 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
         },
       });
     }
-    const isDownload =
-      c.req.query('download') !== undefined &&
-      c.req.query('download') !== '0' &&
-      c.req.query('download') !== 'false';
     const isFrame =
       !isDownload &&
       meta.mimeType.startsWith('video/') &&
@@ -394,11 +402,14 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
   if (!exportsOnly) app.delete('/render/:jobId', handleDelete);
 
   // GET & HEAD /exports/:jobId/download & /render/:jobId/download
-  // Answer HEAD directly from PG metadata (NO S3 redirect); GET returns 302 Presigned GET (attachment).
+  // By default, answer HEAD directly from PG metadata (NO S3 redirect); GET returns 302 Presigned GET (attachment).
   const handleDownloadFile = async (c: Context) => {
     const auth = resolveAuth(c, deps);
     assertAuthorized(auth, 'projects:read');
     const jobId = requireParam(c, 'jobId');
+    if (c.req.query('delivery') === 'stream') {
+      return exportService.downloadExportFile(auth, jobId, c.req.raw);
+    }
     if (c.req.method === 'HEAD') {
       const meta = await exportService.getExportFileMetadata(auth, jobId);
       return new Response(null, {

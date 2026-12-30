@@ -1,3 +1,4 @@
+import { DesktopPreviewFrame } from '../DesktopPreviewFrame';
 import { isolatedPreviewOrigin } from "../../player/lib/previewLease";
 import { IsolatedHoverPlayer } from "../../player/components/IsolatedHoverPlayer";
 import { Button } from "open-design-ui/button";
@@ -6,12 +7,7 @@ import { buildProjectApiPath } from "../../utils/projectRouting";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 import { useNearViewport } from "../../hooks/useNearViewport";
 import { useThumbnailLease } from "../../hooks/useThumbnailLease";
-import {
-  thumbnailScheduler,
-  type ThumbnailRequest,
-  type ThumbnailSnapshot,
-  type ThumbnailValue,
-} from "../../player/lib/thumbnailScheduler";
+import { thumbnailScheduler, type ThumbnailRequest, type ThumbnailSnapshot, type ThumbnailValue } from "../../player/lib/thumbnailScheduler";
 import {
   buildCompositionThumbnailUrl,
   compositionThumbnailRequest,
@@ -987,11 +983,11 @@ function CompCard({
           </div>
         )}
         {shouldMountIframeHover && !previewOrigin && (
-          <iframe
+          <DesktopPreviewFrame
             key={`${previewUrl}|${contentRevision}|${compCacheRev}`}
             ref={iframeRef}
             src={previewUrl}
-            sandbox="allow-scripts allow-same-origin"
+            sandbox={'allow-scripts allow-same-origin'}
             className="absolute border-none pointer-events-none"
             style={{
               transformOrigin: "0 0",

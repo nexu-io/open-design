@@ -1,0 +1,24 @@
+{
+  "name": "@open-design/cloud-amr-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./session": {
+      "types": "./src/session-resolver.ts",
+      "default": "./src/session-resolver.ts"
+    },
+    "./amr": {
+      "types": "./src/amr-client.ts",
+      "default": "./src/amr-client.ts"
+    },
+    "./mime": {
+      "types": "./src/mime.ts",
+      "default": "./src/mime.ts"
+    }
+  }
+}

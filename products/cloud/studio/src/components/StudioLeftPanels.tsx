@@ -1,7 +1,7 @@
 import { useMvpEditor } from "../motion/StudioHost";
 import { trackStudioClick } from "../motion/editorTracking";
 import { useI18n } from "../i18n/I18n";
-import { lazy, memo, Suspense, useCallback, type ReactNode } from "react";
+import { memo, Suspense, useCallback, type ReactNode } from "react";
 import { FileTree } from "./editor/FileTree";
 import { FileListError } from "./sidebar/FileListLoading";
 import { MediaPreview } from "./MediaPreview";
@@ -20,7 +20,7 @@ import { useFileManagerContext } from "../contexts/FileManagerContext";
 import { getPersistedRenderSettings } from "./renders/renderSettings";
 
 const BlocksTab = lazyWithChunkReload(() => import("./sidebar/BlocksTab").then(m => ({ default: m.BlocksTab })));
-const SourceEditor = lazy(() => import('./editor/SourceEditor').then(module => ({ default: module.SourceEditor })));
+const SourceEditor = lazyWithChunkReload(() => import('./editor/SourceEditor').then(module => ({ default: module.SourceEditor })), { viteOnly: true });
 
 interface StudioLeftPanelsProps {
   onSelectComposition: (comp: string) => void;

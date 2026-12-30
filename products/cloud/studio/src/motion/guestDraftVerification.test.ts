@@ -28,7 +28,7 @@ function deliverAccountStorageEvent(target: EventTarget) {
   target.dispatchEvent(new StorageEvent('storage', { key: PRIVATE_SCOPE_STORAGE_KEY, newValue: 'B:team' }));
 }
 
-function beginReturn(entry = 'send', receipt = true, otherTab = true) {
+function beginReturn(entry = 'send', receipt = true, otherTab = true, composer?: string, parked?: object[]) {
   history.replaceState(null, '', '/agent');
   const send = entry === 'send';
   if (send) startRedirect('operation');
@@ -49,7 +49,7 @@ function beginReturn(entry = 'send', receipt = true, otherTab = true) {
   }
   writeStorage('session', STUDIO_DRAFT_OWNER_KEY, JSON.stringify([null, null, revision]));
   writeStorage('session', draftKey, JSON.stringify({
-    text, returnTo: '/agent', ...(send && { autoSend: true, idempotencyKey: 'operation' }),
+    text, composer, parked, returnTo: '/agent', ...(send && { autoSend: true, idempotencyKey: 'operation' }),
   }));
   const id = readStorage('session', 'om:studio-login-start');
   if (receipt) {
@@ -80,6 +80,19 @@ it.each(['temporary error', 'epoch change', 'reload after adoption'])('restores 
   await verifyGuestLoginReturn(account);
   expect(JSON.parse(readStorage('session', draftKey)!)).toEqual({ text, returnTo: '/agent' });
   expect(claimGuestAction('operation')).toBe(false);
+});
+
+it.each(['A', 'B'])('recovers only the text of other editors after a delayed check, for the account that signed in (%s)', async userId => {
+  const home = { composer: 'home', text: 'make a poster', returnTo: '/explore' };
+  beginReturn('send', true, false, 'agent', [{ ...home, attachments: [{ id: 'x' }] }]);
+  await verifyGuestLoginReturn(null);
+  document.body.dispatchEvent(new PageTransitionEvent('pagehide', { bubbles: true }));
+  takeGuestLoginReturn();
+  setPrivateSwrIdentity({ ...a, userId });
+  await verifyGuestLoginReturn({ ...account, userId });
+  const saved = readStorage('session', draftKey);
+  if (userId === 'B') expect(saved).toBeNull();
+  else expect(JSON.parse(saved!)).toEqual({ text, composer: 'agent', returnTo: '/agent', parked: [home] });
 });
 
 it.each(['logout', 'wrong account'])('discards a deferred draft on %s even if the original account returns later', async reason => {
@@ -136,4 +149,14 @@ it.each(['/agent?chat=another', '/agent#another', '/agent?auth_cancelled=1'])('r
   await verifyGuestLoginReturn(account);
   expect(readStorage('session', draftKey)).toBeNull();
   expect(claimGuestAction('operation')).toBe(false);
+});
+
+it('keeps the original composer on a text-only retry after navigation and reload', async () => {
+  beginReturn('other_hook', true, false, 'design');
+  await verifyGuestLoginReturn(null);
+  document.body.dispatchEvent(new PageTransitionEvent('pagehide', { bubbles: true }));
+  takeGuestLoginReturn();
+  setPrivateSwrIdentity(a);
+  await verifyGuestLoginReturn(account);
+  expect(JSON.parse(readStorage('session', draftKey)!)).toEqual({ text, composer: 'design', returnTo: '/agent' });
 });

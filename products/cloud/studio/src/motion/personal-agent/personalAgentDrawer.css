@@ -6,7 +6,8 @@
   bottom: calc(100% + var(--motion-space-8));
   display: flex;
   flex-direction: column;
-  max-height: min(400px, 54vh);
+  max-height: min(400px, 54vh, 100cqh - 100% - var(--motion-space-24));
+  box-sizing: border-box;
   padding: 0;
   border: 1px solid var(--motion-border-subtle);
   border-radius: var(--motion-radius-lg);
@@ -195,6 +196,8 @@
 }
 
 .om-pa-attached-chip {
+  max-width: 100%;
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   gap: var(--motion-space-5);
@@ -305,10 +308,11 @@
 }
 
 .om-pa-composer textarea {
+  field-sizing: content;
   width: 100%;
   min-width: 0;
   min-height: 28px;
-  max-height: 140px;
+  max-height: min(140px, 20cqh);
   padding: var(--motion-space-2) var(--motion-space-2) 0;
   border: 0;
   background: transparent;
@@ -324,6 +328,11 @@
 .om-pa-composer textarea::placeholder {
   color: var(--motion-placeholder);
   opacity: 1;
+}
+
+/* The localized example cannot be scrolled like a draft. */
+.om-pa-composer-anchor[data-empty='true'] textarea:placeholder-shown {
+  max-height: none;
 }
 
 :root[data-motion-ui][data-motion-studio] .om-pa-composer textarea:focus,
@@ -719,6 +728,10 @@
 }
 
 @container pa-drawer (max-width: 360px) {
+  .om-pa-drawer .om-pa-view-scroll {
+    padding-inline: var(--motion-space-12);
+  }
+
   .om-pa-drawer-header {
     padding: var(--motion-space-16) var(--motion-space-14) var(--motion-space-12);
     gap: var(--motion-space-12);
@@ -991,4 +1004,31 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@container (max-height: 360px) {
+  .om-pa-composer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--motion-space-4);
+    padding-block: var(--motion-space-4);
+  }
+
+  .om-pa-composer textarea {
+    grid-column: 1 / 3;
+  }
+
+  .om-pa-reply-bar,
+  .om-pa-attached-bar {
+    grid-column: 1 / -1;
+  }
+
+  .om-pa-reply-bar:has(+ .om-pa-attached-bar) {
+    grid-column: 1;
+  }
+
+  .om-pa-reply-bar + .om-pa-attached-bar {
+    grid-column: 2 / -1;
+  }
 }

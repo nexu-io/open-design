@@ -65,7 +65,7 @@ jobs:
       - name: Test repository policy
         run: |
           node --test tests/repository-storage.test.ts tests/media-transfer.test.ts tests/repository-publication.test.ts
-          node --test tests/template-library.test.ts tests/game-template-sdk.test.ts tests/ci-scope.test.mjs tests/internal-sdk-policy.test.mjs tests/opentv-architecture-boundary.test.ts tests/daily-policy.test.mjs
+          node --test tests/template-library.test.ts tests/game-template-sdk.test.ts tests/ci-scope.test.mjs tests/internal-sdk-policy.test.mjs tests/opentv-architecture-boundary.test.ts tests/workflow-apps-architecture-boundary.test.ts tests/daily-policy.test.mjs
           node --test tests/publish-template-catalog.test.mjs tests/publish-source-update.test.mjs
           node --test --test-skip-pattern="^the scanner opens the nested application" tests/release-scan.test.mjs
       - name: Check changed READMEs and the SDK docs site
@@ -116,6 +116,32 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             npm --prefix packages/opentv-studio run lint:ui -- --base "$BASE_SHA" --head HEAD --github-annotations
           fi
+
+  workflow-apps:
+    name: Workflow Apps cloud checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: products/cloud/.node-version
+          package-manager-cache: false
+      - name: Check standalone Workflow Apps service and web SPA
+        run: |
+          npm --prefix services/workflow-apps-api ci --no-fund --no-audit --ignore-scripts
+          npm --prefix services/workflow-apps-api run typecheck
+          npm --prefix services/workflow-apps-api run build
+          npm --prefix services/workflow-apps-api test
+          npm --prefix packages/workflow-apps-web ci --no-fund --no-audit --ignore-scripts
+          npm --prefix packages/workflow-apps-web run typecheck
+          npm --prefix packages/workflow-apps-web run build
+          npm --prefix packages/workflow-apps-web test
 
   migrations:
     name: Design and TV migrations

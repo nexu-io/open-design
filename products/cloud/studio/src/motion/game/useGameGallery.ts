@@ -3,11 +3,10 @@ import type { GameGalleryPage, GameHeroCover } from '../../../../shared/game-gal
 import { DEFAULT_READ_TIMEOUT_MS, retryOnTimeout, runWithRequestTimeout } from '../requestTimeout';
 import { getPrivateStorageEpoch, subscribePrivateCacheInvalidation } from '../swrCache';
 import { motionApi } from '../useWorkspace';
-import { communityGames } from './gameCatalogRuntime';
+import { communityCover } from './gameCards';
 import { normalizeGameSummaries } from './gameCatalogValidation';
 
 const CATEGORY_CACHE_MS = 60_000;
-const covers = new Map(communityGames.map(game => [game.id, game.cover]));
 const empty: GameGalleryPage = { games: [], counts: {}, total: 0, nextOffset: null };
 
 export function useGameGallery(enabled: boolean, category: string, query: string, sort: string, locale: string) {
@@ -58,11 +57,11 @@ export function useGameGallery(enabled: boolean, category: string, query: string
       });
       const hero = Array.isArray(result.hero) ? result.hero.filter(card =>
         typeof card?.id === 'string' && (card.cover == null || typeof card.cover === 'string')) : undefined;
-      if (hero) setHero(hero.map(card => ({ ...card, cover: covers.get(card.id) ?? card.cover })));
+      if (hero) setHero(hero.map(card => ({ ...card, cover: communityCover(card.id) ?? card.cover })));
       const previous = offset === 0 ? [] : session.page.games;
       const seen = new Set(previous.map(game => game.id));
       const added = normalizeGameSummaries(result.games).filter(game => !seen.has(game.id)).map(game => game.source === 'community'
-        ? { ...game, cover: covers.get(game.id) ?? null } : game);
+        ? { ...game, cover: communityCover(game.id) ?? null } : game);
       const games = [...previous, ...added];
       // Keep the server's ranking within each group, including search relevance across pages.
       const dateField = category === 'mine' ? 'updatedAt' : sort === 'newest' ? 'createdAt' : null;

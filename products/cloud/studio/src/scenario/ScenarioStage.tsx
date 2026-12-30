@@ -1,14 +1,10 @@
+import { DesktopPreviewFrame } from '../components/DesktopPreviewFrame';
 import { Button } from 'open-design-ui/button';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { assetMediaUrl } from '../../../shared/asset-library';
 import type { DesignViewportId } from '../../../shared/design-project';
 import type { PoolItem, ScenarioRun } from '../../../shared/scenario-runs';
-import type {
-  ScenarioDefinition,
-  ScenarioId,
-  ScenarioStepDefinition,
-  ScenarioStepType,
-} from '../../../shared/scenarios';
+import type { ScenarioDefinition, ScenarioId, ScenarioStepDefinition, ScenarioStepType } from '../../../shared/scenarios';
 import { CoverPlaceholder } from '../components/ui/CoverPlaceholder';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useI18n } from '../i18n/I18n';
@@ -707,11 +703,11 @@ export function ScenarioStage({
           </div>
           <div className="om-scenario-stage-iframe-wrap" data-viewport={designViewport}>
             {previewUrl ? (
-              <iframe
+              <DesktopPreviewFrame
                 title={item.label}
                 src={previewUrl}
                 className="om-scenario-stage-iframe"
-                sandbox="allow-scripts allow-same-origin"
+                sandbox={'allow-scripts allow-same-origin'}
               />
             ) : (
               <CoverPlaceholder fill />

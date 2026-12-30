@@ -309,7 +309,11 @@ describe('Design composer attachment menu', () => {
   const menu = () => submenu() ?? parentMenu();
   const rows = () => [...menu().querySelectorAll<HTMLButtonElement>('[role="option"]')];
   const button = (name: string) => [...menu().querySelectorAll<HTMLButtonElement>('button')].find(el => el.textContent === name)!;
-  const click = async (el: HTMLButtonElement) => { await act(async () => el.click()); await flush(); };
+  const click = async (el: HTMLButtonElement) => {
+    await act(async () => el.click());
+    await act(async () => { await vi.dynamicImportSettled(); });
+    await flush();
+  };
 
   const labels = () => rows().map(row => row.querySelector('strong')?.textContent);
   const originalRows = ['Local upload', 'From asset library', 'Brand Kit', 'Reference other projects', 'Skills & Workflows', 'Templates'];

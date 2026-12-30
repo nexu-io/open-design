@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { hostedDesignImport } from '../../shared/external-game-mcp.ts';
 import { externalMediaTools } from '../../shared/external-media-mcp.ts';
 import {
   ONBOARDING_HTML_BUDGET_BYTES,
@@ -350,11 +351,16 @@ export async function renderCloudInstallGuide(options: {
     return `# Connect to OpenDesign Cloud MCP (Design, Game & Media)
 Configure a remote Streamable HTTP MCP server at ${origin}/mcp and authorize it in your browser.
 For Codex, run \`codex mcp add opendesign --url ${origin}/mcp\` followed by \`codex mcp login opendesign\`.
-For Claude Code, run \`claude mcp add --transport http opendesign ${origin}/mcp\`, then open \`/mcp\` to authenticate.
+For Claude Code, run \`claude mcp add --transport http opendesign ${origin}/mcp\`, then run \`claude\`, enter \`/mcp\`, and select \`opendesign\` to sign in.
 
 Project tools (\`opendesign_project_read\`, \`opendesign_project_write\`, \`opendesign_file_read\`, \`opendesign_file_write\`, \`opendesign_present\`) support both \`studio="design"\` (Design Studio HTML/CSS/JS/deck/poster/document projects) and \`studio="game"\` (Game Studio playable HTML5 games). Pass a stable \`requestId\` on creates/writes and \`expectedVersionId\` on file writes for optimistic concurrency.
 
-Media tools: call \`openmotion_media_use\` with \`action=models\` to discover image, video, and audio models. Call \`openmotion_assets_use\` with \`action=generate\` and a stable \`requestId\`, poll \`action=status\` with the returned \`jobId\`, and use \`action=read\` with \`assetId\` and \`versionId\` to download saved assets using the same bearer token. ${externalMediaTools[1].description}
+Design example: ${hostedDesignImport.prompt}
+${hostedDesignImport.help} Call \`opendesign_file_write\` with \`studio="design"\`, \`action="import_asset"\`, the projectId and expectedVersionId, a stable requestId, and the assetId and versionId from Assets. Use the returned project versionId for the HTML write with a separate requestId.
+
+Media tools: call \`openmotion_media_use\` with \`action=models\` to discover image, video, and audio models. ${externalMediaTools[0].description}
+
+\`openmotion_assets_use\` ${externalMediaTools[1].description}
 `;
   }
   const guidePath = path.join(options.runtimeRoot, 'docs/cloud-install.md');

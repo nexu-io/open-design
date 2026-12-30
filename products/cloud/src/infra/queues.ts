@@ -1,5 +1,6 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { createHash } from 'node:crypto';
-import { Queue, QueueEvents, type Job, type JobsOptions } from 'bullmq';
+import { DelayedError, Queue, QueueEvents, type Job, type JobsOptions } from 'bullmq';
 import type { Redis } from 'ioredis';
 import {
   DEFAULT_BLOB_GC_GRACE_SECONDS,
@@ -21,13 +22,16 @@ import {
 import type { LensSerializedContext } from '@powerformer/lens/node';
 import { createRedisClient } from './redis.ts';
 
+const ingestOptions: JobsOptions = {
+  attempts: 3,
+  backoff: { type: 'exponential', delay: 2_000 },
+  removeOnComplete: { age: 3_600, count: 1_000 },
+  removeOnFail: { age: 86_400, count: 2_000 },
+};
+
 export const QUEUE_DEFAULT_JOB_OPTIONS: Readonly<Record<QueueName, JobsOptions>> = {
-  [QUEUE_NAMES.mediaIngest]: {
-    attempts: 3,
-    backoff: { type: 'exponential', delay: 2_000 },
-    removeOnComplete: { age: 3_600, count: 1_000 },
-    removeOnFail: { age: 86_400, count: 2_000 },
-  },
+  [QUEUE_NAMES.mediaIngest]: ingestOptions,
+  [QUEUE_NAMES.mcpImageIngest]: ingestOptions,
   // Paid upstream model generations MUST NEVER auto-retry silently.
   [QUEUE_NAMES.mediaGenerate]: {
     attempts: 1,
@@ -89,11 +93,87 @@ export function attachTraceCarrier<T extends Record<string, unknown>>(
   return { ...payload, [TRACE_CARRIER_FIELD]: carrier };
 }
 
+// BullMQ assigns a new data object to each delivery, even for the same job ID.
+// Keep ownership local to that object and its validated copy, outside the wire payload.
+const uploadDeliveries = new WeakMap<object, {
+  assertLock: (inTransaction?: boolean) => Promise<void>;
+  claimToken?: string;
+}>();
+
+export function uploadDelivery(payload: object) {
+  return uploadDeliveries.get(payload);
+}
+
+class UnconfirmedUploadLock extends DelayedError {
+  recheck!: () => Promise<void>;
+}
+
+// The transaction has rolled back before we wait. Replay only its SQL, once,
+// including the final token check. A second uncertainty leaves recovery to BullMQ.
+export async function retryUploadTransaction<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!(error instanceof UnconfirmedUploadLock)) throw error;
+    await error.recheck();
+    return run();
+  }
+}
+
+export function trackUploadDelivery(
+  job: Pick<Job, 'name' | 'data' | 'token' | 'processedOn' | 'extendLock'>, duration: number | undefined,
+) {
+  if (job.name !== 'upload_commit' || !job.data || typeof job.data !== 'object') return;
+  const { token } = job;
+  let leaseEnd = performance.now() + (duration ?? 0) - Math.max(0, Date.now() - (job.processedOn ?? Date.now()));
+  uploadDeliveries.set(job.data, {
+    async assertLock(inTransaction = false) {
+      if (!token || !duration) throw new DelayedError('Upload lock lost');
+      const probe = async (timeout: number) => {
+        const start = performance.now();
+        let timer: NodeJS.Timeout | undefined;
+        try {
+          const extended = await Promise.race([
+            job.extendLock(token, duration).catch(() => undefined),
+            new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), timeout); }),
+          ]);
+          if (extended === 0) throw new DelayedError('Upload lock lost');
+          if (extended !== 1 || performance.now() - start >= timeout) return false;
+          leaseEnd = start + duration;
+          return true;
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+      if (await probe(Math.min(2_000, duration / 2))) return;
+      // Spend at most half the remaining confirmed lease, counting rollback and
+      // backoff. Ignore background renewals until our own token check succeeds.
+      const deadline = (performance.now() + leaseEnd) / 2;
+      const recheck = async () => {
+        for (const delay of [100, 200]) {
+          if (performance.now() + delay >= deadline) break;
+          await sleep(delay);
+          const remaining = deadline - performance.now();
+          if (remaining > 0 && await probe(Math.min(2_000, remaining))) return;
+        }
+        throw new DelayedError('Upload lock unconfirmed');
+      };
+      if (inTransaction) throw Object.assign(new UnconfirmedUploadLock(), { recheck });
+      await recheck();
+    },
+  });
+}
+
 export function validateMediaIngestPayload<K extends MediaIngestJobName>(
   name: K,
   payload: unknown,
 ): MediaIngestPayloadMap[K] {
-  return mediaIngestJobSchemas[name].parse(extractTraceCarrier(payload).payload) as MediaIngestPayloadMap[K];
+  const parsed = mediaIngestJobSchemas[name].parse(extractTraceCarrier(payload).payload) as MediaIngestPayloadMap[K];
+  if (name === 'upload_commit' && payload && typeof payload === 'object') {
+    const delivery = uploadDeliveries.get(payload);
+    if (delivery) uploadDeliveries.set(parsed, delivery);
+  }
+  return parsed;
 }
 
 export function validateMediaGeneratePayload<K extends MediaGenerateJobName>(
@@ -295,6 +375,7 @@ const MAX_MEDIA_INGEST_WAITERS = 256;
 
 export class QueueService {
   readonly mediaIngest: Queue;
+  readonly mcpImageIngest: Queue;
   readonly mediaGenerate: Queue;
   readonly renderExport: Queue;
   readonly blobGc: Queue;
@@ -311,6 +392,10 @@ export class QueueService {
     this.mediaIngest = new Queue(QUEUE_NAMES.mediaIngest, {
       connection: this.connection,
       defaultJobOptions: QUEUE_DEFAULT_JOB_OPTIONS[QUEUE_NAMES.mediaIngest],
+    });
+    this.mcpImageIngest = new Queue(QUEUE_NAMES.mcpImageIngest, {
+      connection: this.connection,
+      defaultJobOptions: QUEUE_DEFAULT_JOB_OPTIONS[QUEUE_NAMES.mcpImageIngest],
     });
     this.mediaGenerate = new Queue(QUEUE_NAMES.mediaGenerate, {
       connection: this.connection,
@@ -332,6 +417,9 @@ export class QueueService {
     options?: JobsOptions,
   ) {
     const validated = validateMediaIngestPayload(name, payload);
+    // Workers predating image validation must never claim these commits.
+    const queue = name === 'upload_commit' && 'mcpImage' in validated && validated.mcpImage
+      ? this.mcpImageIngest : this.mediaIngest;
     const defaultJobId =
       name === 'sync_prism_game_bundles'
         ? (() => {
@@ -388,7 +476,7 @@ export class QueueService {
     // Clear stale terminal jobs on explicit re-enqueue while keeping active/waiting jobs deduplicated.
     const staleStates = staleRetainedStates(jobId);
     if (jobId && staleStates.length) {
-      const existing = await this.mediaIngest.getJob(jobId).catch(() => undefined);
+      const existing = await queue.getJob(jobId).catch(() => undefined);
       if (existing) {
         const state = await existing.getState().catch(() => null);
         if (state && staleStates.includes(state)) {
@@ -397,7 +485,7 @@ export class QueueService {
       }
     }
     const defaultPriority = defaultMediaIngestPriority(name);
-    return this.mediaIngest.add(name, attachTraceCarrier(validated, this.getTraceCarrier?.()), {
+    return queue.add(name, attachTraceCarrier(validated, this.getTraceCarrier?.()), {
       priority: defaultPriority,
       ...(name === 'library_copy' ? LIBRARY_COPY_JOB_OPTIONS : {}),
       ...(name === 'export_archive' ? EXPORT_ARCHIVE_JOB_OPTIONS : {}),
@@ -546,6 +634,19 @@ export class QueueService {
     return (await job.waitUntilFinished(this.mediaIngestEvents.events, ttlMs)) as T;
   }
 
+  // Older producers placed MCP uploads on media-ingest. A live delivery on
+  // either queue protects the staged object, including during a rolling upgrade.
+  async uploadDeliveryState(jobId: string): Promise<'pending' | 'failed' | 'missing'> {
+    let failed = false;
+    for (const queue of [this.mediaIngest, this.mcpImageIngest]) {
+      const job = await queue.getJob(jobId);
+      if (!job) continue;
+      if (job.name !== 'upload_commit' || await job.getState() !== 'failed') return 'pending';
+      failed = true;
+    }
+    return failed ? 'failed' : 'missing';
+  }
+
   async shelfIndexPayload(jobId: string): Promise<MediaIngestPayloadMap['shelf_index'] | undefined> {
     const job = await this.mediaIngest.getJob(jobId);
     if (job?.name !== 'shelf_index') return undefined;
@@ -588,6 +689,7 @@ export class QueueService {
     await this.mediaIngestEvents?.close().catch(() => {});
     await Promise.allSettled([
       this.mediaIngest.close(),
+      this.mcpImageIngest.close(),
       this.mediaGenerate.close(),
       this.renderExport.close(),
       this.blobGc.close(),

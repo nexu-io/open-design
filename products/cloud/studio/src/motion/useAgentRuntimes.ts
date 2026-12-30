@@ -8,6 +8,7 @@ import type {
 } from '../../../shared/agent-runtimes';
 import type { LocalAgent } from '../../../shared/local-agents';
 import { isInitialAccountHydrationEvent, useIsKnownCloudGuest } from '../utils/cloudRuntime';
+import { getPrivateSwrIdentity } from './swrCache';
 import { gatewayRequest } from './gatewayClient';
 
 const TRANSIENT_RETRY_DELAY_MS = 1_500;
@@ -181,7 +182,7 @@ export function useAgentRuntimes() {
       pendingPromiseRef.current = request;
       void request
         .then(value => {
-          if (!active) return;
+          if (!active || pendingPromiseRef.current !== request) return;
           if (value) {
             hasDataRef.current = true;
             dataRef.current = value;
@@ -191,7 +192,7 @@ export function useAgentRuntimes() {
           setLoading(false);
         })
         .catch(() => {
-          if (!active) return;
+          if (!active || pendingPromiseRef.current !== request) return;
           if (allowRetry) {
             invalidateAgentRuntimesCache();
             retryTimer = setTimeout(() => {
@@ -232,7 +233,10 @@ export function useAgentRuntimes() {
       invalidateAgentRuntimesForEvent(event);
       setRevision(value => value + 1);
     };
+    let scope = getPrivateSwrIdentity();
     const handleAccountChanged = (event: Event) => {
+      const previousScope = scope;
+      scope = getPrivateSwrIdentity();
       // Cold initial hydration of an already-authenticated session uses the same cookies;
       // skip re-fetching when this tab already loaded or requested runtimes.
       const guest = cloudGuestRef.current;
@@ -245,6 +249,15 @@ export function useAgentRuntimes() {
         )
       ) {
         return;
+      }
+      if (scope !== previousScope || scope === null) {
+        // Discard the previous plan verdict before a failed refresh can retain it.
+        pendingPromiseRef.current = null;
+        if (dataRef.current?.runtimes.some(runtime => runtime.emptyModelGrant)) {
+          dataRef.current = null;
+          hasDataRef.current = false;
+          setData(null);
+        }
       }
       handleEventRefresh(event);
     };

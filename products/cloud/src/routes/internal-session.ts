@@ -412,6 +412,8 @@ export function createInternalSessionRoutes(deps: InternalSessionRoutesDeps): Ho
         const response: OpenGameSessionResolveResponse = {
           authenticated: true,
           mode,
+          authMethod: 'pat',
+          scopes: auth.scopes ? [...auth.scopes] : [],
           sessionId,
           credentialRevision: `${sessionId}:${canonicalAppUserId}`,
           user: {
@@ -488,18 +490,36 @@ export function createInternalSessionRoutes(deps: InternalSessionRoutesDeps): Ho
         if (data.workspace) {
           addSnapshot(data.workspace);
         }
+        // Only the requested workspace's live directory can confirm the earlier membership.
+        // Recheck if any row disagrees, even when another row for the same ID matches.
+        const directory = data.workspaces ?? [];
+        const current = resolved.identity.workspace;
+        if (
+          current && current.workspaceId === activeCanonicalId && !amrWorkspacesById.has(activeCanonicalId) &&
+          resolved.identity.authUserId === authUserId && resolved.identity.appUserId === canonicalAppUserId
+        ) {
+          const rows = directory.filter(entry => entry.workspaceId === activeCanonicalId);
+          if (rows.length > 0 && rows.every(entry =>
+            entry.workspaceType === current.workspaceType &&
+            entry.role === current.role &&
+            entry.lifecycleState === current.lifecycleState
+          )) {
+            addSnapshot(current);
+          }
+        }
         // AMR's directory summary (`data.workspaces`) omits per-workspace `workspaceMemberId` and
         // `effectiveWriteAccess`. Resolve each remaining membership directly against AMR (bounded
         // concurrency) so read-only team memberships never appear writable when another space is active.
-        const remainingEntries = (data.workspaces ?? []).filter(entry => !amrWorkspacesById.has(entry.workspaceId));
-        if (remainingEntries.length > 0) {
+        const remainingIds = [...new Set(directory.map(entry => entry.workspaceId))]
+          .filter(id => id && !amrWorkspacesById.has(id));
+        if (remainingIds.length > 0) {
           let cursor = 0;
           let accountInactive = false;
           const worker = async () => {
-            while (cursor < remainingEntries.length && !accountInactive) {
-              const entry = remainingEntries[cursor++]!;
+            while (cursor < remainingIds.length && !accountInactive) {
+              const workspaceId = remainingIds[cursor++]!;
               const exact = await amrClient.lookupIdentity(authUserId, {
-                externalWorkspaceId: entry.workspaceId,
+                externalWorkspaceId: workspaceId,
                 bypassCache: true,
               });
               if (exact.kind === 'inactive' || exact.kind === 'user_not_found') {
@@ -511,13 +531,13 @@ export function createInternalSessionRoutes(deps: InternalSessionRoutesDeps): Ho
                 exact.data.status === 'active' &&
                 exact.data.authUserId === authUserId &&
                 exact.data.appUserId === canonicalAppUserId &&
-                exact.data.workspace?.workspaceId === entry.workspaceId
+                exact.data.workspace?.workspaceId === workspaceId
               ) {
                 addSnapshot(exact.data.workspace);
               }
             }
           };
-          await Promise.all(Array.from({ length: Math.min(4, remainingEntries.length) }, worker));
+          await Promise.all(Array.from({ length: Math.min(4, remainingIds.length) }, worker));
           if (accountInactive) {
             return c.json({ authenticated: false }, 200);
           }
@@ -577,6 +597,8 @@ export function createInternalSessionRoutes(deps: InternalSessionRoutesDeps): Ho
       const response: OpenGameSessionResolveResponse = {
         authenticated: true,
         mode,
+        authMethod: mode === 'dev' ? 'dev' : 'session',
+        scopes: auth.scopes ? [...auth.scopes] : ['*'],
         sessionId,
         credentialRevision: `${sessionId}:${canonicalAppUserId}`,
         user: {

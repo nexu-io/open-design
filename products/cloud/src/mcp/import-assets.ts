@@ -169,6 +169,7 @@ export interface UploadTicketRecord {
   licenseFilename: string | null;
   licenseMaxBytes: number | null;
   state: UploadTicketState;
+  resultPayload?: Record<string, unknown> | null;
   expiresAt: Date;
 }
 
@@ -218,7 +219,7 @@ export interface ImportAssetsStore {
     expiresAt: Date;
   }): Promise<UploadTicketRecord>;
   findUploadTicket(workspaceId: string, ticketId: string): Promise<UploadTicketRecord | null>;
-  markUploadTicketProcessing(workspaceId: string, ticketId: string): Promise<boolean>;
+  markUploadTicketProcessing(workspaceId: string, ticketId: string, jobId: string): Promise<boolean>;
   revertUploadTicketProcessing(
     workspaceId: string,
     ticketId: string,
@@ -442,10 +443,13 @@ export function createPgImportAssetsStore(
       return row ?? null;
     },
 
-    async markUploadTicketProcessing(workspaceId, ticketId) {
+    async markUploadTicketProcessing(workspaceId, ticketId, jobId) {
       const rows = await db
         .update(uploadTickets)
-        .set(asUpdate(uploadTickets, { state: 'processing', updatedAt: sql`now()` }))
+        .set(asUpdate(uploadTickets, {
+          state: 'processing', updatedAt: sql`now()`,
+          resultPayload: sql`coalesce(${uploadTickets.resultPayload}, '{}'::jsonb) || jsonb_build_object('jobId', ${jobId}::text)`,
+        }))
         .where(
           and(
             eq(uploadTickets.workspaceId, workspaceId),
@@ -460,7 +464,9 @@ export function createPgImportAssetsStore(
     async revertUploadTicketProcessing(workspaceId, ticketId, previousState) {
       await db
         .update(uploadTickets)
-        .set(asUpdate(uploadTickets, { state: previousState, updatedAt: sql`now()` }))
+        .set(asUpdate(uploadTickets, {
+          state: previousState, updatedAt: sql`now()`, resultPayload: sql`${uploadTickets.resultPayload} - 'jobId'`,
+        }))
         .where(
           and(
             eq(uploadTickets.workspaceId, workspaceId),
@@ -1186,6 +1192,9 @@ export class CloudImportAssetsService {
             status: 404,
           });
         }
+        if (ticket.resultPayload?.mcpImage === true) {
+          throw new CloudError('FORBIDDEN', 'Confirm this library image with openmotion_assets_use first.', { status: 403 });
+        }
         if (ticket.targetProjectId && ticket.targetProjectId !== projectId) {
           throw new CloudError(
             'WORKSPACE_FORBIDDEN',
@@ -1221,17 +1230,14 @@ export class CloudImportAssetsService {
         }
 
         const previousState: 'issued' | 'uploaded' = ticket.state;
-        const transitioned = await this.deps.store.markUploadTicketProcessing(
-          auth.workspaceId,
-          ticket.id,
-        );
+        const jobId = randomUUID();
+        const transitioned = await this.deps.store.markUploadTicketProcessing(auth.workspaceId, ticket.id, jobId);
         if (!transitioned) {
           throw new CloudError('INVALID_ARGUMENT', 'Upload ticket was already claimed', {
             status: 409,
           });
         }
 
-        const jobId = randomUUID();
         const displayName = (item.name?.trim() || ticket.filename).slice(0, 200);
         const expectedSha256 = source.expectedSha256 ?? ticket.expectedSha256 ?? undefined;
         const targetPath = ticket.targetPath

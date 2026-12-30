@@ -1,3 +1,4 @@
+import { Alert } from "open-design-ui/alert";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useMvpEditor } from "../../motion/StudioHost";
 import { useI18n, type Translate } from "../../i18n/I18n";
@@ -90,6 +91,7 @@ export interface RenderQueueProps {
   onRetryLoad?: () => void;
   /** Failure of a delete/cancel action, shown inline until dismissed. */
   actionError?: string | null;
+  retryAt?: number;
   onDismissActionError?: () => void;
   /**
    * Authored dimensions of the active composition. Used to pick the
@@ -462,6 +464,7 @@ export const RenderQueue = memo(function RenderQueue({
   loadError,
   onRetryLoad,
   actionError,
+  retryAt,
   onDismissActionError,
   compositionDimensions,
   ffmpeg,
@@ -534,9 +537,13 @@ export const RenderQueue = memo(function RenderQueue({
         />
       </div>
 
-      {actionError && <ErrorNotice key={actionError} message={actionError} context="export"
+      {actionError && (retryAt ? (
+        <Alert variant="warning" role="alert" closable onClose={onDismissActionError} closeLabel={t("Dismiss error")}>
+          {t(actionError, { time: new Date(retryAt).toLocaleTimeString() })}
+        </Alert>
+      ) : <ErrorNotice key={actionError} message={actionError} context="export"
         action={onRecheck ? { label: "Recheck", run: onRecheck, busy: checking } : undefined}
-        onDismiss={onDismissActionError} />}
+        onDismiss={onDismissActionError} />)}
 
       {/* Job list */}
       {/* MVP history fits its content up to the count header and about 3.5 standard rows. */}

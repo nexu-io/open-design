@@ -28,7 +28,14 @@ function parseFinding(f: RawFinding): LintFinding & { elementId?: string; file?:
 async function fetchLintFindings(projectId: string) {
   const res = await studioApiFetch(buildProjectApiPath(projectId, "/lint?view=findings"));
   const data = await res.json();
-  return ((data.findings ?? []) as RawFinding[]).map(parseFinding);
+  // Keep a source error visible in both the background badge and the manual check dialog.
+  if (res.status === 400 && data?.code === "INVALID_ARGUMENT" && typeof data.error === "string") {
+    return [parseFinding({ severity: "error", message: data.error })];
+  }
+  if (!res.ok || !Array.isArray(data?.findings)) {
+    throw new Error(typeof data?.error === "string" ? data.error : `HTTP ${res.status}`);
+  }
+  return (data.findings as RawFinding[]).map(parseFinding);
 }
 
 export function useLintModal(projectId: string | null, refreshKey?: number) {

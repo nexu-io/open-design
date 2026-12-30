@@ -175,9 +175,9 @@ describe('Studio UI layout regressions', () => {
     const inset = Number(help.match(/\.floatingHelpRoot\s*\{[^}]*right:\s*(\d+)px/)?.[1]);
     const size = Number(help.match(/\.floatingHelpFab\s*\{[^}]*width:\s*(\d+)px/)?.[1]);
     const rule = css.match(
-      /@media \(min-width: 768px\)\s*\{\s*\.om-application\[data-host-chrome="false"\] \.om-pa-canvas:not\(\[data-drawer-open="true"\]\) \.om-pa-dock\s*\{([^}]+)\}/,
+      /@media \(min-width: 768px\)\s*\{\s*\.om-application\[data-host-chrome="false"\] \.om-pa-canvas:not\(\[data-drawer-open="true"\]\) \.om-pa-stage\s*\{([^}]+)\}/,
     )?.[1] ?? '';
-    const space = rule.match(/padding-inline: var\((--motion-space-\d+)\)/)?.[1];
+    const space = rule.match(/--om-pa-conversation-inset: var\((--motion-space-\d+)\)/)?.[1];
     expect(space).toBeDefined();
     const clearance = Number(tokens.match(new RegExp(`${space}: (\\d+)px`))?.[1]);
     expect(clearance).toBeGreaterThan(inset + size);
@@ -223,6 +223,27 @@ describe('Studio UI layout regressions', () => {
     expect(tsx).toMatch(/extraCss="[^"]*h2[^"]*\{text-wrap:balance;\}"/);
   });
 
+  it('reserves a workspace header row above the Explore cards without a tab bar', () => {
+    const css = readStudioCss('./appSidebar.css');
+    const controls = css.match(/\.om-app-stage-body\[data-workspace-explore\] > :is\(([^{}]+)\)\s*\{([^}]*)\}/);
+    expect(controls?.[1]).toContain('.om-stage-top-right-bar');
+    expect(controls?.[1]).toContain('.om-app-collapsed-bar');
+    expect(controls?.[2]).toContain('position: relative;');
+    const workspace = css.match(/\.om-app-stage-body\[data-workspace-explore\] > \.motion-workspace\s*\{([^}]*)\}/);
+    expect(workspace?.[1]).toContain('--stage-inset: 0px;');
+  });
+
+  it('sizes workspace cards by feed width and keeps the discovery rail beside them', () => {
+    const feed = readStudioCss('./html-community/styles/hero-sidebar.css');
+    const responsive = readStudioCss('./html-community/styles/detail-modal.css');
+    expect(feed).toContain('grid-template-columns: minmax(0, 1fr) var(--om-html-rail-w);');
+    expect(feed).toContain('container: html-feed / inline-size;');
+    expect(feed).toContain('width: calc(100% + var(--motion-space-24) + var(--om-html-rail-w));');
+    expect(responsive).toMatch(/@container \(max-width: 960px\)\s*\{[\s\S]*?:where\(\[data-html-layout="standalone"\]\) \.om-html-rail\s*\{\s*position: static;/);
+    expect(responsive).not.toMatch(/\[data-html-layout="workspace"\]\) \.om-html-rail\s*\{[^}]*position: static/);
+    expect(responsive).not.toMatch(/\.om-html-hub\s*\{[^}]*--om-html-rail-w:/);
+  });
+
   it('keeps outer stage clearance for non-empty video and image-dock studio bars without double-padding the library', () => {
     const assetsCss = readStudioCss('./assets.css');
     const outerRule = assetsCss.match(
@@ -256,11 +277,41 @@ describe('Studio UI layout regressions', () => {
     const compactRule = odiCss.match(/^\.om-pa-topbar\[data-compact='true'\]\s*\{([^}]*)\}/m)?.[1] ?? '';
     expect(compactRule).toContain('justify-content: flex-end;');
 
+    const dockRule = odiCss.match(/^\.om-pa-dock\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(dockRule).toContain('position: relative;');
+    expect(dockRule).toContain('flex-shrink: 0;');
+
     const streamRule = odiCss.match(/^\.om-pa-stream-scroll\s*\{([^}]*)\}/m)?.[1] ?? '';
     expect(streamRule).toContain('overflow-y: auto;');
     expect(streamRule).not.toContain('padding: 112px');
     expect(streamRule).not.toContain('transparent 0');
     expect(odiCss).not.toMatch(/\.om-pa-topbar\s*\+\s*\.om-pa-error-bar\s*\{[^}]*margin-top:\s*112px/);
+  });
+
+  it('shares the Odi composer width cap with the onboarding card or the assistant bubble by thread state', () => {
+    const core = readStudioCss('./personal-agent/personalAgentCore.css');
+    const extras = readStudioCss('./personal-agent/personalAgentExtras.css');
+    expect(core).toContain('--om-pa-onboarding-max-width: 620px;');
+    expect(core).toContain('--om-pa-conversation-max-width: 700px;');
+    expect(core).toMatch(/\.om-pa-composer-anchor\s*\{[^}]*max-width: var\(--om-pa-conversation-max-width\)/);
+    expect(core).toMatch(/\.om-pa-composer-anchor\[data-empty='true'\]\s*\{[^}]*max-width: var\(--om-pa-onboarding-max-width\)/);
+    expect(core).toMatch(/\.om-pa-column\s*\{[^}]*max-width: var\(--om-pa-conversation-max-width\)/);
+    expect(core).toMatch(/\.om-pa-stream-scroll\s*\{[^}]*padding: [^;]*var\(--om-pa-conversation-inset\)/);
+    expect(core).toMatch(/\.om-pa-dock\s*\{[^}]*padding: [^;]*var\(--om-pa-conversation-inset\)/);
+    expect(core).toMatch(/\.om-pa-msg-bubble-wrap\s*\{[^}]*max-width: 100%/);
+    expect(extras).toMatch(/\.om-pa-im-card\s*\{[^}]*var\(--om-pa-onboarding-max-width\)/);
+  });
+
+  it('aligns grouped actions with their bubbles and reserves space for reactions and touch controls', () => {
+    const core = readStudioCss('./personal-agent/personalAgentCore.css');
+    const grouped = core.match(
+      /@media \(hover: hover\)\s*\{\s*\.om-pa-msg-row\[data-grouped-next='true'\]:not\(:has\(\.om-pa-msg-reactions\)\)\s*\{([^}]+)\}/,
+    )?.[1];
+    expect(grouped).toContain('grid-template-rows: auto auto var(--motion-space-8);');
+    expect(grouped).toContain('row-gap: 0;');
+    expect(core).toMatch(/\.om-pa-msg-row\[data-grouped-next='true'\] \.om-pa-msg-rail\s*\{[^}]*justify-self: start;/);
+    expect(core).toMatch(/\.om-pa-msg-row\[data-grouped-next='true'\]\[data-role='user'\] \.om-pa-msg-rail\s*\{[^}]*justify-self: end;/);
+    expect(core).toMatch(/@media \(hover: none\)[\s\S]*?\.om-pa-msg-rail\s*\{\s*pointer-events: auto;/);
   });
 
   it('keeps Motion Studio PromptInput surface, 24px radius, 16px inner padding, and expanded dock aligned with ODUI 0.4.1', () => {
@@ -317,5 +368,28 @@ describe('Studio UI layout regressions', () => {
     );
     expect(scrollTimelineBlock?.[1]).toContain('.om-explore,');
     expect(scrollTimelineBlock?.[1]).not.toContain('.om-explore:not(.om-ads-framer-hub');
+  });
+
+  it('keeps symmetrical 12px/16px design-system inner padding and list markers on Odi chat bubbles', () => {
+    const coreCss = readStudioCss('./personal-agent/personalAgentCore.css');
+    const msgRule = coreCss.match(/^\.om-pa-msg\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(msgRule).toContain('padding: var(--motion-space-12) var(--motion-space-16);');
+    expect(coreCss).not.toMatch(/\.om-pa-msg\[data-role='assistant'\]\s*\{[^}]*padding-inline-start:\s*0/);
+
+    const userRule = coreCss.match(/^\.om-pa-msg\[data-role='user'\]\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(userRule).not.toContain('padding:');
+
+    const sourceRule = coreCss.match(/^\.om-pa-msg-source\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(sourceRule).toContain('line-height: var(--motion-leading-tight);');
+
+    const extrasCss = readStudioCss('./personal-agent/personalAgentExtras.css');
+    const thinkingRule = extrasCss.match(/^\.om-pa-msg-thinking\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(thinkingRule).toContain('padding: var(--motion-space-12) var(--motion-space-16);');
+
+    const listRule = extrasCss.match(/^\.om-pa-msg-body \.om-sa-md-list\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(listRule).toContain('padding-inline-start: var(--motion-space-20);');
+    expect(extrasCss).toMatch(/\.om-pa-msg-body ul\.om-sa-md-list\s*\{[^}]*list-style:\s*disc;/);
+    expect(extrasCss).toMatch(/\.om-pa-msg-body ol\.om-sa-md-list\s*\{[^}]*list-style:\s*decimal;/);
+    expect(extrasCss).toMatch(/\.om-pa-msg-body \.om-sa-md-list\s*>\s*\.om-sa-md-task\s*\{[^}]*list-style:\s*none;/);
   });
 });

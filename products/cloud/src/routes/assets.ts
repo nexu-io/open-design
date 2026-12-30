@@ -1,3 +1,6 @@
+import { extname } from 'node:path';
+import { encodedFilename } from '../../shared/http-header.ts';
+import { mediaFilename } from '../../shared/render-name.ts';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AssetListInput } from '../../shared/asset-library.ts';
@@ -5,7 +8,7 @@ import type { AuthEnv } from '../auth/middleware.ts';
 import { assertWorkspaceWritable, hasMinRole, hasScope, isWriteScope, type AuthContext, type PatScope } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { AssetModality, UploadTicketPurpose } from '../db/schema/blobs-assets.ts';
-import type { AssetLibraryService } from '../services/asset-library-service.ts';
+import type { AssetFileMetadata, AssetLibraryService } from '../services/asset-library-service.ts';
 import { readJsonBody as readRawJsonBody } from './workspace-route-helpers.ts';
 
 export interface AssetRoutesDeps {
@@ -43,19 +46,19 @@ function requireParam(c: Context, name: string): string {
 
 /** Media plays inline; anything else, or an explicit download, is saved as a file. */
 function fileHeaders(
-  mimeType: string,
-  filename: string,
-  etag: string,
+  { mimeType, filename, etag, downloadTitle }: AssetFileMetadata,
   download: boolean,
   extra: Record<string, string>,
 ): Record<string, string> {
   const inline = !download && /^(image|video|audio)\//.test(mimeType);
   // Cut on code points and drop lone surrogates, so encodeURIComponent below never throws.
-  const safeName = [...filename.replace(/["\\\r\n]/g, '_')].slice(0, 180).join('').toWellFormed() || 'asset';
+  const safeName = download && downloadTitle?.trim()
+    ? mediaFilename(downloadTitle, extname(filename))
+    : [...filename.replace(/["\\\r\n]/g, '_')].slice(0, 180).join('').toWellFormed() || 'asset';
   return {
     'Content-Type': mimeType,
     // Header values must be Latin-1: an ASCII fallback plus the RFC 5987 UTF-8 name.
-    'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${safeName.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(safeName)}`,
+    'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${safeName.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodedFilename(safeName)}`,
     'Accept-Ranges': 'bytes',
     ETag: etag,
     // Inline media can be stored in the browser's private cache and revalidated via If-None-Match so
@@ -114,7 +117,7 @@ async function handleAssetVersionFile(c: Context, deps: AssetRoutesDeps): Promis
     const meta = await deps.assetService.getAssetVersionMetadata(auth, reference, { allowTrash: true });
     return new Response(null, {
       status: 200,
-      headers: fileHeaders(meta.mimeType, meta.filename, meta.etag, download, {
+      headers: fileHeaders(meta, download, {
         'Content-Length': String(meta.sizeBytes),
       }),
     });
@@ -137,7 +140,7 @@ async function handleAssetVersionFile(c: Context, deps: AssetRoutesDeps): Promis
   }
   return new Response(toReadableStream(opened.body), {
     status: opened.status,
-    headers: fileHeaders(opened.metadata.mimeType, opened.metadata.filename, opened.metadata.etag, download, {
+    headers: fileHeaders(opened.metadata, download, {
       'Content-Length': String(opened.contentLength),
       ...(opened.contentRange ? { 'Content-Range': opened.contentRange } : {}),
     }),

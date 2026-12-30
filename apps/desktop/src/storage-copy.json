@@ -1,5 +1,6 @@
 {
   "zh": {
+    "saveAs": "另存为",
     "invalidName": "此文件名不可用，请更换文件名后重试。",
     "missing": "系统下载目录不可用。请在“另存为”中确认保存位置。",
     "checking": "正在检查下载目录，本次先使用系统下载目录。",
@@ -34,6 +35,7 @@
     "exportAgain": "请重新导出并选择其他位置。"
   },
   "en": {
+    "saveAs": "Save As",
     "invalidName": "Choose a different file name and try again.",
     "missing": "The system Downloads folder is unavailable. Confirm the location in Save As.",
     "checking": "Checking the download folder. Using the system Downloads folder this time.",

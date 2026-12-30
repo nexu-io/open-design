@@ -19,7 +19,7 @@ export default [
   { from: "shared/community-game-briefs.json", to: "./briefs.ts", exports: ["default"] },
   { from: "studio/src/motion/game/loadBundledCatalog.ts", to: "./catalog.ts", exports: ["loadBundledCatalog", "loadBundledGames"] },
   { from: "studio/src/motion/game/gameBundledCatalog.ts", to: "./catalog.ts", exports: ["bundledGames", "loadBundledGameHtml"] },
-  { from: "studio/src/utils/chunkReload.ts", to: "./chunks.ts", exports: ["lazyWithChunkReload", "preloadableLazyWithChunkReload"] },
+  { from: "studio/src/utils/chunkReload.ts", to: "./chunks.ts", exports: ["lazyWithChunkReload", "preloadableLazyWithChunkReload", "resetFailedImport"] },
   { from: "studio/src/components/StudioToastLayer.tsx", to: "./feedback.tsx", exports: ["StudioToastLayer"] },
   { from: "studio/src/motion/AssetCreationVisuals.tsx", to: "./feedback.tsx", exports: ["WorkingIndicator"] },
   { from: "studio/src/motion/githubRepository.ts", to: "./media.ts", exports: ["OPENDESIGN_GITHUB_REPOSITORY", "peekRepositoryStars", "readRepositoryStars", "STARS_REFRESH_MS"] },

@@ -2,6 +2,8 @@
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { browserUAs, electronUA } from '../utils/exportDownloadFixtures';
+import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { NEW_VIEWER_TAB_ID, type SuperAgentArtifact } from '../../../shared/super-agent';
 import { PUBLIC_BASE_META_NAME, resetPublicBaseCache } from '../../../shared/public-base';
 import { I18nProvider } from '../i18n/I18n';
@@ -1851,6 +1853,31 @@ describe('ArtifactBrowserPane Game Studio mode', () => {
       expect(container.querySelector<HTMLImageElement>('.om-sa-workspace-file-body img')?.getAttribute('src')).toBe(previewUrl);
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([...browserUAs, { client: 'Electron', ua: electronUA }])('downloads a Motion export from the menu in $client', async ({ client, ua }) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ua);
+    setCachedCloudDisklessMode(true);
+    try {
+      await renderViewer([{ id: 'e', kind: 'motion-export', jobId: 'one', title: 'Film', createdAt: 1, updatedAt: 1 }], 'e');
+      await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Browser options"]')!.click());
+      const link = document.querySelector<HTMLAnchorElement>('.om-sa-browser-menu a[download]')!;
+      const stream = client === 'Electron';
+      const url = '/motion-api/exports/one/download' + (stream ? '?delivery=stream' : '');
+      expect(link.getAttribute('href')).toBe(url);
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+      await act(async () => { link.dispatchEvent(event); });
+      expect(event.defaultPrevented).toBe(stream);
+      if (stream) {
+        expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'HEAD' }));
+        expect(click.mock.instances[0].getAttribute('href')).toBe(url);
+      } else {
+        expect(fetch).not.toHaveBeenCalledWith(url, expect.anything());
+      }
+    } finally {
+      setCachedCloudDisklessMode(null);
     }
   });
 

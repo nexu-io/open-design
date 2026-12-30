@@ -41,6 +41,28 @@ export function externalOpenTvConfigured(
   return Boolean(config.OPENTV_INTERNAL_BASE_URL && config.OPENTV_SUPERAGENT_SERVICE_TOKEN);
 }
 
+export function computeEnabledCloudFeatures(
+  config: Partial<
+    Pick<
+      AppConfig,
+      | 'OPENDESIGN_INTERNAL_BASE_URL'
+      | 'OPENDESIGN_SUPERAGENT_SERVICE_TOKEN'
+      | 'OPENTV_INTERNAL_BASE_URL'
+      | 'OPENTV_SUPERAGENT_SERVICE_TOKEN'
+      | 'WORKFLOW_APPS_STANDALONE_ENABLED'
+    >
+  >,
+  options: { readonly designStudioEnabled: boolean },
+): string {
+  return [
+    'gameStudio',
+    ...(options.designStudioEnabled ? ['designStudio'] : []),
+    ...(externalOpenDesignConfigured(config) ? ['opendesignCloud'] : []),
+    ...(externalOpenTvConfigured(config) ? ['opentvCloud'] : []),
+    ...(config.WORKFLOW_APPS_STANDALONE_ENABLED ? ['workflowAppsStandalone'] : []),
+  ].join(',');
+}
+
 /**
  * Whether the cloud serves Design Studio (OPEND-6489): either via the independent `opendesign-api` service
  * (Contract 2), or via legacy in-repo Shelf + PostgreSQL + isolated preview origin.

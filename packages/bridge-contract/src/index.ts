@@ -58,3 +58,6 @@ export type {
   VerifiedCallContext,
   ViewRole,
 } from "./capability.js";
+
+export { DraftStatusSchema } from "./drafts.js";
+export type { DraftStatus } from "./drafts.js";

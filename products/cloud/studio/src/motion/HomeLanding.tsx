@@ -45,7 +45,7 @@ const AGENT_HINTS = HOME_PLACEHOLDER_PROMPTS.map((text, index) => ({
  * The general Agent entry: type a brief and send it straight into a new Super Agent chat. Sending an empty box
  * prefills the hint shown instead (never sends it), so the visitor can adjust it first.
  */
-function AgentCard({ cloudMode, homeBriefRef, onSubmit }: { cloudMode: boolean; homeBriefRef?: RefObject<string>; onSubmit: (handoff: SuperAgentHandoffPayload) => void }) {
+function AgentCard({ active, cloudMode, homeBriefRef, onSubmit }: { active: boolean; cloudMode: boolean; homeBriefRef?: RefObject<string>; onSubmit: (handoff: SuperAgentHandoffPayload) => void }) {
   const { t } = useI18n();
   const chrome = useOptionalWorkspaceChrome();
   const [draft, setDraftState] = useState(() => homeBriefRef?.current || readInitialPendingBrief(cloudMode));
@@ -63,9 +63,11 @@ function AgentCard({ cloudMode, homeBriefRef, onSubmit }: { cloudMode: boolean; 
     }
     if (homeBriefRef) homeBriefRef.current = draft;
   }, [homeBriefRef, draft, cloudMode]);
-  usePendingBriefAutoResume({
-    enabled: cloudMode, chrome, draft, page: 'explore', studio: 'super_agent', viewKeyPrefix: 'home_brief_autosend',
-    onResume: (prompt, key) => { setDraft(''); onSubmit(homeBriefHandoff(prompt, key)); },
+  const clearBackup = usePendingBriefAutoResume({
+    enabled: cloudMode, chrome, draft,
+    backup: { active, composer: 'home', setDraft: setDraftState },
+    page: 'explore', studio: 'super_agent', viewKeyPrefix: 'home_brief_autosend',
+    onResume: (prompt, key) => { clearBackup(); setDraft(''); onSubmit(homeBriefHandoff(prompt, key)); },
   });
   const hint = AGENT_HINTS[useRotatingIndex(AGENT_HINTS.length) % AGENT_HINTS.length];
   useUnsentContent(() => Boolean(draft.trim()));
@@ -87,6 +89,7 @@ function AgentCard({ cloudMode, homeBriefRef, onSubmit }: { cloudMode: boolean; 
         chrome.startGuestSignIn({ action: 'create_brief', instruction: draft });
         return;
       }
+      clearBackup();
       const pending = readAuthPendingDraft();
       const saved = isHomeBriefDraftAction(pending?.action) && matchesAuthReturnPath(pending?.returnTo ?? '') ? pending : null;
       if (saved) clearAuthPendingDraft();
@@ -331,7 +334,7 @@ export function HomeLanding({ showCampaignHero, modelsFirst = false, exploreConf
   return (
     <div className="om-home-landing">
       {!modelsFirst && showAgent && <div className="om-home-row om-home-row-hero">
-        <AgentCard cloudMode={cloudMode} homeBriefRef={homeBriefRef} onSubmit={handoff => {
+        <AgentCard active={active} cloudMode={cloudMode} homeBriefRef={homeBriefRef} onSubmit={handoff => {
           // nav_target must be a hyphenated slug: an event with an invalid field is dropped whole.
           trackV2ElementClicked(
             {

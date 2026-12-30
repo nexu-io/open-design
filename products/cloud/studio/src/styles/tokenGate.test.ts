@@ -40,6 +40,7 @@ async function resolvable(candidates: string[]): Promise<Set<string>> {
     "../motion/modelAssetPreview.css",
     "../motion/mediaModelPopover.css",
     "../motion/modelPickerMenu.css",
+    "../motion/generationModelPickers.css",
     "../super-agent/balanceGateActionCard.css",
     "../motion/workspace-search.css",
     "../design/designHeaderActions.css",
@@ -94,6 +95,12 @@ async function resolvable(candidates: string[]): Promise<Set<string>> {
     "../motion/fableSpotlight.css",
     "../motion/appSidebar.css",
     "../motion/personal-agent/sidebarOdi.css",
+    "../motion/personal-agent/personalAgentCore.css",
+    "../motion/personal-agent/personalAgentDrawer.css",
+    "../motion/personal-agent/personalAgentViews.css",
+    "../motion/personal-agent/personalAgentExtras.css",
+    "../motion/personalAgentAvatar.css",
+    "../motion/channelSettings.css",
     "../motion/sidebarFlyout.css",
     "../motion/assetWorkspace.css",
     "../motion/homeLanding.css",
@@ -107,6 +114,7 @@ async function resolvable(candidates: string[]): Promise<Set<string>> {
     "../motion/html-community/styles/detail-seo-cards.css",
     "../motion/html-community/styles/upload-dialog.css",
     "../motion/html-community/styles/overlays-ceremony.css",
+    "../motion/html-community/styles/holo-card.css",
     "../motion/profile/styles/header.css",
     "../motion/profile/styles/content.css",
     "../motion/siteFooter.css",
@@ -115,6 +123,7 @@ async function resolvable(candidates: string[]): Promise<Set<string>> {
     "../design/designTemplateOverlay.css",
     "../motion/studioProjects.css",
     "../motion/channels/channelSettingsExtras.css",
+    "../motion/imageBillingNotice.css",
   ];
   const css = compiled.build(candidates) + hostStyles.map(file => readFileSync(path.join(STYLES_DIR, file), "utf8")).join("\n");
   const selectors = new Set<string>();

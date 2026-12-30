@@ -4,7 +4,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ensureLocaleNamespaces, I18nProvider } from '../i18n/I18n';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
-import { AccountSettings, resetAccountSummaryCacheForTest, type PersonalAccessTokenRecord } from './AccountSettings';
+import { resetAccountSummaryCacheForTest } from './AccountSettings';
+import { AccountSettings, type PersonalAccessTokenRecord } from './AccountSettingsPanel';
 
 const hooks = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock('./gatewayClient', () => ({ gatewayRequest: hooks.request }));

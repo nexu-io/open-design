@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const SOURCE_BUILD_INPUTS = ['package.json', 'package-lock.json', 'studio', 'shared', 'tracking', 'packages/design-system', 'packages/edit-core', 'packages/observability', 'mcp-ui', 'web',
+  'scripts/build-flow-capabilities.ts', 'src/entrypoints/flow-capabilities.ts',
   'repository-media.json', 'scripts/studio-preview-assets.ts', 'scripts/diagnostic-redaction.mjs',
   'scripts/build-browser-export.mjs', 'scripts/build-local-edit.mjs', 'scripts/prepare-local-edit.ts',
   'scripts/build-inline-ui.mjs', 'scripts/build-template-cards.mjs', 'scripts/build-template-guide.mjs', 'scripts/source-build-state.mjs'];

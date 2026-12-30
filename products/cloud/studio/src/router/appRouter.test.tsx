@@ -624,6 +624,23 @@ describe('KeepAliveSlot and useKeepAliveVisited', () => {
 });
 
 describe('useWorkspaceBlocker', () => {
+  it('replays Back when opening templates and blocking the POP in one render', async () => {
+    const explore = '/explore?medium=video';
+    const save = vi.fn().mockResolvedValue(undefined);
+    function Guard() {
+      useWorkspaceBlocker({ enabled: true, actingRef: useRef(false), waitForSaves: save, onBlockedError: vi.fn() });
+      return null;
+    }
+    const router = createAppRouter(<Guard />, { memory: true, initialEntries: [explore] });
+    await act(async () => { root.render(<RouterProvider router={router} />); });
+    await act(async () => {
+      await router.navigate(explore + '&templates=1');
+      await router.navigate(-1);
+    });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(router.state.location.search).toBe('?medium=video');
+  });
+
   it('blocks rejected cross-project POP navigation without dropping history stack and proceeds once saves succeed', async () => {
     let shouldFail = true;
     const onError = vi.fn();

@@ -31,18 +31,21 @@ import { initializeDiagnostics, recordBrowserDiagnostic } from './motion/diagnos
 import { bindEmbeddedStudioTheme } from './utils/studioTheme';
 import { bindDesktopHost, notifyDesktopRendererReady } from './utils/platformHost';
 import { bootstrapStudioPairingFromHash } from './utils/localConnectBridge';
-import { warmCloudDisklessMode } from './utils/cloudRuntime';
+import { loadStudioProviders } from './motion/studioProviders';
+import { ensureMessageIndex } from './i18n/messageIndex';
+import { resolvePendingCloudDisklessMode, warmCloudDisklessMode } from './utils/cloudRuntime';
 import { lazyWithChunkReload } from './utils/chunkReload';
 import { setActiveLocale } from './i18n/messages';
 import { parseLocalizedModelHubPath } from '../../shared/localized-model-hub';
 import { parseLocalizedHtmlCommunityPath } from '../../shared/localized-html-community';
-import { ensureLocaleNamespaces, isLocaleLoaded, readLocale } from './i18n/I18n';
+import { ensureLocaleNamespaces, readLocale } from './i18n/I18n';
+import { readPublicBase } from '../../shared/public-base';
 import { studioPathname } from './utils/publicBase';
 
 consumeBillingReturn(clearUpgradeIntent);
 warmCloudDisklessMode();
 
-initBrowserObservability();
+initBrowserObservability({ publicBase: readPublicBase() });
 
 const ComponentInspector = new URLSearchParams(location.search).get('debug') === 'ui'
   ? lazyWithChunkReload(() => import('./components/ComponentInspector'))
@@ -187,11 +190,16 @@ const initialNamespaces = resolveInitialI18nNamespaces(studioPathname(), locatio
 // Start downloading the active route chunk in parallel with initial locale namespaces
 // so the first route paints without serializing behind locale hydration.
 preloadInitialRouteForLocation(studioPathname(), location.search, location.hash);
-if (isLocaleLoaded(initialLocale, initialNamespaces)) {
-  mountStudio();
-} else {
-  // Keep index.html's native loading splash visible while the active locale's
-  // core + route namespace chunks download so first paint is localized without an English flash.
-  void ensureLocaleNamespaces(initialLocale, initialNamespaces).catch(() => {}).finally(mountStudio);
-}
+// Keep the native splash until the route, legacy labels and local provider names
+// are ready. A failed optional import must not race the selected locale to paint.
+void Promise.allSettled([
+  ensureMessageIndex(initialLocale),
+  ensureLocaleNamespaces(initialLocale, initialNamespaces).catch(() => ensureMessageIndex('en')),
+  // A stalled legacy probe must not hold the splash indefinitely. Keep the
+  // probe alive so only a confirmed local shell imports the preset catalog.
+  Promise.race([
+    resolvePendingCloudDisklessMode().then(loadStudioProviders),
+    new Promise<void>(resolve => window.setTimeout(resolve, 1200)),
+  ]),
+]).then(mountStudio);
 import './motion/channelSettings-overflow.css';

@@ -12,6 +12,10 @@ const nodeId = { type: 'string', minLength: 1, maxLength: 128 };
 const versionId = { type: 'string', minLength: 1, maxLength: 200, pattern: '^\\S+$' };
 const requestId = { type: 'string', pattern: '^[\\w-]{1,100}$' };
 const path = { type: 'string', minLength: 1, maxLength: 240 };
+const fileWriteFields = { projectId, expectedVersionId: versionId, requestId };
+const files = { type: 'array', minItems: 1, maxItems: 100, items: object({ path, content: { type: 'string' } }) };
+const uuid = { type: 'string', pattern: '^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$' };
+const assetRef = { assetId: uuid, versionId: uuid };
 const scenario = { enum: ['prototype', 'graphic', 'mobile', 'deck', 'webclone', 'dashboard', 'document', 'poster', 'webgl'] };
 const tvAspectRatio = { enum: ['9:16', '16:9', '1:1', '4:3', '3:4'] };
 const templateId = { type: 'string', minLength: 1, maxLength: 120 };
@@ -25,6 +29,14 @@ const studioPreview = 'To preview the current saved project, open the returned s
 function object(properties: Record<string, unknown>, required = Object.keys(properties)) {
   return { type: 'object', properties, required, additionalProperties: false };
 }
+
+export const hostedDesignImport = {
+  capability: 'design-import-asset',
+  tools: ['openmotion_assets_use', 'opendesign_project_read', 'opendesign_file_read', 'opendesign_file_write'],
+  title: 'Use a saved image in a design',
+  prompt: 'Import my selected image version from Assets into my Design project. Use the returned path in the page HTML, save against the new version, and open the private preview.',
+  help: 'Design imports need assets:read and projects:write in the same workspace. Choose a saved version up to 16 MiB. If the page changed, read it again before saving with a new requestId.',
+};
 
 export const externalGameTools = [
   {
@@ -124,10 +136,17 @@ export const externalGameTools = [
   },
   {
     name: 'opendesign_file_write', title: 'OpenDesign · Write Files',
-    description: `Write a batch of UTF-8 game or design files atomically. Use the current version as expectedVersionId and reuse requestId on retry. ${studioPreview}`,
-    inputSchema: object({ studio, action: { enum: ['write'] }, projectId, expectedVersionId: versionId, requestId,
-      files: { type: 'array', minItems: 1, maxItems: 100, items: object({ path, content: { type: 'string' } }) },
-    }),
+    description: `Use write for UTF-8 game or design files (optional action for design only). For design only, import_asset copies a workspace asset up to 16 MiB by assetId and versionId to an optional path. Use the returned path in HTML and the new project versionId as expectedVersionId for the next write. Reuse requestId only for identical retries. ${studioPreview}`,
+    inputSchema: {
+      ...object({ studio, action: { enum: ['write', 'import_asset'] }, ...fileWriteFields, files, ...assetRef, path },
+        ['studio', ...Object.keys(fileWriteFields)]),
+      oneOf: [
+        object({ studio: gameStudio, action: { const: 'write' }, ...fileWriteFields, files }),
+        object({ studio: designStudio, action: { const: 'write' }, ...fileWriteFields, files }, ['studio', ...Object.keys(fileWriteFields), 'files']),
+        object({ studio: designStudio, action: { enum: ['import_asset'] }, ...fileWriteFields, ...assetRef, path },
+          ['studio', 'action', ...Object.keys(fileWriteFields), 'assetId', 'versionId']),
+      ],
+    },
     annotations: destructiveActionAnnotations,
   },
   {

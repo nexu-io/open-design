@@ -1,3 +1,4 @@
+import type { DesignExportCompletion } from '@open-design/contracts/analytics';
 import { once } from 'node:events';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AuthorizeDesign } from '../contracts/auth.js';
@@ -19,6 +20,14 @@ export interface ExportDependencies {
   db: Queryable;
   shelf: Pick<ShelfClient, 'listFiles' | 'readFileStream'>;
   metrics?: DesignBackendMetrics;
+  trackExport?: (input: DesignExportCompletion) => void | Promise<void>;
+}
+
+// The standalone API compiles independently. Load the shared Node sender only after responding.
+export async function trackExport(input: DesignExportCompletion, env?: NodeJS.ProcessEnv) {
+  const moduleUrl = new URL('../../../../tracking/design-export-node.ts', import.meta.url);
+  const { trackDesignExport }: { trackDesignExport: typeof trackExport } = await import(moduleUrl.href);
+  await trackDesignExport(input, env);
 }
 
 function validatePath(path: string) {
@@ -43,18 +52,18 @@ async function loadProject({ db, workspaceId, authorizeDesign }: ExportDependenc
   const missing = new CloudError('PROJECT_NOT_FOUND', 'Project not found');
   if (!project || project.workspace_id !== workspaceId || project.deleted_at) throw missing;
   try {
-    await authorizeDesign({
+    const { context } = await authorizeDesign({
       operation: 'project.export', workspaceId,
       project: {
         projectId: id, workspaceId, ownerMemberId: project.owner_member_id,
         visibility: project.visibility, projectMode: project.project_mode,
       },
     });
+    return { project, context };
   } catch (error) {
     if (project.visibility === 'private' && error instanceof CloudError && error.status === 403) throw missing;
     throw error;
   }
-  return project;
 }
 
 async function versionRevision(db: Queryable, id: string, versionId: string) {
@@ -72,6 +81,14 @@ export async function handleProjectExport(req: IncomingMessage, res: ServerRespo
   const match = /^\/api\/design\/projects\/([^/]+)\/export$/.exec(url.pathname);
   if (req.method !== 'GET' || !match) return false;
 
+  const startedMs = Date.now();
+  const query = url.searchParams;
+  const format = query.get('format');
+  let id = match[1]!;
+  let actor: DesignExportCompletion['actor'];
+  let scenario: string | undefined;
+  let outcome: DesignExportCompletion['outcome'] = 'success';
+  let exportError: CloudError | undefined;
   const controller = new AbortController();
   const { signal } = controller;
   const abort = () => controller.abort();
@@ -83,16 +100,15 @@ export async function handleProjectExport(req: IncomingMessage, res: ServerRespo
   let readingShelf = false;
   let metricFormat: 'html' | 'zip' | null = null;
   try {
-    const query = url.searchParams;
-    const format = query.get('format');
     if (query.getAll('format').length !== 1 || (format !== 'html' && format !== 'zip')) {
       throw new CloudError('INVALID_ARGUMENT', 'Expected html or zip');
     }
     metricFormat = format;
-    let id: string;
-    try { id = decodeURIComponent(match[1]!); }
+    try { id = decodeURIComponent(id); }
     catch { throw new CloudError('INVALID_ARGUMENT', 'Invalid project ID'); }
-    const project = await loadProject(deps, id);
+    const { project, context } = await loadProject(deps, id);
+    actor = context;
+    scenario = project.scenario;
     const versionId = query.get('versionId');
     const revision = versionId === null ? project.head_revision : await versionRevision(deps.db, id, versionId);
     historicalRevision = versionId !== null || revision !== project.head_revision;
@@ -157,6 +173,8 @@ export async function handleProjectExport(req: IncomingMessage, res: ServerRespo
     const failure = error instanceof CloudError ? error : readingShelf
       ? mapShelfErrorToCloudError(error, { historicalRevision })
       : new CloudError('SERVICE_UNAVAILABLE', 'Export unavailable');
+    outcome = signal.aborted ? 'cancelled' : 'failure';
+    exportError = failure;
     const classified = classifyDesignExportError(failure, {
       aborted: signal.aborted,
       headersSent: res.headersSent,
@@ -177,6 +195,14 @@ export async function handleProjectExport(req: IncomingMessage, res: ServerRespo
   } finally {
     req.off('close', requestClosed);
     res.off('close', abort);
+    if (metricFormat) {
+      const completion = {
+        workId: id, actor, scenario, format: metricFormat, startedMs, finishedMs: Date.now(), outcome, error: exportError,
+      };
+      void Promise.resolve().then(() => (deps.trackExport ?? trackExport)(completion)).catch(() => {
+        // fail-open: loading or invoking the analytics sender must never affect the response.
+      });
+    }
   }
   return true;
 }

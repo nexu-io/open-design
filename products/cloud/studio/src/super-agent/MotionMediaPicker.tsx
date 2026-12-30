@@ -11,8 +11,11 @@ import { preloadableLazyWithChunkReload } from '../utils/chunkReload';
 import { ResourceThumbnail, resourceKey } from './ResourcePickerDialog';
 import { assetAttachments } from './composerCatalog';
 import { MAX_TURN_ATTACHMENTS } from './composerUploads';
+import type { motionComposerTracking } from './motionComposerTracking';
 import type { MotionScene } from './motionStarterCards';
+import { isMotionMedia } from './useMotionPreviewTracking';
 import './motionMediaPicker.css';
+export { isMotionMedia };
 
 const AssetPicker = preloadableLazyWithChunkReload(() =>
   Promise.all([
@@ -26,11 +29,6 @@ const AssetPicker = preloadableLazyWithChunkReload(() =>
 function mediaType(item: Attachment) {
   if (item.kind === 'asset') return item.modality;
   if (item.kind === 'file') return item.mimeType?.split('/')[0];
-}
-
-export function isMotionMedia(item: Attachment) {
-  const type = mediaType(item);
-  return type === 'image' || type === 'video' || type === 'audio';
 }
 
 function MediaArtwork({ item, preview = false }: { item: Attachment; preview?: boolean }) {
@@ -61,7 +59,8 @@ function pointerAnchor(event: Event, trigger?: Element) {
   };
 }
 
-export function MotionMediaPicker({ scene, items, attachments, localFiles, onRemoveLocal, disabled, uploading, onUpload, onAddAssets, onPreview, onRemove }: {
+export function MotionMediaPicker({ tracking, scene, items, attachments, localFiles, onRemoveLocal, disabled, uploading, onUpload, onAddAssets, onPreview, onRemove }: {
+  tracking?: ReturnType<typeof motionComposerTracking>;
   scene?: MotionScene;
   items: Attachment[];
   attachments: Attachment[];
@@ -182,7 +181,10 @@ export function MotionMediaPicker({ scene, items, attachments, localFiles, onRem
         sideOffset={menuAnchor ? 0 : undefined}
         onOpenChange={(next, { event, trigger }) => {
           setExpandedAtMenuOpen(next ? expanded : null);
-          if (next) setMenuAnchor(pointerAnchor(event, trigger));
+          if (next) {
+            tracking?.openMedia();
+            setMenuAnchor(pointerAnchor(event, trigger));
+          }
         }}
         trigger={upload && !all.length ? (
           <Button type="button" variant="plain" className="om-sa-motion-media-add om-sa-motion-media-labeled"
@@ -197,10 +199,10 @@ export function MotionMediaPicker({ scene, items, attachments, localFiles, onRem
           </Button>
         )}
       >
-        <MenuItem icon={<RemixIcon name="upload-2-line" size={16} />} onClick={() => input.current?.click()}>
+        <MenuItem icon={<RemixIcon name="upload-2-line" size={16} />} onClick={() => { tracking?.source('local_upload'); input.current?.click(); }}>
           {t('Upload files')}
         </MenuItem>
-        <MenuItem icon={<RemixIcon name="folder-open-line" size={16} />} onClick={() => setLibraryOpen(true)}>
+        <MenuItem icon={<RemixIcon name="folder-open-line" size={16} />} onClick={() => { tracking?.source('asset_library'); setLibraryOpen(true); }}>
           {t('Add from asset library')}
         </MenuItem>
       </Menu>

@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { mergedSiteEnvSchema } from '../../src/infra/merged-site.ts';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Hono } from 'hono';
@@ -25,6 +27,8 @@ import {
   renderHtmlCommunitySitemapXml,
   resolveHtmlCommunityLegacyRedirect,
 } from '../../src/services/html-community/seo.ts';
+
+const mergedSiteDefaults = z.object(mergedSiteEnvSchema).parse({});
 
 const ALL_11_PRISM_LOCALES: Array<[string, HtmlCommunityLocale, string]> = [
   ['en', 'en', 'Breakout Siege 3D'],
@@ -210,7 +214,7 @@ describe('HTML Explore Prism 11-locale consumer, clean 2-level slugs, and /zh ro
       hubCopyOverride: partial.hubByLocale.ja ?? null,
       categoryCopyOverride: partial.categoriesByLocale.ja?.games ?? null,
     });
-    assert.match(detailHtml, /<title>ブレイクアウト包囲 3D — HTML5 Game Live Demo \| OpenDesign Explore<\/title>/);
+    assert.match(detailHtml, /<title>ブレイクアウト包囲 3D — HTML5 ゲーム ライブデモ \| OpenDesign Explore<\/title>/);
     assert.match(detailHtml, /rel="canonical" href="https:\/\/open-design\.ai\/ja\/html-explore\/breakout-siege-3d"/);
     assert.match(detailHtml, /"@type":"FAQPage"/);
     assert.match(detailHtml, /オープン|ホスティング|HTML作品をオンライン/);
@@ -229,6 +233,29 @@ describe('HTML Explore Prism 11-locale consumer, clean 2-level slugs, and /zh ro
     });
     assert.match(hubHtml, /<title>カスタム日本語タイトル \| OpenDesign Explore<\/title>/);
     assert.match(hubHtml, /<h1>カスタム見出し<\/h1>/);
+
+    // Templated defaultDetailFaqs containing {title} must never throw on hub, category, tag, or 404 routes
+    const templatedHub = {
+      ...(partial.hubByLocale.en ?? {
+        seoTitle: 'Explore HTML',
+        seoDescription: 'Explore HTML works',
+        heading: 'Explore HTML',
+        brandSuffix: 'OpenDesign Explore',
+      }),
+      seoTemplates: {
+        defaultDetailFaqs: [
+          { question: 'How does {title} work?', answer: 'Open {title} directly in your browser.' },
+        ],
+      },
+    };
+    assert.doesNotThrow(() => injectHtmlCommunitySeo(shell, '/html-explore', 'https://open-design.ai', null, { hubCopyOverride: templatedHub }));
+    assert.doesNotThrow(() => injectHtmlCommunitySeo(shell, '/ja/html-explore', 'https://open-design.ai', null, { hubCopyOverride: templatedHub }));
+    assert.doesNotThrow(() => injectHtmlCommunitySeo(shell, '/html-explore/category/games', 'https://open-design.ai', null, { hubCopyOverride: templatedHub }));
+    assert.doesNotThrow(() => injectHtmlCommunitySeo(shell, '/html-explore/tag/webgl', 'https://open-design.ai', null, { hubCopyOverride: templatedHub, listItems: [item] }));
+    assert.doesNotThrow(() => injectHtmlCommunitySeo(shell, '/html-explore/missing-slug', 'https://open-design.ai', null, { notFound: true, hubCopyOverride: templatedHub }));
+    const templatedDetail = injectHtmlCommunitySeo(shell, '/html-explore/breakout-siege-3d', 'https://open-design.ai', item, { hubCopyOverride: templatedHub });
+    assert.match(templatedDetail, /How does Breakout Siege 3D work\?/);
+    assert.match(templatedDetail, /Open Breakout Siege 3D directly in your browser\./);
   });
 
   it('keeps tag indexing thresholds and available community links alongside approved detail copy', () => {
@@ -287,7 +314,7 @@ describe('HTML Explore Prism 11-locale consumer, clean 2-level slugs, and /zh ro
       await h.store.upsertSubmission({ ...saved, id: 'private', slug: 'private', visibility: 'private' });
       const maps = new Hono<AuthEnv>();
       mountHtmlCommunityApiRoutes(maps, {
-        service: h.service, config: { APP_PUBLIC_ORIGIN: h.appOrigin, TRUST_PROXY_HOPS: 0 },
+        service: h.service, config: { ...mergedSiteDefaults, APP_PUBLIC_ORIGIN: h.appOrigin, TRUST_PROXY_HOPS: 0 },
         shareOrigin: h.shareOrigin, appOrigin: h.appOrigin, previewHostIsolationEnabled: false,
         authenticate: async (_, next) => next(), db: {} as never, authDeps: {} as never,
         authStore: {} as never, gateway: {} as never, limiter: {} as never,

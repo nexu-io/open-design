@@ -221,6 +221,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[], 
         target.origin === new URL(source.getURL()).origin) {
       refreshFolder();
       item.setSaveDialogOptions({
+        title: (chinese() ? storageCopy.zh : storageCopy.en).saveAs,
         defaultPath: downloadPath(win, suggestion(item.getFilename())),
         properties: ["showOverwriteConfirmation", "dontAddToRecent"],
       });

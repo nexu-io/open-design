@@ -279,8 +279,13 @@ export interface TvInternalQuoteCard {
   quoteId: string;
   inputFingerprint: string;
   baselineCost: string;
+  baselineCostUsd?: number;
   retakeCap: string;
+  retakeCapUsd?: number;
   reservedCost?: string;
+  reservedCostUsd?: number;
+  /** Count of text/script nodes in the batch billed separately by actual LLM token usage via AMR Link. */
+  usageBilledTextNodeCount?: number;
   confirmed?: boolean;
   expired?: boolean;
   revoked?: boolean;
@@ -529,6 +534,12 @@ export interface TvStudioAuthRequiredMessage {
   returnPath?: string;
 }
 
+export interface TvStudioDraftMessage {
+  type: 'opentv:draft';
+  source: 'home' | 'adapt';
+  unsent: boolean;
+}
+
 export interface TvStudioNavigateMessage {
   type: 'opentv:navigate';
   path: string;
@@ -554,10 +565,12 @@ export interface TvStudioSuperAgentLaunchMessage {
 export type TvStudioEmbedMessage =
   | TvStudioHostSyncMessage
   | TvStudioAuthRequiredMessage
+  | TvStudioDraftMessage
   | TvStudioNavigateMessage
   | TvStudioRouteMessage
   | TvStudioSuperAgentLaunchMessage;
 
 export * from './canvas-nodes.ts';
 export * from './quote-scope.ts';
+export * from './quote-usd.ts';
 export * from './text-sanitize.ts';

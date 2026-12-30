@@ -1,4 +1,5 @@
 import { tvRoute } from '../../../../../../shared/tv-route.ts';
+import { useHostDraft } from '../../utils/hostDraft';
 import { isStudioEmbed, isStudioPaneEmbed } from '../../utils/studioEmbed';
 import {
   useEffect,
@@ -1164,6 +1165,9 @@ export function AdaptStudio() {
   }, [sourceTab, link, videoHash, platform]);
   const lookupKey = lookupTarget?.key ?? (platform && sourceTab === 'link' && link ? `link:${link}` : null);
   const inHub = !analysis;
+  // The source text outlives this page in memory. Selected videos do not.
+  const hasSourceText = Boolean(videoUrl.trim() || storyTitle.trim() || storyText.trim());
+  useHostDraft('adapt', hasSourceText || (inHub && videos.length > 0), hasSourceText);
 
   // Quietly asks whether this exact source was broken down before. A hit only shows a hint;
   // reusing it stays the user's call.

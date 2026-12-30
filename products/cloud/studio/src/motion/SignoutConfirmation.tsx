@@ -3,7 +3,8 @@ import { Button } from 'open-design-ui/button';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../i18n/I18n';
 import { subscribePrivateStorageInvalidation } from './swrCache';
-import { UnsentContent, useRequestSignout } from './unsentContent';
+import { registerDraftSource } from '../utils/desktopDrafts';
+import { isRestorable, UnsentContent, useRequestSignout } from './unsentContent';
 
 export function SignoutConfirmation({ children }: { children: ReactNode }) {
   const { t } = useI18n();
@@ -31,6 +32,13 @@ export function SignoutConfirmation({ children }: { children: ReactNode }) {
   useEffect(() => subscribePrivateStorageInvalidation(leaving => {
     if (leaving && pending.current) dismiss();
   }), []);
+  useEffect(() => registerDraftSource({
+    workspace: true,
+    status() {
+      const unsent = [...registry.checks].filter(check => check());
+      return !unsent.length ? 'saved' : unsent.every(isRestorable) ? 'local' : 'unsaved';
+    },
+  }), [registry]);
   function confirm() {
     const signOut = pending.current;
     dismiss();

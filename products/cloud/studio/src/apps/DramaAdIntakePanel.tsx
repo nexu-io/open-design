@@ -7,6 +7,7 @@ import { useId, useRef, useState, type ChangeEvent, type DragEvent } from 'react
 import { assetMediaUrl } from '../../../shared/asset-library';
 import type { Model, ProviderState } from '../../../shared/gateway';
 import { MAX_BATCH_ITEMS, type DramaAdCostEstimate, type WorkflowAppRunMode } from '../../../shared/workflow-apps';
+import { FieldTrigger } from '../components/ui/FormField';
 import { Select, type SelectOption } from '../components/ui/Select';
 import { Tab, Tabs, TabsList } from '../components/ui/Tabs';
 import { Tooltip } from '../components/ui/Tooltip';
@@ -31,6 +32,7 @@ interface DramaAdIntakePanelProps extends SceneActions {
   readonly liveVideoModels: readonly Model[];
   readonly selectedImageModel: Model | undefined;
   readonly selectedVideoModel: Model | undefined;
+  readonly catalogLoading?: boolean;
   readonly previewCatalogNeeded: boolean;
   readonly catalogProviders: readonly ProviderState[];
   readonly unifiedCloudOnly: boolean;
@@ -204,6 +206,7 @@ export function DramaAdIntakePanel({
   liveVideoModels,
   selectedImageModel,
   selectedVideoModel,
+  catalogLoading = false,
   previewCatalogNeeded,
   catalogProviders,
   unifiedCloudOnly,
@@ -239,7 +242,11 @@ export function DramaAdIntakePanel({
 }: DramaAdIntakePanelProps) {
   const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  useUnsentContent(() => Boolean(adaptationNote.trim()) || drafts.some(item => item.script.trim() || item.title.trim()));
+  useUnsentContent(() => Boolean(adaptationNote.trim()) || drafts.some(item =>
+    item.script.trim() || item.title.trim() || [item.productPhoto, item.scenePhoto].some(photo =>
+      photo?.status === 'ready' || photo?.status === 'uploading',
+    ),
+  ));
   const noteAreaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const summaryId = useId();
@@ -472,7 +479,7 @@ export function DramaAdIntakePanel({
             </Tabs>
           </div>
 
-          {pickerImageModels.length > 0 && (
+          {pickerImageModels.length > 0 ? (
             <div className="od-wa-field-group od-wa-model-picker">
               <CreationModelPicker
                 models={[...pickerImageModels]}
@@ -497,7 +504,20 @@ export function DramaAdIntakePanel({
                 onConfigureProvider={onConfigureProvider}
               />
             </div>
-          )}
+          ) : catalogLoading ? (
+            <div className="od-wa-field-group od-wa-model-picker" aria-busy="true">
+              <div className="om-generation-pickers">
+                <div className="om-generation-picker">
+                  <div className="od-wa-field-lbl">
+                    <span>{t('Turnaround image model')}</span>
+                  </div>
+                  <FieldTrigger appearance="boxed" className="om-picker-trigger" disabled>
+                    <span className="om-picker-trigger-label" data-placeholder>{t('Choose model')}</span>
+                  </FieldTrigger>
+                </div>
+              </div>
+            </div>
+          ) : null}
 
           <div className="od-wa-field-group od-wa-model-picker">
             {pickerVideoModels.length > 0 ? (
@@ -531,6 +551,25 @@ export function DramaAdIntakePanel({
                 onManageProviders={modelProvidersEnabled ? onOpenModelSettings : undefined}
                 onConfigureProvider={onConfigureProvider}
               />
+            ) : catalogLoading ? (
+              <div className="om-generation-pickers" aria-busy="true">
+                <div className="om-generation-picker">
+                  <div className="od-wa-field-lbl">
+                    <span>{t('Video model engine')}</span>
+                    <Button
+                      variant="plain"
+                      type="button"
+                      className="od-wa-link-accent"
+                      onClick={onOpenPricing}
+                    >
+                      {t('Compare pricing')}
+                    </Button>
+                  </div>
+                  <FieldTrigger appearance="boxed" className="om-picker-trigger" disabled>
+                    <span className="om-picker-trigger-label" data-placeholder>{t('Choose model')}</span>
+                  </FieldTrigger>
+                </div>
+              </div>
             ) : (
               <>
                 <div className="od-wa-field-lbl">

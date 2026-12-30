@@ -4,10 +4,14 @@ import { mergedSiteOrigins } from '../infra/merged-site.ts';
 import { renderAuthPopupCallbackResponse } from './browser-handoff.ts';
 import { mergedSiteCallbackUrl, requestAppOrigin } from './merged-site-auth.ts';
 import type { AuthMiddlewareDeps } from './middleware.ts';
+import { probe } from './journey.ts';
+import type { AuthRoutesDeps } from './routes.ts';
 import { finishOidcProbe, OidcAttempt } from './oidc-diagnostics.ts';
 import { OIDC_TX_TTL_SEC } from './oidc.ts';
 import { hasActiveBrowserSessionToken, OIDC_INTENT_COOKIE_NAME, OIDC_TX_COOKIE_NAME, parseCookies, readBrowserSessionToken, silentSessionBinding } from './session.ts';
 import { sha256Hex } from './store.ts';
+
+export const HOSTED_POPUP_TTL_SEC = 120;
 
 // The hosted window proves the account. Only the originating page can start the
 // matching silent exchange after it has checked that this attempt is still live.
@@ -25,8 +29,19 @@ export function hostedPopup(deps: AuthMiddlewareDeps, origin: string, cookies: R
     deps.config.APP_MERGED_SITE_PASSTHROUGH && sites.length === 1 && sites[0] === origin && origin.startsWith('https://');
   const studioAttempt = (id?: string): id is string => Boolean(id?.startsWith('studio_') && sanitizeAuthPopupAttemptId(id));
   const accepts = (id?: string): id is string => enabled && studioAttempt(id);
+  const completionId = (returnTo: string) => {
+    if (!enabled) return null;
+    const target = new URL(returnTo, origin);
+    return target.pathname === '/auth/silent-complete' ? target.searchParams.get('popup_id') : null;
+  };
   return {
     accepts,
+    // Journey storage prefixes this binding with om:journey: and never consumes the popup proof.
+    journeyKey: key,
+    completionJourneyKey(returnTo: string) {
+      const id = completionId(returnTo);
+      return id && accepts(id) ? key(id) : undefined;
+    },
     async rememberCancellation(id: string, tx: string, state: string) {
       if (!deps.cache?.getdel) return;
       try {
@@ -49,17 +64,15 @@ export function hostedPopup(deps: AuthMiddlewareDeps, origin: string, cookies: R
     dismissOnly: (id?: string) => draining && studioAttempt(id),
     async record(id: string, userId: string) {
       if (!cookies[OIDC_INTENT_COOKIE_NAME] || !deps.cache?.getdel) return false;
-      await deps.cache.set(key(id), userId, 120);
+      await deps.cache.set(key(id), userId, HOSTED_POPUP_TTL_SEC);
       return true;
     },
     async ready(id: string) {
       return Boolean(cookies[OIDC_INTENT_COOKIE_NAME] && await deps.cache?.get(key(id)));
     },
     async allows(returnTo: string, userId: string) {
-      if (!enabled) return true;
-      const target = new URL(returnTo, origin);
-      if (target.pathname !== '/auth/silent-complete' || !target.searchParams.has('popup_id')) return true;
-      const id = target.searchParams.get('popup_id') ?? '';
+      const id = completionId(returnTo);
+      if (id === null) return true;
       return accepts(id) && await deps.cache?.getdel?.(key(id)) === userId;
     },
   };
@@ -80,7 +93,7 @@ export function hostedPopupError(deps: AuthMiddlewareDeps, c: Context) {
   });
 }
 
-export async function browserSessionStatus(deps: AuthMiddlewareDeps, c: Context) {
+export async function browserSessionStatus(deps: AuthRoutesDeps, c: Context) {
   c.header('Cache-Control', 'private, no-store');
   c.header('Vary', 'Cookie, Authorization');
   const authMode = deps.config.AUTH_MODE;
@@ -88,6 +101,7 @@ export async function browserSessionStatus(deps: AuthMiddlewareDeps, c: Context)
   const cookies = parseCookies(c.req.header('cookie'));
   const rawSession = readBrowserSessionToken(cookies);
   const authenticated = !!rawSession && await hasActiveBrowserSessionToken(deps.store, rawSession, { authMode, cache: deps.cache });
+  void probe(c, deps.cache, deps.cloudTracking, cookies, authenticated);
   const clearProbe = finishOidcProbe(deps.config, cookies, authenticated);
   if (clearProbe) c.header('Set-Cookie', clearProbe, { append: true });
   const id = c.req.header('x-studio-popup-id');

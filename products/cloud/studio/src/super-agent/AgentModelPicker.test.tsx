@@ -45,6 +45,7 @@ async function mount(props: {
   noRunnableAgent?: boolean;
   open?: boolean;
   offline?: boolean;
+  emptyGrant?: boolean;
   mediaToolsExpected?: boolean;
   runtimesLoading?: boolean;
   onRefreshRuntimes?: () => void;
@@ -66,7 +67,8 @@ async function mount(props: {
         activeAgent={props.selection ? undefined : pilot}
         studioId={props.studioId}
         onGuestPick={props.onGuestPick}
-        activeRuntime={props.locked ? {
+        activeRuntime={props.locked || props.emptyGrant ? {
+          emptyModelGrant: props.emptyGrant ? true : undefined,
           id: 'service:pilot', kind: 'remote-service', name: 'Cloud', status: props.offline ? 'offline' : 'online', agents: [pilot], runnableAgentIds: [],
         } : undefined}
         compact={props.compact}
@@ -328,6 +330,34 @@ it.each(['super_agent', 'game', 'motion', 'design'] as const)('routes locked row
       expect(onChangeSelection).not.toHaveBeenCalled();
     }
   }
+  closeMonetizationGate();
+});
+
+it.each([true, false])('marks the compact trigger unavailable for empty grants with previews=%s', async hasPreview => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'free' })));
+  setCachedCloudDisklessMode(true);
+  await mount({ compact: true, emptyGrant: true, models: [], locked: hasPreview ? 'plus' : undefined });
+  const trigger = document.querySelector<HTMLButtonElement>('.om-sa-model-trigger')!;
+  expect(trigger.querySelector('.om-sa-status-dot[data-ready]')).toBeNull();
+  expect(trigger.getAttribute('aria-label')).toContain('Unavailable');
+  expect(Boolean(document.querySelector('[data-locked]'))).toBe(hasPreview);
+});
+
+it.each([true, false])('offers an upgrade for empty grants with previews=%s', async hasPreview => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'free' })));
+  vi.spyOn(tracking, 'trackV2ElementClicked').mockImplementation(() => undefined);
+  setCachedCloudDisklessMode(true);
+  vi.spyOn(campaign, 'useBlackFridayActive').mockReturnValue(false);
+  await mount({ emptyGrant: true, models: [], locked: hasPreview ? 'plus' : undefined, onRefreshRuntimes: vi.fn() });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+  const text = document.body.textContent;
+  expect(text).not.toMatch(/temporarily unavailable|Retry/);
+  expect(text).toContain('Upgrade');
+  expect(Boolean(document.querySelector('[data-locked]'))).toBe(hasPreview);
+  expect(text?.includes('No cloud models on your current plan.')).toBe(!hasPreview);
+  const button = document.querySelector<HTMLButtonElement>(hasPreview ? '.om-sa-model-yearend-bar' : '.om-sa-model-empty-cta');
+  await act(async () => button!.click());
+  expect(getMonetizationGateSnapshot()).toMatchObject({ hookId: 'model_picker_upgrade', requiredPlan: hasPreview ? 'plus' : undefined });
   closeMonetizationGate();
 });
 

@@ -9,6 +9,7 @@ import { diagnose, localManifest, setup } from '../scripts/npm-installer.mjs';
 import { hosts } from '../scripts/npm-hosts.mjs';
 import { configureNativeEnvironment, ensureNativeRuntime, nativeConfiguration } from '../scripts/npm-runtime.mjs';
 import { canonical, obtainAsset, relativePath, runFile, sha256, withLock, writeJSON } from '../scripts/runtime-assets.mjs';
+import { withRelativeImports } from './with-relative-imports.ts';
 
 const dummyRuntime = () => ({ targets: { fixture: { platform: process.platform, arch: process.arch,
   browser: { url: 'https://example.invalid/browser.zip', sha256: 'b'.repeat(64), executable: 'browser/chrome' },
@@ -36,7 +37,8 @@ async function setupFixture(t: any) {
   for (const name of ['scripts', 'shared', 'studio/build', 'skills/opendesign', 'skills/openmotion-video', 'docs', 'mcp-ui/template-recommendations']) await mkdir(path.join(application, name), { recursive: true });
   for (const name of ['mcp.ts', 'scripts/npm-runtime.mjs', 'studio/build/index.html', 'README.md', 'AGENTS.md', 'CLAUDE.md']) await writeFile(path.join(application, name), 'fixture');
   for (const file of ['docs/install.md', 'scripts/install-onboarding.mjs', 'scripts/inline-onboarding.mjs', 'scripts/codex-host-handoff.mjs', 'scripts/check-installed-mcp.mjs', 'shared/onboarding-templates.ts', 'shared/kernel-mode.ts', 'shared/inline-onboarding-renderer.ts', 'scripts/runtime-assets.mjs', 'scripts/open-template-library.ts', 'shared/workspace-url.ts', 'shared/workspace-page-name.ts', 'shared/studio-catalog.ts', 'shared/audio-kind.ts', 'shared/capability-registry.ts', 'shared/model-capabilities.ts', 'shared/gateway.ts', 'shared/generation-options.ts', 'shared/opendesign-models.ts', 'shared/provider-registry.ts', 'shared/provider-presets.json', 'mcp-ui/template-recommendations/i18n.ts']) await cp(new URL('../' + file, import.meta.url), path.join(application, file));
-  for (const file of ['shared/runtime-env.ts', 'shared/install-attribution.ts', 'shared/visual-verification.ts', 'shared/product-identity.ts', 'shared/spa-routes.ts', 'shared/template-attribution.ts', 'shared/entitlement-hooks.ts', 'packages/multimodal-models/src/schema.ts', 'packages/multimodal-models/src/normalize.ts', 'tracking/node.ts', 'tracking/core.ts', 'tracking/host.ts', 'tracking/device.ts', 'tracking/events.ts', 'tracking/tool-field-enums.ts', 'tracking/tool-fields.ts', 'tracking/studio-events.ts']) {
+  // Copy these with everything they import, so a new shared import cannot leave the fixture incomplete.
+  for (const file of await withRelativeImports(['shared/builtin-providers.ts', 'shared/runtime-env.ts', 'shared/install-attribution.ts', 'shared/visual-verification.ts', 'shared/product-identity.ts', 'shared/spa-routes.ts', 'shared/template-attribution.ts', 'shared/entitlement-hooks.ts', 'packages/multimodal-models/src/schema.ts', 'packages/multimodal-models/src/normalize.ts', 'tracking/node.ts', 'tracking/core.ts', 'tracking/host.ts', 'tracking/device.ts', 'tracking/events.ts', 'tracking/tool-field-enums.ts', 'tracking/tool-fields.ts', 'tracking/studio-events.ts'])) {
     await mkdir(path.join(application, path.dirname(file)), { recursive: true });
     await cp(new URL('../' + file, import.meta.url), path.join(application, file));
   }

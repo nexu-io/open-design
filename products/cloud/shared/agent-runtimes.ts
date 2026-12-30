@@ -38,6 +38,8 @@ export type AgentRuntimeInfo = {
   kind: AgentRuntimeKind;
   name: string;
   status: AgentRuntimeStatus;
+  /** Pilot successfully returned no grants for the signed-in account. */
+  emptyModelGrant?: true;
   platform?: string;
   arch?: string;
   hostname?: string;

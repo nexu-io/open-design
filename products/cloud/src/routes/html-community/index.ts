@@ -1,4 +1,4 @@
-import type { HttpBindings } from '@hono/node-server';
+import { apiUrl } from '../../../shared/api-paths.ts';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
@@ -14,8 +14,7 @@ import {
   HTML_COMMUNITY_VISIBILITIES,
   isSafeHtmlCommunityUrl,
 } from '../../services/html-community/helpers.ts';
-import type { AuthEnv } from '../../auth/middleware.ts';
-import { parseCookies, readBrowserSessionToken } from '../../auth/session.ts';
+import { optionalBrowserAuth, type AuthEnv } from '../../auth/middleware.ts';
 import type { AuthStore } from '../../auth/store.ts';
 import { isCloudPublishBrowserActor } from '../../services/publish-approval.ts';
 import { buildGamePlayCsp } from '../../infra/game-play-csp.ts';
@@ -183,6 +182,8 @@ const requirePublishBrowser: MiddlewareHandler<AuthEnv> = async (c, next) => {
 export function createHtmlCommunityRoutes(deps: {
   service: HtmlCommunityService;
   authenticate: MiddlewareHandler<AuthEnv>;
+  /** Public address of an application path on the site that received this request. */
+  publicUrl: (request: Request, path: string) => string;
   authStore: Pick<AuthStore, 'findUserById'>;
   gateway?: AccountPlanSource['gateway'];
   limiter: Pick<WindowedRateLimiter, 'allow'>;
@@ -199,12 +200,8 @@ export function createHtmlCommunityRoutes(deps: {
     c.header('CDN-Cache-Control', 'no-store');
   });
 
-  const optionalAuth: MiddlewareHandler<AuthEnv> = (c, next) => {
-    if (c.req.header('authorization') !== undefined || readBrowserSessionToken(parseCookies(c.req.header('cookie')))) {
-      return deps.authenticate(c, next);
-    }
-    return next();
-  };
+  const optionalAuth = optionalBrowserAuth(deps.authenticate);
+  const publicReadAuth = optionalBrowserAuth(deps.authenticate, c => c.req.method === 'GET');
 
   async function readJsonBody(c: Context): Promise<unknown> {
     try {
@@ -221,17 +218,14 @@ export function createHtmlCommunityRoutes(deps: {
 
   async function checkLimit(c: Context<AuthEnv>, bucket: string, limit: number): Promise<boolean> {
     const auth = c.get('auth');
-    const ip = resolveTrustedClientIp(c.req.raw.headers, {
-      trustProxyHops: deps.trustProxyHops,
-      fallback: (c.env as Partial<HttpBindings> | undefined)?.incoming?.socket?.remoteAddress ?? 'unknown',
-    });
+    const ip = resolveTrustedClientIp(c, deps.trustProxyHops, 'unknown');
     return deps.limiter.allow(bucket, auth ? `user:${auth.userId}` : `ip:${ip}`, {
       perKeyLimit: limit,
       windowMs: 60_000,
     });
   }
 
-  app.get('/feed', optionalAuth, async (c) => {
+  app.get('/feed', publicReadAuth, async (c) => {
     try {
       const viewer = await resolveViewer(c);
       const rawSort = c.req.query('sort');
@@ -265,7 +259,7 @@ export function createHtmlCommunityRoutes(deps: {
     }
   });
 
-  app.get('/items/:id', optionalAuth, async (c) => {
+  app.get('/items/:id', publicReadAuth, async (c) => {
     try {
       const viewer = await resolveViewer(c);
       const data = await deps.service.getItem(viewer, c.req.param('id'));
@@ -382,6 +376,28 @@ export function createHtmlCommunityRoutes(deps: {
     if (!parsed.success) return c.json({ error: { code: 'INVALID_ARGUMENT', message: 'Invalid settings payload' } }, 400);
     try {
       return c.json(await deps.service.updateSubmissionSettings(await resolveViewer(c), c.req.param('id'), parsed.data));
+    } catch (err) {
+      return handleRouteError(c, err);
+    }
+  });
+
+  app.post('/submissions/:id/author-preview', deps.authenticate, requirePublishBrowser, async (c) => {
+    try {
+      const id = c.req.param('id');
+      const confirmUrl = deps.publicUrl(c.req.raw, apiUrl(`html-community/submissions/${encodeURIComponent(id)}/author-preview`));
+      return c.json({ url: await deps.service.createAuthorPreviewUrl(await resolveViewer(c), id, confirmUrl) });
+    } catch (err) {
+      return handleRouteError(c, err);
+    }
+  });
+
+  // The preview host has no session. Its browser comes back here so that only the signed-in author gets a link.
+  app.get('/submissions/:id/author-preview', deps.authenticate, requirePublishBrowser, async (c) => {
+    try {
+      const url = await deps.service.confirmAuthorPreview(await resolveViewer(c), c.req.param('id'), c.req.query('challenge') ?? '');
+      c.header('Cache-Control', 'private, no-store');
+      c.header('Referrer-Policy', 'no-referrer');
+      return c.redirect(url, 302);
     } catch (err) {
       return handleRouteError(c, err);
     }

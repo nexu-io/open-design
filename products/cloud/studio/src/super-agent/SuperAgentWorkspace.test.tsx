@@ -2,8 +2,11 @@
 import { typeInComposer, isTemplateCatalogRequest, checkSceneFilters, checkTemplateReplacement } from './motionComposer.test-utils';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { onTestFinished, afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { describe, onTestFinished, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameCard } from '../../../shared/game-contract';
+import { collectDirtyWorkspaceDrafts } from '../../../shared/workspace-switch-guard';
+import { UnsentContent } from '../motion/unsentContent';
+import { AgentTasksProvider, useOptionalAgentTasks } from './AgentTasksContext';
 import type { SuperAgentArtifact, SuperAgentChat, SuperAgentChatSummary, SuperAgentResourceCatalog } from '../../../shared/super-agent';
 import { createSampleResources } from './fixtures/workspaceResources';
 import { NearScreenIntersectionObserver } from '../hooks/intersectionObserverTestUtils';
@@ -545,6 +548,175 @@ async function renderNewConversation(chatId: string | null, changeChat: (...args
   });
   await flush();
 }
+
+describe('project conversation drafts', () => {
+  const owner = { userId: 'alice', workspaceId: 'one' };
+  const secondId = '22222222-2222-4222-8222-222222222222';
+  const turns = vi.fn();
+  beforeEach(() => {
+    turns.mockClear();
+    setCachedCloudDisklessMode(true);
+    setCloudAuthHint('authenticated');
+    setPrivateSwrIdentity(owner);
+    const fallback = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url === SUPER_AGENT_API + '/uploads') return Response.json({
+        attachment: { id: 'up-1', kind: 'file', title: 'spec.md', rootKey: 'upload', filePath: 'spec.md' },
+      });
+      for (const id of [CHAT_ID, secondId]) {
+        const conversation = { ...sampleChat, id, state: 'idle', approvals: [], artifacts: [], activeArtifactId: undefined };
+        if (url === SUPER_AGENT_API + '/chats/' + id) return Response.json({ conversation });
+        if (url === SUPER_AGENT_API + '/chats/' + id + '/turn') {
+          turns(id);
+          return Response.json({ conversation });
+        }
+      }
+      return fallback(input, init);
+    };
+  });
+  afterEach(() => {
+    setPrivateSwrIdentity(null);
+    setCloudAuthHint(null);
+    setCachedCloudDisklessMode(null);
+    clearSuperAgentCache();
+  });
+
+  async function visit(chatId: string | null, active = Boolean(chatId)) {
+    await act(async () => root.render(<I18nProvider initialLocale="en">
+      <SuperAgentWorkspace active={active} chatId={chatId} onChatIdChange={vi.fn()}
+        onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
+        onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
+    </I18nProvider>));
+    await flush();
+  }
+
+  it('restores each conversation independently after leaving the workspace view', async () => {
+    await visit(CHAT_ID);
+    await typeInComposer(getComposerEditor(), 'First revision');
+    await visit(null);
+    await visit(secondId);
+    expect(getComposerEditor().textContent).toBe('');
+    await typeInComposer(getComposerEditor(), 'Second revision');
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('First revision');
+    await visit(secondId);
+    expect(getComposerEditor().textContent).toBe('Second revision');
+  });
+
+  it('does not restore an unsaved queued message edit as a draft after switching conversations', async () => {
+    const fallback = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (String(input) !== SUPER_AGENT_API + '/chats/' + CHAT_ID) return fallback(input, init);
+      return Response.json({ conversation: {
+        ...sampleChat, id: CHAT_ID, state: 'running', approvals: [], artifacts: [], activeArtifactId: undefined,
+        queuedMessages: [{ id: 'q-1', text: 'Original follow-up', createdAt: 1000, updatedAt: 1000 }],
+      } });
+    };
+    await visit(CHAT_ID);
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-queue-row button[aria-label="Edit"]')!.click());
+    expect(getComposerEditor().textContent).toBe('Original follow-up');
+    await typeInComposer(getComposerEditor(), 'Unsaved edit', { clear: true });
+    await visit(secondId);
+    await visit(CHAT_ID);
+    expect(container.querySelector('.om-sa-queue-text')?.textContent).toBe('Original follow-up');
+    expect(getComposerEditor().textContent).toBe('');
+  });
+
+  it.each([null, { ...owner, userId: 'bob' }, { ...owner, workspaceId: 'two' }])(
+    'discards parked text when leaving the owner for %j', async next => {
+      await visit(CHAT_ID);
+      await typeInComposer(getComposerEditor(), 'Private revision');
+      await visit(null);
+      await act(async () => { setPrivateSwrIdentity(next); });
+      await visit(CHAT_ID);
+      expect(getComposerEditor().textContent).toBe('');
+      await act(async () => { setPrivateSwrIdentity(owner); });
+      await visit(null);
+      await visit(CHAT_ID);
+      expect(getComposerEditor().textContent).toBe('');
+    },
+  );
+
+  it('restores an uploaded file only in the conversation that attached it', async () => {
+    await visit(CHAT_ID);
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const mention = () => getComposerEditor().querySelector('.om-sa-inline-mention')?.textContent;
+    await act(async () => {
+      Object.defineProperty(input, 'files', { value: [new File(['notes'], 'spec.md', { type: 'text/markdown' })], configurable: true });
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await flush();
+    });
+    expect(mention()).toContain('spec.md');
+    await visit(secondId);
+    expect(mention()).toBeUndefined();
+    await visit(CHAT_ID);
+    expect(mention()).toContain('spec.md');
+  });
+
+  it('keeps the current conversation when Settings retains its route ID', async () => {
+    await visit(CHAT_ID);
+    await typeInComposer(getComposerEditor(), 'Keep this revision');
+    await visit(CHAT_ID, false);
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('Keep this revision');
+  });
+
+  it.each(['own list', 'shared sidebar'])('asks before discarding text waiting in another conversation, until it is deleted from the %s', async list => {
+    let tasks: ReturnType<typeof useOptionalAgentTasks> = null;
+    const Tasks = () => { tasks = useOptionalAgentTasks(); return null; };
+    const unsent = { checks: new Set<() => boolean>(), request: vi.fn() };
+    const asksOnSignout = () => [...unsent.checks].some(check => check());
+    const workspace = (chatId: string | null, active: boolean) => (
+      <SuperAgentWorkspace active={active} chatId={chatId} onChatIdChange={vi.fn()}
+        onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
+        onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
+    );
+    const open = async (chatId: string | null, active = true) => {
+      await act(async () => root.render(<UnsentContent.Provider value={unsent}><I18nProvider initialLocale="en">
+        {list === 'own list' ? workspace(chatId, active)
+          : <AgentTasksProvider activeChatId={chatId}><Tasks />{workspace(chatId, active)}</AgentTasksProvider>}
+      </I18nProvider></UnsentContent.Provider>));
+      await flush();
+    };
+    await open(CHAT_ID);
+    expect(asksOnSignout()).toBe(false);
+    await typeInComposer(getComposerEditor(), 'Waiting revision');
+    await open(null, false);
+    expect(collectDirtyWorkspaceDrafts()).toEqual([expect.objectContaining({ text: 'Waiting revision' })]);
+    await open(secondId);
+    expect(getComposerEditor().textContent).toBe('');
+    expect(asksOnSignout()).toBe(true);
+    expect(collectDirtyWorkspaceDrafts()).toEqual([expect.objectContaining({ text: 'Waiting revision' })]);
+
+    if (list === 'shared sidebar') await act(async () => { await tasks!.remove(CHAT_ID); });
+    else {
+      await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Conversation actions"]')!.click());
+      await flush();
+      await act(async () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+        .find(item => item.textContent?.includes('Delete conversation'))!.click());
+      await flush();
+      await act(async () => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+        .find(button => button.textContent?.trim() === 'Delete')!.click());
+      await flush();
+    }
+    expect(asksOnSignout()).toBe(false);
+    expect(collectDirtyWorkspaceDrafts()).toEqual([]);
+  });
+
+  it('never restores a submitted draft', async () => {
+    await visit(CHAT_ID);
+    await typeInComposer(getComposerEditor(), 'Send this revision');
+    await visit(null);
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('Send this revision');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    expect(turns).toHaveBeenCalledExactlyOnceWith(CHAT_ID);
+    await visit(null);
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('');
+  });
+});
 
 it('keeps the Agent composer interactive when the conversation list fails', async () => {
   const sidebar = vi.spyOn(await import('./ConversationSidebar'), 'ConversationSidebar')

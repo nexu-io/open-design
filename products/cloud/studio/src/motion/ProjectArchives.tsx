@@ -1,6 +1,9 @@
 import * as tracking from './pageTracking';
 import { useRef, useState } from 'react';
 import { trackV2ElementClicked } from './trackingV2';
+import { useCloudDisklessMode } from '../utils/cloudRuntime';
+import { isDesktopApp } from '../utils/platformHost';
+import { compositionErrorMessage } from '../i18n/importMessages';
 import { useI18n } from '../i18n/I18n';
 import { Menu, MenuItem } from '../components/ui/Menu';
 import { Checkbox } from '../components/ui/Checkbox';
@@ -21,6 +24,9 @@ import { PROJECT_ARCHIVE_LIMITS, PROJECT_ARCHIVE_VALIDATION_UNAVAILABLE } from '
 import { rankSearchResults } from '../../../shared/fuzzy-search';
 import type { ProjectLocation, ProjectManagementInput } from '../../../shared/project-management';
 import { RiClipboardLine, RiDeleteBinLine, RiDownload2Line, RiEditLine, RiFileCopyLine, RiFolderOpenLine, RiHistoryLine, RiMore2Line, RiQuestionLine, RiSearchLine, RiUpload2Line } from 'open-design-ui/icons';
+
+// Leave headroom under the web gateway's 100 MB request limit.
+const WEB_ZIP_LIMIT_BYTES = 99_000_000;
 
 type Workspace = ReturnType<typeof useWorkspace>;
 type ExportResult = { archiveId: string; downloadUrl: string; filename: string; projects: { projectId: string }[] };
@@ -44,11 +50,12 @@ export function useProjectArchives(
   onManagerOpen: () => void,
 ) {
   const { t } = useI18n();
+  const cloudWeb = useCloudDisklessMode() && !isDesktopApp();
   const archiveErrorMessage = (error: unknown) => {
     const message = (error as Error).message;
     return message.startsWith(PROJECT_ARCHIVE_VALIDATION_UNAVAILABLE)
       ? t('Project validation is temporarily unavailable. Try again when OpenMotion is ready.')
-      : message;
+      : compositionErrorMessage(message, t);
   };
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
@@ -115,8 +122,13 @@ export function useProjectArchives(
   }
   async function importProject(file: File, requestId = crypto.randomUUID()) {
     if (acting.current || disabled) return;
+    if (cloudWeb && file.size > WEB_ZIP_LIMIT_BYTES) {
+      toast.showToast(t('Use a smaller ZIP to stay within the web app’s 100 MB upload limit. Export fewer projects at a time and import them separately.'), 'error', 'feedback');
+      return;
+    }
     if (!file.name.toLowerCase().endsWith('.zip') || file.size > PROJECT_ARCHIVE_LIMITS.bytes) {
-      toast.showToast(t('Choose a ZIP file up to 500 MB.'), 'error', 'feedback'); return;
+      toast.showToast(cloudWeb ? t('Choose a ZIP file up to 100 MB.') : t('Choose a ZIP file up to 500 MB.'), 'error', 'feedback');
+      return;
     }
     acting.current = true; setBusy('import');
     try {
@@ -276,7 +288,7 @@ export function useProjectArchives(
               trigger={<Button size="xs" variant="ghost" type="button" className="motion-icon-button" aria-label={t('Import help')} icon={<RiQuestionLine size={18} />} />}>
               <h3 className="om-subtitle">{t('Start with a HyperFrames project')}</h3>
               <p className="om-muted">{t('Zip your HyperFrames project folder with its source and local assets, then choose Import projects to continue editing in OpenMotion.')}</p>
-              <p className="om-muted">{t('OpenMotion or HyperFrames ZIP · Up to 500 MB. Local assets are included; linked online resources still need the internet.')}</p>
+              <p className="om-muted">{t('OpenMotion or HyperFrames ZIP · Up to {limit} MB. Local assets are included; linked online resources still need the internet.', { limit: cloudWeb ? 100 : 500 })}</p>
             </Popover>
           </div>}
         </div>

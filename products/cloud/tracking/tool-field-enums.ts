@@ -1,3 +1,4 @@
+import { CONCURRENCY_GATE_CODE_LIST } from '../shared/monetization-gate.ts';
 import { templateEntries } from '../shared/template-attribution.ts';
 
 const legacyAssetActions = ['list', 'get', 'import', 'update', 'generate', 'jobs', 'status', 'cancel', 'retry_save', 'resume', 'import_to_project'] as const;
@@ -116,7 +117,7 @@ export const mediaGenerationCancelSources = ['studio', 'mcp', 'unknown'] as cons
 export type MediaGenerationCancelSource = typeof mediaGenerationCancelSources[number];
 export const mediaGenerationUpstreamErrorCodes = [
   'unauthorized', 'invalid_request', 'tier_model_not_entitled', 'signup_grant_restricted', 'tier_request_kind_not_entitled',
-  'model_access_denied', 'insufficient_balance', 'tier_limit_exceeded', 'video_concurrency_limit_exceeded', 'provider_error',
+  'model_access_denied', 'insufficient_balance', ...CONCURRENCY_GATE_CODE_LIST, 'provider_error',
   'provider_concurrency_exceeded', 'upstream_rate_limited', 'upstream_capacity_unavailable', 'server_busy',
   'upstream_request_failed', 'upstream_error',
   'upstream_provider_forbidden', 'audio_outcome_unknown', 'audio_upstream_unavailable', 'audio_metering_unavailable',

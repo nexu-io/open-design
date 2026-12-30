@@ -2,10 +2,12 @@ import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import type { WorkflowAppDefinition, WorkflowAppRunRecord } from '../../../shared/workflow-apps';
 import { Select } from '../components/ui/Select';
+import { useUnsentContent } from '../motion/unsentContent';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { getRunStatusLabel, statusTagClass } from './dramaAdHelpers';
 import { workflowArtifactDownloadUrl } from './workflowAppsClient';
+import './workflowAppsStage.css';
 
 interface SchemaWorkflowAppMainProps {
   readonly activeSlug: string;
@@ -33,6 +35,15 @@ export function SchemaWorkflowAppMain({
   onRefresh,
 }: SchemaWorkflowAppMainProps) {
   const { t } = useI18n();
+  useUnsentContent(() => {
+    const { fields, sampleInput } = activeApp.config;
+    const title = formTitle.trim();
+    if (title && title !== (sampleInput?.title ?? activeApp.name).trim()) return true;
+    return fields?.some(field => {
+      const value = formValues[field.key]?.trim();
+      return field.type !== 'select' && value && value !== (sampleInput?.values?.[field.key] ?? field.defaultValue ?? '').trim();
+    }) ?? false;
+  });
 
   return (
     <main className="od-wa-generic-main">

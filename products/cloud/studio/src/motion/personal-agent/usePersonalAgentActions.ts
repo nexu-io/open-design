@@ -18,6 +18,7 @@ import type {
   PersonalAgentStateSnapshot,
   PersonalAgentTurnResponse,
 } from '../../../../shared/personal-agent';
+import type { RouteBriefs } from '../unsentContent';
 import { isUpstreamServiceAuthError } from '../authRecoveryStore';
 import { trackV2ElementClicked } from '../trackingV2';
 import type { DrawerTab } from './PersonalAgentDrawer';
@@ -50,6 +51,7 @@ type UsePersonalAgentActionsArgs = {
   setNameDraft: Dispatch<SetStateAction<string>>;
   setDrawerOpen: Dispatch<SetStateAction<boolean>>;
   openDrawerTo: (tab: DrawerTab) => void;
+  briefs: RouteBriefs;
   composerText: string;
   setComposerText: Dispatch<SetStateAction<string>>;
   setCursorPos: Dispatch<SetStateAction<number>>;
@@ -97,6 +99,7 @@ export function usePersonalAgentActions({
   setNameDraft,
   setDrawerOpen,
   openDrawerTo,
+  briefs,
   composerText,
   setComposerText,
   setCursorPos,
@@ -231,8 +234,11 @@ export function usePersonalAgentActions({
     setSending(true);
     setPendingUserText(text);
     setPendingReplyTo(activeReply);
-    const previousDraft = overrideText ? null : composerText;
-    if (!overrideText) {
+    const send = overrideText ? null : Symbol();
+    if (send) {
+      briefs.odiSend = send;
+      briefs.odi = undefined;
+      setAttachedTarget(null);
       setComposerText('');
       setCursorPos(0);
       setPaletteDismissed(false);
@@ -266,9 +272,6 @@ export function usePersonalAgentActions({
         touchedChatId: res.assistantMessage?.activeWorkerChatId ?? attachedTarget?.chatId ?? undefined,
       });
       setError(null);
-      if (!overrideText) {
-        setAttachedTarget(null);
-      }
       const hasFailedTool = Boolean(res.assistantMessage?.toolCalls?.some((call) => call.ok === false));
       setReaction({ mood: hasFailedTool ? 'concerned' : 'happy' });
     } catch (err) {
@@ -284,11 +287,11 @@ export function usePersonalAgentActions({
           },
         },
       );
-      if (previousDraft !== null) {
-        setComposerText(previousDraft);
-        setCursorPos(previousDraft.length);
+      if (send && briefs.odiSend === send && !briefs.odi) {
+        briefs.odi = { text: composerText, target: attachedTarget };
+        briefs.restoreOdi?.(briefs.odi);
+        if (activeReply) setReplyTarget(activeReply);
       }
-      if (activeReply) setReplyTarget(activeReply);
       setReaction({ mood: 'concerned' });
       const status = (err as { status?: number } | null)?.status;
       if (status === 401 && !isUpstreamServiceAuthError(err)) {
@@ -297,6 +300,7 @@ export function usePersonalAgentActions({
         showToast(err instanceof Error ? err.message : t('Failed to send message.'), 'error');
       }
     } finally {
+      if (briefs.odiSend === send) briefs.odiSend = undefined;
       if (sendEpochRef.current === activeSendEpoch) {
         sendingRef.current = false;
         sendEpochRef.current += 1;

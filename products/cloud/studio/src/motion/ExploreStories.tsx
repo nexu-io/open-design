@@ -22,7 +22,7 @@ import {
   type ExploreFableBannerConfig,
   type ExploreSeedanceBannerConfig,
 } from './explorePageClient';
-import { communityGames, coverUrl, gameApi, genreLabels, isMarketGame, loadBundledGames } from './game/gameCatalogRuntime';
+import { communityGames, coverUrl, genreLabels, isMarketGame, loadBundledGames, useExploreMarketGameCatalog } from './game/gameCatalogRuntime';
 import { buildGameLeaderboards, LEADERBOARD_IP_EXCLUDED } from './game/gameLeaderboardData';
 import { localizedGameTitle } from './game/gameSuperAgent';
 import { FABLE_5_2_HUB_ID, getFableCollectionGames } from './model-hubs/fableCollection';
@@ -230,32 +230,7 @@ const loadingGameCards = Array.from({ length: exploreGameLimit }, (_, index) => 
 
 export const ExploreGameTemplates = memo(function ExploreGameTemplates({ onOpenGame }: { onOpenGame: (id?: string, view?: 'templates') => void }) {
   const { t, locale } = useI18n();
-  const [catalog, setCatalog] = useState<GameCard[] | null>(null);
-  const loadedLocaleRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (loadedLocaleRef.current === locale) return;
-    let active = true;
-    const applyFallback = () => {
-      void loadFallbackGameCatalog().then(entries => {
-        if (active) setCatalog(entries);
-      }).catch(() => {
-        if (active) setCatalog(communityGames);
-      });
-    };
-    void gameApi.catalog(locale).then(({ games, templateSource }) => {
-      if (!active) return;
-      loadedLocaleRef.current = locale;
-      if (games.length || templateSource === 'prism') {
-        setCatalog([...communityGames, ...games]);
-      } else {
-        applyFallback();
-      }
-    }).catch(() => {
-      if (active) applyFallback();
-    });
-    return () => { active = false; };
-  }, [locale]);
+  const catalog = useExploreMarketGameCatalog(locale, { loadLocalFallback: loadFallbackGameCatalog });
 
   const gamesByTab = useMemo(() => {
     if (!catalog) return null;
