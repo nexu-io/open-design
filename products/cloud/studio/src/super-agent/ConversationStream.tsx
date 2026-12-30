@@ -658,6 +658,8 @@ export function ConversationStream({
   const [scaffoldingGame, setScaffoldingGame] = useState(false);
   const [pendingSubmission, setPendingSubmission] = useState<SuperAgentPendingSubmission | null>(null);
   const effectivePendingSubmission = pendingSubmission ?? externalPendingSubmission;
+  const effectivePendingSubmissionRef = useRef<SuperAgentPendingSubmission | null>(effectivePendingSubmission);
+  effectivePendingSubmissionRef.current = effectivePendingSubmission;
   const activeMode = findSuperAgentMode(activeModeId);
   const starterStudio = resolvePromptStarterStudio(activeMode?.id, modeOptions.audioType);
   const isHomeComposer = !chat && !effectivePendingSubmission && starterStudio === 'default';
@@ -937,24 +939,10 @@ export function ConversationStream({
   const currentDraftKeyRef = useRef<DraftKey | null>(null);
   const attachComposerRef = useCallback((handle: ConversationPromptEditorHandle | null) => {
     if (!handle && composerRef.current && composerOwnerKeyRef.current) {
-      const snapshot = composerRef.current.getSnapshot();
       detachedComposerSnapshotRef.current = {
         key: composerOwnerKeyRef.current,
-        snapshot,
+        snapshot: composerRef.current.getSnapshot(),
       };
-      if (
-        !pendingComposerRestoreRef.current
-        && composerOwnerKeyRef.current === currentDraftKeyRef.current
-        && (snapshot.text || snapshot.segments.length || attachmentsRef.current.length)
-      ) {
-        pendingComposerRestoreRef.current = {
-          key: composerOwnerKeyRef.current,
-          text: snapshot.text,
-          segments: snapshot.segments,
-          attachments: attachmentsRef.current,
-          resetHistory: false,
-        };
-      }
     }
     composerRef.current = handle;
     if (handle) {
@@ -2273,9 +2261,14 @@ export function ConversationStream({
       setEditingQueuedId(snapshot.editingQueuedId);
     }
     if (motionTabs) restoreSelection(motionSelection);
+    const returningToMediaThread = Boolean(
+      currentDraftKeyRef.current?.startsWith('media:')
+      && (!composerRef.current || effectivePendingSubmissionRef.current),
+    );
     applyComposerDraft(snapshot);
     if (
-      currentDraftKeyRef.current?.startsWith('media:')
+      returningToMediaThread
+      && currentDraftKeyRef.current
       && (snapshot.text || snapshot.segments.length || snapshot.attachments.length)
     ) {
       pendingComposerRestoreRef.current = {
