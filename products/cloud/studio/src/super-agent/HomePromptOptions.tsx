@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { CreationSkillsContext } from '../router/CreationSkillsContext';
 import { Button } from 'open-design-ui/button';
 import './homeSkills.css';
 import { designRoutes } from '../../../shared/design-project';
@@ -23,6 +25,7 @@ export type HomeSkills = {
 };
 
 export function HomePromptOptions({ skills }: { skills: HomeSkills }) {
+  const openCreationSkills = useContext(CreationSkillsContext);
   const chrome = useOptionalWorkspaceChrome();
   const { locale, t } = useI18n();
   return (
@@ -38,7 +41,10 @@ export function HomePromptOptions({ skills }: { skills: HomeSkills }) {
             </Button>
           );
         })}
-        <Button variant="plain" type="button" onClick={event => chrome?.openSkills(null, event.currentTarget)}>
+        <Button variant="plain" type="button" onClick={event => {
+            if (openCreationSkills) openCreationSkills(event.currentTarget);
+            else chrome?.openSkills(null, event.currentTarget);
+          }}>
           {t('More skills')} <RemixIcon name="arrow-right-s-line" size={15} />
         </Button>
       </div>

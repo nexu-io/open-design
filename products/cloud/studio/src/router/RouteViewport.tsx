@@ -1,3 +1,4 @@
+import { CreationSkillsContext } from './CreationSkillsContext';
 import { htmlCommunityAvailable } from '../utils/htmlCommunityAvailable';
 import type { ExploreCampaign } from '../motion/campaignAttribution';
 import { Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
@@ -310,7 +311,22 @@ export function RouteViewport({
   }), [accountEpoch]);
   useUnsentContent(() => Boolean(homeBriefRef.current.trim()) || Boolean(adsDraft.brief.current?.heroUrl.trim()) || [...skillBriefs.current.values()].some(hasSkillBriefContent));
   const designProjectCompanionActive = Boolean(designStudioCloudActive && page.designProject);
-  const unifiedSuperAgentActive = superAgentActive || gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive;
+  const [creationLibrary, setCreationLibrary] = useState<{ visit: number; trigger: HTMLElement } | null>(null);
+  const [creationSkillId, setCreationSkillId] = useState<string | null>(null);
+  const showCreationSkills = creationLibrary !== null && creationLibrary.visit === agentHomeVisit
+    && superAgentActive && !page.superAgentChat && !page.superAgentMode && !assetsOpen;
+  const openCreationSkills = useCallback((trigger: HTMLElement) => {
+    setCreationSkillId(null);
+    setCreationLibrary({ visit: agentHomeVisit, trigger });
+  }, [agentHomeVisit]);
+  useLayoutEffect(() => {
+    if (creationLibrary && !showCreationSkills) setCreationLibrary(null);
+  }, [creationLibrary, showCreationSkills]);
+  const closeCreationSkills = () => {
+    setCreationLibrary(null);
+    requestAnimationFrame(() => creationLibrary?.trigger.focus({ preventScroll: true }));
+  };
+  const unifiedSuperAgentActive = (superAgentActive && !showCreationSkills) || gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive;
   const handleSuperAgentChatIdChange = useStableSuperAgentChatIdChange({
     navigatePage, page, studioRouteFlags, lastExplore,
     isSpecialtyLanding: gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive,
@@ -760,10 +776,12 @@ export function RouteViewport({
 
       <KeepAliveSlot
         routeId="agent"
+        keepMounted={showCreationSkills}
         active={unifiedSuperAgentActive}
         visited={keepAliveVisited}
         className="om-super-agent-host"
       >
+        <CreationSkillsContext.Provider value={openCreationSkills}>
         <RouteSurface surface="agent" keepAlive domain={sharedBoundaryDomain} routeTemplate={sharedHiddenRouteTemplate}>
           <LazySuperAgentWorkspace
             active={unifiedSuperAgentActive}
@@ -842,6 +860,7 @@ export function RouteViewport({
             }
           />
         </RouteSurface>
+        </CreationSkillsContext.Provider>
       </KeepAliveSlot>
 
       {opentvCloudEnabled && <KeepAliveSlot
@@ -1004,7 +1023,7 @@ export function RouteViewport({
         </RouteSurface>
       </KeepAliveSlot>}
 
-      {(skillsOpen || page.specialty) &&
+      {(showCreationSkills || skillsOpen || page.specialty) &&
         !(page.specialty?.id === 'game' && !skillsOpen) &&
         !(page.specialty?.id === 'tv' && !skillsOpen) &&
         !(page.specialty?.id === 'ads' && !skillsOpen) &&
@@ -1019,11 +1038,11 @@ export function RouteViewport({
                 key={`${accountEpoch}:${page.specialty?.id ?? 'skills'}`}
                 studio={page.specialty ?? undefined}
                 onExplore={returnToExplore}
-                onClose={skillsOpen ? closeSkills : undefined}
-                skillId={page.skill}
+                onClose={showCreationSkills ? closeCreationSkills : skillsOpen ? closeSkills : undefined}
+                skillId={showCreationSkills ? creationSkillId : page.skill}
                 routeCategory={page.skills ? page.skillCategory : undefined}
                 onCategoryChange={skillCategory => navigatePage({ skillCategory }, true)}
-                onSkillChange={skill => navigatePage({ skill })}
+                onSkillChange={showCreationSkills ? setCreationSkillId : skill => navigatePage({ skill })}
                 hasProject={Boolean(projectId)}
               />
             </RouteSurface>
