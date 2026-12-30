@@ -302,8 +302,18 @@ describe('Pilot generalized System Prompt (L1 + Cloud L2)', () => {
       'utf8',
     );
 
-    assert.ok(PILOT_INSTRUCTIONS_VERSION >= 47);
+    assert.ok(PILOT_INSTRUCTIONS_VERSION >= 48);
     assert.ok(Buffer.byteLength(full, 'utf8') < PILOT_INSTRUCTIONS_MAX_BYTES);
+
+    // Casual chat & factual/live Q&A stay exempt from project creation and Choice Cards in L1
+    const l1 = buildBusinessInstructions();
+    assert.match(l1, /casual chat, Q&A, consultation\/inspection and ask-first stay exempt/);
+    assert.match(l1, /Answer casual chat, Q&A.*without creating\/editing projects, Choice Cards, or spending/i);
+
+    // General web search guardrails in L2
+    assert.match(l2, /only when `opendesign_web_search` is in this turn's tools/i);
+    assert.match(l2, /<=5` queries, `topic="general"\|"news"`/);
+    assert.match(l2, /cite returned `\[title\]\(url\)` sources \(never fabricate URLs\)/i);
 
     // Backward-compatible tool presence guard & offline/no-network zero-call redline
     assert.match(l2, /only when `opendesign_image_search` and `opendesign_image_import` are in this turn's tools/i);

@@ -85,6 +85,7 @@ describe('Cloud Kernel v2 Motion Consolidation & Stateless Design Catalog', () =
       'opendesign_job_write',
       'opendesign_image_search',
       'opendesign_image_import',
+      'opendesign_web_search',
       'opendesign_automation',
     ]) {
       assert.equal(PILOT_TURN_TOOL_NAMES.has(forbidden), false, `${forbidden} must not be exposed on Pilot turns`);

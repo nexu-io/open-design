@@ -156,7 +156,7 @@ export const pilotDesignReadSchema = buildScopedKernelTool(
 ).inputSchema;
 
 /**
- * The 6 multimodal generation/discovery/job/image-search tools owned by Pilot's built-in session runtime.
+ * The 7 multimodal generation/discovery/job/search tools owned by Pilot's built-in session runtime.
  * Session MCP MUST NEVER expose these tool names so Pilot's built-ins take the raw names with zero `mcp__app__*` collision.
  */
 export const PILOT_RESERVED_MEDIA_TOOL_NAMES: ReadonlySet<string> = new Set([
@@ -166,6 +166,7 @@ export const PILOT_RESERVED_MEDIA_TOOL_NAMES: ReadonlySet<string> = new Set([
   'opendesign_job_write',
   'opendesign_image_search',
   'opendesign_image_import',
+  'opendesign_web_search',
 ]);
 
 /**

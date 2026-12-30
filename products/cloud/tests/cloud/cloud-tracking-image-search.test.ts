@@ -13,14 +13,47 @@ import { normalizeToolName } from '../../tracking/v2/contract.ts';
 type EmittedEvent = Parameters<Parameters<typeof createPilotEventTranslator>[0]>[0];
 
 describe('OpenDesign Cloud Internet Image Search & Import Semantics, Events & Tracking (OPEND-7028)', () => {
-  it('maps opendesign_image_search and opendesign_image_import across bare and MCP-prefixed tracking v2 forms', () => {
+  it('maps opendesign_web_search, opendesign_image_search, and opendesign_image_import across bare and MCP-prefixed tracking v2 forms', () => {
+    assert.equal(normalizeToolName('opendesign_web_search'), 'web_search');
+    assert.equal(normalizeToolName('mcp__pilot__opendesign_web_search'), 'web_search');
     assert.equal(normalizeToolName('opendesign_image_search'), 'opendesign_search');
     assert.equal(normalizeToolName('mcp__pilot__opendesign_image_search'), 'opendesign_search');
     assert.equal(normalizeToolName('opendesign_image_import'), 'asset_manage');
     assert.equal(normalizeToolName('mcp__pilot__opendesign_image_import'), 'asset_manage');
   });
 
-  it('registers read-only search vs file-writing import semantics, labels, and project mutation intent', () => {
+  it('registers read-only web search, read-only image search, and file-writing import semantics, labels, and project mutation intent', () => {
+    const webMeta = resolveStructuredToolEventMeta('opendesign_web_search', {
+      queries: ['杭州今日天气', '西湖断桥开放时间'],
+      topic: 'news',
+    });
+    assert.equal(webMeta.readOnly, true);
+    assert.equal(webMeta.domain, 'workspace');
+    assert.equal(webMeta.operation, 'web_search');
+    assert.equal(formatSuperAgentToolLabel('opendesign_web_search'), 'Searched the web');
+
+    const webClassified = classifySuperAgentTool('opendesign_web_search', {
+      queries: ['杭州今日天气', '西湖断桥开放时间'],
+      topic: 'news',
+    });
+    assert.equal(webClassified.category, 'web');
+    assert.equal(webClassified.readOnly, true);
+    assert.equal(webClassified.label, 'Searched the web');
+    assert.equal(webClassified.summary, '杭州今日天气 (+1)');
+    assert.equal(
+      resolveProjectMutationIntentFromTool(
+        {
+          tool: 'opendesign_web_search',
+          status: 'completed',
+          readOnly: true,
+          domain: 'workspace',
+          operation: 'web_search',
+        },
+        { query: '杭州今日天气' },
+      ),
+      undefined,
+    );
+
     const searchMeta = resolveStructuredToolEventMeta('opendesign_image_search', {
       slots: [{ id: 'bridge', query: '杭州 西湖断桥' }, { id: 'tea', query: '龙井茶园' }],
     });

@@ -64,6 +64,15 @@ export function resolvePilotImageToolSemantics(
   normalized: string,
   studio: string,
 ): PilotImageStructuredSemantics | undefined {
+  if (normalized === 'opendesign_web_search') {
+    return {
+      domain: 'workspace',
+      operation: 'web_search',
+      readOnly: true,
+      progressKey: 'web_search',
+      healKey: 'web_search',
+    };
+  }
   if (normalized === 'opendesign_image_search') {
     return {
       domain: 'media',
@@ -95,6 +104,20 @@ export function classifyPilotImageToolEvent(
   label: string;
   summary?: string;
 }) | undefined {
+  if (normalized === 'opendesign_web_search') {
+    const single = typeof args.query === 'string' && args.query.trim() ? args.query.trim() : undefined;
+    const rawList = Array.isArray(args.queries)
+      ? args.queries.filter((q): q is string => typeof q === 'string' && q.trim().length > 0).map(q => q.trim())
+      : [];
+    const merged = single
+      ? [single, ...rawList.filter(q => q.toLowerCase() !== single.toLowerCase())]
+      : rawList;
+    const firstQuery = merged[0];
+    const summary = merged.length > 1 && firstQuery
+      ? `${firstQuery} (+${merged.length - 1})`
+      : firstQuery;
+    return { ...semantics, category: 'web', label, ...(summary ? { summary } : {}) };
+  }
   if (normalized === 'opendesign_image_search') {
     const slots = Array.isArray(args.slots) ? args.slots : [];
     const firstSlot = slots[0] && typeof slots[0] === 'object' ? (slots[0] as Record<string, unknown>) : undefined;

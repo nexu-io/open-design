@@ -1469,6 +1469,7 @@ export function resolveStructuredToolEventMeta(
         return { domain: studio || 'workspace', operation: target || 'present', readOnly: true, progressKey: `present:${target || 'artifact'}`, healKey: `present:${target || 'artifact'}` };
       case 'opendesign_automation':
         return { domain: 'automation', operation: `${kind || 'auto'}:${typeof args.command === 'string' ? args.command : 'run'}`, readOnly: false, progressKey: `automation:${kind || 'run'}`, healKey: `automation:${kind || 'run'}:${typeof args.command === 'string' ? args.command : 'run'}` };
+      case 'opendesign_web_search':
       case 'opendesign_image_search':
       case 'opendesign_image_import':
         return resolvePilotImageToolSemantics(normalized, studio)!;
@@ -1624,6 +1625,8 @@ export function formatSuperAgentToolLabel(tool: string, args?: Record<string, un
       }
       case 'opendesign_capability_run':
         return args?.dryRun ? 'Quoted capability execution' : 'Ran multimodal capability';
+      case 'opendesign_web_search':
+        return 'Searched the web';
       case 'opendesign_image_search':
         return 'Searched internet images';
       case 'opendesign_image_import':
@@ -2864,6 +2867,7 @@ export function resolveProjectMutationIntentFromTool(
       || clean === 'opendesign_present'
       || clean === 'opendesign_asset_write'
       || clean === 'opendesign_capability_run'
+      || clean === 'opendesign_web_search'
       || clean === 'opendesign_image_search'
     ) {
       return undefined;

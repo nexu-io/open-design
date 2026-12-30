@@ -161,9 +161,9 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
   ]);
   // A cloud Pilot turn gets the 11 cloud-safe Kernel v2 workspace tools (Game, Design, Motion, Catalog, Workspace
   // Assets, Presentation, and Publish). The conversation's project table decides which games/designs those tools may
-  // touch (OPEND-6489). Pilot owns the 6 built-in media/job/image-search tools (`opendesign_discover`,
+  // touch (OPEND-6489). Pilot owns the 7 built-in media/job/search tools (`opendesign_discover`,
   // `opendesign_capability_run`, `opendesign_job_read`, `opendesign_job_write`, `opendesign_image_search`,
-  // `opendesign_image_import`), which are strictly excluded here to avoid `mcp__app__*` collisions.
+  // `opendesign_image_import`, `opendesign_web_search`), which are strictly excluded here to avoid `mcp__app__*` collisions.
   const pilotTurn = options.auth.authMethod === 'pilot_turn' ? options.auth.pilotTurn : undefined;
   const tools = options.hostedOpenGame
     ? discoverExternalTools(options.auth)
@@ -179,7 +179,7 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
         envLine,
         'Motion tools read Skills and templates and create, edit, preview and export Motion video projects in this workspace.',
         'Game and Design tools act only on projects mounted in this conversation, read-only for referenced projects, and read the Shelf revisions named by the X-Shelf-Revisions header.',
-        'Workspace asset and presentation tools inspect/index library assets and return Studio preview handoffs; multimodal generation, async job, and internet/stock image search & import tools are provided natively by the session runtime.',
+        'Workspace asset and presentation tools inspect/index library assets and return Studio preview handoffs; multimodal generation, async job, web search, and internet/stock image search & import tools are provided natively by the session runtime.',
       ]
     : options.hostedOpenGame ? [envLine, ...tools.map(tool => tool.description)] : [
         registry.instructions,
