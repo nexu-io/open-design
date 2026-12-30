@@ -49,6 +49,7 @@ import {
   sanitizeZipFolderName,
   serveRunArtifactResponse,
   type WorkflowAppArtifactStorage,
+  type WorkflowAppAssetStreamReader,
 } from './workflow-apps-helpers.ts';
 import {
   authorizeWorkspaceAssetAccess,
@@ -69,6 +70,7 @@ export interface WorkflowAppRoutesDeps {
   readonly assets?: Pick<AssetLibraryService, 'createUploadTicket' | 'abortUploadTicket'>;
   readonly storage?: WorkflowAppArtifactStorage & Partial<Pick<StoragePort, 'putObject'>>;
   readonly readAssetBytes?: WorkflowAppAssetByteReader;
+  readonly openAssetStream?: WorkflowAppAssetStreamReader;
   readonly concurrencyLimit?: number;
   readonly getAuth?: (c: Context) => AuthContext | undefined;
 }
@@ -531,6 +533,7 @@ export interface MountWorkflowAppRoutesDeps {
   readonly listModels?: (auth: AuthContext) => Promise<readonly Model[]>;
   readonly storage?: Pick<StoragePort, 'putObject'> & WorkflowAppArtifactStorage;
   readonly readAssetBytes?: WorkflowAppAssetByteReader;
+  readonly openAssetStream?: WorkflowAppAssetStreamReader;
   readonly concurrencyLimit?: number;
   readonly logger?: Logger;
   readonly store?: WorkflowAppsStore;
@@ -573,6 +576,7 @@ export function mountWorkflowAppRoutes(
       assets: deps.assets,
       storage: deps.storage,
       readAssetBytes: deps.readAssetBytes,
+      openAssetStream: deps.openAssetStream,
       concurrencyLimit,
     }),
   );

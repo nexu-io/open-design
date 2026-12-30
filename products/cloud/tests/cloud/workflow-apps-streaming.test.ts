@@ -189,15 +189,43 @@ describe('workflow-apps artifact streaming and caching', () => {
     assert.equal(notModRes.headers.get('vary'), 'Cookie, Authorization');
     assert.equal(streamRanges.length, streamsBefore304);
 
-    // 6. ?download=1 ignores Range and If-None-Match and sets private, no-store + attachment.
-    const dlRes = await app.request(`${artifactUrl}?download=1`, {
+    // 6. ?download=1 ignores If-None-Match (never returns 304) and sets private, no-store + attachment,
+    // while honoring Range requests so resumable downloads work cleanly (matching /motion-api/assets).
+    const dlFullRes = await app.request(`${artifactUrl}?download=1`, {
+      headers: { 'If-None-Match': etag },
+    });
+    assert.equal(dlFullRes.status, 200);
+    assert.equal(dlFullRes.headers.get('cache-control'), 'private, no-store');
+    assert.equal(dlFullRes.headers.get('vary'), null);
+    assert.match(dlFullRes.headers.get('content-disposition') ?? '', /^attachment;/);
+    assert.equal(await dlFullRes.text(), payload.toString('utf8'));
+
+    const dlRangeRes = await app.request(`${artifactUrl}?download=1`, {
       headers: { Range: 'bytes=0-3', 'If-None-Match': etag },
     });
-    assert.equal(dlRes.status, 200);
-    assert.equal(dlRes.headers.get('cache-control'), 'private, no-store');
-    assert.equal(dlRes.headers.get('vary'), null);
-    assert.match(dlRes.headers.get('content-disposition') ?? '', /^attachment;/);
-    assert.equal(await dlRes.text(), payload.toString('utf8'));
+    assert.equal(dlRangeRes.status, 206);
+    assert.equal(dlRangeRes.headers.get('content-range'), 'bytes 0-3/16');
+    assert.equal(dlRangeRes.headers.get('content-length'), '4');
+    assert.equal(dlRangeRes.headers.get('cache-control'), 'private, no-store');
+    assert.equal(dlRangeRes.headers.get('vary'), null);
+    assert.match(dlRangeRes.headers.get('content-disposition') ?? '', /^attachment;/);
+    assert.equal(await dlRangeRes.text(), '0123');
+
+    // 6b. If-Range enforces strong ETag validation (RFC 9110 §13.1.5): matching strong ETag returns 206,
+    // while stale or weak ETags ignore Range and return full 200 so resumed downloads never splice new bytes.
+    const ifRangeMatch = await app.request(`${artifactUrl}?download=1`, {
+      headers: { Range: 'bytes=0-3', 'If-Range': etag },
+    });
+    assert.equal(ifRangeMatch.status, 206);
+    assert.equal(await ifRangeMatch.text(), '0123');
+
+    for (const badIfRange of ['"stale-etag-v0"', `W/${etag}`]) {
+      const ifRangeMismatch = await app.request(`${artifactUrl}?download=1`, {
+        headers: { Range: 'bytes=0-3', 'If-Range': badIfRange },
+      });
+      assert.equal(ifRangeMismatch.status, 200, `Expected full 200 when If-Range=${badIfRange}`);
+      assert.equal(await ifRangeMismatch.text(), payload.toString('utf8'));
+    }
 
     // 7. Unsatisfiable / inverted ranges return 416 with Content-Range.
     for (const badRange of ['bytes=999-', 'bytes=8-2', 'bytes=-0']) {
@@ -256,5 +284,418 @@ describe('workflow-apps artifact streaming and caching', () => {
     const badFallback = await fallbackCtx.app.request(fallbackUrl, { headers: { Range: 'bytes=99-' } });
     assert.equal(badFallback.status, 416);
     assert.equal(badFallback.headers.get('content-range'), 'bytes */10');
+
+    const dlRangeFallback = await fallbackCtx.app.request(`${fallbackUrl}?download=1`, {
+      headers: { Range: 'bytes=2-5' },
+    });
+    assert.equal(dlRangeFallback.status, 206);
+    assert.equal(dlRangeFallback.headers.get('content-range'), 'bytes 2-5/10');
+    assert.equal(dlRangeFallback.headers.get('cache-control'), 'private, no-store');
+    assert.match(dlRangeFallback.headers.get('content-disposition') ?? '', /^attachment;/);
+    assert.equal(await dlRangeFallback.text(), 'cdef');
+  });
+
+  it('streams export.zip incrementally via getObjectStream and openAssetStream with valid Data Descriptors', async () => {
+    const auth = makeAuth();
+    const store = createMemoryWorkflowAppsStore();
+    const appDef = (await store.getApp('drama-ad', auth.workspaceId))!;
+    const [created] = await store.createRuns(
+      { workspaceId: auth.workspaceId, userId: auth.userId },
+      [
+        {
+          batchId: 'batch_zip_stream',
+          appSlug: 'drama-ad',
+          title: '剧情广告测试',
+          mode: 'auto',
+          input: { title: '剧情广告测试', script: 'A: 你好' },
+          state: buildInitialWorkflowRunState(appDef, 'auto'),
+          actorSnapshot: buildActorSnapshotFromAuth(auth),
+        },
+      ],
+    );
+
+    const cleanBytes = Buffer.from('CLEAN-MP4-CHUNK-1__CLEAN-MP4-CHUNK-2', 'utf8');
+    const finalBytes = Buffer.from('FINAL-MP4-PAYLOAD-BYTES', 'utf8');
+    const castBytes = Buffer.from('PNG-CAST-TURNAROUND-BYTES', 'utf8');
+    const shot1Bytes = Buffer.from('SHOT-01-VIDEO-BYTES', 'utf8');
+
+    await store.updateRunProgress(auth.workspaceId, created.runId, {
+      status: 'succeeded',
+      currentStep: 'completed',
+      state: {
+        ...created.state,
+        plan: {
+          title: '剧情广告测试',
+          visualStyle: 'cinematic realistic',
+          characters: [{ name: 'A', appearance: 'young adult', wardrobe: 'casual jacket' }],
+          turnaroundPrompt: 'cast',
+          beats: [],
+          srt: '1\n00:00:00,000 --> 00:00:05,000\n你好\n',
+        },
+        shots: [
+          {
+            index: 1,
+            slot: 'shot_01',
+            label: 'Clip 01',
+            version: 1,
+            durationSec: 5,
+            dialogue: 'A: 你好',
+            visualPrompt: 'Medium close-up',
+            status: 'succeeded',
+          },
+          {
+            index: 2,
+            slot: 'shot_02',
+            label: 'Clip 02',
+            version: 1,
+            durationSec: 5,
+            dialogue: 'A: 再见',
+            visualPrompt: 'Wide shot',
+            status: 'succeeded',
+          },
+        ],
+        outputs: {
+          clean: {
+            slot: 'clean',
+            label: 'Clean Cut',
+            kind: 'video',
+            mimeType: 'video/mp4',
+            storageKey: 'workspaces/ws/clean.mp4',
+            url: '/clean',
+          },
+          final: {
+            slot: 'final',
+            label: 'Final Video',
+            kind: 'video',
+            mimeType: 'video/mp4',
+            storageKey: 'workspaces/ws/final.mp4',
+            url: '/final',
+          },
+          turnaround: {
+            slot: 'turnaround',
+            label: 'Turnaround',
+            kind: 'image',
+            mimeType: 'image/png',
+            assetId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            versionId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+            url: '/cast',
+          },
+          shot_01: {
+            slot: 'shot_01',
+            label: 'Clip 01',
+            kind: 'video',
+            mimeType: 'video/mp4',
+            assetId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+            versionId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+            url: '/shot1',
+          },
+          shot_02: {
+            slot: 'shot_02',
+            label: 'Clip 02',
+            kind: 'video',
+            mimeType: 'video/mp4',
+            storageKey: 'workspaces/ws/missing-shot2.mp4',
+            url: '/shot2',
+          },
+        },
+      },
+    });
+
+    const openedKeys: string[] = [];
+    let bufferCalls = 0;
+    let readAssetBytesCalls = 0;
+
+    const storage: WorkflowAppArtifactStorage = {
+      async getObjectBuffer() {
+        bufferCalls += 1;
+        throw new Error('getObjectBuffer must not be called when getObjectStream is available');
+      },
+      async getObjectStream(key) {
+        openedKeys.push(key);
+        const map: Record<string, Buffer> = {
+          'workspaces/ws/clean.mp4': cleanBytes,
+          'workspaces/ws/final.mp4': finalBytes,
+        };
+        const data = map[key];
+        if (!data) {
+          throw Object.assign(new Error('NoSuchKey'), { name: 'NoSuchKey' });
+        }
+        const half = Math.ceil(data.byteLength / 2);
+        const stream = Readable.from([data.subarray(0, half), data.subarray(half)]);
+        return { stream, contentLength: data.byteLength, contentType: 'video/mp4' };
+      },
+    };
+
+    const runner = new WorkflowAppRunner({
+      store,
+      mediaJobs: {
+        async submitGeneration() {
+          throw new Error('unused');
+        },
+        async getJob() {
+          throw new Error('unused');
+        },
+        async cancelJob() {
+          return { job: {} };
+        },
+      },
+    });
+
+    const app = new Hono();
+    app.route(
+      workflowAppsApiPath(),
+      createWorkflowAppRoutes({
+        store,
+        runner,
+        storage,
+        readAssetBytes: async () => {
+          readAssetBytesCalls += 1;
+          throw new Error('readAssetBytes must not be called when openAssetStream is available');
+        },
+        openAssetStream: async ({ assetId }) => {
+          openedKeys.push(`asset:${assetId}`);
+          if (assetId === 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') {
+            return Readable.from([castBytes]);
+          }
+          if (assetId === 'cccccccc-cccc-4ccc-8ccc-cccccccccccc') {
+            return Readable.from([shot1Bytes.subarray(0, 8), shot1Bytes.subarray(8)]);
+          }
+          return null;
+        },
+        getAuth: () => auth,
+      }),
+    );
+
+    const res = await app.request(workflowAppsApiPath(`/drama-ad/runs/${created.runId}/export.zip`));
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'application/zip');
+    assert.equal(res.headers.get('content-length'), null);
+    assert.equal(res.headers.get('cache-control'), 'private, no-store');
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(res.headers.get('content-disposition') ?? '', /^attachment; filename\*=UTF-8''/);
+
+    // First entry is opened eagerly to validate 200 vs 404, while later entries open lazily as the client pulls.
+    assert.deepEqual(openedKeys, ['workspaces/ws/clean.mp4']);
+
+    const reader = res.body!.getReader();
+    const firstRead = await reader.read();
+    assert.equal(firstRead.done, false);
+    // First ZIP header chunk is emitted before final.mp4 is even opened!
+    assert.deepEqual(openedKeys, ['workspaces/ws/clean.mp4']);
+
+    const chunks: Buffer[] = [Buffer.from(firstRead.value!)];
+    for (;;) {
+      const next = await reader.read();
+      if (next.done) break;
+      chunks.push(Buffer.from(next.value));
+    }
+    const zipBuf = Buffer.concat(chunks);
+
+    assert.equal(bufferCalls, 0);
+    assert.equal(readAssetBytesCalls, 0);
+
+    // Parse Central Directory + EOCD and verify every entry's header, Data Descriptor, and exact payload bytes.
+    const eocdOffset = zipBuf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    assert.ok(eocdOffset > 0, 'ZIP must contain EOCD');
+    const totalEntries = zipBuf.readUInt16LE(eocdOffset + 10);
+    const cdSize = zipBuf.readUInt32LE(eocdOffset + 12);
+    const cdOffset = zipBuf.readUInt32LE(eocdOffset + 16);
+    assert.equal(totalEntries, 6); // clean, film, cast, subs, plan, shot_01 (shot_02 omitted fail-open)
+    assert.equal(cdOffset + cdSize, eocdOffset);
+
+    const extracted = new Map<string, Buffer>();
+    let pos = cdOffset;
+    for (let i = 0; i < totalEntries; i += 1) {
+      assert.equal(zipBuf.readUInt32LE(pos), 0x02014b50);
+      const flags = zipBuf.readUInt16LE(pos + 8);
+      const crc = zipBuf.readUInt32LE(pos + 16);
+      const compSize = zipBuf.readUInt32LE(pos + 20);
+      const uncompSize = zipBuf.readUInt32LE(pos + 24);
+      const nameLen = zipBuf.readUInt16LE(pos + 28);
+      const extraLen = zipBuf.readUInt16LE(pos + 30);
+      const commentLen = zipBuf.readUInt16LE(pos + 32);
+      const localOffset = zipBuf.readUInt32LE(pos + 42);
+      const name = zipBuf.subarray(pos + 46, pos + 46 + nameLen).toString('utf8');
+      assert.equal(compSize, uncompSize);
+      assert.equal(zipBuf.readUInt32LE(localOffset), 0x04034b50);
+      const localNameLen = zipBuf.readUInt16LE(localOffset + 26);
+      const localExtraLen = zipBuf.readUInt16LE(localOffset + 28);
+      const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+      const entryData = zipBuf.subarray(dataStart, dataStart + uncompSize);
+      if ((flags & 0x0008) !== 0) {
+        const ddOffset = dataStart + uncompSize;
+        assert.equal(zipBuf.readUInt32LE(ddOffset), 0x08074b50);
+        assert.equal(zipBuf.readUInt32LE(ddOffset + 4), crc);
+        assert.equal(zipBuf.readUInt32LE(ddOffset + 8), compSize);
+        assert.equal(zipBuf.readUInt32LE(ddOffset + 12), uncompSize);
+      }
+      extracted.set(name, entryData);
+      pos += 46 + nameLen + extraLen + commentLen;
+    }
+
+    assert.deepEqual(extracted.get('剧情广告测试/clean.mp4'), cleanBytes);
+    assert.deepEqual(extracted.get('剧情广告测试/film.mp4'), finalBytes);
+    assert.deepEqual(extracted.get('剧情广告测试/cast.png'), castBytes);
+    assert.deepEqual(extracted.get('剧情广告测试/raw_clips/01.mp4'), shot1Bytes);
+    assert.equal(extracted.has('剧情广告测试/raw_clips/02.mp4'), false);
+    assert.match(extracted.get('剧情广告测试/subs.srt')!.toString('utf8'), /你好/);
+    assert.equal(JSON.parse(extracted.get('剧情广告测试/plan.json')!.toString('utf8')).title, '剧情广告测试');
+  });
+
+  it('tears down active upstream stream on export.zip cancel and fails visibly on mid-stream errors', async () => {
+    let streamDestroyed = false;
+    const cancelStorage: WorkflowAppArtifactStorage = {
+      async getObjectBuffer() {
+        throw new Error('unused');
+      },
+      async getObjectStream() {
+        const stream = new Readable({
+          read() {
+            this.push(Buffer.from('first-chunk'));
+          },
+          destroy(_err, cb) {
+            streamDestroyed = true;
+            cb(null);
+          },
+        });
+        return { stream, contentLength: 1024, contentType: 'video/mp4' };
+      },
+    };
+    const cancelCtx = await setupCompletedRun(cancelStorage, 'workspaces/ws/final.mp4', 1024);
+    const cancelRes = await cancelCtx.app.request(
+      workflowAppsApiPath(`/drama-ad/runs/${cancelCtx.runId}/export.zip?include=film`),
+    );
+    assert.equal(cancelRes.status, 200);
+    await cancelRes.body?.cancel();
+    assert.equal(streamDestroyed, true);
+
+    const errStorage: WorkflowAppArtifactStorage = {
+      async getObjectBuffer() {
+        throw new Error('unused');
+      },
+      async getObjectStream() {
+        let sent = false;
+        const stream = new Readable({
+          read() {
+            if (!sent) {
+              sent = true;
+              this.push(Buffer.from('partial-mp4'));
+            } else {
+              this.destroy(new Error('S3 stream reset mid-transfer'));
+            }
+          },
+        });
+        return { stream, contentLength: 1024, contentType: 'video/mp4' };
+      },
+    };
+    const errCtx = await setupCompletedRun(errStorage, 'workspaces/ws/final.mp4', 1024);
+    const errRes = await errCtx.app.request(
+      workflowAppsApiPath(`/drama-ad/runs/${errCtx.runId}/export.zip?include=film`),
+    );
+    assert.equal(errRes.status, 200);
+    await assert.rejects(() => errRes.arrayBuffer(), /S3 stream reset mid-transfer/);
+
+    // If all backing objects are missing, export.zip still returns HTTP 404 before streaming begins.
+    const missingStorage: WorkflowAppArtifactStorage = {
+      async getObjectBuffer() {
+        throw Object.assign(new Error('NoSuchKey'), { name: 'NoSuchKey' });
+      },
+      async getObjectStream() {
+        throw Object.assign(new Error('NoSuchKey'), { name: 'NoSuchKey' });
+      },
+    };
+    const missingCtx = await setupCompletedRun(missingStorage, 'workspaces/ws/missing.mp4', 100);
+    const missingRes = await missingCtx.app.request(
+      workflowAppsApiPath(`/drama-ad/runs/${missingCtx.runId}/export.zip?include=film`),
+    );
+    assert.equal(missingRes.status, 404);
+
+    // If the client cancels while the next entry's open() is still in flight, the late-resolved
+    // stream must still be destroyed immediately instead of leaking an upstream S3 socket.
+    let resolveSecondOpen!: (value: { stream: Readable; contentLength: number; contentType: string }) => void;
+    let secondStreamDestroyed = false;
+    const raceStorage: WorkflowAppArtifactStorage = {
+      async getObjectBuffer() {
+        throw new Error('unused');
+      },
+      async getObjectStream(key) {
+        if (key === 'workspaces/ws/clean.mp4') {
+          return { stream: Readable.from([Buffer.from('clean')]), contentLength: 5, contentType: 'video/mp4' };
+        }
+        return new Promise((resolve) => {
+          resolveSecondOpen = resolve;
+        });
+      },
+    };
+    const auth = makeAuth();
+    const raceStore = createMemoryWorkflowAppsStore();
+    const raceAppDef = (await raceStore.getApp('drama-ad', auth.workspaceId))!;
+    const [raceCreated] = await raceStore.createRuns(
+      { workspaceId: auth.workspaceId, userId: auth.userId },
+      [
+        {
+          batchId: 'batch_race',
+          appSlug: 'drama-ad',
+          title: 'Cancel Race',
+          mode: 'auto',
+          input: { title: 'Cancel Race', script: 'A: hi' },
+          state: buildInitialWorkflowRunState(raceAppDef, 'auto'),
+          actorSnapshot: buildActorSnapshotFromAuth(auth),
+        },
+      ],
+    );
+    await raceStore.updateRunProgress(auth.workspaceId, raceCreated.runId, {
+      status: 'succeeded',
+      currentStep: 'completed',
+      state: {
+        ...raceCreated.state,
+        outputs: {
+          clean: { slot: 'clean', label: 'Clean', kind: 'video', mimeType: 'video/mp4', storageKey: 'workspaces/ws/clean.mp4', url: '/c' },
+          final: { slot: 'final', label: 'Final', kind: 'video', mimeType: 'video/mp4', storageKey: 'workspaces/ws/final.mp4', url: '/f' },
+        },
+      },
+    });
+    const raceRunner = new WorkflowAppRunner({
+      store: raceStore,
+      mediaJobs: {
+        async submitGeneration() {
+          throw new Error('unused');
+        },
+        async getJob() {
+          throw new Error('unused');
+        },
+        async cancelJob() {
+          return { job: {} };
+        },
+      },
+    });
+    const raceApp = new Hono();
+    raceApp.route(
+      workflowAppsApiPath(),
+      createWorkflowAppRoutes({ store: raceStore, runner: raceRunner, storage: raceStorage, getAuth: () => auth }),
+    );
+    const raceRes = await raceApp.request(
+      workflowAppsApiPath(`/drama-ad/runs/${raceCreated.runId}/export.zip?include=clean,film`),
+    );
+    assert.equal(raceRes.status, 200);
+    const raceReader = raceRes.body!.getReader();
+    // Drain entry 1 (local header + name + data + data descriptor = 4 pulls) so pull 5 suspends inside entry 2's open().
+    for (let i = 0; i < 4; i += 1) {
+      const step = await raceReader.read();
+      assert.equal(step.done, false);
+    }
+    const pendingPull = raceReader.read();
+    await new Promise((r) => setTimeout(r, 10));
+    const cancelPromise = raceReader.cancel();
+    const lateStream = new Readable({
+      read() {},
+      destroy(_err, cb) {
+        secondStreamDestroyed = true;
+        cb(null);
+      },
+    });
+    resolveSecondOpen({ stream: lateStream, contentLength: 100, contentType: 'video/mp4' });
+    await Promise.all([pendingPull, cancelPromise]);
+    assert.equal(secondStreamDestroyed, true, 'Late-opened stream must be destroyed when cancel arrived during open()');
   });
 });

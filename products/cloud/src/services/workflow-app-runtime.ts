@@ -14,6 +14,7 @@ import type { ShutdownCoordinator } from '../infra/shutdown.ts';
 import { workspaceBlobKey } from '../infra/storage.ts';
 import type { MediaJobPort } from '../routes/models.ts';
 import { mountWorkflowAppRoutes } from '../routes/workflow-apps.ts';
+import type { WorkflowAppAssetStreamReader } from '../routes/workflow-apps-helpers.ts';
 import { AssetLibraryService } from './asset-library-service.ts';
 import type { LibraryQuotaGuard } from './library-quota-ledger.ts';
 import type { LibraryFileStore } from './shelf-asset-store.ts';
@@ -81,6 +82,66 @@ export function createWorkflowAppAssetByteReader(deps: {
   };
 }
 
+export function createWorkflowAppAssetStreamReader(deps: {
+  readonly assets: Pick<AssetLibraryService, 'openAssetVersionFile'>;
+  readonly db: Database;
+  readonly storage: Pick<StoragePort, 'getObjectBuffer'> & Partial<Pick<StoragePort, 'getObjectStream'>>;
+  readonly logger: Logger;
+  readonly componentLabel: string;
+}): WorkflowAppAssetStreamReader {
+  return async ({ auth, workspaceId, assetId, versionId }) => {
+    const readCtx: AuthContext = auth ?? {
+      userId: 'system',
+      workspaceId,
+      workspaceType: 'personal',
+      role: 'editor',
+      authMode: 'oidc',
+      scopes: ['assets:read'],
+      authMethod: 'session_cookie',
+      entry: 'web',
+    };
+    try {
+      const opened = await deps.assets.openAssetVersionFile(
+        readCtx,
+        { assetId, versionId },
+        { allowTrash: true, moveToShelf: false },
+      );
+      return opened.body;
+    } catch (error) {
+      deps.logger.warn(`${deps.componentLabel} AssetLibraryService stream failed; falling back to direct workspace blob lookup`, {
+        workspaceId,
+        assetId,
+        versionId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      const [row] = await deps.db
+        .select({ sha256: assetVersions.sha256, sizeBytes: assetVersions.sizeBytes })
+        .from(assetVersions)
+        .where(
+          and(
+            eq(assetVersions.workspaceId, workspaceId),
+            eq(assetVersions.assetId, assetId),
+            eq(assetVersions.id, versionId),
+          ),
+        )
+        .limit(1);
+      if (!row?.sha256) return null;
+      const key = workspaceBlobKey(workspaceId, row.sha256);
+      if (deps.storage.getObjectStream) {
+        const opened = await deps.storage.getObjectStream(key);
+        return opened.stream;
+      }
+      const buf = await deps.storage.getObjectBuffer(
+        key,
+        Math.max(64 * 1024 * 1024, Number(row.sizeBytes ?? 0)),
+      );
+      return (async function* () {
+        yield buf;
+      })();
+    }
+  };
+}
+
 export function mountWorkflowAppsApi(
   app: Hono<AuthEnv>,
   deps: {
@@ -123,6 +184,13 @@ export function mountWorkflowAppsApi(
     logger: deps.logger,
     startBackgroundLoop: deps.startBackgroundLoop,
     readAssetBytes: createWorkflowAppAssetByteReader({
+      assets: deps.assets,
+      db: deps.db,
+      storage: deps.storage,
+      logger: deps.logger,
+      componentLabel: 'Workflow app',
+    }),
+    openAssetStream: createWorkflowAppAssetStreamReader({
       assets: deps.assets,
       db: deps.db,
       storage: deps.storage,
