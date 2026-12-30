@@ -861,25 +861,16 @@
   height: 28px;
   padding: 0 var(--motion-space-10);
   border-radius: var(--motion-radius-md);
-  background: var(--motion-creation-home-accent);
-  color: var(--motion-creation-home-accent-ink);
+  background: var(--motion-promo-green-cta);
+  color: var(--motion-promo-green-cta-ink);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-semibold);
   text-decoration: none;
 }
 
 .om-gp-upgrade-link:hover {
-  background: color-mix(in srgb, var(--motion-creation-home-accent) 88%, var(--motion-strong));
-}
-
-:where([data-theme="paper"]) .om-gp-upgrade-link {
-  background: color-mix(in srgb, var(--motion-creation-home-accent) 92%, var(--motion-strong));
-  color: var(--motion-creation-home-accent-ink);
-}
-
-:where([data-theme="paper"]) .om-gp-upgrade-link:hover {
-  background: color-mix(in srgb, var(--motion-creation-home-accent) 84%, var(--motion-strong));
-  color: var(--motion-creation-home-accent-ink);
+  background: var(--motion-promo-green-cta-hover);
+  color: var(--motion-promo-green-cta-ink);
 }
 
 .om-gp-unlisted-badge {

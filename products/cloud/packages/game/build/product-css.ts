@@ -64,7 +64,7 @@ export function productCss(): Plugin {
           // The shell alias table lacks these newer roles. Use the shared
           // design source for them until the shell supplies their values.
           if (node.type === "function" && node.value === "var" && node.nodes.length === 1) {
-            const role = node.nodes[0].value.match(/^--motion-(creation-home-[\w-]+|yearend-arcade-[\w-]+|radius-step-16|weight-step-650)$/)?.[1];
+            const role = node.nodes[0].value.match(/^--motion-(creation-home-[\w-]+|yearend-arcade-[\w-]+|promo-[\w-]+|radius-step-16|weight-step-650)$/)?.[1];
             if (role && Object.hasOwn(tokens.shared, role)) {
               const value = tokens.shared[role as keyof typeof tokens.shared];
               node.nodes.push(...valueParser(", " + value).nodes);

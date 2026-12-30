@@ -986,7 +986,7 @@ test("the cold composer defers workspace controls and no bundle resets the shell
   assert.match(workspace, /@layer utilities/);
   assert.match(workspace, /om-select-popup/);
   assert.match(workspace, /hf-toast-viewport/);
-  assert.match(workspace, /var\(--motion-yearend-arcade-violet,/);
+  assert.match(workspace, /var\(--motion-promo-green-track-a,/);
   assert.match(workspace, /light-dark\(/);
   for (const css of [mount, home, workspace]) {
     assert.doesNotMatch(css, /@layer properties|--timeline-/);

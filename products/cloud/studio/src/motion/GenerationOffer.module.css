@@ -1,16 +1,10 @@
 .card,
 .subscriptionCard {
-  border: 0;
-  border-radius: var(--motion-radius-lg);
-  background:
-    radial-gradient(
-      ellipse 72% 160% at 88% 42%,
-      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 44%, transparent) 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-violet) 22%, transparent) 44%,
-      transparent 78%
-    ),
-    var(--motion-yearend-arcade-ink-deep);
-  color: var(--motion-yearend-arcade-headline);
+  border: 1px solid var(--motion-promo-green-border);
+  border-radius: var(--motion-radius-xl);
+  background: var(--motion-promo-max-card-bg);
+  background-clip: padding-box;
+  color: var(--motion-strong);
 }
 
 .card {
@@ -43,7 +37,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--motion-neutral-n4);
+  color: var(--motion-muted);
   font-size: var(--motion-text-step-10);
   font-weight: var(--motion-weight-regular);
   line-height: var(--motion-leading-body);
@@ -63,8 +57,8 @@
   padding: var(--motion-space-8) var(--motion-space-12);
   border: 0;
   border-radius: var(--motion-radius-md);
-  background: var(--motion-yearend-arcade-lime);
-  color: var(--motion-yearend-arcade-lime-ink);
+  background: var(--motion-promo-mono-cta);
+  color: var(--motion-promo-mono-cta-ink);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-bold);
   line-height: var(--motion-leading-body);
@@ -73,8 +67,8 @@
   text-decoration: none;
 }
 .card > .signInButton { padding-inline: var(--motion-space-12); }
-:is(.card, .upgradeAction) > :is(button, a):hover { background: var(--motion-yearend-arcade-lime-hover); }
-:is(.card, .upgradeAction) > :is(button, a):focus-visible { outline: 2px solid var(--motion-yearend-arcade-orchid); outline-offset: 2px; }
+:is(.card, .upgradeAction) > :is(button, a):hover { background: var(--motion-promo-mono-cta-hover); }
+:is(.card, .upgradeAction) > :is(button, a):focus-visible { outline: 2px solid var(--motion-promo-green-accent); outline-offset: 2px; }
 
 @container multimodal-offer (max-width: 18rem) {
   .card > :is(button, a) {
@@ -121,7 +115,7 @@
 
 @media (forced-colors: none) {
   .unlimitedText {
-    background-image: linear-gradient(96deg, var(--motion-yearend-arcade-white) 0%, var(--motion-yearend-arcade-orchid-bright) 60%, var(--motion-yearend-arcade-orchid) 100%);
+    background-image: linear-gradient(96deg, var(--motion-strong) 0%, var(--motion-promo-green-accent) 100%);
     background-clip: text;
     color: transparent;
   }
@@ -136,7 +130,7 @@
 
 .modelSummary {
   margin: 0;
-  color: var(--motion-neutral-n4);
+  color: var(--motion-muted);
   line-height: var(--motion-leading-body);
   font-size: var(--motion-text-sm);
   display: flex;
@@ -165,10 +159,10 @@
   box-sizing: border-box;
   max-inline-size: 100%;
   padding: var(--motion-space-6) var(--motion-space-10);
-  border: 0;
+  border: 1px solid var(--motion-promo-green-pill-border);
   border-radius: var(--motion-radius-md);
-  background: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 14%, transparent);
-  color: var(--motion-yearend-arcade-hud);
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
   font-size: var(--motion-text-sm);
   font-weight: var(--motion-weight-medium);
   line-height: var(--motion-leading-tight);
@@ -177,16 +171,17 @@
 
 .subscriptionHeading .dealTag {
   padding: var(--motion-space-4) var(--motion-space-8);
-  border: 0;
-  background-color: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 18%, transparent);
-  color: var(--motion-yearend-arcade-badge-fg);
+  border: 1px solid var(--motion-promo-green-pill-border);
+  border-radius: var(--motion-radius-full);
+  background-color: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
   background-clip: padding-box;
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-semibold);
 }
 
 .dealTag strong {
-  color: var(--motion-yearend-arcade-badge-fg);
+  color: var(--motion-promo-green-pill-fg);
   font-weight: var(--motion-weight-bold);
 }
 

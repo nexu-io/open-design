@@ -1,76 +1,58 @@
-/* Fixed sidebar bottom-left monetization safe-zone card (Year-End Purple × Brand-Green Bolt).
+/* Fixed sidebar bottom-left monetization safe-zone card (Pricing 2026 Max Cool Spring-Green Bottom Glow).
  * Uses design-system tokens exclusively (zero literal colors, zero backdrop-filter). */
 
 .card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--motion-space-8);
+  gap: 11px;
   width: 100%;
   box-sizing: border-box;
-  padding: var(--motion-space-10);
-  border-radius: var(--motion-radius-lg);
-  border: 0;
+  padding: 14px 13px 13px;
+  border-radius: var(--motion-radius-xl);
+  border: 1px solid var(--motion-border-subtle);
   background: color-mix(in srgb, var(--motion-text) 4%, var(--motion-panel));
+  background-clip: padding-box;
   color: var(--motion-text);
   overflow: hidden;
-  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .card[data-campaign="year-end"] {
-  border: 0;
-  background:
-    radial-gradient(
-      ellipse 120% 95% at 92% 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 30%, transparent) 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-violet) 14%, transparent) 44%,
-      transparent 78%
-    ),
-    var(--motion-yearend-arcade-ink-deep);
+  border: 1px solid transparent;
+  background: var(--motion-promo-max-card-bg);
+  background-clip: padding-box;
+  box-shadow: none;
 }
 
 :global([data-theme="paper"]) .card[data-campaign="year-end"] {
-  border: 0;
-  background:
-    radial-gradient(
-      ellipse 115% 90% at 94% 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 15%, transparent) 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 7%, transparent) 48%,
-      transparent 80%
-    ),
-    var(--motion-bg);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--motion-yearend-arcade-violet) 16%, transparent),
-    0 1px 2px color-mix(in srgb, var(--motion-strong) 4%, transparent);
+  border: 1px solid transparent;
+  background: var(--motion-promo-max-card-bg);
+  background-clip: padding-box;
+  box-shadow: none;
 }
 
 .card:hover {
   background: light-dark(color-mix(in srgb, var(--motion-text) 6%, var(--motion-panel)), var(--motion-hover));
 }
 
-.card[data-campaign="year-end"]:hover {
-  background:
-    radial-gradient(
-      ellipse 126% 100% at 92% 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 38%, transparent) 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-violet) 18%, transparent) 48%,
-      transparent 82%
-    ),
-    var(--motion-yearend-arcade-ink-deep);
+.card[data-campaign="year-end"]:hover,
+.card[data-campaign="year-end"]:focus-within {
+  border-color: transparent;
+  background: var(--motion-promo-max-card-bg);
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--motion-promo-green-glow) 38%, transparent);
 }
 
-:global([data-theme="paper"]) .card[data-campaign="year-end"]:hover {
-  background:
-    radial-gradient(
-      ellipse 122% 96% at 94% 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, transparent) 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 10%, transparent) 50%,
-      transparent 82%
-    ),
-    var(--motion-bg);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--motion-yearend-arcade-violet) 24%, transparent),
-    0 2px 6px color-mix(in srgb, var(--motion-strong) 6%, transparent);
+:global([data-theme="paper"]) .card[data-campaign="year-end"]:hover,
+:global([data-theme="paper"]) .card[data-campaign="year-end"]:focus-within {
+  border-color: transparent;
+  background: var(--motion-promo-max-card-bg);
+  box-shadow: 0 10px 22px -14px color-mix(in srgb, var(--motion-promo-green-light-glow) 42%, transparent);
 }
 
 .cardCollapsed {
@@ -153,28 +135,28 @@
   flex-shrink: 0;
   border: 0;
   background: transparent;
-  color: var(--motion-creation-home-accent);
+  color: var(--motion-promo-green-accent);
 }
 
 .card[data-campaign="year-end"] .icon {
   border: 0;
   background: transparent;
-  color: var(--motion-creation-home-accent);
+  color: var(--motion-promo-green-accent);
 }
 
 :global([data-theme="paper"]) .icon,
 :global([data-theme="paper"]) .card[data-campaign="year-end"] .icon {
-  color: var(--motion-success);
+  color: var(--motion-promo-green-accent);
 }
 
 .title {
   margin: 0;
   color: var(--motion-strong);
   font-family: var(--motion-font-sans);
-  font-size: var(--motion-text-sm);
+  font-size: var(--motion-text-md);
   font-weight: var(--motion-weight-semibold);
   line-height: 20px;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   white-space: normal;
   text-wrap: balance;
   overflow-wrap: break-word;
@@ -191,7 +173,7 @@
 }
 
 .card[data-campaign="year-end"] .title {
-  color: var(--motion-yearend-arcade-headline);
+  color: var(--motion-strong);
 }
 
 :global([data-theme="paper"]) .card[data-campaign="year-end"] .title {
@@ -213,21 +195,23 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 18px;
-  padding: 0 var(--motion-space-4);
-  border-radius: var(--motion-radius-sm);
-  background: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 15%, transparent);
-  color: var(--motion-yearend-arcade-badge-fg);
+  height: 17px;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--motion-promo-green-pill-border) 56%, transparent);
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
   font-family: var(--motion-font-sans);
   font-size: var(--motion-text-step-10);
-  font-weight: var(--motion-weight-bold);
+  font-weight: var(--motion-weight-medium);
   line-height: 1;
   white-space: nowrap;
 }
 
 :global([data-theme="paper"]) .discountBadge {
-  background: color-mix(in srgb, var(--motion-yearend-arcade-violet) 12%, transparent);
-  color: var(--motion-yearend-arcade-extrude-1);
+  background: var(--motion-promo-green-pill-bg);
+  border-color: var(--motion-promo-green-pill-border);
+  color: var(--motion-promo-green-pill-fg);
 }
 
 .activeBadge {
@@ -258,7 +242,7 @@
   border: 0;
   border-radius: var(--motion-radius-sm);
   background: transparent;
-  color: var(--motion-dim);
+  color: color-mix(in srgb, var(--motion-dim) 64%, transparent);
   cursor: pointer;
   transition:
     background var(--motion-duration-fast) var(--motion-ease-out),
@@ -266,24 +250,37 @@
 }
 
 .toggleBtn:hover {
-  background: light-dark(color-mix(in srgb, var(--motion-text) 8%, transparent), var(--motion-hover));
-  color: var(--motion-strong);
+  background: transparent !important;
+  color: var(--motion-strong) !important;
 }
 
 .toggleBtn:focus-visible {
   outline: 2px solid var(--motion-focus);
   outline-offset: 2px;
-  background: color-mix(in srgb, var(--motion-text) 10%, transparent);
+  background: transparent !important;
+}
+
+.toggleChevron {
+  display: block;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: rotate(0deg);
 }
 
 .toggleChevronUp {
   transform: rotate(180deg);
 }
 
+.expandBody {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-width: 0;
+}
+
 .perks {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -292,26 +289,31 @@
 .perk {
   display: flex;
   align-items: baseline;
-  gap: var(--motion-space-6);
-  color: var(--motion-dim);
+  gap: 6px;
+  color: color-mix(in srgb, var(--motion-dim) 72%, transparent);
   font-family: var(--motion-font-sans);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-regular);
-  line-height: 1.45;
+  line-height: 1.5;
+  letter-spacing: -0.015em;
   min-width: 0;
 }
 
+:global([data-theme="paper"]) .perk {
+  color: color-mix(in srgb, var(--motion-dim) 86%, transparent);
+}
+
 .dot {
-  width: 3px;
-  height: 3px;
+  width: 2.5px;
+  height: 2.5px;
   flex-shrink: 0;
   border-radius: var(--motion-radius-full);
-  background: color-mix(in srgb, var(--motion-dim) 70%, transparent);
-  transform: translateY(-2px);
+  background: color-mix(in srgb, var(--motion-dim) 56%, transparent);
+  transform: translateY(-2.5px);
 }
 
 .card[data-campaign="year-end"] .dot {
-  background: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 72%, transparent);
+  background: color-mix(in srgb, var(--motion-promo-green-accent) 52%, transparent);
 }
 
 .perkText {
@@ -322,6 +324,11 @@
 }
 
 .perkText strong {
+  color: color-mix(in srgb, var(--motion-text) 78%, transparent);
+  font-weight: var(--motion-weight-regular);
+}
+
+:global([data-theme="paper"]) .perkText strong {
   color: var(--motion-text);
   font-weight: var(--motion-weight-medium);
 }
@@ -334,7 +341,7 @@
   width: 100%;
   min-height: var(--motion-control-sm);
   height: var(--motion-control-sm);
-  margin-top: var(--motion-space-2);
+  margin-top: 3px;
   padding: 0 var(--motion-space-10);
   box-sizing: border-box;
   border: 1px solid color-mix(in srgb, var(--motion-accent) 24%, var(--motion-border));
@@ -367,30 +374,30 @@
   outline-offset: 2px;
 }
 
-/* Crisp pure-white primary CTA paired with the obsidian-violet campaign card */
+/* Crisp high-contrast monochrome primary CTA paired with the Pricing Max cool spring-green card */
 .ctaYearEnd {
   border: 0;
-  background: var(--motion-yearend-arcade-white);
-  color: var(--motion-yearend-arcade-ink-deep);
+  background: var(--motion-promo-mono-cta);
+  color: var(--motion-promo-mono-cta-ink);
   font-weight: var(--motion-weight-bold);
 }
 
 .ctaYearEnd:hover,
 .ctaYearEnd:focus-visible {
-  background: color-mix(in srgb, var(--motion-yearend-arcade-white) 88%, var(--motion-yearend-arcade-orchid-bright));
-  color: var(--motion-yearend-arcade-ink-deep);
+  background: var(--motion-promo-mono-cta-hover);
+  color: var(--motion-promo-mono-cta-ink);
   border: 0;
 }
 
 :global([data-theme="paper"]) .ctaYearEnd {
-  background: var(--motion-action);
-  color: var(--motion-on-action);
+  background: var(--motion-promo-mono-cta);
+  color: var(--motion-promo-mono-cta-ink);
 }
 
 :global([data-theme="paper"]) .ctaYearEnd:hover,
 :global([data-theme="paper"]) .ctaYearEnd:focus-visible {
-  background: var(--motion-action-hover);
-  color: var(--motion-on-action);
+  background: var(--motion-promo-mono-cta-hover);
+  color: var(--motion-promo-mono-cta-ink);
 }
 
 .ctaSecondary {

@@ -84,6 +84,10 @@ export async function checkDesign() {
       ['accent', 'accent-soft'], ['on-action', 'action'], ['on-action', 'action-hover'], ['text', 'accent-soft'],
       ['danger', 'danger-soft'], ['on-danger', 'danger'], ['warning', 'warning-soft'], ['strong', 'highlight'],
       ['creative-image', 'raised'], ['creative-video', 'raised'], ['creative-audio', 'raised'], ['creative-agent', 'raised'],
+      ['promo-green-cta-ink', 'promo-green-cta'], ['promo-green-cta-ink', 'promo-green-cta-hover'],
+      ['promo-mono-cta-ink', 'promo-mono-cta'], ['promo-mono-cta-ink', 'promo-mono-cta-hover'],
+      ['promo-green-accent', 'panel'], ['promo-green-accent', 'workspace'],
+      ['promo-green-ink', 'panel'], ['promo-green-ink', 'workspace'],
     ];
     if (theme === 'dark') textPairs.push(['accent', 'chrome-active'], ['video-ink', 'accent'], ['placeholder', 'panel']);
     if (theme === 'light') textPairs.push(['accent', 'hover']);

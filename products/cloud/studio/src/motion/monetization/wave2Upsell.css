@@ -25,23 +25,15 @@
 }
 
 .om-wave2-upsell-strip[data-campaign="year-end"] {
-  background:
-    radial-gradient(
-      ellipse 88% 200% at 92% 50%,
-      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, transparent) 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-violet) 15%, transparent) 48%,
-      transparent 82%
-    ),
-    var(--motion-yearend-arcade-ink-deep);
-  color: var(--motion-yearend-arcade-headline);
+  border: 1px solid var(--motion-promo-green-border);
+  background: var(--motion-promo-strip-bg);
+  background-clip: padding-box;
+  color: var(--motion-strong);
 }
 
 :where([data-theme="paper"]) .om-wave2-upsell-strip[data-campaign="year-end"] {
-  background: linear-gradient(
-    105deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 10%, var(--motion-inset)) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, var(--motion-inset)) 100%
-  );
+  border-color: var(--motion-promo-green-border);
+  background: var(--motion-promo-strip-bg);
   color: var(--motion-strong);
 }
 
@@ -68,11 +60,11 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  color: var(--motion-creation-home-accent);
+  color: var(--motion-promo-green-accent);
 }
 
 :where([data-theme="paper"]) .om-wave2-upsell-icon {
-  color: var(--motion-success);
+  color: var(--motion-promo-green-accent);
 }
 
 .om-wave2-upsell-copy {
@@ -104,7 +96,7 @@
 }
 
 .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-title {
-  color: var(--motion-yearend-arcade-headline);
+  color: var(--motion-strong);
 }
 
 :where([data-theme="paper"]) .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-title {
@@ -118,8 +110,7 @@
 }
 
 .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-subtitle {
-  color: var(--motion-yearend-arcade-white);
-  opacity: 0.76;
+  color: var(--motion-muted);
 }
 
 :where([data-theme="paper"]) .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-subtitle {
@@ -134,10 +125,10 @@
   flex: none;
   height: 20px;
   padding: 0 var(--motion-space-6);
-  border: 0;
-  border-radius: var(--motion-radius-sm);
-  background: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, transparent);
-  color: var(--motion-yearend-arcade-badge-fg);
+  border: 1px solid var(--motion-promo-green-pill-border);
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
   font-family: var(--motion-font-sans);
   font-size: var(--motion-text-step-10);
   font-weight: var(--motion-weight-semibold);
@@ -146,8 +137,9 @@
 }
 
 :where([data-theme="paper"]) .om-wave2-upsell-discount {
-  background: color-mix(in srgb, var(--motion-yearend-arcade-violet) 14%, transparent);
-  color: var(--motion-yearend-arcade-extrude-1);
+  border-color: var(--motion-promo-green-pill-border);
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
 }
 
 .om-wave2-upsell-actions {
@@ -167,8 +159,8 @@
   padding: 0 var(--motion-space-12);
   border: 0;
   border-radius: var(--motion-radius-md);
-  background: var(--motion-creation-home-accent);
-  color: var(--motion-creation-home-accent-ink);
+  background: var(--motion-promo-green-cta);
+  color: var(--motion-promo-green-cta-ink);
   font-family: var(--motion-font-sans);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-bold);
@@ -180,40 +172,38 @@
 
 .om-wave2-upsell-strip .om-wave2-upsell-cta:hover,
 .om-wave2-upsell-strip .om-wave2-upsell-cta:focus-visible {
-  background: color-mix(in srgb, var(--motion-strong) 12%, var(--motion-creation-home-accent));
-  color: var(--motion-creation-home-accent-ink);
+  background: var(--motion-promo-green-cta-hover);
+  color: var(--motion-promo-green-cta-ink);
 }
 
 .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-cta {
-  background: var(--motion-yearend-arcade-white);
-  color: var(--motion-yearend-arcade-ink-deep);
+  background: var(--motion-promo-mono-cta);
+  color: var(--motion-promo-mono-cta-ink);
 }
 
 .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-cta:hover,
 .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-cta:focus-visible {
-  background: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 12%, var(--motion-yearend-arcade-white));
-  color: var(--motion-yearend-arcade-ink-deep);
+  background: var(--motion-promo-mono-cta-hover);
+  color: var(--motion-promo-mono-cta-ink);
 }
 
 :where([data-theme="paper"]) .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-cta {
-  background: var(--motion-action);
-  color: var(--motion-on-action);
+  background: var(--motion-promo-mono-cta);
+  color: var(--motion-promo-mono-cta-ink);
 }
 
 :where([data-theme="paper"]) .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-cta:hover,
 :where([data-theme="paper"]) .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-cta:focus-visible {
-  background: var(--motion-action-hover);
-  color: var(--motion-on-action);
+  background: var(--motion-promo-mono-cta-hover);
+  color: var(--motion-promo-mono-cta-ink);
 }
 
 .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-dismiss {
-  color: var(--motion-yearend-arcade-white);
-  opacity: 0.72;
+  color: var(--motion-muted);
 }
 
 .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-dismiss:hover {
-  color: var(--motion-yearend-arcade-white);
-  opacity: 1;
+  color: var(--motion-strong);
 }
 
 :where([data-theme="paper"]) .om-wave2-upsell-strip[data-campaign="year-end"] .om-wave2-upsell-dismiss {

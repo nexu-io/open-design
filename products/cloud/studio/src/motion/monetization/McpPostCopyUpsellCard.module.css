@@ -50,7 +50,7 @@
 }
 
 .ctaLink {
-  color: var(--od-accent);
+  color: var(--motion-promo-green-accent);
   font-weight: var(--od-weight-semibold);
   text-decoration: none;
   white-space: nowrap;
@@ -61,7 +61,7 @@
 }
 
 .ctaLink:hover {
-  color: var(--od-accent-hover);
+  color: var(--motion-promo-green-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
 }

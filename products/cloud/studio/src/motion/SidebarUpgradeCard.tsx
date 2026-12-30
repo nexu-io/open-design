@@ -2,7 +2,7 @@ import { upgradeReadiness } from './upgradeReadiness';
 import { LEGACY_STORAGE_NAMESPACE } from '../../../shared/product-identity';
 import { safeLocalStorage } from '../utils/safeStorage';
 import { Button } from 'open-design-ui/button';
-import { Fragment, useState, type MouseEvent } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { useI18n } from '../i18n/I18n';
 import { isDesktopApp } from '../utils/platformHost';
 import { defaultSignupGrantImageModel } from '../../../shared/signup-grant';
@@ -88,6 +88,11 @@ export function SidebarUpgradeCard({
   const { locale, t } = useI18n();
   const [entryId, setEntryId] = useState(newCampaignEntryId);
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const cardRef = useRef<HTMLElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const prevHeightRef = useRef<number | null>(null);
+  const activeHeightAnimRef = useRef<Animation | null>(null);
+  const activeBodyAnimRef = useRef<Animation | null>(null);
   const markCheckoutReturn = useCheckoutReturnRefresh(trackingPage, 'header_pricing', undefined, { enabled: !onCheckout });
   const campaign = useBlackFridayActive();
   const { account } = useAccountSummary();
@@ -141,6 +146,35 @@ export function SidebarUpgradeCard({
     reportYearEndView(trackingPage, 'sidebar', 'upgrade', { ...yearEnd, hook_id: 'header_pricing', entry_id: entryId });
     reportYearEndViewV2('sidebar_card', routeCtx.page, entryId, {}, templateTrackingIds());
   });
+
+  useLayoutEffect(() => {
+    const prevHeight = prevHeightRef.current;
+    prevHeightRef.current = null;
+    const el = cardRef.current;
+    if (hidden || prevHeight === null || !el || typeof el.animate !== 'function') return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const nextHeight = el.getBoundingClientRect().height;
+    if (prevHeight <= 0 || nextHeight <= 0 || Math.abs(prevHeight - nextHeight) <= 1) return;
+
+    activeHeightAnimRef.current?.cancel();
+    activeHeightAnimRef.current = el.animate(
+      [{ height: `${prevHeight}px` }, { height: `${nextHeight}px` }],
+      { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    );
+
+    const body = bodyRef.current;
+    if (!collapsed && body && typeof body.animate === 'function') {
+      activeBodyAnimRef.current?.cancel();
+      activeBodyAnimRef.current = body.animate(
+        [
+          { opacity: 0, transform: 'translateY(-6px)' },
+          { opacity: 1, transform: 'translateY(0)' },
+        ],
+        { duration: 240, delay: 45, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' },
+      );
+    }
+  }, [collapsed, hidden]);
+
   if (hidden) return null;
   const href = pricingHref();
   const neutralLabel = readiness === 'reauth' ? t('Sign in again') : t('View plans');
@@ -201,16 +235,16 @@ export function SidebarUpgradeCard({
       case 'non-annual-paid':
         return [
           t('**Lock in annual pricing** · prorated credit'),
-          t('**Nano Banana 3 & HappyWan** up to 365d unlimited'),
+          t('**Nano Banana 3 & HappyWan** unlimited'),
           t('**High-speed queue** on Pro & above'),
         ];
       case 'non-annual-free':
       default:
         return isYearEndActive
           ? [
-              t('**Nano Banana 3 & HappyWan** up to 365d unlimited'),
-              t('**10 flagships unlimited** across all studios'),
-              t('**Go from $7/mo** · instant cloud access'),
+              t('**Nano Banana 3 & HappyWan** unlimited'),
+              t('**10 flagships unlimited** · 365d'),
+              t('**Go from $7/mo** · all studios'),
             ]
           : [
               t('**Images, video, SFX & 3D** in one plan'),
@@ -281,8 +315,10 @@ export function SidebarUpgradeCard({
 
   // Collapsing is a layout preference outside the upgrade funnel, so it is not tracked.
   function toggleCollapsed() {
-    setCollapsed(!collapsed);
-    saveCollapsed(!collapsed);
+    const next = !collapsed;
+    prevHeightRef.current = cardRef.current?.getBoundingClientRect().height ?? null;
+    setCollapsed(next);
+    saveCollapsed(next);
   }
 
   const metaBadge = !ready ? null : badgeText ? (
@@ -299,105 +335,105 @@ export function SidebarUpgradeCard({
     ? { 'data-plan': normalizedPlan ?? (signedIn ? 'signed-in' : 'guest'), 'data-strategy': strategy }
     : { 'data-upgrade-state': 'generic' };
 
-  if (collapsed) {
-    return (
-      <section
-        className={`${styles.card} ${styles.cardCollapsed}`}
-        data-campaign={isYearEndActive ? 'year-end' : 'standard'}
-        {...cardData}
-        data-collapsed="true"
-        aria-label={t('Upgrade plan')}
-      >
-        <a
-          className={styles.compactLink}
-          data-layout="sidebar"
-          href={href}
-          {...(cloudWeb ? { target: '_blank', rel: 'noopener noreferrer' } : pricingLinkTargetProps())}
-          aria-label={ariaLabel}
-          onClick={open}
-          onAuxClick={event => {
-            if (event.button === 1) open(event);
-          }}
-        >
-          <span className={styles.icon} aria-hidden="true">
-            <RiFlashlightFill size={12} />
-          </span>
-          <span className={styles.title}>{ready ? heading : neutralLabel}</span>
-          {metaBadge}
-        </a>
-        <Button
-          variant="plain"
-          type="button"
-          className={styles.toggleBtn}
-          data-sidebar-upgrade-control="true"
-          aria-label={t('Expand')}
-          aria-expanded={false}
-          title={t('Expand')}
-          onClick={toggleCollapsed}
-        >
-          <RiArrowDownSLine size={13} className={styles.toggleChevronUp} />
-        </Button>
-      </section>
-    );
-  }
+  const chevronClassName = collapsed
+    ? `${styles.toggleChevron} ${styles.toggleChevronUp}`
+    : styles.toggleChevron;
+  const cardClassName = collapsed
+    ? `${styles.card} ${styles.cardCollapsed}`
+    : styles.card;
+  const collapsedAttr = String(collapsed);
+
+  const toggleButton = (
+    <Button
+      variant="plain"
+      type="button"
+      className={styles.toggleBtn}
+      data-sidebar-upgrade-control="true"
+      aria-label={collapsed ? t('Expand') : t('Collapse')}
+      aria-expanded={!collapsed}
+      title={collapsed ? t('Expand') : t('Collapse')}
+      onClick={toggleCollapsed}
+    >
+      <RiArrowDownSLine size={13} className={chevronClassName} />
+    </Button>
+  );
 
   return (
     <section
-      className={styles.card}
+      ref={cardRef}
+      className={cardClassName}
       data-campaign={isYearEndActive ? 'year-end' : 'standard'}
       {...cardData}
-      data-collapsed="false"
+      data-collapsed={collapsedAttr}
       aria-label={t('Upgrade plan')}
     >
-      <div className={styles.header}>
-        <div className={styles.titleGroup}>
-          <span className={styles.icon} aria-hidden="true">
-            <RiFlashlightFill size={12} />
-          </span>
-          <h3 className={styles.title}>{heading}</h3>
-        </div>
-        <div className={styles.headerActions}>
-          {metaBadge}
-          <Button
-            variant="plain"
-            type="button"
-            className={styles.toggleBtn}
-            data-sidebar-upgrade-control="true"
-            aria-label={t('Collapse')}
-            aria-expanded={true}
-            title={t('Collapse')}
-            onClick={toggleCollapsed}
+      {collapsed ? (
+        <>
+          <a
+            className={styles.compactLink}
+            data-layout="sidebar"
+            href={href}
+            {...(cloudWeb ? { target: '_blank', rel: 'noopener noreferrer' } : pricingLinkTargetProps())}
+            aria-label={ariaLabel}
+            onClick={open}
+            onAuxClick={event => {
+              if (event.button === 1) open(event);
+            }}
           >
-            <RiArrowDownSLine size={13} />
-          </Button>
-        </div>
-      </div>
-
-      {ready && <ul className={styles.perks}>
-        {perks.map((perk, index) => (
-          <li key={index} className={styles.perk}>
-            <span className={styles.dot} aria-hidden="true" />
-            <span className={styles.perkText} title={perk.replaceAll('**', '')}>
-              {renderEmphasis(perk)}
+            <span className={styles.icon} aria-hidden="true">
+              <RiFlashlightFill size={12} />
             </span>
-          </li>
-        ))}
-      </ul>}
+            <span className={styles.title}>{ready ? heading : neutralLabel}</span>
+            {metaBadge}
+          </a>
+          {toggleButton}
+        </>
+      ) : (
+        <>
+          <div className={styles.header}>
+            <div className={styles.titleGroup}>
+              <span className={styles.icon} aria-hidden="true">
+                <RiFlashlightFill size={12} />
+              </span>
+              <h3 className={styles.title}>{heading}</h3>
+            </div>
+            <div className={styles.headerActions}>
+              {metaBadge}
+              {toggleButton}
+            </div>
+          </div>
 
-      <a
-        className={ctaClassName}
-        data-layout="sidebar"
-        data-sidebar-upgrade-control="true"
-        href={href}
-        {...(cloudWeb ? { target: '_blank', rel: 'noopener noreferrer' } : pricingLinkTargetProps())}
-        aria-label={ariaLabel}
-        onClick={open}
-        onAuxClick={event => {
-          if (event.button === 1) open(event);
-        }}
-      >
-        <span>{ctaLabel}</span>
-      </a>
+          <div ref={bodyRef} className={styles.expandBody}>
+            {ready && (
+              <ul className={styles.perks}>
+                {perks.map((perk, index) => (
+                  <li key={index} className={styles.perk}>
+                    <span className={styles.dot} aria-hidden="true" />
+                    <span className={styles.perkText} title={perk.replaceAll('**', '')}>
+                      {renderEmphasis(perk)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <a
+              className={ctaClassName}
+              data-layout="sidebar"
+              data-sidebar-upgrade-control="true"
+              href={href}
+              {...(cloudWeb ? { target: '_blank', rel: 'noopener noreferrer' } : pricingLinkTargetProps())}
+              aria-label={ariaLabel}
+              onClick={open}
+              onAuxClick={event => {
+                if (event.button === 1) open(event);
+              }}
+            >
+              <span>{ctaLabel}</span>
+            </a>
+          </div>
+        </>
+      )}
     </section>
   );
 }

@@ -480,7 +480,17 @@ export function Magi2LaunchModal({
                     html={activeCmsModal.bodyHtml}
                     tracking={activeCmsModal.tracking}
                     fallbackAttributedUrl={ctaHref}
-                    extraCss="h1,h2,h3,p,div{text-wrap:balance;}"
+                    extraCss="h2{text-wrap:balance;}"
+                    themeCss={
+                      "div[style*='gap:8px']{gap:5px!important;font-size:13px!important;font-weight:400!important;line-height:1.5!important;letter-spacing:0!important;color:color-mix(in srgb,var(--motion-promo-slate-sub) 76%,transparent)!important;}" +
+                      "span[style*='linear-gradient'],span[style*='rgba']{background:none!important;border:0!important;padding:0!important;border-radius:0!important;font-size:inherit!important;font-weight:inherit!important;line-height:inherit!important;letter-spacing:inherit!important;color:inherit!important;}" +
+                      "span[style*='rgba']::before{content:'·';margin-right:5px;opacity:0.55;}" +
+                      "h2,h2[style*='linear-gradient']{margin:6px 0 0!important;background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;-webkit-text-fill-color:var(--motion-promo-slate-white)!important;color:var(--motion-promo-slate-white)!important;font-size:clamp(24px,2.3vw,28px)!important;font-weight:700!important;line-height:1.18!important;letter-spacing:-0.025em!important;}" +
+                      "div[style*='linear-gradient']{background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;-webkit-text-fill-color:color-mix(in srgb,var(--motion-promo-slate-sub) 76%,transparent)!important;color:color-mix(in srgb,var(--motion-promo-slate-sub) 76%,transparent)!important;font-size:13px!important;font-weight:400!important;}" +
+                      "div[style*='align-items:baseline']{margin:12px 0 0!important;font-size:13px!important;font-weight:400!important;line-height:1.55!important;color:color-mix(in srgb,var(--motion-promo-slate-sub) 76%,transparent)!important;}" +
+                      "div[style*='align-items:baseline'] span,b,strong{font-size:inherit!important;font-weight:400!important;color:inherit!important;}" +
+                      "div[style*='margin-top:7px'],p[style*='color']{margin-top:3px!important;font-size:13px!important;font-weight:400!important;line-height:1.55!important;color:color-mix(in srgb,var(--motion-promo-slate-sub) 76%,transparent)!important;}"
+                    }
                     onClose={() => closeModal(true, 'pointer', 'close_button')}
                   />
                 ) : (
