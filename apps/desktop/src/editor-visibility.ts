@@ -4,34 +4,6 @@ import type { BrowserWindow } from "electron";
 const hiding = new WeakSet<BrowserWindow>();
 const entering = new WeakSet<Electron.BaseWindow>();
 
-export function showNewEditor(win: BrowserWindow): void {
-  if (process.platform !== "win32") return win.show();
-
-  // Showing before the first main-frame commit can leave Chromium hidden on Windows.
-  const view = win.webContents;
-  const timer = setTimeout(show, 3000);
-  function cancel(): void {
-    clearTimeout(timer);
-    view.off("did-navigate", show);
-    view.off("did-fail-load", failed);
-    view.off("render-process-gone", show);
-    win.off("show", cancel);
-    win.off("closed", cancel);
-  }
-  function show(): void {
-    cancel();
-    if (!win.isDestroyed()) win.show();
-  }
-  function failed(_event: Electron.Event, _code: number, _description: string, _url: string, main: boolean): void {
-    if (main) show();
-  }
-  view.once("did-navigate", show);
-  view.on("did-fail-load", failed);
-  view.once("render-process-gone", show);
-  win.once("show", cancel);
-  win.once("closed", cancel);
-}
-
 export function setEditorFullScreen(win: Electron.BaseWindow, full: boolean): void {
   if (full) entering.add(win);
   win.setFullScreen(full);

@@ -1,4 +1,4 @@
-import { revealEditor, showNewEditor } from "./editor-visibility.js";
+import { revealEditor } from "./editor-visibility.js";
 import projectText from "./project-text.json" with { type: "json" };
 import { dialog, type BrowserWindow } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
@@ -45,7 +45,7 @@ export function attachProjectWindows(
     }
     const next = create();
     owners.set(next.win, id);
-    showNewEditor(next.win);
+    next.win.show();
     next.open(url);
   }
   routes.set(win, { open, duplicate });

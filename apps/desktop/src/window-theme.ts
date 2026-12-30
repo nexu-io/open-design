@@ -1,12 +1,17 @@
-import { nativeTheme, type BrowserWindow } from "electron";
+import { nativeTheme, WebContentsView, type BrowserWindow } from "electron";
+import hints from "./i18n/recovery.json" with { type: "json" };
+import { wordmark } from "./loading-wordmark.js";
+import { loginRoute } from "./cloud.js";
 import { isCloseProbe } from "./close.js";
 import { isStudioSite } from "./studio.js";
 
 const light = "#f4f4f4";
 const dark = "#0c0d0e";
 
-export function attachWindowTheme(win: BrowserWindow): void {
+export function attachWindowTheme(win: BrowserWindow, zh: boolean): void {
   const view = win.webContents;
+  let hint: WebContentsView | undefined;
+  if (process.platform === "win32") hint = showLoadingHint(win, zh, () => { hint = undefined; });
   let committed = false;
   let preferred: string | undefined;
   let timer: NodeJS.Timeout | undefined;
@@ -19,6 +24,7 @@ export function attachWindowTheme(win: BrowserWindow): void {
       (nativeTheme.shouldUseDarkColors ? dark : light);
     if (previous === color) return;
     win.setBackgroundColor(color);
+    hint?.setBackgroundColor(color);
     previous = color;
     next = performance.now() + 250;
   }
@@ -54,4 +60,76 @@ export function attachWindowTheme(win: BrowserWindow): void {
     nativeTheme.off("updated", schedule);
   });
   paint();
+}
+
+// The local page has its own history and never navigates the editor.
+function showLoadingHint(win: BrowserWindow, zh: boolean, dismissed: () => void): WebContentsView {
+  const view = win.webContents;
+  const hint = new WebContentsView({
+    webPreferences: {
+      partition: "studio-loading", sandbox: true, contextIsolation: true, nodeIntegration: false,
+      navigateOnDragDrop: false, focusOnNavigation: false,
+    },
+  });
+  const contents = hint.webContents;
+  function resize(): void {
+    const { width, height } = win.getContentBounds();
+    hint.setBounds({ x: 0, y: 0, width, height });
+  }
+  win.contentView.addChildView(hint);
+  resize();
+  win.on("resize", resize);
+  let closed = false;
+  function dismiss(): void {
+    if (closed) return;
+    closed = true;
+    dismissed();
+    win.off("resize", resize);
+    win.off("closed", dismiss);
+    view.off("did-navigate", observe);
+    view.off("will-redirect", signIn);
+    view.off("will-navigate", signIn);
+    view.off("did-fail-provisional-load", failed);
+    view.off("did-fail-load", failed);
+    view.off("render-process-gone", dismiss);
+    if (!win.isDestroyed()) win.contentView.removeChildView(hint);
+    if (!contents.isDestroyed()) contents.close();
+  }
+  // Studio intercepts login before the destination can commit.
+  function signIn(event: Electron.Event<{ url: string; isMainFrame: boolean }>): void {
+    if (event.isMainFrame && loginRoute(event.url)) dismiss();
+  }
+  function failed(_event: Electron.Event, _code: number, _description: string, url: string, main: boolean): void {
+    if (main && !isCloseProbe(view, url)) dismiss();
+  }
+  function observe(_event: Electron.Event, url: string, status: number): void {
+    if (status < 200 || status >= 400 || !isStudioSite(url)) return dismiss();
+    // Observe the committed frame directly so slow subresources cannot delay handoff.
+    void view.mainFrame.executeJavaScript(`new Promise(resolve => {
+      const observer = new PerformanceObserver(list => {
+        if (!list.getEntriesByName("first-contentful-paint").length) return;
+        observer.disconnect();
+        resolve();
+      });
+      observer.observe({ type: "paint", buffered: true });
+    })`).then(dismiss, dismiss);
+  }
+  win.once("closed", dismiss);
+  contents.on("focus", () => {
+    if (!closed && win.isFocused() && !view.isDestroyed()) view.focus();
+  });
+  contents.once("render-process-gone", dismiss);
+  view.once("render-process-gone", dismiss);
+  view.on("will-redirect", signIn);
+  view.on("will-navigate", signIn);
+  view.on("did-fail-provisional-load", failed);
+  view.on("did-fail-load", failed);
+  view.on("did-navigate", observe);
+  const page = `<!doctype html><html lang="${zh ? "zh" : "en"}"><meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+    <style>body{margin:0;display:grid;place-items:center;height:100vh;user-select:none}
+    svg{width:min(192px,68vw);height:32px}</style>
+    <body role="status" aria-label="${hints.loading[zh ? 0 : 1]}">${wordmark}</body></html>`;
+  void contents.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(page)).catch(dismiss);
+  return hint;
 }
