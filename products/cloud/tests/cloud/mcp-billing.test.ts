@@ -7,7 +7,9 @@ import { issueAuthorizationCode } from '../../src/auth/oauth21.ts';
 import { InMemoryAuthCache, InMemoryAuthStore } from '../../src/auth/store.ts';
 import type { CloudTrackingHandle, McpBillingTrackingEventName, McpBillingTrackingProps } from '../../src/cloud-tracking.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
+import { CloudError } from '../../src/contracts/errors.ts';
 import { parseConfig } from '../../src/infra/config.ts';
+import { McpBillingHandler } from '../../src/mcp/billing-handler.ts';
 import { McpToolDispatcher } from '../../src/mcp/tool-dispatcher.ts';
 import {
   buildMcpBillingGuidance,
@@ -316,6 +318,135 @@ test('McpToolDispatcher enriches failed insufficient_balance job status once per
   assert.ok((genErr.structuredContent as Record<string, unknown>).billing);
   assert.ok((genErr.structuredContent as Record<string, unknown>).upgrade);
   assert.equal(events.length, 3);
+});
+
+for (const code of ['insufficient_balance', 'tier_model_not_entitled'] as const) {
+  test(`Replayed MCP generation jobs use the standard ${code} error`, async () => {
+    const jobId = '40200000-0000-4000-8000-000000000402';
+    const fields = { id: jobId, state: 'failed', errorCode: code, retryable: false };
+    const job = {
+      ...fields, error: 'Stored message', topupUrl: 'https://example.test/topup', topup: {}, guidance: 'Stored guidance',
+      result: { error: { code, message: 'Stored result message', retryable: false } },
+    };
+    const original = structuredClone(job);
+    const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
+      assets: { handleAssetsUse: async (_auth, args) => args.action === 'cancel' ? { job } : { job, replayed: true } },
+    });
+    const auth = makeMcpAuth({ scopes: ['mcp:tools', 'media:generate'] });
+    const generate = {
+      action: 'generate', requestId: 'replayed-request', model: 'opendesign:flux-3', modality: 'image', prompt: 'a cat',
+    };
+    const message = code === 'insufficient_balance'
+      ? 'Insufficient balance for this generation. Stop submitting this batch and do not retry automatically. Tell the user to check available credits for this model in OpenDesign Console. Wait for their confirmation before resuming.'
+      : 'The current plan does not include this request. Choose another model or check plan access.';
+    for (const args of [generate, { action: 'cancel', jobId }]) {
+      const response = await dispatcher.dispatch('openmotion_assets_use', args, { auth, supportsMcpAppsUi: false });
+      assert.deepEqual(response.structuredContent, {
+        job: { ...fields, error: message, result: { error: { code, message, retryable: false } } },
+        ...(args.action === 'generate' ? { replayed: true } : {}),
+        ...(args.action === 'generate' && code === 'insufficient_balance'
+          ? { error: { code, status: 402, message, retryable: false, stopBatch: true } } : {}),
+      });
+      assert.deepEqual(response.content, [{ type: 'text', text: JSON.stringify(response.structuredContent) }]);
+    }
+    assert.deepEqual(job, original);
+    const allowed = await dispatcher.dispatch('openmotion_assets_use', generate, { auth: makeMcpAuth(), supportsMcpAppsUi: false });
+    assert.deepEqual(allowed.structuredContent?.job, original);
+    assert.deepEqual(JSON.parse(firstTextContent(allowed)).job, original);
+  });
+
+  test(`MCP generation keeps ${code} generic without assets:read and preserves authorized cards`, async () => {
+    const { events, handle } = makeTrackingSpy();
+    let reads = 0;
+    const summary: GatewayBillingSummary = {
+      plan: 'plus', balanceUsd: '0.00', hasBalance: false,
+      mediaEntitlement: code === 'insufficient_balance' ? 'included' : 'not-included',
+    };
+    const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
+      gateway: { ...makeGatewayStub(summary), getBillingSummary: async () => { reads++; return summary; } },
+      assets: { handleAssetsUse: async () => { throw new GatewayError(code, 'PRIVATE', { status: 402 }); } },
+    }, { cloudTracking: handle });
+    const submit = (auth: AuthContext) => dispatcher.dispatch('openmotion_assets_use', {
+      action: 'generate', requestId: 'scope-test', model: 'opendesign:flux-3', modality: 'image', prompt: 'a cat',
+    }, { auth, supportsMcpAppsUi: false });
+
+    const limited = await submit(makeMcpAuth({ scopes: ['mcp:tools', 'media:generate'] }));
+    assert.equal(reads, 0);
+    assert.equal(events.length, 0);
+    assert.equal(limited.isError, true);
+    assert.deepEqual(Object.keys(limited.structuredContent ?? {}), ['error']);
+    assert.partialDeepStrictEqual(limited.structuredContent, {
+      error: { code, status: 402, retryable: false, applied: false, outcomeUnknown: false,
+        ...(code === 'insufficient_balance' ? { stopBatch: true } : {}) },
+    });
+    assert.doesNotMatch(JSON.stringify(limited), /PRIVATE|https?:|cardText|balanceUsd|checkoutUrl|\bplus\b|\$/i);
+
+    const allowed = await submit(makeMcpAuth());
+    assert.equal(reads, 1);
+    assert.equal(events.length, 1);
+    assert.ok(allowed.structuredContent?.billing);
+    assert.match(firstTextContent(allowed), /\/auth\/mcp-billing/);
+  });
+}
+
+test('MCP balance stops use the standard error without assets:read', async () => {
+  const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
+    assets: {
+      async handleAssetsUse() {
+        throw new CloudError('FORBIDDEN', 'PRIVATE', {
+          status: 402, applied: false, retryable: false,
+          details: { reason: 'insufficient_balance', topupUrl: 'https://example.test/billing', balanceUsd: '0.00' },
+        });
+      },
+    },
+  });
+  const auth = makeMcpAuth({ scopes: ['mcp:tools', 'media:generate'] });
+  const result = await dispatcher.dispatch('openmotion_assets_use', {
+    action: 'generate', requestId: 'cloud-stop', model: 'opendesign:flux-3', modality: 'image', prompt: 'a cat',
+  }, { auth, supportsMcpAppsUi: false });
+  assert.partialDeepStrictEqual(result.structuredContent, { error: { status: 402, stopBatch: true, retryable: false } });
+  assert.doesNotMatch(JSON.stringify(result), /PRIVATE|https?:|balanceUsd|topupUrl|details/);
+});
+
+test('MCP job guidance checks the current grant before reading a cached card', async () => {
+  const { events, handle } = makeTrackingSpy();
+  const handler = new McpBillingHandler({
+    config: TEST_CONFIG, cloudTracking: handle,
+    gateway: makeGatewayStub({ plan: 'plus', mediaEntitlement: 'included', hasBalance: false, balanceUsd: '0.00' }),
+  });
+  const limited = makeMcpAuth({ scopes: ['mcp:tools', 'media:generate'] });
+  for (const errorCode of ['insufficient_balance', 'tier_model_not_entitled']) {
+    const job = { id: 'job-' + errorCode, state: 'failed', errorCode, error: 'Stored message', guidance: 'Stored guidance' };
+    for (const action of ['status', 'wait_all']) {
+      const result = action === 'status' ? { job } : { jobs: [job] };
+      const enrich = (auth: AuthContext) => handler.maybeEnrichToolResult('openmotion_assets_use', { action }, { auth }, result);
+      assert.ok((await enrich(makeMcpAuth())).billing);
+      const standard = await enrich(limited);
+      assert.doesNotMatch(JSON.stringify(standard), /Stored|guidance/);
+      assert.match(JSON.stringify(standard), /Insufficient balance|current plan/);
+    }
+  }
+  assert.equal(events.length, 2);
+});
+
+test('MCP read operations reject a generation-only grant before billing lookup', async () => {
+  let reads = 0;
+  const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
+    gateway: {
+      ...makeGatewayStub({ plan: 'free', mediaEntitlement: 'not-included' }),
+      getBillingSummary: async () => { reads++; throw new Error('Unexpected billing lookup'); },
+    },
+  });
+  const auth = makeMcpAuth({ scopes: ['mcp:tools', 'media:generate'] });
+  for (const [name, args] of [
+    ['get_balance_and_plans', {}], ['create_topup_checkout', {}],
+    ['openmotion_media_use', { action: 'inspect' }],
+    ['openmotion_assets_use', { action: 'status', jobId: '40200000-0000-4000-8000-000000000402' }],
+  ] as const) {
+    const result = await dispatcher.dispatch(name, args, { auth, supportsMcpAppsUi: false });
+    assert.partialDeepStrictEqual(result.structuredContent, { error: { status: 403 } });
+  }
+  assert.equal(reads, 0);
 });
 
 test('GET /auth/mcp-billing tracks click and redirects to attributed Console recharge page, rejecting expired tokens', async () => {
