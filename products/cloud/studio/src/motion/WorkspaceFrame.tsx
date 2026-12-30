@@ -479,6 +479,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const [mediaTabsHost, setMediaTabsHost] = useState<HTMLDivElement | null>(null);
   const [gameTriggerHost, setGameTriggerHost] = useState<HTMLSpanElement | null>(null);
   const [sidebarTriggerHost, setSidebarTriggerHost] = useState<HTMLSpanElement | null>(null);
+  const [activeGameId, setActiveGameId] = useState<string | null>(null);
   const [oneTapSettled, setOneTapSettled] = useState(false);
   const [campaignModalOpen, setCampaignModalOpen] = useState(isMagi2ModalOpen);
   useEffect(() => {
@@ -1262,7 +1263,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const showTopHeader = showMobileNavigation || showCollapsedWorkspaceBar;
   const communityHeader = navPage.workspaceRail && routerLocation.pathname.replace(/\/$/, '') === HOME_COMMUNITY_PATH;
   const mediaTabs = (isMediaToolPage || communityHeader) && !showHomeTopNav ? <div data-media-tabs ref={setMediaTabsHost} /> : null;
-  const gamePreviewHeader = !hostChrome && !navSettings && !navTemplatesPage && navPage.specialty?.id === 'game' && Boolean(navPage.gameId);
+  const gamePreviewHeader = !hostChrome && !navSettings && !navTemplatesPage && (navPage.specialty?.id === 'game' || Boolean(navPage.superAgent && navPage.superAgentMode === 'game')) && activeGameId != null;
   const sessionHeader = gamePreviewHeader || (!hostChrome && navSuperAgentActive && Boolean(navPage.superAgentChat));
   const bfBannerVisible = !hostChrome && bfBannerShown;
   const desktopApp = isDesktopApp();
@@ -1539,6 +1540,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         visibleSettings={visibleSettings}
         showStudioBackToExplore={Boolean(showStudioBackToExplore)}
         connectionEntry={connectionEntry.current}
+        onActiveGameChange={setActiveGameId}
         {...draftBoundary}
         communityHubArrival={communityHubArrival}
         agentHomeVisit={agentHomeVisit}

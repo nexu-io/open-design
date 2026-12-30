@@ -31,6 +31,7 @@ export function buildLoginUrl(
     hookId?: string;
     entryId?: string;
     deviceId?: string;
+    trackingSuppressed?: boolean;
     studio?: string;
     studioId?: string;
     workType?: string;
@@ -46,7 +47,7 @@ export function buildLoginUrl(
     params.set('popup', '1');
     if (attribution.popupAttemptId) params.set('popup_id', attribution.popupAttemptId);
   }
-  const suppressed = isBrowserTrackingSuppressed();
+  const suppressed = attribution?.trackingSuppressed || isBrowserTrackingSuppressed();
   appendV2AuthHandoffParams(params, {
     hookId: attribution?.hookId,
     entryId: attribution?.entryId,

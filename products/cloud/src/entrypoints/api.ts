@@ -206,7 +206,7 @@ import {
   isMutatingMethod,
   parseCookies,
 } from '../auth/session.ts';
-import { finishOidcProbe } from '../auth/oidc-diagnostics.ts';
+import { htmlProbe } from '../auth/journey.ts';
 import { intersectScopesWithRole, timingSafeStringEqual } from '../auth/store.ts';
 import { PILOT_TURN_SCOPES, preventAuthStorage, resolveOptionalTrackingAuth } from '../auth/middleware.ts';
 import { trackingTurnRuns, trackingWorks, workFeedback } from '../db/schema/tracking-v2.ts';
@@ -6487,7 +6487,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       const originAgentClusterHeaders: Record<string, string> = previewHostIsolationEnabled
         ? { 'Origin-Agent-Cluster': '?1' } : {};
       const clearProbe = headOnly || hasValidBrowserSession === undefined
-        ? undefined : finishOidcProbe(config, browserCookies, hasValidBrowserSession);
+        ? undefined : htmlProbe(c, config, authCache, cloudTracking, browserCookies, hasValidBrowserSession);
       const htmlCacheHeaders = {
         ...(clearProbe ? { 'Set-Cookie': clearProbe } : {}),
         'Cache-Control': config.AUTH_MODE === 'oidc' ? 'private, no-cache' : 'no-cache',
