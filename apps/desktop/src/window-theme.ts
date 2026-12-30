@@ -86,6 +86,16 @@ function showLoadingHint(win: BrowserWindow, zh: boolean, dismissed: () => void)
   let deadline: NodeJS.Timeout | undefined;
   let probe: NodeJS.Timeout | undefined;
   let closed = false;
+  let hadFocus = false;
+  function revealStudio(): void {
+    if (closed) return;
+    // A click can leave focus on the hint despite the immediate focus request.
+    const restore = hadFocus || (!contents.isDestroyed() && contents.isFocused());
+    dismiss();
+    if (restore && !win.isDestroyed() && win.isFocused() && !view.isDestroyed() && isStudioSite(view.getURL())) {
+      view.focus();
+    }
+  }
   function dismiss(): void {
     if (closed) return;
     closed = true;
@@ -113,14 +123,14 @@ function showLoadingHint(win: BrowserWindow, zh: boolean, dismissed: () => void)
     // Give a missing paint entry two seconds after DOM readiness. A round trip
     // to the renderer keeps the hint up if shader compilation blocks its thread.
     probe = setTimeout(() => {
-      if (!view.isDestroyed()) void view.mainFrame.executeJavaScript("void 0").then(dismiss, dismiss);
+      if (!view.isDestroyed()) void view.mainFrame.executeJavaScript("void 0").then(revealStudio, dismiss);
     }, 2000);
   }
   function observe(_event: Electron.Event, url: string, status: number): void {
     if (status < 200 || status >= 400 || !isStudioSite(url)) return dismiss();
     // Allow the observed 34s Windows shader stall plus 6s of margin from commit.
     if (deadline) return;
-    deadline = setTimeout(dismiss, 40000);
+    deadline = setTimeout(revealStudio, 40000);
     view.once("dom-ready", ready);
     // Observe the committed frame directly so slow subresources cannot delay handoff.
     void view.mainFrame.executeJavaScript(`new Promise(resolve => {
@@ -130,10 +140,11 @@ function showLoadingHint(win: BrowserWindow, zh: boolean, dismissed: () => void)
         resolve();
       });
       observer.observe({ type: "paint", buffered: true });
-    })`).then(dismiss, dismiss);
+    })`).then(revealStudio, dismiss);
   }
   win.once("closed", dismiss);
   contents.on("focus", () => {
+    hadFocus = true;
     if (!closed && win.isFocused() && !view.isDestroyed()) view.focus();
   });
   contents.once("render-process-gone", dismiss);

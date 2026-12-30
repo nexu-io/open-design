@@ -13,6 +13,7 @@ const hooks = registerHooks({
         export class WebContentsView {
           constructor(options) { this.preferences = options.webPreferences; }
           webContents = Object.assign(new EventEmitter(), {
+            isFocused: () => false,
             loadURL: async url => { this.page = decodeURIComponent(url); },
             close: () => { this.closed = true; }, isDestroyed: () => !!this.closed,
           });
@@ -219,13 +220,14 @@ function opening(t, platform = "win32", zh = false) {
   const size = { width: 800, height: 600 };
   Object.assign(win, {
     contentView: { addChildView: child => children.add(child), removeChildView: child => children.delete(child) },
-    getContentBounds: () => size, setBackgroundColor(color) { this.color = color; },
+    isFocused: () => true, getContentBounds: () => size, setBackgroundColor(color) { this.color = color; },
   });
   view.session.flushStorageData = () => {};
   view.loadURL = async () => {};
   view.getBackgroundThrottling = () => true;
   view.setBackgroundThrottling = t.mock.fn();
   view.invalidate = t.mock.fn();
+  view.focus = t.mock.fn();
   view.mainFrame = { executeJavaScript: t.mock.fn(() => paint.promise) };
   const original = Object.getOwnPropertyDescriptor(process, "platform")!;
   Object.defineProperty(process, "platform", { ...original, value: platform });
@@ -241,7 +243,6 @@ for (const platform of ["darwin", "linux"]) it("skips the loading view on " + pl
 it("covers the Windows content area with the Studio wordmark without taking focus", t => {
   const { win, view, hint, size } = opening(t);
   assert.equal(hint.preferences.focusOnNavigation, false);
-  view.focus = t.mock.fn();
   win.isFocused = () => false;
   hint.webContents.emit("focus");
   assert.equal(view.focus.mock.callCount(), 0);
@@ -261,6 +262,21 @@ it("covers the Windows content area with the Studio wordmark without taking focu
   assert.match(svg, /^<svg width="1705" height="291" viewBox="0 0 1705 291"/);
   assert.equal(svg.match(/<path\b[^>]* d="M[^"]+"/g)?.length, 12);
 });
+
+for (const focused of [true, false]) {
+  it(`returns focus after a wordmark click only in the active window (focused=${focused})`, async t => {
+    const { win, view, hint, navigate, paint, children } = opening(t);
+    navigate(studio);
+    hint.webContents.emit("focus");
+    // The immediate focus request can be lost while the hint is still attached.
+    view.focus = t.mock.fn(() => assert.equal(children.size, 0));
+    win.isFocused = () => focused;
+    paint.resolve();
+    await tick();
+    assert.ok(hint.closed);
+    assert.equal(view.focus.mock.callCount(), focused ? 1 : 0);
+  });
+}
 
 const cloud = new URL("../../../products/cloud/", import.meta.url);
 if (existsSync(cloud)) it("matches the Cloud loading wordmark exactly", () => {
@@ -284,13 +300,14 @@ it("waits through slow loads and removes the wordmark on buffered first contentf
   await tick();
   assert.deepEqual(view.setBackgroundThrottling.mock.calls[1].arguments, [true]);
   assert.equal(view.invalidate.mock.callCount(), 1);
+  assert.equal(view.focus.mock.callCount(), 0);
   assert.equal(children.size, 0);
   assert.ok(hint.closed);
 });
 
 it("waits for the renderer to respond after DOM readiness when paint is missing", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const { view, navigate, children } = opening(t);
+  const { view, navigate, children, hint } = opening(t);
   navigate(studio);
   const response = Promise.withResolvers();
   view.mainFrame.executeJavaScript = t.mock.fn(() => response.promise);
@@ -300,9 +317,11 @@ it("waits for the renderer to respond after DOM readiness when paint is missing"
   assert.equal(view.mainFrame.executeJavaScript.mock.callCount(), 1);
   t.mock.timers.tick(32000);
   assert.equal(children.size, 1);
+  hint.webContents.isFocused = () => true;
   response.resolve();
   await tick();
   assert.equal(children.size, 0);
+  assert.equal(view.focus.mock.callCount(), 1);
 });
 
 it("bounds the Windows loading view after commit even if paint never arrives", t => {
@@ -312,27 +331,36 @@ it("bounds the Windows loading view after commit even if paint never arrives", t
   navigate(studio);
   t.mock.timers.tick(34000);
   assert.equal(children.size, 1);
+  hint.webContents.isFocused = () => true;
   t.mock.timers.tick(6000);
+  assert.equal(view.focus.mock.callCount(), 1);
   assert.deepEqual(view.setBackgroundThrottling.mock.calls[1].arguments, [true]);
   assert.equal(children.size, 0);
   assert.ok(hint.closed);
 });
 
 for (const path of ["will-redirect", "will-navigate", "window.open"]) {
-  it("uncovers sign-in before first paint via " + path, t => {
-    const { view, children, login, navigate } = opening(t);
+  it("uncovers sign-in before first paint via " + path, async t => {
+    const { view, children, login, navigate, hint, paint } = opening(t);
+    hint.webContents.emit("focus");
+    view.focus.mock.resetCalls();
     if (path !== "will-redirect") navigate(studio);
     const url = studio + "auth/login";
     if (path === "window.open") assert.deepEqual(view.openWindow({ url }), { action: "deny" });
     else view.emit(path, { url, isMainFrame: true, preventDefault() {} });
     assert.equal(login.mock.callCount(), 1);
     assert.equal(children.size, 0);
+    paint.resolve();
+    await tick();
+    assert.equal(view.focus.mock.callCount(), 0);
   });
 }
 
 for (const reason of ["failure", "401", "503", "recovery", "login", "crash", "hint crash", "closed"]) {
   it("immediately closes the loading view on " + reason, t => {
     const { view, children, hint, close } = opening(t);
+    hint.webContents.emit("focus");
+    view.focus.mock.resetCalls();
     switch (reason) {
       case "failure": view.emit("did-fail-load", {}, -106, "", studio, true); break;
       case "401": case "503": view.emit("did-navigate", {}, studio, Number(reason)); break;
@@ -343,6 +371,7 @@ for (const reason of ["failure", "401", "503", "recovery", "login", "crash", "hi
       case "closed": close(); break;
     }
     assert.ok(hint.closed);
+    assert.equal(view.focus.mock.callCount(), 0);
     if (reason !== "closed") assert.equal(children.size, 0);
     assert.equal(view.mainFrame.executeJavaScript.mock.callCount(), 0);
   });
