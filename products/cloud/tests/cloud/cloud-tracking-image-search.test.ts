@@ -326,5 +326,18 @@ describe('OpenDesign Cloud Internet Image Search & Import Semantics, Events & Tr
       ),
       undefined,
     );
+    assert.equal(
+      resolveProjectMutationIntentFromTool(
+        {
+          tool: 'opendesign_image_import',
+          status: 'completed',
+          readOnly: false,
+          domain: 'design',
+          operation: 'image_import',
+        },
+        { exhausted_slots: [{ slot_id: 'missing-1', reason: 'no_match' }] },
+      ),
+      undefined,
+    );
   });
 });

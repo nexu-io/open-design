@@ -232,8 +232,8 @@ export function inferPilotToolStudio(name: string, rawArgs: Args): Args {
 
 /**
  * Unified OpenDesign Kernel v2 tools exposed on every cloud Pilot turn.
- * Exposes all 11 cloud-safe workspace Kernel v2 tools (excluding the 6 Pilot-owned built-in media/job/image-search tools)
- * while strictly excluding Pilot-owned media/job/image-search tools, local-only automation, BYOK setup, host FS import, and sandbox-mounted file read/write.
+ * Exposes all 11 cloud-safe workspace Kernel v2 tools (excluding the 7 Pilot-owned built-in media/job/search tools)
+ * while strictly excluding Pilot-owned media/job/search tools, local-only automation, BYOK setup, host FS import, and sandbox-mounted file read/write.
  */
 export const pilotTurnKernelTools: readonly KernelToolDefinition[] = [
   buildScopedKernelTool(

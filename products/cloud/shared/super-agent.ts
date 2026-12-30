@@ -2876,6 +2876,9 @@ export function resolveProjectMutationIntentFromTool(
       if (NON_MUTATING_PROJECT_WRITE_ACTIONS.has(baseOp)) return undefined;
     } else if (clean === 'opendesign_file_write' || clean === 'opendesign_image_import') {
       if (clean === 'opendesign_image_import') {
+        if (args && Array.isArray(args.exhausted_slots) && !Array.isArray(args.items)) {
+          return undefined;
+        }
         const items = args && Array.isArray(args.items) ? args.items : undefined;
         if (items && (
           items.length === 0
