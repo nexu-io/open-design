@@ -349,8 +349,8 @@ export class CloudMcpOAuthClient {
         throw new Error(`OAuth token exchange failed (${String(tokenRes.statusCode)})`);
       }
 
-      const accessToken = typeof tokenRes.data.access_token === "string" ? tokenRes.data.access_token.trim() : "";
-      if (!accessToken) {
+      const issuedAccessToken = typeof tokenRes.data.access_token === "string" ? tokenRes.data.access_token.trim() : "";
+      if (!issuedAccessToken) {
         throw new Error("OAuth token response missing access_token");
       }
       const refreshToken = typeof tokenRes.data.refresh_token === "string" ? tokenRes.data.refresh_token.trim() : undefined;
@@ -365,7 +365,7 @@ export class CloudMcpOAuthClient {
 
       return this.saveDirectAccessToken({
         accountKey: targetAccountKey,
-        accessToken,
+        accessToken: issuedAccessToken,
         refreshToken,
         expiresAtMs: this.now() + Math.max(60, expiresIn) * 1000,
         scope,

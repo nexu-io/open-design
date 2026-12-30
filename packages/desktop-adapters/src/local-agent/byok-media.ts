@@ -637,8 +637,8 @@ export async function generateByokMedia(request: ByokMediaGenerateRequest): Prom
   const preset = getMediaPreset(request.providerId);
   const baseUrl = trimTrailingSlash(request.baseUrl?.trim() || preset.defaultBaseUrl);
   const model = request.model?.trim() || preset.defaultModel;
-  const apiKey = request.apiKey.trim();
-  if (!apiKey) {
+  const mediaKey = request.apiKey.trim();
+  if (!mediaKey) {
     throw new Error(`Missing API key for BYOK media provider ${request.providerId}`);
   }
 
@@ -647,45 +647,45 @@ export async function generateByokMedia(request: ByokMediaGenerateRequest): Prom
     case "openai":
     case "aihubmix":
       if (request.modality === "audio") {
-        binary = await resolveOpenAiCompatibleSpeech(baseUrl, apiKey, model === "gpt-image-1" ? "gpt-4o-mini-tts" : model, request.prompt, request.voice, request.signal);
+        binary = await resolveOpenAiCompatibleSpeech(baseUrl, mediaKey, model === "gpt-image-1" ? "gpt-4o-mini-tts" : model, request.prompt, request.voice, request.signal);
       } else if (request.modality === "video") {
-        binary = await resolveGenericVideo(baseUrl, apiKey, model, request.prompt, request.signal);
+        binary = await resolveGenericVideo(baseUrl, mediaKey, model, request.prompt, request.signal);
       } else {
-        binary = await resolveOpenAiCompatibleImage(baseUrl, apiKey, model, request.prompt, request.size, request.signal);
+        binary = await resolveOpenAiCompatibleImage(baseUrl, mediaKey, model, request.prompt, request.size, request.signal);
       }
       break;
     case "custom-image":
-      binary = await resolveOpenAiCompatibleImage(baseUrl, apiKey, model, request.prompt, request.size, request.signal);
+      binary = await resolveOpenAiCompatibleImage(baseUrl, mediaKey, model, request.prompt, request.size, request.signal);
       break;
     case "grok":
     case "imagerouter":
       if (request.modality === "video") {
-        binary = await resolveGenericVideo(baseUrl, apiKey, model, request.prompt, request.signal);
+        binary = await resolveGenericVideo(baseUrl, mediaKey, model, request.prompt, request.signal);
       } else {
-        binary = await resolveOpenAiCompatibleImage(baseUrl, apiKey, model, request.prompt, request.size, request.signal);
+        binary = await resolveOpenAiCompatibleImage(baseUrl, mediaKey, model, request.prompt, request.size, request.signal);
       }
       break;
     case "volcengine":
       if (request.modality === "video") {
-        binary = await resolveVolcengineVideo(baseUrl, apiKey, model, request.prompt, request.signal);
+        binary = await resolveVolcengineVideo(baseUrl, mediaKey, model, request.prompt, request.signal);
       } else {
-        binary = await resolveOpenAiCompatibleImage(baseUrl, apiKey, model, request.prompt, request.size, request.signal);
+        binary = await resolveOpenAiCompatibleImage(baseUrl, mediaKey, model, request.prompt, request.size, request.signal);
       }
       break;
     case "openrouter":
-      binary = await resolveOpenRouterImage(baseUrl, apiKey, model, request.prompt, request.signal);
+      binary = await resolveOpenRouterImage(baseUrl, mediaKey, model, request.prompt, request.signal);
       break;
     case "nanobanana":
-      binary = await resolveGoogleGeminiMedia(baseUrl, apiKey, model, request.modality, request.prompt, request.signal);
+      binary = await resolveGoogleGeminiMedia(baseUrl, mediaKey, model, request.modality, request.prompt, request.signal);
       break;
     case "fal":
-      binary = await resolveFalMedia(baseUrl, apiKey, model, request.modality, request.prompt, request.signal);
+      binary = await resolveFalMedia(baseUrl, mediaKey, model, request.modality, request.prompt, request.signal);
       break;
     case "leonardo":
-      binary = await resolveLeonardoImage(baseUrl, apiKey, model, request.prompt, request.signal);
+      binary = await resolveLeonardoImage(baseUrl, mediaKey, model, request.prompt, request.signal);
       break;
     case "minimax":
-      binary = await resolveMiniMaxMedia(baseUrl, apiKey, model, request.modality, request.prompt, request.voice, request.signal);
+      binary = await resolveMiniMaxMedia(baseUrl, mediaKey, model, request.modality, request.prompt, request.voice, request.signal);
       break;
     case "elevenlabs": {
       const voiceId = request.voice?.trim() || "21m00Tcm4TlvDq8ikWAM";
@@ -694,7 +694,7 @@ export async function generateByokMedia(request: ByokMediaGenerateRequest): Prom
         url: `${baseUrl}/text-to-speech/${encodeURIComponent(voiceId)}`,
         headers: {
           "content-type": "application/json",
-          "xi-api-key": apiKey,
+          "xi-api-key": mediaKey,
           accept: "audio/mpeg",
         },
         body: JSON.stringify({ text: request.prompt, model_id: model }),
@@ -713,7 +713,7 @@ export async function generateByokMedia(request: ByokMediaGenerateRequest): Prom
         url: `${baseUrl}/tts`,
         headers: {
           "content-type": "application/json",
-          authorization: `Bearer ${apiKey}`,
+          authorization: `Bearer ${mediaKey}`,
         },
         body: JSON.stringify({ text: request.prompt, format: "mp3", model }),
         timeoutMs: 90_000,
@@ -726,7 +726,7 @@ export async function generateByokMedia(request: ByokMediaGenerateRequest): Prom
       break;
     }
     case "senseaudio":
-      binary = await resolveOpenAiCompatibleSpeech(baseUrl, apiKey, model, request.prompt, request.voice, request.signal);
+      binary = await resolveOpenAiCompatibleSpeech(baseUrl, mediaKey, model, request.prompt, request.voice, request.signal);
       break;
   }
 

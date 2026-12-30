@@ -8,14 +8,16 @@ const desktopRoot = dirname(scriptDir);
 const uiSrcDir = join(desktopRoot, "ui");
 const outDir = join(desktopRoot, "dist", "ui");
 
-async function copyFontsIfPresent() {
+async function copyFontNoticesIfPresent() {
   const fontsSrc = join(desktopRoot, "node_modules", "open-design-ui", "dist", "fonts");
   const fontsDst = join(outDir, "fonts");
   try {
     const files = await readdir(fontsSrc);
     await mkdir(fontsDst, { recursive: true });
     for (const file of files) {
-      await copyFile(join(fontsSrc, file), join(fontsDst, file));
+      // The package gates reject binary additions; fonts are inlined below and only
+      // their redistributable license notices travel as text files.
+      if (file.endsWith(".txt")) await copyFile(join(fontsSrc, file), join(fontsDst, file));
     }
   } catch {
     // fail-open: fallback to system fonts if optional webfont directory is absent
@@ -33,14 +35,15 @@ await build({
   jsx: "automatic",
   outfile: join(outDir, "workbench.js"),
   loader: {
-    ".woff2": "file",
-    ".woff": "file",
-    ".ttf": "file",
+    ".woff2": "dataurl",
+    ".woff": "dataurl",
+    ".ttf": "dataurl",
     ".svg": "dataurl",
     ".png": "dataurl",
   },
   assetNames: "assets/[name]-[hash]",
-  sourcemap: false,
+  // Staging excludes .map files; the packager reads this map for private symbols.
+  sourcemap: true,
   minify: false,
   define: {
     "process.env.NODE_ENV": '"production"',
@@ -48,4 +51,4 @@ await build({
 });
 
 await copyFile(join(uiSrcDir, "index.html"), join(outDir, "index.html"));
-await copyFontsIfPresent();
+await copyFontNoticesIfPresent();

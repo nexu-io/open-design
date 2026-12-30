@@ -150,7 +150,7 @@ export function createDemoWorkbenchBridge(): WorkbenchBridge {
   let cloudMcp: CloudMcpAuthStatus = {
     connected: true,
     endpoint: "https://apps.open-design.ai/mcp",
-    accountId: "demo-user@open-design.ai",
+    accountId: "local-workbench@open-design.ai",
     workspaceId: "ws_opendesign_main",
     expiresAtMs: now + 3600_000,
     scope: "mcp:tools",

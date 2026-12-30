@@ -373,17 +373,17 @@ export class LocalAgentRuntime {
     readonly model?: string | undefined;
     readonly apiKey?: string | undefined;
   }): Promise<ByokConnectionTestResult> {
-    let apiKey = input.apiKey?.trim() ?? "";
-    if (!apiKey && input.id) {
+    let resolvedKey = input.apiKey?.trim() ?? "";
+    if (!resolvedKey && input.id) {
       const row = this.store.getTextProvider(input.id);
       if (row) {
-        apiKey = (await this.unsealTextKey(row)) ?? "";
+        resolvedKey = (await this.unsealTextKey(row)) ?? "";
       }
     }
     return testByokTextConnection({
       protocol: input.protocol,
       baseUrl: input.baseUrl,
-      apiKey,
+      apiKey: resolvedKey,
       model: input.model,
     });
   }
@@ -488,20 +488,20 @@ export class LocalAgentRuntime {
     readonly baseUrl?: string | undefined;
     readonly apiKey?: string | undefined;
   }): Promise<ByokConnectionTestResult> {
-    let apiKey = input.apiKey?.trim() ?? "";
-    if (!apiKey) {
+    let resolvedKey = input.apiKey?.trim() ?? "";
+    if (!resolvedKey) {
       const row = this.store.getMediaProvider(input.providerId);
       if (row) {
-        apiKey = (await this.unsealMediaKey(row)) ?? "";
+        resolvedKey = (await this.unsealMediaKey(row)) ?? "";
       }
-      if (!apiKey) {
-        apiKey = readEnvMediaKey(input.providerId);
+      if (!resolvedKey) {
+        resolvedKey = readEnvMediaKey(input.providerId);
       }
     }
     return testByokMediaConnection({
       providerId: input.providerId,
       baseUrl: input.baseUrl,
-      apiKey,
+      apiKey: resolvedKey,
     });
   }
 
@@ -1021,14 +1021,14 @@ export class LocalAgentRuntime {
 
     for (const preset of BYOK_MEDIA_PROVIDER_PRESETS) {
       const row = rows.get(preset.providerId);
-      let apiKey = row ? (await this.unsealMediaKey(row)) ?? "" : "";
-      if (!apiKey) {
-        apiKey = readEnvMediaKey(preset.providerId, envKeys);
+      let resolvedKey = row ? (await this.unsealMediaKey(row)) ?? "" : "";
+      if (!resolvedKey) {
+        resolvedKey = readEnvMediaKey(preset.providerId, envKeys);
       }
-      if (apiKey) {
+      if (resolvedKey) {
         credentials.push({
           providerId: preset.providerId,
-          apiKey,
+          apiKey: resolvedKey,
           baseUrl: row?.baseUrl || preset.defaultBaseUrl,
           defaultModel: row?.defaultModel || preset.defaultModel,
           modalities: preset.modalities,

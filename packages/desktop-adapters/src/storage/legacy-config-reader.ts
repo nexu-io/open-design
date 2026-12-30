@@ -165,15 +165,15 @@ export function scanLegacyConfigs(options?: {
     for (const [rawId, rawEntry] of Object.entries(mediaJson.providers)) {
       if (!MEDIA_PROVIDER_SET.has(rawId) || !isPlainRecord(rawEntry)) continue;
       const providerId = rawId as ByokMediaProviderId;
-      const apiKey = typeof rawEntry.apiKey === "string" ? rawEntry.apiKey.trim() : "";
+      const entryKey = typeof rawEntry.apiKey === "string" ? rawEntry.apiKey.trim() : "";
       const baseUrl = typeof rawEntry.baseUrl === "string" && rawEntry.baseUrl.trim()
         ? rawEntry.baseUrl.trim()
         : undefined;
       const model = typeof rawEntry.model === "string" && rawEntry.model.trim()
         ? rawEntry.model.trim()
         : undefined;
-      if (!apiKey) continue;
-      mediaMap.set(providerId, { providerId, apiKey, baseUrl, model, source: "media-config.json" });
+      if (!entryKey) continue;
+      mediaMap.set(providerId, { providerId, apiKey: entryKey, baseUrl, model, source: "media-config.json" });
 
       // Legacy chat proxy mirrored OpenAI / OpenRouter / Volcengine / Google / AIHubMix keys into media-config.json.
       if (providerId === "openai" && !textMap.has("openai")) {
@@ -183,7 +183,7 @@ export function scanLegacyConfigs(options?: {
           protocol: "openai",
           baseUrl: baseUrl ?? "https://api.openai.com/v1",
           defaultModel: "gpt-5",
-          apiKey,
+          apiKey: entryKey,
           source: "media-config-seed",
         });
       } else if (providerId === "openrouter" && !textMap.has("openrouter")) {
@@ -193,7 +193,7 @@ export function scanLegacyConfigs(options?: {
           protocol: "openai",
           baseUrl: baseUrl ?? "https://openrouter.ai/api/v1",
           defaultModel: "anthropic/claude-sonnet-4.5",
-          apiKey,
+          apiKey: entryKey,
           source: "media-config-seed",
         });
       } else if (providerId === "volcengine" && !textMap.has("volcengine")) {
@@ -203,7 +203,7 @@ export function scanLegacyConfigs(options?: {
           protocol: "openai",
           baseUrl: baseUrl ?? "https://ark.cn-beijing.volces.com/api/v3",
           defaultModel: "doubao-seed-1-6-250615",
-          apiKey,
+          apiKey: entryKey,
           source: "media-config-seed",
         });
       } else if (providerId === "aihubmix" && !textMap.has("aihubmix")) {
@@ -213,7 +213,7 @@ export function scanLegacyConfigs(options?: {
           protocol: "aihubmix",
           baseUrl: baseUrl ?? "https://aihubmix.com/v1",
           defaultModel: "gpt-5",
-          apiKey,
+          apiKey: entryKey,
           source: "media-config-seed",
         });
       } else if (providerId === "nanobanana" && !textMap.has("google-ai-studio")) {
@@ -223,7 +223,7 @@ export function scanLegacyConfigs(options?: {
           protocol: "google",
           baseUrl: baseUrl ?? "https://generativelanguage.googleapis.com/v1beta",
           defaultModel: "gemini-2.5-pro",
-          apiKey,
+          apiKey: entryKey,
           source: "media-config-seed",
         });
       }
@@ -238,7 +238,7 @@ export function scanLegacyConfigs(options?: {
     if (isPlainRecord(appConfigJson.agentCliEnv)) {
       const claudeEnv = appConfigJson.agentCliEnv.claude;
       if (isPlainRecord(claudeEnv) && typeof claudeEnv.ANTHROPIC_API_KEY === "string" && claudeEnv.ANTHROPIC_API_KEY.trim()) {
-        const apiKey = claudeEnv.ANTHROPIC_API_KEY.trim();
+        const claudeKey = claudeEnv.ANTHROPIC_API_KEY.trim();
         const baseUrl =
           typeof claudeEnv.ANTHROPIC_BASE_URL === "string" && claudeEnv.ANTHROPIC_BASE_URL.trim()
             ? claudeEnv.ANTHROPIC_BASE_URL.trim()
@@ -249,13 +249,13 @@ export function scanLegacyConfigs(options?: {
           protocol: "anthropic",
           baseUrl,
           defaultModel: "claude-sonnet-4-5",
-          apiKey,
+          apiKey: claudeKey,
           source: "app-config-cli-env",
         });
       }
       const codexEnv = appConfigJson.agentCliEnv.codex;
       if (isPlainRecord(codexEnv) && typeof codexEnv.OPENAI_API_KEY === "string" && codexEnv.OPENAI_API_KEY.trim() && !textMap.has("openai")) {
-        const apiKey = codexEnv.OPENAI_API_KEY.trim();
+        const codexKey = codexEnv.OPENAI_API_KEY.trim();
         const baseUrl =
           typeof codexEnv.OPENAI_BASE_URL === "string" && codexEnv.OPENAI_BASE_URL.trim()
             ? codexEnv.OPENAI_BASE_URL.trim()
@@ -266,7 +266,7 @@ export function scanLegacyConfigs(options?: {
           protocol: "openai",
           baseUrl,
           defaultModel: "gpt-5",
-          apiKey,
+          apiKey: codexKey,
           source: "app-config-cli-env",
         });
       }
@@ -407,11 +407,11 @@ export function parseLegacyImportPayload(rawText: string): {
     if (mediaSource) {
       for (const [id, entry] of Object.entries(mediaSource)) {
         if (!MEDIA_PROVIDER_SET.has(id) || !isPlainRecord(entry)) continue;
-        const apiKey = typeof entry.apiKey === "string" ? entry.apiKey.trim() : "";
-        if (!apiKey) continue;
+        const entryKey = typeof entry.apiKey === "string" ? entry.apiKey.trim() : "";
+        if (!entryKey) continue;
         mediaCredentials.push({
           providerId: id as ByokMediaProviderId,
-          apiKey,
+          apiKey: entryKey,
           baseUrl: typeof entry.baseUrl === "string" && entry.baseUrl.trim() ? entry.baseUrl.trim() : undefined,
           model: typeof entry.model === "string" && entry.model.trim() ? entry.model.trim() : undefined,
           source: "media-config.json",
