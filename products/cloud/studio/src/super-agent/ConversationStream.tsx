@@ -282,7 +282,7 @@ export function ConversationStream({
   sidebarOpen, viewerOpen, activeViewerArtifactId = null, failedExportIds,
   readOnlyDesignProject = null,
   counts,
-  attachments,
+  attachments: workspaceAttachments,
   draftSeed = null,
   gameTemplateSeed = null,
   agents,
@@ -321,7 +321,7 @@ export function ConversationStream({
   onStop,
   onApprove,
   onResourcesUploaded,
-  onAttachmentsChange,
+  onAttachmentsChange: setWorkspaceAttachments,
   onOpenArtifactId,
   onOpenMediaArtifact,
   onFocusTvCanvasNodes,
@@ -575,6 +575,19 @@ export function ConversationStream({
   const [skillsOpen, setSkillsOpen] = useState(false);
   const mentionMenuSourceRef = useRef(mentionMenuSource);
   mentionMenuSourceRef.current = mentionMenuSource;
+  const [detail, setDetail] = useState<{
+    item: SuperAgentResourceAttachment;
+    home: ComposerDraft;
+    uploads: UploadBatchItem[];
+    back: () => void;
+    scope: string;
+  } | null>(null);
+  const detailItem = detail?.scope === effectiveScopeKey && !chat ? detail.item : null;
+  // Preview files must never replace the workspace attachment tray, even if
+  // closing the dialog and suspending the composer happen in the same commit.
+  const [previewAttachments, setPreviewAttachments] = useState<SuperAgentResourceAttachment[]>([]);
+  const attachments = detailItem ? previewAttachments : workspaceAttachments;
+  const onAttachmentsChange = detailItem ? setPreviewAttachments : setWorkspaceAttachments;
   const attachmentsRef = useRef(attachments);
   attachmentsRef.current = attachments;
   const prevInlineKeysRef = useRef<Set<string>>(new Set());
@@ -1195,7 +1208,7 @@ export function ConversationStream({
     example: exampleDraftRef.current,
   });
 
-  const applyComposerDraft = (snapshot: ComposerDraft, resetHistory = false) => {
+  const applyComposerDraft = (snapshot: ComposerDraft, resetHistory = false, setAttachments = onAttachmentsChange) => {
     setSelectedStarter(snapshot.starter);
     exampleDraftRef.current = snapshot.example;
     setText(snapshot.text);
@@ -1203,7 +1216,7 @@ export function ConversationStream({
     setInlineMentions(snapshot.mentions);
     prevInlineKeysRef.current = new Set(snapshot.mentions.map(resourceKey));
     attachmentsRef.current = snapshot.attachments;
-    onAttachmentsChange(snapshot.attachments);
+    setAttachments(snapshot.attachments);
     composerRef.current?.setStructuredContent(snapshot.text, snapshot.segments, snapshot.attachments, { resetHistory });
     pendingHiddenInstructionsRef.current = snapshot.hiddenInstructions;
     pendingContextTagsRef.current = snapshot.contextTags;
@@ -1213,29 +1226,25 @@ export function ConversationStream({
     editedOptionKeys.current = new Set(snapshot.editedKeys);
   };
 
-  const [detail, setDetail] = useState<{
-    item: SuperAgentResourceAttachment;
-    home: ComposerDraft;
-    back: () => void;
-    scope: string;
-  } | null>(null);
-  const detailItem = detail?.scope === effectiveScopeKey && !chat ? detail.item : null;
   useLayoutEffect(() => {
     if (detail && !detailItem) setDetail(null);
   }, [detail, detailItem]);
   function openDetail(item: SuperAgentResourceAttachment, back: () => void) {
     const snapshot = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
-    setDetail({ item, back, home: captureComposerDraft(snapshot, attachmentsRef.current), scope: effectiveScopeKey });
+    setDetail({ item, back, home: captureComposerDraft(snapshot, attachmentsRef.current), uploads: uploadBatchItems, scope: effectiveScopeKey });
+    setUploadBatchItems([]);
     applyComposerDraft({
       text: '', segments: [], mentions: [], attachments: [item], modeId: null,
       modeOptions: initialModeOptions(), editedKeys: [], appliedMoneyDefaultPortrait: false, starter: null, example: null,
-    }, true);
+    }, true, setPreviewAttachments);
   }
   function closeDetail() {
     if (!detail || submittingRef.current) return;
     setMentionMenuOpen(false);
     setDetail(null);
-    applyComposerDraft(detail.home, true);
+    invalidatePendingUploads();
+    setUploadBatchItems(detail.uploads);
+    applyComposerDraft(detail.home, true, setWorkspaceAttachments);
     detail.back();
   }
 
@@ -1307,7 +1316,10 @@ export function ConversationStream({
       return;
     } else if (previous.draftKey && !editingQueuedId) {
       const content = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
-      const snapshot = captureComposerDraft(content, previous.attachments);
+      // A route change bypasses closeDetail. Park the underlying Create draft.
+      const snapshot = detail?.scope === previous.effectiveScopeKey
+        ? detail.home
+        : captureComposerDraft(content, previous.attachments);
       if (!previous.draftKey.startsWith('chat:') || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, {
         ...snapshot,
         sampleKey: autoSampleKeyRef.current,
@@ -4593,6 +4605,7 @@ export function ConversationStream({
                 onPasteFiles={files => {
                   if (!loading && !hasPendingApproval) void runUploads({ files }, 'paste');
                 }}
+                fixedSkill={Boolean(detailItem)}
                 onRestoreMentions={restored => {
                   clearStarterForTemplate(restored);
                   const next = [...attachmentsRef.current];

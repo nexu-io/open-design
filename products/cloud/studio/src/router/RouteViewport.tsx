@@ -330,7 +330,7 @@ export function RouteViewport({
     requestAnimationFrame(() => creationLibrary?.trigger.focus({ preventScroll: true }));
   };
   const showSkillDialog = showCreationSkills && Boolean(creationLibrary?.detailOpen);
-  const unifiedSuperAgentActive = (superAgentActive && (!showCreationSkills || showSkillDialog)) || gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive;
+  const unifiedSuperAgentActive = superAgentActive || gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive;
   const handleSuperAgentChatIdChange = useStableSuperAgentChatIdChange({
     navigatePage, page, studioRouteFlags, lastExplore,
     isSpecialtyLanding: gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive,
@@ -783,7 +783,6 @@ export function RouteViewport({
 
       <KeepAliveSlot
         routeId="agent"
-        keepMounted={showCreationSkills}
         covered={showCreationSkills}
         active={unifiedSuperAgentActive}
         visited={keepAliveVisited}

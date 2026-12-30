@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
+import { COMPOSER_FRAGMENT_MIME } from './composerInput';
+import { seedHomeDraft } from './homeDraft.test-utils';
 import { CreationSkillsContext, type CreationLibrary } from '../router/CreationSkillsContext';
 import { act, useState, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi, type Mock } from 'vitest';
 import type { AgentRuntimeInfo } from '../../../shared/agent-runtimes';
 import { PILOT_AGENT_ID, PILOT_RUNTIME_ID } from '../../../shared/agent-runtimes';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
@@ -115,6 +117,8 @@ function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], 
   let setSeedExternal: ((seed: { id: number; text: string; preserveExistingText?: boolean } | null) => void) | null = null;
   let latestAttachments: SuperAgentResourceAttachment[] = initialAttachments;
   let rerenderKey = 0;
+  let studio: 'create' | 'design' = 'create';
+  let scope = 0;
 
   function Harness({ renderTick }: { renderTick: number }) {
     void renderTick;
@@ -130,7 +134,9 @@ function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], 
         <ConversationStream
           active
           chat={null}
-          requestedMode={null}
+          composerScopeKey={scope}
+          draftStudio={studio}
+          requestedMode={studio === 'design' ? 'design' : null}
           requestedDesignModule={null}
           loading={false}
           loadFailed={false}
@@ -179,6 +185,11 @@ function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], 
     sends,
     getAttachments: () => latestAttachments,
     rerender: renderNow,
+    visit(next: 'create' | 'design') {
+      studio = next;
+      scope++;
+      renderNow();
+    },
     applySocialRemix: async (note = '') => {
       await act(async () => {
         const merged = mergeSocialHandoffAttachments(
@@ -212,7 +223,7 @@ it('replaces an untouched Apex Drift home starter when remixing a social templat
   const harness = createHarness();
   await flush();
 
-  await pickHomeStarter('Apex Drift 3D game');
+  await seedHomeDraft('Apex Drift 3D game');
   expect(gameChip()?.textContent).toBe('Apex Drift 3D game');
   expect(editor().textContent).toContain('3D drift racer');
 
@@ -233,7 +244,7 @@ it('switches both directions between Apex Drift and social templates while prese
   await flush();
 
   await typeInComposer(editor(), 'Keep my cozy dog note.');
-  await pickHomeStarter('Apex Drift 3D game');
+  await seedHomeDraft('Apex Drift 3D game');
   expect(gameChip()?.textContent).toBe('Apex Drift 3D game');
   expect(editor().textContent).toContain('Keep my cozy dog note.');
   expect(editor().textContent).toContain('3D drift racer');
@@ -247,7 +258,7 @@ it('switches both directions between Apex Drift and social templates while prese
   expect(harness.getAttachments().map(item => item.id)).toEqual(['photo-1', 'surprise-unboxing']);
 
   // Direction 2: Social template -> Apex Drift (drops social template, keeps photo + notes + game chip).
-  await pickHomeStarter('Apex Drift 3D game');
+  await seedHomeDraft('Apex Drift 3D game');
   expect(gameChip()?.textContent).toBe('Apex Drift 3D game');
   expect(harness.getAttachments().map(item => item.id)).toEqual(['photo-1']);
   expect(editor().textContent).toContain('Keep my cozy dog note.');
@@ -348,28 +359,57 @@ it('restores social template, upload chip, and note across full-page guest sign-
   }
 });
 
+async function openSkillPreview(openLibrary: Mock<(library: CreationLibrary) => void>, item: SuperAgentResourceAttachment) {
+  await pickHomeStarter('More skills');
+  const library = openLibrary.mock.calls.at(-1)![0];
+  const close = vi.fn();
+  const setDetailOpen = vi.fn();
+  const view = library.render(close, setDetailOpen) as ReactElement<{ onDetail: (item: SuperAgentResourceAttachment, card: HTMLElement) => void }>;
+  await act(async () => view.props.onDetail(item, library.trigger));
+  expect(close).not.toHaveBeenCalled();
+  expect(setDetailOpen).toHaveBeenCalledWith(true);
+  await flush();
+}
+
+it('keeps failed Create uploads retryable after browsing and canceling a skill', async () => {
+  const openLibrary = vi.fn<(library: CreationLibrary) => void>();
+  const harness = createHarness([], openLibrary);
+  await flush();
+  await typeInComposer(editor(), 'Keep my file');
+  uploadSuperAgentFile.mockRejectedValueOnce(new Error('Could not upload file'));
+  const file = new File(['test'], 'retry.txt', { type: 'text/plain' });
+  await act(async () => {
+    Object.defineProperty(fileInput(), 'files', { configurable: true, value: [file] });
+    fileInput().dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await flush();
+  const retry = () => document.querySelector<HTMLButtonElement>('.om-sa-upload-status-retry');
+  expect(retry()).toBeTruthy();
+  await openSkillPreview(openLibrary, { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' });
+  expect(retry()).toBeNull();
+  await act(async () => document.querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+  await flush();
+  await act(async () => retry()!.click());
+  await flush();
+  expect(uploadSuperAgentFile.mock.calls.at(-1)?.[0]).toBe(file);
+  expect(retry()).toBeNull();
+  await act(async () => sendBtn().click());
+  await flush();
+  expect(harness.sends[0].meta?.overrideAttachments).toEqual([expect.objectContaining({ title: 'retry.txt' })]);
+});
+
 it('isolates the fixed skill draft and sends it through the home agent exactly once', async () => {
   const item: SuperAgentResourceAttachment = { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' };
   const openLibrary = vi.fn<(library: CreationLibrary) => void>();
   const harness = createHarness([USER_PHOTO], openLibrary);
   await flush();
-  const open = async () => {
-    await pickHomeStarter('More skills');
-    const library = openLibrary.mock.calls.at(-1)![0];
-    const close = vi.fn();
-    const setDetailOpen = vi.fn();
-    const view = library.render(close, setDetailOpen) as ReactElement<{ onDetail: (item: SuperAgentResourceAttachment, card: HTMLElement) => void }>;
-    await act(async () => view.props.onDetail(item, library.trigger));
-    expect(close).not.toHaveBeenCalled();
-    expect(setDetailOpen).toHaveBeenCalledWith(true);
-    await flush();
-  };
+  const open = () => openSkillPreview(openLibrary, item);
   await typeInComposer(editor(), 'My home draft');
   await open();
   const dialog = () => document.body.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
   const detailEditor = () => dialog().querySelector<HTMLElement>('.om-sa-composer-editor')!;
   expect(dialog().parentElement).toBe(document.body);
-  expect(harness.getAttachments()).toEqual([item]);
+  expect(harness.getAttachments()).toEqual([USER_PHOTO]);
   expect(document.body.querySelector('.om-creation-skill-dialog .om-sa-inline-mention')?.textContent).toContain('Frontend design');
   expect(document.body.querySelector('.om-creation-skill-dialog .om-sa-skill-btn')).toBeNull();
   expect(detailEditor().textContent).not.toContain('My home draft');
@@ -387,12 +427,72 @@ it('isolates the fixed skill draft and sends it through the home agent exactly o
   expect(editor().textContent).toContain('My home draft');
   expect(harness.getAttachments()).toEqual([USER_PHOTO]);
   await open();
-  await typeInComposer(detailEditor(), 'Build a dashboard');
+  const fragment = JSON.stringify({
+    segments: [
+      { type: 'mention', attachmentKey: 'workflow:other:', label: 'Other workflow', kind: 'workflow' },
+      { type: 'text', text: 'Build a dashboard' },
+    ],
+    mentions: [{ id: 'other', title: 'Other workflow', kind: 'workflow' }],
+  });
+  await act(async () => {
+    detailEditor().focus();
+    detailEditor().dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+      clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? fragment : '' },
+    }));
+  });
+  await flush();
+  expect(detailEditor().textContent).toBe('Build a dashboard');
   await act(async () => dialog().querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
   await flush();
   expect(harness.sends).toHaveLength(1);
   expect(harness.sends[0].text).toContain('Build a dashboard');
+  expect(harness.sends[0].text).not.toContain('Other workflow');
   expect(harness.sends[0].meta?.overrideAttachments).toEqual([item]);
   expect(harness.sends[0].meta?.segments).toContainEqual(expect.objectContaining({ type: 'mention', label: item.title }));
   expect(document.body.querySelector('.om-creation-skill-dialog')).toBeNull();
+});
+
+it.each(['Close', 'Escape', 'Back and Forward', 'full tray'])('submits only the original Create draft after dismissing a skill via %s', async action => {
+  const openLibrary = vi.fn<(library: CreationLibrary) => void>();
+  const full = action === 'full tray';
+  const initial = full ? Array.from({ length: 30 }, (_, i) => ({ ...USER_PHOTO, id: 'image-' + i })) : [];
+  const harness = createHarness(initial, openLibrary);
+  const upload = async (root: HTMLElement, name: string) => {
+    const input = root.querySelector<HTMLInputElement>('input[type="file"]:not([webkitdirectory])')!;
+    await act(async () => {
+      Object.defineProperty(input, 'files', { configurable: true, value: [new File(['test'], name, { type: 'text/plain' })] });
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await flush();
+    expect(root.querySelector('.om-sa-composer-editor')?.textContent).toContain(name);
+  };
+  await flush();
+  await typeInComposer(editor(), 'Use my original brief');
+  if (!full) await upload(container!, 'home.txt');
+  const original = harness.getAttachments();
+  expect(original).toHaveLength(full ? 30 : 1);
+  await openSkillPreview(openLibrary, { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' });
+  const dialog = document.body.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
+  const input = dialog.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  await typeInComposer(input, 'Discard this preview');
+  await upload(dialog, 'detail.txt');
+  expect(harness.getAttachments()).toEqual(original);
+  if (action === 'Back and Forward') {
+    harness.visit('design');
+    await flush();
+    harness.visit('create');
+  } else if (action === 'Escape') {
+    await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+  } else {
+    await act(async () => dialog.querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+  }
+  await flush();
+  expect(document.body.querySelector('.om-creation-skill-dialog')).toBeNull();
+  expect(editor().textContent).toContain('Use my original brief');
+  await act(async () => sendBtn().click());
+  await flush();
+  expect(harness.sends).toHaveLength(1);
+  expect(harness.sends[0].meta?.overrideAttachments).toEqual(original);
+  expect(harness.sends[0].text).toContain('Use my original brief');
+  expect(JSON.stringify(harness.sends[0])).not.toMatch(/detail\.txt|Discard this preview|frontend-design/);
 });

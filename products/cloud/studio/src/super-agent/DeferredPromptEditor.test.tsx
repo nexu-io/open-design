@@ -65,6 +65,11 @@ it('keeps cold inputs usable until Lexical can take over without interrupting co
     });
     const motion = refs[5];
     await act(async () => {
+      const skill = { kind: 'design-skill', id: 'product', title: 'Product' } as const;
+      motion.current!.insertMention({ kind: 'workflow', id: 'old', title: 'Old' }, { singleSkill: true });
+      motion.current!.insertMention(skill, { singleSkill: true });
+      expect(motion.current!.getSnapshot().mentions).toEqual([skill]);
+      expect(motion.current!.getSnapshot().text).toBe('@Product ');
       motion.current!.setPlainText('saved Motion prompt');
       motion.current!.appendPrompt('extra');
       motion.current!.insertMention(attachment);

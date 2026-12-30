@@ -3010,10 +3010,11 @@ it('keeps separate drafts across workspace destinations and direct visits to Ope
     return editor().textContent;
   };
   const tabFill = async () => { await act(async () => { editor().focus(); editor().dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })); }); const v = editor().textContent; expect(v).toBeTruthy(); return v; };
-  const home = await fill(1);
+  const home = await tabFill();
   await click('Game Studio'); expect(editor().textContent).toBe('');
   const game = await tabFill();
   await click('Motion Studio');
+  await waitForMount(() => container.querySelector('.om-sa-motion-tab'), 'Motion tabs');
   await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-motion-tab')!.click());
   const motion = await fill(0);
   await click('Design Studio'); expect(editor().textContent).toBe('');

@@ -24,9 +24,9 @@ import {
   type LexicalNode,
 } from 'lexical';
 import { useEffect, useContext, useLayoutEffect, useRef, useState } from 'react';
-import { type SuperAgentPromptSegment, type SuperAgentResourceAttachment } from '../../../shared/super-agent';
+import { type SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { $createMentionNode, MentionNode } from './ComposerMention';
-import { composerInput, composerTrigger, COMPOSER_FRAGMENT_MIME, extractClipboardFiles } from './composerInput';
+import { composerInput, composerTrigger, COMPOSER_FRAGMENT_MIME, extractClipboardFiles, readComposerFragment } from './composerInput';
 export type { ComposerSnapshot } from './composerSnapshot';
 export { COMPOSER_FRAGMENT_MIME } from './composerInput';
 
@@ -57,6 +57,7 @@ function EditorPlugins({
   onSubmit,
   onPasteFiles,
   onRestoreMentions,
+  fixedSkill,
   onEmptyChange,
 }: {
   editorRef?: React.MutableRefObject<LexicalEditor | null>;
@@ -67,6 +68,7 @@ function EditorPlugins({
   onTriggerChange: (trigger: ComposerMentionTrigger) => void;
   onSubmit?: (oppositeFollowUp: boolean) => void;
   onPasteFiles?: (files: File[]) => void;
+  fixedSkill?: boolean;
   onRestoreMentions?: (items: SuperAgentResourceAttachment[]) => void;
   onEmptyChange: (empty: boolean) => void;
 }) {
@@ -160,11 +162,8 @@ function EditorPlugins({
           const rawFrag = clipboardData.getData(COMPOSER_FRAGMENT_MIME);
           if (rawFrag) {
             try {
-              const parsed = JSON.parse(rawFrag) as {
-                segments?: SuperAgentPromptSegment[];
-                mentions?: SuperAgentResourceAttachment[];
-              };
-              if (Array.isArray(parsed.segments) && parsed.mentions?.length) {
+              const parsed = readComposerFragment(rawFrag, fixedSkill);
+              if (parsed) {
                 event!.preventDefault();
                 const byKey = new Map(parsed.mentions.map(m => [resourceAttachmentKey(m), m]));
                 let selection = $getSelection();
@@ -212,7 +211,7 @@ function EditorPlugins({
     return () => {
       for (const unregister of cleanups) unregister();
     };
-  }, [editor]);
+  }, [editor, fixedSkill]);
 
   return null;
 }
@@ -240,6 +239,7 @@ export type ComposerPromptEditorProps = {
   onTriggerChange: (trigger: ComposerMentionTrigger) => void;
   onSubmit?: (oppositeFollowUp: boolean) => void;
   onPasteFiles?: (files: File[]) => void;
+  fixedSkill?: boolean;
   onRestoreMentions?: (items: SuperAgentResourceAttachment[]) => void;
   editorRef?: React.MutableRefObject<LexicalEditor | null>;
   children?: React.ReactNode;
@@ -289,6 +289,7 @@ export function ComposerPromptEditor(props: ComposerPromptEditorProps) {
         onTriggerChange={onTriggerChange}
         onSubmit={onSubmit}
         onPasteFiles={onPasteFiles}
+        fixedSkill={props.fixedSkill}
         onRestoreMentions={onRestoreMentions}
         onEmptyChange={setIsEmpty}
       />

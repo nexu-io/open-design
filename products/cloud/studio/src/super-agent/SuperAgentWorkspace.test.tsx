@@ -1304,6 +1304,30 @@ it('switches home skill recommendations without duplicating the mention and open
   expect(document.querySelector('[data-skill-scenes]')).toBeNull();
 });
 
+it('replaces a recommended skill through @ in the submitted Create turn', async () => {
+  const { turnBodies } = setupDesignStudioMocks();
+  await renderNewConversation(null, vi.fn());
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
+  await flush();
+  const editor = getComposerEditor(container);
+  expect(editor.querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+  await typeInComposer(editor, 'Keep the brief @Editorial');
+  const option = () => [...document.querySelectorAll<HTMLButtonElement>('.om-sa-mention-row')]
+    .find(row => row.textContent?.includes('Editorial Layout Skill'));
+  await vi.waitFor(async () => { await flush(); expect(option()).toBeTruthy(); }, { timeout: 3000 });
+  await act(async () => option()!.click());
+  await flush();
+  expect(editor.querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+  await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
+  await flush();
+  expect(turnBodies).toHaveLength(1);
+  expect(turnBodies[0].attachments).toEqual([expect.objectContaining({ id: 'design-editorial' })]);
+  expect(turnBodies[0].segments.filter((segment: { type: string }) => segment.type === 'mention'))
+    .toEqual([expect.objectContaining({ label: 'Editorial Layout Skill' })]);
+  expect(turnBodies[0].text).toContain('Keep the brief');
+  expect(JSON.stringify(turnBodies[0])).not.toContain('video-hyperframes');
+});
+
 it('opens the home Skill picker and inserts a selected skill into the Agent draft', async () => {
   setupDesignStudioMocks();
   await renderNewConversation(null, vi.fn());

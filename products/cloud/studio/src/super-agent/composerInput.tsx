@@ -1,8 +1,23 @@
+import { resourceAttachmentKey } from '../../../shared/resourceAttachmentKey';
+import type { ComposerSnapshot } from './composerSnapshot';
+import { isSkillResource } from './skillDisplay';
 import type { CSSProperties } from 'react';
 import { LEGACY_STORAGE_NAMESPACE } from '../../../shared/product-identity';
 import type { ComposerMentionTrigger, ComposerPromptEditorProps } from './ComposerPromptEditor';
 
 export const COMPOSER_FRAGMENT_MIME = `application/x-${LEGACY_STORAGE_NAMESPACE}-mention-fragment+json`;
+
+// A preview already owns its skill. Keep the rest of a copied prompt intact.
+export function readComposerFragment(raw: string, fixedSkill = false) {
+  const { segments, mentions } = JSON.parse(raw) as ComposerSnapshot;
+  if (!Array.isArray(segments) || !Array.isArray(mentions) || !mentions.length) return null;
+  if (!fixedSkill) return { segments, mentions };
+  const blocked = new Set(mentions.filter(isSkillResource).map(resourceAttachmentKey));
+  return {
+    segments: segments.filter(s => s.type !== 'mention' || (!isSkillResource(s) && !blocked.has(s.attachmentKey))),
+    mentions: mentions.filter(item => !isSkillResource(item)),
+  };
+}
 
 export function extractClipboardFiles(clipboardData: DataTransfer | null): File[] {
   if (!clipboardData) return [];

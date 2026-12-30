@@ -29,7 +29,7 @@ export function HomePromptOptions({ skills }: { skills: HomeSkills }) {
   const openCreationSkills = useContext(CreationSkillsContext);
   const { locale, t } = useI18n();
   const [pending, setPending] = useState<{ item: SuperAgentResourceAttachment; back?: () => void } | null>(null);
-  // The hidden composer has no live editor ref until its keep-alive slot resumes.
+  // Apply the selection after the library changes visibility, using the current composer callbacks.
   useEffect(() => {
     if (!pending) return;
     setPending(null);
