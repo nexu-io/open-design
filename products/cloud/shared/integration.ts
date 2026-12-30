@@ -67,6 +67,10 @@ export type IntegrationTransport =
 
 export const externalAgentUnavailable = 'External Agent connections are unavailable on OpenGame Cloud. Create games with Pilot in Game Studio.';
 
+export function supportsHostedMediaMcp(product: ProductId | undefined): boolean {
+  return product === 'opengame';
+}
+
 export const hostedOpenGameTools = [...externalMediaTools, ...externalBillingTools, ...externalGameTools, ...externalCatalogTools];
 
 export type IntegrationInfo = {
@@ -99,7 +103,7 @@ export function buildCloudIntegrationInfo(options: {
 }): IntegrationInfo {
   const origin = options.publicOrigin.replace(/\/$/, '');
   const mcpUrl = `${origin}/mcp`;
-  const hosted = options.product === 'opengame';
+  const hosted = supportsHostedMediaMcp(options.product);
   return {
     deployment: { type: 'cloud' },
     mcpProfile: 'phase1-cloud',
@@ -381,8 +385,8 @@ export function setupPrompt(
       : '';
     if (isHostedOpenDesignIntegration(info)) {
       return locale === 'zh-CN'
-        ? `请按 ${guide} 将 ${hostNames[host]} 连接到 ${mcpUrl}${signIn ? `。${signIn}` : '，'}在浏览器完成授权，然后调用 openmotion_media_use action=models 验证连接。上传本地图片需要 assets:write，旧连接可重新授权。等我提出需求后，先用 action=estimate 询价，告诉我价格，等我同意后再生成。报价过期或规格改变时，重新询价并征得同意。遇到 quote_unavailable 就告诉我并停止，不要当成免费。`
-        : `Follow ${guide} to connect ${hostNames[host]} to ${mcpUrl}. ${signIn ? signIn + ' ' : ''}Authorize in the browser, then verify with openmotion_media_use action=models. Local image uploads require assets:write. Reauthorize older connections for uploads. Wait for my request. ${translate('Use action=estimate first. Show me the price and wait for my approval before generating. If the quote expires or settings change, get a new quote and ask again. On quote_unavailable, tell me and stop. Never assume generation is free.', {})}`;
+        ? `请按 ${guide} 将 ${hostNames[host]} 连接到 ${mcpUrl}${signIn ? `。${signIn}` : '，'}在浏览器完成授权，然后调用 ${externalMediaTools[0].name} action=models 验证连接。上传本地图片需要 assets:write，旧连接可重新授权。等我提出需求后，先用 action=estimate 询价，告诉我价格，等我同意后再生成。报价过期或规格改变时，重新询价并征得同意。遇到 quote_unavailable 就告诉我并停止，不要当成免费。`
+        : `Follow ${guide} to connect ${hostNames[host]} to ${mcpUrl}. ${signIn ? signIn + ' ' : ''}Authorize in the browser, then verify with ${externalMediaTools[0].name} action=models. Local image uploads require assets:write. Reauthorize older connections for uploads. Wait for my request. ${translate('Use action=estimate first. Show me the price and wait for my approval before generating. If the quote expires or settings change, get a new quote and ask again. On quote_unavailable, tell me and stop. Never assume generation is free.', {})}`;
     }
     if (locale === 'zh-CN') {
       const lines = [

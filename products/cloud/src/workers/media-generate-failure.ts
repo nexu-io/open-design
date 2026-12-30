@@ -1,5 +1,6 @@
 import { CONCURRENCY_GATE_ERROR_CODES } from '../../shared/monetization-gate.ts';
-import { normalizeGatewayErrorCode } from '../services/model-gateway.ts';
+import { extractInvalidInputTrackingFields } from '../services/media-preflight-guidance.ts';
+import { normalizeGatewayErrorCode, OUTCOME_UNKNOWN_CODES, type GatewayError } from '../services/model-gateway.ts';
 import type { V2FailureCategory, V2GenerationFailureCode, V2GenerationFailureStage } from '../../tracking/v2/enums.ts';
 import { policyRejectionFailure, type PolicyRejectionPhase } from '../../tracking/v2/policy-rejection.ts';
 
@@ -26,7 +27,7 @@ const WORKER_RISK_POLICY_CODES = new Set([
 ]);
 
 const WORKER_ENTITLEMENT_CODES = new Set([
-  'MEDIA_FORBIDDEN', 'PLUS_REQUIRED', 'MEDIA_NOT_INCLUDED', 'NO_ENTITLED_MEDIA_MODELS',
+  'MEDIA_FORBIDDEN', 'PLUS_REQUIRED', 'MEDIA_NOT_INCLUDED', 'MEDIA_TIER_NOT_INCLUDED', 'NO_ENTITLED_MEDIA_MODELS',
   'LIBRARY_QUOTA_EXCEEDED', 'LIBRARY_STORAGE_LIMIT',
   'WORKSPACE_FORBIDDEN', 'WORKSPACE_FROZEN', 'WORKSPACE_LOCKED', 'WORKSPACE_READ_ONLY',
   'ACCOUNT_FROZEN', 'ACCOUNT_BANNED',
@@ -182,4 +183,32 @@ export function classifyMediaGenerationFailure(
     failureCode: mappedStage === 'upstream' ? 'upstream_error' : 'internal_error',
     failureCategory: mappedStage === 'upstream' ? 'upstream' : 'infra',
   };
+}
+
+export interface MediaFailureContext {
+  errorMessage?: string;
+  error?: unknown;
+  errorCode?: string;
+  stage?: string;
+  upstreamErrorCode?: string;
+  gateway?: Pick<GatewayError, 'invalidParams' | 'invalidReason' | 'outcomeUnknown'>;
+  outcomeUnknown?: boolean;
+}
+
+/** Only structured diagnostics belong in the terminal event. Never spread the original error. */
+export function mediaFailureDetails(failureCode: V2GenerationFailureCode, failure: MediaFailureContext = {}) {
+  const { gateway, errorCode } = failure;
+  if (failureCode === 'invalid_input') {
+    const fallback = extractInvalidInputTrackingFields(errorCode);
+    return {
+      error_code: fallback.errorCode,
+      invalid_field: gateway?.invalidParams?.[0] ?? fallback.invalidField,
+      error_reason: gateway?.invalidReason ?? fallback.errorReason,
+    };
+  }
+  const code = errorCode?.toLowerCase();
+  if (code && (OUTCOME_UNKNOWN_CODES.has(code) || code === 'idempotency_key_reused')) {
+    return { error_code: code };
+  }
+  return gateway?.outcomeUnknown || failure.outcomeUnknown ? { error_code: 'request_state_unknown' } : {};
 }
