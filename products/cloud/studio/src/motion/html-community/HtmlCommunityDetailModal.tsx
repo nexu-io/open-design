@@ -19,7 +19,9 @@ import {
   type HtmlCommunityReactionId,
 } from '../../../../shared/html-community';
 import {
+  formatHtmlExploreDetailDescription,
   formatHtmlExploreDetailTitle,
+  getHtmlCommunityLocaleCopy,
   localizedHtmlCommunityPath,
   parseLocalizedHtmlCommunityPath,
   type HtmlCommunityLocale,
@@ -377,10 +379,34 @@ export function HtmlCommunityDetailModal({
   useEffect(() => {
     if (!activeItem) return;
     const prevTitle = document.title;
-    // Match the server-rendered title so hydration does not replace a localized title with English.
-    document.title = formatHtmlExploreDetailTitle(localized.title, activeItem.category, locale, HTML_COMMUNITY_BRAND_NAME);
-    return () => { document.title = prevTitle; };
-  }, [activeItem, locale, localized.title]);
+    const nextTitle = formatHtmlExploreDetailTitle(localized.title, activeItem.category, communityLocale, HTML_COMMUNITY_BRAND_NAME);
+    const localeCopy = getHtmlCommunityLocaleCopy(communityLocale);
+    const rawDesc = localized.description.trim()
+      || localeCopy.defaultDetailDescription(localeCopy.categoryLabel(activeItem.category), activeItem.authorName);
+    const nextDesc = formatHtmlExploreDetailDescription(rawDesc, communityLocale);
+
+    // Match the server-rendered metadata so SPA navigation & hydration keep per-work title/description.
+    document.title = nextTitle;
+    const metaUpdates: Array<{ el: Element; prev: string | null }> = [];
+    const setMeta = (selector: string, content: string) => {
+      const el = document.querySelector(selector);
+      if (!el) return;
+      metaUpdates.push({ el, prev: el.getAttribute('content') });
+      el.setAttribute('content', content);
+    };
+    setMeta('meta[name="description"]', nextDesc);
+    setMeta('meta[property="og:title"]', nextTitle);
+    setMeta('meta[property="og:description"]', nextDesc);
+    setMeta('meta[name="twitter:title"]', nextTitle);
+    setMeta('meta[name="twitter:description"]', nextDesc);
+
+    return () => {
+      document.title = prevTitle;
+      for (const { el, prev } of metaUpdates) {
+        if (prev !== null) el.setAttribute('content', prev);
+      }
+    };
+  }, [activeItem, communityLocale, localized.title, localized.description]);
 
   useEffect(() => {
     setPinMode(false);
