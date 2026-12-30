@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { it } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
@@ -27,6 +28,7 @@ const { dialog } = await import("electron");
 const { attachStudio, recoveryPage, studio } = await import("../dist/studio.js");
 const { retryTarget } = await import("../dist/studio-recovery.js");
 const { confirmLeave, isCloseProbe } = await import("../dist/close.js");
+const { wordmark } = await import("../dist/loading-wordmark.js");
 const { attachWindowTheme } = await import("../dist/window-theme.js");
 hooks.deregister();
 
@@ -35,7 +37,7 @@ function editor(t, platform = "darwin", safe = false, login = assert.fail) {
   let current = studio, destroyed = false;
   const view = Object.assign(new EventEmitter(), {
     session: { registerPreloadScript() { return "fixture"; }, unregisterPreloadScript() {} },
-    getURL: () => current, isDestroyed: () => destroyed, setWindowOpenHandler() {},
+    getURL: () => current, isDestroyed: () => destroyed, setWindowOpenHandler(handler) { this.openWindow = handler; },
     async executeJavaScriptInIsolatedWorld() { return undefined; },
     async insertCSS(css, options) { inserted.push([css, options]); return "rule-" + inserted.length; },
     async removeInsertedCSS(key) { removed.push(key); },
@@ -210,7 +212,9 @@ for (const safe of [false, true]) it(`preserves early crash recovery through acc
 });
 
 function opening(t, platform = "win32", zh = false) {
-  const { win, view, close, navigate } = editor(t, platform, false, () => {});
+  const login = t.mock.fn();
+  let dismiss;
+  const { win, view, close, navigate } = editor(t, platform, false, () => { dismiss(); login(); });
   const children = new Set(), paint = Promise.withResolvers();
   const size = { width: 800, height: 600 };
   Object.assign(win, {
@@ -219,12 +223,15 @@ function opening(t, platform = "win32", zh = false) {
   });
   view.session.flushStorageData = () => {};
   view.loadURL = async () => {};
+  view.getBackgroundThrottling = () => true;
+  view.setBackgroundThrottling = t.mock.fn();
+  view.invalidate = t.mock.fn();
   view.mainFrame = { executeJavaScript: t.mock.fn(() => paint.promise) };
   const original = Object.getOwnPropertyDescriptor(process, "platform")!;
   Object.defineProperty(process, "platform", { ...original, value: platform });
-  try { attachWindowTheme(win, zh); }
+  try { dismiss = attachWindowTheme(win, zh); }
   finally { Object.defineProperty(process, "platform", original); }
-  return { win, view, close, navigate, children, hint: [...children][0], size, paint };
+  return { win, view, close, navigate, children, hint: [...children][0], size, paint, login };
 }
 
 for (const platform of ["darwin", "linux"]) it("skips the loading view on " + platform, t => {
@@ -255,9 +262,16 @@ it("covers the Windows content area with the Studio wordmark without taking focu
   assert.equal(svg.match(/<path\b[^>]* d="M[^"]+"/g)?.length, 12);
 });
 
+const cloud = new URL("../../../products/cloud/", import.meta.url);
+if (existsSync(cloud)) it("matches the Cloud loading wordmark exactly", () => {
+  const svg = readFileSync(new URL("packages/design-system/brand/loading-wordmark.svg", cloud), "utf8");
+  assert.equal(wordmark, svg.trim().replaceAll("\r\n", "\n"));
+});
+
 it("waits through slow loads and removes the wordmark on buffered first contentful paint", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { view, navigate, children, paint, hint } = opening(t);
+  assert.deepEqual(view.setBackgroundThrottling.mock.calls[0].arguments, [false]);
   view.emit("did-fail-load", {}, -106, "", studio, false);
   t.mock.timers.tick(60000);
   assert.equal(children.size, 1);
@@ -268,16 +282,52 @@ it("waits through slow loads and removes the wordmark on buffered first contentf
   assert.equal(children.size, 1);
   paint.resolve();
   await tick();
+  assert.deepEqual(view.setBackgroundThrottling.mock.calls[1].arguments, [true]);
+  assert.equal(view.invalidate.mock.callCount(), 1);
   assert.equal(children.size, 0);
   assert.ok(hint.closed);
 });
 
-it("uncovers sign-in even when the redirect is intercepted before commit", t => {
-  const { view, children } = opening(t);
-  const redirect = { url: studio + "auth/login", isMainFrame: true, preventDefault() {} };
-  view.emit("will-redirect", redirect);
+it("waits for the renderer to respond after DOM readiness when paint is missing", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { view, navigate, children } = opening(t);
+  navigate(studio);
+  const response = Promise.withResolvers();
+  view.mainFrame.executeJavaScript = t.mock.fn(() => response.promise);
+  t.mock.timers.tick(1999);
+  assert.equal(view.mainFrame.executeJavaScript.mock.callCount(), 0);
+  t.mock.timers.tick(1);
+  assert.equal(view.mainFrame.executeJavaScript.mock.callCount(), 1);
+  t.mock.timers.tick(32000);
+  assert.equal(children.size, 1);
+  response.resolve();
+  await tick();
   assert.equal(children.size, 0);
 });
+
+it("bounds the Windows loading view after commit even if paint never arrives", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { view, navigate, children, hint } = opening(t);
+  t.mock.timers.tick(30000);
+  navigate(studio);
+  t.mock.timers.tick(34000);
+  assert.equal(children.size, 1);
+  t.mock.timers.tick(6000);
+  assert.equal(children.size, 0);
+  assert.ok(hint.closed);
+});
+
+for (const path of ["will-redirect", "will-navigate", "window.open"]) {
+  it("uncovers sign-in before first paint via " + path, t => {
+    const { view, children, login, navigate } = opening(t);
+    if (path !== "will-redirect") navigate(studio);
+    const url = studio + "auth/login";
+    if (path === "window.open") assert.deepEqual(view.openWindow({ url }), { action: "deny" });
+    else view.emit(path, { url, isMainFrame: true, preventDefault() {} });
+    assert.equal(login.mock.callCount(), 1);
+    assert.equal(children.size, 0);
+  });
+}
 
 for (const reason of ["failure", "401", "503", "recovery", "login", "crash", "hint crash", "closed"]) {
   it("immediately closes the loading view on " + reason, t => {
