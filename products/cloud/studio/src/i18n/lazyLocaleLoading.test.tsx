@@ -313,6 +313,14 @@ describe('per-locale lazy i18n loading', () => {
     }
   });
 
+  it('translates save failures in Agent without loading the scenario workspace', async () => {
+    const namespaces = LAZY_PAGE_I18N_MANIFEST['super-agent/SuperAgentWorkspace.tsx'];
+    for (const locale of NON_ENGLISH_LOCALES) {
+      await ensureLocaleNamespaces(locale, ['core', ...namespaces]);
+      expect(translate(locale, 'Could not save edits.'), locale).not.toBe('Could not save edits.');
+    }
+  });
+
   it.each(['motion/AssetsPage.tsx', 'super-agent/SuperAgentWorkspace.tsx'] as const)(
     'translates the runtime offline GLB error on a cold %s route',
     async page => {

@@ -1,5 +1,6 @@
 {
   "zh-CN": {
+    "Could not save edits.": "无法保存修改。",
     "This model is no longer available. Choose another model.": "这个模型已下线，请选择其他模型。",
     "Multiple position tweens could own this move. Select the animation explicitly.": "这个图层有多段位置动画。请选择要修改的那一段。",
     "Uploaded {uploaded}.": "已上传 {uploaded} 个。",
@@ -90,6 +91,7 @@
     "Upgrade for parallel speed": "升级套餐并行提速"
   },
   "ja": {
+    "Could not save edits.": "編集内容を保存できませんでした。",
     "This model is no longer available. Choose another model.": "このモデルは利用できなくなりました。別のモデルを選んでください。",
     "Multiple position tweens could own this move. Select the animation explicitly.": "このレイヤーには位置のアニメーションが複数あります。変更するものを選んでください。",
     "Uploaded {uploaded}.": "アップロード済み：{uploaded} 件。",
@@ -180,6 +182,7 @@
     "Upgrade for parallel speed": "プランをアップグレードして並列高速化"
   },
   "ko": {
+    "Could not save edits.": "편집 내용을 저장할 수 없습니다.",
     "This model is no longer available. Choose another model.": "이 모델은 더 이상 사용할 수 없습니다. 다른 모델을 선택하세요.",
     "Multiple position tweens could own this move. Select the animation explicitly.": "이 레이어에는 위치 애니메이션이 여러 개 있습니다. 수정할 애니메이션을 선택하세요.",
     "Uploaded {uploaded}.": "업로드됨: {uploaded}개.",
@@ -270,6 +273,7 @@
     "Upgrade for parallel speed": "플랜 업그레이드로 병렬 가속"
   },
   "de": {
+    "Could not save edits.": "Änderungen konnten nicht gespeichert werden.",
     "This model is no longer available. Choose another model.": "Dieses Modell ist nicht mehr verfügbar. Bitte wähle ein anderes Modell.",
     "Multiple position tweens could own this move. Select the animation explicitly.": "Diese Ebene hat mehrere Positionsanimationen. Wähle die Animation aus, die du ändern möchtest.",
     "Uploaded {uploaded}.": "Hochgeladen: {uploaded}.",
@@ -360,6 +364,7 @@
     "Upgrade for parallel speed": "Tarif upgraden für mehr Parallelität"
   },
   "fr": {
+    "Could not save edits.": "Impossible d'enregistrer les modifications.",
     "This model is no longer available. Choose another model.": "Ce modèle n’est plus disponible. Choisissez un autre modèle.",
     "Multiple position tweens could own this move. Select the animation explicitly.": "Ce calque a plusieurs animations de position. Sélectionnez celle que vous souhaitez modifier.",
     "Uploaded {uploaded}.": "Téléversés : {uploaded}.",
@@ -450,6 +455,7 @@
     "Upgrade for parallel speed": "Mettre à niveau pour paralléliser"
   },
   "es": {
+    "Could not save edits.": "No se pudieron guardar los cambios.",
     "This model is no longer available. Choose another model.": "Este modelo ya no está disponible. Elige otro modelo.",
     "Multiple position tweens could own this move. Select the animation explicitly.": "Esta capa tiene varias animaciones de posición. Selecciona la que quieras modificar.",
     "Uploaded {uploaded}.": "Subidos: {uploaded}.",
@@ -540,6 +546,7 @@
     "Upgrade for parallel speed": "Mejorar plan para mayor velocidad paralela"
   },
   "pt-BR": {
+    "Could not save edits.": "Não foi possível salvar as alterações.",
     "This model is no longer available. Choose another model.": "Este modelo não está mais disponível. Escolha outro modelo.",
     "Multiple position tweens could own this move. Select the animation explicitly.": "Esta camada tem várias animações de posição. Selecione a que deseja alterar.",
     "Uploaded {uploaded}.": "Enviados: {uploaded}.",
@@ -630,6 +637,7 @@
     "Upgrade for parallel speed": "Fazer upgrade para acelerar em paralelo"
   },
   "it": {
+    "Could not save edits.": "Impossibile salvare le modifiche.",
     "This model is no longer available. Choose another model.": "Questo modello non è più disponibile. Scegli un altro modello.",
     "Multiple position tweens could own this move. Select the animation explicitly.": "Questo livello ha più animazioni di posizione. Seleziona quella da modificare.",
     "Uploaded {uploaded}.": "Caricati: {uploaded}.",
@@ -720,6 +728,7 @@
     "Upgrade for parallel speed": "Aggiorna il piano per velocizzare in parallelo"
   },
   "ru": {
+    "Could not save edits.": "Не удалось сохранить изменения.",
     "This model is no longer available. Choose another model.": "Эта модель больше недоступна. Выберите другую модель.",
     "Multiple position tweens could own this move. Select the animation explicitly.": "У этого слоя несколько анимаций положения. Выберите ту, которую хотите изменить.",
     "Uploaded {uploaded}.": "Загружено: {uploaded}.",
@@ -810,6 +819,7 @@
     "Upgrade for parallel speed": "Обновить тариф для параллельного ускорения"
   },
   "tr": {
+    "Could not save edits.": "Düzenlemeler kaydedilemedi.",
     "This model is no longer available. Choose another model.": "Bu model artık kullanılamıyor. Başka bir model seçin.",
     "Multiple position tweens could own this move. Select the animation explicitly.": "Bu katmanda birden fazla konum animasyonu var. Değiştirmek istediğinizi seçin.",
     "Uploaded {uploaded}.": "Yüklenen: {uploaded}.",
