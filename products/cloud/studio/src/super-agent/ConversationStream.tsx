@@ -253,6 +253,7 @@ export function ConversationStream({
   draftOwner,
   draftAccountUserId,
   homeVisit = 0,
+  newProjectVisit = null,
   conversations = [],
   activeArtifacts = [],
   requestedMode = null,
@@ -360,6 +361,7 @@ export function ConversationStream({
   requestedMode?: SuperAgentCreationModeId | null;
   requestedModeExplicit?: boolean;
   homeVisit?: number;
+  newProjectVisit?: number | null;
   requestedDesignModule?: SuperAgentDesignModuleId | null;
   browseGameTemplates?: boolean;
   browseGameNews?: boolean;
@@ -1121,7 +1123,7 @@ export function ConversationStream({
     setMotionSweepDismissed(false);
     setStarterPlaceholderIndex(initialStarterIndex);
     lastRandomPromptRef.current = null;
-  }, [starterStudio, designScenarioKey, chat?.id, homeVisit, initialStarterIndex, resetSelection]);
+  }, [starterStudio, designScenarioKey, chat?.id, homeVisit, newProjectVisit, initialStarterIndex, resetSelection]);
   useEffect(() => {
     if (!active || !showPromptStarters || isHomeComposer || starterHandDismissed) return;
     const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -1188,7 +1190,11 @@ export function ConversationStream({
     example: exampleDraftRef.current,
   });
 
-  const applyComposerDraft = (snapshot: ComposerDraft, resetHistory = false) => {
+  const applyComposerDraft = (
+    snapshot: ComposerDraft,
+    resetHistory = false,
+    options?: { discrete?: boolean },
+  ) => {
     setSelectedStarter(snapshot.starter);
     exampleDraftRef.current = snapshot.example;
     setText(snapshot.text);
@@ -1197,7 +1203,10 @@ export function ConversationStream({
     prevInlineKeysRef.current = new Set(snapshot.mentions.map(resourceKey));
     attachmentsRef.current = snapshot.attachments;
     onAttachmentsChange(snapshot.attachments);
-    composerRef.current?.setStructuredContent(snapshot.text, snapshot.segments, snapshot.attachments, { resetHistory });
+    composerRef.current?.setStructuredContent(snapshot.text, snapshot.segments, snapshot.attachments, {
+      resetHistory,
+      ...(options?.discrete ? { discrete: true } : {}),
+    });
     pendingHiddenInstructionsRef.current = snapshot.hiddenInstructions;
     pendingContextTagsRef.current = snapshot.contextTags;
     setActiveModeId(snapshot.modeId);
@@ -1207,8 +1216,9 @@ export function ConversationStream({
   };
 
   // Route IDs survive a round trip. Scope keys only identify a single visit.
-  type DraftKey = DraftStudio | `chat:${string}`;
-  const draftKey: DraftKey | null = activeUploadChatId ? `chat:${activeUploadChatId}` : draftStudio;
+  type DraftKey = DraftStudio | `create:np:${number}` | `chat:${string}`;
+  const homeDraftKey: DraftKey | null = draftStudio === 'create' && newProjectVisit ? `create:np:${newProjectVisit}` : draftStudio;
+  const draftKey: DraftKey | null = activeUploadChatId ? `chat:${activeUploadChatId}` : homeDraftKey;
   const studioDrafts = useRef(new Map<DraftKey, ComposerDraft & {
     sampleKey: string | null;
     request: typeof pendingDraftRequestIdRef.current;
@@ -1297,12 +1307,15 @@ export function ConversationStream({
     pendingDraftRequestIdRef.current = saved?.request ?? null;
     firstSendRef.current = saved?.firstSend ?? null;
     autoSampleKeyRef.current = saved?.sampleKey ?? null;
+    const isSameStudioNewProject = !saved
+      && Boolean(draftKey?.startsWith('create:np:'))
+      && (previous.draftKey === 'create' || Boolean(previous.draftKey?.startsWith('create:np:')));
     applyComposerDraft(saved ?? {
       text: '', segments: [], mentions: [], attachments: [],
       modeId: initialResolvedMode.modeId,
       modeOptions: initialModeOptions(),
       editedKeys: [], appliedMoneyDefaultPortrait: false, starter: null, example: null,
-    }, true);
+    }, !isSameStudioNewProject, isSameStudioNewProject ? { discrete: true } : undefined);
     // A shortcut may add a prompt or select a module, but only in the destination draft.
     if (starter?.mode === draftStudio) applyHomeStarter(starter);
   });

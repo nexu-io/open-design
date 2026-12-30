@@ -8,9 +8,10 @@ const sourceKey = 'openmotionHistorySource';
 const settingsSourceKey = 'openmotionSettingsSource';
 
 export type WorkspaceSource = { href: string; index: number; sidebarSearch?: true };
-type WorkspaceNavigationContext = { page: WorkspaceSource | null; settings: WorkspaceSource | null; selectedAgentMode?: string | null };
+type WorkspaceNavigationContext = { page: WorkspaceSource | null; settings: WorkspaceSource | null; selectedAgentMode?: string | null; newProjectVisit?: number | null };
 export type WorkspaceLocationState = {
   selectedAgentMode?: string | null;
+  newProjectVisit?: number | null;
   [sourceKey]?: WorkspaceSource | null;
   [settingsSourceKey]?: WorkspaceSource | null;
 };
@@ -104,6 +105,11 @@ export function workspaceSelectedAgentMode(): string | null {
   return state?.selectedAgentMode ?? null;
 }
 
+export function workspaceNewProjectVisit(): number | null {
+  const state = (activeBridge ? activeBridge.getLocationState() : history.state?.usr ?? history.state) as WorkspaceLocationState | null;
+  return typeof state?.newProjectVisit === 'number' && Number.isSafeInteger(state.newProjectVisit) ? state.newProjectVisit : null;
+}
+
 export function workspaceSettingsSource(): WorkspaceSource | null {
   return readWorkspaceSource(settingsSourceKey);
 }
@@ -132,22 +138,27 @@ export function navigateWorkspaceHistory(
   if (url.origin !== location.origin) throw new Error('Workspace navigation must stay on this origin');
   const relativeTarget = `${url.pathname}${url.search}${url.hash}`;
 
+  const hasNewProjectVisit = sources?.newProjectVisit !== undefined && sources.newProjectVisit !== null;
   const sourceState: WorkspaceLocationState = sources ? {
     [sourceKey]: sources.page,
     [settingsSourceKey]: sources.settings,
     ...(sources.selectedAgentMode || workspaceSelectedAgentMode()
       ? { selectedAgentMode: sources.selectedAgentMode ?? null }
       : {}),
+    ...(sources.newProjectVisit !== undefined
+      ? { newProjectVisit: sources.newProjectVisit }
+      : {}),
   } : {};
 
   if (activeBridge) {
     const existing = (activeBridge.getLocationState() as WorkspaceLocationState | null | undefined) ?? {};
     const nextState = sources ? { ...existing, ...sourceState } : existing;
-    const shouldReplace = replace || url.href === currentHref;
+    const shouldReplace = replace || (url.href === currentHref && !hasNewProjectVisit);
     const stateChanged = Boolean(
       sources && (
         existing[sourceKey] !== sources.page || existing[settingsSourceKey] !== sources.settings
         || (existing.selectedAgentMode ?? null) !== (sources.selectedAgentMode ?? null)
+        || (existing.newProjectVisit ?? null) !== (sources.newProjectVisit ?? null)
       ),
     );
     if (url.href !== currentHref || stateChanged) {
@@ -171,7 +182,7 @@ export function navigateWorkspaceHistory(
   initializeWorkspaceHistory();
   const index = workspaceHistoryIndex()!;
   const session = workspaceHistorySession()!;
-  if (url.href === currentHref || replace) {
+  if ((url.href === currentHref && !hasNewProjectVisit) || replace) {
     if (url.href !== currentHref || Object.entries(sourceState).some(([key, value]) => history.state?.[key] !== value)) {
       history.replaceState({ ...history.state, ...sourceState }, '', url);
     }

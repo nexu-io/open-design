@@ -739,7 +739,7 @@
                   <span class="layer-tag">LAYER 1</span>
                   <span>交互入口层 · 统一前端 SPA &amp; 3 端桌面外壳</span>
                 </div>
-                <span class="layer-sub">Web 与 Electron 共享 <code>studio/</code> React 页面，只通过 <code>PlatformHost</code> 适配宿主差异</span>
+                <span class="layer-sub">Web 与 Electron 共享 <code>studio/</code> React 页面，只通过 <code>PlatformHost</code> 适配宿主差异；旧 <code>desktop/</code> 外壳已移除，新客户端见仓库根目录 <code>apps/desktop</code></span>
               </div>
               <div class="node-grid cols-4">
                 <button class="node" data-node="web-browser" data-tone="blue" type="button">
@@ -752,13 +752,13 @@
                   <div class="node-top"><span class="node-kind">macOS</span><span class="node-step"></span></div>
                   <div class="node-title">macOS 桌面端</div>
                   <div class="node-summary"><code>hiddenInset</code> 左侧红绿灯 78px 安全区（全屏自动归零），打包 <code>.dmg</code> / <code>.zip</code></div>
-                  <span class="node-file">desktop/src/platform.ts</span>
+                  <span class="node-file">studio/src/utils/platformHost.ts</span>
                 </button>
                 <button class="node" data-node="desktop-win-lin" data-tone="blue" type="button">
                   <div class="node-top"><span class="node-kind">WIN / LINUX</span><span class="node-step"></span></div>
                   <div class="node-title">Windows / Linux 桌面</div>
                   <div class="node-summary">Win <code>titleBarOverlay</code> 138px / Linux 自定义控制栏 132px；NSIS / AppImage / deb</div>
-                  <span class="node-file">desktop/package.json</span>
+                  <span class="node-file">studio/src/utils/platformHost.ts</span>
                 </button>
                 <button class="node" data-node="platform-host" data-tone="teal" type="button">
                   <div class="node-top"><span class="node-kind">BRIDGE</span><span class="node-step"></span></div>
@@ -803,7 +803,7 @@
                   <div class="node-top"><span class="node-kind">SIDECAR</span><span class="node-step"></span></div>
                   <div class="node-title">Desktop Sidecar 守护进程</div>
                   <div class="node-summary">桌面端仅绑定 <code>127.0.0.1</code> 随机空闲端口，隔离 <code>&lt;userData&gt;/workspace</code>，退出/更新前安全回收</div>
-                  <span class="node-file">desktop/src/sidecar.ts</span>
+                  <span class="node-file">server.ts</span>
                 </button>
               </div>
             </div>
@@ -1032,10 +1032,10 @@
         deny: [
           '严禁开启 `nodeIntegration: true` 或在 `studio/` 业务代码中直接引入 Electron / Node 原生模块。',
           '严禁前端伪造 OS 红绿灯或绕过 `PlatformHost` 分支硬编码系统路径。',
-          '桌面包 `desktop/` 不与根目录 `package.json` 互相污染，确保云端 Docker/Headless 部署零 Electron 依赖。'
+          '旧桌面包 `desktop/` 已移除，新客户端在仓库根目录 `apps/desktop`；云端 Docker/Headless 部署零 Electron 依赖。'
         ],
         proto: 'Electron `contextBridge.exposeInMainWorld`（受限 IPC 白名单通道）+ HTTP/SSE；全屏状态通过 `fullscreenchange` 自动塌缩安全留白。',
-        files: ['shared/platform-host.ts', 'studio/src/utils/platformHost.ts', 'desktop/src/preload.ts', 'desktop/src/platform.ts', 'desktop/src/main.ts', 'desktop/src/splash.ts']
+        files: ['shared/platform-host.ts', 'studio/src/utils/platformHost.ts']
       },
       'B-B': {
         id: 'B-B',
@@ -1055,7 +1055,7 @@
           '严禁将明文 `om_mcp_*` / `om_brg_*` / `om_trg_*` Token 或用户 API Key 落盘或写入诊断包。'
         ],
         proto: 'HTTPS / HTTP Loopback (`127.0.0.1`)、Bearer Token（SHA-256 存储哈希）、Trigger HMAC `X-OpenMotion-Signature: sha256=...`。',
-        files: ['server.ts', 'desktop/src/sidecar.ts', 'gateway/mcp-http.ts', 'gateway/triggers.ts', 'scripts/diagnostics.mjs']
+        files: ['server.ts', 'gateway/mcp-http.ts', 'gateway/triggers.ts', 'scripts/diagnostics.mjs']
       },
       'B-C': {
         id: 'B-C',
@@ -1140,7 +1140,7 @@
         allow: ['通过原生 macOS 菜单调用“检查更新”、“导出诊断日志”、“上报问题”及加入社区群聊。'],
         deny: ['禁止在渲染层直接写入 CSS 硬编码左侧边距而不响应宿主全屏切换事件。'],
         proto: 'Electron BrowserWindow (`mac`) + Preload IPC',
-        files: ['desktop/src/platform.ts', 'desktop/src/main.ts', 'studio/src/motion/ApplicationChrome.tsx']
+        files: ['studio/src/motion/ApplicationChrome.tsx']
       },
       'desktop-win-lin': {
         kind: 'Layer 1 · Windows & Linux 客户端',
@@ -1152,7 +1152,7 @@
         allow: ['使用共享 `IconButton` 渲染最小化 / 最大化 / 还原 / 关闭控件并双向同步窗口状态。'],
         deny: ['不得使用未对齐设计体系 tokens 的自定义 DOM 标题栏或硬编码色值。'],
         proto: 'Electron `titleBarOverlay` / Linux Frameless IPC',
-        files: ['desktop/src/platform.ts', 'desktop/package.json', 'studio/src/motion/ApplicationChrome.tsx', '.github/workflows/desktop-release.yml']
+        files: ['studio/src/motion/ApplicationChrome.tsx']
       },
       'platform-host': {
         kind: 'Layer 1 · 平台宿主抽象桥',
@@ -1164,7 +1164,7 @@
         allow: ['检查 `window.openmotionDesktop` 注入能力，处理更新进度反馈与安全重启安装。'],
         deny: ['禁止在未检测环境支持的情况下直接抛出异常阻塞 Web 渲染。'],
         proto: 'Electron `contextBridge` API (`openmotionDesktop`)',
-        files: ['shared/platform-host.ts', 'studio/src/utils/platformHost.ts', 'desktop/src/preload.ts', 'desktop/src/splash.ts', 'desktop/src/menu.ts', 'desktop/src/updater.ts', 'desktop/src/logger.ts']
+        files: ['shared/platform-host.ts', 'studio/src/utils/platformHost.ts']
       },
       'http-gateway': {
         kind: 'Layer 2 · 控制平面网关',
@@ -1200,7 +1200,7 @@
         allow: ['将数据孤立存入 `<userData>/workspace`，将崩溃标记写入 `session-state.json` 并在日志导出时脱敏打包。'],
         deny: ['桌面 Sidecar 不得默认监听 `0.0.0.0` 公网网卡。'],
         proto: 'Node Child Process + Loopback HTTP Healthcheck',
-        files: ['desktop/src/sidecar.ts', 'desktop/src/logger.ts', 'scripts/diagnostics.mjs']
+        files: ['scripts/diagnostics.mjs']
       },
       'mcp-stdio': {
         kind: 'Layer 3 · 本地 Stdio MCP',
@@ -1397,7 +1397,7 @@
         allow: ['桌面端自动启用 local-direct 预热的本机 CLI；网页端按需调度 Bridge 或云端 Agent 运行时。'],
         deny: ['Studio 前端不直接执行文件级并发修改或自行维护离线状态分支。'],
         proto: 'SPA Fetch/SSE → server.ts → Super Agent → Local/Cloud Agent → MCP → Phase1/Design/Media Core',
-        files: ['studio/src/utils/platformHost.ts', 'desktop/src/sidecar.ts', 'gateway/super-agent.ts', 'gateway/local-agents.ts', 'phase1.ts'],
+        files: ['studio/src/utils/platformHost.ts', 'gateway/super-agent.ts', 'gateway/local-agents.ts', 'phase1.ts'],
         nodes: ['web-browser', 'desktop-mac', 'desktop-win-lin', 'platform-host', 'sidecar-ctl', 'http-gateway', 'super-agent', 'rt-local', 'mcp-stdio', 'mcp-registry', 'domain-core', 'local-store'],
         boundaries: ['B-A', 'B-C', 'B-D'],
         edges: [
@@ -1504,8 +1504,8 @@
     };
 
     const MATRIX_ROWS = [
-      { id: 'B-A', sides: 'Studio 前端 ↔ OS 原生外壳', proto: 'Electron contextBridge IPC', deny: '禁止渲染进程启用 nodeIntegration / 直接触碰本机密钥与底层 FS', files: 'shared/platform-host.ts · desktop/src/preload.ts · desktop/src/platform.ts' },
-      { id: 'B-B', sides: '网络入口 ↔ 控制平面网关', proto: 'Loopback / HTTPS + Bearer Token (SHA-256) + HMAC', deny: '云端严禁无 Token 放行 `/mcp`；`read` 令牌严禁越权写入 (`-32003`)', files: 'server.ts · desktop/src/sidecar.ts · gateway/mcp-http.ts' },
+      { id: 'B-A', sides: 'Studio 前端 ↔ OS 原生外壳', proto: 'Electron contextBridge IPC', deny: '禁止渲染进程启用 nodeIntegration / 直接触碰本机密钥与底层 FS', files: 'shared/platform-host.ts' },
+      { id: 'B-B', sides: '网络入口 ↔ 控制平面网关', proto: 'Loopback / HTTPS + Bearer Token (SHA-256) + HMAC', deny: '云端严禁无 Token 放行 `/mcp`；`read` 令牌严禁越权写入 (`-32003`)', files: 'server.ts · gateway/mcp-http.ts' },
       { id: 'B-C', sides: 'Agent / 触发器 ↔ 公开 MCP Hub', proto: 'MCP JSON-RPC 2.0 (Stdio & Streamable HTTP)', deny: '严禁暴露未入库私房工具；严禁绕过 `mcpRegistry` 参数校验', files: 'mcp.ts · shared/mcp-registry.ts · shared/mcp-profiles.json' },
       { id: 'B-D', sides: '云端控制面 ↔ 计算运行时 (Bridge/CLI)', proto: '本地预热直连 / 出站 SSE Bridge / openmotion-agent-v1', deny: '严禁服务端反向入站扫描用户电脑私有端口（必须用户端主动出站接入）', files: 'gateway/super-agent.ts · gateway/agent-bridge.ts · gateway/local-agents.ts' },
       { id: 'B-E', sides: '共享域服务核 ↔ 存储 & 外部云出口', proto: '文件进程锁 + atomicJson + vela-cli HTTPS + BYOK', deny: '严禁上传 `.env` / `.git` / 符号链接；严禁把凭证与用户数据写入源码库', files: 'gateway/web-publish.ts · gateway/content-batch.ts · shared/process-lock.ts' }

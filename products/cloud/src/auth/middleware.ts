@@ -66,6 +66,27 @@ export const preventAuthStorage: MiddlewareHandler<AuthEnv> = async (c, next) =>
   }
 };
 
+export function optionalBrowserAuth(
+  authenticate: MiddlewareHandler<AuthEnv>,
+  allowGuestFallback?: (c: Context<AuthEnv>) => boolean,
+): MiddlewareHandler<AuthEnv> {
+  return async (c, next) => {
+    if (c.req.header('authorization') !== undefined) return authenticate(c, next);
+    if (!readBrowserSessionToken(parseCookies(c.req.header('cookie')))) return next();
+    if (!allowGuestFallback) return authenticate(c, next);
+    const canFallback = allowGuestFallback(c);
+
+    // Keep downstream errors (including private item 404s) outside the session fallback.
+    try {
+      const response = await authenticate(c, async () => {});
+      if (response && (!canFallback || (response.status !== 401 && response.status !== 404))) return response;
+    } catch (err) {
+      if (!canFallback || !isCloudError(err) || (err.status !== 401 && err.code !== 'PROJECT_NOT_FOUND')) throw err;
+    }
+    await next();
+  };
+}
+
 export interface AuthMiddlewareDeps {
   config: AppConfig;
   store: AuthStore;

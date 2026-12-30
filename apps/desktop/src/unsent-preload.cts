@@ -53,7 +53,7 @@ function visible(el: HTMLElement): boolean {
     Array.from(el.getClientRects()).some(rect => rect.width > 0 && rect.height > 0);
 }
 
-function hasUnsent(doc: Document, updating = false): boolean {
+function hasUnsent(doc: Document, updating = false, framesOnly = false): boolean {
   const elements = Document.prototype.querySelectorAll.call(doc, "input,textarea,[contenteditable],iframe,frame");
   for (const el of elements as NodeListOf<HTMLElement>) {
     if (el.matches("iframe,frame")) {
@@ -62,6 +62,7 @@ function hasUnsent(doc: Document, updating = false): boolean {
       if (child && hasUnsent(child)) return true;
       continue;
     }
+    if (framesOnly) continue;
     // A child may accept input before load or replace its document. Inspect
     // its current controls without relying on event history in that frame.
     if (doc === document && !edited.has(el)) continue;
@@ -113,6 +114,6 @@ Object.assign(window, {
     watching.resolve(false);
     watching = undefined;
   },
-  hasUnsent: (updating = false) => hasUnsent(document, updating),
+  hasUnsent: (updating = false, framesOnly = false) => hasUnsent(document, updating, framesOnly),
   hasPreviewText: () => hasPreviewText(document),
 });

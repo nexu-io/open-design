@@ -2,6 +2,7 @@ import type {
   HtmlCommunityComment,
   HtmlCommunityItem,
   HtmlCommunityModerationStatus,
+  HtmlCommunitySeoTemplates,
   HtmlCommunityStats,
   HtmlUserProfile,
 } from '../../../shared/html-community.ts';
@@ -120,6 +121,7 @@ export interface HtmlCatalogPort {
     seoDescription: string;
     heading: string;
     brandSuffix: string;
+    seoTemplates?: HtmlCommunitySeoTemplates;
   } | null;
   getCachedCategoryCopy?(locale: string, category: HtmlCommunityItem['category']): {
     label: string;

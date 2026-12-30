@@ -873,3 +873,90 @@ it('asks users to check before retrying in all other supported locales', () => {
     assert.ok(message.toLowerCase().includes(guidance[locale]), locale);
   }
 });
+
+it('OPEND-9230: prefers direct USD fields, reads structured requiredUsd on 402, and clarifies text-only token billing', async () => {
+  const { cloudDockLabel, formatCloudQuoteSummary } = await import('../web/src/store/cloudQuotePlan.ts');
+  const { formatUserError } = await import('../web/src/utils/errorDisplay.ts');
+
+  // Direct USD takes precedence in dock cost labels
+  assert.equal(cloudDockLabel({ saved: true, credits: '0', usd: 1.25 }, undefined, 1, 'Est.'), '$1.25');
+  assert.equal(cloudDockLabel({ saved: false }, undefined, 2, 'Est.', 0.08), 'Est. $0.16');
+
+  // Structured requiredUsd on 402 error object & options (no regex on Required credits needed)
+  assert.equal(
+    formatUserError({ message: 'HTTP 402 Insufficient balance', requiredUsd: 18.166 }, 'zh-CN'),
+    'OpenDesign 余额不足（本次需 $18.17），本次未扣费',
+  );
+  assert.equal(
+    formatUserError({ message: 'HTTP 402', billing: { requiredUsd: 0.004 } }, 'en-US'),
+    'Insufficient OpenDesign balance (<$0.01 required, not charged)',
+  );
+  assert.equal(
+    formatUserError('HTTP 402 Insufficient balance (Required: $2.50)', 'en-US'),
+    'Insufficient OpenDesign balance ($2.50 required, not charged)',
+  );
+  // Comma-formatted credits, comma-formatted USD, and single-decimal USD
+  assert.equal(
+    formatUserError('HTTP 402 Insufficient credits (Required credits: 12,345)', 'en-US'),
+    'Insufficient OpenDesign balance ($1.23 required, not charged)',
+  );
+  assert.equal(
+    formatUserError('HTTP 402 Insufficient balance (Required: $1,234.56)', 'en-US'),
+    'Insufficient OpenDesign balance ($1,234.56 required, not charged)',
+  );
+  assert.equal(
+    formatUserError('HTTP 402 Insufficient balance (Required: $1.2)', 'en-US'),
+    'Insufficient OpenDesign balance ($1.20 required, not charged)',
+  );
+  // formatCloudQuoteError preserves requiredUsd on 402 ApiError body
+  const { formatCloudQuoteError } = await import('../web/src/store/cloudQuotePlan.ts');
+  const { ApiError } = await import('../web/src/api/job-poll.ts');
+  assert.equal(
+    formatCloudQuoteError(
+      new ApiError('HTTP 402', 402, { error: 'INSUFFICIENT_BALANCE', requiredUsd: 18.166 }),
+      'zh-CN',
+      { changed: 'changed', failed: 'failed' },
+    ),
+    '可用余额不足（本次需 $18.17），本次未提交生成，请充值后重试。',
+  );
+  assert.equal(
+    formatCloudQuoteError(
+      new ApiError('HTTP 402', 402, { error: 'INSUFFICIENT_BALANCE', requiredUsd: 1.2 }),
+      'en-US',
+      { changed: 'changed', failed: 'failed' },
+    ),
+    'Insufficient balance ($1.20 required). No generation was submitted.',
+  );
+
+  // Pure-text quote summary never displays $0.00
+  const textNode = makeNode('txt-1', 'text', { model: 'gemini-3.8-flash', label: '分镜脚本' });
+  const imgNode = makeNode('img-1', 'image', { model: 'opendesign:nano-banana-3', label: '角色定妆' });
+  const textSummaryZh = formatCloudQuoteSummary(
+    { nodes: [textNode] },
+    { quoteId: 'q-txt', baselineCost: '0', baselineCostUsd: 0, retakeCap: '0', retakeCapUsd: 0, usageBilledTextNodeCount: 1, pricedNodeIds: ['txt-1'] },
+    { targetIds: ['txt-1'], skippedCompletedCount: 0, skippedUnpricedCount: 0 },
+    'zh-CN',
+  );
+  assert.match(textSummaryZh, /按实际 token 用量计费/);
+  assert.doesNotMatch(textSummaryZh, /\$0\.00/);
+
+  const textSummaryEn = formatCloudQuoteSummary(
+    { nodes: [textNode] },
+    { quoteId: 'q-txt', baselineCost: '0', baselineCostUsd: 0, retakeCap: '0', retakeCapUsd: 0, usageBilledTextNodeCount: 1, pricedNodeIds: ['txt-1'] },
+    { targetIds: ['txt-1'], skippedCompletedCount: 0, skippedUnpricedCount: 0 },
+    'en-US',
+  );
+  assert.match(textSummaryEn, /Billed by actual token usage/);
+  assert.doesNotMatch(textSummaryEn, /\$0\.00/);
+
+  // Mixed media + text batch shows media USD + separate text token-billing note
+  const mixedSummaryZh = formatCloudQuoteSummary(
+    { nodes: [imgNode, textNode] },
+    { quoteId: 'q-mix', baselineCost: '12000', baselineCostUsd: 1.2, retakeCap: '2400', retakeCapUsd: 0.24, usageBilledTextNodeCount: 1, pricedNodeIds: ['img-1', 'txt-1'] },
+    { targetIds: ['img-1', 'txt-1'], skippedCompletedCount: 0, skippedUnpricedCount: 0 },
+    'zh-CN',
+  );
+  assert.match(mixedSummaryZh, /预计消耗 \$1\.20/);
+  assert.match(mixedSummaryZh, /重拍上限：\$0\.24/);
+  assert.match(mixedSummaryZh, /另含 1 个文本节点，将按实际 token 用量单独计费/);
+});

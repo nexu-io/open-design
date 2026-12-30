@@ -106,6 +106,7 @@ export type RouteViewportProps = {
   assetLibraryEpoch: number;
   communityHubArrival: number;
   agentHomeVisit: number;
+  newProjectVisit?: number | null;
   selectedAgentMode?: string | null;
   studioDrafts: RefObject<Map<string, AssetDraft>>;
   skillBriefs: RefObject<Map<string, SkillParameters>>;
@@ -159,6 +160,7 @@ export function RouteViewport({
   assetLibraryEpoch,
   communityHubArrival,
   agentHomeVisit,
+  newProjectVisit = null,
   selectedAgentMode,
   studioDrafts,
   skillBriefs,
@@ -313,7 +315,7 @@ export function RouteViewport({
   }), [assetLibraryEpoch]);
   useUnsentContent(() => Boolean(homeBriefRef.current.trim()) || Boolean(adsDraft.brief.current?.heroUrl.trim()) || [...skillBriefs.current.values()].some(hasSkillBriefContent));
   // Film & Drama saves its text, which the user can leave behind without opening that page again.
-  useUnsentContent(() => opentvCloudEnabled && hasTvDraft(safeLocalStorage()));
+  useUnsentContent(() => opentvCloudEnabled && hasTvDraft(safeLocalStorage()), { restored: true });
   const designProjectCompanionActive = Boolean(designStudioCloudActive && page.designProject);
   const unifiedSuperAgentActive = superAgentActive || gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive;
   const handleSuperAgentChatIdChange = useStableSuperAgentChatIdChange({
@@ -779,6 +781,7 @@ export function RouteViewport({
             onKeepAliveStateChange={setAgentRetained}
             chatId={gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive ? null : page.superAgentChat}
             homeVisit={agentHomeVisit}
+            newProjectVisit={newProjectVisit}
             requestedModeExplicit={Boolean(selectedAgentMode && selectedAgentMode === (gameStudioActive ? 'game' : designStudioCloudActive ? 'design' : tvCanvasCompanionActive ? 'tv' : page.superAgentMode))}
             requestedMode={gameStudioActive ? 'game' : designStudioCloudActive ? 'design' : tvCanvasCompanionActive ? 'tv' : (page.superAgentMode ?? null)}
             requestedDesignModule={

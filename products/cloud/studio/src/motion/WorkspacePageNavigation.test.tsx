@@ -1,5 +1,8 @@
 import { checkStarterSettings, checkSweepDismissal } from './motionNavigation.test-utils';
 import { mockDraftUpload, uploadDraftAttachment } from './workspaceDraftTestHelpers';
+import { typeInComposer } from '../super-agent/motionComposer.test-utils';
+import { getNearestEditorFromDOMNode, UNDO_COMMAND } from 'lexical';
+import { HOST_CAPABILITIES, hostOk, type UniversalHostBridge } from '../../../shared/desktop-contract';
 import { registerWorkspaceHeaderCases } from './workspaceHeaderCases';
 import { registerStudioRoutingConvergenceCases } from './studioRoutingConvergenceCases';
 import { loadWorkspaceSearchResults, workspaceMenuImports } from './workspaceFeatureImports';
@@ -1592,7 +1595,7 @@ it('lists primary destinations in the browse top bar and switches to the Super A
   expect(container.querySelector('.om-app-sidebar-new-task')?.getAttribute('aria-current')).toBe('page');
   const railNav = container.querySelector('.om-app-sidebar nav.om-app-sidebar-nav')!;
   const railDestinations = [...railNav.querySelectorAll('button')].map(node => node.querySelector('.om-app-sidebar-item-label')?.textContent?.trim());
-  expect(railDestinations).toEqual(['Explore inspiration', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio', 'Video', 'Image', 'Audio']);
+  expect(railDestinations).toEqual(['Explore inspiration', 'HTML Community', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio', 'Video', 'Image', 'Audio']);
   expect([...railNav.querySelectorAll('[data-badge]')].map(node => [node.getAttribute('data-studio'), node.getAttribute('data-badge')])).toEqual([['tv', 'NEW']]);
   expect(railNav.querySelector('[data-studio="ads"] [data-sidebar-icon]')?.getAttribute('data-sidebar-icon')).toBe('ads-studio-line');
   const createAction = container.querySelector('.om-app-sidebar .om-app-sidebar-new-task')!;
@@ -1679,6 +1682,54 @@ it('keeps Explore in the workspace from the inspiration shortcut and full-width 
   expect(container.querySelector('.om-home-topnav')).not.toBeNull();
 });
 
+it('keeps Community next to inspiration in the workspace and selects just the current destination', async () => {
+  history.replaceState(null, '', '/studios/game');
+  await mount();
+  const sidebar = container.querySelector('.om-app-sidebar')!;
+  const communityIcon = button('HTML Community').querySelector('.om-app-sidebar-hover-icon')!;
+  for (const variant of ['line', 'fill']) {
+    const svg = communityIcon.querySelector(`[data-variant="${variant}"]`);
+    expect(svg?.getAttribute('data-odui-icon')).toBe(`code-box-${variant}`);
+  }
+  const expectCommunity = () => {
+    expect(location.pathname).toBe('/html-explore');
+    expect(page()).toMatchObject({ htmlCommunity: true, workspaceRail: true });
+    expect(container.querySelector('.om-app-sidebar')).toBe(sidebar);
+    expect([...sidebar.querySelectorAll('[aria-current="page"]')]).toEqual([button('HTML Community')]);
+    expect(communityIcon.getAttribute('data-filled')).toBe('true');
+    expect(container.querySelector('.om-app-stage-body[data-workspace-explore]')).not.toBeNull();
+    expect(container.querySelector('.om-explore-module-tabs-bar')).toBeNull();
+  };
+  expect(communityIcon.hasAttribute('data-filled')).toBe(false);
+  await click('HTML Community');
+  expectCommunity();
+  await click('Explore inspiration');
+  expect(page()).toMatchObject({ explore: true, workspaceRail: true });
+  expect([...sidebar.querySelectorAll('[aria-current="page"]')]).toEqual([button('Explore inspiration')]);
+  expect(communityIcon.hasAttribute('data-filled')).toBe(false);
+  await traverse(-1);
+  expectCommunity();
+  await visitPath('/html-explore');
+  expect(location.search).toBe('');
+  expect(container.querySelector('.om-app-sidebar')).not.toBeNull();
+  expect(container.querySelector('.om-home-topnav')).toBeNull();
+});
+
+it('hides the Community shortcut when HTML hosting is disabled', async () => {
+  const runtime = document.createElement('meta');
+  runtime.content = 'cloud-diskless';
+  runtime.dataset.htmlCommunityDisabled = '1';
+  document.head.append(runtime);
+  try {
+    history.replaceState(null, '', '/explore?entry=workspace');
+    await mount();
+    expect(button('Explore inspiration')).toBeTruthy();
+    expect(button('HTML Community')).toBeUndefined();
+  } finally {
+    runtime.remove();
+  }
+});
+
 it('keeps the workspace sidebar docked across asset generation, scene changes and history', async () => {
   history.replaceState(null, '', '/agent');
   await mount();
@@ -1730,7 +1781,7 @@ it('localizes every top navigation destination and workspace rail label in Chine
   const railNav = container.querySelector('.om-app-sidebar nav.om-app-sidebar-nav')!;
   const railDestinations = [...railNav.querySelectorAll('button')].map(node => node.querySelector('.om-app-sidebar-item-label')?.textContent?.trim());
   expect(railNav.querySelector('[role="group"][aria-label="快速生成"] h2')?.textContent).toBe('快速生成');
-  expect(railDestinations).toEqual(['灵感探索', '资产库', 'MCP', '营销广告', '影视漫剧', '视频工作室', '设计工作室', '游戏工作室', '视频', '图片', '音频']);
+  expect(railDestinations).toEqual(['灵感探索', 'HTML 社区', '资产库', 'MCP', '营销广告', '影视漫剧', '视频工作室', '设计工作室', '游戏工作室', '视频', '图片', '音频']);
   expect(container.querySelector('.om-app-sidebar-tasks .om-sa-chat-empty')?.textContent).toBe('创作任务会记录在这里');
   expect(container.querySelector('.om-app-sidebar .om-app-sidebar-new-task .om-app-sidebar-item-label')?.textContent?.trim()).toBe('创作');
 });
@@ -3054,6 +3105,109 @@ it('preserves unsent audio prompt and uploaded attachment when returning Home vi
   expect(location.pathname + location.search).toBe('/agent?mode=audio');
   expect(editor().textContent).toBe(attachedDraft);
   expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+});
+
+it.each([
+  ['Home', '/agent'],
+  ['Audio', '/agent?mode=audio'],
+  ['Coding', '/agent?mode=coding'],
+  ['Design', '/agent?mode=design'],
+  ['Motion', '/studios/motion'],
+] as const)('preserves unsent %s prompt and uploaded attachment across desktop File -> New Project', async (studioLabel, startUrl) => {
+  const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  const bridge: UniversalHostBridge = {
+    info: async () => ({
+      hostKind: 'desktop', shellVersion: '1.0.0', contractVersion: '1.0.0',
+      platform: 'darwin', arch: 'arm64', releaseChannel: 'stable', isPackaged: true,
+    }),
+    capabilities: async () => [{ name: HOST_CAPABILITIES.WINDOW, version: '1.0.0', status: 'available' }],
+    invoke: async () => hostOk({}),
+    subscribe: (capability, event, callback) => {
+      const key = `${capability}:${event}`;
+      let set = listeners.get(key);
+      if (!set) { set = new Set(); listeners.set(key, set); }
+      set.add(callback);
+      return () => { set?.delete(callback); };
+    },
+  };
+  window.__OPENMOTION_HOST__ = bridge;
+  try {
+    history.replaceState(null, '', startUrl);
+    mockDraftUpload(fetcher);
+    await mount();
+    await waitForMount(
+      () => listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`)?.size,
+      'desktop menu subscription',
+    );
+    const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+    await waitForMount(editor, `${studioLabel} composer`);
+    const prompt = `${studioLabel} custom draft prompt`;
+    await typeInComposer(editor(), prompt);
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded attachment');
+    const attachedDraft = editor().textContent!;
+    expect(attachedDraft).toContain(prompt);
+    expect(attachedDraft).toContain('notes.txt');
+
+    const emitNewProject = async () => {
+      await act(async () => {
+        for (const cb of listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`) ?? []) cb('new-project');
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+    };
+
+    // File -> New Project opens a clean /agent composer.
+    await emitNewProject();
+    expect(location.pathname + location.search).toBe('/agent');
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+    expect(container.querySelector('.om-sa-composer-chips')).toBeNull();
+
+    if (studioLabel === 'Home') {
+      // Undo restores the outgoing Home prompt and uploaded attachment.
+      const lexicalEditor = getNearestEditorFromDOMNode(editor())!;
+      await act(async () => { lexicalEditor.dispatchCommand(UNDO_COMMAND, undefined); });
+      expect(editor().textContent).toBe(attachedDraft);
+      expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+
+      // A second New Project clears again, and Browser Back restores the original Home composer.
+      await emitNewProject();
+      expect(editor().textContent).toBe('');
+      expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+      await traverse(-1);
+      expect(location.pathname + location.search).toBe('/agent');
+      expect(editor().textContent).toBe(attachedDraft);
+      expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+
+      // Revisiting /agent after leaving a New Project also restores the preserved Home draft.
+      await emitNewProject();
+      expect(editor().textContent).toBe('');
+      await visitExplore();
+      await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+      expect(location.pathname + location.search).toBe('/agent');
+      expect(editor().textContent).toBe(attachedDraft);
+      expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+      return;
+    }
+
+    // Back restores the outgoing mode/studio prompt and attachment.
+    await traverse(-1);
+    expect(location.pathname + location.search).toBe(startUrl);
+    expect(editor().textContent).toBe(attachedDraft);
+    expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+
+    // Trigger New Project again and revisit the original route directly.
+    await emitNewProject();
+    expect(location.pathname + location.search).toBe('/agent');
+    expect(editor().textContent).toBe('');
+    await act(async () => writeWorkspaceHistory(startUrl));
+    expect(location.pathname + location.search).toBe(startUrl);
+    expect(editor().textContent).toBe(attachedDraft);
+    expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+  } finally {
+    delete window.__OPENMOTION_HOST__;
+  }
 });
 
 it('keeps separate drafts across workspace destinations and direct visits to OpenAds', async () => {
