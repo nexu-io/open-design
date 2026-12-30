@@ -36,7 +36,7 @@ jobs:
         include:
           # One file takes over three minutes, so it runs on its own.
           - { suite: studio-navigation, shard: 1/1 }
-          # The files that read studio/build. Only this job spends a minute on the Studio bundle.
+          # The files that read the Studio bundle. Only this job spends a minute building it.
           - { suite: runtime-build, shard: 1/1 }
           - { suite: cloud, shard: 1/2 }
           - { suite: cloud, shard: 2/2 }
@@ -47,7 +47,7 @@ jobs:
       APP_TELEMETRY: "0"
       NODE_COMPILE_CACHE: /tmp/node-compile-cache
       STUDIO_TEST: npx vitest run --config studio/vitest.config.ts --testTimeout=15000 --reporter=dot --reporter=junit --outputFile.junit=${{ github.workspace }}/results.xml
-      READS_BUILD: studio/build|build:studio
+      READS_BUILD: studio/build|build:studio|data-motion-studio|Chinese display titles
       NAVIGATION: src/motion/WorkspacePageNavigation.test.tsx
       HYPERFRAMES_BROWSER_PATH: /usr/bin/google-chrome
       HYPERFRAMES_FFMPEG_PATH: /usr/bin/ffmpeg
@@ -93,6 +93,8 @@ jobs:
                 npm run build:inline
                 npm run build:template-cards
                 for script in build-browser-export.mjs build-template-guide.mjs build-local-edit.mjs build-flow-capabilities.ts; do node "scripts/$script"; done
+                # The server does not start without this page. Tests that read the real one run in runtime-build.
+                echo '<!doctype html><title>Studio</title>' > studio/build/index.html
               fi
               npm run build:tracking
               wait "$browser"
