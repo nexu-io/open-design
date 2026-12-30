@@ -374,3 +374,49 @@ it('explains why the last trigger run failed and leaves successful triggers unch
   expect(row('Broken').querySelector('[data-trigger-failure]')?.textContent).toBe('Last run failed');
   expect(row('Healthy').querySelector('[data-trigger-failure]')).toBeNull();
 });
+
+it('recovers from a failed MCP status read and serializes token mutations through the list refresh', async () => {
+  const load = Promise.withResolvers<Response>();
+  const issue = Promise.withResolvers<Response>();
+  const reload = Promise.withResolvers<Response>();
+  const revoke = Promise.withResolvers<Response>();
+  const token = { id: 'test-id', label: 'Test', scope: 'read', prefix: 'test' };
+  const status = { publicEndpoint: 'https://example.test/mcp', tokens: [token] };
+  const request = vi.fn()
+    .mockRejectedValueOnce(new Error('Offline'))
+    .mockReturnValueOnce(load.promise)
+    .mockReturnValueOnce(issue.promise)
+    .mockReturnValueOnce(reload.promise)
+    .mockReturnValueOnce(revoke.promise)
+    .mockResolvedValueOnce(Response.json({ ...status, tokens: [] }));
+  vi.stubGlobal('fetch', request);
+  const toast = vi.fn();
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => root.render(<I18nProvider initialLocale="en"><AgentMcpTokensCard showToast={toast} /></I18nProvider>));
+  const retry = findButton('Retry');
+  await act(async () => { retry.click(); retry.click(); });
+  expect(retry.getAttribute('aria-busy')).toBe('true');
+  expect(request).toHaveBeenCalledTimes(2);
+  await act(async () => load.resolve(Response.json({ ...status, tokens: [] })));
+  const create = findButton('Issue MCP token');
+  await act(async () => { create.click(); create.click(); });
+  expect(create.getAttribute('aria-busy')).toBe('true');
+  expect(request).toHaveBeenCalledTimes(3);
+  await act(async () => issue.resolve(Response.json({
+    summary: token, configs: { streamableHttpJson: '{}', claudeCli: 'example' },
+  })));
+  expect(toast).toHaveBeenCalledWith(expect.stringContaining('MCP access token ready'), 'info');
+  expect(create.disabled).toBe(true);
+  await act(async () => reload.resolve(Response.json(status)));
+  const remove = findButton('Revoke token');
+  await act(async () => { remove.click(); remove.click(); });
+  expect(remove.getAttribute('aria-busy')).toBe('true');
+  expect(create.disabled).toBe(true);
+  expect(request).toHaveBeenCalledTimes(5);
+  await act(async () => revoke.resolve(new Response(null, { status: 204 })));
+  expect(toast).toHaveBeenCalledWith('MCP access token revoked', 'info');
+  expect(host.textContent).not.toContain('Revoke token');
+  expect(create.disabled).toBe(false);
+});

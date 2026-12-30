@@ -84,6 +84,8 @@ export function McpDeveloperDrawer({
   info,
   failed,
   retry,
+  retrying,
+  copying,
   supported,
   deepLinkExample,
   manualScenario,
@@ -96,6 +98,8 @@ export function McpDeveloperDrawer({
   info: IntegrationInfo | null;
   failed: boolean;
   retry: () => void;
+  retrying: boolean;
+  copying: string | null;
   supported: boolean;
   deepLinkExample?: string | null;
   manualScenario: { id: string; text: string } | null;
@@ -263,11 +267,12 @@ export function McpDeveloperDrawer({
                       </div>
                     </details>
                   )}
-                  {item.id === 'review-comments' && failed && <SettingsError retry={retry} />}
+                  {item.id === 'review-comments' && failed && <SettingsError retry={retry} loading={retrying} />}
                   <Button
                     variant="plain"
                     className="om-text-link"
-                    disabled={item.id === 'review-comments' && !info}
+                    loading={copying === item.id}
+                    disabled={copying !== null || (item.id === 'review-comments' && !info)}
                     onClick={() => void onCopyCapability(item)}
                   >
                     {t('Copy an example')}

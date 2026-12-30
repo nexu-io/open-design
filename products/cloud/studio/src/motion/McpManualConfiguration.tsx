@@ -1,3 +1,4 @@
+import { usePendingAction } from './usePendingAction';
 import { Button } from 'open-design-ui/button';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { IntegrationHost } from '../../../shared/integration';
@@ -21,6 +22,7 @@ export function McpManualConfiguration({ host, value, onCopy, children, streamab
   children: ReactNode;
 }) {
   const { t } = useI18n();
+  const copy = usePendingAction();
   const codeId = useId();
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -62,17 +64,18 @@ export function McpManualConfiguration({ host, value, onCopy, children, streamab
           className="om-mcp-manual-copy"
           aria-label={t('Copy configuration')}
           disabled={!value}
-          onClick={() => void copyConfiguration()}
+          loading={copy.pending !== null}
+          icon={copied ? <RiCheckLine size={16} /> : <RiFileCopyLine size={16} />}
+          onClick={() => void copy.run('config', copyConfiguration)}
         >
-          {copied ? <RiCheckLine size={16} /> : <RiFileCopyLine size={16} />}
           {t(copied ? 'Copied' : 'Copy')}
         </Button>
       </div>
-      <pre className="om-mcp-manual-code" id={codeId} data-preview={!expanded || undefined} tabIndex={expanded ? 0 : undefined}>
+      <pre className="om-mcp-manual-code" id={codeId} data-preview={preview !== value && !expanded || undefined} tabIndex={expanded ? 0 : undefined}>
         <code>{expanded ? value : preview}</code>
       </pre>
       <div className="om-mcp-manual-footer-actions">
-        <Button
+        {preview !== value && <Button
           type="button"
           variant="plain"
           className="om-mcp-manual-link om-mcp-manual-expand"
@@ -82,7 +85,7 @@ export function McpManualConfiguration({ host, value, onCopy, children, streamab
         >
           {t(expanded ? 'Hide full configuration' : 'View full configuration')}
           <RiArrowDownSLine size={16} />
-        </Button>
+        </Button>}
         <div className="om-mcp-manual-resources">{children}</div>
       </div>
     </>

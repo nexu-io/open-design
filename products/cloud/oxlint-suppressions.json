@@ -6769,9 +6769,6 @@
     },
     "od/no-raw-fetch": {
       "count": 3
-    },
-    "od/no-swallowed-catch": {
-      "count": 2
     }
   },
   "studio/src/motion/AgentRuntimeSettings.test.tsx": {
@@ -7444,7 +7441,7 @@
       "count": 1
     },
     "od/no-product-token": {
-      "count": 9
+      "count": 8
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -7460,7 +7457,7 @@
   },
   "studio/src/motion/McpHostedGameGuide.tsx": {
     "od/no-product-token": {
-      "count": 7
+      "count": 5
     }
   },
   "studio/src/motion/McpManualConfiguration.tsx": {

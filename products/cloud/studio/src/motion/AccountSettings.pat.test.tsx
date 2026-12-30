@@ -128,10 +128,25 @@ it('renders #account-tokens when patAuthEnabled is true and supports create (90d
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
 
+  const reload = Promise.withResolvers<{ tokens: PersonalAccessTokenRecord[] }>();
+  const refresh = section!.querySelector<HTMLButtonElement>('[aria-label="Refresh tokens"]')!;
+  hooks.request.mockReturnValueOnce(reload.promise);
+  const calls = hooks.request.mock.calls.length;
+  await act(async () => { refresh.click(); refresh.click(); });
+  expect(hooks.request).toHaveBeenCalledTimes(calls + 1);
+  expect(refresh.getAttribute('aria-busy')).toBe('true');
+  await act(async () => reload.reject(new Error('Offline')));
+  expect(refresh.disabled).toBe(false);
+  expect(document.querySelector('.motion-feedback-layer')?.textContent).toContain('Could not load personal access tokens.');
+  await act(async () => refresh.click());
+  expect(document.body.textContent).toContain('Tokens refreshed');
+
   const form = section!.querySelector('form')!;
   await act(async () => {
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   });
+  expect(hooks.request.mock.calls.filter(([, method]) => method === 'POST')).toHaveLength(1);
 
   expect(hooks.request).toHaveBeenCalledWith('tokens', 'POST', {
     name: 'od-eval runner',

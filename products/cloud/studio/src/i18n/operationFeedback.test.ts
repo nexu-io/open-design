@@ -125,3 +125,11 @@ it('OPEND-6653: translates cloud agent turn-start failures without collapsing in
     }
   }
 });
+
+it('localizes account refresh and settings recovery feedback in every supported language', () => {
+  for (const { locale } of languages.filter(item => item.locale !== 'en')) {
+    for (const key of ['Account refreshed', 'Tokens refreshed', 'Could not start sign-in', 'Could not update account', 'Could not load settings', 'Could not copy. Select and copy the text manually.']) {
+      expect(translate(locale, key), locale).not.toBe(key);
+    }
+  }
+});

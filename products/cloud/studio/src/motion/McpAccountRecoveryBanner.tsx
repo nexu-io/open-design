@@ -186,6 +186,7 @@ export function McpAccountRecoveryBanner({
             variant="primary" type="button" data-primary
             data-testid="mcp-upgrade-handoff-cta"
             disabled={busy}
+            loading={!signedIn && busy}
             onClick={handleCta}
           >
             <RiFlashlightLine size={15} />
