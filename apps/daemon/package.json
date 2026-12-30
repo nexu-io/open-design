@@ -67,7 +67,7 @@
     "posthog-node": "5.34.6",
     "pptxgenjs": "4.0.1",
     "prom-client": "15.1.3",
-    "tar": "7.5.22",
+    "tar": "8.2.2",
     "undici": "7.29.0"
   },
   "devDependencies": {
