@@ -1,0 +1,52 @@
+/* Shared model/provider picker layout & popover rules extracted from assets.css
+   so lightweight routes (e.g. /apps/drama-ad) do not load the full 148 KB Assets stylesheet. */
+
+.om-generation-pickers { display: grid; gap: var(--motion-space-8); min-width: 0; }
+.om-generation-pickers[data-paired] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.om-generation-picker { display: grid; grid-template-rows: 1fr auto; align-items: center; gap: var(--motion-space-4); min-width: 0; }
+
+/* Model first, then provider */
+[data-motion-studio] .om-picker-trigger { display: flex; align-items: center; width: 100%; min-width: 0; justify-content: flex-start; gap: var(--motion-space-8); font-weight: var(--motion-weight-medium); }
+[data-motion-studio] .om-asset-composer[data-form-surface="subtle"] .om-picker-trigger[data-form-control="boxed"] { min-height: calc(var(--motion-control) + var(--motion-space-4)); }
+[data-motion-studio] .om-picker-trigger:not([data-form-control]) { min-height: var(--motion-control); padding: 0 var(--motion-space-10); border: 1px solid var(--motion-border); border-radius: var(--motion-radius-md); background: var(--motion-inset); color: var(--motion-strong); font-size: var(--motion-text-sm); }
+[data-motion-studio] .om-picker-trigger:not([data-form-control]):is(:hover:not(:disabled), [aria-expanded="true"]) { border-color: var(--motion-border-strong); background: var(--motion-hover); }
+.om-picker-trigger > svg:last-child { flex: none; margin-inline-start: auto; color: var(--motion-dim); }
+[data-motion-studio] .om-picker-trigger .om-avatar { width: 20px; height: 20px; border-radius: var(--motion-radius-sm); font-size: var(--motion-text-step-10); flex: none; }
+.om-picker-trigger-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.om-picker-trigger-label[data-placeholder] { color: var(--motion-muted); }
+.om-picker-popover { width: min(340px, calc(100vw - var(--motion-space-24))); display: grid; gap: var(--motion-space-8); padding: var(--motion-space-8); }
+.om-picker-search { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--motion-space-6); padding-inline: var(--motion-space-8); background: var(--motion-raised); color: var(--motion-dim); }
+.om-picker-search input { flex: 1; min-width: 0; }
+.om-picker-list { display: grid; gap: var(--motion-space-2); padding-top: var(--motion-space-4); max-height: min(320px, 48dvh); overflow-y: auto; overscroll-behavior: contain; }
+[data-motion-studio] .om-picker-option { width: 100%; min-width: 0; justify-content: flex-start; gap: var(--motion-space-8); padding: var(--motion-space-6) var(--motion-space-8); border-radius: var(--motion-radius-md); text-align: start; }
+[data-motion-studio] .om-picker-option[aria-selected="true"] { background: light-dark(var(--motion-inset), var(--motion-chrome-active)); }
+[data-motion-studio] .om-picker-option .om-avatar { width: 24px; height: 24px; border-radius: var(--motion-radius-sm); font-size: var(--motion-text-xs); flex: none; }
+.om-picker-option > svg:last-child { flex: none; color: var(--motion-accent); }
+.om-picker-option-copy { display: grid; flex: 1; min-width: 0; }
+.om-picker-option-copy strong { font-size: var(--motion-text-sm); font-weight: var(--motion-weight-medium); color: var(--motion-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.om-picker-option-copy small { font-size: var(--motion-text-step-10); color: var(--motion-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.om-picker-status { flex: none; padding: var(--od-space-2) var(--motion-space-6); border-radius: var(--motion-radius-full); border: 1px solid var(--motion-border-subtle); font-size: var(--motion-text-step-10); color: var(--motion-dim); white-space: nowrap; }
+.om-picker-option:not([data-ready]) .om-picker-option-copy strong,
+.om-picker-provider-row:not([data-ready]) .om-picker-option-copy strong { color: var(--motion-muted); }
+.om-picker-provider-row { display: flex; align-items: center; gap: var(--motion-space-4); min-width: 0; }
+.om-media-form-popup .om-picker-provider-row { padding-inline-end: var(--motion-space-4); }
+[data-motion-studio] .om-media-form-popup .om-picker-provider-row > .om-picker-option { flex: 1 1 0; width: auto; }
+:root[data-motion-ui][data-motion-studio] .om-picker-provider-row .om-picker-option:disabled { opacity: 1; cursor: not-allowed; background-color: transparent; }
+.om-picker-provider-row:not([data-ready]) .om-avatar { filter: grayscale(1); opacity: .55; }
+[data-motion-studio] .om-picker-setup { flex: none; height: auto; min-height: 0; padding: var(--motion-space-4) var(--motion-space-8); border-radius: var(--motion-radius-md); font-size: var(--motion-text-xs); font-weight: var(--motion-weight-medium); color: var(--motion-accent); }
+.om-picker-empty { margin: 0; padding: var(--motion-space-16) var(--motion-space-8); text-align: center; font-size: var(--motion-text-xs); }
+.om-picker-footer { border-top: 1px solid var(--motion-border-subtle); padding-top: var(--motion-space-6); }
+[data-motion-studio] .om-picker-footer .om-nav-item { width: 100%; justify-content: flex-start; gap: var(--motion-space-8); font-size: var(--motion-text-xs); color: var(--motion-muted); }
+
+@container model-controls (max-width: 300px) {
+  .om-generation-pickers[data-paired] { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* True-color crisp model & provider marks inside Media Studio (keeps Nano Banana, ByteDance, Alibaba recognizable!) */
+.om-mono-avatar .om-avatar,
+.om-mono-popup .om-avatar {
+  opacity: 0.94;
+}
+.om-mono-popup .om-picker-option[aria-selected="true"] .om-avatar {
+  opacity: 1;
+}
