@@ -470,3 +470,19 @@ test('FORBIDDEN_SKILL_PATTERNS catches cloud-incompatible leaks with zero false 
     );
   }
 });
+
+test('video, tv, and media skills route stylized anime/AI videos away from code-rendered Motion Studio (OPEND-9736)', async () => {
+  const pkg = await buildSkillPackage(undefined, ['tv', 'video', 'media']);
+  const byName = new Map(pkg.skills.map(skill => [skill.name, skill]));
+  const tvSkill = byName.get('tv')!;
+  const videoSkill = byName.get('video')!;
+  const mediaSkill = byName.get('media')!;
+
+  assert.match(tvSkill.description, /stylized anime/i);
+  assert.match(videoSkill.description, /Do NOT trigger for anime\/stylized AI videos/i);
+  assert.match(mediaSkill.description, /standalone AI video clips/i);
+
+  const videoBody = videoSkill.files.find(file => file.path === 'video/SKILL.md')!.content;
+  assert.match(videoBody, /Exclude generative anime & narrative AI videos/i);
+  assert.match(videoBody, /never substitute code-rendered HTML\/GSAP motion graphics/i);
+});

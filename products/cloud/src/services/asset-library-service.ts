@@ -292,21 +292,49 @@ function rangeNotSatisfiable(size: number): CloudError {
 async function startedChunks(body: AsyncIterable<Uint8Array>): Promise<AsyncIterable<Uint8Array>> {
   const iterator = body[Symbol.asyncIterator]();
   const first = await iterator.next();
-  return {
-    async *[Symbol.asyncIterator]() {
-      try {
-        if (first.done) return;
-        yield first.value;
-        for (let next = await iterator.next(); !next.done; next = await iterator.next()) yield next.value;
-      } finally {
-        await iterator.return?.();
-      }
-    },
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    void iterator.return?.().catch(() => {
+      // fail-open: ignore upstream iterator teardown error after stream close.
+    });
   };
+  return Object.assign(
+    {
+      async *[Symbol.asyncIterator]() {
+        try {
+          if (first.done) return;
+          yield first.value;
+          for (let next = await iterator.next(); !next.done; next = await iterator.next()) yield next.value;
+        } finally {
+          close();
+        }
+      },
+    },
+    { destroy: close },
+  );
 }
 
-async function* nodeStreamChunks(stream: AsyncIterable<unknown>): AsyncIterable<Uint8Array> {
-  for await (const chunk of stream) yield chunk instanceof Uint8Array ? chunk : Buffer.from(String(chunk));
+function nodeStreamChunks(stream: AsyncIterable<unknown>): AsyncIterable<Uint8Array> {
+  const close = () => {
+    const maybeReadable = stream as { destroy?: () => void };
+    if (typeof maybeReadable.destroy === 'function') {
+      maybeReadable.destroy();
+    }
+  };
+  return Object.assign(
+    {
+      async *[Symbol.asyncIterator]() {
+        try {
+          for await (const chunk of stream) yield chunk instanceof Uint8Array ? chunk : Buffer.from(String(chunk));
+        } finally {
+          close();
+        }
+      },
+    },
+    { destroy: close },
+  );
 }
 
 const EMPTY_CHUNKS: AsyncIterable<Uint8Array> = {

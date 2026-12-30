@@ -107,7 +107,7 @@
   "Auto-approve tool runs": "Auto-approve tool runs",
   "Paid media generation is disabled for this message. No paid media request was sent.": "A geração de mídia paga está desativada para esta mensagem. Nenhuma solicitação de mídia paga foi enviada.",
   "Paid media approval is temporarily unavailable. No paid media request was sent. If you accept charges, enable automatic media generation and choose Auto-approve tool runs (Always allow), or try again later.": "A aprovação de mídia paga está temporariamente indisponível. Nenhuma solicitação de mídia paga foi enviada. Se aceitar as cobranças, ative a geração automática de mídia e a aprovação automática de ferramentas (Permitir sempre) ou tente novamente mais tarde.",
-  "Estimated cost: {credits} credits": "Custo estimado: {credits} créditos",
+  "Estimated cost: {amount}": "Custo estimado: {amount}",
   "Paid media approval": "Aprovação de mídia paga",
   "Paid media approved.": "Geração de mídia paga aprovada.",
   "Paid media declined.": "Geração de mídia paga recusada.",
@@ -423,6 +423,7 @@
   "Test": "Test",
   "{count} Agents": "{count} Agents",
   "Connecting to {agent}…": "Connecting to {agent}…",
+  "Thinking": "Pensando",
   "Thinking…": "Thinking…",
   "Writing response…": "Writing response…",
   "Waiting for approval…": "Waiting for approval…",
@@ -2005,5 +2006,15 @@
   "Social template": "Modelo social",
   "Creative notes (optional)": "Notas criativas (opcional)",
   "Leave blank to follow the template, or describe your twist": "Deixe em branco para seguir o modelo ou descreva sua variação",
-  "Create a video using the “{title}” template.": "Crie um vídeo usando o modelo “{title}”."
+  "Create a video using the “{title}” template.": "Crie um vídeo usando o modelo “{title}”.",
+  "Executing": "Em execução",
+  "Reading project files…": "Lendo arquivos do projeto…",
+  "Finished thinking": "Raciocínio concluído",
+  "Wrote {target}": "Gravou {target}",
+  "Execution details ({count})": "Detalhes da execução ({count})",
+  "Command failed": "Falha no comando",
+  "Tool result unavailable": "Resultado da ferramenta indisponível",
+  "Billed by actual token usage": "Cobrado conforme o uso real de tokens",
+  "Confirm & run": "Confirmar e executar",
+  "Includes {count} text node(s) billed separately by actual token usage.": "Inclui {count} nó(s) de texto cobrado(s) separadamente conforme o uso real de tokens."
 }

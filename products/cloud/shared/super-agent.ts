@@ -1,3 +1,5 @@
+import type { PaidGenerationPolicy, PilotInputPolicy } from './pilot-media-policy.ts';
+export type { PaidGenerationPolicy, PilotMediaPolicy } from './pilot-media-policy.ts';
 import type { SuperAgentLiveMediaRemoteEndpoint, SuperAgentLiveMediaRemoteFields } from './live-media-types.ts';
 import type { AudioKind } from './audio-kind.ts'; import type { WorkflowChannelPack } from './workflow-channel.ts';
 export type { SuperAgentLiveMediaRemoteEndpoint };
@@ -215,11 +217,6 @@ export function resolveCanonicalGameToolAction(
 export type SuperAgentEngine = string;
 export type SuperAgentPermissionMode = 'on-request' | 'auto';
 export type SuperAgentFollowUpMode = 'steer' | 'queue';
-
-export type PaidGenerationPolicy = 'auto' | 'ask' | 'forbid';
-
-/** Versioned, per-input paid media policy understood by Pilot. */
-export type PilotMediaPolicy = { version: 1; mode: PaidGenerationPolicy };
 
 export const DEFAULT_SUPER_AGENT_APPROVAL_TIMEOUT_MS = 5 * 60_000;
 export const MIN_SUPER_AGENT_APPROVAL_TIMEOUT_MS = 100;
@@ -707,6 +704,8 @@ export type SuperAgentMessage = {
   status?: 'streaming' | 'completed';
   phase?: SuperAgentMessagePhase;
   durationMs?: number;
+  /** User turns only: persisted terminal outcome for Pilot turns so follow-ups preserve prior failed/stopped badges. */
+  turnOutcome?: 'completed' | 'failed' | 'cancelled';
   attachments?: SuperAgentResourceAttachment[];
   segments?: SuperAgentPromptSegment[];
   contextTags?: SuperAgentContextTag[];
@@ -850,10 +849,37 @@ export const SUPER_AGENT_MODE_IDS: readonly SuperAgentModeId[] = [
 
 export const APPROVAL_CONNECTION_MESSAGE = 'Could not check paid media approvals. Try again in a moment.';
 
+export const SUPER_AGENT_CREDITS_PER_USD = 10_000;
+
+const SUPER_AGENT_USD_TWO_DECIMALS = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  signDisplay: 'negative',
+});
+
+/** Convert AMR integer credits (`10,000 credits = $1 USD`) into a finite USD number. */
+export function superAgentCreditsToUsd(credits: number): number {
+  if (!Number.isFinite(credits) || credits <= 0) return 0;
+  return credits / SUPER_AGENT_CREDITS_PER_USD;
+}
+
+/**
+ * Format a USD amount strictly with two decimal places (`0` -> `$0.00`, `18.166` -> `$18.17`).
+ * Positive amounts below half a cent read `<$0.01` so paid calls never appear free.
+ */
+export function formatSuperAgentUsd(usd: number): string {
+  if (!Number.isFinite(usd)) return '';
+  if (usd > 0 && usd < 0.005) return `<${SUPER_AGENT_USD_TWO_DECIMALS.format(0.01)}`;
+  return SUPER_AGENT_USD_TWO_DECIMALS.format(Object.is(usd, -0) ? 0 : usd);
+}
+
 export type SuperAgentApprovalBatchItem = {
   id: string;
   model: string;
   credits: number;
+  usd?: number;
   label?: string;
   expiresAt?: string;
 };
@@ -868,6 +894,7 @@ export type SuperAgentApproval = {
   /** Remote paid-media approval permits only this operation (or explicitly listed batch), never a session-wide grant. */
   singleUse?: boolean;
   estimatedCredits?: number;
+  estimatedUsd?: number;
   /** ISO timestamp when this approval (or earliest item in a merged batch) expires. */
   expiresAt?: string;
   /** Number of concurrent operations merged into this approval card (>= 2 for batch cards). */
@@ -989,21 +1016,13 @@ export type SuperAgentPilotSession = {
 };
 
 /** A turn input sent to the Pilot session, recorded before sending so it can be found after a restart. */
-export type SuperAgentPilotInput = {
+export type SuperAgentPilotInput = PilotInputPolicy & {
   /** The Pilot input request ID, `og-turn:<chat ID>:<turn request ID>`. */
   requestId: string;
   /** The initial Pilot request ID when a restricted policy required a new input for the same user turn. */
   originalRequestId?: string;
   sessionId: string;
   startedAt: number;
-  /** The immutable policy sent with this input. Absent on records created before policy forwarding. */
-  mediaPolicy?: PilotMediaPolicy;
-  /** Local approval UI eligibility at admission, not a Pilot wire field. */
-  approvalUiEnabled?: true;
-  /** Fail-fast setting captured at admission so retries keep the same controlled policy. */
-  failFastOnApproval?: boolean;
-  /** Approval wait timeout (ms) captured at admission so retries keep the same controlled policy. */
-  approvalTimeoutMs?: number;
   /** A newly created session still needs the preceding conversation summary on its first input. */
   needsSessionSummary?: boolean;
   /** When the gateway confirmed Pilot holds the input, after sending or reconciling the send. */
@@ -3299,7 +3318,7 @@ function extractApprovalFilePaths(parsed: Record<string, unknown> | null): strin
 export function describeSuperAgentApproval(
   approval: Pick<
     SuperAgentApproval,
-    'kind' | 'title' | 'detail' | 'summary' | 'target' | 'estimatedCredits' | 'expiresAt' | 'batchCount' | 'batchItems'
+    'kind' | 'title' | 'detail' | 'summary' | 'target' | 'estimatedCredits' | 'estimatedUsd' | 'expiresAt' | 'batchCount' | 'batchItems'
   >,
 ): SuperAgentApprovalDisplay {
   const rawDetail = typeof approval.detail === 'string' ? approval.detail.trim() : '';
@@ -3330,22 +3349,33 @@ export function describeSuperAgentApproval(
             || approval.title === 'Generate audio'
             ? approval.title
             : 'Generate media';
+    const resolvedUsd =
+      typeof approval.estimatedUsd === 'number' && Number.isFinite(approval.estimatedUsd) && approval.estimatedUsd >= 0
+        ? approval.estimatedUsd
+        : approval.estimatedCredits !== undefined
+          ? superAgentCreditsToUsd(approval.estimatedCredits)
+          : undefined;
     const batchFallbackDetail =
       !rawDetail && approval.batchItems && approval.batchItems.length > 0
         ? [
             ...(approval.expiresAt ? [`Expires at: ${approval.expiresAt}`] : []),
-            ...approval.batchItems.map((item, idx) =>
-              `${idx + 1}. ${item.model} (${item.credits} credits)${item.label ? ` — ${item.label}` : ''}`),
+            ...approval.batchItems.map((item, idx) => {
+              const itemUsd =
+                typeof item.usd === 'number' && Number.isFinite(item.usd) && item.usd >= 0
+                  ? item.usd
+                  : superAgentCreditsToUsd(item.credits);
+              return `${idx + 1}. ${item.model} (${formatSuperAgentUsd(itemUsd)})${item.label ? ` — ${item.label}` : ''}`;
+            }),
           ].join('\n')
         : rawDetail;
     return {
       headingKey,
-      summaryKey: approval.estimatedCredits === undefined
+      summaryKey: resolvedUsd === undefined
         ? 'Generate a media asset using your configured model.'
-        : 'Estimated cost: {credits} credits',
-      ...(approval.estimatedCredits === undefined
+        : 'Estimated cost: {amount}',
+      ...(resolvedUsd === undefined
         ? (prompt ? { summaryText: prompt } : approval.summary ? { summaryText: approval.summary } : {})
-        : { summaryVars: { credits: approval.estimatedCredits } }),
+        : { summaryVars: { amount: formatSuperAgentUsd(resolvedUsd) } }),
       ...(model ? { target: model } : modality ? { target: modality } : {}),
       technicalDetail: batchFallbackDetail,
     };

@@ -1,4 +1,4 @@
-import { visualizationOptionsPatch, type ModeComposerOptions } from './ModeComposerControls';
+import { visualizationOptionsPatch, type ModeComposerOptions } from './modeComposerHelpers';
 import type { ResourceCategoryTab } from './ResourcePickerDialog';
 import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
 

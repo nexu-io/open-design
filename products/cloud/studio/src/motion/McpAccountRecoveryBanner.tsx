@@ -186,9 +186,10 @@ export function McpAccountRecoveryBanner({
             variant="primary" type="button" data-primary
             data-testid="mcp-upgrade-handoff-cta"
             disabled={busy}
+            icon={<RiFlashlightLine size={15} />}
+            loading={!signedIn && busy}
             onClick={handleCta}
           >
-            <RiFlashlightLine size={15} />
             {signedIn
               ? (landing.hookId === 'mcp_balance_low' ? t('Top up or upgrade') : t('Upgrade plan'))
               : (landing.hookId === 'mcp_balance_low' ? t('Sign in to top up or upgrade') : t('Sign in to upgrade'))}

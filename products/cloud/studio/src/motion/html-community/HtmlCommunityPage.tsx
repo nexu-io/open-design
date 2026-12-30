@@ -1,6 +1,6 @@
 import { htmlItemForDisplay } from '../../../../shared/html-community-url';
-import { useHtmlCommunityWrite } from './useHtmlCommunityWrite';
 import { Button } from 'open-design-ui/button';
+import { IconButton } from 'open-design-ui/icon-button';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   HtmlCommunityCategory,
@@ -15,14 +15,18 @@ import { RemixIcon } from '../../icons/RemixIcons';
 import {
   HtmlCardSkeleton,
   HtmlCommunityCard,
+  HtmlWorkspaceCard,
   HtmlFeedLoadingSkeleton,
   partitionSpotlightItems,
 } from './HtmlCommunityCard';
 import { HtmlCommunityDetailModal } from './HtmlCommunityDetailModal';
 import { HtmlActiveFilterBar, HtmlCommunityDock } from './HtmlCommunityDock';
+import { HtmlCommunitySearchInput, HtmlCommunitySortTabs, HtmlCommunityTopicsBar, HtmlWorkspaceDock } from './HtmlWorkspaceDock';
+import { HtmlCommunityLayout } from './htmlCommunityLayout';
 import { HtmlCommunityHero } from './HtmlCommunityHero';
 import { HtmlCommunitySidebar } from './HtmlCommunitySidebar';
 import { HtmlCommunityUploadDialog } from './HtmlCommunityUploadDialog';
+import type { UploadSourceTab } from './HtmlUploadDropzone';
 import { createHtmlFeedSessionSeed, HtmlCommunityApiError, htmlCommunityClient } from './htmlCommunityClient';
 import { assignUniquePixelAvatars } from './htmlCommunityVisuals';
 import { extractDroppedFiles, looksLikePasteableHtml } from './htmlDropIngestion';
@@ -30,6 +34,7 @@ import {
   trackHtmlExploreAction,
   trackHtmlExploreSearch,
 } from './htmlExploreTracking';
+import { useHtmlCommunityWrite } from './useHtmlCommunityWrite';
 import './htmlCommunity.css';
 
 const HTML_FEED_PAGE_SIZE = 21;
@@ -65,6 +70,15 @@ function withFollows(feed: HtmlCommunityFeedResponse, follows: HtmlUserFollows):
   return { ...feed, viewer: { ...feed.viewer, follows } };
 }
 
+const TOPNAV_HIDE_MIN_SCROLL_TOP = 56;
+const TOPNAV_SHOW_AT_TOP = 16;
+const TOPNAV_HIDE_DELTA = 10;
+const TOPNAV_SHOW_DELTA = 14;
+const TOPNAV_MIN_SCROLLABLE_RANGE = 120;
+const TOPNAV_TRANSITION_LOCK_MS = 320;
+const BACK_TO_TOP_ENTER_PX = 240;
+const BACK_TO_TOP_EXIT_PX = 180;
+
 function hasDragFiles(dataTransfer: DataTransfer | null): boolean {
   return Array.from(dataTransfer?.types ?? []).includes('Files');
 }
@@ -76,6 +90,7 @@ function mergeUpdatedItem(entry: HtmlCommunityItem, updated: HtmlCommunityItem):
 export function HtmlCommunityPage({
   initialItemId,
   initialTopic,
+  workspaceRail = false,
   onItemRouteChange,
   onRemixItem,
   onOpenProfile,
@@ -84,6 +99,7 @@ export function HtmlCommunityPage({
 }: {
   initialItemId?: string | null;
   initialTopic?: string | null;
+  workspaceRail?: boolean;
   onItemRouteChange?: (itemId: string | null) => void;
   onRemixItem: (item: HtmlCommunityItem) => void;
   onOpenProfile: () => void;
@@ -105,11 +121,16 @@ export function HtmlCommunityPage({
   const write = useHtmlCommunityWrite(guest, onNotify);
   const [commentsRequested, setCommentsRequested] = useState(false);
   const [items, setItems] = useState<HtmlCommunityItem[]>([]);
+  const searchTitles = useMemo(
+    () => workspaceRail ? [...new Set(items.map(item => item.title))] : [],
+    [items, workspaceRail],
+  );
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadSourceTab, setUploadSourceTab] = useState<UploadSourceTab>('files');
   const [droppedFiles, setDroppedFiles] = useState<File[] | null>(null);
   const [pastedHtml, setPastedHtml] = useState<string | null>(null);
   const [pageDragging, setPageDragging] = useState(false);
@@ -120,6 +141,8 @@ export function HtmlCommunityPage({
     onItemRouteChange?.(nextId);
   }, [onItemRouteChange]);
   const [mcpModalOpen, setMcpModalOpen] = useState(false);
+  const [topnavHidden, setTopnavHidden] = useState(false);
+  const [showBackToTop, setShowBackToTop] = useState(false);
   const dragDepthRef = useRef(0);
   const requestSeqRef = useRef(0);
   const followQueue = useRef<FollowChange[]>([]);
@@ -137,6 +160,97 @@ export function HtmlCommunityPage({
   }, []);
 
   useEffect(() => { setDetailIdState(initialItemId ?? null); }, [initialItemId]);
+
+  // Only workspace Explore hides its header while the feed scrolls.
+  useEffect(() => {
+    if (!workspaceRail) return;
+    const scrollEl = scrollRef.current;
+    if (!scrollEl) return;
+
+    let rafId = 0;
+    let lastTop = Math.max(0, scrollEl.scrollTop);
+    let lastClientHeight = scrollEl.clientHeight;
+    let lastScrollHeight = scrollEl.scrollHeight;
+    let accumDelta = 0;
+    let lockUntil = 0;
+    let hidden = false;
+    let backToTop = false;
+
+    const setHidden = (next: boolean, lock = false) => {
+      if (hidden === next) return;
+      hidden = next;
+      if (lock) lockUntil = performance.now() + TOPNAV_TRANSITION_LOCK_MS;
+      accumDelta = 0;
+      setTopnavHidden(next);
+    };
+
+    const evaluate = () => {
+      rafId = 0;
+      const maxScroll = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight);
+      const currentTop = Math.max(0, Math.min(scrollEl.scrollTop, maxScroll));
+      const heightGrew = lastClientHeight > 0 && scrollEl.clientHeight > lastClientHeight;
+      const scrollHeightChanged = lastScrollHeight > 0 && scrollEl.scrollHeight !== lastScrollHeight;
+      lastClientHeight = scrollEl.clientHeight;
+      lastScrollHeight = scrollEl.scrollHeight;
+
+      const nextBackToTop = backToTop
+        ? currentTop > BACK_TO_TOP_EXIT_PX
+        : currentTop >= BACK_TO_TOP_ENTER_PX;
+      if (nextBackToTop !== backToTop) {
+        backToTop = nextBackToTop;
+        setShowBackToTop(nextBackToTop);
+      }
+
+      if (currentTop <= TOPNAV_SHOW_AT_TOP || maxScroll < TOPNAV_MIN_SCROLLABLE_RANGE) {
+        lastTop = currentTop;
+        accumDelta = 0;
+        setHidden(false);
+        return;
+      }
+
+      if (performance.now() < lockUntil) {
+        lastTop = currentTop;
+        accumDelta = 0;
+        return;
+      }
+
+      const delta = currentTop - lastTop;
+      lastTop = currentTop;
+      if (delta === 0 || ((heightGrew || scrollHeightChanged) && delta < 0)) return;
+
+      if ((delta > 0 && accumDelta < 0) || (delta < 0 && accumDelta > 0)) {
+        accumDelta = 0;
+      }
+      accumDelta += delta;
+
+      if (!hidden && currentTop >= TOPNAV_HIDE_MIN_SCROLL_TOP && accumDelta >= TOPNAV_HIDE_DELTA) {
+        setHidden(true, true);
+      } else if (hidden && accumDelta <= -TOPNAV_SHOW_DELTA) {
+        setHidden(false, true);
+      }
+    };
+
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(evaluate);
+    };
+
+    const ro = typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => {
+          if (!rafId) rafId = window.requestAnimationFrame(evaluate);
+        })
+      : null;
+    ro?.observe(scrollEl);
+    const hubEl = scrollEl.querySelector('.om-html-hub');
+    if (ro && hubEl) ro.observe(hubEl);
+
+    scrollEl.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      scrollEl.removeEventListener('scroll', onScroll);
+    };
+  }, [workspaceRail]);
 
   useEffect(() => {
     if (detailId) return;
@@ -369,21 +483,37 @@ export function HtmlCommunityPage({
   };
 
   const openFreshUpload = () => {
+    setUploadSourceTab('files');
     trackHtmlExploreAction('create', { page: 'explore', area: 'explore_tabs', target: 'html_upload' });
-    setDroppedFiles(null); setPastedHtml(null); setUploadOpen(true);
+    setDroppedFiles(null);
+    setPastedHtml(null);
+    setUploadOpen(true);
   };
-
+  const openPasteUpload = () => {
+    trackHtmlExploreAction('create', { page: 'explore', area: 'explore_tabs', target: 'html_paste_upload' });
+    setUploadSourceTab('paste');
+    setDroppedFiles(null);
+    setPastedHtml(null);
+    setUploadOpen(true);
+  };
+  const openUploadWithFiles = useCallback((files: File[], source?: 'drop' | 'picker') => {
+    if (files.length === 0) return;
+    if (source) {
+      trackHtmlExploreAction('create', {
+        page: 'explore', area: 'explore_feed', target: source === 'drop' ? 'html_drop_upload' : 'html_upload',
+      });
+    }
+    clearDragState();
+    setUploadSourceTab('files');
+    setPastedHtml(null);
+    setDroppedFiles(files);
+    setUploadOpen(true);
+  }, [clearDragState]);
   const resetAllFilters = () => { setCategory('all'); setTopic(''); setQuery(''); setSort('for_you'); };
 
   const handleDropFiles = (dataTransfer: DataTransfer | null) => {
     clearDragState();
-    void extractDroppedFiles(dataTransfer).then(files => {
-      if (files.length === 0) return;
-      trackHtmlExploreAction('create', { page: 'explore', area: 'explore_feed', target: 'html_drop_upload' });
-      setPastedHtml(null);
-      setDroppedFiles(files);
-      setUploadOpen(true);
-    });
+    void extractDroppedFiles(dataTransfer).then(files => openUploadWithFiles(files, 'drop'));
   };
 
   useEffect(() => {
@@ -406,6 +536,7 @@ export function HtmlCommunityPage({
       if (!looksLikePasteableHtml(text)) return;
       e.preventDefault();
       trackHtmlExploreAction('create', { page: 'explore', area: 'explore_feed', target: 'html_paste_upload' });
+      setUploadSourceTab('paste');
       setDroppedFiles(null);
       setPastedHtml(text);
       setUploadOpen(true);
@@ -435,9 +566,11 @@ export function HtmlCommunityPage({
   const likedIds = new Set(feed?.viewer.likedIds ?? []);
   const bookmarkedIds = new Set(feed?.viewer.bookmarkedIds ?? []);
   const hasModalOpen = uploadOpen || Boolean(detailId) || mcpModalOpen;
+  const Card = workspaceRail ? HtmlWorkspaceCard : HtmlCommunityCard;
+  const layout = workspaceRail ? 'workspace' : 'standalone';
 
   const renderCard = (item: HtmlCommunityItem, variant: 'spotlight' | 'feed') => (
-    <HtmlCommunityCard
+    <Card
       key={item.id}
       item={item}
       variant={variant}
@@ -461,10 +594,20 @@ export function HtmlCommunityPage({
     />
   );
 
-  return (
+  const backToTopVisible = showBackToTop && !hasModalOpen;
+  const scrollToTop = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  };
+
+  const content = (
     <div
       ref={scrollRef}
       className="om-html-scroll"
+      data-html-layout={layout}
+      data-topnav-hidden={(workspaceRail && topnavHidden) || undefined}
       onDragEnter={e => {
         if (hasModalOpen || !hasDragFiles(e.dataTransfer)) return;
         e.preventDefault();
@@ -486,7 +629,7 @@ export function HtmlCommunityPage({
         handleDropFiles(e.dataTransfer);
       }}
     >
-      {pageDragging && (
+      {pageDragging && (!workspaceRail || !draggingHero) && (
         <div className="om-html-drop-curtain" aria-hidden="true">
           <div className="om-html-drop-curtain-card">
             <span className="om-html-drop-medallion"><RemixIcon name="upload-2-line" size={28} /></span>
@@ -503,8 +646,10 @@ export function HtmlCommunityPage({
         onDragOver={() => setDraggingHero(true)}
         onDragLeave={() => setDraggingHero(false)}
         onDropFiles={handleDropFiles}
+        onSelectFiles={openUploadWithFiles}
         onOpenUpload={openFreshUpload}
         onOpenProfile={onOpenProfile}
+        onOpenPasteUpload={openPasteUpload}
         onOpenMcpModal={() => setMcpModalOpen(true)}
         onCloseMcpModal={() => setMcpModalOpen(false)}
         onOpenMcpSettings={onOpenMcp}
@@ -517,19 +662,41 @@ export function HtmlCommunityPage({
             <a href={localizedHtmlCommunityPath(locale)}>{t('HTML Hub', undefined, 'home nav')}</a>
           </div>
         )}
-        <HtmlCommunityDock
-          scrollRef={scrollRef}
-          category={category}
-          onSelectCategory={setCategory}
-          sort={sort}
-          onSelectSort={setSort}
-          query={query}
-          onQueryChange={setQuery}
-          onOpenUpload={openFreshUpload}
-        />
+        {!workspaceRail && (
+          <HtmlCommunityDock
+            scrollRef={scrollRef}
+            category={category}
+            onSelectCategory={setCategory}
+            sort={sort}
+            onSelectSort={setSort}
+            query={query}
+            onQueryChange={setQuery}
+            onOpenUpload={openFreshUpload}
+          />
+        )}
 
-        <div className="om-html-layout">
+        <div className="om-html-layout" data-workspace-rail={workspaceRail || undefined}>
           <div className="om-html-main">
+            {workspaceRail && (
+              <>
+                <HtmlWorkspaceDock
+                  category={category}
+                  onSelectCategory={setCategory}
+                  search={<HtmlCommunitySearchInput query={query} onQueryChange={setQuery} titles={searchTitles} />}
+                />
+                <div className="om-html-main-head">
+                  <HtmlCommunitySortTabs sort={sort} onSelectSort={setSort} />
+                </div>
+                <HtmlCommunityTopicsBar
+                  loadingInitial={loading && !feed}
+                  hotTopics={feed?.hotTopics ?? []}
+                  activeTopic={topic}
+                  followedTopics={followedTopics}
+                  onToggleTopic={tag => setTopic(prev => (prev === tag ? '' : tag))}
+                />
+              </>
+            )}
+
             <HtmlActiveFilterBar
               category={category}
               onClearCategory={() => setCategory('all')}
@@ -544,9 +711,10 @@ export function HtmlCommunityPage({
               totalCount={loading ? undefined : (feed?.total ?? items.length)}
               onResetAll={resetAllFilters}
             />
-            {loading ? (
+            {loading && (!workspaceRail || items.length === 0) ? (
               <HtmlFeedLoadingSkeleton
                 showSpotlight={category === 'all' && !topic && !debouncedQuery && sort !== 'following'}
+                hideSpotlightHeading={workspaceRail}
                 gridCount={INITIAL_SKELETON_COUNT}
               />
             ) : loadError && items.length === 0 ? (
@@ -568,15 +736,22 @@ export function HtmlCommunityPage({
                 <Button type="button" variant="primary" onClick={resetAllFilters}>{t('Reset filters')}</Button>
               </div>
             ) : (
-              <div key={`${category}:${sort}:${topic}:${debouncedQuery}`} className="om-html-feed-stage">
+              <div
+                key={workspaceRail ? undefined : `${category}:${sort}:${topic}:${debouncedQuery}`}
+                className="om-html-feed-stage"
+                data-refreshing={loading || undefined}
+                aria-busy={loading || undefined}
+              >
                 {spotlightItems.length > 0 && (
                   <section className="om-html-spotlight" aria-label={t('Community Spotlight')}>
-                    <div className="om-html-section-head">
-                      <h2 className="om-html-section-title">
-                        <RemixIcon name="sparkling-line" size={16} />
-                        <span>{t('Community Spotlight')}</span>
-                      </h2>
-                    </div>
+                    {!workspaceRail && (
+                      <div className="om-html-section-head">
+                        <h2 className="om-html-section-title">
+                          <RemixIcon name="sparkling-line" size={16} />
+                          <span>{t('Community Spotlight')}</span>
+                        </h2>
+                      </div>
+                    )}
                     <div className="om-html-spotlight-grid">
                       {spotlightItems.map(item => renderCard(item, 'spotlight'))}
                     </div>
@@ -623,33 +798,36 @@ export function HtmlCommunityPage({
             hotItems7d={feed?.hotItems7d ?? []}
             hotItems30d={feed?.hotItems30d ?? []}
             hotTopics={feed?.hotTopics ?? []}
-            suggestedAuthors={feed?.suggestedAuthors ?? []}
             activeTopic={topic}
             followedTopics={followedTopics}
+            onToggleTopic={tag => setTopic(prev => (prev === tag ? '' : tag))}
+            suggestedAuthors={feed?.suggestedAuthors ?? []}
             followedAuthors={followedAuthors}
             avatarMap={pageAvatarMap}
             onSelectItem={setDetailId}
-            onToggleTopic={tag => setTopic(prev => (prev === tag ? '' : tag))}
             onToggleFollowAuthor={authorId => void toggleFollow({ field: 'authors', value: authorId })}
           />
         </div>
 
-        <section className="om-html-seo-guide" aria-label={t('Free HTML Hosting & Review Guide')}>
-          <div className="om-html-seo-guide-grid">
-            {SEO_GUIDE_CARDS.map(card => (
-              <article key={card.title} className="om-html-seo-guide-card">
-                <h2>{t(card.title)}</h2>
-                <p>{t(card.body)}</p>
-              </article>
-            ))}
-          </div>
-        </section>
+        {!workspaceRail && (
+          <section className="om-html-seo-guide" aria-label={t('Free HTML Hosting & Review Guide')}>
+            <div className="om-html-seo-guide-grid">
+              {SEO_GUIDE_CARDS.map(card => (
+                <article key={card.title} className="om-html-seo-guide-card">
+                  <h2>{t(card.title)}</h2>
+                  <p>{t(card.body)}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
 
         <HtmlCommunityUploadDialog
           open={uploadOpen}
           initialFiles={droppedFiles}
           initialHtml={pastedHtml}
-          onClose={() => { setUploadOpen(false); setDroppedFiles(null); setPastedHtml(null); }}
+          initialSourceTab={uploadSourceTab}
+          onClose={() => { setUploadOpen(false); setUploadSourceTab('files'); setDroppedFiles(null); setPastedHtml(null); }}
           onUploaded={() => { void loadFeed(null, { silent: true }); }}
           onOpenProfile={onOpenProfile}
           onNotify={onNotify}
@@ -672,5 +850,31 @@ export function HtmlCommunityPage({
         />
       </div>
     </div>
+  );
+
+  return (
+    <HtmlCommunityLayout.Provider value={layout}>
+      {content}
+      {workspaceRail && (
+        <div
+          data-html-layout={layout}
+          className="om-html-dock-quick-shell"
+          data-visible={backToTopVisible || undefined}
+          aria-hidden={!backToTopVisible || undefined}
+        >
+          <div className="om-html-dock-quick">
+            <IconButton
+              type="button"
+              variant="plain"
+              className="om-html-dock-top-btn"
+              tabIndex={backToTopVisible ? 0 : -1}
+              aria-label={t('Back to top')}
+              onClick={scrollToTop}
+              icon={<RemixIcon name="arrow-up-line" size={15} />}
+            />
+          </div>
+        </div>
+      )}
+    </HtmlCommunityLayout.Provider>
   );
 }

@@ -750,6 +750,7 @@ describe('Pilot session management', () => {
     });
     chat.messages.push({ id: 'm1', role: 'user', text: 'Polish these slides', createdAt: 1, attachments: [{ id: 'design-a', kind: 'design-project', title: 'Deck' }] });
     const session = await sessions.ensureSession({ chat, turnUserMessageId: 'm1' });
+    assert.equal(session.mediaTarget?.studio, 'design');
     assert.deepEqual(plain(session).projects, [{ studio: 'design', projectId: 'design-a', shelfProjectId: 'shelf-design-a', access: 'rw' }]);
     assert.deepEqual(pilot.calls[0].config.projects, [{ shelfProjectId: 'shelf-design-a', name: 'design-a', access: 'rw' }]);
     assert.deepEqual((await projects.list(chat.id)).map(item => [item.studio, item.projectId, item.access]), [['design', 'design-a', 'rw']]);
@@ -1286,10 +1287,15 @@ describe('Pilot session outputs project (OPEND-6755)', () => {
     chat.activeArtifactId = 'design:team-shared-ro';
 
     const session = await sessions.ensureSession(userTurn(chat, 'm1', 'Try editing owner team project'));
+    assert.equal(session.mediaTarget, undefined);
     assert.deepEqual(pilot.calls[0].config.projects, [
       { name: 'team-shared-ro', shelfProjectId: 'shelf-team-ro', access: 'ro' },
     ]);
     assert.ok(session.projects.some(p => p.studio === 'design' && p.projectId === 'team-shared-ro' && p.access === 'ro'));
+
+    const turn = userTurn(chat, 'm2', 'Use the attached project');
+    chat.messages.at(-1)!.attachments = [{ kind: 'design-project', id: 'team-shared-ro', title: 'Owner Team Project' }];
+    assert.equal((await sessions.ensureSession(turn)).mediaTarget, undefined);
   });
 
   it('mounts the target Design project referenced by a design-comment browser-annotation attachment', async () => {
@@ -1327,5 +1333,44 @@ describe('Pilot session outputs project (OPEND-6755)', () => {
       { name: 'design-annotated-1', shelfProjectId: 'shelf-design-ann-1', access: 'rw' },
     ]);
     assert.ok(session.projects.some(p => p.studio === 'design' && p.projectId === 'design-annotated-1' && p.access === 'rw'));
+    assert.equal(session.mediaTarget?.studio, 'design');
+    assert.equal(session.mediaTarget?.projectId, 'design-annotated-1');
   });
+});
+
+it('Pilot media target requires a currently writable, unambiguous project binding', async () => {
+  let writable = true;
+  const { chat, sessions } = setup({
+    canWrite: async () => writable,
+    locateGame: async gameId => ({ gameId, shelfProjectId: 'shelf-' + gameId }),
+    locateDesign: async () => 'shelf-design',
+  });
+  const first = await sessions.ensureSession(userTurn(chat, 'game', 'Make art', 'game-a'));
+  assert.equal(first.mediaTarget?.studio, 'game');
+  assert.equal((await sessions.ensureSession(userTurn(chat, 'history', 'Continue'))).mediaTarget, undefined);
+  chat.activeArtifactId = 'design-card';
+  chat.artifacts.push({ id: 'design-card', kind: 'design-project', projectId: 'design', title: 'D', createdAt: 1, updatedAt: 1 });
+  const visible = await sessions.ensureSession(userTurn(chat, 'visible', 'Continue'));
+  assert.equal(visible.mediaTarget, undefined);
+  assert.equal((await sessions.ensureSession(userTurn(chat, 'conflict', 'Mixed', 'game-a'))).mediaTarget, undefined);
+  chat.activeArtifactId = undefined;
+  const mixed = userTurn(chat, 'attached', 'Mixed', 'game-a');
+  chat.messages.at(-1)!.attachments!.push({ kind: 'design-project', id: 'design', title: 'D' });
+  assert.equal((await sessions.ensureSession(mixed)).mediaTarget, undefined);
+  writable = false;
+  assert.equal((await sessions.ensureSession(userTurn(chat, 'viewer', 'Read', 'game-a'))).mediaTarget, undefined);
+});
+
+it('excludes TV turns from media routing even when a writable Design project is attached last', async () => {
+  const { chat, sessions } = setup({ locateDesign: async () => 'shelf-design' });
+  const tv = { kind: 'tv-project', id: 'tv-1', title: 'Drama' } as const;
+  const single = userTurn(chat, 'tv', 'Create an episode');
+  chat.messages.at(-1)!.attachments = [tv];
+  assert.equal((await sessions.ensureSession(single)).mediaTarget, undefined);
+
+  const mixed = userTurn(chat, 'mixed', 'Use the deck');
+  chat.messages.at(-1)!.attachments = [tv, { kind: 'design-project', id: 'design', title: 'Deck' }];
+  const session = await sessions.ensureSession(mixed);
+  assert.ok(session.projects.some(p => p.studio === 'design' && p.access === 'rw'));
+  assert.equal(session.mediaTarget, undefined);
 });

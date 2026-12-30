@@ -80,7 +80,9 @@ it('stops recording before showing the dialog or loading the first field', async
     await fill('email', 'fixture@example.test');
     await submit();
     await fill('password', 'fixture-password');
-    expect(host.querySelector('.om-auth-account span')?.closest('[data-clarity-mask]')).toBeTruthy();
+    // The address stays visible in its field on this step, so both fields must be inside the mask.
+    expect([...host.querySelectorAll('input')].map(input => [input.type, Boolean(input.closest('[data-clarity-mask]'))]))
+      .toEqual([['email', true], ['password', true]]);
     expect(host.querySelector('dialog')?.hasAttribute('data-clarity-mask')).toBe(true);
   } finally {
     stopRecording.mockReset();
@@ -118,7 +120,7 @@ it('confirms the server session, restores the draft, and never invokes a saved s
       ?? button?.getAttribute('aria-description');
     expect(description).toContain('opens hosted sign-in');
   }
-  expect(host.textContent).toContain("After signing in you'll return to the page you came from.");
+  expect(host.textContent).not.toContain("After signing in you'll return to the page you came from.");
   await fill('email', 'fixture@example.test');
   await submit();
   await fill('password', 'fixture-password');
@@ -188,7 +190,7 @@ it('preserves an unrelated authoring draft over a hosted game interaction withou
   }
 });
 
-it('adds only a forgot-password link after the first rejected password and keeps the existing hosted fallback', async () => {
+it('offers password reset with the password step and keeps the existing hosted fallback', async () => {
   const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
   const beforeRedirect = vi.fn();
   try {
@@ -198,12 +200,11 @@ it('adds only a forgot-password link after the first rejected password and keeps
     await submit();
     const forgot = () => host.querySelector<HTMLAnchorElement>('form a');
     const hosted = () => [...host.querySelectorAll('button')].filter(button => button.textContent === 'Continue on OpenDesign');
-    expect(forgot()).toBeNull();
+    expect(forgot()?.textContent).toBe('Forgot password?');
     expect(hosted()).toHaveLength(1);
     await fill('password', 'fixture-password');
     fetcher.mockResolvedValueOnce(Response.json({ code: 'INVALID_EMAIL_OR_PASSWORD' }, { status: 401 }));
     await submit();
-    // The error copy and the hosted fallback are unchanged; the only addition is the reset link.
     expect(host.querySelector('[role="alert"]')?.textContent).toBe('Incorrect password.');
     expect(host.textContent).not.toContain('Try another way');
     expect(host.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')?.value).toBe('');
@@ -227,21 +228,68 @@ it('adds only a forgot-password link after the first rejected password and keeps
   }
 });
 
-it('clears the forgot-password link on edit and keeps rate limits distinct from credential errors', async () => {
+it('clears a password error on edit and keeps rate limits distinct from credential errors', async () => {
   await render();
   await fill('email', 'fixture@example.test');
   await submit();
   await fill('password', 'fixture-password');
   fetcher.mockResolvedValueOnce(Response.json({ code: 'INVALID_EMAIL_OR_PASSWORD' }, { status: 401 }));
   await submit();
-  expect(host.querySelector('form a')?.textContent).toBe('Forgot password?');
+  const password = host.querySelector('input[type="password"]')!;
+  const alert = host.querySelector('[role="alert"]')!;
+  expect(password.getAttribute('aria-describedby')).toBe(alert.id);
+  expect(password.closest('.om-auth-field')?.contains(alert)).toBe(true);
   await fill('password', 'fixture-retry');
   expect(host.querySelector('[role="alert"]')).toBeNull();
-  expect(host.querySelector('form a')).toBeNull();
   fetcher.mockResolvedValueOnce(Response.json({ code: 'RATE_LIMITED', retryAfterSeconds: 60 }, { status: 429 }));
   await submit();
   expect(host.textContent).toContain('Too many attempts. Try again later.');
-  expect(host.querySelector('form a')).toBeNull();
+  expect(host.querySelector('[aria-invalid="true"]')).toBeNull();
+  expect(host.querySelector('.om-auth-field [role="alert"]')).toBeNull();
+});
+
+it('shows a failed security check for the whole form and leaves the address valid', async () => {
+  await render();
+  await fill('email', 'fixture@example.test');
+  fetcher.mockResolvedValueOnce(Response.json({ code: 'TURNSTILE_FAILED' }, { status: 400 }));
+  await submit();
+  expect(host.querySelector('form > [role="alert"]')).not.toBeNull();
+  expect(host.querySelector('[aria-invalid="true"]')).toBeNull();
+});
+
+it('starts a new flow when the address changes on a later step', async () => {
+  await render();
+  const title = () => host.querySelector('h1')?.textContent;
+  const action = () => host.querySelector('button[type="submit"]')?.textContent;
+  const sent = (name: string) => fetcher.mock.calls.filter(([url]) => url.endsWith('/' + name)).map(([, init]) => JSON.parse(init.body));
+  await fill('email', 'first@example.test');
+  await submit();
+  expect([title(), action()]).toEqual(['Welcome back', 'Log in']);
+  await fill('password', 'first-password');
+  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Show password"]')!.click());
+  expect(host.querySelector('input[autocomplete="current-password"]')?.getAttribute('type')).toBe('text');
+  await fill('email', 'second@example.test');
+  expect(host.querySelector('input[autocomplete="current-password"]')).toBeNull();
+  expect(host.querySelector('input[type="password"]')).toBeNull();
+  expect(action()).toBe('Continue');
+  await fill('email', 'First@example.test');
+  // A password typed after an address change starts hidden again.
+  expect(host.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe('');
+  expect(action()).toBe('Log in');
+  await fill('email', 'second@example.test');
+  fetcher.mockResolvedValueOnce(Response.json({ kind: 'register' }));
+  await submit();
+  expect([title(), action()]).toEqual(['Verify your email', 'Verify email']);
+  await fill('email', 'blocked@example.test');
+  fetcher.mockResolvedValueOnce(Response.json({ code: 'EMAIL_DOMAIN_BLOCKED' }, { status: 400 }));
+  await submit();
+  // The previous code no longer belongs to the address on screen.
+  expect(title()).toBe('Welcome to OpenDesign');
+  expect(host.querySelector('input[autocomplete="one-time-code"]')).toBeNull();
+  expect(host.querySelector('input[type="email"]')?.getAttribute('aria-invalid')).toBe('true');
+  expect(sent('start').map(body => body.email)).toEqual(['first@example.test', 'second@example.test', 'blocked@example.test']);
+  expect(sent('password')).toEqual([]);
+  expect(sent('verify')).toEqual([]);
 });
 
 it('keeps the modal open for an invalid code, supports registration and displays rate limits', async () => {
@@ -266,6 +314,7 @@ it('keeps the modal open for an invalid code, supports registration and displays
   expect(resend().disabled).toBe(false);
   await act(async () => { resend().click(); });
   expect(host.textContent).toContain('Too many requests. Please wait and try again.');
+  expect(host.querySelector('[aria-invalid="true"]')).toBeNull();
   expect(resend().disabled).toBe(true);
   await fill('otp', '000000');
   await submit();
@@ -273,6 +322,7 @@ it('keeps the modal open for an invalid code, supports registration and displays
   expect(onCompleted).not.toHaveBeenCalled();
   await fill('otp', '123456');
   await submit();
+  expect(host.querySelector<HTMLInputElement>('input[type="email"]')?.readOnly).toBe(true);
   await fill('name', 'Fixture');
   await fill('password', 'fixture-password');
   await submit();
@@ -508,14 +558,15 @@ it('keeps the static collage and usable form if the showcase decode times out', 
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query.includes('960px'), addEventListener() {}, removeEventListener() {},
   }));
-  const decode = vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(() => new Promise(() => {}));
+  const late = Promise.withResolvers<void>();
+  const decode = vi.spyOn(HTMLImageElement.prototype, 'decode').mockReturnValue(late.promise);
   try {
     await render();
-    expect(host.querySelector('.om-auth-stage')).toBeTruthy();
-    expect(host.querySelector('.om-auth-art img')).toBeTruthy();
+    expect(host.querySelectorAll('.om-auth-tile img[hidden]')).toHaveLength(8);
     await act(async () => { await vi.advanceTimersByTimeAsync(15001); });
-    expect(host.querySelector('.om-auth-stage')).toBeNull();
-    expect(host.querySelectorAll('.om-auth-art img')).toHaveLength(9);
+    await act(async () => { late.resolve(); });
+    expect(host.querySelectorAll('.om-auth-tile img[hidden]')).toHaveLength(0);
+    expect(host.querySelectorAll('.om-auth-tile img')).toHaveLength(8);
     expect(host.querySelector('input[type="email"]')).toBeTruthy();
   } finally {
     decode.mockRestore();

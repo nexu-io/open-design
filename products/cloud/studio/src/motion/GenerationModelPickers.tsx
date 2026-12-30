@@ -9,7 +9,6 @@ import { cn } from '../components/ui/cn';
 import { FieldInput, FieldTrigger } from '../components/ui/FormField';
 import { MenuPanel } from '../components/ui/MenuPanel';
 import { Popover } from '../components/ui/Popover';
-import { Select } from '../components/ui/Select';
 import { MediaModelPopover, type ImageDockSettings } from './MediaModelPopover';
 import { ModelPickerRow, ModelPickerSearch, ModelPickerTierTag, ModelPickerYearEndBar } from './ModelPickerMenu';
 import { SelectArrow } from '../components/ui/SelectArrow';
@@ -24,6 +23,7 @@ import { openPlansDialogWith, routeUpgradeClick } from './upgradeRouting';
 import { normalizePlanTier } from './yearEndFlagships';
 import { YearEndExposure, interactionMethod, reportYearEndClick, reportYearEndClickV2, reportYearEndView, reportYearEndViewV2, yearEndExposureKey, yearEndFields } from './yearEndTracking';
 import { ModelAvatar, ProviderAvatar } from './settingsPrimitives';
+import './generationModelPickers.css';
 import { imageModelBadge, isOpenDesignProvider, modelFamilyKey, modelFamilyLabel, providerDisplayName, providerRank, providerReady } from './imageMenuModels';
 import videoVfxBullet from './scene-art/video-vfx-bullet.webp';
 import videoVfxBulletClip from './scene-art/video-vfx-bullet.mp4?url';
@@ -666,6 +666,7 @@ export function CreationModelPicker({ runnableModels, signupOffer, models, provi
   }
 
   if (isDock && imageDock) {
+    const modality = (selected ?? models[0])?.modality ?? 'image';
     const tierFor = (model: Model) => imageDock.preview ? undefined : modelTierState(model);
     // Automatic selection must not silently change the active provider or bypass its plan gate.
     const automatic = providerModels.find(model => model.id === imageDock.automatic?.id && !tierFor(model)?.locked);
@@ -679,8 +680,8 @@ export function CreationModelPicker({ runnableModels, signupOffer, models, provi
       <MediaModelPopover
         open={imageDock.open}
         onOpenChange={setMenuOpen}
-        title={t('Image model')}
-        modality="image"
+        title={t(modality === 'audio' ? 'Audio models' : modality === 'video' ? 'Video model' : 'Image model')}
+        modality={modality}
         list={visibleModels}
         providers={providers}
         defaultRouteModel={automatic}
@@ -691,7 +692,7 @@ export function CreationModelPicker({ runnableModels, signupOffer, models, provi
           total: providerModels.length,
           label: imageDock.preview ? model => model.label : label,
           filtering: Boolean(needle),
-          search: providerModels.length > 6 && search(t('Search models…'), t('Search models')),
+          search: !imageDock.compact && providerModels.length > 6 && search(t('Search models…'), t('Search models')),
           badge: (!imageDock.preview || hasGrantBadge(selected, selectedTierState)) && accountBadge,
           description: imageDock.preview ? undefined : accountLabel,
           tier: model => {

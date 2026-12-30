@@ -16,6 +16,7 @@ import {
   tvStudioEmbedPath,
 } from '../../../shared/tv-studio-host';
 import { useI18n } from '../i18n/I18n';
+import { registerCanvasFrame } from '../utils/desktopDrafts';
 import { startHostedAuthRenewal } from '../gameHostBoundary/account';
 import { useAccountSummary } from '../motion/AccountSettings';
 
@@ -72,6 +73,7 @@ export function TvCanvasArtifactView({
       ? (account?.activeWorkspace?.effectiveWriteAccess ?? null)
       : null;
   const frameRef = useRef<HTMLIFrameElement>(null);
+  useEffect(() => registerCanvasFrame(() => frameRef.current), []);
   const loadedRef = useRef(false);
   const liveCanvasRef = useRef<{ projectId: string; canvasId: string } | null>(null);
   const lastUrlRef = useRef(url);

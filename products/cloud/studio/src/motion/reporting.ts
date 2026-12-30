@@ -17,7 +17,16 @@ export const send = <E extends StudioEvent>(event: E, properties: Fields<E>) => 
     else void loadReportingTransport().then(({ trackMotion }) => trackMotion(event, properties)).catch(() => {});
   } catch { /* reporting never interrupts the page */ }
 };
-export const newTrackingId = () => crypto.randomUUID();
+export const newTrackingId = () => {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch {
+    // fail-open: fallback to timestamp+random id when crypto.randomUUID is unavailable
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+};
 /** The settled search-box value as it is reported: trimmed, control characters removed, at most 100 characters. */
 export const searchKeyword = (query: string) => query.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 100).trim();
 /** A catalogue id is sent only when it is a bounded slug; anything else is left out, never rewritten. */
