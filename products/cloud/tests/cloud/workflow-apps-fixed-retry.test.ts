@@ -17,6 +17,7 @@ const video = (modelId: string, durations: number[]): Model => ({
 });
 const long = video('long', [10]);
 const short = video('short', [5]);
+const flexible = video('flexible', [5, 10]);
 const image: Model = {
   id: 'opendesign:image', modelId: 'image', label: 'Image', provider: 'opendesign',
   modality: 'image', source: 'live', mode: 'text-to-image', supportsImageReference: true,
@@ -25,28 +26,34 @@ const dialogue = '店主：新茶今天送到，您看看这细嫩的叶子。\n
 const timed = '(1) 10s\n' + dialogue;
 const free = 'A tea shop opens at dawn.';
 
-async function fixture(script: string, failFirst = false, fixed = true) {
+async function fixture(script: string, failFirst = false, fixed = true,
+  freePlan?: { model: Model; durationSec: number; dialogue: string[] }) {
   const auth = makeAuth();
   const store = createMemoryWorkflowAppsStore();
   const { storage, objects } = createMemoryStorage();
   const orders: number[] = [];
+  const orderedModels: string[] = [];
+  const lines = freePlan?.dialogue ?? ['Fresh tea!'];
+  const durationSec = freePlan?.durationSec ?? 10;
+  const scripted = script !== free && !freePlan;
   const runner = new WorkflowAppRunner({
     store,
-    async listModels() { return [image, long, short]; },
+    async listModels() { return [image, long, short, flexible]; },
     llm: {
       async planDramaAd(input) {
-        if (script !== free) return compileDramaAdPlanFallback(input);
+        if (scripted) return compileDramaAdPlanFallback(input);
         return normalizeParsedDramaPlan({
           turnaroundPrompt: 'A shop owner in a green apron',
-          beats: [{ index: 1, durationSec: 10, camera: 'Wide shot', dialogue: 'Fresh tea!' }],
+          beats: lines.map((text, i) => ({ index: i + 1, durationSec, camera: 'Wide shot', dialogue: text })),
         }, input);
       },
     },
     mediaJobs: {
       async submitGeneration(_actor, input) {
         if (input.modality === 'video') {
+          orderedModels.push(String(input.model));
           orders.push((input.parameters as { duration: number }).duration);
-          if (failFirst && orders.length === 1) return { job: { id: randomUUID(), state: 'failed', error: 'outage' } };
+          if (failFirst && orders.length <= lines.length) return { job: { id: randomUUID(), state: 'failed', error: 'outage' } };
         }
         return { job: { id: randomUUID(), state: 'completed', assetId: randomUUID(), versionId: randomUUID() } };
       },
@@ -65,7 +72,7 @@ async function fixture(script: string, failFirst = false, fixed = true) {
     method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' },
   });
   const created = await post('', { mode: 'auto', items: [{
-    title: 'Tea', script, imageModel: image.id, videoModel: long.id,
+    title: 'Tea', script, imageModel: image.id, videoModel: freePlan?.model.id ?? long.id,
     ...(fixed && { targetDurationSec: 10, adaptedDurationsSec: [10] }),
   }] });
   assert.equal(created.status, 201);
@@ -77,12 +84,12 @@ async function fixture(script: string, failFirst = false, fixed = true) {
   };
   const before = await render();
   assert.equal(before.status, failFirst ? 'failed' : 'succeeded', before.errorMessage ?? undefined);
-  assert.equal(Boolean(before.state.plan?.sourceTimeline), script !== free);
-  assert.deepEqual(orders, [10]);
+  assert.equal(Boolean(before.state.plan?.sourceTimeline), scripted);
+  assert.deepEqual(orders, lines.map(() => durationSec));
   const retry = (body: object) => post('/' + run.runId + '/shots/1/reroll', { videoModel: short.id, ...body });
   const batch = { retryAllFailed: true, expectedFailedClips: failedClipKeys(before) };
   const download = () => routes.request('/drama-ad/runs/' + run.runId + '/artifacts/final?download=1');
-  return { before, read, render, retry, batch, download, orders };
+  return { before, read, render, retry, batch, download, orders, orderedModels };
 }
 
 test('a failed fixed dialogue clip can be retried as an approved pair without changing its original quote', async () => {
@@ -159,6 +166,32 @@ test('free-form rerolls without a fixed target still adapt to the selected model
   assert.equal((await render()).status, 'succeeded');
   assert.deepEqual(orders, [10, 5]);
 });
+
+for (const [language, dense, brief] of [
+  ['English', 'We picked these tea leaves just before sunrise and brought them straight to the shop so you can taste the freshest cup today.', 'Try some.'],
+  ['Chinese', '今天清晨我们亲手采下这批新茶，趁着露水还没有干就赶紧送到了店里，快来尝尝吧。', '尝一口。'],
+]) {
+  for (const allFailed of [false, true]) {
+    const action = allFailed ? 'batch retry' : 'single reroll';
+    test(language + ' free-form ' + action + ' submits the longer model tier only for dense speech', async () => {
+      const dialogue = allFailed ? [dense, brief] : [dense];
+      const { before, render, retry, batch, orders, orderedModels } = await fixture(dialogue.join(' '), allFailed, false, {
+        model: short, durationSec: 5, dialogue,
+      });
+      assert.equal(before.input.targetDurationSec, undefined);
+      assert.deepEqual(before.state.shots?.map(shot => shot.durationSec), dialogue.map(() => 5));
+      assert.deepEqual(orderedModels, dialogue.map(() => short.modelId));
+      const response = await retry({ ...(allFailed && batch), videoModel: flexible.id });
+      assert.equal(response.status, 200);
+      const after = await render();
+      assert.equal(after.status, 'succeeded', after.errorMessage ?? undefined);
+      const expected = allFailed ? [10, 5] : [10];
+      assert.deepEqual(orders.slice(dialogue.length), expected);
+      assert.deepEqual(orderedModels.slice(dialogue.length), dialogue.map(() => flexible.modelId));
+      assert.deepEqual(after.state.shots?.map(shot => shot.durationSec), expected);
+    });
+  }
+}
 
 test('a portrait retry respects the saved timeline and approved split even without a target', async () => {
   const { before, read, render, retry, batch, download, orders } = await fixture(timed, true, false);

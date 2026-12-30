@@ -1,3 +1,4 @@
+import { isDramaDurationLocked } from '../../shared/drama-ad-shot-timing.ts';
 import { dramaDurationTarget } from '../../shared/drama-ad-target.ts';
 import { planDramaScript } from '../../shared/drama-ad-timeline.ts';
 import { dramaDurations } from '../../shared/drama-ad-video-options.ts';
@@ -60,12 +61,6 @@ export type DramaVideoRetry = {
   retrySplits?: readonly DramaRetrySplit[];
   editingPrompt?: boolean;
 };
-
-export function isDramaDurationLocked(
-  input: WorkflowAppRunInput, plan: WorkflowAppDramaPlan | undefined, shot: WorkflowAppShotState,
-) {
-  return Boolean(input.targetDurationSec !== undefined || plan?.sourceTimeline || plan?.templateId || shot.promptEdited);
-}
 
 /** Check the live model against only the clips about to be submitted. Existing
  * successful clips may have been rendered with different model capabilities. */

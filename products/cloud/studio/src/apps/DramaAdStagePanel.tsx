@@ -2,6 +2,7 @@ import { Button } from 'open-design-ui/button';
 import './workflowAppsStage.css';
 import { useState } from 'react';
 import { dramaShotEditor, type DramaShotEdit } from '../../../shared/drama-ad-shot-edit';
+import { isDramaDurationLocked } from '../../../shared/drama-ad-shot-timing';
 import { retryDramaSplits, supportsDramaProductReference, supportsDramaSceneReference } from '../../../shared/drama-ad-video';
 import { dramaDurations } from '../../../shared/drama-ad-video-options';
 import type { Model } from '../../../shared/gateway';
@@ -145,7 +146,7 @@ export function DramaAdStagePanel({
   const fixedTarget = selectedRun?.input.targetDurationSec !== undefined;
   const durationOptions = selectedVideoModel && selectedVideoModel.source !== 'builtin' && dramaDurations(selectedVideoModel);
   const hasLockedDuration = (shot: WorkflowAppShotState) =>
-    Boolean(fixedTarget || templateId || selectedRun?.state.plan?.sourceTimeline || shot.promptEdited);
+    selectedRun && isDramaDurationLocked(selectedRun.input, selectedRun.state.plan, shot);
   const retrySplits = selectedRun && !templateId && !modelCheckWarning && !missingReferenceSupport
     ? retryDramaSplits(selectedRun, selectedVideoModel) : undefined;
   const retryCount = errCount + pendingClips.length + (retrySplits?.length ?? 0);

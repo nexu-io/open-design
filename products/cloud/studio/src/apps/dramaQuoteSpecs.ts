@@ -1,6 +1,6 @@
+import { dramaShotTiming } from '../../../shared/drama-ad-shot-timing';
 import { validDramaRetryCut } from '../../../shared/drama-ad-timeline';
 import { dramaVideoResolution, incompatibleDramaClip, type DramaRetrySplit } from '../../../shared/drama-ad-video';
-import { snapVideoDurationToModel } from '../../../shared/drama-ad-video-options';
 import { modelReferenceLimit, type Model } from '../../../shared/gateway';
 import { compatibleImageResolutions, generationOptions, type GenerationOption } from '../../../shared/generation-options';
 import type { WorkflowAppRunRecord, WorkflowAppShotState } from '../../../shared/workflow-apps';
@@ -80,14 +80,13 @@ export function runVideoSpecs(
   const { input, state: { plan } } = run;
   const inputs = videoInputs(Boolean(plan?.templateId), Boolean(input.productReference), Boolean(input.sceneReference));
   const quote = (seconds: number) => videoQuoteSpec(model, seconds, input.aspectRatio ?? '9:16', inputs);
+  const timing = dramaShotTiming(run, plan, model, true);
   return shots.flatMap(shot => {
     const split = splits?.find(part => part.index === shot.index);
     if (split) return validDramaRetryCut(split.firstSec, shot.durationSec)
       ? [quote(split.firstSec), quote(shot.durationSec - split.firstSec)] : [undefined];
-    // Free-form storyboards already include the speech duration but the worker
-    // still fits them to the selected retry model. Locked clips keep the exact length.
-    const fixed = plan?.sourceTimeline || plan?.templateId || shot.promptEdited || input.targetDurationSec !== undefined;
-    const duration = fixed ? shot.durationSec : snapVideoDurationToModel(shot.durationSec, model, true)?.effectiveSec;
-    return [duration ? quote(duration) : undefined];
+    // When the worker omits duration, the provider chooses it. Do not quote the old clip.
+    const seconds = timing(shot).duration?.paramDuration;
+    return [seconds === undefined ? undefined : quote(seconds)];
   });
 }

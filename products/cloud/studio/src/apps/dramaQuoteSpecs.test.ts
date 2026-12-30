@@ -108,3 +108,18 @@ it('prices only the requested saved clips and quotes both legs of a split retry'
   expect(runVideoSpecs(run, video, [first])).toMatchObject([{ durationSec: 9, inputImages: 3 }]);
   expect(runVideoSpecs(base, short, [first])).toMatchObject([{ durationSec: 5, inputImages: 1 }]);
 });
+
+it('uses the saved speech algorithm and current lines, and omits a provider-selected retry duration', () => {
+  const base = makeSampleRun();
+  const model = { ...video, nativeOptions: { ...video.nativeOptions, durations: [5, 10] } };
+  const lines = [{ speaker: 'Host', startSec: 0, text: 'Please send me the bill for all of the tea this evening.' }];
+  const shot = { ...base.state.shots![0], durationSec: 5, dialogue: 'Short.', lines };
+  const plan = { timingVersion: 2 as const, title: '', visualStyle: '', characters: [], beats: [], srt: '' };
+  const current = { ...base, state: { ...base.state, plan } };
+  expect(runVideoSpecs(base, model, [shot])).toMatchObject([{ durationSec: 10 }]);
+  expect(runVideoSpecs(current, model, [shot])).toMatchObject([{ durationSec: 5 }]);
+  expect(runVideoSpecs(base, { ...model, nativeOptions: { image_roles: ['reference'] } }, [shot])).toEqual([undefined]);
+  expect(runVideoSpecs(base, model, [{ ...shot, promptEdited: true }])).toMatchObject([{ durationSec: 5 }]);
+  expect(runVideoSpecs({ ...base, input: { ...base.input, targetDurationSec: 5 } }, model, [shot]))
+    .toMatchObject([{ durationSec: 5 }]);
+});

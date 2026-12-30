@@ -37,6 +37,9 @@ export function DramaRerollDialog({ run, charge, model, onClose, onConfirm }: Dr
   const warning = edited && shot ? dramaVideoWarning(model, [shot], t, [], [run.input.aspectRatio ?? '9:16']) : undefined;
   const invalid = edited && (!prompt || draft.length > MAX_DRAMA_SHOT_EDIT || Boolean(warning));
   const specs = edited && shot ? runVideoSpecs(run, model, [{ ...shot, promptEdited: true }]) : charge.specs;
+  const seconds = charge.shot && specs.length ? specs.reduce<number | undefined>(
+    (sum, spec) => sum !== undefined && spec?.durationSec ? sum + spec.durationSec : undefined, 0,
+  ) : undefined;
   const quotes = useDramaQuotes(specs);
   const estimate = specs.length ? quotes.total(specs) : undefined;
   const disabled = invalid || quotes.loading;
@@ -64,7 +67,7 @@ export function DramaRerollDialog({ run, charge, model, onClose, onConfirm }: Dr
       <strong>{run.title}</strong>
       <div>
         {charge.target}
-        {shot && <span className="tabular-nums"> · {shot.durationSec}s · {run.input.aspectRatio ?? '9:16'}</span>}
+        {seconds !== undefined && <span className="tabular-nums"> · {seconds}s · {run.input.aspectRatio ?? '9:16'}</span>}
       </div>
       {editor && shot && (
         <div className="my-3">

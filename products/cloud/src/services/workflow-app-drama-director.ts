@@ -3,7 +3,6 @@ import {
   compileDramaAdVideoPromptWithSkill,
   detectDramaScriptLanguage,
   dialogueFromBeatLines,
-  estimateNaturalShotDurationSec as estimateNaturalShotDurationSecCore,
   expandChineseSpokenNumbersWithSkill,
   fitBeatLinesToDuration,
   normalizeBeatLines as normalizeBeatLinesCore,
@@ -20,7 +19,7 @@ import { MAX_GENERATION_PROMPT_LENGTH } from '../../shared/asset-limits.ts';
 import { dramaLineBreak, isDramaDirection, splitDialogueRow } from '../../shared/drama-ad-cues.ts';
 import { fitDramaTimeline, MAX_DRAMA_SPEED } from '../../shared/drama-ad-duration-fit.ts';
 import legacyCommerce from '../../shared/drama-ad-example.json' with { type: 'json' };
-import { speechUnits } from '../../shared/drama-ad-speech.ts';
+import { speechWindows } from '../../shared/drama-ad-shot-timing.ts';
 import { commerceSampleScript, commerceSchedule, templateTimeline } from '../../shared/drama-ad-template.ts';
 import {
   dramaSpeakerName,
@@ -39,6 +38,7 @@ import { extractDramaScriptSpeakers } from '../../shared/workflow-apps.ts';
 import { withDirectorVoices } from './workflow-app-drama-casting.ts';
 import { replayCommerceTimeline } from './workflow-app-drama-legacy-timeline.ts';
 
+export { estimateDramaSpeechSeconds, estimateNaturalShotDurationSec } from '../../shared/drama-ad-shot-timing.ts';
 export { directorScene } from '../../packages/workflow-apps-contracts/src/index.ts';
 export { snapVideoDurationToModel } from '../../shared/drama-ad-video-options.ts';
 export {
@@ -49,17 +49,6 @@ export {
   type DramaScriptLanguage,
   type DramaSoftRoleHint,
 };
-
-function speechWindows(lines: readonly string[]) {
-  return lines.map((text, i) =>
-    speechUnits(i, '', text, true).reduce((total, unit) => total + unit.adSeconds, 0) + (i + 1 < lines.length ? 0.1 : 0),
-  );
-}
-
-/** Use the same price, punctuation and turn costs for Pilot-authored freeform beats. */
-export function estimateDramaSpeechSeconds(lines: readonly string[]): number {
-  return speechWindows(lines).reduce((sum, seconds) => sum + seconds, 0);
-}
 
 /** Only for free-form Pilot cues inside a user-selected slot. Never move a script-owned cue. */
 export function fitDirectorSpeech(lines: readonly WorkflowAppPlanLine[], duration: number): WorkflowAppPlanLine[] {
@@ -119,26 +108,6 @@ export function extractSoftRoleRoster(script: string): DramaSoftRoleHint[] {
 
 export function expandChineseSpokenNumbers(text: string): string {
   return expandChineseSpokenNumbersWithSkill(text, loadDramaAdDirectorSkill());
-}
-
-/**
- * Estimates a natural clip duration (4–10s) from spoken dialogue density without imposing
- * any rigid validation or rejection on user scripts.
- */
-export function estimateNaturalShotDurationSec(
-  input: {
-    readonly lines?: readonly WorkflowAppPlanLine[];
-    readonly dialogue?: string;
-    readonly requestedDurationSec?: number;
-  },
-  lang: DramaScriptLanguage,
-  timingVersion: 1 | 2 = 2,
-): number {
-  return estimateNaturalShotDurationSecCore(
-    input,
-    lang,
-    timingVersion === 2 ? estimateDramaSpeechSeconds : undefined,
-  );
 }
 
 function buildFallbackLinesFromDialogue(

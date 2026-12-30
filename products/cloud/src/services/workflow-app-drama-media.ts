@@ -1,3 +1,4 @@
+import { dramaShotTiming } from '../../shared/drama-ad-shot-timing.ts';
 import { dramaVideoResolution } from '../../shared/drama-ad-video.ts';
 import { resumableJob, type GenerationJob } from '../../shared/gateway.ts';
 import {
@@ -12,14 +13,10 @@ import {
 import type { AuthContext } from '../contracts/auth.ts';
 import { normalizeGatewayErrorMessage } from './model-gateway.ts';
 import type { DramaAdRunnerContext } from './workflow-app-drama-ad.ts';
-import { isDramaDurationLocked } from './workflow-app-drama-target.ts';
 import {
   compileDramaAdVideoPrompt,
-  detectDramaScriptLanguage,
-  estimateNaturalShotDurationSec,
   fitBeatLinesToDuration,
   type resolveDramaAdVideoTarget,
-  snapVideoDurationToModel,
 } from './workflow-app-drama-director.ts';
 import {
   parseMediaJobPayload,
@@ -66,22 +63,14 @@ export async function advanceDramaShots(
   const hasProductReference = Boolean(product);
   let state: WorkflowAppRunState = run.state;
   const existingShots = state.shots ?? [];
-  const scriptLang = detectDramaScriptLanguage(
-    run.input.script?.trim() || currentPlan.continuityNote || run.input.title || run.title,
-  );
+  const timing = dramaShotTiming(run, currentPlan, matchedVideoModel, turnaroundRef.length > 0);
 
   // Check every new clip before submitting the first one. Never extend a dense
   // locked line a second time or leave a partially submitted, mistimed batch.
   const submissions = existingShots.map((shot) => {
     if (shot.mediaJobId || shot.status !== 'pending' || shot.stage === 'recovery_only') return undefined;
-    const fixedTiming = isDramaDurationLocked(run.input, currentPlan, shot);
-    const targetSec = fixedTiming ? shot.durationSec : estimateNaturalShotDurationSec(
-      { lines: shot.lines, dialogue: shot.dialogue, requestedDurationSec: shot.durationSec },
-      scriptLang,
-      currentPlan.timingVersion ?? 1,
-    );
-    const duration = snapVideoDurationToModel(targetSec, matchedVideoModel, turnaroundRef.length > 0);
-    if (!duration || (fixedTiming && duration.effectiveSec !== targetSec)) {
+    const { fixedTiming, targetSec, duration } = timing(shot);
+    if (!duration) {
       throw new Error(`The selected model cannot render shot ${shot.index} at ${targetSec}s. Choose a model supporting the script timing.`);
     }
     const scene = run.input.sceneReference;
@@ -103,8 +92,7 @@ export async function advanceDramaShots(
       hasProductReference,
       sceneReferenceIndex: scene ? references.length : undefined,
     });
-    return { ...duration, fittedLines, paramDuration: duration.paramDuration ??
-      (currentPlan.templateId || shot.promptEdited || run.input.targetDurationSec ? targetSec : undefined), prompt, references };
+    return { ...duration, fittedLines, prompt, references };
   });
   const updatedShots: WorkflowAppShotState[] = [];
   let traces = state.traces;
