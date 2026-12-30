@@ -9138,6 +9138,12 @@ export class SuperAgentConversations {
       chat.state = 'cancelled';
       if (chat.approvals?.some(item => item.singleUse)) chat.approvals = chat.approvals.filter(item => !item.singleUse);
       chat.turnActivity = undefined;
+      for (let idx = chat.messages.length - 1; idx >= 0; idx -= 1) {
+        if (chat.messages[idx]?.role === 'user') {
+          chat.messages[idx]!.turnOutcome = 'cancelled';
+          break;
+        }
+      }
       for (const message of chat.messages) {
         if (message.status === 'streaming') message.status = 'completed';
       }
