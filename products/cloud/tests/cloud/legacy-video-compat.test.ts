@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import { GATEWAY_ERROR_MESSAGES, type GatewaySubmitInput } from '../../src/services/model-gateway.ts';
+import { OpenDesignModelGateway } from '../../src/services/opendesign-adapter.ts';
+
+const ctx = { workspaceId: 'ws', mediaSdkEnabled: false, idempotencyKey: 'idem' };
+const frame = { remoteAssetId: 'a', role: 'first_frame' } as const;
+const ref = { remoteAssetId: 'b', role: 'reference' } as const;
+const job: GatewaySubmitInput = {
+  jobId: 'job', modelId: 'magi-2', modality: 'video', mode: 'text-to-video',
+  prompt: 'A boat', inputs: [frame], parameters: { duration: 8, resolution: '1080p', ratio: 'adaptive' },
+};
+
+function harness(...responses: Response[]) {
+  const calls: { key: string | null; body: Record<string, unknown> }[] = [];
+  const gateway = new OpenDesignModelGateway({
+    apiUrl: 'https://amr.example.test', linkUrl: 'https://link.example.test',
+    fetcher: async (url, init) => {
+      if (String(url).includes('/media/models')) {
+        return Response.json({ models: [{
+          model: job.modelId, kind: 'video', enabled: true, capabilities: { max_input_images: 10 },
+        }] });
+      }
+      calls.push({ key: new Headers(init?.headers).get('Idempotency-Key'), body: JSON.parse(String(init?.body)) });
+      return responses.shift() ?? Response.json({ task_id: 'video-task' });
+    },
+  });
+  return { calls, gateway };
+}
+
+it('reconciles legacy reference and frame roles using the catalog and preserves frame pairs', async () => {
+  const { gateway, calls } = harness();
+  await gateway.submitTask(ctx, { ...job, inputs: [frame, ref, frame] });
+  assert.deepEqual(calls[0].body.images, [
+    { asset_id: 'a', role: 'reference' }, { asset_id: 'b', role: 'reference' },
+  ]);
+  await gateway.submitTask({ ...ctx, idempotencyKey: 'frames' }, {
+    ...job, inputs: [frame, ref, { remoteAssetId: 'c', role: 'last_frame' }],
+  });
+  assert.deepEqual(calls[1].body.images, [
+    { asset_id: 'a', role: 'first_frame' }, { asset_id: 'c', role: 'last_frame' },
+  ]);
+  assert.equal(calls[1].body.ratio, undefined);
+});
+
+for (const path of [['duration'], 'duration', undefined]) {
+  it('adapts legacy invalid_request once for ' + JSON.stringify(path), async () => {
+    const { gateway, calls } = harness(Response.json({
+      error: { code: 'invalid_request', message: 'private details' },
+      ...(path ? { issues: [{ path }] } : {}),
+    }, { status: 400 }));
+    assert.deepEqual(await gateway.submitTask(ctx, job), { remoteTaskId: 'video-task' });
+    assert.deepEqual(calls.map(call => call.key), ['idem', 'idem:video-adapt']);
+    assert.equal(calls[0].body.duration, 8);
+    assert.equal(calls[0].body.ratio, undefined);
+    assert.deepEqual(calls[1].body, {
+      model: job.modelId, prompt: job.prompt, images: [{ asset_id: 'a', role: 'first_frame' }],
+      ...(path ? { resolution: '1080p' } : {}),
+    });
+  });
+}
+
+it('stops after the first adaptation and redacts upstream details', async () => {
+  const reject = () => Response.json({ error: { code: 'invalid_request', message: 'private details' } }, { status: 400 });
+  const { gateway, calls } = harness(reject(), reject());
+  await assert.rejects(gateway.submitTask(ctx, job), { code: 'invalid_request', message: GATEWAY_ERROR_MESSAGES.invalid_request });
+  assert.equal(calls.length, 2);
+});
+
+for (const [status, body] of [
+  [400, { error: 'invalid_request', param: 'prompt' }],
+  [400, { error: 'invalid_request', param: 'watermark' }],
+  [400, { error: 'invalid_request', task_id: 'existing' }],
+  [400, { error: 'bad_request' }], [400, {}], [402, { error: 'insufficient_funds' }],
+  [409, { error: 'request_state_unknown' }], [503, { error: 'invalid_request' }],
+] as const) {
+  it('does not resubmit legacy video for ' + status + ' ' + JSON.stringify(body), async () => {
+    const { gateway, calls } = harness(Response.json(body, { status }));
+    await assert.rejects(gateway.submitTask(ctx, job));
+    assert.equal(calls.length, 1);
+  });
+}
+
+it('never changes locked parameters even when the job is on the legacy route', async () => {
+  const { gateway, calls } = harness(Response.json({ error: 'invalid_request', param: 'duration' }, { status: 400 }));
+  await assert.rejects(gateway.submitTask(ctx, { ...job, preserveVideoParameters: true }));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.ratio, 'adaptive');
+});
