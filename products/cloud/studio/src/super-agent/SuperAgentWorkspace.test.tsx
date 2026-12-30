@@ -11124,6 +11124,95 @@ it('keeps Motion graphics inside video creation and separates its templates from
   expect(container.querySelectorAll('.om-sa-showcase-tab')).toHaveLength(8);
 });
 
+it('keeps parked film drafts across first send and retires them on account change', async () => {
+  setCachedCloudDisklessMode(true);
+  setCloudAuthHint('authenticated');
+  setPrivateSwrIdentity({ userId: 'alice', workspaceId: 'one' });
+  onTestFinished(() => { setPrivateSwrIdentity(null); setCloudAuthHint(null); setCachedCloudDisklessMode(null); });
+  const original = globalThis.fetch;
+  const id = 'baafafaf-aaaa-bbbb-cccc-333333333333';
+  const conversation = { ...sampleChat, id, state: 'idle', intent: 'video', approvals: [],
+    artifacts: [{ id: 'motion:A', kind: 'motion-project', projectId: 'A', title: 'A', createdAt: 1, updatedAt: 1 }],
+    activeArtifactId: 'motion:A', messages: [{ id: '1', role: 'user', text: 'Send A', createdAt: 1 }] };
+  globalThis.fetch = (async (input, init) => {
+    if (String(input) === SUPER_AGENT_API + '/chats' && init?.method === 'POST') {
+      return Response.json({ conversation, turnStarted: true });
+    }
+    if (String(input) === SUPER_AGENT_API + '/chats/' + id) return Response.json({ conversation });
+    return original(input, init);
+  }) as typeof fetch;
+  const change = vi.fn();
+  const open = async (projectId: string, chatId: string | null = null) => {
+    await act(async () => root.render(<I18nProvider initialLocale="en">
+      <SuperAgentWorkspace active chatId={chatId} onChatIdChange={change} requestedMode="motion"
+        motionEntry={{ projectId, chatId, sessionId: 'session', title: projectId }}
+        onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
+        onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
+    </I18nProvider>));
+    await flush();
+  };
+  await open('B');
+  await typeInComposer(getComposerEditor(), 'Private B');
+  await open('A');
+  await typeInComposer(getComposerEditor(), 'Send A');
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+  await flush();
+  expect(change).toHaveBeenCalledWith(id, true);
+  await open('A', id);
+  expect(getComposerEditor().textContent).toBe('');
+  await open('B');
+  expect(getComposerEditor().textContent).toBe('Private B');
+  await open('A', id);
+  expect(getComposerEditor().textContent).toBe('');
+  await act(async () => setPrivateSwrIdentity({ userId: 'bob', workspaceId: 'one' }));
+  await open('B');
+  expect(getComposerEditor().textContent).toBe('');
+});
+
+it.each([false, true])('targets the linked film over the saved tab when collapsed=%s', async collapsed => {
+  setCachedCloudDisklessMode(true);
+  setCloudAuthHint('authenticated');
+  onTestFinished(() => { setCloudAuthHint(null); setCachedCloudDisklessMode(null); });
+  const films = ['A', 'B'].map(projectId => ({
+    kind: 'motion-project' as const, id: 'motion:' + projectId, projectId, title: 'Film ' + projectId, createdAt: 1, updatedAt: 1,
+  }));
+  const chat = { ...sampleChat, state: 'idle', intent: 'video', messages: [], approvals: [], artifacts: films, activeArtifactId: 'motion:B' };
+  const original = globalThis.fetch;
+  const sends: Record<string, unknown>[] = [];
+  globalThis.fetch = vi.fn(async (input, init) => {
+    if (String(input) === SUPER_AGENT_API + '/chats/' + chat.id + '/turn') {
+      sends.push(JSON.parse(String(init?.body)));
+      return Response.json({ conversation: { ...chat, updatedAt: chat.updatedAt + 1 } });
+    }
+    if (String(input) === SUPER_AGENT_API + '/chats/' + chat.id) return Response.json({ conversation: chat });
+    return original(input, init);
+  });
+  const open = async (projectId: string) => {
+    await act(async () => root.render(<I18nProvider initialLocale="en">
+      <SuperAgentWorkspace active chatId={chat.id} onChatIdChange={vi.fn()} requestedMode="motion"
+        motionEntry={{ projectId, chatId: chat.id, sessionId: 'session', title: 'Film ' + projectId }}
+        onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
+        onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
+    </I18nProvider>));
+    await flush();
+  };
+  await open('A');
+  await typeInComposer(getComposerEditor(), 'Edit A');
+  await open('B');
+  expect(getComposerEditor().textContent).not.toContain('Edit A');
+  await typeInComposer(getComposerEditor(), 'Edit B');
+  await open('A');
+  expect(getComposerEditor().textContent).toContain('Edit A');
+  if (collapsed) await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-close-viewer')!.click());
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-composer button[type="submit"], .om-sa-composer button[aria-label="Send"]')!.click());
+  await flush();
+  expect(sends).toMatchObject([{ activeArtifactId: 'motion:A', text: 'Edit A' }]);
+  await open('B');
+  expect(getComposerEditor().textContent).toContain('Edit B');
+  await open('A');
+  expect(getComposerEditor().textContent).not.toContain('Edit A');
+});
+
 it('opens a project without a chat and binds the first Agent turn to the selected project after switching', async () => {
   const changeChat = vi.fn();
   const fallback = globalThis.fetch;
@@ -11147,6 +11236,15 @@ it('opens a project without a chat and binds the first Agent turn to the selecte
     await flush();
   };
   await open('first');
+  await typeInComposer(getComposerEditor(), 'First draft');
+  await open('second');
+  expect(getComposerEditor().textContent).not.toContain('First draft');
+  await open('first');
+  expect(getComposerEditor().textContent).toContain('First draft');
+  await typeInComposer(getComposerEditor(), '', { clear: true });
+  await open('second');
+  await open('first');
+  expect(getComposerEditor().textContent).not.toContain('First draft');
   await open('second');
   expect(container.querySelector('.om-sa-viewer iframe')?.getAttribute('src')).toContain('project=second');
   expect(sends).toHaveLength(0);

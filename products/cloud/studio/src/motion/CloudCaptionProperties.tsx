@@ -144,19 +144,21 @@ export function CloudCaptionProperties({ clip, inspection, selection, children }
     <div className="om-cloud-captions h-full min-h-0">{children(controls)}</div>;
   if (!active || !track || track.kind !== 'caption' || track.cueCount === 0 || local.failed) return renderProperties();
   const single = !!cueId && trackScope !== cueId;
-  const settings = single ? track.cueSettings?.[cueId] : track.settings;
+  const laneCueId = reference && (reference.hfId || reference.domId || reference.id);
+  const settings = single ? track.cueSettings?.[cueId]
+    : laneCueId && (track.cueSettings?.[laneCueId] ?? (reference.track === track.track ? track.settings : undefined));
   // An unresolved selection must never fall back to a write to every cue.
-  if (!settings) return renderProperties();
+  if (!settings || !laneCueId) return renderProperties();
   const disabled = local.disabled || track.locked || Boolean(clip?.timelineLocked);
   const subtitles = tracks.filter(item => item.kind === 'caption' && item.cueCount > 0);
   const apply = (patch: Partial<CaptionSettings>, applyToAll = false) => {
     if (disabled) return;
     void local.mutate({
       command: 'caption_update', transcriptId: track.id, captionSettings: patch,
-      appearanceTarget: { ...(single && { cueId }), ...(applyToAll && { applyToAll }) },
+      appearanceTarget: { ...(single ? { cueId } : { laneCueId }), ...(applyToAll && { applyToAll }) },
     });
   };
-  const code = captionTrackCode(track, tracks, timelineElements);
+  const code = captionTrackCode(track, tracks, timelineElements, reference);
   const scope = (cueId || !track.settings.visible || track.locked) && <div className="flex flex-col gap-2">
     {cueId && <div role="group" aria-label={t('Captions')} className="om-caption-setting">
       <Button variant="ghost" size="sm" className="min-w-0 flex-auto" aria-pressed={single}

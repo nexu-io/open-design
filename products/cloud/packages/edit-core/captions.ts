@@ -13,7 +13,7 @@ export type CaptionStyleDraft = {
   hfId?: string;
   styles: [string, string][];
 };
-type AppearanceTarget = { cueId?: string; applyToAll?: boolean };
+type AppearanceTarget = { cueId?: string; laneCueId?: string; applyToAll?: boolean };
 export type CaptionSourceCommand = 'caption_add' | 'caption_update' | 'caption_toggle';
 export interface CaptionSourceOptions {
   segments?: TranscriptSegment[];
@@ -107,9 +107,15 @@ export function createCaptionSourceOperations({ decodeAuthoredAttribute, scanHtm
   function updateCaptionTrackSource(html: string, id: string, patch: Partial<CaptionSettings>, remove = false, target?: AppearanceTarget, drafts?: CaptionStyleDraft[]) {
     const scope = compositionScope(html), tags = scope.tags;
     const track = tags.filter(tag => trackId(tag) === id);
-    const matches = target?.cueId === undefined ? track : track.filter(tag =>
-      value(tag, 'data-hf-id') === target.cueId || value(tag, 'id') === target.cueId);
-    if (!matches.length || (target?.cueId !== undefined && matches.length !== 1)) throw new Error('Caption track no longer exists');
+    // Resolve the lane from the selected cue in the source being saved. Timeline rows
+    // can be reordered and one transcript can span several track indices.
+    const anchor = target?.laneCueId ?? target?.cueId;
+    const anchors = anchor === undefined ? track : track.filter(tag =>
+      value(tag, 'data-hf-id') === anchor || value(tag, 'id') === anchor);
+    if (!anchors.length || (anchor !== undefined && anchors.length !== 1)) throw new Error('Caption track no longer exists');
+    const lane = (tag: Tag) => Number(value(tag, 'data-track-index') || 0);
+    const matches = target?.laneCueId !== undefined
+      ? track.filter(tag => lane(tag) === lane(anchors[0]!)) : anchors;
     const realCue = (tag: Tag) => value(tag, 'data-timeline-role') !== 'caption-empty';
     const reference = target?.applyToAll ? matches.find(realCue) : undefined;
     if (target && (remove || patch.visible !== undefined || patch.pacing !== undefined ||

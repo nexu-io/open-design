@@ -282,9 +282,13 @@ function MotionAppContent() {
             </RecoveryScreen>
           </>
         ) : lookupFailed ? (
-          <RecoveryScreen title={t('Could not open project')} message={t('Could not continue the conversation. Try again.')}>
-            <Button size="sm" variant="ghost" className="om-button h-auto" data-primary onClick={retryLookup}>{t('Retry')}</Button>
-          </RecoveryScreen>
+          <>
+            <div className="motion-home-navigation"><WorkspaceMenuButton /></div>
+            <RecoveryScreen title={t('Could not open project')} message={t('Could not continue the conversation. Try again.')}>
+              <Button size="sm" variant="ghost" className="om-button h-auto" data-primary onClick={retryLookup}>{t('Retry')}</Button>
+              <a className="om-button" href="/editor">{t('Open active project')}</a>
+            </RecoveryScreen>
+          </>
         ) : ready?.artifact && cloudEditor ? null : ready ? ready.artifact ? (
             <InitialPreviewLeaseContext.Provider value={previewScope}>
               <EditorOpeningHeadContext.Provider value={ready.openingHead}>

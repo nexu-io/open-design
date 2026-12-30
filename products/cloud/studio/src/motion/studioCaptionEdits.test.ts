@@ -161,3 +161,23 @@ it('writes through the conditional file writer and keeps undo on the standalone 
   expect(shell.writeProjectFile).toHaveBeenCalledTimes(2);
   expect((await readStudioCaptionTracks(projectId, path))[0]).toMatchObject({ settings: { visible: false } });
 });
+
+it('saves only the selected lane of a split transcript and reopens both lanes independently', async () => {
+  const { projectId, shell } = openProject();
+  const { createCaptionSourceOperations } = await import('../../../packages/edit-core/captions');
+  const ops = createCaptionSourceOperations(await import('@hyperframes/parsers/html-attribute-spans'), (await import('htmlparser2')).parseDocument);
+  const id = crypto.randomUUID();
+  const source = ops.editCaptionSource(html, 'caption_add', id, {
+    segments: [...segments, { id: 'second', text: 'Second', start: 2, end: 4 }, { id: 'third', text: 'Third', start: 4, end: 6 }],
+    captionSettings: { position: 'bottom' },
+  }).content;
+  let index = 0;
+  const split = source.replace(/data-track-index="\d+"/g, () => ++index === 1 ? 'data-track-index="4"' : 'data-track-index="5"');
+  const server = orderedEditFixture(projectId, { [path]: split });
+  await editStudioCaptions(shell, { command: 'caption_update', transcriptId: id, captionSettings: { position: 'top' },
+    appearanceTarget: { laneCueId: 'tr-' + id + '-second' } });
+  const saved = ops.captionTracks(server.files[path], undefined, true).find(track => track.id === id)!.cueSettings!;
+  expect(saved['tr-' + id + '-line'].position).toBe('bottom');
+  expect(saved['tr-' + id + '-second'].position).toBe('top');
+  expect(saved['tr-' + id + '-third'].position).toBe('top');
+});

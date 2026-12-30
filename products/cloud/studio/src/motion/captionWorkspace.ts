@@ -39,8 +39,8 @@ export function belongsToCaptionTrack(element: TimelineElement, id: string): boo
     || ['tr', 'txt'].some(prefix => element.hfId?.startsWith(`${prefix}-${id}-`));
 }
 
-export function captionTrackCode(track: CaptionTrack, tracks: CaptionTrack[], elements: TimelineElement[] = []): string {
-  const clip = elements.find(element => belongsToCaptionTrack(element, track.id));
+export function captionTrackCode(track: CaptionTrack, tracks: CaptionTrack[], elements: TimelineElement[] = [], reference?: TimelineElement): string {
+  const clip = reference ?? elements.find(element => belongsToCaptionTrack(element, track.id));
   if (clip) {
     const lanes = new Map<number, TimelineElement[]>();
     for (const element of elements) lanes.set(element.track, [...(lanes.get(element.track) || []), element]);

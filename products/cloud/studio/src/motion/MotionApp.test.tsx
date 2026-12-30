@@ -283,6 +283,8 @@ it.each(['server error', 'timeout', 'wrong project'])('blocks a new conversation
     const retry = () => container.querySelector<HTMLButtonElement>('.om-recovery-actions button[data-primary]');
     await vi.waitFor(() => expect(retry()).toBeTruthy(), { timeout: 8000 });
     expect(container.querySelector('.om-sa-composer-editor')).toBeNull();
+    expect(container.querySelector('.motion-home-navigation button')).toBeTruthy();
+    expect(container.querySelector('.om-recovery-actions a')?.getAttribute('href')).toBe('/editor');
     await act(async () => retry()!.click());
     await vi.waitFor(() => expect(container.querySelector('.om-sa-composer-editor')).toBeTruthy());
     if (failure === 'timeout') {
