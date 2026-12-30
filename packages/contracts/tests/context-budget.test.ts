@@ -603,6 +603,28 @@ describe('enforceDaemonTranscriptContextBudget', () => {
     // Latest turns must survive verbatim in handoff format rather than being hijacked as daemon format.
     expect(res.priorTranscript).toContain('user: Follow-up 22');
     expect(res.priorTranscript).toContain('assistant: Reply 22');
+
+    // Conversely, a daemon transcript quoting `Original user request:` inside a turn body
+    // must NOT be hijacked into handoff format.
+    const daemonTurns: string[] = [
+      '## user\nQuoted doc:\nOriginal user request: foo\n\nuser: quoted line\n' + 'a'.repeat(10_000),
+      '## assistant\nReply 1 ' + 'b'.repeat(10_000),
+    ];
+    for (let i = 2; i <= 22; i += 1) {
+      daemonTurns.push(`## user\nDaemon turn ${i} ${'u'.repeat(8_000)}`);
+      daemonTurns.push(`## assistant\nDaemon reply ${i} <tool_result>${'t'.repeat(12_000)}</tool_result>`);
+    }
+    const daemonRes = enforceOdNextHistoryContextBudget({
+      fixedBundleText: fixedBundle,
+      priorTranscript: daemonTurns.join('\n\n'),
+      model: 'claude-sonnet-4-5',
+      agentId: 'claude',
+    });
+    expect(daemonRes.ok).toBe(true);
+    if (!daemonRes.ok) return;
+    expect(daemonRes.compacted).toBe(true);
+    expect(daemonRes.priorTranscript).toContain('## user\nDaemon turn 22');
+    expect(daemonRes.priorTranscript).toContain('## assistant\nDaemon reply 22');
   });
 
   it('#2 & #6: measurePromptForContextBudget counts inline base64 images as 1,600 tokens and accounts for CDATA wrapper + ]]> expansion', () => {
@@ -625,7 +647,7 @@ describe('enforceDaemonTranscriptContextBudget', () => {
     expect(res.compacted).toBe(false);
     expect(res.estimatedTokensAfter).toBeLessThan(96_000);
 
-    // CDATA `]]>` escape expansion is accounted for when enforcing tight budgets.
+    // CDATA `]]>` escape expansion and depth-2 XML wrapper (66 bytes) are accounted for under tight budgets.
     const cdataHeavyPrior =
       'Historical task context.\n\n' +
       Array.from({ length: 10 }, (_, i) => `user: block ${i} ${']]>'.repeat(600)}`).join('\n\n');
@@ -636,9 +658,9 @@ describe('enforceDaemonTranscriptContextBudget', () => {
     });
     expect(cdataRes.ok).toBe(true);
     if (!cdataRes.ok) return;
-    const escaped = cdataRes.priorTranscript.replace(/]]>/g, ']]]]><![CDATA[>');
+    const escaped = cdataRes.priorTranscript.replace(/\r\n?/g, '\n').replace(/]]>/g, ']]]]><![CDATA[>');
     const wrapped = cdataRes.priorTranscript.trim()
-      ? `\n  <prior_transcript><![CDATA[\n${escaped}\n]]></prior_transcript>`
+      ? `\n    <prior_transcript>\n      <![CDATA[${escaped}]]>\n    </prior_transcript>`
       : '';
     expect(measurePromptForContextBudget('F'.repeat(900) + wrapped).tokens).toBeLessThanOrEqual(
       cdataRes.budgetTokens,

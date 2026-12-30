@@ -85,7 +85,6 @@ export interface OdNextContextBudgetSummary {
 export interface OdNextInitialPromptMeta {
   agentId: string;
   model?: unknown;
-  byokProvider?: unknown;
   doneKey?: unknown;
   message?: unknown;
   currentPrompt?: unknown;
@@ -155,6 +154,7 @@ interface OdNextInitialPromptBundleServiceDeps {
 
 export interface PrepareOdNextInitialPromptBundleInput {
   meta: OdNextInitialPromptMeta;
+  byokProvider?: unknown;
   frozenSkillPackage: FrozenSkillPackageV1;
   taskInputSnapshot: OdNextTaskInputSnapshotDescriptor;
 }
@@ -215,7 +215,7 @@ export async function resolveOdNextPromptRecipeForRun(input: {
 export function createOdNextInitialPromptBundleService(
   deps: OdNextInitialPromptBundleServiceDeps,
 ): (input: PrepareOdNextInitialPromptBundleInput) => Promise<PreparedOdNextInitialPromptBundle> {
-  return async ({ meta, frozenSkillPackage, taskInputSnapshot }) => {
+  return async ({ meta, byokProvider, frozenSkillPackage, taskInputSnapshot }) => {
     const {
       agentId,
       message,
@@ -435,7 +435,7 @@ export function createOdNextInitialPromptBundleService(
       ? await deps.resolveContextBudgetInputs({
           agentId: def.id,
           model: meta.model,
-          byokProvider: meta.byokProvider,
+          byokProvider,
           conversationId: conversationId ?? null,
           workspaceScope: meta.workspaceScope ?? null,
         })

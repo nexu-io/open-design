@@ -11571,11 +11571,9 @@ export async function startServer({
         };
       }
       const appConfig = await readAppConfig(RUNTIME_DATA_DIR).catch(() => null);
-      const configuredAgentEnv =
-        appConfig?.agentCliEnv?.[agentDef.id] &&
-        typeof appConfig.agentCliEnv[agentDef.id] === 'object'
-          ? appConfig.agentCliEnv[agentDef.id]
-          : {};
+      const configuredAgentEnv = appConfig
+        ? agentCliEnvForAgent(appConfig.agentCliEnv, agentDef.id)
+        : {};
       const byokOpenCodeProvider =
         agentDef.id === 'byok-opencode'
           ? buildOpenCodeByokProviderConfig(
@@ -11589,14 +11587,17 @@ export async function startServer({
           : model;
       let liveModelScope: string | null =
         agentDef.id === 'amr'
-          ? amrModelScope({
-              ...process.env,
-              ...(agentDef.env || {}),
-              ...configuredAgentEnv,
-              ...(workspaceScope?.workspaceId
-                ? { VELA_WORKSPACE_ID: workspaceScope.workspaceId }
-                : {}),
-            })
+          ? amrModelScope(
+              {
+                ...process.env,
+                ...(agentDef.env || {}),
+                ...configuredAgentEnv,
+                ...(workspaceScope !== undefined
+                  ? { VELA_WORKSPACE_ID: workspaceScope?.workspaceId ?? '' }
+                  : {}),
+              },
+              readVelaCredentialRevision(process.env, configuredAgentEnv),
+            )
           : null;
       const configuredModel =
         typeof appConfig?.agentModels?.[agentDef.id]?.model === 'string'
@@ -11612,16 +11613,31 @@ export async function startServer({
         process.env,
         liveModelScope,
       );
+      const hasDefaultModelEnvOverride = Boolean(
+        agentDef.defaultModelEnvVar &&
+          typeof process.env[agentDef.defaultModelEnvVar] === 'string' &&
+          process.env[agentDef.defaultModelEnvVar]?.trim(),
+      );
       if (agentDef.id === 'amr') {
         const askedForDefault =
           typeof model !== 'string' ||
           !model.trim() ||
           model.trim().toLowerCase() === 'default';
+        const needsAuthoritativeDefault = askedForDefault && !hasDefaultModelEnvOverride;
         const rememberedAmrModels = getRememberedLiveModels(agentDef.id, liveModelScope);
-        if ((!safeModel || safeModel === 'default' || askedForDefault) && rememberedAmrModels.length > 0) {
+        if (
+          !needsAuthoritativeDefault &&
+          (!safeModel || safeModel === 'default') &&
+          rememberedAmrModels.length > 0
+        ) {
           const defaultRunModel = resolveDefaultModelFromOptions(rememberedAmrModels);
           if (defaultRunModel) safeModel = defaultRunModel;
-        } else if (!safeModel || safeModel === 'default' || !findKnownModel(agentDef, safeModel, liveModelScope)) {
+        } else if (
+          needsAuthoritativeDefault ||
+          !safeModel ||
+          safeModel === 'default' ||
+          !findKnownModel(agentDef, safeModel, liveModelScope)
+        ) {
           try {
             const probe = await resolveAmrModelProbe({
               dataDir: RUNTIME_DATA_DIR,
@@ -11630,14 +11646,28 @@ export async function startServer({
               workspaceId: workspaceScope?.workspaceId,
             });
             liveModelScope = probe.modelScope;
-            const catalog = await amrModelLoadingCache.get(probe.cacheKey, {
+            const fetchers = {
               fetchPreset: () => fetchVelaPresetModels(probe.launchPath, probe.env),
               fetchRemote: () => fetchVelaRemoteModelsWithRetry(probe.launchPath, probe.env),
-            });
+            };
+            const catalog = needsAuthoritativeDefault
+              ? await amrModelLoadingCache.getAuthoritative(
+                  probe.cacheKey,
+                  fetchers,
+                  AMR_DEFAULT_MODEL_CATALOG_WAIT_MS,
+                )
+              : await amrModelLoadingCache.get(probe.cacheKey, fetchers);
             const liveModels = amrRunModels(agentDef.id, liveModelScope, catalog);
+            const liveModelIds = new Set(liveModels.map((c) => c?.id).filter(Boolean));
             const defaultRunModel = resolveDefaultModelFromOptions(liveModels);
-            if ((!safeModel || safeModel === 'default' || askedForDefault) && defaultRunModel) {
-              safeModel = defaultRunModel;
+            if (
+              !safeModel ||
+              safeModel === 'default' ||
+              (needsAuthoritativeDefault &&
+                defaultRunModel &&
+                (!liveModelIds.has(safeModel) || safeModel !== defaultRunModel))
+            ) {
+              safeModel = defaultRunModel ?? safeModel ?? null;
             }
           } catch {
             // Fall back to remembered/default metadata below.
@@ -13118,8 +13148,9 @@ export async function startServer({
       const canResetOdNextSession =
         isOdNextInitialRun || Boolean(strategyRunMapping?.coldStartFinalText);
       const resumeCandidateText = candidateIncremental ?? persistedStrategyFinalText;
-      const resumeCandidateTokens = estimatePromptTokens(resumeCandidateText);
-      const resumeCandidateBytes = utf8ByteLength(resumeCandidateText);
+      const resumeCandidateMetrics = measurePromptForContextBudget(resumeCandidateText);
+      const resumeCandidateTokens = resumeCandidateMetrics.tokens;
+      const resumeCandidateBytes = resumeCandidateMetrics.bytes;
       let odNextResetNativeSession = false;
       const odNextBeforeTokens =
         (agentResumeCtx.isResuming ? storedTokens : 0) + resumeCandidateTokens;

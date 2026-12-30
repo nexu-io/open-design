@@ -604,6 +604,7 @@ export interface RegisterRunRoutesDeps {
     startChatRun: (meta: RunCreateMeta, run: ChatRun) => Promise<unknown>;
     prepareOdNextInitialPromptBundle?: (input: {
       meta: RunCreateMeta;
+      byokProvider?: unknown;
       frozenSkillPackage: FrozenSkillPackageV1;
       taskInputSnapshot: OdNextTaskInputSnapshotDescriptor;
     }) => Promise<{
@@ -2562,6 +2563,7 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
         meta.odNextTaskInputSnapshot = createdTaskInputSnapshot;
         const preparedPrompt = await prepareOdNextInitialPromptBundle({
           meta,
+          byokProvider: requestBody.byokProvider,
           frozenSkillPackage: frozenSkillPackage!,
           taskInputSnapshot: createdTaskInputSnapshot,
         });

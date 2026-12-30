@@ -770,6 +770,7 @@ describe('OPEND-9028 daemon server pre-send context budget & canonical ACP error
       odNextStrategyMode: 'active',
     });
     const counterFile = path.join(binDir!, 'claude-resume-counter.txt');
+    const argvLogFile = path.join(binDir!, 'claude-resume-argv.log');
     const fakeClaudeBin = path.join(binDir!, 'claude');
     await writeFile(
       fakeClaudeBin,
@@ -785,6 +786,7 @@ describe('OPEND-9028 daemon server pre-send context budget & canonical ACP error
         `COUNT=$(cat ${JSON.stringify(counterFile)} 2>/dev/null || echo 0)`,
         'NEXT=$((COUNT + 1))',
         `echo "$NEXT" > ${JSON.stringify(counterFile)}`,
+        `printf '%s\\n' "$NEXT: $*" >> ${JSON.stringify(argvLogFile)}`,
         'if [ "$NEXT" -eq 1 ]; then',
         '  printf \'%s\\n\' \'{"type":"system","subtype":"init","session_id":"sess_resume_o1"}\'',
         '  printf \'%s\\n\' \'{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"First turn ok."}]}}\'',
@@ -805,6 +807,7 @@ describe('OPEND-9028 daemon server pre-send context budget & canonical ACP error
     await chmod(fakeClaudeBin, 0o755);
     await fetch(`${url}/api/agents`);
     await writeFile(counterFile, '0', 'utf8');
+    await writeFile(argvLogFile, '', 'utf8');
 
     // Turn 1: establishes persisted native session_id (without reporting input token usage).
     const r1 = await fetch(`${url}/api/runs`, {
@@ -859,6 +862,12 @@ describe('OPEND-9028 daemon server pre-send context budget & canonical ACP error
     const { runId: id3 } = (await r3.json()) as { runId: string };
     const run3 = await waitForRun(url, id3, headers);
     expect(run3.status).toBe('succeeded');
+    const argvLines = (await readFile(argvLogFile, 'utf8')).trim().split('\n').filter(Boolean);
+    expect(argvLines).toHaveLength(3);
+    const turn1SessionMatch = argvLines[0]?.match(/--session-id\s+(\S+)/);
+    expect(turn1SessionMatch?.[1]).toBeTruthy();
+    expect(argvLines[1]).toContain(`--resume ${turn1SessionMatch![1]}`);
+    expect(argvLines[2]).not.toContain('--resume');
     const run3Events = (await readFile(run3.eventsLogPath, 'utf8'))
       .trim()
       .split('\n')

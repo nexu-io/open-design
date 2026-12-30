@@ -973,7 +973,7 @@ export function splitDaemonTranscriptForOdNext(
 
 const HANDOFF_TURN_HEADER_RE = /^(user|assistant): /gm;
 const HANDOFF_PREAMBLE_SIGNATURE_RE =
-  /^Historical task context\b|^(?:Original user request|Previous host state):/m;
+  /^(?:Historical task context\b|(?:Original user request|Previous host state):)/;
 
 interface ParsedOdNextPriorTranscript {
   format: 'daemon' | 'handoff' | 'raw';
@@ -1091,15 +1091,16 @@ export function enforceOdNextHistoryContextBudget(input: {
       : CONTEXT_BUDGET_DEFAULT_KEEP_RECENT_TURNS;
 
   const fixedMetrics = measureContentForBudget(input.fixedBundleText);
-  // Mirror `serializeOdNextPromptBundleV2`'s `<prior_transcript>` CDATA node
-  // (including `]]>` escape inflation) so a tight post-compaction fit never
-  // exceeds `server.ts`'s exact serialized bundle check by a few dozen bytes.
+  // Mirror `serializeOdNextPromptBundleV2`'s depth-2 `<prior_transcript>` CDATA
+  // node (canonical-xml.ts: `\n    <prior_transcript>\n      <![CDATA[...]]>\n    </prior_transcript>`,
+  // CRLF normalization, and `]]>` escape inflation) so a tight post-compaction
+  // fit never exceeds `server.ts`'s exact serialized bundle check.
   const measureSerializedPriorSlot = (candidatePrior: string): { bytes: number; tokens: number } => {
-    const trimmed = candidatePrior.trim();
-    if (!trimmed) return { bytes: 0, tokens: 0 };
-    const cdataEscaped = trimmed.replace(/]]>/g, ']]]]><![CDATA[>');
+    if (!candidatePrior.trim()) return { bytes: 0, tokens: 0 };
+    const normalized = candidatePrior.replace(/\r\n?/g, '\n');
+    const cdataEscaped = normalized.replace(/]]>/g, ']]]]><![CDATA[>');
     return measureContentForBudget(
-      `\n  <prior_transcript><![CDATA[\n${cdataEscaped}\n]]></prior_transcript>`,
+      `\n    <prior_transcript>\n      <![CDATA[${cdataEscaped}]]>\n    </prior_transcript>`,
     );
   };
   const initialPriorMetrics = measureSerializedPriorSlot(input.priorTranscript);
