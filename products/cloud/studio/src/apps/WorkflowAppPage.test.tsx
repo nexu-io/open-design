@@ -173,11 +173,17 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const run = makeSampleRun({ status: 'cancelled', currentStep: 'cancelled' });
     const saved = { ...run, input: { ...run.input, modelPresetId: 'magi2' } };
     await renderWorkbench([saved], undefined, locale);
-    await act(async () => button(translate(locale, '24h Queue')).click());
+    await act(async () => {
+      button(translate(locale, '24h Queue')).click();
+      await vi.dynamicImportSettled();
+    });
     const card = button(run.title, container.querySelector('#od-wa-queue')!);
     expect(card.querySelector('.od-wa-tag')?.textContent).toBe(status);
     expect(card.querySelector('.od-wa-q-meta')?.textContent).toBe([status, clips, model].join(' · '));
-    await act(async () => card.click());
+    await act(async () => {
+      card.click();
+      await vi.dynamicImportSettled();
+    });
     const stageText = container.querySelector('.od-wa-stage')?.textContent;
     expect(stageText).toContain(status);
     expect(stageText).not.toContain('cancelled');
@@ -895,7 +901,10 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
 
   it('keeps adaptive presets out of the price list while the live catalogue is unavailable', async () => {
     await renderWorkbench();
-    await act(async () => button('Compare pricing').click());
+    await act(async () => {
+      button('Compare pricing').click();
+      await vi.dynamicImportSettled();
+    });
     const dialog = document.querySelector('[aria-label="Compare pricing"]')!;
     expect(dialog.textContent).toContain('Magi 2');
     expect(dialog.textContent).toContain('Seedance 2.6');
@@ -1554,5 +1563,36 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
   it('reserves --stage-inset clearance on .od-wa-page so floating collapsed/top-right Studio bars never overlap the workbench topbar', () => {
     const css = readFileSync(path.resolve(__dirname, 'workflowApps.css'), 'utf8');
     expect(css).toMatch(/\.od-wa-page\s*\{[^}]*box-sizing:\s*border-box;[^}]*padding-block-start:\s*var\(--stage-inset,\s*0px\);/);
+  });
+
+  it('renders the sign-in notice immediately and skips doomed 401 workspace fetches for a known cloud guest, then reloads on sign-in', async () => {
+    const runtimeMeta = document.createElement('meta');
+    runtimeMeta.name = 'openmotion-runtime';
+    runtimeMeta.content = 'cloud-diskless';
+    const authMeta = document.createElement('meta');
+    authMeta.name = 'openmotion-auth';
+    authMeta.content = 'guest';
+    document.head.append(runtimeMeta, authMeta);
+    try {
+      const sampleRun = makeSampleRun();
+      const { requests } = await renderWorkbench([sampleRun]);
+      const workflowCallsBeforeSignIn = requests.mock.calls.filter(([url]) =>
+        String(url).startsWith(workflowAppsApiPath()),
+      );
+      expect(workflowCallsBeforeSignIn).toHaveLength(0);
+      expect(container.querySelector('.od-wa-notice-auth')?.textContent).toContain('Sign in to OpenDesign');
+
+      authMeta.content = 'authenticated';
+      await act(async () => {
+        dispatchPrivateAccountChanged(false);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      expect(container.querySelector('.od-wa-notice-auth')).toBeNull();
+      expect(requests).toHaveBeenCalledWith(workflowAppsApiPath('/drama-ad/bootstrap'), expect.anything());
+      expect(requests).toHaveBeenCalledWith(expect.stringContaining(`${dramaRunsPath}?`), expect.anything());
+    } finally {
+      runtimeMeta.remove();
+      authMeta.remove();
+    }
   });
 });
