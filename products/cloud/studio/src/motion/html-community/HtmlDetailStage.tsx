@@ -157,8 +157,12 @@ export function HtmlDetailSharePopover({
         return intent.toString();
       })()
     : null;
-  const resolvedEmbedUrl = embedUrl || shareUrl;
-  const canCopyEmbed = Boolean(resolvedEmbedUrl && /^https?:\/\//i.test(resolvedEmbedUrl));
+  const resolvedEmbedUrl = embedUrl ?? '';
+  const canCopyEmbed = Boolean(
+    resolvedEmbedUrl
+    && /^https?:\/\//i.test(resolvedEmbedUrl)
+    && !/(?:^|\/)(?:share\/html|html-community\/preview)(?:\/|$)/i.test(resolvedEmbedUrl),
+  );
   const handleCopyEmbedCode = async () => {
     if (!canCopyEmbed) return;
     const safeSrc = resolvedEmbedUrl.replace(/"/g, '&quot;');
@@ -688,7 +692,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
                   disabled={!activeItem || !canCopyShareUrl}
                   shareUrl={shareUrl}
                   shareOnXUrl={shareOnXUrl}
-                  embedUrl={openTabHref || shareUrl}
+                  embedUrl={activeItem?.sourceKind === 'user-published' ? undefined : (openTabHref || shareUrl)}
                   localizedTitle={localizedTitle}
                   copied={copied}
                   side="left"

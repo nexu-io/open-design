@@ -288,6 +288,7 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
                   disabled={!shareUrl}
                   shareUrl={shareUrl}
                   shareOnXUrl={shareOnXTarget}
+                  embedUrl={activeItem.sourceKind === 'user-published' ? undefined : shareUrl}
                   localizedTitle={localizedTitle}
                   copied={copied}
                   side="bottom"

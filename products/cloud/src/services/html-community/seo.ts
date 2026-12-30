@@ -306,16 +306,16 @@ export function injectHtmlCommunitySeo(
       };
 
   const display = isDetail && itemIndexable ? localizeHtmlItemSeo(item!, locale) : undefined;
-  const cmsDefaultFaqs = seoTemplates?.defaultDetailFaqs?.length
+  const cmsDefaultFaqs = isDetail && itemIndexable && localizedItem && seoTemplates?.defaultDetailFaqs?.length
     ? seoTemplates.defaultDetailFaqs.map(({ question, answer }) => ({
-        q: question.replace(/\{title\}/g, () => localizedItem!.title),
-        a: answer.replace(/\{title\}/g, () => localizedItem!.title),
+        q: question.replace(/\{title\}/g, () => localizedItem.title),
+        a: answer.replace(/\{title\}/g, () => localizedItem.title),
       }))
     : null;
   const detailFaqs = display?.faqs?.length
     ? display.faqs.map(({ question, answer }) => ({ q: question, a: answer }))
-    : isDetail && itemIndexable
-      ? (cmsDefaultFaqs ?? getLocalizedHtmlDetailFaqs(locale, localizedItem!.title))
+    : isDetail && itemIndexable && localizedItem
+      ? (cmsDefaultFaqs ?? getLocalizedHtmlDetailFaqs(locale, localizedItem.title))
       : [];
 
   const jsonLdGraph: Array<Record<string, unknown>> = [

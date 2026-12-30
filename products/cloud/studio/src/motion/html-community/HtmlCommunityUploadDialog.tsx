@@ -172,6 +172,7 @@ export function HtmlCommunityUploadDialog({
   const analysisSeqRef = useRef(0);
   const analysisEdits = useRef<Partial<UploadDraftState>>({});
   const manualFieldsRef = useRef<Set<'title' | 'description' | 'category'>>(new Set());
+  const lastInferredRef = useRef<{ title: string; description: string }>({ title: '', description: '' });
   const updatingItemRef = useRef(updatingItem);
   updatingItemRef.current = updatingItem;
   const tRef = useRef(t);
@@ -217,6 +218,7 @@ export function HtmlCommunityUploadDialog({
     setLocalHtmlPreview(null);
     analysisEdits.current = {};
     manualFieldsRef.current.clear();
+    lastInferredRef.current = { title: '', description: '' };
     setDraft(createInitialDraft(nextItem));
     setCoverTab('desktop');
     setError(null);
@@ -270,23 +272,28 @@ export function HtmlCommunityUploadDialog({
       setLocalHtmlPreview(prepared.previewSrcDoc);
       if (!updatingItemRef.current) {
         const nextTitle = prepared.inferredTitle || '';
+        const nextDesc = prepared.inferredDescription || '';
         const edits = analysisEdits.current;
         const manual = manualFieldsRef.current;
-        setDraft(prev => ({
-          ...prev,
-          title: edits.title !== undefined || manual.has('title')
-            ? prev.title
-            : (options?.replaceDraftMetadata ? (nextTitle || prev.title) : (prev.title || nextTitle)),
-          description: edits.description !== undefined || manual.has('description')
-            ? prev.description
-            : options?.replaceDraftMetadata
-              ? (prepared.inferredDescription || '')
-              : (prev.description || prepared.inferredDescription || ''),
-          category: edits.category !== undefined || manual.has('category')
-            ? prev.category
-            : inferHtmlCategoryFromMetadata({ title: nextTitle, description: prepared.inferredDescription }),
-          ...edits,
-        }));
+        const prevInferred = lastInferredRef.current;
+        lastInferredRef.current = { title: nextTitle, description: nextDesc };
+        setDraft(prev => {
+          const canRefreshTitle = options?.replaceDraftMetadata || !prev.title.trim() || prev.title === prevInferred.title;
+          const canRefreshDesc = options?.replaceDraftMetadata || !prev.description.trim() || prev.description === prevInferred.description;
+          return {
+            ...prev,
+            title: edits.title !== undefined || manual.has('title')
+              ? prev.title
+              : (canRefreshTitle ? (nextTitle || prev.title) : prev.title),
+            description: edits.description !== undefined || manual.has('description')
+              ? prev.description
+              : (canRefreshDesc ? nextDesc : prev.description),
+            category: edits.category !== undefined || manual.has('category')
+              ? prev.category
+              : inferHtmlCategoryFromMetadata({ title: nextTitle, description: prepared.inferredDescription }),
+            ...edits,
+          };
+        });
       }
       setStep(2);
       if (options?.fireMicroConfetti) fireConfetti('micro');
