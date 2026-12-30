@@ -1,19 +1,6 @@
 /* Align Game Studio landing with the latest Design Studio & Motion Studio framed composer visual system. */
-.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] {
-  --sa-composer-max-width: clamp(840px, 70cqi, 960px);
-  min-block-size: 0;
-  margin-block-start: 0;
-  gap: var(--motion-space-18);
-  padding-block-start: clamp(var(--od-space-40), 5vh, var(--od-space-56));
-}
-
 .om-sa-stream[data-mode='game']:has([data-game-layout='tabs']) {
   background-image: none;
-}
-
-.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-mode-hero {
-  gap: var(--motion-space-6);
-  padding: var(--motion-space-16) var(--motion-space-24) var(--motion-space-16);
 }
 
 .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-mode-hero-copy {
@@ -390,91 +377,8 @@
   }
 }
 
-/* Unify Game Studio's template discovery section (nav, category filter tabs, search/sort, and gallery cards)
-   with Design Studio & Motion Studio's clean borderless gallery system. */
-.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-showcase-tabs .om-sa-game-showcase-tab {
-  color: var(--motion-muted);
-  font-weight: var(--motion-weight-medium);
-}
-
-.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-showcase-tabs .om-sa-game-showcase-tab:is(:hover, :active) {
-  color: var(--motion-strong);
-}
-
-.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-showcase-tabs .om-sa-game-showcase-tab[aria-selected='true'] {
-  color: var(--motion-strong);
-  font-weight: var(--motion-weight-semibold);
-}
-
-.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-bar-surprise {
-  color: var(--motion-muted);
-}
-
-.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-bar-surprise:is(:hover, :focus-visible) {
-  color: var(--motion-strong);
-}
-
-/* Match Design Studio & Motion Studio's borderless soft-pill filter tabs instead of boxed store chips. */
-:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs {
-  gap: var(--motion-space-4);
-}
-
-:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab {
-  gap: var(--od-space-6);
-  padding: 0 var(--motion-space-12);
-  border: 0;
-  border-radius: var(--motion-radius-full);
-  background: transparent;
-  color: var(--sa-category-ink);
-  font-size: var(--motion-text-sm);
-  font-weight: var(--motion-weight-medium);
-  box-shadow: none;
-}
-
-:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab:not([data-active]):not([aria-selected='true']):hover {
-  border: 0;
-  background: light-dark(color-mix(in srgb, var(--motion-text) 8%, transparent), var(--motion-hover));
-  color: var(--motion-text);
-}
-
-:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab[aria-selected='true'],
-:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab[data-active] {
-  border: 0;
-  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), var(--motion-chrome-active));
-  color: var(--motion-text);
-  font-weight: var(--motion-weight-semibold);
-  box-shadow: none;
-}
-
-:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab[data-active]::before {
-  content: none;
-}
-
-:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab[data-featured]:not([data-active]) {
-  color: var(--motion-warning);
-  font-weight: var(--motion-weight-medium);
-}
-
-:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab[data-featured]:not([data-active]):is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--motion-warning) 10%, transparent);
-  color: var(--motion-warning);
-}
-
-:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab[data-featured][data-active],
-:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-chip-rail > .om-game-category-tabs > .om-sa-showcase-tab[data-featured][data-active]:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--motion-warning) 15%, transparent);
-  color: var(--motion-warning);
-  box-shadow: none;
-}
-
-/* Align Game Studio search & sort inputs with Design Studio's quiet search field. */
-.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-search,
-.om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-sort > [role='combobox'] {
-  border-radius: var(--motion-radius-md);
-  background: light-dark(var(--motion-bg), var(--motion-inset));
-  border-color: var(--motion-border-subtle);
-  box-shadow: none;
-}
+/* Unify Game Studio's template discovery section (gallery cards) with Design Studio & Motion Studio's clean borderless gallery system.
+   Filter rail tabs, search, and overflow controls are styled centrally by studioFilterRail.css. */
 
 /* Uniform 16:10 gallery grid & card anatomy matching Design Studio & Motion Studio (.om-sa-showcase-card). */
 .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-game-masonry {
@@ -660,7 +564,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .om-sa-showcase-tab-glide {
-    display: none;
+    transition: none;
   }
 }
 
