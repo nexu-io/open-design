@@ -47,7 +47,7 @@ jobs:
       APP_TELEMETRY: "0"
       NODE_COMPILE_CACHE: /tmp/node-compile-cache
       STUDIO_TEST: npx vitest run --config studio/vitest.config.ts --testTimeout=15000 --reporter=dot --reporter=junit --outputFile.junit=${{ github.workspace }}/results.xml
-      READS_BUILD: studio/build|build:studio|data-motion-studio|Studio bundle missing|Chinese display titles
+      READS_BUILD: studio/build|build:studio|data-motion-studio|Studio bundle missing
       NAVIGATION: src/motion/WorkspacePageNavigation.test.tsx
       HYPERFRAMES_BROWSER_PATH: /usr/bin/google-chrome
       HYPERFRAMES_FFMPEG_PATH: /usr/bin/ffmpeg
@@ -95,6 +95,8 @@ jobs:
                 for script in build-browser-export.mjs build-template-guide.mjs build-local-edit.mjs build-flow-capabilities.ts; do node "scripts/$script"; done
                 # The server does not start without this page. Tests that read the real one run in runtime-build.
                 echo '<!doctype html><title>Studio</title>' > studio/build/index.html
+                # Resource search reads this file, which the bundle normally emits.
+                node --experimental-strip-types --input-type=module -e "import { writeFileSync } from 'node:fs'; import { openmotionI18nPlugin } from './studio/vite-i18n-plugin.ts'; await openmotionI18nPlugin().generateBundle.call({ emitFile: file => writeFileSync('studio/build/' + file.fileName, file.source) });"
               fi
               npm run build:tracking
               wait "$browser"
