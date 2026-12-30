@@ -66,6 +66,7 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect, onDetail }
           idPrefix={railId}
           getPanelId={() => railId}
           sticky={false}
+          portalOverflow
         />
         <Input type="search" value={query} onChange={event => setQuery(event.target.value)}
           placeholder={t('Search skills and workflows…')} aria-label={t('Search skills and workflows…')}

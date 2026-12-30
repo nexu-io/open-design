@@ -1458,6 +1458,15 @@ it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and s
   };
   await select('Motion');
   expect(container.querySelector(library)?.textContent).not.toContain('Editorial Layout Skill');
+  const more = rail.querySelector<HTMLButtonElement>('.om-sfr-more-trigger')!;
+  await act(async () => more.click());
+  const lastScene = document.querySelector<HTMLButtonElement>('.om-sfr-more-menu button:last-child')!;
+  expect(lastScene).toBeTruthy();
+  expect(rail.contains(lastScene)).toBe(false);
+  const label = lastScene.textContent;
+  await act(async () => lastScene.click());
+  expect(active()).toBe(more);
+  expect(more.textContent).toBe(label);
   await select('All');
   expect(container.querySelector(library)?.textContent).toContain('Design style library');
   const search = container.querySelector<HTMLInputElement>(library + ' input')!;
