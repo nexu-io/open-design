@@ -167,10 +167,26 @@ test('OPEND-8393: OpenDesignModelGateway forwards explicit default video paramet
     inputs: [],
   });
 
+  await adapter.submitTask(testCtx, {
+    jobId: 'job-happywan-mixed-refs',
+    modality: 'video',
+    mode: 'text-to-video',
+    modelId: 'happywan',
+    model: happywan,
+    prompt: 'Continue motion from reference clip',
+    parameters: { duration: -1, resolution: '720p', ratio: '16:9' },
+    inputs: [
+      { remoteAssetId: 'vid_ref_1', role: 'reference', isVideo: true },
+      { remoteAssetId: 'img_ref_1', role: 'reference' },
+    ],
+  });
+
   assert.deepEqual(bodies, [
     { duration: 5, resolution: '720p', ratio: '16:9', model: 'happywan', prompt: 'Ocean waves at dawn' },
     { duration: 5, resolution: '720p', ratio: '16:9', generate_audio: true, model: 'doubao-seedance-2-6-261215', prompt: 'City skyline timelapse' },
     { duration: 5, resolution: '1080p', ratio: '16:9', model: 'magi-2', prompt: 'Mountain fog rolling' },
     { duration: -1, resolution: '720p', ratio: '16:9', videos: [{ asset_id: 'vid_ref_1' }], model: 'happywan', prompt: 'Continue motion from reference clip' },
+    { duration: -1, resolution: '720p', ratio: '16:9', videos: [{ asset_id: 'vid_ref_1' }],
+      images: [{ asset_id: 'img_ref_1', role: 'reference' }], model: 'happywan', prompt: 'Continue motion from reference clip' },
   ]);
 });

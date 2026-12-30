@@ -394,7 +394,7 @@ describe('OpenDesignModelGateway Direct S2S HTTP Contract (Zero vela-cli / Zero 
       const jobId = call.method === 'POST' && call.url.endsWith('/images/edits') ? 'job-edit-1'
         : call.method === 'POST' && call.url.endsWith('/videos/tasks') ? 'job-vid-s2s' : undefined;
       assert.equal(call.headers['x-openmotion-job-id'], jobId);
-      assert.equal(call.headers['x-source-product'], jobId ? 'openmotion' : undefined);
+      assert.equal(call.headers['x-source-product'], jobId ? call.headers['x-amr-client-source'] : undefined);
       if (jobId) assert.equal(call.headers['idempotency-key'], ctx.idempotencyKey);
     }
 
@@ -1574,7 +1574,7 @@ describe('OpenDesignModelGateway Direct S2S HTTP Contract (Zero vela-cli / Zero 
         err instanceof GatewayError &&
         err.code === 'upstream_timeout' &&
         err.status === 408 &&
-        err.retryable === true,
+        err.outcomeUnknown === true && err.retryable === false,
     );
     assert.equal(http408CatalogAttempts, 1);
     assert.equal(http408SubmitAttempts, 1, 'paid POST submission MUST remain strictly single-attempt on HTTP 408');
