@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { assetRequest } from '../assetClient';
 
 // The asset service: what each request answers, in order.
 const service = vi.hoisted(() => ({ answers: [] as Array<() => unknown>, calls: [] as Array<Record<string, unknown>> }));
@@ -42,6 +43,8 @@ describe('a picture job is never submitted twice', () => {
     service.answers.push(() => job('completed', { libraryAssets: [{ assetId: 'a1', versionId: 'v1' }] }));
     await recoverPicture(error.unsavedJobId);
     expect(service.calls.map(call => call.action)).toEqual(['generate', 'retry_save']);
+    expect(assetRequest).toHaveBeenCalledWith(service.calls[0], 'game');
+    expect(assetRequest).toHaveBeenLastCalledWith(service.calls[1]);
   });
 
   it('keeps a finished picture when reading it back fails, so a retry reads it again', async () => {

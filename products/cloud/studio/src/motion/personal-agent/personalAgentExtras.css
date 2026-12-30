@@ -832,14 +832,34 @@
   flex: 1 1 auto;
 }
 
-/* Optimistic user send + friendly iMessage typing indicator while Odi replies */
-.om-pa-msg-pending .om-pa-msg,
-.om-pa-typing-row {
-  animation: om-pa-bubble-enter var(--motion-duration-normal) var(--motion-ease-out);
+/* Reserve the typing row immediately, but let a fast answer replace it unseen. */
+@media (prefers-reduced-motion: no-preference) {
+  .om-pa-msg-pending {
+    transform-origin: bottom right;
+    animation: om-pa-send-bubble var(--motion-duration-normal) var(--motion-ease-standard);
+  }
+
+  /* On narrow panels the greeting and first bubble can share the same space. */
+  @container (max-width: 600px) {
+    .om-pa-msg-pending:has(+ .om-pa-typing-row[data-first-turn]) {
+      --om-pa-send-rise: calc(2 * var(--motion-space-48));
+      animation-duration: calc(var(--om-pa-hop-duration) * .6);
+    }
+  }
+
+  .om-pa-typing-row {
+    animation: om-pa-bubble-enter var(--motion-duration-fast) var(--motion-ease-out) var(--motion-duration-normal) backwards;
+  }
+
+  .om-pa-typing-row[data-first-turn] {
+    animation-delay: calc(var(--om-pa-hop-duration) + var(--motion-duration-control));
+  }
 }
 
-.om-pa-typing-avatar {
-  animation: om-pa-avatar-breathe 2.2s ease-in-out infinite;
+@keyframes om-pa-send-bubble {
+  from { opacity: 0; transform: translateY(var(--om-pa-send-rise, var(--motion-space-16))) scale(.94); }
+  80% { opacity: 1; transform: translateY(calc(-1 * var(--motion-space-2))) scale(1); }
+  to { transform: none; }
 }
 
 .om-pa-msg-thinking {
@@ -890,21 +910,13 @@
 
 @keyframes om-pa-bubble-enter {
   from {
+    visibility: hidden;
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(var(--motion-space-6));
   }
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes om-pa-avatar-breathe {
-  0%, 100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-2px) scale(1.05);
   }
 }
 
@@ -920,12 +932,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .om-pa-msg-pending .om-pa-msg,
-  .om-pa-typing-row,
-  .om-pa-typing-avatar {
-    animation: none;
-  }
-
   .om-pa-thinking-dots > span {
     animation: none;
     opacity: 0.7;

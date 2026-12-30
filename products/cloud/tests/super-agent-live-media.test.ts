@@ -33,12 +33,12 @@ function conversationStreamReader(onChat: (chat: SuperAgentChat) => void) {
     for (const frame of String(chunk).split('\n\n')) {
       const event = /^event: (.+)$/m.exec(frame)?.[1];
       const data = /^data: (.*)$/m.exec(frame)?.[1];
-      if (!data) continue;
+      if (!data || event === 'ping') continue;
       let parsed: unknown;
       try {
         parsed = JSON.parse(data);
       } catch {
-        // fail-open: ignore non-JSON SSE heartbeat frames
+        // Ignore malformed frames.
         continue;
       }
       if (event === 'chat-patch') {

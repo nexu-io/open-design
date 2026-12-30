@@ -1,4 +1,5 @@
 import { Button } from 'open-design-ui/button';
+import './workflowAppsStage.css';
 import type { WorkflowAppQueueScope, WorkflowAppRunRecord } from '../../../shared/workflow-apps';
 import { TurnaroundImage, useImageReview } from './TurnaroundImage';
 import { FilterChip } from '../components/ui/FilterChip';
