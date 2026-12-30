@@ -1,3 +1,4 @@
+import { usePendingAction } from './usePendingAction';
 import { Button } from 'open-design-ui/button';
 import { useEffect, useRef, useState } from 'react';
 import { Tooltip } from '../components/ui/Tooltip';
@@ -24,6 +25,7 @@ export function McpHeroShowcaseStage({
   const [copied, setCopied] = useState(false);
   const [manualCopy, setManualCopy] = useState<string | null>(null);
   const [videoErrors, setVideoErrors] = useState<Record<string, boolean>>({});
+  const copyAction = usePendingAction();
   const latestCopy = useRef(0);
 
   const current = mcpHeroBeats[activeBeat];
@@ -150,7 +152,8 @@ export function McpHeroShowcaseStage({
                 className="om-mcp-stage-prompt-copy"
                 aria-label={t('Copy prompt')}
                 icon={(copied ? <RiCheckLine size={16} /> : <RiFileCopyLine size={16} />)}
-                onClick={() => void handleCopy()}
+                loading={copyAction.pending !== null}
+                onClick={() => void copyAction.run('prompt', handleCopy)}
               />
             </Tooltip>
           </div>

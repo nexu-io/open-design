@@ -821,6 +821,21 @@ function pilotTurnResumable(chat: SuperAgentChat): boolean {
     || (chat.state === 'waiting' && chat.approvals?.some(item => item.singleUse)));
 }
 
+function settleRunningPilotToolMessage(msg: SuperAgentMessage, finishedAt: number): void {
+  if (msg.role !== 'tool' || msg.toolEvent?.status !== 'running') return;
+  msg.text = 'Tool result unavailable';
+  msg.toolEvent = {
+    ...msg.toolEvent,
+    label: msg.text,
+    fileOp: undefined,
+    files: undefined,
+    summary: undefined,
+    status: 'failed',
+    finishedAt,
+    durationMs: Math.max(0, finishedAt - msg.toolEvent.startedAt),
+  };
+}
+
 const requiresNewerCodex = (model: unknown) => model === 'gpt-6.2-astra' || model === 'gpt-6.2-sol';
 
 export function resolveGameArtifactPreviewUrl(gameId: string, cover: unknown): string | undefined {
@@ -9134,12 +9149,33 @@ export class SuperAgentConversations {
       cancelled = this.hasPendingPilotTurn(chat);
       const base = this.chatBases.get(chat);
       if (base?.pendingPilotInputId) this.chatBases.set(chat, { ...base, pendingPilotInputId: undefined });
+      const finishedAt = Date.now();
+      const turnStartedAt = chat.turnActivity?.startedAt;
       record.stopRequested = true;
       chat.state = 'cancelled';
       if (chat.approvals?.some(item => item.singleUse)) chat.approvals = chat.approvals.filter(item => !item.singleUse);
       chat.turnActivity = undefined;
+      for (let idx = chat.messages.length - 1; idx >= 0; idx -= 1) {
+        if (chat.messages[idx]?.role === 'user') {
+          const user = chat.messages[idx]!;
+          user.turnOutcome = 'cancelled';
+          const startedAt = turnStartedAt ?? user.createdAt;
+          const turnDurationMs = Math.max(0, finishedAt - startedAt);
+          user.durationMs = turnDurationMs;
+          chat.lastTurnDurationMs = turnDurationMs;
+          break;
+        }
+      }
       for (const message of chat.messages) {
-        if (message.status === 'streaming') message.status = 'completed';
+        if (message.status === 'streaming') {
+          message.status = 'completed';
+          if (message.role === 'reasoning' && message.durationMs === undefined) {
+            message.durationMs = Math.max(0, finishedAt - message.createdAt);
+          }
+        }
+        if (message.role === 'tool' && message.toolEvent?.status === 'running') {
+          settleRunningPilotToolMessage(message, finishedAt);
+        }
       }
     }).catch(error => {
       if ((error as Error)?.message !== 'CONVERSATION_NOT_FOUND') throw error;
@@ -9438,7 +9474,7 @@ export class SuperAgentConversations {
     const deliveryProjects = promoted ? [...projects, promoted] : projects;
     for (const project of deliveryProjects) {
       if (project.studio !== 'design') continue;
-      const shown = active.chat.artifacts.some(item => item.kind === 'design-project' && item.projectId === project.projectId);
+      const shown = active.chat.artifacts.findLast(item => item.kind === 'design-project' && item.projectId === project.projectId);
       const writableShelf = project.access === 'rw' && Boolean(project.shelfProjectId);
       if (shown && !writableShelf) continue;
       try {
@@ -9456,9 +9492,13 @@ export class SuperAgentConversations {
           (active.mutatedDesignIds ??= new Set()).add(project.projectId);
           (active.savedDesignVersions ??= new Map()).set(project.projectId, id);
         };
-        if (shown && !version) {
+        // opendesign_present may have saved this exact revision earlier in the turn.
+        // Reuse its card, but still verify the entry and preview before counting delivery.
+        const existingCard = !version ? shown : undefined;
+        if (existingCard) {
+          if (!recorded?.savedVersionId) continue;
           rememberSave();
-          continue;
+          if (!recorded.contentChanged) continue;
         }
         const detail = recorded?.project ?? await designs.get(project.projectId);
         // Never auto-deliver an unmodified blank starter placeholder as a completed artifact card.
@@ -9474,13 +9514,13 @@ export class SuperAgentConversations {
           });
           continue;
         }
-        const presented = await this.presentChatArtifact(
+        const presented = existingCard ?? await this.presentChatArtifact(
           active,
           await this.resolvePresentedArtifact({ kind: 'design-project', projectId: project.projectId }),
           false,
         );
         (active.touchedDesignIds ??= new Set()).add(project.projectId);
-        rememberSave();
+        if (!existingCard) rememberSave();
 
         // Emit `work_usable_reached(verification="preview_verified")` only after all 3 server-verified gates pass:
         // (1) real non-empty authored/template entry file persisted in snapshot (never an unedited blank starter stub),
@@ -9489,7 +9529,7 @@ export class SuperAgentConversations {
         const hasAuthoredContent = isAuthoredDesignProject({
           source: detail.source,
           versionLabel: detail.versionLabel,
-          hasNewVersion: Boolean(version),
+          hasNewVersion: Boolean(version || recorded?.savedVersionId),
         });
         const hasPersistedEntry = hasAuthoredContent && hasPersistedDesignEntry(detail);
         const hasPreviewableCard = Boolean(presented?.url || detail.previewUrl)
@@ -9503,8 +9543,9 @@ export class SuperAgentConversations {
         }
         if (hasPersistedEntry && hasPreviewableCard && !verificationBlocked) {
           (active.deliveredDesignIds ??= new Set()).add(project.projectId);
-          if (recorded?.contentChanged && version && project.shelfProjectId && detail.revision
-            && (!version.revision || version.revision === revisions[project.shelfProjectId])) {
+          const savedNow = recorded?.contentChanged && version && project.shelfProjectId
+            && (!version.revision || version.revision === revisions[project.shelfProjectId]);
+          if (detail.revision && (existingCard || savedNow)) {
             active.pilotDelivery?.candidates.set(presented.id, detail.revision);
           }
           if (bridge && deliveryActor) {
@@ -9694,32 +9735,38 @@ export class SuperAgentConversations {
           ...(ev.label !== undefined ? { label: ev.label } : {}),
           ...(ev.activeToolName !== undefined ? { activeToolName: ev.activeToolName } : {}),
         }, true);
-      } else if (ev.type === 'reasoning.delta') {
-        active.stage = 'turn';
+      } else if (ev.type === 'reasoning.discard') {
+        if (active.stopped || active.deleted) return;
+        const msgId = 'reasoning:' + ev.messageId;
+        active.reasoningStartedAt?.delete(msgId);
+        active.chat.messages = active.chat.messages.filter(message => message.id !== msgId);
+        void this.persist(active, true);
+      } else if (ev.type === 'reasoning.delta' || ev.type === 'reasoning.complete') {
         const msgId = `reasoning:${ev.messageId || 'default'}`;
         const existing = active.chat.messages.find(m => m.id === msgId);
         const started = active.reasoningStartedAt?.get(msgId) ?? existing?.createdAt ?? Date.now();
-        active.reasoningStartedAt?.set(msgId, started);
-        this.updateActivity(active, { phase: 'thinking' }, false);
-        this.pushMessage(active, {
-          id: msgId,
-          role: 'reasoning',
-          text: (existing?.text ?? '') + (ev.delta ?? ''),
-          createdAt: started,
-          status: 'streaming',
-        });
-      } else if (ev.type === 'reasoning.complete') {
-        const msgId = `reasoning:${ev.messageId || 'default'}`;
-        const existing = active.chat.messages.find(m => m.id === msgId);
-        const started = active.reasoningStartedAt?.get(msgId) ?? existing?.createdAt ?? Date.now();
-        this.pushMessage(active, {
-          id: msgId,
-          role: 'reasoning',
-          text: ev.text || existing?.text || '',
-          createdAt: started,
-          status: 'completed',
-          durationMs: ev.durationMs ?? Math.max(0, Date.now() - started),
-        }, true);
+        const step = { id: msgId, role: 'reasoning' as const, createdAt: started };
+        if (ev.type === 'reasoning.delta') {
+          active.stage = 'turn';
+          active.reasoningStartedAt?.set(msgId, started);
+          this.updateActivity(active, { phase: 'thinking' }, false);
+          const text = ev.replace ? ev.delta : (existing?.text ?? '') + ev.delta;
+          this.pushMessage(active, { ...step, text, status: 'streaming' });
+        } else {
+          const durationMs = ev.durationMs
+            ?? (existing?.status === 'completed' && existing.durationMs !== undefined
+              ? existing.durationMs
+              : Math.max(0, Date.now() - started));
+          const text = ev.text || existing?.text || '';
+          this.pushMessage(active, { ...step, text, status: 'completed', durationMs }, true);
+        }
+      } else if (ev.type === 'message.discard') {
+        if (active.stopped || active.deleted) return;
+        const next = active.chat.messages.filter(message => message.id !== ev.messageId);
+        if (next.length !== active.chat.messages.length) {
+          active.chat.messages = next;
+          void this.persist(active, true);
+        }
       } else if (ev.type === 'plan.update') {
         this.updateActivity(active, { plan: ev.entries }, true);
       } else if (ev.type === 'usage.update') {
@@ -13637,6 +13684,14 @@ export class SuperAgentConversations {
     let unsettledPilotWriteTool = false;
     const isPilotRuntime = active.runtimeId === PILOT_RUNTIME_ID;
     for (const msg of active.chat.messages) {
+      if (isPilotRuntime && msg.id === active.turnUserMessageId) {
+        msg.durationMs = active.chat.lastTurnDurationMs;
+        msg.turnOutcome = error || state === 'failed'
+          ? 'failed'
+          : state === 'cancelled'
+            ? 'cancelled'
+            : 'completed';
+      }
       if (msg.status === 'streaming') {
         msg.status = 'completed';
         if (msg.role === 'reasoning' && msg.durationMs === undefined) {
@@ -13647,18 +13702,21 @@ export class SuperAgentConversations {
         msg.text = this.sanitizeAssistantTextForChat(active.chat, msg.text).slice(0, 100_000);
       }
       if (msg.role === 'tool' && msg.toolEvent?.status === 'running') {
-        // On Cloud Pilot, a tool card still `running` at turn end never received a settled `tool.finished`
-        // event (e.g. model output truncated mid-`write`); never report an unexecuted call as `completed`.
-        const nextStatus = error || isPilotRuntime ? 'failed' : 'completed';
+        // A Pilot draft announces an intended call. Only tool.finished confirms its effect.
+        // Never report an unexecuted call (e.g. model output truncated mid-`write`) as `completed`.
         if (isPilotRuntime && (msg.toolEvent.tool === 'write' || msg.toolEvent.tool === 'edit')) {
           unsettledPilotWriteTool = true;
         }
-        msg.toolEvent = {
-          ...msg.toolEvent,
-          status: nextStatus,
-          finishedAt,
-          durationMs: Math.max(0, finishedAt - msg.toolEvent.startedAt),
-        };
+        if (isPilotRuntime) {
+          settleRunningPilotToolMessage(msg, finishedAt);
+        } else {
+          msg.toolEvent = {
+            ...msg.toolEvent,
+            status: error ? 'failed' : 'completed',
+            finishedAt,
+            durationMs: Math.max(0, finishedAt - msg.toolEvent.startedAt),
+          };
+        }
       }
     }
     if (!active.deleted && !error && state === 'idle' && unsettledPilotWriteTool) {
@@ -13751,7 +13809,8 @@ export class SuperAgentConversations {
       const toolMessagesInTurn = turnMessages.filter(m => m.role === 'tool');
       turnToolCallCount = toolMessagesInTurn.length;
       turnToolFailureCount = toolMessagesInTurn.filter(m => m.toolEvent?.status === 'failed').length;
-      const toolFiles = collectToolChangedFiles(turnMessages);
+      const toolFiles = collectToolChangedFiles(active.runtimeId === PILOT_RUNTIME_ID
+        ? toolMessagesInTurn.filter(m => m.toolEvent?.status === 'completed') : turnMessages);
       const merged = mergeTurnChangedFiles(snapshotFiles, toolFiles);
       turnChangedFileCount = merged.length;
       if (merged.length > 0) {

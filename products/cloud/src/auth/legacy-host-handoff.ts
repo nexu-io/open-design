@@ -310,8 +310,18 @@ export function createLegacyHostHandoffRoutes(deps: LegacyHostHandoffDeps): Hono
     const base = resolveMergedSiteBase(deps.config, c.req.raw);
     if (!base) return c.notFound();
     if (c.req.method !== 'GET') return refusal(405);
-    if (navigationKind(c.req.raw) === 'rejected') return refusal(403);
     const returnTo = legacyHandoffReturnTo(c.req.query('returnTo'), base) ?? base.pagePrefix;
+    if (c.req.query('check') === '1') {
+      // Studio reads only whether this redirect survives the proxies in front. It creates no state.
+      // Those proxies accept nothing but the exact shape of a real hand-off, so use one with an unusable hash.
+      const probe = new URL(LEGACY_HANDOFF_PAGE_PATH, appOrigin);
+      probe.searchParams.set('sh', '0'.repeat(64));
+      probe.searchParams.set('returnTo', returnTo);
+      return new Response(null, { status: 302, headers: protectiveHeaders(new Headers({
+        Location: probe.toString(), [MERGED_SITE_KEEP_LOCATION_HEADER]: '1',
+      })) });
+    }
+    if (navigationKind(c.req.raw) === 'rejected') return refusal(403);
     const clientAttempt = c.req.query('attempt') ?? '';
     const cookies = parseCookies(c.req.header('cookie'));
     // Two completions can already be on the wire before either browser response sets an OIDC cookie.

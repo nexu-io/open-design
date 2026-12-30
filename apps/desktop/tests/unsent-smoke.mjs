@@ -25,6 +25,8 @@ app.whenReady().then(async () => {
   await win.loadURL("data:text/html," + encodeURIComponent(`
     <textarea>initial</textarea><input><div contenteditable></div>
     <iframe srcdoc="<textarea></textarea>"></iframe>`));
+  // loadURL settles before loading stops, and leaving a loading page always asks.
+  if (view.isLoadingMainFrame()) await once(view, "did-stop-loading");
   const run = code => view.executeJavaScript(code);
   const input = async target => {
     await run(`(${target}).focus()`);
