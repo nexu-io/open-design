@@ -26,6 +26,10 @@
 - `CODEOWNERS` anchors: `contracts/legacy-handoff-v1.json`, `packages/desktop-core/src/dst/invariants.ts`, `e2e/quarantine.json`.
 - `Y -> Z -> W -> X`: Keep Phase 1 changes focused on pure core (`Y`) + DST/real-adapter oracles (`Z`) before fanning out parallel adapters (`X`).
 
+## Changing the Client
+
+Before editing `apps/desktop`, `packages/`, `packaging` or `contracts`, read `.agents/skills/desktop-client/SKILL.md`: which layer a change belongs in, quit and account-switch pitfalls, and which checks to run.
+
 ## Commands
 
 ```bash

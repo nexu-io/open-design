@@ -7,7 +7,7 @@ import { useGuestSendPermission } from '../gameHostBoundary/guestSend';
 import { currentReturnToPath } from '../motion/authRecoveryStore';
 import { trackV2ElementViewed } from '../motion/trackingV2';
 import type { DraftStudio } from './composerDraftTypes';
-import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './ModeComposerControls';
+import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './modeComposerHelpers';
 import type { MotionGallerySelection, SuperAgentCreationModeId } from './ModeResourceShowcase';
 import type { MotionSelection } from './motionComposerTracking';
 import { consumeGuestDraft, logoutRevision, publicAttachments, useGuestDraftBackup, type GuestDraft } from '../utils/guestDraftStore';

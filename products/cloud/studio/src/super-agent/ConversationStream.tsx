@@ -62,7 +62,9 @@ import { Select } from '../components/ui/Select';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
-import { GameRemixChatNote } from './GameRemixChatNote';
+const LazyGameRemixChatNote = preloadableLazyWithChunkReload(() =>
+  import('./GameRemixChatNote').then(module => ({ default: module.GameRemixChatNote })),
+);
 import type { SuperAgentChoiceCardDraft } from './ChoiceCard';
 import type { TvStageQuoteFocusPayload } from './TvStageQuoteCard';
 import { readV2ShareReferral, trackV2ElementClicked, trackV2ElementViewed } from '../motion/trackingV2';
@@ -79,13 +81,12 @@ import {
 import { uploadSuperAgentFile } from './superAgentClient';
 import {
   anchorsToAttachmentButton,
-  ComposerMentionMenu,
   mapResourceTabToMentionCategory,
   type ComposerCommandId,
   type ComposerMentionMenuHandle,
   type ComposerMentionMenuSource,
   type MentionMenuCategory,
-} from './ComposerMentionMenu';
+} from './mentionCategories';
 import { DeferredPromptEditor } from './DeferredPromptEditor';
 import {
   type ComposerMentionTrigger,
@@ -133,12 +134,9 @@ import { WorkspaceBack } from '../motion/WorkspaceBack';
 import { resolvePickerStudioId } from './chatStudioId';
 import { AgentModelPicker } from './AgentModelPicker';
 import type { MotionSource } from './motionComposerTracking';
-import { useMotionPreviewTracking, useMotionSelection } from './useMotionPreviewTracking';
-import { isMotionMedia, MotionMediaPicker } from './MotionMediaPicker';
+import { isMotionMedia, useMotionPreviewTracking, useMotionSelection } from './useMotionPreviewTracking';
 import { PromptStarterCard } from './PromptStarterCard';
 import { designModuleExamplePrompt } from './DesignModuleDeck';
-import { ExternalHandoffReadyPanel, ExternalMcpHandoffPanel } from './ExternalMcpHandoffPanel';
-import { HostAppHandoff } from './HostAppHandoff';
 import { hostAppLabel } from '../../../shared/host-default-agent';
 import { compactDirLabel, isInternalManagedStorageDir } from './changedFilePaths';
 import type { AccountHandoffResume } from './useAccountHandoff';
@@ -154,7 +152,45 @@ const AgentLaunchDialog = lazyWithChunkReload(() =>
 const ModeResourceShowcase = preloadableLazyWithChunkReload(() =>
   import('./ModeResourceShowcase').then(module => ({ default: module.ModeResourceShowcase })),
 );
-export const preloadModeResourceShowcase = ModeResourceShowcase.preload;
+const LazyModeComposerControls = preloadableLazyWithChunkReload(() =>
+  import('./ModeComposerControls').then(module => ({ default: module.ModeComposerControls })),
+);
+const LazyModeComposerTopBar = preloadableLazyWithChunkReload(() =>
+  import('./ModeComposerControls').then(module => ({ default: module.ModeComposerTopBar })),
+);
+const LazyComposerMentionMenu = preloadableLazyWithChunkReload(() =>
+  import('./ComposerMentionMenu').then(module => ({ default: module.ComposerMentionMenu })),
+);
+const LazyMotionMediaPicker = preloadableLazyWithChunkReload(() =>
+  import('./MotionMediaPicker').then(module => ({ default: module.MotionMediaPicker })),
+);
+const LazyExternalMcpHandoffPanel = preloadableLazyWithChunkReload(() =>
+  import('./ExternalMcpHandoffPanel').then(module => ({ default: module.ExternalMcpHandoffPanel })),
+);
+const LazyExternalHandoffReadyPanel = preloadableLazyWithChunkReload(() =>
+  import('./ExternalMcpHandoffPanel').then(module => ({ default: module.ExternalHandoffReadyPanel })),
+);
+const LazyHostAppHandoff = preloadableLazyWithChunkReload(() =>
+  import('./HostAppHandoff').then(module => ({ default: module.HostAppHandoff })),
+);
+
+function MentionMenuMountSignal({ onMountChange }: { onMountChange: (mounted: boolean) => void }) {
+  useEffect(() => {
+    onMountChange(true);
+    return () => onMountChange(false);
+  }, [onMountChange]);
+  return null;
+}
+
+export function preloadModeResourceShowcase(): Promise<unknown> {
+  return Promise.all([
+    ModeResourceShowcase.preload(),
+    LazyModeComposerControls.preload(),
+    LazyModeComposerTopBar.preload(),
+    LazyComposerMentionMenu.preload(),
+    LazyMotionMediaPicker.preload(),
+  ]);
+}
 const LazyExecutionTimeline = preloadableLazyWithChunkReload(loadExecutionTimelineComponent);
 const LazyApprovalCard = preloadableLazyWithChunkReload(loadApprovalCardComponent);
 
@@ -179,8 +215,6 @@ import {
   designScenarioOptionsPatch,
   formatModePromptPrefix,
   getModeComposerPlaceholder,
-  ModeComposerControls,
-  ModeComposerTopBar,
   effectiveGameOrientation,
   isPlayableAd,
   withoutImplicitPlayableAd,
@@ -188,7 +222,7 @@ import {
   visualizationDesignScenario,
   type MediaPromptExtra,
   type ModeComposerOptions,
-} from './ModeComposerControls';
+} from './modeComposerHelpers';
 import type { SuperAgentMotionHandoffOptions } from '../../../shared/capability-hub';
 import { CreationHome } from './CreationHome';
 import { getCachedCloudDisklessMode, useCloudDisklessMode, useIsKnownCloudGuest } from '../utils/cloudRuntime';
@@ -568,6 +602,33 @@ export function ConversationStream({
   const [draftTitle, setDraftTitle] = useState('');
   const cancelRenameRef = useRef(false);
   const [mentionMenuOpen, setMentionMenuOpen] = useState(false);
+  const [mentionMenuMounted, setMentionMenuMounted] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    const warm = () => { void warmModule(() => import('./ComposerMentionMenu')); };
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(warm, { timeout: 1500 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warm, 800);
+    return () => window.clearTimeout(timer);
+  }, [active]);
+  useEffect(() => {
+    if (!mentionMenuOpen || mentionMenuMounted) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest('[data-mention-trigger="plus"]')) return;
+      if (composerShellRef.current?.contains(target)) return;
+      setMentionMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [mentionMenuOpen, mentionMenuMounted]);
   const [mentionMenuSource, setMentionMenuSource] = useState<ComposerMentionMenuSource>('plus');
   const [mentionQuery, setMentionQuery] = useState('');
   const [mentionCategory, setMentionCategory] = useState<MentionMenuCategory>('all');
@@ -3320,7 +3381,8 @@ export function ConversationStream({
     else onOpenAgentSettings();
   };
   const modeTopBar = activeMode && !isExternalHandoffReady && !designIntegratedComposer && !startingPendingChat ? (
-      <ModeComposerTopBar
+    <Suspense fallback={null}>
+      <LazyModeComposerTopBar
         active={active}
         modeId={activeMode.id}
         options={modeOptions}
@@ -3333,19 +3395,22 @@ export function ConversationStream({
         onOpenResourcePicker={openTopBarResourcePicker}
         onOpenModelSettings={openTopBarModelSettings}
       />
+    </Suspense>
   ) : null;
   const designHeaderBar = designIntegratedComposer && !hasModeLanding && !startingPendingChat ? (
-    <ModeComposerTopBar
-      active={active}
-      modeId="design"
-      designSlot="header"
-      options={modeOptions}
-      attachments={attachments}
-      disabled={sending || hasPendingApproval}
-      onChange={changeLandingOptions}
-      onOpenResourcePicker={openTopBarResourcePicker}
-      onOpenModelSettings={openTopBarModelSettings}
-    />
+    <Suspense fallback={null}>
+      <LazyModeComposerTopBar
+        active={active}
+        modeId="design"
+        designSlot="header"
+        options={modeOptions}
+        attachments={attachments}
+        disabled={sending || hasPendingApproval}
+        onChange={changeLandingOptions}
+        onOpenResourcePicker={openTopBarResourcePicker}
+        onOpenModelSettings={openTopBarModelSettings}
+      />
+    </Suspense>
   ) : null;
   const randomInspiration = !chat && !effectivePendingSubmission && (promptStarters.length > 0 || randomInspirations.length > 0) && (
     <Button
@@ -3387,15 +3452,17 @@ export function ConversationStream({
   );
   const footerControlMode = designIntegratedComposer ? 'design' : gameHeroOnScreen && !startingPendingChat ? 'game' : null;
   const studioFooterControls = footerControlMode ? (
-    <ModeComposerTopBar
-      active={active} modeId={footerControlMode}
-      designSlot={footerControlMode === 'design' ? 'footer' : undefined}
-      gameSlot={footerControlMode === 'game' ? 'footer' : undefined}
-      showPlayableAdSwitch={footerControlMode !== 'game'}
-      options={modeOptions} attachments={attachments} disabled={sending || hasPendingApproval}
-      onChange={changeLandingOptions} onCatalogChange={handleCatalogChange}
-      onOpenResourcePicker={openTopBarResourcePicker} onOpenModelSettings={openTopBarModelSettings}
-    />
+    <Suspense fallback={null}>
+      <LazyModeComposerTopBar
+        active={active} modeId={footerControlMode}
+        designSlot={footerControlMode === 'design' ? 'footer' : undefined}
+        gameSlot={footerControlMode === 'game' ? 'footer' : undefined}
+        showPlayableAdSwitch={footerControlMode !== 'game'}
+        options={modeOptions} attachments={attachments} disabled={sending || hasPendingApproval}
+        onChange={changeLandingOptions} onCatalogChange={handleCatalogChange}
+        onOpenResourcePicker={openTopBarResourcePicker} onOpenModelSettings={openTopBarModelSettings}
+      />
+    </Suspense>
   ) : null;
 
   const selectMotionScene = (index: number) => {
@@ -3630,23 +3697,27 @@ export function ConversationStream({
           return (
           <div key={displayChat ? `chat:${effectiveScopeKey}` : (externalMirrorGame ? `external:${externalMirrorGame.id}` : (activeMode?.id ?? 'welcome'))} className="om-sa-stream-transition">
             {isExternalMirrorView && externalMirrorGame ? (
-              <ExternalMcpHandoffPanel
-                game={externalMirrorGame}
-                viewerOpen={viewerOpen}
-                takingOver={takingOverExternalGame}
-                onTakeOver={game => onTakeOverExternalGame?.(game)}
-                onOpenPreview={() => onOpenExternalMirrorPreview?.()}
-              />
+              <Suspense fallback={null}>
+                <LazyExternalMcpHandoffPanel
+                  game={externalMirrorGame}
+                  viewerOpen={viewerOpen}
+                  takingOver={takingOverExternalGame}
+                  onTakeOver={game => onTakeOverExternalGame?.(game)}
+                  onOpenPreview={() => onOpenExternalMirrorPreview?.()}
+                />
+              </Suspense>
             ) : !displayChat?.messages.length ? (
               displayChat?.externalHandoff ? (
-                <ExternalHandoffReadyPanel
-                  handoff={displayChat.externalHandoff}
-                  onPickPrompt={prompt => {
-                    if (sending || scaffoldingGame || submittingRef.current) return;
-                    fillExampleDraft(prompt);
-                    focusEditor();
-                  }}
-                />
+                <Suspense fallback={null}>
+                  <LazyExternalHandoffReadyPanel
+                    handoff={displayChat.externalHandoff}
+                    onPickPrompt={prompt => {
+                      if (sending || scaffoldingGame || submittingRef.current) return;
+                      fillExampleDraft(prompt);
+                      focusEditor();
+                    }}
+                  />
+                </Suspense>
               ) : isMotionProjectReady && activeMotionArtifact ? (
                 <div className="om-empty om-sa-viewer-empty">
                   <RiMovieLine size={24} />
@@ -3778,7 +3849,10 @@ export function ConversationStream({
             <CreationHome
               active={active}
               templates={homeTemplates}
-              onModeIntent={() => { void warmModule(() => import('./ModeResourceShowcase')); }}
+              onModeIntent={() => {
+                void warmModule(() => import('./ModeResourceShowcase'));
+                void warmModule(() => import('./ModeComposerControls'));
+              }}
               onHomePrompt={applyHomeExample}
               composer={landingComposer}
               examples={isHomeComposer && showPromptStarters && (
@@ -3914,29 +3988,31 @@ export function ConversationStream({
             if (!shownGameId && noteGameId) lastNoteGameRef.current.set(chatKey, noteGameId);
             const noteArtifact = noteGameId ? activeArtifacts?.find(item => gameIdOf(item) === noteGameId) : undefined;
             const onScreen = Boolean(shownGameId && shownGameId === noteGameId);
-            return (
-          <GameRemixChatNote
-            onNotify={onNotify}
-            gameId={noteGameId}
-            busy={busy || sending}
-            failed={displayChat.state === 'failed' || displayChat.state === 'cancelled'}
-            wasSent={(prompt, since) => displayChat.messages.some(message => message.role === 'user' && message.text === prompt && message.createdAt >= since - 5000)}
-            onSendBindsChat={Boolean(noteArtifact && onSendGamePrompt)}
-            chatId={displayChat.id}
-            wasQueued={prompt => queuedMessages.some(item => item.text === prompt)}
-            onSend={prompt => (noteArtifact && onSendGamePrompt ? onSendGamePrompt(noteArtifact, prompt) : onSend(prompt, { followUpBehavior: 'queue' }))}
-            onShare={onScreen
-              ? () => openGameShareFromRemix(getGameRoot().querySelector<HTMLButtonElement>('.om-sa-viewer-toolbar .om-sa-share-trigger'))
-              : noteArtifact ? () => {
-                // Open the game first; the share panel opens once the viewer shows that very game.
-                pendingShareRef.current = { chatId: displayChat.id, artifactId: noteArtifact.id, at: Date.now() };
-                onOpenArtifactId(noteArtifact.id);
-              } : undefined}
-            onReplay={onScreen
-              ? () => getGameRoot().querySelector<HTMLButtonElement>('.om-sa-viewer-toolbar [aria-label="' + t('Reload') + '"]')?.click()
-              : noteArtifact ? () => onOpenArtifactId(noteArtifact.id) : undefined}
-          />
-            );
+            return noteGameId ? (
+          <Suspense fallback={null}>
+            <LazyGameRemixChatNote
+              onNotify={onNotify}
+              gameId={noteGameId}
+              busy={busy || sending}
+              failed={displayChat.state === 'failed' || displayChat.state === 'cancelled'}
+              wasSent={(prompt, since) => displayChat.messages.some(message => message.role === 'user' && message.text === prompt && message.createdAt >= since - 5000)}
+              onSendBindsChat={Boolean(noteArtifact && onSendGamePrompt)}
+              chatId={displayChat.id}
+              wasQueued={prompt => queuedMessages.some(item => item.text === prompt)}
+              onSend={prompt => (noteArtifact && onSendGamePrompt ? onSendGamePrompt(noteArtifact, prompt) : onSend(prompt, { followUpBehavior: 'queue' }))}
+              onShare={onScreen
+                ? () => openGameShareFromRemix(getGameRoot().querySelector<HTMLButtonElement>('.om-sa-viewer-toolbar .om-sa-share-trigger'))
+                : noteArtifact ? () => {
+                  // Open the game first; the share panel opens once the viewer shows that very game.
+                  pendingShareRef.current = { chatId: displayChat.id, artifactId: noteArtifact.id, at: Date.now() };
+                  onOpenArtifactId(noteArtifact.id);
+                } : undefined}
+              onReplay={onScreen
+                ? () => getGameRoot().querySelector<HTMLButtonElement>('.om-sa-viewer-toolbar [aria-label="' + t('Reload') + '"]')?.click()
+                : noteArtifact ? () => onOpenArtifactId(noteArtifact.id) : undefined}
+            />
+          </Suspense>
+            ) : null;
           })()}
           {signInDialogAgent && (
             <Suspense fallback={null}>
@@ -4089,12 +4165,14 @@ export function ConversationStream({
           </div>
         )}
         {agentsLoaded && !runnableEngines.length && showHostHandoff && launchHostAgent && (
-          <HostAppHandoff
-            hostAgent={launchHostAgent}
-            idea={text.trim() || localizedGameBrief}
-            onCopied={copied => onHostPromptCopied?.(copied)}
-            onConfigure={onOpenAgentSettings}
-          />
+          <Suspense fallback={null}>
+            <LazyHostAppHandoff
+              hostAgent={launchHostAgent}
+              idea={text.trim() || localizedGameBrief}
+              onCopied={copied => onHostPromptCopied?.(copied)}
+              onConfigure={onOpenAgentSettings}
+            />
+          </Suspense>
         )}
         {!cloud && agentsLoaded && !runnableEngines.length && !showHostHandoff && (
           <div className="om-sa-agent-banner">
@@ -4379,43 +4457,48 @@ export function ConversationStream({
             );
           })()}
 
-          <ComposerMentionMenu
-            ref={mentionMenuRef}
-            open={mentionMenuOpen && !hasPendingApproval}
-            source={mentionMenuSource}
-            assetsOnly={Boolean(detailItem)}
-            toolbarAction={isHomeComposer ? 'skills' : designIntegratedComposer ? 'brand-kit' : undefined}
-            anchorRef={anchorsToAttachmentButton(mentionMenuSource) ? attachmentTriggerRef : composerShellRef}
-            query={mentionQuery}
-            category={mentionCategory}
-            currentChatId={chat?.id}
-            workingDir={
-              activeMode?.id === 'coding' && modeOptions.codingWorkdir.trim()
-                && (!chat?.id || modeOptions.codingWorkdir.trim() !== (chat.workingDir ?? '').trim())
-                ? modeOptions.codingWorkdir.trim()
-                : undefined
-            }
-            activeArtifacts={activeArtifacts}
-            conversations={conversations}
-            selected={attachments}
-            onQueryChange={setMentionQuery}
-            onCategoryChange={setMentionCategory}
-            onAttachmentViewChange={view => {
-              setMentionQuery('');
-              setMentionMenuSource(view);
-            }}
-            onSelectItem={handleSelectMentionItem}
-            onUploadFiles={() => { dismissMentionMenu(); uploadInputRef.current?.click(); }}
-            onUploadFolder={() => { dismissMentionMenu(); folderInputRef.current?.click(); }}
-            onRunCommand={onRunCommand ? command => {
-              dismissMentionMenu();
-              onRunCommand(command);
-            } : undefined}
-            onClose={(refocus = true) => {
-              setMentionMenuOpen(false);
-              if (refocus) requestAnimationFrame(() => composerRef.current?.focus());
-            }}
-          />
+          {mentionMenuOpen && !hasPendingApproval && (
+            <Suspense fallback={null}>
+              <MentionMenuMountSignal onMountChange={setMentionMenuMounted} />
+              <LazyComposerMentionMenu
+                ref={mentionMenuRef}
+                open
+                source={mentionMenuSource}
+                assetsOnly={Boolean(detailItem)}
+                toolbarAction={isHomeComposer ? 'skills' : designIntegratedComposer ? 'brand-kit' : undefined}
+                anchorRef={anchorsToAttachmentButton(mentionMenuSource) ? attachmentTriggerRef : composerShellRef}
+                query={mentionQuery}
+                category={mentionCategory}
+                currentChatId={chat?.id}
+                workingDir={
+                  activeMode?.id === 'coding' && modeOptions.codingWorkdir.trim()
+                    && (!chat?.id || modeOptions.codingWorkdir.trim() !== (chat.workingDir ?? '').trim())
+                    ? modeOptions.codingWorkdir.trim()
+                    : undefined
+                }
+                activeArtifacts={activeArtifacts}
+                conversations={conversations}
+                selected={attachments}
+                onQueryChange={setMentionQuery}
+                onCategoryChange={setMentionCategory}
+                onAttachmentViewChange={view => {
+                  setMentionQuery('');
+                  setMentionMenuSource(view);
+                }}
+                onSelectItem={handleSelectMentionItem}
+                onUploadFiles={() => { dismissMentionMenu(); uploadInputRef.current?.click(); }}
+                onUploadFolder={() => { dismissMentionMenu(); folderInputRef.current?.click(); }}
+                onRunCommand={onRunCommand ? command => {
+                  dismissMentionMenu();
+                  onRunCommand(command);
+                } : undefined}
+                onClose={(refocus = true) => {
+                  setMentionMenuOpen(false);
+                  if (refocus) requestAnimationFrame(() => composerRef.current?.focus());
+                }}
+              />
+            </Suspense>
+          )}
 
           {uploadBatchItems.length > 0 && !hasPendingApproval && (() => {
             const failedCount = uploadBatchItems.filter(item => item.status === 'failed').length;
@@ -4543,24 +4626,26 @@ export function ConversationStream({
           )}
           <div className="om-sa-prompt-layout" data-motion-media={showMotionMedia || undefined}>
             {showMotionMedia && (
-              <MotionMediaPicker
-                tracking={motionTracking}
-                scene={activeScene}
-                items={motionMedia}
-                attachments={attachments}
-                localFiles={localMotionFiles}
-                onRemoveLocal={index => setLocalMotionFiles(files => files.filter((_, i) => i !== index))}
-                uploading={uploading}
-                disabled={uploading || loading || hasPendingApproval}
-                onUpload={files => void runUploads({ files })}
-                onAddAssets={items => {
-                  const previous = attachmentsRef.current;
-                  rememberPreview(previous, updatePickedResources([...previous, ...items]), 'asset_library');
-                  requestAnimationFrame(() => composerRef.current?.focus());
-                }}
-                onPreview={onPreviewAttachment}
-                onRemove={item => updatePickedResources(attachments.filter(other => resourceKey(other) !== resourceKey(item)))}
-              />
+              <Suspense fallback={null}>
+                <LazyMotionMediaPicker
+                  tracking={motionTracking}
+                  scene={activeScene}
+                  items={motionMedia}
+                  attachments={attachments}
+                  localFiles={localMotionFiles}
+                  onRemoveLocal={index => setLocalMotionFiles(files => files.filter((_, i) => i !== index))}
+                  uploading={uploading}
+                  disabled={uploading || loading || hasPendingApproval}
+                  onUpload={files => void runUploads({ files })}
+                  onAddAssets={items => {
+                    const previous = attachmentsRef.current;
+                    rememberPreview(previous, updatePickedResources([...previous, ...items]), 'asset_library');
+                    requestAnimationFrame(() => composerRef.current?.focus());
+                  }}
+                  onPreview={onPreviewAttachment}
+                  onRemove={item => updatePickedResources(attachments.filter(other => resourceKey(other) !== resourceKey(item)))}
+                />
+              </Suspense>
             )}
             <div className="om-sa-prompt-row">
               {detailItem && <span className="om-sa-template-chip" inert>
@@ -4624,9 +4709,13 @@ export function ConversationStream({
                   },
                 } : undefined}
                 disabled={loading || hasPendingApproval}
-                mentionMenuOpen={mentionMenuOpen}
+                mentionMenuOpen={mentionMenuOpen && !hasPendingApproval && mentionMenuMounted}
                 onMenuKey={handleMenuKey}
-                onFocus={(isHomeComposer || showMotionMedia || showDesignLandingTabs || showGameLandingTabs) ? () => { if (isHomeComposer) setHomeComposerFocused(true); if (showMotionMedia || showDesignLandingTabs || showGameLandingTabs) setMotionSweepDismissed(true); } : undefined}
+                onFocus={() => {
+                  void warmModule(() => import('./ComposerMentionMenu'));
+                  if (isHomeComposer) setHomeComposerFocused(true);
+                  if (showMotionMedia || showDesignLandingTabs || showGameLandingTabs) setMotionSweepDismissed(true);
+                }}
                 onBlur={isHomeComposer ? () => setHomeComposerFocused(false) : undefined}
                 onChange={handleComposerSnapshotChange}
                 onTriggerChange={detailItem ? () => {} : handleComposerTriggerChange}
@@ -4751,13 +4840,15 @@ export function ConversationStream({
               )}
 
               {activeMode && !gameConversation && !startingPendingChat && (
-                <ModeComposerControls
-                  active={active}
-                  modeId={activeMode.id}
-                  options={modeOptions}
-                  disabled={sending || hasPendingApproval}
-                  onChange={changeLandingOptions}
-                />
+                <Suspense fallback={null}>
+                  <LazyModeComposerControls
+                    active={active}
+                    modeId={activeMode.id}
+                    options={modeOptions}
+                    disabled={sending || hasPendingApproval}
+                    onChange={changeLandingOptions}
+                  />
+                </Suspense>
               )}
 
               {!compactAgentPicker && agentModelPicker}

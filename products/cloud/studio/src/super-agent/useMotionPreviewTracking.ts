@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
-import { isMotionMedia } from './MotionMediaPicker';
 import { resourceKey } from './ResourcePickerDialog';
 import { motionComposerTracking, newMotionSelection, restoreMotionSelection, type MotionSelection, type MotionSource } from './motionComposerTracking';
 import type { StudioPromptStarter } from './studioPromptStarters';
 import type { MotionScene } from './motionStarterCards';
+
+export function isMotionMedia(item: SuperAgentResourceAttachment) {
+  const type = item.kind === 'asset' ? item.modality : item.kind === 'file' ? item.mimeType?.split('/')[0] : undefined;
+  return type === 'image' || type === 'video' || type === 'audio';
+}
 
 export function useMotionSelection(enabled: boolean, inMotionStudio: boolean) {
   const [motionSelection, setMotionSelection] = useState(() => newMotionSelection());

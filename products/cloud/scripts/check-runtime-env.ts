@@ -17,7 +17,6 @@ const OWNER = 'shared/runtime-env.ts';
 const EXEMPT_PREFIXES: Record<string, string> = {
   'library/skills/': 'Skill scripts are distributed to Agent hosts and run outside the application.',
   'skills/': 'Skill scripts are distributed to Agent hosts and run outside the application.',
-  'desktop/scripts/': 'Desktop build and release scripts are configured by CI, not at run time.',
   '.github/': 'CI workflows and their scripts configure the processes they start.',
   'services/opendesign-api/': 'Independent opendesign-api sub-service runs in its own container and cannot import opengame shared/runtime-env.ts.',
   'services/opentv-api/': 'Independent OpenTV backend service with its own runtime environment contract.',

@@ -60,6 +60,16 @@ function prefersReducedMotion(): boolean {
   );
 }
 
+function shouldSkipAutoplayVideo(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return Boolean(
+    connection?.saveData ||
+    connection?.effectiveType === 'slow-2g' ||
+    connection?.effectiveType === '2g',
+  );
+}
+
 export function Magi2LaunchModal({
   trackingPage,
   suppressed = false,
@@ -81,6 +91,7 @@ export function Magi2LaunchModal({
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
   const [entryId, setEntryId] = useState(newCampaignEntryId);
   const [arm] = useState(() => resolveMagi2ModalArm());
   const { content: placements, status: cmsStatus } = useGlobalPlacementsState(locale);
@@ -113,6 +124,7 @@ export function Magi2LaunchModal({
     closingRef.current = false;
     setOpen(false);
     setPlaying(false);
+    setVideoReady(false);
     try { videoRef.current?.pause(); } catch { /* ignore */ }
     setMounted(false);
   }, []);
@@ -252,7 +264,7 @@ export function Magi2LaunchModal({
 
     const playVideoIfAllowed = () => {
       const video = videoRef.current;
-      if (!video || prefersReducedMotion() || document.hidden) return;
+      if (!video || !video.getAttribute('src') || prefersReducedMotion() || document.hidden) return;
       try {
         const result = video.play();
         if (result && typeof result.catch === 'function') result.catch(() => {});
@@ -261,15 +273,41 @@ export function Magi2LaunchModal({
 
     renderCountdown();
 
+    let cancelVideoIdle = () => {};
+    let videoLoadHandler: (() => void) | null = null;
+    const scheduleVideoAttach = () => {
+      if (closingRef.current || prefersReducedMotion() || shouldSkipAutoplayVideo()) return;
+      const enable = () => {
+        if (!closingRef.current) setVideoReady(true);
+      };
+      if (typeof window.requestIdleCallback === 'function') {
+        const id = window.requestIdleCallback(enable, { timeout: 1500 });
+        cancelVideoIdle = () => window.cancelIdleCallback(id);
+      } else {
+        const id = window.setTimeout(enable, 400);
+        cancelVideoIdle = () => window.clearTimeout(id);
+      }
+    };
+
     const rafId = window.requestAnimationFrame(() => {
       if (closingRef.current) return;
       const reduced = prefersReducedMotion();
       setOpen(true);
       setPlaying(!reduced && !document.hidden);
-      playVideoIfAllowed();
+      // Defer attaching the multi-MB MP4 until after page load + idle so it never
+      // races against the modal poster or above-the-fold LCP assets on cold visits.
+      if (document.readyState === 'complete') {
+        scheduleVideoAttach();
+      } else {
+        videoLoadHandler = () => {
+          videoLoadHandler = null;
+          scheduleVideoAttach();
+        };
+        window.addEventListener('load', videoLoadHandler, { once: true });
+      }
     });
 
-    const intervalMs = prefersReducedMotion() ? 1000 : 40;
+    const intervalMs = prefersReducedMotion() ? 1000 : 100;
     const clockTimer = window.setInterval(() => {
       if (document.hidden) return;
       if (!forcePreview && !blackFridayActive()) {
@@ -294,11 +332,27 @@ export function Magi2LaunchModal({
 
     return () => {
       window.cancelAnimationFrame(rafId);
+      if (videoLoadHandler) window.removeEventListener('load', videoLoadHandler);
+      cancelVideoIdle();
       window.clearInterval(clockTimer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       try { videoRef.current?.pause(); } catch { /* ignore */ }
     };
   }, [mounted, forcePreview, unmountImmediately]);
+
+  useEffect(() => {
+    if (!mounted || !videoReady || closingRef.current || prefersReducedMotion() || document.hidden) return;
+    const video = videoRef.current;
+    if (!video) return;
+    try {
+      const result = video.play();
+      if (result && typeof result.catch === 'function') {
+        result.catch(error => { console.debug('Magi2LaunchModal video play skipped', error); });
+      }
+    } catch (error) {
+      console.debug('Magi2LaunchModal video play threw', error);
+    }
+  }, [mounted, videoReady]);
 
   if (!mounted || isUltra || typeof document === 'undefined') {
     initialCountdownRef.current = null;
@@ -447,7 +501,7 @@ export function Magi2LaunchModal({
                   ref={videoRef}
                   className={styles.video}
                   data-testid="magi2-launch-modal-video"
-                  src={activeCmsModal?.media?.videoUrl || MAGI2_MODAL_VIDEO_URL}
+                  src={videoReady ? (activeCmsModal?.media?.videoUrl || MAGI2_MODAL_VIDEO_URL) : undefined}
                   poster={activeCmsModal?.media?.posterUrl || yearendPosterUrl}
                   muted
                   loop
