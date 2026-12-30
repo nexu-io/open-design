@@ -130,11 +130,11 @@ export const openAgentRuntimesSettings = () => {
   }
 };
 
-export function useAgentRuntimes({ enabled = true }: { enabled?: boolean } = {}) {
+export function useAgentRuntimes() {
   const cloudGuest = useIsKnownCloudGuest();
   const [data, setData] = useState<AgentRuntimeDirectory | null>(null);
   const [error, setError] = useState(false);
-  const [loading, setLoading] = useState(enabled);
+  const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const hasDataRef = useRef(false);
   const dataRef = useRef<AgentRuntimeDirectory | null>(null);
@@ -172,17 +172,6 @@ export function useAgentRuntimes({ enabled = true }: { enabled?: boolean } = {})
   }, []);
 
   useEffect(() => {
-    if (!enabled) {
-      // Drop the previous account's catalog so consumers cannot forward stale runtimes
-      // (for example to a signed-out guest iframe) while fetching is disabled.
-      hasDataRef.current = false;
-      dataRef.current = null;
-      pendingPromiseRef.current = null;
-      setData(null);
-      setError(false);
-      setLoading(false);
-      return;
-    }
     let active = true;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     setError(false);
@@ -225,7 +214,7 @@ export function useAgentRuntimes({ enabled = true }: { enabled?: boolean } = {})
       pendingPromiseRef.current = null;
       if (retryTimer !== undefined) clearTimeout(retryTimer);
     };
-  }, [cloudGuest, enabled, revision]);
+  }, [cloudGuest, revision]);
 
   useEffect(() => {
     ensureModuleRuntimesInvalidation();
