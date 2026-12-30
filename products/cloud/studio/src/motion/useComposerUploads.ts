@@ -4,10 +4,11 @@ import type { AssetComposer } from './AssetComposer';
 type UploadOptions = Pick<ComponentProps<typeof AssetComposer>, 'active' | 'mode' | 'onUploadFiles'> & {
   sceneId?: string;
   framesUploadTarget?: { mode: 'frames'; supportsEndFrame: boolean };
+  allowVideo?: boolean;
   showReferenceSection: boolean;
 };
 
-export function useComposerUploads({ active, mode, sceneId, onUploadFiles, framesUploadTarget, showReferenceSection }: UploadOptions) {
+export function useComposerUploads({ active, allowVideo, mode, sceneId, onUploadFiles, framesUploadTarget, showReferenceSection }: UploadOptions) {
   const [draggingFiles, setDraggingFiles] = useState(false);
   const dragDepth = useRef(0);
   useEffect(() => {
@@ -84,7 +85,7 @@ export function useComposerUploads({ active, mode, sceneId, onUploadFiles, frame
         .map(item => item.getAsFile())
         .filter((file): file is File => Boolean(file));
       const files = itemFiles.length ? itemFiles : Array.from(event.clipboardData?.files ?? []);
-      const images = files.filter(isImageClipboardFile);
+      const images = files.filter(file => isImageClipboardFile(file) || (allowVideo && file.type.startsWith('video/')));
       if (!images.length) return;
       event.preventDefault();
       const frameTarget = framesUploadTargetRef.current;
@@ -93,7 +94,7 @@ export function useComposerUploads({ active, mode, sceneId, onUploadFiles, frame
     };
     document.addEventListener('paste', handleDocumentPaste);
     return () => document.removeEventListener('paste', handleDocumentPaste);
-  }, [active, hasUploadFiles, mode, showReferenceSection]);
+  }, [active, allowVideo, hasUploadFiles, mode, showReferenceSection]);
   return {
     draggingFiles, hasFileTransfer, handleReferenceDragEnter, handleReferenceDragOver, handleReferenceDragLeave,
     handleReferenceDrop, handleComposerDragOver, handleComposerDrop,

@@ -1470,6 +1470,7 @@ function WorkspaceFrameInner({ children, motionEntry, waitForSaves, projectId, s
                   <AppSidebar
                     {...sidebarProps}
                     inDrawer
+                    showMediaShortcuts={isBrowseFullWidth}
                     onCollapse={() => setAppSidebarDrawerOpen(false)}
                     onAfterNavigate={() => setAppSidebarDrawerOpen(false)}
                   />

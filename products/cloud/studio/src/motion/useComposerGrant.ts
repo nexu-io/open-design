@@ -15,16 +15,55 @@ import { sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
 import type { V2Page, V2PageScene, V2Studio, V2WorkType } from '../../../tracking/v2/enums.ts';
 import { signupUsageState, signupGrantImageModel, signupGrantSupportsImage, signupImageParameterAllowed, SIGNUP_GRANT_LOW_BALANCE_USD } from '../../../shared/signup-grant';
 
+export function sameDraftReferences(
+  a: AssetDraft['references'] | undefined,
+  b: AssetDraft['references'] | undefined,
+): boolean {
+  const left = a ?? [];
+  const right = b ?? [];
+  if (left.length !== right.length) return false;
+  return left.every((item, index) => {
+    const other = right[index];
+    return Boolean(other)
+      && item.reference.assetId === other.reference.assetId
+      && item.reference.versionId === other.reference.versionId
+      && item.reference.role === other.reference.role;
+  });
+}
+
 export function applySubmittedDraft(
   current: AssetDraft,
   draft: AssetDraft,
   submitted: { model: string; parameters: Record<string, unknown> },
   clearPrompt: boolean,
+  clearReferences = false,
 ): AssetDraft {
+  const samePrompt = current.prompt === draft.prompt;
+  const sameRefs = sameDraftReferences(current.references, draft.references);
   if (current === draft) {
-    return { ...current, ...(clearPrompt ? { prompt: '' } : {}), model: submitted.model, parameters: submitted.parameters, source: undefined };
+    return {
+      ...current,
+      ...(clearPrompt ? { prompt: '' } : {}),
+      ...(clearReferences ? { references: [] } : {}),
+      model: submitted.model,
+      parameters: submitted.parameters,
+      source: undefined,
+    };
   }
-  if (clearPrompt && current.prompt === draft.prompt) {
+  if (clearReferences) {
+    if (samePrompt && sameRefs) {
+      return {
+        ...current,
+        prompt: '',
+        references: [],
+        model: submitted.model,
+        parameters: submitted.parameters,
+        source: undefined,
+      };
+    }
+    return current;
+  }
+  if (clearPrompt && samePrompt) {
     return { ...current, prompt: '' };
   }
   return current;

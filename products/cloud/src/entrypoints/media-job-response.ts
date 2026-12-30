@@ -69,6 +69,13 @@ export function hasSettledAudioOutcome(row: typeof jobs.$inferSelect): boolean {
 
 export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unknown> => {
   const input = (row.inputPayload ?? {}) as Record<string, unknown>;
+  // Return only pinned visual reference IDs, never the resolved storage metadata.
+  const imageReferences = Array.isArray(input.references) ? input.references.flatMap(ref => {
+    const isVideo = input.modality === 'video' && ref?.modality === 'video' && ref.role === 'reference';
+    if ((!isVideo && ref?.modality !== 'image') || typeof ref.assetId !== 'string' || typeof ref.versionId !== 'string') return [];
+    const { assetId, versionId, role } = ref;
+    return [{ assetId, versionId, ...(isVideo ? { isVideo } : {}), ...(['first_frame', 'last_frame', 'reference'].includes(role) ? { role } : {}) }];
+  }) : [];
   const settledAudio = hasSettledAudioOutcome(row);
   const rawResult = (row.resultJson ?? {}) as Record<string, unknown>;
   const modality =
@@ -155,11 +162,16 @@ export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unkn
       input.parameters && typeof input.parameters === 'object' && !Array.isArray(input.parameters)
         ? (input.parameters as Record<string, unknown>)
         : {},
+    ...(typeof input.capabilityId === 'string' && input.capabilityId ? { capabilityId: input.capabilityId } : {}),
+    ...(input.capabilityOptions && typeof input.capabilityOptions === 'object' && !Array.isArray(input.capabilityOptions)
+      ? { capabilityOptions: input.capabilityOptions as Record<string, unknown> }
+      : {}),
     requestHash: row.requestHash ?? '',
     idempotencyKey: row.idempotencyKey ?? row.requestId ?? undefined,
     saveToLibrary: true,
     assets: [],
     libraryAssets,
+    ...(imageReferences.length ? { imageReferences } : {}),
     remoteId: row.remoteId ?? null,
     remoteTerminal: settledAudio || Boolean(row.remoteTerminal),
     savePending: row.savePending,

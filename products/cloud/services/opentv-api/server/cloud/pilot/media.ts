@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { TV_MAX_BATCH_COUNT } from '../../../../../packages/opentv-contracts/quote-scope.ts';
 import { extractRequiredUsdFromError, replaceRequiredCreditsWithUsd } from '../../../../../packages/opentv-contracts/quote-usd.ts';
 import { sanitizeSafeText } from '../../../../../packages/opentv-contracts/text-sanitize.ts';
+import { mediaSubmissionFailure } from '../../../../../tracking/v2/media-failure.ts';
 import { standaloneApiPrefix } from '../../../../../packages/opentv-shared/api-prefix.ts';
 import type { WorkspaceActor } from '../../../../../packages/opentv-shared/cloud-contracts.ts';
 import {
@@ -155,12 +156,12 @@ export async function parseUpstreamErrorBody(response: Response): Promise<{ rawC
   return { rawCode, rawMessage, payload: parsed };
 }
 
-async function parseUpstreamClientError(response: Response): Promise<Denied> {
+async function parseUpstreamClientError(response: Response) {
   const defaults = defaultClientStatusAndCode(response.status);
   if (response.status === 401) {
     // Upstream 401 on an internal-token call is a backend auth failure; never expose raw upstream auth text/code.
     await response.body?.cancel();
-    return new Denied(defaults.status, defaults.code, { detail: defaults.fallbackMessage });
+    return { denied: new Denied(defaults.status, defaults.code, { detail: defaults.fallbackMessage }) };
   }
   const { rawCode, rawMessage, payload } = await parseUpstreamErrorBody(response);
   const normalizedCode =
@@ -174,20 +175,27 @@ async function parseUpstreamClientError(response: Response): Promise<Denied> {
   const requiredUsd = response.status === 402 ? extractRequiredUsdFromError(rawMessage, payload) : undefined;
   const cleanedMessage = response.status === 402 && rawMessage ? replaceRequiredCreditsWithUsd(rawMessage) : rawMessage;
   const detail = sanitizeSafeText(cleanedMessage) || defaults.fallbackMessage;
-  return new Denied(defaults.status, code, {
-    detail,
-    ...(requiredUsd !== undefined ? { requiredUsd } : {}),
-  });
+  return {
+    denied: new Denied(defaults.status, code, {
+      detail,
+      ...(requiredUsd !== undefined ? { requiredUsd } : {}),
+    }),
+    upstreamCode: mediaSubmissionFailure(rawCode ?? rawMessage)?.failureCode,
+  };
 }
 
-async function parseUpstreamServerError(response: Response): Promise<Denied> {
+async function parseUpstreamServerError(response: Response) {
   const { rawCode, rawMessage } = await parseUpstreamErrorBody(response);
   const safeCode = normalizeUpstreamCode(rawCode, '');
   const safeMessage = sanitizeSafeText(rawMessage);
   const detail = safeCode && safeMessage && !safeMessage.toUpperCase().includes(safeCode)
     ? sanitizeSafeText(`${safeCode}: ${safeMessage}`)
     : safeMessage || safeCode || undefined;
-  return new Denied(503, 'MEDIA_UNAVAILABLE', detail ? { detail } : undefined);
+  // Preserve the public error contract while retaining the upstream code for telemetry.
+  return {
+    denied: new Denied(503, 'MEDIA_UNAVAILABLE', detail ? { detail } : undefined),
+    upstreamCode: mediaSubmissionFailure(rawCode ?? rawMessage)?.failureCode,
+  };
 }
 
 const VIDEO_MODEL_RE = /happywan|seedance|kling|minimax-h3|magi|pixverse|wan\d|wan-/i;
@@ -780,12 +788,12 @@ export function mediaRequest(
         const safeMsg = sanitizeSafeText(rawMessage);
         throw new Denied(503, 'MEDIA_UNAVAILABLE', safeMsg ? { detail: safeMsg } : undefined);
       }
-      const denied =
+      const { denied, upstreamCode } =
         response.status >= 400 && response.status < 500
           ? await parseUpstreamClientError(response)
           : await parseUpstreamServerError(response);
       if (modality) {
-        const failureCode = mapStatusToFailureCode(denied.status, denied.message);
+        const failureCode = mapStatusToFailureCode(denied.status, upstreamCode ?? denied.message);
         monitor?.recordMultimodal({
           callerSource,
           modality,
@@ -797,7 +805,7 @@ export function mediaRequest(
           callerSource,
           modality,
           failureCode,
-          upstreamErrorCode: denied.message,
+          upstreamErrorCode: upstreamCode ?? denied.message,
           httpStatus: response.status,
           workspaceId: actor.workspaceId,
         });

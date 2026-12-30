@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { SETTLED_MEDIA_PERSIST_FAILED } from '../../../../../../packages/opentv-shared/generation-outcome.ts';
 import { sanitizeSafeText } from '../../../../../../packages/opentv-contracts/text-sanitize.ts';
+import { mediaSubmissionFailure } from '../../../../../../tracking/v2/media-failure.ts';
 import { parseUpstreamErrorBody } from '../../pilot/media.ts';
 import {
   adaptImageBodyFromAmrProfileError,
@@ -1142,11 +1143,12 @@ async function persist(
     const { rawCode, rawMessage, payload } = await parseUpstreamErrorBody(response);
     const failure = upstreamFailure(response.status, rawCode, rawMessage);
     if (phase === 'poll') {
+      const upstreamErrorCode = mediaSubmissionFailure(rawCode ?? rawMessage)?.failureCode ?? failure.code;
       services?.logMultimodalFailure?.({
         event: 'multimodal_upstream_failure',
         modality,
-        failureCode: mapStatusToFailureCode(response.status, failure.code),
-        upstreamErrorCode: failure.code,
+        failureCode: mapStatusToFailureCode(response.status, upstreamErrorCode),
+        upstreamErrorCode,
         httpStatus: response.status,
         jobId: order.job_id,
         workspaceId: order.workspaceId,
@@ -1287,6 +1289,8 @@ async function persist(
     return;
   }
 
+  // String errors are also used as messages. Keep them out of the retry decision.
+  const submissionCode = mediaSubmissionFailure(payload.error)?.failureCode;
   const id = returnedId || order.task_id;
   const status = typeof payload.status === 'string' ? payload.status.trim().toLowerCase() : undefined;
   const state = status === 'expired' ? 'failed' : status === 'canceled' ? 'cancelled' : status ?? 'queued';
@@ -1300,8 +1304,8 @@ async function persist(
       services?.logMultimodalFailure?.({
         event: 'multimodal_upstream_failure',
         modality,
-        failureCode: normalizeFailureCode(failure.code),
-        upstreamErrorCode: failure.code,
+        failureCode: submissionCode ?? normalizeFailureCode(failure.code),
+        upstreamErrorCode: submissionCode ?? failure.code,
         httpStatus: response.status,
         jobId: order.job_id,
         attempt: requeueOutcome.attempts,
@@ -1343,8 +1347,8 @@ async function persist(
         services?.logMultimodalFailure?.({
           event: 'multimodal_upstream_failure',
           modality,
-          failureCode: normalizeFailureCode(failure.code),
-          upstreamErrorCode: failure.code,
+          failureCode: submissionCode ?? normalizeFailureCode(failure.code),
+          upstreamErrorCode: submissionCode ?? failure.code,
           httpStatus: response.status,
           jobId: order.job_id,
           attempt: requeueOutcome.attempts,

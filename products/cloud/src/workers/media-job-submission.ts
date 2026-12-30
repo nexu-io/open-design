@@ -15,7 +15,10 @@ export function jobSubmissionInput(
     parameters: spec.parameters,
     ...(spec.requireSignupGrant ? { requireSignupGrant: true } : {}),
     ...(spec.preserveVideoParameters ? { preserveVideoParameters: true } : {}),
-    inputs,
+    inputs: spec.modality === 'video'
+      ? inputs.map((item, index) =>
+          spec.references[index]?.mimeType.startsWith('video/') ? { ...item, isVideo: true } : item)
+      : inputs,
   };
 }
 

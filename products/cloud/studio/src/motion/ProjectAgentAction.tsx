@@ -164,7 +164,7 @@ function ProjectAgentContent({ projectId, canCopy, onClose, onCopyFailure }: { p
   const { t, locale } = useI18n();
   const { workspace, openConnections } = useWorkspaceChrome();
   const { waitForPendingDomEditSaves } = useStudioShellContext();
-  const { info, failed, retry } = useIntegrationInfo();
+  const { info, failed, retry, retrying } = useIntegrationInfo();
   const toast = useToast();
   const [copying, setCopying] = useState(false);
   const [manualCopy, setManualCopy] = useState('');
@@ -209,7 +209,7 @@ function ProjectAgentContent({ projectId, canCopy, onClose, onCopyFailure }: { p
           {t('Connection help')}<RiArrowRightUpLine size={12} />
         </Button>
       </div>
-      {failed ? <SettingsError retry={retry} /> : !info ? <SettingsLoading /> : null}
+      {failed ? <SettingsError retry={retry} loading={retrying} /> : !info ? <SettingsLoading /> : null}
       {manualCopy && <textarea className="om-field min-h-32 w-full resize-y text-step-11" aria-label={t('Project instruction')}
         readOnly value={manualCopy} onFocus={event => event.currentTarget.select()} />}
     </div>

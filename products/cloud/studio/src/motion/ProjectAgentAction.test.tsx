@@ -8,7 +8,7 @@ import * as motionBridge from './superAgentMotionBridge';
 
 const state = vi.hoisted(() => ({
   projectId: 'project-a', statusProjectId: 'project-a', sessionId: 'session-a', rendering: false, workspaceBusy: false, restoring: false, writeBlockedReason: '',
-  cloud: false, externalAgentSetup: true,
+  cloud: false, externalAgentSetup: true, retrying: false,
   save: vi.fn<() => Promise<void>>(), connect: vi.fn(), openInSuperAgent: vi.fn(),
   info: { name: 'OpenMotion', previewUrl: 'http://127.0.0.1:4567', dataDirectory: '/fixture/workspace',
     transport: { env: { SECRET: 'must-not-copy' } } },
@@ -27,20 +27,28 @@ vi.mock('./WorkspaceChromeContext', () => ({ useWorkspaceChrome: () => ({
   switchingDisabled: state.rendering || state.workspaceBusy || state.restoring || Boolean(state.writeBlockedReason), openConnections: state.connect,
   openInSuperAgent: state.openInSuperAgent,
 }) }));
-vi.mock('./useIntegrationInfo', () => ({ useIntegrationInfo: () => ({ info: state.info, failed: false, retry: vi.fn() }) }));
+vi.mock('./useIntegrationInfo', () => ({ useIntegrationInfo: () => ({ info: state.retrying ? null : state.info, failed: state.retrying, retrying: state.retrying, retry: vi.fn() }) }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
 const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(node => (node.getAttribute('aria-label') || node.textContent?.trim()) === name)!;
 const render = () => act(async () => root.render(<I18nProvider initialLocale="en"><ProjectAgentAction /></I18nProvider>));
 beforeEach(async () => {
   state.projectId = state.statusProjectId = 'project-a'; state.sessionId = 'session-a'; state.rendering = state.restoring = state.workspaceBusy = false; state.writeBlockedReason = '';
-  state.cloud = false; state.externalAgentSetup = true;
+  state.cloud = false; state.externalAgentSetup = true; state.retrying = false;
   state.save.mockReset().mockResolvedValue(); state.connect.mockReset(); state.openInSuperAgent.mockReset();
   const host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   await render();
 });
 afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ''; vi.restoreAllMocks(); });
 async function open() { await act(async () => button('MCP').click()); }
+
+it('shows a busy retry in the project MCP popover during discovery', async () => {
+  state.retrying = true;
+  await open();
+  expect(button('Retry').disabled).toBe(true);
+  expect(button('Retry').getAttribute('aria-busy')).toBe('true');
+  expect(button('Copy instruction').disabled).toBe(true);
+});
 
 it.each([true, false])('uses an icon only in the cloud Agent and attaches without sending (cloud=%s)', async cloud => {
   state.cloud = cloud;
