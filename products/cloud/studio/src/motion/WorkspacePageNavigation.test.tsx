@@ -3416,6 +3416,26 @@ it('keeps desktop New Project drafts recoverable after Back -> Explore -> Home w
     expect(location.pathname).toBe('/agent');
     await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'recovered second draft');
     expect(editor().textContent).toBe(secondDraft);
+
+    // 4. Clicking sidebar Create / brand logo from an unsent New Project draft resets to a blank composer.
+    await emitNewProject();
+    expect(editor().textContent).toBe('');
+    await typeInComposer(editor(), 'New project draft to clear');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'third upload');
+    expect(editor().textContent).toContain('New project draft to clear');
+    await openNewTaskFromSidebar();
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+
+    await emitNewProject();
+    await typeInComposer(editor(), 'Another new project draft to clear');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'fourth upload');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-app-brand')!.click());
+    expect(location.pathname + location.search).toBe('/agent');
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
   } finally {
     delete window.__OPENMOTION_HOST__;
   }

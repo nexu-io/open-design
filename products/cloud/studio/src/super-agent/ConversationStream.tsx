@@ -1231,7 +1231,8 @@ export function ConversationStream({
   const parkedDraftsRef = useRef(parkedDrafts);
   parkedDraftsRef.current = parkedDrafts;
   const resolvedDraftAccountUserId = resolveDraftAccountUserId(draftOwner, draftAccountUserId);
-  const previousDraft = useRef({ draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments });
+  const previousDraft = useRef({ draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, homeVisit, attachments });
+  const homeResetFromNewProjectRef = useRef(false);
   const pendingStarter = useRef<HomeStarter | null>(null);
   const applyHomeStarter = ({ mode, designModule, options }: HomeStarter) => {
     enterMode(mode, designModule, options, [
@@ -1263,12 +1264,20 @@ export function ConversationStream({
   // previous commit, since a new handoff can supply its own resources with the route.
   useLayoutEffect(() => {
     const previous = previousDraft.current;
-    previousDraft.current = { draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments };
+    previousDraft.current = { draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, homeVisit, attachments };
     if (previous.effectiveScopeKey === effectiveScopeKey && previous.draftOwner === draftOwner) return;
     const drafts = studioDrafts.current;
     const starter = pendingStarter.current;
     pendingStarter.current = null;
+    const isSameHomeOrigin = previous.draftKey === 'create' || Boolean(previous.draftKey?.startsWith('create:np:'));
+    const isHomeNewTaskReset = (previous.homeVisit !== homeVisit && isSameHomeOrigin && (draftKey === 'create' || Boolean(draftKey?.startsWith('create:np:'))))
+      || (homeResetFromNewProjectRef.current && Boolean(previous.draftKey?.startsWith('create:np:')) && draftKey === 'create');
+    homeResetFromNewProjectRef.current = Boolean(
+      previous.homeVisit !== homeVisit && previous.draftKey?.startsWith('create:np:') && draftKey?.startsWith('create:np:'),
+    );
+    let saved: ReturnType<typeof drafts.get> = undefined;
     if (previous.draftOwner !== draftOwner) {
+      homeResetFromNewProjectRef.current = false;
       resetSelection({ discardPending: true });
       handleDraftOwnerTransition({
         previousUserId: previous.draftAccountUserId,
@@ -1281,6 +1290,8 @@ export function ConversationStream({
         },
       });
       drafts.clear();
+    } else if (isHomeNewTaskReset) {
+      if (previous.draftKey?.startsWith('create:np:')) drafts.delete(previous.draftKey);
     } else if (previous.draftKey === draftKey) {
       return;
     } else if (previous.draftKey && !editingQueuedId) {
@@ -1297,23 +1308,25 @@ export function ConversationStream({
         drafts.delete(previous.draftKey);
       }
     }
-    let saved = draftKey ? drafts.get(draftKey) : undefined;
-    if (draftKey) drafts.delete(draftKey);
-    if (draftKey === 'create' && (!saved || !hasUnsentDraft(saved))) {
-      let latestOrphanedKey: `create:np:${number}` | null = null;
-      let latestVisit = -1;
-      for (const [key, draft] of drafts) {
-        if (!key.startsWith('create:np:') || !hasUnsentDraft(draft)) continue;
-        const visit = Number(key.slice('create:np:'.length));
-        if (isNewProjectVisitInHistory(visit)) continue;
-        if (visit > latestVisit) {
-          latestVisit = visit;
-          latestOrphanedKey = key as `create:np:${number}`;
+    if (!isHomeNewTaskReset && previous.draftOwner === draftOwner) {
+      saved = draftKey ? drafts.get(draftKey) : undefined;
+      if (draftKey) drafts.delete(draftKey);
+      if (draftKey === 'create' && (!saved || !hasUnsentDraft(saved))) {
+        let latestOrphanedKey: `create:np:${number}` | null = null;
+        let latestVisit = -1;
+        for (const [key, draft] of drafts) {
+          if (!key.startsWith('create:np:') || !hasUnsentDraft(draft)) continue;
+          const visit = Number(key.slice('create:np:'.length));
+          if (isNewProjectVisitInHistory(visit)) continue;
+          if (visit > latestVisit) {
+            latestVisit = visit;
+            latestOrphanedKey = key as `create:np:${number}`;
+          }
         }
-      }
-      if (latestOrphanedKey) {
-        saved = drafts.get(latestOrphanedKey);
-        drafts.delete(latestOrphanedKey);
+        if (latestOrphanedKey) {
+          saved = drafts.get(latestOrphanedKey);
+          drafts.delete(latestOrphanedKey);
+        }
       }
     }
     pendingGameBrief.current = null;
