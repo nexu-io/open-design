@@ -251,7 +251,7 @@ import {
 import { openEntitlementModal } from '../motion/entitlementModalBus';
 import { newTrackingId } from '../motion/reporting';
 import { deletedChatIds } from './deletedChats';
-import { clearRecoveredWorkspaceDraft, registerWorkspaceSwitchDirtyCheck } from '../../../shared/workspace-switch-guard';
+import { clearRecoveredWorkspaceDraft, extractPrivateScopeUserId, registerWorkspaceSwitchDirtyCheck } from '../../../shared/workspace-switch-guard';
 import { handleDraftOwnerTransition, resolveDraftAccountUserId, useRecoveredWorkspaceDraft } from './useRecoveredWorkspaceDraft';
 import { hasManualComposerDraft, hasUntouchedExample, manualDraft, type ComposerExample } from './composerExample';
 import {
@@ -1441,13 +1441,15 @@ export function ConversationStream({
   const parkedDraftsRef = useRef(parkedDrafts);
   parkedDraftsRef.current = parkedDrafts;
   const resolvedDraftAccountUserId = resolveDraftAccountUserId(draftOwner, draftAccountUserId);
-  // A cloud owner is normally a monotonically increasing leave epoch. Use
-  // the verified account/workspace identity to recognize a return visit.
+  // A storage event can change the leave epoch before the account summary
+  // reloads. The private scope can keep drafts parked, never unlock them.
   const identity = getPrivateSwrIdentity();
+  const previewAccount = resolvedDraftAccountUserId
+    ?? (!cloudGuest && draftOwner?.startsWith('cloud:') ? extractPrivateScopeUserId(identity) : null);
   const workspace = draftAccountUserId === undefined
     ? resolvedDraftAccountUserId && draftOwner
-    : draftAccountUserId && identity?.startsWith(`${draftAccountUserId}:`) ? identity : null;
-  const currentDraft = { draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, workspace, effectiveScopeKey, attachments };
+    : previewAccount && identity?.startsWith(`${previewAccount}:`) ? identity : null;
+  const currentDraft = { draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, previewAccount, workspace, effectiveScopeKey, attachments };
   const previousDraft = useRef(currentDraft);
   const pendingStarter = useRef<HomeStarter | null>(null);
   const applyHomeStarter = ({ mode, designModule, options }: HomeStarter) => {
@@ -1503,17 +1505,15 @@ export function ConversationStream({
     if (previous.draftOwner !== draftOwner) {
       const outgoingDetail = detail?.scope === previous.effectiveScopeKey ? detail : null;
       if (previous.workspace && workspace && previous.workspace !== workspace
-        && previous.draftAccountUserId === resolvedDraftAccountUserId) {
+        && previous.previewAccount === previewAccount) {
         if (outgoingDetail) {
           rememberSkillPreview(outgoingDetail.item, readOutgoingDraftContent(previous.draftKey).text, previous.draftKey);
         }
         if (firstPreviewText(activePreviews.current)) workspacePreviews.current.set(previous.workspace, activePreviews.current);
-        activePreviews.current = workspacePreviews.current.get(workspace) ?? new Map();
-        workspacePreviews.current.delete(workspace);
       } else {
         workspacePreviews.current.clear();
-        activePreviews.current.clear();
       }
+      activePreviews.current = new Map();
       if (detailItem) detail?.back();
       setDetail(null);
       resetSelection({ discardPending: true });
@@ -1577,6 +1577,25 @@ export function ConversationStream({
     // A shortcut may add a prompt or select a module, but only in the destination draft.
     if (starter?.mode === draftStudio) applyHomeStarter(starter);
   });
+
+  // Run after the owner swap, including when verification arrives a render
+  // later. Keep any newer edits made while the account was being checked.
+  useLayoutEffect(() => {
+    if (!workspace || !resolvedDraftAccountUserId) return;
+    const parked = workspacePreviews.current.get(workspace);
+    if (!parked) return;
+    for (const [editor, previews] of parked) {
+      const current = activePreviews.current.get(editor);
+      if (!current) {
+        activePreviews.current.set(editor, previews);
+        continue;
+      }
+      for (const [key, value] of previews) {
+        if (!current.has(key)) current.set(key, value);
+      }
+    }
+    workspacePreviews.current.delete(workspace);
+  }, [draftOwner, workspace, resolvedDraftAccountUserId]);
 
   const fillStudioStarter = useCallback((prompt: string) => {
     if (preserveStudioDraft) applyDraftExample(prompt);

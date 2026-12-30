@@ -16,6 +16,7 @@ import { NearScreenIntersectionObserver } from '../hooks/intersectionObserverTes
 import { I18nProvider } from '../i18n/I18n';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
 import { setPrivateSwrIdentity } from '../motion/swrCache';
+import { PRIVATE_SCOPE_STORAGE_KEY } from '../motion/privateAccountStorage';
 import { collectDirtyWorkspaceDrafts, confirmWorkspaceSwitchIfDirty, readRecoveredWorkspaceDraft } from '../../../shared/workspace-switch-guard';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { ConversationStream, preloadModeResourceShowcase } from './ConversationStream';
@@ -132,7 +133,7 @@ function createHarness(
   let rerenderKey = 0;
   let studio: 'create' | 'design' | 'chat' = initialStudio;
   let draftOwner = 'account-a';
-  let draftAccountUserId: string | undefined;
+  let draftAccountUserId: string | null | undefined;
   let populated = initialStudio === 'chat';
   let scope = 0;
 
@@ -210,7 +211,7 @@ function createHarness(
     onHasDraftChange,
     getAttachments: () => latestAttachments,
     rerender: renderNow,
-    switchAccount(owner = 'account-b', userId?: string) {
+    switchAccount(owner = 'account-b', userId?: string | null) {
       draftOwner = owner;
       draftAccountUserId = userId;
       renderNow();
@@ -978,13 +979,25 @@ it.each(['outside', 'Escape', 'navigation', 'failed send', 'sent', 'cleared', 'a
   expect(input().textContent).toBe(action === 'account change' ? '' : 'Independent preview');
 });
 
-it.each(['closed', 'open', 'failed send'])('protects a %s preview across workspace switches', async action => {
+it.each(['closed', 'open', 'failed send', 'cross-tab'])('protects a %s preview across workspace switches', async action => {
   const openLibrary = vi.fn<(library: CreationLibrary) => void>();
   const harness = createHarness([], openLibrary, 'create', action === 'failed send');
   let epoch = 0;
   async function visit(workspaceId: string, userId = 'alice') {
+    const owner = `cloud:${++epoch}`;
+    if (action === 'cross-tab' && epoch > 1) {
+      const scope = `${userId}:${workspaceId}`;
+      safeLocalStorage()?.setItem(PRIVATE_SCOPE_STORAGE_KEY, scope);
+      await act(async () => {
+        window.dispatchEvent(new StorageEvent('storage', { key: PRIVATE_SCOPE_STORAGE_KEY, newValue: scope }));
+      });
+      // The new private scope arrives before the account summary refreshes.
+      harness.switchAccount(owner, null);
+      await flush();
+      expect(collectDirtyWorkspaceDrafts()).toEqual([]);
+    }
     setPrivateSwrIdentity({ userId, workspaceId });
-    harness.switchAccount(`cloud:${++epoch}`, userId);
+    harness.switchAccount(owner, userId);
     await flush();
   }
   const open = () => openSkillPreview(openLibrary, { kind: 'workflow', id: 'campaign', title: 'Campaign' });
@@ -1026,6 +1039,10 @@ it.each(['closed', 'open', 'failed send'])('protects a %s preview across workspa
   expect(collectDirtyWorkspaceDrafts()).toEqual([expect.objectContaining({ text: brief })]);
   await open();
   expect(input().textContent).toBe(brief);
+  await close();
+  await visit('personal');
+  await open();
+  expect(input().textContent).toBe('Other workspace');
   await close();
   await visit('personal', 'bob');
   await open();
