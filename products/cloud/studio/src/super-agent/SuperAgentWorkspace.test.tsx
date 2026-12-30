@@ -11254,7 +11254,58 @@ it.each([
   expect(getComposerEditor().textContent).not.toContain('Edit A');
 });
 
+function editFilmFrame() {
+  const frame = container.querySelector<HTMLIFrameElement>('.om-sa-viewer iframe')!;
+  const src = frame.src;
+  const field = frame.contentDocument!.createElement('input');
+  field.value = 'pending';
+  frame.contentDocument!.body.append(field);
+  return {
+    field,
+    verify(value: string) {
+      expect(container.querySelector('.om-sa-viewer iframe') === frame).toBe(true);
+      expect(frame.src).toBe(src);
+      expect(frame.contentDocument?.contains(field)).toBe(true);
+      expect(field.value).toBe(value);
+    },
+  };
+}
+
+it('keeps a mount-only film editor through file revisions and additions', async () => {
+  setCachedCloudDisklessMode(true);
+  setCloudAuthHint('authenticated');
+  onTestFinished(() => { setCloudAuthHint(null); setCachedCloudDisklessMode(null); });
+  const file = { kind: 'workspace-file', id: 'file:report', title: 'Report', filePath: 'report.md', createdAt: 1, updatedAt: 1 };
+  const chat = { ...sampleChat, state: 'idle', intent: 'video', messages: [], approvals: [], artifacts: [file], activeArtifactId: file.id };
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input) === SUPER_AGENT_API + '/chats/' + chat.id ? Response.json({ conversation: chat }) : original(input, init)
+  ) as typeof fetch;
+  await act(async () => root.render(<I18nProvider initialLocale="en">
+    <SuperAgentWorkspace active chatId={chat.id} onChatIdChange={vi.fn()} requestedMode="motion"
+      motionEntry={{ projectId: 'A', chatId: chat.id, sessionId: 'session', title: 'Film A' }}
+      onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
+      onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
+  </I18nProvider>));
+  await flush();
+  const pending = editFilmFrame();
+  const revised = { ...file, updatedAt: 2 };
+  const added = { ...file, id: 'file:other', title: 'Other', filePath: 'other.md' };
+  for (const artifacts of [[revised], [revised, added]]) {
+    const next = { ...chat, updatedAt: chat.updatedAt + artifacts.length, artifacts, activeArtifactId: artifacts.at(-1)!.id };
+    await act(async () => {
+      for (const listener of MockEventSource.instances.at(-1)!.listeners.get('chat') ?? []) {
+        listener({ data: JSON.stringify(next) } as MessageEvent);
+      }
+    });
+    await flush();
+    pending.verify('pending');
+  }
+});
+
 it.each([
+  { linked: false, collapsed: false, close: '', accept: true },
+  { linked: false, collapsed: false, close: 'A', accept: true },
   { linked: true, collapsed: false, close: '' },
   { linked: true, collapsed: true, close: '' },
   { linked: false, collapsed: false, close: '' },
@@ -11263,13 +11314,16 @@ it.each([
   { linked: true, collapsed: false, close: 'A' },
   { linked: false, collapsed: false, close: '', preview: 'asset' },
   { linked: false, collapsed: false, close: '', preview: 'design-project' },
-])('targets the linked film or quick-open selection after tab changes %o', async ({ linked, collapsed, close, preview }) => {
+])('targets the linked film or quick-open selection after tab changes %o', async ({ linked, collapsed, close, preview, accept }) => {
   setCachedCloudDisklessMode(true);
   setCloudAuthHint('authenticated');
   onTestFinished(() => { setCloudAuthHint(null); setCachedCloudDisklessMode(null); });
   const film = { kind: 'motion-project', id: 'motion:A', projectId: 'A', title: 'Film A', createdAt: 1, updatedAt: 1 };
   const chat = { ...sampleChat, state: 'idle', intent: 'video', messages: [], approvals: [], artifacts: [film], activeArtifactId: film.id };
-  const chatId = linked ? chat.id : null;
+  const changeChat = vi.fn();
+  const created = { ...chat, id: 'new-film-chat', activeArtifactId: 'motion:C',
+    artifacts: [{ ...film, id: 'motion:C', projectId: 'C', title: 'Film C', sessionId: 'created-session' }] };
+  let finishCreate!: (response: Response) => void;
   const original = globalThis.fetch;
   const sends: Record<string, unknown>[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -11278,18 +11332,21 @@ it.each([
     if (url.startsWith(SUPER_AGENT_API + '/resources')) return Response.json({ ...sampleResources,
       items: [{ kind: preview ?? 'motion-project', id: 'C', title: 'Film C', updatedAt: 10, versionId: 'v1', modality: 'image' }] });
     if (url === SUPER_AGENT_API + '/chats/' + chat.id) return Response.json({ conversation: chat });
+    if (url === SUPER_AGENT_API + '/chats/' + created.id) return Response.json({ conversation: created });
     if (init?.method === 'POST' && url === SUPER_AGENT_API + (linked ? '/chats/' + chat.id + '/turn' : '/chats')) {
       sends.push(JSON.parse(String(init.body)));
+      if (accept) return new Promise<Response>(resolve => { finishCreate = resolve; });
       return Response.json({ error: 'Test refusal' }, { status: 400 });
     }
     return original(input, init);
   }) as typeof fetch;
-  await act(async () => root.render(<I18nProvider initialLocale="en">
-    <SuperAgentWorkspace active chatId={chatId} onChatIdChange={vi.fn()} requestedMode="motion"
-      motionEntry={{ projectId: 'A', chatId, sessionId: 'session', title: film.title }}
+  const renderWorkspace = (chatId: string | null) => act(async () => root.render(<I18nProvider initialLocale="en">
+    <SuperAgentWorkspace active chatId={chatId} onChatIdChange={changeChat} requestedMode="motion"
+      motionEntry={chatId === created.id ? undefined : { projectId: 'A', chatId, sessionId: 'session', title: film.title }}
       onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
       onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
   </I18nProvider>));
+  await renderWorkspace(linked ? chat.id : null);
   await flush();
   await typeInComposer(getComposerEditor(), 'Draft A');
   await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-new-tab-btn')!.click());
@@ -11321,6 +11378,7 @@ it.each([
   }
   const expected = close === 'C' ? 'A' : 'C';
   expect(getComposerEditor().textContent).toContain('Draft ' + expected);
+  const pending = accept ? editFilmFrame() : undefined;
   if (collapsed) await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-close-viewer')!.click());
   await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-composer button[type="submit"], .om-sa-composer button[aria-label="Send"]')!.click());
   await flush();
@@ -11328,6 +11386,16 @@ it.each([
   expect(sends).toMatchObject([linked ? turn : {
     initialArtifact: { projectId: 'C' }, turn: { ...turn, attachments: [{ kind: 'motion-project', id: 'C' }] },
   }]);
+  if (pending) {
+    pending.field.value = 'during send';
+    await act(async () => { finishCreate(Response.json({ conversation: created, turnStarted: true })); });
+    await flush();
+    expect(changeChat).toHaveBeenCalledWith(created.id, true);
+    pending.verify('during send');
+    await renderWorkspace(created.id);
+    await flush();
+    pending.verify('during send');
+  }
 });
 
 it('opens a project without a chat and binds the first Agent turn to the selected project after switching', async () => {

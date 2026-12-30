@@ -55,7 +55,9 @@ export const MotionProjectArtifactView = forwardRef<
 ) {
   const { t } = useI18n();
   const projectId = artifact.projectId || '';
-  // Later presentations of a mounted project must not navigate its iframe.
+  // The view is keyed by project. Updating its session metadata after the
+  // first turn must not navigate the live iframe and discard pending fields.
+  const initialSessionId = useRef(artifact.sessionId).current;
   const initialProjectListCollapsed = useRef(collapseProjectListOnOpen).current;
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const readyRef = useRef(false);
@@ -376,12 +378,12 @@ export const MotionProjectArtifactView = forwardRef<
   }), [captureFrame, attachConsoleErrors, sendOpenFile]);
 
   const iframeSrc = useMemo(() => {
-    const sessionPart = artifact.sessionId ? `session=${encodeURIComponent(artifact.sessionId)}&` : '';
+    const sessionPart = initialSessionId ? `session=${encodeURIComponent(initialSessionId)}&` : '';
     const pid = encodeURIComponent(projectId);
     const token = encodeURIComponent(bridgeTokenRef.current);
     const projectList = initialProjectListCollapsed ? '&projectList=collapsed' : '';
     return `/?${sessionPart}project=${pid}&embed=1&hostChrome=1&superAgent=1&saBridge=${token}${projectList}#project/${pid}`;
-  }, [artifact.sessionId, initialProjectListCollapsed, projectId]);
+  }, [initialSessionId, initialProjectListCollapsed, projectId]);
 
   return (
     <div className="om-sa-iframe-stage om-sa-motion-editor-stage" data-viewport="desktop">

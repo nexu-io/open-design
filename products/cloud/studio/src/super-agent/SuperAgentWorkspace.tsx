@@ -1601,7 +1601,7 @@ export function SuperAgentWorkspace({
   // Apply chat snapshot and sync tabs / agent choices
   const upsertGlobalConversation = agentTasks?.upsertConversation;
 
-  const applyChatSnapshot = useCallback((next: SuperAgentChat, isInitialLoad = false, source: ChatSnapshotSource = 'snapshot') => {
+  const applyChatSnapshot = useCallback((next: SuperAgentChat, isInitialLoad = false, source: ChatSnapshotSource = 'snapshot', firstTurnFilmId?: string) => {
     if (!isInitialLoad) {
       if (routedChatIdRef.current && next.id !== routedChatIdRef.current) return;
       if (!routedChatIdRef.current && latestSnapshot.current?.id !== next.id) return;
@@ -1664,10 +1664,21 @@ export function SuperAgentWorkspace({
 
     const { artifacts: presented, replaced } = presentChatArtifacts(availableArtifacts(next.artifacts), next.messages, verifiedFilm);
     // Motion opens the catalog on request from the new-tab page, never from chat history.
-    const targetProjectId = editorProjectId && !archivedMotionProjectIds(next.messages, verifiedFilm).has(editorProjectId)
-      ? editorProjectId : undefined;
+    // Creating a conversation in place must keep the film selected for the first turn,
+    // even if the original editor URL still points to another project.
+    const selectedFilm = firstTurnFilmId && viewerArtifactsRef.current.find(item =>
+      item.id === activeTabIdRef.current && item.kind === 'motion-project' && item.projectId === firstTurnFilmId);
+    const requestedFilm = selectedFilm ? firstTurnFilmId : editorProjectId;
+    const targetProjectId = requestedFilm && !archivedMotionProjectIds(next.messages, verifiedFilm).has(requestedFilm)
+      ? requestedFilm : undefined;
     const motionChat = Boolean(targetProjectId) || hasCloudMotionProject(next, cloud, presented);
     const artifacts = motionChat ? presented.filter(item => item.kind !== 'model-catalog') : presented;
+    // A verified mount can exist without a persisted card. Track it locally so
+    // unrelated file snapshots don't prune its tab or treat it as newly added.
+    if (targetProjectId && !artifacts.some(item => item.kind === 'motion-project' && item.projectId === targetProjectId)) {
+      const mounted = viewerArtifactsRef.current.find(item => item.kind === 'motion-project' && item.projectId === targetProjectId);
+      if (mounted) artifacts.push(mounted);
+    }
     const activeId = next.activeArtifactId
       ? replaced.get(next.activeArtifactId) ?? next.activeArtifactId
       : undefined;
@@ -2191,7 +2202,9 @@ export function SuperAgentWorkspace({
       else setConversations(prev => upsertChatSummary(prev, conversation));
       return conversation;
     }
-    applyChatSnapshot(conversation, true);
+    const firstTurnFilmId = init?.turn && init.initialArtifact?.kind === 'motion-project'
+      ? init.initialArtifact.projectId : undefined;
+    applyChatSnapshot(conversation, true, 'snapshot', firstTurnFilmId);
     if (hasAutoPreviewContent(conversation)) setViewerOpen(true);
     markMaterializedInPlace(conversation.id);
     onChatIdChangeRef.current(conversation.id, true);
