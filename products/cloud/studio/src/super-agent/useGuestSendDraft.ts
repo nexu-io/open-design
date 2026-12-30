@@ -6,7 +6,7 @@ import { sanitizeV2EntityId, sanitizeV2Uuid } from '../../../tracking/v2/contrac
 import type { V2Page, V2PageScene, V2Studio } from '../../../tracking/v2/enums.ts';
 import { useGuestSendPermission } from '../gameHostBoundary/guestSend';
 import { currentReturnToPath } from '../motion/authRecoveryStore';
-import { readSkillPreviewText, type SkillPreviewText } from '../motion/studioDraftSession';
+import { readSkillPreviews, type SkillPreviewText } from '../motion/studioDraftSession';
 import { trackV2ElementViewed } from '../motion/trackingV2';
 import type { DraftStudio } from './composerDraftTypes';
 import type { ComposerSnapshot } from './composerSnapshot';
@@ -35,13 +35,13 @@ export type GuestSendDraft = GuestDraft & {
   appliedMoneyDefaultPortrait?: boolean;
   savedAt?: number;
   inlineMentions?: { offset: number; attachmentKey: string }[];
-  skillPreview?: SkillPreviewText;
+  skillPreviews?: SkillPreviewText[];
   previewHome?: GuestSendDraft;
 };
 
 export function consumeGuestSendDraft() {
-  const saved = consumeGuestDraft<GuestSendDraft>('agent');
-  if (saved?.skillPreview) saved.skillPreview = readSkillPreviewText(saved.skillPreview);
+  const saved = consumeGuestDraft<GuestSendDraft & { skillPreview?: SkillPreviewText }>('agent');
+  if (saved) saved.skillPreviews = readSkillPreviews(saved.skillPreviews ?? saved.skillPreview);
   const home = saved?.previewHome;
   if (saved && home) {
     // The underlying Create draft is never a second send intent.
@@ -61,7 +61,7 @@ export function consumeGuestSendDraft() {
 export interface GuestSendDraftBuildInput {
   text: string;
   segments?: ComposerSnapshot['segments'];
-  skillPreview?: SkillPreviewText;
+  skillPreviews?: SkillPreviewText[];
   example?: boolean;
   exampleText?: string;
   gameTemplate: GameCard | null;
@@ -121,7 +121,7 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
     return JSON.stringify(modeOptions[field]) !== JSON.stringify(DEFAULT_MODE_COMPOSER_OPTIONS[field]);
   });
   const hasContent = Boolean(
-    input.text.trim() || input.skillPreview?.text || input.gameTemplate || templateAttachment || input.projectStarterId || input.cloneUrl || attachments.length,
+    input.text.trim() || input.skillPreviews?.length || input.gameTemplate || templateAttachment || input.projectStarterId || input.cloneUrl || attachments.length,
   );
   // Local files stay in memory. After a redirect the selection alone cannot be sent.
   const selectionOnly = !hasContent && input.hasLocalMotionFiles && input.motionSelection && input.motionSelection.category !== 'none';
@@ -133,7 +133,7 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
     gameTemplate: input.gameTemplate,
     ...(attachments.length ? { attachments } : {}),
     ...(inlineMentions.length ? { inlineMentions } : {}),
-    ...(input.skillPreview?.text ? { skillPreview: input.skillPreview } : {}),
+    ...(input.skillPreviews?.length ? { skillPreviews: input.skillPreviews } : {}),
     ...(templateAttachment ? { templateAttachment } : {}),
     ...(input.instantHandoffRestore ? { instantHandoffRestore: true } : {}),
     ...(input.hiddenInstructions ? { hiddenInstructions: input.hiddenInstructions } : {}),

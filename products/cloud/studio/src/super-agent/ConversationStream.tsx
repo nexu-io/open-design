@@ -652,7 +652,12 @@ export function ConversationStream({
     scope: string;
   } | null>(null);
   const detailItem = detail?.scope === effectiveScopeKey && !chat ? detail.item : null;
-  const unsentPreview = useRef<GuestSendDraft['skillPreview']>(undefined);
+  const unsentPreviews = useRef(new Map<string, string>());
+  function rememberSkillPreview(item: SuperAgentResourceAttachment, value: string) {
+    const key = resourceKey(item);
+    if (value) unsentPreviews.current.set(key, value);
+    else unsentPreviews.current.delete(key);
+  }
   // Preview files must never replace the workspace attachment tray, even if
   // closing the dialog and suspending the composer happen in the same commit.
   const [previewAttachments, setPreviewAttachments] = useState<SuperAgentResourceAttachment[]>([]);
@@ -1319,8 +1324,7 @@ export function ConversationStream({
       ? guestComposerSnapshot(resume.previewHome)
       : composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
     const home = parkDraft(captureComposerDraft(snapshot, attachmentsRef.current));
-    const recovered = unsentPreview.current;
-    const previewText = recovered?.skillKey === resourceKey(item) ? recovered.text : '';
+    const previewText = unsentPreviews.current.get(resourceKey(item)) ?? '';
     setDetail({
       item, back, home: { ...home, uploads: uploadBatchItems }, scope: effectiveScopeKey,
       guestHome: { ...guestDraftInput(), text: home.text, segments: home.segments, attachments: home.attachments },
@@ -1335,8 +1339,8 @@ export function ConversationStream({
   }
   function closeDetail() {
     if (!detail || submittingRef.current) return;
-    if (unsentPreview.current?.skillKey === resourceKey(detail.item)) {
-      unsentPreview.current = text ? { skillKey: resourceKey(detail.item), text } : undefined;
+    if (cloudGuest || unsentPreviews.current.has(resourceKey(detail.item))) {
+      rememberSkillPreview(detail.item, composerRef.current?.getSnapshot().text ?? text);
     }
     setMentionMenuOpen(false);
     setDetail(null);
@@ -1394,7 +1398,7 @@ export function ConversationStream({
     const starter = pendingStarter.current;
     pendingStarter.current = null;
     if (previous.draftOwner !== draftOwner) {
-      unsentPreview.current = undefined;
+      unsentPreviews.current.clear();
       resetSelection({ discardPending: true });
       handleDraftOwnerTransition({
         previousUserId: previous.draftAccountUserId,
@@ -1587,11 +1591,16 @@ export function ConversationStream({
   });
   // Only an explicit preview send can carry its fixed skill. All other redirects
   // and reloads restore Create with the unsent preview text parked separately.
-  const guestWorkspaceDraftInput = (): GuestSendDraftBuildInput => {
-    const skillPreview = detailItem && (text || unsentPreview.current?.skillKey === resourceKey(detailItem))
-      ? { skillKey: resourceKey(detailItem), text }
-      : isHomeComposer ? unsentPreview.current : undefined;
-    return { ...(detailItem && detail ? detail.guestHome : guestDraftInput()), skillPreview };
+  const guestWorkspaceDraftInput = (sendingPreview = false): GuestSendDraftBuildInput => {
+    if (!detailItem && !isHomeComposer) return guestDraftInput();
+    const pending = new Map(unsentPreviews.current);
+    if (detailItem) {
+      // The current send carries its own text. Only park the other skills alongside it.
+      if (sendingPreview || !text) pending.delete(resourceKey(detailItem));
+      else pending.set(resourceKey(detailItem), text);
+    }
+    const content = detailItem && detail && !sendingPreview ? detail.guestHome : guestDraftInput();
+    return { ...content, skillPreviews: Array.from(pending, ([skillKey, text]) => ({ skillKey, text })) };
   };
   const { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, approvedSendId, verifyingLogin } = useGuestSendDraftLifecycle({
     active, cloudGuest, awaitingCloudIdentity, hasMessages: Boolean(chat?.messages.length), draftStudio,
@@ -1632,12 +1641,12 @@ export function ConversationStream({
     const signIn = prepareComposerSignIn(routeCtx, signInCtx);
     const shouldAutoSend = !pickerEntryId && !resolvedInstantHandoff && hasDraft;
     const home = shouldAutoSend && detail && detailItem ? buildGuestSendDraftSnapshot(detail.guestHome) : null;
-    if (home && detailItem) unsentPreview.current = { skillKey: resourceKey(detailItem), text };
+    if (home && detailItem) rememberSkillPreview(detailItem, text);
     const { draft, hasSavedDraft, serializedDraft } = buildInstantSignInDraftSnapshot({
       signInCtx, attachments, projectStarterId: projectStarter?.id, motionGallery, motionSelection: motionTabs ? motionSelection : undefined,
       appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl,
       shouldAutoSend, buildFallbackSnapshot: options => buildGuestSendDraftSnapshot({
-        ...(home ? guestDraftInput() : guestWorkspaceDraftInput()), ...options, previewHome: home?.draft,
+        ...guestWorkspaceDraftInput(Boolean(home)), ...options, previewHome: home?.draft,
       }),
     });
     const saveRedirectDraft = () => saveGuestSendDraft(hasSavedDraft, serializedDraft);
@@ -1910,8 +1919,8 @@ export function ConversationStream({
     if (chat?.messages.length || draftSeed || gameTemplateSeed || hasLiveDraft || (gameDraftReady && hasDraft)) return;
     const original = saved.previewHome ?? saved;
     const skill = saved.previewHome && saved.attachments?.find(isSkillResource);
-    if (skill) unsentPreview.current = { skillKey: resourceKey(skill), text: saved.text };
-    else if (saved.skillPreview) unsentPreview.current = saved.skillPreview;
+    for (const preview of saved.skillPreviews ?? []) unsentPreviews.current.set(preview.skillKey, preview.text);
+    if (skill) rememberSkillPreview(skill, saved.text);
     applyRestoredGuestDraft(original);
     if (saved.previewHome && approvedSendId(saved)) setResumePreview(saved);
     else onGuestDraftRestored(original);
@@ -3090,7 +3099,7 @@ export function ConversationStream({
           // The first send can materialize its chat without a scope change, so
           // the navigation effect may never get a chance to park Create.
           studioDrafts.current.set('create', detail.home);
-          if (unsentPreview.current?.skillKey === resourceKey(detailItem)) unsentPreview.current = undefined;
+          unsentPreviews.current.delete(resourceKey(detailItem));
           setDetail(null);
         }
         if (!ok) {

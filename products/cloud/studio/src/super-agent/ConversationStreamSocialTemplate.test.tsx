@@ -117,13 +117,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], openLibrary: ((library: CreationLibrary) => void) | null = null) {
+function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], openLibrary: ((library: CreationLibrary) => void) | null = null, initialStudio: 'create' | 'design' = 'create') {
   const sends: Array<{ text: string; meta?: Record<string, unknown> }> = [];
   let setAttachmentsExternal: ((next: SuperAgentResourceAttachment[]) => void) | null = null;
   let setSeedExternal: ((seed: { id: number; text: string; preserveExistingText?: boolean } | null) => void) | null = null;
   let latestAttachments: SuperAgentResourceAttachment[] = initialAttachments;
   let rerenderKey = 0;
-  let studio: 'create' | 'design' | 'chat' = 'create';
+  let studio: 'create' | 'design' | 'chat' = initialStudio;
   let scope = 0;
 
   function Harness({ renderTick }: { renderTick: number }) {
@@ -516,9 +516,7 @@ it.each([
   }
 });
 
-it.each([
-  'cancel', 'success', 'cancel long brief', 'success long brief', 'empty preview', 'empty upload',
-])('keeps an unsent preview separate from the next Create sign-in: %s', async scenario => {
+function guestPreviewSession() {
   const originalPath = location.pathname + location.search + location.hash;
   history.replaceState(null, '', '/agent');
   cloudState.guest = true;
@@ -526,28 +524,52 @@ it.each([
   const requests: EntitlementModalRequest[] = [];
   const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
   const item = { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' } as const;
-  const previewText = scenario.startsWith('empty') ? '' : scenario.endsWith('long brief') ? '预览🎞'.repeat(3000) : 'X';
-  const success = scenario.startsWith('success') || !previewText;
-  async function redirect(approve: boolean, withSend = true) {
+  async function redirect(outcome: 'success' | 'cancel' | 'interrupted' | 'refresh', withSend = true, studio: 'create' | 'design' = 'create') {
     await flush();
-    expect(requests).toHaveLength(1);
-    const request = requests.shift()!;
-    await act(async () => { request.onBeforeAuthRedirect?.(); });
-    if (withSend) prepareRedirect(request.entryId!);
+    if (outcome !== 'refresh') {
+      expect(requests).toHaveLength(1);
+      const request = requests.shift()!;
+      await act(async () => { request.onBeforeAuthRedirect?.(); });
+      if (withSend) prepareRedirect(request.entryId!);
+    }
     window.dispatchEvent(new PageTransitionEvent('pagehide'));
     act(() => root!.unmount());
-    if (approve) {
-      await completeRedirect();
+    if (outcome === 'success' || outcome === 'interrupted') {
+      await completeRedirect({ slow: outcome === 'interrupted' });
+      if (outcome === 'interrupted') {
+        window.dispatchEvent(new PageTransitionEvent('pagehide'));
+        takeGuestLoginReturn();
+        await verifyGuestLoginReturn({ state: 'signed-in', userId: signedIn.userId, activeWorkspace: { id: signedIn.workspaceId } });
+      }
       cloudState.guest = false;
-    } else {
+    } else if (outcome === 'cancel') {
       history.replaceState(null, '', '/agent?auth_cancelled=1');
       expect(consumeAuthCancelledFromUrl()).toBe(true);
     }
     root = createRoot(container!);
-    const restored = createHarness([], openLibrary);
+    const restored = createHarness([], openLibrary, studio);
     await flush();
     return restored;
   }
+  const dispose = () => {
+    unsubscribe();
+    history.replaceState(null, '', originalPath);
+  };
+  const writePreview = async (skill: SuperAgentResourceAttachment, value: string, send: boolean) => {
+    await openSkillPreview(openLibrary, skill);
+    const dialog = document.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
+    await typeInComposer(dialog.querySelector<HTMLElement>('.om-sa-composer-editor')!, value);
+    if (send) await act(async () => dialog.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+  };
+  return { openLibrary, item, redirect, dispose, writePreview };
+}
+
+it.each([
+  'cancel', 'success', 'cancel long brief', 'success long brief', 'empty preview', 'empty upload',
+])('keeps an unsent preview separate from the next Create sign-in: %s', async scenario => {
+  const { openLibrary, item, redirect, dispose } = guestPreviewSession();
+  const previewText = scenario.startsWith('empty') ? '' : scenario.endsWith('long brief') ? '预览🎞'.repeat(3000) : 'X';
+  const success = scenario.startsWith('success') || !previewText;
   try {
     createHarness([], openLibrary);
     await flush();
@@ -563,13 +585,13 @@ it.each([
     } else {
       await act(async () => dialog.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
     }
-    const first = await redirect(false, Boolean(previewText));
+    const first = await redirect('cancel', Boolean(previewText));
     expect(first.sends).toHaveLength(0);
     expect(editor().textContent).toBe('');
     expect(first.getAttachments()).toEqual([]);
     await typeInComposer(editor(), 'Unrelated Create request');
     await act(async () => sendBtn().click());
-    const second = await redirect(success);
+    const second = await redirect(success ? 'success' : 'cancel');
     if (success) {
       expect(second.sends).toHaveLength(1);
       expect(second.sends[0].text).toBe('Unrelated Create request');
@@ -585,8 +607,74 @@ it.each([
     expect(document.querySelector('.om-creation-skill-dialog .om-sa-composer-editor')?.textContent).toBe(previewText);
     expect(second.sends).toHaveLength(success ? 1 : 0);
   } finally {
-    unsubscribe();
-    history.replaceState(null, '', originalPath);
+    dispose();
+  }
+});
+
+it.each(['refresh', 'cancel', 'success', 'interrupted', 'navigation'] as const)('preserves each skill preview separately across %s', async outcome => {
+  const { openLibrary, item, redirect, dispose, writePreview } = guestPreviewSession();
+  const other = { kind: 'workflow', id: 'campaign', title: 'Campaign' } as const;
+  const firstText = '原稿🎨'.repeat(3000);
+  try {
+    createHarness([], openLibrary);
+    await flush();
+    await typeInComposer(editor(), 'Create brief');
+    await writePreview(item, firstText, true);
+    const first = await redirect('cancel');
+    await writePreview(other, 'Y', outcome !== 'refresh' && outcome !== 'navigation');
+    const restored = outcome === 'navigation' ? first : await redirect(outcome);
+    if (outcome === 'navigation') {
+      first.visit('design');
+      await flush();
+      first.visit('create');
+      await flush();
+    }
+    if (outcome === 'success') {
+      expect(restored.sends[0].text).toContain('@Campaign Y');
+      restored.visit('chat');
+      await flush();
+      restored.visit('create');
+      await flush();
+    }
+    for (const skill of [item, other]) {
+      expect(editor().textContent).toBe('Create brief');
+      await openSkillPreview(openLibrary, skill);
+      const dialog = document.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
+      expect(dialog.querySelector('.om-sa-composer-editor')?.textContent).toBe(skill === item ? firstText : outcome === 'success' ? '' : 'Y');
+      await act(async () => dialog.querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+      await flush();
+    }
+    expect(restored.sends).toHaveLength(outcome === 'success' ? 1 : 0);
+  } finally {
+    dispose();
+  }
+});
+
+it.each(['', 'Create brief'])('recovers the skill preview after interrupted Design verification with Create text "%s"', async brief => {
+  const { openLibrary, item, redirect, dispose, writePreview } = guestPreviewSession();
+  const previewText = brief ? '预览🎨'.repeat(3000) : 'Z';
+  try {
+    createHarness([], openLibrary);
+    await flush();
+    if (brief) await typeInComposer(editor(), brief);
+    await writePreview(item, previewText, true);
+    const first = await redirect('cancel');
+    history.replaceState(null, '', '/studios/design');
+    first.visit('design');
+    await flush();
+    await typeInComposer(editor(), 'Design brief');
+    await act(async () => sendBtn().click());
+    const restored = await redirect('interrupted', true, 'design');
+    expect(editor().textContent).toBe('Design brief');
+    history.replaceState(null, '', '/agent');
+    restored.visit('create');
+    await flush();
+    expect(editor().textContent).toBe(brief);
+    await openSkillPreview(openLibrary, item);
+    expect(document.querySelector('.om-creation-skill-dialog .om-sa-composer-editor')?.textContent).toBe(previewText);
+    expect(restored.sends).toHaveLength(0);
+  } finally {
+    dispose();
   }
 });
 

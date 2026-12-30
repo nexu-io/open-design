@@ -58,13 +58,29 @@ export function revokeStudioIntent(storage: Storage) {
 export type SkillPreviewText = { skillKey: string; text: string };
 export type RecoveredText = {
   text: string; returnTo?: string; composer?: string; modeId?: string | null;
-  parked?: RecoveredText[]; skillPreview?: SkillPreviewText;
+  parked?: RecoveredText[]; skillPreviews?: SkillPreviewText[];
 };
 
 // A retry can restore words to their editors, never a selection or permission to send.
-export function readSkillPreviewText(value?: SkillPreviewText): SkillPreviewText | undefined {
-  if (typeof value?.text !== 'string' || typeof value.skillKey !== 'string') return;
-  return { skillKey: value.skillKey, text: value.text };
+export function readSkillPreviews(values: unknown): SkillPreviewText[] | undefined {
+  const previews = new Map<string, string>();
+  for (const value of Array.isArray(values) ? values : [values]) {
+    if (typeof value?.text !== 'string' || !value.text || typeof value.skillKey !== 'string') continue;
+    if (/^(?:skill|design-skill|workflow):.+:$/.test(value.skillKey)) previews.set(value.skillKey, value.text);
+  }
+  return previews.size ? Array.from(previews, ([skillKey, text]) => ({ skillKey, text })) : undefined;
+}
+
+export function readParkedText(items: unknown): RecoveredText[] | undefined {
+  if (!Array.isArray(items)) return;
+  const drafts: RecoveredText[] = [];
+  for (const item of items) {
+    if (typeof item?.text !== 'string') continue;
+    const { text, returnTo, composer, modeId } = item;
+    const skillPreviews = readSkillPreviews(item.skillPreviews ?? item.skillPreview);
+    if (text || skillPreviews) drafts.push({ text, returnTo, composer, modeId, skillPreviews });
+  }
+  return drafts;
 }
 
 // A different tab may have populated the cold account cache while this tab was at the identity provider.
@@ -78,18 +94,18 @@ export function guestDraftForLogin(key: string, revision: string | null) {
   const preview = draft.composer === 'agent' && draft.previewHome?.composer === 'agent'
     && draft.previewHome.modeId === null && typeof draft.previewHome.text === 'string';
   const item = preview && draft.attachments?.[0];
-  const skillPreview = item && ['skill', 'design-skill', 'workflow'].includes(item.kind) && typeof item.id === 'string'
-    ? { skillKey: resourceAttachmentKey({ kind: item.kind, id: item.id }), text: draft.text as string }
-    : readSkillPreviewText(draft.skillPreview);
+  const skillPreviews = readSkillPreviews(draft.skillPreviews ?? draft.skillPreview) ?? [];
+  if (item && ['skill', 'design-skill', 'workflow'].includes(item.kind) && typeof item.id === 'string' && item.id && draft.text) {
+    skillPreviews.push({ skillKey: resourceAttachmentKey({ kind: item.kind, id: item.id }), text: draft.text });
+  }
   return {
-    raw, text: (preview ? draft.previewHome.text : draft.text) as string, skillPreview,
+    raw, text: (preview ? draft.previewHome.text : draft.text) as string,
+    skillPreviews: skillPreviews.length ? skillPreviews : undefined,
     returnTo: draft.returnTo as string | undefined,
     composer: draft.composer as string | undefined,
     modeId: draft.modeId as string | null | undefined,
     // Other editors' unsent text. The retry record keeps text only, so their selections stay behind.
-    parked: Array.isArray(draft.parked) ? (draft.parked as RecoveredText[])
-      .filter(item => typeof item?.text === 'string' && item.text)
-      .map(({ text, returnTo, composer, modeId }) => ({ text, returnTo, composer, modeId })) : undefined,
+    parked: readParkedText(draft.parked),
   };
 }
 
