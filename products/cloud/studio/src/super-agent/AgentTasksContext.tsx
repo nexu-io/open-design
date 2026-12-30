@@ -66,9 +66,24 @@ export function useBackgroundTasksPolling(
   useEffect(() => {
     if (!enabled || !hasBackgroundTask) return;
     let cancelled = false;
-    let timer = window.setTimeout(refreshBackgroundTasks, 2000);
+    let timer: number | undefined;
+
+    const clearTimer = () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      }
+    };
+
+    const scheduleNext = () => {
+      if (cancelled || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+      clearTimer();
+      timer = window.setTimeout(refreshBackgroundTasks, 2000);
+    };
 
     async function refreshBackgroundTasks() {
+      timer = undefined;
+      if (cancelled || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
       try {
         const outcomes = await Promise.allSettled(
           getBackgroundTaskIds().map(id => getSuperAgentChat(id, { fresh: true })),
@@ -96,14 +111,30 @@ export function useBackgroundTasksPolling(
         }
       } finally {
         if (!cancelled && (ownerKey === 'local' || superAgentCacheOwner() === ownerKey)) {
-          timer = window.setTimeout(refreshBackgroundTasks, 2000);
+          scheduleNext();
         }
       }
     }
 
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        clearTimer();
+      } else if (!cancelled && timer === undefined) {
+        void refreshBackgroundTasks();
+      }
+    };
+
+    scheduleNext();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
+      clearTimer();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
     };
   }, [activeChatId, enabled, hasBackgroundTask, ownerKey, setConversations]);
 }

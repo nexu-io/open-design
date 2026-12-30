@@ -45,6 +45,7 @@ import {
   type SavedTestErrorEntry,
 } from './channels/channelSettingsConfig';
 import './channelSettings.css';
+import './channelSettings-overflow.css';
 import './channels/channelSettingsExtras.css';
 export type ChannelSettingsProps = {
   view?: 'channels' | 'personal-agent';

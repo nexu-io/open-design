@@ -59,7 +59,7 @@ export function prefetchStudioTarget(target: string): void {
     prefetchAssetHistory();
     return;
   }
-  if (target === 'workflows') {
+  if (target === 'workflows' || target === 'ads') {
     if (!isKnownCloudGuest()) {
       void import('../scenario/scenarioClient').then(mod => mod.prefetchScenarioHub()).catch(() => {});
     }
@@ -115,11 +115,6 @@ export function scheduleIdleRouteWarmup(): () => void {
     () => {
       if (!isKnownCloudGuest() && externalAgentSetupAvailable()) {
         prefetchIntegrationInfo();
-      }
-    },
-    () => {
-      if (!isKnownCloudGuest()) {
-        prefetchTvStudioResources();
       }
     },
   ];

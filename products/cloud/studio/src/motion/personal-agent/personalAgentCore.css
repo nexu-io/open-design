@@ -40,7 +40,8 @@
   --om-pa-conversation-inset: var(--motion-space-20);
   --om-pa-avatar-size: 26px;
   position: relative;
-  container-type: size;
+  /* Inline-size containment avoids Blink's container-type:size LayoutShiftTracker bug on descendant SVGs. */
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -259,7 +260,7 @@
   }
 }
 
-@container (max-height: 360px) {
+@media (max-height: 410px) {
   .om-pa-stage .om-pa-topbar {
     min-height: var(--motion-space-44);
     padding-block: 0;
@@ -1344,7 +1345,7 @@
   max-width: var(--om-pa-onboarding-max-width);
 }
 
-@container (max-height: 360px) {
+@media (max-height: 410px) {
   .om-pa-dock {
     gap: var(--motion-space-2);
     padding-bottom: var(--motion-space-4);

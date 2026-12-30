@@ -72,6 +72,19 @@ test('routePreloadKeyForPath covers canonical and alias Explore, Design, and Gam
   assert.equal(routePreloadKeyForPath('/studios/game', new URLSearchParams('game=g1&templates=1')), null);
   assert.equal(routePreloadKeyForPath('/explore', new URLSearchParams('templates=1')), null);
 
+  // Sidebar entry routes covered by full 13-entry SSR route-preload manifest
+  assert.equal(routePreloadKeyForPath('/odi'), 'odi');
+  assert.equal(routePreloadKeyForPath('/assets'), 'assets');
+  assert.equal(routePreloadKeyForPath('/mcp-setup'), 'mcp');
+  assert.equal(routePreloadKeyForPath('/studios/ads'), 'ads');
+  assert.equal(routePreloadKeyForPath('/scenarios'), 'ads');
+  assert.equal(routePreloadKeyForPath('/studios/tv'), 'tv');
+  assert.equal(routePreloadKeyForPath('/motion'), 'motion');
+  assert.equal(routePreloadKeyForPath('/create/text-to-video'), 'create');
+  assert.equal(routePreloadKeyForPath('/create/text-to-image'), 'create');
+  assert.equal(routePreloadKeyForPath('/sound'), 'create');
+  assert.equal(routePreloadKeyForPath('/audio/tts'), 'create');
+
   // Unrelated routes
   assert.equal(routePreloadKeyForPath('/settings/account'), null);
   assert.equal(routePreloadKeyForPath('/editor'), null);
@@ -224,6 +237,7 @@ test('resolvePreloadLocaleNamespaces matches client resolveInitialI18nNamespaces
     ['/skills', '', ['core', 'skills', 'assets']],
     ['/plugins', '', ['core', 'mcp', 'skills', 'settings', 'assets']],
     ['/settings/general', '', ['core', 'settings', 'super-agent']],
+    ['/odi', '', ['core', 'settings', 'super-agent']],
     ['/mcp-setup', '', ['core', 'mcp', 'settings']],
     ['/mcp-setup/claude', '', ['core', 'mcp', 'settings']],
     ['/models/seedance-2-5', '', ['core', 'model-hub']],
