@@ -17,7 +17,7 @@ import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { AssetAudioPreview } from '../../motion/AssetAudioPreview';
 import { AssetPicker } from '../../motion/AssetBrowser';
-import { captureUploadOwner, uploadLibraryBatch } from '../../motion/libraryUploadBatch';
+import { uploadLibraryBatch } from '../../motion/libraryUploadBatch';
 import { uploadLibraryAsset } from '../../motion/assetClient';
 import { needsImage, sceneDestination, studioScenes } from '../../motion/creativeStudios';
 import { DurationControl } from '../../motion/GenerationParameters';
@@ -34,6 +34,7 @@ import {
 import { useBlackFridayActive } from '../../motion/campaignAttribution';
 import { handleMediaStepGateError } from './MediaStepMonetization';
 import { useMediaCatalog } from '../../motion/useMediaCatalog';
+import { useCapturePoolUpload, usePoolOwner } from '../poolUploadScope';
 import { ScenarioApiError } from '../scenarioClient';
 import type { StepProps } from '../stepContract';
 import { BindingSlot } from './BindingSlot';
@@ -258,8 +259,13 @@ export function MediaStep(props: StepProps) {
   // Generation / upload / workspace picker state
   const [providerUnavailable, setProviderUnavailable] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const captureUpload = useCapturePoolUpload();
   const [uploading, setUploading] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const workspaceEpoch = usePoolOwner();
+  const [pickerOwner, setPickerOwner] = useState<number | null>(null);
+  const openPicker = () => {
+    if (captureUpload().current()) setPickerOwner(workspaceEpoch);
+  };
   const [pickingAsset, setPickingAsset] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -359,9 +365,9 @@ export function MediaStep(props: StepProps) {
     setUploading(true);
     try {
       const uploaded: LibraryAsset[] = [];
-      const current = captureUploadOwner();
+      const { current, signal } = captureUpload();
       const summary = await uploadLibraryBatch(files, current, {
-        upload: file => uploadLibraryAsset(file, modality === 'video' ? { modality: 'video' } : {}),
+        upload: file => uploadLibraryAsset(file, modality === 'video' ? { modality: 'video', signal } : { signal }),
         onUploaded: asset => uploaded.push(asset),
       });
       if (!summary || !current()) return;
@@ -406,6 +412,8 @@ export function MediaStep(props: StepProps) {
   };
 
   const handleWorkspacePick = async (ref: AssetReference, asset: LibraryAsset) => {
+    const { current } = captureUpload();
+    if (!current()) return;
     setPickingAsset(true);
     try {
       const addRes = await api.mutate<{ run: ScenarioRun; poolItemIds: string[] }>(
@@ -420,6 +428,7 @@ export function MediaStep(props: StepProps) {
           }],
         },
       );
+      if (!current()) return;
       await api.mutate(`workspace-iter:${step.id}:${asset.id}`, 'add_iteration', {
         stepId: step.id,
         iteration: {
@@ -428,7 +437,7 @@ export function MediaStep(props: StepProps) {
         },
       });
       pool.highlight(addRes.poolItemIds);
-      setPickerOpen(false);
+      setPickerOwner(null);
       toast.showToast(t('Added from workspace assets'), 'info', 'feedback');
     } catch (error) {
       if (!isScenarioConflictError(error)) {
@@ -744,7 +753,7 @@ export function MediaStep(props: StepProps) {
                 variant="secondary"
                 size="xs"
                 icon={<RiFolderOpenLine size={14} />}
-                onClick={() => setPickerOpen(true)}
+                onClick={openPicker}
               >
                 {t('Choose from workspace')}
               </Button>
@@ -942,7 +951,7 @@ export function MediaStep(props: StepProps) {
                   variant="ghost"
                   size="xs"
                   icon={<RiFolderOpenLine size={14} />}
-                  onClick={() => setPickerOpen(true)}
+                  onClick={openPicker}
                 >
                   {t('Choose from workspace')}
                 </Button>
@@ -1227,11 +1236,11 @@ export function MediaStep(props: StepProps) {
         ),
       })}
 
-      {pickerOpen && (
+      {pickerOwner === workspaceEpoch && (
         <AssetPicker
           imageOnly={modality === 'image'}
           busy={pickingAsset}
-          onClose={() => setPickerOpen(false)}
+          onClose={() => setPickerOwner(null)}
           onPick={(ref, asset) => void handleWorkspacePick(ref, asset)}
         />
       )}

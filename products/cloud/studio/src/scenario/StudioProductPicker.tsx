@@ -6,7 +6,8 @@ import { FieldInput, FieldTextarea } from '../components/ui/FormField';
 import type { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch, subscribePrivateStorageInvalidation } from '../motion/swrCache';
-import { captureUploadOwner, uploadLibraryBatch } from '../motion/libraryUploadBatch';
+import { uploadLibraryBatch } from '../motion/libraryUploadBatch';
+import { useCapturePoolUpload } from './poolUploadScope';
 import { MAX_PRODUCT_IMAGES, type StudioProduct, type StudioProductImage } from './productLibrary';
 import { currentStudioProducts, refreshStudioProducts, saveStudioProduct, subscribeStudioProducts } from './productStore';
 import { RiAddLine, RiArrowLeftLine, RiBox3Line, RiCloseLine, RiUpload2Line } from 'open-design-ui/icons';
@@ -34,6 +35,7 @@ export function StudioProductPicker({ selected, onSelect, toast }: {
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const captureUpload = useCapturePoolUpload();
   const epoch = getPrivateStorageEpoch();
   useEffect(() => subscribePrivateStorageInvalidation(() => {
     setOpen(false);
@@ -64,7 +66,7 @@ export function StudioProductPicker({ selected, onSelect, toast }: {
     setUploading(true);
     try {
       const added: StudioProductImage[] = [];
-      const current = captureUploadOwner();
+      const { current } = captureUpload();
       const complete = await uploadLibraryBatch(images.slice(0, Math.max(0, room)), current, {
         onUploaded: (asset, file) => added.push({ assetId: asset.id, versionId: asset.currentVersionId, name: asset.name || file.name }),
         onFailure: (_, file) => toast.showToast(t('Could not upload {name}', { name: file.name }), 'error', 'feedback'),
@@ -90,12 +92,13 @@ export function StudioProductPicker({ selected, onSelect, toast }: {
   };
 
   const choose = (product: StudioProduct) => {
+    if (!captureUpload().current()) return;
     setOpen(false);
     onSelect(product);
   };
 
   const save = async () => {
-    if (!draft || saving || !isCurrentPrivateStorageEpoch(epoch)) return;
+    if (!draft || saving || !isCurrentPrivateStorageEpoch(epoch) || !captureUpload().current()) return;
     if (!draft.images.length) { toast.showToast(t('Add at least one product photo'), 'error', 'feedback'); return; }
     if (!draft.name.trim()) { toast.showToast(t('Fill in {field} first', { field: t('Product name') }), 'error', 'feedback'); return; }
     const product: StudioProduct = {

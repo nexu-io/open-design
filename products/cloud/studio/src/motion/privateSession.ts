@@ -86,6 +86,7 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
   const original = window.fetch;
   const initialGuest = isKnownCloudGuest();
   let userId: string | undefined;
+  let expiredOwner: string | null | undefined;
   let probeGeneration = 0;
   let accountNotice = 0;
   let sequence = 0;
@@ -105,6 +106,7 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
     const changed = view.owner !== undefined && view.owner !== next;
     // A workspace switch still rebinds SWR, but must not reset the same user's open project.
     const leaving = changed && (!userId || guest || data.user?.id !== userId);
+    if (changed) expiredOwner = guest ? view.owner : undefined;
     userId = guest ? undefined : data.user?.id;
     confirmed = Math.max(order, confirmed);
     clearTimeout(retry);
@@ -156,6 +158,7 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
     controller = undefined;
     clearTimeout(retry);
     userId = undefined;
+    expiredOwner = undefined;
     verifiedWorkspaceEpoch = undefined;
     publish({ owner: null, revision: view.revision + Number(!view.guest), masked: false, guest: true });
   };
@@ -167,7 +170,7 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
     clearTimeout(retry);
     controller?.abort();
     probeGeneration++;
-    if (!view.masked || !document.hidden) pending = probe(0, probeGeneration);
+    if (explicit || !view.masked || !document.hidden) pending = probe(0, probeGeneration);
   };
 
   const guarded = async (input: RequestInfo | URL, init?: RequestInit, retryRead = true): Promise<Response> => {
@@ -193,10 +196,11 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
         if (!view.masked && owner === view.owner && revision === view.revision && notice === accountNotice) {
           verifyPrivateSession(true);
           if (response.status === 401 && method === 'POST' && path === apiUrl('sessions')) {
-            // Let Motion save the pending submission after expiry retires the old session's storage.
-            // A logout or a replacement login supersedes that intent.
+            // Let expiry retire session storage first. An inconclusive or superseded probe
+            // still leaves the original 401 available for manual recovery, never for replay.
             await pending;
-            if (view.guest && revision + 1 === view.revision && notice + 1 === accountNotice) return response;
+            if (owner === view.owner && revision === view.revision) return response;
+            if (view.guest && expiredOwner === owner && revision + 1 === view.revision) return response;
           }
         }
         throw cancelled();

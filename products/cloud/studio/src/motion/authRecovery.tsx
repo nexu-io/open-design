@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isCurrentPrivateStorageEpoch } from './swrCache';
+import { isCurrentPrivateStorageEpoch, subscribePrivateSwrIdentity } from './swrCache';
+import { subscribePrivateView } from './privateSession';
 import { Button } from 'open-design-ui/button';
 import { useI18n } from '../i18n/I18n';
 import { WORKSPACE_LOCATION_CHANGED } from '../utils/workspaceHistory';
@@ -11,6 +12,7 @@ import {
   AUTH_PENDING_DRAFT_CHANGED_EVENT,
   AUTH_RECOVERY_EVENT,
   PENDING_DRAFT_TTL_MS,
+  canResumeAuthPendingDraft,
   clearAuthPendingDraft,
   clearAuthReturnExpectation,
   consumeAuthCancelledFromUrl,
@@ -150,12 +152,16 @@ export function AuthRecoveryNotice({
       restoreHomeDraftIfMissing(draft);
       setPendingDraft(draft);
     };
+    const unsubscribeIdentity = subscribePrivateSwrIdentity(onPendingDraftChanged);
+    const unsubscribeView = subscribePrivateView(onPendingDraftChanged);
     window.addEventListener(AUTH_RECOVERY_EVENT, onRecovery);
     window.addEventListener('motion:account-changed', onAccountChanged);
     window.addEventListener(AUTH_PENDING_DRAFT_CHANGED_EVENT, onPendingDraftChanged);
     window.addEventListener(WORKSPACE_LOCATION_CHANGED, onLocationChanged);
     window.addEventListener('popstate', onLocationChanged);
     return () => {
+      unsubscribeIdentity();
+      unsubscribeView();
       window.removeEventListener(AUTH_RECOVERY_EVENT, onRecovery);
       window.removeEventListener('motion:account-changed', onAccountChanged);
       window.removeEventListener(AUTH_PENDING_DRAFT_CHANGED_EVENT, onPendingDraftChanged);
@@ -169,6 +175,7 @@ export function AuthRecoveryNotice({
     if (!readAuthPendingDraft() && hasPreservedUnsavedDraft(recovery, pendingDraft)) {
       saveAuthPendingDraft({
         action: pendingDraft?.action ?? 'save_edit',
+        ownerScope: pendingDraft?.ownerScope,
         returnTo: targetReturnTo,
         templateId: pendingDraft?.templateId,
         instruction: pendingDraft?.instruction,
@@ -198,6 +205,8 @@ export function AuthRecoveryNotice({
 
   const handleResumeDraft = useCallback(async () => {
     if (!pendingDraft || submitting.current || !matchesAuthReturnPath(pendingDraft.returnTo)) return;
+    if (!canResumeAuthPendingDraft(pendingDraft) ||
+        (pendingDraft.ownerScope && readAuthPendingDraft()?.idempotencyKey !== pendingDraft.idempotencyKey)) return;
     // Background timers can run late. Check the deadline again before any write.
     if ((openingDeadline !== null && Date.now() >= openingDeadline) ||
         (opening && !isCurrentPrivateStorageEpoch(opening.epoch))) return onDismissOpening?.();
@@ -268,7 +277,7 @@ export function AuthRecoveryNotice({
   }
 
   const canManuallyResume = Boolean(
-    pendingDraft && !isHomeBriefDraftAction(pendingDraft.action) && matchesAuthReturnPath(pendingDraft.returnTo) &&
+    pendingDraft && canResumeAuthPendingDraft(pendingDraft) && !isHomeBriefDraftAction(pendingDraft.action) && matchesAuthReturnPath(pendingDraft.returnTo) &&
       (pendingDraft.templateId ||
         pendingDraft.instruction ||
         pendingDraft.action === 'create_project' ||

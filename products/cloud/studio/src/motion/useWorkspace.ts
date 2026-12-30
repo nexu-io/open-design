@@ -1,4 +1,4 @@
-import { privateSessionEnabled } from './privateSession';
+import { isCurrentPrivateView, privateSessionEnabled, readPrivateView } from './privateSession';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { newMotionTarget } from '../utils/motionLane';
 import { useI18n } from '../i18n/I18n';
@@ -19,7 +19,7 @@ import {
   saveAuthPendingDraft,
   type AuthRecoveryDetail,
 } from './authRecoveryStore';
-import { clearPrivateSwrCache, getPrivateCacheEpoch, getPrivateSwrIdentity, readSwrCache, subscribePrivateCacheInvalidation, writeSwrCache } from './swrCache';
+import { clearPrivateSwrCache, getPrivateAccountLeaveEpoch, getPrivateCacheEpoch, getPrivateSwrIdentity, isCurrentPrivateAccount, readSwrCache, subscribePrivateCacheInvalidation, writeSwrCache } from './swrCache';
 import { apiUrl } from '../../../shared/api-paths';
 import { getCachedCloudDisklessMode, isKnownCloudGuest, setCloudAuthHint, useIsKnownCloudGuest } from '../utils/cloudRuntime';
 import { readV2ShareReferral } from './trackingV2';
@@ -92,6 +92,15 @@ async function readJsonObject(response: Response): Promise<{ ok: true; data: Rec
 
 function hasProjectCatalog(value: unknown): value is ProjectCatalog {
   return Boolean(value && typeof value === 'object' && Array.isArray((value as { projects?: unknown }).projects));
+}
+
+// Continue can wait on autosaves and a status read before it posts the recovered template.
+function captureSubmissionOwner() {
+  const view = readPrivateView();
+  const epoch = getPrivateAccountLeaveEpoch();
+  const ownerScope = privateSessionEnabled() ? getPrivateSwrIdentity() ?? undefined : undefined;
+  const current = () => !view.owner || (isCurrentPrivateView(view) && isCurrentPrivateAccount(epoch));
+  return { ownerScope, current };
 }
 
 export async function motionApi<T>(path: string, init?: MotionApiRequestInit, projectId?: string): Promise<T> {
@@ -493,8 +502,10 @@ export function useWorkspace(
   const transition = useCallback(async (path?: string, options?: { instruction?: string; mode?: string; templateId?: string; projectId?: string; requestId?: string; refShareId?: string }, route: { session?: boolean; revealArtifact?: boolean; existing?: OpenTarget } = {}) => {
     if (acting.current) return false;
     acting.current = true; setBusy(true); setError('');
+    const submission = captureSubmissionOwner();
     try {
       await waitForSaves();
+      if (!submission.current()) return false;
       if (!path) { navigate('/'); return true; }
       if (path === '/projects' && !options?.instruction) {
         const target = newMotionTarget();
@@ -521,6 +532,7 @@ export function useWorkspace(
       }
       const current = await request<WorkspaceStatus>(workspaceStatusPath);
       if (effectiveProjectId && current.projectId !== effectiveProjectId) throw new Error('当前项目已切换，请刷新后重试。');
+      if (!submission.current()) return false;
       const next = await request<WorkspaceStatus>(path, {
         method: 'POST', ...jsonBody({ expectedRevision: current.revision, expectedProjectId: current.projectId, ...options }),
       });
@@ -533,6 +545,7 @@ export function useWorkspace(
       if (apiErr.status === 401 && (apiErr.errorCode === 'auth_required' || apiErr.code === 'UNAUTHORIZED')) {
         const draft = saveAuthPendingDraft({
           action: options?.templateId ? 'use_template' : 'create_project',
+          ownerScope: submission.ownerScope,
           templateId: options?.templateId,
           instruction: options?.instruction,
           projectId: options?.projectId ?? effectiveProjectId,
@@ -571,7 +584,7 @@ export function useWorkspace(
     if (acting.current) return false;
     syncTemplateAttributionForProject(templateId ? { templateId, hookOrigin: 'start_session' } : null);
     acting.current = true; setBusy(true); setError('');
-    const ownerScope = privateSessionEnabled() ? getPrivateSwrIdentity() : null;
+    const submission = captureSubmissionOwner();
     let createdId: string | undefined;
     const options = { mode, ...(instruction?.trim() ? { instruction: instruction.trim() } : {}), ...(templateId ? { templateId } : {}) };
     const key = JSON.stringify(options);
@@ -586,6 +599,7 @@ export function useWorkspace(
     }
     try {
       await waitForSaves();
+      if (!submission.current()) return false;
       if (!options.instruction && !templateId && mode === 'motion') {
         const target = newMotionTarget();
         if (target) { location.assign(publicUrl(target)); return true; }
@@ -598,6 +612,7 @@ export function useWorkspace(
       const existing = created.session?.artifacts.find(item => item.id === created.session.activeArtifactId) ?? created.session?.artifacts[0];
       if (existing) { navigate(sessionHref(createdId, existing.projectId, true)); return true; }
       const current = await request<WorkspaceStatus>(workspaceStatusPath);
+      if (!submission.current()) return false;
       const next = await request<WorkspaceStatus>(`/sessions/${createdId}/artifacts`, {
         method: 'POST',
         ...jsonBody({
@@ -614,7 +629,7 @@ export function useWorkspace(
       if (apiErr.status === 401 && (apiErr.errorCode === 'auth_required' || apiErr.code === 'UNAUTHORIZED')) {
         const draft = saveAuthPendingDraft({
           action: templateId ? 'use_template' : 'start_session',
-          ownerScope: ownerScope ?? undefined,
+          ownerScope: submission.ownerScope,
           idempotencyKey: pendingSession.current?.id,
           templateId,
           instruction: instruction?.trim() || undefined,

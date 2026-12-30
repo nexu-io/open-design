@@ -1057,7 +1057,7 @@ function AccountWorkspace({
       : workspaceProgress.hasActivity;
 
   return (
-    <PoolUploadScope>
+    <PoolUploadScope sameWorkspace={runState.sameWorkspace}>
     <section
       ref={workspaceRef}
       className="om-scenario-workspace"

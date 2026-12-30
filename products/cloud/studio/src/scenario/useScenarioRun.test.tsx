@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import type { ScenarioRun, ScenarioRunSummary } from '../../../shared/scenario-runs';
+import { setPrivateSwrIdentity } from '../motion/swrCache';
 import { findScenario } from '../../../shared/scenarios';
 import {
   useScenarioRun,
@@ -329,6 +330,34 @@ describe('useScenarioRun', () => {
     expect(seenRequestIds).toHaveLength(2);
     expect(seenRequestIds[0]).toBe(seenRequestIds[1]);
     expect(latest.run?.revision).toBe(5);
+  });
+
+  it('does not sync generated assets into a retained draft from another workspace', async () => {
+    vi.useFakeTimers();
+    const run = makeRun();
+    run.steps['product-images'].iterations.push({
+      id: ITER_ID_1, number: 1, createdAt: Date.now(), source: 'generated', inputs: [], outputs: [],
+      job: { jobId: 'job-1', state: 'running', modality: 'image', model: 'test-model' },
+    });
+    const network = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse({ run }));
+    let latest!: UseScenarioRunResult;
+    setPrivateSwrIdentity({ userId: 'one', workspaceId: 'personal' });
+    try {
+      renderHook({
+        scenarioId: 'black-friday', runId: run.id, active: true, locale: 'en', t: msg => msg,
+        onRunCreated: vi.fn(), onToast: vi.fn(),
+      }, value => { latest = value; });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(latest.pendingJobs).toBe(1);
+      setPrivateSwrIdentity({ userId: 'one', workspaceId: 'team' });
+      await act(async () => {
+        await latest.refresh();
+        await vi.advanceTimersByTimeAsync(2500);
+      });
+      expect(network.mock.calls.map(([, init]) => parsePhase1Call(init).command)).toEqual(['get']);
+    } finally {
+      setPrivateSwrIdentity(null);
+    }
   });
 
   it('polls sync every 2500ms while pendingJobs > 0 and stops when hidden or completed', async () => {

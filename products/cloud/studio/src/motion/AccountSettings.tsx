@@ -11,7 +11,7 @@ import {
 } from '../utils/cloudRuntime';
 import { finishLaneLogout, markOdSilentSignInResolved, pendingGameLogout, resetOdSilentSignInAfterSignIn, startOdSilentSignInIfEligible } from './odSilentSignIn';
 import { suppressOneTapAfterConfirmedLogout } from './googleOneTap';
-import { hadAuthenticatedSession, markAuthenticatedSession } from './authRecoveryStore';
+import { hadAuthenticatedSession, markAuthenticatedSession, readAuthPendingDraft, storeAuthPendingDraft } from './authRecoveryStore';
 import { retireStudioDrafts } from './studioDraftSession';
 import { cancelHostedPopup, cancelLocalHostedPopup, hostedPopupPending } from '../utils/hostedPopup';
 import { clearPrivateSwrCache, dispatchPrivateAccountChanged, dispatchVerifiedAccountChanged, getPrivateSwrIdentity, refreshPrivateSwrAfterSignIn, setPrivateSwrIdentity, subscribeRemoteAccountChange } from './swrCache';
@@ -391,9 +391,12 @@ export function acceptVerifiedSession(account: Identity | null, changed: boolean
     if (cleared) clearPrivateSwrCache();
     if (changed || hadAuthenticatedSession()) {
       // A guest response proves the session ended, not that the user chose to discard saved drafts.
+      // A delayed expiry probe may finish after Motion already saved the rejected submission.
+      const pending = changed && getPrivateSwrIdentity() ? readAuthPendingDraft() : null;
       markAuthenticatedSession(false);
       setCloudAuthHint('guest');
       markHostedAccountSignedOut();
+      if (pending?.ownerScope) storeAuthPendingDraft(pending);
       resetMotionTrackingIdentity();
     } else if (getHostedAccountState() !== 'signed-out') markHostedAccountSignedOut();
     if (returnHome) finishHostedSignoutNavigation();

@@ -70,3 +70,115 @@ it.each(['manual', 'studio', 'product'] as const)('ends the %s selection when th
     container.remove();
   }
 });
+
+it.each(['pool', 'drop', 'media', 'product'] as const)('binds %s tickets and asset creation to the retained workflow', async source => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('XMLHttpRequest', undefined);
+  const container = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(container);
+  let workspace = 'personal';
+  const tickets: string[] = [];
+  const assets: string[] = [];
+  const asset = { id: 'photo', currentVersionId: 'v1', versions: [{ id: 'v1' }] };
+  const transfer = Promise.withResolvers<Response>();
+  let pause = false;
+  vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+    const owner = new Headers(init?.headers).get('X-Studio-Owner')!;
+    if (path.endsWith('/tickets')) {
+      tickets.push(owner);
+      return Response.json({ uploadId: 'up', uploadUrl: 'https://storage.test/put' });
+    }
+    if (path === 'https://storage.test/put') return pause ? transfer.promise : new Response();
+    if (path.endsWith('/confirm')) {
+      assets.push(owner);
+      return Response.json({ state: 'committed', result: { assetId: asset.id, versionId: asset.currentVersionId } });
+    }
+    const args = JSON.parse(String(init?.body ?? '{}')).arguments?.scenario;
+    const run = makeRun({ id: args?.runId ?? RUN_ID });
+    const data = path === '/auth/me'
+      ? { authenticated: true, user: { id: 'one' }, activeWorkspaceId: workspace }
+      : { run, runs: [run], asset, poolItemIds: ['photo'], assets: [], products: [] };
+    return Response.json(data, { headers: { 'X-Studio-Owner': workspace } });
+  });
+  setCachedCloudDisklessMode(true);
+  const dispose = installPrivateSession(account => {
+    setPrivateSwrIdentity({ userId: account?.user?.id, workspaceId: account?.activeWorkspaceId });
+  });
+  const verify = async (next: string) => {
+    workspace = next;
+    await act(async () => verifyPrivateSession(true));
+    expect(readPrivateView().owner).toBe(next);
+  };
+  const open = async (runId: string) => {
+    await act(async () => root.render(<I18nProvider initialLocale="en">
+      <ScenarioWorkspace scenarioId="black-friday" runId={runId} stepId="product-images" mode={source === 'product' ? 'studio' : 'manual'} active
+        onRoute={vi.fn()} onExplore={vi.fn()} onOpenHub={vi.fn()} onOpenDesignProject={vi.fn()}
+        onOpenMotionProject={vi.fn()} onOpenModelHub={vi.fn()} onOpenBlackFriday={vi.fn()}
+        onOpenTemplateLibrary={vi.fn()} onOpenStudioScene={vi.fn()} onOpenProviders={vi.fn()} onOpenMcp={vi.fn()} />
+    </I18nProvider>));
+    await act(async () => { await vi.dynamicImportSettled(); });
+  };
+  const add = async (count = 1) => {
+    const files = Array.from({ length: count }, (_, i) => new File(['fixture'], i + '.png', { type: 'image/png' }));
+    if (source === 'drop') {
+      const event = new Event('drop', { bubbles: true });
+      Object.defineProperty(event, 'dataTransfer', { value: { files } });
+      await act(async () => { container.querySelector('.om-scenario-pool-inner')!.dispatchEvent(event); });
+      return;
+    }
+    if (source === 'product') {
+      await act(async () => document.querySelector<HTMLButtonElement>('[data-product-state]')!.click());
+      await act(async () => document.querySelector<HTMLButtonElement>('[data-product-add]')!.click());
+    }
+    const selector = source === 'pool' ? 'input.om-scenario-hidden-file-input' :
+      source === 'media' ? '[data-step-body=image] input[type=file]' : '[role=dialog] input[type=file]';
+    const input = document.querySelector<HTMLInputElement>(selector)!;
+    Object.defineProperty(input, 'files', { value: files, configurable: true });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+  };
+  try {
+    await verify('personal');
+    await open(RUN_ID);
+    const openMediaPicker = async () => {
+      const choose = [...container.querySelectorAll('button')].find(button => button.textContent === 'Choose from workspace');
+      await act(async () => choose!.click());
+    };
+    if (source === 'media') {
+      await openMediaPicker();
+      expect(document.querySelector('.om-asset-picker-dialog')).not.toBeNull();
+    }
+    await verify('team');
+    if (source === 'media') {
+      expect.soft(document.querySelector('.om-asset-picker-dialog')).toBeNull();
+      await openMediaPicker();
+      expect.soft(document.querySelector('.om-asset-picker-dialog')).toBeNull();
+    }
+    await add();
+    expect.soft(tickets).toEqual([]);
+    expect.soft(assets).toEqual([]);
+    await verify('personal');
+    await add();
+    expect.soft(tickets).toEqual(['personal']);
+    expect.soft(assets).toEqual(['personal']);
+    if (source === 'pool' || source === 'media') {
+      pause = true;
+      await add(2);
+      expect.soft(tickets).toEqual(['personal', 'personal']);
+    }
+    await verify('team');
+    pause = false;
+    await act(async () => transfer.resolve(new Response()));
+    expect.soft(assets).toEqual(['personal']);
+    await open('team-run');
+    await add();
+    expect(tickets).toEqual(source === 'pool' || source === 'media' ? ['personal', 'personal', 'team'] : ['personal', 'team']);
+    expect(assets).toEqual(['personal', 'team']);
+  } finally {
+    await act(async () => root.unmount());
+    dispose();
+    setPrivateSwrIdentity(null);
+    setCachedCloudDisklessMode(null);
+    vi.unstubAllGlobals();
+    container.remove();
+  }
+});

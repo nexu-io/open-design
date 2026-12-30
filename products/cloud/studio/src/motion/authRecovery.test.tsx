@@ -37,6 +37,7 @@ import { normalizeRoutePathForTelemetry, sendAuthReturnStabilitySignal } from '.
 import { resetMotionTrackingForTests, setMotionTrackingEnabled } from './tracking';
 import { startPublishSignIn } from '../gameHostBoundary/account';
 import * as tracertClient from './tracertClient';
+import { installPrivateSession, verifyPrivateSession } from './privateSession';
 import { getPrivateStorageEpoch, setPrivateSwrIdentity } from './swrCache';
 import { WORKSPACE_LOCATION_CHANGED } from '../utils/workspaceHistory';
 import { assetRequest } from './assetClient';
@@ -62,6 +63,41 @@ afterEach(() => {
 });
 
 describe('authRecovery (A01 / A03)', () => {
+  it.each(['first', 'second'])('offers an expired template only after verifying the returning owner (%s)', async userId => {
+    history.replaceState(null, '', '/');
+    setCachedCloudDisklessMode(true);
+    const identity = (id: string) => Response.json({ authenticated: true, user: { id }, activeWorkspaceId: 'workspace' });
+    const fetcher = vi.spyOn(window, 'fetch').mockResolvedValueOnce(identity(userId));
+    const dispose = installPrivateSession(account => {
+      setPrivateSwrIdentity({ userId: account?.user?.id, workspaceId: account?.activeWorkspaceId });
+    });
+    const resume = vi.fn(() => false);
+    const button = () => host.querySelector<HTMLButtonElement>('[data-kind="pending_draft"] button');
+    try {
+      const draft = saveAuthPendingDraft({ action: 'use_template', templateId: 'example', ownerScope: 'first:workspace' });
+      await act(async () => root.render(<I18nProvider initialLocale="en">
+        <AuthRecoveryNotice signedIn onResumePendingDraft={resume} />
+      </I18nProvider>));
+      expect.soft(button()).toBeNull();
+      await act(async () => verifyPrivateSession());
+      if (userId === 'first') {
+        const previous = button()!;
+        await act(async () => previous.click());
+        expect(resume).toHaveBeenCalledExactlyOnceWith(draft);
+        fetcher.mockResolvedValueOnce(identity('second'));
+        await act(async () => {
+          verifyPrivateSession(true);
+          previous.click();
+        });
+      }
+      expect(readAuthPendingDraft()).toBeNull();
+      expect(button()).toBeNull();
+      expect(resume).toHaveBeenCalledTimes(userId === 'first' ? 1 : 0);
+    } finally {
+      act(() => { dispose(); setPrivateSwrIdentity(null); setCachedCloudDisklessMode(null); });
+    }
+  });
+
   it.each(['open_editor', 'use_template'] as const)('offers %s once and rejects a late click after switching accounts', async action => {
     const draft = {
       action, templateId: action === 'use_template' ? 'custom-agents' : undefined,

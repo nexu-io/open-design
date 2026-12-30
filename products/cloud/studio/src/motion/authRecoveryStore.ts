@@ -1,5 +1,6 @@
 import { GUEST_STUDIO_AUTOSUBMIT_KEY, ODI_LOGIN_INTENT_KEY, PENDING_DRAFT_TTL_MS, STUDIO_DRAFTS_STORAGE_KEY, revokeStudioIntent, studioSessionStorage } from './studioDraftSession';
-import { getPrivateSwrIdentity } from './swrCache';
+import { getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch } from './swrCache';
+import { isVerifiedPrivateWorkspace } from './privateSession';
 import { matchesAuthReturnPath } from './authReturnPath';
 export { matchesAuthReturnPath };
 import { claimGuestAction, revokeGuestAction, takeGuestLoginReturn } from './guestAction';
@@ -494,6 +495,7 @@ export function saveAuthPendingDraft(
   const existing = readAuthPendingDraft();
   const sameIntent =
     existing &&
+    existing.ownerScope === input.ownerScope &&
     existing.action === input.action &&
     existing.templateId === input.templateId &&
     existing.instruction === input.instruction &&
@@ -519,6 +521,11 @@ export function saveAuthPendingDraft(
     ...(input.autoResume && input.action !== 'create_game' ? { autoResume: true } : {}),
     savedAt: Date.now(),
   };
+  storeAuthPendingDraft(draft);
+  return draft;
+}
+
+export function storeAuthPendingDraft(draft: AuthPendingDraft): void {
   if (typeof window !== 'undefined') {
     try {
       studioSessionStorage()?.setItem(AUTH_PENDING_DRAFT_KEY, JSON.stringify(draft));
@@ -527,7 +534,12 @@ export function saveAuthPendingDraft(
     }
     notifyAuthPendingDraftChanged();
   }
-  return draft;
+}
+
+// Guest actions may cross first sign-in. An expired submission needs a verified return.
+export function canResumeAuthPendingDraft(draft: AuthPendingDraft): boolean {
+  return !draft.ownerScope || (isVerifiedPrivateWorkspace() && draft.ownerScope === getPrivateSwrIdentity()
+    && isCurrentPrivateStorageEpoch(getPrivateStorageEpoch()));
 }
 
 export function readAuthPendingDraft(nowMs = Date.now()): AuthPendingDraft | null {
@@ -565,7 +577,7 @@ export function readAuthPendingDraft(nowMs = Date.now()): AuthPendingDraft | nul
       ...(typeof parsed.favoriteValue === 'boolean' ? { favoriteValue: parsed.favoriteValue } : {}),
       ...(typeof parsed.homeDraftSnapshot === 'string' || parsed.homeDraftSnapshot === null
         ? { homeDraftSnapshot: parsed.homeDraftSnapshot } : {}),
-      ...(parsed.autoResume === true && parsed.action !== 'create_game' ? { autoResume: true } : {}),
+      ...(!parsed.ownerScope && parsed.autoResume === true && parsed.action !== 'create_game' ? { autoResume: true } : {}),
       savedAt: parsed.savedAt,
     };
   } catch {
@@ -574,7 +586,7 @@ export function readAuthPendingDraft(nowMs = Date.now()): AuthPendingDraft | nul
 }
 
 export function restoreHomeDraftIfMissing(draft: AuthPendingDraft | null): void {
-  if (!draft?.homeDraftSnapshot || typeof window === 'undefined') return;
+  if (!draft?.homeDraftSnapshot || !canResumeAuthPendingDraft(draft) || typeof window === 'undefined') return;
   try {
     if (!window.localStorage.getItem(HOME_DRAFT_STORAGE_KEY)) {
       window.localStorage.setItem(HOME_DRAFT_STORAGE_KEY, draft.homeDraftSnapshot);

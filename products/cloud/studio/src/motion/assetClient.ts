@@ -300,6 +300,8 @@ async function uploadCloudLibraryAsset(
       throw new AssetUploadError('rejected');
     }
   }
+  // The storage PUT can finish after cancellation. Never confirm it under a replacement owner.
+  if (signal?.aborted || !current()) throw new AssetUploadError('rejected');
   if (multipartTicket) clearResume();
 
   const confirmBody = { name: file.name, requestId, ...(parentVersionId ? { parentVersionId } : {}) };

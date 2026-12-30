@@ -95,6 +95,7 @@ export type UseScenarioRunResult = ScenarioRunApi & {
   deferred: boolean;
   error: string | null;
   pendingJobs: number;
+  sameWorkspace: () => boolean;
   isOtherWorkspace: () => boolean;
   startNewRun: (options?: { brief?: Record<string, string> }) => Promise<ScenarioRun>;
   reload: () => void;
@@ -409,7 +410,7 @@ export function useScenarioRun({
       return options?.throwOnError ? refreshPromiseRef.current : refreshPromiseRef.current.catch(() => {});
     }
     const current = runRef.current;
-    if (!current) return Promise.resolve();
+    if (!current || !sameWorkspace()) return Promise.resolve();
     const promise = (async () => {
       try {
         const hasPending = countPendingJobs(current) > 0;
@@ -425,7 +426,7 @@ export function useScenarioRun({
     refreshPromiseRef.current = promise;
     // fail-open: Passive refresh stays quiet; task reconciliation sets throwOnError to surface failed reads.
     return options?.throwOnError ? promise : promise.catch(() => {});
-  }, [applyRun]);
+  }, [applyRun, sameWorkspace]);
 
   const mutate = useCallback(
     async <T = { run: ScenarioRun }>(
@@ -511,7 +512,7 @@ export function useScenarioRun({
     let cancelled = false;
 
     const tick = async () => {
-      if (cancelled || syncInFlightRef.current || document.visibilityState !== 'visible') return;
+      if (cancelled || syncInFlightRef.current || document.visibilityState !== 'visible' || !sameWorkspace()) return;
       syncInFlightRef.current = true;
       try {
         const res = await scenarioClient.sync(activeRunId);
@@ -561,7 +562,7 @@ export function useScenarioRun({
       stopPolling();
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [active, activeRunId, applyRun, pendingJobs]);
+  }, [active, activeRunId, applyRun, pendingJobs, sameWorkspace]);
 
   // Cross-tab refresh on window focus and tab visibility restore.
   useEffect(() => {
@@ -600,6 +601,7 @@ export function useScenarioRun({
     mutate,
     refresh,
     startNewRun,
+    sameWorkspace,
     isOtherWorkspace,
     reload,
   };
