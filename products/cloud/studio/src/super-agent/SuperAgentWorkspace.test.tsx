@@ -1165,17 +1165,14 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   expect(homeComposer?.querySelector('.om-sa-example-hint kbd')?.textContent).toBe('Tab');
   const examples = homeComposer.nextElementSibling!;
   expect(examples.classList.contains('om-sa-prompt-starters')).toBe(true);
-  expect(examples.nextElementSibling?.classList.contains('om-sa-starter-grid')).toBe(true);
+  expect(examples.nextElementSibling?.classList.contains('om-home-task-row')).toBe(true);
   expect(container.querySelector('.om-sa-home')?.textContent).not.toContain('Explore more');
   expect(container.querySelector('.om-sa-stream > .om-sa-stream-head')).toBeTruthy();
   expect(container.querySelector('.om-sa-center-slot [aria-label="Artifact Viewer"]')).toBeNull();
   expect(container.querySelector('.om-sa-stream > .om-sa-composer-placement')).toBeNull();
   expect(container.querySelector('.om-sa-home canvas')).toBeNull();
   expect(container.querySelector('.om-sa-home')?.textContent).not.toContain('My creations');
-  expect([...container.querySelectorAll('.om-sa-starter-card')].map(node => node.querySelector('strong')?.textContent ?? node.getAttribute('aria-label'))).toEqual([
-    'One sentence.\nOne mini-game.', 'Video reproduction', 'Design Studio', 'HappyWan',
-    'Motion Studio', 'Seedance 2.6', 'Interactive Prototype',
-  ]);
+  expect(container.querySelectorAll('.om-home-tasks [data-task]')).toHaveLength(9);
 
   // No standalone Resources entry button in the stream header
   const standaloneResBtn = [...document.querySelectorAll('.om-sa-stream-head button')].find(
@@ -2049,7 +2046,7 @@ it('suspends active viewer iframes when inactive, uses throttled thumb previews 
     await act(async () => {
       root.render(
         <I18nProvider initialLocale="en">
-          <SuperAgentWorkspace
+          <SuperAgentWorkspace requestedMode="design" requestedDesignModule="prototype"
             active
             chatId={null}
             onChatIdChange={vi.fn()}
@@ -2065,7 +2062,6 @@ it('suspends active viewer iframes when inactive, uses throttled thumb previews 
     });
     await flush();
 
-    await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-home [data-starter="prototype"]')!.click());
     await flush();
     await flush();
 
@@ -4458,7 +4454,7 @@ it('keeps multiplayer games playable in the standalone catalog and sends the gam
     await act(async () => {
       root.render(
         <I18nProvider initialLocale="en">
-          <SuperAgentWorkspace
+          <SuperAgentWorkspace requestedMode="game"
             active
             chatId={null}
             onChatIdChange={vi.fn()}
@@ -4473,12 +4469,6 @@ it('keeps multiplayer games playable in the standalone catalog and sends the gam
         </I18nProvider>,
       );
     });
-    await flush();
-
-    // Enter Game Studio mode inside Super Agent
-    const gameStarter = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Build a game'))!;
-    expect(gameStarter).toBeTruthy();
-    await act(async () => gameStarter.click());
     await flush();
 
     // The landing has a model picker in its composer. The conversation toolbar appears when there is a task.
@@ -8206,7 +8196,7 @@ function expectDesignLandingModule(label: string) {
   expect(container.querySelector('.om-sa-showcase-bar .om-sa-showcase-more')).toBeNull();
 }
 
-it('enters Design Studio from starter card with all modules, floating option pills, synchronized showcase tabs, and search filtering', async () => {
+it('enters Design Studio from Create with all modules, floating option pills, synchronized showcase tabs, and search filtering', async () => {
   setupDesignStudioMocks({ assetLoadFailures: 1 });
   const flushMore = async () => {
     await flush();
@@ -8215,29 +8205,27 @@ it('enters Design Studio from starter card with all modules, floating option pil
 
   vi.stubGlobal('IntersectionObserver', NearScreenIntersectionObserver);
   try {
-    await act(async () => {
-      root.render(
-        <I18nProvider initialLocale="en">
-          <SuperAgentWorkspace
-            active
-            chatId={null}
-            onChatIdChange={vi.fn()}
-            onOpenDesignProject={vi.fn()}
-            onOpenMotionProject={vi.fn()}
-            onOpenAsset={vi.fn()}
-            onOpenBrandKit={vi.fn()}
-            onOpenAgentSettings={vi.fn()}
-            onOpenMcp={vi.fn()}
-          />
-        </I18nProvider>,
-      );
-    });
-    await flushMore();
-
-    const designCard = [...container.querySelectorAll('.om-sa-starter-card')].find(
-      b => b.textContent?.includes('Design Studio'),
-    ) as HTMLButtonElement;
-    expect(designCard).toBeTruthy();
+    const renderMode = async (mode: 'design' | null) => {
+      await act(async () => {
+        root.render(
+          <I18nProvider initialLocale="en">
+            <SuperAgentWorkspace requestedMode={mode}
+              active
+              chatId={null}
+              onChatIdChange={vi.fn()}
+              onOpenDesignProject={vi.fn()}
+              onOpenMotionProject={vi.fn()}
+              onOpenAsset={vi.fn()}
+              onOpenBrandKit={vi.fn()}
+              onOpenAgentSettings={vi.fn()}
+              onOpenMcp={vi.fn()}
+            />
+          </I18nProvider>,
+        );
+      });
+      await flushMore();
+    };
+    await renderMode(null);
     const homePicker = container.querySelector<HTMLButtonElement>('.om-sa-composer-send .om-sa-model-trigger')!;
     expect(container.querySelector('.om-sa-composer-tools .om-sa-model-trigger')).toBeNull();
     await act(async () => homePicker.click());
@@ -8246,7 +8234,7 @@ it('enters Design Studio from starter card with all modules, floating option pil
     await act(async () => document.querySelector<HTMLButtonElement>('.om-sa-model-thinking-option')!.click());
     expect(homePicker.title).toBe('Codex · GPT-5');
     expect(homePicker.hasAttribute('data-compact')).toBe(true);
-    await act(async () => designCard.click());
+    await renderMode('design');
     await flushMore();
 
     // Top 5 Design Studio modules lead the landing tab row without changing the default selection.
@@ -8958,7 +8946,7 @@ it('preserves legacy website/deck/image requested modes and design-template hand
   expect(getComposerEditor(container).textContent).toContain('Customize 3D Shader Stage');
 });
 
-it('opens Image design from the Design Studio shortcut', async () => {
+it('opens Image design by default in Design Studio', async () => {
   setupDesignStudioMocks();
   const flushMore = async () => {
     await flush();
@@ -8968,7 +8956,7 @@ it('opens Image design from the Design Studio shortcut', async () => {
   await act(async () => {
     root.render(
       <I18nProvider initialLocale="en">
-        <SuperAgentWorkspace
+        <SuperAgentWorkspace requestedMode="design"
           active
           chatId={null}
           onChatIdChange={vi.fn()}
@@ -8984,7 +8972,6 @@ it('opens Image design from the Design Studio shortcut', async () => {
   });
   await flushMore();
 
-  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-home [data-starter="design"]')!.click());
   await flushMore();
 
   expectDesignLandingModule('Image design');
@@ -10832,7 +10819,7 @@ it('auto-attaches sample reference images for edit cards, syncs scene/audioType,
   await act(async () => {
     root.render(
       <I18nProvider initialLocale="en">
-        <SuperAgentWorkspace
+        <SuperAgentWorkspace requestedMode="design"
           active
           chatId={null}
           onChatIdChange={vi.fn()}
@@ -10845,12 +10832,6 @@ it('auto-attaches sample reference images for edit cards, syncs scene/audioType,
         />
       </I18nProvider>,
     );
-  });
-  await flush();
-
-  // Open Design Studio -> defaults to Image design -> click "From studio to living room" edit card
-  await act(async () => {
-    [...container.querySelectorAll<HTMLButtonElement>('.om-sa-starter-card')].find(b => b.textContent?.includes('Design Studio'))!.click();
   });
   await flush();
 
@@ -11035,25 +11016,28 @@ it('keeps Motion graphics inside video creation and separates its templates from
     await flush();
   };
 
-  await act(async () => {
-    root.render(
-      <I18nProvider initialLocale="en">
-        <SuperAgentWorkspace
-          active
-          chatId={null}
-          requestedMode="media"
-          onChatIdChange={vi.fn()}
-          onOpenDesignProject={vi.fn()}
-          onOpenMotionProject={vi.fn()}
-          onOpenAsset={vi.fn()}
-          onOpenBrandKit={vi.fn()}
-          onOpenAgentSettings={vi.fn()}
-          onOpenMcp={vi.fn()}
-        />
-      </I18nProvider>,
-    );
-  });
-  await flushMore();
+  const renderStudio = async (mode: 'media' | 'motion') => {
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <SuperAgentWorkspace
+            active
+            chatId={null}
+            requestedMode={mode}
+            onChatIdChange={vi.fn()}
+            onOpenDesignProject={vi.fn()}
+            onOpenMotionProject={vi.fn()}
+            onOpenAsset={vi.fn()}
+            onOpenBrandKit={vi.fn()}
+            onOpenAgentSettings={vi.fn()}
+            onOpenMcp={vi.fn()}
+          />
+        </I18nProvider>,
+      );
+    });
+    await flushMore();
+  };
+  await renderStudio('media');
 
   expect(container.querySelector('.om-sa-stream')?.getAttribute('data-mode')).toBe('media');
   expect(container.querySelector('.om-sa-mode-breadcrumb')).toBeNull();
@@ -11125,17 +11109,8 @@ it('keeps Motion graphics inside video creation and separates its templates from
   expect(container.querySelector('.om-sa-showcase-grid')?.textContent).toContain('Extra Video 24');
   expect(container.querySelector('.om-sa-showcase-load-more')).toBeNull();
 
-  // HappyWan opens Motion Studio in video mode. Switching to Motion exposes its scene filters.
-  await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Clear mode"]')!.click());
-  await flushMore();
-  expect(container.querySelector('.om-sa-starter-grid')?.textContent).not.toContain('Motion graphics');
-  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-home [data-starter="happywan"]')!.click());
-  await flushMore();
-  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-composer-top-bar button')!.click());
-  await flush();
-  await act(async () => [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Generation method"] button')]
-    .find(el => el.textContent?.includes('Motion graphics'))!.click());
-  await flushMore();
+  // The dedicated Motion Studio exposes its own scene filters.
+  await renderStudio('motion');
   expect(container.querySelector('.om-sa-composer-top-bar')).toBeNull();
   expect(container.querySelector('.om-sa-active-mode-pill')).toBeNull();
   expect(container.querySelectorAll('.om-sa-motion-tab')).toHaveLength(5);
@@ -11398,7 +11373,7 @@ it('enters the Slide deck and Document modules through Design Studio', async () 
   await act(async () => {
     root.render(
       <I18nProvider initialLocale="en">
-        <SuperAgentWorkspace
+        <SuperAgentWorkspace requestedMode="design"
           active
           chatId={null}
           onChatIdChange={vi.fn()}
@@ -11414,7 +11389,6 @@ it('enters the Slide deck and Document modules through Design Studio', async () 
   });
   await flushMore();
 
-  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-home [data-starter="design"]')!.click());
   await flushMore();
   await act(async () => [...container.querySelectorAll<HTMLButtonElement>('.om-sa-design-module-card')]
     .find(card => card.textContent?.trim() === 'Slide deck')!.click());
@@ -11428,7 +11402,7 @@ it('enters the Slide deck and Document modules through Design Studio', async () 
   await act(async () => {
     root.render(
       <I18nProvider initialLocale="en">
-        <SuperAgentWorkspace
+        <SuperAgentWorkspace requestedMode="design"
           active
           chatId={null}
           homeVisit={2}
@@ -11445,7 +11419,6 @@ it('enters the Slide deck and Document modules through Design Studio', async () 
   });
   await flushMore();
 
-  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-home [data-starter="design"]')!.click());
   await flushMore();
   await act(async () => [...container.querySelectorAll<HTMLButtonElement>('.om-sa-design-module-card')]
     .find(card => card.textContent?.trim() === 'Prototype')!.click());

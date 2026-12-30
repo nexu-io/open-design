@@ -15,7 +15,7 @@ import type { motionComposerTracking } from './motionComposerTracking';
 import type { MotionScene } from './motionStarterCards';
 import './motionMediaPicker.css';
 
-const AssetPicker = preloadableLazyWithChunkReload(() =>
+export const AssetPicker = preloadableLazyWithChunkReload(() =>
   Promise.all([
     import('../motion/AssetBrowser'),
     ensureActiveLocaleNamespaces(['assets']).catch(error => {
@@ -48,7 +48,7 @@ function MediaArtwork({ item, preview = false }: { item: Attachment; preview?: b
 type MediaItem = Attachment & { localIndex?: number };
 
 // Keep the click point attached to the button when the composer scrolls.
-function pointerAnchor(event: Event, trigger?: Element) {
+export function pointerAnchor(event: Event, trigger?: Element) {
   if (!trigger || !(event instanceof MouseEvent) || !event.detail) return undefined;
   const rect = trigger.getBoundingClientRect();
   const x = event.clientX - rect.left;

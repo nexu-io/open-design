@@ -16,7 +16,7 @@ import { mergeSeededOptionTags } from './mergeSeededOptionTags';
 import { ComposerHandoff, useComposerHandoff } from './ComposerHandoff';
 import { gameOptionsDifferFrom } from './gameRemixOptions';
 import { createPortal } from 'react-dom';
-import { hasUnsentDraft, type HomeStarter } from './composerDraftTypes';
+import { hasUnsentDraft } from './composerDraftTypes';
 import { useGameDraftGuard, useGameDraftReady, useGameSessionRetry, useUnsentContent } from '../gameHostBoundary/availability';
 import { gameFetch } from '../gameHostBoundary/api';
 import { getGameRoot } from '../gameHostBoundary/chrome';
@@ -137,7 +137,6 @@ import { hostAppLabel } from '../../../shared/host-default-agent';
 import { compactDirLabel, isInternalManagedStorageDir } from './changedFilePaths';
 import type { AccountHandoffResume } from './useAccountHandoff';
 import type { SuperAgentTurnFeedbackSubmit } from './ExecutionTimeline';
-import { warmModule } from '../utils/chunkLoadRecovery';
 import { lazyWithChunkReload, preloadableLazyWithChunkReload } from '../utils/chunkReload';
 import { loadApprovalCardComponent, loadExecutionTimelineComponent } from './executionTimelinePreload';
 import { buildOptimisticDisplayChat, type SuperAgentPendingSubmission } from './optimisticHandoff';
@@ -341,7 +340,6 @@ export function ConversationStream({
   onOpenRuntimeSettings,
   onOpenModelSettings,
   onOpenGameStudio,
-  onOpenModelHub,
   homeTemplates, onError, onHasDraftChange,
 }: {
   onHasDraftChange?: (hasDraft: boolean) => void; active?: boolean;
@@ -1221,16 +1219,6 @@ export function ConversationStream({
   parkedDraftsRef.current = parkedDrafts;
   const resolvedDraftAccountUserId = resolveDraftAccountUserId(draftOwner, draftAccountUserId);
   const previousDraft = useRef({ draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments });
-  const pendingStarter = useRef<HomeStarter | null>(null);
-  const applyHomeStarter = ({ mode, designModule, options }: HomeStarter) => {
-    enterMode(mode, designModule, options, [
-      'mode',
-      ...Object.keys(options ?? {}),
-      ...(designModule ? [designModule === 'image' ? 'designFormat' : 'designScenario'] : []),
-    ], true);
-    focusComposerAfterModeChange();
-  };
-
   const { recoveredWorkspaceDraft, copiedRecoveredDraft, setCopiedRecoveredDraft } = useRecoveredWorkspaceDraft(resolvedDraftAccountUserId);
 
   // Protect unsent text & attachments across workspace switches (OPEND-8266 review #03).
@@ -1255,8 +1243,6 @@ export function ConversationStream({
     previousDraft.current = { draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments };
     if (previous.effectiveScopeKey === effectiveScopeKey && previous.draftOwner === draftOwner) return;
     const drafts = studioDrafts.current;
-    const starter = pendingStarter.current;
-    pendingStarter.current = null;
     if (previous.draftOwner !== draftOwner) {
       resetSelection({ discardPending: true });
       handleDraftOwnerTransition({
@@ -1303,8 +1289,6 @@ export function ConversationStream({
       modeOptions: initialModeOptions(),
       editedKeys: [], appliedMoneyDefaultPortrait: false, starter: null, example: null,
     }, true);
-    // A shortcut may add a prompt or select a module, but only in the destination draft.
-    if (starter?.mode === draftStudio) applyHomeStarter(starter);
   });
 
   const fillStudioStarter = useCallback((prompt: string) => {
@@ -3649,7 +3633,25 @@ export function ConversationStream({
             <CreationHome
               active={active}
               templates={homeTemplates}
-              onModeIntent={() => { void warmModule(() => import('./ModeResourceShowcase')); }}
+              onShortcutSend={async (prompt, prepare, signal) => {
+                if (signInToSend) {
+                  await startSignInToSend();
+                  return false;
+                }
+                if (uploading || loading || sending || hasPendingApproval || !runnableEngines.length) {
+                  throw new Error(t('Cannot send right now. Please try again later.'));
+                }
+                const scope = effectiveScopeKeyRef.current;
+                const prepared = await prepare(activeUploadChatIdRef.current);
+                if (signal.aborted || !activeRef.current || scope !== effectiveScopeKeyRef.current) return false;
+                if (prepared.attachments.length) onResourcesUploaded?.();
+                return onSend(prompt, {
+                  overrideAttachments: prepared.attachments,
+                  hiddenInstructions: prepared.instructions,
+                  interactionTrack: 'direct',
+                  keepDraftAttachments: true,
+                });
+              }}
               onHomePrompt={applyHomeExample}
               composer={landingComposer}
               examples={isHomeComposer && showPromptStarters && (
@@ -3670,24 +3672,6 @@ export function ConversationStream({
                   ))}
                 </div>
               )}
-              onOpenModelHub={onOpenModelHub}
-              onEnterMode={(mode, designModule, options) => {
-                if (mode === 'game' && onOpenGameStudio && onChangeRequestedMode) {
-                  onOpenGameStudio();
-                  return;
-                }
-                if (onChangeRequestedMode && (mode === 'design' || (mode === 'motion' && options?.motionEngine !== 'video-model'))) {
-                  if (options || designModule) pendingStarter.current = { mode, designModule, options };
-                  else focusComposerAfterModeChange();
-                  if (mode === 'design') onChangeRequestedMode(mode, designModule ?? null);
-                  else onChangeRequestedMode(mode);
-                  return;
-                }
-                // Standalone workspaces switch locally without a mode route.
-                resetModeOptions();
-                applyHomeStarter({ mode, designModule, options });
-                if (mode === 'game') onOpenGameStudio?.();
-              }}
             />
           )
         ) : (

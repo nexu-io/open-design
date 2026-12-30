@@ -1,5 +1,5 @@
 import type {
-  SuperAgentArtifact, SuperAgentChoiceCardResponse, SuperAgentContextTag, SuperAgentDesignModuleId, SuperAgentEngine,
+  SuperAgentArtifact, SuperAgentChoiceCardResponse, SuperAgentContextTag, SuperAgentEngine,
   SuperAgentFollowUpMode, SuperAgentInteractionTrack, SuperAgentPromptSegment, SuperAgentResourceAttachment,
 } from '../../../shared/super-agent';
 import type { ComposerSnapshot } from './ConversationPromptEditor';
@@ -26,12 +26,6 @@ export type AgentSelection = {
   engine: SuperAgentEngine;
   model: string;
   reasoning: string;
-};
-
-export type HomeStarter = {
-  mode: SuperAgentCreationModeId;
-  designModule?: SuperAgentDesignModuleId | null;
-  options?: Partial<ModeComposerOptions>;
 };
 
 // A generated brief can come entirely from default options. Only count composer content.
