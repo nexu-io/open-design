@@ -1126,7 +1126,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       references={submittedReferences}
       canEstimate={active && cloudWeb && selected.provider === 'opendesign' && selected.source === 'live'
         && (!uncertainGrant || (nb3Provider?.mediaEntitlement === 'unknown' && Boolean(billingPlan) && billingPlan !== 'unknown'))
-        && !draft.target && ((scene?.id === 'text-to-image' && !submittedReferences.length)
+        && !draft.target && clipCount === 0 && ((scene?.id === 'text-to-image' && !submittedReferences.length)
           || scene?.id === 'text-to-video' || scene?.id === 'image-to-video')} />;
   const generateAction = guestGrantSignup && hostedGuest
     ? { disabled: busy || uploadingReferences, onClick: () => {

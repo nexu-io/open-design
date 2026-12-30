@@ -9,7 +9,6 @@ import { MAX_TURN_ATTACHMENTS } from './composerUploads';
 import type { motionComposerTracking } from './motionComposerTracking';
 import type { MotionScene } from './motionStarterCards';
 import { isMotionMedia } from './useMotionPreviewTracking';
-import './motionMediaPicker.css';
 export { isMotionMedia };
 
 const AssetPicker = preloadableLazyWithChunkReload(() =>

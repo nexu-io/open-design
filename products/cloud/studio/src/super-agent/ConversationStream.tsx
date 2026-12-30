@@ -937,10 +937,24 @@ export function ConversationStream({
   const currentDraftKeyRef = useRef<DraftKey | null>(null);
   const attachComposerRef = useCallback((handle: ConversationPromptEditorHandle | null) => {
     if (!handle && composerRef.current && composerOwnerKeyRef.current) {
+      const snapshot = composerRef.current.getSnapshot();
       detachedComposerSnapshotRef.current = {
         key: composerOwnerKeyRef.current,
-        snapshot: composerRef.current.getSnapshot(),
+        snapshot,
       };
+      if (
+        !pendingComposerRestoreRef.current
+        && composerOwnerKeyRef.current === currentDraftKeyRef.current
+        && (snapshot.text || snapshot.segments.length || attachmentsRef.current.length)
+      ) {
+        pendingComposerRestoreRef.current = {
+          key: composerOwnerKeyRef.current,
+          text: snapshot.text,
+          segments: snapshot.segments,
+          attachments: attachmentsRef.current,
+          resetHistory: false,
+        };
+      }
     }
     composerRef.current = handle;
     if (handle) {
@@ -2260,6 +2274,18 @@ export function ConversationStream({
     }
     if (motionTabs) restoreSelection(motionSelection);
     applyComposerDraft(snapshot);
+    if (
+      currentDraftKeyRef.current?.startsWith('media:')
+      && (snapshot.text || snapshot.segments.length || snapshot.attachments.length)
+    ) {
+      pendingComposerRestoreRef.current = {
+        key: currentDraftKeyRef.current,
+        text: snapshot.text,
+        segments: snapshot.segments,
+        attachments: snapshot.attachments,
+        resetHistory: false,
+      };
+    }
   };
 
   const handleSubmit = async (overrideBehavior?: SuperAgentFollowUpMode, turnRequestId?: string) => {
