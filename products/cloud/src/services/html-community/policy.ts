@@ -196,19 +196,16 @@ function readHtmlCommunityQuotaLimits(
   };
 }
 
-// Media eligibility can expand independently of private hosting and publishing quotas.
-const PAID_HTML_HOSTING_PLANS = new Set(['plus', 'pro', 'max', 'team', 'enterprise']);
-
 export function createHtmlCommunityPolicy(
   overrides?: Partial<HtmlCommunityQuotaLimits>,
 ): HtmlPolicyPort {
   const limits = readHtmlCommunityQuotaLimits(overrides);
 
   const isPaidViewer = (viewer: HtmlCloudViewer): boolean => {
-    const { plan } = normalizePlanTier(viewer.plan, {
+    const normalized = normalizePlanTier(viewer.plan, {
       subscriptionEntitlementStatus: viewer.subscriptionStatus,
     });
-    return PAID_HTML_HOSTING_PLANS.has(plan) || plan.startsWith('team_');
+    return normalized.mediaEntitlement === 'included';
   };
 
   return {

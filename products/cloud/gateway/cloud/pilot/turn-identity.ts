@@ -31,7 +31,6 @@ export function pilotTurnIdentity(
   const resolveWorkspaceDefaultMediaModels = resolvePilotTurnWorkspaceDefaults(store);
   return {
     owner,
-    ...(grant ? { hasAmrGrant: true } : {}),
     ...(store && issuer ? { turnToken: { ...store, issuer } } : {}),
     ...(resolveWorkspaceDefaultMediaModels ? { resolveWorkspaceDefaultMediaModels } : {}),
   };

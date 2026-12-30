@@ -578,7 +578,6 @@ export function runMediaGenerationPreflight(input: {
   readonly resolvedRefs: readonly { role?: string; assetId?: string; modality?: string; sizeBytes?: number }[];
   readonly requireSignupGrant?: boolean;
   readonly signupGrantModelIds?: readonly string[];
-  readonly sdkMode?: 'quote' | 'submit';
   readonly signup?: { rule: SignupGrantModel; consoleUrl: string };
   readonly tracking?: PreflightTrackingContext;
 }): Record<string, unknown> {
@@ -634,10 +633,7 @@ export function runMediaGenerationPreflight(input: {
     }
     validateReferenceSizesWithGuidance({ resolvedRefs });
     // Resolve pixel aliases before checking grant tiers, but prefer grant defaults over catalog defaults.
-    let parameters = normalizeImagePixelSize(
-      modelForValidation, input.parameters, hasInputRefs, !input.sdkMode,
-    );
-    let explicitParameters = input.parameters;
+    let parameters = normalizeImagePixelSize(modelForValidation, input.parameters, hasInputRefs);
     const nativeParameters = matchedCatalogModel?.nativeOptions?.parameters;
     if (modelForValidation.modality === 'image' && parameters.n !== undefined
       && isRecord(nativeParameters) && !Object.hasOwn(nativeParameters, 'n')) {
@@ -649,8 +645,6 @@ export function runMediaGenerationPreflight(input: {
       }
       parameters = { ...parameters };
       delete parameters.n;
-      explicitParameters = { ...input.parameters };
-      delete explicitParameters.n;
     }
     function applyGrantLimits(candidate: Record<string, unknown>): Record<string, unknown> {
       if (!input.signup) return candidate;
@@ -668,8 +662,6 @@ export function runMediaGenerationPreflight(input: {
       });
     }
     parameters = applyGrantLimits(parameters);
-    // Pricing needs the validated profile. Only SDK submission defers defaults to the SDK.
-    const preserveExplicit = input.sdkMode === 'submit' && !input.signup;
     const isProfileDependentUnmatchedImage =
       modelForValidation.modality === 'image'
       && !matchedCatalogModel
@@ -679,7 +671,7 @@ export function runMediaGenerationPreflight(input: {
       && !/^(?:gpt-image-2\.6-|seedream-5\.(?:0(?:-(?:flash|pro))?|5)$)/.test(modelForValidation.modelId);
     if (isProfileDependentUnmatchedImage) {
       assertOpenDesignMediaRequestParameters(modelForValidation, parameters, prompt);
-      return preserveExplicit ? explicitParameters : parameters;
+      return parameters;
     }
     const normalizedParameters = completeImageOutputProfile(modelForValidation, parameters, hasInputRefs);
     validateImageProfileWithGuidance({
@@ -694,7 +686,7 @@ export function runMediaGenerationPreflight(input: {
     applyGrantLimits(resolvedParams);
     validateGenerationOptions(modelForValidation, resolvedParams, hasInputRefs);
     assertOpenDesignMediaRequestParameters(modelForValidation, resolvedParams, prompt);
-    return preserveExplicit ? explicitParameters : normalizedParameters;
+    return normalizedParameters;
   } catch (error) {
     emitPreflightFailure(tracking, error);
     if (isCloudError(error)) throw error;
