@@ -110,8 +110,68 @@ function captureExports(t: TestContext) {
     assert.ok(typeof props.duration_ms === 'number' && props.duration_ms >= 0);
     return props;
   };
-  return { track, event, env };
+  return { track, event, env, calls };
 }
+
+const completedExport = {
+  workId: 'design', scenario: 'deck', format: 'html', actor: undefined,
+  startedMs: 1000, finishedMs: 1100, outcome: 'success',
+} as const;
+
+test('empty or whitespace Tracert overrides preserve the default collector and site', async t => {
+  const { track, event, env } = captureExports(t);
+  env.TRACERT_ENDPOINT = '';
+  env.TRACERT_SPMA = '  ';
+  await track(completedExport);
+  await event(1);
+  env.TRACERT_ENDPOINT = '  ';
+  env.TRACERT_SPMA = '';
+  await track(completedExport);
+  await event(2);
+});
+
+test('relative Tracert endpoints use the public origin and APP settings take precedence', async t => {
+  const { track, calls, env } = captureExports(t);
+  env.APP_PUBLIC_ORIGIN = 'https://open-design.ai/studio';
+  env.TRACERT_ENDPOINT = ' /collector ';
+  env.TRACERT_SPMA = ' 7 ';
+  await track(completedExport);
+  env.APP_TRACERT_ENDPOINT = '/t/events';
+  env.APP_TRACERT_SPM_A = '3';
+  await track(completedExport);
+  assert.deepEqual(calls.map(({ url, body }) => [url, body.spmA, body.batch[0]?.event]), [
+    ['https://open-design.ai/collector', 7, 'export_finished'],
+    ['https://open-design.ai/t/events', 3, 'export_finished'],
+  ]);
+});
+
+test('relative Tracert endpoints require a valid public origin and cannot switch hosts', async t => {
+  const { track, calls, env } = captureExports(t);
+  env.APP_TRACERT_ENDPOINT = '/t/events';
+  await track(completedExport);
+  env.APP_PUBLIC_ORIGIN = 'http://open-design.ai';
+  await track(completedExport);
+  env.APP_PUBLIC_ORIGIN = 'https://open-design.ai';
+  env.APP_TRACERT_ENDPOINT = '//other.example/t/events';
+  await track(completedExport);
+  env.APP_TRACERT_ENDPOINT = '/\\other.example/t/events';
+  await track(completedExport);
+  assert.equal(calls.length, 0);
+});
+
+test('invalid test run IDs are omitted in test deployments and cannot enable automated test traffic', async t => {
+  const { track, calls, env } = captureExports(t);
+  env.APP_TRACKING_TEST_RUN_ID = 'invalid';
+  await track(completedExport);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]!.body.batch[0]!.properties.test_run_id, undefined);
+  env.NODE_ENV = 'test';
+  await track(completedExport);
+  assert.equal(calls.length, 1);
+  env.APP_TRACKING_TEST_RUN_ID = crypto.randomUUID();
+  await track(completedExport);
+  assert.equal(calls[1]!.body.batch[0]!.properties.test_run_id, env.APP_TRACKING_TEST_RUN_ID);
+});
 
 test('HTML and ZIP send one Tracert export_finished each, with or without PostHog configured', async t => {
   const { track, event, env } = captureExports(t);
