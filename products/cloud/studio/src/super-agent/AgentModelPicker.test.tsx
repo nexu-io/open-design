@@ -179,6 +179,18 @@ it('uses model artwork in the composer and the cloud list regardless of the rout
   }
 });
 
+it('keeps trackpad scrolling over model search from reaching the page while allowing zoom', async () => {
+  await mount({ models: [{ id: 'alpha', label: 'Alpha', source: 'alias' }] });
+  const search = document.querySelector<HTMLInputElement>('.om-sa-model-search input')!;
+  search.focus();
+  // happy-dom's WheelEvent omits the MouseEvent modifier keys.
+  const wheel = (ctrlKey: boolean) => Object.defineProperty(
+    new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -2 }), 'ctrlKey', { value: ctrlKey },
+  );
+  expect(search.dispatchEvent(wheel(false))).toBe(false);
+  expect(search.dispatchEvent(wheel(true))).toBe(true);
+});
+
 it('pins bookmarked cloud models once, searches the full list, and removes empty group labels', async () => {
   vi.stubGlobal('__OM_SOURCE_PRODUCT__', 'opengame');
   setCachedCloudDisklessMode(true);
