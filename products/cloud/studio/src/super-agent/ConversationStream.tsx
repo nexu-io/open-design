@@ -1242,13 +1242,16 @@ export function ConversationStream({
     request: pendingDraftRequestIdRef.current,
     firstSend: firstSendRef.current,
   });
-  function openDetail(item: SuperAgentResourceAttachment, back: () => void) {
+  function openDetail(item: SuperAgentResourceAttachment, back: () => void, resume?: GuestSendDraft) {
     // An upload can start after More skills opens, before a card is chosen.
     if (activeUploadIdRef.current !== null || uploading) {
       back();
-      return;
+      return false;
     }
-    const snapshot = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
+    // Lexical may not have committed the restored text before this layout effect.
+    const snapshot = resume?.previewHome
+      ? { text: resume.previewHome.text, segments: [], mentions: [] }
+      : composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
     const home = parkDraft(captureComposerDraft(snapshot, attachmentsRef.current));
     setDetail({
       item, back, home: { ...home, uploads: uploadBatchItems }, scope: effectiveScopeKey,
@@ -1256,9 +1259,11 @@ export function ConversationStream({
     });
     setUploadBatchItems([]);
     applyComposerDraft({
-      text: '', segments: [], mentions: [], attachments: [item], modeId: null,
+      text: resume?.text ?? '', segments: [], mentions: [],
+      attachments: [item, ...(resume?.attachments ?? []).filter(resource => !isSkillResource(resource))], modeId: null,
       modeOptions: initialModeOptions(), editedKeys: [], appliedMoneyDefaultPortrait: false, starter: null, example: null,
     }, true, setPreviewAttachments);
+    return true;
   }
   function closeDetail() {
     if (!detail || submittingRef.current) return;
@@ -1508,7 +1513,7 @@ export function ConversationStream({
     motionGallery, motionSelection: motionTabs ? motionSelection : undefined, modeId: activeMode?.id ?? null, modeOptions,
     appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl,
   });
-  const { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, verifyingLogin } = useGuestSendDraftLifecycle({
+  const { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, approvedSendId, verifyingLogin } = useGuestSendDraftLifecycle({
     active, cloudGuest, awaitingCloudIdentity, hasMessages: Boolean(chat?.messages.length), draftStudio,
     canSubmit, submittingRef, identity: guestDraftIdentity, activeModeId: activeMode?.id, gameTemplateId: modeOptionsRef.current.gameTemplate?.id,
     // A reload returns to Create. Only an explicit send should carry the preview through sign-in.
@@ -1538,10 +1543,13 @@ export function ConversationStream({
     const { resolvedInstantHandoff, instantTracking, hookId, entryId, studioId, modalAttribution } = signInCtx;
     const signIn = prepareComposerSignIn(routeCtx, signInCtx);
     const shouldAutoSend = !pickerEntryId && !resolvedInstantHandoff && hasDraft;
+    const home = shouldAutoSend && detail && detailItem ? buildGuestSendDraftSnapshot(detail.guestHome) : null;
     const { draft, hasSavedDraft, serializedDraft } = buildInstantSignInDraftSnapshot({
       signInCtx, attachments, projectStarterId: projectStarter?.id, motionGallery, motionSelection: motionTabs ? motionSelection : undefined,
       appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl,
-      shouldAutoSend, buildFallbackSnapshot: options => buildGuestSendDraftSnapshot({ ...guestDraftInput(), ...options }),
+      shouldAutoSend, buildFallbackSnapshot: options => buildGuestSendDraftSnapshot({
+        ...guestDraftInput(), ...options, previewHome: home?.hasSavedDraft ? home.draft : undefined,
+      }),
     });
     const saveRedirectDraft = () => saveGuestSendDraft(hasSavedDraft, serializedDraft);
     const confirm = shouldAutoSend ? startAutoSend(entryId) : null;
@@ -1789,6 +1797,15 @@ export function ConversationStream({
   // Restoring a draft is independent of the login permission checked at submit time.
   // A studio switch first swaps the editor's content; look for that studio's draft after it settles.
   const [settledStudio, setSettledStudio] = useState(draftStudio);
+  const [resumePreview, setResumePreview] = useState<GuestSendDraft | null>(null);
+  // Restore Create first so the normal detail flow can park its text and template together.
+  useLayoutEffect(() => {
+    if (!resumePreview) return;
+    setResumePreview(null);
+    const skill = resumePreview.attachments?.find(isSkillResource);
+    if (!active || !isHomeComposer || !skill || !approvedSendId(resumePreview)) return;
+    if (openDetail(skill, () => {}, resumePreview)) onGuestDraftRestored(resumePreview);
+  }, [resumePreview]);
   useEffect(() => setSettledStudio(draftStudio), [draftStudio]);
   useEffect(() => {
     if (!active || settledStudio !== draftStudio || awaitingCloudIdentity || verifyingLogin || isInstantPreviewMode) return;
@@ -1802,8 +1819,10 @@ export function ConversationStream({
       || editedOptionKeys.current.size || selectedStarterId || (activeMode?.id === 'design' && designReferenceUrl(modeOptionsRef.current)),
     );
     if (chat?.messages.length || draftSeed || gameTemplateSeed || hasLiveDraft || (gameDraftReady && hasDraft)) return;
-    applyRestoredGuestDraft(saved);
-    onGuestDraftRestored(saved);
+    const original = saved.previewHome ?? saved;
+    applyRestoredGuestDraft(original);
+    if (saved.previewHome && approvedSendId(saved)) setResumePreview(saved);
+    else onGuestDraftRestored(original);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- embedded sign-in changes guest state without remounting
   }, [active, draftStudio, settledStudio, cloudGuest, awaitingCloudIdentity, verifyingLogin, gameDraftReady, isInstantPreviewMode]);
 

@@ -9,6 +9,8 @@ import type { AgentRuntimeInfo } from '../../../shared/agent-runtimes';
 import { PILOT_AGENT_ID, PILOT_RUNTIME_ID } from '../../../shared/agent-runtimes';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { readStorage } from '../gameHostBoundary/storage';
+import { completeRedirect, prepareRedirect } from '../../tests/guestLoginTestHarness';
+import { consumeAuthCancelledFromUrl } from '../motion/authRecoveryStore';
 import { NearScreenIntersectionObserver } from '../hooks/intersectionObserverTestUtils';
 import { I18nProvider } from '../i18n/I18n';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
@@ -398,15 +400,19 @@ it.each(['untouched', 'edited'])('restores the guest Create brief after refreshi
   expect(restored.sends).toHaveLength(0);
 });
 
-it('keeps the explicit guest skill submission during a sign-in redirect', async () => {
+it.each(['cancel', 'cancel long brief', 'success', 'success long brief'])('separates Create and skill drafts across a sign-in redirect: %s', async result => {
   cloudState.guest = true;
+  const originalPath = location.pathname + location.search + location.hash;
+  history.replaceState(null, '', '/agent');
+  const success = result.startsWith('success');
+  const brief = result.endsWith('long brief') ? '设计🎨'.repeat(3000) : 'My original brief';
   const openLibrary = vi.fn<(library: CreationLibrary) => void>();
   const requests: EntitlementModalRequest[] = [];
   const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
   try {
-    createHarness([], openLibrary);
+    createHarness([SOCIAL_TEMPLATE], openLibrary);
     await flush();
-    await typeInComposer(editor(), 'Original brief');
+    await typeInComposer(editor(), brief);
     await openSkillPreview(openLibrary, { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' });
     const dialog = document.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
     await typeInComposer(dialog.querySelector<HTMLElement>('.om-sa-composer-editor')!, 'Preview only');
@@ -414,12 +420,43 @@ it('keeps the explicit guest skill submission during a sign-in redirect', async 
     await flush();
     expect(requests).toHaveLength(1);
     await act(async () => { requests[0].onBeforeAuthRedirect?.(); });
+    prepareRedirect(requests[0].entryId!);
     window.dispatchEvent(new PageTransitionEvent('pagehide'));
     expect(JSON.parse(readStorage('session', 'om:sa-guest-send-draft')!)).toMatchObject({
       text: 'Preview only', autoSend: true, attachments: [{ id: 'frontend-design' }],
     });
+    act(() => root!.unmount());
+    if (success) {
+      await completeRedirect();
+      cloudState.guest = false;
+    } else {
+      history.replaceState(null, '', '/agent?auth_cancelled=1');
+      expect(consumeAuthCancelledFromUrl()).toBe(true);
+    }
+    root = createRoot(container!);
+    const restored = createHarness();
+    await flush();
+    if (success) {
+      expect(restored.sends).toHaveLength(1);
+      expect(restored.sends[0].text).toContain('Preview only');
+      expect(restored.sends[0].text).not.toContain(brief);
+      expect(restored.sends[0].meta?.overrideAttachments).toEqual([expect.objectContaining({ id: 'frontend-design' })]);
+      restored.visit('chat');
+    } else {
+      expect(restored.sends).toHaveLength(0);
+      expect(editor().textContent).toBe(brief);
+      expect(restored.getAttachments()).toEqual([SOCIAL_TEMPLATE]);
+      restored.visit('design');
+    }
+    await flush();
+    restored.visit('create');
+    await flush();
+    expect(editor().textContent).toBe(brief);
+    expect(restored.getAttachments()).toEqual([SOCIAL_TEMPLATE]);
+    expect(restored.sends).toHaveLength(success ? 1 : 0);
   } finally {
     unsubscribe();
+    history.replaceState(null, '', originalPath);
   }
 });
 

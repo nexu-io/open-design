@@ -30,10 +30,24 @@ export type GuestSendDraft = GuestDraft & {
   modeOptions?: ModeComposerOptions;
   appliedMoneyDefaultPortrait?: boolean;
   savedAt?: number;
+  previewHome?: GuestSendDraft;
 };
 
 export function consumeGuestSendDraft() {
-  return consumeGuestDraft<GuestSendDraft>('agent');
+  const saved = consumeGuestDraft<GuestSendDraft>('agent');
+  const home = saved?.previewHome;
+  if (saved && home) {
+    // The underlying Create draft is never a second send intent.
+    saved.previewHome = typeof home.text === 'string' && home.composer === 'agent' && home.modeId === null
+      ? {
+          text: home.text, composer: 'agent', modeId: null, example: home.example,
+          gameTemplate: home.gameTemplate, projectStarterId: home.projectStarterId, modeOptions: home.modeOptions,
+          attachments: publicAttachments(home.attachments),
+          templateAttachment: home.templateAttachment && publicAttachments([home.templateAttachment])[0],
+        }
+      : undefined;
+  }
+  return saved;
 }
 
 export interface GuestSendDraftBuildInput {
@@ -56,6 +70,7 @@ export interface GuestSendDraftBuildInput {
   cloneUrl: string;
   autoSend?: boolean;
   idempotencyKey?: string;
+  previewHome?: GuestSendDraft;
 }
 
 export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
@@ -91,6 +106,7 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
     returnTo: currentReturnToPath(),
     savedAt: Date.now(),
     ...(input.autoSend && !selectionOnly ? { autoSend: true } : {}),
+    ...(input.previewHome ? { previewHome: input.previewHome } : {}),
     ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
   };
   const hasSavedDraft = Boolean(hasContent || hasOptions || selectionOnly);
@@ -214,10 +230,15 @@ export function useGuestSendDraftLifecycle(params: {
     routeCtx.suppressed,
   ]);
 
+  function approvedSendId(saved: GuestSendDraft) {
+    const autoSendId = resolveRestoredGuestAutoSendId(saved, cloudGuest);
+    return autoSendId && permission?.approved === autoSendId ? autoSendId : null;
+  }
+
   function onGuestDraftRestored(saved: GuestSendDraft) {
     carried.current = true;
-    const autoSendId = resolveRestoredGuestAutoSendId(saved, cloudGuest);
-    if (autoSendId && permission?.approved === autoSendId) {
+    const autoSendId = approvedSendId(saved);
+    if (autoSendId) {
       expected.current = null;
       setPending(autoSendId);
     }
@@ -236,5 +257,5 @@ export function useGuestSendDraftLifecycle(params: {
     }, { viewKey: `guest_draft_resumed:${restoredEntryId ?? restoredWorkId ?? saved.modeId ?? 'default'}`, studio: picked ? 'game' : routeCtx.studio });
   }
 
-  return { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, verifyingLogin: permission?.verifying };
+  return { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, approvedSendId, verifyingLogin: permission?.verifying };
 }
