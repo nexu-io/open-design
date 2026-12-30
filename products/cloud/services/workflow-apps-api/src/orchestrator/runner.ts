@@ -42,11 +42,8 @@ class MediaTaskFailedError extends Error {
   }
 }
 
-function isTaskGone(err: unknown): boolean {
-  return (
-    err instanceof MediaTaskFailedError ||
-    (err instanceof AmrUpstreamError && (err.status === 404 || err.status === 410))
-  );
+function isNotFound(err: unknown): boolean {
+  return err instanceof AmrUpstreamError && (err.status === 404 || err.status === 410);
 }
 
 /** True while AMR may still hold a paid render for this shot. Check that task before submitting another. */
@@ -363,6 +360,7 @@ export class StandaloneWorkflowRunner {
             : await this.#deps.amr.inspectVideoTask(actor, current.taskId);
       } catch (err) {
         // The task was accepted, so keep reading it through timeouts, 429s and 5xx until the deadline.
+        if (isNotFound(err)) throw new MediaTaskFailedError((err as AmrUpstreamError).message);
         if (err instanceof AmrUpstreamError && !err.retryable) throw err;
       }
     }
@@ -619,7 +617,7 @@ export class StandaloneWorkflowRunner {
       // Upload turnaround reference sheet once to AMR media uploads so every shot locks character consistency
       let amrRefAssetId: string | undefined;
       const turnaroundKey = state.outputs.turnaround?.storageKey;
-      if (turnaroundKey) {
+      if (turnaroundKey && shots.some((s) => s.status !== 'succeeded' && s.status !== 'failed' && !s.mediaJobId)) {
         const refBytes = await this.#deps.storage.getObjectBuffer(turnaroundKey);
         if (refBytes && refBytes.byteLength > 0) {
           amrRefAssetId = await this.#deps.amr.uploadMedia(
@@ -639,9 +637,9 @@ export class StandaloneWorkflowRunner {
 
       // Persist submitted shot task IDs serially so a concurrent POST /cancel always finds in-flight AMR tasks.
       let persistChain: Promise<void> = Promise.resolve();
-      const recordSubmittedShotTask = (shotIndex: number, taskId: string): Promise<void> => {
+      const recordSubmittedShotTask = (shotIndex: number, taskId: string, durationSec: number): Promise<void> => {
         persistChain = persistChain.then(async () => {
-          shots = shots.map((s) => (s.index === shotIndex ? { ...s, status: 'running', mediaJobId: taskId } : s));
+          shots = shots.map((s) => (s.index === shotIndex ? { ...s, status: 'running', mediaJobId: taskId, durationSec } : s));
           state = { ...state, shots };
           await this.saveProgress(run, { currentStep: 'shots', state });
         });
@@ -653,13 +651,14 @@ export class StandaloneWorkflowRunner {
           // A failed shot waits for its own reroll. Rerolling a sibling must not bill it again.
           if (shot.status === 'succeeded' || shot.status === 'failed') return { shot };
           let taskId = shot.mediaJobId;
+          // An accepted task keeps the duration it was submitted with, whatever model is selected now.
+          const duration = taskId ? shot.durationSec : snapDuration(shot.durationSec, matchedVideo);
           try {
             await this.assertRunActive(run, signal);
             const compiledPrompt = compileDramaAdVideoPromptWithSkill(
               { plan, shot, script: run.input.script, aspectRatio, maxLength: MAX_DRAMA_VIDEO_PROMPT_LENGTH },
               skill,
             );
-            const duration = snapDuration(shot.durationSec, matchedVideo);
             const buildPayload = (role: 'reference' | 'first_frame', includeRatio: boolean) => ({
               model: resolvedVideoModelId,
               prompt: compiledPrompt,
@@ -696,7 +695,7 @@ export class StandaloneWorkflowRunner {
               taskId = submitted.taskId;
               if (taskId && (submitted.status === 'queued' || submitted.status === 'running')) {
                 try {
-                  await recordSubmittedShotTask(shot.index, taskId);
+                  await recordSubmittedShotTask(shot.index, taskId, duration);
                 } catch (persistErr) {
                   if (persistErr instanceof RunCancelledError) {
                     await this.#deps.amr.cancelTask(actor, 'video', taskId).catch(() => {});
@@ -736,12 +735,16 @@ export class StandaloneWorkflowRunner {
               return { shot, cancelled: true };
             }
             const msg = shotErr instanceof Error ? shotErr.message : String(shotErr);
+            // A missing download may be an expired link. Only a second look at the same task makes it final.
+            const replaceable =
+              shotErr instanceof MediaTaskFailedError || (Boolean(shot.mediaJobId) && isNotFound(shotErr));
             return {
               shot: {
                 ...shot,
+                durationSec: duration,
                 mediaJobId: taskId,
                 status: 'failed',
-                stage: taskId && !isTaskGone(shotErr) ? 'request_state_unknown' : 'failed',
+                stage: taskId && !replaceable ? 'request_state_unknown' : 'failed',
                 error: msg.slice(0, 500),
               },
             };

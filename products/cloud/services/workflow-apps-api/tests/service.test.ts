@@ -638,7 +638,11 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
       srt: '',
     } as unknown as NonNullable<WorkflowAppRunState['plan']>;
 
-    async function setup(overrides: Partial<CloudAmrClient>, shots: Array<Partial<WorkflowAppShotState>>) {
+    async function setup(
+      overrides: Partial<CloudAmrClient>,
+      shots: Array<Partial<WorkflowAppShotState>>,
+      withReference = false,
+    ) {
       const store = createMemoryWorkflowAppsStore();
       const storage = createMemoryObjectStorage();
       const submittedKeys: string[] = [];
@@ -680,10 +684,17 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
         return run;
       };
       const initial = await read();
+      const outputs = { ...initial.state.outputs };
+      if (withReference) {
+        const storageKey = `workflow-apps/${workspaceId}/${runId}/turnaround.png`;
+        await storage.putObject(storageKey, Buffer.from('sheet'), 'image/png');
+        outputs.turnaround = { slot: 'turnaround', label: 'Sheet', kind: 'image', mimeType: 'image/png', storageKey, url: '', bytes: 5 };
+      }
       await store.updateRunProgress(workspaceId, runId, {
         currentStep: 'shots',
         state: {
           ...initial.state,
+          outputs,
           plan,
           turnaround: { version: 1, prompt: 'Host', status: 'succeeded' },
           shots: shots.map((shot, i) => ({
@@ -803,6 +814,80 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
       await newRunner().tickOnce();
       assert.equal((await read()).status, 'succeeded');
       assert.equal(submittedKeys.length, 1);
+    });
+
+    for (const source of ['asset URL', 'content endpoint'] as const) {
+      it(`checks the original task again when its ${source} returns 404`, async () => {
+        let inspections = 0;
+        let missing = true;
+        const download = async () => {
+          if (missing) throw new AmrUpstreamError(404, 'NOT_FOUND', 'link expired');
+          return { bytes: Buffer.from('clip'), mimeType: 'video/mp4' };
+        };
+        const { submittedKeys, newRunner, read, reroll } = await setup(
+          {
+            async inspectVideoTask(_actor, taskId) {
+              inspections += 1;
+              return { taskId, status: 'succeeded', ...(source === 'asset URL' ? { assetUrl: 'https://cdn.test/x' } : {}) };
+            },
+            downloadBinary: download,
+            downloadVideoContent: download,
+          },
+          [{}],
+        );
+        await newRunner().tickOnce();
+        assert.equal((await read()).state.shots?.[0].stage, 'request_state_unknown');
+        missing = false;
+        await reroll(1);
+        await newRunner().tickOnce();
+        assert.equal((await read()).status, 'succeeded');
+        assert.equal(inspections, 2);
+        assert.equal(submittedKeys.length, 1);
+      });
+    }
+
+    it('allows a replacement once the file is still missing after a second look', async () => {
+      const { submittedKeys, newRunner, read, reroll } = await setup(
+        {
+          async inspectVideoTask(_actor, taskId) {
+            return { taskId, status: 'succeeded', assetUrl: 'https://cdn.test/x' };
+          },
+          async downloadBinary() {
+            throw new AmrUpstreamError(410, 'GONE', 'file deleted');
+          },
+        },
+        [{}],
+      );
+      await newRunner().tickOnce();
+      await reroll(1);
+      await newRunner().tickOnce();
+      assert.equal((await read()).state.shots?.[0].stage, 'failed');
+      assert.equal(submittedKeys.length, 1);
+      await reroll(1);
+      await newRunner().tickOnce();
+      assert.equal(submittedKeys.length, 2);
+    });
+
+    it('recovers an accepted clip without a reference upload and keeps its duration', async () => {
+      const { submittedKeys, newRunner, read, reroll } = await setup(
+        {
+          async uploadMedia() {
+            throw new AmrUpstreamError(503, 'HTTP_503', 'uploads unavailable');
+          },
+          async inspectVideoTask(_actor, taskId) {
+            return { taskId, status: 'succeeded', assetUrl: 'mock://video/ok' };
+          },
+        },
+        [{ status: 'failed', stage: 'request_state_unknown', mediaJobId: 'task_accepted', durationSec: 7 }],
+        true,
+      );
+      await newRunner().tickOnce();
+      await reroll(1, { videoModel: 'another-model' });
+      await newRunner().tickOnce();
+      const run = await read();
+      assert.equal(run.status, 'succeeded');
+      assert.equal(run.state.shots?.[0].durationSec, 7);
+      assert.deepEqual(submittedKeys, []);
     });
 
     it('rerolls one of two failed shots without submitting the other', async () => {
