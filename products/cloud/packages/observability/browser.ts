@@ -723,7 +723,21 @@ function initializeSdkInstance(
             } catch {
               // Domain enrichment must never disrupt event delivery.
             }
-            return initOptions.beforeSend ? initOptions.beforeSend(event, hint) : event;
+            const accepted = initOptions.beforeSend ? initOptions.beforeSend(event, hint) : event;
+            const message = event.exception?.values?.[0]?.value;
+            if (event.tags?.area !== 'motion-preview' ||
+                (message !== 'Preview readiness timeout' && message !== 'Preview first-frame media error')) {
+              return accepted;
+            }
+            // Rebuild after Lens so scope, stack URLs and envelope trace metadata stay out.
+            return Promise.resolve(accepted).then(result => result && ({
+              type: result.type,
+              event_id: result.event_id,
+              timestamp: result.timestamp,
+              exception: { values: [{ type: 'Error', value: message }] },
+              tags: { stage: result.tags?.stage },
+              extra: { elapsedMs: result.extra?.elapsedMs },
+            }));
           },
           beforeSendTransaction(event, hint) {
             if (AUTH_REQUEST.test(event.request?.url ?? '') || AUTH_REQUEST.test(event.transaction ?? '')) return null;
