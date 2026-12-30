@@ -111,6 +111,33 @@ test('approving and retrying after a restart use only the replacement images', a
   }
 });
 
+test('a deleted portrait cast keeps approval reversible and a completed delivery intact', async () => {
+  const { start, restart, missing, videos } = fixture();
+  const { id, path, post, read } = await start({ generateScene: undefined, visualReferences: undefined });
+  const original = (await read()).state.turnaround!;
+  const replacement = photo();
+  const edit = (body: object) => post(path + '/review-image', { target: 'turnaround', ...body });
+  assert.equal((await edit({ action: 'replace', version: 1, replacement })).status, 200);
+  missing.add(replacement.versionId);
+  const reviewVersions = { turnaround: 2 };
+  assert.equal((await post(path + '/confirm', { reviewVersions })).status, 404);
+  assert.equal((await post('/approve-batch', { runIds: [id], reviewVersions: { [id]: reviewVersions } })).status, 404);
+  assert.equal((await read()).status, 'awaiting_confirmation');
+  assert.equal(videos().length, 0);
+
+  assert.equal((await edit({ action: 'restore', version: 2, restoreVersion: 1 })).status, 200);
+  assert.equal((await post(path + '/confirm', { reviewVersions: { turnaround: 3 } })).status, 200);
+  const { runner } = restart();
+  for (let i = 0; i < 3; i++) await runner.tickOnce();
+  const delivered = await read();
+  assert.equal(delivered.status, 'succeeded');
+  assert.ok(delivered.state.outputs.final);
+  missing.add(original.versionId!);
+  assert.equal((await post(path + '/shots/1/reroll', {})).status, 404);
+  assert.deepEqual(await read(), delivered);
+  assert.equal(videos().length, 2);
+});
+
 test('before planning, require inspiration photos; at approval, check the product attached by the saved plan', async () => {
   const { start, restart, item, inspiration, missing, videos } = fixture();
   missing.add(inspiration.versionId);
@@ -153,7 +180,7 @@ test('a mixed approval batch checks the standalone product only for the plan tha
   missing.add(templatePhoto.versionId);
   lookedUp.length = 0;
   await runner.preflightVideos(owner, app, [template, run]);
-  assert.deepEqual(lookedUp.sort(), [run.input.sceneReference!.versionId, product.versionId].sort());
+  assert.deepEqual(lookedUp.sort(), [run.state.turnaround!.versionId, run.input.sceneReference!.versionId, product.versionId].sort());
   missing.add(product.versionId);
   await assert.rejects(runner.preflightVideos(owner, app, [run, template]), { code: 'ASSET_VERSION_UNAVAILABLE' });
   await assert.rejects(runner.preflightVideos(makeAuth({ scopes: ['media:generate'] }), app, [template]),

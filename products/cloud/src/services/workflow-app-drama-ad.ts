@@ -2,8 +2,8 @@ import { visualSourceIndices } from '../../shared/drama-ad-visual.ts';
 import { incompatibleDramaClip } from '../../shared/drama-ad-video.ts';
 import { dramaDurations } from '../../shared/drama-ad-video-options.ts';
 import { planDramaScript } from '../../shared/drama-ad-timeline.ts';
-import { checkedTargetDurations } from './workflow-app-drama-target.ts';
-import { hasDramaReferences, preflightReferences } from './workflow-app-drama-references.ts';
+import { checkedTargetDurations, verifyDramaTargetPlan } from './workflow-app-drama-target.ts';
+import { hasDramaReferences, preflightReferences, validateDramaCasts, type ReferenceStage } from './workflow-app-drama-references.ts';
 import {
   DRAMA_AD_MODEL_PRESETS,
   findDramaAdModelPreset,
@@ -99,9 +99,9 @@ export function checkDramaLandscape(app: WorkflowAppDefinition, inputs: readonly
 export function preflightDramaProducts(
   deps: Pick<DramaAdRunnerContext, 'resolveProducts' | 'listModels'>,
   actor: AuthContext, app: WorkflowAppDefinition, inputs: readonly WorkflowAppRunInput[],
-  videoOnly = false, useSheetOnly?: boolean,
+  stage: ReferenceStage = 'planning', useSheetOnly?: boolean,
 ) {
-  return preflightReferences(deps, actor, app, inputs, dramaAdConfig, videoOnly, useSheetOnly);
+  return preflightReferences(deps, actor, app, inputs, dramaAdConfig, stage, useSheetOnly);
 }
 
 async function loadLiveModels(ctx: DramaAdRunnerContext, actor: AuthContext): Promise<readonly Model[]> {
@@ -280,10 +280,7 @@ export async function advanceDramaAdRun(
     throw new Error('The saved storyboard does not preserve the requested original timing.');
   }
   const targetDurations = run.input.targetDurationSec ? run.input.adaptedDurationsSec : undefined;
-  if (targetDurations && (needsImage || needsVideo)) {
-    verifyDramaEstimate(targetDurations, state.plan.beats);
-    if (!state.plan.sourceTimeline) verifyDramaEstimate(targetDurations, state.shots ?? []);
-  }
+  if (needsImage || needsVideo) verifyDramaTargetPlan(run.input, state.plan, state.shots ?? []);
   if (state.plan.sourceTimeline && (needsImage || needsVideo)) {
     verifyDramaSourceTimeline(
       run.input.script || run.input.title || run.title, cfg.shotCount, state.shots ?? [], savedTimelineMode(state.plan), state.plan.templateId,
@@ -304,7 +301,7 @@ export async function advanceDramaAdRun(
       // Previously queued redraws can still carry the superseded scene pin.
       const input = state.scene?.status === 'pending' ? reviewedSceneInput(run.input, state.scene) : run.input;
       liveModels = hasReferences
-        ? await preflightDramaProducts(ctx, actor, app, [input], true, Boolean(state.plan.templateId))
+        ? await preflightDramaProducts(ctx, actor, app, [input], 'imageOrder', Boolean(state.plan.templateId))
         : await loadLiveModels(ctx, actor);
       checkDramaLandscape(app, [run.input], liveModels);
       if (state.plan.templateId) checkTemplateModel(liveModels, cfg, state.shots ?? []);
@@ -349,7 +346,7 @@ export async function advanceDramaAdRun(
     if (needsVideo) {
       if (state.scene) checkReviewVersions(run, { turnaround: state.turnaround.version, scene: state.scene.version });
       liveModels = hasReferences
-        ? await preflightDramaProducts(ctx, actor, app, [run.input], true, Boolean(state.plan.templateId))
+        ? await preflightDramaProducts(ctx, actor, app, [run.input], 'video', Boolean(state.plan.templateId))
         : await loadLiveModels(ctx, actor);
     }
     const target = resolveDramaAdVideoTarget({
@@ -385,15 +382,7 @@ export async function advanceDramaAdRun(
     }
     if (needsVideo) {
       // Recheck access once before fan-out: a reviewed sheet can be deleted or revoked before approval.
-      const ref = turnaroundRef[0];
-      if (!ref) throw new Error('The turnaround image is unavailable. No video was submitted.');
-      if (ctx.resolveProducts) {
-        const [image] = await ctx.resolveProducts(actor, [ref]);
-        if (!image || image.assetId !== ref.assetId || image.versionId !== ref.versionId ||
-            image.modality !== 'image' || !Number.isSafeInteger(image.sizeBytes) || image.sizeBytes < 1) {
-          throw new Error('The turnaround image is unavailable. No video was submitted.');
-        }
-      }
+      await validateDramaCasts(ctx, actor, [state.turnaround]);
     }
     if (needsVideo && (hasReferences || state.plan.templateId)) {
       if (turnaroundRef.length !== 1 || turnaroundRef[0].role !== 'reference') {

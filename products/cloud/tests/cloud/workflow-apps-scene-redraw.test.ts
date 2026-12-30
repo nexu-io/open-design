@@ -53,10 +53,10 @@ async function setup(uploaded = false) {
   assert.equal(original.status, 'awaiting_confirmation', original.errorMessage ?? undefined);
   seen.length = 0;
   return {
-    original, read, worker, missing, seen, models, store, actor,
+    original, read, worker, missing, seen, models, store, actor, post,
     jobs: () => [...media.jobsById.values()],
     edit: (body: unknown) => post('/' + runId + '/review-image', body),
-    approve: (scene: number) => post('/' + runId + '/confirm', { reviewVersions: { turnaround: 1, scene } }),
+    approve: (scene: number, turnaround = 1) => post('/' + runId + '/confirm', { reviewVersions: { turnaround, scene } }),
   };
 }
 
@@ -111,7 +111,6 @@ test('a redraw checks actual dependencies and reserves video capacity for the re
   const reference = { ...redraw, mode: 'reference', references: [replacement] };
   missing.add(previous.versionId);
   assert.equal((await edit({ ...redraw, mode: 'adjust', feedback: 'Make it sunny.' })).status, 404);
-  assert.equal((await edit({ ...redraw, target: 'turnaround' })).status, 404);
   missing.add(replacement.versionId);
   assert.equal((await edit(reference)).status, 404);
   missing.delete(replacement.versionId);
@@ -130,4 +129,53 @@ test('a redraw checks actual dependencies and reserves video capacity for the re
   assert.equal((await read()).state.scene?.version, 3);
   assert.equal((await read()).status, 'awaiting_confirmation');
   assert.equal(jobs().length, 3);
+});
+
+for (const mode of ['regenerate', 'adjust']) {
+  test('cast ' + mode + ' skips a deleted scene until video approval', async () => {
+    const { edit, original, missing, seen, worker, read, jobs, approve } = await setup();
+    const pinned = original.input.sceneReference!;
+    missing.add(pinned.versionId);
+    const cast = original.state.turnaround!;
+    const feedback = mode === 'adjust' ? 'Add a red scarf.' : undefined;
+    assert.equal((await edit({ ...redraw, mode, target: 'turnaround', feedback })).status, 200);
+    await worker().tickOnce();
+    const ready = await read();
+    assert.equal(ready.status, 'awaiting_confirmation', ready.errorMessage ?? undefined);
+    assert.equal(ready.state.turnaround?.version, 2);
+    assert.deepEqual(ready.state.scene, original.state.scene);
+    assert.deepEqual(jobs()[2].references, mode === 'adjust' ? [{ assetId: cast.assetId, versionId: cast.versionId }] : []);
+    assert.ok(!seen.includes(pinned.versionId));
+    assert.equal((await approve(1, 2)).status, 404);
+    assert.ok(seen.includes(pinned.versionId));
+    assert.equal(jobs().length, 3);
+  });
+}
+
+test('a fixed scene replaces only explicitly tagged set sources and keeps other image numbers', async () => {
+  const { post, original, missing, seen, worker, jobs, models } = await setup(true);
+  const before = jobs().length;
+  models[1] = { ...models[1], maxInputImages: 3 };
+  const [source, cast, product] = [asset(), asset(), asset()];
+  const pinned = original.input.sceneReference!;
+  const item = {
+    ...original.input, visualReferences: [source, cast], visualReferenceTargets: ['scene', 'turnaround'], productReference: product,
+  };
+  const submit = (changes = {}) => post('', { items: [{ ...item, ...changes }], mode: 'confirm_turnaround' });
+  missing.add(source.versionId);
+  assert.equal((await submit({ visualReferenceTargets: undefined })).status, 404);
+  assert.equal((await submit({ sceneReference: undefined, generateScene: true })).status, 404);
+  for (const required of [cast, pinned, product]) {
+    missing.add(required.versionId);
+    assert.equal((await submit()).status, 404);
+    missing.delete(required.versionId);
+  }
+  seen.length = 0;
+  assert.equal((await submit()).status, 201);
+  await worker().tickOnce();
+  await worker().tickOnce();
+  assert.ok(!seen.includes(source.versionId));
+  assert.equal(jobs().length, before + 1);
+  assert.deepEqual(jobs()[before].references, [cast, product]);
+  assert.match(jobs()[before].prompt, /图1 = 画面要求中的参考图2|Image 1 = .*2/);
 });

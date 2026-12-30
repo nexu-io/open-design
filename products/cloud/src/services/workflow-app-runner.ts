@@ -1,7 +1,7 @@
 import { templateTimeline } from '../../shared/drama-ad-template.ts';
 import { checkUnquotedFeed } from './workflow-app-drama-template.ts';
 import { dramaScene } from './workflow-app-drama-scene.ts';
-import { checkedTargetDurations } from './workflow-app-drama-target.ts';
+import { checkedTargetDurations, preflightVideoTiming, type DramaVideoRetry } from './workflow-app-drama-target.ts';
 import { randomUUID } from 'node:crypto';
 import {
   workflowAssetContentPath,
@@ -14,13 +14,12 @@ import {
   type WorkflowAppStepStatus,
 } from '../../shared/workflow-apps.ts';
 import type { Model } from '../../shared/gateway.ts';
-import { retryDramaSplits } from '../../shared/drama-ad-video.ts';
 import type { AuthContext } from '../contracts/auth.ts';
 import type { StoragePort } from '../contracts/storage.ts';
 import type { Logger } from '../infra/logger.ts';
 import type { MediaJobPort } from '../routes/models.ts';
 import { prepareDramaImage } from './workflow-app-drama-images.ts';
-import { hasDramaReferences, preflightReferences, resolveImages } from './workflow-app-drama-references.ts';
+import { hasDramaReferences, preflightReferences, resolveImages, validateDramaCasts } from './workflow-app-drama-references.ts';
 import { failUnsubmittedImageEdit, reviewReplacement, updateReviewImage } from './workflow-app-drama-review.ts';
 import { advanceDramaAdRun, dramaAdConfig, checkDramaLandscape, preflightDramaProducts, type ResolveDramaProducts } from './workflow-app-drama-ad.ts';
 import {
@@ -157,16 +156,23 @@ export class WorkflowAppRunner {
     }
   }
 
-  async preflightVideos(actor: AuthContext, app: WorkflowAppDefinition, runs: readonly WorkflowAppRunRecord[]) {
+  async preflightVideos(
+    actor: AuthContext, app: WorkflowAppDefinition, runs: readonly WorkflowAppRunRecord[], retry?: DramaVideoRetry,
+  ) {
+    const deps = { resolveProducts: this.resolveProducts, listModels: this.listModels };
+    if (app.orchestratorKind === 'drama_ad') {
+      const casts = runs.flatMap(run => run.state.turnaround?.status === 'succeeded' ? [run.state.turnaround] : []);
+      await validateDramaCasts(deps, actor, casts);
+    }
     // Approval batches can mix template and free-form plans. Use the same saved
     // plan as the video worker, even when a newer planner would route differently.
     const plans = new Map(runs.map(run => [run.input, Boolean(run.state.plan?.templateId)]));
     const items = runs.map(run => run.input);
-    const models = await preflightReferences(
-      { resolveProducts: this.resolveProducts, listModels: this.listModels }, actor, app, items, dramaAdConfig, true, plans,
-    );
-    if (items.some(item => item.aspectRatio === '16:9')) {
-      checkDramaLandscape(app, items, models.length ? models : await this.listModels?.(actor) ?? []);
+    const models = await preflightReferences(deps, actor, app, items, dramaAdConfig, 'video', plans);
+    if (retry?.retrySplits || items.some(item => item.aspectRatio === '16:9' || item.targetDurationSec !== undefined)) {
+      const catalog = models.length ? models : await this.listModels?.(actor) ?? [];
+      checkDramaLandscape(app, items, catalog);
+      for (const run of runs) preflightVideoTiming(run, catalog, retry);
     }
   }
 
@@ -182,22 +188,12 @@ export class WorkflowAppRunner {
     const { input, state } = updateReviewImage(run, edit, new Date().toISOString());
     // prepareDramaImage validates the actual inputs for this revision, which can
     // be much smaller than the original sheet's reference list.
-    const models = await preflightDramaProducts(deps, actor, app, [input], true, Boolean(state.plan?.templateId));
+    const models = await preflightDramaProducts(deps, actor, app, [input], 'imageOrder', Boolean(state.plan?.templateId));
     await prepareDramaImage(
       deps, actor, { ...run, input, state }, dramaAdConfig(app, input),
       models.length ? models : await this.listModels?.(actor) ?? [], edit.target,
     );
     return undefined;
-  }
-
-  async planRetrySplits(actor: AuthContext, app: WorkflowAppDefinition, run: WorkflowAppRunRecord, videoModel: string) {
-    if (app.orchestratorKind !== 'drama_ad') return undefined;
-    const models = hasDramaReferences(run.input)
-      ? await preflightDramaProducts({ resolveProducts: this.resolveProducts, listModels: this.listModels },
-        actor, app, [{ ...run.input, videoModel }], true, Boolean(run.state.plan?.templateId))
-      : await this.listModels?.(actor);
-    return retryDramaSplits(run, models?.find(m => m.modality === 'video' &&
-      (m.modelId === videoModel || m.id === videoModel)));
   }
 
   /** Trigger a prompt background tick after creating or confirming a run. */

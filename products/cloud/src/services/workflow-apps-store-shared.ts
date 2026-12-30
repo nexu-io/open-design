@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DramaRetrySplit } from '../../shared/drama-ad-video.ts';
 import { dramaShotEditor, type DramaShotEdit } from '../../shared/drama-ad-shot-edit.ts';
 import { compileDramaAdVideoPrompt } from './workflow-app-drama-director.ts';
+import { verifyDramaTargetPlan } from './workflow-app-drama-target.ts';
 import { expandRetryShots } from './workflow-app-retry-split.ts';
 import { checkReviewVersions, updateReviewImage } from './workflow-app-drama-review.ts';
 import { buildSrtFromBeats } from './workflow-app-runner-helpers.ts';
@@ -493,6 +494,13 @@ export function buildRerollShotState(
     for (const split of retrySplits) {
       const source = shots.find(s => s.index === split.index);
       if (source) delete nextOutputs[source.slot];
+    }
+  }
+  if (plan && existing.input.targetDurationSec !== undefined) {
+    try {
+      verifyDramaTargetPlan(existing.input, plan, nextShots);
+    } catch (cause) {
+      throw new CloudError('VERSION_CONFLICT', 'Clip timing changed. Review the retry estimate.', { status: 409, cause });
     }
   }
   return {

@@ -150,9 +150,9 @@ it('quotes smart timing against the selected frame, including a landscape-only s
   expect(draftRunItem(draft, 'Tea', landscape.id)).toMatchObject({ aspectRatio: '16:9', adaptedDurationsSec: durations });
 });
 
-it('keeps the approved ratio when reopening a run and blocks retries on an incompatible model', async () => {
+function landscapeDelivery(): WorkflowAppRunRecord {
   const now = new Date().toISOString();
-  const run: WorkflowAppRunRecord = {
+  return {
     ...actor, runId: 'wide', batchId: 'test', appSlug: 'drama-ad', title: 'Landscape run',
     mode: 'auto', status: 'succeeded', currentStep: 'completed', input: {
       title: 'Landscape run', videoModel: 'landscape', aspectRatio: '16:9',
@@ -169,6 +169,10 @@ it('keeps the approved ratio when reopening a run and blocks retries on an incom
       }],
     },
   };
+}
+
+it('keeps the approved ratio when reopening a run and blocks retries on an incompatible model', async () => {
+  const run = landscapeDelivery();
   const requests = await start([portrait, landscape], [run]);
   // A draft can have a different frame from a previously completed ad.
   await typeScript();
@@ -181,6 +185,70 @@ it('keeps the approved ratio when reopening a run and blocks retries on an incom
   expect(stage.textContent).toContain('portrait cannot use a turnaround for landscape video.');
   expect(stage.textContent).toContain('Compatible model: landscape.');
   expect(requests).toHaveLength(0);
+});
+
+const fiveOnly = { ...dual, nativeOptions: { ...dual.nativeOptions, durations: { values: [5] } } };
+
+function tenSecondRun(status: 'succeeded' | 'failed' | 'pending', { fixed = true, dialogue = false } = {}): WorkflowAppRunRecord {
+  const base = landscapeDelivery();
+  const done = status === 'succeeded';
+  return {
+    ...base, status: done ? 'succeeded' : 'failed', currentStep: done ? 'completed' : 'shots',
+    input: { ...base.input, ...(fixed && { targetDurationSec: 10, adaptedDurationsSec: [10] }) },
+    state: {
+      ...base.state, outputs: done ? base.state.outputs : {},
+      plan: { title: '', visualStyle: '', characters: [], beats: [], srt: '', sourceTimeline: dialogue },
+      shots: [{ ...base.state.shots![0], status, durationSec: 10, url: done ? '/wide-01.mp4' : undefined }],
+    },
+  };
+}
+
+it.each([
+  { video: fiveOnly, warning: 'magi-2 cannot render 10s clips.' },
+  { video: { ...dual, nativeOptions: { ratios: ['16:9', '9:16'] } }, warning: 'Choose a video model that supports a fixed duration.' },
+])('blocks incompatible redo on fixed-duration deliveries with "$warning"', async ({ video, warning }) => {
+  const run = tenSecondRun('succeeded');
+  await start([video], [run]);
+  await act(async () => button(run.title, container.querySelector('#od-wa-queue')!).click());
+  await act(async () => button('Original clips (1)').click());
+  expect(button('Redo clip').disabled).toBe(true);
+  expect(container.querySelector('.od-wa-stage')?.textContent).toContain(warning);
+  await act(async () => button('Redo clip').click());
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(container.querySelector('.od-wa-stage video')?.getAttribute('src')).toBe('/wide.mp4');
+});
+
+it.each(['failed', 'pending'] as const)('blocks an incompatible fixed-duration %s batch before charging', async status => {
+  const run = tenSecondRun(status);
+  await start([fiveOnly], [run]);
+  await act(async () => button(run.title, container.querySelector('#od-wa-queue')!).click());
+  const stage = container.querySelector('.od-wa-stage')!;
+  expect(stage.textContent).toContain('magi-2 cannot render 10s clips.');
+  expect(button(status === 'failed' ? 'Retry failed with' : 'Continue with', stage).disabled).toBe(true);
+  if (status === 'failed') expect(button('Retry · Billed again', stage).disabled).toBe(true);
+});
+
+it('allows the two-part dialogue retry but keeps the unsupported single retry disabled', async () => {
+  const run = tenSecondRun('failed', { dialogue: true });
+  await start([fiveOnly], [run]);
+  await act(async () => button(run.title, container.querySelector('#od-wa-queue')!).click());
+  const stage = container.querySelector('.od-wa-stage')!;
+  expect(button('Split and retry with magi-2 (2 clips)', stage).disabled).toBe(false);
+  expect(button('Retry · Billed again', stage).disabled).toBe(true);
+  expect(stage.textContent).not.toContain('cannot render');
+});
+
+it.each([
+  { fixed: false, video: fiveOnly },
+  { fixed: true, video: { ...dual, nativeOptions: { ...dual.nativeOptions, durations: { values: [10] } } } },
+])('allows compatible free-form redo even when the quote is unavailable (fixed=$fixed)', async ({ fixed, video }) => {
+  const run = tenSecondRun('succeeded', { fixed });
+  await start([video], [run]);
+  await act(async () => button(run.title, container.querySelector('#od-wa-queue')!).click());
+  await act(async () => button('Original clips (1)').click());
+  expect(button('Redo clip').disabled).toBe(false);
+  await act(async () => button('Redo clip').click());
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Estimate unavailable');
 });
 
 it('localizes a cancelled step and never surfaces a parser exception in an upload toast', async () => {

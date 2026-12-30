@@ -301,6 +301,21 @@ export function resolveDramaPlanSchedule(input: {
 
 type TimelineShot = Pick<WorkflowAppShotState, 'index' | 'dialogue' | 'lines' | 'durationSec' | 'retryPart'>;
 
+/** The quote and dialogue replay must interpret the same adjacent retry pair. */
+export function dramaRetryCut(
+  shots: readonly Pick<WorkflowAppShotState, 'retryPart'>[], offset: number, sourceIndex: number, durationSec: number,
+): number | undefined {
+  const first = shots[offset]?.retryPart;
+  if (!first) return;
+  const second = shots[offset + 1]?.retryPart;
+  if (first.sourceIndex !== sourceIndex || first.part !== 1 ||
+      second?.sourceIndex !== sourceIndex || second.part !== 2 || second.firstSec !== first.firstSec ||
+      !validDramaRetryCut(first.firstSec, durationSec)) {
+    throw new Error('Invalid retry clip pair. Please recheck the storyboard.');
+  }
+  return first.firstSec;
+}
+
 function matchesTimelineShot(
   shot: TimelineShot,
   index: number,
@@ -418,25 +433,13 @@ export function verifyDramaSourceTimeline(
   }
   const expected: { durationSec: number; lines: readonly WorkflowAppPlanLine[] }[] = [];
   for (const [i, source] of sources.entries()) {
-    const next = shots[expected.length]?.retryPart;
-    if (!next || templateId) {
+    const cut = !templateId && dramaRetryCut(shots, expected.length, i + 1, source.durationSec);
+    if (!cut) {
       expected.push(source);
       continue;
     }
-    const second = shots[expected.length + 1]?.retryPart;
-    const restSec = source.durationSec - next.firstSec;
-    if (
-      next.sourceIndex !== i + 1 ||
-      next.part !== 1 ||
-      second?.sourceIndex !== i + 1 ||
-      second.part !== 2 ||
-      next.firstSec !== second.firstSec ||
-      !validDramaRetryCut(next.firstSec, source.durationSec)
-    ) {
-      throw new Error('Invalid retry clip pair. Please recheck the storyboard.');
-    }
-    const [a, b] = splitDramaDialogue(source.lines, source.durationSec, next.firstSec);
-    expected.push({ durationSec: next.firstSec, lines: a }, { durationSec: restSec, lines: b });
+    const [a, b] = splitDramaDialogue(source.lines, source.durationSec, cut);
+    expected.push({ durationSec: cut, lines: a }, { durationSec: source.durationSec - cut, lines: b });
   }
   if (!expected.length || expected.length !== shots.length) {
     throw new Error('Storyboard no longer matches the script. Please replan before generating.');

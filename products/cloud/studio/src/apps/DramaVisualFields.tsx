@@ -71,6 +71,8 @@ export function VisualReferences({ photos, update, disabled, preview, label, val
                   <img className="od-wa-product-thumb" src={assetMediaUrl(photo.reference.assetId, photo.reference.versionId)} alt={photo.name} />
                   {name}
                 </Button>
+              ) : photo.status === 'unavailable' ? (
+                <span role="status">{name} · {t('Scene image')} · {t('Unavailable')}</span>
               ) : <span role="status">{name} · {photo.status === 'uploading' ? t('Uploading reference...') : t('Upload failed')}</span>}
               {chooseTargets && photo.status === 'ready' && (
                 <Select label={t('Use for Image {n}', { n: i + 1 })} value={photo.target ?? 'unset'} disabled={disabled}

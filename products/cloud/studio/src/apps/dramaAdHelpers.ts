@@ -24,6 +24,7 @@ export type DraftProductPhoto =
   | { readonly status: 'uploading'; readonly controller: AbortController }
   | { readonly status: 'invalid' }
   | { readonly status: 'failed'; readonly name?: string; readonly unconfirmed?: boolean }
+  | { readonly status: 'unavailable'; readonly target: 'scene'; readonly reference: NonNullable<WorkflowAppRunInput['productReference']> }
   | {
       readonly status: 'ready';
       readonly target?: NonNullable<WorkflowAppRunInput['visualReferenceTargets']>[number];
@@ -270,7 +271,8 @@ export function fittedClipNotice(drafts: readonly PlannedDraft[], model: Model |
 }
 
 export function draftRunItem(draft: PlannedDraft, title: string, videoModel?: string) {
-  const visuals = draft.visualPhotos?.filter(photo => photo.status === 'ready') ?? [];
+  // Retain the original numbers, including inactive sources behind a pinned scene.
+  const visuals = draft.visualPhotos?.filter(photo => photo.status === 'ready' || photo.status === 'unavailable') ?? [];
   const targets = visuals.flatMap(photo => photo.target ? [photo.target] : []);
   return {
     title,

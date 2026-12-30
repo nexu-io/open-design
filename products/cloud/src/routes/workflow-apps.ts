@@ -21,6 +21,7 @@ import type { Logger } from '../infra/logger.ts';
 import type { AssetLibraryService } from '../services/asset-library-service.ts';
 import { findWorkspaceMediaRequest } from '../services/media-job-lookup.ts';
 import { findDramaSceneJobId, type SceneRequestLookup } from '../services/workflow-app-drama-scene.ts';
+import type { DramaVideoRetry } from '../services/workflow-app-drama-target.ts';
 import { hasDramaReferences } from '../services/workflow-app-drama-references.ts';
 import { parseReviewBatch, parseReviewEdit, parseReviewVersions } from './workflow-app-drama-review.ts';
 import type { MediaJobPort } from './models.ts';
@@ -91,13 +92,18 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
 
   // A teammate can act on an existing run. Check their own access, in addition
   // to the runner rechecking the creator's access when submitting generation.
-  async function checkRunProduct(auth: AuthContext, slug: string, runId: string, videoOnly: boolean, videoModel?: string) {
+  async function checkRunProduct(auth: AuthContext, slug: string, runId: string, videoOnly: boolean, retry?: DramaVideoRetry) {
     const run = await deps.store.getRun(workspaceOwner(auth), slug, runId);
-    if (!run || (!hasDramaReferences(run.input) && run.input.aspectRatio !== '16:9')) return;
+    if (!run || (!videoOnly && !hasDramaReferences(run.input) && run.input.aspectRatio !== '16:9')) return;
     const found = await deps.store.getApp(slug, auth.workspaceId);
     if (!found) throw new CloudError('NOT_FOUND', 'Workflow app not found', { status: 404 });
     if (videoOnly) {
-      await deps.runner.preflightVideos(auth, found, [videoModel ? { ...run, input: { ...run.input, videoModel } } : run]);
+      if (retry?.retrySplits && found.orchestratorKind !== 'drama_ad') {
+        throw new CloudError('INVALID_ARGUMENT', 'Only drama clips can be split.', { status: 400 });
+      }
+      const videoModel = retry?.videoModel;
+      const selected = videoModel ? { ...run, input: { ...run.input, videoModel } } : run;
+      await deps.runner.preflightVideos(auth, found, [selected], retry);
     } else {
       await deps.runner.preflightProducts(auth, found, [run.input]);
     }
@@ -444,18 +450,11 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
               s && Number.isInteger(s.index) && validDramaRetryCut(s.firstSec))) {
           throw new CloudError('INVALID_ARGUMENT', 'Invalid split retry request', { status: 400 });
         }
-        const slug = c.req.param('slug');
-        const run = await deps.store.getRun(workspaceOwner(auth), slug, c.req.param('runId'));
-        const app = await deps.store.getApp(slug, auth.workspaceId);
-        if (!app || !run) throw new CloudError('NOT_FOUND', 'Workflow run not found', { status: 404 });
-        retrySplits = await deps.runner.planRetrySplits(auth, app, run, videoModel);
-        if (!retrySplits || retrySplits.length !== requested.length || retrySplits.some((split, i) =>
-          split.index !== requested[i].index || split.firstSec !== requested[i].firstSec)) {
-          throw new CloudError('VERSION_CONFLICT', 'Clip timing or model changed. Review the retry estimate.', { status: 409 });
-        }
-      } else {
-        await checkRunProduct(auth, c.req.param('slug'), c.req.param('runId'), true, videoModel);
+        retrySplits = requested.map(({ index, firstSec }) => ({ index, firstSec }));
       }
+      await checkRunProduct(auth, c.req.param('slug'), c.req.param('runId'), true, {
+        videoModel, shotIndex, retryAllFailed, retrySplits,
+      });
       const updated = await deps.store.rerollShot(
         workspaceOwner(auth),
         c.req.param('slug'),

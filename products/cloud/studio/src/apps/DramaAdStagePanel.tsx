@@ -2,6 +2,7 @@ import { Button } from 'open-design-ui/button';
 import { useState } from 'react';
 import { dramaShotEditor, type DramaShotEdit } from '../../../shared/drama-ad-shot-edit';
 import { retryDramaSplits, supportsDramaProductReference, supportsDramaSceneReference } from '../../../shared/drama-ad-video';
+import { dramaDurations } from '../../../shared/drama-ad-video-options';
 import type { Model } from '../../../shared/gateway';
 import {
   canRecoverDuringRender,
@@ -138,7 +139,12 @@ export function DramaAdStagePanel({
   const acceptsReferences = (model: Model) => (!directProduct || supportsDramaProductReference(model)) &&
     (!scene || supportsDramaSceneReference(model, directProduct));
   const missingReferenceSupport = selectedVideoModel && !acceptsReferences(selectedVideoModel);
-  const frameWarning = dramaVideoWarning(selectedVideoModel, [], t, alternativeVideoModels.filter(acceptsReferences), [runRatio]);
+  const alternatives = alternativeVideoModels.filter(acceptsReferences);
+  const frameWarning = dramaVideoWarning(selectedVideoModel, [], t, alternatives, [runRatio]);
+  const fixedTarget = selectedRun?.input.targetDurationSec !== undefined;
+  const durationOptions = selectedVideoModel && selectedVideoModel.source !== 'builtin' && dramaDurations(selectedVideoModel);
+  const hasLockedDuration = (shot: WorkflowAppShotState) =>
+    Boolean(fixedTarget || templateId || selectedRun?.state.plan?.sourceTimeline || shot.promptEdited);
   const retrySplits = selectedRun && !templateId && !modelCheckWarning && !missingReferenceSupport
     ? retryDramaSplits(selectedRun, selectedVideoModel) : undefined;
   const retryCount = errCount + pendingClips.length + (retrySplits?.length ?? 0);
@@ -152,6 +158,7 @@ export function DramaAdStagePanel({
     scope, selectedRun?.runId, selectedRun?.status, selectedRun?.state.turnaround?.version, selectedRun?.state.scene?.version,
     runRatio, scene, selectedRun?.mode, selectedRun?.input.imageModel, selectedRun?.input.videoModel,
     retryModel?.id, modelCheckWarning, retrySplits, templateId, selectedRun?.input.productReference, Boolean(selectedRun?.state.plan),
+    selectedRun?.input.targetDurationSec, durationOptions,
     allShots.map(shot => [shot.index, shot.slot, shot.version, shot.durationSec, shot.status, shot.mediaJobId, shot.stage === 'recovery_only']),
   ]);
   const requestShot = (run: WorkflowAppRunRecord, index: number, batch = false) => {
@@ -169,16 +176,16 @@ export function DramaAdStagePanel({
   const modelWarning = modelCheckWarning ?? frameWarning ?? (missingReferenceSupport
     ? scene ? t('Choose a video model that supports all reference images, including the scene.')
       : t('Choose a video model that accepts both the cast and product photos.')
-    : canHandleFailures && (templateId || selectedRun.state.plan?.sourceTimeline) && !retrySplits
-      ? dramaVideoWarning(selectedVideoModel, allShots.filter(s => s.status === 'failed' || pendingClips.includes(s)), t,
-        alternativeVideoModels.filter(acceptsReferences), [runRatio])
-      : undefined);
-  const retryWarning = modelWarning && `${modelWarning} · ${t('Script Intake')} → ${t('Video model engine')}`;
-  const canReroll = (run: WorkflowAppRunRecord, shot: WorkflowAppShotState) =>
-    !recoveringClips && !retryingClips && isWorkflowAppRunTerminal(run.status) && run.status !== 'cancelled' &&
-    run.state.turnaround?.status === 'succeeded' && !(modelCheckWarning || frameWarning || missingReferenceSupport) &&
-    !((templateId || shot.promptEdited || run.state.plan?.sourceTimeline) &&
-      dramaVideoWarning(selectedVideoModel, [shot], t, [], [runRatio]));
+    : fixedTarget && !durationOptions ? t('Choose a video model that supports a fixed duration.') : undefined);
+  // A split batch has already checked both parts. Single retries cannot use that split.
+  const canRedo = selectedRun?.status === 'succeeded' || selectedRun?.status === 'failed';
+  const checkedClips = canHandleFailures ? retryClips : canRedo ? allShots : [];
+  const retryIssue = modelWarning ?? (retrySplits ? undefined
+    : dramaVideoWarning(selectedVideoModel, checkedClips.filter(hasLockedDuration), t, alternatives, [runRatio]));
+  const retryWarning = retryIssue && `${retryIssue} · ${t('Script Intake')} → ${t('Video model engine')}`;
+  const canReroll = (shot: WorkflowAppShotState) =>
+    !recoveringClips && !retryingClips && canRedo && selectedRun.state.turnaround?.status === 'succeeded' && !modelWarning &&
+    !(hasLockedDuration(shot) && dramaVideoWarning(selectedVideoModel, [shot], t, [], [runRatio]));
   const recoverButton = canRecover && (
     <Button
       variant="primary"
@@ -470,7 +477,7 @@ export function DramaAdStagePanel({
                     size="sm"
                     type="button"
                     icon={<RemixIcon name="refresh-line" size={12} />}
-                    disabled={!canReroll(selectedRun, shot)}
+                    disabled={!canReroll(shot)}
                     onClick={() => requestShot(selectedRun, shot.index)}
                   >
                     {isErr ? `${t('Retry')} · ${t('Billed again')}`
@@ -506,7 +513,7 @@ export function DramaAdStagePanel({
           mode={deliverMode} selectMode={onDeliverModeChange}
           onCopy={onCopyRun} onExport={onOpenExport} onZoom={onOpenLightbox}
           onStitch={selectedRunAllShotsReady ? () => onRetryStitch(selectedRun) : undefined}
-          retryWarning={retryWarning} canReroll={shot => canReroll(selectedRun, shot)}
+          retryWarning={retryWarning} canReroll={canReroll}
           onReroll={shot => requestShot(selectedRun, shot.index)} />
       ) : <>
         <div className="od-wa-pane-head">

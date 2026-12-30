@@ -25,7 +25,10 @@ export function visualWarning(drafts: readonly PlannedDraft[], enabled: boolean,
     if (!enabled && (draft.generateScene || photos.length || draft.visualRequirements?.trim() ||
       draft.targetDurationSec !== undefined)) return t('This server does not support the new production settings yet.');
     if (photos.some(p => p.status === 'uploading')) return t('Uploading reference...');
-    if (photos.some(p => p.status !== 'ready')) return t('Replace or remove the flagged references.');
+    const pinned = draft.scenePhoto?.status === 'ready' && !draft.generateScene;
+    if (photos.some(p => p.status !== 'ready' && !(pinned && p.status === 'unavailable'))) {
+      return t('Replace or remove the flagged references.');
+    }
     const ready = photos.filter(p => p.status === 'ready');
     if (new Set(ready.map(p => JSON.stringify(p.reference))).size !== ready.length) return t('Remove duplicate references.');
     if (ready.some(p => !p.target)) return t('Choose a use for each reference image.');
@@ -72,8 +75,17 @@ export async function copyRunDraft(run: WorkflowAppRunRecord, t: Translate): Pro
     return { status: 'ready', name, reference, mimeType: version.mimeType, sizeBytes: version.bytes };
   };
   const [visualPhotos, productPhoto, scenePhoto] = await Promise.all([
-    Promise.all((input.visualReferences ?? []).map(async (ref, i) => {
-      const result = await photo(ref, t('Image {n}', { n: i + 1 }));
+    Promise.all((input.visualReferences ?? []).map(async (ref, i): Promise<DraftProductPhoto> => {
+      // Untagged legacy sources also feed the cast, even when the director
+      // selected them for the set. Only explicit scene-only sources can be idle.
+      const idle = input.sceneReference && input.visualReferenceTargets?.[i] === 'scene';
+      const result = await photo(ref, t('Image {n}', { n: i + 1 })).catch(error => {
+        if (idle && error?.status === 404) return undefined;
+        throw error;
+      });
+      if (!result || (idle && result.status === 'failed')) {
+        return { status: 'unavailable', reference: ref, target: 'scene' };
+      }
       const target = input.visualReferenceTargets?.[i] ??
         (run.state.plan?.sceneReferenceIndices?.includes(i + 1) ? 'scene' as const : undefined);
       return result.status === 'ready' ? { ...result, target } : result;
