@@ -4,7 +4,7 @@ Source: https://github.com/gamedev-skills/awesome-gamedev-agent-skills (Apache-2
 
 Adapted and integrated for OpenDesign (Copyright 2026 OpenDesign Contributors).
 
-This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+This product is licensed under the Apache License, Version 2.0 (see ../../LICENSE-open-design for the full license text and LICENSE for per-skill attribution).
 
 Game engine, framework, and platform names referenced in this skill (including
 but not limited to Godot, Unity, Unreal Engine, Phaser, PixiJS, three.js,

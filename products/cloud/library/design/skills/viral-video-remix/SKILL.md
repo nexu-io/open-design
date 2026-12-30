@@ -124,7 +124,7 @@ Improve hit-rate on first-try image and video runs by debugging prompt flaws and
 
 - **Boundary**: `canvas-confirm` (**zero generation cost**).
 - Read target nodes with `opendesign_project_read` / `opendesign_project_read` / `opendesign_asset_read`.
-- Deliver the diagnosis + side-by-side rewrite first; update node `prompt` and `aspectRatio` via `opendesign_file_write` / `opendesign_project_write` only when asked, and **never** run generation without separate confirmation.
+- Deliver the diagnosis + side-by-side rewrite first; update TV canvas node `prompt` and `aspectRatio` via `opendesign_studio_action(studio="tv", action="canvas_author")` (`update_node` with current `revision`) only when asked, and **never** run generation without separate confirmation.
 
 ## 2. Diagnosis Rubric
 
@@ -142,5 +142,5 @@ Inspect each prompt for 5 common AI video/image failure modes:
 
 For each diagnosed node or prompt, output:
 - **Root Causes Found** (max 4 bullet points).
-- **Before vs. After Diff** (concise rewrite ready for `opendesign_file_write` / `opendesign_project_write`).
+- **Before vs. After Diff** (concise rewrite ready for `opendesign_studio_action(studio="tv", action="canvas_author")` `update_node`).
 - **Updated Node Settings** (`aspectRatio`, `presets`, optional `negativePrompt`).

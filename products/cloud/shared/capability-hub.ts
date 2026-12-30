@@ -398,31 +398,32 @@ export function capabilityRefToAttachment(ref: CapabilityResourceRef): SuperAgen
   }
 }
 
-type DesignSkillDeliverable = 'design' | 'brand-visual' | 'text-plan' | 'media' | 'image' | 'game';
+type DesignSkillDeliverable = 'design' | 'brand-visual' | 'text-plan' | 'adaptive' | 'media' | 'image' | 'game';
 
 const DESIGN_SKILL_DELIVERABLES: Readonly<Record<string, DesignSkillDeliverable>> = {
-  // Analysis, script, storyboard, and style-bible skills (text/spec first; no unsolicited generation)
+  // Analysis, script, and storyboard skills (text/spec first; no unsolicited generation)
   'video-image-reverse-prompt': 'text-plan',
   'short-drama-hook-script-doctor': 'text-plan',
   'script-to-cinema-storyboard': 'text-plan',
-  'film-lookbook-style-bible': 'text-plan',
+  // Multimodal realism polish (adapts to image, video, or prompt input in general Agent mode)
+  'remove-ai-slop-realism': 'adaptive',
   // Brand identity & visual collateral (not an interactive web page)
   'brand-packaging-system': 'brand-visual',
   brandkit: 'brand-visual',
-  // Video & visual-polish skills stored in the bundled design skill catalog
+  // Video & audio production skills stored in the bundled design skill catalog
   'viral-video-remix': 'media',
   'product-ad-ugc-video': 'media',
-  'remove-ai-slop-realism': 'media',
   'cinema-camera-action-director': 'media',
   'first-last-frame-vfx-transition': 'media',
   'video-dubbing-lipsync': 'media',
-  // Image-first skills stored in the bundled design skill catalog
+  // Image-first & visual lookbook skills stored in the bundled design skill catalog
   'ecommerce-listing-kit': 'image',
   'character-turnaround-sheet': 'image',
   'viral-thumbnail-cover-maker': 'image',
   'viral-3d-blindbox-portrait': 'image',
   'image-hd-upscale-restore': 'image',
   'multi-angle-relight': 'image',
+  'film-lookbook-style-bible': 'image',
   // Game skills stored in the bundled design skill catalog
   'playable-game-builder': 'game',
   'game-pv-assets-pack': 'game',
@@ -492,7 +493,9 @@ export function buildResourceMcpPrompt(
       const deliverable = designSkillDeliverable(ref);
       const executeLine = deliverable === 'text-plan'
         ? '2. Follow the skill rubric to deliver the structured breakdown, prompt specification, storyboard, or script rewrite directly; only run media generation if the user explicitly asks for it.'
-        : deliverable === 'game'
+        : deliverable === 'adaptive'
+          ? '2. Follow the skill workflow adapted to the user’s image, video, or prompt input without creating an unrelated web page; confirm before any paid media generation.'
+          : deliverable === 'game'
           ? '2. Follow the skill blueprint to create or update the deliverable in Game Studio (`opendesign_project_write` / `opendesign_file_write` with `studio="game"`) or generate game media via `opendesign_capability_run`, then present the result with `opendesign_present`.'
           : deliverable === 'media'
             ? '2. Follow the skill workflow using `opendesign_discover` and `opendesign_capability_run` (or Motion/TV Studio where appropriate) to produce the video/audio deliverable and present it with `opendesign_present`.'
@@ -616,7 +619,7 @@ function defaultModeForRef(ref: CapabilityResourceRef): SuperAgentHandoffPayload
       return 'design';
     case 'design-skill': {
       const deliverable = designSkillDeliverable(ref);
-      if (deliverable === 'text-plan') return undefined;
+      if (deliverable === 'text-plan' || deliverable === 'adaptive') return undefined;
       if (deliverable === 'brand-visual') return 'design';
       return deliverable;
     }
@@ -654,14 +657,17 @@ function buildCompactResourceDirective(ref: CapabilityResourceRef): string {
       if (deliverable === 'text-plan') {
         return `Apply Skill "${ref.title}" (id="${ref.id}"): read it via opendesign_catalog(kind="skills", action="get", studio="design", id="${ref.id}") first, then deliver the structured analysis, script, storyboard, or reusable prompts directly without unsolicited paid generation or creating an unrelated web page.`;
       }
+      if (deliverable === 'adaptive') {
+        return `Apply Skill "${ref.title}" (id="${ref.id}"): read it via opendesign_catalog(kind="skills", action="get", studio="design", id="${ref.id}") first, then adapt to the user's image, video, or prompt input without forcing a single modality or creating an unrelated web page; confirm before any paid generation.`;
+      }
       if (deliverable === 'game') {
         return `Apply Skill "${ref.title}" (id="${ref.id}"): read it via opendesign_catalog(kind="skills", action="get", studio="design", id="${ref.id}") first, then build the playable game or game art/PV deliverables in Game Studio or media tools and present the result in the Artifact Viewer.`;
       }
       if (deliverable === 'media') {
-        return `Apply Skill "${ref.title}" (id="${ref.id}"): read it via opendesign_catalog(kind="skills", action="get", studio="design", id="${ref.id}") first, then follow its video/audio production workflow using opendesign_discover and opendesign_capability_run (without creating an unrelated web page) and present the finished deliverable in the Artifact Viewer.`;
+        return `Apply Skill "${ref.title}" (id="${ref.id}"): read it via opendesign_catalog(kind="skills", action="get", studio="design", id="${ref.id}") first, then follow its video/audio production workflow using opendesign_discover and opendesign_capability_run (confirming before paid generation and without creating an unrelated web page) and present the finished deliverable in the Artifact Viewer.`;
       }
       if (deliverable === 'image') {
-        return `Apply Skill "${ref.title}" (id="${ref.id}"): read it via opendesign_catalog(kind="skills", action="get", studio="design", id="${ref.id}") first, then follow its image generation and visual direction workflow via opendesign_discover and opendesign_capability_run and present the resulting visuals in the Artifact Viewer.`;
+        return `Apply Skill "${ref.title}" (id="${ref.id}"): read it via opendesign_catalog(kind="skills", action="get", studio="design", id="${ref.id}") first, then follow its visual board or image generation workflow via opendesign_discover and opendesign_capability_run (confirming before paid generation) and present the resulting visuals in the Artifact Viewer.`;
       }
       if (deliverable === 'brand-visual') {
         const scenario = ref.scenario || 'poster';
@@ -755,6 +761,10 @@ export function buildSuperAgentHandoff(
           prompt = zh
             ? `使用「${ref.title}」技能完成拆解、分镜规划或提示词优化。`
             : `Use the "${ref.title}" skill to analyze, plan, or refine the creative specification.`;
+        } else if (deliverable === 'adaptive') {
+          prompt = zh
+            ? `使用「${ref.title}」技能去除 AI 感并优化自然光影与真实质感。`
+            : `Use the "${ref.title}" skill to remove AI artifacts and improve natural realism.`;
         } else if (deliverable === 'brand-visual') {
           prompt = zh
             ? `使用「${ref.title}」技能完成品牌与视觉设计。`

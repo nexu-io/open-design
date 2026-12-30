@@ -5,6 +5,7 @@ import { buildSuperAgentHandoff } from '../../../shared/capability-hub';
 import { scenarioDefinitions } from '../../../shared/scenarios';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { motionSkills } from '../motion/skillCatalog';
+import { resourceImagePreviewUrl } from './ResourcePickerDialog';
 import { curatedSkillCoverUrl } from './skillCoverArt';
 import {
   LOW_PRIORITY_IDS,
@@ -202,6 +203,21 @@ describe('skillDisplay 2-level scene x studio taxonomy and dedup', () => {
     expect(brandPkg.mode).toBe('design');
     expect(brandPkg.designModule).toBe('poster');
     expect(brandPkg.prompt).not.toContain('交互页面');
+
+    const realism = buildSuperAgentHandoff(
+      { kind: 'design-skill', id: 'remove-ai-slop-realism', title: 'Remove AI Look' },
+      { locale: 'zh-CN' },
+    );
+    expect(realism.mode).toBeUndefined();
+    expect(realism.hiddenInstructions).toContain('image, video, or prompt');
+    expect(realism.hiddenInstructions).not.toContain('video/audio production workflow');
+
+    const lookbook = buildSuperAgentHandoff(
+      { kind: 'design-skill', id: 'film-lookbook-style-bible', title: 'Film Lookbook Style Bible' },
+      { locale: 'zh-CN' },
+    );
+    expect(lookbook.mode).toBe('image');
+    expect(lookbook.hiddenInstructions).toContain('visual board or image generation');
   });
 
   it('classifies 100% of kept design catalog skills without throwing or leaving any skill unassigned', () => {
@@ -262,6 +278,81 @@ describe('skillDisplay 2-level scene x studio taxonomy and dedup', () => {
       expect(seenHints.has(hint), `duplicate skillHint "${hint}" on "${id}"`).toBe(false);
       seenHints.add(hint);
       expect(zhDict[hint], `missing zh-CN translation for hint of "${id}": ${hint}`).toBeTruthy();
+    }
+  });
+
+  it('enforces Jimeng-benchmarked top ordering, curated Motion poster overrides, and valid handoffs for all 19 flagship skills', () => {
+    const expectedTop16: Array<[string, SuperAgentResourceAttachment['kind']]> = [
+      ['viral-video-remix', 'design-skill'],
+      ['first-last-frame-vfx-transition', 'design-skill'],
+      ['ecommerce-listing-kit', 'design-skill'],
+      ['product-ad-ugc-video', 'design-skill'],
+      ['remove-ai-slop-realism', 'design-skill'],
+      ['video-image-reverse-prompt', 'design-skill'],
+      ['script-to-cinema-storyboard', 'design-skill'],
+      ['higgsfield-product-photoshoot', 'skill'],
+      ['short-drama-hook-script-doctor', 'design-skill'],
+      ['viral-thumbnail-cover-maker', 'design-skill'],
+      ['brand-packaging-system', 'design-skill'],
+      ['higgsfield-faceless-video', 'skill'],
+      ['character-turnaround-sheet', 'design-skill'],
+      ['cinema-camera-action-director', 'design-skill'],
+      ['image-hd-upscale-restore', 'design-skill'],
+      ['multi-angle-relight', 'design-skill'],
+    ];
+    const reversedPool = [...expectedTop16].reverse().map(([id, kind]) => att(id, kind));
+    const orderedIds = visibleLibrarySkills(reversedPool).map(item => item.id);
+    expect(orderedIds).toEqual(expectedTop16.map(([id]) => id));
+
+    // Curated Motion overrides take precedence over sparse archived posters, while standard Motion skills keep previewUrl.
+    const facelessOverride = resourceImagePreviewUrl({
+      id: 'higgsfield-faceless-video',
+      kind: 'skill',
+      previewUrl: 'https://example.test/sparse-poster.webp',
+    });
+    expect(facelessOverride).toBe(curatedSkillCoverUrl('higgsfield-faceless-video', 'skill'));
+    expect(facelessOverride).not.toBe('https://example.test/sparse-poster.webp');
+
+    const photoshootOverride = resourceImagePreviewUrl({
+      id: 'higgsfield-product-photoshoot',
+      kind: 'skill',
+      previewUrl: 'https://example.test/sparse-photoshoot.webp',
+    });
+    expect(photoshootOverride).toBe(curatedSkillCoverUrl('higgsfield-product-photoshoot', 'skill'));
+    expect(photoshootOverride).not.toBe('https://example.test/sparse-photoshoot.webp');
+
+    expect(resourceImagePreviewUrl({
+      id: 'openmotion-sale-countdown',
+      kind: 'skill',
+      previewUrl: 'https://example.test/sale-countdown.webp',
+    })).toBe('https://example.test/sale-countdown.webp');
+
+    // Every flagship design-skill produces a valid SuperAgent handoff loading its SKILL.md via opendesign_skill_read.
+    const flagshipDesignIds = [
+      'viral-video-remix',
+      'first-last-frame-vfx-transition',
+      'ecommerce-listing-kit',
+      'product-ad-ugc-video',
+      'remove-ai-slop-realism',
+      'video-image-reverse-prompt',
+      'script-to-cinema-storyboard',
+      'short-drama-hook-script-doctor',
+      'viral-thumbnail-cover-maker',
+      'brand-packaging-system',
+      'character-turnaround-sheet',
+      'cinema-camera-action-director',
+      'image-hd-upscale-restore',
+      'multi-angle-relight',
+      'video-dubbing-lipsync',
+      'viral-3d-blindbox-portrait',
+      'film-lookbook-style-bible',
+      'playable-game-builder',
+      'game-pv-assets-pack',
+    ];
+    for (const id of flagshipDesignIds) {
+      const handoff = buildSuperAgentHandoff({ kind: 'design-skill', id, title: id }, { locale: 'zh-CN' });
+      expect(handoff.hiddenInstructions, `handoff for "${id}" must read its design skill`).toContain(`studio="design", id="${id}"`);
+      expect(handoff.prompt.trim().length, `handoff prompt for "${id}" must be non-empty`).toBeGreaterThan(0);
     }
   });
 });

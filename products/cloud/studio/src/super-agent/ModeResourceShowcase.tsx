@@ -1388,6 +1388,20 @@ export function ModeResourceShowcase({
     `${mode.id}:${modeOptions?.designFormat ?? ''}:${gameShowcaseTab}`,
     filterLayoutSig,
   );
+  const filterGlideIndicator = filterGlidePill && (
+    <span
+      className="om-sa-showcase-tab-glide"
+      data-featured={filterGlidePill.featured || undefined}
+      data-instant={filterGlidePill.instant || undefined}
+      aria-hidden="true"
+      style={{
+        transform: `translate3d(${filterGlidePill.x}px, ${filterGlidePill.y}px, 0)`,
+        width: `${filterGlidePill.width}px`,
+        height: `${filterGlidePill.height}px`,
+      }}
+    />
+  );
+
   const heroCopy = (
     <div
       className="om-sa-mode-hero-copy"

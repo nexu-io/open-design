@@ -35,7 +35,11 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect, onDetail }
   const [chineseReady, setChineseReady] = useState(false);
   useEffect(() => {
     if (!searchChinese || chineseReady) return;
-    void ensureLocaleNamespaces('zh-CN', ['skills']).then(() => setChineseReady(true)).catch(() => {});
+    void ensureLocaleNamespaces('zh-CN', ['skills'])
+      .then(() => setChineseReady(true))
+      .catch(() => {
+        // fail-open: Chinese search still matches loaded titles and skillAliases if the zh-CN chunk fails
+      });
   }, [searchChinese, chineseReady]);
   const { result, retry } = useComposerResources('skills', true, locale, '', true);
   const scroll = useRef<HTMLElement>(null);
@@ -61,7 +65,8 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect, onDetail }
       ? (skillAliases[item.id] ?? [])
       : [];
     const chineseTitle = searchChinese && chineseReady ? translate('zh-CN', skillDisplay(item, 'zh-CN').title) : undefined;
-    const text = [title, subtitle, chineseTitle, item.id, item.title, item.subtitle, item.kind, ...(item.tags ?? []), ...aliases].join(' ').toLowerCase();
+    const legacyChineseTitle = (locale.startsWith('zh') || (searchChinese && chineseReady)) ? translate('zh-CN', item.title) : undefined;
+    const text = [title, subtitle, chineseTitle, legacyChineseTitle, item.id, item.title, item.subtitle, item.kind, ...(item.tags ?? []), ...aliases].join(' ').toLowerCase();
     return { item, title, subtitle, text };
   }).filter(card => terms.every(term => card.text.includes(term)));
 

@@ -33,7 +33,7 @@ Prevent character face, wardrobe, and voice drift across multi-shot AI dramas an
 ## 1. Execution & Cost Boundary
 
 - **Boundary**: `canvas-confirm`.
-- Phase A extracts entities (structured character/entity extraction saved in the project spec), imports any user-supplied actor photos (`opendesign_asset_write` / workspace asset attachments), creates turnaround `image` nodes (`role: 'character'`), and wires them to downstream shot slots or a dedicated `角色定妆` canvas tab (`opendesign_project_write`).
+- Phase A extracts entities (structured character/entity extraction saved in the project spec), imports any user-supplied actor photos (`opendesign_asset_write` / workspace asset attachments), creates turnaround `image` nodes (`role: 'character'`), and wires them to downstream shot slots or a dedicated `角色定妆` canvas tab via `opendesign_studio_action(studio="tv", action="canvas_author")` (`add_node` / `connect_nodes` with current `revision`).
 - **Pause before running image generation**: Report the cast roster, assigned voices, image model (`google/nano-banana-3/text-to-image` `$0.017/img` or `bytedance/seedream-v5.0-flash/text-to-image` `$0.025/img`), and total cost. Wait for explicit confirmation before calling `opendesign_capability_run`.
 
 ## 2. Casting & Visual Anchor Rules

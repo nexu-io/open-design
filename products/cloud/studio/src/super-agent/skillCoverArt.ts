@@ -66,7 +66,6 @@ import homePrototypeArt from './art/home-prototype.webp';
 import homeRecreateArt from './art/home-recreate.webp';
 
 import bfBriefArt from '../scenario/stage-art/bf-brief.webp';
-import bfDetailPageArt from '../scenario/stage-art/bf-detail-page.webp';
 import bfProductImagesArt from '../scenario/stage-art/bf-product-images.webp';
 import designBriefArt from '../scenario/stage-art/design-brief.webp';
 import designEmbedImagesArt from '../scenario/stage-art/design-embed-images.webp';
@@ -78,13 +77,11 @@ import geminiFilmArt from '../scenario/stage-art/gemini-film.webp';
 import geminiSocialArt from '../scenario/stage-art/gemini-social.webp';
 import geminiStillsArt from '../scenario/stage-art/gemini-stills.webp';
 import infBriefArt from '../scenario/stage-art/inf-brief.webp';
-import infPersonaArt from '../scenario/stage-art/inf-persona.webp';
 import infSocialArt from '../scenario/stage-art/inf-social.webp';
 import infTalkingVideoArt from '../scenario/stage-art/inf-talking-video.webp';
 import infVoiceArt from '../scenario/stage-art/inf-voice.webp';
 import motionBriefArt from '../scenario/stage-art/motion-brief.webp';
 import motionFilmArt from '../scenario/stage-art/motion-film.webp';
-import motionStoryboardArt from '../scenario/stage-art/motion-storyboard.webp';
 
 import curatedCoffeePageArt from '../scenario/ad-templates/curated-s-coffee-page.webp';
 import curatedLampPageArt from '../scenario/ad-templates/curated-s-lamp-page.webp';
@@ -95,15 +92,12 @@ import tplKineticSneakerArt from '../scenario/ad-templates/tpl-kinetic-sneaker-p
 import trendDeskPovArt from '../scenario/ad-templates/trend-desk-pov-reel.webp';
 import trendSpatialGlassUiArt from '../scenario/ad-templates/trend-spatial-glass-ui.webp';
 
-import aiInfluencerMarketingArt from '../motion/scene-art/ai-influencer-marketing.webp';
 import chalkBlueprintArt from '../motion/scene-art/chalk-blueprint.webp';
 import createVideoReferencesArt from '../motion/scene-art/create-video-references.webp';
 import komonaSunsetArt from '../motion/scene-art/komona-sunset.webp';
 import revealCuesArt from '../motion/scene-art/reveal-cues.webp';
-import sofaRelightArt from '../motion/scene-art/sofa-relight.webp';
 import superAgentGameArt from '../motion/scene-art/super-agent/game.webp';
 import superAgentVideoArt from '../motion/scene-art/super-agent/video.webp';
-import videoVfxBulletArt from '../motion/scene-art/video-vfx-bullet.webp';
 import videoVfxFpvArt from '../motion/scene-art/video-vfx-fpv.webp';
 import videoVfxLiquidArt from '../motion/scene-art/video-vfx-liquid.webp';
 import videoVfxOpticArt from '../motion/scene-art/video-vfx-optic.webp';

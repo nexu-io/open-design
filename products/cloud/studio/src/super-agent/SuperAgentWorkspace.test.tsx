@@ -618,7 +618,7 @@ describe('project conversation drafts', () => {
       expect(editor.textContent).toContain(brief);
       expect(editor.querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
       expect(container.querySelectorAll('.om-sa-composer-tools .om-sa-skill-btn')).toHaveLength(1);
-      expect(container.querySelector('.om-home-skills button[aria-pressed="true"]')?.textContent).toContain('Video composition');
+      expect(container.querySelector('.om-home-skills button[aria-pressed="true"]')?.textContent).toContain('Viral video remix');
     };
     await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
     await vi.waitFor(async () => {
@@ -1197,7 +1197,7 @@ it('keeps the home upload tile separate from the workspace resources menu', asyn
   expect(homeComposer?.querySelector('.om-sa-example-text')?.textContent).toBeTruthy();
   expect(homeComposer?.querySelector('.om-sa-example-hint kbd')?.textContent).toBe('Tab');
   const examples = homeComposer.nextElementSibling!;
-  expect(examples.querySelectorAll('.om-home-skills [aria-pressed]')).toHaveLength(6);
+  expect(examples.querySelectorAll('.om-home-skills [aria-pressed]')).toHaveLength(5);
   expect(examples.querySelector('.om-home-task-toggle, .om-sa-prompt-starters')).toBeNull();
   expect(examples.nextElementSibling?.classList.contains('om-sa-starter-grid')).toBe(true);
   expect(container.querySelector('.om-sa-home')?.textContent).not.toContain('Explore more');
@@ -1423,7 +1423,7 @@ it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and s
     });
     expect(buttons[index].getAttribute('aria-pressed')).toBe('true');
     const editor = getComposerEditor(container);
-    const hint = ['Upload a reference video', 'Upload 1–3 product photos', 'Paste a story logline'][index];
+    const hint = ['Upload a reference video', 'Upload start and end frames', 'Upload 1–3 product photos'][index];
     expect(editor.getAttribute('data-placeholder')).toContain(hint);
     expect(editor.style.getPropertyValue('--inline-placeholder')).toContain(hint);
     expect(editor.textContent).not.toContain(hint);
@@ -1436,7 +1436,7 @@ it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and s
   await flush();
   expect(getComposerEditor(container).style.getPropertyValue('--inline-placeholder')).toBe('');
   if (entry === 'More skills') {
-    await act(async () => buttons[6].click());
+    await act(async () => buttons[5].click());
   } else {
     const trigger = container.querySelector<HTMLButtonElement>('.om-sa-composer-tools .om-sa-skill-btn')!;
     await act(async () => trigger.click());
