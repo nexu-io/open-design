@@ -125,6 +125,8 @@ export function createVelaWalletSnapshotReader(options: VelaWalletReaderOptions 
       profile: string;
       timeoutMs: number;
       user: AmrWalletSnapshot['user'];
+      env: NodeJS.ProcessEnv;
+      configuredEnv: Record<string, string>;
     },
   ): Promise<AmrWalletSnapshot> {
     const fetchedAt = now().toISOString();
@@ -139,11 +141,15 @@ export function createVelaWalletSnapshotReader(options: VelaWalletReaderOptions 
         signal: controller.signal,
       });
       if (response.status === 401 || response.status === 403) {
+        // Billing is display-only (OPEND-3553): a wallet rejection must never
+        // expire the AMR session. Vela also maps internal billing failures to
+        // 403, so this only says the balance is unavailable. Genuine credential
+        // expiry is detected by the non-billing workspace directory path.
         cache.delete(key);
         return unavailableSnapshot({
           code: 'unauthorized',
           fetchedAt,
-          message: 'AMR wallet authorization expired. Sign in again to refresh wallet access.',
+          message: 'AMR wallet balance is unavailable for this account right now.',
           profile: input.profile,
           user: input.user,
         });
@@ -220,6 +226,7 @@ export function createVelaWalletSnapshotReader(options: VelaWalletReaderOptions 
       });
     } finally {
       clearTimeout(timeout);
+      controller.abort();
     }
   }
 
@@ -274,6 +281,8 @@ export function createVelaWalletSnapshotReader(options: VelaWalletReaderOptions 
       profile: context.profile,
       timeoutMs,
       user,
+      env,
+      configuredEnv,
     }).finally(() => {
       inflight.delete(key);
     });

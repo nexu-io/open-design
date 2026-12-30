@@ -1,3 +1,5 @@
+import { readCachedVisiblePlugins } from '../state/projects';
+import { usePageNavigationReady } from '../observability/navigation-timing';
 import {
   useCallback,
   useEffect,
@@ -9,11 +11,12 @@ import {
   type KeyboardEvent,
   type SetStateAction,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Dialog } from '@open-design/components';
 import {
   PLUGIN_SHARE_ACTION_PLUGIN_IDS,
   resolveLocalizedText,
-  workspaceContextHasTeamIdentity,
+  workspaceContextHasWorkspaceIdentity,
   type ApplyResult,
   type InstalledPluginRecord,
   type PluginSourceKind,
@@ -28,7 +31,8 @@ import {
   type SkillImportInput,
   type SkillImportError,
 } from '../providers/registry';
-import { localizeSkillName } from '../i18n/content';
+import { localizeSkillDescription, localizeSkillName } from '../i18n/content';
+import type { Locale } from '../i18n/types';
 import { useAnalytics } from '../analytics/provider';
 import {
   trackPageView,
@@ -43,7 +47,10 @@ import {
   trackExtensionMarketplaceClick,
   trackWorkspaceResourceActionResult,
 } from '../analytics/events';
-import { workspaceAnalyticsDimensions } from '../analytics/workspace';
+import {
+  stableAnalyticsRequestErrorCode,
+  workspaceAnalyticsDimensions,
+} from '../analytics/workspace';
 import type { TrackingWorkspaceScope } from '@open-design/contracts/analytics';
 import {
   addPluginMarketplace,
@@ -189,22 +196,22 @@ const PLUGIN_SHARE_DETAILS: Record<PluginShareAction, {
     eyebrow: 'GitHub repository',
     fallbackTitle: 'Publish Plugin to GitHub',
     fallbackDescription:
-      'Creates a public GitHub repository for this local Open Design plugin.',
+      'Creates a public GitHub repository for this local OpenDesign plugin.',
     confirmLabel: 'Start publishing',
     steps: [
-      'Create a new Open Design project for the publish workflow.',
+      'Create a new OpenDesign project for the publish workflow.',
       'Copy this plugin into that project as isolated source context.',
       'Run the official publish action plugin against the local daemon.',
     ],
   },
   'contribute-open-design': {
-    eyebrow: 'Open Design pull request',
-    fallbackTitle: 'Contribute Plugin to Open Design',
+    eyebrow: 'OpenDesign pull request',
+    fallbackTitle: 'Contribute Plugin to OpenDesign',
     fallbackDescription:
-      'Opens a pull request that adds this plugin to the Open Design community catalog.',
+      'Opens a pull request that adds this plugin to the OpenDesign community catalog.',
     confirmLabel: 'Start contribution',
     steps: [
-      'Create a new Open Design project for the contribution workflow.',
+      'Create a new OpenDesign project for the contribution workflow.',
       'Copy this plugin into that project as isolated source context.',
       'Run the official contribution action plugin against the local daemon.',
     ],
@@ -219,6 +226,16 @@ interface PluginsViewProps {
     action: PluginShareAction,
     locale?: string,
   ) => Promise<PluginShareProjectOutcome>;
+}
+
+function resourceActionAnalyticsErrorCode(
+  error: { code?: string; errorCode?: string; status?: number },
+  fallback: string,
+): string {
+  return stableAnalyticsRequestErrorCode({
+    code: error.errorCode ?? error.code,
+    status: error.status,
+  }, fallback);
 }
 
 export function PluginsView({
@@ -910,6 +927,26 @@ function skillCardCategory(skill: SkillSummary): MarketCardCategory | null {
   return { slug, label: humanizeCategory(slug) };
 }
 
+/**
+ * A card's headline and its summary always resolve through the SAME locale.
+ * A skill carries both halves — `displayName` from the `en_name` / `zh_name`
+ * frontmatter and `descriptionI18n` from `en_description` / `zh_description`,
+ * plus the built-in `skillCopy` translation tables in `i18n/content` — so
+ * pairing a localized title with the raw frontmatter `description` is what
+ * produced OPEND-2250's Chinese-title / English-summary card. The plugin
+ * builder above already holds this invariant through `localizePluginTitle` +
+ * `localizePluginDescription`; skills go through here for the same reason.
+ */
+function localizeSkillCardCopy(
+  locale: Locale,
+  skill: SkillSummary,
+): { title: string; description: string } {
+  return {
+    title: localizeSkillName(locale, skill),
+    description: localizeSkillDescription(locale, skill),
+  };
+}
+
 type MarketCardAction =
   | { kind: 'try'; record: InstalledPluginRecord }
   | { kind: 'install'; plugin: AvailableMarketplacePlugin }
@@ -1020,16 +1057,9 @@ export function ExtensionsMarketplace({
   const catalogStaleRef = useRef(false);
   const sharedResourcesStaleRef = useRef(false);
   const myMemberId = workspaceContext?.workspaceMemberId ?? null;
-  // The 团队 scope is a team-workspace surface backed by the resource hub: it
-  // lists the resources shared into the team and offers a share-to-team action.
-  // Gate it on TEAM IDENTITY — the same predicate the daemon uses to accept a
-  // hub share (workspaceContextHasTeamIdentity; see team-resource-share.ts) —
-  // NOT on the billing plan. A team on a free/unpaid tier (trial, lapsed, or
-  // billing not yet resolved) still has a real team resource plane with shared
-  // resources; gating on the plan hid the scope from those teams even though the
-  // daemon happily serves and shares their resources. Personal / signed-out
-  // sessions have no team plane and correctly get no team pill.
-  const hasTeamWorkspace = workspaceContextHasTeamIdentity(workspaceContext);
+  // Shared resources belong to a verified workspace, including Personal.
+  // Plan and workspace type do not replace the server's member permissions.
+  const hasSharedWorkspace = workspaceContextHasWorkspaceIdentity(workspaceContext);
   const pageViewFiredRef = useRef(false);
   useEffect(() => {
     if (!isActive) return;
@@ -1081,8 +1111,8 @@ export function ExtensionsMarketplace({
     });
   }
   useEffect(() => {
-    if (scope === 'team' && !hasTeamWorkspace) setScope('official');
-  }, [scope, hasTeamWorkspace]);
+    if (scope === 'team' && !hasSharedWorkspace) setScope('official');
+  }, [scope, hasSharedWorkspace]);
   const [query, setQuery] = useState('');
   // Selected category chip (`null` = 全部). Slugs come from the cards in scope.
   const [category, setCategory] = useState<string | null>(null);
@@ -1103,6 +1133,7 @@ export function ExtensionsMarketplace({
   const [marketplaces, setMarketplaces] = useState<PluginMarketplace[]>([]);
   const [skills, setSkills] = useState<SkillSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [navigationCatalogVerified, setNavigationCatalogVerified] = useState(false);
   const [loadedMarketplaceIdentity, setLoadedMarketplaceIdentity] = useState<string | null>(null);
   const marketplaceCatalogRequestGenerationRef = useRef(0);
   const sharedResourcesRequestGenerationRef = useRef(0);
@@ -1213,9 +1244,10 @@ export function ExtensionsMarketplace({
         if ('error' in result) {
           trackResourceResult({
             kind: 'skill', scope: 'personal', action: 'add', result: 'failed',
-            startedAt, errorCode: 'import_failed',
+            startedAt,
+            errorCode: resourceActionAnalyticsErrorCode(result.error, 'import_failed'),
           });
-          setToast({ message: result.error || t('pluginsView.importFailed'), tone: 'error' });
+          setToast({ message: result.error.message || t('pluginsView.importFailed'), tone: 'error' });
           return;
         }
         await refresh();
@@ -1250,7 +1282,8 @@ export function ExtensionsMarketplace({
         setToast({ message: outcome.message || t('pluginsView.importFailed'), tone: 'error' });
         trackResourceResult({
           kind: 'expert_plugin', scope: 'personal', action: 'add', result: 'failed',
-          startedAt, errorCode: 'import_failed',
+          startedAt,
+          errorCode: resourceActionAnalyticsErrorCode(outcome, 'import_failed'),
         });
       }
     } finally {
@@ -1279,7 +1312,8 @@ export function ExtensionsMarketplace({
           setToast({ message: outcome.message || t('pluginsView.uploadFailed'), tone: 'error' });
           trackResourceResult({
             kind: 'expert_plugin', scope: 'personal', action: 'add', result: 'failed',
-            startedAt, errorCode: 'upload_failed',
+            startedAt,
+            errorCode: resourceActionAnalyticsErrorCode(outcome, 'upload_failed'),
           });
         }
         return;
@@ -1303,7 +1337,8 @@ export function ExtensionsMarketplace({
       if ('error' in result) {
         trackResourceResult({
           kind: 'skill', scope: 'personal', action: 'add', result: 'failed',
-          startedAt, errorCode: 'import_failed',
+          startedAt,
+          errorCode: resourceActionAnalyticsErrorCode(result.error, 'import_failed'),
         });
         setToast({ message: result.error.message, tone: 'error' });
         return;
@@ -1336,6 +1371,7 @@ export function ExtensionsMarketplace({
       workspaceIdentityCacheKey(read.context),
       read.context ? 'scoped' : 'headerless',
     ]);
+    const previousPluginCache = readCachedVisiblePlugins({ workspaceContext: read.context });
     setLoading(true);
     const [rows, allRows, catalogs, skillRows] = await Promise.all([
       listPlugins({ workspaceContext: read.context }),
@@ -1356,6 +1392,9 @@ export function ExtensionsMarketplace({
       || currentWorkspaceAccountGeneration() !== accountGeneration
       || !read.isStillCurrent(emContextRef.current)
     ) return;
+    const pluginCache = readCachedVisiblePlugins({ workspaceContext: read.context });
+    setNavigationCatalogVerified(pluginCache !== null && pluginCache !== previousPluginCache
+      && pluginCache.every(plugin => allRows.includes(plugin)));
     setPlugins(rows);
     setAllInstalledPlugins(allRows);
     setMarketplaces(catalogs);
@@ -1408,7 +1447,7 @@ export function ExtensionsMarketplace({
   useEffect(() => {
     if (!isActive) return;
     if (workspaceContextLoading) return;
-    if (hasTeamWorkspace) return;
+    if (hasSharedWorkspace) return;
     if (
       refreshedIdentityRef.current === marketplaceIdentity
       && !catalogStaleRef.current
@@ -1426,7 +1465,7 @@ export function ExtensionsMarketplace({
     }
     void refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasTeamWorkspace, isActive, workspaceContextLoading, marketplaceIdentity, marketplaceReadMode]);
+  }, [hasSharedWorkspace, isActive, workspaceContextLoading, marketplaceIdentity, marketplaceReadMode]);
 
   const refreshSharedResources = useCallback(async () => {
     const requestGeneration = ++sharedResourcesRequestGenerationRef.current;
@@ -1439,7 +1478,7 @@ export function ExtensionsMarketplace({
       && currentWorkspaceAccountGeneration() === accountGeneration
       && marketplaceIdentityRef.current === issuedIdentity
       && read.isStillCurrent(emContextRef.current);
-    if (!read.context || !workspaceContextHasTeamIdentity(read.context)) {
+    if (!read.context || !workspaceContextHasWorkspaceIdentity(read.context)) {
       if (!readIsStillCurrent()) return;
       setSharedPluginIds(new Set());
       setSharedSkillIds(new Set());
@@ -1511,7 +1550,7 @@ export function ExtensionsMarketplace({
   }, []);
 
   const handleMarketplaceStreamActive = useWorkspaceSnapshotActivation({
-    enabled: isActive && hasTeamWorkspace,
+    enabled: isActive && hasSharedWorkspace,
     identity: marketplaceIdentity,
     refresh: () => {
       void refresh();
@@ -1540,8 +1579,8 @@ export function ExtensionsMarketplace({
       },
     },
     {
-      workspaceContext: hasTeamWorkspace ? workspaceContext : null,
-      enabled: hasTeamWorkspace,
+      workspaceContext: hasSharedWorkspace ? workspaceContext : null,
+      enabled: hasSharedWorkspace,
       onActive: () => {
         if (!isActiveRef.current) {
           catalogStaleRef.current = true;
@@ -1560,7 +1599,7 @@ export function ExtensionsMarketplace({
   // the page is visible so owner/admin unshares in another client converge.
   useEffect(() => {
     if (!isActive) return;
-    if (!hasTeamWorkspace) {
+    if (!hasSharedWorkspace) {
       sharedResourcesStaleRef.current = false;
       void refreshSharedResources();
     }
@@ -1570,7 +1609,7 @@ export function ExtensionsMarketplace({
     return () => {
       window.clearInterval(interval);
     };
-  }, [hasTeamWorkspace, isActive, refreshSharedResources, marketplaceIdentity]);
+  }, [hasSharedWorkspace, isActive, refreshSharedResources, marketplaceIdentity]);
 
   const userPlugins = useMemo(
     () => plugins.filter(isPersonalPluginRecord),
@@ -1589,7 +1628,7 @@ export function ExtensionsMarketplace({
   async function shareResource(kind: MarketMode, id: string, title: string) {
     if (sharingId || unsharingId) return;
     const context = emContextRef.current;
-    if (!context || !workspaceContextHasTeamIdentity(context)) {
+    if (!context || !workspaceContextHasWorkspaceIdentity(context)) {
       setToast({ message: t('pluginsView.shareUnavailable', { title }), tone: 'error' });
       return;
     }
@@ -1657,7 +1696,7 @@ export function ExtensionsMarketplace({
   async function unshareResource(kind: MarketMode, id: string, title: string) {
     if (sharingId || unsharingId) return;
     const context = emContextRef.current;
-    if (!context || !workspaceContextHasTeamIdentity(context)) {
+    if (!context || !workspaceContextHasWorkspaceIdentity(context)) {
       setToast({ message: t('pluginsView.unshareUnavailable', { title }), tone: 'error' });
       return;
     }
@@ -1766,7 +1805,7 @@ export function ExtensionsMarketplace({
           action: 'add',
           result: 'failed',
           startedAt,
-          errorCode: 'install_failed',
+          errorCode: resourceActionAnalyticsErrorCode(outcome, 'install_failed'),
         });
       }
     } catch {
@@ -1820,13 +1859,13 @@ export function ExtensionsMarketplace({
       };
     };
     const skillCard = (skill: SkillSummary, personal: boolean): MarketCard => {
-      const title = localizeSkillName(locale, skill);
+      const { title, description } = localizeSkillCardCopy(locale, skill);
       const shared = sharedSkillIds.has(skill.id);
       const canUnshare = sharedSkillMeta.get(skill.id)?.canUnshare === true;
       return {
         id: skill.id,
         title,
-        description: skill.description || '',
+        description,
         accent: marketAccent(skill.id),
         // #5517's skill row carries a "试一试" action just like a plugin row;
         // the port dropped it, which left every skill card with no way to use
@@ -1928,11 +1967,15 @@ export function ExtensionsMarketplace({
       const meta = sharedSkillMeta.get(id);
       const canUnshare = meta?.canUnshare === true;
       const skill = skills.find((row) => row.id === id) ?? null;
-      const title = skill ? localizeSkillName(locale, skill) : meta?.title || id;
+      // A team-shared skill that is also on this machine resolves through the
+      // same locale invariant as a local one; a shared row we have no local
+      // copy of falls back to the share record, which carries no translations.
+      const localized = skill ? localizeSkillCardCopy(locale, skill) : null;
+      const title = localized?.title ?? (meta?.title || id);
       return {
         id,
         title,
-        description: skill?.description || meta?.description || '',
+        description: localized?.description || meta?.description || '',
         accent: marketAccent(id),
         action: skill ? { kind: 'use-skill', skill } : { kind: 'none' },
         detail: skill ? { kind: 'skill', skill } : null,
@@ -2002,6 +2045,10 @@ export function ExtensionsMarketplace({
     || loadedMarketplaceIdentity !== marketplaceIdentity
     || (scope !== 'official' && loadedSharedIdentity !== marketplaceIdentity);
 
+  usePageNavigationReady({ page: 'plugins', visible: isActive && !catalogLoading,
+    ready: isActive && !workspaceContextLoading && !catalogLoading && navigationCatalogVerified,
+    failure: isActive && (workspaceContextFailure === 'unavailable' || (!catalogLoading && !navigationCatalogVerified)), scopeKey: marketplaceIdentity });
+
   if (cardDetail?.kind === 'skill') {
     const selectedSkill = cardDetail.skill;
     const closeSkillDetail = () => {
@@ -2018,7 +2065,7 @@ export function ExtensionsMarketplace({
         skill={selectedSkill}
         author={
           scope === 'official'
-            ? 'Open Design'
+            ? 'OpenDesign'
             : scope === 'team'
               ? 'Nexu Team'
               : t('chat.you')
@@ -2095,7 +2142,7 @@ export function ExtensionsMarketplace({
 
       <div className="plugin-marketplace__filter-block">
         <div className="plugin-marketplace__filters" aria-label={t('pluginsView.marketplaceSourceFiltersAria')}>
-          {MARKET_SCOPES.filter((item) => item.id !== 'team' || hasTeamWorkspace).map((item) => (
+          {MARKET_SCOPES.filter((item) => item.id !== 'team' || hasSharedWorkspace).map((item) => (
             <button
               key={item.id}
               type="button"
@@ -2287,7 +2334,7 @@ export function ExtensionsMarketplace({
                       <button
                         type="button"
                         className="plugin-marketplace__row-action"
-                        disabled={busy}
+                        disabled={busy || sharingId !== null || unsharingId !== null}
                         onClick={(event) => {
                           event.stopPropagation();
                           const share = card.share!;
@@ -2304,7 +2351,7 @@ export function ExtensionsMarketplace({
                       <button
                         type="button"
                         className="plugin-marketplace__row-action"
-                        disabled={busy}
+                        disabled={busy || sharingId !== null || unsharingId !== null}
                         onClick={(event) => {
                           event.stopPropagation();
                           const unshare = card.unshare!;
@@ -2344,7 +2391,7 @@ export function ExtensionsMarketplace({
                               <button
                                 type="button"
                                 role="menuitem"
-                                disabled={busy}
+                                disabled={busy || sharingId !== null || unsharingId !== null}
                                 onClick={() => {
                                   const share = card.share!;
                                   void shareResource(share.kind, share.id, card.title);
@@ -2358,7 +2405,7 @@ export function ExtensionsMarketplace({
                               <button
                                 type="button"
                                 role="menuitem"
-                                disabled={busy}
+                                disabled={busy || sharingId !== null || unsharingId !== null}
                                 onClick={() => {
                                   const unshare = card.unshare!;
                                   void unshareResource(unshare.kind, unshare.id, card.title);
@@ -3198,7 +3245,7 @@ function AvailablePluginDetailsModal({
     });
   }
 
-  return (
+  const modal = (
     <div
       className="plugin-details-modal-backdrop"
       role="dialog"
@@ -3271,7 +3318,7 @@ function AvailablePluginDetailsModal({
                 </h3>
               </div>
               <p className="plugin-details-modal__section-hint">
-                This official catalog entry is bundled with Open Design and is ready to use.
+                This official catalog entry is bundled with OpenDesign and is ready to use.
               </p>
             </section>
           ) : (
@@ -3502,6 +3549,9 @@ function AvailablePluginDetailsModal({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modal;
+  return createPortal(modal, document.body);
 }
 
 function SourcesPanel({
@@ -3700,7 +3750,9 @@ function PluginImportModal({
           area: 'import_modal',
           import_source: kind,
           result: outcome.ok ? 'success' : 'failed',
-          ...(outcome.ok ? {} : { error_code: outcome.message ?? 'unknown' }),
+          ...(outcome.ok ? {} : {
+            error_code: resourceActionAnalyticsErrorCode(outcome, 'install_failed'),
+          }),
         });
       }
     } finally {
@@ -3942,11 +3994,12 @@ function buildAvailablePlugins(
     return entries.flatMap((entry) => {
       const installedPlugin = installedByName.get(normalizePluginName(entry.name)) ?? null;
       if (installedPlugin && installedPlugin.sourceKind !== 'bundled') return [];
-      const installedRecord = installedPlugin && bundledPluginMatchesMarketplaceEntry(
-        installedPlugin,
-        marketplace,
-        entry,
-      )
+      // The daemon never permits a scoped install to replace a bundled plugin,
+      // regardless of which marketplace advertises the colliding entry. Treat
+      // the already-bundled record as installed whenever the normal lookup keys
+      // match, otherwise the UI offers an Install action that can only download,
+      // parse, and finally fail with "Bundled plugin cannot be replaced".
+      const installedRecord = installedPlugin?.sourceKind === 'bundled'
         ? installedPlugin
         : null;
       return [{
@@ -3957,16 +4010,6 @@ function buildAvailablePlugins(
       }];
     });
   });
-}
-
-function bundledPluginMatchesMarketplaceEntry(
-  plugin: InstalledPluginRecord,
-  marketplace: PluginMarketplace,
-  entry: PluginMarketplaceEntry,
-): boolean {
-  return plugin.sourceKind === 'bundled'
-    && plugin.sourceMarketplaceId === marketplace.id
-    && normalizePluginName(plugin.sourceMarketplaceEntryName ?? '') === normalizePluginName(entry.name);
 }
 
 function availablePluginTitle(entry: PluginMarketplaceEntry, locale?: string): string {
@@ -4239,7 +4282,7 @@ function TeamPanel({
     if (
       workspaceReadModeRef.current !== 'scoped'
       || !read.context
-      || !workspaceContextHasTeamIdentity(read.context)
+      || !workspaceContextHasWorkspaceIdentity(read.context)
     ) {
       if (!readIsStillCurrent()) return;
       setSkills([]);
@@ -4314,7 +4357,7 @@ function TeamPanel({
     if (
       workspaceReadModeRef.current !== 'scoped'
       || !context
-      || !workspaceContextHasTeamIdentity(context)
+      || !workspaceContextHasWorkspaceIdentity(context)
     ) {
       setFailed(true);
       return;

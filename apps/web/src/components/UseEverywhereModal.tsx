@@ -1,4 +1,4 @@
-// Use Open Design Everywhere — modal entry that documents Open Design's
+// Use OpenDesign Everywhere — modal entry that documents OpenDesign's
 // non-UI surfaces (CLI, MCP, HTTP, Skills) and ships a one-click "copy
 // guide for an agent" payload. Reachable from the entry top-bar and
 // from Settings → Integrations as a sibling of the existing MCP install
@@ -8,6 +8,7 @@
 // agent-handoff markdown blob in ./use-everywhere/agent-guide.ts so the
 // modal only owns rendering + clipboard interactions.
 
+import { lockWebModalScroll } from './modal-scroll-lock';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { useAnalytics } from '../analytics/provider';
@@ -49,7 +50,7 @@ interface Props {
   onOpenSettings?: () => void;
   /** Live daemon URL when known (e.g. http://127.0.0.1:7456). */
   daemonUrl?: string;
-  /** Optional Open Design version string surfaced in the agent guide header. */
+  /** Optional OpenDesign version string surfaced in the agent guide header. */
   versionHint?: string;
 }
 
@@ -74,13 +75,7 @@ export function UseEverywhereModal({
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, []);
+  useEffect(() => lockWebModalScroll(), []);
 
   useEffect(() => {
     closeRef.current?.focus();

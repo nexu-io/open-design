@@ -20,4 +20,56 @@ describe('resolveVelaConsoleOrigin', () => {
     expect(resolveVelaConsoleOrigin({})).toBeUndefined();
     expect(resolveVelaConsoleOrigin({ OD_VELA_WEB_URL: '   ' })).toBeUndefined();
   });
+
+  it('uses the selected profile origin instead of the packaged profile origin', () => {
+    const packagedEnv = {
+      OPEN_DESIGN_AMR_PROFILE: 'test',
+      OD_VELA_WEB_URL: 'https://test.example.invalid',
+      OD_VELA_WEB_URLS: JSON.stringify({
+        prod: 'https://prod.example.invalid',
+        test: 'https://test.example.invalid',
+        local: 'http://localhost:5173',
+      }),
+    };
+
+    expect(resolveVelaConsoleOrigin(packagedEnv, {
+      OPEN_DESIGN_AMR_PROFILE: 'prod',
+    })).toBe('https://prod.example.invalid');
+    expect(resolveVelaConsoleOrigin(packagedEnv, {
+      OPEN_DESIGN_AMR_PROFILE: 'local',
+    })).toBe('http://localhost:5173');
+  });
+
+  // The publicly named profiles resolve without any build injection, so their
+  // literals in PUBLIC_ORIGINS are the shipped value. vela moved the test Cloud
+  // entry off `vela.powerformer.net` onto `open-design.powerformer.net/cloud`
+  // (vela #1922 prepare / #1929 finalize); that host maps `/cloud*` and `/amr*`
+  // to the Web origin, and the legacy hostname is explicitly no longer a mapped
+  // test route, so a stale value here sends every console link off-environment.
+  it('resolves the public console origin for a runtime profile selection', () => {
+    expect(resolveVelaConsoleOrigin({}, { OPEN_DESIGN_AMR_PROFILE: 'test' })).toBe(
+      'https://open-design.powerformer.net/cloud',
+    );
+    expect(resolveVelaConsoleOrigin({}, { OPEN_DESIGN_AMR_PROFILE: 'prod' })).toBe(
+      'https://open-design.ai/cloud',
+    );
+    expect(resolveVelaConsoleOrigin({}, { OPEN_DESIGN_AMR_PROFILE: 'local' })).toBe(
+      'http://localhost:5173',
+    );
+  });
+
+  it('falls back a legacy persisted feature-test profile to the test console origin, not prod', () => {
+    expect(
+      resolveVelaConsoleOrigin({}, { OPEN_DESIGN_AMR_PROFILE: 'feature-test' }),
+    ).toBe('https://open-design.powerformer.net/cloud');
+  });
+
+  it('never reuses the packaged origin after switching to another profile', () => {
+    expect(resolveVelaConsoleOrigin({
+      OPEN_DESIGN_AMR_PROFILE: 'test',
+      OD_VELA_WEB_URL: 'https://test.example.invalid',
+    }, {
+      OPEN_DESIGN_AMR_PROFILE: 'local',
+    })).toBe('http://localhost:5173');
+  });
 });

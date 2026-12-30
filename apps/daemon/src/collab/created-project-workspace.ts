@@ -1,8 +1,8 @@
 import type { ApiErrorResponse } from '@open-design/contracts';
 import type { Response } from 'express';
 import {
-  isWorkspaceResourceLocked,
   workspaceResourceContextFromRequest,
+  workspaceResourceContextFromVerified,
   type WorkspaceResourceContext,
 } from './workspace-resource-mutation.js';
 import {
@@ -15,9 +15,10 @@ export type CreatedProjectWorkspaceResolution =
   | { ok: true; context: WorkspaceResourceContext | null }
   | {
       ok: false;
-      status: 400 | 403 | 503;
+      status: 400 | 401 | 403 | 503;
       code:
         | 'WORKSPACE_CONTEXT_INCOMPLETE'
+        | 'AMR_AUTH_REQUIRED'
         | 'WORKSPACE_PROJECT_PERMISSION_DENIED'
         | 'WORKSPACE_AUTHORITY_UNAVAILABLE';
       message: string;
@@ -43,68 +44,43 @@ export function sendCreatedProjectWorkspaceError(
 }
 
 /**
- * Resolve the workspace authority for a route that creates a project.
+ * Capture optional local attribution for an ordinary local project create.
  *
- * A completely headerless request is a legal legacy/anonymous caller and
- * intentionally leaves the new project unbound. Once either workspace
- * identity header is present, however, the request is a workspace-aware
- * caller: partial, removed, locked, or non-writing identities must fail
- * closed instead of silently creating an unbound orphan.
+ * PRODUCT INVARIANT: `POST /api/projects` creates local data first. Workspace
+ * identity on that request is metadata for `personal` + `local_only` routing.
+ * Headerless and partial identities produce unbound local projects. A
+ * production Workspace-bound create must still verify that its claimed member
+ * remains active; otherwise a removed member could create a private Team row
+ * after removal and have it misidentified as a project to transfer to Owner.
  */
-export function resolveCreatedProjectWorkspace(
+export function localProjectWorkspaceAttribution(
   req: unknown,
-): CreatedProjectWorkspaceResolution {
+): WorkspaceResourceContext | null {
   const context = workspaceResourceContextFromRequest(req);
-  if (context === null) return { ok: true, context: null };
-  if (context === 'missing') {
-    return {
-      ok: false,
-      status: 400,
-      code: 'WORKSPACE_CONTEXT_INCOMPLETE',
-      message: 'workspace project creation requires both workspace and member identity',
-    };
-  }
-  if (
-    context.memberStatus !== 'active'
-    || !context.canWriteSyncedFiles
-    || isWorkspaceResourceLocked(context)
-  ) {
+  return context === null || context === 'missing' ? null : context;
+}
+
+/** Capture local attribution for project creation without a network gate. */
+export async function authorizeCreatedProjectWorkspace(
+  req: unknown,
+  fetchWorkspaceDirectory?: () => Promise<WorkspaceDirectoryFetchResult>,
+  configuredEnv: Record<string, string> = {},
+  allowStaticDevContext = false,
+): Promise<CreatedProjectWorkspaceResolution> {
+  const context = localProjectWorkspaceAttribution(req);
+  if (!context) return { ok: true, context: null };
+  if (context.workspaceType === 'team' && context.memberStatus === 'removed') {
     return {
       ok: false,
       status: 403,
       code: 'WORKSPACE_PROJECT_PERMISSION_DENIED',
-      message: 'workspace project creation is not allowed',
+      message: 'workspace membership is inactive',
     };
   }
-  return { ok: true, context };
-}
-
-/**
- * Authorize an explicitly-scoped project create against the signed-in
- * membership directory. The caller-selected workspace/member pair is the
- * lookup key; the daemon's ambient active workspace is deliberately absent
- * from this contract.
- *
- * A missing fetcher is the local/dev compatibility path. Production Vela
- * mode injects one and therefore fails closed when AMR is unavailable.
- */
-export async function authorizeCreatedProjectWorkspace(
-  req: unknown,
-  fetchWorkspaceDirectory?: () => Promise<WorkspaceDirectoryFetchResult>,
-): Promise<CreatedProjectWorkspaceResolution> {
-  const claimed = resolveCreatedProjectWorkspace(req);
-  if (!claimed.ok || claimed.context === null || !fetchWorkspaceDirectory) {
-    return claimed;
-  }
-  const claimedContext = claimed.context;
-
-  let directory: WorkspaceDirectoryFetchResult;
-  try {
-    directory = await fetchWorkspaceDirectory();
-  } catch {
-    directory = { ok: false, items: [] };
-  }
-  if (!directory.ok) {
+  if (!fetchWorkspaceDirectory) {
+    if (allowStaticDevContext || context.workspaceTypeAsserted !== 'team') {
+      return { ok: true, context };
+    }
     return {
       ok: false,
       status: 503,
@@ -113,47 +89,42 @@ export async function authorizeCreatedProjectWorkspace(
       retryable: true,
     };
   }
-
-  const item = directory.items.find(
-    (candidate) =>
-      candidate.workspaceId === claimedContext.workspaceId
-      && candidate.workspaceMemberId === claimedContext.workspaceMemberId,
-  );
-  if (!item) {
+  const directory = await fetchWorkspaceDirectory().catch(() => null);
+  if (!directory?.ok) {
     return {
       ok: false,
-      status: 403,
-      code: 'WORKSPACE_PROJECT_PERMISSION_DENIED',
-      message: 'workspace project creation is not allowed',
+      status: 503,
+      code: 'WORKSPACE_AUTHORITY_UNAVAILABLE',
+      message: 'workspace membership authority is temporarily unavailable',
+      retryable: true,
     };
   }
-
-  const authoritative = workspaceContextFromDirectoryItem(item);
-  const context: WorkspaceResourceContext = {
-    workspaceId: authoritative.workspaceId,
-    workspaceType: authoritative.workspaceType,
-    workspaceTypeAsserted: authoritative.workspaceType,
-    appUserId: claimedContext.appUserId,
-    workspaceMemberId: authoritative.workspaceMemberId,
-    role: authoritative.role,
-    memberStatus: authoritative.memberStatus,
-    lifecycleState: authoritative.lifecycleState,
-    canShareProjects: authoritative.permissions.canShareProjects,
-    canWriteSyncedFiles: authoritative.permissions.canWriteSyncedFiles,
-  };
+  const member = directory.items.find((item) =>
+    item.workspaceId === context.workspaceId
+    && item.workspaceMemberId === context.workspaceMemberId);
   if (
-    context.memberStatus !== 'active'
-    || !context.canWriteSyncedFiles
-    || isWorkspaceResourceLocked(context)
+    !member || member.memberStatus !== 'active'
+    || member.lifecycleState !== 'active'
+    || (context.workspaceTypeAsserted && member.workspaceType !== context.workspaceTypeAsserted)
   ) {
     return {
       ok: false,
       status: 403,
       code: 'WORKSPACE_PROJECT_PERMISSION_DENIED',
-      message: 'workspace project creation is not allowed',
+      message: 'workspace membership is inactive',
     };
   }
-  return { ok: true, context };
+  const verified = workspaceResourceContextFromVerified(
+    workspaceContextFromDirectoryItem(member, configuredEnv),
+  );
+  return {
+    ok: true,
+    context: {
+      ...verified,
+      appUserId: context.appUserId,
+      workspaceTypeAsserted: context.workspaceTypeAsserted,
+    },
+  };
 }
 
 /**
@@ -175,17 +146,19 @@ export class CreatedProjectWorkspaceResolutionError extends Error {
   }
 }
 
-/**
- * Resolve an exact creation scope. Headerless legacy requests remain unbound.
- * Once either identity field is asserted, any incomplete, removed, denied, or
- * unavailable authority fails closed; it never degrades to ambient/current or
- * silently creates an unbound project.
- */
+/** Resolve the optional local creation scope. */
 export async function createdProjectWorkspaceHome(
   req: unknown,
   fetchWorkspaceDirectory?: () => Promise<WorkspaceDirectoryFetchResult>,
+  configuredEnv?: Record<string, string>,
+  allowStaticDevContext = false,
 ): Promise<WorkspaceResourceContext | null> {
-  const authorized = await authorizeCreatedProjectWorkspace(req, fetchWorkspaceDirectory);
+  const authorized = await authorizeCreatedProjectWorkspace(
+    req,
+    fetchWorkspaceDirectory,
+    configuredEnv,
+    allowStaticDevContext,
+  );
   if (!authorized.ok) throw new CreatedProjectWorkspaceResolutionError(authorized);
   return authorized.context;
 }
@@ -200,11 +173,15 @@ export type CreatedProjectWorkspaceResolver = (
 
 export function createCreatedProjectWorkspaceResolver(deps: {
   fetchWorkspaceDirectory?: () => Promise<WorkspaceDirectoryFetchResult>;
+  configuredEnv?: () => Record<string, string>;
+  allowStaticDevContext?: boolean;
 }): CreatedProjectWorkspaceResolver {
   return (req) =>
     createdProjectWorkspaceHome(
       req,
       deps.fetchWorkspaceDirectory,
+      deps.configuredEnv?.(),
+      deps.allowStaticDevContext,
     );
 }
 
@@ -215,13 +192,14 @@ export function createCreatedProjectWorkspaceResolver(deps: {
  * always gets a binding row. A project with no row is not a harmless default —
  * `GET /api/projects/:id/workspace-scope` answers `unbound` for it, which strips
  * the workspace off the run request (`ProjectView`'s `projectRunWorkspaceContext`
- * → an Open Design Cloud run nothing can bill) and blanks the balance/plan area
- * while that project is open (`AvatarMenu`). It is also denied a run outright by
- * `enforceWorkspaceResourceMutation` the moment the caller carries any workspace
- * header, because the two-key lookup comes back empty.
+ * → an OpenDesign Cloud run nothing can bill) and blanks the balance/plan area
+ * while that project is open (`AvatarMenu`). Headerless local AMR runs may use
+ * the signed-in account wallet, but any later request that asserts a Workspace
+ * still needs an exact persisted binding before workspace mutation gates allow it.
  *
- * `context` is the caller's exact verified Workspace when the request named
- * one. A headerless legacy request supplies null and remains unbound.
+ * `context` is the caller's complete local Workspace attribution when the
+ * request named one. A headerless legacy request supplies null and remains
+ * unbound; remote authority is checked only at a later cloud boundary.
  */
 export function bindCreatedProjectToWorkspace(
   ensureWorkspaceProject: (input: {
@@ -242,6 +220,12 @@ export function bindCreatedProjectToWorkspace(
   now: number,
 ): void {
   if (!context) return;
+  // This row is local attribution, not publication. It keeps billing and later
+  // run routing associated with the browser's captured Workspace/member while
+  // the project remains `personal` + `local_only`. Creating it must never be
+  // interpreted as sharing the project or as authorization to use any local
+  // plugin/Skill/Design System. The move/share/sync routes own those remote
+  // authorization boundaries.
   ensureWorkspaceProject({
     projectId,
     workspaceId: context.workspaceId,

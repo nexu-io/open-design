@@ -19,6 +19,19 @@ export type ProjectKind =
   | 'video'
   | 'audio';
 
+/**
+ * `metadata.videoModel` value that marks a project as HyperFrames.
+ *
+ * HyperFrames is a local HTML-to-video renderer, so a HyperFrames project is
+ * stored as `kind: 'video'` (the Home surface that offers it) even though the
+ * artifact the user authors, edits and previews is an HTML composition. Every
+ * surface that has to tell HyperFrames apart from a generative video provider
+ * — analytics `project_kind`, the system prompt's media contract, the Home
+ * starters, delivery validation — keys off this exact value, so it lives here
+ * next to `ProjectMetadata` rather than being re-declared per consumer.
+ */
+export const HYPERFRAMES_VIDEO_MODEL = 'hyperframes-html';
+
 export type MediaAspect = '1:1' | '16:9' | '9:16' | '4:3' | '3:4';
 
 export type ProjectPlatform =
@@ -31,6 +44,71 @@ export type ProjectPlatform =
   | 'desktop-app';
 
 export type AudioKind = 'music' | 'speech' | 'sfx';
+
+export type ProjectScenarioBindingProvenance =
+  | 'automatic_default'
+  | 'explicit_user'
+  | 'legacy_unknown';
+
+export type ProjectScenarioTaskProfile =
+  | 'prototype'
+  | 'ppt'
+  | 'marketing'
+  | 'hyperframes'
+  | 'motion-design';
+
+/**
+ * Daemon-owned identity for the scenario currently pinned to a project.
+ *
+ * The snapshot and plugin ids are deliberately stored together: provenance
+ * is authoritative only while both still match the live project pin. Old
+ * rows that pre-date this contract are migrated to `legacy_unknown` and never
+ * acquire automatic-routing authority by inference.
+ */
+export interface ProjectScenarioBinding {
+  schemaVersion: 1;
+  provenance: ProjectScenarioBindingProvenance;
+  pluginId: string;
+  snapshotId: string;
+  taskProfile?: ProjectScenarioTaskProfile;
+  boundAt: number;
+}
+
+/**
+ * Daemon-owned automatic OD Next route selected at project creation.
+ *
+ * Unlike `ProjectScenarioBinding`, this identity is independent of an
+ * ordinary plugin snapshot. That lets the daemon admit OD Next for a run while
+ * retaining the ordinary default plugin solely as an invisible fallback.
+ */
+export interface ProjectStrategyBinding {
+  schemaVersion: 1;
+  provenance: 'automatic_default';
+  taskProfile: ProjectScenarioTaskProfile;
+  boundAt: number;
+}
+
+/**
+ * Daemon-owned identity of the official example card that seeded this project.
+ *
+ * An example card is a task-type entry point, not a plugin the user chose to
+ * run: it keeps the automatic OD Next route and contributes its material as a
+ * user-selected Skill. So this binding deliberately carries no `snapshotId`
+ * and is never fed into the explicit-plugin tests — naming it must not move
+ * the task onto the ordinary route.
+ *
+ * `pluginSource` is the exact local catalogue identity the daemon re-resolved
+ * the record through, and `manifestSourceDigest` pins the bytes it read. A
+ * later read that cannot reproduce both is stale and carries no authority.
+ */
+export interface ProjectExampleBinding {
+  schemaVersion: 1;
+  provenance: 'example_card';
+  pluginId: string;
+  pluginSource: string;
+  manifestSourceDigest: string;
+  boundAt: number;
+}
 
 export type ProjectDisplayStatus =
   | 'not_started'
@@ -78,6 +156,22 @@ export interface PromptTemplateMetadata {
   source?: PromptTemplateMetadataSource;
 }
 
+/**
+ * The local Workspace/member partition from which a catalogue item was picked.
+ *
+ * This is lookup provenance only. It does not bind the project to a Workspace,
+ * prove current membership, or authorize a remote operation.
+ */
+export interface LocalCatalogScope {
+  workspaceId: string;
+  workspaceMemberId: string;
+}
+
+export interface ProjectResourceCatalogScopes {
+  skill?: LocalCatalogScope;
+  designSystem?: LocalCatalogScope;
+}
+
 export type DesignSystemReviewDecision = 'looks-good' | 'needs-work';
 
 export type DesignSystemReviewTaskStatus = 'queued' | 'sent' | 'failed';
@@ -99,6 +193,8 @@ export interface DesignSystemReviewEntry {
 }
 
 export interface ProjectMetadata {
+  /** Reserved admitted facts; installed only with the matching local content receipt. */
+  _commentFiles?: import('./comments.js').CommentFileState;
   kind: ProjectKind;
   // `live-artifact`: the data-backed live dashboard flow (drives the
   // live-artifact skill/system-prompt path). `web-clone`: website reproduction
@@ -111,7 +207,15 @@ export interface ProjectMetadata {
   // `other`. `webgl-experience` and `worker-visualizer`: the powered-preview
   // GPU / off-main-thread scenario cards — analytics-only discriminators for the
   // powered-artifact chips.
-  intent?: 'live-artifact' | 'web-clone' | 'document' | 'webgl-experience' | 'worker-visualizer';
+  intent?:
+    | 'live-artifact'
+    | 'web-clone'
+    | 'document'
+    | 'webgl-experience'
+    | 'worker-visualizer'
+    | 'marketing'
+    | 'hyperframes'
+    | 'motion-design';
   fidelity?: 'wireframe' | 'high-fidelity';
   speakerNotes?: boolean;
   slideCount?: string;
@@ -165,6 +269,8 @@ export interface ProjectMetadata {
   userWorkingDir?: string;
   imageModel?: string;
   imageAspect?: MediaAspect;
+  imageResolution?: string;
+  imageQuality?: string;
   imageStyle?: string;
   videoModel?: string;
   videoLength?: number;
@@ -196,6 +302,18 @@ export interface ProjectMetadata {
   contextPlugins?: ProjectContextPluginRef[];
   contextMcpServers?: ProjectContextMcpServerRef[];
   contextConnectors?: ProjectContextConnectorRef[];
+  /**
+   * Daemon-stamped provenance for locally selected project resources. This
+   * keeps the first run on the same local catalogue partition when Workspace
+   * identity is still loading; it is never Workspace ownership or authority.
+   */
+  localCatalogScopes?: ProjectResourceCatalogScopes;
+  /** Daemon-owned, exact provenance for the scenario currently pinned here. */
+  scenarioBinding?: ProjectScenarioBinding;
+  /** Daemon-owned automatic OD Next route, independent of plugin selection. */
+  strategyBinding?: ProjectStrategyBinding;
+  /** Daemon-owned identity of the official example card that seeded this project. */
+  exampleBinding?: ProjectExampleBinding;
   // Stored on design-system projects so the review overview can remember
   // which generated sections were accepted or sent back for another pass.
   designSystemReview?: Record<string, DesignSystemReviewEntry>;
@@ -231,6 +349,8 @@ export interface Project {
   designSystemId: string | null;
   createdAt: number;
   updatedAt: number;
+  /** Latest accepted user send (including queued sends); independent of content activity. */
+  lastUserQueryAt?: number | null;
   status?: ProjectStatusInfo;
   pendingPrompt?: string;
   metadata?: ProjectMetadata;
@@ -308,19 +428,55 @@ export interface Conversation {
   };
 }
 
+/**
+ * Exact local catalogue identity of an official example card, as claimed by
+ * the client. Both fields are required: the daemon looks the record up by
+ * `source` — the same lookup `/api/plugins/:id/apply-local` performs — and
+ * rejects the request when the resolved record's id disagrees with `pluginId`.
+ */
+export interface CreateProjectExampleReference {
+  pluginId: string;
+  source: string;
+}
+
 export interface CreateProjectRequest {
   name: string;
   /** Optional project library location id. Omit or use `default` for .od/projects. */
   projectLocationId?: string;
   skillId?: string | null;
+  /** Local lookup provenance captured when the Skill was selected. */
+  skillCatalogScope?: LocalCatalogScope;
   designSystemId?: string | null;
+  /** Local lookup provenance captured when the Design System was selected. */
+  designSystemCatalogScope?: LocalCatalogScope;
   pendingPrompt?: string;
   metadata?: ProjectMetadata;
   pluginId?: string;
+  /** Exact identity of the local catalogue record selected by the caller. */
+  pluginSource?: string;
   appliedPluginSnapshotId?: string;
   pluginInputs?: Record<string, unknown>;
+  /** Product-owned automatic OD Next route. The daemon validates and stamps it. */
+  automaticStrategyTaskProfile?: ProjectScenarioTaskProfile;
+  /**
+   * The official example card the user picked under a task type.
+   *
+   * A claim about an identity, never content: the daemon re-resolves the
+   * record through the local catalogue and reads the example's material from
+   * disk. Unlike `pluginId`/`appliedPluginSnapshotId` this does not make the
+   * project an explicit plugin pin, so the automatic OD Next route stays in
+   * force and the example travels as a user-selected Skill instead of
+   * replacing the strategy.
+   */
+  exampleReference?: CreateProjectExampleReference;
   /** Session mode for the default conversation seeded with the project. */
   conversationMode?: ChatSessionMode;
+  /**
+   * Caller-minted id for the default conversation seeded with the project.
+   * Lets an optimistic client route to the conversation before the create
+   * answers; omitted, the daemon mints one.
+   */
+  conversationId?: string;
   customInstructions?: string;
   /** Persisted to metadata.skipDiscoveryBrief for automated project runs. */
   skipDiscoveryBrief?: boolean;
@@ -341,6 +497,17 @@ export interface ProjectsResponse {
 
 export interface ProjectResponse {
   project: Project;
+}
+
+export interface RestoreProjectAutomaticScenarioRequest {
+  /** Compare-and-swap guard for the project pin the caller inspected. */
+  expectedCurrentSnapshotId: string | null;
+}
+
+export interface RestoreProjectAutomaticScenarioResponse extends ProjectResponse {
+  scenarioBinding?: ProjectScenarioBinding;
+  strategyBinding?: ProjectStrategyBinding;
+  changed: boolean;
 }
 
 export type ProjectDesignTokenSuggestionProp =
@@ -628,6 +795,20 @@ export interface CreateConversationRequest {
    */
   forkAfterMessageId?: string | null;
   /**
+   * One compact client-side message used only when `forkAfterMessageId` is not
+   * present in the source conversation's persisted history. The daemon appends
+   * it to the persisted prefix, which preserves an errored/unpersisted final
+   * assistant turn without making normal forks upload the entire transcript.
+   */
+  forkFallbackMessage?: ChatMessage;
+  /**
+   * The persisted message immediately before `forkFallbackMessage`, or null
+   * when the fallback is the first message. The daemon cuts persisted history
+   * at this boundary before appending the fallback, so later turns cannot leak
+   * into a fork from an older unpersisted assistant message.
+   */
+  forkFallbackPredecessorMessageId?: string | null;
+  /**
    * Client-supplied snapshot of the messages to seed the fork with, in order,
    * up to and including the fork point. When present, the daemon copies these
    * instead of reading the source conversation from the database by id. This
@@ -636,6 +817,10 @@ export interface CreateConversationRequest {
    * message reached the database. Without it, such a fork would 404 on
    * `forkAfterMessageId` and silently fail. When absent, the daemon falls back
    * to copying from `seedFromConversationId` (the original Side Chat path).
+   *
+   * @deprecated Retained for older clients. New clients should first fork from
+   * persisted history and use `forkFallbackMessage` only after a missing fork
+   * point response.
    */
   seedMessages?: ChatMessage[];
 }
@@ -648,6 +833,18 @@ export interface UpdateConversationRequest {
 export interface MessagesResponse {
   messages: ChatMessage[];
 }
+
+/**
+ * Opt-in representation of GET /api/projects/:id/conversations/:cid/messages.
+ * Each UTF-8 line is one record. A matching end count is required before a
+ * client may treat the transcript as complete; EOF alone can be a broken read.
+ * The default application/json representation remains MessagesResponse.
+ */
+export const MESSAGES_STREAM_CONTENT_TYPE = 'application/x-ndjson';
+
+export type MessagesStreamRecord =
+  | { type: 'message'; message: ChatMessage }
+  | { type: 'end'; count: number };
 
 export type DeployProviderId = 'vercel-self' | 'cloudflare-pages';
 export type DeploymentStatus =
@@ -811,7 +1008,9 @@ export type DeployPreflightWarningCode =
   | 'external-script'
   | 'external-stylesheet'
   | 'no-doctype'
-  | 'no-viewport';
+  | 'no-viewport'
+  /** The entry would collide with the project's root index.html; deploy is refused with ENTRY_INDEX_CONFLICT. */
+  | 'entry-index-conflict';
 
 export interface DeployPreflightWarning {
   code: DeployPreflightWarningCode;

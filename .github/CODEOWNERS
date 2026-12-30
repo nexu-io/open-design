@@ -9,3 +9,10 @@
 /packages/platform/ @nexu-io/core-maintainers
 /packages/sidecar/ @nexu-io/core-maintainers
 /packages/sidecar-proto/ @nexu-io/core-maintainers
+
+# Pullfrog review workflow and agent instruction/MCP files.
+/REVIEW.md @nexu-io/core-maintainers
+AGENTS.md @nexu-io/core-maintainers
+CLAUDE.md @nexu-io/core-maintainers
+.mcp.json @nexu-io/core-maintainers
+/.github/workflows/pullfrog.yml @nexu-io/core-maintainers

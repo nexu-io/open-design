@@ -1,10 +1,9 @@
 // @vitest-environment node
 
-// INVARIANT UNDER TEST: project creation binds only to an explicitly asserted
-// and authorized Workspace. Mutable daemon current/default state is never an
-// authority source: a headerless legacy, CLI, plugin, or signed-out create
-// remains unbound and usable, while an explicitly scoped create is persisted
-// under that exact Workspace.
+// INVARIANT UNDER TEST: a scoped create needs verified membership in the exact
+// Workspace/member pair. Mutable daemon current/default state never supplies
+// attribution: a headerless legacy, CLI, plugin, or signed-out create remains
+// unbound, and an unverified explicit pair cannot claim it.
 
 import { createServer, type Server } from 'node:http';
 import { randomUUID } from 'node:crypto';
@@ -235,34 +234,21 @@ describe('a created project is bound only to an explicit Workspace', () => {
   );
 });
 
-describe('an asserted workspace identity is verified before it is persisted', () => {
+describe('an unverified workspace identity cannot claim local attribution', () => {
   test(
-    'a create asserting a workspace the caller has no membership in does not bind to it',
+    'a complete unverified pair cannot claim a project or create a scoped copy',
     { timeout: 300_000 },
     async () => {
       const suite = await createSmokeSuite('collab-created-project-unverified-claim');
 
-      // `OD_WORKSPACE_CONTEXT_SOURCE=vela` is what makes the daemon's
-      // project-creation membership authority exist at all
-      // (`fetchProjectCreationWorkspaceDirectory` is undefined otherwise — the
-      // documented local/dev compatibility path). The mock directory below lists
-      // AMBIENT and EXPLICIT_TEAM and deliberately does NOT list the foreign
-      // pair the request asserts.
+      // The directory deliberately omits the asserted pair. Workspace-bound
+      // creation must reject it before creating rows or claiming the source.
       await suite.with.toolsDev(
         async ({ webUrl }) => {
           const source = await createProject(webUrl, 'Claim source');
 
-          // Duplicate is one of the paths with no authorization gate of its own,
-          // so it is where an unverified header claim used to be written
-          // straight into `workspace_projects`.
-          //
-          // Deliberately status-agnostic. Once `reconcileUnboundProjectBeforeMutation`
-          // also stopped conjuring a binding from unverified headers, the
-          // pre-existing mutation gate began refusing this forged caller outright
-          // (`workspaceResourceMutationAllowed`'s `!row -> false`) instead of
-          // letting it through on a binding it had just invented for itself. Both
-          // outcomes satisfy the property under test; what must never happen is a
-          // persisted claim to the asserted workspace.
+          // Duplicate exercises both reconciliation of the existing unbound
+          // source and attribution of the newly created copy.
           const response = await fetch(
             new URL(`/api/projects/${encodeURIComponent(source)}/duplicate`, webUrl),
             {
@@ -278,24 +264,11 @@ describe('an asserted workspace identity is verified before it is persisted', ()
               method: 'POST',
             },
           );
-          const copyId = response.ok
-            ? ((await response.json()) as CreatedProject).project.id
-            : null;
-
-          // The source is never re-homed into the asserted workspace...
+          expect(response.status).toBe(403);
+          expect(await response.json()).toMatchObject({ error: { code: 'WORKSPACE_PROJECT_PERMISSION_DENIED' } });
           const sourceScope = await readScope(webUrl, source);
-          expect(
-            sourceScope.workspaceId,
-            'an unverifiable header claim must not be written as a binding',
-          ).not.toBe('ws-bind-foreign');
+          expect(sourceScope.workspaceId).toBeNull();
           expect(sourceScope.kind).toBe('unbound');
-
-          // ...and neither is the copy, when one was produced at all.
-          if (copyId) {
-            const copyScope = await readScope(webUrl, copyId);
-            expect(copyScope.workspaceId).not.toBe('ws-bind-foreign');
-            expect(copyScope.kind).toBe('unbound');
-          }
         },
         {
           env: {

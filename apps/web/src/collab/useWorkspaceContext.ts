@@ -1,3 +1,4 @@
+import { clearWorkspaceRemoval, currentWorkspaceRemoval, recordWorkspaceRemoval } from './workspace-removal';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   TeamProject,
@@ -14,6 +15,8 @@ import type {
 import {
   buildWorkspacePermissions,
   buildWorkspaceSeatSummary,
+  workspaceContextHasTeamIdentity,
+  workspaceContextHasWorkspaceIdentity,
 } from '@open-design/contracts';
 import { coalescedGet, forceCoalescedGet } from '../lib/coalesced-get';
 import { BackoffController, type BackoffOptions } from '../lib/backoff';
@@ -30,8 +33,12 @@ import {
   resetTeamProjectMetadataRefreshOrdering,
 } from './team-projects-catalog';
 import { useWorkspaceInvalidation } from './workspace-events';
+import { createSharedDisplayRefresh } from './shared-display-refresh';
 import {
+  advanceWorkspaceAccountGeneration,
   beginWorkspaceScopedRead,
+  currentWorkspaceAccountGeneration,
+  resetWorkspaceAccountGeneration,
   workspaceIdentityCacheKey,
   type WorkspaceResourceReadIdentity,
 } from './workspace-identity';
@@ -78,7 +85,7 @@ export interface WorkspaceContextState {
    * workspace answer is unknown; write paths must fail closed instead of
    * treating that outage as an anonymous identity.
    */
-  failure?: 'unsupported' | 'unavailable';
+  failure?: 'unsupported' | 'unavailable' | 'reauth-required';
 }
 
 /**
@@ -99,7 +106,7 @@ export function workspaceResourceReadContext(
 }
 
 /**
- * Whether an Open Design Cloud (AMR) run has a cloud identity that could pay
+ * Whether an OpenDesign Cloud (AMR) run has a cloud identity that could pay
  * for it.
  *
  * AMR bills the caller's OWN wallet — their current workspace. The only state
@@ -306,6 +313,7 @@ export function workspaceContextFromDirectoryItem(
     workspaceId: item.workspaceId,
     workspaceType: item.workspaceType,
     workspaceMemberId: item.workspaceMemberId,
+    ...(item.memberCount !== undefined ? { memberCount: item.memberCount } : {}),
     role: item.role,
     memberStatus: item.memberStatus,
     lifecycleState: item.lifecycleState,
@@ -353,25 +361,11 @@ export interface CurrentWorkspaceContextReadWitness {
   isStillCurrent: () => boolean;
 }
 
-/**
- * Resolve the Workspace selected by this browser tab from the account
- * directory, without waiting for the shell's richer `/workspace/context`
- * projection to commit to React state.
- *
- * This is an authorization witness, not a display cache: the directory read
- * verifies the exact Workspace/member pair and the returned lifetime closes
- * over both the account/context generation and the tab-local selection. A
- * concurrent sign-in or Workspace switch therefore invalidates an in-flight
- * project action before it may commit.
- */
-export async function resolveCurrentWorkspaceContextReadWitness(
-  options: { fresh?: boolean } = {},
-): Promise<CurrentWorkspaceContextReadWitness> {
-  const requestToken = workspaceContextRequestToken;
-  const accountGeneration = currentWorkspaceAccountGeneration();
-  const directory = await readWorkspaceDirectoryForCurrentGeneration(options);
-  const selected = chooseWorkspaceForTab(directory.items ?? []);
-  const context = selected ? workspaceContextFromDirectoryItem(selected) : null;
+function createCurrentWorkspaceContextReadWitness(
+  context: WorkspaceCollabContext | null,
+  requestToken: string,
+  accountGeneration: number,
+): CurrentWorkspaceContextReadWitness {
   const selectedWorkspaceId = context?.workspaceId ?? null;
   const selectedWorkspaceMemberId = context?.workspaceMemberId ?? null;
   return {
@@ -381,13 +375,66 @@ export async function resolveCurrentWorkspaceContextReadWitness(
         workspaceContextRequestToken !== requestToken
         || currentWorkspaceAccountGeneration() !== accountGeneration
       ) return false;
-      const currentSelection = readWorkspaceSelection();
+      const currentSelection = readWorkspaceSelectionResult();
+      // The directory-backed identity remains authoritative in memory when a
+      // privacy-restricted browser disables sessionStorage. An available
+      // store still guards explicit tab selection changes below.
+      if (!currentSelection.available) return true;
       return context
-        ? currentSelection?.workspaceId === selectedWorkspaceId
-          && currentSelection.workspaceMemberId === selectedWorkspaceMemberId
-        : currentSelection === null;
+        ? currentSelection.selection?.workspaceId === selectedWorkspaceId
+          && currentSelection.selection.workspaceMemberId === selectedWorkspaceMemberId
+        : currentSelection.selection === null;
     },
   };
+}
+
+/**
+ * Reuse the identity last established by the directory-backed shell state.
+ * This is the steady-state submit path: no new directory request is needed.
+ * The witness protects the client from local account/selection races; mutation
+ * routes still perform the final authorization check in the daemon.
+ */
+export function workspaceContextReadWitnessFromState(
+  state: Pick<WorkspaceContextState, 'resourceReadIdentity'>,
+): CurrentWorkspaceContextReadWitness | null {
+  const identity = state.resourceReadIdentity;
+  if (!identity || identity.generation !== workspaceContextRequestToken) return null;
+  const witness = createCurrentWorkspaceContextReadWitness(
+    identity.context,
+    identity.generation,
+    currentWorkspaceAccountGeneration(),
+  );
+  return witness.isStillCurrent() ? witness : null;
+}
+
+/**
+ * Resolve the Workspace selected by this browser tab from the account
+ * directory, without waiting for the shell's richer `/workspace/context`
+ * projection to commit to React state.
+ *
+ * This is a client-side selection witness, not the final authorization check:
+ * the directory read identifies the exact Workspace/member pair and the
+ * returned lifetime closes over both the account/context generation and the
+ * tab-local selection. A concurrent sign-in or Workspace switch therefore
+ * invalidates an in-flight project action before it may commit; mutation
+ * routes independently re-authorize the claimed pair in the daemon.
+ */
+export async function resolveCurrentWorkspaceContextReadWitness(
+  options: { fresh?: boolean } = {},
+): Promise<CurrentWorkspaceContextReadWitness> {
+  const requestToken = workspaceContextRequestToken;
+  const accountGeneration = currentWorkspaceAccountGeneration();
+  const directory = await readWorkspaceDirectoryForCurrentGeneration(options);
+  const selected = chooseWorkspaceForTab(
+    directory.items ?? [],
+    directory.activeWorkspaceId,
+  );
+  const context = selected ? workspaceContextFromDirectoryItem(selected) : null;
+  return createCurrentWorkspaceContextReadWitness(
+    context,
+    requestToken,
+    accountGeneration,
+  );
 }
 
 // Last successfully-resolved workspace context, kept at module scope so it
@@ -407,10 +454,27 @@ interface WorkspaceSelection {
   workspaceMemberId: string;
 }
 
-function readWorkspaceSelection(): WorkspaceSelection | null {
-  if (typeof window === 'undefined') return null;
+// `undefined` means storage is authoritative. A value (including null) means
+// the latest write failed and this tab's in-memory choice is authoritative.
+let inMemoryWorkspaceSelection: WorkspaceSelection | null | undefined;
+
+type WorkspaceSelectionRead =
+  | { available: true; selection: WorkspaceSelection | null }
+  | { available: false; selection: null };
+
+function readWorkspaceSelectionResult(): WorkspaceSelectionRead {
+  if (typeof window === 'undefined') return { available: true, selection: null };
+  if (inMemoryWorkspaceSelection !== undefined) {
+    return { available: true, selection: inMemoryWorkspaceSelection };
+  }
+  let storedSelection: string | null;
   try {
-    const raw = JSON.parse(window.sessionStorage.getItem(WORKSPACE_SELECTION_SESSION_KEY) ?? 'null') as {
+    storedSelection = window.sessionStorage.getItem(WORKSPACE_SELECTION_SESSION_KEY);
+  } catch {
+    return { available: false, selection: null };
+  }
+  try {
+    const raw = JSON.parse(storedSelection ?? 'null') as {
       workspaceId?: unknown;
       workspaceMemberId?: unknown;
     } | null;
@@ -418,22 +482,31 @@ function readWorkspaceSelection(): WorkspaceSelection | null {
       typeof raw?.workspaceId === 'string' ? raw.workspaceId.trim() : '';
     const workspaceMemberId =
       typeof raw?.workspaceMemberId === 'string' ? raw.workspaceMemberId.trim() : '';
-    return workspaceId && workspaceMemberId
-      ? { workspaceId, workspaceMemberId }
-      : null;
+    return {
+      available: true,
+      selection: workspaceId && workspaceMemberId
+        ? { workspaceId, workspaceMemberId }
+        : null,
+    };
   } catch {
-    return null;
+    return { available: true, selection: null };
   }
+}
+
+function readWorkspaceSelection(): WorkspaceSelection | null {
+  return readWorkspaceSelectionResult().selection;
 }
 
 function writeWorkspaceSelection(selection: WorkspaceSelection | null): void {
   if (typeof window === 'undefined') return;
+  inMemoryWorkspaceSelection = selection ? { ...selection } : null;
   try {
     if (selection) {
       window.sessionStorage.setItem(WORKSPACE_SELECTION_SESSION_KEY, JSON.stringify(selection));
     } else {
       window.sessionStorage.removeItem(WORKSPACE_SELECTION_SESSION_KEY);
     }
+    inMemoryWorkspaceSelection = undefined;
   } catch {
     // A tab with unavailable sessionStorage still remains isolated in memory.
   }
@@ -445,7 +518,10 @@ function selectableWorkspaceItems(items: WorkspaceDirectoryItem[]): WorkspaceDir
   );
 }
 
-function chooseWorkspaceForTab(items: WorkspaceDirectoryItem[]): WorkspaceDirectoryItem | null {
+function chooseWorkspaceForTab(
+  items: WorkspaceDirectoryItem[],
+  restartWorkspaceId: string | null = null,
+): WorkspaceDirectoryItem | null {
   const visible = selectableWorkspaceItems(items);
   const selected = readWorkspaceSelection();
   const exact = selected
@@ -455,8 +531,12 @@ function chooseWorkspaceForTab(items: WorkspaceDirectoryItem[]): WorkspaceDirect
           && item.workspaceMemberId === selected.workspaceMemberId,
       )
     : undefined;
+  const restartDefault = restartWorkspaceId
+    ? visible.find((item) => item.workspaceId === restartWorkspaceId)
+    : undefined;
   const chosen =
     exact
+    ?? restartDefault
     ?? visible.find((item) => item.workspaceType === 'personal')
     ?? visible[0]
     ?? null;
@@ -471,15 +551,40 @@ function chooseWorkspaceForTab(items: WorkspaceDirectoryItem[]): WorkspaceDirect
   return chosen;
 }
 
-function explicitWorkspaceHeaders(selection: WorkspaceSelection): Record<string, string> {
+// Local/dev context reads derive authority from these assertions. The chosen
+// directory row already has them; sending only ids defaults a Team member to
+// `personal/member` on this endpoint.
+function explicitWorkspaceHeaders(selection: WorkspaceDirectoryItem): Record<string, string> {
   return {
     'x-od-workspace-id': selection.workspaceId,
     'x-od-workspace-member-id': selection.workspaceMemberId,
+    'x-od-workspace-type': selection.workspaceType,
+    'x-od-workspace-role': selection.role,
+    'x-od-workspace-lifecycle-state': selection.lifecycleState,
+    'x-od-workspace-member-status': selection.memberStatus,
+  };
+}
+
+function workspaceDirectoryItemFromContext(
+  context: WorkspaceCollabContext,
+): WorkspaceDirectoryItem {
+  return {
+    workspaceId: context.workspaceId,
+    workspaceName:
+      context.workspaceName?.trim()
+      || context.teamName?.trim()
+      || context.workspaceId,
+    workspaceType: context.workspaceType,
+    workspaceMemberId: context.workspaceMemberId,
+    role: context.role,
+    memberStatus: context.memberStatus,
+    lifecycleState: context.lifecycleState,
   };
 }
 
 /** Test seam: clear the module-level context cache between tests. */
 export function resetWorkspaceContextCache(): void {
+  clearWorkspaceRemoval();
   cachedWorkspaceContext = null;
   cachedWorkspaceContextGeneration = 'initial';
   workspaceContextRevision = 0;
@@ -487,9 +592,9 @@ export function resetWorkspaceContextCache(): void {
   localIdentityChangeSeq = 0;
   seededWorkspaceContext = null;
   workspaceContextIdentityChangePending = false;
-  workspaceAccountGeneration = 0;
-  workspaceAccountGenerationStamp = 'initial';
+  resetWorkspaceAccountGeneration();
   resetWorkspaceContextRetrySchedules();
+  inMemoryWorkspaceSelection = undefined;
   writeWorkspaceSelection(null);
 }
 
@@ -585,7 +690,7 @@ export function useWorkspaceContext(): WorkspaceContextState {
    * hand keeps showing it, which is what stops the rail flashing signed-out.
    *
    * Without it, signing in during onboarding left the bottom-left "sign in to
-   * Open Design Cloud" callout on screen for the whole (vela-backed,
+   * OpenDesign Cloud" callout on screen for the whole (vela-backed,
    * up-to-seconds) re-read, because `loading` had already settled to false on
    * the earlier signed-out read and only `context !== null` gates the callout
    * (#140). It also forces the coalescing entry, whose whole premise — that
@@ -605,8 +710,14 @@ export function useWorkspaceContext(): WorkspaceContextState {
    * declaring a new local identity generation.
    */
   const loadContext = useCallback(async (
-    options: { markLoading?: boolean; fresh?: boolean } = {},
+    options: {
+      markLoading?: boolean;
+      fresh?: boolean;
+      /** Revalidate the already-selected scope without listing the account. */
+      exactScopeOnly?: boolean;
+    } = {},
   ) => {
+    if (currentWorkspaceRemoval()) return;
     const requestEpoch = ++requestEpochRef.current;
     const requestGeneration = workspaceContextRequestToken;
     if (options.markLoading && mountedRef.current) {
@@ -621,16 +732,45 @@ export function useWorkspaceContext(): WorkspaceContextState {
     }
     try {
       const requestedSelection = readWorkspaceSelection();
+      const exactScopeContext =
+        options.exactScopeOnly
+        && requestedSelection
+        && cachedWorkspaceContext
+        && cachedWorkspaceContextGeneration === requestGeneration
+        && cachedWorkspaceContext.workspaceId === requestedSelection.workspaceId
+        && cachedWorkspaceContext.workspaceMemberId
+          === requestedSelection.workspaceMemberId
+          ? cachedWorkspaceContext
+          : null;
       const forceFresh = options.markLoading || options.fresh;
-      const directory = forceFresh
-        ? await readWorkspaceDirectoryForCurrentGeneration({ fresh: true })
-        : await readWorkspaceDirectoryForCurrentGeneration();
+      let directory: WorkspaceDirectoryResponse | null = null;
+      if (!exactScopeContext) {
+        directory = forceFresh
+          ? await readWorkspaceDirectoryForCurrentGeneration({ fresh: true })
+          : await readWorkspaceDirectoryForCurrentGeneration();
+      }
       if (
-        !mountedRef.current
+        currentWorkspaceRemoval()
+        || !mountedRef.current
         || requestEpochRef.current !== requestEpoch
         || workspaceContextRequestToken !== requestGeneration
       ) return;
-      const selected = chooseWorkspaceForTab(directory.items ?? []);
+      // A dirty directory can arrive before the terminal member revocation.
+      // Keep a live tab's exact selection until its explicit transition: absence
+      // is neither proof of removal nor authority to choose another Workspace.
+      const retainedSelection = requestedSelection && cachedWorkspaceContext
+        && cachedWorkspaceContextGeneration === requestGeneration
+        && cachedWorkspaceContext.workspaceId === requestedSelection.workspaceId
+        && cachedWorkspaceContext.workspaceMemberId === requestedSelection.workspaceMemberId
+        && directory && !selectableWorkspaceItems(directory.items).some(item => item.workspaceId === requestedSelection.workspaceId
+          && item.workspaceMemberId === requestedSelection.workspaceMemberId)
+        ? workspaceDirectoryItemFromContext(cachedWorkspaceContext) : null;
+      const selected = exactScopeContext
+        ? workspaceDirectoryItemFromContext(exactScopeContext)
+        : retainedSelection ?? chooseWorkspaceForTab(
+            directory?.items ?? [],
+            directory?.activeWorkspaceId ?? null,
+          );
       const exactSessionSelection = requestedSelection && selected
         && selected.workspaceId === requestedSelection.workspaceId
         && selected.workspaceMemberId === requestedSelection.workspaceMemberId
@@ -655,10 +795,7 @@ export function useWorkspaceContext(): WorkspaceContextState {
         }
         const res = await fetch('/api/workspace/context', {
           cache: 'no-store',
-          headers: explicitWorkspaceHeaders({
-            workspaceId: selected.workspaceId,
-            workspaceMemberId: selected.workspaceMemberId,
-          }),
+          headers: explicitWorkspaceHeaders(selected),
         });
         if (!res.ok) {
           const error = new Error(`workspace-context ${res.status}`) as Error & {
@@ -682,8 +819,9 @@ export function useWorkspaceContext(): WorkspaceContextState {
         // membership directory already carries it. Reuse the name from the
         // exact Workspace/member row selected for THIS tab so label consumers
         // (including plugin context defaults) remain compatible. This is display
-        // metadata only: authority still comes from the explicit ids above, and
-        // no daemon/backend "active workspace" state is consulted or written.
+        // metadata only: authority still comes from the explicit ids above.
+        // The daemon's saved workspace id is only a cold-start preference used
+        // to choose this exact directory row.
         const workspaceName = typeof selected.workspaceName === 'string'
           ? selected.workspaceName.trim()
           : '';
@@ -694,14 +832,16 @@ export function useWorkspaceContext(): WorkspaceContextState {
       // Coalesced: every mounted consumer of this hook (and every focus/pageshow
       // refresh across them) fires the same read on a home-view burst — collapse
       // them to one request. The nav shell tolerates sub-second staleness.
-      // An explicit identity-change refresh forces a fresh read instead of
-      // sharing a settled answer that predates the change.
+      // Identity changes and exact-scope safety checks force a new generation
+      // read instead of sharing a settled answer that predates their trigger.
+      // `forceCoalescedGet` still single-flights the burst across consumers.
       const coalesceKey = workspaceContextCoalesceKey();
-      const body = forceFresh
+      const body = forceFresh || options.exactScopeOnly
         ? await forceCoalescedGet(coalesceKey, fetchContext)
         : await coalescedGet(coalesceKey, fetchContext);
       if (
-        !mountedRef.current
+        currentWorkspaceRemoval()
+        || !mountedRef.current
         || requestEpochRef.current !== requestEpoch
         || workspaceContextRequestToken !== requestGeneration
       ) return;
@@ -728,7 +868,8 @@ export function useWorkspaceContext(): WorkspaceContextState {
       });
     } catch (error) {
       if (
-        !mountedRef.current
+        currentWorkspaceRemoval()
+        || !mountedRef.current
         || requestEpochRef.current !== requestEpoch
         || workspaceContextRequestToken !== requestGeneration
       ) return;
@@ -736,7 +877,9 @@ export function useWorkspaceContext(): WorkspaceContextState {
       // last-known context instead of flashing the signed-out state. A never-
       // signed-in / personal user has a null cache, so this still shows the local
       // state for them.
-      const unsupported = (error as { status?: unknown })?.status === 404;
+      const status = (error as { status?: unknown })?.status;
+      const unsupported = status === 404;
+      const reauthRequired = status === 401 || status === 403;
       setState({
         context: cachedWorkspaceContext,
         resourceReadIdentity:
@@ -748,13 +891,17 @@ export function useWorkspaceContext(): WorkspaceContextState {
             : null,
         loading: false,
         identityChangePending: workspaceContextIdentityChangePending,
-        failure: unsupported ? 'unsupported' : 'unavailable',
+        failure: unsupported
+          ? 'unsupported'
+          : reauthRequired
+            ? 'reauth-required'
+            : 'unavailable',
       });
       // An `unsupported` daemon has no workspace endpoint — retrying is
       // pointless. A transient `unavailable` outage arms the shared jittered
       // backoff so the shell recovers on its own without waiting for the 30s
       // poll or a focus event.
-      if (!unsupported) scheduleWorkspaceContextRetry(requestGeneration);
+      if (!unsupported && !reauthRequired) scheduleWorkspaceContextRetry(requestGeneration);
     }
   }, []);
 
@@ -769,10 +916,28 @@ export function useWorkspaceContext(): WorkspaceContextState {
     // A pushed invalidation is authoritative new state. Reusing either settled
     // one-second cache here can keep a revoked Team membership selected until
     // the SSE-floor poll runs much later.
-    { 'workspace-context-changed': () => void loadContext({ fresh: true }) },
+    { 'workspace-context-changed': (event) => {
+      if (!workspaceContextIdentityChangePending
+        && cachedWorkspaceContextGeneration === workspaceContextRequestToken
+        && recordWorkspaceRemoval(event, state.context)) {
+        requestEpochRef.current += 1;
+        setState(prev => ({ ...prev, context: null, resourceReadIdentity: null, identityChangePending: true, loading: false }));
+        return;
+      }
+      void loadContext({ fresh: true });
+    } },
     {
       workspaceContext: state.context,
-      onActive: () => void loadContext(),
+      // Reconnect is the gap-closing snapshot in the thin-event model. It must
+      // bypass settled one-second directory/context answers: a membership
+      // change may have landed while this browser had no sink, and accepting
+      // that stale snapshot would immediately slow the fallback poll to the
+      // healthy-SSE floor.
+      onActive: (reason) => void loadContext(
+        reason === 'ambient'
+          ? { exactScopeOnly: true }
+          : { fresh: true },
+      ),
     },
   );
 
@@ -781,14 +946,20 @@ export function useWorkspaceContext(): WorkspaceContextState {
     // cadence when the stream is unavailable so there is no regression.
     const intervalMs = sseConnected ? WORKSPACE_CONTEXT_SSE_FLOOR_MS : WORKSPACE_CONTEXT_POLL_MS;
     const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') void loadContext();
+      if (document.visibilityState !== 'visible') return;
+      // A healthy browser→daemon stream still gets a periodic safety read, but
+      // the scope is already known. Avoid listing the whole account merely to
+      // re-verify the current Workspace; the daemon decides whether its stricter
+      // upstream SSE authority is healthy enough to serve a bounded scoped
+      // cache or whether this request must fall back to `/api/v1/workspaces`.
+      void loadContext(sseConnected ? { exactScopeOnly: true } : undefined);
     }, intervalMs);
     return () => clearInterval(interval);
   }, [loadContext, sseConnected]);
 
   useEffect(() => {
     const refresh = () => {
-      void loadContext();
+      void loadContext(sseConnected ? { exactScopeOnly: true } : undefined);
     };
     // An EXPLICIT refresh means a caller just changed the identity (signed in
     // through onboarding or the rail callout) and is telling us so. Focus and
@@ -826,6 +997,7 @@ export function useWorkspaceContext(): WorkspaceContextState {
     };
     const onStorage = (event: StorageEvent) => {
       if (event.key !== WORKSPACE_ACCOUNT_BOUNDARY_STORAGE_KEY) return;
+      clearWorkspaceRemoval();
       // The acting tab advanced its own token inside `notifyWorkspaceContextRefresh`;
       // a passive tab learns of the change only here. Advancing to the stamp the
       // acting tab WROTE keeps this idempotent across the many mounted consumers
@@ -844,21 +1016,28 @@ export function useWorkspaceContext(): WorkspaceContextState {
       if (detail?.requestKey !== workspaceContextRequestToken) return;
       void loadContext();
     };
-    window.addEventListener('focus', refresh);
+    // While the workspace EventSource is connected, its shared manager owns
+    // focus/visibility and labels those reads as ambient exact-scope checks.
+    // Keep these listeners only for the poll-only/disconnected fallback.
+    if (!sseConnected) window.addEventListener('focus', refresh);
     window.addEventListener('pageshow', refresh);
     window.addEventListener(WORKSPACE_CONTEXT_REFRESH_EVENT, refreshAfterIdentityChange);
     window.addEventListener(WORKSPACE_CONTEXT_RETRY_EVENT, onContextRetry);
     window.addEventListener('storage', onStorage);
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!sseConnected) {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
     return () => {
-      window.removeEventListener('focus', refresh);
+      if (!sseConnected) window.removeEventListener('focus', refresh);
       window.removeEventListener('pageshow', refresh);
       window.removeEventListener(WORKSPACE_CONTEXT_REFRESH_EVENT, refreshAfterIdentityChange);
       window.removeEventListener(WORKSPACE_CONTEXT_RETRY_EVENT, onContextRetry);
       window.removeEventListener('storage', onStorage);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (!sseConnected) {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
     };
-  }, [loadContext]);
+  }, [loadContext, sseConnected]);
 
   const accountGeneration = currentWorkspaceAccountGeneration();
   return useMemo(
@@ -897,24 +1076,17 @@ let seededWorkspaceContext: {
   token: string;
   context: WorkspaceCollabContext;
 } | null = null;
-let workspaceAccountGeneration = 0;
-let workspaceAccountGenerationStamp = 'initial';
-
-function advanceWorkspaceAccountGeneration(stamp: string): void {
-  if (workspaceAccountGenerationStamp === stamp) return;
-  workspaceAccountGenerationStamp = stamp;
-  workspaceAccountGeneration += 1;
-}
-
 /**
  * Monotonic account boundary independent from ambient Workspace selection.
  * Fresh project binding witnesses survive A -> B navigation, but must be
  * discarded across sign-in/sign-out when another account may own the same
  * local project id.
+ *
+ * The counter itself lives in `workspace-identity` so shared catalog modules can
+ * partition their caches on it without importing this React hook module; this
+ * re-export keeps every existing caller pointed here.
  */
-export function currentWorkspaceAccountGeneration(): number {
-  return workspaceAccountGeneration;
-}
+export { currentWorkspaceAccountGeneration };
 
 /** The seed published for the CURRENT identity generation, if any. */
 function seededContextForCurrentGeneration(): WorkspaceCollabContext | null {
@@ -949,6 +1121,7 @@ export function notifyWorkspaceContextRefresh(
   seed?: { context: WorkspaceCollabContext } | null,
 ): void {
   if (typeof window === 'undefined') return;
+  clearWorkspaceRemoval();
   const stamp = `${Date.now()}:${localIdentityChangeSeq + 1}`;
   // Advance BEFORE dispatching: this call is the one place that knows a genuine
   // identity change just happened, and every handler the dispatch below runs must
@@ -1000,7 +1173,7 @@ function workspaceContextIdentity(context: WorkspaceCollabContext | null): strin
 const cachedWorkspaceBillingResponses = new Map<string, WorkspaceBillingResponse>();
 const MAX_BROWSER_TIMER_DELAY_MS = 2_147_483_647;
 
-function workspaceBillingRuntimeProjectionIsUsable(
+export function workspaceBillingRuntimeProjectionIsUsable(
   runtime: WorkspaceBillingRuntimeState,
   now = Date.now(),
 ): boolean {
@@ -1023,6 +1196,7 @@ function enforceWorkspaceBillingHardExpiry(
     ...response,
     workspaceBalance: null,
     workspaceSnapshot: null,
+    preflight: null,
   };
 }
 
@@ -1039,8 +1213,133 @@ class WorkspaceBillingHttpError extends Error {
 /** Test seam: clear last-good workspace billing snapshots between tests. */
 export function resetWorkspaceBillingCache(): void {
   cachedWorkspaceBillingResponses.clear();
+  workspaceBillingConsumptionRefresh.reset();
+  workspaceBillingPreflightRefresh.reset();
+  workspaceBillingPreflightProjections.clear();
+  workspaceBillingReadEpochs.clear();
+  workspaceBillingPreflightEpochs.clear();
+  workspaceBillingPreflightForceTokens.clear();
+  workspaceBillingPreflightForcedAt.clear();
+  for (const poller of workspaceBillingPreflightPollers.values()) poller.dispose();
+  workspaceBillingPreflightPollers.clear();
   resetWorkspaceBillingInterestRegistry();
   resetWorkspaceBillingRetrySchedules();
+}
+
+const workspaceBillingConsumptionRefresh = createSharedDisplayRefresh(5_000);
+const workspaceBillingPreflightRefresh = createSharedDisplayRefresh(30_000);
+const workspaceBillingPreflightProjections = new Map<string, Pick<WorkspaceBillingResponse, 'preflight' | 'quotaRealtime'>>();
+const workspaceBillingReadEpochs = new Map<string, number>();
+const workspaceBillingPreflightEpochs = new Map<string, number>();
+const workspaceBillingPreflightForceTokens = new Map<string, string>();
+const workspaceBillingPreflightForcedAt = new Map<string, number>();
+const workspaceBillingActionTokens = new WeakMap<Event, string>();
+let workspaceBillingActionSequence = 0;
+const WORKSPACE_BILLING_REVOKED_EVENT = 'od:workspace-billing-revoked';
+const workspaceBillingPreflightPollers = new Map<string, { owners: number; dispose: () => void }>();
+
+function workspaceBillingActionToken(event: Event): string {
+  let token = workspaceBillingActionTokens.get(event);
+  if (!token) {
+    token = `action:${++workspaceBillingActionSequence}`;
+    workspaceBillingActionTokens.set(event, token);
+  }
+  return token;
+}
+
+function forceWorkspaceBillingPreflight(key: string, token: string): void {
+  if (workspaceBillingPreflightForceTokens.get(key) === token) return;
+  workspaceBillingPreflightForceTokens.set(key, token);
+  const now = Date.now();
+  const previous = workspaceBillingPreflightForcedAt.get(key);
+  // Match the established explicit-refresh burst coalescer: multiple surfaces
+  // announcing one action must not each supersede its post-action probe.
+  if (previous !== undefined && now - previous < 250) return;
+  workspaceBillingPreflightForcedAt.set(key, now);
+  workspaceBillingPreflightEpochs.set(key, (workspaceBillingPreflightEpochs.get(key) ?? 0) + 1);
+  workspaceBillingPreflightRefresh.force(key);
+}
+
+function retainWorkspaceBillingPreflightPoll(key: string): () => void {
+  let poller = workspaceBillingPreflightPollers.get(key);
+  if (!poller) {
+    let timer: ReturnType<typeof setInterval> | null = null;
+    let activation = 0;
+    const activate = () => {
+      if (timer !== null) clearInterval(timer);
+      timer = null;
+      if (document.visibilityState !== 'visible') {
+        workspaceBillingPreflightRefresh.cancelPending(key);
+        return;
+      }
+      workspaceBillingPreflightRefresh.invalidate(key, `active:${++activation}`);
+      timer = setInterval(() => {
+        workspaceBillingPreflightRefresh.invalidate(key, `poll:${Math.floor(Date.now() / 30_000)}`);
+      }, 30_000);
+    };
+    poller = { owners: 0, dispose: () => {
+      if (timer !== null) clearInterval(timer);
+      document.removeEventListener('visibilitychange', activate);
+      window.removeEventListener('focus', activate);
+    } };
+    workspaceBillingPreflightPollers.set(key, poller);
+    document.addEventListener('visibilitychange', activate);
+    window.addEventListener('focus', activate);
+    activate();
+  }
+  const retained = poller;
+  retained.owners += 1;
+  return () => {
+    retained.owners -= 1;
+    if (!retained.owners) {
+      retained.dispose();
+      workspaceBillingPreflightPollers.delete(key);
+    }
+  };
+}
+
+function workspaceBillingReadEpoch(key: string): number {
+  return workspaceBillingReadEpochs.get(key) ?? 0;
+}
+
+function revokeWorkspaceBillingRead(key: string, scopeKey: string): void {
+  workspaceBillingReadEpochs.set(key, workspaceBillingReadEpoch(key) + 1);
+  workspaceBillingPreflightProjections.delete(key);
+  cachedWorkspaceBillingResponses.delete(scopeKey);
+  workspaceBillingConsumptionRefresh.cancelPending(key);
+  workspaceBillingPreflightRefresh.cancelPending(key);
+  window.dispatchEvent(new CustomEvent(WORKSPACE_BILLING_REVOKED_EVENT, { detail: { requestKey: key } }));
+}
+
+function withWorkspaceBillingPreflight(
+  response: WorkspaceBillingResponse,
+  key: string,
+): WorkspaceBillingResponse {
+  const projection = workspaceBillingPreflightProjections.get(key);
+  const preflight = projection?.preflight;
+  return enforceWorkspaceBillingHardExpiry({
+    ...response,
+    preflight: preflight && Math.abs(Date.now() - Date.parse(preflight.generatedAt)) < 60_000
+      ? preflight : undefined,
+    quotaRealtime: projection?.quotaRealtime ?? { healthy: false },
+  });
+}
+
+async function fetchWorkspaceBillingRead(
+  url: string,
+  scope: { workspaceId: string; workspaceMemberId: string },
+): Promise<WorkspaceBillingResponse> {
+  await ensureWorkspaceBillingInterestDeclared();
+  const res = await fetch(url, { cache: 'no-store', headers: workspaceBillingInterestHeaders(scope) });
+  if (!res.ok) {
+    let code = `workspace_billing_http_${res.status}`;
+    try {
+      const body = await res.json() as { error?: unknown };
+      if (typeof body.error === 'string' && body.error.trim()) code = body.error.trim();
+    } catch { /* The HTTP status remains authoritative for older non-JSON daemons. */ }
+    throw new WorkspaceBillingHttpError(res.status, code);
+  }
+  return await res.json() as WorkspaceBillingResponse;
 }
 
 type BillingInvalidation = Extract<
@@ -1049,7 +1348,8 @@ type BillingInvalidation = Extract<
     type:
       | 'billing-changed'
       | 'billing-subscription-changed'
-      | 'wallet-balance-changed';
+      | 'wallet-balance-changed'
+      | 'coding-plan-usage-changed';
   }
 >;
 
@@ -1071,6 +1371,9 @@ export function shouldRefreshWorkspaceBilling(
 }
 
 function billingInvalidationToken(event: BillingInvalidation): string {
+  if (event.type === 'coding-plan-usage-changed') {
+    return `quota:${event.eventId}`;
+  }
   // Vela emits the v2 subscription signal and legacy alias with one revision.
   // A shared key collapses those two transport frames into one authoritative
   // read while keeping genuinely different revisions independent.
@@ -1100,16 +1403,19 @@ export function useWorkspaceBillingResponse(
 ): WorkspaceBillingResponse | null {
   const ambient = useWorkspaceContext();
   const context = explicitScope ? explicitScope.context : ambient.context;
-  const contextLoading = explicitScope
+  // The shell retains its last label while a new account is confirmed. Money
+  // must wait for that confirmation even when a caller supplies a pinned scope.
+  const selectedContextLoading = explicitScope
     ? explicitScope.loading === true
     : ambient.loading;
+  const contextLoading = selectedContextLoading || ambient.identityChangePending === true;
   const workspaceId = context?.workspaceId?.trim() ?? '';
   const workspaceMemberId = context?.workspaceMemberId?.trim() ?? '';
   const hasExactWorkspaceScope = Boolean(context && workspaceId && workspaceMemberId);
   const billingScopeKey =
     contextLoading || !hasExactWorkspaceScope
       ? null
-      : `workspace-billing:workspace:${workspaceId}:member:${workspaceMemberId}`;
+      : `workspace-billing:account:${ambient.accountGeneration}:workspace:${workspaceId}:member:${workspaceMemberId}`;
   const billingUrl =
     billingScopeKey
       ? `/api/workspace/billing?scope=workspace&workspaceId=${encodeURIComponent(workspaceId)}`
@@ -1122,7 +1428,7 @@ export function useWorkspaceBillingResponse(
       }`
     : null;
   const billingInterestScope =
-    billingRequestKey && context?.workspaceType === 'team'
+    billingRequestKey
       ? { workspaceId, workspaceMemberId }
       : null;
   const [state, setState] = useState<{
@@ -1134,6 +1440,7 @@ export function useWorkspaceBillingResponse(
   const activeRequestKeyRef = useRef<string | null>(billingRequestKey);
   const requestEpochRef = useRef(0);
   const runtimeManagedRef = useRef(false);
+  const quotaRealtimeHealthyRef = useRef(false);
   const interestOwnerIdRef = useRef('');
   if (!interestOwnerIdRef.current) {
     interestOwnerIdRef.current = createWorkspaceBillingInterestOwnerId();
@@ -1172,44 +1479,27 @@ export function useWorkspaceBillingResponse(
     force = false,
     invalidationToken?: string,
   ) => {
-    if (!billingScopeKey || !billingRequestKey || !billingUrl) {
+    if (
+      workspaceContextIdentityChangePending
+      || !billingScopeKey || !billingRequestKey || !billingUrl
+    ) {
       if (clearOnFailure && mountedRef.current) setState(null);
       return;
     }
     const scopeKey = billingScopeKey;
     const requestKey = billingRequestKey;
+    const readEpoch = workspaceBillingReadEpoch(requestKey);
+    const readKey = `${requestKey}:read-epoch:${readEpoch}`;
     const fetchKey = invalidationToken
-      ? `${requestKey}:invalidation:${invalidationToken}`
-      : requestKey;
+      ? `${readKey}:invalidation:${invalidationToken}`
+      : readKey;
     const requestEpoch = ++requestEpochRef.current;
     try {
       const fetchBilling = async () => {
-        if (billingInterestScope) {
-          await ensureWorkspaceBillingInterestDeclared();
-        }
-        const runtimeHeaders =
-          billingInterestScope
-            ? workspaceBillingInterestHeaders(billingInterestScope)
-            : undefined;
-        const res = await fetch(billingUrl, {
-          cache: 'no-store',
-          ...(runtimeHeaders ? { headers: runtimeHeaders } : {}),
-        });
-        if (!res.ok) {
-          let errorCode = `workspace_billing_http_${res.status}`;
-          try {
-            const errorBody = (await res.json()) as { error?: unknown };
-            if (typeof errorBody.error === 'string' && errorBody.error.trim()) {
-              errorCode = errorBody.error.trim();
-            }
-          } catch {
-            // The status remains authoritative when an older daemon returns
-            // a non-JSON error page.
-          }
-          throw new WorkspaceBillingHttpError(res.status, errorCode);
-        }
-        const body = (await res.json()) as WorkspaceBillingResponse;
+        const body = await fetchWorkspaceBillingRead(billingUrl, { workspaceId, workspaceMemberId });
         return enforceWorkspaceBillingHardExpiry({
+          // Quota and wallet use the same last-good cache and invalidations as
+          // the account header. Hovering a presentation component never fetches.
           summary: body.summary ?? null,
           workspaceBalance: body.workspaceBalance ?? null,
           workspaceSnapshot: body.workspaceSnapshot ?? null,
@@ -1218,16 +1508,19 @@ export function useWorkspaceBillingResponse(
             : {}),
         });
       };
-      const response = force
+      const snapshot = force
         ? await forceCoalescedGet(fetchKey, fetchBilling)
         : await coalescedGet(fetchKey, fetchBilling);
       if (
         mountedRef.current &&
+        workspaceBillingReadEpoch(requestKey) === readEpoch &&
         requestEpochRef.current === requestEpoch &&
         activeScopeKeyRef.current === scopeKey &&
         activeRequestKeyRef.current === requestKey
       ) {
+        const response = withWorkspaceBillingPreflight(snapshot, requestKey);
         runtimeManagedRef.current = Boolean(response.workspaceRuntime);
+        quotaRealtimeHealthyRef.current = response.quotaRealtime?.healthy === true;
         clearWorkspaceBillingRetryFailures(requestKey);
         cachedWorkspaceBillingResponses.set(scopeKey, response);
         setState({ scopeKey, response });
@@ -1235,16 +1528,18 @@ export function useWorkspaceBillingResponse(
     } catch (error) {
       if (
         mountedRef.current &&
+        workspaceBillingReadEpoch(requestKey) === readEpoch &&
         requestEpochRef.current === requestEpoch &&
         activeScopeKeyRef.current === scopeKey &&
         activeRequestKeyRef.current === requestKey
       ) {
         const lastGood = cachedWorkspaceBillingResponses.get(scopeKey);
+        quotaRealtimeHealthyRef.current = false;
         const revoked =
           error instanceof WorkspaceBillingHttpError &&
           error.status === 403;
         if (revoked) {
-          cachedWorkspaceBillingResponses.delete(scopeKey);
+          revokeWorkspaceBillingRead(requestKey, scopeKey);
           runtimeManagedRef.current = false;
           setState(null);
         } else if (lastGood) {
@@ -1252,14 +1547,10 @@ export function useWorkspaceBillingResponse(
           setState({ scopeKey, response: lastGood });
         } else if (clearOnFailure) {
           runtimeManagedRef.current = false;
-          setState({
-            scopeKey,
-            response: {
-              summary: null,
-              workspaceBalance: null,
-              workspaceSnapshot: null,
-            },
-          });
+          // Keep an initial failed read unresolved. A real 200 response with
+          // nullable fields is settled and must show unavailable values rather
+          // than sharing the failure skeleton indefinitely.
+          setState(null);
         }
         // A revoked read (403) fails closed and must not retry. Everything
         // else — including the packaged client's synthetic proxy 502s —
@@ -1273,11 +1564,98 @@ export function useWorkspaceBillingResponse(
     billingRequestKey,
     billingScopeKey,
     billingUrl,
+    workspaceId,
+    workspaceMemberId,
   ]);
 
+  // This advisory read confirms the new-card migration gate. It never owns
+  // display money, plan, runtime or DP windows, and cannot delay their fast read.
+  const loadBillingPreflight = useCallback(async (token: string) => {
+    if (workspaceContextIdentityChangePending || !billingRequestKey || !billingScopeKey || !billingUrl) return;
+    const key = billingRequestKey;
+    const scopeKey = billingScopeKey;
+    const readEpoch = workspaceBillingReadEpoch(key);
+    const preflightEpoch = workspaceBillingPreflightEpochs.get(key) ?? 0;
+    try {
+      const body = await coalescedGet(`${key}:read-epoch:${readEpoch}:preflight-epoch:${preflightEpoch}:${token}`, () =>
+        fetchWorkspaceBillingRead(`${billingUrl}&includePreflight=1`, { workspaceId, workspaceMemberId }));
+      if (!mountedRef.current || activeRequestKeyRef.current !== key
+        || workspaceBillingReadEpoch(key) !== readEpoch
+        || (workspaceBillingPreflightEpochs.get(key) ?? 0) !== preflightEpoch) return;
+      const preflight = body.preflight;
+      workspaceBillingPreflightProjections.set(key, {
+        preflight: preflight?.workspaceId === workspaceId
+          && preflight.workspaceMemberId === workspaceMemberId
+          && Math.abs(Date.now() - Date.parse(preflight.generatedAt)) < 60_000
+          ? preflight : undefined,
+        quotaRealtime: { healthy: body.quotaRealtime?.healthy === true },
+      });
+      quotaRealtimeHealthyRef.current = body.quotaRealtime?.healthy === true;
+      const latest = cachedWorkspaceBillingResponses.get(scopeKey);
+      if (latest) {
+        const merged = withWorkspaceBillingPreflight(latest, key);
+        cachedWorkspaceBillingResponses.set(scopeKey, merged);
+        setState({ scopeKey, response: merged });
+      }
+    } catch (error) {
+      if (!mountedRef.current || activeRequestKeyRef.current !== key
+        || workspaceBillingReadEpoch(key) !== readEpoch
+        || (workspaceBillingPreflightEpochs.get(key) ?? 0) !== preflightEpoch) return;
+      if (error instanceof WorkspaceBillingHttpError && error.status === 403) {
+        revokeWorkspaceBillingRead(key, scopeKey);
+      } else {
+        // An advisory outage preserves a successful snapshot and its still-fresh
+        // gate. Retries use the shared 30s channel, never the fast retry loop.
+        quotaRealtimeHealthyRef.current = false;
+      }
+    }
+  }, [billingRequestKey, billingScopeKey, billingUrl, workspaceId, workspaceMemberId]);
+
   useEffect(() => {
-    void loadBilling(true, true);
+    if (!billingRequestKey) return;
+    return workspaceBillingConsumptionRefresh.retain(billingRequestKey, async (token) => {
+      if (!mountedRef.current || activeRequestKeyRef.current !== billingRequestKey) return;
+      await loadBilling(false, false, token);
+    });
+  }, [billingRequestKey, loadBilling]);
+
+  useEffect(() => {
+    if (!billingRequestKey) return;
+    const key = billingRequestKey;
+    const release = workspaceBillingPreflightRefresh.retain(key, loadBillingPreflight);
+    const stopPolling = retainWorkspaceBillingPreflightPoll(key);
+    return () => { stopPolling(); release(); };
+  }, [billingRequestKey, loadBillingPreflight]);
+
+  const refreshAfterConsumption = (event: BillingInvalidation) => {
+    if (!billingRequestKey || activeRequestKeyRef.current !== billingRequestKey
+      || !shouldRefreshWorkspaceBilling(event, context)) return;
+    workspaceBillingConsumptionRefresh.invalidate(billingRequestKey, billingInvalidationToken(event));
+    if (document.visibilityState === 'visible') {
+      workspaceBillingPreflightRefresh.invalidate(billingRequestKey, billingInvalidationToken(event));
+    }
+  };
+
+  useEffect(() => {
+    runtimeManagedRef.current = false;
+    quotaRealtimeHealthyRef.current = false;
+    const pendingConsumption = billingRequestKey
+      ? workspaceBillingConsumptionRefresh.activeToken(billingRequestKey) : undefined;
+    void loadBilling(true, !pendingConsumption, pendingConsumption);
   }, [loadBilling]);
+
+  useEffect(() => {
+    const preflight = state?.scopeKey === billingScopeKey ? state.response.preflight : null;
+    if (!preflight || !billingRequestKey) return;
+    const remaining = Date.parse(preflight.generatedAt) + 60_000 - Date.now();
+    const timer = setTimeout(() => {
+      if (activeRequestKeyRef.current !== billingRequestKey || !mountedRef.current) return;
+      setState((previous) => previous?.scopeKey === billingScopeKey
+        ? { ...previous, response: withWorkspaceBillingPreflight(previous.response, billingRequestKey) }
+        : previous);
+    }, Math.max(0, remaining) + 1);
+    return () => clearTimeout(timer);
+  }, [billingRequestKey, billingScopeKey, state?.response.preflight]);
 
   useEffect(() => {
     if (
@@ -1350,25 +1728,45 @@ export function useWorkspaceBillingResponse(
     state?.response.workspaceRuntime?.revision,
   ]);
 
+  // A quota reset can happen without spending money. Revalidate once at the
+  // next server reset; the shared event collapses timers from other consumers.
+  useEffect(() => {
+    const preflight = state?.scopeKey === billingScopeKey ? state.response.preflight : null;
+    if (!preflight || !billingRequestKey) return;
+    const resets = preflight.codingPlan.windows
+      .map((window) => window.resetsAt ? Date.parse(window.resetsAt) : NaN)
+      .filter((at) => Number.isFinite(at) && at > Date.now());
+    if (!resets.length) return;
+    const timer = setTimeout(() => {
+      window.dispatchEvent(new CustomEvent(WORKSPACE_BILLING_RETRY_EVENT, {
+        detail: { requestKey: billingRequestKey, force: true },
+      }));
+    }, Math.min(Math.min(...resets) - Date.now() + 250, MAX_BROWSER_TIMER_DELAY_MS));
+    return () => clearTimeout(timer);
+  }, [billingRequestKey, billingScopeKey, state]);
+
   // Thin invalidations never carry authoritative money/plan data. Legacy
   // events stay broad; v2 events are rejected unless their explicit workspace
   // and member scopes match the currently selected context.
-  useWorkspaceInvalidation({
+  const { connected: billingStreamConnected } = useWorkspaceInvalidation({
     'billing-changed': (event) => {
+      if (event.revision?.startsWith('runtime:')) {
+        refreshAfterConsumption(event);
+        return;
+      }
       if (shouldRefreshWorkspaceBilling(event, context)) {
+        if (billingRequestKey) forceWorkspaceBillingPreflight(billingRequestKey, billingInvalidationToken(event));
         void loadBilling(false, true, billingInvalidationToken(event));
       }
     },
     'billing-subscription-changed': (event) => {
       if (shouldRefreshWorkspaceBilling(event, context)) {
+        if (billingRequestKey) forceWorkspaceBillingPreflight(billingRequestKey, billingInvalidationToken(event));
         void loadBilling(false, true, billingInvalidationToken(event));
       }
     },
-    'wallet-balance-changed': (event) => {
-      if (shouldRefreshWorkspaceBilling(event, context)) {
-        void loadBilling(false, true, billingInvalidationToken(event));
-      }
-    },
+    'wallet-balance-changed': refreshAfterConsumption,
+    'coding-plan-usage-changed': refreshAfterConsumption,
   }, {
     workspaceContext: context,
     onActive: () => void loadBilling(false, true),
@@ -1376,15 +1774,18 @@ export function useWorkspaceBillingResponse(
 
   useEffect(() => {
     const interval = setInterval(() => {
-      // New daemons own the 30s safety floor and bounded retries. Keep the old
-      // browser poll only as an additive compatibility path for old daemons
-      // whose response has no runtime metadata.
-      if (!runtimeManagedRef.current && document.visibilityState === 'visible') {
+      // Wallet runtime freshness does not cover zero-wallet quota consumption.
+      // Suppress quota polling only when BOTH upstream quota events and this
+      // renderer's stream are healthy. Older backends retain the safety floor.
+      const quotaNeedsFallback = context?.workspaceType === 'personal'
+        && (!quotaRealtimeHealthyRef.current || !billingStreamConnected);
+      if ((!runtimeManagedRef.current || quotaNeedsFallback)
+        && document.visibilityState === 'visible') {
         void loadBilling(false);
       }
     }, WORKSPACE_BILLING_POLL_MS);
     return () => clearInterval(interval);
-  }, [loadBilling]);
+  }, [loadBilling, context?.workspaceType, billingStreamConnected]);
 
   useEffect(() => {
     const refresh = () => {
@@ -1396,14 +1797,15 @@ export function useWorkspaceBillingResponse(
     // signal notifyWorkspaceBillingRefresh() fires — it must force past a
     // settled cache entry. Focus/pageshow/visibility are ambient revalidation
     // and stay on the plain cache-tolerant path.
-    const refreshAfterIdentityChange = () => {
+    const refreshAfterIdentityChange = (event: Event) => {
+      if (billingRequestKey) forceWorkspaceBillingPreflight(billingRequestKey, workspaceBillingActionToken(event));
       void loadBilling(true, true);
     };
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') refresh();
     };
     const onStorage = (event: StorageEvent) => {
-      if (event.key === WORKSPACE_BILLING_REFRESH_STORAGE_KEY) refreshAfterIdentityChange();
+      if (event.key === WORKSPACE_BILLING_REFRESH_STORAGE_KEY) refreshAfterIdentityChange(event);
     };
     const onRetry = (event: Event) => {
       const detail = (event as CustomEvent<{ requestKey?: string; force?: boolean }>).detail;
@@ -1416,10 +1818,18 @@ export function useWorkspaceBillingResponse(
       // because its cached answer is void by definition.
       void loadBilling(false, detail?.force === true);
     };
+    const onRevoked = (event: Event) => {
+      if ((event as CustomEvent<{ requestKey: string }>).detail.requestKey !== activeRequestKeyRef.current) return;
+      requestEpochRef.current += 1;
+      runtimeManagedRef.current = false;
+      quotaRealtimeHealthyRef.current = false;
+      setState(null);
+    };
     window.addEventListener('focus', refresh);
     window.addEventListener('pageshow', refresh);
     window.addEventListener(WORKSPACE_BILLING_REFRESH_EVENT, refreshAfterIdentityChange);
     window.addEventListener(WORKSPACE_BILLING_RETRY_EVENT, onRetry);
+    window.addEventListener(WORKSPACE_BILLING_REVOKED_EVENT, onRevoked);
     window.addEventListener('storage', onStorage);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
@@ -1427,6 +1837,7 @@ export function useWorkspaceBillingResponse(
       window.removeEventListener('pageshow', refresh);
       window.removeEventListener(WORKSPACE_BILLING_REFRESH_EVENT, refreshAfterIdentityChange);
       window.removeEventListener(WORKSPACE_BILLING_RETRY_EVENT, onRetry);
+      window.removeEventListener(WORKSPACE_BILLING_REVOKED_EVENT, onRevoked);
       window.removeEventListener('storage', onStorage);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
@@ -1434,7 +1845,8 @@ export function useWorkspaceBillingResponse(
 
   if (!billingScopeKey) return null;
   if (state?.scopeKey === billingScopeKey) return state.response;
-  return cachedWorkspaceBillingResponses.get(billingScopeKey) ?? null;
+  const cached = cachedWorkspaceBillingResponses.get(billingScopeKey);
+  return cached && billingRequestKey ? withWorkspaceBillingPreflight(cached, billingRequestKey) : null;
 }
 
 /**
@@ -1454,10 +1866,11 @@ export function useWorkspaceBillingResponse(
  * Plan and money are partitioned on the same key — `workspaceId` +
  * `workspaceMemberId`:
  *
- *  • personal workspace — the account IS the scope, so the summary passes
- *    through untouched. (A team-namespaced tier is deliberately kept here:
- *    `hasTeamPlan` offers the team surfaces to a personal workspace that holds
- *    a team plan.)
+ *  • every workspace — a positive plan from the context-authorized snapshot
+ *    takes precedence over the account summary, including shared Personal
+ *    workspaces whose directory context conservatively omits their plan.
+ *  • personal workspace without snapshot plan proof — keep the legacy account
+ *    summary fallback untouched, including team-namespaced tiers.
  *  • team workspace — the plan comes from the context-authorized snapshot.
  *    Without one, the account tier may stand in ONLY when it is itself
  *    team-namespaced (`isTeamPlanTier`), because a personal tier
@@ -1483,11 +1896,13 @@ export function workspaceBillingSummaryForContext(
 ): WorkspaceBillingSummary | null {
   if (!response || !context) return null;
   const summary = response.summary;
-  if (context.workspaceType !== 'team') return summary ?? null;
   const snapshot = workspaceBillingSnapshotForContext(response, context);
   const snapshotTier =
     snapshot?.billing.planId?.trim()
     || (snapshot?.billing.billingState === 'free' ? 'free' : '');
+  // Shared Personal workspaces also have an exact workspace/member plan.
+  // Without positive snapshot plan proof, retain the legacy account fallback.
+  if (context.workspaceType !== 'team' && !snapshotTier) return summary ?? null;
   const accountTier = summary?.membershipTier?.trim() ?? '';
   const teamNamespacedAccountTier = isTeamPlanTier(accountTier) ? accountTier : '';
   const scopedTier = snapshotTier || teamNamespacedAccountTier;
@@ -1584,7 +1999,7 @@ export function workspaceBillingSnapshotForContext(
   response: WorkspaceBillingResponse | null | undefined,
   context: WorkspaceCollabContext | null | undefined,
 ): WorkspaceBillingSnapshot | null {
-  if (!response || !context || context.workspaceType !== 'team') return null;
+  if (!response || !context) return null;
   const snapshot = response.workspaceSnapshot;
   if (
     !snapshot ||
@@ -1776,17 +2191,18 @@ export function notifyWorkspaceBillingRefresh(): void {
 export interface TeamProjectsState {
   projects: TeamProject[];
   loading: boolean;
-  /** Re-fetch the team-shared project list (e.g. after a member pulls one). */
+  error?: 'unavailable';
+  /** Re-fetch the Workspace-shared project list (e.g. after a member pulls one). */
   reload: () => void;
 }
 
 /**
- * Team-wide shared-project discovery for the "全部项目" view
+ * Workspace-shared project discovery for the "全部项目" view
  * (`GET /api/workspace/projects/team`, resource-hub data behind the daemon).
  * A member's own `/api/projects` list is only their LOCAL projects; the projects
- * the owner shared to the team live on the hub until pulled, and this read
- * surfaces them so a member can discover + open them. Empty off-team or when the
- * hub is not configured — the daemon degrades to `{ projects: [] }` there.
+ * another member shared to the Workspace live on the hub until pulled, and
+ * this read surfaces them so members can discover and open them. The daemon
+ * returns an empty catalog when the hub is not configured.
  */
 // Poll cadence for the team-shared list. Match the foreground collab cadence so
 // a teammate sees a newly shared project within a few seconds, while focus and
@@ -1860,6 +2276,7 @@ export function useTeamProjects(): TeamProjectsState {
   const [catalog, setCatalog] = useState<{
     identity: string | null;
     projects: TeamProject[];
+    error?: 'unavailable';
   }>(() => ({
     identity: initialCachedCatalog ? catalogScopeKey : null,
     projects: initialCachedCatalog ?? [],
@@ -1923,12 +2340,14 @@ export function useTeamProjects(): TeamProjectsState {
       // `fetchTeamProjectsCatalog` owns the endpoint, the coalescing key, and
       // the array guarantee — see team-projects-catalog.ts for why those three
       // must not be split across call sites again.
-      const projects = await fetchTeamProjectsCatalog({
-        context: read.context,
-        force,
-        requestGeneration: issuedIdentity?.generation,
-        cacheDiscriminator: catalogRefresh?.cacheDiscriminator,
-      });
+      const projects = workspaceContextHasWorkspaceIdentity(read.context)
+        ? await fetchTeamProjectsCatalog({
+            context: read.context,
+            force,
+            requestGeneration: issuedIdentity?.generation,
+            cacheDiscriminator: catalogRefresh?.cacheDiscriminator,
+          })
+        : [];
       if (!isStillCurrent()) return;
       const identity = teamProjectsIdentity(read.context, issuedAccountGeneration);
       if (identity) cacheTeamProjects(identity, projects);
@@ -1957,7 +2376,7 @@ export function useTeamProjects(): TeamProjectsState {
         setLoading(false);
       }
     } catch {
-      // Personal / offline / daemon without the hub: no team-shared projects.
+      // A settled failure belongs to this scope even without last-good rows.
       // A request issued for the workspace the user just left must not clear a
       // newer workspace's successful catalog when it rejects late.
       if (!isStillCurrent()) return;
@@ -1965,8 +2384,9 @@ export function useTeamProjects(): TeamProjectsState {
         const identity = teamProjectsIdentity(read.context, issuedAccountGeneration);
         const cached = identity ? cachedTeamProjects.get(identity) ?? null : null;
         setCatalog({
-          identity: cached ? catalogScopeKey : null,
+          identity: catalogScopeKey,
           projects: cached ?? [],
+          error: 'unavailable',
         });
         setLoading(false);
       }
@@ -2178,6 +2598,7 @@ export function useTeamProjects(): TeamProjectsState {
     catalogMatchesIdentity ? catalog.projects : [];
   return {
     projects,
+    error: catalogMatchesIdentity ? catalog.error : undefined,
     loading:
       loading
       || !catalogMatchesIdentity

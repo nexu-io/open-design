@@ -29,7 +29,7 @@ import type { AudioKind, MediaAspect } from '../types';
  */
 export type MediaProviderId =
   | 'openai'
-  | 'codex'
+  | 'vela'
   | 'volcengine'
   | 'grok'
   | 'hyperframes'
@@ -93,12 +93,12 @@ export const MEDIA_PROVIDERS: MediaProvider[] = [
     docsUrl: 'https://platform.openai.com/api-keys',
   },
   {
-    id: 'codex',
-    label: 'Codex Subscription',
-    hint: 'gpt-image-2 via local Codex CLI login',
+    id: 'vela',
+    label: 'OpenDesign Cloud',
+    hint: 'Managed image and video generation through Vela',
     integrated: true,
     credentialsRequired: false,
-    docsUrl: 'https://developers.openai.com/codex',
+    settingsVisible: false,
   },
   {
     id: 'volcengine',
@@ -326,6 +326,15 @@ export interface MediaModel {
  * `packages/model-bank/src/aiModels/openai.ts` and friends in lobehub.
  */
 export const IMAGE_MODELS: MediaModel[] = [
+  { id: 'vela/gpt-image-2', label: 'gpt-image-2 (Cloud)', hint: 'OpenDesign Cloud · managed image generation and editing', provider: 'vela', caps: ['t2i', 'i2i'], default: true },
+  { id: 'vela/nano-banana-2', label: 'nano-banana-2 (Cloud)', hint: 'OpenDesign Cloud · managed image generation and editing', provider: 'vela', caps: ['t2i', 'i2i'] },
+  { id: 'vela/nano-banana-2-lite', label: 'nano-banana-2-lite (Cloud)', hint: 'OpenDesign Cloud · fast managed image generation and editing', provider: 'vela', caps: ['t2i', 'i2i'] },
+  { id: 'vela/seedream-5.0', label: 'seedream-5.0 (Cloud)', hint: 'OpenDesign Cloud · managed image generation and editing', provider: 'vela', caps: ['t2i', 'i2i'] },
+  { id: 'vela/seedream-5.0-pro', label: 'seedream-5.0-pro (Cloud)', hint: 'OpenDesign Cloud · high-quality managed image generation and editing', provider: 'vela', caps: ['t2i', 'i2i'] },
+  { id: 'vela/seedream-5.5', label: 'seedream-5.5 (Cloud)', hint: 'OpenDesign Cloud · high-quality managed image generation and editing', provider: 'vela', caps: ['t2i', 'i2i'] },
+  { id: 'vela/gpt-image-2.6-flare', label: 'gpt-image-2.6-flare (Cloud)', hint: 'OpenDesign Cloud · managed image generation', provider: 'vela', caps: ['t2i', 'i2i'] },
+  { id: 'vela/gpt-image-2.6-sunburst', label: 'gpt-image-2.6-sunburst (Cloud)', hint: 'OpenDesign Cloud · managed image generation', provider: 'vela', caps: ['t2i', 'i2i'] },
+  { id: 'vela/seedream-5.0-flash', label: 'seedream-5.0-flash (Cloud)', hint: 'OpenDesign Cloud · fast managed image generation', provider: 'vela', caps: ['t2i', 'i2i'] },
   // OpenAI — fully integrated path.
   {
     id: 'gpt-image-2',
@@ -333,7 +342,6 @@ export const IMAGE_MODELS: MediaModel[] = [
     hint: 'OpenAI · 4K, native multimodal',
     provider: 'openai',
     caps: ['t2i', 'i2i', 'inpaint'],
-    default: true,
   },
   {
     id: 'gpt-image-1.5',
@@ -370,14 +378,6 @@ export const IMAGE_MODELS: MediaModel[] = [
     provider: 'openai',
     caps: ['t2i'],
   },
-  {
-    id: 'codex-gpt-image-2',
-    label: 'gpt-image-2 (Codex)',
-    hint: 'Codex Subscription · local CLI imagegen',
-    provider: 'codex',
-    caps: ['t2i', 'i2i'],
-  },
-
   // Volcengine — Doubao Seedream image generation.
   {
     id: 'doubao-seedream-3-0-t2i-250415',
@@ -541,6 +541,10 @@ export const IMAGE_MODELS: MediaModel[] = [
  * Seedance Lite), kling.ts and friends.
  */
 export const VIDEO_MODELS: MediaModel[] = [
+  { id: 'vela/doubao-seedance-2-0-260128', label: 'seedance-2.0 (Cloud)', hint: 'OpenDesign Cloud · managed text/image-to-video · 720p default', provider: 'vela', caps: ['t2v', 'i2v'] },
+  { id: 'vela/doubao-seedance-2-5-260628', label: 'seedance-2.5 (Cloud)', hint: 'OpenDesign Cloud · managed text/image-to-video · 720p default', provider: 'vela', caps: ['t2v', 'i2v'] },
+  { id: 'vela/doubao-seedance-2-5-flash-261115', label: 'seedance-2.5-flash (Cloud)', hint: 'OpenDesign Cloud · managed text/image-to-video · 720p default', provider: 'vela', caps: ['t2v', 'i2v'] },
+  { id: 'vela/wan-2.7', label: 'wan-2.7 (Cloud)', hint: 'OpenDesign Cloud · managed text/image-to-video · 720p default', provider: 'vela', caps: ['t2v', 'i2v'] },
   // Volcengine — Seedance 2.0 (integrated).
   {
     id: 'doubao-seedance-2-0-260128',
@@ -691,6 +695,30 @@ export const DEFAULT_AUDIO_MODEL: Record<AudioKind, string> = {
  * agent passes an unknown model — the dispatcher rejects with a clear
  * error so the agent re-plans instead of silently falling back.
  */
+const MEDIA_MODEL_ALIASES: Readonly<Record<string, string>> = {
+  'nano-banana': 'vela/nano-banana-2',
+  'nano-banana-2': 'vela/nano-banana-2',
+  'nano-banana-2-lite': 'vela/nano-banana-2-lite',
+  // Preserve existing project metadata while removing the Codex renderer.
+  'codex-gpt-image-2': 'vela/gpt-image-2',
+};
+
+export function canonicalMediaModelId(id: string): string {
+  return MEDIA_MODEL_ALIASES[id] ?? id;
+}
+
+/**
+ * A prompt template recommends a model family; it is not an explicit BYOK
+ * provider choice. Legacy first-party templates used the unqualified
+ * `gpt-image-2` family id, so keep those on the managed Cloud route while
+ * preserving `gpt-image-2` for users who select OpenAI directly.
+ */
+export function imageModelIdForPromptTemplate(id: string): string {
+  const normalized = id.trim();
+  if (normalized === 'gpt-image-2') return 'vela/gpt-image-2';
+  return canonicalMediaModelId(normalized);
+}
+
 export function findMediaModel(id: string): MediaModel | null {
   const all: MediaModel[] = [
     ...IMAGE_MODELS,
@@ -699,7 +727,8 @@ export function findMediaModel(id: string): MediaModel | null {
     ...AUDIO_MODELS_BY_KIND.speech,
     ...AUDIO_MODELS_BY_KIND.sfx,
   ];
-  return all.find((m) => m.id === id) ?? null;
+  const canonicalId = canonicalMediaModelId(id);
+  return all.find((m) => m.id === canonicalId) ?? null;
 }
 
 export function findProvider(id: MediaProviderId): MediaProvider | null {
@@ -714,6 +743,7 @@ export function findProvider(id: MediaProviderId): MediaProvider | null {
  */
 export function mediaModelProviderId(id: string): MediaProviderId | undefined {
   if (id.startsWith('aihubmix-')) return 'aihubmix';
+  if (id.startsWith('vela/')) return 'vela';
   return findMediaModel(id)?.provider;
 }
 
@@ -758,4 +788,73 @@ export function groupByProvider(models: MediaModel[]): Array<{
       return provider ? { provider, models: list } : null;
     })
     .filter((entry): entry is { provider: MediaProvider; models: MediaModel[] } => entry != null);
+}
+
+export interface VelaImageModelOptions {
+  aspects: readonly MediaAspect[];
+  resolutions: readonly string[];
+  aspectResolutions?: Readonly<Record<string, readonly string[]>>;
+  qualities?: readonly string[];
+  defaultAspect?: MediaAspect;
+  defaultResolution?: string;
+  defaultQuality?: string;
+}
+
+const VELA_IMAGE_MODEL_OPTIONS: Readonly<Record<string, VelaImageModelOptions>> = {
+  'vela/gpt-image-2': {
+    aspects: ['1:1', '4:3', '3:4', '16:9', '9:16'],
+    resolutions: ['1K', '2K'],
+    aspectResolutions: {
+      '1:1': ['1K', '2K'],
+      '4:3': ['1K', '2K'],
+      '3:4': ['1K', '2K'],
+      '16:9': ['2K'],
+      '9:16': ['2K'],
+    },
+    qualities: ['low', 'medium', 'high'],
+    defaultAspect: '1:1',
+    defaultResolution: '1K',
+    defaultQuality: 'low',
+  },
+  'vela/nano-banana-2': {
+    aspects: ['1:1', '16:9', '9:16', '4:3', '3:4'],
+    resolutions: ['1K', '2K'],
+    defaultAspect: '1:1',
+    defaultResolution: '2K',
+  },
+  'vela/nano-banana-2-lite': {
+    aspects: ['1:1', '16:9', '9:16', '4:3', '3:4'],
+    resolutions: ['1K'],
+    defaultAspect: '1:1',
+    defaultResolution: '1K',
+  },
+  'vela/seedream-5.0': {
+    aspects: ['1:1', '16:9', '9:16', '4:3', '3:4'],
+    resolutions: ['2K'],
+    defaultAspect: '1:1',
+    defaultResolution: '2K',
+  },
+  'vela/seedream-5.0-pro': {
+    aspects: ['1:1', '16:9', '9:16', '4:3', '3:4'],
+    resolutions: ['1K', '2K'],
+    aspectResolutions: {
+      '1:1': ['1K', '2K'],
+      '16:9': ['2K'],
+      '9:16': ['2K'],
+      '4:3': ['2K'],
+      '3:4': ['2K'],
+    },
+    defaultAspect: '1:1',
+    defaultResolution: '2K',
+  },
+  'vela/seedream-5.5': {
+    aspects: ['1:1'],
+    resolutions: ['1K', '2K'],
+    defaultAspect: '1:1',
+    defaultResolution: '2K',
+  },
+};
+
+export function velaImageModelOptions(modelId: string): VelaImageModelOptions | undefined {
+  return VELA_IMAGE_MODEL_OPTIONS[canonicalMediaModelId(modelId)];
 }

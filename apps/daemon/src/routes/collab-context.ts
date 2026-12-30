@@ -1,9 +1,11 @@
+import { getDiagnosticsEvidence, recordDiagnosticFailure } from '../services/diagnostics-evidence.js';
 import type { Express, Request, Response } from 'express';
 import type {
   CollabCloudMemberDirectoryEntry,
   CollabCloudMembersResponse,
   TeamProject,
   WorkspaceBillingCatalog,
+  WorkspaceBillingPreflight,
   WorkspaceBillingCatalogResponse,
   WorkspaceBillingCheckoutResponse,
   WorkspaceBillingInterestRequest,
@@ -24,6 +26,7 @@ import type {
   WorkspaceInvalidationSsePayload,
   WorkspaceTeamProjectsResponse,
 } from '@open-design/contracts';
+import { workspaceSeatCapacityState } from '@open-design/contracts';
 import {
   parseWorkspaceCollabContext,
   type WorkspaceContextProvider,
@@ -41,6 +44,12 @@ import {
 import {
   fetchBillingCheckoutUrl,
   fetchVelaBillingCatalog,
+  fetchVelaBillingPreflight,
+  fetchVelaBillingFundingCheck,
+  VelaFundingCheckUnsupportedError,
+  fetchVelaRequestConcurrency,
+  isVelaWorkspaceAuthorizationError,
+  velaWorkspaceAuthorizationStatus,
   fetchVelaWorkspaceBillingProjection,
   fetchVelaBillingSummary,
   type VelaWorkspaceBillingProjection,
@@ -94,14 +103,60 @@ export function emitWorkspaceEventToScope(
   return true;
 }
 
+/**
+ * Deliver an account-level dirty signal through every already-authorized local
+ * Workspace stream. The payload deliberately contains no Workspace id/content,
+ * so this broad local nudge reveals no cross-workspace data; each browser then
+ * re-reads the account directory through the daemon's current credential.
+ */
+export function emitWorkspaceEventToAllScopes(
+  sinksByWorkspace: WorkspaceEventSinksByWorkspace,
+  payload: Extract<
+    WorkspaceInvalidationSsePayload,
+    { type: 'workspace-directory-changed' }
+  >,
+): boolean {
+  let emitted = false;
+  for (const [workspaceId, sinks] of Array.from(sinksByWorkspace)) {
+    for (const sink of Array.from(sinks)) {
+      try {
+        sink(payload);
+        emitted = true;
+      } catch {
+        sinks.delete(sink);
+      }
+    }
+    if (sinks.size === 0) sinksByWorkspace.delete(workspaceId);
+  }
+  return emitted;
+}
+
 export interface RegisterCollabContextRoutesDeps {
   workspaceContext: WorkspaceContextProvider;
+  /** Current settings-backed AMR environment for synthesized contexts. */
+  configuredEnv?: () => Record<string, string>;
+  /** Optional settled verifier for exact-scoped display GETs. Mutations and
+   * SSE subscriptions retain their fresh directory verification below. */
+  verifyWorkspaceReadAuthority?: (
+    req: Request,
+  ) => Promise<VerifiedWorkspaceRequestContextResult>;
+  /** Returns an exact, strict-SSE-backed membership only in adaptive mode.
+   * Null preserves the legacy directory preflight byte-for-byte. */
+  readCachedWorkspaceAuthority?: (
+    req: Request,
+    workspaceId: string,
+  ) => WorkspaceCollabContext | null;
   /** Injectable for tests; defaults to consuming against B with the vela session. */
   consumeInvite?: (nonce: string) => Promise<InviteContinueOutcome>;
   /** Injectable for tests; defaults to creating invites on B with the vela session. */
   createInvite?: (input: CreateWorkspaceInviteInput) => Promise<CreateInviteOutcome>;
   /** Injectable for tests; defaults to the vela billing CLI 收口. */
   fetchBilling?: () => Promise<WorkspaceBillingSummary | null>;
+  fetchRequestConcurrency?: typeof fetchVelaRequestConcurrency;
+  fetchBillingFundingCheck?: (workspaceId: string, modelId: string | null) => Promise<WorkspaceBillingPreflight | null>;
+  fetchBillingPreflight?: (workspaceId: string, modelId: string | null) => Promise<WorkspaceBillingPreflight | null>;
+  /** Capability and gap-free upstream health for the currently verified identity. */
+  quotaRealtimeHealthy?: (workspaceId: string) => boolean;
   /** Injectable for tests; returns one backend-proven v2 workspace wallet. */
   fetchWorkspaceBalance?: (workspaceId: string) => Promise<WorkspaceWalletBalance | null>;
   /** Injectable for tests; returns the additive atomic plan+wallet projection. */
@@ -132,14 +187,14 @@ export interface RegisterCollabContextRoutesDeps {
     context: WorkspaceCollabContext,
   ) => Promise<CollabCloudMemberDirectoryEntry[]>;
   /**
-   * Legacy local selection store retained for compatibility wiring. Data-plane
-   * routes do not read or mutate it; each tab carries its exact Workspace and
-   * member identity on the request.
+   * Client-local restart default. Data-plane routes never use it as authority;
+   * each tab continues to carry its exact Workspace and member identity.
    */
   activeWorkspace?: {
     get(): string | null;
     set(workspaceId: string): Promise<void>;
     clear(): Promise<void>;
+    clearIf(workspaceId: string): Promise<boolean>;
   };
   /**
    * Announce that one tab selected `workspaceId`, after a fresh membership
@@ -175,6 +230,8 @@ export interface RegisterCollabContextRoutesDeps {
     send: (event: string, data: unknown, id?: string | number | null) => boolean;
   };
   workspaceEventSinks?: WorkspaceEventSinksByWorkspace;
+  /** Keep one upstream Vela carrier while this local Workspace SSE is open. */
+  retainWorkspaceEventInterest?: (workspaceId: string) => () => void;
   /** Best-effort PostHog group update; never affects the route response. */
   observeWorkspace?: (
     req: Request,
@@ -185,19 +242,58 @@ export interface RegisterCollabContextRoutesDeps {
 
 const ASSIGNABLE_ROLES = new Set<WorkspaceInviteRole>(['admin', 'member']);
 
+/**
+ * Enrichment may add billing and display metadata, but it must not rewrite the
+ * exact Workspace authority already proven by the membership directory.
+ */
+function enrichVerifiedWorkspaceContext(
+  verified: WorkspaceCollabContext,
+  enriched: WorkspaceCollabContext | null | undefined,
+): WorkspaceCollabContext {
+  if (
+    !enriched
+    || enriched.workspaceId !== verified.workspaceId
+    || enriched.workspaceMemberId !== verified.workspaceMemberId
+  ) {
+    return verified;
+  }
+  const { teamId: _enrichedTeamId, ...enrichedMetadata } = enriched;
+  return {
+    ...enrichedMetadata,
+    // Directory display metadata belongs to the same freshly verified membership.
+    ...(verified.workspaceName ? { workspaceName: verified.workspaceName } : {}),
+    ...(verified.teamName ? { teamName: verified.teamName } : {}),
+    ...(verified.memberCount !== undefined ? { memberCount: verified.memberCount } : {}),
+    workspaceId: verified.workspaceId,
+    workspaceType: verified.workspaceType,
+    workspaceMemberId: verified.workspaceMemberId,
+    role: verified.role,
+    memberStatus: verified.memberStatus,
+    lifecycleState: verified.lifecycleState,
+    permissions: verified.permissions,
+    ...(verified.teamId ? { teamId: verified.teamId } : {}),
+  };
+}
+
 function workspaceGroupProperties(
   context: WorkspaceCollabContext,
 ): Record<string, unknown> {
   const planId = context.planId?.trim().toLowerCase();
+  const seatSummary = context.seatSummary;
+  const seatState = workspaceSeatCapacityState(seatSummary);
   return {
     workspace_type: context.workspaceType,
     workspace_lifecycle: context.lifecycleState,
     billing_state: context.billingState,
     plan_bucket: !planId || planId === 'free' ? 'free' : 'paid',
     provider_mode: context.providerMode,
-    seat_limit: context.seatSummary.seatLimit,
-    member_count: context.seatSummary.usedSeats,
-    seat_state: context.seatSummary.isSeatFull ? 'full' : 'available',
+    ...(seatState !== 'unknown'
+      ? {
+          seat_limit: seatSummary.seatLimit,
+          member_count: seatSummary.usedSeats,
+        }
+      : {}),
+    seat_state: seatState,
   };
 }
 
@@ -209,17 +305,17 @@ function workspaceGroupProperties(
  */
 function parseInviteCreateItems(
   body: unknown,
-): Array<{ email: string; role: WorkspaceInviteRole }> {
+): Array<{ email: string; role: WorkspaceInviteRole; idempotencyKey?: string }> {
   const raw = body as { invites?: unknown; email?: unknown; role?: unknown } | null;
   const source: unknown[] = Array.isArray(raw?.invites)
     ? raw!.invites
     : raw && typeof raw === 'object' && typeof raw.email === 'string'
       ? [raw]
       : [];
-  const items: Array<{ email: string; role: WorkspaceInviteRole }> = [];
+  const items: Array<{ email: string; role: WorkspaceInviteRole; idempotencyKey?: string }> = [];
   for (const entry of source) {
     if (!entry || typeof entry !== 'object') continue;
-    const rec = entry as { email?: unknown; role?: unknown };
+    const rec = entry as { email?: unknown; role?: unknown; idempotencyKey?: unknown };
     if (typeof rec.email !== 'string') continue;
     const email = rec.email.trim();
     if (!email) continue;
@@ -227,7 +323,7 @@ function parseInviteCreateItems(
       typeof rec.role === 'string' && ASSIGNABLE_ROLES.has(rec.role as WorkspaceInviteRole)
         ? (rec.role as WorkspaceInviteRole)
         : 'member';
-    items.push({ email, role });
+    items.push({ email, role, ...(typeof rec.idempotencyKey === 'string' && rec.idempotencyKey.trim() && rec.idempotencyKey.length <= 256 ? { idempotencyKey: rec.idempotencyKey.trim() } : {}) });
   }
   return items;
 }
@@ -241,9 +337,16 @@ function parseInviteCreateItems(
  */
 export function registerCollabContextRoutes(app: Express, deps: RegisterCollabContextRoutesDeps): void {
   const { workspaceContext } = deps;
-  const consumeInvite = deps.consumeInvite ?? ((nonce: string) => consumeInviteContinuation(nonce));
-  const createInvite =
-    deps.createInvite ?? ((input: CreateWorkspaceInviteInput) => createWorkspaceInvite(input));
+  const configuredEnv = () => deps.configuredEnv?.() ?? {};
+  const consumeInvite = deps.consumeInvite ?? ((nonce: string) => consumeInviteContinuation(nonce, {
+    configuredEnv: configuredEnv(),
+  }));
+  const createInvite = (
+    input: CreateWorkspaceInviteInput,
+    requestEnv: Record<string, string>,
+  ) => deps.createInvite
+    ? deps.createInvite(input)
+    : createWorkspaceInvite(input, { configuredEnv: requestEnv });
   const fetchBilling = deps.fetchBilling ?? (() => fetchVelaBillingSummary());
   const fetchWorkspaceBillingProjection =
     deps.fetchWorkspaceBillingProjection ??
@@ -284,12 +387,15 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
       VerifiedWorkspaceRequestContextResult,
       { ok: true }
     >,
-  ) =>
-    res.status(verified.status).json({
-      error: verified.code,
-      message: verified.message,
-      ...(verified.retryable ? { retryable: true } : {}),
-    });
+  ) => verified.code === 'AMR_AUTH_REQUIRED'
+    ? sendApiError(res, verified.status, verified.code, verified.message, {
+        retryable: false,
+      })
+    : res.status(verified.status).json({
+        error: verified.code,
+        message: verified.message,
+        ...(verified.retryable ? { retryable: true } : {}),
+      });
 
   // Desktop invite hand-off ("桌面唤起和本地恢复"): the desktop app parses the
   // opendesign:// invite deeplink and POSTs the nonce here. The daemon consumes
@@ -328,25 +434,32 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
     const items = parseInviteCreateItems(req.body);
     if (items.length === 0) return res.status(400).json({ error: 'missing_invites' });
 
+    const requestEnv = { ...configuredEnv() };
     const verified = await verifyWorkspaceRequestContext({
       req,
       fetchWorkspaceDirectory,
-      requireTeam: true,
+      configuredEnv: requestEnv,
     });
     if (!verified.ok) return sendWorkspaceVerificationFailure(res, verified);
     const context = verified.context;
     const workspaceId = context.workspaceId;
-    if (!context.permissions.canInviteMembers) {
+    if (!context.permissions.canInviteMembers ||
+        (context.role !== 'owner' && items.some(item => item.role === 'admin'))) {
       return res.status(403).json({ error: 'forbidden' });
     }
 
     const results: WorkspaceInviteCreateResult[] = [];
-    for (const item of items) {
-      const outcome = await createInvite({ email: item.email, role: item.role, workspaceId });
-      // The vela session is workspace-wide: if it is missing for one invite it is
-      // missing for all, so short-circuit to a single 401 instead of N failures.
+    for (const [index, item] of items.entries()) {
+      const outcome = await createInvite({ ...item, workspaceId }, requestEnv);
       if (!outcome.ok && outcome.error === 'no_session') {
-        return res.status(401).json({ error: 'no_session' });
+        // Preserve the legacy unauthenticated response before any row completes.
+        // A session can disappear between rows; do not discard confirmed results
+        // or send further rows after that point, as retries must exclude successes.
+        if (results.length === 0) return res.status(401).json({ error: 'no_session' });
+        results.push(...items.slice(index).map(pending => ({
+          email: pending.email, ok: false as const, error: 'no_session',
+        })));
+        break;
       }
       results.push(
         outcome.ok
@@ -360,21 +473,23 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
 
   app.get('/api/workspace/context', async (req, res) => {
     const authorization = req.header('authorization') ?? undefined;
-    const verified = await verifyWorkspaceRequestContext({
-      req,
-      fetchWorkspaceDirectory,
-    });
-    if (!verified.ok) return sendWorkspaceVerificationFailure(res, verified);
+    const verified = deps.verifyWorkspaceReadAuthority
+      ? await deps.verifyWorkspaceReadAuthority(req)
+      : await verifyWorkspaceRequestContext({
+          req,
+          fetchWorkspaceDirectory,
+          configuredEnv: configuredEnv(),
+        });
+    if (!verified.ok) {
+      recordDiagnosticFailure({ source: 'workspace-context', status: verified.status });
+      return sendWorkspaceVerificationFailure(res, verified);
+    }
     const enriched = await workspaceContext.resolveExact?.({
       authorization,
       workspaceId: verified.context.workspaceId,
     }).catch(() => null);
-    const context =
-      enriched
-      && enriched.workspaceId === verified.context.workspaceId
-      && enriched.workspaceMemberId === verified.context.workspaceMemberId
-        ? enriched
-        : verified.context;
+    const context = enrichVerifiedWorkspaceContext(verified.context, enriched);
+    getDiagnosticsEvidence()?.observeContext(context);
     const body: WorkspaceContextResponse = { context };
     void deps.observeWorkspace?.(req, context, workspaceGroupProperties(context));
     res.json(body);
@@ -408,6 +523,7 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
       const verified = await verifyWorkspaceRequestContext({
         req: scopedRequest,
         fetchWorkspaceDirectory,
+        configuredEnv: configuredEnv(),
       });
       if (!verified.ok) {
         sendWorkspaceVerificationFailure(res, verified);
@@ -416,6 +532,9 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
       const workspaceId = verified.context.workspaceId;
       const sse = createSseResponse(res);
       const sink: WorkspaceEventSink = (payload) => {
+        if (payload.type === 'coding-plan-usage-changed' &&
+            (payload.workspaceId !== workspaceId ||
+             payload.workspaceMemberId !== verified.context.workspaceMemberId)) return;
         const type =
           payload && typeof payload === 'object' && 'type' in payload
             ? String((payload as { type: unknown }).type)
@@ -428,6 +547,8 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
         workspaceEventSinks.set(workspaceId, workspaceSinks);
       }
       workspaceSinks.add(sink);
+      const releaseWorkspaceEventInterest =
+        deps.retainWorkspaceEventInterest?.(workspaceId) ?? (() => undefined);
       // Handshake so the client treats the stream as live and resets its
       // reconnect backoff immediately (mirrors the project stream's `ready`).
       sse.send('ready', { at: Date.now() });
@@ -436,6 +557,7 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
         if (workspaceSinks?.size === 0) {
           workspaceEventSinks.delete(workspaceId);
         }
+        releaseWorkspaceEventInterest();
       };
       res.on('close', cleanup);
       res.on('finish', cleanup);
@@ -447,6 +569,16 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
       (): WorkspaceDirectoryFetchResult => ({ ok: false, items: [] }),
     );
     if (!directory.ok) {
+      recordDiagnosticFailure({ source: 'local-api', operation: '/api/workspace/directory', status: directory.reason === 'unauthorized' ? 401 : 503 });
+      if (directory.reason === 'unauthorized') {
+        return sendApiError(
+          res,
+          401,
+          'AMR_AUTH_REQUIRED',
+          'AMR authorization expired. Sign in again to continue.',
+          { retryable: false },
+        );
+      }
       return res.status(503).json({
         error: 'WORKSPACE_AUTHORITY_UNAVAILABLE',
         message: 'workspace membership authority is temporarily unavailable',
@@ -457,8 +589,26 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
     const claimed = await verifyWorkspaceRequestContext({
       req,
       fetchWorkspaceDirectory: async () => directory,
+      configuredEnv: configuredEnv(),
     });
-    const activeWorkspaceId = claimed.ok ? claimed.context.workspaceId : null;
+    const savedWorkspaceId = deps.activeWorkspace?.get()?.trim() || null;
+    const workspaceIsVisible = (workspaceId: string | null) => Boolean(
+      workspaceId
+      && items.some(
+        (item) =>
+          item.workspaceId === workspaceId
+          && item.memberStatus === 'active'
+          && item.lifecycleState !== 'deleted',
+      ),
+    );
+    const savedWorkspaceIsVisible = workspaceIsVisible(savedWorkspaceId);
+    if (savedWorkspaceId && !savedWorkspaceIsVisible) {
+      await deps.activeWorkspace?.clearIf(savedWorkspaceId).catch(() => false);
+    }
+    const currentWorkspaceId = deps.activeWorkspace?.get()?.trim() || null;
+    const currentWorkspaceIsVisible = workspaceIsVisible(currentWorkspaceId);
+    let activeWorkspaceId = currentWorkspaceIsVisible ? currentWorkspaceId : null;
+    if (claimed.ok) activeWorkspaceId = claimed.context.workspaceId;
     const body: WorkspaceDirectoryResponse = { items, activeWorkspaceId };
     res.json(body);
   });
@@ -477,6 +627,15 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
       (): WorkspaceDirectoryFetchResult => ({ ok: false, items: [] }),
     );
     if (!directoryResult.ok) {
+      if (directoryResult.reason === 'unauthorized') {
+        return sendApiError(
+          res,
+          401,
+          'AMR_AUTH_REQUIRED',
+          'AMR authorization expired. Sign in again to continue.',
+          { retryable: false },
+        );
+      }
       return res.status(503).json({
         error: 'WORKSPACE_AUTHORITY_UNAVAILABLE',
         message: 'workspace membership authority is temporarily unavailable',
@@ -488,8 +647,8 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
     // Matching on the id alone would let a listed-but-removed membership (or a
     // deleted workspace) through, and this entry is also what gets synthesized
     // into the response below — so an unfiltered match could describe a
-    // workspace the caller no longer holds. Same predicate the provider's own
-    // `resolvePinnedWorkspace` uses.
+    // workspace the caller no longer holds. This matches the context provider's
+    // directory-selection predicate.
     const selected = directory.find(
       (item) =>
         item.workspaceId === workspaceId &&
@@ -501,9 +660,10 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
       return res.status(404).json({ error: 'workspace_not_visible' });
     }
 
-    // Choosing a workspace is tab-local. The membership directory above is the
-    // authorization; neither this compatibility endpoint nor any data-plane
-    // route writes a daemon-global active Workspace.
+    // The membership directory above is the authorization. Persist the choice
+    // only as this client's next-start default; data-plane routes continue to
+    // require the exact Workspace/member pair on every request, so another tab
+    // already operating in a different workspace keeps its own scope.
     //
     // This used to PUT B's account-level active workspace first and fail the
     // user's click (502) when that write did not take. That row is keyed by app
@@ -527,7 +687,17 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
     ) {
       return res.status(404).json({ error: 'workspace_no_longer_available' });
     }
-    const resolved = context ?? workspaceContextFromDirectoryItem(selected);
+    const resolved = context ?? workspaceContextFromDirectoryItem(selected, configuredEnv());
+    try {
+      await deps.activeWorkspace?.set(workspaceId);
+    } catch {
+      return sendApiError(
+        res,
+        500,
+        'INTERNAL_ERROR',
+        'failed to persist the selected workspace',
+      );
+    }
     // Warm this exact workspace's cold caches before responding, but never
     // await them — a slow upstream must not delay the tab-local selection.
     deps.onWorkspaceSwitched?.(workspaceId);
@@ -544,11 +714,14 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
   // their exact-scope last-good catalog instead of treating the outage as an
   // authoritative removal of every project.
   app.get('/api/workspace/projects/team', async (req, res) => {
-    const verified = await verifyWorkspaceRequestContext({
-      req,
-      fetchWorkspaceDirectory,
-      requireTeam: true,
-    });
+    const verified = deps.verifyWorkspaceReadAuthority
+      ? await deps.verifyWorkspaceReadAuthority(req)
+      : await verifyWorkspaceRequestContext({
+          req,
+          fetchWorkspaceDirectory,
+          configuredEnv: configuredEnv(),
+          requireTeam: false,
+        });
     if (!verified.ok) {
       return res.status(verified.status).json({
         error: verified.code,
@@ -578,11 +751,14 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
   // represented as an authoritative empty roster: clients retain last-good
   // display metadata until a successful response says members really left.
   app.get('/api/workspace/members', async (req, res) => {
-    const verified = await verifyWorkspaceRequestContext({
-      req,
-      fetchWorkspaceDirectory,
-      requireTeam: true,
-    });
+    const verified = deps.verifyWorkspaceReadAuthority
+      ? await deps.verifyWorkspaceReadAuthority(req)
+      : await verifyWorkspaceRequestContext({
+          req,
+          fetchWorkspaceDirectory,
+          configuredEnv: configuredEnv(),
+          requireTeam: false,
+        });
     if (!verified.ok) return sendWorkspaceVerificationFailure(res, verified);
     try {
       const members = await listMembers(verified.context);
@@ -639,6 +815,15 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
         (): WorkspaceDirectoryFetchResult => ({ ok: false, items: [] }),
       );
       if (!directoryResult.ok) {
+        if (directoryResult.reason === 'unauthorized') {
+          return sendApiError(
+            res,
+            401,
+            'AMR_AUTH_REQUIRED',
+            'AMR authorization expired. Sign in again to continue.',
+            { retryable: false },
+          );
+        }
         return res.status(503).json({ error: 'workspace_directory_unavailable' });
       }
       const unauthorized = interests.filter(
@@ -694,6 +879,45 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
     }
   });
 
+  // This upstream call authorizes the current member itself. It must not wait
+  // for the display-billing projection or spawn an agent run.
+  app.get('/api/workspace/billing/request-concurrency', async (req, res) => {
+    const workspaceId = typeof req.query.workspaceId === 'string' ? req.query.workspaceId.trim() : '';
+    if (!workspaceId) return res.status(400).json({ error: 'invalid_billing_scope' });
+    try {
+      // Link's actual runtime authentication authorizes the exact workspace/member.
+      const hint = await (deps.fetchRequestConcurrency ?? fetchVelaRequestConcurrency)(workspaceId, { configuredEnv: configuredEnv() });
+      if (!hint || hint.workspaceId !== workspaceId) return res.status(503).json({ error: 'request_concurrency_unavailable' });
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json({ requestConcurrencyHint: hint });
+    } catch (error) {
+      if (isVelaWorkspaceAuthorizationError(error)) return res.status(403).json({ error: 'workspace_not_authorized' });
+      return res.status(503).json({ error: 'request_concurrency_unavailable' });
+    }
+  });
+
+  app.get('/api/workspace/billing/preflight', async (req, res) => {
+    const workspaceId = typeof req.query.workspaceId === 'string' ? req.query.workspaceId.trim() : '';
+    const modelId = typeof req.query.modelId === 'string' ? req.query.modelId.trim() || null : null;
+    if (!workspaceId || (modelId && modelId.length > 256)) {
+      return res.status(400).json({ error: 'invalid_billing_scope' });
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const preflight = await (deps.fetchBillingFundingCheck ?? ((id, model) =>
+        fetchVelaBillingFundingCheck(id, model, { configuredEnv: configuredEnv() })))(workspaceId, modelId);
+      if (!preflight || preflight.workspaceId !== workspaceId || preflight.modelId !== modelId) {
+        return res.status(503).json({ error: 'billing_preflight_unavailable' });
+      }
+      return res.json({ preflight });
+    } catch (error) {
+      if (error instanceof VelaFundingCheckUnsupportedError) return res.status(404).json({ error: 'billing_preflight_unsupported' });
+      const status = velaWorkspaceAuthorizationStatus(error);
+      if (status) return res.status(status).json({ error: status === 401 ? 'no_session' : 'workspace_not_authorized' });
+      return res.status(503).json({ error: 'billing_preflight_unavailable' });
+    }
+  });
+
   app.get('/api/workspace/billing', async (req, res) => {
     const scope = typeof req.query.scope === 'string' ? req.query.scope.trim() : '';
     const requestedWorkspaceId =
@@ -718,23 +942,42 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
     const clientId = req.header('x-od-workspace-runtime-client-id') ?? undefined;
     const clientGeneration =
       req.header('x-od-workspace-runtime-generation') ?? undefined;
-    const directoryResult = await fetchWorkspaceDirectory().catch(
-      (): WorkspaceDirectoryFetchResult => ({ ok: false, items: [] }),
-    );
-    if (!directoryResult.ok) {
-      billingRuntime.markWorkspaceUnavailable(
-        requestedWorkspaceId,
-        'workspace_directory_unavailable',
+    const cachedAuthority = deps.readCachedWorkspaceAuthority?.(
+      req,
+      requestedWorkspaceId,
+    ) ?? null;
+    let membership: WorkspaceDirectoryItem | WorkspaceCollabContext | undefined =
+      cachedAuthority?.memberStatus === 'active' &&
+      cachedAuthority.lifecycleState === 'active'
+        ? cachedAuthority
+        : undefined;
+    if (!membership) {
+      const directoryResult = await fetchWorkspaceDirectory().catch(
+        (): WorkspaceDirectoryFetchResult => ({ ok: false, items: [] }),
       );
-      return res.status(503).json({ error: 'workspace_directory_unavailable' });
+      if (!directoryResult.ok) {
+        billingRuntime.markWorkspaceUnavailable(
+          requestedWorkspaceId,
+          'workspace_directory_unavailable',
+        );
+        if (directoryResult.reason === 'unauthorized') {
+          return sendApiError(
+            res,
+            401,
+            'AMR_AUTH_REQUIRED',
+            'AMR authorization expired. Sign in again to continue.',
+            { retryable: false },
+          );
+        }
+        return res.status(503).json({ error: 'workspace_directory_unavailable' });
+      }
+      membership = directoryResult.items.find(
+        (item) =>
+          item.workspaceId === requestedWorkspaceId &&
+          item.memberStatus === 'active' &&
+          item.lifecycleState === 'active',
+      );
     }
-    const directory = directoryResult.items;
-    const membership = directory.find(
-      (item) =>
-        item.workspaceId === requestedWorkspaceId &&
-        item.memberStatus === 'active' &&
-        item.lifecycleState === 'active',
-    );
     if (!membership) {
       billingRuntime.revokeWorkspace(requestedWorkspaceId);
       return res.status(403).json({ error: 'workspace_not_authorized' });
@@ -747,6 +990,20 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
       workspaceId: requestedWorkspaceId,
       workspaceMemberId: membership.workspaceMemberId,
     });
+    const includePreflight = req.query.includePreflight === '1';
+    const modelId = typeof req.query.modelId === 'string' ? req.query.modelId.trim() || null : null;
+    // Independent reads share the verified membership but not each other's
+    // results. Settle preflight immediately so a runtime failure can retain
+    // its existing precedence without leaving a rejected promise unobserved.
+    const preflightRead = includePreflight
+      ? Promise.resolve().then(() =>
+          (deps.fetchBillingPreflight ?? ((id, model) =>
+            fetchVelaBillingPreflight(id, model, { configuredEnv: configuredEnv() })))(requestedWorkspaceId, modelId),
+        ).then(
+          (value) => ({ ok: true as const, value }),
+          (error: unknown) => ({ ok: false as const, error }),
+        )
+      : null;
     let accountSummary: WorkspaceBillingSummary | null;
     let runtimeResult: WorkspaceBillingRuntimeResult;
     try {
@@ -826,6 +1083,19 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
           }
         : {}),
     };
+    if (preflightRead) {
+      try {
+        const result = await preflightRead;
+        if (!result.ok) throw result.error;
+        const preflight = result.value;
+        body.preflight = preflight?.workspaceId === requestedWorkspaceId &&
+          preflight.workspaceMemberId === membership.workspaceMemberId ? preflight : null;
+      } catch (error) {
+        if (isVelaWorkspaceAuthorizationError(error)) return res.status(403).json({ error: 'workspace_not_authorized' });
+        throw error;
+      }
+      body.quotaRealtime = { healthy: deps.quotaRealtimeHealthy?.(requestedWorkspaceId) === true };
+    }
     return res.json(body);
   });
 
@@ -833,6 +1103,7 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
     const verified = await verifyWorkspaceRequestContext({
       req,
       fetchWorkspaceDirectory,
+      configuredEnv: configuredEnv(),
       requireTeam: true,
     });
     if (!verified.ok) return sendWorkspaceVerificationFailure(res, verified);
@@ -848,6 +1119,7 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
     const verified = await verifyWorkspaceRequestContext({
       req,
       fetchWorkspaceDirectory,
+      configuredEnv: configuredEnv(),
       requireTeam: true,
     });
     if (!verified.ok) return sendWorkspaceVerificationFailure(res, verified);

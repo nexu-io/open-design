@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 
 import { readFileSync } from 'node:fs';
+import { webcrypto } from 'node:crypto';
 import { join } from 'node:path';
 import { useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { installMockOpenDesignHost } from '@open-design/host/testing';
+import type {
+  OpenDesignHostPreviewNavigationFailure,
+  OpenDesignHostPreviewNavigationFailureListener,
+} from '@open-design/host';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ANNOTATION_EVENT } from '../../src/components/PreviewDrawOverlay';
 
@@ -19,6 +24,10 @@ const { saveTemplateMock } = vi.hoisted(() => ({
 // behavior for the rest of the suite — it just records calls.
 const { analyticsTrackMock } = vi.hoisted(() => ({
   analyticsTrackMock: vi.fn(),
+}));
+
+const { safetyEventMock } = vi.hoisted(() => ({
+  safetyEventMock: vi.fn(),
 }));
 
 vi.mock('../../src/analytics/provider', async () => {
@@ -40,6 +49,11 @@ vi.mock('../../src/analytics/provider', async () => {
   };
 });
 
+vi.mock('../../src/analytics/error-tracking', () => ({
+  reportSafetyEvent: safetyEventMock,
+  reportClientMetricEvent: vi.fn(() => true),
+}));
+
 vi.mock('../../src/state/projects', async () => {
   const actual = await vi.importActual<typeof import('../../src/state/projects')>(
     '../../src/state/projects',
@@ -51,12 +65,14 @@ vi.mock('../../src/state/projects', async () => {
 });
 
 import {
+  COMMENT_AUTHOR_AVATAR_COLORS,
   CommentSidePanel,
   FileViewer,
   LiveArtifactViewer,
   LiveArtifactRefreshHistoryPanel,
   SvgViewer,
   applyInspectOverridesToSource,
+  commentAuthorAvatarColor,
   commentPreviewCanvasSize,
   computeReorderedSortKey,
   desktopPreviewAutoFitZoomPercent,
@@ -64,6 +80,7 @@ import {
   deckKeyboardShortcutForEvent,
   effectivePreviewScale,
   fileVersionPreviewOptions,
+  manualEditHistoryStyleSnapshot,
   parseInspectOverridesFromSource,
   previewOverlayTransform,
   previewMeasurementFrameIsUsable,
@@ -84,6 +101,7 @@ import { I18nProvider } from '../../src/i18n';
 import type { Dict } from '../../src/i18n/types';
 import { emptyManualEditStyles } from '../../src/edit-mode/types';
 import { __resetPreviewIsolationCache } from '../../src/runtime/powered-preview';
+import { installPreviewIframeMessageObserver } from '../../src/observability/iframe-error';
 import { readExpandedIndexCss } from '../helpers/read-expanded-css';
 import { resetWorkspaceContextCache } from '../../src/collab/useWorkspaceContext';
 import {
@@ -112,6 +130,15 @@ function teamWorkspaceContext(): WorkspaceCollabContext {
     providerMode: 'platform_credits',
     seatSummary: buildWorkspaceSeatSummary({ seatLimit: 5, usedSeats: 1 }),
     permissions: buildWorkspacePermissions({ role: 'member', lifecycleState: 'active' }),
+  };
+}
+
+function personalWorkspaceContext(): WorkspaceCollabContext {
+  return {
+    ...teamWorkspaceContext(),
+    workspaceId: 'personal-ws-1',
+    workspaceType: 'personal',
+    teamId: undefined,
   };
 }
 
@@ -176,6 +203,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   analyticsTrackMock.mockReset();
+  safetyEventMock.mockReset();
   Reflect.deleteProperty(navigator, 'clipboard');
   Reflect.deleteProperty(document, 'execCommand');
 });
@@ -226,22 +254,6 @@ function deferredResponse() {
   return { promise, resolve };
 }
 
-function srcDocActivationMessages(calls: readonly (readonly unknown[])[]) {
-  return calls
-    .map(([message]) => message)
-    .filter((message): message is {
-      type: 'od:srcdoc-transport-activate';
-      html: string;
-      generation: string;
-    } => {
-      if (typeof message !== 'object' || message === null) return false;
-      const data = message as { type?: unknown; html?: unknown; generation?: unknown };
-      return data.type === 'od:srcdoc-transport-activate'
-        && typeof data.html === 'string'
-        && typeof data.generation === 'string';
-    });
-}
-
 function testRect(left: number, top: number, width: number, height: number): DOMRect {
   return {
     x: left,
@@ -274,7 +286,6 @@ function installSandboxedPreviewWindow(frame: HTMLIFrameElement): Window {
 }
 
 function latestPreviewContentSizeRequest(source: Window) {
-  const postMessage = source.postMessage as ReturnType<typeof vi.fn>;
   const request = previewContentSizeRequests(source)
     .reverse()
     .find((data) => data.type === 'od:preview-content-size-request');
@@ -327,8 +338,12 @@ function clickAgentTool(testId: string) {
 }
 
 async function openUnifiedExportTab() {
-  fireEvent.click(screen.getByRole('button', { name: /share/i }));
-  fireEvent.click(await screen.findByRole('tab', { name: /export/i }));
+  // Export is a standalone header button now (no tab strip inside the popover).
+  fireEvent.click(await screen.findByRole('button', { name: /export/i }));
+}
+
+async function openUnifiedShareTab() {
+  fireEvent.click(await screen.findByRole('button', { name: /^share$/i }));
 }
 
 function manualEditTarget(id: string, label: string, x: number) {
@@ -726,8 +741,8 @@ describe('FileViewer preview scale', () => {
       expect(document.querySelector('.viewer-loading')).toBeNull();
       expect(screen.getByTestId('artifact-preview-frame')).toBeTruthy();
     });
-    expect(rawReads[0]?.url).toContain('workspaceId=ws-1');
-    expect(rawReads[0]?.url).toContain('workspaceMemberId=wm-1');
+    expect(new URL(rawReads[0]!.url, 'https://od.local').searchParams.get('workspaceId')).toBe('ws-1');
+    expect(new URL(rawReads[0]!.url, 'https://od.local').searchParams.get('workspaceMemberId')).toBe('wm-1');
     expect(rawReads[0]?.init?.headers).toMatchObject({
       'x-od-workspace-id': 'ws-1',
       'x-od-workspace-member-id': 'wm-1',
@@ -794,6 +809,75 @@ describe('FileViewer preview scale', () => {
     expect(rawReads[0]?.url).not.toContain('workspaceId=');
     expect(rawReads[0]?.url).not.toContain('workspaceMemberId=');
     expect(rawReads[0]?.init?.headers).toBeUndefined();
+  });
+
+  it('warms a newly retained inactive HTML viewer without forcing a GPU layer on activation', async () => {
+    const file = baseFile({
+      name: 'inactive-first-open.html',
+      path: 'inactive-first-open.html',
+      mime: 'text/html',
+      kind: 'html',
+      artifactManifest: {
+        version: 1,
+        kind: 'html',
+        title: 'Inactive first open',
+        entry: 'inactive-first-open.html',
+        renderer: 'html',
+        exports: ['html'],
+      },
+    });
+    const rawReads: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/raw/inactive-first-open.html')) {
+        rawReads.push(url);
+        return new Response('<html><body>Already warm</body></html>', { status: 200 });
+      }
+      return new Response(JSON.stringify({ deployments: [] }), { status: 200 });
+    }));
+    const props = {
+      projectId: 'project-1',
+      projectKind: 'prototype' as const,
+      file,
+    };
+    const { container, rerender } = render(
+      <CollabProvider value={{
+        ...projectWorkspaceCollabValue(null),
+        projectResourceAuthority: 'local',
+      }}>
+        <FileViewer {...props} workspaceActive={false} />
+      </CollabProvider>,
+    );
+
+    const retainedFrame = await waitFor(() => {
+      expect(rawReads).toHaveLength(1);
+      const frame = document.querySelector<HTMLIFrameElement>(
+        'iframe[data-testid="artifact-preview-frame-retained-inactive-first-open.html"], iframe[data-testid="artifact-preview-frame-srcdoc-retained-inactive-first-open.html"]',
+      );
+      expect(frame).not.toBeNull();
+      return frame!;
+    });
+    expect(container.querySelector<HTMLElement>('.viewer-toolbar')?.style.visibility).toBe('hidden');
+    expect(retainedFrame.style.visibility).toBe('');
+    expect(retainedFrame.style.transform).toBe('');
+    expect(retainedFrame.style.willChange).toBe('');
+    expect(retainedFrame.dataset.odActive).toBe('true');
+
+    rerender(
+      <CollabProvider value={{
+        ...projectWorkspaceCollabValue(null),
+        projectResourceAuthority: 'local',
+      }}>
+        <FileViewer {...props} workspaceActive />
+      </CollabProvider>,
+    );
+
+    expect(document.querySelector('iframe[data-testid="artifact-preview-frame"]')).toBe(retainedFrame);
+    expect(container.querySelector<HTMLElement>('.viewer-toolbar')?.style.visibility).toBe('');
+    expect(retainedFrame.style.visibility).toBe('');
+    expect(retainedFrame.style.transform).toBe('');
+    expect(retainedFrame.style.willChange).toBe('');
+    expect(rawReads).toHaveLength(1);
   });
 
   it('never downgrades denied project resources to local reads', async () => {
@@ -1441,7 +1525,7 @@ describe('FileViewer SVG artifacts', () => {
     const { container } = render(<Shell />);
 
     const firstFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
-    expect(firstFrame.getAttribute('src')).toContain('/api/projects/project-1/raw/page.html?v=1710000000&r=0&odPreviewBridge=scroll&odPreviewBridge=selection&odPreviewBridge=snapshot&odPreviewEpoch=');
+    expect(firstFrame.getAttribute('src')).toContain('/api/projects/project-1/raw/page.html?v=1710000000&r=0&odPreviewBridge=scroll&odPreviewBridge=selection&odPreviewBridge=snapshot&odPreviewBridge=observability&odPreviewEpoch=');
     const firstSrc = firstFrame.getAttribute('src');
 
     fireEvent.click(screen.getByRole('button', { name: 'Leave project' }));
@@ -1663,6 +1747,369 @@ describe('FileViewer SVG artifacts', () => {
     expect(parkedFrames).not.toContain(firstFrame);
   });
 
+  it('recreates an evicted preview iframe at its artifact URL when revisited', () => {
+    function Harness({ activeKey }: { activeKey: string | null }) {
+      return (
+        <IframeKeepAliveProvider maxEntries={1}>
+          {activeKey ? (
+            <PooledIframe
+              cacheKey={previewIframeKeepAliveKey('project-1', `${activeKey}.html`)}
+              src={`/api/projects/project-1/raw/${activeKey}.html?v=1&r=0`}
+              title={`${activeKey}.html`}
+              data-testid="pooled-frame"
+              data-od-render-mode="url-load"
+              data-od-active="true"
+            />
+          ) : null}
+        </IframeKeepAliveProvider>
+      );
+    }
+
+    const { rerender } = render(<Harness activeKey="one" />);
+    const firstFrame = screen.getByTestId('pooled-frame') as HTMLIFrameElement;
+
+    rerender(<Harness activeKey={null} />);
+    rerender(<Harness activeKey="two" />);
+    expect(document.body.contains(firstFrame)).toBe(false);
+
+    rerender(<Harness activeKey={null} />);
+    rerender(<Harness activeKey="one" />);
+    const recreatedFrame = screen.getByTestId('pooled-frame') as HTMLIFrameElement;
+
+    expect(recreatedFrame).not.toBe(firstFrame);
+    expect(recreatedFrame.getAttribute('src')).toBe(
+      '/api/projects/project-1/raw/one.html?v=1&r=0',
+    );
+  });
+
+  it('parks a newly pooled iframe before starting its srcDoc navigation', () => {
+    const originalSetAttribute = HTMLIFrameElement.prototype.setAttribute;
+    const navigationAttributes: string[] = [];
+    const setAttribute = vi.spyOn(HTMLIFrameElement.prototype, 'setAttribute')
+      .mockImplementation(function setIframeAttribute(
+        this: HTMLIFrameElement,
+        name: string,
+        value: string,
+      ) {
+        if (name === 'src' || name === 'srcdoc') navigationAttributes.push(name);
+        return originalSetAttribute.call(this, name, value);
+      });
+    try {
+      render(
+        <IframeKeepAliveProvider>
+          <PooledIframe
+            cacheKey={previewIframeKeepAliveKey('project-1', 'deck.html')}
+            src="about:blank"
+            srcDoc="<!doctype html><html><body>Deck</body></html>"
+            title="deck.html"
+          />
+        </IframeKeepAliveProvider>,
+      );
+
+      expect(navigationAttributes).toEqual(['src', 'srcdoc']);
+    } finally {
+      setAttribute.mockRestore();
+    }
+  });
+
+  it('recreates a srcDoc preview iframe instead of parking its browsing context across project views', () => {
+    const viewer = (
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={baseFile({
+          name: 'deck.html',
+          path: 'deck.html',
+          mime: 'text/html',
+          kind: 'html',
+        })}
+        liveHtml={'<!doctype html><html><body><main>Deck</main><script>location.reload()</script></body></html>'}
+        workspaceActive
+      />
+    );
+    const { container, rerender } = render(
+      <IframeKeepAliveProvider>{viewer}</IframeKeepAliveProvider>,
+    );
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    const srcDoc = frame.srcdoc;
+    const frameName = frame.name;
+
+    rerender(<IframeKeepAliveProvider>{null}</IframeKeepAliveProvider>);
+    expect(container.querySelector('.iframe-keep-alive-pool')?.contains(frame)).toBe(false);
+    expect(frame.isConnected).toBe(false);
+
+    rerender(<IframeKeepAliveProvider>{viewer}</IframeKeepAliveProvider>);
+    const reactivatedFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    expect(reactivatedFrame).not.toBe(frame);
+    expect(reactivatedFrame.srcdoc).toBe(srcDoc);
+    expect(reactivatedFrame.name).toBe(frameName);
+  });
+
+  it('does not cover non-empty srcDoc content while paint verification is pending', () => {
+    const viewer = (
+      <I18nProvider initial="zh-CN">
+        <FileViewer
+          projectId="first-paint-project"
+          projectKind="prototype"
+          file={baseFile({
+            name: 'first-paint-deck.html',
+            path: 'first-paint-deck.html',
+            mime: 'text/html',
+            kind: 'html',
+          })}
+          liveHtml={'<!doctype html><html><body><main>First paint</main><script>location.reload()</script></body></html>'}
+          workspaceActive
+        />
+      </I18nProvider>
+    );
+    const { unmount } = render(viewer);
+    expect(screen.queryByTestId('artifact-preview-first-load')).not.toBeInTheDocument();
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage');
+    fireEvent.load(frame);
+    const probe = postMessage.mock.calls.find(
+      ([message]) => (message as { type?: unknown }).type === 'od:srcdoc-transport-ready-probe',
+    )?.[0] as { generation?: string; probeId?: string } | undefined;
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: {
+          type: 'od:srcdoc-transport-activated',
+          generation: probe?.generation,
+          probeId: probe?.probeId,
+          bodyComplete: true,
+        },
+      }));
+    });
+    expect(screen.queryByTestId('artifact-preview-first-load')).not.toBeInTheDocument();
+
+    unmount();
+    render(viewer);
+    expect(screen.queryByTestId('artifact-preview-first-load')).not.toBeInTheDocument();
+  });
+
+  it('reuses one Electron bootstrap URL but remounts for a fresh script realm', async () => {
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    const createObjectURL = vi.fn((_blob: Blob) => 'blob:od://app/shared-preview-bootstrap');
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: createObjectURL,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: vi.fn(),
+    });
+    const userAgent = vi.spyOn(window.navigator, 'userAgent', 'get')
+      .mockReturnValue('OpenDesign/0.20 Electron/41.3.0');
+    try {
+      const renderViewer = (liveHtml: string, workspaceActive = true) => (
+        <FileViewer
+          projectId="blob-preview-project"
+          projectKind="prototype"
+          file={baseFile({
+            name: 'pages/blob-preview.html',
+            path: 'pages/blob-preview.html',
+            mime: 'text/html',
+            kind: 'html',
+          })}
+          liveHtml={liveHtml}
+          workspaceActive={workspaceActive}
+        />
+      );
+      const firstSource = '<!doctype html><html><head><link rel="stylesheet" href="app.css"></head><body><main>Blob preview v1</main><img src="art.png"><script src="app.jsx"></script><script>location.reload()</script></body></html>';
+      const secondSource = '<!doctype html><html><body><main>Blob preview v2</main><script>location.reload()</script></body></html>';
+      const { rerender } = render(renderViewer(firstSource));
+
+      const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      const bootstrapUrl = frame.getAttribute('src');
+      expect(bootstrapUrl).toBe('blob:od://app/shared-preview-bootstrap');
+      const bootstrapBlob = createObjectURL.mock.calls[0]?.[0] as Blob;
+      expect(await bootstrapBlob.text()).toContain('data-od-lazy-srcdoc-transport');
+      expect(frame.hasAttribute('srcdoc')).toBe(false);
+      const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage');
+      fireEvent.load(frame);
+      const activations = () => postMessage.mock.calls
+        .map(([message]) => message as { type?: unknown; html?: string; generation?: string })
+        .filter((message) => message.type === 'od:srcdoc-transport-activate');
+      await waitFor(() => expect(activations()).toHaveLength(1));
+      expect(activations()[0]?.html).toContain('Blob preview v1');
+      expect(activations()[0]?.html).toContain(
+        '<base href="http://localhost:3000/api/projects/blob-preview-project/raw/pages/" data-od-project-preview-base>',
+      );
+      expect(activations()[0]?.html).toContain('src="app.jsx"');
+      expect(activations()[0]?.html).toContain('data-od-edit-bridge');
+      expect(activations()[0]?.html).toContain('data-od-srcdoc-transport-activation');
+
+      rerender(renderViewer(secondSource));
+      await waitFor(() => expect(activations()).toHaveLength(2));
+      expect(screen.getByTestId('artifact-preview-frame')).toBe(frame);
+      expect(frame.getAttribute('src')).toBe(bootstrapUrl);
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(activations()[1]?.html).toContain('Blob preview v2');
+      expect(activations()[1]?.generation).not.toBe(activations()[0]?.generation);
+
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', {
+          source: frame.contentWindow,
+          data: {
+            type: 'od:srcdoc-transport-reset-required',
+            generation: activations()[1]?.generation,
+          },
+        }));
+      });
+      const replacementFrame = await waitFor(() => {
+        const current = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+        expect(current).not.toBe(frame);
+        return current;
+      });
+      expect(replacementFrame.getAttribute('src')).toBe(bootstrapUrl);
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+
+      rerender(renderViewer(secondSource, false));
+      rerender(renderViewer(secondSource, true));
+      expect(screen.getByTestId('artifact-preview-frame')).toBe(replacementFrame);
+      expect(replacementFrame.getAttribute('src')).toBe(bootstrapUrl);
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(activations()).toHaveLength(2);
+    } finally {
+      userAgent.mockRestore();
+      if (originalCreateObjectURL) {
+        Object.defineProperty(URL, 'createObjectURL', {
+          configurable: true,
+          value: originalCreateObjectURL,
+        });
+      } else {
+        Reflect.deleteProperty(URL, 'createObjectURL');
+      }
+      if (originalRevokeObjectURL) {
+        Object.defineProperty(URL, 'revokeObjectURL', {
+          configurable: true,
+          value: originalRevokeObjectURL,
+        });
+      } else {
+        Reflect.deleteProperty(URL, 'revokeObjectURL');
+      }
+    }
+  });
+
+  it('uses a doctype-less Blob bootstrap to preserve quirks mode outside Electron', async () => {
+    const originalCreateObjectURL = URL.createObjectURL;
+    const createObjectURL = vi.fn((_blob: Blob) => 'blob:http://localhost/quirks-preview-bootstrap');
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: createObjectURL,
+    });
+    const userAgent = vi.spyOn(window.navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 Chrome/148.0');
+    try {
+      render(
+        <FileViewer
+          projectId="quirks-preview-project"
+          projectKind="prototype"
+          file={baseFile({
+            name: 'quirks-preview.html',
+            mime: 'text/html',
+            kind: 'html',
+          })}
+          liveHtml={'<section><h2>Quirks preview</h2></section>'}
+          workspaceActive
+        />,
+      );
+
+      const srcDocFrame = screen.getByTestId('artifact-preview-frame-srcdoc') as HTMLIFrameElement;
+      expect(srcDocFrame.getAttribute('src')).toBe('blob:http://localhost/quirks-preview-bootstrap');
+      expect(srcDocFrame.hasAttribute('srcdoc')).toBe(false);
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      const bootstrapBlob = createObjectURL.mock.calls[0]?.[0] as Blob;
+      expect((await bootstrapBlob.text()).trimStart().startsWith('<!doctype')).toBe(false);
+    } finally {
+      userAgent.mockRestore();
+      if (originalCreateObjectURL) {
+        Object.defineProperty(URL, 'createObjectURL', {
+          configurable: true,
+          value: originalCreateObjectURL,
+        });
+      } else {
+        Reflect.deleteProperty(URL, 'createObjectURL');
+      }
+    }
+  });
+
+  it('re-challenges the shared Electron shell when the same file tab changes projects', () => {
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    const createObjectURL = vi.fn((_blob: Blob) => 'blob:od://app/shared-project-bootstrap');
+    const postMessage = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: createObjectURL,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: vi.fn(),
+    });
+    const userAgent = vi.spyOn(window.navigator, 'userAgent', 'get')
+      .mockReturnValue('OpenDesign/0.20 Electron/41.3.0');
+    const contentWindow = { postMessage } as unknown as Window;
+    const contentWindowGetter = vi.spyOn(
+      HTMLIFrameElement.prototype,
+      'contentWindow',
+      'get',
+    ).mockReturnValue(contentWindow);
+    try {
+      const renderViewer = (projectId: string) => (
+        <FileViewer
+          projectId={projectId}
+          projectKind="prototype"
+          file={baseFile({
+            name: 'index.html',
+            path: 'index.html',
+            mime: 'text/html',
+            kind: 'html',
+          })}
+          liveHtml={'<!doctype html><html><body><main>Project preview</main><script>location.reload()</script></body></html>'}
+          workspaceActive
+        />
+      );
+      const { rerender } = render(renderViewer('project-a'));
+      const firstFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      fireEvent.load(firstFrame);
+      expect(postMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'od:srcdoc-transport-activate' }),
+        '*',
+      );
+
+      postMessage.mockClear();
+      rerender(renderViewer('project-b'));
+      expect(screen.getByTestId('artifact-preview-frame')).not.toBe(firstFrame);
+      expect(postMessage).toHaveBeenCalledWith(
+        { type: 'od:srcdoc-transport-shell-probe' },
+        '*',
+      );
+    } finally {
+      contentWindowGetter.mockRestore();
+      userAgent.mockRestore();
+      if (originalCreateObjectURL) {
+        Object.defineProperty(URL, 'createObjectURL', {
+          configurable: true,
+          value: originalCreateObjectURL,
+        });
+      } else {
+        Reflect.deleteProperty(URL, 'createObjectURL');
+      }
+      if (originalRevokeObjectURL) {
+        Object.defineProperty(URL, 'revokeObjectURL', {
+          configurable: true,
+          value: originalRevokeObjectURL,
+        });
+      } else {
+        Reflect.deleteProperty(URL, 'revokeObjectURL');
+      }
+    }
+  });
+
   it('enforces the iframe pool limit when new active frames attach over parked entries', () => {
     function Frame({ name }: { name: string }) {
       return (
@@ -1799,8 +2246,8 @@ describe('FileViewer SVG artifacts', () => {
     expect(markup).toContain('data-od-render-mode="url-load"');
     expect(markup).toContain('data-od-render-mode="url-load" data-od-active="true"');
     expect(markup).toContain('data-od-render-mode="srcdoc" data-od-active="false"');
-    expect(markup).toContain('src="/api/projects/project-1/raw/page.html?v=1710000000&amp;r=0&amp;odPreviewBridge=scroll&amp;odPreviewBridge=selection&amp;odPreviewBridge=snapshot&amp;odPreviewEpoch=preview-document-');
-    expect(markup).toContain('sandbox="allow-scripts allow-downloads"');
+    expect(markup).toContain('src="/api/projects/project-1/raw/page.html?v=1710000000&amp;r=0&amp;odPreviewBridge=scroll&amp;odPreviewBridge=selection&amp;odPreviewBridge=snapshot&amp;odPreviewBridge=observability&amp;odPreviewEpoch=preview-document-');
+    expect(markup).toContain('sandbox="allow-scripts allow-forms allow-downloads"');
   });
 
   it('does not mint a second preview capability for Workspace URL-load HTML', () => {
@@ -1842,7 +2289,7 @@ describe('FileViewer SVG artifacts', () => {
     ))).toBe(false);
   });
 
-  it('keeps browser-owned URL preview navigation authorized by query scope', () => {
+  it('carries verified Team identity on browser-owned URL preview navigation', () => {
     const file = baseFile({
       name: 'team-page.html',
       path: 'team-page.html',
@@ -1871,8 +2318,9 @@ describe('FileViewer SVG artifacts', () => {
 
     expect(markup).toContain('data-od-render-mode="url-load" data-od-active="true"');
     expect(markup).toContain(
-      'src="/api/projects/project-1/raw/team-page.html?workspaceId=ws-1&amp;workspaceMemberId=wm-1&amp;v=1710000000',
+      'src="/api/projects/project-1/raw/team-page.html?workspaceId=ws-1',
     );
+    expect(markup).toContain('workspaceMemberId=wm-1');
   });
 
   it('routes brand extraction stop requests from the preview iframe', async () => {
@@ -1967,13 +2415,13 @@ describe('FileViewer SVG artifacts', () => {
     );
 
     const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
-    expect(frame.getAttribute('src')).toContain('/api/projects/project-1/raw/page.html?v=1710000000&r=0&odPreviewBridge=scroll&odPreviewBridge=selection&odPreviewBridge=snapshot&odPreviewEpoch=');
+    expect(frame.getAttribute('src')).toContain('/api/projects/project-1/raw/page.html?v=1710000000&r=0&odPreviewBridge=scroll&odPreviewBridge=selection&odPreviewBridge=snapshot&odPreviewBridge=observability&odPreviewEpoch=');
 
     fireEvent.click(screen.getByRole('button', { name: /reload preview/i }));
 
     const reloadedFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
     expect(reloadedFrame).toBe(frame);
-    expect(reloadedFrame.getAttribute('src')).toContain('/api/projects/project-1/raw/page.html?v=1710000000&r=1&odPreviewBridge=scroll&odPreviewBridge=selection&odPreviewBridge=snapshot&odPreviewEpoch=');
+    expect(reloadedFrame.getAttribute('src')).toContain('/api/projects/project-1/raw/page.html?v=1710000000&r=1&odPreviewBridge=scroll&odPreviewBridge=selection&odPreviewBridge=snapshot&odPreviewBridge=observability&odPreviewEpoch=');
   });
 
   it('keeps raw file-watch refresh measurements on the refreshed document epoch', async () => {
@@ -2111,7 +2559,7 @@ describe('FileViewer SVG artifacts', () => {
     expect(replaceMock).not.toHaveBeenCalled();
   });
 
-  it('defers file-watch refreshes while retained and consumes only the latest key when reactivated', async () => {
+  it('prewarms the latest file-watch refresh while retained and does not navigate on reactivation', async () => {
     const replaceMock = vi.fn();
     const frameWindows = new WeakMap<HTMLIFrameElement, Window>();
     vi.spyOn(HTMLIFrameElement.prototype, 'contentWindow', 'get').mockImplementation(function (this: HTMLIFrameElement) {
@@ -2153,23 +2601,58 @@ describe('FileViewer SVG artifacts', () => {
 
     rerender(<FileViewer {...props} workspaceActive={false} filesRefreshKey={7} />);
     rerender(<FileViewer {...props} workspaceActive={false} filesRefreshKey={9} />);
-    await new Promise((resolve) => window.setTimeout(resolve, 240));
-    expect(frame.getAttribute('src')).toBe(initialSrc);
+    await waitFor(() => expect(frame.getAttribute('src')).toContain('fr=9'));
+    const prewarmedSrc = frame.getAttribute('src');
+    expect(prewarmedSrc).not.toBe(initialSrc);
     expect(replaceMock).not.toHaveBeenCalled();
 
     rerender(<FileViewer {...props} workspaceActive filesRefreshKey={9} />);
-    await waitFor(() => expect(frame.getAttribute('src')).toContain('fr=9'));
-    // React commits the accumulated revision directly on activation. It must
-    // not follow that navigation with a second location.replace reload.
+    expect(frame.getAttribute('src')).toBe(prewarmedSrc);
     expect(replaceMock).not.toHaveBeenCalled();
 
     rerender(<FileViewer {...props} workspaceActive={false} filesRefreshKey={9} />);
     rerender(<FileViewer {...props} workspaceActive filesRefreshKey={9} />);
-    await new Promise((resolve) => window.setTimeout(resolve, 240));
     expect(replaceMock).not.toHaveBeenCalled();
   });
 
-  it('defers simultaneous mtime and file-watch updates while retained, then applies only the latest version once', async () => {
+  it('keeps file action nodes mounted while a retained viewer becomes inactive', async () => {
+    const chromeActionsHost = document.createElement('div');
+    chromeActionsHost.id = 'app-chrome-file-actions';
+    chromeActionsHost.dataset.appChromeFileActions = 'true';
+    document.body.appendChild(chromeActionsHost);
+    const file = baseFile({
+      name: 'toolbar-owner.html',
+      path: 'toolbar-owner.html',
+      mime: 'text/html',
+      kind: 'html',
+    });
+    const props = {
+      projectId: 'project-1',
+      projectKind: 'prototype' as const,
+      file,
+      liveHtml: '<html><body>toolbar owner</body></html>',
+    };
+
+    try {
+      const { rerender } = render(<FileViewer {...props} workspaceActive />);
+      const owner = await waitFor(() => {
+        const node = chromeActionsHost.querySelector<HTMLElement>(
+          '[data-od-file-actions-owner="toolbar-owner.html"]',
+        );
+        expect(node).not.toBeNull();
+        return node!;
+      });
+
+      rerender(<FileViewer {...props} workspaceActive={false} />);
+
+      expect(chromeActionsHost.contains(owner)).toBe(true);
+      expect(owner.style.display).toBe('none');
+    } finally {
+      chromeActionsHost.remove();
+    }
+  });
+
+  it('prewarms simultaneous mtime and file-watch updates while retained, then reactivates without navigation', async () => {
     const replaceMock = vi.fn();
     const frameWindows = new WeakMap<HTMLIFrameElement, Window>();
     vi.spyOn(HTMLIFrameElement.prototype, 'contentWindow', 'get').mockImplementation(function (this: HTMLIFrameElement) {
@@ -2227,10 +2710,13 @@ describe('FileViewer SVG artifacts', () => {
         workspaceActive={false}
       />,
     );
-    await Promise.resolve();
+    await waitFor(() => expect(frame.getAttribute('src')).toContain('fr=9'));
 
     expect(document.querySelector('iframe[title="retained-version.html"]')).toBe(frame);
-    expect(frame.getAttribute('src')).toBe(initialSrc);
+    const prewarmedSrc = String(frame.getAttribute('src'));
+    expect(prewarmedSrc).not.toBe(initialSrc);
+    expect(prewarmedSrc).toContain('v=3000');
+    expect(prewarmedSrc).toContain('fr=9');
     expect(replaceMock).not.toHaveBeenCalled();
 
     rerender(
@@ -2241,10 +2727,7 @@ describe('FileViewer SVG artifacts', () => {
         workspaceActive
       />,
     );
-    await waitFor(() => expect(frame.getAttribute('src')).toContain('fr=9'));
-    const activatedUrl = String(frame.getAttribute('src'));
-    expect(activatedUrl).toContain('v=3000');
-    expect(activatedUrl).toContain('fr=9');
+    expect(frame.getAttribute('src')).toBe(prewarmedSrc);
     expect(replaceMock).not.toHaveBeenCalled();
 
     rerender(
@@ -2320,7 +2803,40 @@ describe('FileViewer SVG artifacts', () => {
     expect(analyticsTrackMock).not.toHaveBeenCalled();
   });
 
+  it('keeps the powered origin and permissions when presenting worker-backed HTML', async () => {
+    vi.stubGlobal('crypto', webcrypto);
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      if (url === '/api/preview/isolation') {
+        return new Response(JSON.stringify({ supported: true, projectOrigins: true, baseOrigin: 'http://127.0.0.1:43111' }));
+      }
+      return new Response('{}', { status: 404 });
+    }));
+    render(<FileViewer
+      projectId="project-1"
+      projectKind="prototype"
+      file={baseFile({ name: 'saved.html', path: 'saved.html', mime: 'text/html', kind: 'html', artifactManifest: {
+        version: 1, kind: 'html', title: 'Saved tasks', entry: 'saved.html', renderer: 'html', exports: ['html'],
+      } })}
+      liveHtml='<html><body><script>new Worker("worker.js")</script><main>Saved tasks</main></body></html>'
+    />);
+    const preview = await waitFor(() => {
+      const frame = screen.getByTestId('artifact-preview-frame');
+      expect(frame.getAttribute('data-od-powered')).toBe('true');
+      return frame;
+    });
+    const src = preview.getAttribute('src');
+    fireEvent.click(screen.getByRole('button', { name: /present/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /in this tab/i }));
+    const presented = await screen.findByTitle('present');
+    expect(presented.getAttribute('src')).toBe(src);
+    expect(presented.getAttribute('sandbox')).toContain('allow-same-origin');
+    expect(presented.getAttribute('allow')).toContain('cross-origin-isolated');
+    expect(presented.getAttribute('data-od-powered')).toBe('true');
+  });
+
   it('keeps powered HTML previews on the powered URL when file-watch refreshes', async () => {
+    vi.stubGlobal('crypto', webcrypto);
     const replaceMock = vi.fn();
     const frameWindows = new WeakMap<HTMLIFrameElement, Window>();
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
@@ -2355,6 +2871,7 @@ describe('FileViewer SVG artifacts', () => {
       if (url === '/api/preview/isolation') {
         return new Response(JSON.stringify({
           supported: true,
+          projectOrigins: true,
           baseOrigin: 'http://127.0.0.1:43111',
         }), {
           headers: { 'Content-Type': 'application/json' },
@@ -2379,7 +2896,7 @@ describe('FileViewer SVG artifacts', () => {
       },
     });
     const workerHtml = '<!doctype html><html><body><script>new Worker("worker.js")</script></body></html>';
-    const poweredSrc = 'http://localhost:43111/api/projects/project-1/powered/worker.html?v=1000&r=0&odPreviewBridge=scroll&odPreviewBridge=selection&odPreviewBridge=snapshot';
+    const poweredSrc = 'http://od-a33e35d302125bbd8e647043a4025b29.localhost:43111/api/projects/project-1/powered/worker.html?v=1000&r=0&odPreviewBridge=scroll&odPreviewBridge=selection&odPreviewBridge=snapshot&odPreviewBridge=observability';
 
     const { rerender } = render(
       <FileViewer
@@ -2441,7 +2958,7 @@ describe('FileViewer SVG artifacts', () => {
       const nextRevisionFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
       const nextRevisionUrl = new URL(nextRevisionFrame.src);
       expect(nextRevisionFrame.getAttribute('data-od-powered')).toBe('true');
-      expect(nextRevisionUrl.origin).toBe('http://localhost:43111');
+      expect(nextRevisionUrl.origin).toBe('http://od-a33e35d302125bbd8e647043a4025b29.localhost:43111');
       expect(nextRevisionUrl.searchParams.get('v')).toBe('2000');
       expect(nextRevisionUrl.searchParams.get('fr')).toBeNull();
     });
@@ -2463,7 +2980,7 @@ describe('FileViewer SVG artifacts', () => {
       const resizedRevisionFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
       const resizedRevisionUrl = new URL(resizedRevisionFrame.src);
       expect(resizedRevisionFrame.getAttribute('data-od-powered')).toBe('true');
-      expect(resizedRevisionUrl.origin).toBe('http://localhost:43111');
+      expect(resizedRevisionUrl.origin).toBe('http://od-a33e35d302125bbd8e647043a4025b29.localhost:43111');
       expect(resizedRevisionUrl.searchParams.get('odPreviewEpoch')).not.toBe(nextRevisionEpoch);
     });
   });
@@ -2536,7 +3053,7 @@ describe('FileViewer SVG artifacts', () => {
     expect(screen.getByRole('menuitem', { name: /export as image/i })).toBeTruthy();
   });
 
-  it('restores captured URL preview state once after the matching prewarmed document is ready', async () => {
+  it('restores captured URL preview state once after the matching prewarmed document is verified', async () => {
     const file = baseFile({
       name: 'page.html',
       path: 'page.html',
@@ -2583,13 +3100,24 @@ describe('FileViewer SVG artifacts', () => {
     const srcDocFrame = container.querySelector('iframe[data-od-render-mode="srcdoc"]') as HTMLIFrameElement | null;
     expect(srcDocFrame?.getAttribute('data-od-active')).toBe('false');
     expect(srcDocFrame?.srcdoc).toContain('__odArtifactBootCount');
+    const srcDocPostSpy = vi.spyOn(srcDocFrame!.contentWindow!, 'postMessage');
     fireEvent.load(srcDocFrame!);
 
     const readyGeneration = srcDocFrame?.srcdoc.match(
       /data-od-srcdoc-transport-activation>[\s\S]*?var generation = "([^"]+)";/,
     )?.[1];
     expect(readyGeneration).toBeTruthy();
+    const readinessProbe = srcDocPostSpy.mock.calls.find(
+      ([message]) => (
+        (message as { type?: unknown }).type === 'od:srcdoc-transport-ready-probe'
+        && (message as { generation?: unknown }).generation === readyGeneration
+      ),
+    )?.[0] as { generation?: string; probeId?: string } | undefined;
+    expect(readinessProbe?.generation).toBe(readyGeneration);
+    expect(readinessProbe?.probeId).toBeTruthy();
     act(() => {
+      // The eager head acknowledgement is provisional and must not consume
+      // URL runtime state before the challenged witness arrives.
       window.dispatchEvent(new MessageEvent('message', {
         source: srcDocFrame?.contentWindow,
         data: {
@@ -2609,7 +3137,6 @@ describe('FileViewer SVG artifacts', () => {
     });
 
     const urlPostSpy = vi.spyOn(urlFrame.contentWindow!, 'postMessage');
-    const srcDocPostSpy = vi.spyOn(srcDocFrame!.contentWindow!, 'postMessage');
     fireEvent.click(screen.getByTestId('manual-edit-mode-toggle'));
 
     const captureRequest = await waitFor(() => {
@@ -2642,6 +3169,8 @@ describe('FileViewer SVG artifacts', () => {
     const capturedState = {
       version: 1 as const,
       hash: '',
+      bodyHtml: '<main class="profile-page"><article id="detail"><h1>Runtime detail</h1></article></main>',
+      roots: [],
       htmlAttrs: {},
       bodyAttrs: {},
       entries: [
@@ -2673,23 +3202,94 @@ describe('FileViewer SVG artifacts', () => {
 
     expect(urlFrameAfter).toBe(urlFrame);
     expect(urlFrameAfter?.getAttribute('data-od-active')).toBe('false');
-    expect(urlFrameAfter?.getAttribute('src')).toBe('about:blank');
+    expect(urlFrameAfter?.getAttribute('src')).not.toBe('about:blank');
+    expect(urlFrameAfter?.getAttribute('data-od-handoff-visible')).toBe('true');
     expect(srcDocFrameAfter).toBe(srcDocFrame);
+    expect(srcDocFrameAfter?.getAttribute('data-od-handoff-pending')).toBe('true');
     expect(srcDocFrameAfter?.srcdoc).toContain('__odArtifactBootCount');
     expect(srcDocFrameAfter?.srcdoc).toContain('data-od-edit-bridge');
-    await waitFor(() => {
-      expect(srcDocPostSpy).toHaveBeenCalledWith(
-        { type: 'od:preview-runtime-state-restore', state: capturedState },
-        '*',
-      );
-    });
 
     const restoreCalls = () => srcDocPostSpy.mock.calls.filter(([message]) => (
       typeof message === 'object'
       && message !== null
       && (message as { type?: unknown }).type === 'od:preview-runtime-state-restore'
     ));
-    expect(restoreCalls()).toHaveLength(1);
+    expect(restoreCalls()).toHaveLength(0);
+
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source: srcDocFrameAfter?.contentWindow,
+        data: {
+          type: 'od:srcdoc-transport-activated',
+          generation: readinessProbe!.generation,
+          probeId: readinessProbe!.probeId,
+          bodyComplete: true,
+        },
+      }));
+    });
+    const restoreMessage = await waitFor(() => {
+      const message = restoreCalls().at(-1)?.[0] as {
+        type?: unknown;
+        id?: unknown;
+        generation?: unknown;
+        state?: unknown;
+      } | undefined;
+      expect(message).toEqual(expect.objectContaining({
+        type: 'od:preview-runtime-state-restore',
+        id: expect.any(String),
+        generation: readinessProbe!.generation,
+        state: capturedState,
+      }));
+      expect(urlFrameAfter?.getAttribute('data-od-handoff-visible')).toBe('true');
+      expect(srcDocFrameAfter?.getAttribute('data-od-handoff-pending')).toBe('true');
+      return message!;
+    });
+    // A large authored body can finish the head transport handshake before
+    // the body-level edit/runtime bridge installs its message listener. The
+    // first restore above is then legitimately missed. Once that listener
+    // announces readiness, the host must replay the same retained state and
+    // restore id instead of waiting for another unrelated render/effect.
+    const restoreAttemptCount = restoreCalls().length;
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source: srcDocFrameAfter?.contentWindow,
+        data: {
+          type: 'od:preview-runtime-state-restore-ready',
+          generation: readinessProbe!.generation,
+        },
+      }));
+    });
+    const restoreAfterBridgeReady = await waitFor(() => {
+      const calls = restoreCalls();
+      expect(calls.length).toBeGreaterThan(restoreAttemptCount);
+      const message = calls.at(-1)?.[0] as {
+        type?: unknown;
+        id?: unknown;
+        generation?: unknown;
+        state?: unknown;
+      } | undefined;
+      expect(message).toEqual(expect.objectContaining({
+        type: 'od:preview-runtime-state-restore',
+        id: restoreMessage.id,
+        generation: restoreMessage.generation,
+        state: capturedState,
+      }));
+      return message!;
+    });
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source: srcDocFrameAfter?.contentWindow,
+        data: {
+          type: 'od:preview-runtime-state-restored',
+          id: restoreAfterBridgeReady.id,
+          generation: restoreAfterBridgeReady.generation,
+        },
+      }));
+    });
+    await waitFor(() => {
+      expect(urlFrameAfter?.getAttribute('data-od-handoff-visible')).toBeNull();
+      expect(srcDocFrameAfter?.getAttribute('data-od-handoff-pending')).toBeNull();
+    });
 
     srcDocPostSpy.mockClear();
     act(() => {
@@ -2710,7 +3310,7 @@ describe('FileViewer SVG artifacts', () => {
     expect(restoreCalls()).toHaveLength(0);
   });
 
-  it('keeps the srcDoc edit transport active after canceling manual edit', async () => {
+  it('returns to the URL transport after leaving manual edit without persisted changes', async () => {
     const file = baseFile({
       name: 'page.html',
       path: 'page.html',
@@ -2744,17 +3344,61 @@ describe('FileViewer SVG artifacts', () => {
       expect(frame.srcdoc).toContain('data-od-edit-bridge');
       return frame;
     });
-
     fireEvent.click(screen.getByTestId('manual-edit-mode-toggle'));
 
     await waitFor(() => expect(screen.getByTestId('manual-edit-mode-toggle').getAttribute('aria-pressed')).toBe('false'));
     const previewFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
     const urlFrame = container.querySelector('iframe[data-od-render-mode="url-load"]') as HTMLIFrameElement | null;
 
-    expect(previewFrame).toBe(editFrame);
-    expect(previewFrame.getAttribute('data-od-render-mode')).toBe('srcdoc');
-    expect(previewFrame.srcdoc).toContain('data-od-edit-bridge');
-    expect(urlFrame?.getAttribute('data-od-active')).toBe('false');
+    expect(previewFrame).toBe(urlFrame);
+    expect(previewFrame.getAttribute('data-od-render-mode')).toBe('url-load');
+    expect(previewFrame.getAttribute('src')).not.toBe('about:blank');
+    expect(editFrame.getAttribute('data-od-active')).toBe('false');
+  });
+
+  it('settles manual edit and reloads through the URL transport', async () => {
+    const file = baseFile({
+      name: 'page.html',
+      path: 'page.html',
+      mime: 'text/html',
+      kind: 'html',
+      artifactManifest: {
+        version: 1,
+        kind: 'html',
+        title: 'Page',
+        entry: 'page.html',
+        renderer: 'html',
+        exports: ['html'],
+      },
+    });
+
+    const { container } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file}
+        liveHtml='<html><body><main data-od-id="hero">Hero</main></body></html>'
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('manual-edit-mode-toggle'));
+    const editFrame = await waitFor(() => {
+      const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(frame.getAttribute('data-od-render-mode')).toBe('srcdoc');
+      return frame;
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /reload preview/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('manual-edit-mode-toggle').getAttribute('aria-pressed')).toBe('false');
+      expect(screen.getByTestId('artifact-preview-frame').getAttribute('data-od-render-mode')).toBe('url-load');
+    });
+    const urlFrame = container.querySelector('iframe[data-od-render-mode="url-load"]') as HTMLIFrameElement;
+    expect(screen.getByTestId('artifact-preview-frame')).toBe(urlFrame);
+    expect(urlFrame.getAttribute('src')).toContain('r=0');
+    expect(urlFrame.getAttribute('src')).toContain('odEditStandby=1');
+    expect(editFrame.getAttribute('data-od-active')).toBe('false');
   });
 
   it('keeps the manual edit inspector pinned after clicking a target', async () => {
@@ -3024,6 +3668,290 @@ describe('FileViewer SVG artifacts', () => {
     expect(writes).toHaveLength(2);
     expect(writes.at(-1)).toContain('Edited after return');
     expect(writes.at(-1)).toContain('translate(12px, 8px)');
+    const editResults = analyticsTrackMock.mock.calls
+      .filter(([eventName]) => eventName === 'artifact_edit_result')
+      .map(([, properties]) => properties);
+    expect(editResults).toHaveLength(2);
+    expect(editResults).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        action: 'apply',
+        edit_kind: 'style',
+        result: 'success',
+        project_id: 'project-1',
+        project_kind: 'prototype',
+      }),
+      expect.objectContaining({
+        action: 'apply',
+        edit_kind: 'text',
+        result: 'success',
+        project_id: 'project-1',
+        project_kind: 'prototype',
+      }),
+    ]));
+  });
+
+  it('emits one result event when a user clicks manual edit undo and redo', async () => {
+    analyticsTrackMock.mockClear();
+    const file = baseFile({
+      name: 'history.html',
+      path: 'history.html',
+      mime: 'text/html',
+      kind: 'html',
+      artifactManifest: {
+        version: 1,
+        kind: 'html',
+        title: 'History',
+        entry: 'history.html',
+        renderer: 'html',
+        exports: ['html'],
+      },
+    });
+    const initialSource = '<html><body><main data-od-id="hero">Hero</main></body></html>';
+    let persistedSource = initialSource;
+    const writes: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/files/history.html/versions')) {
+        return new Response(JSON.stringify({ versions: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.endsWith('/api/projects/project-1/files') && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { content: string };
+        persistedSource = body.content;
+        writes.push(body.content);
+        return new Response(JSON.stringify({ file: { ...file, mtime: file.mtime + writes.length } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('/api/projects/project-1/raw/history.html')) {
+        return new Response(persistedSource, { status: 200 });
+      }
+      return new Response(JSON.stringify({ deployments: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }));
+
+    render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file}
+        liveHtml={initialSource}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('manual-edit-mode-toggle'));
+    await waitFor(() => {
+      expect(screen.getByTestId('artifact-preview-frame').getAttribute('data-od-render-mode')).toBe('srcdoc');
+    });
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    const target = manualEditTarget('hero', 'Hero', 20);
+    window.dispatchEvent(new MessageEvent('message', {
+      source: frame.contentWindow,
+      data: { type: 'od-edit-select', target },
+    }));
+    window.dispatchEvent(new MessageEvent('message', {
+      source: frame.contentWindow,
+      data: {
+        type: 'od-edit-drag-commit',
+        id: 'hero',
+        transform: 'translate(12px, 8px)',
+        display: 'block',
+      },
+    }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    window.dispatchEvent(new MessageEvent('message', {
+      source: frame.contentWindow,
+      data: { type: 'od-edit-select', target },
+    }));
+    const undo = await screen.findByRole('button', { name: 'Undo' });
+    await waitFor(() => expect(undo).toBeEnabled());
+    fireEvent.click(undo);
+    await waitFor(() => expect(writes).toHaveLength(2));
+
+    const redo = screen.getByRole('button', { name: 'Redo' });
+    await waitFor(() => expect(redo).toBeEnabled());
+    fireEvent.click(redo);
+    await waitFor(() => expect(writes).toHaveLength(3));
+
+    const historyResults = analyticsTrackMock.mock.calls
+      .filter(([eventName, properties]) => (
+        eventName === 'artifact_edit_result' &&
+        (properties?.action === 'undo' || properties?.action === 'redo')
+      ))
+      .map(([, properties]) => properties);
+    expect(historyResults).toEqual([
+      expect.objectContaining({
+        action: 'undo',
+        edit_kind: 'style',
+        result: 'success',
+        project_id: 'project-1',
+        project_kind: 'prototype',
+      }),
+      expect.objectContaining({
+        action: 'redo',
+        edit_kind: 'style',
+        result: 'success',
+        project_id: 'project-1',
+        project_kind: 'prototype',
+      }),
+    ]);
+  });
+
+  it('does not emit an edit result when an in-flight save settles after deactivation', async () => {
+    analyticsTrackMock.mockClear();
+    const file = baseFile({
+      name: 'inactive-save.html',
+      path: 'inactive-save.html',
+      mime: 'text/html',
+      kind: 'html',
+      artifactManifest: {
+        version: 1,
+        kind: 'html',
+        title: 'Inactive save',
+        entry: 'inactive-save.html',
+        renderer: 'html',
+        exports: ['html'],
+      },
+    });
+    const initialSource = '<html><body><main data-od-id="hero">Hero</main></body></html>';
+    const pendingSave = deferredResponse();
+    const writes: string[] = [];
+    const onFileSaved = vi.fn();
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/files/inactive-save.html/versions')) {
+        return new Response(JSON.stringify({ versions: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.endsWith('/api/projects/project-1/files') && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { content: string };
+        writes.push(body.content);
+        return pendingSave.promise;
+      }
+      if (url.includes('/api/projects/project-1/raw/inactive-save.html')) {
+        return new Response(initialSource, { status: 200 });
+      }
+      return new Response(JSON.stringify({ deployments: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }));
+
+    const props = {
+      projectId: 'project-1',
+      projectKind: 'prototype' as const,
+      file,
+      liveHtml: initialSource,
+      onFileSaved,
+    };
+    const { rerender } = render(<FileViewer {...props} workspaceActive />);
+
+    fireEvent.click(screen.getByTestId('manual-edit-mode-toggle'));
+    await waitFor(() => {
+      expect(screen.getByTestId('artifact-preview-frame').getAttribute('data-od-render-mode')).toBe('srcdoc');
+    });
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    const target = manualEditTarget('hero', 'Hero', 20);
+    window.dispatchEvent(new MessageEvent('message', {
+      source: frame.contentWindow,
+      data: { type: 'od-edit-select', target },
+    }));
+    window.dispatchEvent(new MessageEvent('message', {
+      source: frame.contentWindow,
+      data: {
+        type: 'od-edit-drag-commit',
+        id: 'hero',
+        transform: 'translate(12px, 8px)',
+        display: 'block',
+      },
+    }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+
+    rerender(<FileViewer {...props} workspaceActive={false} />);
+    act(() => {
+      pendingSave.resolve(new Response(JSON.stringify({ file }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }));
+    });
+    await waitFor(() => expect(onFileSaved).toHaveBeenCalledTimes(1));
+
+    expect(analyticsTrackMock.mock.calls.filter(
+      ([eventName]) => eventName === 'artifact_edit_result',
+    )).toHaveLength(0);
+  });
+
+  it('keeps the edit iframe stable across save watcher echoes, then consumes the latest revision on exit', async () => {
+    const file = baseFile({
+      name: 'edit-save-watch.html',
+      path: 'edit-save-watch.html',
+      mime: 'text/html',
+      kind: 'html',
+      artifactManifest: {
+        version: 1,
+        kind: 'html',
+        title: 'Edit save watch',
+        entry: 'edit-save-watch.html',
+        renderer: 'html',
+        exports: ['html'],
+      },
+    });
+    const props = {
+      projectId: 'project-1',
+      projectKind: 'prototype' as const,
+      file,
+      // Storage uses the guarded lazy srcDoc transport with host-scoped persistence.
+      liveHtml: '<html><body><script>localStorage.getItem("ready");</script><main>Editable</main></body></html>',
+    };
+    const { rerender } = render(<FileViewer {...props} filesRefreshKey={1} />);
+
+    const initialFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    const previewWindow = installSandboxedPreviewWindow(initialFrame);
+    const post = vi.mocked(previewWindow.postMessage);
+    fireEvent.load(initialFrame);
+    const activations = () => post.mock.calls
+      .map(([message]) => message)
+      .filter((message) => message.type === 'od:srcdoc-transport-activate');
+    await waitFor(() => expect(activations()).toHaveLength(1));
+    fireEvent.click(screen.getByTestId('manual-edit-mode-toggle'));
+    const frame = await waitFor(() => {
+      const active = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(active.getAttribute('data-od-render-mode')).toBe('srcdoc');
+      return active;
+    });
+    expect(frame).toBe(initialFrame);
+    const editActivationCount = activations().length;
+    const editActivation = activations().at(-1)!;
+    expect(editActivation.html).toContain('Editable');
+
+    // One persisted save can emit multiple file-list / version watcher
+    // refreshes. They update background metadata, but must not replace the
+    // live edit document that already shows the saved style through the edit
+    // bridge.
+    rerender(<FileViewer {...props} filesRefreshKey={7} />);
+    rerender(<FileViewer {...props} filesRefreshKey={9} />);
+    expect(screen.getByTestId('artifact-preview-frame')).toBe(frame);
+    expect(activations()).toHaveLength(editActivationCount);
+    expect(activations().at(-1)!.html).toBe(editActivation.html);
+
+    fireEvent.click(screen.getByTestId('manual-edit-mode-toggle'));
+    await waitFor(() => {
+      expect(screen.getByTestId('manual-edit-mode-toggle').getAttribute('aria-pressed')).toBe('false');
+    });
+    expect(screen.getByTestId('artifact-preview-frame')).toBe(frame);
+    await waitFor(() => expect(activations()).toHaveLength(editActivationCount + 1));
+    expect(activations().at(-1)!.html).toContain('Editable');
+    expect(activations().at(-1)!.generation).not.toBe(editActivation.generation);
   });
 
   // #4291 review: if the exit-time text commit fails, the close path must NOT
@@ -3104,6 +4032,18 @@ describe('FileViewer SVG artifacts', () => {
     // The save error is surfaced and edit mode stays open instead of tearing down.
     expect(await screen.findByText(/Could not save the edited file/)).toBeTruthy();
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(analyticsTrackMock).toHaveBeenCalledWith(
+      'artifact_edit_result',
+      expect.objectContaining({
+        action: 'apply',
+        edit_kind: 'text',
+        result: 'failed',
+        error_code: 'save_failed',
+        project_id: 'project-1',
+        project_kind: 'prototype',
+      }),
+      undefined,
+    );
   });
 
   it('keeps edit mode open when inline finish times out without an ack or commit witness', async () => {
@@ -3593,6 +4533,362 @@ describe('FileViewer SVG artifacts', () => {
     expect(postCount).toBe(2);
   });
 
+  it('returns to the URL transport after a successfully saved live style closes Edit', async () => {
+    const initialSource = '<html><body><p data-od-id="copy">Copy</p></body></html>';
+    const file = baseFile({ name: 'page.html', path: 'page.html', mime: 'text/html', kind: 'html' });
+    let persistedSource = initialSource;
+    let postCount = 0;
+    vi.stubGlobal('fetch', vi.fn(async (url: unknown, opts?: { method?: string; body?: BodyInit | null }) => {
+      const value = String(url);
+      if (value.includes('/files') && opts?.method === 'POST') {
+        postCount += 1;
+        persistedSource = (JSON.parse(String(opts.body)) as { content: string }).content;
+        return new Response(JSON.stringify({ file: { name: 'page.html', mtime: 2 } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (value.includes('/raw/page.html')) return new Response(persistedSource, { status: 200 });
+      if (value.includes('/versions')) {
+        return new Response(JSON.stringify({ versions: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ deployments: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }));
+    const { rerender } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file}
+        liveHtml={initialSource}
+      />,
+    );
+    const toggle = screen.getByTestId('manual-edit-mode-toggle');
+    fireEvent.click(toggle);
+    const frame = await waitFor(() => {
+      const active = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(active.getAttribute('data-od-render-mode')).toBe('srcdoc');
+      return active;
+    });
+    const textTarget = {
+      ...manualEditTarget('copy', 'Copy', 20),
+      kind: 'text' as const,
+      tagName: 'p',
+      text: 'Copy',
+      fields: { text: 'Copy' },
+      isLayoutContainer: false,
+      outerHtml: '<p data-od-id="copy">Copy</p>',
+    };
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: { type: 'od-edit-select', target: textTarget },
+      }));
+      window.dispatchEvent(new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: {
+          type: 'od-edit-drag-commit',
+          id: 'copy',
+          transform: 'translate(12px, 8px)',
+          display: 'block',
+        },
+      }));
+    });
+    expect(await screen.findByTitle('Copy')).toBeTruthy();
+
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute('aria-pressed')).toBe('false'));
+
+    expect(postCount).toBe(1);
+    expect(persistedSource).toContain('translate(12px, 8px)');
+    const urlFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    expect(urlFrame).not.toBe(frame);
+    expect(urlFrame.getAttribute('data-od-render-mode')).toBe('url-load');
+    expect(urlFrame.getAttribute('src')).not.toBe('about:blank');
+    expect(urlFrame.getAttribute('src')).toContain('odEditStandby=1');
+    const adoptedUrl = urlFrame.getAttribute('src');
+
+    // The save's file/version watcher echo carries a newer mtime/refresh key
+    // but identical bytes. The prewarmed URL already owns those bytes, so it
+    // must not navigate a second time after becoming visible.
+    rerender(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={{ ...file, mtime: file.mtime + 1 }}
+        filesRefreshKey={7}
+        liveHtml={persistedSource}
+      />,
+    );
+    await Promise.resolve();
+    expect(screen.getByTestId('artifact-preview-frame')).toBe(urlFrame);
+    expect(urlFrame.getAttribute('src')).toBe(adoptedUrl);
+
+    // Re-entering Edit materializes a fresh srcDoc from the saved source,
+    // rather than retaining the previous edit browsing context indefinitely.
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute('aria-pressed')).toBe('true'));
+    const nextEditFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    expect(nextEditFrame.getAttribute('data-od-render-mode')).toBe('srcdoc');
+    expect(nextEditFrame.srcdoc).toContain('translate(12px, 8px)');
+  });
+
+  it('derives the retained live style from each undo and redo source revision', () => {
+    const beforeSource = '<html><body><p data-od-id="copy">Copy</p></body></html>';
+    const afterSource = '<html><body><p data-od-id="copy" style="display: block; transform: translate(12px, 8px)">Copy</p></body></html>';
+    const patch = {
+      id: 'copy',
+      kind: 'set-style' as const,
+      styles: {
+        display: 'block',
+        transform: 'translate(12px, 8px)',
+      },
+    };
+
+    expect(manualEditHistoryStyleSnapshot(beforeSource, patch)).toEqual({
+      display: '',
+      transform: '',
+    });
+    expect(manualEditHistoryStyleSnapshot(afterSource, patch)).toEqual({
+      display: 'block',
+      transform: 'translate(12px, 8px)',
+    });
+  });
+
+  it('invalidates a saved-document adoption after an external revision before the saved bytes return', async () => {
+    const initialSource = '<html><body><p data-od-id="copy">Initial</p></body></html>';
+    const externalSource = '<html><body><p data-od-id="copy">External B</p></body></html>';
+    let persistedSource = initialSource;
+    vi.stubGlobal('fetch', vi.fn(async (url: unknown, opts?: { method?: string; body?: BodyInit | null }) => {
+      const value = String(url);
+      if (value.includes('/files') && opts?.method === 'POST') {
+        persistedSource = (JSON.parse(String(opts.body)) as { content: string }).content;
+        return new Response(JSON.stringify({ file: { name: 'page.html', mtime: 2 } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (value.includes('/raw/page.html')) return new Response(persistedSource, { status: 200 });
+      if (value.includes('/versions')) {
+        return new Response(JSON.stringify({ versions: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ deployments: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }));
+    const file = (mtime: number) => baseFile({
+      name: 'page.html',
+      path: 'page.html',
+      mime: 'text/html',
+      kind: 'html',
+      mtime,
+    });
+    const { rerender } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file(1)}
+        liveHtml={initialSource}
+      />,
+    );
+    const toggle = screen.getByTestId('manual-edit-mode-toggle');
+    fireEvent.click(toggle);
+    const frame = await waitFor(() => {
+      const active = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(active.getAttribute('data-od-render-mode')).toBe('srcdoc');
+      return active;
+    });
+
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: { type: 'od-edit-text-session', id: 'copy', active: true },
+      }));
+      window.dispatchEvent(new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: { type: 'od-edit-text-commit', id: 'copy', value: 'Saved A' },
+      }));
+      window.dispatchEvent(new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: { type: 'od-edit-text-session', id: 'copy', active: false, committed: true, changed: true },
+      }));
+    });
+    await waitFor(() => expect(persistedSource).toContain('Saved A'));
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute('aria-pressed')).toBe('false'));
+
+    rerender(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file(3)}
+        liveHtml={externalSource}
+      />,
+    );
+    await waitFor(() => expect(frame.srcdoc).toContain('External B'));
+
+    rerender(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file(4)}
+        liveHtml={persistedSource}
+      />,
+    );
+    await waitFor(() => expect(frame.srcdoc).toContain('Saved A'));
+  });
+
+  it('waits for the opaque preview scroll snapshot before committing a content edit', async () => {
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      callback(0);
+      return 1;
+    });
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    const initialSource = '<html><body><p data-od-id="copy">Copy</p></body></html>';
+    let persistedSource = initialSource;
+    vi.stubGlobal('fetch', vi.fn(async (url: unknown, opts?: { method?: string; body?: BodyInit | null }) => {
+      const value = String(url);
+      if (value.includes('/files') && opts?.method === 'POST') {
+        persistedSource = (JSON.parse(String(opts.body)) as { content: string }).content;
+        return new Response(JSON.stringify({ file: { name: 'page.html', mtime: 2 } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (value.includes('/raw/page.html')) return new Response(persistedSource, { status: 200 });
+      if (value.includes('/versions')) {
+        return new Response(JSON.stringify({ versions: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ deployments: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }));
+    const onFileSaved = vi.fn();
+    render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={baseFile({ name: 'page.html', path: 'page.html', mime: 'text/html', kind: 'html' })}
+        liveHtml={initialSource}
+        onFileSaved={onFileSaved}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('manual-edit-mode-toggle'));
+    const frame = await waitFor(() => {
+      const active = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(active.getAttribute('data-od-render-mode')).toBe('srcdoc');
+      return active;
+    });
+    const frameWindow = frame.contentWindow!;
+    const nativePostMessage = frameWindow.postMessage;
+    let resolveCapture!: (message: { type: string; requestId: string }) => void;
+    const captureSent = new Promise<{ type: string; requestId: string }>((resolve) => {
+      resolveCapture = resolve;
+    });
+    vi.spyOn(frameWindow, 'postMessage').mockImplementation((...args) => {
+      Reflect.apply(nativePostMessage, frameWindow, args);
+      const message = args[0] as { type?: unknown; requestId?: unknown } | null;
+      if (message?.type === 'od:preview-scroll-capture' && typeof message.requestId === 'string') {
+        resolveCapture({ type: message.type, requestId: message.requestId });
+      }
+    });
+    // Packaged srcDoc previews omit allow-same-origin. jsdom does not enforce
+    // that boundary, so the host must derive opacity from the iframe sandbox
+    // contract instead of assuming its synthetic contentWindow is readable.
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: {
+          type: 'od:preview-scroll',
+          frameLeft: 0,
+          frameTop: 480,
+          canvasLeft: 0,
+          canvasTop: 480,
+        },
+      }));
+    });
+
+    // Control only the snapshot deadline. Real-clock polling can consume the
+    // legitimate 120ms fallback before this test gets to send its exact ack.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await act(async () => {
+        window.dispatchEvent(new MessageEvent('message', {
+          source: frame.contentWindow,
+          data: { type: 'od-edit-text-commit', id: 'copy', value: 'Edited copy' },
+        }));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      const capture = await captureSent;
+      expect(capture.requestId).toBeTruthy();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(119);
+      });
+      // Within the deadline, the exact iframe snapshot must precede the
+      // disk write and its file-watcher-driven preview rebuild.
+      expect(persistedSource).toBe(initialSource);
+      expect(onFileSaved).not.toHaveBeenCalled();
+
+      await act(async () => {
+        window.dispatchEvent(new MessageEvent('message', {
+          source: frame.contentWindow,
+          data: {
+            type: 'od:preview-scroll',
+            requestId: capture.requestId,
+            frameLeft: 0,
+            frameTop: 640,
+            canvasLeft: 0,
+            canvasTop: 640,
+          },
+        }));
+        await vi.advanceTimersByTimeAsync(1);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+
+    await waitFor(() => {
+      expect(persistedSource).toContain('Edited copy');
+      expect(onFileSaved).toHaveBeenCalledTimes(1);
+    });
+    const urlFrame = document.querySelector(
+      'iframe[data-od-render-mode="url-load"]',
+    ) as HTMLIFrameElement;
+    fireEvent.click(screen.getByTestId('manual-edit-mode-toggle'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('artifact-preview-frame')).toBe(urlFrame);
+    });
+    // Navigating the parked about:blank URL frame installs a new Window.
+    // Observe the post-navigation bridge target, not the parked one.
+    const urlPostMessage = vi.spyOn(urlFrame.contentWindow!, 'postMessage');
+    fireEvent.load(urlFrame);
+    await waitFor(() => {
+      expect(urlPostMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'od:preview-scroll-restore',
+          frameTop: 640,
+          canvasTop: 640,
+        }),
+        '*',
+      );
+    });
+  });
+
   // #4291 review (iframe-driven path): an Enter-committed edit can still be
   // in flight when the user exits. Exit must await that commit and honor a
   // failure even though no host-side finish is pending, instead of tearing
@@ -3710,6 +5006,108 @@ describe('FileViewer SVG artifacts', () => {
     expect(srcDocFrame?.srcdoc).toContain('data-od-sandbox-shim');
   });
 
+  it('retains the opaque storage shim when the isolated preview origin is unavailable', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
+    const { container } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={baseFile({ name: 'saved-form.html', path: 'saved-form.html', mime: 'text/html', kind: 'html', artifactManifest: {
+          version: 1, kind: 'html', title: 'Saved tasks', entry: 'saved-form.html', renderer: 'html', exports: ['html'],
+        } })}
+        liveHtml='<html><body><h1>Saved tasks</h1><script>localStorage.getItem("tasks")</script></body></html>'
+      />,
+    );
+    const frame = container.querySelector('iframe[data-od-active="true"]') as HTMLIFrameElement;
+    expect(frame.getAttribute('data-od-render-mode')).toBe('srcdoc');
+    expect(frame.getAttribute('sandbox')).not.toContain('allow-same-origin');
+    const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage');
+    fireEvent.load(frame);
+    await waitFor(() => {
+      const activation = postMessage.mock.calls.map(([message]) => message)
+        .find(message => message.type === 'od:srcdoc-transport-activate');
+      expect(activation?.html).toContain('data-od-sandbox-shim');
+      expect(activation?.html).toContain('localStorage.getItem');
+    });
+  });
+
+  it('uses an absolute personal-project base for injected Electron previews', () => {
+    const file = baseFile({
+      name: 'pages/index.html',
+      path: 'pages/index.html',
+      mime: 'text/html',
+      kind: 'html',
+      artifactManifest: {
+        version: 1,
+        kind: 'html',
+        title: 'Page',
+        entry: 'pages/index.html',
+        renderer: 'html',
+        exports: ['html'],
+      },
+    });
+
+    const { container } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file}
+        liveHtml='<html><head><link rel="stylesheet" href="app.css"></head><body><script src="app.js"></script><main>Preview</main></body></html>'
+      />,
+    );
+
+    const srcDocFrame = container.querySelector(
+      'iframe[data-od-render-mode="srcdoc"]',
+    ) as HTMLIFrameElement | null;
+    expect(srcDocFrame?.getAttribute('data-od-active')).toBe('true');
+    expect(srcDocFrame?.srcdoc).toContain(
+      '<base href="http://localhost:3000/api/projects/project-1/raw/pages/" data-od-project-preview-base>',
+    );
+  });
+
+  it('keeps the URL document warm across repeated Code and Preview switches', async () => {
+    const file = baseFile({
+      name: 'page.html',
+      path: 'page.html',
+      mime: 'text/html',
+      kind: 'html',
+      artifactManifest: {
+        version: 1,
+        kind: 'html',
+        title: 'Page',
+        entry: 'page.html',
+        renderer: 'html',
+        exports: ['html'],
+      },
+    });
+    const { container } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file}
+        liveHtml='<html><body><main>Warm URL preview</main></body></html>'
+      />,
+    );
+
+    const initialFrame = container.querySelector(
+      'iframe[data-od-render-mode="url-load"]',
+    ) as HTMLIFrameElement;
+    const initialSrc = initialFrame.getAttribute('src');
+    expect(initialSrc).toContain('/raw/');
+
+    for (let index = 0; index < 6; index += 1) {
+      fireEvent.click(screen.getByRole('tab', { name: 'Code' }));
+      expect(initialFrame.getAttribute('data-od-active')).toBe('false');
+      expect(initialFrame.getAttribute('src')).toBe(initialSrc);
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+      expect(initialFrame.getAttribute('data-od-active')).toBe('true');
+      expect(initialFrame.getAttribute('src')).toBe(initialSrc);
+    }
+
+    expect(container.querySelector('iframe[data-od-render-mode="url-load"]')).toBe(initialFrame);
+  });
+
   it('keeps srcDoc HTML previews available with a compact Code action', async () => {
     const file = baseFile({
       name: 'page.html',
@@ -3736,12 +5134,16 @@ describe('FileViewer SVG artifacts', () => {
     );
 
     // Both destinations stay on the bar as a two-segment tablist.
-    expect(screen.getByRole('tab', { name: 'Code' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Preview' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Code' }));
-    expect(screen.getByRole('tab', { name: 'Code' }).getAttribute('aria-selected')).toBe('true');
+    const codeTab = screen.getByRole('tab', { name: 'Code' });
+    const previewTab = screen.getByRole('tab', { name: 'Preview' });
+    expect(codeTab.getAttribute('aria-label')).toBe('Code');
+    expect(codeTab.getAttribute('title')).toBe('Code');
+    expect(previewTab.getAttribute('aria-label')).toBe('Preview');
+    expect(previewTab.getAttribute('title')).toBe('Preview');
+    fireEvent.click(codeTab);
+    expect(codeTab.getAttribute('aria-selected')).toBe('true');
     expect(container.querySelector('.viewer-source')?.textContent).toContain('data-od-id="hero"');
-    fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+    fireEvent.click(previewTab);
     fireEvent.click(screen.getByTestId('manual-edit-mode-toggle'));
 
     await waitFor(() => {
@@ -3802,7 +5204,7 @@ describe('FileViewer SVG artifacts', () => {
     const { container } = render(<Switcher />);
     const getFrame = () => container.querySelector<HTMLIFrameElement>('[data-testid="artifact-preview-frame"]');
     const initialFrame = getFrame();
-    expect(initialFrame?.getAttribute('src')).toContain('/api/projects/project-1/raw/first.html?v=1710000000&r=0&odPreviewBridge=scroll&odPreviewBridge=selection&odPreviewBridge=snapshot&odPreviewEpoch=');
+    expect(initialFrame?.getAttribute('src')).toContain('/api/projects/project-1/raw/first.html?v=1710000000&r=0&odPreviewBridge=scroll&odPreviewBridge=selection&odPreviewBridge=snapshot&odPreviewBridge=observability&odPreviewEpoch=');
 
     const observationsBeforeSwitch = observedCommittedSrcs.length;
     fireEvent.click(screen.getByRole('button', { name: 'Switch file' }));
@@ -3810,9 +5212,9 @@ describe('FileViewer SVG artifacts', () => {
     const nextFrame = getFrame();
     expect(nextFrame).toBeTruthy();
     expect(observedCommittedSrcs[observationsBeforeSwitch]).toContain(
-      '/api/projects/project-1/raw/second.html?v=1710000000&r=0&odPreviewBridge=scroll&odPreviewBridge=selection&odPreviewBridge=snapshot&odPreviewEpoch=',
+      '/api/projects/project-1/raw/second.html?v=1710000000&r=0&odPreviewBridge=scroll&odPreviewBridge=selection&odPreviewBridge=snapshot&odPreviewBridge=observability&odPreviewEpoch=',
     );
-    expect(nextFrame?.getAttribute('src')).toContain('/api/projects/project-1/raw/second.html?v=1710000000&r=0&odPreviewBridge=scroll&odPreviewBridge=selection&odPreviewBridge=snapshot&odPreviewEpoch=');
+    expect(nextFrame?.getAttribute('src')).toContain('/api/projects/project-1/raw/second.html?v=1710000000&r=0&odPreviewBridge=scroll&odPreviewBridge=selection&odPreviewBridge=snapshot&odPreviewBridge=observability&odPreviewEpoch=');
   });
 
   it('allows downloads in the in-tab HTML presentation iframe', { timeout: 10_000 }, async () => {
@@ -3854,7 +5256,7 @@ describe('FileViewer SVG artifacts', () => {
 
     await waitFor(() => {
       const frame = document.body.querySelector('.present-overlay iframe');
-      expect(frame?.getAttribute('sandbox')).toBe('allow-scripts allow-downloads');
+      expect(frame?.getAttribute('sandbox')).toBe('allow-scripts allow-forms allow-downloads');
       expect(frame?.getAttribute('data-od-render-mode')).toBe('url-load');
     });
     expect(container.querySelector('.html-viewer.is-tab-present')).toBeTruthy();
@@ -3946,7 +5348,7 @@ describe('FileViewer SVG artifacts', () => {
     render(<FileViewer projectId="project-1" projectKind="prototype" file={file} />);
 
     const frame = await screen.findByTestId('react-component-preview-frame');
-    expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-downloads');
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-forms allow-downloads');
   });
 
   it('disables React component sharing controls for viewer-only shared projects', async () => {
@@ -3982,6 +5384,69 @@ describe('FileViewer SVG artifacts', () => {
     );
   });
 
+  it('keeps React-component sharing disabled across module reclassification', async () => {
+    const makeFile = (name: string, mtime = 1) => baseFile({
+      name, path: name, mtime, mime: 'text/jsx', kind: 'code',
+      artifactManifest: { version: 1, kind: 'react-component', title: name, entry: name, renderer: 'react-component', exports: ['jsx'] },
+    });
+    let activeProjectId = 'project-1';
+    let referencingHtml = false;
+    let resolveHtml!: (response: Response) => void;
+    const pendingHtml = new Promise<Response>((resolve) => { resolveHtml = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes(`/api/projects/${activeProjectId}/files`)) {
+        return new Response(JSON.stringify({ files: referencingHtml
+          ? [{ name: 'A.jsx', path: 'A.jsx' }, { name: 'backups.html', path: 'backups.html' }]
+          : [{ name: 'A.jsx', path: 'A.jsx' }] }));
+      }
+      if (url.includes(`/api/projects/${activeProjectId}/raw/backups.html`)) return pendingHtml;
+      if (url.endsWith('/raw/A.jsx') || url.endsWith('/raw/B.jsx')) return new Response('export default function Icon() { return null; }');
+      return new Response('', { status: 404 });
+    }));
+
+    const { rerender } = render(<FileViewer projectId="project-1" projectKind="prototype" file={makeFile('A.jsx')} />);
+    const share = await screen.findByRole('button', { name: /share/i });
+    await waitFor(() => expect(share).toBeDisabled());
+    expect(share.getAttribute('title')).toBeTruthy();
+
+    referencingHtml = true;
+    activeProjectId = 'project-2';
+    rerender(<FileViewer projectId="project-2" projectKind="prototype" file={makeFile('A.jsx', 2)} />);
+    // Let the component's source refresh finish, but keep sibling HTML pending.
+    // This exposes the old toolbar state during module reclassification.
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([input]) => String(input).endsWith('/raw/A.jsx')).length).toBeGreaterThan(1));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).includes('/raw/backups.html'))).toBe(true));
+    expect(screen.queryByRole('menu')).toBeNull();
+    resolveHtml(new Response('<script type="text/babel" src="A.jsx"></script>'));
+    await waitFor(() => expect(screen.getByRole('button', { name: /share/i })).toBeDisabled());
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).includes('publish-public'))).toBe(false);
+  });
+
+  it.each(['Widget.jsx', 'Widget.tsx'])('keeps standalone %s HTML-only for sharing', async (name) => {
+    const file = baseFile({
+      name, path: name, mime: 'text/plain', kind: 'code',
+      artifactManifest: { version: 1, kind: 'react-component', title: 'Widget', entry: name, renderer: 'react-component', exports: ['jsx'] },
+    });
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      if (url === '/api/projects/project-1/files') {
+        return Response.json({ files: [{ name, path: name }] });
+      }
+      if (url === `/api/projects/project-1/raw/${name}`) return new Response('export default function Widget() { return null; }');
+      return new Response('', { status: 404 });
+    }));
+
+    render(<FileViewer projectId="project-1" projectKind="prototype" file={file} />);
+    const share = await screen.findByRole('button', { name: /share/i });
+    await waitFor(() => expect(share).toBeDisabled());
+    expect(share).toHaveAttribute('title', 'Only self-contained HTML files can be shared. Export this component as HTML first.');
+    fireEvent.click(share);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).includes('publish-public'))).toBe(false);
+  });
+
   it('points a .jsx module loaded by a sibling HTML to that entry, not the React error (issue #2744)', async () => {
     const file = baseFile({
       name: 'icons.jsx',
@@ -3997,6 +5462,8 @@ describe('FileViewer SVG artifacts', () => {
         exports: ['jsx'],
       },
     });
+    let resolveHtmlSource!: (response: Response) => void;
+    const pendingHtmlSource = new Promise<Response>((resolve) => { resolveHtmlSource = resolve; });
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string | URL | Request) => {
@@ -4012,7 +5479,7 @@ describe('FileViewer SVG artifacts', () => {
           );
         }
         if (url === '/api/projects/project-1/raw/backups.html') {
-          return new Response('<script type="text/babel" src="icons.jsx"></script>');
+          return pendingHtmlSource;
         }
         if (url === '/api/projects/project-1/raw/icons.jsx') {
           return new Response('window.I = { star: null };');
@@ -4031,10 +5498,26 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
+    // Module status is unknown until the sibling HTML read finishes. Fail
+    // closed during that window, then resolve the fixture's real module link.
+    const shareButton = await screen.findByRole('button', { name: /share/i });
+    expect(shareButton).toBeDisabled();
+    expect(shareButton.getAttribute('title')).toBeTruthy();
+    resolveHtmlSource(new Response('<script type="text/babel" src="icons.jsx"></script>'));
+
     // The module points at its HTML entry instead of rendering the React
     // runtime (which would throw "No React component export found").
-    const link = await screen.findByRole('button', { name: /backups\.html/ });
+    await screen.findByRole('button', { name: /backups\.html/ });
     expect(screen.queryByTestId('react-component-preview-frame')).toBeNull();
+
+    // Sharing a referenced module is unsupported: wait for classification, then
+    // verify the toolbar gives a reason and no public publish request occurred.
+    await waitFor(() => expect(shareButton).toBeDisabled());
+    expect(shareButton.getAttribute('title')).toBeTruthy();
+    fireEvent.click(shareButton);
+    expect(screen.queryByRole('menu')).toBeNull();
+    const fetchMock = vi.mocked(fetch);
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('publish-public'))).toBe(false);
 
     // The toolbar still offers a way to read the raw code: clicking the Code
     // tab swaps the pointer for the file's source. Issue #2744 follow-up.
@@ -4077,7 +5560,7 @@ describe('FileViewer SVG artifacts', () => {
     expect(markup).toContain('data-od-render-mode="srcdoc" data-od-active="true"');
     expect(markup).toContain('data-od-render-mode="url-load" data-od-active="false"');
     expect(markup).not.toContain('data-od-lazy-srcdoc-transport');
-    expect(markup).toContain('sandbox="allow-scripts allow-downloads"');
+    expect(markup).toContain('sandbox="allow-scripts allow-forms allow-downloads"');
   });
 
   it('falls back to srcDoc when the HTML body looks deck-shaped even without an isDeck hint', () => {
@@ -4162,7 +5645,32 @@ describe('FileViewer SVG artifacts', () => {
     expect(screen.getByTestId('artifact-preview-frame')).toBeTruthy();
   });
 
-  it('rebuilds deck thumbnail resource URLs when the project workspace changes', async () => {
+  it('does not show deck notes for a report whose print bridge only mentions deck-stage', () => {
+    const file = baseFile({
+      name: 'annual-report.dc.html',
+      path: 'annual-report.dc.html',
+      mime: 'text/html',
+      kind: 'html',
+    });
+
+    render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file}
+        liveHtml={
+          '<main class="doc"><h1>Annual report</h1></main>' +
+          '<!-- await a <deck-stage> only when the optional deck runtime exists -->' +
+          '<script>const example = "<deck-stage></deck-stage>";</script>'
+        }
+      />,
+    );
+
+    expect(screen.queryByTestId('speaker-notes-panel')).toBeNull();
+    expect(screen.queryByTestId('deck-thumbnail-rail')).toBeNull();
+  });
+
+  it('re-scopes deck thumbnail resource URLs when the Workspace identity changes', async () => {
     const file = baseFile({
       name: 'deck.html',
       path: 'deck.html',
@@ -4203,6 +5711,7 @@ describe('FileViewer SVG artifacts', () => {
     expect(thumbnail).toBeTruthy();
     expect(thumbnail!.srcdoc).toContain('workspaceId=ws-1');
     expect(thumbnail!.srcdoc).toContain('workspaceMemberId=wm-1');
+    const originalSrcDoc = thumbnail!.srcdoc;
 
     rerender(
       <CollabProvider value={projectWorkspaceCollabValue(workspaceB)}>
@@ -4212,6 +5721,7 @@ describe('FileViewer SVG artifacts', () => {
 
     await waitFor(() => {
       const updated = container.querySelector('.deck-thumbnail-frame iframe') as HTMLIFrameElement | null;
+      expect(updated?.srcdoc).not.toBe(originalSrcDoc);
       expect(updated?.srcdoc).toContain('workspaceId=ws-2');
       expect(updated?.srcdoc).toContain('workspaceMemberId=wm-2');
       expect(updated?.srcdoc).not.toContain('workspaceId=ws-1');
@@ -4263,6 +5773,57 @@ describe('FileViewer SVG artifacts', () => {
     const editor = panel.querySelector('.speaker-notes-editor textarea') as HTMLTextAreaElement | null;
     expect(editor).toBeTruthy();
     expect(editor?.value).toBe('Intro note');
+  });
+
+  it('replays the cached deck slide when a retained project viewer reactivates', () => {
+    const file = baseFile({
+      name: 'retained-deck.html',
+      path: 'retained-deck.html',
+      mime: 'text/html',
+      kind: 'html',
+      artifactManifest: {
+        version: 1,
+        kind: 'deck',
+        title: 'Retained deck',
+        entry: 'retained-deck.html',
+        renderer: 'deck-html',
+        exports: ['html'],
+      },
+    });
+    const renderViewer = (workspaceActive: boolean) => (
+      <FileViewer
+        projectId="project-1"
+        projectKind="slide_deck"
+        file={file}
+        isDeck
+        liveHtml={[
+          '<!doctype html><html><body>',
+          '<section class="slide">one</section>',
+          '<section class="slide">two</section>',
+          '<section class="slide">three</section>',
+          '</body></html>',
+        ].join('')}
+        workspaceActive={workspaceActive}
+      />
+    );
+
+    const { rerender } = render(renderViewer(true));
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    window.dispatchEvent(new MessageEvent('message', {
+      source: frame.contentWindow,
+      data: { type: 'od:slide-state', active: 2, count: 3 },
+    }));
+
+    rerender(renderViewer(false));
+    const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage');
+    postMessage.mockClear();
+    rerender(renderViewer(true));
+
+    expect(screen.getByTestId('artifact-preview-frame')).toBe(frame);
+    expect(postMessage).toHaveBeenCalledWith(
+      { type: 'od:slide', action: 'go', index: 2 },
+      '*',
+    );
   });
 
   it('does not reload deck preview or thumbnails when speaker notes save on blur', async () => {
@@ -4381,6 +5942,8 @@ describe('FileViewer SVG artifacts', () => {
       expect(views[0]).toMatchObject({
         page_name: 'artifact',
         area: 'deck_viewer',
+        project_id: 'project-1',
+        project_kind: 'prototype',
       });
       // slide_count is snapshotted at first deck recognition, before the
       // iframe reports its real total — so we assert it is a resolved number
@@ -4412,6 +5975,8 @@ describe('FileViewer SVG artifacts', () => {
         area: 'deck_viewer',
         element: 'thumbnail_rail_toggle',
         action: 'collapse',
+        project_id: 'project-1',
+        project_kind: 'prototype',
       });
       expect(toggles[1]).toMatchObject({ action: 'expand' });
     });
@@ -4440,6 +6005,8 @@ describe('FileViewer SVG artifacts', () => {
         page_name: 'artifact',
         area: 'deck_viewer',
         element: 'slide_next',
+        project_id: 'project-1',
+        project_kind: 'prototype',
       });
       expect(typeof nexts[0].slide_index).toBe('number');
     });
@@ -4468,6 +6035,8 @@ describe('FileViewer SVG artifacts', () => {
         page_name: 'artifact',
         area: 'deck_viewer',
         element: 'speaker_notes_edit',
+        project_id: 'project-1',
+        project_kind: 'prototype',
       });
     });
 
@@ -4511,6 +6080,8 @@ describe('FileViewer SVG artifacts', () => {
         edit_surface: 'preview',
         result: 'success',
         has_content: true,
+        project_id: 'project-1',
+        project_kind: 'prototype',
       });
     });
   });
@@ -4537,8 +6108,9 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
-    await openUnifiedExportTab();
+    await openUnifiedShareTab();
 
+    fireEvent.click(screen.getByRole('button', { name: 'More sharing options' }));
     expect(screen.getByRole('menuitem', { name: /Deploy to Vercel/i })).toBeTruthy();
     fireEvent.click(screen.getByRole('menuitem', { name: /Deploy to Cloudflare Pages/i }));
 
@@ -4604,7 +6176,8 @@ describe('FileViewer SVG artifacts', () => {
     );
 
     const openDeployModal = async () => {
-      await openUnifiedExportTab();
+      await openUnifiedShareTab();
+      fireEvent.click(await screen.findByRole('button', { name: 'More sharing options' }));
       fireEvent.click(await screen.findByRole('menuitem', { name: /Deploy to Vercel/i }));
       return screen.findByRole('dialog');
     };
@@ -4648,7 +6221,7 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
-    const exportButton = screen.getByRole('button', { name: /share/i });
+    const exportButton = screen.getByRole('button', { name: /export/i });
     await waitFor(() => {
       expect(exportButton.classList.contains('export-ready-nudge')).toBe(true);
     });
@@ -4697,7 +6270,7 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
-    const firstExportButton = screen.getByRole('button', { name: /share/i });
+    const firstExportButton = screen.getByRole('button', { name: /export/i });
     await waitFor(() => {
       expect(firstExportButton.classList.contains('export-ready-nudge')).toBe(true);
     });
@@ -4713,7 +6286,7 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
-    const secondExportButton = screen.getByRole('button', { name: /share/i });
+    const secondExportButton = screen.getByRole('button', { name: /export/i });
     await waitFor(() => {
       expect(secondExportButton.classList.contains('export-ready-nudge')).toBe(true);
     });
@@ -4779,7 +6352,8 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
-    await openUnifiedExportTab();
+    await openUnifiedShareTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'More sharing options' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /Deploy to Cloudflare Pages/i }));
 
     const providerSelect = await screen.findByRole('combobox', { name: /Provider/i });
@@ -4841,7 +6415,8 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
-    await openUnifiedExportTab();
+    await openUnifiedShareTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'More sharing options' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /Deploy to Cloudflare Pages/i }));
 
     const providerSelect = await screen.findByRole('combobox', { name: /Provider/i });
@@ -4967,7 +6542,8 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
-    await openUnifiedExportTab();
+    await openUnifiedShareTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'More sharing options' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /Deploy to Cloudflare Pages/i }));
 
     const zoneSelect = await screen.findByRole('combobox', { name: /Domain/i });
@@ -4988,9 +6564,11 @@ describe('FileViewer SVG artifacts', () => {
     // result block and in the social-share header; scope to the result block.
     const resultBlock = customDomainLabel.closest('.deploy-result-block') as HTMLElement;
     expect(within(resultBlock).getByText('https://demo.example.com')).toBeTruthy();
-    const deployToast = document.querySelector('.od-toast');
-    expect(deployToast?.className).toContain('tone-success');
-    expect(deployToast?.className).toContain('placement-top');
+    // Deploy result feedback renders through `ShareFeedbackToast` (already
+    // converted from the generic `Toast` before this pass — see its own
+    // "Item 5 (2026 refactor)" comment in FileViewer.tsx), not `.od-toast`.
+    const deployToast = document.querySelector('[data-tone="success"]');
+    expect(deployToast).not.toBeNull();
     expect(deployToast?.textContent).toContain('Deployment uploaded successfully');
     expect(deployToast?.textContent).toContain('Cloudflare Pages');
     expect(deployToast?.textContent).toContain('https://demo-pages.pages.dev');
@@ -5067,7 +6645,7 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
-    await openUnifiedExportTab();
+    await openUnifiedShareTab();
 
     const copyShareLink = await screen.findByRole('menuitem', { name: /Copy share link/i });
     expect(screen.queryByRole('menuitem', { name: /Copy Vercel link/i })).toBeNull();
@@ -5136,7 +6714,7 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
-    await openUnifiedExportTab();
+    await openUnifiedShareTab();
 
     const copyShareLink = await screen.findByRole('menuitem', { name: /Copy share link/i });
     fireEvent.click(copyShareLink);
@@ -5187,7 +6765,7 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
-    await openUnifiedExportTab();
+    await openUnifiedShareTab();
 
     const copyShareLink = await screen.findByRole('menuitem', { name: /Copy share link/i });
     const openSharePage = screen.getByRole('menuitem', { name: /Open share page/i }) as HTMLButtonElement;
@@ -5243,7 +6821,7 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
-    await openUnifiedExportTab();
+    await openUnifiedShareTab();
 
     const copyShareLink = await screen.findByRole('menuitem', { name: /Copy share link/i });
     const openSharePage = screen.getByRole('menuitem', { name: /Open share page/i }) as HTMLButtonElement;
@@ -5252,7 +6830,7 @@ describe('FileViewer SVG artifacts', () => {
     expect(screen.getAllByText(/requiring authentication/i).length).toBeGreaterThan(0);
     fireEvent.click(openSharePage);
 
-    expect(openSpy).toHaveBeenCalledWith('https://protected.example', '_blank', 'noopener');
+    expect(openSpy).toHaveBeenCalledWith('https://protected.example/', '_blank', 'noopener,noreferrer');
   });
 
   it('shows one copy link when only one deployment provider has a URL', async () => {
@@ -5298,7 +6876,7 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
-    await openUnifiedExportTab();
+    await openUnifiedShareTab();
 
     const copyShareLink = await screen.findByRole('menuitem', { name: /Copy share link/i });
     fireEvent.click(copyShareLink);
@@ -5335,31 +6913,36 @@ describe('FileViewer SVG artifacts', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /share/i }));
 
-    expect(await screen.findByRole('tab', { name: /share/i })).toBeTruthy();
-    expect(screen.getByText('Share project in workspace')).toBeTruthy();
-    expect(await screen.findByText('Publish this file for everyone')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Publish file/i })).toBeTruthy();
-    expect(screen.queryByRole('menuitem', { name: /Deploy to Vercel/i })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: /Deploy to Cloudflare Pages/i })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: /Copy share link/i })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: /Open share page/i })).toBeNull();
+    // Share panel: actions that produce a shareable link. No file formats and
+    // no save/template authoring controls.
+    expect(await screen.findByRole('menu')).toBeTruthy();
+    expect(screen.getByText('Visibility in workspace')).toBeTruthy();
+    expect(await screen.findByText('Generate and copy link')).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: /Generate and copy link/i })).toBeTruthy();
+    expect(screen.queryByText('SHARE ON YOUR OWN HOSTING')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More sharing options' }));
+    expect(screen.getByRole('menuitem', { name: /Deploy to Vercel/i })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: /Deploy to Cloudflare Pages/i })).toBeTruthy();
+    // The "publish online first" guide row is gone — the publish button above
+    // IS that step now.
+    expect(screen.queryByRole('menuitem', { name: /Publish online above to enable share/i })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: /Export as PDF/i })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: /Export as image/i })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Save as template/i })).toBeNull();
 
-    fireEvent.click(screen.getByRole('tab', { name: /export/i }));
+    fireEvent.click(screen.getByRole('button', { name: /export/i }));
 
-    expect(screen.getByText('PUBLISH ONLINE')).toBeTruthy();
+    // Export panel: pure file formats, nothing publish/deploy flavored.
     const menuItems = screen.getAllByRole('menuitem').map((item) => item.textContent ?? '');
     expect(menuItems).toContain('Export as PDF');
     expect(menuItems).toContain('Export as image');
     expect(menuItems).toContain('Download as .zip');
     expect(menuItems).toContain('Export as standalone HTML');
-    expect(menuItems).toContain('Publish online above to enable share ↑');
-    expect(menuItems).toContain('Deploy to Vercel');
-    expect(menuItems).toContain('Deploy to Cloudflare Pages');
-
-    fireEvent.click(screen.getByRole('menuitem', { name: /Publish online above to enable share/i }));
-    expect(await screen.findByText('Publish online first to get a link')).toBeTruthy();
+    expect(screen.queryByText('SHARE ON YOUR OWN HOSTING')).toBeNull();
+    expect(menuItems).not.toContain('Publish online above to enable share ↑');
+    expect(menuItems).not.toContain('Deploy to Vercel');
+    expect(menuItems).not.toContain('Deploy to Cloudflare Pages');
+    expect(menuItems).not.toContain('Save as template…');
 
     expect(menuItems).not.toContain('Export as PPTX');
     expect(menuItems).not.toContain('Export as PPTX (images)');
@@ -5371,6 +6954,59 @@ describe('FileViewer SVG artifacts', () => {
     // toolbar's screenshot-to-chat already leads with. "Export as image" — the
     // row that DOES write a file — stays, and is asserted present above.
     expect(menuItems).not.toContain('Screenshot');
+  });
+
+  it('opens the current Share panel from an artifact card', async () => {
+    const file = baseFile({
+      name: 'index.html',
+      path: 'index.html',
+      mime: 'text/html',
+      kind: 'html',
+      artifactManifest: {
+        version: 1,
+        kind: 'html',
+        title: 'Page',
+        entry: 'index.html',
+        renderer: 'html',
+        exports: ['html'],
+      },
+    });
+    const context = teamWorkspaceContext();
+    stubFetchWithWorkspaceContext(context);
+    const anchorId = 'publish:turn-2:index.html';
+    const anchor = document.createElement('button');
+    anchor.setAttribute('data-artifact-anchor', anchorId);
+    anchor.getBoundingClientRect = () => ({
+      x: 220,
+      y: 300,
+      left: 220,
+      top: 300,
+      right: 278,
+      bottom: 328,
+      width: 58,
+      height: 28,
+      toJSON: () => ({}),
+    } as DOMRect);
+    document.body.appendChild(anchor);
+
+    renderWithProjectWorkspace(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file}
+        liveHtml="<html><body><h1>Hello</h1></body></html>"
+        shareRequest={{ nonce: 1_730_000_249_000, anchorId }}
+      />,
+      context,
+    );
+
+    expect(await screen.findByText('Generate and copy link')).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: /Generate and copy link/i })).toBeTruthy();
+    expect(screen.queryByText('Share project in workspace')).toBeNull();
+    expect(screen.getByText('Visibility in workspace')).toBeVisible();
+    expect(screen.queryByText('SHARE ON YOUR OWN HOSTING')).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Deploy to Vercel/i })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Save as template/i })).toBeNull();
   });
 
   // The per-file "Publish" entry point (a single file → a backend link) is
@@ -5418,15 +7054,15 @@ describe('FileViewer SVG artifacts', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /share/i }));
-    expect(await screen.findByRole('tab', { name: /share/i })).toBeTruthy();
+    expect(await screen.findByRole('menu')).toBeTruthy();
     // The single-file publish card — the thing the dogfood report said was
     // missing — is back for a personal workspace.
-    expect(await screen.findByText('Publish this file for everyone')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Publish file/i })).toBeTruthy();
-    // "Share project in workspace" is TEAM project sharing, which a personal
-    // workspace has no team to receive — see the dedicated test below
-    // (recvq5bM78HWCE) for the card's own gating.
+    expect(await screen.findByText('Generate and copy link')).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: /Generate and copy link/i })).toBeTruthy();
+    // The retired section label stays absent; project visibility is available
+    // in a personal workspace through the same selector as a team workspace.
     expect(screen.queryByText('Share project in workspace')).toBeNull();
+    expect(screen.getByText('Visibility in workspace')).toBeVisible();
   });
 
   // recvq56lzckGtE: publishing a file from a real team workspace 403'd against
@@ -5465,8 +7101,8 @@ describe('FileViewer SVG artifacts', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /share/i }));
-    expect(await screen.findByRole('tab', { name: /share/i })).toBeTruthy();
-    fireEvent.click(await screen.findByRole('button', { name: /Publish file/i }));
+    expect(await screen.findByRole('menu')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Generate and copy link/i }));
 
     await waitFor(() => expect(calls.some((call) => call.url.includes('publish-public'))).toBe(true));
     const publishCall = calls.find((call) => call.url.includes('publish-public'));
@@ -5477,13 +7113,189 @@ describe('FileViewer SVG artifacts', () => {
     );
   });
 
-  // recvq5bM78HWCE: the "在工作空间中分享项目" card rendered for a personal
-  // workspace with no gate at all, so clicking its access toggle called
-  // `moveWorkspaceProject({ visibility: 'team' })`, which the daemon's
-  // `teamShareRefusalFor` always refuses outside a team workspace — the click
-  // silently failed. The public single-file publish card right above it is
-  // unaffected (that one IS meant to work for a personal workspace).
-  it('hides the team-only workspace-share card for a personal workspace', async () => {
+  it.each([
+    ['with a Viewer link', 'https://viewer.example.test/artifact/project-1/manual-revoke-slug'],
+    ['without a Viewer origin', null],
+  ] as const)('exposes Stop sharing when publication persistence and compensation both fail (%s)', async (_label, publicUrl) => {
+    const dispatch = vi.spyOn(window, 'dispatchEvent');
+    const context = teamWorkspaceContext();
+    const unpublishBodies: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url.includes('/api/workspace/context')) {
+          return new Response(JSON.stringify({ context }), { status: 200 });
+        }
+        if (url.includes('publish-public')) {
+          const method = (init?.method ?? 'GET').toUpperCase();
+          if (method === 'GET') {
+            return new Response(JSON.stringify({ publication: null }), { status: 200 });
+          }
+          if (method === 'DELETE') {
+            unpublishBodies.push(JSON.parse(String(init?.body)));
+            return new Response(
+              JSON.stringify({ ok: true, slug: 'manual-revoke-slug', fileName: 'index.html' }),
+              { status: 200 },
+            );
+          }
+          return new Response(
+            JSON.stringify({
+              error: {
+                code: 'PUBLIC_FILE_MANUAL_REVOKE_REQUIRED',
+                message: 'The public share may remain accessible.',
+                data: {
+                  projectId: 'project-1',
+                  url: publicUrl,
+                  slug: 'manual-revoke-slug',
+                  fileName: 'index.html',
+                },
+              },
+            }),
+            { status: 502 },
+          );
+        }
+        return new Response(JSON.stringify({ deployments: [] }), { status: 200 });
+      }),
+    );
+
+    renderWithProjectWorkspace(
+      <FileViewer projectId="project-1" projectKind="prototype" file={publicPublishFile()}
+        liveHtml="<html><body><h1>Hello</h1></body></html>"
+      />,
+      context,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /share/i }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Generate and copy link/i }));
+
+    expect(await screen.findByText(publicUrl ?? 'Published, but the share link is temporarily unavailable.')).toBeTruthy();
+    // A live publication never falls back to the Publish row, with or without a URL.
+    expect(screen.queryByRole('menuitem', { name: /Generate and copy link/i })).toBeNull();
+    const stopSwitch = screen.getByRole('switch', { name: /link access/i });
+    expect(stopSwitch).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(stopSwitch);
+
+    await waitFor(() => expect(unpublishBodies).toEqual([{ slug: 'manual-revoke-slug' }]));
+    await waitFor(() => expect(stopSwitch).toHaveAttribute('aria-checked', 'false'));
+    expect(stopSwitch).toBeEnabled();
+    expect(screen.getByText('The link is disabled.')).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: /Generate and copy link/i })).toBeNull();
+    const confirmedStops = dispatch.mock.calls.map(([event]) => event)
+      .filter((event) => event.type === 'od:project-share-history-changed')
+      .map((event) => (event as CustomEvent).detail)
+      .filter((detail) => detail?.confirmedStop);
+    expect(confirmedStops).toEqual([{
+      projectId: 'project-1',
+      confirmedStop: { sourceFilePath: 'index.html', accountScope: expect.any(String), generation: expect.any(Number) },
+    }]);
+  });
+
+  // The current panel presents link access inline. Reading it must not publish.
+  function publishHelpCase(fileFor: () => ProjectFile, label: string) {
+    it(`reads the publish help without publishing (${label})`, async () => {
+      const context = teamWorkspaceContext();
+      // Only the mutating POST counts — the viewer GETs the same path on mount
+      // to read the current publication state, which is not a publish.
+      const publishCalls: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = typeof input === 'string' ? input : input.toString();
+          if (url.includes('/api/workspace/context')) {
+            return new Response(JSON.stringify({ context }), { status: 200 });
+          }
+          if (url.includes('publish-public')) {
+            if ((init?.method ?? 'GET').toUpperCase() === 'GET') {
+              return Response.json({ publication: null });
+            }
+            publishCalls.push(`${init?.method} ${url}`);
+            return new Response(
+              JSON.stringify({ url: 'https://pub.example/x', slug: 'x', fileName: 'index.html' }),
+              { status: 200 },
+            );
+          }
+          return new Response(JSON.stringify({ deployments: [] }), { status: 200 });
+        }),
+      );
+
+      renderWithProjectWorkspace(
+        <FileViewer projectId="project-1" projectKind="prototype" file={fileFor()}
+          liveHtml="<html><body><h1>Hello</h1></body></html>"
+        />,
+        context,
+      );
+
+      fireEvent.click(await screen.findByRole('button', { name: /share/i }));
+      expect(await screen.findByRole('menu')).toBeTruthy();
+
+      expect(await screen.findByText('Recipients can view the preview and existing comments — not the conversation or code.')).toBeVisible();
+
+      // No public link was created by a help-discovery gesture.
+      await waitFor(() => expect(screen.getByRole('menu')).toBeTruthy());
+      expect(publishCalls).toEqual([]);
+      // The publish row is still sitting there unactivated.
+      expect(screen.getByRole('menuitem', { name: label === 'HtmlViewer' ? /Generate and copy link/i : /Get a share link/i })).toBeTruthy();
+    });
+  }
+
+  publishHelpCase(publicPublishFile, 'HtmlViewer');
+  it('supports scope keyboard navigation in the HTML viewer without writing', async () => {
+    const context = teamWorkspaceContext();
+    stubFetchWithWorkspaceContext(context);
+    const file = publicPublishFile();
+    renderWithProjectWorkspace(
+      <FileViewer projectId="project-1" projectKind="prototype" file={file}
+        liveHtml="<html><body>Scope keyboard</body></html>" />,
+      context,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /share/i }));
+    const menu = await screen.findByRole('menu');
+    const trigger = menu.querySelector<HTMLButtonElement>('.chrome-access-trigger')!;
+    expect(trigger).toBeEnabled();
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    const options = await screen.findAllByRole('option');
+    expect(screen.getByRole('option', { selected: true })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'End' });
+    expect(options.at(-1)).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Home' });
+    expect(options[0]).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(trigger).toHaveFocus();
+    expect(menu).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    const writes = vi.mocked(fetch).mock.calls.filter(([input, init]) =>
+      !String(input).endsWith('/share-plan')
+      && !['GET', 'HEAD'].includes((init?.method ?? 'GET').toUpperCase()));
+    expect(writes).toEqual([]);
+  });
+
+  // Scope help is persistent content in the HTML share panel and needs no
+  // focus or hover.
+  it('shows workspace-access help inline without a focus or hover prerequisite', async () => {
+    const context = teamWorkspaceContext();
+    stubFetchWithWorkspaceContext(context);
+
+    renderWithProjectWorkspace(
+      <FileViewer projectId="project-1" projectKind="prototype" file={publicPublishFile()}
+        liveHtml="<html><body><h1>Hello</h1></body></html>"
+      />,
+      context,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /share/i }));
+    expect(await screen.findByRole('menu')).toBeTruthy();
+
+    const description = await screen.findByText('Only you can access this project. Choose workspace members to share it with the team.');
+    expect(description.tagName).toBe('P');
+    expect(description).toBeVisible();
+    expect(description.closest('[role="menuitem"]')).toBeNull();
+    expect(screen.queryByTestId('workspace-access-help')).toBeNull();
+  });
+
+  it('offers workspace visibility choices to a personal workspace', async () => {
     const context: WorkspaceCollabContext = {
       ...teamWorkspaceContext(),
       workspaceType: 'personal',
@@ -5499,16 +7311,20 @@ describe('FileViewer SVG artifacts', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /share/i }));
-    expect(await screen.findByRole('tab', { name: /share/i })).toBeTruthy();
-    await screen.findByText('Publish this file for everyone');
+    expect(await screen.findByRole('menu')).toBeTruthy();
+    await screen.findByText('Generate and copy link');
     expect(screen.queryByText('Share project in workspace')).toBeNull();
+    expect(screen.getByText('Visibility in workspace')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Only me' }));
+    expect(screen.getByRole('option', { name: 'Only me' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('option', { name: 'Workspace members' })).toBeEnabled();
   });
 
   // recvqgif6Xa7Wb: product ruled the "no team to share with yet" bridge card
   // (added for recvqae3pK5hyx/recvq6W8GX8NaH) out entirely — it was never a
   // designed surface, just a stopgap to avoid a blank tab. A personal
-  // workspace that can already publish must show ONLY the publish card, with
-  // no team-CTA card and no create-team link underneath it.
+  // workspace that can already publish needs no team-CTA card or create-team
+  // link underneath it.
   it('does not show a create-team CTA for a personal workspace that can already publish', async () => {
     const context: WorkspaceCollabContext = {
       ...teamWorkspaceContext(),
@@ -5526,8 +7342,8 @@ describe('FileViewer SVG artifacts', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /share/i }));
-    expect(await screen.findByRole('tab', { name: /share/i })).toBeTruthy();
-    await screen.findByText('Publish this file for everyone');
+    expect(await screen.findByRole('menu')).toBeTruthy();
+    await screen.findByText('Generate and copy link');
     expect(screen.queryByText('Nothing to share yet')).toBeNull();
     expect(screen.queryByText('No team to share with yet')).toBeNull();
     expect(screen.queryByRole('link', { name: /create team/i })).toBeNull();
@@ -5548,8 +7364,8 @@ describe('FileViewer SVG artifacts', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /share/i }));
-    expect(await screen.findByRole('tab', { name: /share/i })).toBeTruthy();
-    expect(screen.getByText('Share project in workspace')).toBeTruthy();
+    expect(await screen.findByRole('menu')).toBeTruthy();
+    expect(screen.getByText('Visibility in workspace')).toBeTruthy();
   });
 
   it('hides the public publish entry when there is no workspace at all', async () => {
@@ -5569,12 +7385,13 @@ describe('FileViewer SVG artifacts', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /share/i }));
-    expect(await screen.findByRole('tab', { name: /share/i })).toBeTruthy();
+    expect(await screen.findByRole('menu')).toBeTruthy();
     // Gone, not merely disabled — a signed-out caller has no id to publish
     // under and the daemon answers 409 WORKSPACE_IDENTITY_REQUIRED.
-    expect(screen.queryByText('Publish this file for everyone')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Publish file/i })).toBeNull();
+    expect(screen.queryByText('Generate and copy link')).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Generate and copy link/i })).toBeNull();
     expect(screen.queryByText('Share project in workspace')).toBeNull();
+    expect(screen.queryByText('Visibility in workspace')).toBeNull();
     // recvqgif6Xa7Wb: the "no team to share with yet" bridge card that used to
     // fill this gap was product-ruled out entirely (never a designed surface —
     // see recvqae3pK5hyx/recvq6W8GX8NaH history). With neither card able to
@@ -5745,6 +7562,283 @@ describe('FileViewer SVG artifacts', () => {
     }
   });
 
+  // The capability probe contract under test (see the effect in FileViewer):
+  // unknown — a pending probe or an absent field — fails open; only a resolved
+  // `false` hides the entry; and no answer outlives the surface opening that
+  // fetched it, so reopening starts from unknown and the menu-to-modal
+  // handoff revalidates. The positive cases hold the response open before
+  // asserting: asserting right after opening passes vacuously, because
+  // pending fails open by design.
+  const deckFile = () =>
+    baseFile({
+      name: 'slides.html',
+      path: 'slides.html',
+      mime: 'text/html',
+      kind: 'html',
+      artifactManifest: {
+        version: 1,
+        kind: 'html',
+        title: 'Slides',
+        entry: 'slides.html',
+        renderer: 'html',
+        exports: ['html'],
+      },
+    });
+  const DECK_HTML = '<html><body><section data-screen-label="One">One</section></body></html>';
+  const versionResponse = (capabilities?: { slideRenderer: boolean }) =>
+    new Response(
+      JSON.stringify({
+        version: {
+          version: '1.2.3',
+          channel: 'stable',
+          packaged: false,
+          platform: 'linux',
+          arch: 'x64',
+          ...(capabilities ? { capabilities } : {}),
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  const stubVersionFetch = (handler: () => Response | Promise<Response>) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes('/api/version')
+          ? handler()
+          : new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }),
+      ),
+    );
+  };
+
+  it('hides the PPTX entry once the daemon answers that it has no renderer', async () => {
+    stubVersionFetch(() => versionResponse({ slideRenderer: false }));
+    render(
+      <FileViewer projectId="project-1" projectKind="prototype" file={deckFile()} liveHtml={DECK_HTML} />,
+    );
+
+    await openUnifiedExportTab();
+
+    await waitFor(() => {
+      expect(screen.queryByRole('menuitem', { name: /Export as PPTX/i })).toBeNull();
+    });
+  });
+
+  it('keeps the PPTX entry after the daemon answers true', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    stubVersionFetch(async () => {
+      await gate;
+      return versionResponse({ slideRenderer: true });
+    });
+    render(
+      <FileViewer projectId="project-1" projectKind="prototype" file={deckFile()} liveHtml={DECK_HTML} />,
+    );
+
+    await openUnifiedExportTab();
+    // Pending: fails open by contract.
+    expect(screen.getByRole('menuitem', { name: /Export as PPTX/i })).toBeTruthy();
+
+    await act(async () => {
+      release();
+      await gate;
+    });
+    expect(screen.getByRole('menuitem', { name: /Export as PPTX/i })).toBeTruthy();
+  });
+
+  it('keeps the PPTX entry when the capability field is absent', async () => {
+    // A daemon predating the field must read as unknown, never as false. The
+    // assertion runs after the response has resolved — the flip red-check
+    // (absent mapped to false) turns exactly this spec red, which is what
+    // proves the timing observes the resolved state rather than the pending
+    // fail-open.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    stubVersionFetch(async () => {
+      await gate;
+      return versionResponse();
+    });
+    render(
+      <FileViewer projectId="project-1" projectKind="prototype" file={deckFile()} liveHtml={DECK_HTML} />,
+    );
+
+    await openUnifiedExportTab();
+    await act(async () => {
+      release();
+      await gate;
+    });
+    expect(screen.getByRole('menuitem', { name: /Export as PPTX/i })).toBeTruthy();
+  });
+
+  it('starts a reopened menu from unknown instead of the previous PPTX answer', async () => {
+    // The observable stale direction is a lingering `false`. A stale `true`
+    // is indistinguishable from a pending probe — both fail open — which is
+    // why a true-then-swap version of this test asserts nothing. A stale
+    // `false` from the previous daemon, though, would wrongly keep the entry
+    // hidden on reopen while the new daemon's answer is still outstanding.
+    let call = 0;
+    let releaseSecond!: () => void;
+    const secondGate = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    stubVersionFetch(async () => {
+      call += 1;
+      if (call === 1) return versionResponse({ slideRenderer: false });
+      await secondGate;
+      return versionResponse({ slideRenderer: false });
+    });
+    render(
+      <FileViewer projectId="project-1" projectKind="prototype" file={deckFile()} liveHtml={DECK_HTML} />,
+    );
+
+    await openUnifiedExportTab();
+    await waitFor(() => {
+      expect(screen.queryByRole('menuitem', { name: /Export as PPTX/i })).toBeNull();
+    });
+
+    // The toolbar button toggles: close, then reopen while the new answer is
+    // still outstanding.
+    await openUnifiedExportTab();
+    await waitFor(() => {
+      expect(screen.queryByRole('menuitem', { name: /Export as PDF/i })).toBeNull();
+    });
+    await openUnifiedExportTab();
+
+    // Unknown fails open: the previous daemon's false must not leak in.
+    expect(await screen.findByRole('menuitem', { name: /Export as PPTX/i })).toBeTruthy();
+
+    await act(async () => {
+      releaseSecond();
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('menuitem', { name: /Export as PPTX/i })).toBeNull();
+    });
+  });
+
+  it('retries a failed PPTX probe while the export surface stays open', async () => {
+    // A transient /api/version failure (daemon still starting) must not pin
+    // this opening at unknown: unknown fails open, so without a retry the
+    // entry stays clickable in a headless runtime for the whole opening. A
+    // valid answer without the field (old daemon) is different — retrying
+    // cannot teach us more — which the absent-field spec above pins.
+    let call = 0;
+    let releaseSecond!: () => void;
+    const secondGate = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    stubVersionFetch(async () => {
+      call += 1;
+      if (call === 1) return new Response('boot', { status: 500 });
+      await secondGate;
+      return versionResponse({ slideRenderer: false });
+    });
+    render(
+      <FileViewer projectId="project-1" projectKind="prototype" file={deckFile()} liveHtml={DECK_HTML} />,
+    );
+
+    await openUnifiedExportTab();
+    // Failed probe: unknown fails open for now.
+    expect(screen.getByRole('menuitem', { name: /Export as PPTX/i })).toBeTruthy();
+
+    // The retry fires while the menu stays open.
+    await waitFor(() => expect(call).toBe(2), { timeout: 3_000 });
+
+    await act(async () => {
+      releaseSecond();
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('menuitem', { name: /Export as PPTX/i })).toBeNull();
+    });
+  });
+
+  it('re-probes the PPTX capability when the popover switches from Share to Export', async () => {
+    // The popover shell can sit open on the Share tab across a daemon swap, so
+    // the export surface's opening is the tab becoming visible, not the shell
+    // opening. As with reopening, the observable stale direction is a
+    // lingering `false`: without a tab-keyed probe it keeps hiding the entry
+    // when the tab returns to Export, while a fresh opening must start from
+    // unknown (fail open) until the new daemon answers.
+    let call = 0;
+    let releaseSecond!: () => void;
+    const secondGate = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    stubVersionFetch(async () => {
+      call += 1;
+      if (call === 1) return versionResponse({ slideRenderer: false });
+      await secondGate;
+      return versionResponse({ slideRenderer: false });
+    });
+    render(
+      <FileViewer projectId="project-1" projectKind="prototype" file={deckFile()} liveHtml={DECK_HTML} />,
+    );
+
+    await openUnifiedExportTab();
+    await waitFor(() => {
+      expect(screen.queryByRole('menuitem', { name: /Export as PPTX/i })).toBeNull();
+    });
+
+    // Switch to Share (export entries leave the tree), then back to Export
+    // while the new daemon's answer is still outstanding.
+    await openUnifiedShareTab();
+    await waitFor(() => {
+      expect(screen.queryByRole('menuitem', { name: /Export as PDF/i })).toBeNull();
+    });
+    await openUnifiedExportTab();
+
+    expect(await screen.findByRole('menuitem', { name: /Export as PPTX/i })).toBeTruthy();
+    expect(call).toBe(2);
+
+    await act(async () => {
+      releaseSecond();
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('menuitem', { name: /Export as PPTX/i })).toBeNull();
+    });
+  });
+
+  it('revalidates the PPTX capability at the menu-to-modal handoff', async () => {
+    // Clicking the PPTX row closes the menu and opens the modal in one
+    // batched update, so an OR of the two surfaces never changes and would
+    // skip this probe entirely — the effect depends on both booleans for
+    // exactly this moment. The fresh `false` must disable the modal's
+    // confirm; without revalidation the menu-opening's `true` would keep it
+    // enabled and the confirm would POST straight into the 501 this gate
+    // exists to prevent.
+    let call = 0;
+    let releaseSecond!: () => void;
+    const secondGate = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    stubVersionFetch(async () => {
+      call += 1;
+      if (call === 1) return versionResponse({ slideRenderer: true });
+      await secondGate;
+      return versionResponse({ slideRenderer: false });
+    });
+    render(
+      <FileViewer projectId="project-1" projectKind="prototype" file={deckFile()} liveHtml={DECK_HTML} />,
+    );
+
+    await openUnifiedExportTab();
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Export as PPTX/i }));
+
+    const dialog = await screen.findByRole('dialog', { name: /Export as PPTX/i });
+    await waitFor(() => expect(call).toBe(2));
+
+    const confirm = within(dialog).getByRole('button', { name: /^Export$/i }) as HTMLButtonElement;
+    // Pending fails open, by contract.
+    expect(confirm.disabled).toBe(false);
+
+    await act(async () => {
+      releaseSecond();
+    });
+    await waitFor(() => expect(confirm.disabled).toBe(true));
+  });
+
   it('opens a PPTX mode dialog in a browser and defaults to editable export', async () => {
     const originalCreateObjectUrl = URL.createObjectURL;
     const originalRevokeObjectUrl = URL.revokeObjectURL;
@@ -5845,6 +7939,12 @@ describe('FileViewer SVG artifacts', () => {
       'slides.html',
       '<section class="slide">A</section><section class="slide">B</section>',
     ).deck).toBe(true);
+
+    expect(fileVersionPreviewOptions(
+      'project-1',
+      'prototype.html',
+      '<main><h1 data-screen-label="Hero title">Prototype</h1></main>',
+    ).deck).toBe(false);
   });
 
   it('routes history deck arrow keys to the preview unless a text input is focused', async () => {
@@ -5920,7 +8020,7 @@ describe('FileViewer SVG artifacts', () => {
     // preview action becomes enabled from the same
     // selectedContentMatchesVersion/loadingContent state that enables deck
     // keyboard routing.
-    const openPreview = within(versionDialog).getByRole('button', { name: 'Open preview' }) as HTMLButtonElement;
+    const openPreview = within(versionDialog).getByRole('button', { name: 'Open preview in a new window' }) as HTMLButtonElement;
     await waitFor(() => expect(openPreview.disabled).toBe(false));
     const previewFrame = await waitFor(() => {
       const frame = versionDialog.querySelector('iframe[title="index.html v4"]') as HTMLIFrameElement | null;
@@ -5941,7 +8041,7 @@ describe('FileViewer SVG artifacts', () => {
     expect(postMessage).not.toHaveBeenCalled();
   });
 
-  it('exposes selected-version download actions and exports that version content', async () => {
+  it('hides standalone HTML for historical versions without a dependency snapshot', async () => {
     const originalCreateObjectUrl = URL.createObjectURL;
     const originalRevokeObjectUrl = URL.revokeObjectURL;
     let capturedBlob: Blob | null = null;
@@ -6005,6 +8105,14 @@ describe('FileViewer SVG artifacts', () => {
           content: '<html><body><h1>Prior version export</h1></body></html>',
         }), { status: 200 });
       }
+      if (url === '/api/projects/project-1/export/html' && method === 'POST') {
+        return Response.json({
+          error: {
+            code: 'CONFLICT',
+            message: 'standalone HTML cannot export a historical entry with current project dependencies',
+          },
+        }, { status: 409 });
+      }
       return new Response(JSON.stringify({}), { status: 404 });
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -6034,15 +8142,10 @@ describe('FileViewer SVG artifacts', () => {
         'Export as PDF',
         'Export as image',
         'Download as .zip',
-        'Export as standalone HTML',
       ]);
       expect(menuItems).not.toContain('Save as template…');
-
-      fireEvent.click(within(versionDialog).getByRole('menuitem', { name: 'Export as standalone HTML' }));
-
-      await waitFor(() => {
-        expect(capturedBlob).toBeTruthy();
-      });
+      expect(within(versionDialog).queryByRole('menuitem', { name: 'Export as standalone HTML' })).toBeNull();
+      expect(capturedBlob).toBeNull();
       expect(fetchMock.mock.calls.some(([input]) => String(input) === '/api/projects/project-1/files/index.html/versions/v1')).toBe(true);
       const versionRead = fetchMock.mock.calls.find(
         ([input]) => String(input) === '/api/projects/project-1/files/index.html/versions/v1',
@@ -6051,8 +8154,10 @@ describe('FileViewer SVG artifacts', () => {
         .toBe(workspaceContext.workspaceId);
       expect(new Headers(versionRead?.[1]?.headers).get('x-od-workspace-member-id'))
         .toBe(workspaceContext.workspaceMemberId);
-      expect(fetchMock.mock.calls.some(([input]) => String(input) === '/api/projects/project-1/export/index.html?inline=1')).toBe(false);
-      expect(await capturedBlob!.text()).toContain('Prior version export');
+      const exportCall = fetchMock.mock.calls.find(
+        ([input]) => String(input) === '/api/projects/project-1/export/html',
+      );
+      expect(exportCall).toBeUndefined();
     } finally {
       if (originalCreateObjectUrl) {
         Object.defineProperty(URL, 'createObjectURL', {
@@ -6247,7 +8352,7 @@ describe('FileViewer SVG artifacts', () => {
     const versionDialog = await screen.findByRole('dialog', { name: 'Versions' });
     fireEvent.click(within(versionDialog).getByRole('option', { name: /Prior prompt/ }));
     const switchButton = within(versionDialog).getByRole('button', { name: 'Switch to this version' }) as HTMLButtonElement;
-    const openButton = within(versionDialog).getByRole('button', { name: 'Open preview' }) as HTMLButtonElement;
+    const openButton = within(versionDialog).getByRole('button', { name: 'Open preview in a new window' }) as HTMLButtonElement;
     await waitFor(() => expect(switchButton.disabled).toBe(false));
     expect(openButton.disabled).toBe(false);
 
@@ -6354,7 +8459,7 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
-    await openUnifiedExportTab();
+    await openUnifiedShareTab();
 
     const copyShareLink = await screen.findByRole('menuitem', { name: /Copy share link/i }) as HTMLButtonElement;
     const openSharePage = screen.getByRole('menuitem', { name: /Open share page/i }) as HTMLButtonElement;
@@ -6563,7 +8668,7 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
-    await openUnifiedExportTab();
+    await openUnifiedShareTab();
     const copyShareLink = await screen.findByRole('menuitem', { name: /Copy share link/i });
     expect((copyShareLink as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(copyShareLink);
@@ -6573,7 +8678,7 @@ describe('FileViewer SVG artifacts', () => {
     expect(screen.getByRole('menu')).toBeTruthy();
   });
 
-  it('opens existing deployed projects in the deploy/share modal before showing social targets', async () => {
+  it('keeps deployment available from More sharing options before any link exists', async () => {
     const file = baseFile({
       name: 'index.html',
       path: 'index.html',
@@ -6591,74 +8696,6 @@ describe('FileViewer SVG artifacts', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
       const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
       if (url === '/api/projects/project-1/deployments') {
-        return new Response(JSON.stringify({
-          deployments: [
-            {
-              id: 'vercel-deploy',
-              projectId: 'project-1',
-              fileName: 'index.html',
-              providerId: 'vercel-self',
-              url: 'https://vercel.example',
-              deploymentCount: 1,
-              target: 'preview',
-              status: 'ready',
-              createdAt: 1,
-              updatedAt: 2,
-            },
-          ],
-        }), { status: 200 });
-      }
-      if (url === '/api/deploy/config?providerId=vercel-self') {
-        return new Response(JSON.stringify({
-          providerId: 'vercel-self',
-          configured: true,
-          tokenMask: 'saved-token',
-          teamId: '',
-          teamSlug: '',
-          target: 'preview',
-        }), { status: 200 });
-      }
-      return new Response(JSON.stringify({}), { status: 404 });
-    }));
-
-    render(
-      <FileViewer projectId="project-1" projectKind="prototype" file={file}
-        liveHtml="<html><body><h1>Hello</h1></body></html>"
-      />,
-    );
-
-    await openUnifiedExportTab();
-    const socialShareItem = await screen.findByRole('menuitem', { name: /social share/i });
-    expect(document.querySelector('.share-menu-social-grid')).toBeNull();
-    fireEvent.click(socialShareItem);
-
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toBeTruthy();
-    expect(within(dialog).getByRole('heading', { name: /Publish share page/i })).toBeTruthy();
-    expect(within(dialog).getByRole('button', { name: /Publish share page/i })).toBeTruthy();
-    expect(await screen.findByRole('link', { name: 'X' })).toBeTruthy();
-    expect(screen.getAllByText('https://vercel.example').length).toBeGreaterThan(0);
-  });
-
-  it('keeps social sharing in the deploy modal after a successful deploy', async () => {
-    const file = baseFile({
-      name: 'index.html',
-      path: 'index.html',
-      mime: 'text/html',
-      kind: 'html',
-      artifactManifest: {
-        version: 1,
-        kind: 'html',
-        title: 'Page',
-        entry: 'index.html',
-        renderer: 'html',
-        exports: ['html'],
-      },
-    });
-    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
-      const method = init?.method ?? 'GET';
-      if (url === '/api/projects/project-1/deployments') {
         return new Response(JSON.stringify({ deployments: [] }), { status: 200 });
       }
       if (url === '/api/deploy/config?providerId=vercel-self') {
@@ -6671,20 +8708,6 @@ describe('FileViewer SVG artifacts', () => {
           target: 'preview',
         }), { status: 200 });
       }
-      if (url === '/api/projects/project-1/deploy' && method === 'POST') {
-        return new Response(JSON.stringify({
-          id: 'vercel-deploy',
-          projectId: 'project-1',
-          fileName: 'index.html',
-          providerId: 'vercel-self',
-          url: 'https://vercel.example',
-          deploymentCount: 1,
-          target: 'preview',
-          status: 'ready',
-          createdAt: 1,
-          updatedAt: 2,
-        }), { status: 200 });
-      }
       return new Response(JSON.stringify({}), { status: 404 });
     }));
 
@@ -6694,21 +8717,14 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
-    await openUnifiedExportTab();
-    fireEvent.click(await screen.findByRole('menuitem', { name: /deploy then share/i }));
+    await openUnifiedShareTab();
 
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toBeTruthy();
-    expect(within(dialog).getByRole('heading', { name: /Publish share page/i })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'X' })).toBeNull();
-    const deployButtons = within(dialog).getAllByRole('button', { name: /Publish share page/i });
-    fireEvent.click(deployButtons[deployButtons.length - 1]!);
-
-    expect(await screen.findByRole('link', { name: 'X' })).toBeTruthy();
-    expect(screen.getAllByText('https://vercel.example').length).toBeGreaterThan(0);
+    // A first deployment remains reachable through the current overflow entry.
+    fireEvent.click(await screen.findByRole('button', { name: 'More sharing options' }));
+    expect(await screen.findByRole('menuitem', { name: /Deploy to Vercel/i })).toBeTruthy();
   });
 
-  it('shows social sharing with a warning for protected deployments', async () => {
+  it('keeps deployment available from More sharing options for protected deployments', async () => {
     const file = baseFile({
       name: 'index.html',
       path: 'index.html',
@@ -6762,17 +8778,11 @@ describe('FileViewer SVG artifacts', () => {
       />,
     );
 
-    await openUnifiedExportTab();
-    const socialShareItem = await screen.findByRole('menuitem', { name: /social share/i });
-    fireEvent.click(socialShareItem);
+    await openUnifiedShareTab();
 
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toBeTruthy();
-    expect(within(dialog).getByRole('heading', { name: /Publish share page/i })).toBeTruthy();
-    expect(await screen.findByRole('link', { name: 'X' })).toBeTruthy();
-    expect(screen.getAllByText(/requiring authentication/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('https://protected.vercel.example').length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('button', { name: /copy link/i }).length).toBeGreaterThan(0);
+    // A protected deployment must not remove the existing deployment action.
+    fireEvent.click(await screen.findByRole('button', { name: 'More sharing options' }));
+    expect(await screen.findByRole('menuitem', { name: /Deploy to Vercel/i })).toBeTruthy();
   });
 
   it('renders unsafe SVG source as escaped text instead of executable markup', () => {
@@ -6800,15 +8810,7 @@ describe('FileViewer SVG artifacts', () => {
     expect(markup).not.toContain('dangerouslySetInnerHTML');
   });
 
-  it('uses an in-app modal instead of window.prompt() when saving a template', async () => {
-    saveTemplateMock.mockResolvedValueOnce({
-      id: 'tpl_1',
-      name: 'Landing Page',
-      description: null,
-      sourceProjectId: 'project-1',
-      files: [],
-      createdAt: Date.now(),
-    });
+  it('does not expose Save as template from the Share menu', async () => {
     const promptSpy = vi.spyOn(window, 'prompt');
     const file = baseFile({
       name: 'landing-page.html',
@@ -6825,32 +8827,16 @@ describe('FileViewer SVG artifacts', () => {
       },
     });
 
-    const view = render(
+    render(
       <FileViewer projectId="project-1" projectKind="prototype" file={file}
         liveHtml="<html><body><h1>Hello</h1></body></html>"
       />,
     );
 
-    await openUnifiedExportTab();
-    fireEvent.click(screen.getByRole('menuitem', { name: /save as template/i }));
-
-    expect(screen.getByRole('dialog')).toBeTruthy();
-    const backdrop = document.body.querySelector('.viewer-modal-backdrop');
-    expect(backdrop).toBeTruthy();
-    expect(backdrop?.parentElement).toBe(document.body);
-    expect(view.container.querySelector('.viewer-modal-backdrop')).toBeNull();
-    const nameInput = screen.getByLabelText(/template name/i) as HTMLInputElement;
-    expect(nameInput.value).toBe('landing-page');
-    fireEvent.change(nameInput, { target: { value: 'Landing Page' } });
-    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
-
-    await waitFor(() =>
-      expect(saveTemplateMock).toHaveBeenCalledWith({
-        name: 'Landing Page',
-        description: undefined,
-        sourceProjectId: 'project-1',
-      }),
-    );
+    await openUnifiedShareTab();
+    expect(screen.queryByRole('menuitem', { name: /save as template/i })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(saveTemplateMock).not.toHaveBeenCalled();
     expect(promptSpy).not.toHaveBeenCalled();
     promptSpy.mockRestore();
   });
@@ -6927,8 +8913,104 @@ describe('FileViewer tweaks toolbar', () => {
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Redo' })).toBeTruthy();
 
+    const editClicks = analyticsTrackMock.mock.calls
+      .filter(([eventName]) => eventName === 'ui_click')
+      .map(([, properties]) => properties)
+      .filter((properties) => properties?.element === 'mark' || properties?.element === 'pen');
+    expect(editClicks).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        area: 'artifact_toolbar',
+        element: 'mark',
+        project_id: 'project-1',
+        project_kind: 'prototype',
+      }),
+      expect.objectContaining({
+        area: 'draw_toolbar',
+        element: 'pen',
+        project_id: 'project-1',
+        project_kind: 'prototype',
+      }),
+    ]));
+
     clickAgentTool('draw-overlay-toggle');
     expect(screen.queryByPlaceholderText('Add a note for this mark')).toBeNull();
+  });
+
+  it('reports diagnostics only from the active viewer and preview iframe', async () => {
+    // jsdom lays out 0x0; preview diagnostics now require a visible frame.
+    vi.spyOn(HTMLIFrameElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600));
+    const teardownObserver = installPreviewIframeMessageObserver();
+    try {
+      const { rerender } = render(
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile()}
+          liveHtml='<html><body><main>Preview</main></body></html>'
+        />,
+      );
+
+      const activeFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      const inactiveFrame = screen.getByTestId('artifact-preview-frame-srcdoc') as HTMLIFrameElement;
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', {
+          source: activeFrame.contentWindow,
+          data: {
+            type: 'od:preview-observability',
+            version: 1,
+            event: 'runtime_error',
+            message: 'active preview failed',
+          },
+        }));
+        window.dispatchEvent(new MessageEvent('message', {
+          source: inactiveFrame.contentWindow,
+          data: {
+            type: 'od:preview-observability',
+            version: 1,
+            event: 'runtime_error',
+            message: 'hidden preview failed',
+          },
+        }));
+      });
+
+      await waitFor(() => {
+        expect(safetyEventMock).toHaveBeenCalledTimes(1);
+      });
+      expect(safetyEventMock).toHaveBeenCalledWith(
+        'client_preview_runtime_error',
+        expect.objectContaining({
+          render_mode: 'url_load',
+          error_message: 'active preview failed',
+        }),
+      );
+
+      rerender(
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile()}
+          liveHtml='<html><body><main>Preview</main></body></html>'
+          workspaceActive={false}
+        />,
+      );
+      const retainedFrame = screen.getByTestId(
+        'artifact-preview-frame-retained-preview.html',
+      ) as HTMLIFrameElement;
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', {
+          source: retainedFrame.contentWindow,
+          data: {
+            type: 'od:preview-observability',
+            version: 1,
+            event: 'white_screen',
+            message: 'retained preview looks blank',
+          },
+        }));
+      });
+      expect(safetyEventMock).toHaveBeenCalledTimes(1);
+    } finally {
+      teardownObserver();
+    }
   });
 
   it('keeps preview viewport selection scoped to each HTML file', async () => {
@@ -7055,22 +9137,15 @@ describe('FileViewer tweaks toolbar', () => {
       const activeFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
       expect(activeFrame.getAttribute('data-od-render-mode')).toBe('srcdoc');
       expect(activeFrame.srcdoc).toContain(
-        '<base href="/api/projects/project-1/preview/scope-1/">',
+        '<base href="http://localhost:3000/api/projects/project-1/preview/scope-1/" data-od-project-preview-base>',
       );
       return activeFrame;
     });
     expect(frame.srcdoc).toContain('img.src = "logos/mark.png"');
     expect(frame.srcdoc).not.toContain('/api/projects/project-1/raw/?workspaceId=');
     expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining(
-        '/api/projects/project-1/preview-url?file=brand.html&workspaceId=ws-1&workspaceMemberId=wm-1',
-      ),
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          'x-od-workspace-id': 'ws-1',
-          'x-od-workspace-member-id': 'wm-1',
-        }),
-      }),
+      '/api/projects/project-1/preview-url?file=brand.html',
+      { cache: 'no-store' },
     );
 
     rerender(renderViewer(urlLoadHtml));
@@ -7088,12 +9163,727 @@ describe('FileViewer tweaks toolbar', () => {
       const activeFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
       expect(activeFrame.getAttribute('data-od-render-mode')).toBe('srcdoc');
       expect(activeFrame.srcdoc).toContain(
-        '<base href="/api/projects/project-1/preview/scope-1/">',
+        '<base href="http://localhost:3000/api/projects/project-1/preview/scope-1/" data-od-project-preview-base>',
       );
     });
     expect(fetchMock.mock.calls.filter(([input]) => (
       String(input).includes('/api/projects/project-1/preview-url')
     ))).toHaveLength(1);
+  });
+
+  it('recovers when an asynchronously scoped base replaces an already verified srcDoc navigation', async () => {
+    vi.useFakeTimers();
+    const context = teamWorkspaceContext();
+    const previewBaseResponse = deferredResponse();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/api/projects/project-1/preview-url')) {
+        return previewBaseResponse.promise;
+      }
+      return new Response(JSON.stringify({ deployments: [] }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      renderWithProjectWorkspace(
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile({ name: 'brand.html', path: 'brand.html' })}
+          liveHtml={'<!doctype html><html><body><script>location.reload()</script></body></html>'}
+        />,
+        context,
+      );
+
+      const initialFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      const initialGeneration = initialFrame.srcdoc.match(
+        /data-od-srcdoc-transport-activation>[\s\S]*?var generation = "([^"]+)";/,
+      )?.[1];
+      expect(initialGeneration).toBeTruthy();
+
+      const postMessage = vi.spyOn(initialFrame.contentWindow!, 'postMessage');
+      fireEvent.load(initialFrame);
+      const initialProbe = postMessage.mock.calls.find(
+        ([message]) => (message as { type?: unknown }).type === 'od:srcdoc-transport-ready-probe',
+      )?.[0] as { probeId?: string } | undefined;
+      expect(initialProbe?.probeId).toBeTruthy();
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', {
+          source: initialFrame.contentWindow,
+          data: {
+            type: 'od:srcdoc-transport-activated',
+            generation: initialGeneration,
+            probeId: initialProbe!.probeId,
+            bodyComplete: true,
+          },
+        }));
+      });
+
+      await act(async () => {
+        previewBaseResponse.resolve(new Response(JSON.stringify({
+          url: '/api/projects/project-1/preview/scope-1/brand.html',
+          file: 'brand.html',
+          csp: "default-src 'none'",
+          iframeSandbox: 'allow-scripts allow-forms',
+          opaqueOrigin: true,
+        }), { status: 200 }));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      const scopedFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(scopedFrame).toBe(initialFrame);
+      expect(scopedFrame.srcdoc).toContain(
+        '<base href="http://localhost:3000/api/projects/project-1/preview/scope-1/" data-od-project-preview-base>',
+      );
+      const scopedGeneration = scopedFrame.srcdoc.match(
+        /data-od-srcdoc-transport-activation>[\s\S]*?var generation = "([^"]+)";/,
+      )?.[1];
+      expect(scopedGeneration).toBeTruthy();
+      expect(scopedGeneration).not.toBe(initialGeneration);
+
+      act(() => {
+        // Model Electron's aborted second about:srcdoc navigation: the new
+        // document sends neither load nor activation, so recovery must not
+        // trust the verified witness from the pre-base document.
+        vi.runAllTimers();
+      });
+
+      const recoveredFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(recoveredFrame).not.toBe(scopedFrame);
+      expect(recoveredFrame.srcdoc).toContain('data-od-lazy-srcdoc-transport');
+    } finally {
+      previewBaseResponse.resolve(new Response('', { status: 404 }));
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels an in-flight srcDoc recovery probe when the viewer unmounts', () => {
+    vi.useFakeTimers();
+    try {
+      const { unmount } = render(
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile({ name: 'sandbox.html', path: 'sandbox.html' })}
+          liveHtml={'<!doctype html><html><body><script>location.reload()</script></body></html>'}
+        />,
+      );
+
+      const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage');
+      fireEvent.load(frame);
+      expect(postMessage.mock.calls.some(
+        ([message]) => (
+          (message as { type?: unknown }).type === 'od:srcdoc-transport-ready-probe'
+        ),
+      )).toBe(true);
+
+      safetyEventMock.mockClear();
+      unmount();
+      act(() => {
+        vi.runAllTimers();
+      });
+
+      expect(safetyEventMock).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('restarts srcDoc verification after a retained viewer rapidly reactivates', () => {
+    vi.useFakeTimers();
+    try {
+      const renderViewer = (workspaceActive: boolean) => (
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile({ name: 'sandbox.html', path: 'sandbox.html' })}
+          liveHtml={'<!doctype html><html><body><script>location.reload()</script></body></html>'}
+          workspaceActive={workspaceActive}
+        />
+      );
+      const { rerender } = render(renderViewer(true));
+      const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage');
+      fireEvent.load(frame);
+      const probes = () => postMessage.mock.calls
+        .map(([message]) => message as { type?: unknown; generation?: string; probeId?: string })
+        .filter((message) => message.type === 'od:srcdoc-transport-ready-probe');
+      expect(probes()).toHaveLength(1);
+
+      safetyEventMock.mockClear();
+      rerender(renderViewer(false));
+      rerender(renderViewer(true));
+      act(() => {
+        vi.advanceTimersByTime(1_500);
+      });
+
+      expect(screen.getByTestId('artifact-preview-frame')).toBe(frame);
+      expect(probes()).toHaveLength(2);
+      const reactivationProbe = probes()[1]!;
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', {
+          source: frame.contentWindow,
+          data: {
+            type: 'od:srcdoc-transport-activated',
+            generation: reactivationProbe.generation,
+            probeId: reactivationProbe.probeId,
+            bodyComplete: true,
+          },
+        }));
+        vi.runAllTimers();
+      });
+
+      expect(safetyEventMock).not.toHaveBeenCalled();
+      expect(screen.getByTestId('artifact-preview-frame')).toBe(frame);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('preserves a verified srcDoc witness across retained viewer reactivation', () => {
+    vi.useFakeTimers();
+    try {
+      const renderViewer = (workspaceActive: boolean) => (
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile({ name: 'sandbox.html', path: 'sandbox.html' })}
+          liveHtml={'<!doctype html><html><body><script>location.reload()</script></body></html>'}
+          workspaceActive={workspaceActive}
+        />
+      );
+      const { rerender } = render(renderViewer(true));
+      const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage');
+      fireEvent.load(frame);
+      const probes = () => postMessage.mock.calls
+        .map(([message]) => message as { type?: unknown; generation?: string; probeId?: string })
+        .filter((message) => message.type === 'od:srcdoc-transport-ready-probe');
+      const initialProbe = probes()[0]!;
+      expect(initialProbe.probeId).toBeTruthy();
+
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', {
+          source: frame.contentWindow,
+          data: {
+            type: 'od:srcdoc-transport-activated',
+            generation: initialProbe.generation,
+            probeId: initialProbe.probeId,
+            bodyComplete: true,
+          },
+        }));
+      });
+
+      safetyEventMock.mockClear();
+      rerender(renderViewer(false));
+      rerender(renderViewer(true));
+      act(() => {
+        vi.advanceTimersByTime(1_500);
+      });
+
+      expect(screen.getByTestId('artifact-preview-frame')).toBe(frame);
+      expect(probes()).toHaveLength(1);
+
+      act(() => {
+        vi.advanceTimersByTime(1_500);
+      });
+
+      expect(screen.getByTestId('artifact-preview-frame')).toBe(frame);
+      expect(safetyEventMock).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('allows one fresh recovery when an unverified generation is reactivated', () => {
+    // jsdom lays out 0x0; preview diagnostics now require a visible frame.
+    vi.spyOn(HTMLIFrameElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600));
+    vi.useFakeTimers();
+    try {
+      const renderViewer = (workspaceActive: boolean) => (
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile({ name: 'sandbox.html', path: 'sandbox.html' })}
+          liveHtml={'<!doctype html><html><body><script>location.reload()</script></body></html>'}
+          workspaceActive={workspaceActive}
+        />
+      );
+      const { rerender } = render(renderViewer(true));
+      const initialFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      fireEvent.load(initialFrame);
+
+      act(() => {
+        vi.advanceTimersByTime(1_500);
+      });
+
+      const recoveredFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(recoveredFrame).not.toBe(initialFrame);
+      expect(safetyEventMock).toHaveBeenCalledTimes(1);
+
+      rerender(renderViewer(false));
+      rerender(renderViewer(true));
+      const reactivatedFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(reactivatedFrame).not.toBe(recoveredFrame);
+      expect(safetyEventMock).toHaveBeenCalledTimes(2);
+      const postMessage = vi.spyOn(reactivatedFrame.contentWindow!, 'postMessage');
+      act(() => {
+        vi.advanceTimersByTime(1_500);
+      });
+
+      expect(postMessage.mock.calls.filter(
+        ([message]) => (
+          (message as { type?: unknown }).type === 'od:srcdoc-transport-ready-probe'
+        ),
+      )).toHaveLength(1);
+
+      act(() => {
+        vi.advanceTimersByTime(1_500);
+      });
+      expect(screen.getByTestId('artifact-preview-frame')).toBe(reactivatedFrame);
+      expect(safetyEventMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps a verified srcDoc frame visible when Electron reports a late ERR_ABORTED', () => {
+    vi.useFakeTimers();
+    let latestNavigationFailure: OpenDesignHostPreviewNavigationFailure | null = null;
+    let navigationFailureListener: OpenDesignHostPreviewNavigationFailureListener | null = null;
+    const emitNavigationFailure = (failure: OpenDesignHostPreviewNavigationFailure) => {
+      latestNavigationFailure = failure;
+      navigationFailureListener?.(failure);
+    };
+    const restoreHost = installMockOpenDesignHost({
+      host: {
+        preview: {
+          getLatestNavigationFailure: () => latestNavigationFailure,
+          subscribeNavigationFailure: (listener) => {
+            navigationFailureListener = listener;
+            return () => undefined;
+          },
+        },
+      },
+    });
+    try {
+      const renderViewer = (workspaceActive: boolean) => (
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile({ name: 'deck.html', path: 'deck.html' })}
+          liveHtml={'<!doctype html><html><body><main>Deck</main><script>location.reload()</script></body></html>'}
+          workspaceActive={workspaceActive}
+        />
+      );
+      const { rerender } = render(renderViewer(true));
+      const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(frame.name).toMatch(/^od-artifact-preview-srcdoc-[a-f0-9]+$/);
+      const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage');
+      fireEvent.load(frame);
+      const probe = postMessage.mock.calls.find(
+        ([message]) => (message as { type?: unknown }).type === 'od:srcdoc-transport-ready-probe',
+      )?.[0] as { generation?: string; probeId?: string } | undefined;
+      expect(probe?.generation).toBeTruthy();
+      expect(probe?.probeId).toBeTruthy();
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', {
+          source: frame.contentWindow,
+          data: {
+            type: 'od:srcdoc-transport-activated',
+            generation: probe!.generation,
+            probeId: probe!.probeId,
+            bodyComplete: true,
+          },
+        }));
+      });
+      const probesBeforeFailure = postMessage.mock.calls.filter(
+        ([message]) => (message as { type?: unknown }).type === 'od:srcdoc-transport-ready-probe',
+      ).length;
+
+      act(() => {
+        emitNavigationFailure({
+          errorCode: -3,
+          eventId: 1,
+          frameName: frame.name,
+          occurredAtMs: Date.now(),
+          validatedUrl: 'about:srcdoc',
+        });
+        vi.runAllTimers();
+      });
+
+      expect(screen.getByTestId('artifact-preview-frame')).toBe(frame);
+      expect(frame.style.display).toBe('');
+      expect(postMessage.mock.calls.filter(
+        ([message]) => (message as { type?: unknown }).type === 'od:srcdoc-transport-ready-probe',
+      )).toHaveLength(probesBeforeFailure);
+      expect(safetyEventMock).not.toHaveBeenCalled();
+
+      rerender(renderViewer(false));
+      rerender(renderViewer(true));
+      expect(screen.getByTestId('artifact-preview-frame')).toBe(frame);
+      expect(frame.style.display).toBe('');
+    } finally {
+      restoreHost();
+      vi.useRealTimers();
+    }
+  });
+
+  it('uses an exact active ERR_ABORTED to probe an unverified generation once', () => {
+    // jsdom lays out 0x0; preview diagnostics now require a visible frame.
+    vi.spyOn(HTMLIFrameElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600));
+    vi.useFakeTimers();
+    let navigationFailureListener: OpenDesignHostPreviewNavigationFailureListener | null = null;
+    const restoreHost = installMockOpenDesignHost({
+      host: {
+        preview: {
+          subscribeNavigationFailure: (listener) => {
+            navigationFailureListener = listener;
+            return () => undefined;
+          },
+        },
+      },
+    });
+    try {
+      render(
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile({ name: 'deck.html', path: 'deck.html' })}
+          liveHtml={'<!doctype html><html><body><main>Deck</main><script>location.reload()</script></body></html>'}
+          workspaceActive
+        />,
+      );
+      const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage');
+      act(() => {
+        navigationFailureListener?.({
+          errorCode: -3,
+          eventId: 1,
+          frameName: frame.name,
+          occurredAtMs: Date.now(),
+          validatedUrl: 'about:srcdoc',
+        });
+      });
+      expect(postMessage.mock.calls.filter(
+        ([message]) => (message as { type?: unknown }).type === 'od:srcdoc-transport-ready-probe',
+      )).toHaveLength(1);
+
+      act(() => {
+        vi.advanceTimersByTime(1_500);
+      });
+      expect(screen.getByTestId('artifact-preview-frame')).not.toBe(frame);
+      expect(safetyEventMock).toHaveBeenCalledTimes(1);
+    } finally {
+      restoreHost();
+      vi.useRealTimers();
+    }
+  });
+
+  it('immediately recovers an exact active Open Design blob navigation abort', () => {
+    // jsdom lays out 0x0; preview diagnostics now require a visible frame.
+    vi.spyOn(HTMLIFrameElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600));
+    vi.useFakeTimers();
+    let navigationFailureListener: OpenDesignHostPreviewNavigationFailureListener | null = null;
+    const restoreHost = installMockOpenDesignHost({
+      host: {
+        preview: {
+          subscribeNavigationFailure: (listener) => {
+            navigationFailureListener = listener;
+            return () => undefined;
+          },
+        },
+      },
+    });
+    try {
+      render(
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile({ name: 'blob-deck.html', path: 'blob-deck.html' })}
+          liveHtml={'<!doctype html><html><body><main>Deck</main><script>location.reload()</script></body></html>'}
+          workspaceActive
+        />,
+      );
+      const failedFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      const failedUrl = 'blob:od://app/failed-preview-document';
+      failedFrame.setAttribute('src', failedUrl);
+
+      act(() => {
+        navigationFailureListener?.({
+          errorCode: -3,
+          eventId: 1,
+          frameName: failedFrame.name,
+          occurredAtMs: Date.now(),
+          validatedUrl: failedUrl,
+        });
+      });
+
+      const recoveredFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(recoveredFrame).not.toBe(failedFrame);
+      expect(recoveredFrame.srcdoc).toContain('data-od-lazy-srcdoc-transport');
+      expect(safetyEventMock).toHaveBeenCalledTimes(1);
+    } finally {
+      restoreHost();
+      vi.useRealTimers();
+    }
+  });
+
+  it('probes the active unverified frame when Electron loses the aborted frame name', () => {
+    // jsdom lays out 0x0; preview diagnostics now require a visible frame.
+    vi.spyOn(HTMLIFrameElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600));
+    vi.useFakeTimers();
+    let navigationFailureListener: OpenDesignHostPreviewNavigationFailureListener | null = null;
+    const restoreHost = installMockOpenDesignHost({
+      host: {
+        preview: {
+          subscribeNavigationFailure: (listener) => {
+            navigationFailureListener = listener;
+            return () => undefined;
+          },
+        },
+      },
+    });
+    try {
+      render(
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile({ name: 'deck.html', path: 'deck.html' })}
+          liveHtml={'<!doctype html><html><body><main>Deck</main><script>location.reload()</script></body></html>'}
+          workspaceActive
+        />,
+      );
+      const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage');
+
+      act(() => {
+        navigationFailureListener?.({
+          errorCode: -3,
+          eventId: 1,
+          occurredAtMs: Date.now(),
+          validatedUrl: 'about:srcdoc',
+        });
+      });
+
+      expect(postMessage.mock.calls.filter(
+        ([message]) => (message as { type?: unknown }).type === 'od:srcdoc-transport-ready-probe',
+      )).toHaveLength(1);
+
+      act(() => {
+        vi.advanceTimersByTime(1_500);
+      });
+      expect(screen.getByTestId('artifact-preview-frame')).not.toBe(frame);
+      expect(safetyEventMock).toHaveBeenCalledTimes(1);
+    } finally {
+      restoreHost();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps live edit styles on the replacement frame and replays them when its bridge becomes ready', async () => {
+    vi.useFakeTimers();
+    let navigationFailureListener: OpenDesignHostPreviewNavigationFailureListener | null = null;
+    const restoreHost = installMockOpenDesignHost({
+      host: {
+        preview: {
+          subscribeNavigationFailure: (listener) => {
+            navigationFailureListener = listener;
+            return () => undefined;
+          },
+        },
+      },
+    });
+    try {
+      render(
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile({ name: 'deck.html', path: 'deck.html' })}
+          liveHtml={'<!doctype html><html><body><main data-od-id="hero">Deck</main><script>location.reload()</script></body></html>'}
+          workspaceActive
+        />,
+      );
+      const initialFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      act(() => {
+        navigationFailureListener?.({
+          errorCode: -3,
+          eventId: 1,
+          occurredAtMs: Date.now(),
+          validatedUrl: 'about:srcdoc',
+        });
+        vi.advanceTimersByTime(1_500);
+      });
+      const replacementFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(replacementFrame).not.toBe(initialFrame);
+      const replacementPostMessage = vi.spyOn(replacementFrame.contentWindow!, 'postMessage');
+
+      fireEvent.click(screen.getByTestId('manual-edit-mode-toggle'));
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', {
+          source: replacementFrame.contentWindow,
+          data: { type: 'od-edit-background' },
+        }));
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Pick Background' }));
+      fireEvent.click(screen.getByRole('button', { name: '#3b82f6' }));
+      const expectedStyleMessage = expect.objectContaining({
+        type: 'od-edit-preview-style',
+        id: '__body__',
+        styles: { backgroundColor: '#3b82f6' },
+      });
+      expect(replacementPostMessage).toHaveBeenCalledWith(expectedStyleMessage, '*');
+
+      replacementPostMessage.mockClear();
+      fireEvent.load(replacementFrame);
+      expect(replacementPostMessage).toHaveBeenCalledWith(expectedStyleMessage, '*');
+    } finally {
+      restoreHost();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the srcDoc iframe mounted across Code and Preview switches', () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile({ name: 'sandbox.html', path: 'sandbox.html' })}
+          liveHtml={'<!doctype html><html><body><script>location.reload()</script></body></html>'}
+        />,
+      );
+
+      const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage');
+      fireEvent.load(frame);
+      const probes = () => postMessage.mock.calls
+        .map(([message]) => message as { type?: unknown; generation?: string; probeId?: string })
+        .filter((message) => message.type === 'od:srcdoc-transport-ready-probe');
+      expect(probes()).toHaveLength(1);
+
+      safetyEventMock.mockClear();
+      fireEvent.click(screen.getByRole('tab', { name: 'Code' }));
+      expect(screen.getByTestId('artifact-preview-frame')).toBe(frame);
+      expect(frame.closest<HTMLElement>('[hidden]')).toHaveStyle({ display: 'none' });
+      expect(screen.getByText(/location\.reload/)).toBeVisible();
+      act(() => {
+        vi.advanceTimersByTime(1_500);
+      });
+      expect(safetyEventMock).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+      const previewFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(previewFrame).toBe(frame);
+      expect(previewFrame.closest<HTMLElement>('[hidden]')).toBeNull();
+      const previewPostMessage = vi.spyOn(previewFrame.contentWindow!, 'postMessage');
+      const previewProbes = () => previewPostMessage.mock.calls
+        .map(([message]) => message as { type?: unknown; generation?: string; probeId?: string })
+        .filter((message) => message.type === 'od:srcdoc-transport-ready-probe');
+      const probeCountBeforeRecoveryCheck = previewProbes().length;
+      act(() => {
+        vi.advanceTimersByTime(1_500);
+      });
+      expect(previewProbes()).toHaveLength(probeCountBeforeRecoveryCheck + 1);
+      const previewProbe = previewProbes().at(-1)!;
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', {
+          source: previewFrame.contentWindow,
+          data: {
+            type: 'od:srcdoc-transport-activated',
+            generation: previewProbe.generation,
+            probeId: previewProbe.probeId,
+            bodyComplete: true,
+          },
+        }));
+        vi.runAllTimers();
+      });
+
+      expect(safetyEventMock).not.toHaveBeenCalled();
+      expect(screen.getByTestId('artifact-preview-frame')).toBe(previewFrame);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('updates the retained srcDoc iframe when an agent edits the file in Code mode', () => {
+    const fileV1 = htmlPreviewFile({
+      name: 'agent-edit.html',
+      path: 'agent-edit.html',
+      mtime: 1_000,
+    });
+    const renderViewer = (mtime: number, liveHtml: string) => (
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={{ ...fileV1, mtime }}
+        liveHtml={liveHtml}
+        workspaceActive
+      />
+    );
+    const { rerender } = render(renderViewer(
+      1_000,
+      '<!doctype html><html><body><main>Agent V1</main><script>location.reload()</script></body></html>',
+    ));
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Code' }));
+    expect(screen.getByTestId('artifact-preview-frame')).toBe(frame);
+    expect(frame.dataset.odActive).toBe('false');
+
+    rerender(renderViewer(
+      2_000,
+      '<!doctype html><html><body><main>Agent V2</main><script>location.reload()</script></body></html>',
+    ));
+    expect(screen.getByTestId('artifact-preview-frame')).toBe(frame);
+    expect(frame.srcdoc).toContain('Agent V2');
+    expect(frame.srcdoc).not.toContain('Agent V1');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+    expect(screen.getByTestId('artifact-preview-frame')).toBe(frame);
+    expect(frame.dataset.odActive).toBe('true');
+    expect(frame.srcdoc).toContain('Agent V2');
+  });
+
+  it('prewarms hidden file-tab srcDoc updates and reactivates the latest generation without navigation', () => {
+    const fileV1 = htmlPreviewFile({
+      name: 'retained-agent-edit.html',
+      path: 'retained-agent-edit.html',
+      mtime: 1_000,
+    });
+    const renderViewer = (
+      workspaceActive: boolean,
+      mtime: number,
+      version: string,
+    ) => (
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={{ ...fileV1, mtime }}
+        liveHtml={`<!doctype html><html><body><main>${version}</main><script>location.reload()</script></body></html>`}
+        workspaceActive={workspaceActive}
+      />
+    );
+    const { rerender } = render(renderViewer(true, 1_000, 'Retained V1'));
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    const initialSrcDoc = frame.srcdoc;
+    expect(initialSrcDoc).toContain('Retained V1');
+
+    rerender(renderViewer(false, 2_000, 'Retained V2'));
+    expect(screen.getByTestId('artifact-preview-frame-srcdoc-retained-retained-agent-edit.html')).toBe(frame);
+    expect(frame.srcdoc).toContain('Retained V2');
+    expect(frame.srcdoc).not.toBe(initialSrcDoc);
+
+    rerender(renderViewer(false, 3_000, 'Retained V3'));
+    expect(frame.srcdoc).toContain('Retained V3');
+    expect(frame.srcdoc).not.toContain('Retained V2');
+    const prewarmedSrcDoc = frame.srcdoc;
+
+    rerender(renderViewer(true, 3_000, 'Retained V3'));
+    expect(screen.getByTestId('artifact-preview-frame')).toBe(frame);
+    expect(frame.srcdoc).toBe(prewarmedSrcDoc);
   });
 
   it('preserves an authored base without minting a project-scoped preview capability', async () => {
@@ -7192,7 +9982,10 @@ describe('FileViewer tweaks toolbar', () => {
     act(() => {
       window.dispatchEvent(new MessageEvent('message', {
         source: urlFrame.contentWindow,
-        data: { type: 'od:url-selection-bridge-ready' },
+        data: {
+          type: 'od:url-selection-bridge-ready',
+          href: new URL(urlFrame.getAttribute('src') ?? '', window.location.href).href,
+        },
       }));
     });
 
@@ -7388,7 +10181,117 @@ describe('FileViewer tweaks toolbar', () => {
     expect(hiddenAfterExit.srcdoc).toContain('Materialize me');
   });
 
-  it('surfaces raw-route security failures for preview assets without leaking the symlink target', async () => {
+  it('does not duplicate every iframe asset request through the local preview preflight', async () => {
+    const source = '<html><body><img src="assets/hero.png" alt="Hero"></body></html>';
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes('/api/projects/project-1/files')) {
+        return new Response(JSON.stringify({
+          files: [
+            htmlPreviewFile(),
+            baseFile({
+              name: 'assets/hero.png',
+              path: 'assets/hero.png',
+              type: 'file',
+              kind: 'image',
+              mime: 'image/png',
+            }),
+          ],
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderWithProjectWorkspace(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={htmlPreviewFile()}
+        liveHtml={source}
+      />,
+      personalWorkspaceContext(),
+    );
+
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/api/projects/project-1/files'))).toBe(true);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(fetchMock.mock.calls.filter(([input]) => (
+      String(input).includes('/api/projects/project-1/raw/assets/hero.png')
+    ))).toHaveLength(0);
+  });
+
+  it('keeps a personal srcDoc transport stable when relative-asset discovery settles', async () => {
+    const filesResponse = deferredResponse();
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const url = typeof input === 'string'
+        ? input
+        : input instanceof Request
+          ? input.url
+          : String(input);
+      if (url === '/api/projects/project-1/files') return filesResponse.promise;
+      if (url.includes('/api/projects/project-1/preview-url')) {
+        return new Response(JSON.stringify({
+          url: '/api/projects/project-1/preview/scope-personal/page.html',
+          file: 'page.html',
+          opaqueOrigin: true,
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      renderWithProjectWorkspace(
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile({ name: 'page.html', path: 'page.html' })}
+          liveHtml={'<html><body><script>localStorage.getItem("ready");</script><img src="assets/hero.png"></body></html>'}
+        />,
+        personalWorkspaceContext(),
+      );
+
+      const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(frame.getAttribute('data-od-render-mode')).toBe('srcdoc');
+      const initialTransport = frame.srcdoc;
+      const previewWindow = installSandboxedPreviewWindow(frame);
+      const post = vi.mocked(previewWindow.postMessage);
+      fireEvent.load(frame);
+      const activations = () => post.mock.calls
+        .map(([message]) => message)
+        .filter((message) => message.type === 'od:srcdoc-transport-activate');
+      await waitFor(() => expect(activations()).toHaveLength(1));
+      expect(activations()[0].html).toContain('src="assets/hero.png"');
+
+      filesResponse.resolve(new Response(JSON.stringify({
+        files: [
+          htmlPreviewFile({ name: 'page.html', path: 'page.html' }),
+          baseFile({
+            name: 'assets/hero.png',
+            path: 'assets/hero.png',
+            kind: 'image',
+            mime: 'image/png',
+          }),
+        ],
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      await waitFor(() => {
+        expect(fetchMock.mock.calls.some(([input]) => String(input) === '/api/projects/project-1/files')).toBe(true);
+      });
+      await new Promise((resolve) => window.setTimeout(resolve, 25));
+
+      expect(fetchMock.mock.calls.some(([input]) => (
+        String(input).includes('/api/projects/project-1/preview-url')
+      ))).toBe(false);
+      expect(frame.srcdoc).toBe(initialTransport);
+      expect(activations()).toHaveLength(1);
+    } finally {
+      filesResponse.resolve(new Response(JSON.stringify({ files: [] }), { status: 200 }));
+    }
+  });
+
+  it('surfaces raw-route security failures for Team preview assets without leaking the symlink target', async () => {
     const source = '<html><body><img src="assets/hero.png" alt="Hero"></body></html>';
     const fetchMock = vi.fn(async (input: string | URL | Request) => {
       const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
@@ -7424,13 +10327,14 @@ describe('FileViewer tweaks toolbar', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(
+    renderWithProjectWorkspace(
       <FileViewer
         projectId="project-1"
         projectKind="prototype"
         file={htmlPreviewFile()}
         liveHtml={source}
       />,
+      teamWorkspaceContext(),
     );
 
     const warning = await screen.findByTestId('preview-asset-warning');
@@ -7450,6 +10354,7 @@ describe('FileViewer tweaks toolbar', () => {
     // happens only after the user enters an interactive mode.
     const initialSrcDocFrame = container.querySelector('iframe[data-od-render-mode="srcdoc"]') as HTMLIFrameElement;
     expect(initialSrcDocFrame.srcdoc).toContain('data-od-lazy-srcdoc-transport');
+    const postMessage = vi.spyOn(initialSrcDocFrame.contentWindow!, 'postMessage');
 
     // Materialize once via Draw. The manual-edit bridge must already be present
     // even though Edit is NOT active — it boots dormant and only acts on the
@@ -7461,6 +10366,34 @@ describe('FileViewer tweaks toolbar', () => {
       expect(f.srcdoc).toContain('Stable doc');
       expect(f.srcdoc).toContain('data-od-edit-bridge');
       return f.srcdoc;
+    });
+    const materializedFrame = container.querySelector('iframe[data-od-render-mode="srcdoc"]') as HTMLIFrameElement;
+    const materializedGeneration = materializedFrame.srcdoc.match(
+      /data-od-srcdoc-transport-activation>[\s\S]*?var generation = "([^"]+)";/,
+    )?.[1];
+    expect(materializedGeneration).toBeTruthy();
+    fireEvent.load(materializedFrame);
+    const probe = await waitFor(() => {
+      const value = postMessage.mock.calls.find(
+        ([message]) => (
+          (message as { type?: unknown }).type === 'od:srcdoc-transport-ready-probe'
+          && (message as { generation?: unknown }).generation === materializedGeneration
+        ),
+      )?.[0] as { generation?: string; probeId?: string } | undefined;
+      expect(value?.generation).toBeTruthy();
+      expect(value?.probeId).toBeTruthy();
+      return value!;
+    });
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source: materializedFrame.contentWindow,
+        data: {
+          type: 'od:srcdoc-transport-activated',
+          generation: probe.generation,
+          probeId: probe.probeId,
+          bodyComplete: true,
+        },
+      }));
     });
 
     // Leave Draw and enter Edit. Because the edit bridge was already in the
@@ -7481,13 +10414,55 @@ describe('FileViewer tweaks toolbar', () => {
     expect(srcDocAfter).toBe(materializedSrcDoc);
   });
 
-  // The freeze / deferred-flush logic covers every interactive preview mode
-  // (`annotationFreezeActive` = Draw || Comment || Inspect; the URL freeze also
-  // covers manual Edit). Pin the non-Draw branches so a regression in any one
-  // can't slip through green. Inspect shares the exact `annotationFreezeActive`
-  // path as Comment and has no toggle in this prototype surface, so Comment
-  // stands in for both.
-  it('holds the preview steady while Comment mode is open instead of live-reloading on a file change', async () => {
+  it('does not restore a stale edit snapshot when Edit is entered again', async () => {
+    const renderViewer = (liveHtml: string) => (
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={htmlPreviewFile()}
+        liveHtml={liveHtml}
+      />
+    );
+    const firstSource = '<html><body><main data-od-id="hero">Before edit</main></body></html>';
+    const savedSource = '<html><body><main data-od-id="hero" style="color: red">Saved edit</main></body></html>';
+    const { container, rerender } = render(renderViewer(firstSource));
+
+    clickAgentTool('draw-overlay-toggle');
+    await waitFor(() => {
+      const frame = container.querySelector('iframe[data-od-render-mode="srcdoc"]') as HTMLIFrameElement;
+      expect(frame.srcdoc).toContain('Before edit');
+    });
+    clickAgentTool('draw-overlay-toggle');
+    clickAgentTool('manual-edit-mode-toggle');
+    await waitFor(() => {
+      const frame = container.querySelector('iframe[data-od-render-mode="srcdoc"]') as HTMLIFrameElement;
+      expect(frame.getAttribute('data-od-active')).toBe('true');
+      expect(frame.srcdoc).toContain('Before edit');
+    });
+
+    // A saved style updates host source while the active edit document stays
+    // frozen and receives its visual patch over postMessage.
+    rerender(renderViewer(savedSource));
+    expect((container.querySelector('iframe[data-od-render-mode="srcdoc"]') as HTMLIFrameElement).srcdoc)
+      .toContain('Before edit');
+
+    clickAgentTool('manual-edit-mode-toggle');
+    await waitFor(() => {
+      const frame = container.querySelector('iframe[data-od-render-mode="srcdoc"]') as HTMLIFrameElement;
+      expect(frame.srcdoc).toContain('Saved edit');
+    });
+    const savedSrcDoc = (container.querySelector('iframe[data-od-render-mode="srcdoc"]') as HTMLIFrameElement).srcdoc;
+
+    clickAgentTool('manual-edit-mode-toggle');
+    await waitFor(() => {
+      const frame = container.querySelector('iframe[data-od-render-mode="srcdoc"]') as HTMLIFrameElement;
+      expect(frame.getAttribute('data-od-active')).toBe('true');
+      expect(frame.srcdoc).toBe(savedSrcDoc);
+    });
+  });
+
+  // Comment mode follows live content; manual Edit keeps its existing freeze.
+  it('refreshes the preview while Comment mode stays open on a file change', async () => {
     const { rerender } = render(
       <FileViewer projectId="project-1" projectKind="prototype" file={htmlPreviewFile({ mtime: 1000 })}
         liveHtml='<html><body><main data-od-id="hero">Comment V1</main></body></html>'
@@ -7509,8 +10484,8 @@ describe('FileViewer tweaks toolbar', () => {
     await Promise.resolve();
 
     const f = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
-    expect(f.srcdoc).toContain('Comment V1');
-    expect(f.srcdoc).not.toContain('Comment V2');
+    expect(f.srcdoc).toContain('Comment V2');
+    expect(f.srcdoc).not.toContain('Comment V1');
   });
 
   it('holds the preview steady while manual Edit is open instead of live-reloading on a file change', async () => {
@@ -7600,7 +10575,10 @@ describe('FileViewer tweaks toolbar', () => {
     act(() => {
       window.dispatchEvent(new MessageEvent('message', {
         source: urlFrame.contentWindow,
-        data: { type: 'od:url-selection-bridge-ready' },
+        data: {
+          type: 'od:url-selection-bridge-ready',
+          href: new URL(urlFrame.getAttribute('src') ?? '', window.location.href).href,
+        },
       }));
     });
 
@@ -7638,7 +10616,134 @@ describe('FileViewer tweaks toolbar', () => {
     expect(srcDocFrame.srcdoc).toContain('data-od-selection-bridge');
   });
 
-  it('does not expose unscoped relative assets while a team srcDoc preview is materializing', async () => {
+  it('ignores stale URL selection bridge readiness after the preview URL changes and falls back to srcDoc comments', async () => {
+    const { rerender } = render(
+      <FileViewer projectId="project-1" projectKind="prototype" file={htmlPreviewFile({ mtime: 1710000001 })}
+        liveHtml='<html><body><main data-od-id="hero">Hero</main></body></html>'
+      />,
+    );
+
+    const urlFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    expect(urlFrame.getAttribute('data-od-render-mode')).toBe('url-load');
+    const srcA = urlFrame.getAttribute('src') ?? '';
+    expect(srcA).toContain('odPreviewBridge=selection');
+
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source: urlFrame.contentWindow,
+        data: {
+          type: 'od:url-selection-bridge-ready',
+          href: new URL(srcA, window.location.href).href,
+        },
+      }));
+    });
+
+    // Same file with a new mtime keeps the pooled iframe element and its
+    // WindowProxy; only the src (v=/odPreviewEpoch cache bust) changes.
+    rerender(
+      <FileViewer projectId="project-1" projectKind="prototype" file={htmlPreviewFile({ mtime: 1710000002 })}
+        liveHtml='<html><body><main data-od-id="hero">Hero</main></body></html>'
+      />,
+    );
+
+    await waitFor(() => {
+      expect(urlFrame.getAttribute('src')).not.toBe(srcA);
+    });
+
+    // The real navigation onLoad clears the latch and re-probes.
+    fireEvent.load(urlFrame);
+
+    // A ready posted by the PREVIOUS document (href A) must not re-latch the
+    // bridge for the currently committed document.
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source: urlFrame.contentWindow,
+        data: {
+          type: 'od:url-selection-bridge-ready',
+          href: new URL(srcA, window.location.href).href,
+        },
+      }));
+    });
+
+    fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+
+    const srcDocFrame = await waitFor(() => {
+      const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(frame.getAttribute('data-od-render-mode')).toBe('srcdoc');
+      return frame;
+    });
+    expect(srcDocFrame.srcdoc).toContain('data-od-selection-bridge');
+  });
+
+  it('accepts a URL selection bridge ready matching the current preview URL', async () => {
+    const { rerender } = render(
+      <FileViewer projectId="project-1" projectKind="prototype" file={htmlPreviewFile({ mtime: 1710000001 })}
+        liveHtml='<html><body><main data-od-id="hero">Hero</main></body></html>'
+      />,
+    );
+
+    const urlFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    const srcA = urlFrame.getAttribute('src') ?? '';
+
+    rerender(
+      <FileViewer projectId="project-1" projectKind="prototype" file={htmlPreviewFile({ mtime: 1710000002 })}
+        liveHtml='<html><body><main data-od-id="hero">Hero</main></body></html>'
+      />,
+    );
+    await waitFor(() => {
+      expect(urlFrame.getAttribute('src')).not.toBe(srcA);
+    });
+
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source: urlFrame.contentWindow,
+        data: {
+          type: 'od:url-selection-bridge-ready',
+          href: new URL(urlFrame.getAttribute('src') ?? '', window.location.href).href,
+        },
+      }));
+    });
+
+    fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+
+    // A matching-href ready keeps Comment on the URL-load engine instead of
+    // falling back to srcdoc. od:comment-mode delivery to the URL frame is
+    // covered by the "keeps the URL-loaded preview mounted when opening
+    // comments" test.
+    await waitFor(() => {
+      expect(screen.getByTestId('artifact-preview-frame')).toBe(urlFrame);
+      expect(urlFrame.getAttribute('data-od-render-mode')).toBe('url-load');
+    });
+  });
+
+  it('rejects a URL selection bridge ready without href and falls back to srcDoc comments', async () => {
+    render(
+      <FileViewer projectId="project-1" projectKind="prototype" file={htmlPreviewFile()}
+        liveHtml='<html><body><main data-od-id="hero">Hero</main></body></html>'
+      />,
+    );
+
+    const urlFrame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    expect(urlFrame.getAttribute('data-od-render-mode')).toBe('url-load');
+
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source: urlFrame.contentWindow,
+        data: { type: 'od:url-selection-bridge-ready' },
+      }));
+    });
+
+    fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+
+    const srcDocFrame = await waitFor(() => {
+      const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(frame.getAttribute('data-od-render-mode')).toBe('srcdoc');
+      return frame;
+    });
+    expect(srcDocFrame.srcdoc).toContain('data-od-selection-bridge');
+  });
+
+  it('does not expose unresolved relative assets while a team srcDoc preview is materializing', async () => {
     const filesResponse = deferredResponse();
     const projectId = 'scoped-assets-project';
     const fontPath = 'fonts/inter-variable-400.woff2';
@@ -7693,8 +10798,9 @@ describe('FileViewer tweaks toolbar', () => {
       await waitFor(() => {
         const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
         expect(frame.srcdoc).toContain(
-          `/api/projects/${projectId}/raw/${fontPath}?workspaceId=ws-1&workspaceMemberId=wm-1`,
+          `/api/projects/${projectId}/raw/${fontPath}`,
         );
+        expect(frame.srcdoc).toContain('workspaceMemberId=wm-1');
         expect(frame.srcdoc).not.toContain('../../fonts/inter-variable-400.woff2');
       });
     } finally {
@@ -7702,7 +10808,7 @@ describe('FileViewer tweaks toolbar', () => {
     }
   });
 
-  it('materializes Team deck relative assets into scoped raw URLs before showing srcDoc', async () => {
+  it('materializes Team deck relative assets into server-authorized raw URLs before showing srcDoc', async () => {
     const filesResponse = deferredResponse();
     const projectId = 'scoped-deck-assets-project';
     const deckPath = 'system/deck.html';
@@ -7755,7 +10861,7 @@ describe('FileViewer tweaks toolbar', () => {
       await waitFor(() => {
         const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
         expect(frame.srcdoc).toContain(
-          `/api/projects/${projectId}/raw/${imagePath}?workspaceId=ws-1`,
+          `/api/projects/${projectId}/raw/${imagePath}`,
         );
         expect(frame.srcdoc).toContain('workspaceMemberId=wm-1');
         expect(frame.srcdoc).not.toContain('../images/hero.png');
@@ -7849,10 +10955,10 @@ describe('FileViewer tweaks toolbar', () => {
     expect(screen.queryByText('Already sent to Claude')).toBeNull();
   });
 
-  it('does not render the comments drawer over the preview while waiting for a configured dock portal', () => {
+  it('keeps the mobile preview centered while waiting for a configured comments dock portal', () => {
     const { container } = render(
       <FileViewer
-        projectId="project-1"
+        projectId="project-mobile-comment-portal"
         projectKind="prototype"
         file={htmlPreviewFile()}
         liveHtml='<html><body><main data-od-id="hero">Hero</main></body></html>'
@@ -7860,9 +10966,121 @@ describe('FileViewer tweaks toolbar', () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole('button', { name: 'Preview viewport' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Mobile' }));
     fireEvent.click(screen.getByTestId('comment-panel-toggle'));
 
+    expect(screen.getByTestId('comment-preview-layout').classList).not.toContain(
+      'comment-preview-layer-with-side-dock',
+    );
     expect(container.querySelector('.comment-preview-layer > .comment-side-panel')).toBeNull();
+  });
+
+  it('closes a floating comment card on Escape and restores focus', async () => {
+    const portalId = 'project-comments-float';
+    render(
+      <>
+        <div id={portalId} data-testid="comment-float-host" />
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile()}
+          liveHtml='<html><body><main data-od-id="hero">Hero</main></body></html>'
+          commentPortalId={portalId}
+        />
+      </>,
+    );
+
+    const trigger = screen.getByTestId('comment-panel-toggle');
+    fireEvent.click(trigger);
+
+    const dismiss = await screen.findByRole('button', { name: /hide comments/i });
+    dismiss.focus();
+    fireEvent.keyDown(dismiss, { key: 'Escape' });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('comment-side-panel')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
+  });
+
+  it('collapses a floating comment card to a reversible rail instead of closing it', async () => {
+    const portalId = 'project-comments-collapse-rail';
+    render(
+      <>
+        <div id={portalId} data-testid="comment-float-host" />
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile()}
+          liveHtml='<html><body><main data-od-id="hero">Hero</main></body></html>'
+          commentPortalId={portalId}
+        />
+      </>,
+    );
+
+    fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+    fireEvent.click(await screen.findByRole('button', { name: /hide comments/i }));
+
+    const rail = await screen.findByTestId('comment-side-collapsed-rail');
+    expect(screen.getByTestId('comment-float-host')).toContainElement(rail);
+    expect(screen.queryByTestId('comment-side-panel')).toBeNull();
+
+    fireEvent.click(rail);
+    expect(await screen.findByTestId('comment-side-panel')).toBeTruthy();
+  });
+
+  it('keeps the comment popover open and restores focus when View all comments closes', async () => {
+    const portalId = 'project-comments-view-all';
+    render(
+      <>
+        <div id={portalId} data-testid="comment-float-host" />
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile()}
+          liveHtml='<html><body><main data-od-id="hero">Hero</main></body></html>'
+          commentPortalId={portalId}
+        />
+      </>,
+    );
+
+    clickAgentTool('board-mode-toggle');
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    window.dispatchEvent(new MessageEvent('message', {
+      source: frame.contentWindow,
+      data: {
+        type: 'od:comment-target',
+        elementId: 'hero',
+        selector: '[data-od-id="hero"]',
+        label: 'Hero',
+        text: 'Hero',
+        position: { x: 8, y: 12, width: 120, height: 48 },
+        hoverPoint: { x: 12, y: 16 },
+        htmlHint: '<main data-od-id="hero">Hero</main>',
+      },
+    }));
+
+    const viewAll = await screen.findByTestId('comment-popover-view-all');
+    fireEvent.click(viewAll);
+
+    const panel = await screen.findByTestId('comment-side-panel');
+    const dismiss = within(panel).getByRole('button', { name: /hide comments/i });
+    dismiss.focus();
+    fireEvent.click(dismiss);
+
+    const rail = await screen.findByTestId('comment-side-collapsed-rail');
+    expect(screen.getByTestId('comment-popover')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(rail));
+
+    fireEvent.click(rail);
+    const reopened = await screen.findByTestId('comment-side-panel');
+    fireEvent.keyDown(reopened, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByTestId('comment-side-panel')).toBeNull();
+      expect(screen.getByTestId('comment-popover')).toBeTruthy();
+      expect(document.activeElement).toBe(viewAll);
+    });
   });
 
   it('shows the open comment count beside the comments icon', () => {
@@ -7914,6 +11132,140 @@ describe('FileViewer tweaks toolbar', () => {
       screen.getByTestId('manual-edit-mode-toggle').compareDocumentPosition(commentsButton) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('keeps the unread dot independent from the open count and clears it only from authoritative read responses', async () => {
+    const comment = (id: string, createdAt: number, authorMemberId?: string): PreviewComment => ({
+      id, projectId: 'project-1', conversationId: 'conversation-1', filePath: 'preview.html',
+      elementId: id, selector: `[data-od-id="${id}"]`, label: id, text: '', htmlHint: '',
+      position: { x: 0, y: 0, width: 1, height: 1 }, note: id, status: 'open', createdAt, updatedAt: createdAt, authorMemberId,
+    });
+    const comments = [comment('one', 101), comment('two', 102), comment('three', 103)];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/comments/read')) {
+        return new Response(JSON.stringify(init?.method === 'PUT'
+          ? { projectId: 'project-1', filePath: 'preview.html', seenCommentIds: ['one','two','three'] }
+          : { projectId: 'project-1', filePath: 'preview.html', seenCommentIds: [] }), { headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response('{}', { headers: { 'Content-Type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<FileViewer projectId="project-1" projectKind="prototype" file={htmlPreviewFile()} liveHtml="<html><body /></html>" previewComments={comments} />);
+    const unreadBadge = await screen.findByTestId('comment-unread-dot');
+    expect(unreadBadge).toBeEmptyDOMElement();
+    expect(unreadBadge).toHaveStyle({ width: '7px', height: '7px', position: 'absolute', background: 'var(--red)' });
+    expect(screen.getByTestId('comment-panel-toggle').getAttribute('aria-label')).toBe('Comments (3)');
+    fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+    await waitFor(() => expect(screen.queryByTestId('comment-unread-dot')).toBeNull());
+    expect(screen.getByTestId('comment-panel-toggle').getAttribute('aria-label')).toBe('Comments (3)');
+  });
+
+  it('does not mark folded arrivals read until the floating rail is expanded', async () => {
+    const comment = (id: string, createdAt: number, overrides: Partial<PreviewComment> = {}): PreviewComment => ({
+      id, projectId: 'project-1', conversationId: 'conversation-1', filePath: 'preview.html',
+      elementId: id, selector: `[data-od-id="${id}"]`, label: id, text: '', htmlHint: '',
+      position: { x: 0, y: 0, width: 1, height: 1 }, note: id, status: 'open', createdAt, updatedAt: createdAt,
+      ...overrides,
+    });
+    const readRequests = vi.fn();
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).includes('/comments/read')) return new Response('{}');
+      if (init?.method === 'PUT') readRequests();
+      return new Response(JSON.stringify({ projectId: 'project-1', filePath: 'preview.html', seenCommentIds: init?.method === 'PUT' ? JSON.parse(String(init.body)).commentIds : [] }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }));
+    const portalId = 'project-comments-read-rail';
+    const initial = [comment('backfill', 99)];
+    const workspace = teamWorkspaceContext();
+    const { rerender } = render(
+      <CollabProvider value={projectWorkspaceCollabValue(workspace)}>
+        <>
+          <div id={portalId} />
+          <FileViewer projectId="project-1" projectKind="prototype" file={htmlPreviewFile()} liveHtml="<html><body /></html>" previewComments={initial} commentPortalId={portalId} />
+        </>
+      </CollabProvider>,
+    );
+
+    fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+    await waitFor(() => expect(readRequests).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: /hide comments/i }));
+    await screen.findByTestId('comment-side-collapsed-rail');
+    expect(screen.queryByTestId('comment-rail-unread-dot')).toBeNull();
+
+    rerender(
+      <CollabProvider value={projectWorkspaceCollabValue(workspace)}>
+        <>
+          <div id={portalId} />
+          <FileViewer
+            projectId="project-1"
+            projectKind="prototype"
+            file={htmlPreviewFile()}
+            liveHtml="<html><body /></html>"
+            commentPortalId={portalId}
+            previewComments={[
+              comment('external-new', 201),
+              comment('own', 300, { authorMemberId: 'wm-1' }),
+              comment('backfill', 99),
+              comment('other-file', 400, { filePath: 'other.html' }),
+              comment('sent', 500, { status: 'attached' }),
+            ]}
+          />
+        </>
+      </CollabProvider>,
+    );
+
+    await waitFor(() => expect(readRequests).toHaveBeenCalledTimes(1));
+    expect(await screen.findByTestId('comment-rail-unread-dot')).toBeVisible();
+    expect(screen.getByTestId('comment-rail-unread-dot')).toHaveStyle({ background: 'var(--red)' });
+    expect(screen.getByTestId('comment-side-collapsed-rail')).toContainElement(screen.getByTestId('comment-rail-unread-dot'));
+    fireEvent.click(screen.getByTestId('comment-side-collapsed-rail'));
+    expect(screen.queryByTestId('comment-rail-unread-dot')).toBeNull();
+    await waitFor(() => expect(readRequests).toHaveBeenCalledTimes(2));
+  });
+
+
+  it('does not light the dot for a newer trusted member self comment or another member at the read boundary', async () => {
+    const own: PreviewComment = {
+      id: 'own', projectId: 'project-1', conversationId: 'conversation-1', filePath: 'preview.html', elementId: 'own', selector: '[data-od-id="own"]', label: 'own', text: '', htmlHint: '', position: { x: 0, y: 0, width: 1, height: 1 }, note: 'own', status: 'open', createdAt: 102, updatedAt: 102, authorMemberId: 'wm-1',
+    };
+    const readFetch = vi.fn(async (input: RequestInfo | URL) => String(input).includes('/comments/read')
+      ? new Response(JSON.stringify({ projectId: 'project-1', filePath: 'preview.html', seenCommentIds: ['boundary'] }), { headers: { 'Content-Type': 'application/json' } })
+      : new Response('{}', { headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', readFetch);
+    renderWithProjectWorkspace(<FileViewer projectId="project-1" projectKind="prototype" file={htmlPreviewFile()} liveHtml="<html><body /></html>" previewComments={[own, { ...own, id: 'boundary', authorMemberId: 'wm-other', createdAt: 101, updatedAt: 101 }]} />, teamWorkspaceContext());
+    await waitFor(() => expect(readFetch.mock.calls.some(([input]) => String(input).includes('/comments/read'))).toBe(true));
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.queryByTestId('comment-unread-dot')).toBeNull();
+  });
+
+  it('keeps the unread dot after a failed read acknowledgment until a later server-confirmed retry', async () => {
+    const firstRead = deferredResponse();
+    let readWrites = 0;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).includes('/comments/read')) return new Response('{}');
+      if (init?.method === 'PUT') {
+        readWrites++;
+        return readWrites === 1 ? firstRead.promise : new Response(JSON.stringify({ projectId: 'project-1', filePath: 'preview.html', seenCommentIds: ['external'] }), { headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ projectId: 'project-1', filePath: 'preview.html', seenCommentIds: [] }), { headers: { 'Content-Type': 'application/json' } });
+    }));
+    const external: PreviewComment = {
+      id: 'external', projectId: 'project-1', conversationId: 'conversation-1', filePath: 'preview.html', elementId: 'external', selector: '[data-od-id="external"]', label: 'external', text: '', htmlHint: '', position: { x: 0, y: 0, width: 1, height: 1 }, note: 'external', status: 'open', createdAt: 103, updatedAt: 103,
+    };
+    render(<FileViewer projectId="project-1" projectKind="prototype" file={htmlPreviewFile()} liveHtml="<html><body /></html>" previewComments={[external]} />);
+    expect(await screen.findByTestId('comment-unread-dot')).toBeVisible();
+    fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+    await waitFor(() => expect(readWrites).toBe(1));
+    fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+    expect(screen.getByTestId('comment-unread-dot')).toBeVisible();
+    await act(async () => firstRead.resolve(new Response('{}', { status: 500 })));
+    expect(screen.getByTestId('comment-unread-dot')).toBeVisible();
+    fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+    await waitFor(() => expect(readWrites).toBe(2));
+    await act(async () => { await Promise.resolve(); });
+    fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+    expect(screen.queryByTestId('comment-unread-dot')).toBeNull();
   });
 
   it('keeps comments and annotation picker mutually exclusive', () => {
@@ -8136,6 +11488,7 @@ describe('FileViewer tweaks toolbar', () => {
   });
 
   it('requests the content-size bridge for powered desktop previews before auto-fitting', async () => {
+    vi.stubGlobal('crypto', webcrypto);
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockImplementation(function getBoundingClientRectMock(this: HTMLElement) {
         if (this.classList.contains('viewer-body')) return testRect(0, 0, 900, 700);
@@ -8149,6 +11502,7 @@ describe('FileViewer tweaks toolbar', () => {
       if (url === '/api/preview/isolation') {
         return new Response(JSON.stringify({
           supported: true,
+          projectOrigins: true,
           baseOrigin: 'http://127.0.0.1:48123',
           pathPrefix: 'powered',
         }), {
@@ -8184,11 +11538,16 @@ describe('FileViewer tweaks toolbar', () => {
       expect(frame.getAttribute('data-od-powered')).toBe('true');
       const src = new URL(frame.getAttribute('src') ?? '');
       expect(`${src.origin}${src.pathname}`).toBe(
-        'http://localhost:48123/api/projects/project-1/powered/powered-wide.html',
+        'http://od-a33e35d302125bbd8e647043a4025b29.localhost:48123/api/projects/project-1/powered/powered-wide.html',
       );
       expect(src.searchParams.get('v')).toBe('1710000000');
       expect(src.searchParams.get('r')).toBe('0');
-      expect(src.searchParams.getAll('odPreviewBridge')).toEqual(['scroll', 'selection', 'snapshot']);
+      expect(src.searchParams.getAll('odPreviewBridge')).toEqual([
+        'scroll',
+        'selection',
+        'snapshot',
+        'observability',
+      ]);
       expect(src.searchParams.get('odPreviewEpoch')).toMatch(/^preview-document-\d+$/);
     });
 
@@ -8547,6 +11906,7 @@ describe('FileViewer tweaks toolbar', () => {
   it('keeps saved comment pins visible while adding another comment', async () => {
     const olderComment: PreviewComment = {
       id: 'comment-older',
+      authorKey: 'a'.repeat(64),
       projectId: 'project-1',
       conversationId: 'conversation-1',
       filePath: 'preview.html',
@@ -8564,6 +11924,7 @@ describe('FileViewer tweaks toolbar', () => {
     const newerComment: PreviewComment = {
       ...olderComment,
       id: 'comment-newer',
+      authorKey: 'b'.repeat(64),
       elementId: 'pin-newer',
       selector: '[data-od-pin="pin-newer"]',
       label: 'pin-newer',
@@ -8586,8 +11947,12 @@ describe('FileViewer tweaks toolbar', () => {
     fireEvent.click(screen.getByTestId('comment-panel-toggle'));
 
     expect(screen.getByTestId('comment-side-panel')).toBeTruthy();
-    expect(screen.getByTestId('comment-saved-marker-pin-older').textContent).toBe('1');
-    expect(screen.getByTestId('comment-saved-marker-pin-newer').textContent).toBe('2');
+    expect(screen.getByTestId('comment-saved-marker-pin-older').getAttribute('data-pin-number')).toBe('1');
+    expect(screen.getByTestId('comment-saved-marker-pin-newer').getAttribute('data-pin-number')).toBe('2');
+    const olderColor = commentAuthorAvatarColor(olderComment.authorKey!);
+    const newerColor = commentAuthorAvatarColor(newerComment.authorKey!);
+    expect(screen.getByTestId('comment-saved-marker-pin-older').querySelector('button')).toHaveStyle({ background: olderColor.bg, color: olderColor.fg });
+    expect(screen.getByTestId('comment-saved-marker-pin-newer').querySelector('button')).toHaveStyle({ background: newerColor.bg, color: newerColor.fg });
 
     clickAgentTool('board-mode-toggle');
 
@@ -8612,7 +11977,7 @@ describe('FileViewer tweaks toolbar', () => {
       },
     }));
 
-    expect((await screen.findByTestId('comment-active-pin')).textContent).toBe('3');
+    expect((await screen.findByTestId('comment-active-pin')).getAttribute('data-pin-number')).toBe('3');
     expect(screen.getByTestId('comment-saved-marker-pin-newer')).toBeTruthy();
     expect(screen.getByTestId('comment-saved-marker-pin-older')).toBeTruthy();
 
@@ -8622,7 +11987,8 @@ describe('FileViewer tweaks toolbar', () => {
       expect(activeItem?.className).toContain('active');
       expect(activeItem?.getAttribute('aria-current')).toBe('true');
     });
-    expect(screen.getByTestId('comment-active-pin').textContent).toBe('2');
+    expect(screen.getByTestId('comment-active-pin').getAttribute('data-pin-number')).toBe('2');
+    expect(screen.getByTestId('comment-active-pin')).toHaveStyle({ background: newerColor.bg, color: newerColor.fg });
     expect(document.querySelector('[data-comment-id="comment-older"]')?.className).not.toContain('active');
   });
 
@@ -8673,7 +12039,7 @@ describe('FileViewer tweaks toolbar', () => {
     }));
 
     await waitFor(() => {
-      expect(screen.getByTestId('comment-saved-marker-hero').textContent).toBe('1');
+      expect(screen.getByTestId('comment-saved-marker-hero').getAttribute('data-pin-number')).toBe('1');
     });
 
     window.dispatchEvent(new MessageEvent('message', {
@@ -8690,13 +12056,13 @@ describe('FileViewer tweaks toolbar', () => {
       },
     }));
 
-    expect((await screen.findByTestId('comment-active-pin')).textContent).toBe('2');
+    expect((await screen.findByTestId('comment-active-pin')).getAttribute('data-pin-number')).toBe('2');
 
     fireEvent.click(screen.getByTestId('comment-saved-marker-hero'));
     await waitFor(() => {
       expect(document.querySelector('[data-comment-id="comment-saved"]')?.className).toContain('active');
     });
-    expect(screen.getByTestId('comment-active-pin').textContent).toBe('1');
+    expect(screen.getByTestId('comment-active-pin').getAttribute('data-pin-number')).toBe('1');
   });
 
   it('does not reuse a surviving pin number for a new comment after a deletion', async () => {
@@ -8751,7 +12117,7 @@ describe('FileViewer tweaks toolbar', () => {
     }));
 
     await waitFor(() => {
-      expect(screen.getByTestId('comment-saved-marker-hero').textContent).toBe('2');
+      expect(screen.getByTestId('comment-saved-marker-hero').getAttribute('data-pin-number')).toBe('2');
     });
 
     window.dispatchEvent(new MessageEvent('message', {
@@ -8768,9 +12134,9 @@ describe('FileViewer tweaks toolbar', () => {
       },
     }));
 
-    expect((await screen.findByTestId('comment-active-pin')).textContent).toBe('3');
+    expect((await screen.findByTestId('comment-active-pin')).getAttribute('data-pin-number')).toBe('3');
     // The surviving marker keeps its permanent number.
-    expect(screen.getByTestId('comment-saved-marker-hero').textContent).toBe('2');
+    expect(screen.getByTestId('comment-saved-marker-hero').getAttribute('data-pin-number')).toBe('2');
   });
 
   it('does not reuse a retired pin number held by a non-open comment', async () => {
@@ -8823,22 +12189,23 @@ describe('FileViewer tweaks toolbar', () => {
       },
     }));
 
-    expect((await screen.findByTestId('comment-active-pin')).textContent).toBe('3');
+    expect((await screen.findByTestId('comment-active-pin')).getAttribute('data-pin-number')).toBe('3');
     // Resolved comments render no saved marker — their number is simply retired.
     expect(screen.queryByTestId('comment-saved-marker-hero')).toBeNull();
   });
 
-  it('keeps comment marker numbers global across deck slides', async () => {
+  it('isolates deck overlay pins by slide while retaining labeled cross-slide comments in the sidebar', async () => {
     const slideOneComment: PreviewComment = {
       id: 'comment-slide-one',
       projectId: 'project-1',
       conversationId: 'conversation-1',
       filePath: 'deck.html',
-      elementId: 'slide-one-title',
-      selector: '[data-od-id="slide-one-title"]',
+      // A reused selector/id across slides must not leak this pin onto slide four.
+      elementId: 'shared-title',
+      selector: '[data-od-id="shared-title"]',
       label: 'Slide one title',
       text: 'Slide one',
-      htmlHint: '<h1 data-od-id="slide-one-title">Slide one</h1>',
+      htmlHint: '<h1 data-od-id="shared-title">Slide one</h1>',
       position: { x: 8, y: 12, width: 120, height: 48 },
       note: 'First slide note',
       status: 'open',
@@ -8849,16 +12216,27 @@ describe('FileViewer tweaks toolbar', () => {
     const slideFourComment: PreviewComment = {
       ...slideOneComment,
       id: 'comment-slide-four',
-      elementId: 'slide-four-title',
-      selector: '[data-od-id="slide-four-title"]',
+      elementId: 'shared-title',
+      selector: '[data-od-id="shared-title"]',
       label: 'Slide four title',
       text: 'Slide four',
-      htmlHint: '<h1 data-od-id="slide-four-title">Slide four</h1>',
+      htmlHint: '<h1 data-od-id="shared-title">Slide four</h1>',
       position: { x: 24, y: 32, width: 140, height: 52 },
       note: 'Fourth slide note',
       createdAt: 20,
       updatedAt: 20,
       slideIndex: 3,
+    };
+    const legacyComment: PreviewComment = {
+      ...slideOneComment,
+      id: 'comment-without-slide',
+      elementId: 'legacy-title',
+      selector: '[data-od-id="legacy-title"]',
+      label: 'Legacy title',
+      note: 'Legacy slide-agnostic note',
+      createdAt: 30,
+      updatedAt: 30,
+      slideIndex: undefined,
     };
 
     render(
@@ -8881,7 +12259,7 @@ describe('FileViewer tweaks toolbar', () => {
         })}
         isDeck
         liveHtml={'<html><body><section class="slide">one</section><section class="slide">two</section></body></html>'}
-        previewComments={[slideOneComment, slideFourComment]}
+        previewComments={[slideOneComment, slideFourComment, legacyComment]}
       />,
     );
 
@@ -8896,30 +12274,55 @@ describe('FileViewer tweaks toolbar', () => {
       data: {
         type: 'od:comment-targets',
         targets: [{
-          elementId: 'slide-four-title',
-          selector: '[data-od-id="slide-four-title"]',
+          elementId: 'shared-title',
+          selector: '[data-od-id="shared-title"]',
           label: 'Slide four title',
           text: 'Slide four',
           position: { x: 24, y: 32, width: 140, height: 52 },
-          htmlHint: '<h1 data-od-id="slide-four-title">Slide four</h1>',
+          htmlHint: '<h1 data-od-id="shared-title">Slide four</h1>',
           slideIndex: 3,
+        }, {
+          elementId: 'legacy-title',
+          selector: '[data-od-id="legacy-title"]',
+          label: 'Legacy title',
+          text: 'Legacy slide-agnostic target',
+          position: { x: 12, y: 18, width: 100, height: 36 },
+          htmlHint: '<h1 data-od-id="legacy-title">Legacy</h1>',
         }],
       },
     }));
 
     await waitFor(() => {
-      expect(screen.getByTestId('comment-saved-marker-slide-four-title').textContent).toBe('2');
+      expect(screen.getByTestId('comment-saved-marker-shared-title').getAttribute('data-pin-number')).toBe('2');
     });
-    expect(screen.queryByTestId('comment-saved-marker-slide-one-title')).toBeNull();
+    // Null slideIndex retains its slide-agnostic legacy behavior.
+    expect(screen.getByTestId('comment-saved-marker-legacy-title').getAttribute('data-pin-number')).toBe('3');
+
+    const rows = screen.getAllByTestId('comment-side-item');
+    expect(rows).toHaveLength(3);
+    const firstSlideRow = rows.find((row) => row.dataset.commentId === 'comment-slide-one')!;
+    const fourthSlideRow = rows.find((row) => row.dataset.commentId === 'comment-slide-four')!;
+    expect(within(firstSlideRow).getByText('Slide 1 / 18').closest('.comment-side-item-head')).not.toBeNull();
+    expect(within(fourthSlideRow).getByText('Slide 4 / 18').closest('.comment-side-item-head')).not.toBeNull();
+    expect(within(rows.find((row) => row.dataset.commentId === 'comment-without-slide')!).queryByText(/Slide \d+ \/ 18/)).toBeNull();
+
+    const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage');
+    postMessage.mockClear();
+    fireEvent.click(rows.find((row) => row.dataset.commentId === 'comment-slide-one')!);
+
+    // Cross-slide sidebar selection edits the comment, never the deck state.
+    expect(postMessage).not.toHaveBeenCalledWith({ type: 'od:slide', action: 'go', index: 0 }, '*');
+    expect(rows.find((row) => row.dataset.commentId === 'comment-slide-one')!.textContent).toContain('First slide note');
+    expect(screen.getByTestId('comment-saved-marker-shared-title').getAttribute('data-pin-number')).toBe('2');
   });
 
-  it('orders side comments by creation time (newest first) while keeping activity timestamps', () => {
+  it('orders side comments by creation time (newest first) and displays creation age', () => {
     // recvq5BVsolIxi: default sidebar order is "newest CREATED first", not
     // "most recently ACTIVE first" — the comment updated most recently
     // (`createdFirstUpdatedLast`, note "Latest edit") is actually the OLDER
     // of the two by creation time, so it must sort SECOND despite its
-    // updatedAt being the most recent ("just now" still renders on it, just
-    // not first in the list).
+    // updatedAt being the most recent. Its displayed age must also stay at
+    // 20 minutes, independent of the latest edit.
     const createdFirstUpdatedLast: PreviewComment = {
       id: 'comment-updated-last',
       projectId: 'project-1',
@@ -8967,9 +12370,9 @@ describe('FileViewer tweaks toolbar', () => {
     // though ITS OWN last activity ("Older edit"'s updatedAt) is older.
     expect(firstItem!.textContent).toContain('Older edit');
     // Created earliest (20 minutes ago) → sorts second, despite being the
-    // most recently ACTIVE comment ("just now").
+    // most recently ACTIVE comment. Activity cannot reset its creation age.
     expect(secondItem!.textContent).toContain('Latest edit');
-    expect(secondItem!.textContent).toContain('just now');
+    expect(secondItem!.textContent).toContain('20m ago');
   });
 
   it('does not preload non-open element comments into the picker composer', async () => {
@@ -9000,8 +12403,8 @@ describe('FileViewer tweaks toolbar', () => {
       />,
     );
 
-    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
     fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
 
     window.dispatchEvent(new MessageEvent('message', {
       source: frame.contentWindow,
@@ -9051,8 +12454,8 @@ describe('FileViewer tweaks toolbar', () => {
       />,
     );
 
-    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
     clickAgentTool('board-mode-toggle');
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
 
     window.dispatchEvent(new MessageEvent('message', {
       source: frame.contentWindow,
@@ -9124,8 +12527,8 @@ describe('FileViewer tweaks toolbar', () => {
       />,
     );
 
-    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
     fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
 
     window.dispatchEvent(new MessageEvent('message', {
       source: frame.contentWindow,
@@ -9150,7 +12553,182 @@ describe('FileViewer tweaks toolbar', () => {
     expect(screen.queryByTestId('annotation-style-summary')).toBeNull();
   });
 
-  it('switches to the comment panel after saving an annotation comment', async () => {
+  describe('picking while the composer holds unsent work', () => {
+    const discardNotice = 'You have an unsent comment. Click again to discard it and switch.';
+    const savedComment: PreviewComment = {
+      id: 'comment-saved-pin',
+      projectId: 'project-1',
+      conversationId: 'conversation-1',
+      filePath: 'preview.html',
+      elementId: 'pin-saved',
+      selector: '[data-od-pin="pin-saved"]',
+      label: 'pin-saved',
+      text: '',
+      htmlHint: '',
+      position: { x: 40, y: 52, width: 18, height: 18 },
+      note: 'Saved note',
+      status: 'open',
+      createdAt: 10,
+      updatedAt: 10,
+    };
+
+    function renderViewer(previewComments: PreviewComment[] = []) {
+      render(
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile()}
+          liveHtml='<html><body><main data-od-id="hero">Hero</main><p data-od-id="lede">Lede</p></body></html>'
+          previewComments={previewComments}
+        />,
+      );
+      fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+      const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      return frame;
+    }
+
+    function postFromPreview(frame: HTMLIFrameElement, data: Record<string, unknown>) {
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', { source: frame.contentWindow, data }));
+      });
+    }
+
+    const heroTarget = {
+      elementId: 'hero',
+      selector: '[data-od-id="hero"]',
+      label: 'Hero heading',
+      text: 'Hero',
+      position: { x: 8, y: 12, width: 312, height: 63 },
+      htmlHint: '<main data-od-id="hero">Hero</main>',
+    };
+    const ledeTarget = {
+      elementId: 'lede',
+      selector: '[data-od-id="lede"]',
+      label: 'Lede paragraph',
+      text: 'Lede',
+      position: { x: 8, y: 120, width: 312, height: 40 },
+      htmlHint: '<p data-od-id="lede">Lede</p>',
+    };
+
+    function pickElement(frame: HTMLIFrameElement, target: typeof heroTarget) {
+      postFromPreview(frame, { type: 'od:comment-target', ...target });
+    }
+
+    async function draftOnHero(frame: HTMLIFrameElement, draft: string) {
+      pickElement(frame, heroTarget);
+      const input = await screen.findByTestId('comment-popover-input') as HTMLTextAreaElement;
+      fireEvent.change(input, { target: { value: draft } });
+    }
+
+    function composerDraft() {
+      return (screen.getByTestId('comment-popover-input') as HTMLTextAreaElement).value;
+    }
+
+    function composerTitle() {
+      return screen.getByTestId('comment-popover').querySelector('.comment-popover-title')?.textContent;
+    }
+
+    function expectDraftKeptOnHero(draft: string) {
+      expect(composerDraft()).toBe(draft);
+      expect(composerTitle()).toBe('Hero heading');
+      expect(screen.getByText(discardNotice)).toBeTruthy();
+    }
+
+    it('keeps the draft and its target on the first element pick, and discards on the second', async () => {
+      const frame = renderViewer();
+      await draftOnHero(frame, 'Unsent thought');
+      expect(screen.queryByText(discardNotice)).toBeNull();
+
+      pickElement(frame, ledeTarget);
+      expectDraftKeptOnHero('Unsent thought');
+
+      pickElement(frame, ledeTarget);
+      expect(composerTitle()).toBe('Lede paragraph');
+      expect(composerDraft()).toBe('');
+      expect(screen.queryByText(discardNotice)).toBeNull();
+    });
+
+    it('retargets at once when the composer holds nothing unsent', async () => {
+      const frame = renderViewer();
+      pickElement(frame, heroTarget);
+      await screen.findByTestId('comment-popover-input');
+
+      pickElement(frame, ledeTarget);
+      expect(composerTitle()).toBe('Lede paragraph');
+      expect(screen.queryByText(discardNotice)).toBeNull();
+    });
+
+    it('disarms the pending discard when the draft is edited', async () => {
+      const frame = renderViewer();
+      await draftOnHero(frame, 'Unsent thought');
+      pickElement(frame, ledeTarget);
+      expect(screen.getByText(discardNotice)).toBeTruthy();
+
+      fireEvent.change(screen.getByTestId('comment-popover-input'), {
+        target: { value: 'Unsent thought, continued' },
+      });
+      expect(screen.queryByText(discardNotice)).toBeNull();
+
+      pickElement(frame, ledeTarget);
+      expectDraftKeptOnHero('Unsent thought, continued');
+    });
+
+    it('guards a lasso selection the same way', async () => {
+      const frame = renderViewer();
+      postFromPreview(frame, { type: 'od:comment-targets', targets: [heroTarget, ledeTarget] });
+      await draftOnHero(frame, 'Unsent thought');
+      const lasso = {
+        type: 'od:pod-select',
+        points: [{ x: 4, y: 110 }, { x: 330, y: 110 }, { x: 330, y: 170 }, { x: 4, y: 170 }, { x: 4, y: 110 }],
+      };
+
+      postFromPreview(frame, lasso);
+      expectDraftKeptOnHero('Unsent thought');
+
+      postFromPreview(frame, lasso);
+      expect(composerTitle()).not.toBe('Hero heading');
+      expect(composerDraft()).toBe('');
+    });
+
+    it('guards opening a saved pin the same way', async () => {
+      const frame = renderViewer([savedComment]);
+      await draftOnHero(frame, 'Unsent thought');
+      const pin = screen.getByRole('button', { name: 'Open comment for pin-saved' });
+
+      fireEvent.click(pin);
+      expectDraftKeptOnHero('Unsent thought');
+
+      fireEvent.click(pin);
+      expect(composerDraft()).toBe('Saved note');
+      expect(screen.queryByText(discardNotice)).toBeNull();
+    });
+
+    it('guards selecting a comment in the side panel the same way', async () => {
+      const frame = renderViewer([savedComment]);
+      await draftOnHero(frame, 'Unsent thought');
+      const card = screen.getByText('Saved note');
+
+      fireEvent.click(card);
+      expectDraftKeptOnHero('Unsent thought');
+
+      fireEvent.click(card);
+      expect(composerDraft()).toBe('Saved note');
+      expect(screen.queryByText(discardNotice)).toBeNull();
+    });
+
+    it('lets an opened saved comment go without a notice while its note is unchanged', async () => {
+      const frame = renderViewer([savedComment]);
+      fireEvent.click(screen.getByRole('button', { name: 'Open comment for pin-saved' }));
+      expect((await screen.findByTestId('comment-popover-input') as HTMLTextAreaElement).value)
+        .toBe('Saved note');
+
+      pickElement(frame, heroTarget);
+      expect(composerTitle()).toBe('Hero heading');
+      expect(screen.queryByText(discardNotice)).toBeNull();
+    });
+  });
+
+  it('keeps the comment panel closed after saving an annotation comment', async () => {
     function Harness() {
       const [comments, setComments] = useState<PreviewComment[]>([]);
       return (
@@ -9190,8 +12768,8 @@ describe('FileViewer tweaks toolbar', () => {
 
     render(<Harness />);
 
+    clickAgentTool('board-mode-toggle');
     const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
-    fireEvent.click(screen.getByTestId('comment-panel-toggle'));
 
     window.dispatchEvent(new MessageEvent('message', {
       source: frame.contentWindow,
@@ -9206,18 +12784,25 @@ describe('FileViewer tweaks toolbar', () => {
       },
     }));
 
+    vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation((data: unknown) => {
+      const request = data as { validateForSave?: boolean; requestId: string; selector: string };
+      if (!request.validateForSave) return;
+      queueMicrotask(() => window.dispatchEvent(new MessageEvent('message', { source: frame.contentWindow,
+        data: { type: 'od:comment-active-target-update', documentVersion: frame.dataset.odRenderMode === 'srcdoc'
+            ? `srcdoc:${new DOMParser().parseFromString(frame.srcdoc, 'text/html').querySelector('template[data-od-srcdoc-transport-body-complete]')?.getAttribute('data-od-srcdoc-transport-body-complete') ?? ''}`
+            : `url:${frame.src}`, requestId: request.requestId,
+          requestedSelector: request.selector, selector: '[data-od-id="hero"]', elementId: 'hero',
+          position: { x: 8, y: 12, width: 120, height: 48 } } })));
+    });
+
     const input = await screen.findByTestId('comment-popover-input');
-    expect(screen.getByTestId('comment-side-panel')).toBeTruthy();
+    expect(screen.queryByTestId('comment-side-panel')).toBeNull();
     fireEvent.change(input, { target: { value: '加大字号' } });
     fireEvent.click(screen.getByTestId('comment-popover-save'));
 
     await waitFor(() => expect(screen.queryByTestId('comment-popover')).toBeNull());
-    expect(screen.getByTestId('comment-side-panel')).toBeTruthy();
-    expect(screen.getByTestId('comment-panel-toggle').getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('加大字号')).toBeTruthy();
-    const activeItem = document.querySelector('[data-comment-id="comment-saved"]');
-    expect(activeItem?.className).toContain('active');
-    expect(activeItem?.getAttribute('aria-current')).toBe('true');
+    expect(screen.queryByTestId('comment-side-panel')).toBeNull();
+    expect(screen.getByText('Comment saved')).toBeTruthy();
   });
 
   it('keeps saved marker numbers stable after saving another comment', async () => {
@@ -9298,8 +12883,8 @@ describe('FileViewer tweaks toolbar', () => {
 
     fireEvent.click(screen.getByTestId('comment-panel-toggle'));
 
-    expect(screen.getByTestId('comment-saved-marker-pin-older').textContent).toBe('1');
-    expect(screen.getByTestId('comment-saved-marker-pin-newer').textContent).toBe('2');
+    expect(screen.getByTestId('comment-saved-marker-pin-older').getAttribute('data-pin-number')).toBe('1');
+    expect(screen.getByTestId('comment-saved-marker-pin-newer').getAttribute('data-pin-number')).toBe('2');
 
     const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
     window.dispatchEvent(new MessageEvent('message', {
@@ -9316,14 +12901,25 @@ describe('FileViewer tweaks toolbar', () => {
       },
     }));
 
+    vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation((data: unknown) => {
+      const request = data as { validateForSave?: boolean; requestId: string; selector: string };
+      if (!request.validateForSave) return;
+      queueMicrotask(() => window.dispatchEvent(new MessageEvent('message', { source: frame.contentWindow,
+        data: { type: 'od:comment-active-target-update', documentVersion: frame.dataset.odRenderMode === 'srcdoc'
+            ? `srcdoc:${new DOMParser().parseFromString(frame.srcdoc, 'text/html').querySelector('template[data-od-srcdoc-transport-body-complete]')?.getAttribute('data-od-srcdoc-transport-body-complete') ?? ''}`
+            : `url:${frame.src}`, requestId: request.requestId,
+          requestedSelector: request.selector, selector: '[data-od-id="hero"]', elementId: 'hero',
+          position: { x: 8, y: 12, width: 120, height: 48 } } })));
+    });
+
     const input = await screen.findByTestId('comment-popover-input');
     fireEvent.change(input, { target: { value: 'Third comment' } });
     fireEvent.click(screen.getByTestId('comment-popover-save'));
 
     await waitFor(() => {
-      expect(screen.getByTestId('comment-saved-marker-pin-older').textContent).toBe('1');
-      expect(screen.getByTestId('comment-saved-marker-pin-newer').textContent).toBe('2');
-      expect(screen.getByTestId('comment-saved-marker-hero').textContent).toBe('3');
+      expect(screen.getByTestId('comment-saved-marker-pin-older').getAttribute('data-pin-number')).toBe('1');
+      expect(screen.getByTestId('comment-saved-marker-pin-newer').getAttribute('data-pin-number')).toBe('2');
+      expect(screen.getByTestId('comment-saved-marker-hero').getAttribute('data-pin-number')).toBe('3');
     });
   });
 
@@ -9343,8 +12939,8 @@ describe('FileViewer tweaks toolbar', () => {
       />,
     );
 
-    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
     fireEvent.click(screen.getByTestId('board-mode-toggle'));
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
     window.dispatchEvent(new MessageEvent('message', {
       source: frame.contentWindow,
       data: {
@@ -9357,6 +12953,17 @@ describe('FileViewer tweaks toolbar', () => {
         htmlHint: '<main data-od-id="hero">Hero</main>',
       },
     }));
+
+    vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation((data: unknown) => {
+      const request = data as { validateForSave?: boolean; requestId: string; selector: string };
+      if (!request.validateForSave) return;
+      queueMicrotask(() => window.dispatchEvent(new MessageEvent('message', { source: frame.contentWindow,
+        data: { type: 'od:comment-active-target-update', documentVersion: frame.dataset.odRenderMode === 'srcdoc'
+            ? `srcdoc:${new DOMParser().parseFromString(frame.srcdoc, 'text/html').querySelector('template[data-od-srcdoc-transport-body-complete]')?.getAttribute('data-od-srcdoc-transport-body-complete') ?? ''}`
+            : `url:${frame.src}`, requestId: request.requestId,
+          requestedSelector: request.selector, selector: '[data-od-id="hero"]', elementId: 'hero',
+          position: { x: 8, y: 12, width: 120, height: 48 } } })));
+    });
 
     const input = await screen.findByTestId('comment-popover-input');
     fireEvent.change(input, { target: { value: '加大字号' } });
@@ -9390,8 +12997,8 @@ describe('FileViewer tweaks toolbar', () => {
       />,
     );
 
-    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
     fireEvent.click(screen.getByTestId('board-mode-toggle'));
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
     window.dispatchEvent(new MessageEvent('message', {
       source: frame.contentWindow,
       data: {
@@ -9404,6 +13011,17 @@ describe('FileViewer tweaks toolbar', () => {
         htmlHint: '<main data-od-id="hero">Hero</main>',
       },
     }));
+
+    vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation((data: unknown) => {
+      const request = data as { validateForSave?: boolean; requestId: string; selector: string };
+      if (!request.validateForSave) return;
+      queueMicrotask(() => window.dispatchEvent(new MessageEvent('message', { source: frame.contentWindow,
+        data: { type: 'od:comment-active-target-update', documentVersion: frame.dataset.odRenderMode === 'srcdoc'
+            ? `srcdoc:${new DOMParser().parseFromString(frame.srcdoc, 'text/html').querySelector('template[data-od-srcdoc-transport-body-complete]')?.getAttribute('data-od-srcdoc-transport-body-complete') ?? ''}`
+            : `url:${frame.src}`, requestId: request.requestId,
+          requestedSelector: request.selector, selector: '[data-od-id="hero"]', elementId: 'hero',
+          position: { x: 8, y: 12, width: 120, height: 48 } } })));
+    });
 
     const input = await screen.findByTestId('comment-popover-input') as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: '保留这个评论' } });
@@ -9445,8 +13063,8 @@ describe('FileViewer tweaks toolbar', () => {
       />,
     );
 
-    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
     clickAgentTool('board-mode-toggle');
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
 
     const target = {
       elementId: 'hero',
@@ -9503,8 +13121,8 @@ describe('FileViewer tweaks toolbar', () => {
       />,
     );
 
-    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
     clickAgentTool('board-mode-toggle');
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
 
     const target = {
       elementId: 'hero',
@@ -9554,8 +13172,8 @@ describe('FileViewer tweaks toolbar', () => {
       />,
     );
 
-    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
     clickAgentTool('board-mode-toggle');
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
 
     const target = {
       elementId: 'hero',
@@ -9599,8 +13217,8 @@ describe('FileViewer tweaks toolbar', () => {
       />,
     );
 
-    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
     clickAgentTool('board-mode-toggle');
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
 
     const target = {
       elementId: 'hero',
@@ -9731,7 +13349,7 @@ describe('FileViewer tweaks toolbar', () => {
     expect(screen.getByTestId('comment-saved-marker-pin-delete-rejected')).toBeTruthy();
   });
 
-  it('keeps a saved comment when send is rejected and removes it only after queue acceptance', async () => {
+  it('keeps a saved comment when send is rejected and still keeps it after queue acceptance', async () => {
     const comment: PreviewComment = {
       id: 'comment-send-result',
       projectId: 'project-1',
@@ -9780,11 +13398,12 @@ describe('FileViewer tweaks toolbar', () => {
     });
     fireEvent.click(screen.getByTestId('comment-add-send'));
     await waitFor(() => expect(onSendBoardCommentAttachments).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(onRemovePreviewComment).toHaveBeenCalledWith(comment.id));
     await waitFor(() => expect(screen.queryByTestId('comment-popover')).toBeNull());
+    expect(onRemovePreviewComment).not.toHaveBeenCalled();
+    expect(screen.getByTestId('comment-saved-marker-pin-send-result')).toBeTruthy();
   });
 
-  it('keeps a queued saved comment visible when no persistence removal callback exists', async () => {
+  it('closes the composer and keeps a queued saved comment when no removal callback exists', async () => {
     const comment: PreviewComment = {
       id: 'comment-send-without-removal',
       projectId: 'project-1',
@@ -9796,7 +13415,7 @@ describe('FileViewer tweaks toolbar', () => {
       text: '',
       htmlHint: '',
       position: { x: 40, y: 52, width: 18, height: 18 },
-      note: 'Keep until persistence can remove me',
+      note: 'Keep me after the hand-off',
       status: 'open',
       createdAt: Date.now(),
       updatedAt: Date.now(),
@@ -9824,11 +13443,11 @@ describe('FileViewer tweaks toolbar', () => {
     fireEvent.click(screen.getByTestId('comment-add-send'));
 
     await waitFor(() => expect(onSendBoardCommentAttachments).toHaveBeenCalledTimes(1));
-    expect(screen.getByTestId('comment-popover-input')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId('comment-popover')).toBeNull());
     expect(screen.getByTestId('comment-saved-marker-pin-send-without-removal')).toBeTruthy();
   });
 
-  it('removes only comments that were queued before a later selected send is rejected', async () => {
+  it('deselects only comments that were queued before a later selected send is rejected, deleting none', async () => {
     const comments: PreviewComment[] = [
       {
         id: 'comment-partial-first',
@@ -9898,10 +13517,152 @@ describe('FileViewer tweaks toolbar', () => {
     fireEvent.click(screen.getByTestId('comment-side-send-claude'));
 
     await waitFor(() => expect(onSendBoardCommentAttachments).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(removed).toEqual([comments[0]!.id]));
-    expect(screen.queryByText('First queued comment')).toBeNull();
+    await waitFor(() => {
+      expect(screen.getByTestId('comment-side-selectbar').textContent).toContain('1 selected');
+    });
+    expect(removed).toEqual([]);
+    expect(screen.getByText('First queued comment')).toBeTruthy();
     expect(screen.getByText('Second rejected comment')).toBeTruthy();
-    expect(screen.getByTestId('comment-side-selectbar').textContent).toContain('1 selected');
+  });
+
+  it('offers no second hand-off for a comment that is already applying', async () => {
+    const base = {
+      projectId: 'project-1',
+      conversationId: 'conversation-1',
+      filePath: 'preview.html',
+      text: '',
+      htmlHint: '',
+      createdAt: 10,
+      updatedAt: 10,
+    };
+    const comments: PreviewComment[] = [
+      {
+        ...base,
+        id: 'comment-already-applying',
+        elementId: 'pin-already-applying',
+        selector: '[data-od-pin="pin-already-applying"]',
+        label: 'pin-already-applying',
+        position: { x: 20, y: 24, width: 18, height: 18 },
+        note: 'Already with the agent',
+        status: 'applying',
+      },
+      {
+        ...base,
+        id: 'comment-still-open',
+        elementId: 'pin-still-open',
+        selector: '[data-od-pin="pin-still-open"]',
+        label: 'pin-still-open',
+        position: { x: 48, y: 24, width: 18, height: 18 },
+        note: 'Not handed off yet',
+        status: 'open',
+      },
+    ];
+    const onSendBoardCommentAttachments = vi.fn().mockResolvedValue({
+      status: 'queued',
+      commentIds: ['comment-still-open'],
+    });
+
+    render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={htmlPreviewFile()}
+        liveHtml='<html><body><main data-od-id="hero">Hero</main></body></html>'
+        previewComments={comments}
+        onSendBoardCommentAttachments={onSendBoardCommentAttachments}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+    expect(screen.queryByText('Already with the agent')).toBeNull();
+    expect(screen.queryByTestId('comment-saved-marker-pin-already-applying')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open comment for pin-already-applying' })).toBeNull();
+    const selectButtons = screen.getAllByRole('button', { name: 'Select' });
+    expect(selectButtons).toHaveLength(1);
+    fireEvent.click(selectButtons[0]!);
+    fireEvent.click(screen.getByTestId('comment-side-send-claude'));
+
+    await waitFor(() => expect(onSendBoardCommentAttachments).toHaveBeenCalledTimes(1));
+    expect(onSendBoardCommentAttachments.mock.calls[0]![0]).toEqual([
+      expect.objectContaining({ id: 'comment-still-open' }),
+    ]);
+  });
+
+  it('keeps delivered external comments unhighlighted and sends them through the member send-to-chat path for a confirmed owner', async () => {
+    const comments: PreviewComment[] = [
+      {
+        id: 'external-comment', projectId: 'project-1', conversationId: 'conversation-1',
+        filePath: 'preview.html', elementId: 'external-anchor', selector: '[data-od-id="external-anchor"]',
+        label: 'External anchor', text: 'External target', htmlHint: '<p data-od-id="external-anchor">',
+        position: { x: 12, y: 24, width: 180, height: 40 }, note: 'External feedback.', status: 'open',
+        authorKind: 'user', authorAppUserId: 'share-user-1', authorDisplayName: 'Avery Visitor',
+        authorKey: 'share-user-key', createdAt: 10, updatedAt: 10,
+      },
+      {
+        id: 'member-comment', projectId: 'project-1', conversationId: 'conversation-1',
+        filePath: 'preview.html', elementId: 'member-anchor', selector: '[data-od-id="member-anchor"]',
+        label: 'Member anchor', text: 'Member target', htmlHint: '<p data-od-id="member-anchor">',
+        position: { x: 36, y: 48, width: 220, height: 52 }, note: 'Member feedback.', status: 'open',
+        authorKind: 'member', authorMemberId: 'member-2', authorDisplayName: 'Morgan Member',
+        authorKey: 'member-key', createdAt: 20, updatedAt: 20,
+      },
+    ];
+    const onSendBoardCommentAttachments = vi.fn().mockResolvedValue({
+      status: 'queued',
+      commentIds: comments.map((comment) => comment.id),
+    });
+    const ownerWorkspace = {
+      ...teamWorkspaceContext(),
+      role: 'owner' as const,
+      permissions: buildWorkspacePermissions({ role: 'owner', lifecycleState: 'active' }),
+    };
+    const ownerCollab: CollabContextValue = {
+      ...projectWorkspaceCollabValue(ownerWorkspace),
+      enabled: true,
+      member: { memberId: 'owner-member', name: 'Owner', role: 'owner' },
+      isOwner: true,
+      isEffectiveOwner: true,
+      writerAuthority: 'allowed',
+    };
+
+    render(
+      <CollabProvider value={ownerCollab}>
+        <FileViewer
+          projectId="project-1"
+          projectKind="prototype"
+          file={htmlPreviewFile()}
+          liveHtml='<html><body><p data-od-id="external-anchor">External target</p><p data-od-id="member-anchor">Member target</p></body></html>'
+          previewComments={comments}
+          onSendBoardCommentAttachments={onSendBoardCommentAttachments}
+        />
+      </CollabProvider>,
+    );
+
+    fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+    const rows = await screen.findAllByTestId('comment-side-item');
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.className).not.toMatch(/highlight/i);
+    }
+
+    const selectButtons = screen.getAllByRole('button', { name: 'Select' });
+    expect(selectButtons).toHaveLength(2);
+    for (const button of selectButtons) fireEvent.click(button);
+    fireEvent.click(screen.getByTestId('comment-side-send-claude'));
+
+    await waitFor(() => expect(onSendBoardCommentAttachments).toHaveBeenCalledTimes(1));
+    expect(onSendBoardCommentAttachments.mock.calls[0]?.[0]).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        id: 'external-comment', comment: 'External feedback.', filePath: 'preview.html',
+        elementId: 'external-anchor', selector: '[data-od-id="external-anchor"]',
+        pagePosition: { x: 12, y: 24, width: 180, height: 40 },
+      }),
+      expect.objectContaining({
+        id: 'member-comment', comment: 'Member feedback.', filePath: 'preview.html',
+        elementId: 'member-anchor', selector: '[data-od-id="member-anchor"]',
+        pagePosition: { x: 36, y: 48, width: 220, height: 52 },
+      }),
+    ]));
   });
 
   it('moves focus between comment side panel toggles when collapsing and expanding without a pre-focused click target', async () => {
@@ -9953,6 +13714,7 @@ describe('FileViewer tweaks toolbar', () => {
 
     expect(screen.getByTestId('comment-side-panel')).toBeTruthy();
     expect(screen.getByText('不要github，换成微信')).toBeTruthy();
+    expect(screen.getByText('1. GitHub')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Select all' }).hasAttribute('disabled')).toBe(true);
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
     fireEvent.click(screen.getByText('不要github，换成微信').closest('[data-testid="comment-side-item"]')!);
@@ -10074,9 +13836,49 @@ describe('FileViewer tweaks toolbar', () => {
       expect(item.querySelector('.comment-side-avatar')?.textContent).toBe('琼');
     });
     expect(within(item).getByText(/琼羽/)).toBeTruthy();
+    expect(within(item).getByText(/comment.authorRole.owner/)).toBeTruthy();
   });
 
-  it('leaves a comment by an unresolved other member on its id-only rendering', async () => {
+  it.each(['personal', 'team'] as const)('matches saved, active and draft initials to the current user in a %s workspace with an empty roster', async workspaceType => {
+    const context = {
+      ...(workspaceType === 'personal' ? personalWorkspaceContext() : teamWorkspaceContext()),
+      workspaceMemberId: 'wm-self', displayName: '琼羽',
+    };
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/api/workspace/context')) return Response.json({ context });
+      if (String(input).includes('/api/workspace/members')) return Response.json({ members: [] });
+      return Response.json({});
+    }));
+    const comment: PreviewComment = {
+      id: 'mine', projectId: 'project-1', conversationId: 'conversation-1', filePath: 'preview.html',
+      elementId: 'hero-copy', selector: '[data-od-id="hero-copy"]', label: 'Hero', text: 'Hero',
+      htmlHint: '<p data-od-id="hero-copy">Hero</p>', position: { x: 16, y: 24, width: 320, height: 48 },
+      note: 'My comment', status: 'open', authorMemberId: 'wm-self', createdAt: 10, updatedAt: 10,
+    };
+    renderWithProjectWorkspace(<FileViewer projectId="project-1" projectKind="prototype"
+      file={htmlPreviewFile()} liveHtml='<html><body><p data-od-id="hero-copy">Hero</p></body></html>'
+      previewComments={[comment]} />, context);
+    fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+    const row = await screen.findByTestId('comment-side-item');
+    await waitFor(() => expect(row.querySelector('.comment-side-avatar')).toHaveTextContent('琼'));
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    act(() => window.dispatchEvent(new MessageEvent('message', { source: frame.contentWindow, data: {
+      type: 'od:comment-targets', targets: [{ elementId: comment.elementId, selector: comment.selector,
+        label: comment.label, text: comment.text, htmlHint: comment.htmlHint, position: comment.position }],
+    } })));
+    const pin = await screen.findByTestId('comment-saved-marker-hero-copy');
+    expect(pin.querySelector('.comment-saved-pin')).toHaveTextContent('琼');
+    fireEvent.click(pin);
+    expect(await screen.findByTestId('comment-active-pin')).toHaveTextContent('琼');
+    act(() => window.dispatchEvent(new MessageEvent('message', { source: frame.contentWindow, data: {
+      type: 'od:comment-target', elementId: 'new-target', selector: 'h2', label: 'New target', text: '', htmlHint: '',
+      position: { x: 16, y: 80, width: 100, height: 30 },
+    } })));
+    expect(await screen.findByTestId('comment-active-pin')).toHaveTextContent('琼');
+    expect(screen.getByTestId('comment-active-pin')).toHaveAttribute('data-pin-number', '2');
+  });
+
+  it('renders an unresolved member from its trusted display-name snapshot', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
@@ -10102,6 +13904,7 @@ describe('FileViewer tweaks toolbar', () => {
       note: 'Tighten this headline.',
       status: 'open',
       authorMemberId: 'wm-someone-else',
+      authorDisplayName: 'Snapshot Member',
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
@@ -10125,8 +13928,237 @@ describe('FileViewer tweaks toolbar', () => {
     );
 
     const item = await screen.findByTestId('comment-side-item');
-    expect(item.querySelector('.comment-side-avatar')).toBeNull();
-    expect(within(item).queryByText(/琼羽/)).toBeNull();
+    expect(item.querySelector('.comment-side-avatar')?.textContent).toBe('S');
+    expect(within(item).getByText(/Snapshot Member/)).toBeTruthy();
+    expect(within(item).queryByText(/Open Design 用户/)).toBeNull();
+  });
+
+  it('uses the shared 30-color author palette with stable selection', () => {
+    expect(COMMENT_AUTHOR_AVATAR_COLORS).toEqual([
+      { bg: '#7DB7FF', fg: '#144582' },
+      { bg: '#FFB86B', fg: '#803D12' },
+      { bg: '#B19AFF', fg: '#482D80' },
+      { bg: '#6DDDB1', fg: '#155C40' },
+      { bg: '#FF92BC', fg: '#7D234C' },
+      { bg: '#F7D45B', fg: '#75560C' },
+      { bg: '#69D5F0', fg: '#155365' },
+      { bg: '#FF9B85', fg: '#733526' },
+      { bg: '#8DE56C', fg: '#285728' },
+      { bg: '#D58FFF', fg: '#5A2C6D' },
+      { bg: '#91A9FF', fg: '#283F75' },
+      { bg: '#FFC76B', fg: '#634E28' },
+      { bg: '#68DEC9', fg: '#1C5C53' },
+      { bg: '#FF8BC7', fg: '#702D48' },
+      { bg: '#BDE66A', fg: '#445D20' },
+      { bg: '#B78AFF', fg: '#442C64' },
+      { bg: '#5ED9B3', fg: '#1B5349' },
+      { bg: '#FF939D', fg: '#6E342E' },
+      { bg: '#78C7FF', fg: '#2E516A' },
+      { bg: '#F5CF63', fg: '#6B5118' },
+      { bg: '#9AE883', fg: '#375C38' },
+      { bg: '#EA8AD7', fg: '#563450' },
+      { bg: '#6EDA94', fg: '#274E38' },
+      { bg: '#9E9BFF', fg: '#363861' },
+      { bg: '#FFA277', fg: '#6C3F1D' },
+      { bg: '#ABE779', fg: '#3D6030' },
+      { bg: '#68D4E6', fg: '#285567' },
+      { bg: '#D99AFA', fg: '#63365A' },
+      { bg: '#FFD17C', fg: '#625034' },
+      { bg: '#6CDCD9', fg: '#33585E' },
+    ]);
+    expect(commentAuthorAvatarColor('external-author')).toEqual({ bg: '#D99AFA', fg: '#63365A' });
+  });
+
+  it('does not borrow identity ids for avatar color while authoritative authorKey is unavailable', async () => {
+    const comment = (id: string, kind: 'user' | 'member', identity: string): PreviewComment => ({
+      id, projectId: 'project-1', conversationId: 'conversation-1', filePath: 'preview.html',
+      elementId: id, selector: '[data-od-id="hero-copy"]', label: 'Hero copy', text: 'Hero copy',
+      htmlHint: '<p data-od-id="hero-copy">', position: { x: 16, y: 24, width: 320, height: 48 },
+      note: 'Feedback.', status: 'open', authorKind: kind, authorDisplayName: 'Same Person',
+      ...(kind === 'user' ? {authorAppUserId: identity} : {authorMemberId: identity}),
+      createdAt: 10, updatedAt: 10,
+    });
+    render(<CommentSidePanel comments={[
+      comment('external', 'user', 'q9hux'), comment('member', 'member', 'bk05z4'),
+    ]} selectedIds={new Set()} activeCommentId={null} collapsed={false}
+      onCollapsedChange={() => {}} onToggleSelect={() => {}} onSelectAll={() => {}}
+      onClearSelection={() => {}} onReply={() => {}} onSendSelected={() => {}} sending={false} t={t} />);
+    const items = await screen.findAllByTestId('comment-side-item');
+    const colors = items.map(item => item.querySelector<HTMLElement>('.comment-side-avatar')?.style.background);
+    const expected = document.createElement('span');
+    expected.style.background = commentAuthorAvatarColor('').bg;
+    expect(colors).toEqual([expected.style.background, expected.style.background]);
+  });
+
+  it('renders the same human with one authorKey color across public and team comment identities', async () => {
+    const key = 'b'.repeat(64);
+    const base: PreviewComment = {
+      id: 'visitor', projectId: 'project-1', conversationId: 'conversation-1',
+      filePath: 'preview.html', elementId: 'hero', selector: '[data-od-id="hero"]',
+      label: 'Hero', text: 'Hero', htmlHint: '<p>', position: { x: 1, y: 2, width: 3, height: 4 },
+      note: 'Feedback', status: 'open', authorDisplayName: 'Same Person', authorKey: key,
+      createdAt: 10, updatedAt: 10,
+    };
+    render(<CommentSidePanel comments={[
+      { ...base, authorKind: 'user', authorAppUserId: 'account-1' },
+      { ...base, id: 'member', authorKind: 'member', authorMemberId: 'member-9' },
+    ]} selectedIds={new Set()} activeCommentId={null} collapsed={false}
+      onCollapsedChange={() => {}} onToggleSelect={() => {}} onSelectAll={() => {}}
+      onClearSelection={() => {}} onReply={() => {}} onSendSelected={() => {}} sending={false} t={t} />);
+    const items = await screen.findAllByTestId('comment-side-item');
+    const swatch = commentAuthorAvatarColor(key);
+    const expected = document.createElement('span');
+    expected.style.background = swatch.bg;
+    expected.style.color = swatch.fg;
+    expect(items.map(item => item.querySelector<HTMLElement>('.comment-side-avatar')?.style.background))
+      .toEqual([expected.style.background, expected.style.background]);
+    expect(items.map(item => item.querySelector<HTMLElement>('.comment-side-avatar')?.style.color))
+      .toEqual([expected.style.color, expected.style.color]);
+  });
+
+  it('renders a user author from its trusted snapshot without querying the member directory', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => new Response(
+      JSON.stringify({ members: [] }),
+      { status: 200 },
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+    const comment: PreviewComment = {
+      id: 'comment-user', projectId: 'project-1', conversationId: 'conversation-1',
+      filePath: 'preview.html', elementId: 'hero-copy', selector: '[data-od-id="hero-copy"]',
+      label: 'Hero copy', text: 'Hero copy', htmlHint: '<p data-od-id="hero-copy">',
+      position: { x: 16, y: 24, width: 320, height: 48 }, note: 'External feedback.', status: 'open',
+      authorKind: 'user', authorDisplayName: 'Avery Visitor', authorAppUserId: 'user-1',
+      authorKey: 'a'.repeat(64),
+      createdAt: Date.now(), updatedAt: Date.now(),
+    };
+
+    renderWithProjectWorkspace(
+      <CommentSidePanel
+        comments={[comment]} selectedIds={new Set()} activeCommentId={null} collapsed={false}
+        onCollapsedChange={() => {}} onToggleSelect={() => {}} onSelectAll={() => {}}
+        onClearSelection={() => {}} onReply={() => {}} onSendSelected={() => {}}
+        sending={false} t={t}
+      />,
+      teamWorkspaceContext(),
+    );
+
+    const item = await screen.findByTestId('comment-side-item');
+    const avatar = item.querySelector<HTMLElement>('.comment-side-avatar');
+    expect(avatar?.textContent).toBe('A');
+    const swatch = commentAuthorAvatarColor('a'.repeat(64));
+    const expected = document.createElement('span');
+    expected.style.background = swatch.bg;
+    expected.style.color = swatch.fg;
+    expect(avatar?.style.background).toBe(expected.style.background);
+    expect(avatar?.style.color).toBe(expected.style.color);
+    expect(within(item).getByText(/Avery Visitor/)).toBeTruthy();
+    expect(within(item).getByText(/comment.authorRole.sharePage/)).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/api/workspace/members'))).toBe(false);
+  });
+
+  it.each(['', '   ', undefined])('O4 shows a question-mark avatar and no author line for blank name %s', async (authorDisplayName) => {
+    const comment: PreviewComment = {
+      id: 'blank-author', projectId: 'project-1', conversationId: 'conversation-1',
+      filePath: 'preview.html', elementId: 'hero-copy', selector: '[data-od-id="hero-copy"]',
+      label: 'Hero copy', text: 'Hero copy', htmlHint: '<p data-od-id="hero-copy">',
+      position: { x: 16, y: 24, width: 320, height: 48 }, note: 'Feedback.', status: 'open',
+      authorKind: 'user', authorDisplayName, authorKey: 'blank-name-key',
+      createdAt: 10, updatedAt: 10,
+    };
+    render(
+      <CommentSidePanel
+        comments={[comment]} selectedIds={new Set()} activeCommentId={null} collapsed={false}
+        onCollapsedChange={() => {}} onToggleSelect={() => {}} onSelectAll={() => {}}
+        onClearSelection={() => {}} onReply={() => {}} onSendSelected={() => {}}
+        sending={false} t={t}
+      />,
+    );
+    const item = await screen.findByTestId('comment-side-item');
+    const avatar = item.querySelector<HTMLElement>('.comment-side-avatar');
+    expect(avatar?.textContent).toBe('?');
+    const expectedColor = document.createElement('span');
+    const swatch = commentAuthorAvatarColor('blank-name-key');
+    expectedColor.style.background = swatch.bg;
+    expectedColor.style.color = swatch.fg;
+    expect(avatar?.style.background).toBe(expectedColor.style.background);
+    expect(avatar?.style.color).toBe(expectedColor.style.color);
+    expect(item.querySelector('.comment-side-author-copy small')).toBeNull();
+    expect(document.querySelector('.comment-side-title')?.textContent).toBe(t('chat.tabComments'));
+  });
+
+  it('renders an empty external author as a key-colored question-mark avatar without a name line', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => new Response(
+      JSON.stringify({ members: [] }),
+      { status: 200 },
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+    const emptyNameComment = (id: string, authorDisplayName?: string): PreviewComment => ({
+      id, projectId: 'project-1', conversationId: 'conversation-1',
+      filePath: 'preview.html', elementId: id, selector: '[data-od-id="hero-copy"]',
+      label: 'Hero copy', text: 'Hero copy', htmlHint: '<p data-od-id="hero-copy">',
+      position: { x: 16, y: 24, width: 320, height: 48 }, note: 'External feedback.', status: 'open',
+      authorKind: 'user', authorDisplayName, authorAppUserId: 'user-1', authorKey: 'same-author-key',
+      createdAt: Date.now(), updatedAt: Date.now(),
+    });
+
+    renderWithProjectWorkspace(
+      <CommentSidePanel
+        comments={[
+          emptyNameComment('empty', ''), emptyNameComment('whitespace', '   '), emptyNameComment('missing'),
+        ]}
+        selectedIds={new Set()} activeCommentId={null} collapsed={false}
+        onCollapsedChange={() => {}} onToggleSelect={() => {}} onSelectAll={() => {}}
+        onClearSelection={() => {}} onReply={() => {}} onSendSelected={() => {}}
+        sending={false} t={t}
+      />,
+      teamWorkspaceContext(),
+    );
+
+    const items = await screen.findAllByTestId('comment-side-item');
+    const avatars = items.map((item) => item.querySelector<HTMLElement>('.comment-side-avatar'));
+    expect(avatars.map((avatar) => avatar?.textContent)).toEqual(['?', '?', '?']);
+    expect(avatars[0]?.style.background).toBe(avatars[1]?.style.background);
+    expect(avatars[1]?.style.background).toBe(avatars[2]?.style.background);
+    for (const item of items) expect(item.querySelector('.comment-side-author-copy small')).toBeNull();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/api/workspace/members'))).toBe(false);
+  });
+
+  it('keeps relative comment-time boundaries stable across clock boundaries', () => {
+    vi.useFakeTimers();
+    try {
+      // Local noon keeps the one-hour case on the same calendar day in every timezone.
+      const now = new Date(2026, 0, 2, 12, 30, 0);
+      vi.setSystemTime(now);
+      const commentAt = (id: string, elapsedMs: number): PreviewComment => ({
+        id, projectId: 'project-1', conversationId: 'conversation-1', filePath: 'preview.html',
+        elementId: id, selector: '[data-od-id="hero-copy"]', label: 'Hero copy', text: 'Hero copy',
+        htmlHint: '<p data-od-id="hero-copy">', position: { x: 0, y: 0, width: 1, height: 1 },
+        note: id, status: 'open', createdAt: now.getTime() - elapsedMs, updatedAt: now.getTime() - elapsedMs,
+      });
+      render(
+        <CommentSidePanel
+          comments={[
+            commentAt('seconds', 59_999), commentAt('minute', 60_000), commentAt('minutes', 59 * 60_000),
+            commentAt('hour', 60 * 60_000), commentAt('hours', 23 * 60 * 60_000),
+            commentAt('midnight', 59 * 60_000), commentAt('year', 59 * 60_000),
+          ]}
+          selectedIds={new Set()} activeCommentId={null} collapsed={false}
+          onCollapsedChange={() => {}} onToggleSelect={() => {}} onSelectAll={() => {}}
+          onClearSelection={() => {}} onReply={() => {}} onSendSelected={() => {}}
+          sending={false} t={t}
+        />,
+      );
+      const times = Array.from(document.querySelectorAll('.comment-side-time')).map((node) => node.textContent);
+      // O7: the hour bucket is keyed on calendar day, not <24h elapsed — the
+      // 23h-ago 'hours' comment crosses this fake clock's midnight, so it now
+      // reads "昨天" (common.yesterday) instead of "N 小时前".
+      expect(times).toEqual([
+        'common.justNow', 'common.minutesAgo', 'common.minutesAgo', 'common.hoursAgo',
+        'common.yesterday', 'common.minutesAgo', 'common.minutesAgo',
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('lets the inspect panel shrink inside narrow preview layouts', () => {
@@ -10134,6 +14166,76 @@ describe('FileViewer tweaks toolbar', () => {
     const rule = css.match(/\.inspect-panel\s*\{[^}]+\}/)?.[0] ?? '';
 
     expect(rule).toContain('width: min(296px, calc(100% - 28px));');
+  });
+
+  it('declares the authoritative shared comment-panel visual contract', () => {
+    const coreCss = readFileSync(join(process.cwd(), 'src/styles/viewer/core.css'), 'utf8');
+    const shellCss = readFileSync(join(process.cwd(), 'src/styles/shell.css'), 'utf8');
+    const rule = (css: string, selector: string) => {
+      const start = css.indexOf(`${selector} {`);
+      return start < 0 ? '' : css.slice(start, css.indexOf('}', start) + 1);
+    };
+    const coreRule = (selector: string) => rule(coreCss, selector);
+    const shellRule = (selector: string) => rule(shellCss, selector);
+
+    expect(coreRule('.comment-side-panel')).toContain('width: 320px;');
+    expect(coreRule('.comment-side-header')).toContain('padding: 0 16px;');
+    expect(coreRule('.comment-side-list')).toContain('padding: 8px 12px;');
+    expect(coreRule('.comment-side-list')).toContain('gap: 6px;');
+    expect(coreRule('.comment-side-item')).toContain('padding: 6px 10px 6px 8px;');
+    expect(coreRule('.comment-side-item')).toContain('border-radius: 8px;');
+    expect(coreRule('.comment-side-time')).toContain('font-size: 10.5px;');
+    expect(coreRule('.comment-side-check')).toContain('border: 1px solid #CFCFCF;');
+    expect(coreRule('.comment-side-selectbar .primary')).toContain('background: #202020;');
+    expect(shellRule('.comment-float-host')).toContain('width: min(320px, calc(100vw - 32px));');
+    expect(shellRule('.comment-float-host')).toContain('border: 1px solid #E6E6E6;');
+    expect(shellRule('.comment-float-host')).toContain('box-shadow: none;');
+    expect(shellCss).toContain('padding-right: max(0px, min(348px, calc(100% - 160px)));');
+    expect(shellRule('.comment-float-host .comment-side-header')).toContain('min-height: 56px;');
+  });
+
+  it('folds only overflowing list bodies and keeps each disclosure independent of row reply', () => {
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('comment-side-body') && this.textContent?.startsWith('long') ? 120 : 24;
+    });
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('comment-side-body') ? 57 : 24;
+    });
+    try {
+      const make = (id: string, note: string, createdAt: number): PreviewComment => ({
+        id, projectId: 'project-1', conversationId: 'conversation-1', filePath: 'preview.html',
+        elementId: id, selector: '[data-od-id="comment"]', label: 'Comment', text: 'Comment',
+        htmlHint: '<p>', position: { x: 0, y: 0, width: 100, height: 30 },
+        note, status: 'open', createdAt, updatedAt: createdAt,
+      });
+      const onReply = vi.fn();
+      render(<CommentSidePanel
+        comments={[make('long-1', 'long first\n'.repeat(6), 1), make('short', 'Brief.', 2), make('long-2', 'long second\n'.repeat(6), 3)]}
+        selectedIds={new Set()} activeCommentId={null} collapsed={false}
+        onCollapsedChange={() => {}} onToggleSelect={() => {}} onSelectAll={() => {}}
+        onClearSelection={() => {}} onReply={onReply} onSendSelected={() => {}} sending={false} t={t}
+      />);
+      const [first, brief, second] = screen.getAllByTestId('comment-side-item');
+      expect(within(brief!).queryByRole('button', { name: 'chat.comments.expandBody' })).toBeNull();
+      const firstBody = first!.querySelector('.comment-side-body')!;
+      expect(firstBody).toHaveClass('is-clamped');
+      const expand = within(first!).getByRole('button', { name: 'chat.comments.expandBody' });
+      expect(expand).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.keyDown(expand, { key: 'Enter' });
+      fireEvent.click(expand);
+      expect(onReply).not.toHaveBeenCalled();
+      expect(firstBody).not.toHaveClass('is-clamped');
+      expect(within(first!).getByRole('button', { name: 'chat.comments.collapseBody' })).toHaveAttribute('aria-expanded', 'true');
+      expect(within(second!).getByRole('button', { name: 'chat.comments.expandBody' })).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(within(first!).getByRole('button', { name: 'chat.comments.collapseBody' }));
+      expect(firstBody).toHaveClass('is-clamped');
+      expect(onReply).not.toHaveBeenCalled();
+      const css = readFileSync(join(process.cwd(), 'src/styles/viewer/core.css'), 'utf8');
+      expect(css).toContain('-webkit-line-clamp: 3;');
+    } finally {
+      scroll.mockRestore();
+      height.mockRestore();
+    }
   });
 
   it('reorders saved comments with the drag handle for send sequence', () => {
@@ -10400,7 +14502,7 @@ describe('FileViewer tweaks toolbar', () => {
       />,
     );
 
-    expect(screen.getByText('1. Text')).toBeTruthy();
+    expect(screen.getByText('1. Turn a brand brief into an editorial collage system.')).toBeTruthy();
     expect(screen.queryByText('Link')).toBeNull();
   });
 
@@ -11605,5 +15707,75 @@ describe('LiveArtifactRefreshHistoryPanel', () => {
     expect(markup).toContain('从未');
     expect(markup).not.toContain('Last refreshed');
     expect(markup).not.toContain('>Never<');
+  });
+
+  it.each([
+    ['reanchored', 'versioned', '基于旧版本', { anchoredVersion: 1 }, { elementId: 'versioned', selector: '[data-od-id="versioned"]' }],
+    ['stale', 'moved', '锚点可能已移动', {}, { elementId: 'moved-now', selector: '[data-od-id="moved"]' }],
+    ['lost', 'lost', '锚点已丢失', {}, null],
+  ] as const)('localizes the %s anchor tooltip at the rendered marker', async (_state, elementId, expected, extra, target) => {
+    const comment: PreviewComment = {
+      id: `comment-${elementId}`,
+      projectId: 'project-1',
+      conversationId: 'conversation-1',
+      filePath: 'preview.html',
+      elementId,
+      selector: '[data-od-id="moved"]',
+      label: 'Heading',
+      text: 'Heading',
+      htmlHint: '<h1>Heading</h1>',
+      position: { x: 24, y: 32, width: 18, height: 18 },
+      note: 'Original note',
+      status: 'open',
+      createdAt: 1,
+      updatedAt: 1,
+      ...extra,
+    };
+    const collab: CollabContextValue = { ...projectWorkspaceCollabValue(teamWorkspaceContext()), enabled: true, publishedVersion: 2 };
+
+    render(
+      <I18nProvider initial="zh-CN">
+        <CollabProvider value={collab}>
+          <FileViewer projectId="project-1" projectKind="prototype" file={baseFile({ name: 'preview.html', path: 'preview.html', kind: 'html', mime: 'text/html' })} liveHtml='<html><body><main>Hero</main></body></html>' previewComments={[comment]} />
+        </CollabProvider>
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getByTestId('comment-panel-toggle'));
+    if (target) {
+      const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      window.dispatchEvent(new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: {
+          type: 'od:comment-target',
+          ...target,
+          label: 'Heading',
+          text: 'Heading',
+          position: { x: 24, y: 32, width: 18, height: 18 },
+          htmlHint: '<h1>Heading</h1>',
+        },
+      }));
+    }
+
+    const marker = await screen.findByTestId(`comment-saved-marker-${elementId}`);
+    const pin = marker.querySelector('button');
+    expect(marker).toHaveClass(`comment-saved-marker--${_state}`);
+    expect(pin).toHaveClass('comment-saved-pin');
+    expect(pin).not.toHaveClass('od-tooltip');
+    expect(pin).toHaveAttribute('title', expect.stringContaining(expected));
+    expect(pin).toHaveAccessibleDescription(expect.stringContaining(expected));
+
+    fireEvent.pointerOver(pin!);
+    expect(pin).toHaveAttribute('title', expect.stringContaining(expected));
+    fireEvent.pointerOut(pin!);
+    fireEvent.focusIn(pin!);
+    expect(pin).toHaveAttribute('title', expect.stringContaining(expected));
+    fireEvent.focusOut(pin!);
+  });
+
+  it('keeps D1–D4 marker and deck-page presentation on the rendered selectors', () => {
+    const css = readFileSync(join(process.cwd(), 'src/styles/viewer/core.css'), 'utf8');
+    expect(css).toMatch(/\.comment-saved-pin,\s*\.comment-active-pin[\s\S]*?width: 28px;[\s\S]*?height: 28px;[\s\S]*?border: 0;[\s\S]*?background: #282828;[\s\S]*?font-size: 12px;/);
+    expect(css).not.toContain('.comment-saved-marker--lost .comment-saved-pin');
+    expect(css).not.toContain('.comment-side-slide {');
   });
 });

@@ -49,7 +49,11 @@ beforeEach(() => {
   } catch {
     // ignore
   }
-  globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({}), { status: 200 })) as typeof fetch;
+  globalThis.fetch = vi.fn(async (input) => new Response(JSON.stringify(
+    String(input).includes('/api/integrations/vela/status')
+      ? { loggedIn: true, profile: 'prod', credentialRevision: 'revision-a', user: { id: 'user-a', email: 'user@example.test' } }
+      : { ok: true },
+  ), { status: 200 })) as typeof fetch;
 });
 
 afterEach(() => {
@@ -61,7 +65,7 @@ afterEach(() => {
 
 describe('EntryNavRail sign-out (recvqbkcLqIFH7)', () => {
   it('clears a stale CloudSignInTip dismissal so the sign-in card can render again', async () => {
-    // Simulate a session that dismissed the "Open Design Cloud 版" card at
+    // Simulate a session that dismissed the "OpenDesign Cloud 版" card at
     // some earlier point — the exact stale state that hides the sign-in
     // entry point after a later real sign-out.
     window.localStorage.setItem(DISMISSED_KEY, '1');
@@ -83,6 +87,7 @@ describe('EntryNavRail sign-out (recvqbkcLqIFH7)', () => {
     // recvqgMWpJZqhL: sign-out now goes through an explicit confirmation
     // dialog; the real logout chain (including the dismissal reset) only
     // runs after confirming.
+    await waitFor(() => expect(screen.getByTestId('sign-out-confirm-accept')).toBeEnabled());
     fireEvent.click(screen.getByTestId('sign-out-confirm-accept'));
 
     // The sign-out handler's `resetCloudSignInTipDismissal()` call runs
@@ -105,7 +110,6 @@ describe('EntryNavRail sign-out (recvqbkcLqIFH7)', () => {
     );
 
     expect(screen.getByTestId('entry-cloud-signin-tip')).toBeTruthy();
-    expect(screen.getByText('登录')).toBeTruthy();
-    expect(screen.getByText('登录即可享受云端协作')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'OpenDesign Cloud 版' })).toBeTruthy();
   });
 });

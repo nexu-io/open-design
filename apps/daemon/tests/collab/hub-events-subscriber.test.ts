@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  parseHubWorkspaceDirectoryEvent,
   parseHubWorkspaceEvent,
   startHubEventsSubscriber,
   type HubEventsSubscriber,
@@ -49,6 +50,9 @@ function abortableSseResponse(
 
 const READY = 'event: ready\ndata: {"workspaceId":"w1"}\n\n';
 const HEARTBEAT = 'event: heartbeat\ndata: {}\n\n';
+const QUOTA_EVENT = {
+  type: 'coding-plan-usage-changed', workspaceId: 'w1', workspaceMemberId: 'm1', eventId: '42',
+};
 const COMMENT_EVENT =
   'event: workspace-event\ndata: {"type":"comment-changed","workspaceId":"w1","projectId":"p1","seq":7}\n\n';
 const BILLING_KEY = { workspaceId: 'w1', workspaceMemberId: 'm1' };
@@ -87,6 +91,14 @@ afterEach(() => {
 });
 
 describe('parseHubWorkspaceEvent', () => {
+  it('requires exact quota scope and a decimal cursor without borrowing billing clocks', () => {
+    expect(parseHubWorkspaceEvent(JSON.stringify({
+      ...QUOTA_EVENT, revision: 'wallet-9', revisionClock: { epoch: 'wallet', counter: '9' },
+    }))).toEqual(QUOTA_EVENT);
+    for (const invalid of [
+      { workspaceId: '' }, { workspaceMemberId: '' }, { eventId: '-1' }, { eventId: 42 },
+    ]) expect(parseHubWorkspaceEvent(JSON.stringify({ ...QUOTA_EVENT, ...invalid }))).toBeNull();
+  });
   it('parses a valid thin event and drops unknown types', () => {
     expect(parseHubWorkspaceEvent('{"type":"comment-changed","projectId":"p","seq":3}')).toEqual({
       type: 'comment-changed',
@@ -180,9 +192,100 @@ describe('parseHubWorkspaceEvent', () => {
     });
     expect(event).not.toHaveProperty('resourceStatus');
   });
+
+  it('parses additive workspace member changes without confusing the subject with the caller', () => {
+    expect(
+      parseHubWorkspaceEvent(
+        '{"type":"workspace-members-changed","workspaceId":"w1","memberId":"m1","memberChange":"removed"}',
+      ),
+    ).toEqual({
+      type: 'workspace-members-changed',
+      workspaceId: 'w1',
+      memberId: 'm1',
+      memberChange: 'removed',
+    });
+  });
+
+  it('parses account directory invalidations without requiring the carrier workspace', () => {
+    expect(
+      parseHubWorkspaceDirectoryEvent(
+        '{"type":"workspace-directory-changed","workspaceId":"workspace-new","change":"created","at":"2026-08-14T00:00:00.000Z"}',
+      ),
+    ).toEqual({
+      type: 'workspace-directory-changed',
+      workspaceId: 'workspace-new',
+      change: 'created',
+      at: '2026-08-14T00:00:00.000Z',
+    });
+    expect(
+      parseHubWorkspaceDirectoryEvent(
+        '{"type":"workspace-directory-changed","workspaceId":"workspace-new","change":"mystery"}',
+      ),
+    ).toBeNull();
+  });
 });
 
 describe('startHubEventsSubscriber', () => {
+  it.each([true, false])('negotiates quota events and deduplicates member cursors only when capable (%s)', async (capable) => {
+    const events: unknown[] = [];
+    let complete!: () => void;
+    const finished = new Promise<void>((resolve) => { complete = resolve; });
+    let requestedUrl = '';
+    subscriber = startHubEventsSubscriber({
+      resolveEndpoint: async () => ({ url: 'https://hub/events?existing=1', headers: {}, workspaceId: 'w1', identityKey: 'account-a' }),
+      onEvent: (event) => {
+        if (event.type === 'comment-changed') complete();
+        else events.push(event);
+      },
+      fetchImpl: async (url) => {
+        requestedUrl = String(url);
+        return sseResponse([
+          `event: ready\ndata: ${JSON.stringify({ workspaceId: 'w1', capabilities: capable ? ['coding-plan-usage-events-v1'] : [] })}\n\n`,
+          ...[
+            QUOTA_EVENT, QUOTA_EVENT,
+            { ...QUOTA_EVENT, eventId: '41' },
+            { ...QUOTA_EVENT, workspaceId: 'other', eventId: '99' },
+            { ...QUOTA_EVENT, workspaceMemberId: 'm2' },
+            { ...QUOTA_EVENT, eventId: '43' },
+          ].map((event) => `event: workspace-event\ndata: ${JSON.stringify(event)}\n\n`),
+          COMMENT_EVENT,
+        ], { holdOpen: true });
+      },
+    });
+    await finished;
+    expect(new URL(requestedUrl).searchParams.get('codingPlanUsageEvents')).toBe('1');
+    expect(new URL(requestedUrl).searchParams.get('existing')).toBe('1');
+    expect(events).toEqual(capable ? [QUOTA_EVENT, { ...QUOTA_EVENT, workspaceMemberId: 'm2' }, { ...QUOTA_EVENT, eventId: '43' }] : []);
+  });
+  it('jitters transport reconnects so simultaneous daemons do not retry in lockstep', async () => {
+    vi.useFakeTimers();
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockRejectedValue(new TypeError('fetch failed'));
+    subscriber = startHubEventsSubscriber({
+      resolveEndpoint: async () => ({ url: 'https://hub/events', headers: {} }),
+      onEvent: () => undefined,
+      fetchImpl,
+      backoffMinMs: 1_000,
+      backoffMaxMs: 8_000,
+      random: () => 0.5,
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1_249);
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    // The un-jittered cursor still doubles to 2s; the deterministic draw turns
+    // the next retry into 2.5s and proves the fleet phase is randomized.
+    await vi.advanceTimersByTimeAsync(2_499);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
   it('uses revision clocks only when the ready frame advertises the capability', async () => {
     const clockEvent =
       'event: workspace-event\ndata: {"type":"billing-subscription-changed","workspaceId":"w1","revision":"billing:v1:2","revisionClock":{"epoch":"billing-epoch-a","counter":"2"}}\n\n';
@@ -258,6 +361,62 @@ describe('startHubEventsSubscriber', () => {
     ]);
   });
 
+  it('reports strict authority health only with roster capability and a gap-free listener', async () => {
+    const health: boolean[] = [];
+    let resolveUnhealthy!: () => void;
+    const unhealthy = new Promise<void>((resolve) => {
+      resolveUnhealthy = resolve;
+    });
+
+    subscriber = startHubEventsSubscriber({
+      resolveEndpoint: async () => ({
+        url: 'https://hub/events',
+        headers: {},
+        workspaceId: 'w1',
+      }),
+      onEvent: () => undefined,
+      onAuthorityHealthChange: (state) => {
+        health.push(state.healthy);
+        if (health.length === 3) resolveUnhealthy();
+      },
+      fetchImpl: async () => sseResponse([
+        'event: ready\ndata: {"workspaceId":"w1","capabilities":["workspace-member-events-v1","workspace-event-listener-status-v1"],"listenerEpoch":"listener-a","listenerHealth":"healthy","sourceGap":false}\n\n',
+        'event: heartbeat\ndata: {"listenerEpoch":"listener-a","listenerHealth":"healthy","sourceGap":false}\n\n',
+        'event: source-status\ndata: {"listenerEpoch":"listener-a","listenerHealth":"healthy","sourceGap":true}\n\n',
+      ], { holdOpen: true }),
+    });
+
+    await unhealthy;
+    expect(health).toEqual([false, true, false]);
+  });
+
+  it('keeps adaptive authority unhealthy when an old server omits roster capability', async () => {
+    let resolveHealth!: () => void;
+    const observed = new Promise<boolean>((resolve) => {
+      resolveHealth = () => resolve(false);
+    });
+    let actual = true;
+
+    subscriber = startHubEventsSubscriber({
+      resolveEndpoint: async () => ({
+        url: 'https://hub/events',
+        headers: {},
+        workspaceId: 'w1',
+      }),
+      onEvent: () => undefined,
+      onAuthorityHealthChange: ({ healthy }) => {
+        actual = healthy;
+        resolveHealth();
+      },
+      fetchImpl: async () => sseResponse([
+        'event: ready\ndata: {"workspaceId":"w1","capabilities":["workspace-event-listener-status-v1"],"listenerEpoch":"listener-a","listenerHealth":"healthy","sourceGap":false}\n\n',
+      ], { holdOpen: true }),
+    });
+
+    await observed;
+    expect(actual).toBe(false);
+  });
+
   it('delivers workspace-events and reports connected state', async () => {
     const events: unknown[] = [];
     const states: string[] = [];
@@ -282,6 +441,147 @@ describe('startHubEventsSubscriber', () => {
     ]);
     expect(states).toEqual(['connected']);
     expect(subscriber.connected()).toBe(true);
+  });
+
+  it('delivers a capable account-directory event even when its new workspace differs from the carrier', async () => {
+    const directoryEvents: unknown[] = [];
+    let resolveDone!: () => void;
+    const done = new Promise<void>((resolve) => {
+      resolveDone = resolve;
+    });
+    subscriber = startHubEventsSubscriber({
+      resolveEndpoint: async () => ({
+        url: 'https://hub/events',
+        headers: {},
+        workspaceId: 'w1',
+      }),
+      onEvent: () => undefined,
+      onDirectoryEvent: (event) => {
+        directoryEvents.push(event);
+        resolveDone();
+      },
+      fetchImpl: async () => sseResponse([
+        'event: ready\ndata: {"workspaceId":"w1","capabilities":["workspace-directory-events-v1"]}\n\n',
+        'event: workspace-directory-changed\ndata: {"type":"workspace-directory-changed","workspaceId":"workspace-new","change":"created","at":"2026-08-14T00:00:00.000Z"}\n\n',
+      ], { holdOpen: true }),
+    });
+
+    await done;
+    expect(directoryEvents).toEqual([{
+      type: 'workspace-directory-changed',
+      workspaceId: 'workspace-new',
+      change: 'created',
+      at: '2026-08-14T00:00:00.000Z',
+    }]);
+  });
+
+  it('drops account-directory frames from an old server that did not advertise the capability', async () => {
+    const onDirectoryEvent = vi.fn();
+    const onDrop = vi.fn();
+    subscriber = startHubEventsSubscriber({
+      resolveEndpoint: async () => ({
+        url: 'https://hub/events',
+        headers: {},
+        workspaceId: 'w1',
+      }),
+      onEvent: () => undefined,
+      onDirectoryEvent,
+      onDrop,
+      fetchImpl: async () => sseResponse([
+        'event: ready\ndata: {"workspaceId":"w1","capabilities":[]}\n\n',
+        'event: workspace-directory-changed\ndata: {"type":"workspace-directory-changed","workspaceId":"workspace-new","change":"created"}\n\n',
+      ], { holdOpen: true }),
+    });
+
+    await vi.waitFor(() => expect(onDrop).toHaveBeenCalledWith({
+      reason: 'invalid-payload',
+      eventName: 'workspace-directory-changed',
+    }));
+    expect(onDirectoryEvent).not.toHaveBeenCalled();
+  });
+
+  it('reports terminal access revocation only after exact-scope ready verification', async () => {
+    const revocations: unknown[] = [];
+    let resolveRevoked!: () => void;
+    const revoked = new Promise<void>((resolve) => {
+      resolveRevoked = resolve;
+    });
+
+    subscriber = startHubEventsSubscriber({
+      resolveEndpoint: async () => ({
+        url: 'https://hub/events',
+        headers: {},
+        workspaceId: 'w1',
+      }),
+      onEvent: () => undefined,
+      onAccessRevoked: (revocation) => {
+        revocations.push(revocation);
+        resolveRevoked();
+      },
+      backoffMinMs: 1_000_000,
+      fetchImpl: async () => sseResponse([
+        'event: ready\ndata: {"workspaceId":"w1","capabilities":["workspace-member-events-v1"]}\n\n',
+        'event: access-revoked\ndata: {"reason":"member-removed"}\n\n',
+      ], { holdOpen: true }),
+    });
+
+    await revoked;
+    expect(revocations).toEqual([
+      { workspaceId: 'w1', reason: 'member-removed' },
+    ]);
+    await vi.waitFor(() => expect(subscriber?.connected()).toBe(false));
+  });
+
+  it.each([
+    ['member-removed', 'w1', 'm1', true],
+    ['member-removed', 'wrong', 'm1', false],
+    ['member-removed', 'w1', 'wrong', false],
+    ['authorization-unavailable', 'w1', 'm1', false],
+  ])('forwards an exact removal member only for matching verified terminal scope (%s/%s/%s)', async (reason, workspaceId, workspaceMemberId, exact) => {
+    const onAccessRevoked = vi.fn();
+    subscriber = startHubEventsSubscriber({
+      resolveEndpoint: async () => ({ url: 'https://hub/events', headers: {}, workspaceId: 'w1' }),
+      onEvent: () => undefined, onAccessRevoked, backoffMinMs: 1_000_000,
+      fetchImpl: async () => sseResponse([
+        'event: ready\ndata: {"workspaceId":"w1","workspaceMemberId":"m1","capabilities":[]}\n\n',
+        `event: access-revoked\ndata: ${JSON.stringify({ reason, workspaceId, workspaceMemberId })}\n\n`,
+      ], { holdOpen: true }),
+    });
+    await vi.waitFor(() => expect(onAccessRevoked).toHaveBeenCalledTimes(1));
+    const payload = onAccessRevoked.mock.calls[0]![0];
+    if (exact) expect(payload.workspaceMemberId).toBe('m1');
+    else expect(payload).not.toHaveProperty('workspaceMemberId');
+  });
+
+  it('backs terminal revocation reconnects off to the maximum interval', async () => {
+    let fetches = 0;
+    let resolveRevoked!: () => void;
+    const revoked = new Promise<void>((resolve) => {
+      resolveRevoked = resolve;
+    });
+    subscriber = startHubEventsSubscriber({
+      resolveEndpoint: async () => ({
+        url: 'https://hub/events',
+        headers: {},
+        workspaceId: 'w1',
+      }),
+      onEvent: () => undefined,
+      onAccessRevoked: () => resolveRevoked(),
+      backoffMinMs: 1,
+      backoffMaxMs: 50,
+      fetchImpl: async () => {
+        fetches += 1;
+        return sseResponse([
+          'event: ready\ndata: {"workspaceId":"w1","capabilities":["workspace-member-events-v1"]}\n\n',
+          'event: access-revoked\ndata: {"reason":"member-removed"}\n\n',
+        ], { holdOpen: true });
+      },
+    });
+
+    await revoked;
+    expect(fetches).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    expect(fetches).toBe(1);
   });
 
   it('fires onReconnect only from the second successful connect on', async () => {
@@ -547,6 +847,7 @@ describe('startHubEventsSubscriber', () => {
   it('reports a ready workspace mismatch and never runs connection catch-up', async () => {
     const onConnect = vi.fn();
     const onDrop = vi.fn();
+    const states: string[] = [];
     subscriber = startHubEventsSubscriber({
       resolveEndpoint: async () => ({
         url: 'https://hub/events',
@@ -556,6 +857,7 @@ describe('startHubEventsSubscriber', () => {
       onEvent: () => undefined,
       onConnect,
       onDrop,
+      onStateChange: (state) => states.push(state),
       backoffMinMs: 1_000_000,
       fetchImpl: async () =>
         sseResponse(['event: ready\ndata: {"workspaceId":"w2"}\n\n'], { holdOpen: true }),
@@ -570,6 +872,7 @@ describe('startHubEventsSubscriber', () => {
       });
     });
     expect(onConnect).not.toHaveBeenCalled();
+    expect(states).toEqual([]);
   });
 
 

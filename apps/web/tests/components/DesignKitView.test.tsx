@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe('DesignKitView iframe sandboxing', () => {
-  it('uses dual authority for the font fetch and query scope for browser font URLs', async () => {
+  it('keeps fetch headers while browser font URLs use server-derived project authority', async () => {
     const context = {
       workspaceId: 'workspace-team',
       workspaceType: 'team',

@@ -65,7 +65,7 @@ beforeAll(async () => {
         return;
       }
       res.writeHead(201);
-      res.end(JSON.stringify({ inviteId: `invite-${body.role}-${body.invitedEmail}` }));
+      res.end(JSON.stringify({ inviteId: `invite-${body.role}-${body.invitedEmail}`, deliveryStatus: 'sent' }));
       return;
     }
 
@@ -105,23 +105,6 @@ beforeAll(async () => {
           : null;
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ items: context ? [context] : [] }));
-      return;
-    }
-
-    if (req.url === '/api/v1/workspaces/current' && req.method === 'GET') {
-      const controlKey = req.headers.authorization?.replace(/^Bearer\s+/i, '').trim() ?? '';
-      const context = acceptedControlKeys.has(controlKey) || (inviteAccepted && controlKey !== 'e2e-invite-owner-control-key')
-        ? { ...INVITEE_CONTEXT, workspaceName: 'Invited team' }
-        : controlKey === 'e2e-invite-owner-control-key'
-          ? { ...OWNER_CONTEXT, workspaceName: 'Invited team' }
-          : null;
-      if (!context) {
-        res.writeHead(403, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ error: 'missing_principal' }));
-        return;
-      }
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(context));
       return;
     }
 

@@ -14,9 +14,8 @@
 //   - Poll-as-floor safe. This runs in ADDITION to the web polls; a client whose
 //     SSE never connects keeps polling with zero regression. This poller only
 //     accelerates delivery, it is not the sole source of truth.
-//   - Personal-user cheap. Team projects + members are only read when the
-//     current context is a team workspace; off-team the poller only reads the
-//     (already web-polled) workspace context to notice a team join.
+//   - Shared-project reads require an active, exact Workspace/member identity.
+//     Signed-out and removed members only poll Workspace context.
 
 import type {
   CollabCloudMemberDirectoryEntry,
@@ -26,12 +25,12 @@ import type {
 } from '@open-design/contracts';
 
 export interface WorkspaceInvalidationPollerDeps {
-  /** Current workspace context (proxies Vela/B in prod). Gates team reads and
-   *  drives `workspace-context-changed`. Returns null off-team / signed out. */
+  /** Current workspace context (proxies Vela/B in prod). Gates shared reads and
+   *  drives `workspace-context-changed`. Returns null while signed out. */
   getWorkspaceContext: () => Promise<WorkspaceCollabContext | null>;
-  /** Team-shared project discovery (resource hub). Only called on a team context. */
+  /** Workspace-shared project discovery (resource hub). */
   listTeamProjects: (context: WorkspaceCollabContext) => Promise<TeamProject[]>;
-  /** Team member directory. Only called on a team context. */
+  /** Workspace member directory. */
   listMembers: (
     context: WorkspaceCollabContext,
   ) => Promise<CollabCloudMemberDirectoryEntry[]>;
@@ -42,6 +41,9 @@ export interface WorkspaceInvalidationPollerDeps {
   ) => void;
   /** Poll cadence; defaults to 15s (matches the web team-projects/members poll). */
   pollIntervalMs?: number;
+  /** While the exact-workspace realtime stream is proven healthy, keep a
+   *  bounded authoritative poll floor instead of running every base tick. */
+  realtimePollFloorMs?: number;
   /** Ask the daemon recovery coordinator to inspect locally missing team
    * projects. This is a fire-and-forget request: a slow recovery must never
    * block workspace context, catalog, or member polling. `projects` is the
@@ -55,6 +57,9 @@ export interface WorkspaceInvalidationPollerDeps {
   recoveryFloorIntervalMs?: number;
   /** Injectable wall clock for deterministic recovery-floor tests. */
   now?: () => number;
+  /** Bounded observability hook; one callback equals one upstream poll cycle
+   * avoided by the strict realtime safety floor. */
+  onPollSuppressed?: () => void;
   onError?: (error: unknown) => void;
 }
 
@@ -69,13 +74,15 @@ function contextSignature(context: WorkspaceCollabContext | null): string {
   return JSON.stringify(context);
 }
 
-/** Is this a team workspace we should read team projects / members for? */
+/** Is this an active workspace whose shared projects and members we can read? */
 function isTeamContext(
   context: WorkspaceCollabContext | null,
 ): context is WorkspaceCollabContext {
   if (!context) return false;
-  if (context.workspaceType === 'team') return true;
-  return typeof context.teamId === 'string' && context.teamId.trim().length > 0;
+  return (context.workspaceType === 'team' || context.workspaceType === 'personal')
+    && context.memberStatus === 'active'
+    && context.lifecycleState === 'active'
+    && Boolean(context.workspaceId?.trim() && context.workspaceMemberId?.trim());
 }
 
 /** Fail-closed prefilter for broad recovery. Keep this identity boundary
@@ -83,10 +90,10 @@ function isTeamContext(
  * without changing `isTeamContext`'s existing invalidation/read semantics. */
 function activeRecoveryWorkspaceId(context: WorkspaceCollabContext): string | null {
   const workspaceId = context.workspaceId?.trim() ?? '';
-  const resourceTeamId = context.teamId?.trim() ?? '';
+  const resourceTeamId = context.workspaceType === 'team' ? context.teamId?.trim() ?? '' : workspaceId;
   const workspaceMemberId = context.workspaceMemberId?.trim() ?? '';
   if (
-    context.workspaceType !== 'team' ||
+    (context.workspaceType !== 'team' && context.workspaceType !== 'personal') ||
     context.memberStatus !== 'active' ||
     context.lifecycleState !== 'active' ||
     !workspaceId ||
@@ -123,6 +130,8 @@ function membersSignature(members: CollabCloudMemberDirectoryEntry[]): string {
 export interface WorkspaceInvalidationPoller {
   /** Run one diff cycle (context → team reads → emit on change). */
   pollOnce(): Promise<void>;
+  /** Enable the slower poll floor only after strict realtime health is proven. */
+  setRealtimeHealthy(healthy: boolean): void;
   start(): void;
   stop(): void;
 }
@@ -131,11 +140,17 @@ export function createWorkspaceInvalidationPoller(
   deps: WorkspaceInvalidationPollerDeps,
 ): WorkspaceInvalidationPoller {
   const pollIntervalMs = deps.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
+  const realtimePollFloorMs = Math.max(
+    pollIntervalMs,
+    deps.realtimePollFloorMs ?? 60_000,
+  );
   const recoveryFloorIntervalMs =
     deps.recoveryFloorIntervalMs ?? DEFAULT_RECOVERY_FLOOR_INTERVAL_MS;
   const now = deps.now ?? Date.now;
   let timer: NodeJS.Timeout | null = null;
   let running = false;
+  let realtimeHealthy = false;
+  let lastPollStartedAt: number | null = null;
   let recoveryWorkspaceId: string | null = null;
   let recoveryRequestedAt: number | null = null;
 
@@ -183,6 +198,7 @@ export function createWorkspaceInvalidationPoller(
 
   async function pollOnce(): Promise<void> {
     const observedAt = now();
+    lastPollStartedAt = observedAt;
     const context = await deps.getWorkspaceContext().catch((error) => {
       deps.onError?.(error);
       return null;
@@ -195,8 +211,8 @@ export function createWorkspaceInvalidationPoller(
     if (!isTeamContext(context)) {
       recoveryWorkspaceId = null;
       recoveryRequestedAt = null;
-      // Off-team: fold team projects / members to empty so RE-entering a team
-      // re-emits, but never spawn the team reads for a personal user.
+      // Without active membership, fold projects and members to empty so
+      // returning to a Workspace emits a fresh invalidation.
       teamProjectsSig = emitIfChanged(teamProjectsSig, teamProjectsSignature([]), {
         type: 'team-projects-changed',
         at: observedAt,
@@ -237,6 +253,14 @@ export function createWorkspaceInvalidationPoller(
 
   function tick(): void {
     if (running) return;
+    if (
+      realtimeHealthy &&
+      lastPollStartedAt != null &&
+      now() - lastPollStartedAt < realtimePollFloorMs
+    ) {
+      deps.onPollSuppressed?.();
+      return;
+    }
     running = true;
     void pollOnce()
       .catch((error) => deps.onError?.(error))
@@ -247,6 +271,13 @@ export function createWorkspaceInvalidationPoller(
 
   return {
     pollOnce,
+    setRealtimeHealthy(healthy): void {
+      const wasHealthy = realtimeHealthy;
+      realtimeHealthy = healthy;
+      // Losing realtime authority is a fail-open-for-freshness transition:
+      // resume the 15s fallback immediately rather than waiting for its timer.
+      if (wasHealthy && !healthy) tick();
+    },
     start(): void {
       if (timer) return;
       timer = setInterval(tick, pollIntervalMs);

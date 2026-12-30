@@ -1,13 +1,17 @@
 import { createHash } from "node:crypto";
-import { access, lstat, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { access, lstat, mkdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
+
+import { parseAmrEndpointBinding } from "@open-design/contracts";
 
 import {
   LAUNCHER_SCHEMA_VERSION,
+  readLauncherHost,
   compareLauncherVersions,
   type LauncherChannel,
   type LauncherDesktopHandoffDescriptor,
   type LauncherHandoffResumeRequest,
+  type LauncherHost,
   type LauncherPaths,
   type LauncherRuntimeDescriptor,
   type LauncherVersionPaths,
@@ -87,6 +91,12 @@ type ResolvedPayloadConfig = {
 
 export type ResolvePackagedLauncherRuntimeOptions = {
   currentExecutablePath?: string;
+  /**
+   * Identity published by a hosting thin launcher. When it hosts a
+   * payload, its selection is authoritative: the launcher already selected,
+   * pre-armed or rolled back, so this process must not re-derive any of it.
+   */
+  host?: LauncherHost | null;
   /**
    * Pointer from `--od-launcher-delegated-*` argv: the spawning parent
    * pre-armed attempt.json for this pointer, so a matching attempt marks the
@@ -229,9 +239,15 @@ async function resolvePayloadDesktopExecutable(
   return executablePath;
 }
 
-function sameExecutablePath(left: string, right: string): boolean {
-  const normalizedLeft = resolve(left);
-  const normalizedRight = resolve(right);
+async function canonicalExecutablePath(path: string): Promise<string> {
+  return await realpath(path).catch(() => resolve(path));
+}
+
+export async function sameExecutablePath(left: string, right: string): Promise<boolean> {
+  const [normalizedLeft, normalizedRight] = await Promise.all([
+    canonicalExecutablePath(left),
+    canonicalExecutablePath(right),
+  ]);
   return process.platform === "win32"
     ? normalizedLeft.toLowerCase() === normalizedRight.toLowerCase()
     : normalizedLeft === normalizedRight;
@@ -298,6 +314,16 @@ async function resolvePayloadConfig(
   const packagedConfigPath = join(resourcesPath, "open-design-config.json");
   if (!(await pathExists(packagedConfigPath))) return null;
   const raw = await readJsonFile<RawPackagedConfig>(packagedConfigPath);
+  // An update must not replace the installed outer's environment identity.
+  const binding = parseAmrEndpointBinding(config.amrEndpointBinding);
+  const payloadBinding = parseAmrEndpointBinding(raw.amrEndpointBinding);
+  if (JSON.stringify(binding) !== JSON.stringify(payloadBinding)) {
+    if (binding) {
+      console.warn("[open-design launcher] skipping payload for a different AMR environment; using the bound installed application");
+      return null;
+    }
+    throw new Error("Launcher payload AMR endpoint binding differs from the installed application");
+  }
   const webOutputMode = raw.webOutputMode === "standalone" || raw.webOutputMode === "server"
     ? raw.webOutputMode
     : config.webOutputMode;
@@ -327,9 +353,11 @@ async function resolvePayloadConfig(
     config: {
       ...config,
       appVersion: raw.appVersion?.trim() || manifest.version,
+      daemonCliEntry: await resolveOptionalPayloadEntry(resourcesPath, raw.daemonCliEntryRelative),
       daemonSidecarEntry: await resolveOptionalPayloadEntry(resourcesPath, raw.daemonSidecarEntryRelative),
       nodeCommand,
       resourceRoot,
+      telemetryRelayUrl: raw.telemetryRelayUrl?.trim() || config.telemetryRelayUrl,
       webOutputMode: webOutputMode as PackagedWebOutputMode,
       webSidecarEntry: await resolveOptionalPayloadEntry(resourcesPath, raw.webSidecarEntryRelative),
       webStandaloneRoot,
@@ -445,6 +473,20 @@ export async function resolvePackagedLauncherRuntime(
   paths: PackagedNamespacePaths,
   options: ResolvePackagedLauncherRuntimeOptions = {},
 ): Promise<PackagedLauncherRuntime> {
+  const host = options.host ?? readLauncherHost();
+  if (host != null) {
+    const descriptor = host.snapshot();
+    const launcherPaths = resolveLauncherPaths({ channel: descriptor.channel, namespace: descriptor.namespace, root: paths.installationRoot });
+    return {
+      config, descriptor, launcherPaths, paths,
+      desktopExecutablePath: host.running.source === "payload" ? host.running.executablePath : null,
+      electronNodeCommand: null, installedLaunchPath: host.installedAppPath,
+      payloadDesktopProcess: host.running.source === "payload",
+      selection: host.selection == null ? { selected: false, reason: "no-runtime-target" } : { ...host.selection, selected: true },
+      source: host.running.source === "payload" ? "payload" : "current-package",
+      targetVersion: host.running.source === "payload" ? host.running.version : null,
+    };
+  }
   const channel = inferLauncherChannel(config);
   const launcherPaths = resolveLauncherPaths({
     channel,
@@ -475,17 +517,18 @@ export async function resolvePackagedLauncherRuntime(
     descriptor.active.generation === handoff.target.generation &&
     attempted?.version === handoff.target.version &&
     attempted.generation === handoff.target.generation &&
-    sameExecutablePath(currentExecutablePath, handoff.payloadExecutablePath)
+    await sameExecutablePath(currentExecutablePath, handoff.payloadExecutablePath)
     ? handoff.target
     : null;
   const selection = selectLauncherRuntimeTarget({
-    attempted,
-    delegated: options.delegated ?? null,
-    resume: requestedResume,
-    runtime: descriptor,
+    attempted, delegated: options.delegated ?? null, resume: requestedResume, runtime: descriptor,
   });
   const persistedInstall = await readLauncherInstallDescriptor(launcherPaths, channel, config.namespace).catch(() => null);
-  const currentPackageLaunchPath = stableAppLaunchPathFromExecutable(process.execPath);
+  // Track the stable launch path of the CURRENT launcher executable (the
+  // `currentExecutablePath` option, defaulting to process.execPath), so the
+  // payload branch can refresh install.json when an update moved the launcher
+  // (issue #6494) instead of keeping a stale persisted launchPath forever.
+  const currentPackageLaunchPath = stableAppLaunchPathFromExecutable(currentExecutablePath);
 
   if (selection.selected) {
     const versionPaths = resolveLauncherVersionPaths({
@@ -496,16 +539,16 @@ export async function resolvePackagedLauncherRuntime(
     });
     const payloadConfig = await resolvePayloadConfig(config, versionPaths, channel);
     if (payloadConfig != null) {
-      const payloadDesktopProcess = sameExecutablePath(
+      const payloadDesktopProcess = await sameExecutablePath(
         currentExecutablePath,
         payloadConfig.desktopExecutablePath,
       );
       if (
         selection.reason === "active-resume" &&
-        (handoff == null || !payloadDesktopProcess || !sameExecutablePath(
+        (handoff == null || !payloadDesktopProcess || !(await sameExecutablePath(
           handoff.payloadExecutablePath,
           payloadConfig.desktopExecutablePath,
-        ))
+        )))
       ) {
         return await resolvePackagedLauncherRuntime(config, paths, {
           currentExecutablePath,
@@ -522,12 +565,34 @@ export async function resolvePackagedLauncherRuntime(
           version: selection.pointer.version,
         } satisfies LauncherAttemptDescriptor);
       }
+      // Issue #6494: the payload branch previously only READ the persisted
+      // install.json launchPath (written by the cold-start current-package
+      // branch) and never refreshed it, so after an update that moved the
+      // launcher executable (0.17.0 Local\Programs\... → 0.18.0 launcher
+      // payload), the stale path kept flowing into the MCP bootstrap
+      // command published by /api/mcp/install-info, making MCP clients
+      // relaunch the old executable on the same sidecar pipe until the
+      // launcher's stale-sidecar sweep killed the fresh daemon. Refresh
+      // install.json so launchPath tracks the current launcher executable
+      // across updates. Only the launcher process owns the descriptor: a
+      // delegated payload desktop runs from the versioned payload exe and
+      // must keep the stable launch path the launcher persisted.
+      const installedLaunchPath = !payloadDesktopProcess
+        && (persistedInstall == null
+          || !(await sameExecutablePath(persistedInstall.launchPath, currentPackageLaunchPath)))
+        ? (await writeLauncherInstallDescriptor(
+          launcherPaths,
+          channel,
+          config.namespace,
+          currentPackageLaunchPath,
+        )).launchPath
+        : (persistedInstall?.launchPath ?? currentPackageLaunchPath);
       return {
         config: payloadConfig.config,
         desktopExecutablePath: payloadConfig.desktopExecutablePath,
         descriptor,
         electronNodeCommand: payloadConfig.electronNodeCommand,
-        installedLaunchPath: persistedInstall?.launchPath ?? currentPackageLaunchPath,
+        installedLaunchPath,
         launcherPaths,
         paths: { ...paths, resourceRoot: payloadConfig.config.resourceRoot },
         payloadDesktopProcess,
@@ -593,6 +658,8 @@ export async function recordPackagedLauncherRuntimeFailedAttempt(
 }
 
 export async function confirmPackagedLauncherRuntime(runtime: PackagedLauncherRuntime): Promise<void> {
+  const host = readLauncherHost();
+  if (host != null) { await host.reportReady(); return; }
   if (runtime.source !== "payload") return;
   if (!runtime.payloadDesktopProcess) return;
   if (runtime.desktopExecutablePath == null) return;

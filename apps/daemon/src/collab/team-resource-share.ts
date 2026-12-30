@@ -1,7 +1,7 @@
 // Team resource sharing. A member with publish rights promotes a personal
 // resource — a design system, plugin, or skill — into the team scope: the
 // resource's directory is packed and pushed by the login-backed Vela CLI under
-// its kind, so teammates can pull it into their own workspace. Open Design owns
+// its kind, so teammates can pull it into their own workspace. OpenDesign owns
 // the permission gate and scheduling, not backend credentials or byte transfer.
 
 import type {
@@ -70,6 +70,8 @@ export interface TeamResourceRequestScope {
 export function teamResourceRequestScopeFromContext(
   context: WorkspaceCollabContext,
 ): TeamResourceRequestScope | null {
+  // Workspace type is presentation metadata; verified membership and the
+  // existing permission bits govern every member-shared resource kind.
   const principal = contextToResourceHubPrincipal(context);
   if (!principal || context.memberStatus !== 'active') return null;
   return {
@@ -90,7 +92,6 @@ export function teamResourceRequestScopeForWorkspaceId(
   const membership = items.find(
     (item) =>
       item.workspaceId === requestedWorkspaceId &&
-      item.workspaceType === 'team' &&
       item.memberStatus === 'active' &&
       item.lifecycleState !== 'deleted',
   );

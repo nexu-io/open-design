@@ -16,6 +16,7 @@ import JSZip from 'jszip';
 import type Database from 'better-sqlite3';
 
 import {
+  type Brand,
   type ComponentsManifest,
   extractComponentsManifest,
   summarizeComponentsManifestForPrompt,
@@ -801,6 +802,10 @@ async function resolveDesignSystemAssetsUncached(
   builtInRoot: string,
   userInstalledRoot: string,
 ): Promise<DesignSystemAssets> {
+  if (designSystemId.startsWith('user:')) {
+    return readDesignSystemAssets(userInstalledRoot, designSystemId);
+  }
+
   const builtIn = await readDesignSystemAssets(builtInRoot, designSystemId);
   if (builtIn.tokensCss !== undefined && builtIn.fixtureHtml !== undefined) {
     return builtIn;
@@ -834,12 +839,15 @@ async function designSystemAssetsCacheFingerprint(
   userInstalledRoot: string,
   env: NodeJS.ProcessEnv,
 ): Promise<string> {
+  const roots = designSystemId.startsWith('user:')
+    ? [designSystemAssetsRootFingerprint(userInstalledRoot, designSystemId)]
+    : [
+        designSystemAssetsRootFingerprint(builtInRoot, designSystemId),
+        designSystemAssetsRootFingerprint(userInstalledRoot, designSystemId),
+      ];
   const payload = {
     tokenChannel: env.OD_DESIGN_TOKEN_CHANNEL ?? null,
-    roots: await Promise.all([
-      designSystemAssetsRootFingerprint(builtInRoot, designSystemId),
-      designSystemAssetsRootFingerprint(userInstalledRoot, designSystemId),
-    ]),
+    roots: await Promise.all(roots),
   };
   return createHash('sha256').update(JSON.stringify(payload), 'utf8').digest('hex');
 }
@@ -1032,7 +1040,7 @@ async function isAllowedDesignSystemStaticFile(
   relativePath: string,
 ): Promise<boolean> {
   if (!isSafeManifestPath(relativePath)) return false;
-  if (DESIGN_SYSTEM_STATIC_SYSTEM_FILES.has(relativePath)) return true;
+  if (relativePath === 'brand.json' || DESIGN_SYSTEM_STATIC_SYSTEM_FILES.has(relativePath)) return true;
 
   const allowed = new Set<string>();
   const add = (filePath: string | undefined): void => {
@@ -1054,7 +1062,22 @@ async function isAllowedDesignSystemStaticFile(
     await addFilesUnderDeclaredDir(brandRoot, 'assets', allowed);
   }
 
-  return allowed.has(relativePath);
+  if (allowed.has(relativePath)) return true;
+  if (!relativePath.startsWith('assets/')) return false;
+  // User systems may have a brand manifest without a project manifest. Expose
+  // its declared logo/imagery files, not every file copied under assets/.
+  try {
+    const brand = JSON.parse(await readFile(path.join(brandRoot, 'brand.json'), 'utf8')) as Partial<Brand> | null;
+    const referenced: unknown[] = [
+      brand?.logo?.primary,
+      ...(Array.isArray(brand?.logo?.alternates) ? brand.logo.alternates : []),
+      ...(Array.isArray(brand?.imagery?.samples) ? brand.imagery.samples.map(sample => sample?.file) : []),
+    ];
+    return referenced.some(filePath => typeof filePath === 'string'
+      && isSafeManifestPath(filePath) && sanitizeRelativeFilePath(filePath) === relativePath);
+  } catch {
+    return false;
+  }
 }
 
 function designSystemStaticContentType(relativePath: string): string {
@@ -1893,7 +1916,7 @@ const DESIGN_SYSTEM_SURFACE_GUIDE: Record<
 // Build the SKILLS.md usage guide bundled into every downloaded design system.
 // Pure (no I/O) so it can be unit tested against fixed inputs. The guide teaches
 // a recipient how to feed the system to an AI coding tool for on-brand results
-// and attributes it to the Open Design open-source project for shareability.
+// and attributes it to the OpenDesign open-source project for shareability.
 export function buildDesignSystemSkillsMarkdown(input: {
   title: string;
   summary: string;
@@ -1980,7 +2003,7 @@ export function buildDesignSystemSkillsMarkdown(input: {
   lines.push('---');
   lines.push('');
   lines.push(
-    'Generated with **Open Design** — the open-source, local-first Claude Design alternative. ' +
+    'Generated with **OpenDesign** — the open-source, local-first Claude Design alternative. ' +
       'Generate decks, landing pages, dashboards, and brand systems with your favourite AI ' +
       'coding agent.',
   );
@@ -2033,8 +2056,11 @@ async function migrateLegacyDesignSystemPackage(
     return;
   }
   const title = normalizeTitle(metadata.title ?? firstHeading(body) ?? id);
-  const summary = summarize(body) || 'A reusable Open Design design system.';
+  const summary = summarize(body) || 'A reusable OpenDesign design system.';
   const palette = normalizeSwatches(body);
+  // Agent-managed packages own their files: legacy renames still apply, but no
+  // placeholder catalogs or UI-kit components are written into them.
+  const writeScaffold = metadata.artifactMode !== 'agent-managed';
   const copyIfMissing = async (from: string, to: string): Promise<boolean> => {
     const fromPath = path.join(dir, ...from.split('/'));
     const toPath = path.join(dir, ...to.split('/'));
@@ -2084,11 +2110,11 @@ async function migrateLegacyDesignSystemPackage(
   const hasLegacyArtifacts = await hasAnyLegacyDesignSystemArtifact(dir);
   if (!hasLegacyArtifacts && !migratedArtifacts.some(Boolean)) {
     await rewriteLegacyPackageDocumentationReferences(dir);
-    if (appKitExists) await writeDefaultUiKitComponentsIfMissing(dir, title);
+    if (appKitExists && writeScaffold) await writeDefaultUiKitComponentsIfMissing(dir, title);
     return;
   }
 
-  await Promise.all([
+  if (writeScaffold) await Promise.all([
     writeIfMissing(
       'preview/components-buttons.html',
       renderComponentCatalogHtml('Buttons', title, summary, palette),
@@ -2100,7 +2126,7 @@ async function migrateLegacyDesignSystemPackage(
     appKitExists
       ? writeIfMissing(
           'ui_kits/app/README.md',
-          `# ${title} UI Kit\n\nThis package was migrated from an earlier Open Design design-system workspace. Use \`index.html\` as the applied interface example and replace it with source-backed modular components when new repository evidence is available.\n`,
+          `# ${title} UI Kit\n\nThis package was migrated from an earlier OpenDesign design-system workspace. Use \`index.html\` as the applied interface example and replace it with source-backed modular components when new repository evidence is available.\n`,
         )
       : Promise.resolve(false),
     appKitExists
@@ -2416,8 +2442,8 @@ export type DesignSystemAssetSyncResult = {
  *     (the "fingerprint protection was spinning with nothing to protect"
  *     root cause the investigation identified).
  *
- * Only paths under `assets/` are accepted; anything else is silently
- * skipped — this function syncs real assets, not arbitrary canonical files.
+ * Only the public brand manifest and paths under `assets/` are accepted.
+ * Project metadata and other arbitrary canonical files are never copied.
  */
 export async function syncUserDesignSystemAssetsFromFiles(
   root: string,
@@ -2439,7 +2465,7 @@ export async function syncUserDesignSystemAssetsFromFiles(
   const synced: string[] = [];
   for (const file of files) {
     const sanitized = sanitizeRelativeFilePath(file.path);
-    if (!sanitized || !(sanitized === 'assets' || sanitized.startsWith('assets/'))) continue;
+    if (!sanitized || !(sanitized === 'brand.json' || sanitized === 'assets' || sanitized.startsWith('assets/'))) continue;
     const targetPath = path.join(dir, ...sanitized.split('/'));
     await mkdir(path.dirname(targetPath), { recursive: true });
     await writeFile(targetPath, file.content);
@@ -2484,7 +2510,7 @@ function generatedDesignSystemFileWrites(
   },
 ): AtomicTextFileWrite[] {
   const palette = normalizeSwatches(input.body);
-  const summary = input.summary || 'A user-created Open Design design system.';
+  const summary = input.summary || 'A user-created OpenDesign design system.';
   const sections = extractMarkdownSections(input.body);
   const provenance = input.provenance ?? normalizeProvenance(undefined, {
     ...(input.sourceNotes ? { sourceNotes: input.sourceNotes } : {}),
@@ -3433,19 +3459,35 @@ function normalizeBody(raw: string | undefined): string | null {
   return body.length > 0 ? `${body}\n` : null;
 }
 
+function splitLeadingFrontmatter(raw: string): { frontmatterPrefix: string; content: string } {
+  const match = /^(\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n?)([\s\S]*)$/.exec(raw);
+  if (!match) return { frontmatterPrefix: '', content: raw };
+  return {
+    frontmatterPrefix: match[1] ?? '',
+    content: match[2] ?? '',
+  };
+}
+
 function firstHeading(raw: string): string | null {
-  return /^#\s+(.+?)\s*$/m.exec(raw)?.[1]?.trim() ?? null;
+  const { content } = splitLeadingFrontmatter(raw);
+  return /^#\s+(.+?)\s*$/m.exec(content)?.[1]?.trim() ?? null;
 }
 
 function withDesignSystemHeader(
   body: string,
   input: { title: string; category: string; surface: DesignSystemSurface },
 ): string {
-  let next = body.replace(/^#\s+.*$/m, `# ${input.title}`);
-  if (next === body && !/^#\s+/.test(next)) next = `# ${input.title}\n\n${next}`;
+  const { frontmatterPrefix, content } = splitLeadingFrontmatter(body);
+  let next = content.replace(/^#\s+.*$/m, `# ${input.title}`);
+  if (next === content && !/^#\s+/m.test(next)) {
+    const trimmed = next.replace(/^\r?\n+/, '');
+    const leadingNewline = frontmatterPrefix ? '\n' : '';
+    next = `${leadingNewline}# ${input.title}${trimmed ? `\n\n${trimmed}` : '\n'}`;
+  }
   next = upsertBlockquoteMeta(next, 'Category', input.category);
   next = upsertBlockquoteMeta(next, 'Surface', input.surface);
-  return next.endsWith('\n') ? next : `${next}\n`;
+  const combined = `${frontmatterPrefix}${next}`;
+  return combined.endsWith('\n') ? combined : `${combined}\n`;
 }
 
 function upsertBlockquoteMeta(body: string, key: string, value: string): string {
@@ -3460,7 +3502,7 @@ function upsertBlockquoteMeta(body: string, key: string, value: string): string 
 function buildDraftDesignSystemBody(input: UserDesignSystemInput & { title: string }): string {
   const category = cleanText(input.category) || 'Custom';
   const surface = input.surface ?? 'web';
-  const summary = cleanText(input.summary) || 'A user-authored design system for future Open Design projects.';
+  const summary = cleanText(input.summary) || 'A user-authored design system for future OpenDesign projects.';
   const sourceNotes = cleanText(input.sourceNotes);
   return `# ${input.title}
 
@@ -3563,7 +3605,7 @@ function renderReadme(input: {
     .join('\n');
   return `# ${input.title}
 
-A reusable Open Design package for ${input.title}.
+A reusable OpenDesign package for ${input.title}.
 
 ## Product Overview
 
@@ -3632,7 +3674,7 @@ function renderSkill(input: {
   const skillName = slugify(input.title);
   return `---
 name: ${skillName}
-description: Use this skill when generating Open Design artifacts that should follow ${input.title}.
+description: Use this skill when generating OpenDesign artifacts that should follow ${input.title}.
 user-invocable: true
 ---
 
@@ -3789,7 +3831,7 @@ function renderOverviewHtml(
   return renderHtmlDocument(
     title,
     `<main class="overview">
-      <p class="eyebrow">Open Design system</p>
+      <p class="eyebrow">OpenDesign system</p>
       <h1>${escapeHtml(title)}</h1>
       <p class="lead">${escapeHtml(summary)}</p>
       <div class="palette">

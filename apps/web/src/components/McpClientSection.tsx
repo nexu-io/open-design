@@ -1,6 +1,7 @@
+import { usePageNavigationReady } from '../observability/navigation-timing';
 // External MCP servers panel.
 //
-// Open Design connects to the configured servers as a CLIENT and surfaces
+// OpenDesign connects to the configured servers as a CLIENT and surfaces
 // their tools to the underlying agent (Claude Code, Hermes, Kimi for v1).
 // This panel is the user-facing form; persistence flows through
 // `state/mcp.ts` -> daemon `/api/mcp/servers`.
@@ -42,6 +43,7 @@ import { useT } from '../i18n';
 type Translate = ReturnType<typeof useT>;
 
 interface Props {
+  navigationPage?: string;
   // Receive a notification when servers list changes so the parent can
   // re-render dependent affordances (e.g. composer chip count). Optional.
   onServersChanged?: (servers: McpServerConfig[]) => void;
@@ -223,7 +225,7 @@ const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 
 // Picker grouping. Mirrors `McpTemplateCategory` in `packages/contracts`.
 // The order here is the *display* order in the picker — keep it intentional
-// so the most useful categories for Open Design (visual generation, then
+// so the most useful categories for OpenDesign (visual generation, then
 // editing, then publishing surfaces) sit at the top.
 function categoryOrder(t: Translate): ReadonlyArray<{
   id: NonNullable<McpTemplate['category']>;
@@ -312,7 +314,7 @@ function signature(rows: DraftRow[]): string {
 }
 
 export const McpClientSection = forwardRef<McpClientSectionHandle, Props>(
-  function McpClientSection({ onServersChanged, onDirtyChange, surface = 'integrations' }, ref) {
+  function McpClientSection({ onServersChanged, onDirtyChange, surface = 'integrations', navigationPage }, ref) {
   const t = useT();
   const analytics = useAnalytics();
   // Single dispatch point for every click in this section: routes to the
@@ -349,6 +351,7 @@ export const McpClientSection = forwardRef<McpClientSectionHandle, Props>(
   // picker preserves the user's last query while they scan through it.
   const [pickerQuery, setPickerQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
+  usePageNavigationReady({ page: navigationPage ?? '', visible: loaded, ready: loaded && !error, failure: !!error });
   // Cached agent list so the support banner can tell the user which of the
   // installed CLI agents will actually receive the MCP servers below.
   // Without this, OpenCode / Codex / Gemini users save a server and have

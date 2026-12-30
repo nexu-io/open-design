@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import ts from 'typescript';
+import * as ts from '@typescript/native/unstable/ast';
+import { API } from '@typescript/native/unstable/sync';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -30,28 +31,25 @@ import { describe, expect, it } from 'vitest';
  *
  * ## Why this lives in `e2e/tests/` and not `apps/daemon/tests/`
  *
- * A guard is worth exactly the lane that runs it. `ci.yml`'s daemon lane
- * executes one file — `tests/project-watchers.test.ts` — and that exclusive
- * invocation is itself pinned by the certain-exempt consumption guard
- * (`workflowRunsOnlyAllowedDaemonTest` in
- * `scripts/check-certain-exempt-consumption.ts`), so widening it is a coupled
- * policy change, not a lane edit. A daemon-hosted guard therefore protects
- * nothing on the merge gate.
+ * A guard is worth exactly the lane that runs it. The daemon lane now executes
+ * the complete package suite in four shards, so a daemon-hosted regression
+ * would also protect the merge gate. This check remains here as a lightweight,
+ * independent structural guard because it does not boot a daemon and runs in
+ * the broader E2E Vitest lane.
  *
  * `e2e/tests/` closes that gap, and the closure is structural rather than
  * incidental:
  *
  * - Any change under `apps/daemon/src/` matches the `certain-daemon-core` rule
- *   in `scripts/scopes.ts`, whose effects include `ui_p0_validation_required`;
+ *   in `.github/config/scopes.json`, whose effects include `ui_p0_validation_required`;
  *   `run_e2e_vitest` is `isFull || web_tests_required ||
  *   ui_p0_validation_required`. So a `server.ts`-only change arms the `E2E
  *   Vitest` lane even at the merge queue's `certain` threshold — the strictest
  *   context there is. An unresolved file list escalates fail-closed to full,
  *   which arms it too.
- * - That wiring cannot rot silently. The `daemon core boundary` guard
- *   (`scripts/lib/guard/scope.ts`) asserts `ci.yml` still contains both
- *   `run_e2e_vitest == 'true'` and `pnpm --filter @open-design/e2e test`, and
- *   it runs in the always-on policy floor.
+ * - Direct `scopes.py plan` tests pin that routing, while the workflow topology
+ *   test pins the `e2e_vitest` hash-run identity and package command. Those are
+ *   planner contract tests, not an independent proof that authorizes the plan.
  *
  * The placement also follows the root `AGENTS.md` boundary rule — cross-app and
  * repository-resource consistency checks belong here, not inside an app package
@@ -126,10 +124,8 @@ function isErasedTypePosition(node: ts.Node): boolean {
 function identifierAt(sourceFile: ts.SourceFile, pos: number): ts.Identifier | null {
   function visit(node: ts.Node): ts.Identifier | null {
     if (pos < node.getStart(sourceFile) || pos >= node.getEnd()) return null;
-    for (const child of node.getChildren(sourceFile)) {
-      const found = visit(child);
-      if (found) return found;
-    }
+    const found = node.forEachChild(visit);
+    if (found) return found;
     return ts.isIdentifier(node) ? node : null;
   }
   return visit(sourceFile);
@@ -143,45 +139,37 @@ function identifierAt(sourceFile: ts.SourceFile, pos: number): ts.Identifier | n
  * dependency graph stays out of the check.
  */
 function unresolvedRuntimeReferences(source: string, fileName: string): UnresolvedReference[] {
-  const options: ts.CompilerOptions = {
-    allowJs: false,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    noEmit: true,
-    noResolve: true,
-    skipLibCheck: true,
-    target: ts.ScriptTarget.ES2022,
-  };
+  const config = path.join(path.dirname(fileName), 'tsconfig.native-scope.json');
+  const configText = JSON.stringify({
+    compilerOptions: { allowJs: false, module: 'ESNext', moduleResolution: 'Bundler', noEmit: true, noResolve: true, skipLibCheck: true, target: 'ES2022' },
+    files: [fileName],
+  });
+  const api = new API({ fs: {
+    readFile: (name) => path.resolve(name) === path.resolve(fileName) ? source : path.resolve(name) === config ? configText : undefined,
+    fileExists: (name) => name === fileName || path.resolve(name) === config ? true : undefined,
+  } });
+  try {
+    using snapshot = api.updateSnapshot({ openProjects: [config] });
+    const program = snapshot.getProject(config)?.program;
+    const sourceFile = program?.getSourceFile(fileName);
+    if (!program || !sourceFile) throw new Error(`scope guard could not load ${fileName}`);
 
-  const host = ts.createCompilerHost(options, true);
-  const baseGetSourceFile = host.getSourceFile.bind(host);
-  const isTarget = (candidate: string) => path.resolve(candidate) === path.resolve(fileName);
-
-  host.getSourceFile = (candidate, languageVersion, onError, shouldCreate) =>
-    isTarget(candidate)
-      ? ts.createSourceFile(candidate, source, languageVersion, true, ts.ScriptKind.TS)
-      : baseGetSourceFile(candidate, languageVersion, onError, shouldCreate);
-  host.fileExists = (candidate) => isTarget(candidate) || ts.sys.fileExists(candidate);
-  host.readFile = (candidate) => (isTarget(candidate) ? source : ts.sys.readFile(candidate));
-
-  const program = ts.createProgram([fileName], options, host);
-  const sourceFile = program.getSourceFile(fileName);
-  if (!sourceFile) throw new Error(`scope guard could not load ${fileName}`);
-
-  const found: UnresolvedReference[] = [];
-  for (const diagnostic of program.getSemanticDiagnostics(sourceFile)) {
-    if (diagnostic.code !== CANNOT_FIND_NAME) continue;
-    if (diagnostic.start === undefined) continue;
-    const identifier = identifierAt(sourceFile, diagnostic.start);
-    if (!identifier) continue;
-    if (AMBIENT_RUNTIME_GLOBALS.has(identifier.text)) continue;
-    if (isErasedTypePosition(identifier)) continue;
-    found.push({
-      name: identifier.text,
-      line: sourceFile.getLineAndCharacterOfPosition(diagnostic.start).line + 1,
-    });
+    const found: UnresolvedReference[] = [];
+    for (const diagnostic of program.getSemanticDiagnostics(fileName)) {
+      if (diagnostic.code !== CANNOT_FIND_NAME) continue;
+        const identifier = identifierAt(sourceFile, diagnostic.pos);
+      if (!identifier) continue;
+      if (AMBIENT_RUNTIME_GLOBALS.has(identifier.text)) continue;
+      if (isErasedTypePosition(identifier)) continue;
+      found.push({
+        name: identifier.text,
+        line: sourceFile.getLineAndCharacterOfPosition(diagnostic.pos).line + 1,
+      });
+    }
+    return found;
+  } finally {
+    api.close();
   }
-  return found;
 }
 
 describe('server.ts identifier scope', () => {

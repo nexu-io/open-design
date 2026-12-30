@@ -1,19 +1,37 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   createAmrEnvironmentProfileMenuItems,
   mergeAmrEnvironmentProfileConfig,
   normalizeAmrEnvironmentProfile,
   resolveAboutPanelVersion,
+  resolveFirstAvailableBaseUrl,
+  writeAmrEnvironmentProfile,
 } from "../../src/main/index.js";
 
 describe("AMR Environment Profile desktop menu helpers", () => {
-  it("normalizes missing or invalid profile values to prod", () => {
+  it("falls through a busy discovery source to the direct daemon URL", async () => {
+    await expect(resolveFirstAvailableBaseUrl([
+      async () => null,
+      async () => "http://127.0.0.1:17456",
+      async () => "http://127.0.0.1:17573",
+    ])).resolves.toBe("http://127.0.0.1:17456");
+  });
+
+  it("continues after a discovery source throws", async () => {
+    await expect(resolveFirstAvailableBaseUrl([
+      async () => { throw new Error("sidecar busy"); },
+      async () => "http://127.0.0.1:17456",
+    ])).resolves.toBe("http://127.0.0.1:17456");
+  });
+
+  it("normalizes missing or invalid profile values to prod, and maps retired feature-test to test", () => {
     expect(normalizeAmrEnvironmentProfile(undefined)).toBe("prod");
     expect(normalizeAmrEnvironmentProfile("")).toBe("prod");
     expect(normalizeAmrEnvironmentProfile("staging")).toBe("prod");
     expect(normalizeAmrEnvironmentProfile("local")).toBe("local");
-    expect(normalizeAmrEnvironmentProfile("feature-test")).toBe("feature-test");
+    expect(normalizeAmrEnvironmentProfile("feature-test")).toBe("test");
+    expect(normalizeAmrEnvironmentProfile(" feature-test ")).toBe("test");
     expect(normalizeAmrEnvironmentProfile("test")).toBe("test");
     expect(normalizeAmrEnvironmentProfile("prod")).toBe("prod");
   });
@@ -68,10 +86,10 @@ describe("AMR Environment Profile desktop menu helpers", () => {
   });
 
   it("creates the AMR env section when the existing config has no agentCliEnv", () => {
-    expect(mergeAmrEnvironmentProfileConfig({}, "feature-test")).toEqual({
+    expect(mergeAmrEnvironmentProfileConfig({}, "test")).toEqual({
       agentCliEnv: {
         amr: {
-          OPEN_DESIGN_AMR_PROFILE: "feature-test",
+          OPEN_DESIGN_AMR_PROFILE: "test",
         },
       },
     });
@@ -145,7 +163,7 @@ describe("AMR Environment Profile desktop menu helpers", () => {
     });
   });
 
-  it("builds radio menu items for prod, test, feature-test, and local", () => {
+  it("builds radio menu items for prod, test, and local without retired feature-test", () => {
     const selected: string[] = [];
     const [profileMenu] = createAmrEnvironmentProfileMenuItems("test", (profile) => {
       selected.push(profile);
@@ -155,7 +173,6 @@ describe("AMR Environment Profile desktop menu helpers", () => {
     expect(profileMenu.submenu).toEqual([
       expect.objectContaining({ label: "prod", type: "radio", checked: false }),
       expect.objectContaining({ label: "test", type: "radio", checked: true }),
-      expect.objectContaining({ label: "feature-test", type: "radio", checked: false }),
       expect.objectContaining({ label: "local", type: "radio", checked: false }),
     ]);
 
@@ -164,6 +181,61 @@ describe("AMR Environment Profile desktop menu helpers", () => {
       : null;
     localItem?.click?.(undefined as never, undefined as never, undefined as never);
     expect(selected).toEqual(["local"]);
+  });
+
+  it("shows the fixed endpoint without offering misleading profile switches", () => {
+    const onSelect = vi.fn();
+    const binding = {
+      profile: "test" as const,
+      apiUrl: "https://amr-bound-api.example.test",
+      linkUrl: "https://amr-bound-link.example.test",
+      webUrl: "https://amr-bound.example.test",
+      credentialScope: "referral-test",
+    };
+    const [menu] = createAmrEnvironmentProfileMenuItems("test", onSelect, binding);
+    expect(menu.submenu).toEqual([{ label: binding.webUrl, enabled: false }]);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("blocks fixed-binding switches before discovery or any app-config request", async () => {
+    const discoverDaemonUrl = vi.fn();
+    const discoverWebUrl = vi.fn();
+    const amrEndpointBinding = {
+      profile: "test" as const,
+      apiUrl: "https://amr-bound-api.example.test",
+      linkUrl: "https://amr-bound-link.example.test",
+      webUrl: "https://amr-bound.example.test",
+      credentialScope: "referral-test",
+    };
+    for (const profile of ["prod", "test", "local"] as const) {
+      await expect(writeAmrEnvironmentProfile({ discoverDaemonUrl, discoverWebUrl, amrEndpointBinding }, profile)).resolves.toBe("test");
+    }
+    expect(discoverDaemonUrl).not.toHaveBeenCalled();
+    expect(discoverWebUrl).not.toHaveBeenCalled();
+  });
+
+  it("does not write the new environment when the renderer cannot leave the project", async () => {
+    const current = { agentCliEnv: { amr: { OPEN_DESIGN_AMR_PROFILE: "prod" } } };
+    const updated = { agentCliEnv: { amr: { OPEN_DESIGN_AMR_PROFILE: "test" } } };
+    const fetchConfig = vi.fn<typeof fetch>()
+      .mockImplementation(async (_url, init) => Response.json({
+        config: init?.method === "PUT" ? updated : current,
+      }));
+    vi.stubGlobal("fetch", fetchConfig);
+    try {
+      const options = { discoverDaemonUrl: async () => "http://127.0.0.1:17456", discoverWebUrl: async () => null };
+      const prepareSwitch = vi.fn<() => Promise<boolean>>()
+        .mockResolvedValueOnce(false)
+        .mockResolvedValueOnce(true);
+
+      await expect(writeAmrEnvironmentProfile(options, "test", prepareSwitch)).resolves.toBe("prod");
+      expect(fetchConfig).toHaveBeenCalledTimes(1);
+
+      await expect(writeAmrEnvironmentProfile(options, "test", prepareSwitch)).resolves.toBe("test");
+      expect(fetchConfig).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ method: "PUT" }));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("uses the active packaged runtime version for the native About panel", () => {

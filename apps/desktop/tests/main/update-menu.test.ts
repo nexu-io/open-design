@@ -3,9 +3,11 @@ import type { DesktopUpdateStatusSnapshot } from "@open-design/sidecar-proto";
 
 import {
   DEFAULT_DESKTOP_UPDATE_MENU_LABELS,
+  JA_DESKTOP_UPDATE_MENU_LABELS,
   deriveDesktopUpdateMenuItem,
   desktopUpdateMenuItemKey,
   parseDesktopUpdateMenuLabels,
+  resolveDesktopUpdateMenuLabelsForLocale,
 } from "../../src/main/update-menu.js";
 
 function status(
@@ -73,7 +75,7 @@ describe("macOS update menu", () => {
       status: status("downloaded", {
         artifact: { type: "payload", url: "https://example.test/payload.zip" },
       }),
-    })).toMatchObject({ label: "Restart to Update Open Design…", enabled: true, action: "open-dialog" });
+    })).toMatchObject({ label: "Restart to Update OpenDesign…", enabled: true, action: "open-dialog" });
     expect(deriveDesktopUpdateMenuItem({
       labels: DEFAULT_DESKTOP_UPDATE_MENU_LABELS,
       platform: "darwin",
@@ -95,7 +97,7 @@ describe("macOS update menu", () => {
     const item = deriveDesktopUpdateMenuItem({
       labels: {
         ...DEFAULT_DESKTOP_UPDATE_MENU_LABELS,
-        restart: "重新启动以更新 Open Design…",
+        restart: "重新启动以更新 OpenDesign…",
       },
       platform: "darwin",
       status: status("downloaded", {
@@ -105,7 +107,7 @@ describe("macOS update menu", () => {
     expect(item).toMatchObject({
       action: "open-dialog",
       enabled: true,
-      label: "重新启动以更新 Open Design…",
+      label: "重新启动以更新 OpenDesign…",
       visible: true,
     });
   });
@@ -135,5 +137,11 @@ describe("macOS update menu", () => {
     expect(parseDesktopUpdateMenuLabels({ ...DEFAULT_DESKTOP_UPDATE_MENU_LABELS, extra: "ignored" })).toEqual(
       DEFAULT_DESKTOP_UPDATE_MENU_LABELS,
     );
+  });
+
+  it("initializes Japanese macOS menu labels when OS locale is Japanese", () => {
+    expect(resolveDesktopUpdateMenuLabelsForLocale("ja-JP")).toEqual(JA_DESKTOP_UPDATE_MENU_LABELS);
+    expect(resolveDesktopUpdateMenuLabelsForLocale("ja")).toEqual(JA_DESKTOP_UPDATE_MENU_LABELS);
+    expect(resolveDesktopUpdateMenuLabelsForLocale("en-US")).toEqual(DEFAULT_DESKTOP_UPDATE_MENU_LABELS);
   });
 });

@@ -10,10 +10,13 @@ import {
   clearHostBrowserData,
   checkHostUpdater,
   detectOpenDesignHostClientType,
+  getLatestHostPreviewNavigationFailure,
   getHostUpdaterStatus,
   getOpenDesignHost,
   installHostUpdater,
   isOpenDesignHostAvailable,
+  isHostPickWorkingDirUnsupported,
+  pickHostWorkingDir,
   isOpenDesignHostBridge,
   normalizeOpenDesignHostProjectImportResult,
   openHostExternalUrl,
@@ -25,6 +28,7 @@ import {
   setHostPetVisible,
   subscribeHostUpdaterOpenDialog,
   subscribeHostUpdater,
+  subscribeHostPreviewNavigationFailure,
 } from "../src/index.js";
 import { createMockOpenDesignHost, installMockOpenDesignHost } from "../src/testing.js";
 
@@ -120,6 +124,30 @@ describe("open-design host contract", () => {
       ok: false,
       reason: "failed",
     });
+  });
+
+  it("tells a host without the picker apart from a pick that ran and failed", async () => {
+    const legacy: Record<string, unknown> = {};
+    legacy[OPEN_DESIGN_HOST_GLOBAL] = createMockOpenDesignHost({
+      project: { pickWorkingDir: undefined },
+    });
+    const legacyResult = await pickHostWorkingDir(legacy);
+    expect(legacyResult.ok).toBe(false);
+    expect(isHostPickWorkingDirUnsupported(legacyResult)).toBe(true);
+
+    const current: Record<string, unknown> = {};
+    current[OPEN_DESIGN_HOST_GLOBAL] = createMockOpenDesignHost({
+      project: {
+        pickWorkingDir: vi.fn(async () => ({
+          ok: false as const,
+          reason: "desktop auth handshake with the daemon failed; please retry",
+        })),
+      },
+    });
+    const failed = await pickHostWorkingDir(current);
+    expect(failed.ok).toBe(false);
+    expect(isHostPickWorkingDirUnsupported(failed)).toBe(false);
+    expect(isHostPickWorkingDirUnsupported({ ok: false, canceled: true })).toBe(false);
   });
 
   it("normalizes privileged project-import results into host-owned identifiers", () => {
@@ -299,7 +327,7 @@ describe("open-design host contract", () => {
       downloading: "Downloading Update…",
       install: "Install Update…",
       installing: "Installing Update…",
-      restart: "Restart to Update Open Design…",
+      restart: "Restart to Update OpenDesign…",
     }, scope)).resolves.toEqual({ ok: true });
     expect(statusFn).toHaveBeenCalledWith({ payload: { source: "mount" } });
     expect(check).toHaveBeenCalledWith({ payload: { source: "button" } });
@@ -308,6 +336,31 @@ describe("open-design host contract", () => {
     expect(subscribe).toHaveBeenCalledWith(listener);
     expect(subscribeOpenDialog).toHaveBeenCalledWith(openDialogListener);
     expect(setMenuLabels).toHaveBeenCalledOnce();
+  });
+
+  it("routes optional preview navigation failure subscriptions", () => {
+    const failure = {
+      errorCode: -3,
+      eventId: 1,
+      frameName: "od-artifact-preview-srcdoc-preview-host-1",
+      occurredAtMs: 1234,
+      validatedUrl: "about:srcdoc",
+    };
+    const unsubscribe = vi.fn();
+    const subscribeNavigationFailure = vi.fn(() => unsubscribe);
+    const getLatestNavigationFailure = vi.fn(() => failure);
+    const scope: Record<string, unknown> = {};
+    scope[OPEN_DESIGN_HOST_GLOBAL] = createMockOpenDesignHost({
+      preview: { getLatestNavigationFailure, subscribeNavigationFailure },
+    });
+    const listener = vi.fn();
+
+    expect(getLatestHostPreviewNavigationFailure(scope)).toBe(failure);
+    expect(getLatestNavigationFailure).toHaveBeenCalledOnce();
+    expect(subscribeHostPreviewNavigationFailure(listener, scope)).toBe(unsubscribe);
+    expect(subscribeNavigationFailure).toHaveBeenCalledWith(listener);
+    expect(getLatestHostPreviewNavigationFailure({})).toBeNull();
+    expect(subscribeHostPreviewNavigationFailure(listener, {})).toEqual(expect.any(Function));
   });
 
   it("wraps updater action throws into structured failures", async () => {

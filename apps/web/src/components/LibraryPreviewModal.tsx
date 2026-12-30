@@ -23,6 +23,7 @@ import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import type { LibraryAsset } from '@open-design/contracts';
 import { Button } from '@open-design/components';
+import { useT } from '../i18n';
 import { libraryAssetElementUrl, libraryAssetFigmaUrl, libraryAssetRawUrl } from '../providers/registry';
 import { modalOverlay, modalContent } from '../motion';
 import {
@@ -267,6 +268,7 @@ export function LibraryPreviewModal({
   onOpenProject,
   onEditAsPage,
 }: Props) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
   const editAsPage = useCallback(async () => {
     if (!onEditAsPage) return;
@@ -338,7 +340,7 @@ export function LibraryPreviewModal({
             {title}
           </span>
           {src ? <span className={styles.headSource}>{SOURCE_LABELS[src]}</span> : null}
-          <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close preview">
+          <button type="button" className={styles.closeBtn} onClick={onClose} aria-label={t('preview.closeTitle')}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>

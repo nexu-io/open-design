@@ -1,47 +1,9 @@
 // @vitest-environment node
 
-// `reconcileUnboundProjectBeforeMutation` (apps/daemon/src/routes/project/index.ts)
-// may claim a project this daemon has never bound to ANY workspace into the
-// current mutating request's workspace (recvqbhor3pai2, "复制的项目再次复制").
-// The mutation gate now treats a resource no workspace has claimed the same
-// whether the caller identifies itself or omits headers: it remains outside the
-// workspace isolation regime. The reconciliation helper still owns the separate
-// persistence decision described below.
-//
-// It resolved that workspace from `workspaceProjectContextFromRequest(req)` —
-// header PARSING with no authority check — and stamped
-// `createdByWorkspaceMemberId: ctx.workspaceMemberId` from the same headers.
-// `x-od-workspace-*` is an unauthenticated hint any local caller can forge, so a
-// plain curl could claim someone else's orphaned project into a workspace it has
-// no membership in AND write itself in as the project's author. Authorship is the
-// dangerous field: `workspaceResourceAccess` derives `selfCreated` from it, which
-// is what grants a non-privileged member mutation rights over the row.
-//
-// The resolver now has two outcomes and no daemon-global fallback:
-//
-//   1. asserted identity VERIFIES              -> claim it, authorship from the
-//                                                 DIRECTORY's member id
-//   2. asserted identity does NOT verify       -> never write that claim; the
-//      (foreign, inactive, or unconfirmable      project stays unbound
-//      because the authority is unreadable)
-//   3. nothing asserted                        -> write nothing
-//
-// Case 3 deliberately remains unbound. This helper runs immediately before
-// `enforceWorkspaceResourceMutation`, whose HEADERLESS branch reads
-// `getWorkspaceResourceByResourceId` and answers 401 WORKSPACE_CONTEXT_REQUIRED
-// as soon as ANY row exists. Claiming on a headerless request would therefore
-// turn today's working headerless duplicate into a 401 — a new failure on a path
-// that works now. Pinned below.
-//
-// Assertions primarily target the PERSISTED BINDING
-// (`GET /api/projects/:id/workspace-scope`). The forged-header duplicate also
-// pins the gate's newly explicit 200 result: allowing the operation and
-// persisting the asserted identity are separate decisions. The security property
-// is that no unverifiable claim is ever written.
-//
-// Runs with `OD_WORKSPACE_CONTEXT_SOURCE=vela` so the membership authority is
-// live, seeded only through the daemon's real vela integration against a
-// temporary server-level mock. No source-level backdoor.
+// An unbound project is attributed only after the exact claimed membership is
+// verified. Unknown pairs and authority outages must leave it unbound; a tab's
+// active selection is never a fallback. Headerless local requests remain
+// unbound and usable. The real daemon/SQLite paths are exercised below.
 
 import { createServer, type Server } from 'node:http';
 import { randomUUID } from 'node:crypto';
@@ -58,12 +20,10 @@ type ProjectWorkspaceScope = {
   projectId: string;
   workspaceId: string | null;
   visibility?: 'personal' | 'team';
+  context?: { workspaceMemberId: string } | null;
 };
 
 type CreatedProject = { conversationId: string; project: { id: string } };
-type WorkspaceProjectsBody = {
-  projects: Array<{ id: string; createdByWorkspaceMemberId: string | null }>;
-};
 
 /** An active membership the mock directory really lists. */
 const MEMBER = {
@@ -85,23 +45,16 @@ const FOREIGN = {
 /** `/api/v1/workspaces` is the only authority used by these data-plane tests. */
 function startDirectoryMock(options: {
   directoryStatus?: number;
-  currentStatus: 401 | 403;
 }): Promise<{
   url: string;
   close: () => Promise<void>;
-  /** Retained to model an older backend response; data-plane routes ignore it. */
-  setCurrentStatus: (status: 401 | 403) => void;
+  setDirectoryStatus: (status: number) => void;
 }> {
-  let currentStatus = options.currentStatus;
+  let directoryStatus = options.directoryStatus ?? 200;
   const server: Server = createServer((req, res) => {
     const url = req.url ?? '';
-    if (url.startsWith('/api/v1/workspaces/current')) {
-      res.writeHead(currentStatus, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(currentStatus === 403 ? { error: 'missing_principal' } : { error: 'unauthorized' }));
-      return;
-    }
     if (url.startsWith('/api/v1/workspaces')) {
-      const status = options.directoryStatus ?? 200;
+      const status = directoryStatus;
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(status === 200 ? { items: [MEMBER] } : { error: 'authority down' }));
       return;
@@ -116,8 +69,8 @@ function startDirectoryMock(options: {
       resolve({
         url: `http://127.0.0.1:${address.port}`,
         close: () => new Promise<void>((done) => server.close(() => done())),
-        setCurrentStatus: (status) => {
-          currentStatus = status;
+        setDirectoryStatus: (status) => {
+          directoryStatus = status;
         },
       });
     });
@@ -196,13 +149,12 @@ type DirectoryMock = Awaited<ReturnType<typeof startDirectoryMock>>;
 
 let readableAuthority: DirectoryMock;
 let unreadableAuthority: DirectoryMock;
-/** Directory readable; `/current` is deliberately irrelevant to data-plane scope. */
 let selectionAuthority: DirectoryMock;
 
 beforeAll(async () => {
-  readableAuthority = await startDirectoryMock({ currentStatus: 401 });
-  unreadableAuthority = await startDirectoryMock({ currentStatus: 401, directoryStatus: 500 });
-  selectionAuthority = await startDirectoryMock({ currentStatus: 403 });
+  readableAuthority = await startDirectoryMock({});
+  unreadableAuthority = await startDirectoryMock({ directoryStatus: 500 });
+  selectionAuthority = await startDirectoryMock({});
 });
 
 afterAll(async () => {
@@ -213,42 +165,31 @@ afterAll(async () => {
   ]);
 });
 
-describe('reconciling an unbound project verifies the asserted workspace first', () => {
+describe('reconciling an unbound project requires verified attribution', () => {
   test(
-    'a forged workspace/member pair never becomes a claim, through either entry point',
+    'unverified pairs leave projects unbound through both copy entry points',
     { timeout: 300_000 },
     async () => {
       const suite = await createSmokeSuite('collab-reconcile-forged-claim');
 
       await suite.with.toolsDev(
         async ({ webUrl }) => {
-          // --- CASE 1: duplicate, asserting a workspace the caller has no
-          // membership in.
+          // --- CASE 1: duplicate under an explicit local namespace.
           const viaDuplicate = await createUnboundProject(webUrl, 'Reconcile via duplicate');
           expect(
             (await readScope(webUrl, viaDuplicate)).kind,
             'precondition: the source project is a true orphan',
           ).toBe('unbound');
 
-          // Once a caller asserts Workspace identity, project creation and
-          // duplication verify that exact pair before touching the orphan. A
-          // forged pair therefore fails closed; only a truly headerless local
-          // caller keeps the legacy unbound behavior.
           expect(
             await mutate(webUrl, duplicatePath(viaDuplicate), workspaceHeaders(FOREIGN), {
-              name: 'Forged duplicate',
+              name: 'Explicitly attributed duplicate',
             }),
-            'a forged asserted identity must fail before copying or claiming the orphan',
+            'an unverified pair must not claim local data',
           ).toBe(403);
 
           const duplicateScope = await readScope(webUrl, viaDuplicate);
-          expect(
-            duplicateScope.workspaceId,
-            'a forged header pair must never be persisted as this project\'s workspace',
-          ).not.toBe(FOREIGN.workspaceId);
-          // Nothing verified and this daemon has no ambient workspace, so no row
-          // exists at all — which is also the strongest possible statement about
-          // `createdByWorkspaceMemberId`: there is none to forge.
+          expect(duplicateScope.workspaceId).toBeNull();
           expect(duplicateScope.kind).toBe('unbound');
 
           // --- CASE 2: design-system copy, the other reachable entry point.
@@ -257,19 +198,15 @@ describe('reconciling an unbound project verifies the asserted workspace first',
 
           expect(
             await mutate(webUrl, designSystemCopyPath(viaCopy), workspaceHeaders(FOREIGN), {
-              name: 'Forged copy',
+              name: 'Explicitly attributed copy',
             }),
           ).toBe(403);
 
           const copyScope = await readScope(webUrl, viaCopy);
-          expect(
-            copyScope.workspaceId,
-            'design-system-copy reaches the same helper and must refuse the same claim',
-          ).not.toBe(FOREIGN.workspaceId);
+          expect(copyScope.workspaceId).toBeNull();
           expect(copyScope.kind).toBe('unbound');
 
-          // --- CASE 4: a legitimate, directory-confirmed identity still claims,
-          // so the recvqbhor3pai2 fix this helper exists for keeps working.
+          // --- CASE 3: a verified pair can persist its exact local attribution.
           const legitimate = await createUnboundProject(webUrl, 'Reconcile legitimate');
           expect((await readScope(webUrl, legitimate)).kind).toBe('unbound');
 
@@ -289,19 +226,11 @@ describe('reconciling an unbound project verifies the asserted workspace first',
           expect(legitimateScope.kind).toBe('personal');
           expect(legitimateScope.workspaceId).toBe(MEMBER.workspaceId);
 
-          // --- CASE 6: authorship comes from the AUTHORITY, not the header. The
-          // header and the directory agree on the member id here, so the value
-          // alone cannot distinguish them — what this pins is that the claim is
-          // attributed at all, and to the confirmed member.
-          const listed = await requestJson<WorkspaceProjectsBody>(
-            webUrl,
-            `/api/workspaces/${encodeURIComponent(MEMBER.workspaceId)}/projects`,
-            { headers: workspaceHeaders(MEMBER) },
-          );
-          const claimed = listed.projects.find((project) => project.id === legitimate);
-          expect(claimed?.createdByWorkspaceMemberId).toBe(MEMBER.workspaceMemberId);
+          // The scope endpoint derives this member from the persisted row,
+          // without introducing the unrelated remote team-project catalog.
+          expect(legitimateScope.context?.workspaceMemberId).toBe(MEMBER.workspaceMemberId);
 
-          // --- CASE 5: a request that asserts NOTHING must leave the binding
+          // --- CASE 4: a request that asserts NOTHING must leave the binding
           // alone, and must keep working. This helper's headerless branch is only
           // reachable where the daemon has no ambient workspace, because #6201's
           // create-side binding otherwise claims the project at creation — see
@@ -336,7 +265,7 @@ describe('reconciling an unbound project verifies the asserted workspace first',
   );
 
   test(
-    'a validated navigation switch is not written onto an existing orphan',
+    'neither an unverified request nor a navigation switch can claim an orphan',
     { timeout: 300_000 },
     async () => {
       const suite = await createSmokeSuite('collab-reconcile-selection-isolation');
@@ -362,24 +291,18 @@ describe('reconciling an unbound project verifies the asserted workspace first',
           });
           expect(switched.status).toBe(200);
 
-          // The next request asserts a pair the directory does not list.
+          // The next request explicitly attributes the orphan elsewhere.
           await mutate(webUrl, duplicatePath(orphan), workspaceHeaders(FOREIGN), {
             name: 'Duplicate asserting an unverifiable pair',
           });
 
           const after = await readScope(webUrl, orphan);
-          expect(
-            after.workspaceId,
-            'the unverifiable assertion must not be persisted',
-          ).not.toBe(FOREIGN.workspaceId);
+          expect(after.workspaceId).toBeNull();
           expect(
             after.workspaceId,
             'nor may the tab selection be written onto a pre-existing orphan',
           ).not.toBe(MEMBER.workspaceId);
-          expect(
-            after.kind,
-            'the orphan stays unbound so the rightful workspace can still reconcile it',
-          ).toBe('unbound');
+          expect(after.kind).toBe('unbound');
         },
         {
           env: {
@@ -394,7 +317,7 @@ describe('reconciling an unbound project verifies the asserted workspace first',
   );
 
   test(
-    'an unreadable membership authority cannot confirm a claim, so none is written',
+    'unreadable membership authority leaves a project unbound',
     { timeout: 300_000 },
     async () => {
       const suite = await createSmokeSuite('collab-reconcile-authority-down');
@@ -404,15 +327,13 @@ describe('reconciling an unbound project verifies the asserted workspace first',
           const project = await createUnboundProject(webUrl, 'Reconcile authority down');
           expect((await readScope(webUrl, project)).kind).toBe('unbound');
 
-          // The asserted pair is the LEGITIMATE one from the directory — but the
-          // directory is down, so nothing can confirm it. "Cannot confirm" is not
-          // "valid": an outage must not become a window for writing claims.
-          await mutate(webUrl, duplicatePath(project), workspaceHeaders(MEMBER), {
+          // An unavailable authority cannot supply a new binding witness.
+          expect(await mutate(webUrl, duplicatePath(project), workspaceHeaders(MEMBER), {
             name: 'Duplicate during outage',
-          });
+          })).toBe(503);
 
           const scope = await readScope(webUrl, project);
-          expect(scope.workspaceId).not.toBe(MEMBER.workspaceId);
+          expect(scope.workspaceId).toBeNull();
           expect(scope.kind).toBe('unbound');
         },
         {

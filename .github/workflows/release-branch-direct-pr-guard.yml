@@ -13,7 +13,7 @@ on:
   pull_request_target:
     types: [opened, reopened, edited]
     branches:
-      - 'release/**'
+      - 'release/v0.*'
 
 permissions:
   contents: read

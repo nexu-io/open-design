@@ -31,6 +31,9 @@ const PROJECT_KIND = 'project';
 // Give the transport a generous 6x envelope for large snapshots, but never
 // let a wedged Vela child hold the per-project materialization lock forever.
 const RESOURCE_PULL_TIMEOUT_MS = 30_000;
+// One batch may carry up to 128 destinations. Blob work is still bounded
+// inside Vela, but the aggregate can legitimately outlive one small pull.
+const RESOURCE_PULL_BATCH_TIMEOUT_MS = 120_000;
 // A push uploads the author's full member-mirror snapshot; on a slow uplink a
 // large project can legitimately take minutes, so this budget exists only to
 // reap a truly wedged child — it must stay far above any honest upload time.
@@ -45,6 +48,7 @@ const RESOURCE_METADATA_TIMEOUT_MS = 60_000;
 // snapshot-redact) keep their historical unbounded behavior.
 const RESOURCE_COMMAND_TIMEOUTS_MS: Readonly<Record<string, number>> = {
   pull: RESOURCE_PULL_TIMEOUT_MS,
+  'pull-batch': RESOURCE_PULL_BATCH_TIMEOUT_MS,
   push: RESOURCE_PUSH_TIMEOUT_MS,
   head: RESOURCE_METADATA_TIMEOUT_MS,
   shared: RESOURCE_METADATA_TIMEOUT_MS,
@@ -54,6 +58,7 @@ const MEMBER_MIRROR_EXCLUDED_ENTRIES = [
   '.file-versions',
   '.live-artifacts',
   '.od-skills',
+  '.od-frames',
   '.git',
   'node_modules',
   '.npmrc',
@@ -96,7 +101,7 @@ const MEMBER_MIRROR_EXCLUDED_PREFIXES = ['.env', 'deriveddata-/'] as const;
  * one flat list:
  *
  * - {@link MEMBER_MIRROR_EXCLUDED_ENTRIES} — secret-bearing entries
- *   (credentials, tool state, Open Design private bookkeeping). These must
+ *   (credentials, tool state, OpenDesign private bookkeeping). These must
  *   never leave the author's machine whether they are a file, a directory, or
  *   a symlink, so they are sent bare and match any entry of that name.
  * - {@link IGNORED_PROJECT_DIR_NAMES} — generated/installed/cache trees the
@@ -112,7 +117,7 @@ const MEMBER_MIRROR_EXCLUDED_PREFIXES = ['.env', 'deriveddata-/'] as const;
  * contain a slash, so the rule matches nothing and the tree is published in
  * full — the pre-optimization payload, never a missing file. Once the CLI
  * understands the form, the same push starts skipping those directories with
- * no further Open Design change. A new `--exclude-dir` flag could NOT degrade
+ * no further OpenDesign change. A new `--exclude-dir` flag could NOT degrade
  * this way: older CLIs reject unknown flags, which would fail every publish.
  */
 export const MEMBER_MIRROR_PUSH_EXCLUDED_ENTRIES: readonly string[] = (() => {
@@ -126,11 +131,29 @@ export const MEMBER_MIRROR_PUSH_EXCLUDED_ENTRIES: readonly string[] = (() => {
   return [...secretBearing, ...directoryOnly];
 })();
 
+/** The same entry rules used by published snapshots, local hashes and preservation. */
+export function isExcludedProjectContentEntry(name: string, isDirectory: boolean): boolean {
+  return MEMBER_MIRROR_PUSH_EXCLUDED_ENTRIES.some((rule) => rule.endsWith('/')
+    ? isDirectory && rule.slice(0, -1) === name
+    : rule === name)
+    || MEMBER_MIRROR_EXCLUDED_PREFIXES.some((prefix) => prefix.endsWith('/')
+      ? isDirectory && name.startsWith(prefix.slice(0, -1))
+      : name.startsWith(prefix));
+}
+
 /** Run `vela resource <args>` and resolve its stdout. */
 export type RunVelaResource = (
   args: string[],
   workspaceId?: string,
 ) => Promise<string>;
+
+export interface VelaResourcePullBatchRequest {
+  key: string;
+  kind: 'design_system' | 'plugin' | 'skill';
+  resourceId: string;
+  dir: string;
+  ref: string;
+}
 
 export interface VelaCliResourceAdapterOptions {
   /** The project's source directory to publish (managed-project root). */
@@ -141,6 +164,8 @@ export interface VelaCliResourceAdapterOptions {
   resolvePullDir?: (projectId: string) => string | Promise<string>;
   /** (projectId, principal) → hub resourceId. Colon-free (routed as a path param). */
   resourceIdFor?: (projectId: string, principal?: ResourceHubPrincipal | null) => string;
+  /** Exact server-backed root; missing authority throws and has no legacy fallback. */
+  resolveResourceId?: (projectId: string, principal?: ResourceHubPrincipal | null) => string | Promise<string>;
   /** Hub resource kind (project / design_system / plugin / skill). */
   kind?: string;
   /**
@@ -175,6 +200,8 @@ export function createVelaCliResourceAdapter(
 ): ResourcePublishAdapter {
   const resolvePullDir = options.resolvePullDir ?? options.resolveProjectDir;
   const resourceIdFor = options.resourceIdFor ?? projectResourceIdFor;
+  const exactResourceId = (projectId: string, principal?: ResourceHubPrincipal | null) =>
+    options.resolveResourceId ? options.resolveResourceId(projectId, principal) : resourceIdFor(projectId, principal);
   const kind = options.kind ?? PROJECT_KIND;
   const run = options.run ?? defaultRunVelaResource;
 
@@ -186,18 +213,19 @@ export function createVelaCliResourceAdapter(
     return (await options.hasTeamIdentity(principal)) ? fn() : fallback;
   }
 
-  function resourceIdsFor(projectId: string, principal?: ResourceHubPrincipal | null): string[] {
-    const primary = resourceIdFor(projectId, principal);
-    if (!principal) return [primary];
-    const legacy = resourceIdFor(projectId, null);
-    return legacy === primary ? [primary] : [primary, legacy];
+  async function resourceIdsFor(projectId: string, principal?: ResourceHubPrincipal | null): Promise<string[]> {
+    // Exact server authority is not an ID generator. Do not ask it for an
+    // unscoped/guessed substitute when the root is absent.
+    return options.resolveResourceId
+      ? [await exactResourceId(projectId, principal)]
+      : projectResourceIdsFor(projectId, principal, resourceIdFor);
   }
 
   return {
     publish({ projectId, principal }) {
       return gated(principal, async () => {
         const dir = await options.resolveProjectDir(projectId);
-        const args = ['push', kind, resourceIdFor(projectId, principal), dir, '--ref', PUBLISHED_REF, '--json'];
+        const args = ['push', kind, await exactResourceId(projectId, principal), dir, '--ref', PUBLISHED_REF, '--json'];
         for (const name of MEMBER_MIRROR_PUSH_EXCLUDED_ENTRIES) {
           args.push('--exclude', name);
         }
@@ -220,7 +248,7 @@ export function createVelaCliResourceAdapter(
       return gated(principal, async () => {
         // `head` reports the published version without downloading — a null
         // version means nothing is published yet.
-        for (const resourceId of resourceIdsFor(projectId, principal)) {
+        for (const resourceId of await resourceIdsFor(projectId, principal)) {
           const out = await run(
             ['head', resourceId, '--ref', PUBLISHED_REF, '--json'],
             principal?.teamId,
@@ -236,7 +264,7 @@ export function createVelaCliResourceAdapter(
       return gated(principal, async () => {
         const dir = await resolvePullDir(projectId);
         let lastError: unknown;
-        const resourceIds = resourceIdsFor(projectId, principal);
+        const resourceIds = await resourceIdsFor(projectId, principal);
         for (const [index, resourceId] of resourceIds.entries()) {
           try {
             const out = await run(
@@ -249,7 +277,7 @@ export function createVelaCliResourceAdapter(
                 'vela resource pull response is missing the materialized version',
               );
             }
-            return materialized;
+            return { ...materialized, resourceId };
           } catch (error) {
             lastError = error;
             if (
@@ -266,7 +294,7 @@ export function createVelaCliResourceAdapter(
       await gated(principal, async () => {
         try {
           await run(
-            ['remove', resourceIdFor(projectId, principal), '--json'],
+            ['remove', await exactResourceId(projectId, principal), '--json'],
             principal?.teamId,
           );
         } catch (error) {
@@ -287,7 +315,18 @@ export function createVelaCliResourceAdapter(
   };
 }
 
-function isMissingResourceError(error: unknown): boolean {
+export function projectResourceIdsFor(
+  projectId: string,
+  principal?: ResourceHubPrincipal | null,
+  resourceIdFor: typeof projectResourceIdFor = projectResourceIdFor,
+): string[] {
+  const primary = resourceIdFor(projectId, principal);
+  if (!principal) return [primary];
+  const legacy = resourceIdFor(projectId, null);
+  return legacy === primary ? [primary] : [primary, legacy];
+}
+
+export function isMissingResourceError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   return /resource_not_found|status\s+404|ref_not_found/u.test(message);
 }
@@ -313,7 +352,12 @@ function parseVersion(
 ): { version: number; versionId?: string } | null {
   const trimmed = stdout.trim();
   if (!trimmed) return null;
-  const parsed = JSON.parse(trimmed) as VelaVersionRecord;
+  let parsed: VelaVersionRecord;
+  try {
+    parsed = JSON.parse(trimmed) as VelaVersionRecord;
+  } catch {
+    throw new Error('vela resource response has invalid JSON');
+  }
   if (parsed.version == null) return null;
   if (typeof parsed.version !== 'number') {
     throw new Error('vela resource response has an invalid version');
@@ -327,6 +371,17 @@ function parseVersion(
     version: parsed.version,
     ...(versionId ? { versionId } : {}),
   };
+}
+
+/** The push wire ID identifies this upload; display version/ref are not identities. */
+export function parseVelaPushVersionId(stdout: string): string {
+  let parsed: unknown;
+  try { parsed = JSON.parse(stdout); } catch { /* Report no raw wire content. */ }
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+    && 'id' in parsed && typeof parsed.id === 'string' && parsed.id.trim()) {
+    return parsed.id;
+  }
+  throw new Error('vela push response has no immutable version id');
 }
 
 export function parseVelaResourceSnapshot(stdout: string): VelaResourceSnapshotRecord | null {
@@ -371,6 +426,22 @@ export const runVelaResourceCommand: RunVelaResource = (args, workspaceId) => {
     },
   );
 };
+
+/** Run one workspace-scoped batch through stdin to avoid argv size limits. */
+export function runVelaResourceBatchCommand(
+  requests: readonly VelaResourcePullBatchRequest[],
+  workspaceId: string,
+): Promise<string> {
+  const workspaceOptions = velaWorkspaceCommandOptions(workspaceId);
+  return runVelaCommand(
+    ['resource', 'pull-batch', '--requests-file', '-', '--json'],
+    {
+      ...workspaceOptions,
+      timeoutMs: RESOURCE_PULL_BATCH_TIMEOUT_MS,
+      input: JSON.stringify({ requests }),
+    },
+  );
+}
 
 const defaultRunVelaResource: RunVelaResource = runVelaResourceCommand;
 

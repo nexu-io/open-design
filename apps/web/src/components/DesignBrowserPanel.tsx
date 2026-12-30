@@ -727,7 +727,7 @@ export function browserUsePrompt(action: BrowserUseAction, context: BrowserUsePr
   return [
     '@agent-browser',
     '',
-    'Use the selected Open Design Browser tab as the bound target.',
+    'Use the selected OpenDesign Browser tab as the bound target.',
     'Browser tab context:',
     `- tab: ${tabLabel}`,
     `- title: ${title}`,
@@ -2313,9 +2313,6 @@ export function DesignBrowserPanel({
           commentsToAttachments([activeSavedComment]),
         );
         if (!commentSendCompleted(result, activeSavedComment.id)) return;
-        if (!onRemovePreviewComment) return;
-        const removed = await onRemovePreviewComment(activeSavedComment.id);
-        if (!removed) return;
         clearBrowserTool();
       } finally {
         setSendingComment(false);

@@ -175,7 +175,7 @@ function todoWrite(
 }
 
 describe('FileWorkspace design-system project surface', () => {
-  it('keeps a legacy logo-only brand.json visible with the exact project Workspace scope', async () => {
+  it('keeps a legacy logo-only brand.json visible through server-derived project authority', async () => {
     const workspaceContext = teamContext();
     registryMocks.fetchProjectFileText.mockImplementation((_projectId: string, name: string) => {
       if (name === 'DESIGN.md') return Promise.resolve('# Legacy Logo');

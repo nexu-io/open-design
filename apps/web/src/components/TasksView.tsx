@@ -1,3 +1,4 @@
+import { usePageNavigationReady } from '../observability/navigation-timing';
 // Automations tab: one surface for scheduled routines, Orbit-style digests,
 // and live artifact refreshers. The daemon still stores these as routines;
 // the UI presents them as scheduled agent conversations.
@@ -60,6 +61,16 @@ interface Props {
   designTemplates?: SkillSummary[];
   connectors?: ConnectorDetail[];
   connectorsLoading?: boolean;
+  /**
+   * Whether this view is the one on screen. `EntryShell` keeps every entry view
+   * mounted and hides the inactive ones with `display: none` + `inert`, so
+   * without this flag Automations loads its whole data set on every Home launch
+   * for a tab the user has not opened.
+   *
+   * Defaults to active: several suites and any other caller render this view
+   * directly, and the gate is opt-in rather than a new requirement.
+   */
+  isActive?: boolean;
 }
 
 function buildStaticTemplates(t: TranslateFn): ReadonlyArray<AutomationTemplate> {
@@ -284,18 +295,57 @@ function automationTemplatePrompt(template: ContractAutomationTemplate): string 
   ].join('\n');
 }
 
+const JA_BUILTIN_AUTOMATION_TEMPLATES: Record<
+  string,
+  { title: string; description: string }
+> = {
+  'ingest-source-memory-tree': {
+    title: '情報ソースをメモリツリーに取り込む',
+    description:
+      'アップロード、URL、リポジトリ、コネクター、成果物、チャットの情報をレビュー可能なメモリノードに変換します。',
+  },
+  'extract-design-system': {
+    title: 'デザインシステムを抽出',
+    description:
+      'ブランド資料、スクリーンショット、リポジトリ、コネクター、Web サイト、既存の成果物から DESIGN.md の下書きを作成します。',
+  },
+  'crystallize-run-into-skill': {
+    title: '成功した実行をスキル化',
+    description:
+      '完了した実行内容から SKILL.md の下書き、サンプル、追加テスト用プロンプトを生成します。',
+  },
+  'connector-digest-design-context': {
+    title: 'コネクターダイジェストをデザインコンテキストに反映',
+    description:
+      '信頼済みコネクターの更新情報をメモリとデザイン作業用コンテキストに取り込みます。',
+  },
+  'compress-project-context': {
+    title: 'プロジェクトコンテキストを圧縮',
+    description:
+      '肥大化したソース情報やメモリノードを、出典を保ったまま簡潔なコンテキストに要約します。',
+  },
+  'promote-artifact-style': {
+    title: '成果物のスタイルをデザインシステムに反映',
+    description:
+      '優れた成果物から再利用可能なビジュアルルールを抽出し、デザインシステムのバリアントとして提案します。',
+  },
+};
+
 function templateFromAutomationCatalog(
   template: ContractAutomationTemplate,
+  isJa: boolean,
 ): AutomationTemplate {
   const category = automationTemplateCategory(template);
+  const jaCopy = isJa ? JA_BUILTIN_AUTOMATION_TEMPLATES[template.id] : undefined;
+  const localizedTitle = jaCopy?.title ?? template.title;
   return {
     id: template.id,
     category,
     kind: 'routine',
     icon: automationTemplateIcon(category),
-    title: template.title,
-    description: template.description,
-    defaultName: template.title,
+    title: localizedTitle,
+    description: jaCopy?.description ?? template.description,
+    defaultName: localizedTitle,
     prompt: automationTemplatePrompt(template),
   };
 }
@@ -314,6 +364,7 @@ function buildAutomationTemplates(
   automationCatalog: ContractAutomationTemplate[],
   t: TranslateFn,
 ): AutomationTemplate[] {
+  const isJa = t('common.close') === '閉じる';
   const orbit = designTemplates
     .filter((skill) => skill.scenario === 'orbit')
     .map((skill) => templateFromSkill(skill, 'orbit'));
@@ -322,7 +373,7 @@ function buildAutomationTemplates(
     .map((skill) => templateFromSkill(skill, 'live-artifact'));
 
   return dedupeTemplates([
-    ...automationCatalog.map(templateFromAutomationCatalog),
+    ...automationCatalog.map((tpl) => templateFromAutomationCatalog(tpl, isJa)),
     ...(orbit.length > 0 ? orbit : [fallbackOrbitTemplate(t)]),
     ...(live.length > 0 ? live : [fallbackLiveTemplate(t)]),
     ...buildStaticTemplates(t),
@@ -384,7 +435,7 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-export function TasksView({ skills = [], designTemplates = [], connectors = [] }: Props) {
+export function TasksView({ skills = [], designTemplates = [], connectors = [], isActive = true }: Props) {
   const t = useT();
   const analytics = useAnalytics();
   // Attaches the same workspace identity headers project reads already carry,
@@ -439,6 +490,7 @@ export function TasksView({ skills = [], designTemplates = [], connectors = [] }
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  usePageNavigationReady({ page: 'tasks', visible: isActive && !loading, ready: isActive && !loading && !error, failure: isActive && !!error, scopeKey: tasksWorkspaceIdentity });
   const [busyId, setBusyId] = useState<string | null>(null);
   const [modal, setModal] = useState<Modal>(null);
   const [templateFilter, setTemplateFilter] = useState<TemplateFilter>('all');
@@ -514,8 +566,18 @@ export function TasksView({ skills = [], designTemplates = [], connectors = [] }
   }, [routineHeaders, tasksWorkspaceIdentity]);
 
   useEffect(() => {
+    // Hidden views do not fetch. This one is mounted from the first paint of
+    // Home, and `refresh` pulls four endpoints — the automation catalog, pending
+    // proposals, routines and the project picker. It also runs twice per launch,
+    // because `refresh` is keyed on `tasksWorkspaceIdentity` and that changes
+    // when `/api/workspace/context` resolves.
+    //
+    // Re-running on activation is what keeps this a delay rather than a
+    // suppression: an identity change while hidden re-enters this effect,
+    // returns early, and the fetch happens when the user opens the tab.
+    if (!isActive) return;
     void refresh();
-  }, [refresh]);
+  }, [isActive, refresh]);
 
   const projectsById = useMemo(() => {
     const map = new Map<string, string>();

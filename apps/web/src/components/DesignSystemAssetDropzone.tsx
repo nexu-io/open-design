@@ -27,6 +27,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { LIBRARY_UI_VISIBLE } from '../features/libraryUi';
+import { useT } from '../i18n';
 import { Icon, type IconName } from './Icon';
 import styles from './DesignSystemAssetDropzone.module.css';
 
@@ -171,6 +172,7 @@ export function DesignSystemAssetDropzone({
   onRemove,
   onSelectFromLibrary,
 }: Props) {
+  const t = useT();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [lightbox, setLightbox] = useState<File | null>(null);
@@ -549,7 +551,7 @@ export function DesignSystemAssetDropzone({
                     type="button"
                     className={styles.lightboxClose}
                     onClick={() => setLightbox(null)}
-                    aria-label="Close preview"
+                    aria-label={t('preview.closeTitle')}
                   >
                     <Icon name="close" size={18} />
                   </button>

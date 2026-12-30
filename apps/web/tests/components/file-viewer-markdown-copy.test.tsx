@@ -182,7 +182,7 @@ describe('FileViewer markdown code block copy', () => {
     ]);
   });
 
-  it('renders relative markdown images with the bound Workspace navigation scope', async () => {
+  it('renders relative markdown images with server-derived project authority', async () => {
     mockedFetchProjectFileText.mockResolvedValue('![Team image](./relative.png)');
     const context = teamWorkspaceContext();
 

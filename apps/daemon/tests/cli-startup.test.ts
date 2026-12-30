@@ -20,7 +20,21 @@ describe('CLI startup boundaries', () => {
     ['config', ['config', 'get', 'apiProtocol', '--daemon-url', 'http://127.0.0.1:9']],
     ['diagnostics', ['diagnostics', 'export', '--daemon-url', 'http://127.0.0.1:9']],
     ['amr', ['amr', 'status', '--daemon-url', 'http://127.0.0.1:9']],
-  ])('initializes flag constants before dispatching od %s', async (_name, args) => {
+    ['automation create', [
+      'automation', 'create',
+      '--name', 'nightly',
+      '--prompt', 'refresh the board',
+      '--schedule', 'daily:03:00',
+      '--skill', 'alpha,beta',
+      '--daemon-url', 'http://127.0.0.1:9',
+    ]],
+    ['automation update', [
+      'automation', 'update', 'routine-1',
+      '--name', 'nightly',
+      '--skill', 'alpha,beta',
+      '--daemon-url', 'http://127.0.0.1:9',
+    ]],
+  ])('initializes module-level bindings before dispatching od %s', async (_name, args) => {
     let output = '';
     try {
       const result = await execFileAsync(
@@ -42,6 +56,7 @@ describe('CLI startup boundaries', () => {
     expect(output).not.toContain('CONFIG_STRING_FLAGS');
     expect(output).not.toContain('DIAGNOSTICS_STRING_FLAGS');
     expect(output).not.toContain('AMR_STRING_FLAGS');
+    expect(output).not.toContain('splitAutomationIds');
   });
 
   it('keeps od daemon start alive until SIGTERM and reports the actual listening port', async () => {
@@ -102,6 +117,8 @@ describe('CLI startup boundaries', () => {
       ...process.env,
       OD_BIND_HOST: '127.0.0.1',
       OD_DATA_DIR: dataDir,
+      POSTHOG_KEY: '',
+      POSTHOG_HOST: '',
       OPEN_DESIGN_VELA_TELEMETRY: 'off',
       OPEN_DESIGN_TELEMETRY_RELAY_URL: '',
       LANGFUSE_PUBLIC_KEY: '',
@@ -169,11 +186,17 @@ describe('CLI startup boundaries', () => {
         const line = await waitForStdoutLine(second, /\[od\] listening on (http:\/\/[^\s]+)/u);
         expect(line).toContain(`127.0.0.1:${port}`);
         await waitFor(() => {
-          const state = JSON.parse(readFileSync(statePath, 'utf8')) as { status?: string };
+          const state = JSON.parse(readFileSync(statePath, 'utf8')) as {
+            status?: string;
+            analyticsRecovery?: { completedAt?: number };
+          };
           const checkDb = new Database(join(dataDir, 'app.sqlite'), { readonly: true });
           try {
             const row = checkDb.prepare(`SELECT run_status AS status FROM messages WHERE id = ?`).get(messageId) as { status?: string } | undefined;
-            return state.status === 'failed' && row?.status === 'failed';
+            // P0-24 Q5: a run cut off by process loss is recorded as stopped.
+            return state.status === 'canceled'
+              && row?.status === 'canceled'
+              && typeof state.analyticsRecovery?.completedAt === 'number';
           } finally {
             checkDb.close();
           }
@@ -185,7 +208,7 @@ describe('CLI startup boundaries', () => {
           analyticsRecovery?: { completedAt?: number };
         };
         expect(recoveredState).toMatchObject({
-          status: 'failed',
+          status: 'canceled',
           errorCode: 'DAEMON_RESTARTED',
           terminalRecoveryReason: 'daemon_restart',
           analyticsRecovery: { completedAt: expect.any(Number) },
@@ -222,8 +245,8 @@ describe('CLI startup boundaries', () => {
           const sentinelState = JSON.parse(await readFile(reconciliationSentinelPath, 'utf8')) as {
             status?: string;
           };
-          expect(sentinelState.status).toBe('failed');
-          expect(replayedState.status).toBe('failed');
+          expect(sentinelState.status).toBe('canceled');
+          expect(replayedState.status).toBe('canceled');
           expect(replayedState.analyticsRecovery?.completedAt).toBe(checkpoint);
         } finally {
           await terminateChild(third);
@@ -276,8 +299,15 @@ describe('CLI startup boundaries', () => {
       const failed = error as { code?: number; stderr?: string };
       const stderr = failed.stderr ?? '';
       expect(failed.code).toBe(3);
-      expect(stderr).toContain('failed to reach daemon');
+      expect(JSON.parse(stderr)).toEqual({
+        error: {
+          code: 'MEDIA_DISPATCHER_UNREACHABLE',
+          message: 'local media dispatcher could not be reached',
+          nextStep: 'retry-later',
+        },
+      });
       expect(stderr).not.toContain('OD_DATA_DIR');
+      expect(stderr).not.toContain('127.0.0.1');
     } finally {
       await chmod(dataDir, 0o700).catch(() => undefined);
       await rm(root, { recursive: true, force: true });

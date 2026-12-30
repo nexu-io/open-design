@@ -63,6 +63,17 @@ export interface AnalyticsPublicParams {
   attribution_quality?: AnalyticsAttributionQuality;
   app_version: string;
   locale: string;
+  // Additive stability/performance dimensions. Legacy schema 2/4 producers
+  // may omit these; new client metrics require the clientTelemetryCommonSchema.
+  app_session_id?: string | null;
+  capture_source?: string;
+  channel?: string;
+  client_version?: string | null;
+  platform?: string | null;
+  os_version?: string | null;
+  arch?: string | null;
+  occurred_at?: string;
+  reported_at?: string;
 }
 
 // Configure-state triplet — registered globally on the PostHog client and
@@ -175,10 +186,17 @@ export const ANALYTICS_HEADER_MCP_SESSION_ID =
 //   `installationId` is the anonymous id Langfuse and PostHog both key
 //   off of. Echoed when present so the web client uses the same anonymous
 //   identity PostHog already saw on prior runs.
+export interface AnalyticsTracertConfig {
+  spmA: string;
+  endpoint: string;
+}
+
 export interface AnalyticsConfigResponse {
   enabled: boolean;
   env: string;
   key: string | null;
   host: string | null;
+  tracert?: AnalyticsTracertConfig | null;
   installationId?: string | null;
+  inputAggregation?: import('./input-aggregation.js').InputAggregationTrial | null;
 }

@@ -428,6 +428,7 @@ export function BoardComposerPopover({
   onRemoveMember,
   onHoverMember,
   onDeleteComment,
+  onViewAllComments,
   images = [],
   existingImages = [],
   onAttachImages,
@@ -447,6 +448,7 @@ export function BoardComposerPopover({
   offset,
   docked = false,
   commenting = true,
+  discardPending = false,
 }: {
   target: PreviewCommentSnapshot;
   existing: PreviewComment | null;
@@ -461,6 +463,8 @@ export function BoardComposerPopover({
   onRemoveMember: (elementId: string) => void;
   onHoverMember?: (elementId: string | null) => void;
   onDeleteComment?: (commentId: string) => void | Promise<boolean | void>;
+  /** Opens the all-comments side panel without closing this popover. */
+  onViewAllComments?: (returnFocusTarget?: HTMLElement | null) => void;
   /** Object-URL thumbnails for images the user attached to this comment. */
   images?: { file: File; url: string }[];
   /** Already-saved attachment thumbnails (read-only) for a re-opened comment. */
@@ -496,6 +500,8 @@ export function BoardComposerPopover({
   offset?: PopoverOffset;
   docked?: boolean;
   commenting?: boolean;
+  /** A pick was held back to protect unsent work; the next pick discards it. */
+  discardPending?: boolean;
 }) {
   const pendingCount = notes.length + (draft.trim() ? 1 : 0);
   const podMembers = target.podMembers ?? [];
@@ -671,6 +677,17 @@ export function BoardComposerPopover({
           <span className="comment-popover-title" title={target.label || target.elementId}>
             {target.label || target.elementId}
           </span>
+          {onViewAllComments ? (
+            <button
+              type="button"
+              className="comment-popover-view-all"
+              data-testid="comment-popover-view-all"
+              onClick={(event) => onViewAllComments(event.currentTarget)}
+            >
+              {t('chat.comments.viewAll')}
+              <Icon name="chevron-right" size={12} />
+            </button>
+          ) : null}
         </div>
       ) : null}
       {/* Everything above the action row scrolls; the action row itself lives
@@ -804,6 +821,18 @@ export function BoardComposerPopover({
                 }
               }}
             />
+            {/* OP2: explain WHY the textarea is read-only when it's specifically
+                a share-page (external) comment — team-member-vs-team-member
+                read-only (OP3) has no such reason line, board only asked for
+                this on the owner-reads-external-comment case. */}
+            {!canEditComment && existing?.authorKind === 'user' ? (
+              <p className="comment-popover-readonly-note">{t('comment.sharePageCommentReadOnly')}</p>
+            ) : null}
+            {discardPending ? (
+              <p className="comment-popover-readonly-note" role="status">
+                {t('comment.unsentDiscardNotice')}
+              </p>
+            ) : null}
           </section>
         ) : null}
       </div>
