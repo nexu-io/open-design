@@ -60,6 +60,39 @@ for (const path of [['duration'], 'duration', undefined]) {
   });
 }
 
+for (const [field, rejection] of [
+  ['images', { issues: [{ path: 'images.1.asset_id' }] }],
+  ['videos', { issues: [{ path: 'videos.0.asset_id' }] }],
+  ['images', { issues: [{ path: ['request', 'images', 1, 'asset_id'] }], param: 'images' }],
+  ['videos', { error: { code: 'invalid_request', param: 'parameters.videos.0.asset_id' } }],
+  ['images', { issues: [{ path: 'duration' }, { path: 'images.1.role' }] }],
+  ['videos', { issues: [], error: { code: 'invalid_request', issues: [{ path: 'videos[0].asset_id' }] } }],
+  ['images', { issues: [...Array(16).fill({ path: 'duration' }), { path: 'images.1.asset_id' }] }],
+] as const) {
+  it('preserves the original video rejection for ' + JSON.stringify(rejection), async () => {
+    const { gateway, calls } = harness(Response.json({ error: 'invalid_request', ...rejection }, { status: 400 }));
+    const request = field === 'images'
+      ? { ...job, inputs: [frame, ref] }
+      : { ...job, inputs: [], parameters: { ...job.parameters, videos: [{ asset_id: 'v' }] } };
+    await assert.rejects(gateway.submitTask(ctx, request), {
+      code: 'invalid_request', status: 400, upstreamCode: 'invalid_request', retryable: false,
+    });
+    assert.deepEqual(calls.map(call => call.key), ['idem']);
+    assert.deepEqual(calls[0].body[field], field === 'images'
+      ? [{ asset_id: 'a', role: 'reference' }, { asset_id: 'b', role: 'reference' }]
+      : [{ asset_id: 'v' }]);
+  });
+}
+
+it('still adapts an explicit whole images rejection once', async () => {
+  const { gateway, calls } = harness(Response.json({
+    error: 'invalid_request', issues: [{ path: ['request', 'images'] }],
+  }, { status: 400 }));
+  await gateway.submitTask(ctx, { ...job, inputs: [frame, ref] });
+  assert.deepEqual(calls.map(call => call.key), ['idem', 'idem:video-adapt']);
+  assert.deepEqual(calls[1].body.images, [{ asset_id: 'a', role: 'first_frame' }]);
+});
+
 it('stops after the first adaptation and redacts upstream details', async () => {
   const reject = () => Response.json({ error: { code: 'invalid_request', message: 'private details' } }, { status: 400 });
   const { gateway, calls } = harness(reject(), reject());

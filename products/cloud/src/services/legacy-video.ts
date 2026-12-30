@@ -140,7 +140,8 @@ export function adaptAmrVideoPayloadFromRejection(
   error: unknown,
 ): Record<string, unknown> | null {
   if (!(error instanceof GatewayError) || error.status !== 400 || error.code !== 'invalid_request'
-      || error.upstreamCode !== 'invalid_request' || error.outcomeUnknown || error.retryable) return null;
+      || error.upstreamCode !== 'invalid_request' || error.outcomeUnknown || error.retryable
+      || error.unsafeVideoAdaptation) return null;
   const invalidParams = error.invalidParams ?? [];
   if (invalidParams.some(field => !AMR_VIDEO_ADAPTABLE_PARAMS.has(field))) return null;
   const next: Record<string, unknown> = { ...payload };

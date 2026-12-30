@@ -302,23 +302,63 @@ it('finishes an interrupted cancellation with a remote ID without another gatewa
   assert.deepEqual(calls, []);
 });
 
+function interruptReceiptWrites(db: ReturnType<typeof fixture>['db'], failures: number) {
+  let writes = 0;
+  const update = db.update.bind(db);
+  db.update = ((table: Parameters<typeof update>[0]) => ({
+    set(patch: Record<string, unknown>) {
+      if ((patch.stage === 'submitted' || (patch.state === 'cancelled' && patch.remoteId)) && ++writes <= failures) {
+        return { where: () => ({ returning: async () => { throw new Error('write interrupted'); } }) };
+      }
+      return update(table).set(patch);
+    },
+  })) as typeof db.update;
+  return () => writes;
+}
+
+it('keeps the recovered ID when cancellation interrupts lookup and both receipt writes fail', async () => {
+  const { db, run, row, calls, interrupt, client, cancel } = fixture(true);
+  await interrupt();
+  const countWrites = interruptReceiptWrites(db, 2);
+  client.videos!.recover = async () => {
+    calls.push('videos.GET');
+    cancel();
+    return receipt;
+  };
+  const result = await run();
+  assert.equal(countWrites(), 3);
+  assert.equal(result.state, 'cancelled');
+  assert.equal(row.state, 'cancelled');
+  assert.equal(row.remoteId, receipt.taskId);
+  assert.equal(row.claimToken, null);
+  assert.equal((await run()).skipped, true);
+  assert.deepEqual(calls, ['videos.GET']);
+});
+
+it('leaves the cancelling checkpoint recoverable if the atomic cancellation write also fails', async () => {
+  const { db, run, row, calls, interrupt } = fixture(true);
+  await interrupt();
+  Object.assign(row, { state: 'cancelling', stage: 'cancelling' });
+  const countWrites = interruptReceiptWrites(db, 3);
+  await assert.rejects(run(), /write interrupted/);
+  assert.equal(countWrites(), 3);
+  assert.equal(row.state, 'cancelling');
+  assert.ok(row.inputPayload.__velaSubmission);
+  assert.ok(row.claimToken);
+  row.updatedAt = new Date(0);
+  assert.equal((await run()).state, 'cancelled');
+  assert.equal(row.remoteId, receipt.taskId);
+  assert.deepEqual(calls, ['videos.GET', 'videos.GET']);
+});
+
 for (const failures of [1, 2, 4, 8]) {
   it(`bounds receipt writes after ${failures} database failures without another paid request`, async () => {
     const { db, run, row, calls, delays } = fixture(false, failures === 4);
-    let writes = 0;
-    const update = db.update.bind(db);
-    db.update = ((table: Parameters<typeof update>[0]) => ({
-      set(patch: Record<string, unknown>) {
-        if (patch.stage === 'submitted' && ++writes <= failures) {
-          return { where: () => ({ returning: async () => { throw new Error('write interrupted'); } }) };
-        }
-        return update(table).set(patch);
-      },
-    })) as typeof db.update;
+    const countWrites = interruptReceiptWrites(db, failures);
     await run();
     if (failures === 1) {
       assert.deepEqual(calls, ['prepare', 'POST', 'poll']);
-      assert.equal(writes, 2);
+      assert.equal(countWrites(), 2);
       assert.equal(row.remoteId, receipt.taskId);
       return;
     }
@@ -333,7 +373,7 @@ for (const failures of [1, 2, 4, 8]) {
     } else {
       await run();
       assert.deepEqual(calls, ['prepare', 'POST', 'images.GET']);
-      assert.equal(writes, 4);
+      assert.equal(countWrites(), 4);
       assert.deepEqual(delays, [60_000, 60_000]);
       assert.ok(row.inputPayload.__velaSubmission);
       assert.equal(row.state, 'running');
@@ -348,7 +388,7 @@ for (const failures of [1, 2, 4, 8]) {
         await run();
         row.updatedAt = new Date(0);
         await assert.rejects(run(), /write interrupted/);
-        assert.equal(writes, 8);
+        assert.equal(countWrites(), 8);
         assert.deepEqual(delays, [60_000, 60_000, 60_000]);
         assert.deepEqual(calls, ['prepare', 'POST', 'images.GET', 'images.GET', 'images.GET']);
         assert.equal(row.state, 'failed');

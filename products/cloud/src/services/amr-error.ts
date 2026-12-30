@@ -65,12 +65,16 @@ export function httpGatewayError(
     status,
     retryable: details.retryable ?? (status === 408 || status === 429 || status >= 500),
   });
+  const validation = {
+    invalidParams: details.invalidParams, invalidReason: details.invalidReason,
+    unsafeVideoAdaptation: details.unsafeVideoAdaptation,
+  };
   if (preserveVideoParameters && status === 400 && error.code === 'invalid_request') {
     const fields = details.invalidParams?.join(', ');
     const message = fields ? `The selected video model rejected these parameters: ${fields}. Review the settings before resubmitting.` : error.message;
-    return new GatewayError(error.code, message, { ...error, status, retryable: false, invalidParams: details.invalidParams, invalidReason: details.invalidReason });
+    return new GatewayError(error.code, message, { ...error, status, retryable: false, ...validation });
   }
-  return new GatewayError(error.code, error.message, { ...error, status, invalidParams: details.invalidParams, invalidReason: details.invalidReason });
+  return new GatewayError(error.code, error.message, { ...error, status, ...validation });
 }
 
 export function isTimeoutErrorLike(error: unknown): boolean {

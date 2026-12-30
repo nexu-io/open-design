@@ -699,6 +699,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
           asUpdate(jobs, {
             state: 'cancelled',
             stage: 'cancelled',
+            ...(acceptedId ? { remoteId: acceptedId } : {}),
             savePending: false,
             workerId: null,
             claimToken: null,
@@ -706,7 +707,11 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
             updatedAt: cancelNow,
           }),
         )
-        .where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.claimToken, claimToken), eq(jobs.state, 'cancelling')))
+        .where(and(
+          eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.claimToken, claimToken),
+          eq(jobs.state, 'cancelling'),
+          acceptedId ? or(isNull(jobs.remoteId), eq(jobs.remoteId, acceptedId)) : undefined,
+        ))
         .returning({ id: jobs.id });
       if (!cancelled.length) {
         terminalHandled = true;
@@ -1036,9 +1041,15 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         } catch (retryError) {
           // Keep the checkpoint until the receipt is durable. If the retry budget
           // runs out, retain the accepted ID for an explicit resume without a POST.
+          if (claimedJob.state === 'cancelling' || callCtx.signal.aborted) {
+            // Persist the ID atomically with cancellation. If this write also fails,
+            // leave the checkpoint for takeover instead of finalizing without an ID.
+            terminalHandled = true;
+            return await finishClaimedCancellation(receiptId);
+          }
           receiptForResume = receiptId;
           const recoveries = claimOutcome.recovering?.recoveries ?? 0;
-          if (!deps.delayJob || recoveries >= MAX_RECEIPT_RECOVERIES || callCtx.signal.aborted) throw retryError;
+          if (!deps.delayJob || recoveries >= MAX_RECEIPT_RECOVERIES) throw retryError;
           deps.logger.warn('Deferring media receipt persistence after database errors', { jobId, workspaceId, recoveries });
           await deps.delayJob(staleClaimTimeoutMs);
           terminalHandled = true;

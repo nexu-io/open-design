@@ -275,6 +275,7 @@ export class GatewayError extends Error {
   /** Structured allowlisted parameter names rejected by AMR (from `issues[].path` / `error.param`). */
   readonly invalidParams?: readonly string[];
   readonly invalidReason?: string;
+  readonly unsafeVideoAdaptation?: boolean;
   /** Explicit upstream cooldown delay in milliseconds parsed from `Retry-After` or reset metadata. */
   readonly retryAfterMs?: number;
 
@@ -289,6 +290,7 @@ export class GatewayError extends Error {
       preflight?: VelaBlock;
       invalidParams?: readonly string[];
       invalidReason?: string;
+      unsafeVideoAdaptation?: boolean;
       retryAfterMs?: number;
     } = {},
   ) {
@@ -302,6 +304,7 @@ export class GatewayError extends Error {
     this.preflight = options.preflight;
     this.invalidParams = options.invalidParams;
     this.invalidReason = options.invalidReason;
+    this.unsafeVideoAdaptation = options.unsafeVideoAdaptation;
     this.retryAfterMs = options.retryAfterMs;
   }
 }

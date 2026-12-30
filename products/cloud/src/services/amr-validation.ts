@@ -9,9 +9,23 @@ const FIELDS = new Set([
   'prompt_extend', 'draft', 'callback_url', 'draft_task_id', 'mask_asset_id', 'markup_asset_id', 'web_search', 'thinking_level',
 ]);
 
-function fieldName(raw: unknown): string | undefined {
+function fieldPath(raw: unknown) {
   const parts = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split('.') : [];
   const index = parts[0] === 'request' || parts[0] === 'parameters' ? 1 : 0;
+  return { parts, index };
+}
+
+function nestedReference(raw: unknown): boolean {
+  const { parts, index } = fieldPath(raw);
+  const root = parts[index];
+  if (typeof root !== 'string') return false;
+  const field = root.trim().toLowerCase();
+  return /^(images|videos)(?:\.|\[)/.test(field)
+    || ((field === 'images' || field === 'videos') && parts.length > index + 1);
+}
+
+function fieldName(raw: unknown): string | undefined {
+  const { parts, index } = fieldPath(raw);
   const key = parts[index] === 'output' && parts[index + 1] ? parts[index + 1] : parts[index];
   if (typeof key !== 'string') return undefined;
   const field = key.trim().toLowerCase();
@@ -33,10 +47,20 @@ const REASONS = new Map([
 
 export function readAmrValidation(body: Record<string, unknown>, error?: Record<string, unknown>) {
   const params = new Set<string>();
-  const issues = Array.isArray(body.issues) ? body.issues : Array.isArray(error?.issues) ? error.issues : [];
+  const limit = 16;
+  const issues = [
+    ...(Array.isArray(body.issues) ? body.issues.slice(0, limit + 1) : []),
+    ...(Array.isArray(error?.issues) ? error.issues.slice(0, limit + 1) : []),
+  ];
+  // Only whole parameters may be adapted. Keep nested diagnostics redacted,
+  // but never interpret a bad asset as an unsupported reference collection.
+  // If diagnostics are truncated, a later issue may also reject an asset.
+  let unsafeVideoAdaptation = issues.length > limit
+    || [error?.param, body.param, body.invalidParam].some(nestedReference);
   let invalidReason: string | undefined;
-  for (const issue of issues.slice(0, 16)) {
+  for (const issue of issues.slice(0, limit)) {
     if (!issue || typeof issue !== 'object') continue;
+    unsafeVideoAdaptation ||= [issue.path, issue.param, issue.field].some(nestedReference);
     const field = fieldName(issue.path) ?? fieldName(issue.param) ?? fieldName(issue.field);
     if (!field) continue;
     if (!params.size) invalidReason = REASONS.get(issue.message);
@@ -53,6 +77,7 @@ export function readAmrValidation(body: Record<string, unknown>, error?: Record<
     invalidReason = body.invalidReason;
   }
   return {
+    ...(unsafeVideoAdaptation ? { unsafeVideoAdaptation } : {}),
     ...(params.size ? { invalidParams: [...params] } : {}),
     ...(invalidReason ? { invalidReason } : {}),
   };
