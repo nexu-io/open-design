@@ -12,7 +12,7 @@ function isHostedOrigin(vars: RuntimeEnv): boolean {
   const env = vars.source;
   // The gateway's production list also includes other products. Only these hosts opt in to export reporting.
   const hosts = new ProdHostAllowlistGate([
-    'open-design.ai', '*.open-design.ai', '*.powerformer.net', ...(env.APP_TRACKING_PROD_HOSTS ?? '').split(','),
+    'open-design.ai', '*.open-design.ai', ...(env.APP_TRACKING_PROD_HOSTS ?? '').split(','),
   ]);
   return [vars.get('publicOrigin'), ...(env.APP_MERGED_SITE_ORIGIN ?? '').split(',')].some(raw => {
     const url = URL.parse(raw?.trim() ?? '');

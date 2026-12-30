@@ -125,10 +125,8 @@ const completedExport = {
   startedMs: 1000, finishedMs: 1100, outcome: 'success',
 } as const;
 
-const wildcardOnlyDomain = 'powerformer.net';
-
 test('unconfigured standalone exports succeed without sending identifiers to any collector', async t => {
-  const { track, calls, env } = captureExports(t, { NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://studio.customer.dev' });
+  const { track, calls, env } = captureExports(t, { NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://studio.example.test' });
   const sender = t.mock.fn(track);
   const f = await fixture(t, undefined, sender);
   assert.equal(await (await f.get('format=html')).text(), 'hello');
@@ -140,8 +138,17 @@ test('unconfigured standalone exports succeed without sending identifiers to any
   assert.equal((await f.get('format=zip')).status, 200);
   assert.equal(sender.mock.callCount(), 2);
   await sender.mock.calls[1]!.result;
-  for (const origin of ['', 'https://open-design.ai.evil.dev', `https://lookalike${wildcardOnlyDomain}`, 'http://open-design.ai',
-    'https://open-design.ai@customer.dev', `https://${wildcardOnlyDomain}`, 'https://open-design.app']) {
+  for (const origin of ['', 'https://open-design.ai.example.test', 'http://open-design.ai',
+    'https://open-design.ai@studio.example.test', 'https://open-design.app']) {
+    env.APP_PUBLIC_ORIGIN = origin;
+    await track(completedExport);
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('a configured wildcard only permits HTTPS subdomains of its exact suffix', async t => {
+  const { track, calls, env } = captureExports(t, { APP_TRACKING_PROD_HOSTS: '*.example.test' });
+  for (const origin of ['https://example.test', 'https://lookalikeexample.test', 'http://studio.example.test']) {
     env.APP_PUBLIC_ORIGIN = origin;
     await track(completedExport);
   }
@@ -154,9 +161,14 @@ test('only hosted origins, configured hosts or explicit opt-in authorize the def
     { LENS_ENVIRONMENT: 'prod', APP_PUBLIC_ORIGIN: 'https://apps.open-design.ai' },
     { NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://open-design.ai' },
     { NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://new.cloud.open-design.ai' },
-    { APP_PUBLIC_ORIGIN: 'https://custom.dev', APP_MERGED_SITE_ORIGIN: `https://custom.dev, https://export-fixture.${wildcardOnlyDomain}` },
-    { APP_MERGED_SITE_ORIGIN: 'https://host.customer.dev', APP_TRACKING_PROD_HOSTS: 'other.dev,host.customer.dev' },
-    { TRACERT_ENABLED: 'true', APP_PUBLIC_ORIGIN: 'https://custom.dev' },
+    { APP_PUBLIC_ORIGIN: 'https://studio.example.test', APP_TRACKING_PROD_HOSTS: '*.example.test' },
+    {
+      APP_PUBLIC_ORIGIN: 'https://example.test',
+      APP_MERGED_SITE_ORIGIN: 'https://example.test, https://studio.example.test',
+      APP_TRACKING_PROD_HOSTS: '*.example.test',
+    },
+    { APP_MERGED_SITE_ORIGIN: 'https://host.example.test', APP_TRACKING_PROD_HOSTS: 'other.example.test,host.example.test' },
+    { TRACERT_ENABLED: 'true', APP_PUBLIC_ORIGIN: 'https://studio.example.test' },
   ]) {
     await trackExport(completedExport, env);
     assert.equal(calls.length, 1);
@@ -172,7 +184,7 @@ test('only hosted origins, configured hosts or explicit opt-in authorize the def
 test('explicit collectors use the standalone API routing, authentication, scope and environment precedence', async t => {
   const { calls } = captureExports(t);
   const env: NodeJS.ProcessEnv = {
-    NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://custom.dev', APP_TRACKING_TEST_RUN_ID: crypto.randomUUID(),
+    NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://studio.example.test', APP_TRACKING_TEST_RUN_ID: crypto.randomUUID(),
     LENS_TRACERT_API_HOST: 'https://lens.example/base', LENS_TRACERT_SPMA: 'export-site',
     LENS_TRACERT_WRITE_KEY: ' lens-key ', TRACERT_SCOPE_ID: 'team_1',
   };
@@ -204,9 +216,9 @@ test('explicit collectors use the standalone API routing, authentication, scope 
   delete env.TRACERT_ENVIRONMENT;
   delete env.LENS_ENVIRONMENT;
   await expectCollector('https://collector.example/events', 'api-key', 'tenant-A.v2', true);
-  env.TRACERT_ENDPOINT = 'http://collector.internal:8080/events';
+  env.TRACERT_ENDPOINT = 'http://collector.example.test:8080/events';
   env.TRACERT_ENVIRONMENT = 'staging';
-  await expectCollector('http://collector.internal:8080/events', 'api-key', 'tenant-A.v2', false);
+  await expectCollector('http://collector.example.test:8080/events', 'api-key', 'tenant-A.v2', false);
 });
 
 test('invalid explicit settings and opt-outs never fall back to the public or unscoped collector', async t => {
