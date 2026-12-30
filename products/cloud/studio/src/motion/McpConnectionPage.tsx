@@ -90,15 +90,16 @@ export function McpConnectionPage({
 }) {
   const { t, locale } = useI18n();
   const toast = useToast();
+  const { showToast } = toast;
   const community = useCommunityLink();
   const { info, setupHelpUrl, failed, retry, retrying } = useIntegrationInfo();
   const wasRetrying = useRef(false);
   useEffect(() => {
     if (wasRetrying.current && !retrying && failed) {
-      toast.showToast(t('Could not load settings'), 'error');
+      showToast(t('Could not load settings'), 'error');
     }
     wasRetrying.current = retrying;
-  }, [retrying, failed, toast, t]);
+  }, [retrying, failed, showToast, t]);
   const brandKitEnabled = useCloudFeatureEnabled('brandKit');
   const opentvCloudEnabled = useCloudFeatureEnabled('opentvCloud');
   const modelProvidersEnabled = useCloudFeatureEnabled('modelProviders');
@@ -298,12 +299,12 @@ export function McpConnectionPage({
     const extra = { setup: setupMode, capability: report.capability, template: report.template, includesSetup: report.includesSetup };
     try {
       if (!(await copyTextToClipboard(text))) throw new Error('Clipboard copy failed');
-      toast.showToast(successMessage, 'info', 'feedback');
+      showToast(successMessage, 'info', 'feedback');
       setPostCopyCount(count => count + 1);
       tracking.reportMcpCopyResult(report.kind, 'clipboard_written', clientKey, extra);
       return true;
     } catch {
-      toast.showToast(t('Could not copy. Select and copy the text manually.'), 'error', 'feedback');
+      showToast(t('Could not copy. Select and copy the text manually.'), 'error', 'feedback');
       tracking.reportMcpCopyResult(report.kind, 'failed', clientKey, extra);
       return false;
     }
@@ -349,7 +350,7 @@ export function McpConnectionPage({
     setManualScenario(null);
     try {
       if (!(await copyTextToClipboard(instruction))) throw new Error('Clipboard copy failed');
-      toast.showToast(t('Copied. Paste into your Agent.'), 'info', 'feedback');
+      showToast(t('Copied. Paste into your Agent.'), 'info', 'feedback');
       setPostCopyCount(count => count + 1);
       tracking.reportMcpCopyResult('capability_example', 'clipboard_written', clientKey, {
         capability: item.id,
@@ -357,7 +358,7 @@ export function McpConnectionPage({
       });
     } catch {
       setManualScenario({ id: item.id, text: instruction });
-      toast.showToast(t('Could not copy. Select and copy the text manually.'), 'error', 'feedback');
+      showToast(t('Could not copy. Select and copy the text manually.'), 'error', 'feedback');
       tracking.reportMcpCopyResult('capability_example', 'failed', clientKey, {
         capability: item.id,
         includesSetup: item.id !== 'platform-export' && item.id !== 'review-comments',
@@ -399,12 +400,12 @@ export function McpConnectionPage({
         link.click();
       } catch {
         if (!manualOpen) handleToggleManual();
-        toast.showToast(t('Remote connection unavailable'), 'error', 'feedback');
+        showToast(t('Remote connection unavailable'), 'error', 'feedback');
         return;
       } finally {
         link.remove();
       }
-      toast.showToast(t('Cursor install prompt triggered. If Cursor did not open, click Manual setup to copy the JSON.'), 'info', 'feedback');
+      showToast(t('Cursor install prompt triggered. If Cursor did not open, click Manual setup to copy the JSON.'), 'info', 'feedback');
       // Custom protocols have no completion event. Suppress duplicate launch prompts.
       await new Promise(resolve => window.setTimeout(resolve, 2000));
       return;
@@ -782,11 +783,11 @@ export function McpConnectionPage({
                 variant="ghost"
                 className="om-button h-auto"
                 data-primary
+                icon={<RiFileCopyLine size={15} aria-hidden="true" />}
                 loading={exampleCopy.pending === matchedExample.id}
                 disabled={exampleCopy.pending !== null}
                 onClick={() => void exampleCopy.run(matchedExample.id, () => copyCapability(matchedExample))}
               >
-                <RiFileCopyLine size={15} aria-hidden="true" />
                 {t('Copy prompt')}
               </Button>
               <Button size="sm"

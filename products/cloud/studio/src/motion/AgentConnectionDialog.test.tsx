@@ -88,6 +88,28 @@ it.each(['', '/studio', '/studio/_api/site'])('shows and copies the advertised O
   }
 });
 
+it('locks manual setup retry until discovery settles and allows another attempt after failure', async () => {
+  const retryRead = Promise.withResolvers<Response>();
+  const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 503 }));
+  vi.stubGlobal('fetch', fetcher);
+  await mount();
+  fetcher.mockClear().mockReturnValueOnce(retryRead.promise);
+  const retry = button('Retry');
+  await act(async () => { retry.click(); retry.click(); });
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(retry.disabled).toBe(true);
+  expect(retry.getAttribute('aria-busy')).toBe('true');
+  expect(retry.querySelector('[data-slot="button-spinner"]')).toBeTruthy();
+
+  await act(async () => retryRead.reject(new Error('Offline')));
+  expect(button('Retry').disabled).toBe(false);
+  expect(button('Retry').hasAttribute('aria-busy')).toBe(false);
+  fetcher.mockResolvedValueOnce(Response.json(info));
+  await act(async () => button('Retry').click());
+  expect(button('Retry')).toBeUndefined();
+  expect(document.body.textContent).toContain('Workspace reachable');
+});
+
 it('recovers from an unavailable integration without showing stale configuration', async () => {
   let fail = true;
   vi.stubGlobal('fetch', vi.fn(async () => fail ? Response.json({}, { status: 503 }) : Response.json(info)));

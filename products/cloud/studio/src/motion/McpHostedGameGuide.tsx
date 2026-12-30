@@ -46,7 +46,7 @@ export function McpHostedGameSteps({ agent, children, tools, enabled, onCopy }: 
                 const text = t(prompt);
                 setFallback(await onCopy(text, capability) ? null : text);
               })}>
-              <span className="om-mcp-stage-step-head">{t(title)}<RiFileCopyLine size={16} aria-hidden="true" /></span>
+              <span className="om-mcp-stage-step-head">{t(title)}{copy.pending !== capability && <RiFileCopyLine size={16} aria-hidden="true" />}</span>
               <span className="om-mcp-stage-step-desc">{t(prompt)}</span>
             </Button>
           ))}

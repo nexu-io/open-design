@@ -154,10 +154,10 @@ function FeatureModuleCarousel({
                     variant="plain"
                     className="om-mcp-carousel-primary"
                     data-copied={copiedId === current.id || undefined}
+                    icon={<RiFileCopyLine size={15} />}
                     loading={copyAction.pending !== null}
                     onClick={() => void copyAction.run('prompt', handleCopy)}
                   >
-                    <RiFileCopyLine size={15} />
                     <span>{t(copiedId === current.id ? 'Copied' : 'Copy instruction')}</span>
                   </Button>
                 </div>

@@ -276,7 +276,7 @@ export function McpDeveloperDrawer({
                     onClick={() => void onCopyCapability(item)}
                   >
                     {t('Copy an example')}
-                    <RiFileCopyLine size={14} />
+                    {copying !== item.id && <RiFileCopyLine size={14} />}
                   </Button>
                   {manualScenario?.id === item.id && (
                     <textarea

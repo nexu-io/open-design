@@ -53,7 +53,7 @@ function ProjectReviewComments() {
   const composerOpen = useReviewPresentationStore(state => state.composerOpen);
   const placement = useReviewPresentationStore(state => state.placement);
   const time = usePlayerStore(state => state.currentTime), playing = usePlayerStore(state => state.isPlaying);
-  const { info, failed: integrationFailed, retry: retryIntegration } = useIntegrationInfo();
+  const { info, failed: integrationFailed, retry: retryIntegration, retrying } = useIntegrationInfo();
   const [selecting, setSelecting] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null), [text, setText] = useState('');
   const review = useReviewComments(projectId, visible || Boolean(playerHost && (draft || composerOpen)));
@@ -333,7 +333,7 @@ function ProjectReviewComments() {
     {comments.length > 0 && <div className="flex shrink-0 flex-col gap-2 border-t border-border p-3" data-review-footer>
       {selecting && <div className="flex flex-wrap items-center gap-1"><Button size="xs" variant="ghost" disabled={!shown.length} onClick={() => setSelected(new Set(shown.map(comment => comment.id)))}>{t('Select all shown')}</Button>
         <Button size="xs" variant="ghost" disabled={!selected.size} onClick={() => setSelected(new Set())}>{t('Clear comment selection')}</Button></div>}
-      {integrationFailed && <div role="alert"><p>{t('Check the connection and try again.')}</p><Button size="xs" variant="ghost" onClick={retryIntegration}>{t('Retry')}</Button></div>}
+      {integrationFailed && <div role="alert"><p>{t('Check the connection and try again.')}</p><Button size="xs" variant="ghost" loading={retrying} onClick={retryIntegration}>{t('Retry')}</Button></div>}
       <Button size="xs" variant="primary" className="h-auto min-h-ctl whitespace-normal py-2" disabled={!checked.length || review.busy || !info} onClick={copy}>{t(selecting ? 'Copy for Agent' : 'Copy pending for Agent')} ({checked.length})</Button>
       <Button size="xs" variant="ghost" onClick={() => { setSelecting(value => !value); setSelected(new Set()); }}>{t(selecting ? 'Done selecting' : 'Choose comments')}</Button>
     </div>}

@@ -27,7 +27,7 @@ function PlatformExportContent({ projectId, onClose }: { projectId: string | nul
   const { t, locale } = useI18n(), toast = useToast();
   const { workspace, switchingDisabled, beforeViewChange, openConnections } = useWorkspaceChrome();
   const { renderQueue } = useStudioShellContext();
-  const { info, failed, retry } = useIntegrationInfo();
+  const { info, failed, retry, retrying } = useIntegrationInfo();
   const [target, setTarget] = useState<PlatformExportTarget>(() => defaultPlatformExportTarget(locale));
   const [goal, setGoal] = useState<PlatformExportGoal>('adapt');
   const [notes, setNotes] = useState(''), [languages, setLanguages] = useState('');
@@ -114,7 +114,7 @@ function PlatformExportContent({ projectId, onClose }: { projectId: string | nul
     </div>
     <div data-testid="platform-export-actions" className="flex shrink-0 flex-col gap-2 border-t border-border px-3 py-3">
       <div className="min-h-8">
-        {failed ? <div role="alert" className="flex items-center justify-between gap-2 text-step-11 text-text-2"><span>{t('Could not load settings')}</span><Button size="xs" onClick={retry}>{t('Retry')}</Button></div>
+        {failed ? <div role="alert" className="flex items-center justify-between gap-2 text-step-11 text-text-2"><span>{t('Could not load settings')}</span><Button size="xs" loading={retrying} onClick={retry}>{t('Retry')}</Button></div>
           : !info ? <div role="status" aria-label={t('Loading settings…')}><Skeleton className="h-8 w-full" /></div>
             : <p className="text-step-11 leading-relaxed text-text-3">{t('Paste into your Agent to create and export this version.')}</p>}
       </div>

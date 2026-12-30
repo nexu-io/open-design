@@ -371,7 +371,7 @@ export function AccountStatus({ account, busy: localBusy, loggingOut = false, ac
     ? (retry ? <RiRefreshLine size={17} /> : <RiLoginBoxLine size={17} />)
     : <span className="om-opendesign-mark" aria-hidden="true" />;
   const signOut = <AccountSignoutButton busy={busy} signingOut={signingOut || loggingOut} onSignOut={() => void action('logout')} />;
-  const signIn = <Button size="sm" variant="ghost" className="om-button h-auto" data-primary disabled={busy} loading={busy && !signingOut && !loggingOut} onClick={() => void action('login', undefined, signInGuideEntryIdRef.current ?? signInGuideEntryId, showSignInGuide ? { v2Area: 'entitlement_gate' } : undefined)}>{signInIcon}{t(retry ? 'Retry' : expired || failure ? 'Sign in again' : 'Sign in with OpenDesign')}</Button>;
+  const signIn = <Button size="sm" variant="ghost" className="om-button h-auto" data-primary disabled={busy} icon={signInIcon} loading={busy && !signingOut && !loggingOut} onClick={() => void action('login', undefined, signInGuideEntryIdRef.current ?? signInGuideEntryId, showSignInGuide ? { v2Area: 'entitlement_gate' } : undefined)}>{t(retry ? 'Retry' : expired || failure ? 'Sign in again' : 'Sign in with OpenDesign')}</Button>;
   // When the service cannot install the sign-in component itself, this command installs it where the service looks,
   // independent of the terminal's PATH; Retry then finds it without a restart.
   const command = failure === 'connector_unavailable' ? account.connectorInstall?.command : undefined;
@@ -402,7 +402,7 @@ export function AccountStatus({ account, busy: localBusy, loggingOut = false, ac
   }
   // The connector opens the activation page itself; the link is the fallback, and leads only when opening failed.
   const browserLink = authUrl && <a className="om-button" data-primary={account.browserOpened === false || undefined} href={authUrl} target="_blank" rel="noreferrer" onClick={() => (onOpenBrowserSignIn ? onOpenBrowserSignIn() : tracking.reportSettingsClick('account', 'open_browser_signin', {}, { v2Page }))}>{t('Continue in browser')}<RiExternalLinkLine size={15} /></a>;
-  const copyAuthLinkButton = authUrl && <Button size="sm" variant="ghost" className="om-button h-auto" loading={copy.pending === 'link'} onClick={() => void copy.run('link', copyAuthorizationUrl)}>{linkCopied ? <RiCheckLine size={15} /> : <RiFileCopyLine size={15} />}{t(linkCopied ? 'Sign-in link copied' : 'Copy sign-in link')}</Button>;
+  const copyAuthLinkButton = authUrl && <Button size="sm" variant="ghost" className="om-button h-auto" icon={linkCopied ? <RiCheckLine size={15} /> : <RiFileCopyLine size={15} />} loading={copy.pending === 'link'} onClick={() => void copy.run('link', copyAuthorizationUrl)}>{t(linkCopied ? 'Sign-in link copied' : 'Copy sign-in link')}</Button>;
   const modelProvidersEnabled = useCloudFeatureEnabled('modelProviders');
   if (showSignInGuide) return renderSignIn ? renderSignIn() : <SignInGuide action={signIn} entryId={signInGuideEntryId} viewKey={pendingSignInEntryId} onEntryIdResolved={handleSignInGuideEntryIdResolved} v2Page={v2Page} />;
   const signedInSubtitle = modelProvidersEnabled
@@ -498,7 +498,7 @@ export function AccountSettings({ subscription = false, openProviders, openFreeI
       {(!subscription || !signedIn) && <AccountStatus account={account} busy={busy} loggingOut={loggingOut} action={action} showToast={toast.showToast} onOpenBrowserSignIn={trackBrowserSignIn}
         renderSignIn={() => <SubscriptionGuide kind="sign-in" visit={visit}>
           <Button variant="plain" title={t('Sign in with OpenDesign')} loading={busy} onClick={() => void action('login', reportOfferClick(visit, 'sign_in'))}>
-            {t('Sign in now')}<RiArrowRightUpLine size={12} />
+            {t('Sign in now')}{!busy && <RiArrowRightUpLine size={12} />}
           </Button>
         </SubscriptionGuide>} />}
       {subscription ? <>
@@ -576,6 +576,7 @@ function WorkspaceTokens({ showToast }: { showToast: ShowToast }) {
   const [tokenName, setTokenName] = useState('');
   const [tokenExpiryDays, setTokenExpiryDays] = useState('90');
   const { pending, run } = usePendingAction();
+  const copy = usePendingAction();
   const creatingToken = pending === 'create';
   const [createdToken, setCreatedToken] = useState<{ token: string; name: string } | null>(null);
 
@@ -691,8 +692,8 @@ function WorkspaceTokens({ showToast }: { showToast: ShowToast }) {
           <div className="om-settings-row">
             <strong>{t('Copy your new token now')} · {createdToken.name}</strong>
             <div className="om-settings-actions">
-              <Button size="sm" variant="ghost" className="om-button h-auto" data-primary loading={pending === 'copy'} disabled={pending !== null} onClick={() => void run('copy', copyCreatedToken)}>
-                <RiFileCopyLine size={15} />{t('Copy token')}
+              <Button size="sm" variant="ghost" className="om-button h-auto" data-primary icon={<RiFileCopyLine size={15} />} loading={copy.pending !== null} disabled={pending?.startsWith('revoke:')} onClick={() => void copy.run('copy', copyCreatedToken)}>
+                {t('Copy token')}
               </Button>
               <Button size="xs"
                 variant="ghost"
@@ -738,8 +739,7 @@ function WorkspaceTokens({ showToast }: { showToast: ShowToast }) {
         </div>
         <div className="om-settings-row">
           <span className="om-muted">{t('Scopes')}: {DEFAULT_PAT_SCOPES.join(', ')}</span>
-          <Button size="sm" variant="ghost" className="om-button h-auto" data-primary type="submit" loading={creatingToken} disabled={pending !== null || !tokenName.trim()}>
-            <RiLockLine size={15} />
+          <Button size="sm" variant="ghost" className="om-button h-auto" data-primary type="submit" icon={<RiLockLine size={15} />} loading={creatingToken} disabled={pending !== null || copy.pending !== null || !tokenName.trim()}>
             {t(creatingToken ? 'Creating token…' : 'Create token')}
           </Button>
         </div>
@@ -766,7 +766,7 @@ function WorkspaceTokens({ showToast }: { showToast: ShowToast }) {
                 variant="ghost"
                 className="om-button h-auto"
                 loading={pending === `revoke:${item.id}`}
-                disabled={pending !== null}
+                disabled={pending !== null || copy.pending !== null}
                 onClick={() => void run(`revoke:${item.id}`, () => revokeToken(item.id))}
               >
                 {t(pending === `revoke:${item.id}` ? 'Revoking…' : 'Revoke')}

@@ -62,6 +62,7 @@ it('renders #account-tokens when patAuthEnabled is true and supports create (90d
   setCachedCloudDisklessMode(true);
   const copySpy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
 
+  const afterCreate = Promise.withResolvers<void>();
   let storedTokens: PersonalAccessTokenRecord[] = [];
   hooks.request.mockImplementation(async (endpoint: string, method = 'GET', body?: Record<string, unknown>) => {
     if (endpoint.startsWith('account/summary')) {
@@ -76,6 +77,7 @@ it('renders #account-tokens when patAuthEnabled is true and supports create (90d
       };
     }
     if (endpoint === 'tokens' && method === 'GET') {
+      if (storedTokens.length) await afterCreate.promise;
       return { tokens: storedTokens };
     }
     if (endpoint === 'tokens' && method === 'POST') {
@@ -163,6 +165,8 @@ it('renders #account-tokens when patAuthEnabled is true and supports create (90d
   });
   expect(copySpy).toHaveBeenCalledWith('om_pat_deadbeef_secret123456789012345678901234567890');
 
+  expect(section!.querySelector('button[type="submit"]')?.getAttribute('aria-busy')).toBe('true');
+  await act(async () => afterCreate.resolve());
   const revokeBtn = [...section!.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Revoke')!;
   await act(async () => {
     revokeBtn.click();

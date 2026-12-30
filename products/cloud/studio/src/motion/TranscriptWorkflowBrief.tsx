@@ -16,7 +16,7 @@ import { RiArrowDownSLine, RiArrowRightSLine, RiCheckLine, RiCheckboxCircleLine,
 
 export function TranscriptWorkflowBrief({ projectId, sourcePaths, transcript }: { projectId: string; sourcePaths: string[]; transcript: TranscriptDocument | null }) {
   const { t, locale } = useI18n(), shell = useStudioShellContext();
-  const { info, failed, retry } = useIntegrationInfo();
+  const { info, failed, retry, retrying } = useIntegrationInfo();
   const [platforms, setPlatforms] = useState<PlatformExportTarget[]>(() => [defaultPlatformExportTarget(locale)]);
   const [languages, setLanguages] = useState<string[]>([]);
   const [links, setLinks] = useState(''), [otherPlatforms, setOtherPlatforms] = useState(''), [otherLanguages, setOtherLanguages] = useState(''), [notes, setNotes] = useState('');
@@ -92,7 +92,7 @@ export function TranscriptWorkflowBrief({ projectId, sourcePaths, transcript }: 
           {field('Editorial requirements', notes, setNotes, true)}
         </div>}
       </div>
-      {failed ? <SettingsError retry={retry} /> : !info ? <SettingsLoading /> : null}
+      {failed ? <SettingsError retry={retry} loading={retrying} /> : !info ? <SettingsLoading /> : null}
       {manual && <textarea className="om-field w-full resize-y text-step-11" aria-label={t('Complete workflow instruction')} readOnly rows={6} value={manual} onFocus={event => event.currentTarget.select()} />}
     </div>
     <footer className="flex shrink-0 flex-col gap-2 border-t border-border p-4">

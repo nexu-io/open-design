@@ -11,10 +11,10 @@ import { recordingWav } from './recordingWav';
 import { useTranscriptRecorder } from './useTranscriptRecorder';
 import type { TranscriptDocument } from '../../../shared/transcript';
 
-const state = vi.hoisted(() => ({ projectId: 'project', composition: 'index.html' as string | null, clips: [] as any[], toast: vi.fn(), wait: vi.fn<() => Promise<void>>(), refresh: vi.fn(), calls: [] as any[] }));
+const state = vi.hoisted(() => ({ retrying: false, projectId: 'project', composition: 'index.html' as string | null, clips: [] as any[], toast: vi.fn(), wait: vi.fn<() => Promise<void>>(), refresh: vi.fn(), calls: [] as any[] }));
 vi.mock('../contexts/StudioContext', () => ({ useStudioPlaybackContext: () => ({ timelineElements: state.clips }), useStudioShellContext: () => ({ projectId: state.projectId, activeCompPath: state.composition, showToast: state.toast, waitForPendingDomEditSaves: state.wait, writeBlockedReason: null, renderQueue: { isRendering: false } }) }));
 vi.mock('../contexts/FileManagerContext', () => ({ useFileManagerContext: () => ({ refreshFileTree: state.refresh }) }));
-vi.mock('./useIntegrationInfo', () => ({ useIntegrationInfo: () => ({ info: { previewUrl: 'http://127.0.0.1:4567', dataDirectory: '/fixture/workspace', transport: { env: { SECRET: 'never-copy' } } }, failed: false, retry: vi.fn() }) }));
+vi.mock('./useIntegrationInfo', () => ({ useIntegrationInfo: () => ({ info: state.retrying ? null : { previewUrl: 'http://127.0.0.1:4567', dataDirectory: '/fixture/workspace', transport: { env: { SECRET: 'never-copy' } } }, failed: state.retrying, retrying: state.retrying, retry: vi.fn() }) }));
 vi.mock('./transcriptClient', () => ({ transcriptRequest: vi.fn(async input => { state.calls.push(input); return { document: { ...doc, revision: 2, segments: input.segments ?? doc.segments } }; }), downloadTranscript: vi.fn() }));
 vi.mock('./gatewayClient', () => ({ gatewayRequest: vi.fn(async () => ({ revision: 'snapshot', currentVersionId: 'version' })) }));
 const doc: TranscriptDocument = { id: 'doc', source: { projectId: 'project', path: 'voice.wav', sha256: 'hash', bytes: 10, duration: 3 }, revision: 1, createdAt: 1, updatedAt: 1, segments: [{ id: 'first', text: 'Original words', start: 0, end: 1, words: [{ text: 'Original', start: 0, end: 0.5 }] }], original: [{ id: 'first', text: 'Original words', start: 0, end: 1 }] };
@@ -23,7 +23,7 @@ let root: Root;
 const button = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(node => node.textContent?.trim() === text || node.getAttribute('aria-label') === text)!;
 const render = async (element: React.ReactNode) => act(async () => root.render(<I18nProvider initialLocale="en">{element}</I18nProvider>));
 async function type(selector: string, text: string) { const input = document.querySelector(selector) as HTMLInputElement; await act(async () => { Object.getOwnPropertyDescriptor(input.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value')!.set!.call(input, text); input.dispatchEvent(new Event('input', { bubbles: true })); }); }
-beforeEach(() => { doc.id = crypto.randomUUID(); state.projectId = 'project'; state.composition = 'index.html'; state.clips = []; usePlayerStore.setState({ selectedElementId: null }); state.calls = []; state.wait.mockReset().mockResolvedValue(); state.toast.mockReset(); const host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
+beforeEach(() => { state.retrying = false; doc.id = crypto.randomUUID(); state.projectId = 'project'; state.composition = 'index.html'; state.clips = []; usePlayerStore.setState({ selectedElementId: null }); state.calls = []; state.wait.mockReset().mockResolvedValue(); state.toast.mockReset(); const host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
 afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ''; vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it('correction uses the original revision, drops obsolete word alignment and blocks unsaved caption adoption', async () => {
@@ -43,6 +43,14 @@ it('caption adoption waits for saves and refuses a composition switch', async ()
   await render(element); await act(async () => button('Add captions to video').click()); expect(state.calls).toHaveLength(0);
   state.composition = 'other.html'; await render(<TranscriptEditor document={doc} busy={false} setDocument={vi.fn()} onDirty={vi.fn()} refresh={state.refresh} />);
   await act(async () => finish()); expect(state.calls).toHaveLength(0); expect(state.toast).toHaveBeenCalledWith(expect.stringContaining('composition changed'), 'error');
+});
+
+it('shows retry progress while the workflow brief waits for discovery', async () => {
+  state.retrying = true;
+  await render(<TranscriptWorkflowBrief projectId="project" sourcePaths={['voice.wav']} transcript={doc} />);
+  expect(button('Retry').disabled).toBe(true);
+  expect(button('Retry').getAttribute('aria-busy')).toBe('true');
+  expect(button('Copy production brief').disabled).toBe(true);
 });
 
 it('workflow handoff carries exact source identity, language/platform choices, safe MCP steps and clipboard recovery', async () => {

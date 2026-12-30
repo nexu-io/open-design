@@ -375,6 +375,25 @@ it('explains why the last trigger run failed and leaves successful triggers unch
   expect(row('Healthy').querySelector('[data-trigger-failure]')).toBeNull();
 });
 
+it('reports a failed manual MCP status retry once and unlocks the next attempt', async () => {
+  const request = vi.fn().mockRejectedValueOnce(new Error('Offline'))
+    .mockResolvedValueOnce(Response.json({ tokens: [] }))
+    .mockResolvedValueOnce(Response.json({ publicEndpoint: 'https://example.test/mcp', tokens: [] }));
+  vi.stubGlobal('fetch', request);
+  const toast = vi.fn();
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => root.render(<I18nProvider initialLocale="en"><AgentMcpTokensCard showToast={toast} /></I18nProvider>));
+  expect(toast).not.toHaveBeenCalled();
+  await act(async () => findButton('Retry').click());
+  expect(toast).toHaveBeenCalledExactlyOnceWith('Could not load settings', 'error');
+  expect(findButton('Retry').disabled).toBe(false);
+  await act(async () => findButton('Retry').click());
+  expect(findButton('Issue MCP token').disabled).toBe(false);
+  expect(toast).toHaveBeenCalledOnce();
+});
+
 it('recovers from a failed MCP status read and serializes token mutations through the list refresh', async () => {
   const load = Promise.withResolvers<Response>();
   const issue = Promise.withResolvers<Response>();
@@ -408,6 +427,17 @@ it('recovers from a failed MCP status read and serializes token mutations throug
     summary: token, configs: { streamableHttpJson: '{}', claudeCli: 'example' },
   })));
   expect(toast).toHaveBeenCalledWith(expect.stringContaining('MCP access token ready'), 'info');
+  expect(create.disabled).toBe(true);
+  const write = Promise.withResolvers<void>();
+  const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockReturnValue(write.promise);
+  const copy = findButton('Copy MCP JSON');
+  await act(async () => { copy.click(); copy.click(); });
+  expect(clipboard).toHaveBeenCalledExactlyOnceWith('{}');
+  expect(copy.getAttribute('aria-busy')).toBe('true');
+  expect(copy.querySelector('svg')).toBeNull();
+  expect(findButton('Copy Claude CLI').disabled).toBe(true);
+  await act(async () => write.resolve());
+  expect(findButton('Copy Claude CLI').disabled).toBe(false);
   expect(create.disabled).toBe(true);
   await act(async () => reload.resolve(Response.json(status)));
   const remove = findButton('Revoke token');
