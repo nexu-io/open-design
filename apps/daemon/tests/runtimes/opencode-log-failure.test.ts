@@ -32,6 +32,38 @@ describe('extractOpenCodeServiceFailure', () => {
     expect(extractOpenCodeServiceFailure(entry)).toEqual({
       code: 'PROVIDER_PAYMENT_REQUIRED', statusCode: 402, retryable: false, message: 'Add credits to continue',
     });
+
+    // Explicit Vela/AMR 402 balance rejection converges to AMR_INSUFFICIENT_BALANCE even on non-amr agents.
+    const vela402 =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=vela ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":402,"message":"预扣费额度失败, 用户[141283]剩余额度: 0.04"}}';
+    expect(extractOpenCodeServiceFailure(vela402, { agentId: 'byok-opencode' })).toEqual({
+      code: 'AMR_INSUFFICIENT_BALANCE',
+      statusCode: 402,
+      retryable: false,
+      message: '预扣费额度失败, 用户[141283]剩余额度: 0.04',
+    });
+
+    const amrCode402 =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=vela ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":402,"message":"amr_insufficient_balance: top up wallet"}}';
+    expect(extractOpenCodeServiceFailure(amrCode402, { agentId: 'opencode' })?.code).toBe(
+      'AMR_INSUFFICIENT_BALANCE',
+    );
+
+    // Third-party provider 402s (Anthropic / OpenRouter / DeepSeek) stay PROVIDER_PAYMENT_REQUIRED.
+    for (const msg of [
+      'Your credit balance is too low to access the Anthropic API.',
+      'This request requires more credits, or fewer max_tokens.',
+      '余额不足，请充值',
+    ]) {
+      const thirdParty402 =
+        `ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=openrouter ` +
+        `error={"error":{"name":"AI_APICallError","statusCode":402,"message":${JSON.stringify(msg)}}}`;
+      expect(extractOpenCodeServiceFailure(thirdParty402, { agentId: 'byok-opencode' })?.code).toBe(
+        'PROVIDER_PAYMENT_REQUIRED',
+      );
+    }
   });
 
   it('reads structured payment errors without treating other failures as payment problems', () => {

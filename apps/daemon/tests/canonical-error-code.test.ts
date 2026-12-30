@@ -29,19 +29,48 @@ describe('canonicalErrorCodeForFailure (OPEND-9028)', () => {
         { currentErrorCode: 'AGENT_EXECUTION_FAILED', agentId: 'byok-opencode', isVelaKeyBalance: true },
       ),
     ).toBe('AMR_INSUFFICIENT_BALANCE');
+    // Explicit Vela/AMR balance detail converges to AMR_INSUFFICIENT_BALANCE even on non-amr agents
+    // and even when an upstream coarse/payment layer stamped PROVIDER_PAYMENT_REQUIRED.
+    for (const currentErrorCode of ['AGENT_EXECUTION_FAILED', 'RATE_LIMITED', 'PROVIDER_PAYMENT_REQUIRED']) {
+      expect(
+        canonicalErrorCodeForFailure(
+          { failure_category: 'insufficient_balance', failure_detail: 'amr_insufficient_balance' },
+          { currentErrorCode, agentId: 'claude' },
+        ),
+      ).toBe('AMR_INSUFFICIENT_BALANCE');
+      expect(
+        canonicalErrorCodeForFailure(
+          { failure_category: 'insufficient_balance', failure_detail: 'amr_insufficient_balance' },
+          { currentErrorCode, agentId: 'byok-opencode' },
+        ),
+      ).toBe('AMR_INSUFFICIENT_BALANCE');
+    }
+    // Domain-specific non-balance codes are never overwritten.
+    expect(
+      canonicalErrorCodeForFailure(
+        { failure_category: 'insufficient_balance', failure_detail: 'amr_insufficient_balance' },
+        { currentErrorCode: 'PI_PARENT_SESSION_FAILED', agentId: 'claude' },
+      ),
+    ).toBe('PI_PARENT_SESSION_FAILED');
   });
 
   it('maps third-party BYOK insufficient balance to PROVIDER_PAYMENT_REQUIRED', () => {
     expect(
       canonicalErrorCodeForFailure(
-        { failure_category: 'insufficient_balance', failure_detail: 'amr_insufficient_balance' },
+        { failure_category: 'insufficient_balance', failure_detail: 'provider_payment_required' },
         { currentErrorCode: 'AGENT_EXECUTION_FAILED', agentId: 'byok-opencode' },
       ),
     ).toBe('PROVIDER_PAYMENT_REQUIRED');
     expect(
       canonicalErrorCodeForFailure(
-        { failure_category: 'insufficient_balance', failure_detail: 'amr_insufficient_balance' },
+        { failure_category: 'insufficient_balance', failure_detail: 'provider_payment_required' },
         { currentErrorCode: 'RATE_LIMITED', agentId: 'claude' },
+      ),
+    ).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(
+      canonicalErrorCodeForFailure(
+        { failure_category: 'insufficient_balance', failure_detail: 'provider_payment_required' },
+        { currentErrorCode: 'AMR_INSUFFICIENT_BALANCE', agentId: 'byok-opencode' },
       ),
     ).toBe('PROVIDER_PAYMENT_REQUIRED');
     expect(

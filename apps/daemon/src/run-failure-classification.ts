@@ -1904,11 +1904,17 @@ export function canonicalErrorCodeForFailure(
   const agentId = typeof options.agentId === 'string' ? options.agentId.trim() : '';
 
   if (failure.failure_category === 'insufficient_balance') {
-    if (current === 'AMR_INSUFFICIENT_BALANCE' || current === 'PROVIDER_PAYMENT_REQUIRED') {
-      return current;
-    }
-    if (genericCoarse || current === 'RATE_LIMITED') {
-      if (agentId === 'amr' || options.isVelaKeyBalance === true) {
+    if (
+      genericCoarse ||
+      current === 'RATE_LIMITED' ||
+      current === 'AMR_INSUFFICIENT_BALANCE' ||
+      current === 'PROVIDER_PAYMENT_REQUIRED'
+    ) {
+      if (
+        agentId === 'amr' ||
+        options.isVelaKeyBalance === true ||
+        failure.failure_detail === 'amr_insufficient_balance'
+      ) {
         return 'AMR_INSUFFICIENT_BALANCE';
       }
       if (failure.failure_detail === 'provider_payment_required') {

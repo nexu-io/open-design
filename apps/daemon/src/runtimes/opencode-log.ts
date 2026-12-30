@@ -13,7 +13,11 @@ import {
   isModelWindowLimitFailure,
 } from '@open-design/contracts';
 import { redactSecrets } from '../redact.js';
-import { classifyAgentServiceFailure, type AgentServiceFailureCode } from './auth.js';
+import {
+  classifyAgentServiceFailure,
+  isExplicitAmrBalanceText,
+  type AgentServiceFailureCode,
+} from './auth.js';
 
 export interface OpenCodeServiceFailure {
   code: AgentServiceFailureCode | 'PROVIDER_PAYMENT_REQUIRED';
@@ -172,6 +176,12 @@ export function extractOpenCodeServiceFailure(
 
   let code: OpenCodeServiceFailure['code'] | null =
     statusCode != null ? codeFromStatus(statusCode) : null;
+  if (
+    code === 'PROVIDER_PAYMENT_REQUIRED' &&
+    (effectiveAgentId === 'amr' || (message && isExplicitAmrBalanceText(message)))
+  ) {
+    code = 'AMR_INSUFFICIENT_BALANCE';
+  }
   if (code === 'RATE_LIMITED' && message) {
     const isRollingOrConcurrencyWindow =
       isModelWindowLimitFailure(message) || isMembershipConcurrencyLimitFailure(message);
@@ -210,8 +220,10 @@ export function extractOpenCodeServiceFailure(
       !isConcurrencyLimit &&
       (isModelWindow || isTransientRate || !HARD_QUOTA_MESSAGE_RE.test(message ?? '')));
 
-  const detail = code === 'PROVIDER_PAYMENT_REQUIRED' && message
-    ? redactSecrets(message).slice(0, 300) : message;
+  const detail =
+    (code === 'PROVIDER_PAYMENT_REQUIRED' || code === 'AMR_INSUFFICIENT_BALANCE') && message
+      ? redactSecrets(message).slice(0, 300)
+      : message;
   return { code, message: detail || defaultMessageForCode(code), retryable, statusCode };
 }
 
