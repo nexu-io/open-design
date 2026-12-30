@@ -265,6 +265,8 @@ export const V2_AREAS = [
   'explore_seedance',
   'explore_fable',
   'prompt_starters',
+  'motion_media_local_upload', 'motion_media_asset_library', 'motion_media_drop', 'motion_media_paste',
+  'motion_media_retry', 'motion_with_media', 'motion_without_media',
   'agent_approval',
   'chat_action_card',
   'free_asset_library',
@@ -365,6 +367,8 @@ export const V2_ELEMENTS = [
   'download_package',
   'open_platform_link',
   'category_select',
+  'motion_scene_tabs', 'motion_media_add',
+  'motion_media_source', 'motion_media_preview', 'motion_submit',
   'open_detail',
   'close_detail',
   'open_command',
@@ -455,6 +459,7 @@ export const V2_NAV_TARGETS = [
 export type V2NavTarget = string;
 
 export const V2_OPTION_VALUES = [
+  'none', 'local_upload', 'asset_library',
   'all', 'game', 'motion', 'video', 'design', 'ppt', 'prototype', 'website',
   'image', 'html', 'mobile_app', 'deck', 'document', 'poster', 'web_clone', 'live_artifact', 'webgl',
   'text_to_image', 'image_edit', 'remove_background', 'relight', 'image_blend',
