@@ -168,7 +168,7 @@ import {
 import { bindWorkflowRunAgentTask, syncWorkflowAgentTaskFromChat } from './workflowAgentTaskSync';
 import { useReadTaskResults } from './useReadTaskResults';
 import { useLaunchHostAgent } from './launchHost';
-import type { ComposerCommandId } from './ComposerMentionMenu';
+import type { ComposerCommandId } from './mentionCategories';
 import { ConversationStream, type AgentSelection, type DraftStudio } from './ConversationStream';
 import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
 import { resourceKey } from './ResourcePickerDialog';

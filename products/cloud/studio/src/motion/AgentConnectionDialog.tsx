@@ -54,7 +54,7 @@ export function AgentConnectionDialog({ onClose, returnFocus, initialClient, onO
   }, []);
   const activeClientMeta = mcpClients.find(item => item.id === selectedClientId) ?? mcpClients[0];
   const host = activeClientMeta.host;
-  const { info, setupHelpUrl, failed, retry } = useIntegrationInfo();
+  const { info, setupHelpUrl, failed, retry, retrying } = useIntegrationInfo();
   const language = locale === 'zh-CN' ? 'zh-CN' : 'en';
   const agentName = activeClientMeta.id === 'mcp' ? t('MCP / CLI') : t(activeClientMeta.name);
   const prompt = setupPrompt(info, host, language, t, { setupHelpUrl }).replaceAll('MCP / CLI', agentName);
@@ -95,12 +95,16 @@ export function AgentConnectionDialog({ onClose, returnFocus, initialClient, onO
           <div className="om-conn-hero-title-row">
             <strong>{t(activeClientMeta.name)}</strong>
           </div>
-          {info ? (
+          {info || (retrying && !failed) ? (
             <div className="om-conn-status-inline">
-              <span className="om-conn-status-dot" aria-hidden="true" />
-              <span>{t('Workspace reachable')} · v{info.version}</span>
+              {info ? (
+                <>
+                  <span className="om-conn-status-dot" aria-hidden="true" />
+                  <span>{t('Workspace reachable')} · v{info.version}</span>
+                </>
+              ) : <span>{t('Loading…')}</span>}
               <Tooltip label={t('Refresh status')}>
-                <Button size="xs" variant="ghost" className="om-conn-refresh-btn" aria-label={t('Refresh status')} onClick={retry} icon={<RiRefreshLine size={14} />} />
+                <Button size="xs" variant="ghost" className="om-conn-refresh-btn" aria-label={t('Refresh status')} loading={retrying} onClick={retry} icon={<RiRefreshLine size={14} />} />
               </Tooltip>
             </div>
           ) : (
@@ -189,7 +193,7 @@ export function AgentConnectionDialog({ onClose, returnFocus, initialClient, onO
               <div className="om-conn-manual-error" role="alert">
                 <strong>{t('Could not reach this workspace')}</strong>
                 <p>{t('Check your connection and try again.')}</p>
-                <Button size="sm" variant="ghost" className="om-button h-auto" onClick={retry}>{t('Retry')}</Button>
+                <Button size="sm" variant="ghost" className="om-button h-auto" loading={retrying} onClick={retry}>{t('Retry')}</Button>
               </div>
             ) : !info ? <SettingsLoading /> : (
               <>

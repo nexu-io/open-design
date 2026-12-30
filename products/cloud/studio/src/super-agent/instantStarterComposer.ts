@@ -34,7 +34,7 @@ import {
   type PromptStarterStudio,
 } from './studioPromptStarters';
 import { resolveStarterPromptTabAttribution } from './starterPromptAttribution';
-import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './ModeComposerControls';
+import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './modeComposerHelpers';
 
 type RouteTrackingCtx = {
   page: V2Page;

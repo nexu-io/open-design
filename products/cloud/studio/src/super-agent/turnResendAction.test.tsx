@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SuperAgentChat } from '../../../shared/super-agent';
 import { I18nProvider } from '../i18n/I18n';
 import { ExecutionTimeline } from './ExecutionTimeline';
+import * as trackingV2 from '../motion/trackingV2';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -45,6 +46,7 @@ const sampleChat: SuperAgentChat = {
 
 describe('Super Agent completed turn resend action', () => {
   it('renders a one-click Resend button on completed turns and respects continueDisabled', async () => {
+    const trackSpy = vi.spyOn(trackingV2, 'trackV2ElementClicked').mockReturnValue('queued');
     const onResendTurn = vi.fn();
     const container = document.body.appendChild(document.createElement('div'));
     root = createRoot(container);
@@ -74,6 +76,15 @@ describe('Super Agent completed turn resend action', () => {
     expect(resendBtn!.disabled).toBe(false);
 
     await act(async () => resendBtn!.click());
+    expect(trackSpy).toHaveBeenCalledWith(
+      {
+        page: 'chat',
+        area: 'chat_action_card',
+        element: 'retry_task',
+        option_value: 'resend_turn',
+      },
+      { studio: 'super_agent' },
+    );
     expect(onResendTurn).toHaveBeenCalledTimes(1);
     expect(onResendTurn).toHaveBeenCalledWith(expect.objectContaining({
       id: 'u-1',

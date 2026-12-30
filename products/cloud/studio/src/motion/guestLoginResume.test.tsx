@@ -849,7 +849,7 @@ it.each(['before runtime', 'after runtime', 'with attachment'])('recovers a cold
   await h.refresh('user-1');
   expect(h.writes).toEqual([]);
   expect(h.editor().textContent).toBe(h.prompt);
-  if (timing === 'with attachment') expect(host.textContent).toContain('canyon.png');
+  if (timing === 'with attachment') expect(host.querySelector('.om-sa-motion-media-thumb[aria-label="canyon.png"]')).toBeTruthy();
   expect(h.send().disabled).toBe(false);
   await act(async () => h.send().click());
   h.expectSinglePost();

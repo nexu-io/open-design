@@ -107,7 +107,7 @@
   "Auto-approve tool runs": "Auto-approve tool runs",
   "Paid media generation is disabled for this message. No paid media request was sent.": "Генерация платных медиа для этого сообщения запрещена. Платные запросы на генерацию не отправлялись.",
   "Paid media approval is temporarily unavailable. No paid media request was sent. If you accept charges, enable automatic media generation and choose Auto-approve tool runs (Always allow), or try again later.": "Подтверждение генерации платных медиа временно недоступно. Платные запросы на генерацию не отправлялись. Если вы согласны с расходами, включите автоматическую генерацию медиа и автоодобрение запуска инструментов (Разрешать всегда) или повторите попытку позже.",
-  "Estimated cost: {credits} credits": "Примерная стоимость: {credits} кредитов",
+  "Estimated cost: {amount}": "Примерная стоимость: {amount}",
   "Paid media approval": "Разрешение на платную генерацию медиа",
   "Paid media approved.": "Платная генерация медиа одобрена.",
   "Paid media declined.": "Платная генерация медиа отклонена.",
@@ -423,6 +423,7 @@
   "Test": "Test",
   "{count} Agents": "{count} Agents",
   "Connecting to {agent}…": "Connecting to {agent}…",
+  "Thinking": "Размышляю",
   "Thinking…": "Thinking…",
   "Writing response…": "Writing response…",
   "Waiting for approval…": "Waiting for approval…",
@@ -2005,5 +2006,15 @@
   "Social template": "Соцшаблон",
   "Creative notes (optional)": "Творческие заметки (необязательно)",
   "Leave blank to follow the template, or describe your twist": "Оставьте пустым для точного повтора или опишите свою идею",
-  "Create a video using the “{title}” template.": "Создайте видео по шаблону «{title}»."
+  "Create a video using the “{title}” template.": "Создайте видео по шаблону «{title}».",
+  "Executing": "Выполняется",
+  "Reading project files…": "Читаем файлы проекта…",
+  "Finished thinking": "Обдумано",
+  "Wrote {target}": "Записан файл {target}",
+  "Execution details ({count})": "Подробности выполнения ({count})",
+  "Command failed": "Ошибка выполнения команды",
+  "Tool result unavailable": "Результат инструмента не получен",
+  "Billed by actual token usage": "Оплата по фактическому расходу токенов",
+  "Confirm & run": "Подтвердить и запустить",
+  "Includes {count} text node(s) billed separately by actual token usage.": "Включает текстовые узлы ({count}), оплачиваемые отдельно по фактическому расходу токенов."
 }

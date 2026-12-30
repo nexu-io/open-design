@@ -5,11 +5,14 @@ import {
   isVisibleInPublicHtmlCommunity,
   type HtmlCommunityCategory,
   type HtmlCommunityItem,
+  type HtmlCommunitySeoTemplates,
 } from '../../../shared/html-community.ts';
 import {
+  formatHtmlExploreDetailDescription,
   formatHtmlExploreDetailTitle,
   getHtmlCommunityLocaleCopy,
   getLocalizedHtmlDetailFaqs,
+  localizeHtmlItemSeo,
   localizedHtmlCommunityPath,
   localizedHtmlTagPath,
   parseLocalizedHtmlCommunityPath,
@@ -158,7 +161,13 @@ export type InjectHtmlCommunitySeoOptions = {
   relatedItems?: readonly HtmlCommunityItem[];
   notFound?: boolean;
   allowIndexing?: boolean;
-  hubCopyOverride?: { seoTitle: string; seoDescription: string; heading: string; brandSuffix: string } | null;
+  hubCopyOverride?: {
+    seoTitle: string;
+    seoDescription: string;
+    heading: string;
+    brandSuffix: string;
+    seoTemplates?: HtmlCommunitySeoTemplates;
+  } | null;
   categoryCopyOverride?: { label: string; seoTitle: string; seoDescription: string } | null;
 };
 
@@ -209,12 +218,19 @@ export function injectHtmlCommunitySeo(
   const effectiveHubTitle = options.hubCopyOverride?.seoTitle?.trim() || copy.hubTitle;
   const effectiveHubDescription = options.hubCopyOverride?.seoDescription?.trim() || copy.hubDescription;
 
+  const seoTemplates = options.hubCopyOverride?.seoTemplates ?? null;
+  const tagTitleRaw = isTag && activeTag
+    ? (seoTemplates?.tagTitleTemplate?.trim()
+        ? seoTemplates.tagTitleTemplate.replace(/\{tag\}/g, () => activeTag)
+        : `#${activeTag} ${copy.seo.tagTitle}`)
+    : '';
+
   const title = isNotFound
     ? `404 | ${effectiveBrandSuffix}`
     : isDetail
-      ? formatHtmlExploreDetailTitle(localizedItem!.title, item!.category, locale, effectiveBrandSuffix)
+      ? formatHtmlExploreDetailTitle(localizedItem!.title, item!.category, locale, effectiveBrandSuffix, seoTemplates)
       : isTag && activeTag
-        ? `#${activeTag} ${copy.seo.tagTitle} | ${effectiveBrandSuffix}`
+        ? (tagTitleRaw.endsWith(`| ${effectiveBrandSuffix}`) ? tagTitleRaw : `${tagTitleRaw} | ${effectiveBrandSuffix}`)
         : isCategory
           ? (options.categoryCopyOverride?.seoTitle?.trim()
               ? (/\bhtml5?\b/i.test(options.categoryCopyOverride.seoTitle)
@@ -231,11 +247,9 @@ export function injectHtmlCommunitySeo(
   const description = isNotFound
     ? effectiveHubDescription
     : isDetail
-      ? (/\bhtml5?\b/i.test(rawDetailDesc)
-          ? rawDetailDesc
-          : `${rawDetailDesc} — Live interactive HTML preview & free remix on OpenDesign Explore.`)
+      ? formatHtmlExploreDetailDescription(rawDetailDesc, locale, seoTemplates)
       : isTag && activeTag
-        ? copy.seo.tagDescription.replace('{tag}', () => activeTag)
+        ? (seoTemplates?.tagDescriptionTemplate?.trim() || copy.seo.tagDescription).replace(/\{tag\}/g, () => activeTag)
         : isCategory
           ? (options.categoryCopyOverride?.seoDescription?.trim() || `${activeCategoryLabel}: ${effectiveHubDescription}`)
           : effectiveHubDescription;
@@ -291,10 +305,18 @@ export function injectHtmlCommunitySeo(
         isPartOf: { '@type': 'WebSite', name: 'OpenDesign', url: cleanOrigin },
       };
 
-  const display = isDetail && itemIndexable && locale === 'en' ? item?.seoDisplay : undefined;
+  const display = isDetail && itemIndexable ? localizeHtmlItemSeo(item!, locale) : undefined;
+  const cmsDefaultFaqs = isDetail && itemIndexable && localizedItem && seoTemplates?.defaultDetailFaqs?.length
+    ? seoTemplates.defaultDetailFaqs.map(({ question, answer }) => ({
+        q: question.replace(/\{title\}/g, () => localizedItem.title),
+        a: answer.replace(/\{title\}/g, () => localizedItem.title),
+      }))
+    : null;
   const detailFaqs = display?.faqs?.length
     ? display.faqs.map(({ question, answer }) => ({ q: question, a: answer }))
-    : isDetail && itemIndexable ? getLocalizedHtmlDetailFaqs(locale, localizedItem!.title) : [];
+    : isDetail && itemIndexable && localizedItem
+      ? (cmsDefaultFaqs ?? getLocalizedHtmlDetailFaqs(locale, localizedItem.title))
+      : [];
 
   const jsonLdGraph: Array<Record<string, unknown>> = [
     primarySchema,

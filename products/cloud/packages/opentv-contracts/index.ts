@@ -279,8 +279,13 @@ export interface TvInternalQuoteCard {
   quoteId: string;
   inputFingerprint: string;
   baselineCost: string;
+  baselineCostUsd?: number;
   retakeCap: string;
+  retakeCapUsd?: number;
   reservedCost?: string;
+  reservedCostUsd?: number;
+  /** Count of text/script nodes in the batch billed separately by actual LLM token usage via AMR Link. */
+  usageBilledTextNodeCount?: number;
   confirmed?: boolean;
   expired?: boolean;
   revoked?: boolean;
@@ -567,4 +572,5 @@ export type TvStudioEmbedMessage =
 
 export * from './canvas-nodes.ts';
 export * from './quote-scope.ts';
+export * from './quote-usd.ts';
 export * from './text-sanitize.ts';
