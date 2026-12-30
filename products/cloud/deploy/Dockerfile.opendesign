@@ -87,6 +87,12 @@ RUN --mount=type=secret,id=npm_registry,env=OPENGAME_NPM_REGISTRY,required=false
 
 WORKDIR /app
 COPY --from=build --chown=node:node /app/services/opendesign-api/dist ./services/opendesign-api/dist
+# The API loads the Node-native Tracert sender after the export response. Keep the
+# gateway out of this image and smoke-test the sender's runtime imports below.
+COPY --chown=node:node tracking/package.json tracking/design-export-node.ts tracking/node.ts tracking/core.ts tracking/host.ts tracking/device.ts ./tracking/
+COPY --chown=node:node tracking/v2/ ./tracking/v2/
+COPY --chown=node:node shared/design-export-tracking.ts shared/cloud-tracking-bridge.ts shared/tracking-runtime-config.ts shared/runtime-env.ts shared/product-identity.ts ./shared/
+COPY --chown=node:node shared/spa-routes.ts shared/studio-catalog.ts shared/workspace-url.ts shared/workspace-page-name.ts shared/localized-model-hub.ts shared/html-community.ts shared/localized-html-community.ts shared/localized-html-community-copy.json ./shared/
 COPY --from=share-web-build --chown=node:node /app/packages/opendesign-share-web/dist ./packages/opendesign-share-web/dist
 COPY --chown=node:node services/opendesign-api/migrations/ ./services/opendesign-api/migrations/
 COPY --chown=node:node services/opendesign-api/data/ ./services/opendesign-api/data/
@@ -110,6 +116,7 @@ RUN node -e " \
     if (!existsSync('./packages/opendesign-share-web/dist/index.html')) throw new Error('opendesign-share-web dist missing'); \
     if (!existsSync('./packages/opendesign-share-web/dist/favicon.svg')) throw new Error('opendesign-share-web favicon missing'); \
   }); \
+  import('./tracking/design-export-node.ts'); \
   import('./services/opendesign-api/dist/app.js'); \
   import('./services/opendesign-api/dist/db/migrate.js').then(async ({ listMigrationFiles }) => { \
     const files = await listMigrationFiles(); \

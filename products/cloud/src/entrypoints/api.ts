@@ -208,7 +208,7 @@ import {
 } from '../auth/session.ts';
 import { htmlProbe } from '../auth/journey.ts';
 import { intersectScopesWithRole, timingSafeStringEqual } from '../auth/store.ts';
-import { PILOT_TURN_SCOPES, preventAuthStorage, resolveOptionalTrackingAuth } from '../auth/middleware.ts';
+import { PILOT_TURN_SCOPES, optionalBrowserAuth, preventAuthStorage, resolveOptionalTrackingAuth } from '../auth/middleware.ts';
 import { trackingTurnRuns, trackingWorks, workFeedback } from '../db/schema/tracking-v2.ts';
 import {
   exportContractEnumsDimension,
@@ -5552,52 +5552,17 @@ export function createApiApp(deps: CreateApiAppDeps): {
 
   const cloudBridgeEnabled = isCloudBridgeEnabled(config);
 
-  const optionalGameAuth = (authenticate: typeof authMiddleware) => async (c: Context<AuthEnv>, next: () => Promise<void>) => {
-    if (previewHostRequests.has(c.req.raw)) {
-      await next();
-      return;
-    }
-    if (config.AUTH_MODE === 'oidc') {
-      const hasAuthHeader = c.req.header('authorization') !== undefined;
-      const hasSessionCookie = Boolean(readBrowserSessionToken(parseCookies(c.req.header('cookie'))));
-      if (!hasAuthHeader && !hasSessionCookie) {
-        await next();
-        return;
-      }
-      if (hasAuthHeader) return authenticate(c, next);
-      // Degrade expired/revoked session cookies gracefully to guest on read-only public game routes
-      // and optional-auth play pings (`POST /:id/play`), while preserving 400/403/503 responses and CSRF rejections.
-      const isGuestFallbackRoute =
-        c.req.method === 'GET' ||
-        c.req.method === 'HEAD' ||
-        c.req.method === 'OPTIONS' ||
-        (c.req.method === 'POST' && /^\/(?:motion-api|cloud-api)\/games\/(?:[^/]+\/play|random-trial)$/.test(c.req.path));
-      let authPassed = false;
-      try {
-        const authRes = await authenticate(c, async () => {
-          authPassed = true;
-        });
-        if (!authPassed) {
-          const authResponse = authRes instanceof Response ? authRes : undefined;
-          const canDegradeStatus = authResponse?.status === 401 || authResponse?.status === 404;
-          if (authResponse && (!isGuestFallbackRoute || !canDegradeStatus)) {
-            return authResponse;
-          }
-          await next();
-          return;
-        }
-      } catch (err) {
-        const canDegradeErr = isCloudError(err) && (err.status === 401 || err.code === 'PROJECT_NOT_FOUND');
-        if (!isGuestFallbackRoute || !canDegradeErr) {
-          throw err;
-        }
-        await next();
-        return;
-      }
-      await next();
-      return;
-    }
-    return authenticate(c, next);
+  const optionalGameAuth = (authenticate: typeof authMiddleware) => {
+    const optionalAuth = optionalBrowserAuth(authenticate, c =>
+      c.req.method === 'GET' ||
+      c.req.method === 'HEAD' ||
+      c.req.method === 'OPTIONS' ||
+      (c.req.method === 'POST' && /^\/(?:motion-api|cloud-api)\/games\/(?:[^/]+\/play|random-trial)$/.test(c.req.path)),
+    );
+    return async (c: Context<AuthEnv>, next: () => Promise<void>) => {
+      if (previewHostRequests.has(c.req.raw)) return next();
+      return config.AUTH_MODE === 'oidc' ? optionalAuth(c, next) : authenticate(c, next);
+    };
   };
 
   const modelPreview = modelPreviewTickets({

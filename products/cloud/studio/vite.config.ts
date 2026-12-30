@@ -217,6 +217,10 @@ function openmotionPreloadMainPlugin() {
           ],
           [],
         ),
+        workflowApps: buildRouteSpec(
+          [['WorkflowAppPage', '/studio/src/apps/WorkflowAppPage.tsx']],
+          [],
+        ),
         ...(Object.keys(locales).length > 0 ? { locales } : {}),
       };
 
