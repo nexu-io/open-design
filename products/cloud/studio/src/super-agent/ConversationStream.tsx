@@ -293,6 +293,14 @@ export function isExplicitNoCreateAdvisoryPrompt(text: string | null | undefined
   return EXPLICIT_NO_CREATE_ADVISORY_RE.test(trimmed);
 }
 
+type PreviewDrafts = Map<string, Map<string, string>>;
+
+function firstPreviewText(drafts: PreviewDrafts) {
+  for (const previews of drafts.values()) {
+    if (previews.size) return previews.values().next().value;
+  }
+}
+
 export function ConversationStream({
   catalogComposerRef,
   active = true,
@@ -697,16 +705,16 @@ export function ConversationStream({
     scope: string;
   } | null>(null);
   const detailItem = detail?.scope === effectiveScopeKey && !chat ? detail.item : null;
-  const unsentPreviews = useRef(new Map<string, string>());
-  // Signed-in media conversations have their own Agent editor. Only Create
-  // previews participate in the guest sign-in and reload handoff.
-  const mediaPreviews = useRef(new Map<string, Map<string, string>>());
+  // Each workspace has a Create editor and separate media editors. Only
+  // Create previews participate in the guest sign-in and reload handoff.
+  const activePreviews = useRef<PreviewDrafts>(new Map());
+  const workspacePreviews = useRef(new Map<string, PreviewDrafts>());
   function previewsFor(owner: DraftKey | null) {
-    if (!owner?.startsWith('media:')) return unsentPreviews.current;
-    let drafts = mediaPreviews.current.get(owner);
+    const editor = owner?.startsWith('media:') ? owner : 'create';
+    let drafts = activePreviews.current.get(editor);
     if (!drafts) {
       drafts = new Map();
-      mediaPreviews.current.set(owner, drafts);
+      activePreviews.current.set(editor, drafts);
     }
     return drafts;
   }
@@ -1433,7 +1441,14 @@ export function ConversationStream({
   const parkedDraftsRef = useRef(parkedDrafts);
   parkedDraftsRef.current = parkedDrafts;
   const resolvedDraftAccountUserId = resolveDraftAccountUserId(draftOwner, draftAccountUserId);
-  const previousDraft = useRef({ draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments });
+  // A cloud owner is normally a monotonically increasing leave epoch. Use
+  // the verified account/workspace identity to recognize a return visit.
+  const identity = getPrivateSwrIdentity();
+  const workspace = draftAccountUserId === undefined
+    ? resolvedDraftAccountUserId && draftOwner
+    : draftAccountUserId && identity?.startsWith(`${draftAccountUserId}:`) ? identity : null;
+  const currentDraft = { draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, workspace, effectiveScopeKey, attachments };
+  const previousDraft = useRef(currentDraft);
   const pendingStarter = useRef<HomeStarter | null>(null);
   const applyHomeStarter = ({ mode, designModule, options }: HomeStarter) => {
     enterMode(mode, designModule, options, [
@@ -1459,7 +1474,9 @@ export function ConversationStream({
       if (manualText || attachmentCount > 0) return { label: 'super-agent-composer', text: manualText, attachmentCount };
       // Switching also discards the text waiting in other conversations and studios.
       const parked = parkedDraftsRef.current()[0];
-      return parked ? { label: 'super-agent-composer', text: parked.text.trim(), attachmentCount: parked.attachments.length } : null;
+      if (parked) return { label: 'super-agent-composer', text: parked.text.trim(), attachmentCount: parked.attachments.length };
+      const preview = firstPreviewText(activePreviews.current);
+      return preview ? { label: 'super-agent-composer', text: preview, attachmentCount: 0 } : null;
     });
   }, [active, text, segments, inlineMentions]);
 
@@ -1467,7 +1484,7 @@ export function ConversationStream({
   // previous commit, since a new handoff can supply its own resources with the route.
   useLayoutEffect(() => {
     const previous = previousDraft.current;
-    previousDraft.current = { draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments };
+    previousDraft.current = currentDraft;
     if (previous.effectiveScopeKey === effectiveScopeKey && previous.draftOwner === draftOwner) return;
     const drafts = studioDrafts.current;
     const starter = pendingStarter.current;
@@ -1484,8 +1501,19 @@ export function ConversationStream({
       return { text, segments, mentions: inlineMentions };
     };
     if (previous.draftOwner !== draftOwner) {
-      unsentPreviews.current.clear();
-      mediaPreviews.current.clear();
+      const outgoingDetail = detail?.scope === previous.effectiveScopeKey ? detail : null;
+      if (previous.workspace && workspace && previous.workspace !== workspace
+        && previous.draftAccountUserId === resolvedDraftAccountUserId) {
+        if (outgoingDetail) {
+          rememberSkillPreview(outgoingDetail.item, readOutgoingDraftContent(previous.draftKey).text, previous.draftKey);
+        }
+        if (firstPreviewText(activePreviews.current)) workspacePreviews.current.set(previous.workspace, activePreviews.current);
+        activePreviews.current = workspacePreviews.current.get(workspace) ?? new Map();
+        workspacePreviews.current.delete(workspace);
+      } else {
+        workspacePreviews.current.clear();
+        activePreviews.current.clear();
+      }
       if (detailItem) detail?.back();
       setDetail(null);
       resetSelection({ discardPending: true });
@@ -1493,8 +1521,12 @@ export function ConversationStream({
         previousUserId: previous.draftAccountUserId,
         nextUserId: resolvedDraftAccountUserId,
         previousOwner: previous.draftOwner,
-        attachmentCount: previous.attachments.length,
+        attachmentCount: (outgoingDetail?.home.attachments ?? previous.attachments).length,
         readManualText: () => {
+          if (outgoingDetail) {
+            const { home } = outgoingDetail;
+            return home.example && hasUntouchedExample(home, home.example) ? '' : home.text.trim();
+          }
           const content = readOutgoingDraftContent(previous.draftKey);
           return exampleDraftRef.current && hasUntouchedExample(content, exampleDraftRef.current) ? '' : content.text.trim();
         },
@@ -1655,7 +1687,7 @@ export function ConversationStream({
     || ((isHomeComposer || motionTabs) && attachments.some(isMotionMedia));
   const hasSocialTemplate = attachments.some(att => att.kind === 'social-template');
   const hasDraft = Boolean(text.trim() || cloneUrl || hasMotionMedia || hasSocialTemplate) || inlineMentions.length > 0 || hasBrowserAnnotation || hasGameStudioBrief;
-  const hasPreviewDrafts = unsentPreviews.current.size > 0 || Array.from(mediaPreviews.current.values()).some(drafts => drafts.size > 0);
+  const hasPreviewDrafts = workspacePreviews.current.size > 0 || Boolean(firstPreviewText(activePreviews.current));
   useUnsentContent(() => hasPreviewDrafts || uploading || activeChoiceCardDraftRef.current?.isDirty === true || hasBrowserAnnotation || localMotionFiles.length > 0
     || hasUnsentDraft(captureComposerDraft({ text, segments, mentions: inlineMentions }, attachments))
     || parkedDrafts().length > 0
@@ -1697,7 +1729,7 @@ export function ConversationStream({
   // and reloads restore Create with the unsent preview text parked separately.
   const guestWorkspaceDraftInput = (sendingPreview = false): GuestSendDraftBuildInput => {
     if (!detailItem && draftStudio !== 'create' && (!isHomeComposer || activeUploadChatId)) return guestDraftInput();
-    const pending = new Map(unsentPreviews.current);
+    const pending = new Map(previewsFor('create'));
     if (detailItem) {
       // The current send carries its own text. Only park the other skills alongside it.
       if (sendingPreview || !text) pending.delete(resourceKey(detailItem));
@@ -2027,7 +2059,7 @@ export function ConversationStream({
     if (chat?.messages.length || draftSeed || gameTemplateSeed || hasLiveDraft || (gameDraftReady && hasDraft)) return;
     const original = saved.previewHome ?? saved;
     const skill = saved.previewHome && saved.attachments?.find(isSkillResource);
-    for (const preview of saved.skillPreviews ?? []) unsentPreviews.current.set(preview.skillKey, preview.text);
+    for (const preview of saved.skillPreviews ?? []) previewsFor('create').set(preview.skillKey, preview.text);
     if (skill) rememberSkillPreview(skill, saved.text);
     applyRestoredGuestDraft(original);
     if (saved.previewHome && approvedSendId(saved)) setResumePreview(saved);
@@ -2146,6 +2178,7 @@ export function ConversationStream({
   );
 
   const homeSkills = useHomeSkills({
+    scope: JSON.stringify([draftOwner, effectiveScopeKey]),
     onDetail: openDetail,
     selectedId: attachments.find(isSkillResource)?.id,
     disabled: uploading || loading || hasPendingApproval,
@@ -2471,7 +2504,7 @@ export function ConversationStream({
     // Only a preview submission leaves an unsent brief underneath it. For an
     // ordinary Create send, keep just the page address for any unsubmitted previews.
     const remainingCreate = detailItem ? detail?.guestHome
-      : isHomeComposer && unsentPreviews.current.size ? { returnTo: currentReturnToPath() } : null;
+      : isHomeComposer && previewsFor('create').size ? { returnTo: currentReturnToPath() } : null;
     const submittedDraftRequest = pendingDraftRequestIdRef.current;
     pendingDraftRequestIdRef.current = null;
     const submittedBrief = pendingGameBrief.current;
@@ -3236,7 +3269,7 @@ export function ConversationStream({
             setDetail(null);
           }
           // Messages can disable the page-leave backup before the URL changes.
-          if (!mediaThread) saveRemainingGuestDraft(remainingCreate, previewTexts(unsentPreviews.current));
+          if (!mediaThread) saveRemainingGuestDraft(remainingCreate, previewTexts(previewsFor('create')));
         }
         if (!ok) {
           if (canMergeChoiceCardDraft && activeCardDraft) {

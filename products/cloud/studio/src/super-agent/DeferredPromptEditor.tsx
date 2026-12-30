@@ -4,7 +4,7 @@ import { loadOptionalModule } from '../utils/chunkLoadRecovery';
 import { isSkillResource } from './skillDisplay';
 import { nativeSelection, reconcileInput, snapshotFromSegments, spliceDraft } from './nativeComposerDraft';
 import { ComposerHandoff, createComposerHandoff } from './ComposerHandoff';
-import { COMPOSER_FRAGMENT_MIME, composerInput, composerTrigger, extractClipboardFiles, readComposerFragment } from './composerInput';
+import { COMPOSER_FRAGMENT_MIME, composerInput, composerTrigger, extractClipboardFiles, readComposerFragment, removeMentions } from './composerInput';
 import type { ComposerSnapshot, ConversationPromptEditor, ConversationPromptEditorHandle } from './ConversationPromptEditor';
 
 type Editor = typeof ConversationPromptEditor;
@@ -19,25 +19,6 @@ export async function preloadConversationPromptEditor() {
 
 function plain(text: string): ComposerSnapshot {
   return { text, segments: text ? [{ type: 'text', text }] : [], mentions: [] };
-}
-
-// Match Lexical's chip removal while the editor chunk is loading.
-function removeMentions(segments: ComposerSnapshot['segments'], remove: (segment: ComposerSnapshot['segments'][number]) => boolean) {
-  const kept: ComposerSnapshot['segments'] = [];
-  let trimSeparator = false;
-  for (const segment of segments) {
-    if (segment.type === 'mention' && remove(segment)) {
-      trimSeparator = isSkillResource(segment);
-      continue;
-    }
-    if (trimSeparator && segment.type === 'text' && segment.text.startsWith(' ')) {
-      if (segment.text.length > 1) kept.push({ type: 'text', text: segment.text.slice(1) });
-    } else {
-      kept.push(segment);
-    }
-    trimSeparator = false;
-  }
-  return kept;
 }
 
 // Keep the native field editable until the chunk is ready, including during IME composition.

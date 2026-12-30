@@ -16,6 +16,7 @@ import { NearScreenIntersectionObserver } from '../hooks/intersectionObserverTes
 import { I18nProvider } from '../i18n/I18n';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
 import { setPrivateSwrIdentity } from '../motion/swrCache';
+import { collectDirtyWorkspaceDrafts, confirmWorkspaceSwitchIfDirty, readRecoveredWorkspaceDraft } from '../../../shared/workspace-switch-guard';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { ConversationStream, preloadModeResourceShowcase } from './ConversationStream';
 import { preloadConversationPromptEditor } from './DeferredPromptEditor';
@@ -131,6 +132,7 @@ function createHarness(
   let rerenderKey = 0;
   let studio: 'create' | 'design' | 'chat' = initialStudio;
   let draftOwner = 'account-a';
+  let draftAccountUserId: string | undefined;
   let populated = initialStudio === 'chat';
   let scope = 0;
 
@@ -154,6 +156,7 @@ function createHarness(
           } : null}
           composerScopeKey={scope}
           draftOwner={draftOwner}
+          draftAccountUserId={draftAccountUserId}
           onHasDraftChange={onHasDraftChange}
           draftStudio={studio === 'chat' ? null : studio}
           routedChatId={studio === 'chat' ? 'new-chat' : null}
@@ -207,8 +210,9 @@ function createHarness(
     onHasDraftChange,
     getAttachments: () => latestAttachments,
     rerender: renderNow,
-    switchAccount() {
-      draftOwner = 'account-b';
+    switchAccount(owner = 'account-b', userId?: string) {
+      draftOwner = owner;
+      draftAccountUserId = userId;
       renderNow();
     },
     showMessages() {
@@ -972,6 +976,64 @@ it.each(['outside', 'Escape', 'navigation', 'failed send', 'sent', 'cleared', 'a
   await close();
   await openSkillPreview(openLibrary, second);
   expect(input().textContent).toBe(action === 'account change' ? '' : 'Independent preview');
+});
+
+it.each(['closed', 'open', 'failed send'])('protects a %s preview across workspace switches', async action => {
+  const openLibrary = vi.fn<(library: CreationLibrary) => void>();
+  const harness = createHarness([], openLibrary, 'create', action === 'failed send');
+  let epoch = 0;
+  async function visit(workspaceId: string, userId = 'alice') {
+    setPrivateSwrIdentity({ userId, workspaceId });
+    harness.switchAccount(`cloud:${++epoch}`, userId);
+    await flush();
+  }
+  const open = () => openSkillPreview(openLibrary, { kind: 'workflow', id: 'campaign', title: 'Campaign' });
+  const dialog = () => document.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
+  const input = () => dialog().querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  const close = async () => {
+    await act(async () => dialog().querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+    await flush();
+  };
+  await visit('team');
+  await open();
+  const brief = action === 'closed' ? 'x' : 'Brief 🎬 '.repeat(1100);
+  await typeInComposer(input(), brief);
+  if (action === 'failed send') {
+    await act(async () => dialog().querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    await flush();
+    expect(harness.sends).toHaveLength(1);
+  }
+  if (action !== 'open') await close();
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  try {
+    expect(confirmWorkspaceSwitchIfDirty(false)).toBe(false);
+    if (action !== 'open') await open();
+    expect(input().textContent).toBe(brief);
+    if (action !== 'open') await close();
+    expect(confirmWorkspaceSwitchIfDirty(false)).toBe(true);
+    expect(confirm).toHaveBeenCalledTimes(2);
+  } finally {
+    confirm.mockRestore();
+  }
+  await visit('personal');
+  expect(collectDirtyWorkspaceDrafts()).toEqual([]);
+  expect(readRecoveredWorkspaceDraft({ currentUserId: 'alice' })).toBeNull();
+  await open();
+  expect(input().textContent).toBe('');
+  await typeInComposer(input(), 'Other workspace');
+  await close();
+  await visit('team');
+  expect(collectDirtyWorkspaceDrafts()).toEqual([expect.objectContaining({ text: brief })]);
+  await open();
+  expect(input().textContent).toBe(brief);
+  await close();
+  await visit('personal', 'bob');
+  await open();
+  expect(input().textContent).toBe('');
+  await close();
+  await visit('team');
+  await open();
+  expect(input().textContent).toBe('');
 });
 
 it.each(['cleared', 'sent', 'account change'])('retains a failed preview until it is removed: %s', async action => {

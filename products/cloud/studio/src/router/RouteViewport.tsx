@@ -321,6 +321,7 @@ export function RouteViewport({
     && superAgentActive && !page.superAgentChat && !page.superAgentMode && !assetsOpen;
   const openCreationSkills = useCallback((library: CreationLibrary) => {
     setCreationLibrary({ visit: agentHomeVisit, ...library });
+    return () => setCreationLibrary(current => current?.render === library.render ? null : current);
   }, [agentHomeVisit]);
   useLayoutEffect(() => {
     if (creationLibrary && !showCreationSkills) setCreationLibrary(null);

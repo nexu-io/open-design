@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CreationSkillsContext } from '../router/CreationSkillsContext';
 import { Button } from 'open-design-ui/button';
 import './homeSkills.css';
@@ -20,13 +20,21 @@ const recommendations = [
 
 export type HomeSkills = ReturnType<typeof useHomeSkills>;
 
-export function useHomeSkills({ selectedId, disabled, onSelect, onDetail }: {
+export function useHomeSkills({ scope, selectedId, disabled, onSelect, onDetail }: {
+  scope: string;
   selectedId?: string;
   disabled: boolean;
   onSelect: (item: SuperAgentResourceAttachment) => void;
   onDetail: (item: SuperAgentResourceAttachment, back: () => void) => void;
 }) {
   const openCreationSkills = useContext(CreationSkillsContext);
+  // The library lives above the editor. A history change must also retire
+  // the old thread's card callbacks, even if the shell stays mounted.
+  const dismissLibrary = useRef<void | (() => void)>(undefined);
+  useLayoutEffect(() => () => {
+    dismissLibrary.current?.();
+    dismissLibrary.current = undefined;
+  }, [scope]);
   const [pending, setPending] = useState<{ item: SuperAgentResourceAttachment; back?: () => void } | null>(null);
   // Apply the selection after the library changes visibility, using the current composer callbacks.
   useEffect(() => {
@@ -36,7 +44,7 @@ export function useHomeSkills({ selectedId, disabled, onSelect, onDetail }: {
     else onSelect(pending.item);
   }, [pending, onDetail, onSelect]);
   function showLibrary(trigger: HTMLElement) {
-    openCreationSkills?.({
+    dismissLibrary.current = openCreationSkills?.({
       trigger,
       render: (close, setDetailOpen) => (
         <CreationSkillLibrary selectedId={selectedId} onClose={close}
