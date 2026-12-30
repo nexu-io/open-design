@@ -1,3 +1,4 @@
+import { HTML_DEMO_FRAME_ORIGINS } from '../../shared/html-community-frames.ts';
 import { prismGuideFiles } from '../../shared/template-motion-guide-document.ts';
 import { embeddedAuthConfigured } from '../auth/embedded-auth.ts';
 import type { AppConfig } from '../infra/config.ts';
@@ -22,6 +23,7 @@ export function hostedPopupMeta(config: AppConfig, popupOrigin: string | null): 
 export function studioDocumentPolicies(config: AppConfig, options: Parameters<typeof buildStudioDocumentSecurityHeaders>[0]) {
   const common = {
     ...options,
+    htmlCommunityEnabled: config.HTML_COMMUNITY_ENABLED === true,
     embeddedAuth: embeddedAuthConfigured(config),
     // Silent OIDC login can run independently of embedded auth, including in report-only mode.
     oidcIssuer: config.AUTH_MODE === 'oidc' ? config.OIDC_ISSUER : null,
@@ -54,6 +56,13 @@ export function normalizeCspOrigin(raw: string | null | undefined): string | nul
   }
 }
 
+// Only the public HTTPS account service on the OIDC issuer's origin can confirm a new guest.
+export function oneTapGuestProbeMeta(config: Pick<AppConfig, 'OPENDESIGN_API_URL' | 'OIDC_ISSUER'>): string {
+  const origin = normalizeCspOrigin(config.OPENDESIGN_API_URL);
+  return origin?.startsWith('https://') && origin === normalizeCspOrigin(config.OIDC_ISSUER)
+    ? ` data-one-tap-account-origin="${origin}"` : '';
+}
+
 /**
  * Main-document security headers required by Google Identity Services (GIS) One Tap + FedCM
  * and Studio's embedded game/preview frames. Enforces the `identity-credentials-get`
@@ -81,6 +90,8 @@ export function buildStudioDocumentSecurityHeaders(
     directEmail?: boolean;
     allowSameOriginEmbed?: boolean;
     clarityEnabled?: boolean;
+    /** Allows the curated HTML Explore demo origins as frames. */
+    htmlCommunityEnabled?: boolean;
     scriptHashes?: readonly string[];
   } = {},
 ): Record<string, string> {
@@ -116,6 +127,7 @@ export function buildStudioDocumentSecurityHeaders(
     // A published guide can fall back to sandboxed navigation when CORS blocks reads.
     prismGuideFiles,
     ...DEFAULT_EMBEDDABLE_GAME_FRAME_ORIGINS,
+    ...(options.htmlCommunityEnabled ? HTML_DEMO_FRAME_ORIGINS : []),
     ...extraFrames,
     amrSessionSyncOrigin,
   ]);

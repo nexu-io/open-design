@@ -1,3 +1,4 @@
+import { upgradeReadiness } from './upgradeReadiness';
 import { LEGACY_STORAGE_NAMESPACE } from '../../../shared/product-identity';
 import { safeLocalStorage } from '../utils/safeStorage';
 import { Button } from 'open-design-ui/button';
@@ -10,6 +11,7 @@ import { useSignupGrantOffer } from './useSignupGrantOffer';
 import { useAccountSummary } from './AccountSettings';
 import {
   campaignPricingHref,
+  hostedPricingBinding,
   campaignPricingUrl,
   newCampaignEntryId,
   pricingLinkTargetProps,
@@ -88,9 +90,8 @@ export function SidebarUpgradeCard({
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const markCheckoutReturn = useCheckoutReturnRefresh(trackingPage, 'header_pricing', undefined, { enabled: !onCheckout });
   const campaign = useBlackFridayActive();
-  const { account, error: accountError } = useAccountSummary();
+  const { account } = useAccountSummary();
   const cloudWeb = useCloudWebMode();
-  const accountPending = cloudWeb && account === null && !accountError;
   const handoff = cloudWeb && !isDesktopApp() && account?.authMode !== 'dev';
   const source = productCampaignSource('header_pricing');
 
@@ -99,6 +100,7 @@ export function SidebarUpgradeCard({
   const rawPlan = billingAvailable ? account.plan?.trim().toLowerCase() : undefined;
   const normalizedPlan = normalizePlanTier(rawPlan);
   const billingInterval = billingAvailable ? resolveBillingInterval(account) : undefined;
+  const readiness = upgradeReadiness(account, handoff, { annualOffer: true });
   const isAnnual = billingInterval === 'year';
   const isUltraPlan = isUltraPlanTier(rawPlan);
   const isMaxPlan = isMaxPlanTier(rawPlan);
@@ -109,17 +111,16 @@ export function SidebarUpgradeCard({
   const guestOffer = useSignupGrantOffer(cloudWeb && account?.state === 'signed-out');
   const isTeamNonOwner = signedIn && resolveWorkspaceBillingNotice(account).isTeamNonOwner;
   const activeGrantCardVisible = useIsActiveSignupGrantCardVisible(account, !cloudWeb);
-  const hidden = accountPending || isTeamNonOwner || Boolean(defaultSignupGrantImageModel(guestOffer)) || activeGrantCardVisible || (isUltraPlan && billingInterval !== 'month');
-  const isYearEndActive = campaign;
+  const hidden = readiness === 'pending' || isTeamNonOwner || Boolean(defaultSignupGrantImageModel(guestOffer)) || activeGrantCardVisible || (isUltraPlan && billingInterval !== 'month');
+  const ready = readiness === 'ready';
+  const isYearEndActive = campaign && ready;
 
-  const binding = signedIn ? { requireAuth: true, expectedAppUserId: account.appUserId, expectedExternalWorkspaceId: account.activeWorkspace?.externalWorkspaceId } : undefined;
-  const href = handoff
-    ? campaignPricingHref(locale, source, entryId, true, { ...binding, studioId: 'sidebar' })
-    : campaignPricingUrl(locale, source, entryId, {
-        studioId: 'sidebar',
-        modality: 'all',
-        account,
-      });
+  const pricingHref = (persistAuthContext = false) => {
+    const context = { studioId: 'sidebar', campaign: isYearEndActive, neutral: !ready, persistAuthContext };
+    return handoff
+      ? campaignPricingHref(locale, source, entryId, true, { ...hostedPricingBinding(account), ...context })
+      : campaignPricingUrl(locale, source, entryId, { ...context, modality: 'all', account });
+  };
 
   // Annual-first strategy:
   // 1) Non-annual users (Guest/Free or monthly paid plans) -> unified upgrade/switch to Annual.
@@ -131,16 +132,19 @@ export function SidebarUpgradeCard({
   const routeCtx = useV2RouteContext({ page: mapCreativePageToV2Page(trackingPage) });
   // Touchpoint 04: the offer each strategy recommends — the next annual tier, or annual on the current/entry tier.
   const targetTier: YearEndTargetTier | undefined = strategy === 'annual-max' ? 'ultra' : strategy === 'annual-pro' ? 'max' : strategy === 'annual-low' ? 'pro' : undefined;
-  const yearEnd = { ...yearEndFields('ye_04', { account, campaign, ...(targetTier ? { targetTier } : {}), targetInterval: 'year' }), offer_variant: STRATEGY_VARIANT[strategy] };
+  const yearEnd = ready
+    ? { ...yearEndFields('ye_04', { account, campaign, targetTier, targetInterval: 'year' }), offer_variant: STRATEGY_VARIANT[strategy] }
+    : yearEndFields('ye_04', { account, campaign: false });
   // A collapsed card is still an exposure of the same offer; a collapsed sidebar or suppressed/redirecting route is not.
   // Each entry (a new one after every click) is one exposure; v1 and v2 share the entry_id the next click reuses.
-  const afterExposure = useYearEndExposure(visible && !hidden && !routeCtx.suppressed && account !== null, yearEndExposureKey(yearEnd, `${strategy}|${entryId}`), () => {
+  const afterExposure = useYearEndExposure(visible && !hidden && !routeCtx.suppressed, yearEndExposureKey(yearEnd, `${ready ? strategy : 'generic'}|${entryId}`), () => {
     reportYearEndView(trackingPage, 'sidebar', 'upgrade', { ...yearEnd, hook_id: 'header_pricing', entry_id: entryId });
     reportYearEndViewV2('sidebar_card', routeCtx.page, entryId, {}, templateTrackingIds());
   });
   if (hidden) return null;
-
-  const heading = (() => {
+  const href = pricingHref();
+  const neutralLabel = readiness === 'reauth' ? t('Sign in again') : t('View plans');
+  const heading = !ready ? t('Upgrade plan') : (() => {
     switch (strategy) {
       case 'annual-max':
         return t('Upgrade to Annual Ultra');
@@ -156,7 +160,7 @@ export function SidebarUpgradeCard({
     }
   })();
 
-  const perks = (() => {
+  const perks = !ready ? [] : (() => {
     switch (strategy) {
       case 'annual-max':
         return isYearEndActive
@@ -216,7 +220,7 @@ export function SidebarUpgradeCard({
     }
   })();
 
-  const ctaLabel = (() => {
+  const ctaLabel = !ready ? neutralLabel : (() => {
     switch (strategy) {
       case 'annual-max':
         return t('Upgrade to Annual Ultra');
@@ -240,7 +244,7 @@ export function SidebarUpgradeCard({
     return t('Up to 60% off');
   })();
 
-  const ariaLabel = `${heading} · ${ctaLabel}`;
+  const ariaLabel = !ready ? neutralLabel : `${heading} · ${ctaLabel}`;
 
   function open(event: MouseEvent<HTMLAnchorElement>) {
     const clickedEntryId = entryId;
@@ -256,14 +260,7 @@ export function SidebarUpgradeCard({
       entry_id: clickedEntryId,
       ...templateTrackingIds(),
     });
-    event.currentTarget.href = handoff
-      ? campaignPricingHref(locale, source, clickedEntryId, true, { ...binding, persistAuthContext: true, studioId: 'sidebar' })
-      : campaignPricingUrl(locale, source, clickedEntryId, {
-          studioId: 'sidebar',
-          modality: 'all',
-          account,
-          ...(cloudWeb ? { persistAuthContext: true } : {}),
-        });
+    event.currentTarget.href = pricingHref(cloudWeb);
     const report = (destination: UpgradeDestination) =>
       reportYearEndClick(trackingPage, 'sidebar', 'open_pricing', {
         ...yearEnd,
@@ -273,8 +270,12 @@ export function SidebarUpgradeCard({
         interaction_method: method,
       });
     if (cloudWeb) report('landing_pricing');
-    else routeUpgradeClick(event, source, clickedEntryId, { context: { studioId: 'sidebar', modality: 'all', ...readActiveTemplateAttribution() }, report });
-    // Rotate once this entry's exposure is reported (it may still wait for the account read), so both carry one id.
+    else routeUpgradeClick(event, source, clickedEntryId, {
+      signedIn: readiness === 'reauth' ? false : undefined,
+      context: { studioId: 'sidebar', modality: 'all', ...readActiveTemplateAttribution() },
+      report,
+    });
+    // The next visible entry receives its own exposure and click id.
     window.setTimeout(() => afterExposure(() => setEntryId(newCampaignEntryId())), 0);
   }
 
@@ -284,7 +285,7 @@ export function SidebarUpgradeCard({
     saveCollapsed(!collapsed);
   }
 
-  const metaBadge = badgeText ? (
+  const metaBadge = !ready ? null : badgeText ? (
     <span className={styles.discountBadge}>{badgeText}</span>
   ) : !signedIn || normalizedPlan === 'free' ? (
     <span className={styles.price}>{t('From $7/mo')}</span>
@@ -294,13 +295,16 @@ export function SidebarUpgradeCard({
     ? `${styles.cta} ${styles.ctaYearEnd}`
     : styles.cta;
 
+  const cardData = ready
+    ? { 'data-plan': normalizedPlan ?? (signedIn ? 'signed-in' : 'guest'), 'data-strategy': strategy }
+    : { 'data-upgrade-state': 'generic' };
+
   if (collapsed) {
     return (
       <section
         className={`${styles.card} ${styles.cardCollapsed}`}
         data-campaign={isYearEndActive ? 'year-end' : 'standard'}
-        data-plan={normalizedPlan ?? (signedIn ? 'signed-in' : 'guest')}
-        data-strategy={strategy}
+        {...cardData}
         data-collapsed="true"
         aria-label={t('Upgrade plan')}
       >
@@ -318,7 +322,7 @@ export function SidebarUpgradeCard({
           <span className={styles.icon} aria-hidden="true">
             <RiFlashlightFill size={12} />
           </span>
-          <span className={styles.title}>{heading}</span>
+          <span className={styles.title}>{ready ? heading : neutralLabel}</span>
           {metaBadge}
         </a>
         <Button
@@ -341,8 +345,7 @@ export function SidebarUpgradeCard({
     <section
       className={styles.card}
       data-campaign={isYearEndActive ? 'year-end' : 'standard'}
-      data-plan={normalizedPlan ?? (signedIn ? 'signed-in' : 'guest')}
-      data-strategy={strategy}
+      {...cardData}
       data-collapsed="false"
       aria-label={t('Upgrade plan')}
     >
@@ -370,7 +373,7 @@ export function SidebarUpgradeCard({
         </div>
       </div>
 
-      <ul className={styles.perks}>
+      {ready && <ul className={styles.perks}>
         {perks.map((perk, index) => (
           <li key={index} className={styles.perk}>
             <span className={styles.dot} aria-hidden="true" />
@@ -379,7 +382,7 @@ export function SidebarUpgradeCard({
             </span>
           </li>
         ))}
-      </ul>
+      </ul>}
 
       <a
         className={ctaClassName}

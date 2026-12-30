@@ -83,9 +83,13 @@ async function mountApp() {
   await settle();
 }
 
-function stubGuestApi() {
+function stubGuestApi(withSignupOffer = false) {
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (withSignupOffer && url.includes('/account/signup-grant-usage')) return Response.json({
+      enabled: true, defaultImageModelId: 'image',
+      models: [{ publicModelId: 'image', modelId: 'seedream-5.5', requestKind: 'image_generations' }],
+    });
     if (url.includes('/template-catalog')) return Response.json({ items: [TEMPLATE], total: 1, next: null, catalogVersion: 'test' });
     return Response.json({ code: 'UNAUTHORIZED', errorCode: 'auth_required', sessionExpired: false, error: 'Authentication required' }, { status: 401 });
   }));
@@ -189,6 +193,48 @@ function stubGameApi(failFirstChat = false) {
   }));
   return writes;
 }
+
+it.each(['header redirect', 'sidebar redirect', 'in-place sign-in'])('keeps an unsent Home brief across %s without opening a chat', async entry => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-09T12:00:00+08:00'));
+  setCloudFeatureOverridesForTest({ gameStudio: true });
+  setCloudAuthHint('guest');
+  stubGuestApi(entry === 'sidebar redirect');
+  history.replaceState(null, '', '/explore');
+  await mountApp();
+  const input = () => host.querySelector<HTMLTextAreaElement>('.om-home-agent-input')!;
+  const prompt = 'Make a poster for a film festival';
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input(), prompt);
+    input().dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  if (entry !== 'in-place sign-in') {
+    const returnTo = await signInFrom(() => entry === 'sidebar redirect'
+      ? host.querySelector<HTMLButtonElement>('[data-testid="sidebar-login-bonus-card"] button') ?? undefined
+      : Array.from(host.querySelectorAll<HTMLButtonElement>('button.om-header-action')).find(button => button.textContent === 'Sign in'));
+    expect(returnTo).toBe('/explore');
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+      root.unmount();
+    });
+    host.remove();
+    history.replaceState(null, '', returnTo);
+  }
+  resetAccountSummaryCacheForTest();
+  const writes = stubGameApi();
+  if (entry !== 'in-place sign-in') {
+    setCloudAuthHint('authenticated');
+    await mountApp();
+  } else {
+    await act(async () => {
+      setCloudAuthHint('authenticated');
+      setPrivateSwrIdentity({ userId: 'user-1', workspaceId: 'ws-1' });
+    });
+  }
+  expect(location.pathname).toBe('/explore');
+  expect(input().value).toBe(prompt);
+  expect(writes).toEqual([]);
+});
 
 it.each(['signed in', 'guest sign-in', 'other tab', 'cancelled sign-in', 'retry'])('sends a hosted Home brief to Pilot as general Super Agent without forcing game mode after %s', async entry => {
   // Exercise the standard Home brief outside the year-end models-first layout.
@@ -479,6 +525,25 @@ it('ODSM-064 never runs an executable legacy draft on interruption, re-entry or 
     resetAccountSummaryCacheForTest();
   }
 }, 15_000);
+
+it('preserves a template action when a creator invitation replaces hosted login with a redirect', async () => {
+  const popup = await import('../utils/hostedPopup');
+  const api = vi.spyOn(popup, 'hostedPopupApi', 'get').mockReturnValue('https://accounts.example.test');
+  try {
+    const entry = '/explore?template=custom-agents&ref=invite_1&utm_source=creator_demo';
+    history.replaceState(null, '', entry);
+    stubGuestApi();
+    await mountApp();
+    const returnTo = await signInFrom(() =>
+      [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Open and edit')));
+    expect(returnTo).toBe(entry);
+    const login = new URL(String(assign.mock.calls[0][0]), location.origin);
+    expect(Object.fromEntries(login.searchParams)).toMatchObject({ ref: 'invite_1', utm_source: 'creator_demo' });
+    expect(readAuthPendingDraft()).toMatchObject({ action: 'use_template', templateId: 'custom-agents', returnTo, autoResume: true });
+  } finally {
+    api.mockRestore();
+  }
+});
 
 it('creates exactly one template project after a guest signs in from Open and edit, retrying a transient 503', async () => {
   history.replaceState(null, '', '/explore?template=custom-agents');

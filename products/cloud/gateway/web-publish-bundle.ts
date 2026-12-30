@@ -1,3 +1,4 @@
+import { decodeHtmlTitle } from '../shared/html-title.ts';
 import { createHash } from 'node:crypto';
 import { lstat, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -100,12 +101,7 @@ function ensureViewportFitCover(html: string): { html: string; addedTag: string 
 function extractExistingHtmlTitle(html: string): string | null {
   const match = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
   if (!match) return null;
-  const decoded = match[1]
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&gt;/g, '>')
-    .replace(/&lt;/g, '<')
-    .replace(/&amp;/g, '&');
+  const decoded = decodeHtmlTitle(match[0]);
   return sanitizeMetaText(decoded.replace(/\s+·\s+(?:OpenDesign|OpenGame|OpenMotion)\s*$/i, ''), 140) || null;
 }
 

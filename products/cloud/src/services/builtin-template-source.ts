@@ -1,3 +1,4 @@
+import { PROJECT_GSAP_PATH } from './project-gsap.ts';
 import { audioStarterAssets, motionStarterProjects } from '../../shared/motion-starter-projects.ts';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -174,7 +175,7 @@ export async function assembleBuiltinTemplate(
     const target = normalizeCatalogAssetPath(item.target);
     const sourcePath = path.join(templateDir, item.path);
     if (target.endsWith('.html')) {
-      const relativeGsap = path.posix.relative(path.posix.dirname(target), 'assets/gsap.min.js');
+      const relativeGsap = path.posix.relative(path.posix.dirname(target), PROJECT_GSAP_PATH);
       const rawHtml = await readFile(sourcePath, 'utf8');
       const rewritten = rawHtml.replaceAll(GSAP_CDN_URL, relativeGsap);
       addFile(target, Buffer.from(rewritten, 'utf8'), true);
@@ -197,7 +198,7 @@ export async function assembleBuiltinTemplate(
   }
 
   const gsapBytes = await readFile(path.join(runtimeRoot, 'node_modules/gsap/dist/gsap.min.js'));
-  addFile('assets/gsap.min.js', gsapBytes, true);
+  addFile(PROJECT_GSAP_PATH, gsapBytes, true);
 
   const licenseBytes = await readFile(path.join(repoRoot, 'template-library/LICENSE'));
   addFile('LICENSE', licenseBytes, true);

@@ -16,7 +16,8 @@ export type ProductId = 'openmotion' | 'opengame';
 
 // Shared by both products for preferences written before product-specific storage.
 export const LEGACY_STORAGE_NAMESPACE = 'openmotion' as const;
-const VALID_PRODUCTS = new Set<string>([LEGACY_STORAGE_NAMESPACE, 'opengame']);
+export const GAME_PRODUCT_ID = 'opengame' as const;
+const VALID_PRODUCTS = new Set<string>([LEGACY_STORAGE_NAMESPACE, GAME_PRODUCT_ID]);
 
 export function runtimeProductTag(product: ProductId): string {
   return `<script type="application/json" id="__OM_SOURCE_PRODUCT__">${JSON.stringify(product).replaceAll('<', '\\u003c')}</script>`;

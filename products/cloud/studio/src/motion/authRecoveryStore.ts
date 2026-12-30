@@ -1,19 +1,17 @@
-import { GUEST_STUDIO_AUTOSUBMIT_KEY, PENDING_DRAFT_TTL_MS, STUDIO_DRAFTS_STORAGE_KEY, revokeStudioIntent, studioSessionStorage } from './studioDraftSession';
-import { canonicalizeAuthReturnUrl } from '../../../shared/legacy-redirects';
-import { localizedModelHubRedirect, parseLocalizedModelHubPath } from '../../../shared/localized-model-hub';
-import { isCloudFeatureEnabled } from '../utils/cloudFeatures';
+import { GUEST_STUDIO_AUTOSUBMIT_KEY, ODI_LOGIN_INTENT_KEY, PENDING_DRAFT_TTL_MS, STUDIO_DRAFTS_STORAGE_KEY, revokeStudioIntent, studioSessionStorage } from './studioDraftSession';
+import { matchesAuthReturnPath } from './authReturnPath';
+export { matchesAuthReturnPath };
 import { claimGuestAction, revokeGuestAction, takeGuestLoginReturn } from './guestAction';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
-import { studioPathname, studioHref } from '../utils/publicBase';
+import { studioPathname } from '../utils/publicBase';
 
 if (typeof window !== 'undefined') takeGuestLoginReturn();
 
 export const AUTH_PENDING_DRAFT_KEY = 'openmotion.auth.pending-draft.v1';
 export const AUTH_RETURN_EXPECTATION_KEY = 'opendesign.auth.return-expectation.v1';
-export const ODI_LOGIN_INTENT_KEY = 'om:odi-login-intent';
 export const SA_GUEST_SEND_DRAFT_KEY = 'om:sa-guest-send-draft';
 export const HOME_DRAFT_STORAGE_KEY = 'motion.home.draft.v1';
-export { PENDING_DRAFT_TTL_MS, STUDIO_DRAFTS_STORAGE_KEY };
+export { ODI_LOGIN_INTENT_KEY, PENDING_DRAFT_TTL_MS, STUDIO_DRAFTS_STORAGE_KEY };
 export const HAD_AUTH_SESSION_KEY = 'openmotion.auth.had-session.v1';
 export const AUTH_RECOVERY_EVENT = 'motion:auth-recovery';
 export const AUTH_PENDING_DRAFT_CHANGED_EVENT = 'motion:auth-pending-draft-changed';
@@ -169,6 +167,9 @@ export function savePersistedStudioDraft(key: string, draft: unknown): void {
         prompt: typeof record.prompt === 'string' ? record.prompt : '',
         references: Array.isArray(record.references) ? record.references : [],
       };
+      if (typeof record.submittedContentKey === 'number') serializable.submittedContentKey = record.submittedContentKey;
+      if (typeof record.chosenModel === 'string') serializable.chosenModel = record.chosenModel;
+      if (Array.isArray(record.chosenParameterKeys)) serializable.chosenParameterKeys = record.chosenParameterKeys;
       if (record.capabilityOptions !== undefined) serializable.capabilityOptions = record.capabilityOptions;
       if (record.relight !== undefined) serializable.relight = record.relight;
       if (record.videoChoices !== undefined) serializable.videoChoices = record.videoChoices;
@@ -470,31 +471,6 @@ export function currentReturnToPath(): string {
   if (typeof window === 'undefined') return '/';
   const target = `${studioPathname()}${window.location.search}${window.location.hash}`;
   return target.startsWith('/') ? target : '/';
-}
-
-/** A sign-in draft belongs to the page that originally requested authentication (including canonical redirect equivalents). */
-export function matchesAuthReturnPath(
-  returnTo: string,
-  options?: { readonly ignoreHash?: boolean },
-): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    const origin = window.location.origin;
-    const expected = new URL(returnTo, origin);
-    const actual = new URL(studioHref());
-    if (expected.origin !== origin) return false;
-    const canonicalOptions = { opentvCloudEnabled: isCloudFeatureEnabled('opentvCloud') };
-    const expectedCanonical = canonicalizeAuthReturnUrl(expected, canonicalOptions);
-    const actualCanonical = canonicalizeAuthReturnUrl(actual, canonicalOptions);
-    const localized = parseLocalizedModelHubPath(actualCanonical.pathname);
-    // Old NB3 sign-in returns keep the exact intent after the pathname-only redirect.
-    const samePath = expectedCanonical.pathname === actualCanonical.pathname || (localized !== null
-      && localizedModelHubRedirect(expectedCanonical.pathname, '', '', localized.locale) === actualCanonical.pathname);
-    if (!samePath || expectedCanonical.search !== actualCanonical.search) return false;
-    return options?.ignoreHash ? true : expectedCanonical.hash === actualCanonical.hash;
-  } catch {
-    return false;
-  }
 }
 
 export function saveAuthPendingDraft(

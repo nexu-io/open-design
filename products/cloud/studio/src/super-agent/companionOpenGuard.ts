@@ -1,6 +1,6 @@
 import type { LocalAgent } from '../../../shared/local-agents';
 import type { Translate } from '../i18n/I18n';
-import { resolveFableAgentSelection, type FableAgentSelectionMatch } from '../motion/model-hubs/fableCollection';
+import { resolveFableAgentSelection, type FableAgentSelectionMatch } from '../motion/model-hubs/fableAgentSelection';
 
 export interface ComposerScopeSnapshot {
   key: string | number;

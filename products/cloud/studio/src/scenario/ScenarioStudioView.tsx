@@ -10,6 +10,7 @@ import { Menu, MenuGroup, MenuGroupLabel, MenuItem } from '../components/ui/Menu
 import type { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
+import { useUnsentContent } from '../motion/unsentContent';
 import { uploadLibraryAsset } from '../motion/assetClient';
 import { prepareReferenceImage, ReferenceImageError } from '../motion/compressReferenceImage';
 import { assetUploadMessage, recordAssetUploadFailure, type AssetUploadSummary } from '../i18n/assetUploadMessages';
@@ -202,6 +203,10 @@ export function ScenarioStudioView({
   const agent = useScenarioAgentTask(run?.id ?? null, api.refresh, { tailRefresh: hasPendingVideoDeliverable(deliverables, run, poolItems) });
   const agentTask = agent.task;
   const [uploading, setUploading] = useState(false);
+  useUnsentContent(() => uploading || (pendingSource !== null && pendingSource.productSource !== 'sample') || Boolean(pastedStoreRaw.trim())
+    || (urlEdited.current && quickUrl.trim() !== (values.pageUrl ?? ''))
+    || [...dirty.current].some(id => latest.current[id]?.trim() !== briefText(run?.brief, id).trim()));
+
   const fileInput = useRef<HTMLInputElement>(null);
   const [toggling, setToggling] = useState<string | null>(null);
   const [outputsPanelOpen, setOutputsPanelOpen] = useState<boolean>(() => readSavedOutputsPanelPref(run?.id));

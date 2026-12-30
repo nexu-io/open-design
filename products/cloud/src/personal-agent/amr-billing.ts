@@ -188,7 +188,9 @@ export async function preflightWorkspaceBilling(
     const rawText = await response.text();
     let payload: Record<string, unknown> = {};
     try {
-      payload = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
+      const parsed: unknown = rawText ? JSON.parse(rawText) : {};
+      const isObject = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
+      payload = response.ok && !useInternalSummary && !isObject ? {} : (parsed as Record<string, unknown>);
     } catch (parseErr) {
       // Non-JSON error body is handled using HTTP status semantics below.
       void parseErr;
@@ -215,7 +217,12 @@ export async function preflightWorkspaceBilling(
       : undefined;
 
     let status = response.status;
-    let allowed = response.ok && (typeof payload.allowed === 'boolean' ? payload.allowed : true);
+    // Admit only on an explicit signal: `allowed: true`, or a funding check that reports available funds.
+    // The internal summary recomputes this below.
+    let allowed = response.ok && (
+      payload.allowed === true
+      || (payload.allowed === undefined && code === undefined && payload.fundingCheck === 'available')
+    );
     let plan: string | undefined = typeof payload.plan === 'string' ? payload.plan : undefined;
 
     if (response.ok && useInternalSummary) {
@@ -251,11 +258,16 @@ export async function preflightWorkspaceBilling(
         status = 402;
         code = code ?? 'insufficient_balance';
         message = message ?? 'Workspace balance is insufficient for this request.';
-      } else if (payload.allowed === false) {
-        allowed = false;
+      } else if (!allowed) {
         if (code === 'usage_limit_exceeded') status = 422;
         else if (code === 'insufficient_balance') status = 402;
-        else status = 403;
+        else if (payload.allowed === false) status = 403;
+        else {
+          // Empty, non-JSON or unrecognized 2xx body: the balance is unknown, so fail closed.
+          status = 502;
+          code = 'billing_upstream_error';
+          message = 'AMR billing preflight returned an unrecognized response.';
+        }
       }
     }
 

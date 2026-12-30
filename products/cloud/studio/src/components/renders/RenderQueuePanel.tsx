@@ -49,6 +49,7 @@ export const RenderQueuePanel = memo(function RenderQueuePanel({ onClose }: { on
           loadError={renderQueue.loadError}
           onRetryLoad={renderQueue.recheckRender ?? renderQueue.reloadRenders}
           actionError={renderQueue.actionError}
+          retryAt={renderQueue.retryAt}
           onDismissActionError={renderQueue.dismissActionError}
           onClearCompleted={renderQueue.clearCompleted}
           ffmpeg={renderQueue.ffmpeg}
