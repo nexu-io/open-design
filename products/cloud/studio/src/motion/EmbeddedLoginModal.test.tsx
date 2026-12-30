@@ -266,10 +266,14 @@ it('starts a new flow when the address changes on a later step', async () => {
   await submit();
   expect([title(), action()]).toEqual(['Welcome back', 'Log in']);
   await fill('password', 'first-password');
+  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Show password"]')!.click());
+  expect(host.querySelector('input[autocomplete="current-password"]')?.getAttribute('type')).toBe('text');
   await fill('email', 'second@example.test');
+  expect(host.querySelector('input[autocomplete="current-password"]')).toBeNull();
   expect(host.querySelector('input[type="password"]')).toBeNull();
   expect(action()).toBe('Continue');
   await fill('email', 'First@example.test');
+  // A password typed after an address change starts hidden again.
   expect(host.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe('');
   expect(action()).toBe('Log in');
   await fill('email', 'second@example.test');
