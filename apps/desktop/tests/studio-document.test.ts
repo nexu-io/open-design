@@ -7,7 +7,16 @@ import { setImmediate as tick } from "node:timers/promises";
 const hooks = registerHooks({
   resolve(name, context, next) {
     if (name === "electron") return {
-      url: "data:text/javascript,import { EventEmitter } from 'node:events'; export const powerMonitor = new EventEmitter(), app = {}, net = {}, BrowserWindow = {}, session = {}, shell = {}, dialog = {};",
+      url: `data:text/javascript,import { EventEmitter } from 'node:events'; export const powerMonitor = new EventEmitter(), app = {}, net = {}, BrowserWindow = {}, session = {}, shell = {}, dialog = {};
+        export const nativeTheme = new EventEmitter();
+        export class WebContentsView {
+          webContents = Object.assign(new EventEmitter(), {
+            loadURL: async url => { this.page = decodeURIComponent(url); },
+            close: () => { this.closed = true; }, isDestroyed: () => !!this.closed,
+          });
+          setBounds() {}
+          setBackgroundColor() {}
+        }`,
       shortCircuit: true,
     };
     return next(name, context);
@@ -17,6 +26,7 @@ const { dialog } = await import("electron");
 const { attachStudio, recoveryPage, studio } = await import("../dist/studio.js");
 const { retryTarget } = await import("../dist/studio-recovery.js");
 const { confirmLeave, isCloseProbe } = await import("../dist/close.js");
+const { attachWindowTheme } = await import("../dist/window-theme.js");
 hooks.deregister();
 
 function editor(t, platform = "darwin", safe = false) {
@@ -196,4 +206,69 @@ for (const safe of [false, true]) it(`preserves early crash recovery through acc
   view.emit("render-process-gone", {}, { reason: "crashed" });
   open();
   assert.deepEqual(loads, [recoveryPage(false, safe)]);
+});
+
+function opening(t, zh = false) {
+  const { win, view, open, navigate, close } = editor(t, "win32");
+  const children = new Set(), history = [];
+  Object.assign(win, {
+    contentView: { addChildView: child => children.add(child), removeChildView: child => children.delete(child) },
+    getContentBounds: () => ({ width: 800, height: 600 }), setBackgroundColor() {},
+  });
+  view.session.flushStorageData = () => {};
+  view.loadURL = async url => { history.push(url); };
+  attachWindowTheme(win, zh);
+  win.emit("show");
+  return { view, open, navigate, close, children, history };
+}
+
+it("shows a local hint before opening each editor and never adds it to Back history", async t => {
+  const a = opening(t), b = opening(t, true);
+  assert.equal(a.children.size, 1);
+  const [hint] = a.children;
+  assert.match(hint.page, /Loading Studio/);
+  assert.match(hint.page, /prefers-color-scheme:dark/);
+  assert.match([...b.children][0].page, /正在加载 Studio/);
+  assert.deepEqual(a.history, []);
+  const project = studio + "editor/keep";
+  a.open(project);
+  b.open();
+  const paint = Promise.withResolvers();
+  a.view.executeJavaScriptInIsolatedWorld = async (_, [{ code }]) =>
+    code.includes("first-contentful-paint") ? paint.promise : undefined;
+  a.navigate(project);
+  await tick();
+  assert.equal(a.children.size, 1);
+  paint.resolve();
+  await tick();
+  assert.equal(a.children.size, 0);
+  assert.ok(hint.closed);
+  assert.deepEqual(a.history, [project]);
+  assert.equal(b.children.size, 1);
+  assert.deepEqual(b.history, [studio]);
+  const [other] = b.children;
+  b.close();
+  assert.ok(other.closed);
+});
+
+it("reveals the existing offline recovery page when the initial Studio load fails", t => {
+  const a = opening(t);
+  a.open();
+  a.view.emit("did-fail-load", {}, -106, "", studio, false);
+  assert.equal(a.children.size, 1);
+  a.view.emit("did-fail-load", {}, -106, "", studio, true);
+  assert.deepEqual(a.history, [studio, recoveryPage(false)]);
+  a.navigate(a.history[1]);
+  assert.equal(a.children.size, 0);
+});
+
+it("dismisses the hint even if a finished document never reports a paint", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const a = opening(t);
+  a.open();
+  a.view.executeJavaScriptInIsolatedWorld = () => new Promise(() => {});
+  a.navigate(studio);
+  a.view.emit("did-finish-load");
+  t.mock.timers.tick(3000);
+  assert.equal(a.children.size, 0);
 });

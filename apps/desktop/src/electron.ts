@@ -93,13 +93,13 @@ function launchDesktop(): void {
     });
     const launch = trackWindow(win);
     installStudioPermissions(win.webContents);
-    attachWindowTheme(win);
+    const zh = chinese();
+    attachWindowTheme(win, zh);
     attachWindowState(win, process.platform === "win32" ? opener : undefined);
     if (cloud === "production") attachWindowChrome(win, process.platform);
     win.webContents.on("render-process-gone", (_, details) => {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
-    const zh = chinese();
     markCloudWindow(win, zh);
     if (checkUpdateBackup) win.once("show", () => {
       if (!checkUpdateBackup) return;
