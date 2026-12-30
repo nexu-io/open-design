@@ -575,10 +575,15 @@ export function ConversationStream({
   const [skillsOpen, setSkillsOpen] = useState(false);
   const mentionMenuSourceRef = useRef(mentionMenuSource);
   mentionMenuSourceRef.current = mentionMenuSource;
+  type ParkedDraft = ComposerDraft & {
+    sampleKey: string | null;
+    request: typeof pendingDraftRequestIdRef.current;
+    firstSend: typeof firstSendRef.current;
+    uploads?: UploadBatchItem[];
+  };
   const [detail, setDetail] = useState<{
     item: SuperAgentResourceAttachment;
-    home: ComposerDraft;
-    uploads: UploadBatchItem[];
+    home: ParkedDraft;
     back: () => void;
     scope: string;
   } | null>(null);
@@ -787,7 +792,7 @@ export function ConversationStream({
   // leaving an open conversation) does not clear the prefill. Reset after every commit's effects.
   const seededThisCommitRef = useRef(false);
   const restoredStudioRef = useRef(false);
-  const invalidatePendingUploads = useCallback(() => {
+  const invalidatePendingUploads = useCallback((keepReport = false) => {
     uploadSessionRef.current += 1;
     sampleAttachSeqRef.current += 1;
     uploadAbortRef.current?.abort();
@@ -799,7 +804,7 @@ export function ConversationStream({
     activeUploadIdRef.current = null;
     setUploading(false);
     setLocalMotionFiles([]); clearStagedGuestFilesRef.current();
-    setUploadBatchItems([]);
+    if (!keepReport) setUploadBatchItems([]);
     if (uploadInputRef.current) uploadInputRef.current.value = '';
     if (folderInputRef.current) folderInputRef.current.value = '';
   }, []);
@@ -840,7 +845,7 @@ export function ConversationStream({
   useEffect(() => {
     if (prevScopeKeyRef.current === effectiveScopeKey) return;
     prevScopeKeyRef.current = effectiveScopeKey;
-    invalidatePendingUploads();
+    invalidatePendingUploads(restoredStudioRef.current);
     setPendingSubmission(null);
     setEditingQueuedId(null);
     // A game scaffold (`copy` / `create`) belongs to the composer scope that started it: reset its locked sending
@@ -1229,9 +1234,21 @@ export function ConversationStream({
   useLayoutEffect(() => {
     if (detail && !detailItem) setDetail(null);
   }, [detail, detailItem]);
+  const parkDraft = (draft: ComposerDraft): ParkedDraft => ({
+    ...draft,
+    sampleKey: autoSampleKeyRef.current,
+    request: pendingDraftRequestIdRef.current,
+    firstSend: firstSendRef.current,
+  });
   function openDetail(item: SuperAgentResourceAttachment, back: () => void) {
+    // An upload can start after More skills opens, before a card is chosen.
+    if (activeUploadIdRef.current !== null || uploading) {
+      back();
+      return;
+    }
     const snapshot = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
-    setDetail({ item, back, home: captureComposerDraft(snapshot, attachmentsRef.current), uploads: uploadBatchItems, scope: effectiveScopeKey });
+    const home = parkDraft(captureComposerDraft(snapshot, attachmentsRef.current));
+    setDetail({ item, back, home: { ...home, uploads: uploadBatchItems }, scope: effectiveScopeKey });
     setUploadBatchItems([]);
     applyComposerDraft({
       text: '', segments: [], mentions: [], attachments: [item], modeId: null,
@@ -1243,7 +1260,7 @@ export function ConversationStream({
     setMentionMenuOpen(false);
     setDetail(null);
     invalidatePendingUploads();
-    setUploadBatchItems(detail.uploads);
+    setUploadBatchItems(detail.home.uploads ?? []);
     applyComposerDraft(detail.home, true, setWorkspaceAttachments);
     detail.back();
   }
@@ -1251,11 +1268,7 @@ export function ConversationStream({
   // Route IDs survive a round trip. Scope keys only identify a single visit.
   type DraftKey = DraftStudio | `chat:${string}`;
   const draftKey: DraftKey | null = activeUploadChatId ? `chat:${activeUploadChatId}` : draftStudio;
-  const studioDrafts = useRef(new Map<DraftKey, ComposerDraft & {
-    sampleKey: string | null;
-    request: typeof pendingDraftRequestIdRef.current;
-    firstSend: typeof firstSendRef.current;
-  }>());
+  const studioDrafts = useRef(new Map<DraftKey, ParkedDraft>());
   const parkedDrafts = () => Array.from(studioDrafts.current)
     .filter(([key, draft]) => !(key.startsWith('chat:') && deletedChatIds.has(key.slice('chat:'.length))) && hasUnsentDraft(draft))
     .map(([, draft]) => draft);
@@ -1319,13 +1332,8 @@ export function ConversationStream({
       // A route change bypasses closeDetail. Park the underlying Create draft.
       const snapshot = detail?.scope === previous.effectiveScopeKey
         ? detail.home
-        : captureComposerDraft(content, previous.attachments);
-      if (!previous.draftKey.startsWith('chat:') || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, {
-        ...snapshot,
-        sampleKey: autoSampleKeyRef.current,
-        request: pendingDraftRequestIdRef.current,
-        firstSend: firstSendRef.current,
-      });
+        : parkDraft(captureComposerDraft(content, previous.attachments));
+      if (!previous.draftKey.startsWith('chat:') || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, snapshot);
     }
     const saved = draftKey ? drafts.get(draftKey) : undefined;
     if (draftKey) drafts.delete(draftKey);
@@ -1339,6 +1347,7 @@ export function ConversationStream({
     // A fresh handoff is authoritative, and an existing conversation owns its own editor within the same owner.
     if ((!draftStudio && !saved && previous.draftOwner === draftOwner) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
     restoredStudioRef.current = true;
+    setUploadBatchItems(saved?.uploads ?? []);
     pendingDraftRequestIdRef.current = saved?.request ?? null;
     firstSendRef.current = saved?.firstSend ?? null;
     autoSampleKeyRef.current = saved?.sampleKey ?? null;
@@ -2949,7 +2958,12 @@ export function ConversationStream({
           interactionTrack: enableCreativeAlign ? 'creative-align' : 'direct',
           supportsChoiceCard: enableCreativeAlign,
         });
-        if (ok && detailItem) setDetail(null);
+        if (ok && detail && detailItem && effectiveScopeKeyRef.current === scopeAtStart && previousDraft.current.draftOwner === draftOwner) {
+          // The first send can materialize its chat without a scope change, so
+          // the navigation effect may never get a chance to park Create.
+          studioDrafts.current.set('create', detail.home);
+          setDetail(null);
+        }
         if (!ok) {
           if (canMergeChoiceCardDraft && activeCardDraft) {
             activeChoiceCardDraftRef.current = activeCardDraft;

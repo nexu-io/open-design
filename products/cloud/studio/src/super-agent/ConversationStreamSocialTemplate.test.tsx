@@ -117,7 +117,7 @@ function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], 
   let setSeedExternal: ((seed: { id: number; text: string; preserveExistingText?: boolean } | null) => void) | null = null;
   let latestAttachments: SuperAgentResourceAttachment[] = initialAttachments;
   let rerenderKey = 0;
-  let studio: 'create' | 'design' = 'create';
+  let studio: 'create' | 'design' | 'chat' = 'create';
   let scope = 0;
 
   function Harness({ renderTick }: { renderTick: number }) {
@@ -135,7 +135,8 @@ function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], 
           active
           chat={null}
           composerScopeKey={scope}
-          draftStudio={studio}
+          draftStudio={studio === 'chat' ? null : studio}
+          routedChatId={studio === 'chat' ? 'new-chat' : null}
           requestedMode={studio === 'design' ? 'design' : null}
           requestedDesignModule={null}
           loading={false}
@@ -185,9 +186,10 @@ function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], 
     sends,
     getAttachments: () => latestAttachments,
     rerender: renderNow,
-    visit(next: 'create' | 'design') {
+    visit(next: typeof studio) {
       studio = next;
-      scope++;
+      // A first send creates its own chat in the same composer scope.
+      if (next !== 'chat') scope++;
       renderNow();
     },
     applySocialRemix: async (note = '') => {
@@ -371,7 +373,35 @@ async function openSkillPreview(openLibrary: Mock<(library: CreationLibrary) => 
   await flush();
 }
 
-it('keeps failed Create uploads retryable after browsing and canceling a skill', async () => {
+it('keeps a pending Create upload in its editor if a skill card is chosen mid-upload', async () => {
+  const openLibrary = vi.fn<(library: CreationLibrary) => void>();
+  const harness = createHarness([], openLibrary);
+  await flush();
+  await typeInComposer(editor(), 'Keep my upload');
+  await pickHomeStarter('More skills');
+  const library = openLibrary.mock.calls.at(-1)![0];
+  const setOpen = vi.fn();
+  const view = library.render(vi.fn(), setOpen) as ReactElement<{ onDetail: (item: SuperAgentResourceAttachment, card: HTMLElement) => void }>;
+  const gate = Promise.withResolvers<void>();
+  const upload = uploadSuperAgentFile.getMockImplementation()!;
+  uploadSuperAgentFile.mockImplementationOnce(async file => { await gate.promise; return upload(file); });
+  const file = new File(['test'], 'pending.txt', { type: 'text/plain' });
+  await act(async () => {
+    Object.defineProperty(fileInput(), 'files', { configurable: true, value: [file] });
+    fileInput().dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(uploadSuperAgentFile).toHaveBeenCalledTimes(1);
+  await act(async () => view.props.onDetail({ kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' }, library.trigger));
+  expect(setOpen).toHaveBeenLastCalledWith(false);
+  expect(document.querySelector('.om-creation-skill-dialog')).toBeNull();
+  await act(async () => gate.resolve());
+  await flush();
+  await act(async () => sendBtn().click());
+  await flush();
+  expect(harness.sends[0].meta?.overrideAttachments).toEqual([expect.objectContaining({ title: 'pending.txt' })]);
+});
+
+it.each(['close', 'navigate', 'send'])('keeps failed Create uploads retryable after leaving a preview via %s', async action => {
   const openLibrary = vi.fn<(library: CreationLibrary) => void>();
   const harness = createHarness([], openLibrary);
   await flush();
@@ -387,15 +417,32 @@ it('keeps failed Create uploads retryable after browsing and canceling a skill',
   expect(retry()).toBeTruthy();
   await openSkillPreview(openLibrary, { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' });
   expect(retry()).toBeNull();
-  await act(async () => document.querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+  if (action === 'close') {
+    await act(async () => document.querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+  } else {
+    if (action === 'send') {
+      const dialog = document.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
+      await typeInComposer(dialog.querySelector<HTMLElement>('.om-sa-composer-editor')!, 'Send the preview');
+      await act(async () => dialog.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+      await flush();
+      expect(harness.sends[0].meta?.overrideAttachments).toEqual([expect.objectContaining({ id: 'frontend-design' })]);
+      harness.visit('chat');
+    } else {
+      harness.visit('design');
+    }
+    await flush();
+    expect(retry()).toBeNull();
+    harness.visit('create');
+  }
   await flush();
+  expect(editor().textContent).toContain('Keep my file');
   await act(async () => retry()!.click());
   await flush();
   expect(uploadSuperAgentFile.mock.calls.at(-1)?.[0]).toBe(file);
   expect(retry()).toBeNull();
   await act(async () => sendBtn().click());
   await flush();
-  expect(harness.sends[0].meta?.overrideAttachments).toEqual([expect.objectContaining({ title: 'retry.txt' })]);
+  expect(harness.sends.at(-1)?.meta?.overrideAttachments).toEqual([expect.objectContaining({ title: 'retry.txt' })]);
 });
 
 it('isolates the fixed skill draft and sends it through the home agent exactly once', async () => {
