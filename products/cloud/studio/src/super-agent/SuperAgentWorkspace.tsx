@@ -5575,7 +5575,7 @@ export function SuperAgentWorkspace({
                   onMotionExportPlaybackState={(id, failed) => setFailedExportIds(prev => updateFailedExportIds(prev, id, failed))}
                   motionSaveRef={motionSaveRef}
                   onMotionReload={leaveMotion}
-                  retainMotionEditor={Boolean(motionEntry || (cloud && chatId && currentViewerArtifact?.kind === 'motion-project'))}
+                  retainMotionEditor={Boolean(motionEntry || (cloud && currentViewerArtifact?.kind === 'motion-project'))}
                   collapseMotionProjectListOnOpen={activeTabId === automaticallyOpenedMotionId}
                   expanded={viewerExpanded}
                   workspaceItems={resourcesCatalog?.items ?? []}

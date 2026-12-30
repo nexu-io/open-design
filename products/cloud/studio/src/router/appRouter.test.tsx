@@ -624,6 +624,30 @@ describe('KeepAliveSlot and useKeepAliveVisited', () => {
 });
 
 describe('useWorkspaceBlocker', () => {
+  it('returns from Settings to the retained no-chat Agent entry but guards a new task at the same URL', async () => {
+    const save = vi.fn().mockRejectedValue(new Error('Save refused'));
+    function Guard() {
+      useWorkspaceBlocker({
+        enabled: true, actingRef: useRef(false), waitForSaves: save, onBlockedError: vi.fn(),
+        retainedMotionProjectId: 'film', retainedMotionChatId: null,
+      });
+      return null;
+    }
+    const router = createAppRouter(<Guard />, { memory: true, initialEntries: ['/agent'] });
+    await act(async () => { root.render(<RouterProvider router={router} />); });
+    const original = router.state.location.key;
+    await act(async () => { await router.navigate('/settings/general'); });
+    expect(router.state.location.pathname).toBe('/settings/general');
+    await act(async () => { await router.navigate(-1); });
+    expect(router.state.location.key).toBe(original);
+    expect(save).not.toHaveBeenCalled();
+    await act(async () => { await router.navigate('/settings/general'); });
+    await act(async () => { await router.navigate('/agent'); });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(router.state.location.pathname).toBe('/settings/general');
+  });
+
+
   it('replays Back when opening templates and blocking the POP in one render', async () => {
     const explore = '/explore?medium=video';
     const save = vi.fn().mockResolvedValue(undefined);

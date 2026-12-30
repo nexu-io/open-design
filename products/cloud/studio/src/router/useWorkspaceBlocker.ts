@@ -70,6 +70,7 @@ export function useWorkspaceBlocker({
       : null;
   }
 
+  const coveredAgent = useRef<{ key: string; projectId: string } | null>(null);
   const traversal = useRef(false);
   const gameAction = useRef<NavigationType | null>(null);
   const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) => {
@@ -85,7 +86,19 @@ export function useWorkspaceBlocker({
     if (enabled && retainedMotionProjectId && !actingRef.current) {
       const nextPage = readWorkspacePage(nextLocation.search, nextLocation.hash, nextLocation.pathname);
       if (retainedMotionChatId && nextPage.superAgent && nextPage.superAgentChat === retainedMotionChatId) return false;
-      if (nextPage.settings || editorProjectIdFromPath(nextLocation.pathname) === retainedMotionProjectId) return false;
+      const currentPage = readWorkspacePage(currentLocation.search, currentLocation.hash, currentLocation.pathname);
+      if (nextPage.settings) {
+        if (!currentPage.settings) {
+          coveredAgent.current = currentPage.superAgent && !currentPage.superAgentChat
+            ? { key: currentLocation.key, projectId: retainedMotionProjectId } : null;
+        }
+        return false;
+      }
+      // Only returning to the exact covered history entry keeps the editor mounted.
+      // A new task can target the identical /agent URL but must still flush edits.
+      if (currentPage.settings && historyAction === 'POP' && coveredAgent.current?.key === nextLocation.key
+          && coveredAgent.current.projectId === retainedMotionProjectId) return false;
+      if (editorProjectIdFromPath(nextLocation.pathname) === retainedMotionProjectId) return false;
       if (historyAction !== 'POP' || isSameProjectAndSession(currentLocation, nextLocation)) return true;
     }
     if (!enabled || historyAction !== 'POP') return false;
