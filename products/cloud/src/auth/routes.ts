@@ -14,11 +14,10 @@ import { CloudError, isCloudError } from '../contracts/errors.ts';
 import { sanitizeBrowserDeviceId, type CloudTrackingHandle } from '../cloud-tracking.ts';
 import { V2_COOKIE_NAMES, V2_HEADER_NAMES } from '../../tracking/v2/enums.ts';
 import { normalizeStudio, normalizeWorkType, sanitizeV2EntityId, sanitizeV2Uuid } from '../../tracking/v2/contract.ts';
-import { isProductionCloudConfig, type AppConfig } from '../infra/config.ts';
+import type { AppConfig } from '../infra/config.ts';
 import { createLogger } from '../infra/logger.ts';
 import { resolveTrustedClientIp, type WindowedRateLimiter } from '../infra/request-rate-limit.ts';
 import {
-  isSyntheticTraffic,
   recordAuthLoginAttempt,
   recordPilotGrantToken,
   recordUpgradeHandoffFailure,
@@ -371,7 +370,7 @@ function describeRedirectHosts(value: unknown): string[] {
 export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   const amrPilotAuth = deps.amrPilotAuth ?? amrPilotAuthFromConfig(deps.config);
   const app = new Hono<AuthEnv>();
-  const journeyEmitter = (c: Context) => authJourney.createAuthJourneyEmitter(deps.cloudTracking, c);
+  const journeyEmitter = (c: Context) => authJourney.createAuthJourneyEmitter(deps, c);
   const oauthCfg = deps.oauth21 ?? buildOAuth21Config(deps.config);
   const oauthLog = createLogger({ bindings: { component: 'oauth' } });
   const secureCookie = isHttpsOrigin(deps.config.APP_PUBLIC_ORIGIN);
@@ -536,14 +535,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     }));
   }
 
-  const isTrustedSynthetic = (c: { req: { url: string; raw: Request }; env?: unknown }): boolean =>
-    isSyntheticTraffic({
-      url: c.req.url,
-      headers: c.req.raw.headers,
-      remoteAddress: (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress,
-      authToken: deps.config.SYNTHETIC_PROBE_TOKEN,
-      allowUntrustedMarkers: !isProductionCloudConfig(deps.config),
-    });
+  const isTrustedSynthetic = (c: Context) => authJourney.isTrustedSynthetic(c, deps.config);
 
   // -------------------------------------------------------------------------
   // RFC 9728 & RFC 8414 Well-Known Metadata
@@ -1215,7 +1207,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     await next();
     if (c.req.method !== 'GET' || c.req.header('authorization')) return;
     const cookies = parseCookies(c.req.header('cookie'));
-    void authJourney.probe(c, deps.cache, deps.cloudTracking, cookies, c.res.ok);
+    void authJourney.probe(c, deps, cookies, c.res.ok);
     const clearProbe = finishOidcProbe(deps.config, cookies, c.res.ok);
     if (clearProbe) c.header('Set-Cookie', clearProbe, { append: true });
   });
@@ -1232,7 +1224,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       auth,
       { bypassCache: true },
     );
-    void authJourney.probe(c, deps.cache, deps.cloudTracking, parseCookies(c.req.header('cookie')), true);
+    void authJourney.probe(c, deps, parseCookies(c.req.header('cookie')), true);
     return c.json({
       authenticated: true,
       authMode: auth.authMode,
