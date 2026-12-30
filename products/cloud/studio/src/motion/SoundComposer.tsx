@@ -99,6 +99,10 @@ export function SoundComposer({
   const { openModelSettings, openProviderSettings, openAccountSettings, openSubscriptionSettings } = useWorkspaceChrome();
   const home = studio.homeMediaControls;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  useEffect(() => {
+    if (!active) setSettingsOpen(false);
+    return () => setSettingsOpen(false);
+  }, [active]);
   const effectiveTab: SoundTabId = capabilityTabId ?? tabId;
   const modelId = studio.destination.model;
   const promptId = useId();

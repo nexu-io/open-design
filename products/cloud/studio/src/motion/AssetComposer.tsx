@@ -293,8 +293,14 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
   const [mentionOpen, setMentionOpen] = useState(false);
   const [featureSettingsOpen, setFeatureSettingsOpen] = useState(false);
   useEffect(() => {
-    if (!active) setFeatureSettingsOpen(false);
-    return () => setFeatureSettingsOpen(false);
+    if (!active) {
+      setMentionOpen(false);
+      setFeatureSettingsOpen(false);
+    }
+    return () => {
+      setMentionOpen(false);
+      setFeatureSettingsOpen(false);
+    };
   }, [active]);
   const [batchCount, setBatchCount] = useState(() => clampedBatchCount(draft.batchCount));
   const prevSceneIdRef = useRef(scene?.id);
@@ -776,7 +782,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     <Popover
       side="right"
       align="start"
-      open={mentionOpen}
+      open={active && mentionOpen}
       onOpenChange={setMentionOpen}
       aria-label={t('Reference asset')}
       className={cn('om-vertical-popover om-video-mention-popover', formPopupClass)}
