@@ -516,6 +516,80 @@ it.each([
   }
 });
 
+it.each([
+  'cancel', 'success', 'cancel long brief', 'success long brief', 'empty preview', 'empty upload',
+])('keeps an unsent preview separate from the next Create sign-in: %s', async scenario => {
+  const originalPath = location.pathname + location.search + location.hash;
+  history.replaceState(null, '', '/agent');
+  cloudState.guest = true;
+  const openLibrary = vi.fn<(library: CreationLibrary) => void>();
+  const requests: EntitlementModalRequest[] = [];
+  const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
+  const item = { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' } as const;
+  const previewText = scenario.startsWith('empty') ? '' : scenario.endsWith('long brief') ? '预览🎞'.repeat(3000) : 'X';
+  const success = scenario.startsWith('success') || !previewText;
+  async function redirect(approve: boolean, withSend = true) {
+    await flush();
+    expect(requests).toHaveLength(1);
+    const request = requests.shift()!;
+    await act(async () => { request.onBeforeAuthRedirect?.(); });
+    if (withSend) prepareRedirect(request.entryId!);
+    window.dispatchEvent(new PageTransitionEvent('pagehide'));
+    act(() => root!.unmount());
+    if (approve) {
+      await completeRedirect();
+      cloudState.guest = false;
+    } else {
+      history.replaceState(null, '', '/agent?auth_cancelled=1');
+      expect(consumeAuthCancelledFromUrl()).toBe(true);
+    }
+    root = createRoot(container!);
+    const restored = createHarness([], openLibrary);
+    await flush();
+    return restored;
+  }
+  try {
+    createHarness([], openLibrary);
+    await flush();
+    await openSkillPreview(openLibrary, item);
+    const dialog = document.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
+    if (previewText) await typeInComposer(dialog.querySelector<HTMLElement>('.om-sa-composer-editor')!, previewText);
+    if (scenario === 'empty upload') {
+      const input = document.querySelector<HTMLInputElement>('.om-sa-composer-wrap input[type="file"]:not([webkitdirectory])')!;
+      await act(async () => {
+        Object.defineProperty(input, 'files', { configurable: true, value: [new File(['test'], 'sample.png', { type: 'image/png' })] });
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    } else {
+      await act(async () => dialog.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    }
+    const first = await redirect(false, Boolean(previewText));
+    expect(first.sends).toHaveLength(0);
+    expect(editor().textContent).toBe('');
+    expect(first.getAttachments()).toEqual([]);
+    await typeInComposer(editor(), 'Unrelated Create request');
+    await act(async () => sendBtn().click());
+    const second = await redirect(success);
+    if (success) {
+      expect(second.sends).toHaveLength(1);
+      expect(second.sends[0].text).toBe('Unrelated Create request');
+      expect(second.sends[0].meta?.overrideAttachments ?? []).toEqual([]);
+      second.visit('chat');
+      await flush();
+      second.visit('create');
+      await flush();
+    } else {
+      expect(editor().textContent).toBe('Unrelated Create request');
+    }
+    await openSkillPreview(openLibrary, item);
+    expect(document.querySelector('.om-creation-skill-dialog .om-sa-composer-editor')?.textContent).toBe(previewText);
+    expect(second.sends).toHaveLength(success ? 1 : 0);
+  } finally {
+    unsubscribe();
+    history.replaceState(null, '', originalPath);
+  }
+});
+
 it('keeps a pending Create upload in its editor if a skill card is chosen mid-upload', async () => {
   const openLibrary = vi.fn<(library: CreationLibrary) => void>();
   const harness = createHarness([], openLibrary);

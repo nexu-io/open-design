@@ -1585,16 +1585,18 @@ export function ConversationStream({
     motionGallery, motionSelection: motionTabs ? motionSelection : undefined, modeId: activeMode?.id ?? null, modeOptions,
     appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl,
   });
+  // Only an explicit preview send can carry its fixed skill. All other redirects
+  // and reloads restore Create with the unsent preview text parked separately.
+  const guestWorkspaceDraftInput = (): GuestSendDraftBuildInput => {
+    const skillPreview = detailItem && (text || unsentPreview.current?.skillKey === resourceKey(detailItem))
+      ? { skillKey: resourceKey(detailItem), text }
+      : isHomeComposer ? unsentPreview.current : undefined;
+    return { ...(detailItem && detail ? detail.guestHome : guestDraftInput()), skillPreview };
+  };
   const { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, approvedSendId, verifyingLogin } = useGuestSendDraftLifecycle({
     active, cloudGuest, awaitingCloudIdentity, hasMessages: Boolean(chat?.messages.length), draftStudio,
     canSubmit, submittingRef, identity: guestDraftIdentity, activeModeId: activeMode?.id, gameTemplateId: modeOptionsRef.current.gameTemplate?.id,
-    routeCtx, getPageHideSnapshot: () => {
-      // Only an explicit send can authorize a preview. Reloads keep the two texts separate.
-      const skillPreview = detailItem && (text || unsentPreview.current?.skillKey === resourceKey(detailItem))
-        ? { skillKey: resourceKey(detailItem), text }
-        : isHomeComposer ? unsentPreview.current : undefined;
-      return buildGuestSendDraftSnapshot({ ...(detailItem && detail ? detail.guestHome : guestDraftInput()), skillPreview });
-    },
+    routeCtx, getPageHideSnapshot: () => buildGuestSendDraftSnapshot(guestWorkspaceDraftInput()),
     onAutoSubmit: () => handleSubmitRef.current(),
   });
   const pickerStudioId = resolvePickerStudioId(requestedMode, chat);
@@ -1635,7 +1637,7 @@ export function ConversationStream({
       signInCtx, attachments, projectStarterId: projectStarter?.id, motionGallery, motionSelection: motionTabs ? motionSelection : undefined,
       appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl,
       shouldAutoSend, buildFallbackSnapshot: options => buildGuestSendDraftSnapshot({
-        ...guestDraftInput(), ...options, previewHome: home?.draft,
+        ...(home ? guestDraftInput() : guestWorkspaceDraftInput()), ...options, previewHome: home?.draft,
       }),
     });
     const saveRedirectDraft = () => saveGuestSendDraft(hasSavedDraft, serializedDraft);
