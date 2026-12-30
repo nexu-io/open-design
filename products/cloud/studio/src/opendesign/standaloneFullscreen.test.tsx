@@ -3,9 +3,11 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CloudFileViewer } from '../../../packages/opendesign-studio/src/components/FileViewer';
+import * as cloudExportImageModule from '../../../packages/opendesign-studio/src/runtime/cloud-export-image';
 import { OpenDesignLocaleProvider } from '../../../packages/opendesign-studio/src/i18n';
 import { installWorkbenchHost } from '../../../packages/opendesign-studio/src/platform/hosted-runtime';
 import { createDesignCloudClient } from '../../../packages/opendesign-studio/src/providers/design-cloud-client';
+import { OpenDesignToolbarProvider } from './openDesignToolbar';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -84,26 +86,28 @@ describe('CloudFileViewer fullscreen', () => {
     await act(async () => {
       root!.render(
         <OpenDesignLocaleProvider locale="zh-CN">
-          <CloudFileViewer
-            controller={controller}
-            state={{
-              project,
-              headRevision: '1',
-              remoteHeadRevision: '1',
-              hasUnsavedChanges: false,
-              conflict: false,
-              busy: false,
-              accessDenied: false,
-              activeViewers: [],
-            } as unknown as Parameters<typeof CloudFileViewer>[0]['state']}
-            cloud={{ project, client }}
-            fileName="index.html"
-            onSelectFile={vi.fn()}
-            source={false}
-            onSourceChange={vi.fn()}
-            comments={comments}
-            onReload={vi.fn()}
-          />
+          <OpenDesignToolbarProvider>
+            <CloudFileViewer
+              controller={controller}
+              state={{
+                project,
+                headRevision: '1',
+                remoteHeadRevision: '1',
+                hasUnsavedChanges: false,
+                conflict: false,
+                busy: false,
+                accessDenied: false,
+                activeViewers: [],
+              } as unknown as Parameters<typeof CloudFileViewer>[0]['state']}
+              cloud={{ project, client }}
+              fileName="index.html"
+              onSelectFile={vi.fn()}
+              source={false}
+              onSourceChange={vi.fn()}
+              comments={comments}
+              onReload={vi.fn()}
+            />
+          </OpenDesignToolbarProvider>
         </OpenDesignLocaleProvider>,
       );
     });
@@ -158,6 +162,24 @@ describe('CloudFileViewer fullscreen', () => {
   });
 
   it('renders browser fullscreen toggle on standalone Design page and syncs fullscreenchange', async () => {
+    const tracked: Array<{ event: string; properties: Record<string, unknown> }> = [];
+    installWorkbenchHost({
+      embedded: false,
+      theme: 'dark',
+      apiPrefix: '',
+      assetPrefix: '/',
+      snapshot: () => ({ href: 'http://localhost/design', theme: 'dark', locale: 'zh-CN', locales: ['zh-CN'], account: { signedIn: true, email: null }, tokens: {} }),
+      subscribe: () => () => {},
+      navigate: async () => true,
+      back: async () => true,
+      setLeaveGuard: () => {},
+      fetch: globalThis.fetch,
+      track: (event, properties) => { tracked.push({ event, properties }); },
+      setLocale: () => {},
+      openSettings: () => {},
+      signIn: () => {},
+      storage: { migrationDaemonOrigin: () => null, read: async () => null, write: async () => {} },
+    });
     const { section, button: fsBtn } = await renderViewer();
     let currentFullscreenEl: Element | null = null;
     const origFsEl = Object.getOwnPropertyDescriptor(document, 'fullscreenElement');
@@ -187,10 +209,64 @@ describe('CloudFileViewer fullscreen', () => {
       expect(exitFullscreen).toHaveBeenCalledTimes(1);
       expect(fsBtn!.getAttribute('aria-label')).toBe('全屏');
       expect(fsBtn!.getAttribute('aria-pressed')).toBe('false');
+      expect(tracked).toEqual([
+        { event: 'element_clicked', properties: { page: 'studio', area: 'design_studio', element: 'fullscreen_toggle', work_id: 'p_fs_standalone', option_value: 'on' } },
+        { event: 'element_clicked', properties: { page: 'studio', area: 'design_studio', element: 'fullscreen_toggle', work_id: 'p_fs_standalone', option_value: 'off' } },
+      ]);
     } finally {
       if (origFsEl) Object.defineProperty(document, 'fullscreenElement', origFsEl);
       else delete (document as unknown as Record<string, unknown>).fullscreenElement;
       document.exitFullscreen = origExitFs;
     }
+  });
+
+  it('tracks PNG and JPG export clicks once per format selection without double-counting automatic downloads', async () => {
+    const tracked: Array<{ event: string; properties: Record<string, unknown> }> = [];
+    const exportSpy = vi.spyOn(cloudExportImageModule, 'runCloudBrowserExport').mockImplementation(
+      async format => (format === 'png' ? 'Standalone.png' : 'Standalone.jpg'),
+    );
+    installWorkbenchHost({
+      embedded: false,
+      theme: 'dark',
+      apiPrefix: '',
+      assetPrefix: '/',
+      snapshot: () => ({ href: 'http://localhost/design', theme: 'dark', locale: 'zh-CN', locales: ['zh-CN'], account: { signedIn: true, email: null }, tokens: {} }),
+      subscribe: () => () => {},
+      navigate: async () => true,
+      back: async () => true,
+      setLeaveGuard: () => {},
+      fetch: globalThis.fetch,
+      track: (event, properties) => { tracked.push({ event, properties }); },
+      setLocale: () => {},
+      openSettings: () => {},
+      signIn: () => {},
+      storage: { migrationDaemonOrigin: () => null, read: async () => null, write: async () => {} },
+    });
+    const { section } = await renderViewer();
+    const openExportMenu = async () => {
+      const trigger = [...section.querySelectorAll<HTMLButtonElement>('button')]
+        .find(btn => btn.getAttribute('aria-label')?.includes('导出') || btn.textContent?.includes('导出'))!;
+      expect(trigger).toBeTruthy();
+      await act(async () => trigger.click());
+      await flushUi();
+    };
+
+    await openExportMenu();
+    const pngItem = document.querySelector<HTMLElement>('[data-testid="cloud-export-png"]')!;
+    expect(pngItem).toBeTruthy();
+    await act(async () => pngItem.click());
+    await flushUi();
+
+    await openExportMenu();
+    const jpgItem = document.querySelector<HTMLElement>('[data-testid="cloud-export-jpg"]')!;
+    expect(jpgItem).toBeTruthy();
+    await act(async () => jpgItem.click());
+    await flushUi();
+
+    expect(exportSpy).toHaveBeenCalledTimes(2);
+    expect(tracked).toEqual([
+      { event: 'element_clicked', properties: { page: 'studio', area: 'design_studio', element: 'export_start', work_id: 'p_fs_standalone', option_value: 'png' } },
+      { event: 'element_clicked', properties: { page: 'studio', area: 'design_studio', element: 'export_start', work_id: 'p_fs_standalone', option_value: 'jpg' } },
+    ]);
   });
 });

@@ -4,11 +4,12 @@ import { normalizeStudioLocale } from '../../../shared/studio-locale';
 import { translate, type Locale, type Translate } from '../i18n/messages';
 import { gamePreviewUrl } from '../motion/game/gamePreviewUrl';
 import aestheticsPoster from './art/example-aesthetics.webp';
+import aestheticsThumb from './starter-thumbs/example-aesthetics.webp';
 import driftPoster from '../../../templates/games/apex-drift-3d/cover.webp';
 import brandSitePreview from './art/example-brand.webp';
 import velarCover from './starter-thumbs/velar.webp';
 import productDetailPreview from './art/example-detail.webp';
-import headphoneCover from './art/home-launch.webp';
+import headphoneCover from './starter-thumbs/home-launch.webp';
 import type { MotionPresetOptions } from './ModeComposerControls';
 import gameRacingArt from '../motion/game/art/genre-home-racing.webp';
 import gameShooterArt from '../motion/game/art/genre-home-shooter.webp';
@@ -118,7 +119,7 @@ const FEATURED_CARDS: Record<Exclude<PromptStarterStudio, 'motion'>, readonly Lo
     {
       id: 'default-featured-launch-film',
       projectTemplate: aestheticsTemplate,
-      coverUrl: aestheticsPoster,
+      coverUrl: aestheticsThumb,
       // Keep the 4.31s thumbnail out of the film's opening sequence.
       preview: { video: launchPreviewUrl, aspect: 'landscape' },
       literalHint: true,

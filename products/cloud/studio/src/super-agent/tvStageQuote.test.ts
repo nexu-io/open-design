@@ -780,3 +780,42 @@ it('classifies 403 UNAVAILABLE_CLOUD_MODEL as a model-unavailable generic error 
     message: detail,
   });
 });
+
+it('OPEND-9230: keeps 34-node (36-char UUID) selection confirmable under 2400-char outputPreview truncation', () => {
+  const nodeIds = Array.from({ length: 34 }, (_, i) => `12345678-1234-4123-8123-${String(i).padStart(12, '0')}`);
+  const payload = {
+    studio: 'tv',
+    action: 'stage_produce',
+    dryRun: true,
+    confirmationRequired: true,
+    queuedJobs: 0,
+    retakeCapPercent: 20,
+    quote: {
+      quoteId: QUOTE_ID_A,
+      inputFingerprint: QUOTE_ID_A.slice(0, 64),
+      baselineCost: '34000',
+      baselineCostUsd: 3.4,
+      retakeCap: '6800',
+      retakeCapUsd: 0.68,
+      canvasId: 'canvas-1',
+      expectedRevision: '15',
+      batchId: 'stage-production',
+      nodeIds,
+      pricedNodeIds: nodeIds,
+    },
+    estimatedCostUsd: 3.4,
+    estimatedCostFormatted: '$3.40',
+    retakeCapUsd: 0.68,
+    retakeCapFormatted: '$0.68',
+    pricingDisplayNote: 'Always report costs to the user in two-decimal USD (estimated $3.40, retake cap up to $0.68), never raw credits integers.',
+  };
+  const truncated = JSON.stringify(payload).slice(0, 2400);
+  const parsed = parseTvStageQuoteFromToolEvent(
+    makeQuoteEvent({ outputPreview: truncated }),
+    [TV_ARTIFACT],
+  );
+  expect(parsed).not.toBeNull();
+  expect(parsed!.canConfirmInChat).toBe(true);
+  expect(parsed!.nodeIds).toEqual(nodeIds);
+  expect(parsed!.baselineCostUsd).toBe(3.4);
+});

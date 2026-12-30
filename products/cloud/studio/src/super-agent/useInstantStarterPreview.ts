@@ -10,7 +10,7 @@ import { generateRandomUuid } from '../../../tracking/v2/contract.ts';
 import type { V2Page, V2PageScene } from '../../../tracking/v2/enums.ts';
 import type { Translate } from '../i18n/messages';
 import type { GameCard } from '../../../shared/game-contract';
-import { gameRemixIntent, rememberInstruction } from '../motion/game/gameCatalogRuntime';
+import { gameRemixIntent } from '../motion/game/gameRemixIntent';
 import { ORIGINAL_SKIN_ID, hydrateGameCopyFromServer, recordGameCopy } from '../motion/game/gameSkins';
 import { localizedGameTitle, toGameArtifact, toGameResourceAttachment } from '../motion/game/gameSuperAgent';
 import { findStarterBundledGame } from '../motion/game/starterBundledGames';
@@ -222,7 +222,9 @@ export function useInstantStarterPreview(params: {
         gameRemixRef.current = { templateId: bundledGame.id, requestId, intent: gameRemixIntent(bundledGame) };
       }
       try {
-        const created = await gameRemixRef.current.intent.copy({ ready: true, requestId: gameRemixRef.current.requestId });
+        const { intent, requestId } = gameRemixRef.current;
+        const { rememberInstruction } = await import('../motion/game/gameCatalogRuntime');
+        const created = await intent.copy({ ready: true, requestId });
         rememberInstruction(created.game.id, created.agentInstruction);
         if (!getCachedCloudDisklessMode()) {
           if (created.game.remixState) hydrateGameCopyFromServer(created.game);

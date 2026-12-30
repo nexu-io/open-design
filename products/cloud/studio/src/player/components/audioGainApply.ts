@@ -43,10 +43,13 @@ export async function normalizeClipsLoudness(
   projectId: string,
   elements: readonly TimelineElement[],
   writers: VolumeWriters,
+  cloud?: { signal: AbortSignal; onMeasured: () => void },
 ): Promise<string> {
   if (elements.length === 0) return "No audio clips selected.";
   if (elements.some(volumeLaneOwnsGain)) throw new Error(VOLUME_LANE_REFUSAL);
-  const plans = await Promise.all(elements.map((el) => requestNormalizePlan(projectId, el)));
+  const plans = await Promise.all(elements.map((el) => requestNormalizePlan(projectId, el, undefined, cloud?.signal)));
+  cloud?.signal.throwIfAborted();
+  cloud?.onMeasured();
   await writeClipGains(
     elements.map((element, index) => ({ element, gain: plans[index]?.volume ?? 1 })),
     writers,

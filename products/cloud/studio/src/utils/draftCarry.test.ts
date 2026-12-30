@@ -352,7 +352,7 @@ describe('draft carry write-back on the merged host', () => {
   it('never replaces a newer value already on the merged host', () => {
     addMeta();
     session().setItem(PENDING, JSON.stringify(pendingDraft({ idempotencyKey: 'idem-new-host', savedAt: NOW - 60_000 })));
-    session().setItem(GUEST, JSON.stringify({ text: 'Typed on the new host', example: false, gameTemplate: null }));
+    session().setItem(GUEST, JSON.stringify({ text: 'Typed on the new host', example: false, gameTemplate: null, modeId: 'game' }));
     local().setItem(SCOPE, ACCOUNT);
     savePersistedStudioDraft('image:default', { modality: 'image', prompt: 'New host prompt', references: [] });
     local().setItem(HOME, 'New host home draft');
@@ -413,6 +413,35 @@ describe('draft carry write-back on the merged host', () => {
     applyDraftCarry({ now: NOW });
     expect(readAuthPendingDraft(NOW)!.idempotencyKey).toBe('idem-old-host');
     expect(JSON.parse(session().getItem(GUEST)!).text).toBe('Make a pixel art platformer');
+  });
+
+  it('carries text waiting for another editor and rewrites its return path', () => {
+    addMeta();
+    const host = fillOldHost();
+    const waiting = { composer: 'home', text: 'Make a poster' };
+    host.sessionStorage.setItem(GUEST, JSON.stringify(guestDraft({ parked: [{ ...waiting, returnTo: '/studio/explore', autoSend: true }] })));
+    land(`/studio/explore#og_carry=${collectDraftCarry(host).value}`);
+    applyDraftCarry({ now: NOW });
+    expect(JSON.parse(session().getItem(GUEST)!).parked).toEqual([{ ...waiting, returnTo: '/explore' }]);
+  });
+
+  it('keeps the newer draft of each editor when both hosts have some', () => {
+    addMeta();
+    const host = fillOldHost();
+    const home = { composer: 'home', savedAt: NOW - 60_000 };
+    host.sessionStorage.setItem(GUEST, JSON.stringify(guestDraft({
+      composer: 'design', text: 'carried design', savedAt: NOW - 30_000, parked: [{ ...home, text: 'carried home' }],
+    })));
+    session().setItem(GUEST, JSON.stringify(guestDraft({
+      composer: 'agent', text: 'agent here', savedAt: NOW - 90_000, autoSend: true,
+      parked: [{ ...home, text: 'newer home here', savedAt: NOW - 10_000 }, { composer: 'design', text: 'old design', savedAt: NOW - 90_000 }],
+    })));
+    land(`/studio/explore#og_carry=${collectDraftCarry(host).value}`);
+    applyDraftCarry({ now: NOW });
+    const { parked, ...first } = JSON.parse(session().getItem(GUEST)!);
+    expect(first.text).toBe('carried design');
+    expect(parked.map((item: { text: string }) => item.text)).toEqual(['agent here', 'newer home here']);
+    expect(parked[0]).not.toHaveProperty('autoSend');
   });
 
   it('skips an expired pending draft and a pending draft without an idempotency key', () => {

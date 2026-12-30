@@ -20,7 +20,7 @@ import { Select } from '../components/ui/Select';
 import { AppearanceSettings } from './AppearanceSettings';
 import { ModelSettings, modelKindLabel } from './ModelSettings';
 import { ModelSettingsSignInGuide, useModelSettingsSignedOut } from './CloudModelSettings';
-import { AccountSettings } from './AccountSettings';
+import { AccountSettings } from './AccountSettingsPanel';
 import { PrivacySettings } from './PrivacySettings';
 import { clickMethod, clickOption, trackStudioClick } from './editorTracking';
 import { ModelSwitcher } from './ModelSwitcher';

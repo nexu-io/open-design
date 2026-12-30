@@ -124,17 +124,42 @@ function buildOpentvDevProxies(
   };
 }
 
+function buildWorkflowAppsDevProxies(
+  backendProxy: ProxyOptions,
+  workflowAppsApiProxyOverride?: ProxyOptions,
+): Record<string, ProxyOptions> {
+  const apiOrigin = runtimeEnv.get('devWorkflowAppsApiOrigin') || '';
+  const webOrigin = runtimeEnv.get('devWorkflowAppsWebOrigin') || '';
+  return {
+    ...(apiOrigin
+      ? {
+          '^/api/workflow-apps(?:/|$)': workflowAppsApiProxyOverride ?? {
+            target: apiOrigin,
+            changeOrigin: true,
+          },
+        }
+      : {}),
+    '^/workflow-apps-ui(?:/|$)': webOrigin
+      ? { target: webOrigin, changeOrigin: true, ws: true }
+      : apiOrigin
+        ? { target: apiOrigin, changeOrigin: true }
+        : backendProxy,
+  };
+}
+
 function buildStudioDevProxy(
   apiPattern: string,
   backendProxy: ProxyOptions,
   options?: {
     designApiProxy?: ProxyOptions;
     opentvApiProxyOverride?: ProxyOptions;
+    workflowAppsApiProxyOverride?: ProxyOptions;
   },
 ): Record<string, ProxyOptions> {
   return {
     ...buildOpenDesignApiProxyEntries(options?.designApiProxy),
     ...buildOpentvDevProxies(backendProxy, options?.opentvApiProxyOverride),
+    ...buildWorkflowAppsDevProxies(backendProxy, options?.workflowAppsApiProxyOverride),
     [apiPattern]: backendProxy,
     '^/__hyperframes_config$': backendProxy,
     '^/connect/': backendProxy,
@@ -349,22 +374,35 @@ function openmotionStudioDevBackendPlugin(): Plugin {
             }
           : undefined;
 
+        const workflowAppsApiOrigin = runtimeEnv.get('devWorkflowAppsApiOrigin') || '';
+        const workflowAppsApiProxy: ProxyOptions | undefined = workflowAppsApiOrigin
+          ? {
+              target: workflowAppsApiOrigin,
+              changeOrigin: true,
+              configure(proxy) {
+                const prepareWorkflowApps = prepareRequest();
+                proxy.on('proxyReq', prepareWorkflowApps);
+              },
+            }
+          : undefined;
+
         return {
           server: {
             host: '127.0.0.1',
             proxy: buildStudioDevProxy('^/(?:api|motion-api|cloud-api|design-api|auth)/', backendProxy, {
               designApiProxy,
               opentvApiProxyOverride: opentvApiProxy,
+              workflowAppsApiProxyOverride: workflowAppsApiProxy,
             }),
           },
         };
       }
 
-      // Loopback mode retained for Electron desktop dev (`npm run dev:desktop`).
+      // Loopback mode: proxy to a local backend named by the environment.
       const backend = runtimeEnv.get('devStudioBackend');
       if (!backend) {
         throw new Error(
-          `Set APP_REMOTE_STUDIO_ORIGIN (recommended via \`npm run dev\`) or ${RuntimeEnv.nameOf('devStudioBackend')} for loopback desktop dev.`,
+          `Set APP_REMOTE_STUDIO_ORIGIN (recommended via \`npm run dev\`) or ${RuntimeEnv.nameOf('devStudioBackend')} for loopback dev.`,
         );
       }
 

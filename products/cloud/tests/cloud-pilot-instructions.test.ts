@@ -234,7 +234,7 @@ describe('Pilot generalized System Prompt (L1 + Cloud L2)', () => {
 
   it('keeps attachment checks and leaves model choices to live discovery', () => {
     const l2 = buildCloudHostEnvironment();
-    assert.ok(PILOT_INSTRUCTIONS_VERSION >= 47);
+    assert.ok(PILOT_INSTRUCTIONS_VERSION >= 48);
     assert.match(l2, /<opendesign_turn_attachments>/);
     assert.match(l2, /\/workspace\/refs\/_attachments/);
     const discovery = l2.match(/opendesign_discover\(([^)]*)\)/)?.[1] ?? '';

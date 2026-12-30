@@ -1,6 +1,20 @@
 import { isCloudFeatureEnabled } from '../utils/cloudFeatures';
-import type { MentionMenuCategory } from './mentionCategories';
-export { mapResourceTabToMentionCategory, type MentionMenuCategory } from './mentionCategories';
+import {
+  anchorsToAttachmentButton,
+  type AttachmentView,
+  type ComposerCommandId,
+  type ComposerMentionMenuHandle,
+  type ComposerMentionMenuSource,
+  type MentionMenuCategory,
+} from './mentionCategories';
+export {
+  anchorsToAttachmentButton,
+  mapResourceTabToMentionCategory,
+  type ComposerCommandId,
+  type ComposerMentionMenuHandle,
+  type ComposerMentionMenuSource,
+  type MentionMenuCategory,
+} from './mentionCategories';
 import { embeddedEditors } from '../gameHostBoundary/editor';
 import { useStudioPortalContainer } from '../components/ui/PortalContainer';
 import { Popover as BasePopover } from '@base-ui/react/popover';
@@ -44,21 +58,6 @@ import { isMediaArtifact, mediaArtifactAttachment } from './assetPresentation';
 import type { ComposerSubmenuKind } from './useComposerResources';
 import { ComposerSubmenu } from './ComposerSubmenu';
 import { RiArrowLeftLine, RiArrowRightSLine, RiCheckLine, RiCloseLine, RiSearchLine } from 'open-design-ui/icons';
-
-export type ComposerCommandId = 'compact' | 'export-logs' | 'feedback';
-
-type AttachmentView = 'attachments' | 'workspace' | 'motion-attachments' | 'motion-workspace' | 'brand-kits';
-export type ComposerMentionMenuSource = 'at' | 'plus' | 'slash' | 'design-attachments' | AttachmentView;
-
-export function anchorsToAttachmentButton(source: ComposerMentionMenuSource) {
-  return source === 'design-attachments' || source === 'motion-attachments'
-    || source === 'motion-workspace' || source === 'brand-kits';
-}
-
-export type ComposerMentionMenuHandle = {
-  move: (delta: -1 | 1) => void;
-  confirm: () => boolean;
-};
 
 type MenuActionEntry = {
   entryType: 'action';

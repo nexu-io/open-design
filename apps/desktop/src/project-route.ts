@@ -19,6 +19,36 @@ export function projectId(raw: string): string | undefined {
   return match ? match[1] : undefined;
 }
 
+// History is Studio-only. Keep the legacy projectId used by window ownership
+// separate so unrelated resources with the same ID never share a window key.
+export type RecentProject = { id: string; kind?: "agent" | "design" | "tv" };
+
+export function recentProject(raw: string): RecentProject | undefined {
+  if (!raw.startsWith(studio)) return;
+  const url = URL.parse(raw);
+  if (!url || !url.href.startsWith(studio)) return;
+  const path = relativePath(url);
+  if (!path) return;
+  const agent = /^\/agent\/([A-Za-z0-9_-]{1,128})\/?$/.exec(path);
+  if (agent) return { kind: "agent", id: agent[1]! };
+  const design = /^\/(?:studios\/)?design\/projects\/([A-Za-z0-9_-]{1,128})\/?$/.exec(path);
+  if (design) return { kind: "design", id: design[1]! };
+  const tv = /^\/(?:studios\/)?tv\/projects\/([A-Za-z0-9_-]{1,128})(?:\/(?:canvas|storyboard|interactive)(?:\/[A-Za-z0-9_-]{1,128})?)?\/?$/.exec(path);
+  if (tv) return { kind: "tv", id: tv[1]! };
+  const id = projectId(raw);
+  return id ? { id } : undefined;
+}
+
+export function recentProjectUrl({ kind, id }: RecentProject): string {
+  // TV's project index selects the current canvas. Merged sites shorten /studios/tv.
+  switch (kind) {
+    case "agent": return studio + "agent/" + id;
+    case "design": return studio + "design/projects/" + id;
+    case "tv": return studio + (cloud === "local" ? "studios/" : "") + "tv/projects/" + id;
+    default: return studio + "editor/" + id;
+  }
+}
+
 // These endpoints serve the project's own bytes, including arbitrary HTML.
 export const previewPatterns = (): string[] => studioBases().flatMap(base =>
   ["raw", "powered", "preview/"].map(route => base + "api/projects/*/" + route + "*"));

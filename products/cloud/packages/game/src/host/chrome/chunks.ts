@@ -4,6 +4,12 @@ import type { BoundGameHost } from "../types.ts";
 
 type ImportView<T> = () => Promise<{ default: T }>;
 
+// The host's Attempt boundary already retires the failed view before the
+// shared Studio boundary receives the error. There is no global cache to clear.
+export function resetFailedImport(_error: unknown): void {
+  return;
+}
+
 export function lazyWithChunkReload<T extends ComponentType<any>>(importer: ImportView<T>) {
   return preloadableLazyWithChunkReload(importer);
 }

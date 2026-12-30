@@ -142,7 +142,7 @@ export function useMyGames(active: boolean, workspaceKey = ''): MyGames {
 
 // Titles follow Game Studio: the game's own translation, 做同款 drafts and option-only drafts are shown readably.
 import { useGameTitle } from './useGameTitle';
-import { RiArrowRightSLine, RiCheckLine, RiErrorWarningLine, RiGamepadLine, RiGroupLine, RiLoader4Line, RiLockLine, RiSearchLine } from 'open-design-ui/icons';
+import { RiArrowRightSLine, RiCheckLine, RiErrorWarningLine, RiGamepadLine, RiGroupLine, RiLoader4Line, RiLockLine, RiSearchLine, RiSparklingLine } from 'open-design-ui/icons';
 
 const statusLabels: Record<GameCard['status'], string> = { draft: 'Waiting for your Agent', building: 'Agent is running', ready: 'Ready to publish', failed: 'Not finished', published: 'Published' };
 
@@ -274,6 +274,27 @@ function GameAssetTile({
       >
         {isSelected && <RiCheckLine size={13} />}
       </Button>
+    )}
+    {!selecting && actions?.onCreateWithProject && (
+      <div className="om-asset-cover-cta-frame">
+        <div className="om-asset-cover-cta-bar">
+          <Button
+            size="xs"
+            variant="plain"
+            type="button"
+            className="om-asset-cover-cta-btn"
+            data-testid="project-card-quick-create"
+            aria-label={t('Create from asset')}
+            onClick={event => {
+              event.stopPropagation();
+              actions.onCreateWithProject!(game);
+            }}
+          >
+            <RiSparklingLine size={12} />
+            <span>{t('Create', undefined, 'asset card quick action')}</span>
+          </Button>
+        </div>
+      </div>
     )}
     {!selecting && (
       <ProjectCardMoreMenu

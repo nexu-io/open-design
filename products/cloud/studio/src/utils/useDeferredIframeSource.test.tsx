@@ -2,6 +2,8 @@
 import { act, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { simulateBrowserEvent } from './motionLaneTestUtils';
+import { usePreviewSandbox } from '../components/DesktopPreviewFrame';
 import { useDeferredIframeSource } from './useDeferredIframeSource';
 
 function makeRect(width: number, height: number): DOMRect {
@@ -35,8 +37,10 @@ describe('useDeferredIframeSource', () => {
 
   function Harness({ frameKey, url, enabled = true }: { frameKey: string; url: string; enabled?: boolean }) {
     const ref = useRef<HTMLIFrameElement | null>(null);
-    const ready = useDeferredIframeSource(ref, frameKey, enabled);
-    return <iframe ref={ref} key={frameKey} title="preview" {...(ready ? { src: url } : {})} />;
+    const sandbox = usePreviewSandbox(url, 'allow-scripts allow-same-origin');
+    const key = frameKey + sandbox;
+    const ready = useDeferredIframeSource(ref, key, enabled);
+    return <iframe ref={ref} sandbox={sandbox} key={key} title="preview" {...(ready ? { src: url } : {})} />;
   }
 
   it('attaches src immediately in non-layout test environments (root width = 0)', () => {
@@ -100,6 +104,23 @@ describe('useDeferredIframeSource', () => {
       rafQueue.shift()!(32);
     });
     expect(nextIframe.getAttribute('src')).toBe('/motion-api/games/kazehane/play/index.html');
+
+    vi.stubGlobal('odJobsV1', { report: vi.fn() });
+    act(() => { simulateBrowserEvent(window, new Event('od-jobs-v1-ready')); });
+    const isolated = container.querySelector('iframe')!;
+    expect(isolated).not.toBe(nextIframe);
+    expect(isolated.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(isolated.hasAttribute('src')).toBe(false);
+    act(() => { rafQueue.shift()!(48); });
+    expect(isolated.getAttribute('src')).toBe(nextIframe.getAttribute('src'));
+
+    act(() => { root!.render(<Harness frameKey="external" url="https://example.invalid/preview" />); });
+    const external = container.querySelector('iframe')!;
+    expect(external.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
+    expect(external.hasAttribute('src')).toBe(false);
+    act(() => { rafQueue.shift()!(64); });
+    expect(container.querySelector('iframe')).toBe(external);
+    expect(external.getAttribute('src')).toBe('https://example.invalid/preview');
   });
 
   it('waits via ResizeObserver when the iframe box starts at 0x0 until it becomes visible', () => {

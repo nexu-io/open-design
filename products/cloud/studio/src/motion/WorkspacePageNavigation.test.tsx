@@ -148,8 +148,8 @@ beforeEach(() => {
   // These tests cover the regular Explore layout; the legacy Explore hero runs until 2026-12-12 and the
   // Year-End arcade hero runs until 2027-01-01 00:00 (UTC+8), while the Year-End campaign runs through
   // 2027-01-01 23:59:59, so pin a clock inside the campaign after both Explore hero takeovers.
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(Date.parse('2027-01-01T12:00:00+08:00'));
+  vi.stubEnv('HTML_COMMUNITY_ENABLED', 'true');
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-01-01T12:00:00+08:00') });
   localStorage.clear();
   localStorage.setItem('openmotion.app-sidebar.studios-expanded', '1');
   history.replaceState(null, '', firstUrl);
@@ -171,12 +171,12 @@ beforeEach(() => {
     }
     if (url.pathname.endsWith('/template-catalog')) return Response.json({ items: [{ id: 'product-promo', title: 'Product Promo', description: 'A slow product reveal.', kind: 'builtin', tags: [] }], next: null, catalogVersion: 'test' });
     // Signed in, so the header shows the account menu these navigation tests open; signed out shows Sign in instead.
-    if (url.pathname.endsWith('/settings/account') && (init?.method ?? 'GET') === 'GET') return Response.json({ state: 'signed-in', user: { name: 'Ada', email: 'ada@example.com' } });
+    if (url.pathname.endsWith('/settings/account') && (init?.method ?? 'GET') === 'GET') return Response.json({ state: 'signed-in', plan: 'free', user: { name: 'Ada', email: 'ada@example.com' } });
     return Response.json({ projectId, revision: 'r', version: '1.2.3', agents: [], defaults: {}, state: 'signed-out' });
   });
   vi.stubGlobal('fetch', fetcher);
 });
-afterEach(() => { act(() => root.unmount()); container.remove(); setCachedCloudDisklessMode(null); setCloudFeatureOverridesForTest(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); history.replaceState(null, '', '/'); });
+afterEach(() => { act(() => root.unmount()); container.remove(); setCachedCloudDisklessMode(null); setCloudFeatureOverridesForTest(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); history.replaceState(null, '', '/'); });
 
 it.each(['/settings/account', '/settings/account?utm_source=campaign'])('returns home from a direct account entry at %s', async url => {
   history.replaceState(null, '', url);
@@ -1565,7 +1565,7 @@ it('lists primary destinations in the browse top bar and switches to the Super A
   const topNav = container.querySelector('.om-home-topnav nav.om-home-topnav-links')!;
   const topDestinations = [...topNav.querySelectorAll('button')].map(node => node.textContent?.trim());
   expect(topNav.querySelector('[data-studio="game"]')?.getAttribute('data-badge')).toBeNull();
-  expect(topDestinations).toEqual(['Explore', 'Game Studio', 'Marketing Studio', 'Motion Studio', 'Design Studio', 'Short Drama Studio', 'Image', 'Video', 'Audio', 'Community', 'MCP', 'Plugins']);
+  expect(topDestinations).toEqual(['Explore', 'Game Studio', 'Marketing Studio', 'Motion Studio', 'Design Studio', 'Short Drama Studio', 'Image', 'Video', 'Audio', 'HTML Hub', 'Community', 'MCP', 'Plugins']);
   expect(topNav.querySelector('a[data-external-product]')).toBeNull();
   expect(container.querySelector('.om-app-sidebar')).toBeNull();
 
@@ -1581,7 +1581,7 @@ it('lists primary destinations in the browse top bar and switches to the Super A
   expect(container.querySelector('.om-app-sidebar-new-task')?.getAttribute('aria-current')).toBe('page');
   const railNav = container.querySelector('.om-app-sidebar nav.om-app-sidebar-nav')!;
   const railDestinations = [...railNav.querySelectorAll('button')].map(node => node.querySelector('.om-app-sidebar-item-label')?.textContent?.trim());
-  expect(railDestinations).toEqual(['Explore inspiration', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio', 'Video', 'Image', 'Audio']);
+  expect(railDestinations).toEqual(['Explore inspiration', 'HTML Community', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio', 'Video', 'Image', 'Audio']);
   expect([...railNav.querySelectorAll('[data-badge]')].map(node => [node.getAttribute('data-studio'), node.getAttribute('data-badge')])).toEqual([['tv', 'NEW']]);
   expect(railNav.querySelector('[data-studio="ads"] [data-sidebar-icon]')?.getAttribute('data-sidebar-icon')).toBe('ads-studio-line');
   const createAction = container.querySelector('.om-app-sidebar .om-app-sidebar-new-task')!;
@@ -1668,6 +1668,54 @@ it('keeps Explore in the workspace from the inspiration shortcut and full-width 
   expect(container.querySelector('.om-home-topnav')).not.toBeNull();
 });
 
+it('keeps Community next to inspiration in the workspace and selects just the current destination', async () => {
+  history.replaceState(null, '', '/studios/game');
+  await mount();
+  const sidebar = container.querySelector('.om-app-sidebar')!;
+  const communityIcon = button('HTML Community').querySelector('.om-app-sidebar-hover-icon')!;
+  for (const variant of ['line', 'fill']) {
+    const svg = communityIcon.querySelector(`[data-variant="${variant}"]`);
+    expect(svg?.getAttribute('data-odui-icon')).toBe(`code-box-${variant}`);
+  }
+  const expectCommunity = () => {
+    expect(location.pathname).toBe('/html-explore');
+    expect(page()).toMatchObject({ htmlCommunity: true, workspaceRail: true });
+    expect(container.querySelector('.om-app-sidebar')).toBe(sidebar);
+    expect([...sidebar.querySelectorAll('[aria-current="page"]')]).toEqual([button('HTML Community')]);
+    expect(communityIcon.getAttribute('data-filled')).toBe('true');
+    expect(container.querySelector('.om-app-stage-body[data-workspace-explore]')).not.toBeNull();
+    expect(container.querySelector('.om-explore-module-tabs-bar')).toBeNull();
+  };
+  expect(communityIcon.hasAttribute('data-filled')).toBe(false);
+  await click('HTML Community');
+  expectCommunity();
+  await click('Explore inspiration');
+  expect(page()).toMatchObject({ explore: true, workspaceRail: true });
+  expect([...sidebar.querySelectorAll('[aria-current="page"]')]).toEqual([button('Explore inspiration')]);
+  expect(communityIcon.hasAttribute('data-filled')).toBe(false);
+  await traverse(-1);
+  expectCommunity();
+  await visitPath('/html-explore');
+  expect(location.search).toBe('');
+  expect(container.querySelector('.om-app-sidebar')).not.toBeNull();
+  expect(container.querySelector('.om-home-topnav')).toBeNull();
+});
+
+it('hides the Community shortcut when HTML hosting is disabled', async () => {
+  const runtime = document.createElement('meta');
+  runtime.content = 'cloud-diskless';
+  runtime.dataset.htmlCommunityDisabled = '1';
+  document.head.append(runtime);
+  try {
+    history.replaceState(null, '', '/explore?entry=workspace');
+    await mount();
+    expect(button('Explore inspiration')).toBeTruthy();
+    expect(button('HTML Community')).toBeUndefined();
+  } finally {
+    runtime.remove();
+  }
+});
+
 it('keeps the workspace sidebar docked across asset generation, scene changes and history', async () => {
   history.replaceState(null, '', '/agent');
   await mount();
@@ -1712,14 +1760,14 @@ it('localizes every top navigation destination and workspace rail label in Chine
   await act(async () => root.render(<I18nProvider initialLocale="zh-CN"><MotionApp /></I18nProvider>));
   const topNav = container.querySelector('.om-home-topnav nav.om-home-topnav-links')!;
   const topDestinations = [...topNav.querySelectorAll('button')].map(node => node.textContent?.trim());
-  expect(topDestinations).toEqual(['探索', '游戏工作室', '营销工作室', 'Motion 工作室', '设计工作室', '短剧工作室', '图片', '视频', '音频', '社区', 'MCP', '插件']);
+  expect(topDestinations).toEqual(['探索', '游戏工作室', '营销工作室', 'Motion 工作室', '设计工作室', '短剧工作室', '图片', '视频', '音频', 'HTML 广场', '社区', 'MCP', '插件']);
   expect(topNav.querySelector('a[data-external-product]')).toBeNull();
   await click('游戏工作室');
   expect(container.querySelector('.om-home-topnav')).toBeNull();
   const railNav = container.querySelector('.om-app-sidebar nav.om-app-sidebar-nav')!;
   const railDestinations = [...railNav.querySelectorAll('button')].map(node => node.querySelector('.om-app-sidebar-item-label')?.textContent?.trim());
   expect(railNav.querySelector('[role="group"][aria-label="快速生成"] h2')?.textContent).toBe('快速生成');
-  expect(railDestinations).toEqual(['灵感探索', '资产库', 'MCP', '营销广告', '影视漫剧', '视频工作室', '设计工作室', '游戏工作室', '视频', '图片', '音频']);
+  expect(railDestinations).toEqual(['灵感探索', 'HTML 社区', '资产库', 'MCP', '营销广告', '影视漫剧', '视频工作室', '设计工作室', '游戏工作室', '视频', '图片', '音频']);
   expect(container.querySelector('.om-app-sidebar-tasks .om-sa-chat-empty')?.textContent).toBe('创作任务会记录在这里');
   expect(container.querySelector('.om-app-sidebar .om-app-sidebar-new-task .om-app-sidebar-item-label')?.textContent?.trim()).toBe('创作');
 });

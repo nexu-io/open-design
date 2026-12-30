@@ -152,6 +152,20 @@ export const MCP_PLAN_OPTIONS: readonly McpPlanOption[] = [
   },
 ] as const;
 
+export const MCP_BILLING_EXAMPLE: Record<McpBillingLocale, string> = {
+  en: 'General example only. This is not the price for this request.',
+  zh: '通用示例，不是本次请求的价格。',
+  ja: '一般的な例です。今回のリクエストの料金ではありません。',
+  ko: '일반적인 예시이며 이번 요청의 가격이 아닙니다.',
+};
+
+export function mcpBillingExampleInstruction(product: ProductId | undefined, auth: AuthContext) {
+  const example = 'Label the cost and shortfall as a general example.';
+  return product === 'opengame' && auth.authMethod !== 'pilot_turn'
+    ? `${example} Use openmotion_media_use(action=estimate) for request pricing.`
+    : example;
+}
+
 const ESTIMATED_COST_USD_BY_MODALITY: Readonly<Record<MonetizationModality, number>> = {
   image: 0.08,
   audio: 0.15,
@@ -348,8 +362,12 @@ export function resolveNextUpgradePlan(
   return next ? explicitPlan ?? next : null;
 }
 
+function hasExplicitCost(value?: number): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
 export function estimateTaskCostUsd(modality: MonetizationModality, explicitUsd?: number): number {
-  if (typeof explicitUsd === 'number' && Number.isFinite(explicitUsd) && explicitUsd > 0) {
+  if (hasExplicitCost(explicitUsd)) {
     return Number(explicitUsd.toFixed(4));
   }
   return ESTIMATED_COST_USD_BY_MODALITY[modality] ?? ESTIMATED_COST_USD_BY_MODALITY.all;
@@ -605,7 +623,7 @@ function formatUsd(value: number): string {
 }
 
 export interface BuildMcpBillingGuidanceInput {
-  readonly config: Pick<AppConfig, 'APP_PUBLIC_ORIGIN'> & McpBillingSecretConfig;
+  readonly config: Pick<AppConfig, 'APP_PUBLIC_ORIGIN'> & Partial<Pick<AppConfig, 'APP_PRODUCT'>> & McpBillingSecretConfig;
   readonly auth: AuthContext;
   readonly reason: McpBillingReason;
   readonly billing: GatewayBillingSummary | null;
@@ -711,6 +729,8 @@ function prepareMcpBillingContext(input: BuildMcpBillingGuidanceInput) {
     canUsePayAsYouGoTopup,
     currentBalanceUsd,
     estimatedCostUsd,
+    isExample: !hasExplicitCost(input.estimatedCostUsd),
+    exampleInstruction: mcpBillingExampleInstruction(input.config.APP_PRODUCT, input.auth),
     shortfallUsd,
     recommendedKind,
     recommendedAmountUsd,
@@ -725,6 +745,7 @@ function prepareMcpBillingContext(input: BuildMcpBillingGuidanceInput) {
 }
 
 function renderLocalizedBillingCard(params: {
+  readonly isExample: boolean;
   readonly locale: McpBillingLocale;
   readonly reason: McpBillingReason;
   readonly currentPlan: string;
@@ -754,6 +775,7 @@ function renderLocalizedBillingCard(params: {
             ? '확인 불가'
             : 'Unavailable';
   const estText = `~${formatUsd(params.estimatedCostUsd)}`;
+  const example = params.isExample ? `\n  _${MCP_BILLING_EXAMPLE[locale]}_` : '';
   const shortText =
     params.shortfallUsd !== null
       ? formatUsd(params.shortfallUsd)
@@ -770,7 +792,7 @@ function renderLocalizedBillingCard(params: {
         : '当前工作空间处于只读/锁定状态，暂时无法发起生成或购买。请联系管理员恢复工作空间状态后再试。';
       return [
         `**${title}**`,
-        `- **当前余额**：${balText}（\`${params.currentPlan}\`）· **本次预计消耗**：${estText}（\`${params.modality}\`）· **还差**：${shortText}`,
+        `- **当前余额**：${balText}（\`${params.currentPlan}\`）· **预计消耗**：${estText}（\`${params.modality}\`）· **还差**：${shortText}${example}`,
         `- ${detail}`,
       ].join('\n');
     }
@@ -783,7 +805,7 @@ function renderLocalizedBillingCard(params: {
         : 'このワークスペースは現在読み取り専用またはロック状態です。管理者へご確認ください。';
       return [
         `**${title}**`,
-        `- **残高**: ${balText}（\`${params.currentPlan}\`）· **想定消費**: ${estText}（\`${params.modality}\`）· **不足分**: ${shortText}`,
+        `- **残高**: ${balText}（\`${params.currentPlan}\`）· **想定消費**: ${estText}（\`${params.modality}\`）· **不足分**: ${shortText}${example}`,
         `- ${detail}`,
       ].join('\n');
     }
@@ -796,7 +818,7 @@ function renderLocalizedBillingCard(params: {
         : '현재 워크스페이스는 읽기 전용 또는 잠금 상태입니다. 관리자에게 문의해 주세요.';
       return [
         `**${title}**`,
-        `- **잔액**: ${balText} (\`${params.currentPlan}\`) · **예상 비용**: ${estText} (\`${params.modality}\`) · **부족분**: ${shortText}`,
+        `- **잔액**: ${balText} (\`${params.currentPlan}\`) · **예상 비용**: ${estText} (\`${params.modality}\`) · **부족분**: ${shortText}${example}`,
         `- ${detail}`,
       ].join('\n');
     }
@@ -808,7 +830,7 @@ function renderLocalizedBillingCard(params: {
       : 'This workspace is currently locked or read-only. Contact your workspace administrator to restore write access before billing.';
     return [
       `**${title}**`,
-      `- **Balance**: ${balText} (\`${params.currentPlan}\`) · **Est. cost**: ${estText} (\`${params.modality}\`) · **Shortfall**: ${shortText}`,
+      `- **Balance**: ${balText} (\`${params.currentPlan}\`) · **Est. cost**: ${estText} (\`${params.modality}\`) · **Shortfall**: ${shortText}${example}`,
       `- ${detail}`,
     ].join('\n');
   }
@@ -836,7 +858,7 @@ function renderLocalizedBillingCard(params: {
           : '';
     return [
       `**${title}**`,
-      `- **当前余额**：${balText}（\`${params.currentPlan}\`）· **本次预计消耗**：${estText}（\`${params.modality}\`）· **还差**：${shortText}`,
+      `- **当前余额**：${balText}（\`${params.currentPlan}\`）· **预计消耗**：${estText}（\`${params.modality}\`）· **还差**：${shortText}${example}`,
       `- ${primaryLine}`,
       '',
       `付款后回复我继续生成。`,
@@ -867,7 +889,7 @@ function renderLocalizedBillingCard(params: {
           : '';
     return [
       `**${title}**`,
-      `- **残高**: ${balText}（\`${params.currentPlan}\`）· **想定消費**: ${estText}（\`${params.modality}\`）· **不足分**: ${shortText}`,
+      `- **残高**: ${balText}（\`${params.currentPlan}\`）· **想定消費**: ${estText}（\`${params.modality}\`）· **不足分**: ${shortText}${example}`,
       `- ${primaryLine}`,
       '',
       `現在の OpenDesign ワークスペースに直接反映されます。決済完了後に返信してください。`,
@@ -898,7 +920,7 @@ function renderLocalizedBillingCard(params: {
           : '';
     return [
       `**${title}**`,
-      `- **잔액**: ${balText} (\`${params.currentPlan}\`) · **예상 비용**: ${estText} (\`${params.modality}\`) · **부족분**: ${shortText}`,
+      `- **잔액**: ${balText} (\`${params.currentPlan}\`) · **예상 비용**: ${estText} (\`${params.modality}\`) · **부족분**: ${shortText}${example}`,
       `- ${primaryLine}`,
       '',
       `현재 OpenDesign 워크스페이스에 자동 적용됩니다. 결제 완료 후 답변해 주세요.`,
@@ -930,7 +952,7 @@ function renderLocalizedBillingCard(params: {
 
   return [
     `**${title}**`,
-    `- **Balance**: ${balText} (\`${params.currentPlan}\`) · **Est. cost**: ${estText} (\`${params.modality}\`) · **Shortfall**: ${shortText}`,
+    `- **Balance**: ${balText} (\`${params.currentPlan}\`) · **Est. cost**: ${estText} (\`${params.modality}\`) · **Shortfall**: ${shortText}${example}`,
     `- ${primaryLine}`,
     '',
     `Reply to continue once paid.`,
@@ -976,10 +998,11 @@ function assembleMcpBillingGuidance(
       : "Reply in the user's current conversation language. Explain that this workspace is currently locked or read-only and ask the user to contact their administrator before attempting billing or generation."
     : ctx.recommendedKind === 'upgrade'
       ? `Reply in the user's current conversation language (e.g. Chinese, English, Japanese, Korean, etc.). Quote USD amounts directly, lead with the upgrade to ${recommendedPlanLabel} link (${primaryUrl}) prominently, ${secondaryInstruction}, and preserve every URL verbatim without modifying query parameters. Once payment completes, call get_balance_and_plans or retry the generation.`
-      : `Reply in the user's current conversation language (e.g. Chinese, English, Japanese, Korean, etc.). Quote USD balance and estimated task cost directly, present the primary $${ctx.recommendedAmountUsd} top-up link (${primaryUrl}) prominently (Alipay / WeChat Pay / Card supported), ${secondaryInstruction}, and preserve every URL verbatim without modifying query parameters. Once payment completes, retry the original request.`;
+      : `Reply in the user's current conversation language (e.g. Chinese, English, Japanese, Korean, etc.). Quote the USD balance directly, present the primary $${ctx.recommendedAmountUsd} top-up link (${primaryUrl}) prominently (Alipay / WeChat Pay / Card supported), ${secondaryInstruction}, and preserve every URL verbatim without modifying query parameters. Once payment completes, retry the original request.`;
 
   const cardText = renderLocalizedBillingCard({
     locale: ctx.locale,
+    isExample: ctx.isExample,
     reason: ctx.reason,
     currentPlan: ctx.currentPlan,
     modality: ctx.modality,
@@ -1016,7 +1039,7 @@ function assembleMcpBillingGuidance(
     placementId: primary.placementId,
     mcpClient: primary.mcpClient,
     expiresAt: primary.expiresAt,
-    instruction,
+    instruction: ctx.isExample ? `${instruction} ${ctx.exampleInstruction}` : instruction,
     cardText,
   };
 }

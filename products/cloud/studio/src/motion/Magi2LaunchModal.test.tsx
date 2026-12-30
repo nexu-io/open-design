@@ -192,7 +192,10 @@ describe('OpenGame cloud/main Year-End LaunchModal visibility, tracking, and dai
       act(() => vi.advanceTimersToNextFrame());
 
       expect(document.querySelector('[data-testid="magi2-launch-modal"]')).not.toBeNull();
-      expect(document.querySelector('[data-testid="magi2-launch-modal-video"]')?.getAttribute('preload')).toBe('none');
+      const modalVideo = document.querySelector<HTMLVideoElement>('[data-testid="magi2-launch-modal-video"]');
+      expect(modalVideo?.getAttribute('preload')).toBe('none');
+      // Video src stays detached during initial paint so the multi-MB MP4 never races with LCP.
+      expect(modalVideo?.getAttribute('src')).toBeNull();
       expect(document.activeElement).not.toBe(document.querySelector('[data-testid="magi2-launch-modal-cta"]'));
       expect(vi.mocked(trackMotion)).toHaveBeenCalledWith('surface_view', {
         page_name: 'explore',
@@ -265,6 +268,8 @@ describe('OpenGame cloud/main Year-End LaunchModal visibility, tracking, and dai
   });
 
   it('suppresses for the rest of today after close, reports dual dismiss events, ignores legacy cookies, and reopens next day', () => {
+    // Dismissal follows the visitor's local calendar day, so set local times that hold in any time zone.
+    vi.setSystemTime(new Date('2026-12-15T12:00:00'));
     document.cookie = 'od_bf_magi2_modal_seen=1; path=/';
     window.sessionStorage.setItem('od_bf_magi2_modal_seen', localDayKey());
 
@@ -304,7 +309,7 @@ describe('OpenGame cloud/main Year-End LaunchModal visibility, tracking, and dai
     expect(document.querySelector('[data-testid="magi2-launch-modal"]')).toBeNull();
 
     // Next local calendar day allows the modal to reopen.
-    vi.setSystemTime(new Date('2026-12-16T09:00:00+08:00'));
+    vi.setSystemTime(new Date('2026-12-16T09:00:00'));
     act(() => root.unmount());
     root = createRoot(host);
     renderWithI18n(<Magi2LaunchModal trackingPage="explore" />);

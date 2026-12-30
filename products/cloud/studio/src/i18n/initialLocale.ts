@@ -1,4 +1,3 @@
-import { matchStudioLocale } from '../../../packages/design-system/metadata.js';
 import {
   isChineseLocale,
   landingLocaleToStudioLocale,
@@ -26,8 +25,12 @@ export {
 function browserLocale(): Locale | undefined {
   if (typeof navigator === 'undefined') return undefined;
   const preferred = navigator.languages?.length ? navigator.languages : [navigator.language];
-  const match = matchStudioLocale(preferred);
-  return isLocale(match) ? match : undefined;
+  // This also runs inline before Studio loads. Keep page metadata out of the boot bundle.
+  for (const language of preferred) {
+    const match = landingLocaleToStudioLocale(language);
+    if (match) return match;
+  }
+  return undefined;
 }
 
 function readStorageItem(key: string): string | null {

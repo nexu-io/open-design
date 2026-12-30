@@ -14,16 +14,18 @@ import { HomeDesignCards } from '../design/scenes/HomeDesignShelf';
 import { useNearViewport } from '../hooks/useNearViewport';
 import { prioritizeVisibleCovers } from './prioritizeVisibleCovers';
 import { useI18n } from '../i18n/I18n';
+import { ensureActiveLocaleNamespaces } from '../i18n/messages';
 import { useNanoPrompts } from '../motion/model-hubs/useNanoPrompts';
 import { isChineseLocale } from '../../../shared/studio-locale';
 import type { AssetDraft } from '../motion/AssetComposer';
 import { AssetHoverVideo } from '../motion/AssetHoverVideo';
-import { HomeGameCard } from '../motion/HomeGameShelf';
+import { HomeGameCard } from '../motion/game/HomeGameCard';
 import { TemplateGalleryCard } from '../motion/TemplateGalleryCard';
 import { TemplateUsageBadge } from '../motion/TemplateUsageBadge';
 import { recordTemplateUsage } from '../motion/templateUsageCount';
 import { useWorkspaceChrome } from '../motion/WorkspaceChromeContext';
-import { communityGames, gameApi, genreLabels, isMarketGame, loadBundledGames } from '../motion/game/gameCatalogRuntime';
+import { genreLabels } from '../motion/game/gameCardMeta';
+import { fetchCloudGameCard, fetchCloudGameCards } from '../motion/game/gameCards';
 import { localizedGameTitle } from '../motion/game/gameSuperAgent';
 import { useGameGallery } from '../motion/game/useGameGallery';
 import { MODEL_HUB_LATEST_MODELS, type ModelHubId } from '../motion/modelHubMeta';
@@ -39,7 +41,7 @@ import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { loadDesignTemplateSummaries } from './composerCatalog';
 import { HomeSocialGrid } from './HomeSocialCard';
 import { HOME_FEATURED_HAPPYWAN_VIDEOS, HOME_FEATURED_IMAGES } from './homeFeaturedMedia';
-import { buildCinemaCardsByCategory, buildImageCardsByCategory } from './ModeResourceShowcase';
+import { buildCinemaCardsByCategory, buildImageCardsByCategory } from './modeResourceCards';
 import { useCardHoverVideo } from './useCardHoverVideo';
 import { useSocialTemplates } from './useSocialTemplates';
 import eclipsePoster from './art/home-hw-v097.webp';
@@ -87,7 +89,16 @@ for (const id of featuredGameIds) {
   }
 }
 
-const cloudFeaturedCardCache = new Map<string, GameCard>();
+const cloudFeaturedCardCache = new Map<string, Map<string, GameCard>>();
+
+function featuredCacheForLocale(locale: string): Map<string, GameCard> {
+  let cache = cloudFeaturedCardCache.get(locale);
+  if (!cache) {
+    cache = new Map();
+    cloudFeaturedCardCache.set(locale, cache);
+  }
+  return cache;
+}
 
 export function clearFeaturedGameCacheForTest() {
   cloudFeaturedCardCache.clear();
@@ -333,6 +344,7 @@ type Group = {
 };
 
 function useLocalGameCatalog(enabled: boolean) {
+  const [community, setCommunity] = useState<GameCard[]>([]);
   const [catalog, setCatalog] = useState<GameCard[] | 'failed' | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -340,42 +352,57 @@ function useLocalGameCatalog(enabled: boolean) {
     if (!enabled) return;
     let disposed = false;
     // Keep the previous catalog (including an empty Prism result) during refresh.
-    const bundle = loadBundledGames().catch(() => null);
     setCatalog(previous => previous === 'failed' ? null : previous);
-    void bundle.then(games => {
-      if (!disposed && games) setCatalog(previous => previous ?? games);
-    });
-    void gameApi.catalog().then(result => {
-      if (result.games.length || result.templateSource === 'prism') return result.games.filter(isMarketGame);
-      return bundle;
-    }, () => bundle).then(games => {
-      if (!disposed) setCatalog(games ?? 'failed');
+    void import('../motion/game/gameCatalogRuntime').then(({ communityGames, gameApi, isMarketGame, loadBundledGames }) => {
+      if (disposed) return;
+      setCommunity(communityGames);
+      const bundle = loadBundledGames().catch(() => null);
+      void bundle.then(games => {
+        if (!disposed && games) setCatalog(previous => previous ?? games);
+      });
+      void gameApi.catalog().then(result => {
+        if (result.games.length || result.templateSource === 'prism') return result.games.filter(isMarketGame);
+        return bundle;
+      }, () => bundle).then(games => {
+        if (!disposed) setCatalog(games ?? 'failed');
+      });
+    }, () => {
+      if (!disposed) setCatalog('failed');
     });
     return () => { disposed = true; };
   }, [enabled, attempt]);
 
   return {
-    games: !enabled || catalog === null ? [] : [...communityGames, ...(catalog === 'failed' ? [] : catalog)],
+    games: !enabled || catalog === null ? [] : [...community, ...(catalog === 'failed' ? [] : catalog)],
     pending: enabled && catalog === null,
     retry: enabled && catalog === 'failed' ? () => setAttempt(n => n + 1) : undefined,
   };
 }
 
 function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: GalleryProps,
-  enabled: boolean, filter: Filter, query: string, limit: number) {
+  enabled: boolean, lowerShelvesUnlocked: boolean, filter: Filter, query: string, limit: number) {
   const { t, locale } = useI18n();
   const { withPrompt } = useNanoPrompts(locale, active ? filter : null);
   const cloud = useCloudDisklessMode();
   const gamesEnabled = useCloudFeatureEnabled('gameStudio');
   const designEnabled = useCloudFeatureEnabled('designStudio');
   const browseGames = filter === 'game' || (filter === 'recommended' && Boolean(query));
+  const lowerShelvesEnabled = enabled && (lowerShelvesUnlocked || filter !== 'recommended' || Boolean(query));
   const local = useLocalGameCatalog(enabled && gamesEnabled && !cloud && browseGames);
   const [cloudFeaturedCards, setCloudFeaturedCards] = useState<ReadonlyMap<string, GameCard>>(
-    () => new Map(cloudFeaturedCardCache),
+    () => new Map(featuredCacheForLocale(locale)),
   );
   const [cloudFeaturedPending, setCloudFeaturedPending] = useState(false);
   const [cloudFeaturedSettled, setCloudFeaturedSettled] = useState(false);
-  const attemptedFeaturedIdsRef = useRef<Set<string>>(new Set());
+  const attemptedFeaturedByLocaleRef = useRef<Map<string, Set<string>>>(new Map());
+  const prevLocaleRef = useRef(locale);
+  useEffect(() => {
+    if (prevLocaleRef.current === locale) return;
+    prevLocaleRef.current = locale;
+    setCloudFeaturedCards(new Map(featuredCacheForLocale(locale)));
+    setCloudFeaturedPending(false);
+    setCloudFeaturedSettled(false);
+  }, [locale]);
   const missingFeaturedIds = useMemo(
     () => featuredGameIds.filter(id => !bundledFeaturedById.has(id) && !cloudFeaturedCards.has(id)),
     [cloudFeaturedCards],
@@ -394,11 +421,11 @@ function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: Ga
     'relevance',
     locale,
   );
-  const motion = useCoveredTemplates(locale, enabled, {
+  const motion = useCoveredTemplates(locale, lowerShelvesEnabled, {
     showFirstPage: true, covered: false, firstPageSize: batch,
     firstPageOnly: filter !== 'motion' && !(filter === 'recommended' && query),
   });
-  const social = useSocialTemplates(locale, enabled, {
+  const social = useSocialTemplates(locale, lowerShelvesEnabled, {
     showFirstPage: true, firstPageSize: batch,
     firstPageOnly: filter !== 'social' && !(filter === 'recommended' && query),
   });
@@ -407,27 +434,49 @@ function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: Ga
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (!lowerShelvesEnabled) return;
+    void ensureActiveLocaleNamespaces(['assets', 'design', 'skills']).catch(error => {
+      console.warn('Deferred gallery locale namespaces failed to load', error);
+    });
+  }, [lowerShelvesEnabled, locale]);
+
+  useEffect(() => {
     if (!enabled || !gamesEnabled || !cloud || browseGames) return;
-    const attempted = attemptedFeaturedIdsRef.current;
+    let attempted = attemptedFeaturedByLocaleRef.current.get(locale);
+    if (!attempted) {
+      attempted = new Set();
+      attemptedFeaturedByLocaleRef.current.set(locale, attempted);
+    }
+    const localeCache = featuredCacheForLocale(locale);
     const toFetch = missingFeaturedIds.filter(id => !attempted.has(id));
     if (!toFetch.length) return;
     const controller = new AbortController();
     let settled = false;
     for (const id of toFetch) attempted.add(id);
     setCloudFeaturedPending(true);
-    void Promise.allSettled(
-      toFetch.map(id => gameApi.cloudCard(id, controller.signal)),
-    ).then(results => {
+    const loadCards = async (): Promise<GameCard[]> => {
+      try {
+        const batched = await fetchCloudGameCards(toFetch, locale, controller.signal);
+        if (batched.length) return batched;
+      } catch {
+        if (controller.signal.aborted) return [];
+      }
+      const results = await Promise.allSettled(
+        toFetch.map(id => fetchCloudGameCard(id, controller.signal)),
+      );
+      return results.flatMap(result => (result.status === 'fulfilled' && result.value?.id ? [result.value] : []));
+    };
+    void loadCards().then(cards => {
       if (controller.signal.aborted) return;
       settled = true;
       let changed = false;
-      for (const result of results) {
-        if (result.status === 'fulfilled' && result.value?.id) {
-          cloudFeaturedCardCache.set(result.value.id, result.value);
+      for (const card of cards) {
+        if (card?.id) {
+          localeCache.set(card.id, card);
           changed = true;
         }
       }
-      if (changed) setCloudFeaturedCards(new Map(cloudFeaturedCardCache));
+      if (changed) setCloudFeaturedCards(new Map(localeCache));
       setCloudFeaturedPending(false);
       setCloudFeaturedSettled(true);
     });
@@ -435,21 +484,21 @@ function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: Ga
       controller.abort();
       if (!settled) {
         for (const id of toFetch) {
-          if (!cloudFeaturedCardCache.has(id)) attempted.delete(id);
+          if (!localeCache.has(id)) attempted.delete(id);
         }
       }
     };
-  }, [enabled, gamesEnabled, cloud, browseGames, missingFeaturedIds]);
+  }, [enabled, gamesEnabled, cloud, browseGames, locale, missingFeaturedIds]);
 
   useEffect(() => {
-    if (!enabled || !designEnabled || designs) return;
+    if (!lowerShelvesEnabled || !designEnabled || designs) return;
     let disposed = false;
     setDesignError(false);
     void loadDesignTemplateSummaries().then(items => {
       if (!disposed) setDesigns(items);
     }).catch(() => { if (!disposed) setDesignError(true); });
     return () => { disposed = true; };
-  }, [enabled, designEnabled, designs, attempt]);
+  }, [lowerShelvesEnabled, designEnabled, designs, attempt]);
 
   const media = useMemo(() => {
     const isZh = isChineseLocale(locale);
@@ -538,14 +587,17 @@ function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: Ga
       </div>,
     };
   }
-  return { available, group };
+  return { available, group, lowerShelvesEnabled };
 }
+
+const initialRecommendedCategories = new Set<Category>(['game', 'image', 'video']);
 
 export function HomeTemplateGallery(props: GalleryProps) {
   const { active } = props;
   const { t } = useI18n();
   const titleId = useId();
   const [section, setSection] = useState<HTMLElement | null>(null);
+  const [lowerSentinel, setLowerSentinel] = useState<HTMLDivElement | null>(null);
   const [directSocialPreview] = useState(() =>
     typeof window !== 'undefined'
     && new URLSearchParams(window.location.search).get('preview') === 'social',
@@ -555,6 +607,8 @@ export function HomeTemplateGallery(props: GalleryProps) {
   const [limit, setLimit] = useState(batch);
   const near = useNearViewport(section, active, { rootMargin: '360px' });
   const [started, setStarted] = useState(directSocialPreview);
+  const lowerNear = useNearViewport(lowerSentinel, active && started, { rootMargin: '400px' });
+  const [lowerShelvesUnlocked, setLowerShelvesUnlocked] = useState(directSocialPreview);
   useEffect(() => {
     if (!directSocialPreview || !section) return;
     const frame = requestAnimationFrame(() => {
@@ -564,6 +618,7 @@ export function HomeTemplateGallery(props: GalleryProps) {
     return () => cancelAnimationFrame(frame);
   }, [directSocialPreview, section]);
   useEffect(() => { if (near && section) setStarted(true); }, [near, section]);
+  useEffect(() => { if (lowerNear && lowerSentinel) setLowerShelvesUnlocked(true); }, [lowerNear, lowerSentinel]);
   useEffect(() => {
     if (!active || !started) return;
     trackV2ElementViewed(
@@ -571,7 +626,7 @@ export function HomeTemplateGallery(props: GalleryProps) {
       { viewKey: 'home_template_gallery', studio: 'super_agent' },
     );
   }, [active, started]);
-  const { available, group } = useTemplateGroups(props, active && started, filter, search.trim(), limit);
+  const { available, group, lowerShelvesEnabled } = useTemplateGroups(props, active && started, lowerShelvesUnlocked, filter, search.trim(), limit);
   const selected = available.some(item => item.id === filter) ? filter : 'recommended';
   const recommended = selected === 'recommended';
   const title = (item: typeof categories[number]) => item.id === 'motion' ? item.label : t(item.label);
@@ -587,7 +642,10 @@ export function HomeTemplateGallery(props: GalleryProps) {
   };
 
   const trimmedSearch = search.trim();
-  const groups = (recommended ? available : available.filter(item => item.id === selected))
+  const visibleRecommended = lowerShelvesEnabled
+    ? available
+    : available.filter(item => initialRecommendedCategories.has(item.id));
+  const groups = (recommended ? visibleRecommended : available.filter(item => item.id === selected))
     .map(item => ({ id: item.id, label: title(item), ...group(item.id) }))
     .filter(item => item.count || item.pending || (item.retry && !(recommended && trimmedSearch)));
 
@@ -693,6 +751,9 @@ export function HomeTemplateGallery(props: GalleryProps) {
               </div>}
             </section>
           ))}
+          {recommended && !lowerShelvesEnabled && (
+            <div ref={setLowerSentinel} aria-hidden="true" style={{ height: 1 }} />
+          )}
           {!groups.length && (
             <div className="om-home-template-empty" role="status">
               <p className="om-muted">{t('No matching templates. Try another name or category.')}</p>

@@ -19,6 +19,7 @@ import { PILOT_RUNTIME_ID } from '../shared/agent-runtimes.ts';
 import type { SuperAgentChat } from '../shared/super-agent.ts';
 import { applyChatPatch } from '../shared/super-agent-stream.ts';
 import { fixture } from './fixtures.ts';
+import { failureCases, failedInput } from './pilot-failure-cases.ts';
 import { serveTurnMetrics } from './turn-metrics.ts';
 
 /** A Pilot authorization that hands every turn the same client and a grant that needs no AMR. */
@@ -228,7 +229,7 @@ function startPilot(readRecord: () => Promise<any>, isComplete = () => true,
     const completed = isComplete();
     const finalCursor = completed ? timeline(inputs).finals.get(requestId) ?? null : null;
     const reason = completed && failureReason(requestId);
-    if (reason) return reply(res, 200, { requestId, state: 'failed', finalCursor, reason });
+    if (reason) return reply(res, 200, failedInput(requestId, finalCursor, reason));
     const session = [...created.values()].find(entry => entry.sessionId === sessionId);
     const revisions = completed && session ? revisionsFor(requestId, session) : undefined;
     return reply(res, 200, { requestId, state: completed ? 'completed' : 'processing', finalCursor, reason: null, ...(revisions ? { revisions } : {}) });
@@ -1074,12 +1075,7 @@ test('Pilot turn failures carry billing and model guidance through the live stre
       pilotAccess: testPilotAccess(createPilotClient()!),
     } as any;
     const { id } = await service.create({});
-    for (const [code, guidance, category] of [
-      ['quota_exceeded', 'top_up', 'TURN_FAILED'],
-      ['model_not_entitled', 'upgrade', 'MODEL_ERROR'],
-      ['network', undefined, undefined],
-      ['provider_error', undefined, undefined],
-    ] as const) {
+    for (const { id: code, reason, nested, expected, category, message } of failureCases) {
       const snapshots: SuperAgentChat[] = [];
       const unsub = await observeChatStream(service, id, chat => snapshots.push(chat));
       let finished: SuperAgentChat;
@@ -1087,7 +1083,8 @@ test('Pilot turn failures carry billing and model guidance through the live stre
         await service.start(id, { requestId: code, text: 'Add a new stage' }, runtime);
         finished = await service.waitForChat(id);
         assert.equal(finished.state, 'failed');
-        const expected = guidance && { code, canContinue: false, guidance };
+        assert.equal(finished.error, message, `${reason} / ${nested}`);
+        assert.equal(snapshots.at(-1)?.error, finished.error);
         assert.deepEqual(finished.pilotFailure, expected);
         if (category) assert.equal(finished.errorCode, category);
         assert.equal(snapshots.at(-1)?.state, 'failed');
@@ -1106,6 +1103,7 @@ test('Pilot turn failures carry billing and model guidance through the live stre
       await service.start(id, { requestId: `retry-${code}`, text: 'Continue after recovery' }, runtime);
       const resumed = await service.waitForChat(id);
       assert.equal(resumed.state, 'idle', resumed.error);
+      assert.equal(resumed.error, undefined);
       assert.equal(resumed.pilotFailure, undefined);
     }
   } finally {

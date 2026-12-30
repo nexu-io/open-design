@@ -16,6 +16,7 @@ import type { Browser, Page } from 'puppeteer-core';
 import { atomicJson, jsonFile } from './phase1-versions.ts';
 import { withProcessLock } from './shared/process-lock.ts';
 import type { DesignExportRecord, DesignExportStore, DesignFileStore, DesignReceipt, DesignRecordStore, DesignSnapshot, StoredDesignProject } from './src/contracts/design-store.ts';
+import { BINARY_IMPORT_EXTS, IGNORED_DIRS, MAX_IMPORT_FILE_BYTES, slugifyAssetName } from './shared/design-asset-import.ts';
 import { readProjectZip } from './shared/project-zip.ts';
 import { attachmentDisposition } from './shared/http-header.ts';
 import { zip } from './scripts/zip.mjs';
@@ -82,7 +83,6 @@ const MAX_WRITE_FILES = 100;
 const READ_CONCURRENCY = 8;
 const MAX_WRITE_BYTES = 8 * 1024 * 1024;
 const MAX_IMPORT_BYTES = 100 * 1024 * 1024;
-const MAX_IMPORT_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_COMMENTS = 2000;
 const MAX_COMMENT_PREVIEW_CACHE = 48;
 const MAX_PENDING_COMMENT_PREVIEWS = 24;
@@ -95,7 +95,6 @@ const MAX_BLOCKED_EXTERNAL_RESOURCES = 20;
 const MAX_BLOCKED_EXTERNAL_RESOURCE_COUNT = 500;
 const MAX_VISUAL_EXPORT_SUBFRAME_NAVIGATIONS = 16;
 const READ_LIMIT_DEFAULT = 200_000;
-const IGNORED_DIRS = new Set(['node_modules', '.git', '__MACOSX', 'dist', 'build', '.next']);
 const DESIGN_HEADLESS_BASE_ARGS = [
   '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
   '--disable-background-networking',
@@ -106,7 +105,6 @@ const VISUAL_EXPORT_BLOB_RESOURCE_TYPES = new Set(['image', 'media']);
 const BLOCKED_EXTERNAL_PROTOCOLS = new Set(['http:', 'https:', 'ws:', 'wss:', 'file:', 'ftp:']);
 
 const TEXT_EXTS = new Set(['html', 'htm', 'css', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'json', 'md', 'markdown', 'txt', 'svg', 'xml', 'csv', 'yaml', 'yml', 'glsl', 'vert', 'frag']);
-const BINARY_IMPORT_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'ico', 'bmp', 'svg', 'woff', 'woff2', 'ttf', 'otf', 'mp3', 'wav', 'ogg', 'mp4', 'webm']);
 const IMPORT_EXTS = new Set([...TEXT_EXTS, 'png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'ico', 'bmp', 'woff', 'woff2', 'ttf', 'otf', 'pdf', 'mp3', 'wav', 'ogg', 'mp4', 'webm', 'wasm', 'map', 'webmanifest']);
 
 /**
@@ -129,16 +127,6 @@ export type DesignAssetResolver = (ref: { assetId: string; versionId: string }) 
   version: { id: string; filename: string; name?: string; mimeType: string; bytes: number; sha256: string };
   filename: string;
 }>;
-
-function slugifyAssetName(raw: string): string {
-  const slug = raw
-    .toLowerCase()
-    .replace(/\.[^.]+$/, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
-  return slug || 'asset';
-}
 
 const WINDOWS_RESERVED_EXPORT_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 const MAX_DIAGNOSTIC_RUNS_PER_PROJECT = 5;
@@ -914,6 +902,21 @@ function computeRevision(files: { path: string; size: number; sha256: string }[]
 /** The revision a version's files had: recorded by revision-based storage, computed from the file list otherwise. */
 function versionRevision(version: DesignVersion) {
   return version.revision ?? computeRevision(version.files);
+}
+
+function agentContentChanged(
+  stored: StoredProject, version: DesignVersion, prior: DesignVersion | undefined, first: DesignVersion | undefined,
+) {
+  // Recording an Agent version for a README, screenshot or new scratch file does not change the design.
+  // On blank projects even an edited stylesheet is insufficient while the starter entry is still intact.
+  const entry = version.files.find(file => file.path === stored.entry);
+  const initial = first?.files.find(file => file.path === stored.entry);
+  const previous = new Map(prior?.files.map(file => [file.path, file.sha256]));
+  return Boolean(entry?.size && prior
+    && (stored.source !== 'blank' || entry.sha256 !== initial?.sha256)
+    && version.files.some(file => file.size && (file.path === stored.entry
+      || (previous.has(file.path) && PRESERVATION_SOURCE_FILE_RE.test(file.path)))
+      && previous.get(file.path) !== file.sha256));
 }
 
 function commentPreviewViewport(anchor: DesignCommentAnchor) {
@@ -1924,7 +1927,8 @@ export class DesignProjects {
       if (latest && versionRevision(latest) === snapshot.revision) {
         const sameTurn = latest.source === 'agent' && latest.id === versionId && latest.id === currentVersionId;
         return {
-          project: await this.hydrate(stored, origin, snapshot), version: null, contentChanged: false,
+          project: await this.hydrate(stored, origin, snapshot), version: null,
+          contentChanged: sameTurn && agentContentChanged(stored, latest, versions.at(-2), versions[0]),
           ...(sameTurn && { savedVersionId: latest.id }),
         };
       }
@@ -1935,17 +1939,7 @@ export class DesignProjects {
         versionId, pilotTurnKey: turn && sha256(JSON.stringify(turn)), source: 'agent', summary: 'Agent edit', entry: stored.entry,
       });
       const project = await this.hydrate(stored, origin, snapshot);
-      // Recording an Agent version for a README, screenshot or new scratch file does not change the design.
-      // On blank projects even an edited stylesheet is insufficient while the starter entry is still intact.
-      const entry = version.files.find(file => file.path === stored.entry);
-      const initial = versions[0]?.files.find(file => file.path === stored.entry);
-      const previous = new Map(latest?.files.map(file => [file.path, file.sha256]));
-      const contentChanged = Boolean(entry?.size && latest
-        && (stored.source !== 'blank' || entry.sha256 !== initial?.sha256)
-        && version.files.some(file => file.size && (file.path === stored.entry
-          || (previous.has(file.path) && PRESERVATION_SOURCE_FILE_RE.test(file.path)))
-          && previous.get(file.path) !== file.sha256));
-      return { project, version, contentChanged };
+      return { project, version, contentChanged: agentContentChanged(stored, version, latest, versions[0]) };
     });
   }
 

@@ -45,6 +45,7 @@ const READ_ONLY_MEDIA_USE_ACTIONS = new Set<string>([
   'inspect',
   'reference',
   'models',
+  'estimate',
   'status',
 ]);
 
