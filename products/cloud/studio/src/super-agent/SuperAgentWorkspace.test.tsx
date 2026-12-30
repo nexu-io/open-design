@@ -1447,7 +1447,18 @@ it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and s
   }
   const library = '.om-creation-skills';
   await vi.waitFor(() => expect(container.querySelector(library)?.textContent).toContain('Editorial Layout Skill'));
-  expect(container.querySelector(library + ' header [aria-pressed="true"]')?.textContent).toBe('All');
+  const rail = container.querySelector(library + ' header [data-studio-filter-rail] [role="tablist"]')!;
+  const active = () => rail.querySelector('[aria-selected="true"]');
+  expect(active()?.textContent).toBe('All');
+  const select = async (label: string) => {
+    const tab = [...rail.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(node => node.textContent === label)!;
+    await act(async () => tab.click());
+    expect(active()).toBe(tab);
+    expect(container.querySelector(library + ' [role="tabpanel"]')?.getAttribute('aria-labelledby')).toBe(tab.id);
+  };
+  await select('Motion');
+  expect(container.querySelector(library)?.textContent).not.toContain('Editorial Layout Skill');
+  await select('All');
   expect(container.querySelector(library)?.textContent).toContain('Design style library');
   const search = container.querySelector<HTMLInputElement>(library + ' input')!;
   for (const query of ['Sale countdown', 'openmotion-sale-countdown', '大促倒计时', '']) {
@@ -4790,7 +4801,7 @@ it('keeps multiplayer games playable in the standalone catalog and sends the gam
     const gameCount = Number(gameTab.querySelector('.om-sa-tab-count')?.textContent);
     expect(container.querySelector('.om-sa-showcase-bar .om-sa-showcase-more')).toBeNull();
     expect(container.querySelector('.om-sa-showcase-bar .om-sa-game-bar-controls .om-sa-game-search')).toBeTruthy();
-    expect(container.querySelector('.om-sa-showcase-bar .om-sa-game-bar-controls .om-sa-game-sort')).toBeTruthy();
+    expect(container.querySelector('.om-sa-showcase-bar .om-sa-game-bar-controls .om-sa-game-sort')).toBeNull();
     expect(container.querySelectorAll('.om-sa-game-showcase-card').length).toBeLessThan(gameCount);
     while (container.querySelector<HTMLButtonElement>('.om-sa-load-more-btn')) {
       const loadMore = container.querySelector<HTMLButtonElement>('.om-sa-load-more-btn')!;
@@ -6129,7 +6140,7 @@ it('auto-enters Game mode when opened from Game Studio, plays games in Artifact 
   expect(container.querySelector('.om-sa-mode-hero')).toBeNull();
   expect(container.querySelector('.om-sa-stream-head')).toBeNull();
   expect(container.querySelector('.om-sa-game-search input')).toBeTruthy();
-  expect(container.querySelector('.om-sa-game-sort [role="combobox"]')).toBeTruthy();
+  expect(container.querySelector('.om-sa-game-sort [role="combobox"]')).toBeNull();
   const landscapeTile = container.querySelector<HTMLElement>('article.om-sa-game-tile[data-orientation="landscape"] .om-sa-game-tile-cover');
   const portraitTile = container.querySelector<HTMLElement>('article.om-sa-game-tile[data-orientation="portrait"] .om-sa-game-tile-cover');
   expect(landscapeTile?.style.aspectRatio).toBe(`${16 / 10} / 1`);
@@ -6349,33 +6360,7 @@ it('auto-enters Game mode when opened from Game Studio, plays games in Artifact 
   expect(container.querySelector('.om-sa-mode-showcase[data-game-layout="tabs"]')).toBeTruthy();
   expect(container.querySelector('.om-sa-game-deck')).toBeTruthy();
   expect(container.querySelector('.om-sa-mode-hero-copy h2')?.textContent).toBe('Create and ship playable ads, all in one place');
-
-  // Random play from the primary navigation opens the right-hand viewer directly on a game from the feed pool without creating a chat,
-  // and clicking "Next game" switches in-place cleanly without stacking extra tabs.
-  const randomPlay = container.querySelector<HTMLButtonElement>('.om-sa-game-showcase-nav .om-sa-game-bar-surprise')!;
-  expect(randomPlay.textContent).toBe('Play a random game');
-  await act(async () => randomPlay.click());
-  await flush();
-
-  const feedViewer = container.querySelector('.om-sa-viewer');
-  expect(feedViewer).toBeTruthy();
-  expect(feedViewer?.querySelector('[data-game-feed-stage]')).toBeTruthy();
-  expect(chatCreateCalls).toBe(0);
-  const firstFeedGameId = feedViewer?.querySelector('[data-game-feed-stage]')?.getAttribute('data-game-id');
-  expect(firstFeedGameId).toBeTruthy();
-  expect(feedViewer?.querySelector('.om-sa-game-tab-count')).toBeNull();
-
-  const nextFeedBtn = feedViewer?.querySelector<HTMLButtonElement>('button[aria-label="Next game"]')!;
-  expect(nextFeedBtn).toBeTruthy();
-  await act(async () => nextFeedBtn.click());
-  await flush();
-
-  const secondFeedGameId = feedViewer?.querySelector('[data-game-feed-stage]')?.getAttribute('data-game-id');
-  expect(secondFeedGameId).toBeTruthy();
-  expect(secondFeedGameId).not.toBe(firstFeedGameId);
-  expect(feedViewer?.querySelector('.om-sa-game-tab-count')).toBeNull();
-
-  await closeAllPreviewTabs();
+  expect(container.querySelector('.om-sa-game-showcase-nav .om-sa-game-bar-surprise')).toBeNull();
   expect(container.querySelector('.om-sa-viewer')).toBeNull();
 });
 

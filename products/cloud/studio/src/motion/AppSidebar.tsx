@@ -1353,7 +1353,7 @@ export function AppSidebar({
               }}
             >
               <SidebarHoverIcon name="global-line" filled={isExploreActive} />
-              <span className="om-app-sidebar-item-label">{workspaceOnly ? t('Explore inspiration') : t('Explore')}</span>
+              <span className="om-app-sidebar-item-label">{t('Explore')}</span>
             </Button>
 
             {htmlCommunityAvailable() && (

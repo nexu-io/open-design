@@ -21,6 +21,18 @@
   gap: 12px;
 }
 .om-creation-skills > header > * { min-width: 0; }
+/* The header owns the sticky offset and keeps search alongside the shared rail. */
+:root .om-creation-skills > header [data-studio-filter-rail] {
+  position: static;
+  margin-inline: 0;
+  padding: 0;
+}
+:root .om-creation-skills > header [data-studio-filter-rail] .om-sfr-tabs {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
 .om-creation-skill-info button {
   border-radius: 999px;
   flex: none;

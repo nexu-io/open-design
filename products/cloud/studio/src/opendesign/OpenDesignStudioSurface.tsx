@@ -1,6 +1,10 @@
 import { readPublicBase } from '../../../shared/public-base';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
+import { RiCloseLine, RiSearchLine } from 'open-design-ui/icons';
+import { Input } from 'open-design-ui/input';
+import { StudioFilterRail } from '../components/StudioFilterRail';
+import type { CloudCatalogFilterRailProps } from '../../../packages/opendesign-studio/src/components/cloud/CloudDesignLanding';
 import { OpenDesignToolbarProvider } from './openDesignToolbar';
 import type { SuperAgentDesignModuleId, SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { useI18n as useHostI18n } from '../i18n/I18n';
@@ -54,6 +58,69 @@ const SCENARIO_TO_SUPER_AGENT_MODULE: Record<string, SuperAgentDesignModuleId> =
   poster: 'poster',
   webgl: 'webgl',
 };
+
+const CLOUD_DESIGN_PRIMARY_FILTER_IDS = new Set(['all', 'prototype', 'mobile-app', 'deck', 'webgl']);
+
+function CloudCatalogFilterRail({
+  items,
+  activeId,
+  onSelect,
+  query,
+  onQueryChange,
+  searchPlaceholder,
+  headerTools,
+}: CloudCatalogFilterRailProps) {
+  const { t } = useHostI18n();
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  return (
+    <StudioFilterRail
+      items={items}
+      activeId={activeId}
+      scopeKey="cloud-design-catalog"
+      onSelect={onSelect}
+      ariaLabel={t('Template filters')}
+      primaryIds={CLOUD_DESIGN_PRIMARY_FILTER_IDS}
+      maxPrimary={5}
+      barClassName="om-sa-showcase-bar"
+      tabsClassName="om-sa-showcase-tabs"
+      barDataAttrs={{ 'data-design-gallery': 'true' }}
+      trailing={(
+        <div className="om-sa-design-bar-controls">
+          <Input
+            ref={searchInputRef}
+            size="default"
+            data-has-value={query ? 'true' : undefined}
+            className="om-sa-game-search om-sa-design-search"
+            prefix={<RiSearchLine size={14} className="text-text-muted" onClick={() => searchInputRef.current?.focus()} />}
+            suffix={query ? (
+              <Button
+                variant="plain"
+                className="om-sa-game-search-clear"
+                aria-label={t('Clear')}
+                onMouseDown={event => event.preventDefault()}
+                onClick={event => {
+                  event.stopPropagation();
+                  onQueryChange('');
+                }}
+              >
+                <RiCloseLine size={12} />
+              </Button>
+            ) : undefined}
+            value={query}
+            placeholder={searchPlaceholder}
+            aria-label={searchPlaceholder}
+            onChange={event => onQueryChange(event.target.value)}
+          />
+          {headerTools}
+        </div>
+      )}
+    />
+  );
+}
+
+function renderCloudCatalogFilterRail(railProps: CloudCatalogFilterRailProps) {
+  return <CloudCatalogFilterRail {...railProps} />;
+}
 
 export type ActiveDesignProjectAccess = CloudActiveProjectAccess;
 
@@ -502,6 +569,7 @@ export default function OpenDesignStudioSurface({
                 catalogOnly={catalogOnly}
                 catalogToolsHost={catalogToolsHost}
                 activeScenario={activeScenario}
+                renderCatalogFilterRail={catalogOnly ? renderCloudCatalogFilterRail : undefined}
                 externalRevision={externalRevision}
                 externalReloadKey={externalReloadKey}
                 onAttachTemplate={onAttachResource ? handleAttachTemplate : undefined}

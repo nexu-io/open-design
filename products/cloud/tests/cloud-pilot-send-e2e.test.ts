@@ -1041,7 +1041,7 @@ async function observeChatStream(service: SuperAgentConversations, chatId: strin
       for (const frame of String(chunk).split('\n\n')) {
         const event = /^event: (.+)$/m.exec(frame)?.[1];
         const data = /^data: (.*)$/m.exec(frame)?.[1];
-        if (!data) continue;
+        if (!data || event === 'ping') continue;
         let parsed: unknown;
         try { parsed = JSON.parse(data); } catch { continue; }
         if (event === 'chat-patch') {
