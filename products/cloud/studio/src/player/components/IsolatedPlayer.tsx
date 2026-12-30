@@ -116,7 +116,8 @@ export const IsolatedPlayer = forwardRef<HTMLIFrameElement, PlayerProps & { orig
         if (ready || skippedFirstFrame || callbacks.current.parked) return;
         skippedFirstFrame = true;
         clearTimeout(editorGrace);
-        clearTimeout(deadline);
+        // Skipping assets must not hide an error document that never starts the bridge.
+        if (timelineLoaded) clearTimeout(deadline);
         setAwaitingFirstFrame(false);
         callbacks.current.onCompositionLoadingChange?.(false);
         callbacks.current.onReadyToShowChange?.(true);
@@ -191,6 +192,10 @@ export const IsolatedPlayer = forwardRef<HTMLIFrameElement, PlayerProps & { orig
           if (!ready) fail(String(event.data.message || "This page exceeds the preview size limit."));
           return;
         }
+        if (event.data.type === "preview-build-failed") {
+          if (!ready && !timelineLoaded) fail("Preview failed to load");
+          return;
+        }
         if (event.data.type === "preview-build-busy") {
           if (ready || busyForLoad) return;
           busyForLoad = true;
@@ -226,7 +231,7 @@ export const IsolatedPlayer = forwardRef<HTMLIFrameElement, PlayerProps & { orig
           setSize(event.data.width, event.data.height);
           callbacks.current.onLoad();
           if (!passive) announcePreviewDocumentLoaded(iframe!);
-          deadline = setTimeout(() => fail("The composition preview did not become ready."), 90_000);
+          if (!skippedFirstFrame) deadline = setTimeout(() => fail("The composition preview did not become ready."), 90_000);
           if (tracksAssets && !passive) {
             // A verified runtime can initialize editing while its first visible media buffers.
             // Only a real paint may dismiss the backdrop or announce a displayable frame.

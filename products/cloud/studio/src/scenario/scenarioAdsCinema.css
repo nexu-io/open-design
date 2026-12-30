@@ -244,14 +244,6 @@
   background: var(--motion-canvas) !important;
 }
 
-:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"]))
-  .om-app-shell-body:has(.om-ads-shell--clean[data-stage="board"]) .om-app-sidebar-slot,
-:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"]))
-  .om-app-shell-body:has(.om-ads-shell--clean[data-stage="board"]) .om-app-sidebar {
-  background: var(--motion-mcp-stage-pill-bg);
-  border-right-color: transparent;
-}
-
 .om-ads-showcase-crumb--sume {
   display: flex;
   align-items: center;

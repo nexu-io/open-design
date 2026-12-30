@@ -7,10 +7,10 @@ import { gatewayCallContextFromAuth, hasSpendableWalletBalance, type PlatformMod
 export async function resolveMediaSignupGrant(
   deps: { gateway: PlatformModelGateway; balanceCircuitRedis?: MediaBalanceCircuitRedis; consoleUrl: string },
   auth: AuthContext,
-  input: { modelId: string; grantOnly: boolean; referenceRequest: boolean },
+  input: { modelId: string; grantOnly: boolean; referenceRequest: boolean; readOnly?: boolean },
 ) {
   const billing = await deps.gateway.getBillingSummary?.(gatewayCallContextFromAuth(auth), { refresh: true });
-  if (hasSpendableWalletBalance(billing)) {
+  if (!input.readOnly && hasSpendableWalletBalance(billing)) {
     await clearMediaBalanceCircuit(auth.workspaceId, { redis: deps.balanceCircuitRedis });
   }
   const grant = billing?.signupGrantUsage;

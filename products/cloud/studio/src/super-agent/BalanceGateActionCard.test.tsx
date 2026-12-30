@@ -16,6 +16,7 @@ import * as trackingV2 from '../motion/trackingV2';
 import { V2RouteContext } from '../router/V2RouteContext';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { GateActionCard } from './ExecutionTimeline';
+import { BalanceGateActionCard } from './BalanceGateActionCard';
 
 vi.mock('../motion/gatewayClient', () => ({
   gatewayRequest: vi.fn(async () => ({ state: 'signed-in', plan: 'free', balance: '0.00' })),
@@ -585,7 +586,7 @@ describe('BalanceGateActionCard anchor attribution and paid-tier routing', () =>
       accountPlan: 'free',
       gate: { reason: 'plan_not_included' as const, requiredPlan: 'pro' as const },
       expectedPlan: 'pro',
-      expectedCycle: null,
+      expectedCycle: 'yearly',
     },
     {
       label: 'free plan_not_included with billingCycle',
@@ -605,13 +606,19 @@ describe('BalanceGateActionCard anchor attribution and paid-tier routing', () =>
     'propagates resolvedRecommendedPlan to Cloud Web handoff ($label)',
     async ({ accountPlan, gate, expectedPlan, expectedCycle }) => {
       setCachedCloudDisklessMode(true);
+      const appUserId = 'usr_test';
+      const activeWorkspace = { id: 'workspace', slug: 'test', name: 'Test', role: 'owner', externalWorkspaceId: 'ws_test' } as const;
       setHostedSubscriptionAccount({
         state: 'signed-in',
+        appUserId,
+        activeWorkspace,
         plan: accountPlan,
         balance: '0.00',
         consoleUrl: 'https://open-design.ai/console',
       });
-      vi.mocked(gatewayClient.gatewayRequest).mockResolvedValue({ state: 'signed-in', plan: accountPlan, balance: '0.00' });
+      vi.mocked(gatewayClient.gatewayRequest).mockResolvedValue({
+        state: 'signed-in', user: { id: 'user', appUserId }, activeWorkspace, plan: accountPlan, balance: '0.00',
+      });
       vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true })));
 
       await render(<MonetizationGateModal />);
@@ -638,6 +645,52 @@ describe('BalanceGateActionCard anchor attribution and paid-tier routing', () =>
       expect(clickedUrl.searchParams.get('plan')).toBe(expectedPlan);
       expect(clickedUrl.searchParams.get('plan_id')).toBe(expectedPlan);
       expect(clickedUrl.searchParams.get('billing_cycle')).toBe(expectedCycle);
+      expect(clickedUrl.searchParams.get('interval')).toBe(expectedCycle);
     },
   );
+
+  it('carries interval and live account binding for paid subscribers on BalanceGateActionCard More plans and Top up', async () => {
+    vi.stubGlobal('__OM_SOURCE_PRODUCT__', 'opengame');
+    try {
+      setCachedCloudDisklessMode(true);
+      const paidAccount = {
+        state: 'signed-in' as const,
+        authMode: 'oidc' as const,
+        appUserId: 'usr_paid_1299',
+        plan: 'plus',
+        billingInterval: 'year' as const,
+        balance: '0.00',
+        activeWorkspace: { id: 'local_ws', externalWorkspaceId: 'ws_paid_1299' },
+      };
+      setHostedSubscriptionAccount(null);
+      await render(
+        <BalanceGateActionCard
+          descriptionId="desc-paid"
+          hookId="balance_gate_topup"
+          entryId="11111111-2222-4333-8444-555555555556"
+          resolvedStudio="game"
+          account={paidAccount}
+          onRotateEntryId={vi.fn()}
+        />,
+      );
+      const morePlans = document.querySelector<HTMLAnchorElement>('[data-cta="more_plans"]')!;
+      const topUp = document.querySelector<HTMLAnchorElement>('[data-cta="top_up_credits"]')!;
+      const moreUrl = new URL(morePlans.href);
+      expect(moreUrl.pathname).toBe('/auth/upgrade-handoff');
+      expect(moreUrl.searchParams.get('plan')).toBe('pro');
+      expect(moreUrl.searchParams.get('interval')).toBe('yearly');
+      expect(moreUrl.searchParams.get('requireAuth')).toBe('1');
+      expect(moreUrl.searchParams.get('expectedAppUserId')).toBe('usr_paid_1299');
+      expect(moreUrl.searchParams.get('expectedExternalWorkspaceId')).toBe('ws_paid_1299');
+
+      const topUpUrl = new URL(topUp.href);
+      expect(topUpUrl.pathname).toBe('/auth/upgrade-handoff');
+      expect(topUpUrl.searchParams.get('billing')).toBe('recharge');
+      expect(topUpUrl.searchParams.get('requireAuth')).toBe('1');
+      expect(topUpUrl.searchParams.get('expectedAppUserId')).toBe('usr_paid_1299');
+      expect(topUpUrl.searchParams.get('expectedExternalWorkspaceId')).toBe('ws_paid_1299');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

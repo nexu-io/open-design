@@ -52,6 +52,18 @@ when verifying a module-specific contract.
    Reserve `P0` strictly for normal-use data loss, cross-user exposure, wrong
    billing, or universal outage; never inflate missing edge guards or UI polish
    to `P0`.
+8. **Cloud monetization touchpoint consolidation and boundaries.**
+   <!-- 2026-12-28: .agents/skills/od-monetization-ui/SKILL.md -->
+   Reuse canonical monetization primitives (`MonetizationGateModal`,
+   `ModelPickerMenu`/shared pickers, `BalanceGateActionCard`, `InlineUpgradeStrip`,
+   `HighArpuInlineBar`) and reject reintroduction of retired patterns
+   (`EntitlementPromoView`, inline failure-card gate buttons, duplicate top-bar
+   or concurrency bars, heavy Settings promo cards). Require Team non-Owner
+   guards, direct AMR Plans routing, Ultra pure top-up copy, paired OpenDesign
+   2.0 `entry_id` attribution, synced campaign skin updates across Dark/Paper
+   themes, and a matching catalog update in
+   `.agents/skills/od-monetization-ui/references/touchpoint-catalog.md` when
+   slots change.
 
 ## Not blocking
 

@@ -747,7 +747,20 @@ test('OPEND-8361: cloud catalog filters non-TTS seed-audio models, planSteps rea
       assert.equal(url.searchParams.get('expand'), 'schema');
       return Response.json({
         models: [
-          { model: 'byteplus-tts-2', kind: 'audio', voices: [{ id: 'vv' }, { voice_id: 'second' }] },
+          {
+            model: 'byteplus-tts-2',
+            kind: 'audio_speech',
+            capabilities: {
+              default_voice: 'vv',
+              voices: [
+                { id: 'vv', name: 'Vivi', language: 'zh', gender: 'female', style: 'natural, warm, conversational' },
+                { voice_id: 'second', name: 'Kian', language: 'zh', gender: 'male', style: 'calm, steady, narration' },
+              ],
+            },
+            input_schema: {
+              properties: { voice: { enum: ['vv', 'second'], default: 'vv' } },
+            },
+          },
           { model: 'elevenlabs-v3', kind: 'audio_speech', input_schema: {
             properties: { voice: { enum: ['first', 'second', 'first', ' ', null] } },
           } },
@@ -771,7 +784,15 @@ test('OPEND-8361: cloud catalog filters non-TTS seed-audio models, planSteps rea
   const ids = catalog.map(m => m.id);
   assert.deepEqual(catalog.filter(m => m.modality === 'text').map(m => m.id), ['gemini-3.8-flash', 'deepseek-v4.1-flash']);
   assert.deepEqual(catalog.find(m => m.id === 'opendesign:elevenlabs-v3')?.voices, ['first', 'second']);
-  assert.deepEqual(catalog.find(m => m.id === 'opendesign:byteplus-tts-2')?.voices, ['vv', 'second']);
+  const byteplus = catalog.find(m => m.id === 'opendesign:byteplus-tts-2');
+  const expectedStructuredVoices = [
+    { id: 'vv', name: 'Vivi', language: 'zh', gender: 'female', style: 'natural, warm, conversational' },
+    { id: 'second', name: 'Kian', language: 'zh', gender: 'male', style: 'calm, steady, narration' },
+  ];
+  assert.deepEqual(byteplus?.voices, expectedStructuredVoices);
+  assert.deepEqual(byteplus?.capabilities?.voices, expectedStructuredVoices);
+  assert.equal(byteplus?.defaultVoice, 'vv');
+  assert.equal(byteplus?.capabilities?.defaultVoice, 'vv');
   const voice = (model: string, voiceId?: string, models = catalog) => {
     const [step] = planSteps({ nodes: [{ id: 'a', type: 'audio', data: { model, prompt: 'Test', voiceId } } as never] }, 'a', models);
     return JSON.parse(step.body).voice;

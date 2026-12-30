@@ -1,6 +1,6 @@
 import { iconSprite } from "../packages/design-system/index.js";
 import { mountFeedbackLayer } from './feedback-layer';
-import { integrationHost, isIntegrationInfo, hostNames, hostDescriptions, setupPrompt, manualConnection, agentGuide, apiDiscoveryCommand, supportsChatgptCloud } from '../shared/integration';
+import { integrationHost, isIntegrationInfo, isStreamableHttpTransport, hostNames, hostDescriptions, setupPrompt, manualConnection, agentGuide, apiDiscoveryCommand, supportsChatgptCloud } from '../shared/integration';
 import type { IntegrationInfo } from '../shared/integration';
 import { mountTemplates } from './template-gallery';
 import type { TemplateGalleryEvent } from './template-gallery';
@@ -58,6 +58,11 @@ export function mountConnection(root: HTMLElement, options: { close: () => void;
   element('close-copy').onclick = () => element<HTMLDialogElement>('copy-dialog').close();
   element('close-guide').onclick = () => element<HTMLDialogElement>('guide-dialog').close();
 
+  function setupLanguage() {
+    if (host !== 'claude' || !info || !isStreamableHttpTransport(info.transport) || !info.transport.auth.oauth2) return 'zh-CN';
+    return language.locale === 'zh-CN' ? 'zh-CN' : 'en';
+  }
+
   function renderHost() {
     const primary = host === 'chatgpt' ? 'mcp' : host;
     element('command-host').textContent = hostNames[host];
@@ -84,8 +89,8 @@ export function mountConnection(root: HTMLElement, options: { close: () => void;
     element('download-config').hidden = !info || blocked();
     element<HTMLButtonElement>('copy-setup').disabled = blocked();
     for (const id of ['copy-config', 'copy-preview-template']) element<HTMLButtonElement>(id).disabled = !info || blocked();
-    language.text(element('setup-prompt'), setupPrompt(info, host));
-    language.text(element('manual-config'), info ? manualConnection(info, host) : "Reconnect to the workspace to view the configuration.");
+    language.text(element('setup-prompt'), setupPrompt(info, host, setupLanguage(), t));
+    language.text(element('manual-config'), info ? manualConnection(info, host, setupLanguage(), t) : "Reconnect to the workspace to view the configuration.");
     language.text(element('config-description'), host === 'deepseek' ? "Add this plugin entry to your Harness configuration, keeping your existing plugins." : host === 'chatgpt' ? "This workspace uses local stdio. A remote MCP service is not available yet." : "Use this configuration to connect, keeping your existing services.");
     language.text(element('connection-help'), host === 'deepseek'
       ? "Start the native service through @deepseek-ai/dsh-mcp-client. After reloading, call mcp__openmotion__openmotion_get_project to verify the workspace; DeepSeek model credentials are configured separately in Harness."
@@ -107,8 +112,8 @@ export function mountConnection(root: HTMLElement, options: { close: () => void;
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
     buttons[next].focus(); chooseHost(buttons[next].dataset.host!);
   };
-  element<HTMLButtonElement>('copy-setup').onclick = event => { if (!blocked()) void copy(setupPrompt(info, host), "Connection instruction", event.currentTarget as HTMLButtonElement); };
-  element<HTMLButtonElement>('copy-config').onclick = event => { if (info && !blocked()) void copy(manualConnection(info, host), "Configuration", event.currentTarget as HTMLButtonElement); };
+  element<HTMLButtonElement>('copy-setup').onclick = event => { if (!blocked()) void copy(setupPrompt(info, host, setupLanguage(), t), "Connection instruction", event.currentTarget as HTMLButtonElement); };
+  element<HTMLButtonElement>('copy-config').onclick = event => { if (info && !blocked()) void copy(manualConnection(info, host, setupLanguage(), t), "Configuration", event.currentTarget as HTMLButtonElement); };
   element<HTMLButtonElement>('copy-api').onclick = event => { if (info) void copy(apiDiscoveryCommand(info), "API command", event.currentTarget as HTMLButtonElement); };
   element('show-api').onclick = () => { chooseHost('mcp'); scrollTo('manual-settings'); };
   root.querySelectorAll<HTMLButtonElement>('[data-open-guide]').forEach(button => button.onclick = () => {

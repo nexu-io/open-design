@@ -1,7 +1,7 @@
 import { FeaturedModelPreview, SeedanceCover } from './FeaturedModelPreview';
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
 import { Button } from 'open-design-ui/button';
-import { useEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { currentProductId } from '../../../shared/product-identity';
 import { isKnownCloudGuest, useCloudDisklessMode } from '../utils/cloudRuntime';
@@ -18,6 +18,7 @@ import { readInitialPendingBrief, usePendingBriefAutoResume } from './usePending
 import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
 import { modelHubCardById, modelHubCards, type ModelHubCardMeta } from './modelHubCards';
 import { safePrismMediaUrl, type ExploreFeaturedModelItem, type ExplorePageContent } from './explorePageClient';
+import { useUnsentContent } from './unsentContent';
 import { useRotatingIndex } from './HomePromptBox';
 import { HomeModelGrid } from './HomeModelGrid';
 import { HorizontalRail } from './HorizontalRail';
@@ -44,15 +45,32 @@ const AGENT_HINTS = HOME_PLACEHOLDER_PROMPTS.map((text, index) => ({
  * The general Agent entry: type a brief and send it straight into a new Super Agent chat. Sending an empty box
  * prefills the hint shown instead (never sends it), so the visitor can adjust it first.
  */
-function AgentCard({ cloudMode, onSubmit }: { cloudMode: boolean; onSubmit: (handoff: SuperAgentHandoffPayload) => void }) {
+function AgentCard({ active, cloudMode, homeBriefRef, onSubmit }: { active: boolean; cloudMode: boolean; homeBriefRef?: RefObject<string>; onSubmit: (handoff: SuperAgentHandoffPayload) => void }) {
   const { t } = useI18n();
   const chrome = useOptionalWorkspaceChrome();
-  const [draft, setDraft] = useState(() => readInitialPendingBrief(cloudMode));
-  usePendingBriefAutoResume({
-    enabled: cloudMode, chrome, draft, page: 'explore', studio: 'super_agent', viewKeyPrefix: 'home_brief_autosend',
-    onResume: (prompt, key) => { setDraft(''); onSubmit(homeBriefHandoff(prompt, key)); },
+  const [draft, setDraftState] = useState(() => homeBriefRef?.current || readInitialPendingBrief(cloudMode));
+  const prevHomeBriefRef = useRef(homeBriefRef);
+  const setDraft = (next: string) => {
+    if (homeBriefRef) homeBriefRef.current = next;
+    setDraftState(next);
+  };
+  useEffect(() => {
+    if (prevHomeBriefRef.current !== homeBriefRef) {
+      prevHomeBriefRef.current = homeBriefRef;
+      // First sign-in replaces the ref. Only restore a pending brief still valid for this account and route.
+      setDraftState(homeBriefRef?.current || readInitialPendingBrief(cloudMode));
+      return;
+    }
+    if (homeBriefRef) homeBriefRef.current = draft;
+  }, [homeBriefRef, draft, cloudMode]);
+  const clearBackup = usePendingBriefAutoResume({
+    enabled: cloudMode, chrome, draft,
+    backup: { active, composer: 'home', setDraft: setDraftState },
+    page: 'explore', studio: 'super_agent', viewKeyPrefix: 'home_brief_autosend',
+    onResume: (prompt, key) => { clearBackup(); setDraft(''); onSubmit(homeBriefHandoff(prompt, key)); },
   });
   const hint = AGENT_HINTS[useRotatingIndex(AGENT_HINTS.length) % AGENT_HINTS.length];
+  useUnsentContent(() => Boolean(draft.trim()));
   const label = t('Create anything');
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
@@ -71,6 +89,7 @@ function AgentCard({ cloudMode, onSubmit }: { cloudMode: boolean; onSubmit: (han
         chrome.startGuestSignIn({ action: 'create_brief', instruction: draft });
         return;
       }
+      clearBackup();
       const pending = readAuthPendingDraft();
       const saved = isHomeBriefDraftAction(pending?.action) && matchesAuthReturnPath(pending?.returnTo ?? '') ? pending : null;
       if (saved) clearAuthPendingDraft();
@@ -231,7 +250,7 @@ function resolveFeaturedHubCards(items: readonly ExploreFeaturedModelItem[], gam
 }
 
 /** The landscape home page: the Agent entry (when the Year-End hero is not rendered above it), the model hubs, optional editorial slot, then the model grid. */
-export function HomeLanding({ showCampaignHero, modelsFirst = false, exploreConfig, active, onExpireCampaign, onMarkGridCheckoutReturn, onOpenModelHub, onOpenAgent, onOpenModel, afterModelsSlot }: {
+export function HomeLanding({ showCampaignHero, modelsFirst = false, exploreConfig, active, homeBriefRef, onExpireCampaign, onMarkGridCheckoutReturn, onOpenModelHub, onOpenAgent, onOpenModel, afterModelsSlot }: {
   /** Whether an active campaign card should appear beside the model grid. */
   showCampaignHero: boolean;
   /** Start with the featured model rail instead of the agent composer. */
@@ -239,6 +258,7 @@ export function HomeLanding({ showCampaignHero, modelsFirst = false, exploreConf
   /** Optional Prism Explore page configuration; when loaded, omitted sections stay hidden. */
   exploreConfig?: ExplorePageContent | null;
   active: boolean;
+  homeBriefRef?: RefObject<string>;
   onExpireCampaign: () => void;
   onMarkGridCheckoutReturn?: (entryId: string) => void;
   onOpenModelHub: (id: string) => void;
@@ -314,7 +334,7 @@ export function HomeLanding({ showCampaignHero, modelsFirst = false, exploreConf
   return (
     <div className="om-home-landing">
       {!modelsFirst && showAgent && <div className="om-home-row om-home-row-hero">
-        <AgentCard cloudMode={cloudMode} onSubmit={handoff => {
+        <AgentCard active={active} cloudMode={cloudMode} homeBriefRef={homeBriefRef} onSubmit={handoff => {
           // nav_target must be a hyphenated slug: an event with an invalid field is dropped whole.
           trackV2ElementClicked(
             {

@@ -4,7 +4,7 @@ import { publicUrl } from '../utils/publicBase';
 import { hostedPopupClient, signInAttribution, socialProviders, type Provider } from '../api/hostedPopup';
 import { buildLoginUrl } from './accountLogin';
 import { cancelAuthPendingIntent, recordAuthReturnExpectation } from './authRecoveryStore';
-import { markOdSilentSignInResolved, odSilentSignInFrame, silentSignInFrameUrl } from './odSilentSignIn';
+import { isSignInTrackingSuppressed, markOdSilentSignInResolved, odSilentSignInFrame, silentSignInFrameUrl } from './odSilentSignIn';
 import { createAuthPopupAttemptId, openAuthPopup } from './popupAuth';
 import { getV2ActivePageContext } from './trackingV2';
 import { dispatchPrivateAccountChanged, getPrivateStorageEpoch, subscribePrivateAccountChanged } from './swrCache';
@@ -32,6 +32,14 @@ export function beginStudioLogin(options: Options) {
     hookId: options.hookId, entryId: options.entryId ?? crypto.randomUUID(),
     studioId: options.studioId ?? getV2ActivePageContext()?.studio, workType: options.workType,
   };
+  // Keep an opt-out for this attempt even if the opener's URL or preferences change.
+  let trackingSuppressed = isSignInTrackingSuppressed();
+  function loginUrl(popupAttemptId?: string) {
+    trackingSuppressed ||= isSignInTrackingSuppressed();
+    return new URL(buildLoginUrl(options.returnTo, {
+      ...attribution, trackingSuppressed, ...(popupAttemptId && { popup: true, popupAttemptId }),
+    }), location.origin);
+  }
   const controller = new AbortController();
   const { signal } = controller;
   const abort = () => controller.abort();
@@ -48,7 +56,7 @@ export function beginStudioLogin(options: Options) {
     // An interrupted email exchange or unrelated header sign-in must never auto-resume on fallback.
     if (!options.preserveAutoSubmit || emailSelected) cancelAuthPendingIntent();
     options.beforeRedirect();
-    const login = new URL(buildLoginUrl(options.returnTo, attribution), location.origin);
+    const login = loginUrl();
     // An interrupted email exchange must never silently adopt a different browser account.
     if (emailSelected) login.searchParams.set('prompt', 'login');
     recordAuthReturnExpectation({ returnTo: options.returnTo, hookId: options.hookId });
@@ -106,7 +114,7 @@ export function beginStudioLogin(options: Options) {
     try {
       const expected = await client.account(expectedEmail);
       if (!current()) return;
-      if (!await odSilentSignInFrame.run(silentSignInFrameUrl(popupId), 12_000, signal, popupId)) return fallback();
+      if (!await odSilentSignInFrame.run(silentSignInFrameUrl(popupId, trackingSuppressed), 12_000, signal, popupId)) return fallback();
       if (!current()) return;
       const actual = await client.account(expectedEmail);
       if (actual.appUserId !== expected.appUserId || actual.sessionId !== expected.sessionId) return fallback();
@@ -140,9 +148,7 @@ export function beginStudioLogin(options: Options) {
     const providerClient = hostedPopupClient(popupSignal);
     const id = 'studio_' + createAuthPopupAttemptId();
     const owns = () => current() && !popupSignal.aborted;
-    const callback = new URL(buildLoginUrl(options.returnTo, {
-      ...attribution, popup: true, popupAttemptId: id,
-    }), location.origin);
+    const callback = loginUrl(id);
     callback.searchParams.set('prompt', 'none');
     const ready = async () => owns() && await providerClient.ready(id) && owns();
     let disconnected = false;
@@ -186,7 +192,7 @@ export function beginStudioLogin(options: Options) {
 
   // Use the same normalized fields as social sign-in, reevaluating consent at each step.
   function emailAttribution(attemptId?: string) {
-    const login = new URL(buildLoginUrl(options.returnTo, attribution), location.origin);
+    const login = loginUrl();
     return signInAttribution(login.searchParams, attemptId);
   }
   const chooseEmail = () => {

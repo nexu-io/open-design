@@ -5,7 +5,7 @@ import { Button } from 'open-design-ui/button';
 import { useI18n } from '../i18n/I18n';
 import { claimAgentEdit, clearAgentEdit, finishAgentEdit, persistAgentHero, startAgentEdit, useRemixState } from '../motion/game/gameSkins';
 import { reportGameRemixClick } from '../motion/game/gameTracking';
-import { AGENT_EDIT_MINUTES, clock, remixSuggestions } from './GameRemixPanel';
+import { AGENT_EDIT_MINUTES, clock, remixSuggestions } from './gameRemixSuggestions';
 import './gameRemixPanel.css';
 import { RiArrowRightUpLine, RiPlayFill, RiShareForwardLine, RiSparklingFill, RiTimeLine } from 'open-design-ui/icons';
 
