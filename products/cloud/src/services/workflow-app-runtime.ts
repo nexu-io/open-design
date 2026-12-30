@@ -82,6 +82,19 @@ export function createWorkflowAppAssetByteReader(deps: {
   };
 }
 
+function closeAssetBody(body: AsyncIterable<Uint8Array>): void {
+  const maybeClosable = body as { destroy?: () => void; return?: () => Promise<unknown> };
+  if (typeof maybeClosable.destroy === 'function') {
+    maybeClosable.destroy();
+    return;
+  }
+  if (typeof maybeClosable.return === 'function') {
+    void maybeClosable.return().catch(() => {
+      // fail-open: ignore asset stream teardown error after abort.
+    });
+  }
+}
+
 export function createWorkflowAppAssetStreamReader(deps: {
   readonly assets: Pick<AssetLibraryService, 'openAssetVersionFile'>;
   readonly db: Database;
@@ -89,7 +102,8 @@ export function createWorkflowAppAssetStreamReader(deps: {
   readonly logger: Logger;
   readonly componentLabel: string;
 }): WorkflowAppAssetStreamReader {
-  return async ({ auth, workspaceId, assetId, versionId }) => {
+  return async ({ auth, workspaceId, assetId, versionId, signal }) => {
+    if (signal?.aborted) return null;
     const readCtx: AuthContext = auth ?? {
       userId: 'system',
       workspaceId,
@@ -106,8 +120,13 @@ export function createWorkflowAppAssetStreamReader(deps: {
         { assetId, versionId },
         { allowTrash: true, moveToShelf: false },
       );
+      if (signal?.aborted) {
+        closeAssetBody(opened.body);
+        return null;
+      }
       return opened.body;
     } catch (error) {
+      if (signal?.aborted) return null;
       deps.logger.warn(`${deps.componentLabel} AssetLibraryService stream failed; falling back to direct workspace blob lookup`, {
         workspaceId,
         assetId,
@@ -125,16 +144,21 @@ export function createWorkflowAppAssetStreamReader(deps: {
           ),
         )
         .limit(1);
-      if (!row?.sha256) return null;
+      if (!row?.sha256 || signal?.aborted) return null;
       const key = workspaceBlobKey(workspaceId, row.sha256);
       if (deps.storage.getObjectStream) {
         const opened = await deps.storage.getObjectStream(key);
+        if (signal?.aborted) {
+          opened.stream.destroy();
+          return null;
+        }
         return opened.stream;
       }
       const buf = await deps.storage.getObjectBuffer(
         key,
         Math.max(64 * 1024 * 1024, Number(row.sizeBytes ?? 0)),
       );
+      if (signal?.aborted) return null;
       return (async function* () {
         yield buf;
       })();

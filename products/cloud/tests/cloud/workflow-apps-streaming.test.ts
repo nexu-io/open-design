@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { describe, it } from 'node:test';
+import { inflateRawSync } from 'node:zlib';
 import { Hono } from 'hono';
 import { workflowAppsApiPath } from '../../shared/workflow-apps.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
@@ -508,6 +509,7 @@ describe('workflow-apps artifact streaming and caching', () => {
     for (let i = 0; i < totalEntries; i += 1) {
       assert.equal(zipBuf.readUInt32LE(pos), 0x02014b50);
       const flags = zipBuf.readUInt16LE(pos + 8);
+      const method = zipBuf.readUInt16LE(pos + 10);
       const crc = zipBuf.readUInt32LE(pos + 16);
       const compSize = zipBuf.readUInt32LE(pos + 20);
       const uncompSize = zipBuf.readUInt32LE(pos + 24);
@@ -516,18 +518,24 @@ describe('workflow-apps artifact streaming and caching', () => {
       const commentLen = zipBuf.readUInt16LE(pos + 32);
       const localOffset = zipBuf.readUInt32LE(pos + 42);
       const name = zipBuf.subarray(pos + 46, pos + 46 + nameLen).toString('utf8');
-      assert.equal(compSize, uncompSize);
       assert.equal(zipBuf.readUInt32LE(localOffset), 0x04034b50);
       const localNameLen = zipBuf.readUInt16LE(localOffset + 26);
       const localExtraLen = zipBuf.readUInt16LE(localOffset + 28);
       const dataStart = localOffset + 30 + localNameLen + localExtraLen;
-      const entryData = zipBuf.subarray(dataStart, dataStart + uncompSize);
+      const rawData = zipBuf.subarray(dataStart, dataStart + compSize);
+      const entryData = method === 8 ? inflateRawSync(rawData) : rawData;
+      assert.equal(entryData.byteLength, uncompSize);
       if ((flags & 0x0008) !== 0) {
-        const ddOffset = dataStart + uncompSize;
+        // Streamed entries use DEFLATE (method 8) with bit-3 Data Descriptors for Java ZipInputStream compatibility.
+        assert.equal(method, 8);
+        const ddOffset = dataStart + compSize;
         assert.equal(zipBuf.readUInt32LE(ddOffset), 0x08074b50);
         assert.equal(zipBuf.readUInt32LE(ddOffset + 4), crc);
         assert.equal(zipBuf.readUInt32LE(ddOffset + 8), compSize);
         assert.equal(zipBuf.readUInt32LE(ddOffset + 12), uncompSize);
+      } else {
+        assert.equal(method, 0);
+        assert.equal(compSize, uncompSize);
       }
       extracted.set(name, entryData);
       pos += 46 + nameLen + extraLen + commentLen;
@@ -697,5 +705,312 @@ describe('workflow-apps artifact streaming and caching', () => {
     resolveSecondOpen({ stream: lateStream, contentLength: 100, contentType: 'video/mp4' });
     await Promise.all([pendingPull, cancelPromise]);
     assert.equal(secondStreamDestroyed, true, 'Late-opened stream must be destroyed when cancel arrived during open()');
+  });
+
+  it('releases 1-connection pool slots across HEAD requests, async-generator asset cancels, and initial-open aborts', async () => {
+    // Simulate a strict 1-connection storage/asset pool: a second GET hangs if the previous stream was not closed.
+    let inFlight = 0;
+    const waiters: Array<() => void> = [];
+    const acquireSlot = async () => {
+      if (inFlight >= 1) {
+        await new Promise<void>((resolve) => waiters.push(resolve));
+      }
+      inFlight += 1;
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        inFlight -= 1;
+        waiters.shift()?.();
+      };
+    };
+
+    let releasePendingInitialOpen!: () => void;
+    let blockInitialOpen = false;
+    const poolStorage: WorkflowAppArtifactStorage = {
+      async getObjectBuffer() {
+        throw new Error('unused');
+      },
+      async getObjectStream(key) {
+        const release = await acquireSlot();
+        if (blockInitialOpen) {
+          await new Promise<void>((resolve) => {
+            releasePendingInitialOpen = resolve;
+          });
+        }
+        const data = Buffer.from(`bytes:${key}`, 'utf8');
+        const stream = new Readable({
+          read() {
+            this.push(data);
+            this.push(null);
+          },
+          destroy(_err, cb) {
+            release();
+            cb(null);
+          },
+        });
+        stream.on('end', release);
+        return { stream, contentLength: data.byteLength, contentType: 'video/mp4', etag: '"pool-v1"' };
+      },
+    };
+
+    const auth = makeAuth();
+    const store = createMemoryWorkflowAppsStore();
+    const appDef = (await store.getApp('drama-ad', auth.workspaceId))!;
+    const [created] = await store.createRuns(
+      { workspaceId: auth.workspaceId, userId: auth.userId },
+      [
+        {
+          batchId: 'batch_pool',
+          appSlug: 'drama-ad',
+          title: 'Pool Test',
+          mode: 'auto',
+          input: { title: 'Pool Test', script: 'A: hi' },
+          state: buildInitialWorkflowRunState(appDef, 'auto'),
+          actorSnapshot: buildActorSnapshotFromAuth(auth),
+        },
+      ],
+    );
+    await store.updateRunProgress(auth.workspaceId, created.runId, {
+      status: 'succeeded',
+      currentStep: 'completed',
+      state: {
+        ...created.state,
+        outputs: {
+          final: { slot: 'final', label: 'Final', kind: 'video', mimeType: 'video/mp4', storageKey: 'k/final.mp4', url: '/f' },
+          turnaround: {
+            slot: 'turnaround',
+            label: 'Cast',
+            kind: 'image',
+            mimeType: 'image/png',
+            assetId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            versionId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+            url: '/t',
+          },
+        },
+      },
+    });
+    const runner = new WorkflowAppRunner({
+      store,
+      mediaJobs: {
+        async submitGeneration() {
+          throw new Error('unused');
+        },
+        async getJob() {
+          throw new Error('unused');
+        },
+        async cancelJob() {
+          return { job: {} };
+        },
+      },
+    });
+    const app = new Hono();
+    app.route(
+      workflowAppsApiPath(),
+      createWorkflowAppRoutes({
+        store,
+        runner,
+        storage: poolStorage,
+        // Production-style async-iterable wrapper (no .destroy method, closes via iterator.return in finally).
+        openAssetStream: async () => {
+          const release = await acquireSlot();
+          const backing = (async function* () {
+            try {
+              yield Buffer.from('cast-chunk-1');
+              await new Promise(() => {});
+            } finally {
+              release();
+            }
+          })();
+          const it = backing[Symbol.asyncIterator]();
+          const first = await it.next();
+          return {
+            async *[Symbol.asyncIterator]() {
+              try {
+                if (first.done) return;
+                yield first.value;
+                for (let n = await it.next(); !n.done; n = await it.next()) yield n.value;
+              } finally {
+                await it.return?.();
+              }
+            },
+          };
+        },
+        getAuth: () => auth,
+      }),
+    );
+
+    const exportUrl = workflowAppsApiPath(`/drama-ad/runs/${created.runId}/export.zip?include=film`);
+
+    // 1. Repeated HEAD requests must not hold the 1-connection pool slot.
+    for (let i = 0; i < 3; i += 1) {
+      const headRes = await app.request(exportUrl, { method: 'HEAD' });
+      assert.equal(headRes.status, 200);
+      assert.equal(headRes.headers.get('content-type'), 'application/zip');
+    }
+    assert.equal(inFlight, 0);
+
+    // 2. Subsequent GET completes immediately through the same 1-connection pool.
+    const getRes = await app.request(exportUrl);
+    assert.equal(getRes.status, 200);
+    assert.ok((await getRes.arrayBuffer()).byteLength > 0);
+    assert.equal(inFlight, 0);
+
+    // 3. Disconnecting during initial open releases the late-opened stream back to the pool.
+    blockInitialOpen = true;
+    const ac = new AbortController();
+    const abortedPromise = app.request(exportUrl, { signal: ac.signal });
+    await new Promise((r) => setTimeout(r, 15));
+    ac.abort();
+    releasePendingInitialOpen();
+    await abortedPromise;
+    blockInitialOpen = false;
+    assert.equal(inFlight, 0);
+
+    // 4. Cancelling an export backed by a production-style async-iterable asset wrapper releases its pool slot.
+    const castUrl = workflowAppsApiPath(`/drama-ad/runs/${created.runId}/export.zip?include=cast`);
+    const castRes = await app.request(castUrl);
+    assert.equal(castRes.status, 200);
+    await castRes.body?.cancel();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(inFlight, 0);
+
+    const afterCancelGet = await app.request(exportUrl);
+    assert.equal(afterCancelGet.status, 200);
+    assert.ok((await afterCancelGet.arrayBuffer()).byteLength > 0);
+    assert.equal(inFlight, 0);
+  });
+
+  it('fails export.zip visibly on concurrent re-stitch overwrite and handles If-Range TOCTOU overwrite', async () => {
+    let version = 'A';
+    const dataByKey = () => ({
+      'workspaces/ws/clean.mp4': { bytes: Buffer.from(`CLEAN-VERSION-${version}`), etag: `"clean-${version}"` },
+      'workspaces/ws/final.mp4': { bytes: Buffer.from(`FINAL-VERSION-${version}`), etag: `"final-${version}"` },
+    });
+
+    const versionedStorage: WorkflowAppArtifactStorage = {
+      async getObjectBuffer() {
+        throw new Error('unused');
+      },
+      async headObject(key) {
+        const entry = dataByKey()[key as 'workspaces/ws/clean.mp4' | 'workspaces/ws/final.mp4'];
+        return entry ? { contentLength: entry.bytes.byteLength, contentType: 'video/mp4', etag: entry.etag } : null;
+      },
+      async getObjectStream(key, range) {
+        const entry = dataByKey()[key as 'workspaces/ws/clean.mp4' | 'workspaces/ws/final.mp4'];
+        if (!entry) throw Object.assign(new Error('NoSuchKey'), { name: 'NoSuchKey' });
+        const slice = range ? singleByteRange(range, entry.bytes.byteLength) : undefined;
+        const chunk = slice ? entry.bytes.subarray(slice.start, slice.end) : entry.bytes;
+        return {
+          stream: Readable.from([chunk]),
+          contentLength: chunk.byteLength,
+          contentType: 'video/mp4',
+          etag: entry.etag,
+          ...(slice ? { contentRange: slice.contentRange } : {}),
+        };
+      },
+    };
+
+    const auth = makeAuth();
+    const store = createMemoryWorkflowAppsStore();
+    const appDef = (await store.getApp('drama-ad', auth.workspaceId))!;
+    const [created] = await store.createRuns(
+      { workspaceId: auth.workspaceId, userId: auth.userId },
+      [
+        {
+          batchId: 'batch_consistency',
+          appSlug: 'drama-ad',
+          title: 'Consistency',
+          mode: 'auto',
+          input: { title: 'Consistency', script: 'A: hi' },
+          state: buildInitialWorkflowRunState(appDef, 'auto'),
+          actorSnapshot: buildActorSnapshotFromAuth(auth),
+        },
+      ],
+    );
+    await store.updateRunProgress(auth.workspaceId, created.runId, {
+      status: 'succeeded',
+      currentStep: 'completed',
+      state: {
+        ...created.state,
+        outputs: {
+          clean: { slot: 'clean', label: 'Clean', kind: 'video', mimeType: 'video/mp4', storageKey: 'workspaces/ws/clean.mp4', url: '/c' },
+          final: { slot: 'final', label: 'Final', kind: 'video', mimeType: 'video/mp4', storageKey: 'workspaces/ws/final.mp4', url: '/f' },
+        },
+      },
+    });
+    const runner = new WorkflowAppRunner({
+      store,
+      mediaJobs: {
+        async submitGeneration() {
+          throw new Error('unused');
+        },
+        async getJob() {
+          throw new Error('unused');
+        },
+        async cancelJob() {
+          return { job: {} };
+        },
+      },
+    });
+    const app = new Hono();
+    app.route(
+      workflowAppsApiPath(),
+      createWorkflowAppRoutes({ store, runner, storage: versionedStorage, getAuth: () => auth }),
+    );
+
+    // 1. Concurrent re-stitch replaces clean + final after the first chunk of clean.mp4 is read -> must error visibly!
+    const exportRes = await app.request(
+      workflowAppsApiPath(`/drama-ad/runs/${created.runId}/export.zip?include=clean,film`),
+    );
+    assert.equal(exportRes.status, 200);
+    const reader = exportRes.body!.getReader();
+    const firstChunk = await reader.read();
+    assert.equal(firstChunk.done, false);
+    version = 'B';
+    await assert.rejects(async () => {
+      for (;;) {
+        const next = await reader.read();
+        if (next.done) break;
+      }
+    }, /changed during export/);
+
+    // 2. If-Range TOCTOU: headObject sees "A", then backing object flips to "B" before getObjectStream -> must return full 200 of "B"!
+    let toctouFlipped = false;
+    const toctouStorage: WorkflowAppArtifactStorage = {
+      async getObjectBuffer() {
+        throw new Error('unused');
+      },
+      async headObject() {
+        return { contentLength: 10, contentType: 'video/mp4', etag: '"ver-A"' };
+      },
+      async getObjectStream(_key, range) {
+        const fullB = Buffer.from('NEW-OBJECT-B', 'utf8');
+        if (range && !toctouFlipped) {
+          toctouFlipped = true;
+          return {
+            stream: Readable.from([fullB.subarray(0, 4)]),
+            contentLength: 4,
+            contentType: 'video/mp4',
+            contentRange: 'bytes 0-3/12',
+            etag: '"ver-B"',
+          };
+        }
+        return {
+          stream: Readable.from([fullB]),
+          contentLength: fullB.byteLength,
+          contentType: 'video/mp4',
+          etag: '"ver-B"',
+        };
+      },
+    };
+    const toctouCtx = await setupCompletedRun(toctouStorage, 'workspaces/ws/final.mp4', 10);
+    const toctouRes = await toctouCtx.app.request(
+      workflowAppsApiPath(`/drama-ad/runs/${toctouCtx.runId}/artifacts/final?download=1`),
+      { headers: { Range: 'bytes=0-3', 'If-Range': '"ver-A"' } },
+    );
+    assert.equal(toctouRes.status, 200);
+    assert.equal(toctouRes.headers.get('content-range'), null);
+    assert.equal(await toctouRes.text(), 'NEW-OBJECT-B');
   });
 });

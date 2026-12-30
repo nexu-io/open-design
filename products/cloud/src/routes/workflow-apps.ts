@@ -507,7 +507,7 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
     return c.json({ run: cancelled }, 200);
   });
 
-  app.get('/:slug/runs/:runId/export.zip', async (c) => {
+  app.on(['GET', 'HEAD'], '/:slug/runs/:runId/export.zip', async (c) => {
     const auth = authorize(c, readOnly);
     const run = await deps.store.getRun(workspaceOwner(auth), c.req.param('slug'), c.req.param('runId'));
     if (!run) throw new CloudError('NOT_FOUND', 'Workflow run not found', { status: 404 });

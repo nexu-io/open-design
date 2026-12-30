@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { createDeflateRaw } from 'node:zlib';
 import type { Context } from 'hono';
 import { detectRasterImageMime } from '../../shared/raster-image-mime.ts';
 import { isUuid } from '../../shared/project-validation.ts';
@@ -78,39 +79,57 @@ function crc32(buf: Uint8Array): number {
 }
 
 const ZIP_MAX_UINT32 = 0xffffffff;
+const ZIP_METHOD_STORE = 0;
+const ZIP_METHOD_DEFLATE = 8;
 const ZIP_FLAG_UTF8 = 0x0800;
 const ZIP_FLAG_DATA_DESCRIPTOR = 0x0008;
 
-function makeLocalZipHeader(nameLen: number, flags: number, checksum: number, size: number): Buffer {
+class ExportConsistencyError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ExportConsistencyError';
+  }
+}
+
+function makeLocalZipHeader(
+  nameLen: number,
+  flags: number,
+  method: number,
+  checksum: number,
+  compressedSize: number,
+  uncompressedSize: number,
+): Buffer {
   const localHeader = Buffer.alloc(30);
   localHeader.writeUInt32LE(0x04034b50, 0);
   localHeader.writeUInt16LE(20, 4);
   localHeader.writeUInt16LE(flags, 6);
-  localHeader.writeUInt16LE(0, 8);
+  localHeader.writeUInt16LE(method, 8);
   localHeader.writeUInt16LE(0, 10);
   localHeader.writeUInt16LE(0, 12);
   localHeader.writeUInt32LE(checksum, 14);
-  localHeader.writeUInt32LE(size, 18);
-  localHeader.writeUInt32LE(size, 22);
+  localHeader.writeUInt32LE(compressedSize, 18);
+  localHeader.writeUInt32LE(uncompressedSize, 22);
   localHeader.writeUInt16LE(nameLen, 26);
   localHeader.writeUInt16LE(0, 28);
   return localHeader;
 }
 
-function makeZipDataDescriptor(checksum: number, size: number): Buffer {
+function makeZipDataDescriptor(checksum: number, compressedSize: number, uncompressedSize: number): Buffer {
   const descriptor = Buffer.alloc(16);
   descriptor.writeUInt32LE(0x08074b50, 0);
   descriptor.writeUInt32LE(checksum, 4);
-  descriptor.writeUInt32LE(size, 8);
-  descriptor.writeUInt32LE(size, 12);
+  descriptor.writeUInt32LE(compressedSize, 8);
+  descriptor.writeUInt32LE(uncompressedSize, 12);
   return descriptor;
 }
 
 function makeCentralZipHeader(
   nameLen: number,
   flags: number,
+  method: number,
   checksum: number,
-  size: number,
+  compressedSize: number,
+  uncompressedSize: number,
   localHeaderOffset: number,
 ): Buffer {
   const centralHeader = Buffer.alloc(46);
@@ -118,12 +137,12 @@ function makeCentralZipHeader(
   centralHeader.writeUInt16LE(20, 4);
   centralHeader.writeUInt16LE(20, 6);
   centralHeader.writeUInt16LE(flags, 8);
-  centralHeader.writeUInt16LE(0, 10);
+  centralHeader.writeUInt16LE(method, 10);
   centralHeader.writeUInt16LE(0, 12);
   centralHeader.writeUInt16LE(0, 14);
   centralHeader.writeUInt32LE(checksum, 16);
-  centralHeader.writeUInt32LE(size, 20);
-  centralHeader.writeUInt32LE(size, 24);
+  centralHeader.writeUInt32LE(compressedSize, 20);
+  centralHeader.writeUInt32LE(uncompressedSize, 24);
   centralHeader.writeUInt16LE(nameLen, 28);
   centralHeader.writeUInt16LE(0, 30);
   centralHeader.writeUInt16LE(0, 32);
@@ -157,7 +176,7 @@ export type StoredZipStreamSource =
 
 export interface StoredZipStreamEntry {
   readonly name: string;
-  readonly open: () => Promise<StoredZipStreamSource | null>;
+  readonly open: (signal?: AbortSignal) => Promise<StoredZipStreamSource | null>;
 }
 
 export type WorkflowAppAssetStreamReader = (input: {
@@ -165,41 +184,86 @@ export type WorkflowAppAssetStreamReader = (input: {
   readonly workspaceId: string;
   readonly assetId: string;
   readonly versionId: string;
+  readonly signal?: AbortSignal;
 }) => Promise<AsyncIterable<Uint8Array> | null>;
 
 function destroyIterableSource(body: AsyncIterable<Uint8Array>): () => void {
+  let destroyed = false;
   return () => {
-    const maybeReadable = body as { destroy?: () => void };
-    if (typeof maybeReadable.destroy === 'function') {
-      maybeReadable.destroy();
+    if (destroyed) return;
+    destroyed = true;
+    const maybeClosable = body as { destroy?: () => void; return?: () => Promise<unknown> };
+    if (typeof maybeClosable.destroy === 'function') {
+      maybeClosable.destroy();
+      return;
+    }
+    if (typeof maybeClosable.return === 'function') {
+      void maybeClosable.return().catch(() => {
+        // fail-open: ignore async generator teardown error after disconnect.
+      });
+      return;
+    }
+    // Generic async iterable (e.g. wrapper object whose [Symbol.asyncIterator] holds an open iterator):
+    // enter once and immediately return so its finally block releases the underlying connection.
+    try {
+      const iter = body[Symbol.asyncIterator]();
+      if (typeof iter.return === 'function') {
+        void iter
+          .next()
+          .catch(() => {
+            // fail-open: ignore upstream read error during teardown.
+          })
+          .finally(() => {
+            void iter.return?.().catch(() => {
+              // fail-open: ignore iterator teardown error after disconnect.
+            });
+          });
+      }
+    } catch {
+      // fail-open: ignore teardown errors on already-closed iterables.
     }
   };
 }
 
 /**
- * Streams a standards-compliant STORE (uncompressed) ZIP archive with UTF-8 filename flags.
- * In-memory buffers write exact sizes in the local header; streamed entries use bit-3
- * Data Descriptors (`0x08074b50`) so bytes flow to the client with O(1) server memory
- * and pull-driven backpressure.
+ * Streams a standards-compliant ZIP archive with UTF-8 filename flags.
+ * In-memory buffers emit STORE entries with exact sizes in the local header; streamed entries
+ * emit level-0 (uncompressed) DEFLATE with bit-3 Data Descriptors (`0x08074b50`) so bytes flow
+ * with O(1) server memory, pull-driven backpressure, and full compatibility across macOS Archive
+ * Utility, Windows Explorer, Python zipfile, unzip, and Java ZipInputStream.
  */
 export async function createStoredZipStream(
   candidates: readonly StoredZipStreamEntry[],
+  options?: { readonly signal?: AbortSignal },
 ): Promise<ReadableStream<Uint8Array> | null> {
   for (const candidate of candidates) {
     assertSafeZipEntryName(candidate.name);
   }
 
+  const signal = options?.signal;
+  const destroySource = (source: StoredZipStreamSource | null | undefined) => {
+    if (source?.kind === 'stream') {
+      source.destroy?.();
+    }
+  };
+
   let firstOpened: { readonly name: string; readonly source: StoredZipStreamSource } | null = null;
   let nextIndex = 0;
   while (nextIndex < candidates.length && !firstOpened) {
+    if (signal?.aborted) return null;
     const candidate = candidates[nextIndex];
     nextIndex += 1;
     try {
-      const source = await candidate.open();
+      const source = await candidate.open(signal);
+      if (signal?.aborted) {
+        destroySource(source);
+        return null;
+      }
       if (source) {
         firstOpened = { name: candidate.name, source };
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof ExportConsistencyError) throw error;
       // fail-open: omit unavailable entry rather than failing the whole export.
     }
   }
@@ -207,14 +271,22 @@ export async function createStoredZipStream(
   if (!firstOpened) return null;
 
   const remaining = candidates.slice(nextIndex);
-  let cancelled = false;
+  let cancelled = Boolean(signal?.aborted);
   let activeDestroy: (() => void) | undefined =
     firstOpened.source.kind === 'stream' ? firstOpened.source.destroy : undefined;
 
-  const destroySource = (source: StoredZipStreamSource | null | undefined) => {
-    if (source?.kind === 'stream') {
-      source.destroy?.();
-    }
+  const onAbort = () => {
+    cancelled = true;
+    activeDestroy?.();
+    activeDestroy = undefined;
+  };
+  if (cancelled) {
+    onAbort();
+    return null;
+  }
+  signal?.addEventListener('abort', onAbort, { once: true });
+  const cleanupAbortListener = () => {
+    signal?.removeEventListener('abort', onAbort);
   };
 
   async function* generateChunks(): AsyncGenerator<Uint8Array, void, void> {
@@ -238,99 +310,151 @@ export async function createStoredZipStream(
           throw new Error(`ZIP entry "${name}" exceeds 4 GiB standard ZIP32 size limit`);
         }
         const checksum = crc32(source.data);
-        const localHeader = makeLocalZipHeader(nameBuf.byteLength, ZIP_FLAG_UTF8, checksum, size);
+        const localHeader = makeLocalZipHeader(nameBuf.byteLength, ZIP_FLAG_UTF8, ZIP_METHOD_STORE, checksum, size, size);
         yield localHeader;
         yield nameBuf;
         if (size > 0) yield source.data;
 
-        centralParts.push(makeCentralZipHeader(nameBuf.byteLength, ZIP_FLAG_UTF8, checksum, size, offset), nameBuf);
+        centralParts.push(
+          makeCentralZipHeader(nameBuf.byteLength, ZIP_FLAG_UTF8, ZIP_METHOD_STORE, checksum, size, size, offset),
+          nameBuf,
+        );
         offset += localHeader.byteLength + nameBuf.byteLength + size;
         entryCount += 1;
         return;
       }
 
+      // Use DEFLATE level 0 (stored deflate blocks) with bit-3 Data Descriptor so streaming
+      // entries require zero compression CPU while remaining compatible with Java ZipInputStream.
       const flags = ZIP_FLAG_UTF8 | ZIP_FLAG_DATA_DESCRIPTOR;
-      const localHeader = makeLocalZipHeader(nameBuf.byteLength, flags, 0, 0);
+      const localHeader = makeLocalZipHeader(nameBuf.byteLength, flags, ZIP_METHOD_DEFLATE, 0, 0, 0);
+      const deflater = createDeflateRaw({ level: 0 });
+      let runningCrc = 0xffffffff;
+      let uncompressedSize = 0;
+      let compressedSize = 0;
       let completed = false;
-      activeDestroy = source.destroy;
+
+      const input = Readable.from(
+        (async function* () {
+          for await (const rawChunk of source.body) {
+            if (cancelled) return;
+            const chunk = rawChunk instanceof Uint8Array ? rawChunk : Buffer.from(rawChunk);
+            if (chunk.byteLength === 0) continue;
+            runningCrc = crc32Update(runningCrc, chunk);
+            uncompressedSize += chunk.byteLength;
+            if (uncompressedSize > ZIP_MAX_UINT32) {
+              throw new Error(`ZIP entry "${name}" exceeds 4 GiB standard ZIP32 size limit`);
+            }
+            yield chunk;
+          }
+        })(),
+      );
+      const destroyPipeline = () => {
+        input.destroy();
+        deflater.destroy();
+        source.destroy?.();
+      };
+      activeDestroy = destroyPipeline;
+      input.on('error', (err) => {
+        deflater.destroy(err);
+      });
+      input.pipe(deflater);
+
       try {
         yield localHeader;
         yield nameBuf;
 
-        let runningCrc = 0xffffffff;
-        let size = 0;
-        for await (const rawChunk of source.body) {
+        for await (const rawOut of deflater) {
           if (cancelled) return;
-          const chunk = rawChunk instanceof Uint8Array ? rawChunk : Buffer.from(rawChunk);
-          if (chunk.byteLength === 0) continue;
-          runningCrc = crc32Update(runningCrc, chunk);
-          size += chunk.byteLength;
-          if (size > ZIP_MAX_UINT32) {
-            throw new Error(`ZIP entry "${name}" exceeds 4 GiB standard ZIP32 size limit`);
+          const outChunk = rawOut instanceof Uint8Array ? rawOut : Buffer.from(rawOut);
+          if (outChunk.byteLength === 0) continue;
+          compressedSize += outChunk.byteLength;
+          if (compressedSize > ZIP_MAX_UINT32) {
+            throw new Error(`ZIP entry "${name}" compressed payload exceeds 4 GiB standard ZIP32 limit`);
           }
-          yield chunk;
+          yield outChunk;
         }
+        if (cancelled) return;
 
         const checksum = (runningCrc ^ 0xffffffff) >>> 0;
-        const descriptor = makeZipDataDescriptor(checksum, size);
+        const descriptor = makeZipDataDescriptor(checksum, compressedSize, uncompressedSize);
         yield descriptor;
 
-        centralParts.push(makeCentralZipHeader(nameBuf.byteLength, flags, checksum, size, offset), nameBuf);
-        offset += localHeader.byteLength + nameBuf.byteLength + size + descriptor.byteLength;
+        centralParts.push(
+          makeCentralZipHeader(
+            nameBuf.byteLength,
+            flags,
+            ZIP_METHOD_DEFLATE,
+            checksum,
+            compressedSize,
+            uncompressedSize,
+            offset,
+          ),
+          nameBuf,
+        );
+        offset += localHeader.byteLength + nameBuf.byteLength + compressedSize + descriptor.byteLength;
         entryCount += 1;
         completed = true;
       } finally {
         activeDestroy = undefined;
         if (!completed || cancelled) {
-          source.destroy?.();
+          destroyPipeline();
         }
       }
     }
 
-    yield* emitEntry(firstOpened!.name, firstOpened!.source);
+    try {
+      yield* emitEntry(firstOpened!.name, firstOpened!.source);
 
-    for (const candidate of remaining) {
+      for (const candidate of remaining) {
+        if (cancelled) return;
+        let source: StoredZipStreamSource | null = null;
+        try {
+          source = await candidate.open(signal);
+        } catch (error) {
+          if (error instanceof ExportConsistencyError) throw error;
+          // fail-open: omit unavailable entry rather than failing the whole export.
+          continue;
+        }
+        if (!source) continue;
+        if (cancelled) {
+          destroySource(source);
+          return;
+        }
+        yield* emitEntry(candidate.name, source);
+      }
+
       if (cancelled) return;
-      let source: StoredZipStreamSource | null = null;
-      try {
-        source = await candidate.open();
-      } catch {
-        // fail-open: omit unavailable entry rather than failing the whole export.
-        continue;
+      if (offset > ZIP_MAX_UINT32) {
+        throw new Error('ZIP central directory offset exceeds 4 GiB standard ZIP32 limit');
       }
-      if (!source) continue;
-      if (cancelled) {
-        destroySource(source);
-        return;
-      }
-      yield* emitEntry(candidate.name, source);
+      const centralDir = Buffer.concat(centralParts);
+      yield centralDir;
+      yield makeZipEocd(entryCount, centralDir.byteLength, offset);
+    } finally {
+      cleanupAbortListener();
     }
-
-    if (cancelled) return;
-    if (offset > ZIP_MAX_UINT32) {
-      throw new Error('ZIP central directory offset exceeds 4 GiB standard ZIP32 limit');
-    }
-    const centralDir = Buffer.concat(centralParts);
-    yield centralDir;
-    yield makeZipEocd(entryCount, centralDir.byteLength, offset);
   }
 
   const iterator = generateChunks();
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
       if (cancelled) {
+        cleanupAbortListener();
         controller.close();
         return;
       }
       try {
         const next = await iterator.next();
         if (next.done || cancelled || !(next.value instanceof Uint8Array)) {
+          cleanupAbortListener();
           controller.close();
           return;
         }
         controller.enqueue(next.value);
       } catch (error) {
         cancelled = true;
+        cleanupAbortListener();
         activeDestroy?.();
         activeDestroy = undefined;
         controller.error(error);
@@ -338,6 +462,7 @@ export async function createStoredZipStream(
     },
     async cancel() {
       cancelled = true;
+      cleanupAbortListener();
       activeDestroy?.();
       activeDestroy = undefined;
       await iterator.return?.().catch(() => {
@@ -373,10 +498,10 @@ export function buildStoredZip(entries: readonly { readonly name: string; readon
     const data = entry.data;
     const checksum = crc32(data);
 
-    const localHeader = makeLocalZipHeader(nameBuf.length, ZIP_FLAG_UTF8, checksum, data.length);
+    const localHeader = makeLocalZipHeader(nameBuf.length, ZIP_FLAG_UTF8, ZIP_METHOD_STORE, checksum, data.length, data.length);
     localParts.push(localHeader, nameBuf, data);
 
-    const centralHeader = makeCentralZipHeader(nameBuf.length, ZIP_FLAG_UTF8, checksum, data.length, offset);
+    const centralHeader = makeCentralZipHeader(nameBuf.length, ZIP_FLAG_UTF8, ZIP_METHOD_STORE, checksum, data.length, data.length, offset);
     centralParts.push(centralHeader, nameBuf);
     offset += localHeader.length + nameBuf.length + data.length;
   }
@@ -672,72 +797,136 @@ export async function buildRunExportZipResponse(
     : new Set(['clean', 'film', 'raw_clips', 'subs', 'cast', 'plan']);
 
   const folder = sanitizeZipFolderName(run.title);
-  const candidates: StoredZipStreamEntry[] = [];
+  const filename = sanitizeDownloadFilename(`${run.title}_editor_handoff`, 'zip');
+  const exportHeaders: Record<string, string> = {
+    'Content-Type': 'application/zip',
+    'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`,
+    'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff',
+  };
 
-  const openArtifactSource = (slot: string): (() => Promise<StoredZipStreamSource | null>) => async () => {
-    const artifact = run.state.outputs[slot];
-    if (!artifact) return null;
-    if (artifact.storageKey && deps.storage) {
-      if (deps.storage.getObjectStream) {
+  // Collect all requested slots so we can snapshot S3 ETags before streaming begins, preventing
+  // a concurrent re-stitch from silently mixing footage from two different stitch versions.
+  const requestedSlots: string[] = [];
+  if (includeSet.has('clean') && run.state.outputs.clean) requestedSlots.push('clean');
+  if (includeSet.has('film') && run.state.outputs.final) requestedSlots.push('final');
+  if (includeSet.has('cast') && run.state.outputs.turnaround) requestedSlots.push('turnaround');
+  if (includeSet.has('raw_clips')) {
+    for (const shot of run.state.shots ?? []) {
+      if (run.state.outputs[shot.slot]) requestedSlots.push(shot.slot);
+    }
+  }
+
+  const pinnedEtags = new Map<string, string>();
+  let headConfirmedCount = 0;
+  const headStorage = deps.storage?.headObject;
+  if (headStorage) {
+    await Promise.all(
+      requestedSlots.map(async (slot) => {
+        const key = run.state.outputs[slot]?.storageKey;
+        if (!key) return;
         try {
-          const opened = await deps.storage.getObjectStream(artifact.storageKey);
+          const head = await headStorage(key);
+          if (head) {
+            headConfirmedCount += 1;
+            if (head.etag) pinnedEtags.set(slot, head.etag.trim());
+          }
+        } catch {
+          // fail-open: missing object will be handled when opening candidates.
+        }
+      }),
+    );
+  }
+
+  const openArtifactSource =
+    (slot: string): ((signal?: AbortSignal) => Promise<StoredZipStreamSource | null>) =>
+    async (signal) => {
+      if (signal?.aborted) return null;
+      const artifact = run.state.outputs[slot];
+      if (!artifact) return null;
+      if (artifact.storageKey && deps.storage) {
+        const expectedEtag = pinnedEtags.get(slot);
+        if (deps.storage.getObjectStream) {
+          let opened;
+          try {
+            opened = await deps.storage.getObjectStream(artifact.storageKey);
+          } catch {
+            if (expectedEtag) {
+              throw new ExportConsistencyError(`Artifact "${slot}" became unavailable during export`);
+            }
+            // fail-open: omit missing object from ZIP archive rather than failing the whole export.
+            return null;
+          }
+          if (signal?.aborted) {
+            opened.stream.destroy();
+            return null;
+          }
+          if (expectedEtag && opened.etag && opened.etag.trim() !== expectedEtag) {
+            opened.stream.destroy();
+            throw new ExportConsistencyError(`Artifact "${slot}" changed during export (concurrent re-stitch)`);
+          }
           return {
             kind: 'stream',
             body: opened.stream,
             destroy: () => opened.stream.destroy(),
           };
+        }
+        try {
+          const data = await deps.storage.getObjectBuffer(artifact.storageKey);
+          return { kind: 'buffer', data };
         } catch {
+          if (expectedEtag) {
+            throw new ExportConsistencyError(`Artifact "${slot}" became unavailable during export`);
+          }
           // fail-open: omit missing object from ZIP archive rather than failing the whole export.
           return null;
         }
       }
-      try {
-        const data = await deps.storage.getObjectBuffer(artifact.storageKey);
-        return { kind: 'buffer', data };
-      } catch {
-        // fail-open: omit missing object from ZIP archive rather than failing the whole export.
-        return null;
-      }
-    }
-    if (artifact.assetId && artifact.versionId) {
-      if (deps.openAssetStream) {
-        try {
-          const body = await deps.openAssetStream({
-            auth,
-            workspaceId: run.workspaceId,
-            assetId: artifact.assetId,
-            versionId: artifact.versionId,
-          });
-          return body
-            ? {
-                kind: 'stream',
-                body,
-                destroy: destroyIterableSource(body),
-              }
-            : null;
-        } catch {
-          // fail-open: omit unavailable asset blob from ZIP archive.
-          return null;
+      if (artifact.assetId && artifact.versionId) {
+        if (deps.openAssetStream) {
+          try {
+            const body = await deps.openAssetStream({
+              auth,
+              workspaceId: run.workspaceId,
+              assetId: artifact.assetId,
+              versionId: artifact.versionId,
+              signal,
+            });
+            if (!body) return null;
+            const destroy = destroyIterableSource(body);
+            if (signal?.aborted) {
+              destroy();
+              return null;
+            }
+            return {
+              kind: 'stream',
+              body,
+              destroy,
+            };
+          } catch {
+            // fail-open: omit unavailable asset blob from ZIP archive.
+            return null;
+          }
+        }
+        if (deps.readAssetBytes) {
+          try {
+            const data = await deps.readAssetBytes({
+              auth,
+              workspaceId: run.workspaceId,
+              assetId: artifact.assetId,
+              versionId: artifact.versionId,
+            });
+            return data ? { kind: 'buffer', data } : null;
+          } catch {
+            // fail-open: omit unavailable asset blob from ZIP archive.
+            return null;
+          }
         }
       }
-      if (deps.readAssetBytes) {
-        try {
-          const data = await deps.readAssetBytes({
-            auth,
-            workspaceId: run.workspaceId,
-            assetId: artifact.assetId,
-            versionId: artifact.versionId,
-          });
-          return data ? { kind: 'buffer', data } : null;
-        } catch {
-          // fail-open: omit unavailable asset blob from ZIP archive.
-          return null;
-        }
-      }
-    }
-    return null;
-  };
+      return null;
+    };
 
+  const candidates: StoredZipStreamEntry[] = [];
   if (includeSet.has('clean') && run.state.outputs.clean) {
     candidates.push({ name: `${folder}/clean.mp4`, open: openArtifactSource('clean') });
   }
@@ -765,20 +954,44 @@ export async function buildRunExportZipResponse(
     }
   }
 
-  const zipStream = await createStoredZipStream(candidates);
-  if (!zipStream) {
+  // Handle HEAD explicitly so Hono does not discard an unread ZIP stream and leak upstream connections.
+  if (c.req.method === 'HEAD') {
+    for (const candidate of candidates) {
+      assertSafeZipEntryName(candidate.name);
+    }
+    const hasInlineMeta =
+      (includeSet.has('subs') && Boolean(run.state.plan?.srt)) ||
+      (includeSet.has('plan') && Boolean(run.state.plan));
+    if (hasInlineMeta || headConfirmedCount > 0) {
+      return new Response(null, { status: 200, headers: exportHeaders });
+    }
+    for (const candidate of candidates) {
+      let source: StoredZipStreamSource | null = null;
+      try {
+        source = await candidate.open(c.req.raw.signal);
+      } catch {
+        // fail-open: probe next candidate
+        continue;
+      }
+      if (source) {
+        if (source.kind === 'stream') source.destroy?.();
+        return new Response(null, { status: 200, headers: exportHeaders });
+      }
+    }
     throw new CloudError('NOT_FOUND', 'No exportable artifacts are ready for this run yet', { status: 404 });
   }
 
-  const filename = sanitizeDownloadFilename(`${run.title}_editor_handoff`, 'zip');
+  const zipStream = await createStoredZipStream(candidates, { signal: c.req.raw.signal });
+  if (!zipStream) {
+    if (c.req.raw.signal.aborted) {
+      return new Response(null, { status: 499 });
+    }
+    throw new CloudError('NOT_FOUND', 'No exportable artifacts are ready for this run yet', { status: 404 });
+  }
+
   return new Response(zipStream, {
     status: 200,
-    headers: {
-      'Content-Type': 'application/zip',
-      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`,
-      'Cache-Control': 'private, no-store',
-      'X-Content-Type-Options': 'nosniff',
-    },
+    headers: exportHeaders,
   });
 }
 
@@ -978,6 +1191,12 @@ export async function serveRunArtifactResponse(
         throw error;
       }
 
+      if (rangeValue && ifRange && opened.etag && opened.etag.trim() !== ifRange) {
+        // Object changed between headObject validation and getObjectStream (TOCTOU overwrite):
+        // drop the mismatched partial stream and return the complete replacement object (200).
+        opened.stream.destroy();
+        opened = await storage.getObjectStream(artifact.storageKey, undefined);
+      }
       if (!rangeValue && opened.etag && etagMatches(ifNoneMatch, opened.etag)) {
         opened.stream.destroy();
         return notModifiedResponse(opened.etag);
