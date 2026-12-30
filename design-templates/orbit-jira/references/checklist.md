@@ -5,12 +5,12 @@ Run this before the canonical filesystem or `text_artifact` handoff. P0 = must p
 ## P0 — must pass
 
 - [ ] **Every issue on the page came from Jira.** Keys, summaries, statuses, priorities, assignees, and dates match what the connector returned. No sample issue from `example.html` (`PAY-…`) survives in the output.
-- [ ] **No invented numbers.** The sprint counts are tallies of returned issues per status category, and they add up to the sprint's issue total. No story points, velocity, percentages, or burndown unless Jira returned them — and the page has no slot for them.
+- [ ] **No invented numbers.** The sprint counts are tallies of returned issues per status category, and they add up to the sprint's issue total. If the whole sprint could not be read, the bar and legend are removed instead of showing partial counts. No story points, velocity, percentages, or burndown unless Jira returned them — and the page has no slot for them.
 - [ ] **Missing data is removed or labelled, never guessed.** No active sprint → no sprint block. No goal → no goal line. Empty field → `None` / `Unassigned` in the muted style, or the field pair is dropped. No changelog → no History block.
 - [ ] **Lozenge colour follows the status category.** To Do → grey, In Progress → blue, Done → green. The lozenge text is the workflow's own status name.
 - [ ] **Data came through Open Design's Jira connector.** Every Jira read went through `tools connectors`. No other Jira integration available to the agent (an MCP server, a CLI, a browser session) was used, even if it was already signed in.
 - [ ] **Read-only.** Nothing was created, transitioned, commented on, or assigned in Jira while building the digest.
-- [ ] **Bounded reads.** Each search was limited to the 24-hour window or to the current user's open work, and to 20 results or fewer. No project-wide or unbounded listing.
+- [ ] **Bounded reads.** The open-work and 24-hour searches asked for 20 results or fewer. The sprint search asked for one page of up to 100 issues with only `status`, `priority`, and `assignee`, plus one page per status category when that page came back full. No project-wide or unbounded listing.
 - [ ] **No names borrowed from the example.** The current user appears as `you` / `You` unless the request or connector data explicitly names them. Priya, Tomás, and Lena do not appear unless they are real people in the returned data.
 - [ ] **Links are real or hidden.** `data-site` on `<body>` is the connected site's `https://` origin, or the attribute is removed so the "Open in Jira" links stay hidden. Never `example.atlassian.net`.
 - [ ] **Structure matches `example.html`.** Same sections in the same order, same class names, same closing `<script>`. No sidebar, chart, extra group, or extra field.

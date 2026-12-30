@@ -86,13 +86,24 @@ of falling back to another source.
 
 Use only read tools, and bound every search — never page through a
 whole project. Three bounded searches cover the digest; write them as
-JQL and ask for at most 20 results each:
+JQL. Ask for at most 20 results on the first two:
 
 | Purpose | JQL |
 |---|---|
 | Your open work | `assignee = currentUser() AND statusCategory != Done ORDER BY updated ASC` |
 | What moved | `updated >= -24h AND (assignee = currentUser() OR reporter = currentUser() OR watcher = currentUser()) ORDER BY updated DESC` |
 | Sprint health | `sprint in openSprints() AND project = <the project of your open work>` |
+
+The sprint search feeds the sprint bar, whose counts must cover the
+whole sprint, so it has its own bound: ask for up to 100 results and
+only the `status`, `priority`, and `assignee` fields. Fewer than 100
+back means you have the whole sprint. If the page comes back full, the
+sprint is larger than one page: count each status category with its
+own search (add `AND statusCategory = "To Do"`, `"In Progress"`, or
+`Done`), and find the unassigned high-priority issues with `AND
+assignee is EMPTY AND priority in (Highest, High) AND statusCategory
+!= Done`. If a category's page is full as well, the sprint cannot be
+counted — see *Honest placeholders*.
 
 Then, only where the digest needs it:
 
@@ -140,6 +151,9 @@ Do not invent activity. When Jira did not return something:
 - **No active sprint, or sprint tools unavailable** — remove the whole
   sprint block. Do not draw an empty or estimated bar.
 - **Sprint found but no goal set** — remove the goal line.
+- **Sprint too large to count** (a status category returned a full
+  page) — keep the sprint name, dates, and goal, and remove the bar
+  and legend. Never show counts for part of a sprint.
 - **A field is empty** — write `None` or `Unassigned` in the muted
   style the example uses, or drop that field pair.
 - **No changelog for an issue** — remove its History block.
