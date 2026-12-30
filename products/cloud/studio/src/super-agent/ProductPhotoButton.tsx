@@ -1,5 +1,7 @@
 import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
+import { StudioToastViewport } from '../components/StudioToastViewport';
+import { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { uploadLibraryAsset } from '../motion/assetClient';
 import { openEntitlementModal } from '../motion/entitlementModalBus';
@@ -7,6 +9,21 @@ import { checkMissedLogout, getPrivateAccountLeaveEpoch, getPrivateStorageEpoch,
 import { AdsPhotoHandoff } from '../scenario/AdsPhotoHandoff';
 import { handleAdsMonetizationError } from '../scenario/adsMonetization';
 import { isKnownCloudGuest, useIsCloudAuthHydrating, useIsKnownCloudGuest } from '../utils/cloudRuntime';
+import { safeSessionStorage } from '../utils/safeStorage';
+
+const RESELECT_AFTER_LOGIN = 'om-ads-reselect-product-photo';
+
+function signInForPhoto(onAuthSuccess: () => void) {
+  openEntitlementModal({
+    mode: 'guest', hookId: 'studio_generate', preferPopup: true,
+    attribution: { studioId: 'ads', modality: 'image' },
+    onAuthSuccess,
+    onBeforeAuthRedirect: () => {
+      try { safeSessionStorage()?.setItem(RESELECT_AFTER_LOGIN, String(Date.now() + 15 * 60_000)); }
+      catch { /* Private browsing may disable storage. */ }
+    },
+  });
+}
 
 export function ProductPhotoButton({ active }: { active: boolean }) {
   const { t } = useI18n();
@@ -15,12 +32,27 @@ export function ProductPhotoButton({ active }: { active: boolean }) {
   const guest = useIsKnownCloudGuest();
   const hydrating = useIsCloudAuthHydrating();
   const [selection, setSelection] = useState<{ file: File; account: number } | null>(null);
-  const [error, setError] = useState('');
+  const { showToast, toasts, dismissToast } = useToast();
   const finish = useEffectEvent((assetId: string, versionId: string, name: string) => {
     if (active) openAds?.({ reference: { assetId, versionId }, name });
   });
 
-  const fail = useEffectEvent((name: string) => setError(t('Could not upload {name}', { name })));
+  const fail = useEffectEvent((name: string) => showToast(t('Could not upload {name}', { name }), 'error', 'feedback'));
+
+  useEffect(() => {
+    if (!active || !openAds || hydrating) return;
+    // Full-page sign-in discards the File. Only store the intent, never the photo.
+    const storage = safeSessionStorage();
+    try {
+      const until = Number(storage?.getItem(RESELECT_AFTER_LOGIN));
+      if (!until) return;
+      storage?.removeItem(RESELECT_AFTER_LOGIN);
+      if (guest || until < Date.now()) return;
+    } catch { return; }
+    showToast(t('Select your product image again to continue.'), 'info', 'feedback', {
+      key: RESELECT_AFTER_LOGIN, label: t('Upload product image'), onClick: () => input.current?.click(),
+    });
+  }, [active, openAds, hydrating, guest, showToast, t]);
 
   useEffect(() => {
     if (!selection) return;
@@ -28,7 +60,13 @@ export function ProductPhotoButton({ active }: { active: boolean }) {
       setSelection(null);
       return;
     }
-    if (hydrating || guest) return;
+    if (hydrating) return;
+    if (guest) {
+      setSelection(null);
+      // A cold tab can finish checking the session after the picker closes.
+      queueMicrotask(() => signInForPhoto(() => setSelection(selection)));
+      return;
+    }
     const { file } = selection;
     const controller = new AbortController();
     const epoch = getPrivateStorageEpoch();
@@ -54,23 +92,16 @@ export function ProductPhotoButton({ active }: { active: boolean }) {
       event.currentTarget.value = '';
       if (!selected) return;
       if (!selected.type.startsWith('image/')) {
-        setError(t('Please drop or paste an image file (JPG, PNG, WebP)'));
+        showToast(t('Please drop or paste an image file (JPG, PNG, WebP)'), 'error', 'feedback');
         return;
       }
-      setError('');
       const account = getPrivateAccountLeaveEpoch();
       const start = () => setSelection({ file: selected, account });
-      if (isKnownCloudGuest()) {
-        openEntitlementModal({
-          mode: 'guest', hookId: 'studio_generate', preferPopup: true,
-          attribution: { studioId: 'ads', modality: 'image' },
-          onAuthSuccess: start,
-        });
-      } else {
-        start();
-      }
+      // Start known guests' sign-in while the browser still has user activation.
+      if (isKnownCloudGuest()) signInForPhoto(start);
+      else start();
     }} />
-    {error && <small role="alert">{error}</small>}
+    {active && <StudioToastViewport toasts={toasts} dismissToast={dismissToast} />}
     <Button variant="plain" type="button" className="showcase-upload" disabled={!!selection} aria-busy={!!selection}
       onClick={() => input.current?.click()}>
       {selection ? t('Uploading…') : t('Upload product image')}

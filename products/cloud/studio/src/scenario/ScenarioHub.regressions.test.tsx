@@ -6,6 +6,7 @@ import { assetMediaUrl } from '../../../shared/asset-library';
 import type { SignupGrantUsage } from '../../../shared/signup-grant';
 import { I18nProvider } from '../i18n/I18n';
 import { WorkspaceChromeContext, type WorkspaceChrome } from '../motion/WorkspaceChromeContext';
+import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { clearAdsHeroGuestDraft, clearAdsStudioSeed, consumeAdsHeroGuestDraft } from './adsStudioSeed';
 
@@ -13,6 +14,7 @@ import { clearAdsHeroGuestDraft, clearAdsStudioSeed, consumeAdsHeroGuestDraft } 
 
 const hubMockState = vi.hoisted(() => ({
   cloudGuest: false,
+  hydrating: false,
   accountEpoch: 0,
   uploadLibraryAsset: vi.fn(),
   account: null as {
@@ -33,6 +35,7 @@ vi.mock('../utils/cloudRuntime', async importOriginal => {
   return {
     ...actual,
     useIsKnownCloudGuest: () => hubMockState.cloudGuest,
+    useIsCloudAuthHydrating: () => hubMockState.hydrating,
     usePrivateCacheEpoch: () => hubMockState.accountEpoch,
   };
 });
@@ -78,6 +81,7 @@ describe('ScenarioHub review regressions', () => {
 
   beforeEach(() => {
     hubMockState.cloudGuest = false;
+    hubMockState.hydrating = false;
     hubMockState.accountEpoch = 0;
     hubMockState.account = null;
     hubMockState.uploadLibraryAsset.mockReset();
@@ -161,6 +165,56 @@ describe('ScenarioHub review regressions', () => {
     }));
   });
 
+  it.each(['popup', 'redirect', 'cancel'])('handles a cold guest choosing a product photo before sign-in via %s', async mode => {
+    const handoff = vi.fn();
+    const file = new File(['product'], 'photo.png', { type: 'image/png' });
+    const requests: EntitlementModalRequest[] = [];
+    const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
+    const renderPicker = () => act(async () => root.render(
+      <I18nProvider initialLocale="en">
+        <AdsPhotoHandoff.Provider value={handoff}><ProductPhotoButton active /></AdsPhotoHandoff.Provider>
+      </I18nProvider>,
+    ));
+    try {
+      hubMockState.hydrating = true;
+      hubMockState.uploadLibraryAsset.mockResolvedValue({ id: 'photo', currentVersionId: 'v1' });
+      await renderPicker();
+      const input = host.querySelector<HTMLInputElement>('input[type=file]')!;
+      Object.defineProperty(input, 'files', { value: [file] });
+      await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+      expect(requests).toHaveLength(0);
+      hubMockState.hydrating = false;
+      hubMockState.cloudGuest = true;
+      await renderPicker();
+      expect(requests).toHaveLength(1);
+      expect(host.querySelector('button')?.disabled).toBe(false);
+      expect(hubMockState.uploadLibraryAsset).not.toHaveBeenCalled();
+      if (mode === 'redirect') {
+        requests[0].onBeforeAuthRedirect!();
+        await act(async () => root.render(null));
+      }
+      hubMockState.cloudGuest = false;
+      await renderPicker();
+      expect(hubMockState.uploadLibraryAsset).not.toHaveBeenCalled();
+      if (mode === 'popup') {
+        await act(async () => { await requests[0].onAuthSuccess!(); });
+        expect(hubMockState.uploadLibraryAsset).toHaveBeenCalledExactlyOnceWith(file, expect.anything());
+        expect(handoff).toHaveBeenCalledOnce();
+      } else if (mode === 'redirect') {
+        const retry = document.querySelector<HTMLButtonElement>('.hf-toast-viewport button')!;
+        const pick = vi.spyOn(host.querySelector<HTMLInputElement>('input[type=file]')!, 'click');
+        await act(async () => retry.click());
+        expect(pick).toHaveBeenCalledOnce();
+        expect(handoff).not.toHaveBeenCalled();
+      } else {
+        expect(handoff).not.toHaveBeenCalled();
+        expect(host.querySelector('button')?.disabled).toBe(false);
+      }
+    } finally {
+      unsubscribe();
+    }
+  });
+
   it('keeps the picker available without navigating on cancellation or failed upload', async () => {
     const handoff = vi.fn();
     hubMockState.uploadLibraryAsset.mockRejectedValue(new Error('offline'));
@@ -175,7 +229,8 @@ describe('ScenarioHub review regressions', () => {
     Object.defineProperty(input, 'files', { value: [new File(['test'], 'test.png', { type: 'image/png' })] });
     await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(handoff).not.toHaveBeenCalled();
-    expect(host.querySelector('[role=alert]')?.textContent).toContain('test.png');
+    expect(host.querySelector('[role=alert]')).toBeNull();
+    expect(document.querySelector('.hf-toast-viewport [role=alert]')?.textContent).toContain('test.png');
     expect(host.querySelector('button')?.disabled).toBe(false);
   });
 
