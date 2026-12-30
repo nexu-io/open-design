@@ -70,8 +70,8 @@ jobs:
         tests/cloud/studio-first-screen.test.ts tests/design-mcp.test.ts tests/editor-urls.test.ts tests/game-asset-manifest-and-preservation.test.ts
         tests/html-community-detail-browser.test.mjs tests/integration.test.ts tests/mcp-upgrade.test.ts tests/performance-lifecycle.test.ts
         tests/product-identity.test.ts tests/server.test.ts tests/studio-csp-previews-browser.test.mjs
-      # Every runtime job runs its part of these two (see split-node-tests.mjs).
-      SPLIT_TESTS: tests/game-projects.test.ts tests/super-agent.test.ts
+      # Every runtime job runs its part of these (see split-node-tests.mjs).
+      SPLIT_TESTS: tests/game-projects.test.ts tests/super-agent.test.ts tests/lint.test.ts
       HYPERFRAMES_BROWSER_PATH: /usr/bin/google-chrome
       HYPERFRAMES_FFMPEG_PATH: /usr/bin/ffmpeg
       HYPERFRAMES_FFPROBE_PATH: /usr/bin/ffprobe
