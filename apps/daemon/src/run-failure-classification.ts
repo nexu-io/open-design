@@ -1865,9 +1865,9 @@ function isGenericCoarseErrorCode(code: string): boolean {
 export function canonicalErrorCodeForFailure(
   failure: Pick<RunFailureClassification, 'failure_category' | 'failure_detail'> | null | undefined,
   options: {
-    currentErrorCode?: string | null;
-    agentId?: string | null;
-    isVelaKeyBalance?: boolean;
+    currentErrorCode?: string | null | undefined;
+    agentId?: string | null | undefined;
+    isVelaKeyBalance?: boolean | undefined;
   } = {},
 ): string | undefined {
   const rawCurrent = readString(options.currentErrorCode);

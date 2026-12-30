@@ -164,7 +164,7 @@ describe('OPEND-9028 diagnostics & Tracert canonical error_code backfill', () =>
 
         const run = runs.create({ projectId: null, conversationId: null, agentId });
         lifecycle.install({
-          run,
+          run: run as never,
           body: { agentId, message: 'hello', currentPrompt: 'hello' },
           requestAnalyticsContext: { deviceId: 'dev-9028', sessionId: 'sess-9028', clientType: 'desktop' } as never,
         });

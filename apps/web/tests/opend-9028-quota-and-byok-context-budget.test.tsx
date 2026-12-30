@@ -148,9 +148,12 @@ describe('OPEND-9028 pure BYOK API context budget compaction', () => {
       createdAt: 1000,
     });
 
-    let sentBody: { messages?: Array<{ role: string; content: string }> } | null = null;
+    let sentMessages: Array<{ role: string; content: string }> = [];
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
-      sentBody = JSON.parse(String(init?.body ?? '{}'));
+      const parsed = JSON.parse(String(init?.body ?? '{}')) as {
+        messages?: Array<{ role: string; content: string }>;
+      };
+      sentMessages = parsed.messages ?? [];
       const encoder = new TextEncoder();
       const stream = new ReadableStream({
         start(controller) {
@@ -175,7 +178,6 @@ describe('OPEND-9028 pure BYOK API context budget compaction', () => {
     expect(onError).not.toHaveBeenCalled();
     expect(onDone).toHaveBeenCalledOnce();
     expect(fetchSpy).toHaveBeenCalledOnce();
-    const sentMessages = sentBody?.messages ?? [];
     expect(sentMessages.length).toBeGreaterThan(0);
     expect(sentMessages[sentMessages.length - 1]?.content).toBe('Make the CTA button larger');
     expect(
