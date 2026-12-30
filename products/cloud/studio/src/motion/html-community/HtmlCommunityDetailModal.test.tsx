@@ -6,6 +6,7 @@ import { apiUrl } from '../../../../shared/api-paths';
 import type { HtmlCommunityCategory, HtmlCommunityComment, HtmlCommunityItem } from '../../../../shared/html-community';
 import { ensureLocaleNamespaces, I18nProvider } from '../../i18n/I18n';
 import { HtmlCommunityDetailModal } from './HtmlCommunityDetailModal';
+import { HtmlCommunityLayout } from './htmlCommunityLayout';
 import { subscribeEntitlementModal } from '../entitlementModalBus';
 import { HtmlCommunityApiError, htmlCommunityClient } from './htmlCommunityClient';
 
@@ -220,6 +221,8 @@ describe('HtmlCommunityDetailModal', () => {
         itemId="item-1" poolItems={SAMPLE_ITEMS} onClose={() => {}} onRemix={() => {}}
         onItemUpdated={() => {}} onSelectTopic={() => {}} /></I18nProvider>);
     });
+    expect(document.querySelector('[data-action="share"]')).toBeNull();
+    expect(document.querySelector('.om-html-detail-share-row a[href^="https://x.com/intent/tweet"]')).not.toBeNull();
     const copy = document.querySelector('.om-html-detail-seo-fold')?.textContent;
     expect(copy).toContain('作品介绍与常见问题');
     expect(copy).toContain('做同款');
@@ -843,5 +846,92 @@ describe('HtmlCommunityDetailModal', () => {
     });
     expect(document.body.querySelector('.om-html-detail-aside')?.textContent).toContain('Persisted pin note');
     expect(document.body.textContent).not.toContain('Copy embed code');
+  });
+
+  it('opens a share popover from the rail button with share link input, copy link, and share on X', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+
+    await act(async () => {
+      root = createRoot(container);
+      root.render(
+        <I18nProvider locale="en">
+          <HtmlCommunityLayout.Provider value="workspace">
+            <HtmlCommunityDetailModal
+              itemId="item-1"
+              poolItems={SAMPLE_ITEMS}
+              onClose={() => {}}
+              onRemix={() => {}}
+              onItemUpdated={() => {}}
+              onSelectTopic={() => {}}
+            />
+          </HtmlCommunityLayout.Provider>
+        </I18nProvider>,
+      );
+      await flushMicrotasks();
+    });
+
+    const shareBtn = document.body.querySelector<HTMLButtonElement>('[data-action="share"] button');
+    expect(shareBtn).not.toBeNull();
+    expect(shareBtn!.disabled).toBe(false);
+
+    await act(async () => {
+      shareBtn!.click();
+      await flushMicrotasks();
+    });
+
+    const popover = document.body.querySelector('.om-html-detail-share-popover');
+    expect(popover).not.toBeNull();
+
+    const urlInput = popover!.querySelector<HTMLInputElement>('.om-html-detail-share-url-input');
+    expect(urlInput).not.toBeNull();
+    expect(urlInput!.readOnly).toBe(true);
+    expect(urlInput!.value).toBe('https://open-design.app/artifact/item-1?ref=alice');
+
+    const copyBtn = popover!.querySelector<HTMLButtonElement>('.om-html-detail-share-copy-btn');
+    expect(copyBtn).not.toBeNull();
+    await act(async () => {
+      copyBtn!.click();
+      await flushMicrotasks();
+    });
+    expect(writeText).toHaveBeenCalledWith('https://open-design.app/artifact/item-1?ref=alice');
+    expect(copyBtn!.textContent).toContain('Copied');
+
+    // Cloud user-published items use strict frame-ancestors CSP and must not offer broken external embed snippets.
+    expect(popover!.textContent).not.toContain('Copy embed code');
+
+    const shareXLink = popover!.querySelector<HTMLAnchorElement>('a.om-html-detail-share-action-btn');
+    expect(shareXLink).not.toBeNull();
+    expect(shareXLink!.href).toContain('https://x.com/intent/tweet');
+    const shareXParams = new URL(shareXLink!.href).searchParams;
+    expect(shareXParams.get('url')).toBe(`${window.location.origin}/html-explore/work-item-1`);
+    expect(shareXParams.get('text')).toBe('Check out "Orbital Synth" on OpenDesign Explore');
+
+    // Close rail popover and verify the Details & Comments drawer merges share actions into its top action row.
+    await act(async () => {
+      shareBtn!.click();
+      await flushMicrotasks();
+    });
+    const commentsBtn = document.body.querySelector<HTMLButtonElement>('[data-action="comments"] button')!;
+    await act(async () => {
+      commentsBtn.click();
+      await flushMicrotasks();
+    });
+    const aside = document.body.querySelector('.om-html-detail-aside');
+    expect(aside).not.toBeNull();
+    expect(aside!.querySelector('.om-html-detail-share-row')).toBeNull();
+
+    const asideShareBtn = aside!.querySelector<HTMLButtonElement>('.om-html-detail-action-row button[aria-label="Share"]');
+    expect(asideShareBtn).not.toBeNull();
+    await act(async () => {
+      asideShareBtn!.click();
+      await flushMicrotasks();
+    });
+    const asidePopover = document.body.querySelector('.om-html-detail-share-popover');
+    expect(asidePopover).not.toBeNull();
+    expect(asidePopover!.querySelector<HTMLInputElement>('.om-html-detail-share-url-input')?.value).toBe('https://open-design.app/artifact/item-1?ref=alice');
   });
 });

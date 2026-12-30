@@ -729,3 +729,212 @@ describe('OPEND-8364: Catalog non-TV modality filtering & video estimate audio c
     );
   });
 });
+
+describe('OPEND-9230: USD fields on quotes, GET /quotes/:quoteId, text-only token billing, and 402 requiredUsd', () => {
+  it('emits baselineCostUsd, retakeCapUsd, and usageBilledTextNodeCount on quote-confirmations and GET /quotes/:quoteId', async () => {
+    const graph = {
+      nodes: [
+        { id: 'txt-1', type: 'text', position: { x: 0, y: 0 }, data: { model: 'gemini-3.8-flash', prompt: 'Write outline' } },
+        { id: 'img-1', type: 'image', position: { x: 200, y: 0 }, data: { model: 'opendesign:nano-banana-3', prompt: 'Hero frame' } },
+      ],
+      edges: [],
+    };
+    const graphText = JSON.stringify(graph);
+    const queryImpl = async (sql: string) => {
+      if (sql.includes('SELECT p.owner_member_id, p.visibility FROM tv_projects')) {
+        return { rows: [{ owner_member_id: 'm-1', visibility: 'team' }], rowCount: 1 };
+      }
+      if (sql.includes('SELECT graph::text, revision::text FROM tv_canvases')) {
+        return { rows: [{ graph: graphText, revision: '1' }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    };
+    const db = { query: queryImpl, async connect() { return { query: queryImpl, release() {} }; } } as unknown as Pool;
+    const amr = { async membership() { return ACTOR; } } as unknown as Amr;
+    const fakeFetch: typeof fetch = async (input) => {
+      if (String(input).includes('/v1/media/models')) {
+        return new Response(JSON.stringify({ models: [{ id: 'nano-banana-3', kind: 'image' }] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ exact: true, range: false, credits: 181_660 }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    };
+    const mediaApi = pilotMedia(
+      { AMR_API_INTERNAL_URL: 'https://amr.internal', AMR_INTERNAL_TOKEN: 'secret-token' },
+      fakeFetch,
+    );
+    const app = new Hono<CloudEnv>();
+    app.use('*', async (c, next) => {
+      c.set('actor', ACTOR);
+      c.set('sessionSecret', 'session-secret-xyz');
+      await next();
+    });
+    app.route('/', quotes(db, amr, mediaApi, 'test-secret'));
+
+    // 1. Mixed batch (1 image + 1 text node)
+    const mixedRes = await app.request('http://opentv.test/projects/p-1/quote-confirmations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ canvasId: 'c-1', expectedRevision: '1', batchId: 'mixed-1' }),
+    });
+    assert.equal(mixedRes.status, 200);
+    const mixedCard = (await mixedRes.json()) as {
+      baselineCost: string;
+      baselineCostUsd: number;
+      retakeCap: string;
+      retakeCapUsd: number;
+      usageBilledTextNodeCount?: number;
+    };
+    assert.equal(mixedCard.baselineCost, '181660');
+    assert.equal(mixedCard.baselineCostUsd, 18.166);
+    assert.equal(mixedCard.retakeCap, '36332');
+    assert.equal(mixedCard.retakeCapUsd, 3.6332);
+    assert.equal(mixedCard.usageBilledTextNodeCount, 1);
+
+    // 2. Text-only batch -> baselineCostUsd = 0, usageBilledTextNodeCount = 1
+    const textRes = await app.request('http://opentv.test/projects/p-1/quote-confirmations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ canvasId: 'c-1', expectedRevision: '1', batchId: 'text-only', nodeId: 'txt-1' }),
+    });
+    assert.equal(textRes.status, 200);
+    const textCard = (await textRes.json()) as {
+      baselineCost: string;
+      baselineCostUsd: number;
+      retakeCapUsd: number;
+      usageBilledTextNodeCount?: number;
+    };
+    assert.equal(textCard.baselineCost, '0');
+    assert.equal(textCard.baselineCostUsd, 0);
+    assert.equal(textCard.retakeCapUsd, 0);
+    assert.equal(textCard.usageBilledTextNodeCount, 1);
+
+    // 3. Media-only batch -> omits usageBilledTextNodeCount
+    const mediaRes = await app.request('http://opentv.test/projects/p-1/quote-confirmations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ canvasId: 'c-1', expectedRevision: '1', batchId: 'media-only', nodeId: 'img-1' }),
+    });
+    assert.equal(mediaRes.status, 200);
+    const mediaCard = (await mediaRes.json()) as {
+      baselineCostUsd: number;
+      retakeCapUsd: number;
+      usageBilledTextNodeCount?: number;
+    };
+    assert.equal(mediaCard.baselineCostUsd, 18.166);
+    assert.equal(mediaCard.retakeCapUsd, 3.6332);
+    assert.equal(mediaCard.usageBilledTextNodeCount, undefined);
+
+    // 4. GET /quotes/:quoteId returns USD fields alongside legacy snake_case columns
+    const { quotes: quoteStatusRouter } = await import('../routes/pilot/index.ts');
+    const quoteStatusDb = {
+      async query() {
+        return {
+          rows: [{
+            quote_id: 'q-123',
+            project_id: 'p-1',
+            batch_id: 'b-1',
+            execution_id: 'exec-1',
+            baseline_cost: '181660',
+            reserved_cost: '4000',
+            expires_at: new Date().toISOString(),
+          }],
+        };
+      },
+    } as unknown as Pool;
+    const statusApp = new Hono<CloudEnv>();
+    statusApp.use('*', async (c, next) => {
+      c.set('actor', ACTOR);
+      await next();
+    });
+    statusApp.route('/quotes', quoteStatusRouter(quoteStatusDb));
+    const statusRes = await statusApp.request('http://opentv.test/quotes/q-123');
+    assert.equal(statusRes.status, 200);
+    const statusRow = (await statusRes.json()) as {
+      baseline_cost: string;
+      baselineCostUsd: number;
+      retakeCap: string;
+      retakeCapUsd: number;
+      reservedCostUsd: number;
+    };
+    assert.equal(statusRow.baseline_cost, '181660');
+    assert.equal(statusRow.baselineCostUsd, 18.166);
+    assert.equal(statusRow.retakeCap, '36332');
+    assert.equal(statusRow.retakeCapUsd, 3.6332);
+    assert.equal(statusRow.reservedCostUsd, 0.4);
+  });
+
+  it('extracts structured requiredUsd on cloud media 402 errors without raw Required credits text', async () => {
+    const { extractRequiredUsdFromError, replaceRequiredCreditsWithUsd } = await import(
+      '../../../../../packages/opentv-contracts/quote-usd.ts'
+    );
+    assert.equal(extractRequiredUsdFromError('Insufficient credits (Required credits: 181660)'), 18.166);
+    assert.equal(extractRequiredUsdFromError('Insufficient credits (Required credits: 12,345)'), 1.2345);
+    assert.equal(extractRequiredUsdFromError('Insufficient balance (Required: $1,234.56)'), 1234.56);
+    assert.equal(extractRequiredUsdFromError('', { error: { required_credits: 40 } }), 0.004);
+    assert.equal(extractRequiredUsdFromError('', { requiredUsd: 2.5 }), 2.5);
+    assert.equal(
+      replaceRequiredCreditsWithUsd('Insufficient balance (Required credits: 181660)'),
+      'Insufficient balance (Required: $18.17)',
+    );
+    assert.equal(
+      replaceRequiredCreditsWithUsd('Insufficient balance (Required credits: 12,345)'),
+      'Insufficient balance (Required: $1.23)',
+    );
+
+    const fakeFetch: typeof fetch = async () =>
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 'INSUFFICIENT_BALANCE',
+            message: 'Insufficient balance (Required credits: 181660)',
+            required_credits: 181660,
+          },
+        }),
+        { status: 402, headers: { 'content-type': 'application/json' } },
+      );
+    const mediaApi = pilotMedia(
+      { AMR_API_INTERNAL_URL: 'https://amr.internal', AMR_INTERNAL_TOKEN: 'secret-token' },
+      fakeFetch,
+    );
+    // Verify requiredUsd survives enrichNodePricingError / NodePricingDenied through POST /quote-confirmations
+    const graphText = JSON.stringify({
+      nodes: [{ id: 'img-1', type: 'image', position: { x: 0, y: 0 }, data: { model: 'opendesign:nano-banana-3' } }],
+      edges: [],
+    });
+    const queryImpl = async (sql: string) => {
+      if (sql.includes('SELECT p.owner_member_id, p.visibility FROM tv_projects')) {
+        return { rows: [{ owner_member_id: 'm-1', visibility: 'team' }], rowCount: 1 };
+      }
+      if (sql.includes('SELECT graph::text, revision::text FROM tv_canvases')) {
+        return { rows: [{ graph: graphText, revision: '1' }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    };
+    const db = { query: queryImpl, async connect() { return { query: queryImpl, release() {} }; } } as unknown as Pool;
+    const amr = { async membership() { return ACTOR; } } as unknown as Amr;
+    const app = new Hono<CloudEnv>();
+    app.use('*', async (c, next) => {
+      c.set('actor', ACTOR);
+      c.set('sessionSecret', 'session-secret-xyz');
+      await next();
+    });
+    app.route('/', quotes(db, amr, mediaApi, 'test-secret'));
+
+    const res402 = await app.request('http://opentv.test/projects/p-1/quote-confirmations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ canvasId: 'c-1', expectedRevision: '1', batchId: 'b-402' }),
+    });
+    assert.equal(res402.status, 402);
+    const body402 = (await res402.json()) as { error?: string; message?: string; requiredUsd?: number };
+    assert.equal(body402.error, 'INSUFFICIENT_BALANCE');
+    assert.equal(body402.requiredUsd, 18.166);
+    assert.match(body402.message ?? '', /Required: \$18\.17/);
+    assert.doesNotMatch(body402.message ?? '', /Required credits/i);
+  });
+});

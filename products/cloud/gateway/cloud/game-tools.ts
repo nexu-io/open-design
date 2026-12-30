@@ -834,7 +834,8 @@ export function createCloudGameTools(options: CloudGameToolsOptions): CloudGameT
             chatId: claims.chatId, pilotRequestId: claims.turnId,
           });
           detail = recorded.project;
-          contentChanged = recorded.contentChanged;
+          // Presentation reports edits saved by this call. Turn completion also considers earlier saves.
+          contentChanged = Boolean(recorded.version && recorded.contentChanged);
         } catch {
           detail = await designs.get(projectId);
         }
