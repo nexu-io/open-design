@@ -30,6 +30,7 @@ import type {
 import { createChannelRouter } from '../../src/channels/router.ts';
 import { CloudError } from '../../src/contracts/errors.ts';
 import { createAssetReadAliasRoutes } from '../../src/routes/assets.ts';
+import { createFeishuSimulator } from '../harness/channel-simulator-feishu.ts';
 
 export function makeFeishuTestChannel(overrides: Partial<DecryptedChannel> = {}): DecryptedChannel {
   const now = new Date().toISOString();
@@ -1391,6 +1392,591 @@ test('Feishu tenant token cache isolates credentials by workspace/owner/channel/
     assert.equal(authCalls.length, 7, 'testConnection must not populate tokenCache from drafts');
   } finally {
     clearFeishuTokenCache();
+  }
+});
+
+test('Feishu delivers MP4 as msg_type=media and OPUS as msg_type=audio, logs errors, and degrades to stream file fallback', async () => {
+  clearFeishuTokenCache();
+  const feishuChannel = makeTestChannel({
+    id: 'ch-media-delivery',
+    credentials: { appId: 'cli_media', appSecret: 'sec_media_test' },
+  });
+
+  // 1. Happy path: MP4 (with and without cover), OPUS, MP3, PDF, and WebM-with-opus-codec
+  const uploadedForms: Array<{ fileType: string; fileName: string; duration: string | null }> = [];
+  const uploadedImageNames: string[] = [];
+  const sentMessages: Array<{ url: string; body: Record<string, unknown> }> = [];
+  let fileSeq = 0;
+
+  const happyFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    const u = String(url);
+    if (u.includes('/tenant_access_token/')) {
+      return Response.json({ code: 0, tenant_access_token: 'tok-media-1', expire: 7200 });
+    }
+    if (u.includes('/im/v1/images')) {
+      const form = init?.body as FormData;
+      const img = form.get('image') as File;
+      uploadedImageNames.push(img.name);
+      return Response.json({ code: 0, data: { image_key: `img_cover_${uploadedImageNames.length}` } });
+    }
+    if (u.includes('/im/v1/files')) {
+      const form = init?.body as FormData;
+      const fileType = String(form.get('file_type') ?? '');
+      const fileName = String(form.get('file_name') ?? '');
+      const duration = form.get('duration') === null ? null : String(form.get('duration'));
+      uploadedForms.push({ fileType, fileName, duration });
+      fileSeq += 1;
+      return Response.json({ code: 0, data: { file_key: `fk_${fileType}_${fileSeq}` } });
+    }
+    const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+    sentMessages.push({ url: u, body });
+    return Response.json({ code: 0, data: { message_id: `om_ok_${sentMessages.length}` } });
+  }) as typeof fetch;
+
+  try {
+    await feishuAdapter.sendMessage(
+      feishuChannel,
+      {
+        chatId: 'oc_media_1',
+        threadId: 'omt_media_thread',
+        replyToMessageId: 'om_user_media',
+        title: 'Media Bundle Ready',
+        cardTone: 'done',
+        text: 'Video and audio deliverables are attached.',
+        media: [
+          {
+            kind: 'video',
+            filename: 'promo.mp4',
+            mimeType: 'video/mp4',
+            bytes: Buffer.from('mp4-with-cover'),
+            durationMs: 15_000,
+            coverImageBytes: Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+            coverImageMimeType: 'image/jpeg',
+          },
+          {
+            kind: 'video',
+            filename: 'raw-clip',
+            mimeType: 'video/mp4',
+            bytes: Buffer.from('mp4-no-cover'),
+          },
+          {
+            kind: 'audio',
+            filename: 'chime.opus',
+            mimeType: 'audio/opus',
+            bytes: Buffer.from('opus-bytes'),
+            durationMs: 3_200,
+          },
+          {
+            kind: 'audio',
+            filename: 'voiceover.mp3',
+            mimeType: 'audio/mpeg',
+            bytes: Buffer.from('mp3-bytes'),
+          },
+          {
+            kind: 'file',
+            filename: 'report.pdf',
+            mimeType: 'application/pdf',
+            bytes: Buffer.from('pdf-bytes'),
+          },
+          {
+            kind: 'video',
+            filename: 'capture.webm',
+            mimeType: 'video/webm; codecs="vp9, opus"',
+            bytes: Buffer.from('webm-bytes'),
+          },
+        ],
+      },
+      happyFetch,
+    );
+
+    assert.deepEqual(uploadedForms, [
+      { fileType: 'mp4', fileName: 'promo.mp4', duration: '15000' },
+      { fileType: 'mp4', fileName: 'raw-clip.mp4', duration: null },
+      { fileType: 'opus', fileName: 'chime.opus', duration: '3200' },
+      { fileType: 'stream', fileName: 'voiceover.mp3', duration: null },
+      { fileType: 'pdf', fileName: 'report.pdf', duration: null },
+      { fileType: 'stream', fileName: 'capture.webm', duration: null },
+    ]);
+
+    const followUps = sentMessages.filter((m) => m.body.msg_type !== 'interactive');
+    assert.equal(followUps.length, 6);
+    assert.equal(followUps[0]!.body.msg_type, 'media');
+    assert.deepEqual(JSON.parse(String(followUps[0]!.body.content)), {
+      file_key: 'fk_mp4_1',
+      image_key: 'img_cover_1',
+    });
+    assert.equal(followUps[0]!.body.reply_in_thread, true);
+
+    assert.equal(followUps[1]!.body.msg_type, 'media');
+    assert.deepEqual(JSON.parse(String(followUps[1]!.body.content)), {
+      file_key: 'fk_mp4_2',
+    });
+
+    assert.equal(followUps[2]!.body.msg_type, 'audio');
+    assert.deepEqual(JSON.parse(String(followUps[2]!.body.content)), {
+      file_key: 'fk_opus_3',
+    });
+    assert.equal(followUps[2]!.body.reply_in_thread, true);
+
+    assert.equal(followUps[3]!.body.msg_type, 'file');
+    assert.deepEqual(JSON.parse(String(followUps[3]!.body.content)), { file_key: 'fk_stream_4' });
+
+    assert.equal(followUps[4]!.body.msg_type, 'file');
+    assert.deepEqual(JSON.parse(String(followUps[4]!.body.content)), { file_key: 'fk_pdf_5' });
+
+    assert.equal(followUps[5]!.body.msg_type, 'file');
+    assert.deepEqual(JSON.parse(String(followUps[5]!.body.content)), { file_key: 'fk_stream_6' });
+
+    // 2. Send rejection on media/audio logs warning, re-uploads as file_type=stream, and sends msg_type=file with the fresh stream key
+    const fallbackUploads: Array<{ fileType: string; fileName: string }> = [];
+    const fallbackMsgs: Array<{ msgType: string; content: Record<string, unknown> }> = [];
+    const warnCalls: unknown[][] = [];
+    const origWarn = console.warn;
+    let fbSeq = 0;
+    console.warn = (...args: unknown[]) => {
+      warnCalls.push(args);
+    };
+    try {
+      const rejectMediaFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+        const u = String(url);
+        if (u.includes('/tenant_access_token/')) {
+          return Response.json({ code: 0, tenant_access_token: 'tok-media-1', expire: 7200 });
+        }
+        if (u.includes('/im/v1/files')) {
+          const form = init?.body as FormData;
+          const fileType = String(form.get('file_type') ?? '');
+          const fileName = String(form.get('file_name') ?? '');
+          fallbackUploads.push({ fileType, fileName });
+          fbSeq += 1;
+          return Response.json({ code: 0, data: { file_key: `fb_${fileType}_${fbSeq}` } });
+        }
+        const body = JSON.parse(String(init?.body ?? '{}')) as { msg_type: string; content: string };
+        if (body.msg_type === 'interactive') {
+          return Response.json({ code: 0, data: { message_id: 'om_card_fb' } });
+        }
+        const parsedContent = JSON.parse(body.content) as Record<string, unknown>;
+        fallbackMsgs.push({ msgType: body.msg_type, content: parsedContent });
+        if (body.msg_type === 'media') {
+          return Response.json({ code: 230055, msg: 'media rejected' }, { status: 400 });
+        }
+        if (body.msg_type === 'audio') {
+          return Response.json({ code: 230001, msg: 'audio rejected' }, { status: 200 });
+        }
+        return Response.json({ code: 0, data: { message_id: 'om_fb_ok' } });
+      }) as typeof fetch;
+
+      await feishuAdapter.sendMessage(
+        feishuChannel,
+        {
+          chatId: 'oc_media_fb',
+          title: 'Fallback Test',
+          cardTone: 'done',
+          text: 'Testing fallback.',
+          media: [
+            { kind: 'video', filename: 'promo.mp4', mimeType: 'video/mp4', bytes: Buffer.from('mp4-bytes') },
+            { kind: 'audio', filename: 'voice.opus', mimeType: 'audio/opus', bytes: Buffer.from('opus-bytes') },
+          ],
+        },
+        rejectMediaFetch,
+      );
+    } finally {
+      console.warn = origWarn;
+    }
+
+    assert.deepEqual(fallbackUploads, [
+      { fileType: 'mp4', fileName: 'promo.mp4' },
+      { fileType: 'opus', fileName: 'voice.opus' },
+      { fileType: 'stream', fileName: 'promo.mp4' },
+      { fileType: 'stream', fileName: 'voice.opus' },
+    ]);
+    assert.deepEqual(fallbackMsgs, [
+      { msgType: 'media', content: { file_key: 'fb_mp4_1' } },
+      { msgType: 'file', content: { file_key: 'fb_stream_3' } },
+      { msgType: 'audio', content: { file_key: 'fb_opus_2' } },
+      { msgType: 'file', content: { file_key: 'fb_stream_4' } },
+    ]);
+    assert.ok(
+      warnCalls.length >= 2,
+      `Expected warning logs on failed media/audio delivery, got ${warnCalls.length}`,
+    );
+
+    // 3. Primary upload failure for opus/mp4 falls back to stream upload and delivers as msg_type=file; 403 auth error fails fast without stream retry
+    const uploadFallbackCalls: Array<{ fileType: string; fileName: string }> = [];
+    const uploadFallbackSends: Array<{ msgType: string; content: Record<string, unknown> }> = [];
+    const warnCalls2: unknown[][] = [];
+    console.warn = (...args: unknown[]) => {
+      warnCalls2.push(args);
+    };
+    try {
+      const uploadFailFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+        const u = String(url);
+        if (u.includes('/tenant_access_token/')) {
+          return Response.json({ code: 0, tenant_access_token: 'tok-media-1', expire: 7200 });
+        }
+        if (u.includes('/im/v1/files')) {
+          const form = init?.body as FormData;
+          const fileType = String(form.get('file_type') ?? '');
+          const fileName = String(form.get('file_name') ?? '');
+          uploadFallbackCalls.push({ fileType, fileName });
+          if (fileType === 'opus') {
+            return Response.json({ code: 234001, msg: 'invalid opus payload' }, { status: 400 });
+          }
+          if (fileType === 'mp4') {
+            return Response.json({ code: 99991672, msg: 'forbidden' }, { status: 403 });
+          }
+          return Response.json({ code: 0, data: { file_key: `fk_upfb_${uploadFallbackCalls.length}` } });
+        }
+        const body = JSON.parse(String(init?.body ?? '{}')) as { msg_type: string; content: string };
+        if (body.msg_type === 'interactive') {
+          return Response.json({ code: 0, data: { message_id: 'om_card_upfb' } });
+        }
+        uploadFallbackSends.push({ msgType: body.msg_type, content: JSON.parse(body.content) as Record<string, unknown> });
+        return Response.json({ code: 0, data: { message_id: 'om_upfb_ok' } });
+      }) as typeof fetch;
+
+      await feishuAdapter.sendMessage(
+        feishuChannel,
+        {
+          chatId: 'oc_media_upfb',
+          title: 'Upload Fallback Test',
+          cardTone: 'done',
+          text: 'Testing upload fallback.',
+          media: [
+            { kind: 'audio', filename: 'broken.opus', mimeType: 'audio/opus', bytes: Buffer.from('not-real-opus') },
+            { kind: 'video', filename: 'denied.mp4', mimeType: 'video/mp4', bytes: Buffer.from('mp4-403') },
+          ],
+        },
+        uploadFailFetch,
+      );
+    } finally {
+      console.warn = origWarn;
+    }
+
+    assert.deepEqual(uploadFallbackCalls, [
+      { fileType: 'opus', fileName: 'broken.opus' },
+      { fileType: 'stream', fileName: 'broken.opus' },
+      { fileType: 'mp4', fileName: 'denied.mp4' },
+    ]);
+    assert.deepEqual(uploadFallbackSends, [
+      { msgType: 'file', content: { file_key: 'fk_upfb_2' } },
+    ]);
+    assert.ok(warnCalls2.length >= 2);
+
+    // 3b. HTTP 400 Feishu scope/target errors, 5xx errors, and network throws must NOT trigger duplicate stream re-uploads;
+    //     extensionless MP4 stream fallback preserves `.mp4` suffix and `.ogg` opus normalizes to non-empty stem.
+    const guardUploads: Array<{ fileType: string; fileName: string }> = [];
+    const guardSends: Array<{ msgType: string }> = [];
+    const warnCalls3: unknown[][] = [];
+    console.warn = (...args: unknown[]) => {
+      warnCalls3.push(args);
+    };
+    try {
+      let guardSendIdx = 0;
+      const guardFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+        const u = String(url);
+        if (u.includes('/tenant_access_token/')) {
+          return Response.json({ code: 0, tenant_access_token: 'tok-media-1', expire: 7200 });
+        }
+        if (u.includes('/im/v1/files')) {
+          const form = init?.body as FormData;
+          const fileType = String(form.get('file_type') ?? '');
+          const fileName = String(form.get('file_name') ?? '');
+          guardUploads.push({ fileType, fileName });
+          if (fileName === 'scope-400.mp4') {
+            return Response.json({ code: 99991672, msg: 'missing scope' }, { status: 400 });
+          }
+          return Response.json({ code: 0, data: { file_key: `fk_guard_${guardUploads.length}` } });
+        }
+        const body = JSON.parse(String(init?.body ?? '{}')) as { msg_type: string };
+        if (body.msg_type === 'interactive') {
+          return Response.json({ code: 0, data: { message_id: 'om_card_guard' } });
+        }
+        guardSends.push({ msgType: body.msg_type });
+        guardSendIdx += 1;
+        if (guardSendIdx === 1) {
+          throw new Error('socket hang up');
+        }
+        if (guardSendIdx === 2) {
+          return Response.json({ code: 500, msg: 'upstream unavailable' }, { status: 503 });
+        }
+        if (guardSendIdx === 3) {
+          return Response.json({ code: 230055, msg: 'format rejected' }, { status: 400 });
+        }
+        return Response.json({ code: 0, data: { message_id: 'om_guard_ok' } });
+      }) as typeof fetch;
+
+      await feishuAdapter.sendMessage(
+        feishuChannel,
+        {
+          chatId: 'oc_media_guard',
+          title: 'Fallback Guard Test',
+          cardTone: 'done',
+          text: 'Guard checks.',
+          media: [
+            { kind: 'video', filename: 'scope-400.mp4', mimeType: 'video/mp4', bytes: Buffer.from('mp4-scope') },
+            { kind: 'video', filename: 'net-err.mp4', mimeType: 'video/mp4', bytes: Buffer.from('mp4-net') },
+            { kind: 'video', filename: 'srv-503.mp4', mimeType: 'video/mp4', bytes: Buffer.from('mp4-503') },
+            { kind: 'video', filename: 'no-ext-video', mimeType: 'video/mp4', bytes: Buffer.from('mp4-noext') },
+            { kind: 'audio', filename: '.ogg', mimeType: 'audio/ogg; codecs=opus', bytes: Buffer.from('ogg-opus') },
+          ],
+        },
+        guardFetch,
+      );
+    } finally {
+      console.warn = origWarn;
+    }
+
+    assert.deepEqual(guardUploads, [
+      { fileType: 'mp4', fileName: 'scope-400.mp4' },
+      { fileType: 'mp4', fileName: 'net-err.mp4' },
+      { fileType: 'mp4', fileName: 'srv-503.mp4' },
+      { fileType: 'mp4', fileName: 'no-ext-video.mp4' },
+      { fileType: 'opus', fileName: 'audio.opus' },
+      { fileType: 'stream', fileName: 'no-ext-video.mp4' },
+    ]);
+    assert.deepEqual(guardSends, [
+      { msgType: 'media' }, // net-err -> threw, NO stream fallback
+      { msgType: 'media' }, // srv-503 -> 503, NO stream fallback
+      { msgType: 'media' }, // no-ext-video -> 230055 -> falls back to stream file
+      { msgType: 'file' },  // no-ext-video stream fallback succeeded
+      { msgType: 'audio' }, // .ogg normalized to audio.opus succeeded
+    ]);
+    assert.ok(warnCalls3.length >= 4);
+
+    // 4. updateMessage path preserves receiveIdType=open_id and delivers MP4/OPUS with native msg_types
+    const patchFollowUpCalls: Array<{ url: string; method: string; body: Record<string, unknown> }> = [];
+    const patchFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('/tenant_access_token/')) {
+        return Response.json({ code: 0, tenant_access_token: 'tok-media-1', expire: 7200 });
+      }
+      if (u.includes('/im/v1/files')) {
+        const form = init?.body as FormData;
+        const ft = String(form.get('file_type') ?? '');
+        return Response.json({ code: 0, data: { file_key: `fk_patch_${ft}` } });
+      }
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      patchFollowUpCalls.push({ url: u, method: init?.method ?? 'GET', body });
+      return Response.json({ code: 0, data: { message_id: 'om_patch_follow' } });
+    }) as typeof fetch;
+
+    await feishuAdapter.updateMessage!(
+      feishuChannel,
+      'om_existing_card',
+      {
+        chatId: 'ou_user_open_id',
+        title: 'Updated Card',
+        cardTone: 'done',
+        text: 'Video done.',
+        contextMeta: { receiveIdType: 'open_id' },
+        media: [
+          { kind: 'video', filename: 'final.mp4', mimeType: 'video/mp4', bytes: Buffer.from('mp4-final') },
+          { kind: 'audio', filename: 'voice.opus', mimeType: 'audio/opus', bytes: Buffer.from('opus-final') },
+        ],
+      },
+      patchFetch,
+    );
+
+    const postCalls = patchFollowUpCalls.filter((c) => c.method === 'POST');
+    assert.equal(postCalls.length, 2);
+    assert.ok(postCalls[0]!.url.includes('receive_id_type=open_id'));
+    assert.equal(postCalls[0]!.body.msg_type, 'media');
+    assert.equal(postCalls[1]!.body.msg_type, 'audio');
+  } finally {
+    clearFeishuTokenCache();
+  }
+});
+
+test('Cloud channel runner attaches cached video thumbnail cover and durationMs to outbound media items', async () => {
+  const mp4Bytes = Buffer.from('00000018667479706d703432', 'hex');
+  const thumbJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+  const thumbRequests: Array<{ assetId: string; spec?: string; enqueueOnMiss?: boolean }> = [];
+
+  const { channelRunner } = createCloudChannelAdapters({
+    cloudBridgeEnabled: false,
+    loadBridge: async () => { throw new Error('unused'); },
+    resolveChannelSession: () => undefined,
+    resolveTrackingActor: async () => undefined,
+    authStore: { findMembership: async () => ({ role: 'editor' } as never) },
+    authMode: 'session',
+    assets: {
+      openAssetVersionFile: async (_actor, ref) => ({
+        metadata: {
+          filename: ref.assetId === 'vid-1' ? 'promo.mp4' : 'no-thumb.mp4',
+          mimeType: 'video/mp4',
+        } as never,
+        status: 200,
+        contentLength: mp4Bytes.byteLength,
+        body: (async function* () { yield mp4Bytes; })(),
+      }),
+      openAssetThumbnail: async (_actor, ref, opts) => {
+        thumbRequests.push({ assetId: ref.assetId, spec: opts?.spec, enqueueOnMiss: opts?.enqueueOnMiss });
+        if (ref.assetId === 'vid-2') {
+          throw new CloudError('NOT_FOUND', 'Thumbnail not ready', { status: 404 });
+        }
+        return {
+          contentType: 'image/jpeg',
+          contentLength: thumbJpeg.byteLength,
+          etag: '"thumb-vid-1"',
+          cached: true,
+          body: (async function* () { yield thumbJpeg; })(),
+        };
+      },
+    },
+    publishApprovals: { require: async () => null },
+    appOrigin: 'https://studio.example.test',
+  });
+
+  const media = await resolveMediaForReply(
+    {
+      store: {} as ChannelStorePort,
+      coordinator: createLocalChannelCoordinator(),
+      runner: channelRunner,
+      publicOrigin: 'https://studio.example.test',
+    },
+    { workspaceId: 'ws-1', ownerId: 'u-1' },
+    'chat-vid-1',
+    [
+      {
+        id: 'art-vid-1',
+        kind: 'asset-video',
+        title: 'Promo Video',
+        assetId: 'vid-1',
+        versionId: 'v1',
+        durationSec: 15.4,
+      },
+      {
+        id: 'art-vid-2',
+        kind: 'motion-export',
+        title: 'Export Without Thumb',
+        assetId: 'vid-2',
+        versionId: 'v1',
+      },
+    ],
+  );
+
+  assert.equal(media.length, 2);
+  assert.equal(media[0]!.kind, 'video');
+  assert.equal(media[0]!.durationMs, 15_400);
+  assert.deepEqual(media[0]!.coverImageBytes, thumbJpeg);
+  assert.equal(media[0]!.coverImageMimeType, 'image/jpeg');
+  assert.equal(media[1]!.kind, 'video');
+  assert.equal(media[1]!.coverImageBytes, undefined);
+  let oversizedThumbDestroyed = false;
+  let oversizedThumbRead = false;
+  const { channelRunner: coverCapRunner } = createCloudChannelAdapters({
+    cloudBridgeEnabled: false,
+    loadBridge: async () => { throw new Error('unused'); },
+    resolveChannelSession: () => undefined,
+    resolveTrackingActor: async () => undefined,
+    authStore: { findMembership: async () => ({ role: 'editor' } as never) },
+    authMode: 'session',
+    assets: {
+      openAssetVersionFile: async () => ({
+        metadata: { filename: 'big-cover.mp4', mimeType: 'video/mp4' } as never,
+        status: 200,
+        contentLength: mp4Bytes.byteLength,
+        body: (async function* () { yield mp4Bytes; })(),
+      }),
+      openAssetThumbnail: async () => {
+        const body = Object.assign(
+          (async function* () {
+            oversizedThumbRead = true;
+            yield Buffer.alloc(16);
+          })(),
+          {
+            destroy() {
+              oversizedThumbDestroyed = true;
+            },
+          },
+        );
+        return {
+          contentType: 'image/jpeg',
+          contentLength: 3 * 1024 * 1024,
+          etag: '"thumb-too-big"',
+          cached: true,
+          body,
+        };
+      },
+    },
+    publishApprovals: { require: async () => null },
+    appOrigin: 'https://studio.example.test',
+  });
+  const bigCoverMedia = await resolveMediaForReply(
+    {
+      store: {} as ChannelStorePort,
+      coordinator: createLocalChannelCoordinator(),
+      runner: coverCapRunner,
+      publicOrigin: 'https://studio.example.test',
+    },
+    { workspaceId: 'ws-1', ownerId: 'u-1' },
+    'chat-vid-big-cover',
+    [{ id: 'art-vid-big-cover', kind: 'file', title: 'Big Cover Video', assetId: 'vid-big', versionId: 'v1' }],
+  );
+  assert.equal(bigCoverMedia.length, 1);
+  assert.equal(bigCoverMedia[0]!.kind, 'video');
+  assert.equal(bigCoverMedia[0]!.coverImageBytes, undefined);
+  assert.equal(oversizedThumbDestroyed, true, 'Oversized video thumbnail stream must be destroyed without reading chunks');
+  assert.equal(oversizedThumbRead, false);
+
+  assert.deepEqual(thumbRequests, [
+    { assetId: 'vid-1', spec: 'w320', enqueueOnMiss: false },
+    { assetId: 'vid-2', spec: 'w320', enqueueOnMiss: false },
+  ]);
+});
+
+test('Feishu protocol simulator enforces ErrCode 230055 on file_type/msg_type mismatch and accepts native MP4/OPUS delivery', async () => {
+  clearFeishuTokenCache();
+  const sim = await createFeishuSimulator();
+  try {
+    const routedFetch = sim.createRoutedFetch();
+    const channel = makeTestChannel({
+      id: 'ch-sim-230055',
+      credentials: { appId: 'cli_sim_230055', appSecret: 'sec_sim_230055' },
+    });
+
+    await feishuAdapter.sendMessage(
+      channel,
+      {
+        chatId: 'oc_sim_media',
+        title: 'Simulator Media Check',
+        cardTone: 'done',
+        text: 'MP4 + OPUS + PDF bundle',
+        media: [
+          { kind: 'video', filename: 'spot.mp4', mimeType: 'video/mp4', bytes: Buffer.from('mp4-sim-bytes'), durationMs: 5000 },
+          { kind: 'audio', filename: 'clip.opus', mimeType: 'audio/opus', bytes: Buffer.from('opus-sim-bytes'), durationMs: 2000 },
+          { kind: 'file', filename: 'brief.pdf', mimeType: 'application/pdf', bytes: Buffer.from('pdf-sim-bytes') },
+        ],
+      },
+      routedFetch,
+    );
+
+    const msgCalls = sim
+      .getApiCalls()
+      .filter((c) => c.method === 'POST' && c.path === '/open-apis/im/v1/messages');
+    assert.equal(msgCalls.length, 4);
+    assert.ok(msgCalls.every((c) => c.statusCode === 200));
+    const msgTypes = msgCalls.map((c) => (c.body as { msg_type?: string }).msg_type);
+    assert.deepEqual(msgTypes, ['interactive', 'media', 'audio', 'file']);
+
+    // Verify simulator itself rejects sending an mp4 file_key with msg_type='file' (ErrCode 230055)
+    const mediaCallBody = msgCalls[1]!.body as { content: string };
+    const mp4FileKey = (JSON.parse(mediaCallBody.content) as { file_key: string }).file_key;
+    const mismatchRes = await routedFetch('https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=chat_id', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer t-sim-feishu-token', 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        receive_id: 'oc_sim_media',
+        msg_type: 'file',
+        content: JSON.stringify({ file_key: mp4FileKey }),
+      }),
+    });
+    assert.equal(mismatchRes.status, 400);
+    const mismatchJson = (await mismatchRes.json()) as { code?: number };
+    assert.equal(mismatchJson.code, 230055);
+  } finally {
+    clearFeishuTokenCache();
+    await sim.close();
   }
 });
 
