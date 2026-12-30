@@ -1,4 +1,6 @@
+import { registerImageUploadCases } from './mcp-image-upload-api-cases.ts';
 import { projectSessionRequest, verifyProjectSessionSwitch } from './session-recovery-api-cases.ts';
+import { verifyMediaDiscovery } from './media-quote-api-cases.ts';
 import { registerMediaQueue100ApiCases } from './media-queue-100-api-cases.ts';
 import { assertStudioFeatureMeta } from './studio-feature-meta.ts';
 import { registerMergedPreviewOriginCases } from './merged-preview-origin-cases.ts';
@@ -743,6 +745,7 @@ it('returns an uncacheable 413 for oversized user feedback without an unhandled 
   assert.ok(!lines.some(line => JSON.parse(line).msg === 'Unhandled API error'));
 });
 
+registerImageUploadCases(createApiFixture);
 registerAccountApiCases(createApiFixture, SILENT_LOGGER, 'opengame');
 
 describe('Cloud read ownership', () => {
@@ -2797,7 +2800,7 @@ describe('Cloud API Entrypoint — Auth Isolation & First-Access Welcome Bootstr
       assert.ok((await response.text()).includes(config.APP_PUBLIC_ORIGIN + '/mcp'));
     }
     const resource = await (await app.request('/.well-known/oauth-protected-resource/mcp')).json();
-    assert.deepEqual(resource.scopes_supported, ['mcp:tools', 'assets:read', 'media:generate', 'projects:read', 'projects:write']);
+    assert.deepEqual(resource.scopes_supported, ['mcp:tools', 'assets:read', 'media:generate', 'projects:read', 'projects:write', 'assets:write']);
     assert.equal((await app.request('/mcp', { method: 'POST' })).status, 401);
     const redirectUri = 'http://127.0.0.1:43877/callback';
     const registration = await app.request('/oauth/register', {
@@ -2814,6 +2817,8 @@ describe('Cloud API Entrypoint — Auth Isolation & First-Access Welcome Bootstr
     const consent = await app.request('/oauth/authorize?' + authorization, { headers: { Cookie: cookie } });
     const consentPage = await consent.text();
     assert.match(consentPage, /创建和修改我的游戏/);
+    assert.match(consentPage, /上传图片到此工作区的素材库/);
+    assert.match(consentPage, /assets:write · PNG, JPEG, WebP, GIF · ≤ 16 MiB/);
     assert.match(consentPage, /停止分享/);
     const consentToken = /name="consent_token" value="([^"]+)"/.exec(consentPage)?.[1];
     assert.ok(consentToken);
@@ -2844,10 +2849,8 @@ describe('Cloud API Entrypoint — Auth Isolation & First-Access Welcome Bootstr
     assert.deepEqual(listed.map((tool: { name: string }) => tool.name).sort(), names.toSorted());
     const invoke = async (name: string, action: string, args: Record<string, unknown> = {}) =>
       (await (await rpc('tools/call', { name, arguments: { action, ...args } })).json()).result;
-    assert.deepEqual((await invoke('openmotion_assets_use', 'jobs')).structuredContent.jobs, []);
-    assert.equal((await invoke('openmotion_assets_use', 'web_publish')).isError, true);
+    await verifyMediaDiscovery(listed, invoke);
     assert.equal((await invoke('openmotion_get_project', 'get')).isError, true);
-
     const models = await invoke('openmotion_media_use', 'models');
     const createdJobIds: string[] = [];
     for (const [modality, model] of [

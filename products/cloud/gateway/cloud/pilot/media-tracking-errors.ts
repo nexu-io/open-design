@@ -2,6 +2,7 @@
  * Failure and upstream error classification helpers for Cloud Pilot media tracking (OPEND-7848).
  */
 import { sanitizeDiagnosticErrorSummary } from '../../../shared/cloud-tracking-bridge.ts';
+import { CONCURRENCY_GATE_ERROR_CODES } from '../../../shared/monetization-gate.ts';
 import { sanitizeV2UpstreamErrorCode } from '../../../tracking/v2/contract.ts';
 import type {
   V2FailureCategory,
@@ -90,12 +91,14 @@ const BALANCE_FAILURE_CODES = new Set([
   'signup_grant_exhausted', 'signup_grant_expired', 'signup_grant_insufficient', 'signup_grant_unavailable',
 ]);
 
+const LIBRARY_LIMIT_CODES = new Set(['library_quota_exceeded', 'library_storage_limit']);
+
 const ENTITLEMENT_FAILURE_CODES = new Set([
   'paid_generation_forbidden', 'tier_model_not_entitled', 'tier_request_kind_not_entitled',
   'signup_grant_required', 'signup_grant_restricted', 'model_access_denied',
   'account_not_entitled', 'plan_not_entitled', 'not_entitled', 'model_not_entitled',
   'plan_required', 'upgrade_required', 'media_not_included', 'entitlement_required',
-  'plus_required', 'no_entitled_media_models', 'media_forbidden', 'library_quota_exceeded',
+  'plus_required', 'no_entitled_media_models', 'media_forbidden', ...LIBRARY_LIMIT_CODES,
   'workspace_forbidden', 'workspace_frozen', 'workspace_locked', 'workspace_read_only',
   'account_frozen', 'account_banned',
 ]);
@@ -117,9 +120,8 @@ const INVALID_INPUT_CODES = new Set([
 ]);
 
 const USER_RATE_LIMIT_CODES = new Set([
-  'tier_limit_exceeded', 'video_concurrency_limit_exceeded', 'tenant_concurrency',
-  'workspace_concurrency', 'concurrency_limit', 'concurrency_limit_exceeded',
-  'too_many_concurrent_tasks', 'model_limit_exceeded',
+  ...CONCURRENCY_GATE_ERROR_CODES,
+  'tenant_concurrency', 'workspace_concurrency',
 ]);
 
 const UPSTREAM_RATE_LIMIT_CODES = new Set([
@@ -376,7 +378,7 @@ export function classifyPilotMediaFailure(
   }
 
   // Workspace asset library quota exhaustion is a user plan limit, not an infra storage failure.
-  if (codeSet.has('library_quota_exceeded')) {
+  if (hasAnyCode(LIBRARY_LIMIT_CODES)) {
     return {
       outcome: 'failure',
       failureStage: explicitStage ?? 'save',
@@ -577,7 +579,12 @@ export function classifyPilotMediaFailure(
     return { outcome: 'failure', failureStage: 'queue', failureCode: 'queue_full', failureCategory: 'infra' };
   }
 
-  if (hasAnyCode(USER_RATE_LIMIT_CODES) || explicitCode.includes('tier_limit') || lower.includes('tier_limit')) {
+  if (
+    hasAnyCode(USER_RATE_LIMIT_CODES) ||
+    USER_RATE_LIMIT_CODES.has(explicitCategory) ||
+    explicitCode.includes('tier_limit') ||
+    lower.includes('tier_limit')
+  ) {
     return { outcome: 'failure', failureStage: 'upstream', failureCode: 'rate_limited', failureCategory: 'user' };
   }
 

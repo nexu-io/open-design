@@ -72,6 +72,14 @@ function setup(t: TestContext) {
   return { runtime, win, downloads, path, begin, bars, calls, modes, revealed: reveal.promise };
 }
 
+it("titles native Save As dialogs in the UI language for blob and same-origin exports", t => {
+  const { begin } = setup(t);
+  assert.equal(begin().dialogOptions.title, "另存为");
+  app.getLocale = () => "en-US";
+  const asset = begin(100, 0, "https://open-design.ai/studio/motion-api/assets/video");
+  assert.equal(asset.dialogOptions.title, "Save As");
+});
+
 it("combines bytes, keeps one blocker, handles unknown size, interruption, resume and cancellation", t => {
   const { begin, calls, bars, modes } = setup(t);
   const a = begin(100, 50), b = begin(300, 30, "https://open-design.ai/export");

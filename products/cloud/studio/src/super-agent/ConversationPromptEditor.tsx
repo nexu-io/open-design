@@ -4,6 +4,7 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import {
   $addUpdateTag,
   $createParagraphNode,
+  $createRangeSelection,
   $createTextNode,
   $getRoot,
   $getSelection,
@@ -45,7 +46,7 @@ export type ConversationPromptEditorHandle = {
     text: string,
     segments?: SuperAgentPromptSegment[],
     attachments?: SuperAgentResourceAttachment[],
-    options?: { resetHistory?: boolean },
+    options?: { resetHistory?: boolean; selection?: { start: number; end: number; backward: boolean } },
   ) => void;
   insertMention: (
     item: SuperAgentResourceAttachment,
@@ -61,6 +62,36 @@ function appendLinesToParagraphs(root: ReturnType<typeof $getRoot>, text: string
     if (line) para.append($createTextNode(line));
     root.append(para);
   });
+}
+
+// Native offsets count each paragraph break once and each mention as its @label.
+function $restoreSelection({ start, end, backward }: { start: number; end: number; backward: boolean }) {
+  const range = $createRangeSelection();
+  const locate = (point: typeof range.anchor, offset: number) => {
+    for (const paragraph of $getRoot().getChildren()) {
+      if (!$isElementNode(paragraph)) continue;
+      let index = 0;
+      for (const child of paragraph.getChildren()) {
+        const length = child.getTextContentSize();
+        if (offset <= length) {
+          if ($isTextNode(child)) point.set(child.getKey(), offset, 'text');
+          else point.set(paragraph.getKey(), index + Number(offset > 0), 'element');
+          return;
+        }
+        offset -= length;
+        index++;
+      }
+      if (offset === 0) {
+        point.set(paragraph.getKey(), index, 'element');
+        return;
+      }
+      offset--;
+    }
+    point.set($getRoot().getKey(), $getRoot().getChildrenSize(), 'element');
+  };
+  locate(range.anchor, backward ? end : start);
+  locate(range.focus, backward ? start : end);
+  $setSelection(range);
 }
 
 function $replacePlainText(text: string) {
@@ -373,7 +404,8 @@ export const ConversationPromptEditor = forwardRef<
               });
             }
           }
-          if (keepFocus) para.selectEnd();
+          if (keepFocus && options?.selection) $restoreSelection(options.selection);
+          else if (keepFocus) para.selectEnd();
           else $setSelection(null);
         }, resetHistory ? { discrete: true } : undefined);
         // Undo must stay inside the studio that owns this draft.

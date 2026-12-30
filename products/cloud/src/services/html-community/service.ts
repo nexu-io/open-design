@@ -42,7 +42,7 @@ import {
   publicationReview,
   assertProfileVersion,
 } from './policy.ts';
-import { acceptsSeoDraft, displayHtmlItem } from './seo-review.ts';
+import { acceptsSeoDraft, displayHtmlItem, seoVersion } from './seo-review.ts';
 import { emptyHtmlStats, executeUploadAndDeploy, safeHtmlSlug, type UploadAndDeployInput } from './upload-deploy.ts';
 import type { HtmlCloudViewer, HtmlCommunityStorePort, HtmlStatsDelta } from './ports.ts';
 import { HtmlModerationService } from './moderation-service.ts';
@@ -180,6 +180,31 @@ export class HtmlCommunityService extends HtmlModerationService {
     if (!url) throw new HtmlCommunityError(404, 'REVIEW_UNAVAILABLE', 'Review preview unavailable.');
     return url;
   };
+
+  private async authorPreview(viewer: HtmlCloudViewer, id: string) {
+    const item = await this.getOwnedSubmission(viewer, id);
+    if (!this.isolatedPreview) {
+      throw new HtmlCommunityError(503, 'PREVIEW_NOT_CONFIGURED', 'Isolated HTML preview is not configured.');
+    }
+    return {
+      preview: this.isolatedPreview,
+      target: { submissionId: item.id, authorId: item.authorId, version: seoVersion(item) },
+    };
+  }
+
+  async createAuthorPreviewUrl(viewer: HtmlCloudViewer, id: string, confirmUrl: string): Promise<string> {
+    const { preview, target } = await this.authorPreview(viewer, id);
+    const url = await preview.createAuthorPreviewUrl(target, confirmUrl);
+    if (!url) throw new HtmlCommunityError(404, 'NOT_FOUND', 'Private preview unavailable.');
+    return url;
+  }
+
+  async confirmAuthorPreview(viewer: HtmlCloudViewer, id: string, challenge: string): Promise<string> {
+    const { preview, target } = await this.authorPreview(viewer, id);
+    const url = await preview.confirmAuthorPreview(target, challenge);
+    if (!url) throw new HtmlCommunityError(404, 'NOT_FOUND', 'Private preview unavailable.');
+    return url;
+  }
 
   async getSnapshotAccess(slugOrId: string): Promise<{
     item: HtmlCommunityItem;
