@@ -91,12 +91,14 @@ app.on("browser-window-created", (_, win) => {
       : on(name, handler);
   }
   if (ownerQuit) {
-    // Hold the recovery navigation until quit destroys its frame.
+    // The window is shown before recovery starts. Its initial frame can signal
+    // readiness even with loadURL pending, including while quit drains.
+    const emit = win.emit.bind(win);
+    win.emit = (name, ...args) => name === "ready-to-show" ? false : emit(name, ...args);
     win.loadURL = async url => {
       assert.match(decodeURIComponent(url), /Sign-in incomplete/);
-      const closed = once(win, "closed");
-      setImmediate(() => app.quit());
-      await closed;
+      readyPage.resolve(win);
+      await once(win, "closed");
       throw Object.assign(Error("ERR_ABORTED"), { errno: -3 });
     };
     return;
@@ -251,6 +253,7 @@ await import("../dist/electron.js");
 async function check() {
   const [, first] = await initial;
   if (ownerQuit) {
+    assert.equal(await readyPage.promise, first);
     discard = true;
     app.once("quit", (_, code) => {
       const count = JSON.parse(readFileSync(join(data, "boot-sentinel.json"))).data.crashes;
@@ -259,6 +262,7 @@ async function check() {
       assert.equal(count, 1);
       console.log("PASS owner recovery quit before paint");
     });
+    app.quit();
     return;
   }
   if (reauth) {
