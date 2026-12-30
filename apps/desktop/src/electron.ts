@@ -51,14 +51,28 @@ function launchDesktop(): void {
   const startup = armStartup(root, app.getVersion());
   const attachWindowState = createWindowState(root);
   const runtime = bootstrapDesktopShell(root, undefined, { reports, startup });
-  const localDaemon = createLocalAgentDaemonController(root, runtime);
+  let localDaemon: ReturnType<typeof createLocalAgentDaemonController> | null = null;
+  if (!runtime.getState().boot.safeModeActive) {
+    try {
+      localDaemon = createLocalAgentDaemonController(root, runtime);
+    } catch (error) {
+      // Fail-open for Cloud Mode: Local Agent storage/daemon errors must never brick desktop launch.
+      reports?.record("main.startup", error);
+      console.error("[local-agent] Failed to initialize daemon; continuing in Cloud Mode.", error);
+    }
+  }
   const baseDispatch = runtime.dispatch.bind(runtime);
   runtime.dispatch = (input) => {
+    const prev = runtime.getState().session;
     const effects = baseDispatch(input);
+    const next = runtime.getState().session;
     if (
-      input.type === "ACCOUNT_SWITCH" ||
-      input.type === "SESSION_DRAIN_COMPLETE" ||
-      input.type === "SESSION_HYDRATED"
+      localDaemon &&
+      (prev.activeAccountId !== next.activeAccountId ||
+        prev.phase !== next.phase ||
+        input.type === "ACCOUNT_SWITCH" ||
+        input.type === "SESSION_DRAIN_COMPLETE" ||
+        input.type === "SESSION_HYDRATED")
     ) {
       localDaemon.notifySessionChanged();
     }
@@ -149,7 +163,7 @@ function launchDesktop(): void {
     });
     attachContextMenu(win, zh, cloud === "production" ? runtime.manifest.storageOrigins : []);
     const jobs = cloud === "production" && !!bundledReportSource && !safeMode;
-    localDaemon.attachWindow(win, zh);
+    localDaemon?.attachWindow(win, zh);
     installMenu(win, login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime, ready)],
       ready, [...cloudMenu(win, zh, selection), preferencesMenu(win, zh, forcedOff, reports, jobs)], runtime);
     const open = attachStudio(win, zh, login, safeMode, reports, launch, ready);

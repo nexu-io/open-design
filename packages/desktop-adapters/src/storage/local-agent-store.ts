@@ -59,6 +59,17 @@ export interface LocalAgentSettingsRow {
   readonly legacyMigrationDismissed: boolean;
 }
 
+const SQLITE_CORRUPT = 11;
+const SQLITE_NOTADB = 26;
+
+function isSqliteCorruptionError(err: unknown): boolean {
+  if (!err || typeof err !== "object" || !("errcode" in err)) return false;
+  const code = Number((err as { errcode?: unknown }).errcode);
+  if (!Number.isInteger(code)) return false;
+  const primary = code & 0xff;
+  return primary === SQLITE_CORRUPT || primary === SQLITE_NOTADB;
+}
+
 export class LocalAgentStore {
   private readonly db: DatabaseSync;
   public readonly dbPath: string;
@@ -93,8 +104,12 @@ export class LocalAgentStore {
     let db: DatabaseSync;
     try {
       db = openAndInit();
-    } catch {
-      // fail-open: quarantine corrupt local-agent SQLite so desktop Cloud Mode boot is never bricked
+    } catch (err) {
+      if (!isSqliteCorruptionError(err)) {
+        // Never quarantine healthy history on transient SQLITE_BUSY / permission errors.
+        throw err;
+      }
+      // fail-open: quarantine genuinely corrupt local-agent SQLite so desktop boot is never bricked
       const suffix = `.corrupt-${String(Date.now())}`;
       for (const candidate of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`]) {
         if (existsSync(candidate)) {
@@ -180,6 +195,11 @@ export class LocalAgentStore {
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
       );
+
+      UPDATE local_agent_messages
+      SET status = 'aborted',
+          error_message = COALESCE(error_message, 'Interrupted when desktop app closed')
+      WHERE status = 'streaming';
     `);
     return new LocalAgentStore(db, dbPath);
   }

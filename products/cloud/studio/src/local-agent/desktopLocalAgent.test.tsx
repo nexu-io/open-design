@@ -14,10 +14,11 @@ import {
 } from './desktopLocalAgentClient';
 import {
   buildDesktopLocalRuntime,
+  composeLocalAgentHandoffPrompt,
   DESKTOP_LOCAL_RUNTIME_ID,
   pickPreferredDesktopLocalEngine,
 } from './desktopLocalAgentRuntime';
-import { DesktopLocalAgentSettings } from './DesktopLocalAgentSettings';
+import { allocateProviderId, DesktopLocalAgentSettings } from './DesktopLocalAgentSettings';
 import { LocalAgentStreamPanel } from './LocalAgentStreamPanel';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -479,5 +480,113 @@ describe('DesktopLocalAgentSettings & LocalAgentStreamPanel', () => {
       switchBtn!.click();
     });
     expect(onSwitchToCloud).toHaveBeenCalledTimes(1);
+  });
+
+  it('allocates distinct provider IDs for duplicate and non-Latin labels and composes handoff context', () => {
+    const existing = new Set(['custom-openai', 'openai']);
+    expect(allocateProviderId('我的中转一', 'custom-openai', existing)).toBe('custom-openai-2');
+    existing.add('custom-openai-2');
+    expect(allocateProviderId('我的中转二', 'custom-openai', existing)).toBe('custom-openai-3');
+    expect(allocateProviderId('OpenAI', 'openai', existing)).toBe('openai-2');
+
+    const prompt = composeLocalAgentHandoffPrompt('Build a retro game', {
+      hiddenInstructions: 'Use 16:9 canvas',
+      contextTags: [{ label: 'Game Studio' }],
+      attachments: [{ kind: 'image', name: 'hero.png', url: 'https://cdn.example/hero.png' }],
+    });
+    expect(prompt).toContain('Build a retro game');
+    expect(prompt).toContain('[image] hero.png (https://cdn.example/hero.png)');
+    expect(prompt).toContain('Studio context: Game Studio');
+    expect(prompt).toContain('Workflow instructions:\nUse 16:9 canvas');
+  });
+
+  it('starts a fresh local session for initialPrompt even when prior sessions already exist', async () => {
+    const rpcCalls: Array<{ capability: string; input: unknown }> = [];
+    const priorSession = {
+      sessionId: 'sess-old-1',
+      accountKey: 'acc-1',
+      title: 'Unrelated Old Session',
+      providerId: 'claude' as const,
+      model: 'claude-sonnet-4-5',
+      createdAtMs: 1700000000000,
+      updatedAtMs: 1700000000000,
+    };
+    const snapshot = createWireContractSnapshot({ sessions: [priorSession] });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/v1/handshake')) {
+          return new Response(JSON.stringify({ ok: true, sessionToken: 'fresh-tok' }), { status: 200 });
+        }
+        if (url.endsWith('/v1/events')) {
+          return new Response(new ReadableStream({ start() {} }), { status: 200 });
+        }
+        if (url.endsWith('/v1/rpc')) {
+          const body = JSON.parse(String(init?.body ?? '{}')) as { capability: string; input: unknown };
+          rpcCalls.push(body);
+          if (body.capability === 'localAgent.bootstrap') {
+            return new Response(JSON.stringify({ ok: true, data: snapshot }), { status: 200 });
+          }
+          if (body.capability === 'localAgent.sessions.get') {
+            return new Response(
+              JSON.stringify({ ok: true, data: { session: priorSession, messages: [] } }),
+              { status: 200 },
+            );
+          }
+          if (body.capability === 'localAgent.sessions.create') {
+            return new Response(
+              JSON.stringify({
+                ok: true,
+                data: {
+                  sessionId: 'sess-fresh-2',
+                  accountKey: 'acc-1',
+                  title: 'Brand new task',
+                  providerId: 'claude',
+                  model: 'claude-sonnet-4-5',
+                  createdAtMs: 1700000005000,
+                  updatedAtMs: 1700000005000,
+                },
+              }),
+              { status: 200 },
+            );
+          }
+          if (body.capability === 'localAgent.sessions.list') {
+            return new Response(JSON.stringify({ ok: true, data: [priorSession] }), { status: 200 });
+          }
+          if (body.capability === 'localAgent.turn.send') {
+            return new Response(
+              JSON.stringify({
+                ok: true,
+                data: { turnId: 't-fresh', userMessageId: 'u-fresh', assistantMessageId: 'a-fresh' },
+              }),
+              { status: 200 },
+            );
+          }
+        }
+        return new Response('', { status: 200 });
+      }),
+    );
+
+    await connectDesktopLocalAgentHandshake({ port: 45334, nonce: 'fresh-nonce' });
+    setDesktopLocalAgentStateForTest({ available: true, connecting: false, error: null, snapshot });
+
+    mount(
+      <LocalAgentStreamPanel
+        activeProviderId="claude"
+        activeModel="claude-sonnet-4-5"
+        initialPrompt="Brand new task"
+        composerAgentPicker={<span />}
+        onSwitchToCloud={() => {}}
+        onOpenLocalSettings={() => {}}
+      />,
+    );
+
+    await vi.waitFor(() => {
+      const turnCall = rpcCalls.find(c => c.capability === 'localAgent.turn.send');
+      expect(turnCall).toBeTruthy();
+      expect((turnCall!.input as { sessionId?: string }).sessionId).toBe('sess-fresh-2');
+    });
   });
 });

@@ -87,15 +87,29 @@ function decodeDataUrl(dataUrl: string, modality: ByokMediaModality): RawMediaBi
   return { bytes, mimeType, ext: extFromMime(mimeType, modality) };
 }
 
-async function downloadBinary(url: string, modality: ByokMediaModality, signal?: AbortSignal): Promise<RawMediaBinary> {
+async function downloadBinary(
+  url: string,
+  modality: ByokMediaModality,
+  signal?: AbortSignal,
+  initialHeaders?: Readonly<Record<string, string>>,
+): Promise<RawMediaBinary> {
   if (url.startsWith("data:")) {
     const decoded = decodeDataUrl(url, modality);
     if (!decoded) throw new Error("Invalid data URL from media provider");
     return decoded;
   }
+  const initialOrigin = new URL(url).origin;
   let currentUrl = url;
   for (let hop = 0; hop <= 4; hop++) {
-    const res = await httpRequest({ method: "GET", url: currentUrl, timeoutMs: 120_000, signal });
+    const sameOriginHeaders =
+      initialHeaders && new URL(currentUrl).origin === initialOrigin ? initialHeaders : undefined;
+    const res = await httpRequest({
+      method: "GET",
+      url: currentUrl,
+      ...(sameOriginHeaders ? { headers: sameOriginHeaders } : {}),
+      timeoutMs: 120_000,
+      signal,
+    });
     const location = res.headers.location;
     if (
       (res.statusCode === 301 || res.statusCode === 302 || res.statusCode === 303 || res.statusCode === 307 || res.statusCode === 308) &&
@@ -150,8 +164,24 @@ function extractFirstUrlOrBase64(data: unknown): { readonly b64?: string | undef
   if (isRecord(data.audio) && typeof data.audio.url === "string") return { url: data.audio.url };
   if (isRecord(data.audio_file) && typeof data.audio_file.url === "string") return { url: data.audio_file.url };
 
+  // Google Veo predictLongRunning responses:
+  // { generateVideoResponse: { generatedSamples: [{ video: { uri } }] } } or { generatedVideos: [{ video: { uri } }] }
+  if (isRecord(data.generateVideoResponse) && Array.isArray(data.generateVideoResponse.generatedSamples)) {
+    const sample = data.generateVideoResponse.generatedSamples[0];
+    if (isRecord(sample) && isRecord(sample.video) && typeof sample.video.uri === "string" && sample.video.uri) {
+      return { url: sample.video.uri };
+    }
+  }
+  if (Array.isArray(data.generatedVideos) && isRecord(data.generatedVideos[0])) {
+    const vid = data.generatedVideos[0].video;
+    if (isRecord(vid) && typeof vid.uri === "string" && vid.uri) return { url: vid.uri };
+  }
+
   // Generic direct fields
   if (typeof data.url === "string" && data.url) return { url: data.url };
+  if (isRecord(data.file) && typeof data.file.download_url === "string" && data.file.download_url) {
+    return { url: data.file.download_url };
+  }
   if (isRecord(data.content) && typeof data.content.video_url === "string") return { url: data.content.video_url };
   if (typeof data.video_url === "string" && data.video_url) return { url: data.video_url };
   return {};
@@ -345,7 +375,7 @@ async function resolveGoogleGeminiMedia(
     });
     if (isRecord(poll.data) && poll.data.done === true) {
       const direct = extractFirstUrlOrBase64(poll.data.response ?? poll.data);
-      if (direct.url) return downloadBinary(direct.url, "video", signal);
+      if (direct.url) return downloadBinary(direct.url, "video", signal, { "x-goog-api-key": apiKey });
       throw new Error("Google Veo operation completed without video URL");
     }
   }
@@ -584,6 +614,18 @@ async function resolveMiniMaxMedia(
     });
     const found = extractFirstUrlOrBase64(poll.data);
     if (found.url) return downloadBinary(found.url, "video", signal);
+    if (isRecord(poll.data) && poll.data.status === "Success" && typeof poll.data.file_id === "string" && poll.data.file_id) {
+      const retrieve = await httpJson<Record<string, unknown>>({
+        method: "GET",
+        url: `${base}/files/retrieve?file_id=${encodeURIComponent(poll.data.file_id)}`,
+        headers: { authorization: `Bearer ${apiKey}` },
+        timeoutMs: 30_000,
+        signal,
+      });
+      const fileFound = extractFirstUrlOrBase64(retrieve.data);
+      if (fileFound.url) return downloadBinary(fileFound.url, "video", signal);
+      throw new Error("MiniMax file retrieval response contained no download_url");
+    }
     if (isRecord(poll.data) && poll.data.status === "Fail") throw new Error("MiniMax video task failed");
   }
   throw new Error("MiniMax video task timed out");
@@ -728,6 +770,10 @@ export async function generateByokMedia(request: ByokMediaGenerateRequest): Prom
     case "senseaudio":
       binary = await resolveOpenAiCompatibleSpeech(baseUrl, mediaKey, model, request.prompt, request.voice, request.signal);
       break;
+  }
+
+  if (binary.bytes.byteLength === 0) {
+    throw new Error(`BYOK media provider (${request.providerId}) returned an empty ${request.modality} payload`);
   }
 
   await mkdir(request.outputDir, { recursive: true });

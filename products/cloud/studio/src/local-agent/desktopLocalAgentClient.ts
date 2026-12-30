@@ -263,6 +263,7 @@ const stateListeners = new Set<() => void>();
 const eventListeners = new Set<(event: NormalizedAgentEvent) => void>();
 let bootstrapped = false;
 let handshakePromise: Promise<boolean> | null = null;
+let queuedHandshakeDetail: DesktopLocalAgentHandshakeDetail | null = null;
 
 function notifyState(): void {
   for (const listener of stateListeners) {
@@ -394,6 +395,7 @@ export async function connectDesktopLocalAgentHandshake(
     return false;
   }
   if (handshakePromise) {
+    queuedHandshakeDetail = { port, nonce, protocolVersion: detail.protocolVersion };
     return handshakePromise;
   }
   setState({ connecting: true, error: null });
@@ -449,6 +451,11 @@ export async function connectDesktopLocalAgentHandshake(
     } finally {
       if (handshakePromise === task) {
         handshakePromise = null;
+      }
+      if (queuedHandshakeDetail) {
+        const nextDetail = queuedHandshakeDetail;
+        queuedHandshakeDetail = null;
+        void connectDesktopLocalAgentHandshake(nextDetail);
       }
     }
   })();
@@ -767,6 +774,7 @@ export function resetDesktopLocalAgentForTest(): void {
   stopEventStream();
   activeConnection = null;
   handshakePromise = null;
+  queuedHandshakeDetail = null;
   bootstrapped = false;
   state = {
     available: false,

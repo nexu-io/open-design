@@ -150,13 +150,23 @@ function modalityLabel(
   return t('Audio');
 }
 
-function slugifyProviderId(label: string, fallback: string): string {
+export function allocateProviderId(
+  label: string,
+  fallback: string,
+  existingIds: ReadonlySet<string>,
+): string {
   const clean = label
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
-  return clean || fallback || 'custom-provider';
+    .slice(0, 40);
+  const base = clean || fallback || 'custom-provider';
+  if (!existingIds.has(base)) return base;
+  for (let suffix = 2; suffix < 1000; suffix += 1) {
+    const candidate = `${base}-${suffix}`;
+    if (!existingIds.has(candidate)) return candidate;
+  }
+  return `${base}-${Date.now().toString(36)}`;
 }
 
 export function DesktopLocalAgentSettings() {
@@ -249,7 +259,8 @@ export function DesktopLocalAgentSettings() {
       toast.showToast(t('Fill in provider name, base URL, and model'), 'error');
       return;
     }
-    const targetId = editingTextId ?? slugifyProviderId(textLabel, presetId);
+    const existingIds = new Set(snapshot.textProviders.map(item => item.id));
+    const targetId = editingTextId ?? allocateProviderId(textLabel, presetId, existingIds);
     await runAction(
       'save-text',
       async () => {

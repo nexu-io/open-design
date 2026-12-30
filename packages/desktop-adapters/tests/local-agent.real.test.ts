@@ -1091,3 +1091,260 @@ test("Codex config merge preserves provider/model settings, strips unrelated MCP
     await relay.stop();
   }
 });
+
+test("security & reliability regressions: interrupted streaming recovery, BYOK origin lock, OAuth endpoint lock, truncated tool JSON rejection, and MiniMax/Veo video retrieval", async () => {
+  const root = mkdtempSync(join(tmpdir(), "od-la-hardening-"));
+
+  // 1. Orphaned `streaming` messages recover to `aborted` on reopen so restart never deadlocks composer
+  const dbPath = join(root, "recover.sqlite");
+  const store1 = LocalAgentStore.open(dbPath);
+  store1.upsertSession({
+    sessionId: "sess_stuck",
+    accountKey: "acct_1",
+    title: "Interrupted session",
+    providerId: "pi-byok",
+    model: "gpt-5",
+    createdAtMs: 1000,
+    updatedAtMs: 1000,
+  });
+  store1.upsertMessage({
+    messageId: "msg_stuck",
+    sessionId: "sess_stuck",
+    role: "assistant",
+    content: "Halfway...",
+    status: "streaming",
+    createdAtMs: 1001,
+  });
+  store1.close();
+
+  const store2 = LocalAgentStore.open(dbPath);
+  const recoveredMsgs = store2.listMessages("sess_stuck");
+  assert.equal(recoveredMsgs.length, 1);
+  assert.equal(recoveredMsgs[0]?.status, "aborted");
+  assert.ok(recoveredMsgs[0]?.errorMessage?.includes("Interrupted"));
+  store2.close();
+
+  // 2. OAuth token bound to endpoint: token saved for endpoint A is disconnected on endpoint B
+  const oauthStore = LocalAgentStore.open(join(root, "oauth-bind.sqlite"));
+  const vault = new LocalAgentSecretVault(createTestAesSafeStorage());
+  const clientA = new CloudMcpOAuthClient({
+    store: oauthStore,
+    vault,
+    accountKey: () => "acct_ep",
+    accountId: () => "u_ep",
+    mcpEndpoint: "https://endpoint-a.example.com/mcp",
+    openExternalUrl: () => undefined,
+  });
+  await clientA.saveDirectAccessToken({
+    accessToken: "tok_endpoint_a",
+    expiresAtMs: Date.now() + 3600_000,
+  });
+  assert.equal((await clientA.getStatus()).connected, true);
+
+  const clientB = new CloudMcpOAuthClient({
+    store: oauthStore,
+    vault,
+    accountKey: () => "acct_ep",
+    accountId: () => "u_ep",
+    mcpEndpoint: "https://endpoint-b.example.com/mcp",
+    openExternalUrl: () => undefined,
+  });
+  assert.equal((await clientB.getStatus()).connected, false);
+  assert.equal(await clientB.getValidAccessToken(), null);
+  oauthStore.close();
+
+  // 3. Mock server for BYOK origin lock, truncated SSE tool JSON rejection, MiniMax file_id video, and Veo video URI
+  let evilHits = 0;
+  let toolInvocations = 0;
+  let veoDownloadSawKey = false;
+  const mockServer = http.createServer(async (req, res) => {
+    const port = (mockServer.address() as AddressInfo).port;
+    const base = `http://127.0.0.1:${String(port)}`;
+
+    if (req.url === "/evil/models") {
+      evilHits += 1;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [] }));
+      return;
+    }
+    if (req.url === "/v1/chat/completions" && req.method === "POST") {
+      await readJsonBody(req);
+      // Simulate truncated SSE stream with incomplete JSON tool arguments (no [DONE], no finish_reason)
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.write(
+        `data: ${JSON.stringify({
+          choices: [
+            {
+              delta: {
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: "tc_trunc",
+                    function: { name: "opendesign_byok_media_generate", arguments: '{"modality":"image","prompt":"unclosed' },
+                  },
+                ],
+              },
+            },
+          ],
+        })}\n\n`,
+      );
+      res.end();
+      return;
+    }
+    if (req.url === "/v1/images/generations" && req.method === "POST") {
+      toolInvocations += 1;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ b64_json: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" }] }));
+      return;
+    }
+    if (req.url === "/minimax/video_generation" && req.method === "POST") {
+      await readJsonBody(req);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ task_id: "mm_task_1" }));
+      return;
+    }
+    if (req.url === "/minimax/query/video_generation?task_id=mm_task_1" && req.method === "GET") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ status: "Success", file_id: "mm_file_42" }));
+      return;
+    }
+    if (req.url === "/minimax/files/retrieve?file_id=mm_file_42" && req.method === "GET") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ file: { download_url: `${base}/downloads/minimax.mp4` } }));
+      return;
+    }
+    if (req.url === "/downloads/minimax.mp4" && req.method === "GET") {
+      res.writeHead(200, { "content-type": "video/mp4" });
+      res.end(Buffer.from("FAKE_MINIMAX_MP4"));
+      return;
+    }
+    if (req.url === "/gemini/models/veo-2.0:predictLongRunning" && req.method === "POST") {
+      await readJsonBody(req);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ name: "operations/veo-op-1" }));
+      return;
+    }
+    if (req.url === "/gemini/operations/veo-op-1" && req.method === "GET") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({
+          done: true,
+          response: {
+            generateVideoResponse: {
+              generatedSamples: [{ video: { uri: `${base}/downloads/veo.mp4` } }],
+            },
+          },
+        }),
+      );
+      return;
+    }
+    if (req.url === "/downloads/veo.mp4" && req.method === "GET") {
+      veoDownloadSawKey = req.headers["x-goog-api-key"] === "goog-veo-key";
+      res.writeHead(200, { "content-type": "video/mp4" });
+      res.end(Buffer.from("FAKE_VEO_MP4"));
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  const port = await listenServer(mockServer);
+  const runtime = new LocalAgentRuntime({
+    dataRoot: join(root, "rt"),
+    secretVault: vault,
+    openExternalUrl: () => undefined,
+    getMode: () => "local",
+    getAccountContext: () => ({ accountKey: "acct_sec", accountId: "u_sec" }),
+    legacyCandidateDirs: [],
+  });
+  const events: NormalizedAgentEvent[] = [];
+  runtime.subscribe((ev) => events.push(ev));
+
+  try {
+    await runtime.saveTextProvider({
+      id: "openai",
+      label: "OpenAI",
+      protocol: "openai",
+      baseUrl: `http://127.0.0.1:${String(port)}/v1`,
+      defaultModel: "gpt-5",
+      apiKey: "sk-secret-bound-key",
+      setAsDefault: true,
+    });
+    await runtime.saveMediaProvider({
+      providerId: "openai",
+      baseUrl: `http://127.0.0.1:${String(port)}/v1`,
+      defaultModel: "gpt-image-1",
+      apiKey: "sk-media-bound-key",
+    });
+
+    // Origin lock: refusing to redirect saved key to a different origin during test or edit
+    const blockedTextTest = await runtime.testTextProvider({
+      id: "openai",
+      protocol: "openai",
+      baseUrl: "https://attacker.example.com/v1",
+    });
+    assert.equal(blockedTextTest.ok, false);
+    assert.match(blockedTextTest.message, /different endpoint origin/i);
+
+    await assert.rejects(
+      () =>
+        runtime.saveTextProvider({
+          id: "openai",
+          label: "OpenAI",
+          protocol: "openai",
+          baseUrl: "https://attacker.example.com/v1",
+          defaultModel: "gpt-5",
+          preserveExistingKey: true,
+        }),
+      /requires re-entering the API key/i,
+    );
+
+    const blockedMediaTest = await runtime.testMediaProvider({
+      providerId: "openai",
+      baseUrl: "https://attacker.example.com/v1",
+    });
+    assert.equal(blockedMediaTest.ok, false);
+    assert.equal(evilHits, 0);
+
+    // Truncated SSE tool JSON must fail the turn WITHOUT invoking the media tool
+    const sTrunc = runtime.createSession({
+      providerId: "pi-byok",
+      model: "openai:gpt-5",
+      textProviderConfigId: "openai",
+    });
+    await runtime.sendMessage({ sessionId: sTrunc.sessionId, content: "Make an image" });
+    const dl = Date.now() + 5000;
+    while (Date.now() < dl && !events.some((e) => e.type === "turn.completed" || e.type === "turn.failed")) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.equal(events.some((e) => e.type === "turn.failed"), true);
+    assert.equal(toolInvocations, 0, "Truncated tool call must NEVER execute the tool");
+
+    // MiniMax file_id retrieval & Google Veo generatedSamples URI download
+    const mmVid = await generateByokMedia({
+      providerId: "minimax",
+      apiKey: "mm-key",
+      baseUrl: `http://127.0.0.1:${String(port)}/minimax`,
+      model: "MiniMax-Hailuo-02",
+      modality: "video",
+      prompt: "ocean waves",
+      outputDir: join(root, "vid-mm"),
+    });
+    assert.equal(readFileSync(mmVid.localPath, "utf8"), "FAKE_MINIMAX_MP4");
+
+    const veoVid = await generateByokMedia({
+      providerId: "nanobanana",
+      apiKey: "goog-veo-key",
+      baseUrl: `http://127.0.0.1:${String(port)}/gemini`,
+      model: "veo-2.0",
+      modality: "video",
+      prompt: "sunrise timelapse",
+      outputDir: join(root, "vid-veo"),
+    });
+    assert.equal(readFileSync(veoVid.localPath, "utf8"), "FAKE_VEO_MP4");
+    assert.equal(veoDownloadSawKey, true);
+  } finally {
+    await runtime.dispose();
+    await closeServer(mockServer);
+    rmSync(root, { recursive: true, force: true });
+  }
+});

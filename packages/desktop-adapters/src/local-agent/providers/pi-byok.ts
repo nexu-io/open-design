@@ -45,6 +45,7 @@ interface LlmRoundOutput {
   readonly text: string;
   readonly reasoning: string;
   readonly toolCalls: readonly PendingToolCall[];
+  readonly complete: boolean;
 }
 
 interface ChatTurnMessage {
@@ -69,14 +70,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function safeParseJsonObject(raw: string): Record<string, unknown> {
-  if (!raw.trim()) return {};
+function parseToolArgumentsStrict(
+  raw: string,
+): { readonly ok: true; readonly args: Record<string, unknown> } | { readonly ok: false; readonly error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, args: {} };
   try {
-    const parsed: unknown = JSON.parse(raw);
-    return isRecord(parsed) ? parsed : {};
+    const parsed: unknown = JSON.parse(trimmed);
+    if (!isRecord(parsed)) {
+      return { ok: false, error: "Tool arguments must be a JSON object" };
+    }
+    return { ok: true, args: parsed };
   } catch {
-    // fail-open: pass empty object if model produced malformed tool JSON
-    return {};
+    // fail-closed: never execute tools with empty args when model JSON was truncated or malformed
+    return { ok: false, error: "Malformed or truncated JSON tool arguments" };
   }
 }
 
@@ -145,6 +152,7 @@ async function runOpenAiCompatibleRound(
 
   let text = "";
   let reasoning = "";
+  let sawTerminal = false;
   const toolAcc = new Map<number, { id: string; name: string; args: string }>();
 
   const res = await httpStreamSse(
@@ -161,7 +169,10 @@ async function runOpenAiCompatibleRound(
       signal,
     },
     (ev) => {
-      if (ev.data === "[DONE]") return;
+      if (ev.data === "[DONE]") {
+        sawTerminal = true;
+        return;
+      }
       let parsed: unknown;
       try {
         parsed = JSON.parse(ev.data);
@@ -171,7 +182,11 @@ async function runOpenAiCompatibleRound(
       }
       if (!isRecord(parsed) || !Array.isArray(parsed.choices)) return;
       const choice = parsed.choices[0];
-      if (!isRecord(choice) || !isRecord(choice.delta)) return;
+      if (!isRecord(choice)) return;
+      if (typeof choice.finish_reason === "string" && choice.finish_reason.length > 0) {
+        sawTerminal = true;
+      }
+      if (!isRecord(choice.delta)) return;
       const delta = choice.delta;
 
       if (typeof delta.reasoning_content === "string" && delta.reasoning_content.length > 0) {
@@ -221,7 +236,7 @@ async function runOpenAiCompatibleRound(
     .map(([, entry]) => ({ id: entry.id, name: entry.name, argumentsJson: entry.args }))
     .filter((entry) => entry.name.length > 0);
 
-  return { text, reasoning, toolCalls };
+  return { text, reasoning, toolCalls, complete: sawTerminal };
 }
 
 async function runAnthropicRound(
@@ -258,11 +273,12 @@ async function runAnthropicRound(
       const blocks: Array<Record<string, unknown>> = [];
       if (m.content) blocks.push({ type: "text", text: m.content });
       for (const tc of m.toolCalls) {
+        const parsedArgs = parseToolArgumentsStrict(tc.argumentsJson);
         blocks.push({
           type: "tool_use",
           id: tc.id,
           name: tc.name,
-          input: safeParseJsonObject(tc.argumentsJson),
+          input: parsedArgs.ok ? parsedArgs.args : {},
         });
       }
       wireMessages.push({ role: "assistant", content: blocks });
@@ -279,6 +295,7 @@ async function runAnthropicRound(
 
   let text = "";
   let reasoning = "";
+  let sawTerminal = false;
   const blocks = new Map<number, { id: string; name: string; args: string }>();
 
   const res = await httpStreamSse(
@@ -313,7 +330,11 @@ async function runAnthropicRound(
       const type = typeof parsed.type === "string" ? parsed.type : ev.event;
       const idx = typeof parsed.index === "number" ? parsed.index : 0;
 
-      if (type === "content_block_start" && isRecord(parsed.content_block)) {
+      if (type === "message_stop") {
+        sawTerminal = true;
+      } else if (type === "message_delta" && isRecord(parsed.delta) && typeof parsed.delta.stop_reason === "string" && parsed.delta.stop_reason.length > 0) {
+        sawTerminal = true;
+      } else if (type === "content_block_start" && isRecord(parsed.content_block)) {
         const cb = parsed.content_block;
         if (cb.type === "tool_use" && typeof cb.name === "string") {
           blocks.set(idx, {
@@ -360,7 +381,7 @@ async function runAnthropicRound(
     .sort((a, b) => a[0] - b[0])
     .map(([, entry]) => ({ id: entry.id, name: entry.name, argumentsJson: entry.args || "{}" }));
 
-  return { text, reasoning, toolCalls };
+  return { text, reasoning, toolCalls, complete: sawTerminal };
 }
 
 async function runGoogleGeminiRound(
@@ -398,9 +419,12 @@ async function runGoogleGeminiRound(
     } else if (m.role === "assistant" && m.toolCalls && m.toolCalls.length > 0) {
       contents.push({
         role: "model",
-        parts: m.toolCalls.map((tc) => ({
-          functionCall: { name: tc.name, args: safeParseJsonObject(tc.argumentsJson) },
-        })),
+        parts: m.toolCalls.map((tc) => {
+          const parsedArgs = parseToolArgumentsStrict(tc.argumentsJson);
+          return {
+            functionCall: { name: tc.name, args: parsedArgs.ok ? parsedArgs.args : {} },
+          };
+        }),
       });
     } else {
       contents.push({
@@ -411,6 +435,7 @@ async function runGoogleGeminiRound(
   }
 
   let text = "";
+  let sawCandidate = false;
   const toolCalls: PendingToolCall[] = [];
 
   const res = await httpStreamSse(
@@ -452,6 +477,7 @@ async function runGoogleGeminiRound(
       if (!isRecord(parsed) || !Array.isArray(parsed.candidates)) return;
       const cand = parsed.candidates[0];
       if (!isRecord(cand) || !isRecord(cand.content) || !Array.isArray(cand.content.parts)) return;
+      sawCandidate = true;
       for (const part of cand.content.parts) {
         if (!isRecord(part)) continue;
         if (typeof part.text === "string" && part.text.length > 0) {
@@ -481,7 +507,7 @@ async function runGoogleGeminiRound(
     );
   }
 
-  return { text, reasoning: "", toolCalls };
+  return { text, reasoning: "", toolCalls, complete: sawCandidate };
 }
 
 /**
@@ -516,7 +542,17 @@ export async function runPiByokTurn(req: PiByokTurnRequest): Promise<PiByokTurnR
     cumulativeReasoning += roundOut.reasoning;
 
     if (roundOut.toolCalls.length === 0) {
+      if (!roundOut.complete && roundOut.text.length === 0 && roundOut.reasoning.length === 0) {
+        throw new Error(`BYOK endpoint (${req.provider.label}) closed the stream before returning a response`);
+      }
       break;
+    }
+
+    // Fail-closed: never execute tools from a truncated stream or with invalid JSON arguments.
+    const parsedCalls: Array<{ readonly tc: PendingToolCall; readonly parsed: ReturnType<typeof parseToolArgumentsStrict> }> =
+      roundOut.toolCalls.map((tc) => ({ tc, parsed: parseToolArgumentsStrict(tc.argumentsJson) }));
+    if (!roundOut.complete && parsedCalls.some((entry) => !entry.parsed.ok)) {
+      throw new Error(`BYOK endpoint (${req.provider.label}) terminated mid-stream before completing tool arguments`);
     }
 
     messages.push({
@@ -525,10 +561,18 @@ export async function runPiByokTurn(req: PiByokTurnRequest): Promise<PiByokTurnR
       toolCalls: roundOut.toolCalls,
     });
 
-    for (const tc of roundOut.toolCalls) {
+    for (const { tc, parsed } of parsedCalls) {
       req.signal.throwIfAborted();
-      const args = safeParseJsonObject(tc.argumentsJson);
-      const outcome = await req.relay.invokeToolDirect(tc.name, args, turn, req.signal);
+      if (!parsed.ok) {
+        messages.push({
+          role: "tool",
+          toolCallId: tc.id,
+          toolName: tc.name,
+          content: `Tool call rejected without execution: ${parsed.error}`,
+        });
+        continue;
+      }
+      const outcome = await req.relay.invokeToolDirect(tc.name, parsed.args, turn, req.signal);
       messages.push({
         role: "tool",
         toolCallId: tc.id,

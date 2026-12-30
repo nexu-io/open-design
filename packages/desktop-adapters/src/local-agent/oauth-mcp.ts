@@ -98,7 +98,7 @@ export class CloudMcpOAuthClient {
   public async getStatus(): Promise<CloudMcpAuthStatus> {
     const accountKey = this.getAccountKey();
     const row = this.store.getOAuthToken(accountKey);
-    if (!row) {
+    if (!row || row.endpoint !== this.mcpEndpoint) {
       return {
         connected: false,
         endpoint: this.mcpEndpoint,
@@ -458,7 +458,7 @@ export class CloudMcpOAuthClient {
   public async getValidAccessToken(forceRefresh = false): Promise<string | null> {
     const accountKey = this.getAccountKey();
     const row = this.store.getOAuthToken(accountKey);
-    if (!row) return null;
+    if (!row || row.endpoint !== this.mcpEndpoint) return null;
 
     const access = await this.unsealAccess(row);
     if (!access) return null;

@@ -397,7 +397,7 @@ export function LocalAgentStreamPanel({
   };
 
   const sendPrompt = useCallback(
-    async (rawText: string) => {
+    async (rawText: string, options?: { readonly forceNewSession?: boolean }) => {
       const clean = rawText.trim();
       if (!clean || sending || isStreaming) return;
       if (!isProviderReady) {
@@ -410,8 +410,8 @@ export function LocalAgentStreamPanel({
       setSending(true);
       try {
         const { model, textProviderConfigId } = resolveModelAndConfig(activeModel);
-        let targetSessionId = activeSessionIdRef.current;
-        let baseSession = detail?.session ?? null;
+        let targetSessionId = options?.forceNewSession ? null : activeSessionIdRef.current;
+        let baseSession = options?.forceNewSession ? null : (detail?.session ?? null);
         if (!targetSessionId) {
           const created = await createDesktopLocalSession({
             title: clean.slice(0, 60),
@@ -489,6 +489,7 @@ export function LocalAgentStreamPanel({
   );
 
   // Auto-dispatch a prompt handed off from a Studio composer when switching directly into Local Agent.
+  // Always start a fresh local conversation so new Studio tasks never pollute an unrelated prior session.
   useEffect(() => {
     const clean = initialPrompt?.trim();
     if (!clean) {
@@ -498,7 +499,7 @@ export function LocalAgentStreamPanel({
     if (consumedInitialRef.current === clean) return;
     consumedInitialRef.current = clean;
     onConsumeInitialPrompt?.();
-    void sendPrompt(clean);
+    void sendPrompt(clean, { forceNewSession: true });
   }, [initialPrompt, onConsumeInitialPrompt, sendPrompt]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {

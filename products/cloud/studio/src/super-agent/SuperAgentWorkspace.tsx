@@ -52,6 +52,7 @@ import { LocalAgentStreamPanel } from '../local-agent/LocalAgentStreamPanel';
 import { useDesktopLocalAgent } from '../local-agent/desktopLocalAgentClient';
 import {
   buildDesktopLocalRuntime,
+  composeLocalAgentHandoffPrompt,
   isDesktopLocalRuntimeId,
   normalizeDesktopLocalProviderId,
 } from '../local-agent/desktopLocalAgentRuntime';
@@ -2429,9 +2430,14 @@ export function SuperAgentWorkspace({
     meta?: ComposerSendMeta,
   ): Promise<boolean> => {
     if (desktopLocal.available && isDesktopLocalRuntimeId(selection.runtimeId)) {
-      const trimmed = text.trim();
-      if (!trimmed) return false;
-      setPendingLocalPrompt(trimmed);
+      const outgoingAttachments = meta?.overrideAttachments ?? attachmentsRef.current;
+      const handedOff = composeLocalAgentHandoffPrompt(text, {
+        hiddenInstructions: meta?.hiddenInstructions,
+        contextTags: meta?.contextTags as readonly { label?: string; value?: string }[] | undefined,
+        attachments: outgoingAttachments as readonly { kind?: string; name?: string; title?: string; url?: string; id?: string }[] | undefined,
+      });
+      if (!handedOff) return false;
+      setPendingLocalPrompt(handedOff);
       setLocalAgentEngaged(true);
       return true;
     }
@@ -4710,8 +4716,13 @@ export function SuperAgentWorkspace({
         });
         setLocalBrowsingEngine(payload.agentSelection.engine);
       }
-      if (payload.prompt?.trim()) {
-        setPendingLocalPrompt(payload.prompt.trim());
+      const handedOff = composeLocalAgentHandoffPrompt(payload.prompt ?? '', {
+        hiddenInstructions: payload.hiddenInstructions,
+        contextTags: payload.contextTags as readonly { label?: string; value?: string }[] | undefined,
+        attachments: payload.attachments as readonly { kind?: string; name?: string; title?: string; url?: string; id?: string }[] | undefined,
+      });
+      if (handedOff) {
+        setPendingLocalPrompt(handedOff);
       }
       setLocalAgentEngaged(true);
       setPendingAutoSends(current => current.filter(entry => entry.id !== pendingAutoSend.id));

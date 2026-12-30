@@ -92,6 +92,15 @@ export interface LegacyImportResult {
   readonly summary: LegacyConfigScanSummary;
 }
 
+function sameUrlOrigin(a: string, b: string): boolean {
+  try {
+    return new URL(a).origin === new URL(b).origin;
+  } catch {
+    // fail-open: invalid URLs never match origins
+    return false;
+  }
+}
+
 export class LocalAgentRuntime {
   private readonly dataRoot: string;
   private readonly store: LocalAgentStore;
@@ -340,7 +349,12 @@ export class LocalAgentRuntime {
       encryptedKeyB64 = null;
       keyMask = null;
     } else if (existing?.encryptedKeyB64 && existing.baseUrl !== baseUrl) {
-      // Re-bind encrypted key when baseUrl changes so secret tuple binding remains consistent.
+      if (!sameUrlOrigin(existing.baseUrl, baseUrl)) {
+        throw new Error(
+          `Changing the endpoint origin for ${existing.label} requires re-entering the API key.`,
+        );
+      }
+      // Same-origin path tweak (e.g. /v1 -> /v1/beta): re-bind secret tuple safely.
       const prevSecret = await this.unsealTextKey(existing);
       if (!prevSecret) {
         throw new Error(
@@ -394,6 +408,14 @@ export class LocalAgentRuntime {
     if (!resolvedKey && input.id) {
       const row = this.store.getTextProvider(input.id);
       if (row) {
+        if (!sameUrlOrigin(row.baseUrl, input.baseUrl)) {
+          return {
+            ok: false,
+            latencyMs: 0,
+            statusCode: null,
+            message: "Enter an API key when testing a different endpoint origin.",
+          };
+        }
         resolvedKey = (await this.unsealTextKey(row)) ?? "";
       }
     }
@@ -463,6 +485,11 @@ export class LocalAgentRuntime {
       encryptedKeyB64 = null;
       keyMask = null;
     } else if (existing?.encryptedKeyB64 && existing.baseUrl !== baseUrl) {
+      if (!sameUrlOrigin(existing.baseUrl, baseUrl)) {
+        throw new Error(
+          `Changing the endpoint origin for ${preset.label} requires re-entering the API key.`,
+        );
+      }
       const prevSecret = await this.unsealMediaKey(existing);
       if (!prevSecret) {
         throw new Error(
@@ -505,19 +532,37 @@ export class LocalAgentRuntime {
     readonly baseUrl?: string | undefined;
     readonly apiKey?: string | undefined;
   }): Promise<ByokConnectionTestResult> {
+    const preset = getMediaPreset(input.providerId);
+    const targetBaseUrl = input.baseUrl?.trim() || preset.defaultBaseUrl;
     let resolvedKey = input.apiKey?.trim() ?? "";
     if (!resolvedKey) {
       const row = this.store.getMediaProvider(input.providerId);
       if (row) {
+        if (!sameUrlOrigin(row.baseUrl || preset.defaultBaseUrl, targetBaseUrl)) {
+          return {
+            ok: false,
+            latencyMs: 0,
+            statusCode: null,
+            message: "Enter an API key when testing a different endpoint origin.",
+          };
+        }
         resolvedKey = (await this.unsealMediaKey(row)) ?? "";
       }
       if (!resolvedKey) {
+        if (!sameUrlOrigin(preset.defaultBaseUrl, targetBaseUrl)) {
+          return {
+            ok: false,
+            latencyMs: 0,
+            statusCode: null,
+            message: "Enter an API key when testing a custom endpoint origin.",
+          };
+        }
         resolvedKey = readEnvMediaKey(input.providerId);
       }
     }
     return testByokMediaConnection({
       providerId: input.providerId,
-      baseUrl: input.baseUrl,
+      baseUrl: targetBaseUrl,
       apiKey: resolvedKey,
     });
   }

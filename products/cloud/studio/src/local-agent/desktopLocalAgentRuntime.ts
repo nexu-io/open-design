@@ -8,6 +8,51 @@ import type {
   LocalAgentProviderId,
 } from './desktopLocalAgentClient';
 
+export function composeLocalAgentHandoffPrompt(
+  promptText: string,
+  options?: {
+    readonly hiddenInstructions?: string | null;
+    readonly contextTags?: readonly { readonly label?: string; readonly value?: string }[] | null;
+    readonly attachments?: readonly {
+      readonly kind?: string;
+      readonly name?: string;
+      readonly title?: string;
+      readonly url?: string;
+      readonly id?: string;
+    }[] | null;
+  },
+): string {
+  const sections: string[] = [];
+  const main = promptText.trim();
+  if (main) sections.push(main);
+
+  const attachmentLines: string[] = [];
+  for (const item of options?.attachments ?? []) {
+    const label = item.title?.trim() || item.name?.trim() || item.id?.trim() || '';
+    const ref = item.url?.trim() || '';
+    if (!label && !ref) continue;
+    const prefix = item.kind ? `[${item.kind}] ` : '';
+    attachmentLines.push(`- ${prefix}${label || ref}${label && ref ? ` (${ref})` : ''}`);
+  }
+  if (attachmentLines.length > 0) {
+    sections.push(`Studio attachments:\n${attachmentLines.join('\n')}`);
+  }
+
+  const tagLabels = (options?.contextTags ?? [])
+    .map(tag => tag.label?.trim() || tag.value?.trim() || '')
+    .filter(Boolean);
+  if (tagLabels.length > 0) {
+    sections.push(`Studio context: ${tagLabels.join(', ')}`);
+  }
+
+  const hidden = options?.hiddenInstructions?.trim();
+  if (hidden) {
+    sections.push(`Workflow instructions:\n${hidden}`);
+  }
+
+  return sections.join('\n\n');
+}
+
 export const DESKTOP_LOCAL_RUNTIME_ID = 'desktop:local';
 
 export function isDesktopLocalRuntimeId(runtimeId: string | null | undefined): boolean {
