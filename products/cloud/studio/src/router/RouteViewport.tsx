@@ -133,6 +133,7 @@ export type RouteViewportProps = {
   returnToExplore: () => void;
   returnToSuperAgent: () => void;
   selectAssetRoute: (assetId: string | null, assetVersion: string | null) => void;
+  onActiveGameChange?: (id: string | null) => void;
   onNotify?: (message: string, variant?: 'info' | 'error') => void;
 };
 
@@ -186,6 +187,7 @@ export function RouteViewport({
   returnToSuperAgent,
   selectAssetRoute,
   onNotify,
+  onActiveGameChange,
 }: RouteViewportProps) {
   const gameStudioEnabled = useCloudFeatureEnabled('gameStudio');
   const opentvCloudEnabled = useCloudFeatureEnabled('opentvCloud');
@@ -800,6 +802,7 @@ export function RouteViewport({
                 : undefined
             }
             requestedGameId={(gameStudioActive || (page.superAgent && page.superAgentMode === 'game')) ? (page.gameId ?? null) : null}
+            onActiveGameChange={onActiveGameChange}
             requestedGamePublicationId={gameStudioActive ? page.gamePublicationId : undefined}
             onRequestedGameIdChange={nextGameId => {
               // Outside Game Studio, only sync an existing Game-mode selection.

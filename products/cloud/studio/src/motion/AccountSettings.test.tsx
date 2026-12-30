@@ -65,7 +65,7 @@ it.each([false, true])('opens hosted sign-in from the Account offer with trackin
     expect(login.pathname).toBe('/auth/login');
     expect(Object.fromEntries(login.searchParams)).toEqual({
       returnTo, surface: 'cloud_web',
-      ...(suppressed ? { tracking: 'off' } : { hook_id: 'onboarding_signin', entry_id: entryId, device_id: expect.stringMatching(uuid) }),
+      ...(suppressed ? { tracking: 'off' } : { hook_id: 'onboarding_signin', entry_id: entryId, journey_id: entryId, device_id: expect.stringMatching(uuid) }),
     });
     expect(hooks.request.mock.calls.every(([, method]) => method !== 'POST')).toBe(true);
   } finally {
