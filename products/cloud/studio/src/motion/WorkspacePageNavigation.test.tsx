@@ -3071,8 +3071,8 @@ it('switches between the studios in the workspace sidebar and opens blank Super 
 
   // Returning to Explore restores the top bar and hides the docked workspace sidebar.
   await visitExplore();
+  await waitForMount(() => container.querySelector('.om-home-topnav'), 'home top bar');
   expect(container.querySelector('.om-app-sidebar')).toBeNull();
-  expect(container.querySelector('.om-home-topnav')).not.toBeNull();
 });
 
 it('returns to the originating Super Agent conversation from Assets back action and top-nav Super Agent', async () => {

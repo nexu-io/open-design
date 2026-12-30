@@ -154,30 +154,10 @@
   .om-sa-home-hero { margin-bottom: var(--motion-space-20); }
 }
 .om-home-task-row {
-  width: min(100%, var(--sa-composer-max-width));
+  width: 100%;
   position: relative;
   margin-top: var(--motion-space-24);
   min-width: 0;
-}
-.om-home-task-toggles {
-  position: absolute;
-  inset-inline-end: calc(100% + 3px);
-  top: 50%;
-  transform: translateY(-50%);
-  display: grid;
-  gap: 2px;
-}
-.om-sa-home .om-home-task-toggles button {
-  width: 24px;
-  height: 28px;
-  padding: 0;
-  color: var(--motion-muted);
-  background: transparent;
-  border-radius: var(--motion-radius-md);
-}
-.om-sa-home .om-home-task-toggles button:is(:hover,:focus-visible) {
-  color: var(--motion-strong);
-  background: var(--motion-hover);
 }
 @media (hover: hover) {
   .om-home-task-row .om-horizontal-rail:not(:hover,:focus-within) .om-rail-arrow {
@@ -198,53 +178,29 @@
   padding-block: 3px;
   margin-block: -3px;
 }
-.om-home-tasks button {
+.om-home-task-row .om-home-tasks button {
   min-width: 0;
   height: auto;
   white-space: normal;
-  justify-content: flex-start;
   scroll-snap-align: start;
-  position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  text-align: start;
-  padding: 10px clamp(12px, 1.4cqi, 18px);
-  min-height: clamp(90px, 9cqi, 104px);
-  border-radius: 18px;
-  border: 0;
-  background: var(--design-card);
-  color: var(--motion-strong);
-  cursor: pointer;
-  transition: background .16s, transform .16s;
-}
-.om-home-tasks button:is(:hover,:focus-visible) {
-  background: var(--motion-hover);
-  transform: translateY(-2px);
-}
-.om-home-tasks .om-home-task-arrow {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  opacity: 0;
-  transition: opacity .16s;
-}
-.om-home-tasks button:is(:hover,:focus-visible) .om-home-task-arrow { opacity: 1; }
-.om-home-tasks strong { margin-top: auto; padding-top: 7px; font-size: 14px; font-weight: 600; line-height: 1.5; }
-.om-home-task-row:not([data-covers]) .om-home-tasks button > span:last-child { margin-top: 3px; color: var(--motion-muted); font-size: 12px; line-height: 1.5; }
-.om-home-task-row[data-covers] .om-home-tasks button {
-  flex-direction: row;
   align-items: center;
   justify-content: space-between;
+  text-align: start;
   padding: 12px clamp(10px, 1.2cqi, 16px);
   gap: 14px;
   min-height: clamp(80px, 8cqi, 96px);
   border-radius: 10px;
+  border: 0;
   background: var(--design-card);
+  color: var(--motion-strong);
+  cursor: pointer;
   container-type: inline-size;
+  transition: background .16s, transform .16s;
 }
-.om-home-task-row[data-covers] .om-home-tasks button:is(:hover,:focus-visible) {
+.om-home-task-row .om-home-tasks button:is(:hover,:focus-visible) {
   background: var(--motion-hover);
+  transform: translateY(-2px);
 }
 .om-home-task-cover {
   position: relative;
@@ -269,7 +225,7 @@
 .om-home-task-cover img { width: 100%; height: 100%; object-fit: cover; border-radius: 10%; display: block; }
 [data-task="product_film"] .om-home-task-cover img { object-position: 50% 63%; }
 .om-home-task-copy { display: grid; gap: 6px; min-width: 0; }
-.om-home-task-copy strong { padding: 0; font-size: clamp(14px, 8cqi, 16px); line-height: 1.4; }
+.om-home-task-copy strong { font-weight: 600; font-size: clamp(14px, 8cqi, 16px); line-height: 1.4; }
 .om-home-task-copy small { font-size: clamp(11px, 5.6cqi, 12px); color: var(--motion-muted); line-height: 1.45; text-wrap: balance; }
 .om-home-task-copy .om-home-task-compact { display: none; }
 @container (max-width: 174px) {
@@ -277,24 +233,10 @@
   .om-home-task-copy .om-home-task-compact { display: block; }
 }
 @container creation-home (max-width: 991px) {
-  .om-home-task-row { box-sizing: border-box; padding-left: 28px; }
-  .om-home-task-toggles { inset-inline: 0 auto; }
-  .om-home-task-row[data-covers] .om-home-tasks { grid-auto-columns: 200px; }
-}
-
-.om-home-tasks.om-home-task-grid {
-  grid-auto-flow: row;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  overflow: visible;
-}
-@container creation-home (max-width: 684px) {
-  .om-home-tasks.om-home-task-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@container creation-home (max-width: 444px) {
-  .om-home-tasks.om-home-task-grid { grid-template-columns: minmax(0, 1fr); }
+  .om-home-tasks { grid-auto-columns: 200px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .om-home-tasks button,
+  .om-home-task-row .om-home-tasks button,
   .om-home-task-cover::before { transition: none; }
 }
 

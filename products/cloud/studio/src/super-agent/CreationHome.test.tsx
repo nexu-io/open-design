@@ -40,19 +40,13 @@ async function click(selector: string) {
 it('keeps all nine shortcuts below recommendations and above the template gallery', async () => {
   expect(host.querySelector('#composer + #recommendations + .om-home-task-row + #templates')).toBeTruthy();
   expect(host.querySelector('.om-sa-starter-grid, .om-sa-prompt-starters, video')).toBeNull();
-  const titles = () => [...host.querySelectorAll('.om-home-tasks strong')].map(node => node.textContent);
-  const shortcuts = ['Video remake', 'Product kit', 'Adapt a story', 'Product film', 'Game reskin',
-    'Interactive Prototype', 'Product page', 'Logo motion', 'Drama remake'];
-  expect(titles()).toEqual(shortcuts);
-  expect(host.querySelectorAll('.om-home-tasks img')).toHaveLength(9);
-  await click('[aria-label="Hide card images"]');
-  expect(host.querySelectorAll('.om-home-tasks img')).toHaveLength(0);
-  await click('[aria-label="Show all shortcuts"]');
-  expect(titles()).toEqual(shortcuts);
-  expect(host.querySelector('.om-home-task-grid')).toBeTruthy();
-  await click('[aria-label="Show card images"]');
-  await click('[aria-label="Show a single row"]');
-  expect(host.querySelectorAll('.om-rail-viewport img')).toHaveLength(9);
+  const row = host.querySelector('.om-home-task-row')!;
+  expect(row.querySelector('.om-home-task-toggles, .om-home-task-grid, [aria-pressed]')).toBeNull();
+  expect([...row.querySelectorAll('.om-rail-viewport strong')].map(node => node.textContent)).toEqual([
+    'Video remake', 'Product kit', 'Adapt a story', 'Product film', 'Game reskin',
+    'Interactive Prototype', 'Product page', 'Logo motion', 'Drama remake',
+  ]);
+  expect(row.querySelectorAll('.om-rail-viewport [data-task] img')).toHaveLength(9);
   expect(onPrompt).not.toHaveBeenCalled();
 });
 
