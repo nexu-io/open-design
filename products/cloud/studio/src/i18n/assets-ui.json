@@ -689,7 +689,10 @@
     "Create with selected ({count})": "基于所选创作 ({count})",
     "Attached the first {count} selected assets to Super Agent": "已将前 {count} 项所选资产带入 Super Agent",
     "Continue creating with \"{title}\".": "基于「{title}」帮我继续创作。",
-    "Create with these {count} selected workspace items.": "基于这 {count} 项所选内容帮我继续创作。"
+    "Create with these {count} selected workspace items.": "基于这 {count} 项所选内容帮我继续创作。",
+    "Create (asset card quick action)": "去创作",
+    "Last frame (asset card quick action)": "续写尾帧",
+    "Extracting… (asset card quick action)": "提取中…"
   },
   "ja": {
     "Duration ({min}–{max} seconds)": "長さ（{min}–{max} 秒）",
@@ -1383,7 +1386,10 @@
     "Create with selected ({count})": "選択したアセットで作成 ({count})",
     "Attached the first {count} selected assets to Super Agent": "最初の {count} 件を Super Agent に添付しました",
     "Continue creating with \"{title}\".": "「{title}」を使って制作を続けてください。",
-    "Create with these {count} selected workspace items.": "選択した {count} 件のワークスペース項目を使って制作を続けてください。"
+    "Create with these {count} selected workspace items.": "選択した {count} 件のワークスペース項目を使って制作を続けてください。",
+    "Create (asset card quick action)": "作成",
+    "Last frame (asset card quick action)": "最終フレーム",
+    "Extracting… (asset card quick action)": "抽出中…"
   },
   "ko": {
     "Duration ({min}–{max} seconds)": "길이({min}–{max}초)",
@@ -1742,7 +1748,10 @@
     "Create with selected ({count})": "선택 항목으로 만들기 ({count})",
     "Attached the first {count} selected assets to Super Agent": "선택한 앞 {count}개 에셋을 Super Agent에 첨부했습니다",
     "Continue creating with \"{title}\".": "\"{title}\"을(를) 바탕으로 계속 제작해 주세요.",
-    "Create with these {count} selected workspace items.": "선택한 {count}개의 워크스페이스 항목으로 계속 제작해 주세요."
+    "Create with these {count} selected workspace items.": "선택한 {count}개의 워크스페이스 항목으로 계속 제작해 주세요.",
+    "Create (asset card quick action)": "제작",
+    "Last frame (asset card quick action)": "끝 프레임",
+    "Extracting… (asset card quick action)": "추출 중…"
   },
   "de": {
     "Duration ({min}–{max} seconds)": "Dauer ({min}–{max} Sekunden)",
@@ -2101,7 +2110,10 @@
     "Create with selected ({count})": "Mit Auswahl erstellen ({count})",
     "Attached the first {count} selected assets to Super Agent": "Die ersten {count} ausgewählten Assets wurden an Super Agent angehängt",
     "Continue creating with \"{title}\".": "Erstelle weiter auf Basis von „{title}“.",
-    "Create with these {count} selected workspace items.": "Erstelle weiter mit diesen {count} ausgewählten Workspace-Elementen."
+    "Create with these {count} selected workspace items.": "Erstelle weiter mit diesen {count} ausgewählten Workspace-Elementen.",
+    "Create (asset card quick action)": "Erstellen",
+    "Last frame (asset card quick action)": "Letzter Frame",
+    "Extracting… (asset card quick action)": "Extrahiere…"
   },
   "fr": {
     "Duration ({min}–{max} seconds)": "Durée ({min}–{max} secondes)",
@@ -2460,7 +2472,10 @@
     "Create with selected ({count})": "Créer avec la sélection ({count})",
     "Attached the first {count} selected assets to Super Agent": "Les {count} premiers éléments sélectionnés ont été joints à Super Agent",
     "Continue creating with \"{title}\".": "Continue la création à partir de « {title} ».",
-    "Create with these {count} selected workspace items.": "Crée à partir de ces {count} éléments sélectionnés de l'espace de travail."
+    "Create with these {count} selected workspace items.": "Crée à partir de ces {count} éléments sélectionnés de l'espace de travail.",
+    "Create (asset card quick action)": "Créer",
+    "Last frame (asset card quick action)": "Dernière image",
+    "Extracting… (asset card quick action)": "Extraction…"
   },
   "ru": {
     "Duration ({min}–{max} seconds)": "Продолжительность ({min}–{max} секунд)",
@@ -2819,7 +2834,10 @@
     "Create with selected ({count})": "Создать из выбранного ({count})",
     "Attached the first {count} selected assets to Super Agent": "Первые {count} выбранных файлов прикреплены в Super Agent",
     "Continue creating with \"{title}\".": "Продолжи создание на основе «{title}».",
-    "Create with these {count} selected workspace items.": "Создай на основе этих {count} выбранных элементов рабочего пространства."
+    "Create with these {count} selected workspace items.": "Создай на основе этих {count} выбранных элементов рабочего пространства.",
+    "Create (asset card quick action)": "Создать",
+    "Last frame (asset card quick action)": "Последний кадр",
+    "Extracting… (asset card quick action)": "Извлечение…"
   },
   "es": {
     "Duration ({min}–{max} seconds)": "Duración ({min}–{max} segundos)",
@@ -3178,7 +3196,10 @@
     "Create with selected ({count})": "Crear con selección ({count})",
     "Attached the first {count} selected assets to Super Agent": "Se adjuntaron los primeros {count} recursos seleccionados en Super Agent",
     "Continue creating with \"{title}\".": "Sigue creando a partir de \"{title}\".",
-    "Create with these {count} selected workspace items.": "Crea a partir de estos {count} elementos seleccionados del espacio de trabajo."
+    "Create with these {count} selected workspace items.": "Crea a partir de estos {count} elementos seleccionados del espacio de trabajo.",
+    "Create (asset card quick action)": "Crear",
+    "Last frame (asset card quick action)": "Último frame",
+    "Extracting… (asset card quick action)": "Extrayendo…"
   },
   "pt-BR": {
     "Duration ({min}–{max} seconds)": "Duração ({min}–{max} segundos)",
@@ -3549,7 +3570,10 @@
     "Create with selected ({count})": "Criar com selecionados ({count})",
     "Attached the first {count} selected assets to Super Agent": "Os primeiros {count} ativos selecionados foram anexados no Super Agent",
     "Continue creating with \"{title}\".": "Continue criando com \"{title}\".",
-    "Create with these {count} selected workspace items.": "Crie com estes {count} itens selecionados do workspace."
+    "Create with these {count} selected workspace items.": "Crie com estes {count} itens selecionados do workspace.",
+    "Create (asset card quick action)": "Criar",
+    "Last frame (asset card quick action)": "Último quadro",
+    "Extracting… (asset card quick action)": "Extraindo…"
   },
   "it": {
     "Duration ({min}–{max} seconds)": "Durata ({min}–{max} secondi)",
@@ -3908,7 +3932,10 @@
     "Create with selected ({count})": "Crea con selezionati ({count})",
     "Attached the first {count} selected assets to Super Agent": "I primi {count} asset selezionati sono stati allegati a Super Agent",
     "Continue creating with \"{title}\".": "Continua a creare da \"{title}\".",
-    "Create with these {count} selected workspace items.": "Crea a partire da questi {count} elementi selezionati dello spazio di lavoro."
+    "Create with these {count} selected workspace items.": "Crea a partire da questi {count} elementi selezionati dello spazio di lavoro.",
+    "Create (asset card quick action)": "Crea",
+    "Last frame (asset card quick action)": "Ultimo frame",
+    "Extracting… (asset card quick action)": "Estrazione…"
   },
   "tr": {
     "Duration ({min}–{max} seconds)": "Süre ({min}–{max} saniye)",
@@ -4267,6 +4294,9 @@
     "Create with selected ({count})": "Seçilenlerle oluştur ({count})",
     "Attached the first {count} selected assets to Super Agent": "Seçilen ilk {count} varlık Super Agent’a eklendi",
     "Continue creating with \"{title}\".": "\"{title}\" ile oluşturmaya devam et.",
-    "Create with these {count} selected workspace items.": "Seçili bu {count} çalışma alanı öğesiyle oluşturmaya devam et."
+    "Create with these {count} selected workspace items.": "Seçili bu {count} çalışma alanı öğesiyle oluşturmaya devam et.",
+    "Create (asset card quick action)": "Oluştur",
+    "Last frame (asset card quick action)": "Son kare",
+    "Extracting… (asset card quick action)": "Çıkarılıyor…"
   }
 }

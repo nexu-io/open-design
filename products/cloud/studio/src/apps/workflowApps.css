@@ -875,6 +875,7 @@
   color: var(--wa-dim);
   margin-bottom: 10px;
   line-height: 1.45;
+  min-height: 1.45em;
 }
 
 .od-wa-cta-full {

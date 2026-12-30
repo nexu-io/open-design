@@ -129,6 +129,14 @@ describe("OpenDesign loading", () => {
     expect(host.childElementCount).toBe(0);
   });
 
+  it("keeps unused pointer uniforms out of the startup shader", () => {
+    const source = readFileSync(path.resolve(__dirname, "../../../../packages/design-system/loading.ts"), "utf8");
+    const uniforms = Array.from(source.matchAll(/\buniform\s+\w+\s+(\w+)/g), match => match[1]);
+    // ANGLE can unroll the pointer trail for every cell on Windows even with zero weights.
+    expect(uniforms).toContain("enterTime");
+    expect(uniforms).not.toContainEqual(expect.stringMatching(/^(mouse|hover|spot|trail|trailW)$/));
+  });
+
   it("uses the OpenDesign loading-wordmark geometry without spaces", () => {
     const svgPath = path.resolve(
       __dirname,

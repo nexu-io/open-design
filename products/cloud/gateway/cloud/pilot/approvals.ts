@@ -16,6 +16,8 @@ import type {
 } from '@powerformer-internal/pilot-sdk';
 import {
   APPROVAL_CONNECTION_MESSAGE,
+  formatSuperAgentUsd,
+  superAgentCreditsToUsd,
   type SuperAgentApproval,
   type SuperAgentApprovalBatchItem,
   type SuperAgentMessage,
@@ -203,15 +205,16 @@ function formatBatchTarget(items: readonly MediaApprovalRecord[]): string {
 function formatBatchDetail(
   mediaKind: NormalizedMediaKind,
   items: readonly MediaApprovalRecord[],
-  totalCredits: number,
+  totalUsd: number,
   expiresAt: string,
 ): string {
   const lines = [
-    `Batch approval (${items.length} ${mediaKind} requests · Total: ${totalCredits} credits)`,
+    `Batch approval (${items.length} ${mediaKind} requests · Total: ${formatSuperAgentUsd(totalUsd)})`,
     `Expires at: ${expiresAt}`,
     ...items.map((item, idx) => {
       const label = extractRecordLabel(item);
-      return `${idx + 1}. ${item.model} — ${item.quote.credits} credits${label ? ` — ${label}` : ''}`;
+      const itemUsd = superAgentCreditsToUsd(item.quote.credits);
+      return `${idx + 1}. ${item.model} — ${formatSuperAgentUsd(itemUsd)}${label ? ` — ${label}` : ''}`;
     }),
   ];
   return lines.join('\n');
@@ -225,6 +228,7 @@ function toCard(scope: Scope, item: MediaApprovalRecord): SuperAgentApproval {
     title: approvalTitle(item.mediaKind),
     detail: label ? `${label}\nExpires at: ${item.expiresAt}` : '',
     estimatedCredits: item.quote.credits,
+    estimatedUsd: superAgentCreditsToUsd(item.quote.credits),
     target: item.model,
     singleUse: true,
     expiresAt: item.expiresAt,
@@ -238,6 +242,7 @@ function toBatchCard(
 ): { card: SuperAgentApproval; sorted: MediaApprovalRecord[] } {
   const sorted = sortedByApprovalId(items);
   const totalCredits = sorted.reduce((sum, item) => sum + item.quote.credits, 0);
+  const totalUsd = superAgentCreditsToUsd(totalCredits);
   const expiresAt = earliestExpiresAt(sorted);
   const batchItems: SuperAgentApprovalBatchItem[] = sorted.map(item => {
     const label = extractRecordLabel(item);
@@ -245,6 +250,7 @@ function toBatchCard(
       id: item.approvalId,
       model: item.model,
       credits: item.quote.credits,
+      usd: superAgentCreditsToUsd(item.quote.credits),
       ...(label ? { label } : {}),
       expiresAt: item.expiresAt,
     };
@@ -255,8 +261,9 @@ function toBatchCard(
       id: batchCardId(scope, sorted),
       kind: 'generation',
       title: approvalTitle(mediaKind),
-      detail: formatBatchDetail(mediaKind, sorted, totalCredits, expiresAt),
+      detail: formatBatchDetail(mediaKind, sorted, totalUsd, expiresAt),
       estimatedCredits: totalCredits,
+      estimatedUsd: totalUsd,
       target: formatBatchTarget(sorted),
       singleUse: true,
       expiresAt,

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
+import mediaCdn from './repository-media-cdn.json' with { type: 'json' };
 
-export const mediaOrigin = 'https://releases.open-design.ai';
+export const mediaOrigin = mediaCdn.origin;
 export const skillPreviewMedia = /^studio\/src\/motion\/skill-covers\/[a-z0-9-]+\.(?:mp4|webm|gif|webp)$/;
-export const mediaPrefix = 'open-game/media/sha256/';
+export const mediaPrefix = mediaCdn.prefix;
 export const maxMediaBytes = 50 * 1024 * 1024;
 export type MediaLock = { path: string; url: string; bytes: number; sha256: string };
 export type MediaManifest = { schemaVersion: 1; files: MediaLock[] };

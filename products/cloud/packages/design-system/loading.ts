@@ -1,8 +1,8 @@
 /*!
  * Copyright 2026 Open Design contributors. SPDX-License-Identifier: Apache-2.0
  * Adapted from nexu-io/open-design, apps/desktop/src/main/splash-pixel-scan.ts
- * at bc06128813c99fa63f5af53ad2c903c27db057f2. Shaders and sweep timing are unchanged;
- * this adapter adds per-instance cleanup, reduced motion and a visible static fallback.
+ * at bc06128813c99fa63f5af53ad2c903c27db057f2. Sweep timing is unchanged.
+ * This adapter adds per-instance cleanup, reduced motion and a visible static fallback.
  */
 import wordmarkUrl from "./brand/loading-wordmark.svg";
 
@@ -28,13 +28,6 @@ uniform float width;
 uniform vec3 accent;
 uniform vec3 accent2;
 uniform vec3 baseCol;
-uniform vec2 mouse;
-uniform float hover;
-uniform float spot;
-
-#define TRAIL 24
-uniform vec2 trail[TRAIL];
-uniform float trailW[TRAIL];
 
 #define W width
 #define LAYERS 3.0
@@ -47,15 +40,6 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(4859., 3985.))) * 3984.); }
 float sdBox(vec2 p, float r) { vec2 q = abs(p) - r; return min(length(q), max(q.y, q.x)); }
 
 float dir = 1.;
-vec2 mp = vec2(0.);
-vec2 tp[TRAIL];
-
-vec2 pxToP(vec2 px) {
-  vec2 uv = (px - offset) / resolution;
-  vec2 q = uv * 2. - 1.;
-  q.y *= resolution.y / resolution.x;
-  return q;
-}
 
 float toRangeT(vec2 p, float scale) {
   float d;
@@ -82,30 +66,13 @@ vec4 cell(vec2 p, vec2 pi, float scale, float t, float edge) {
   float SPREAD = W * 2.2;
   float anim = smoothstep(W * 2., .0, abs(x + n * SPREAD - t));
 
-  vec2 cellP = pc / scale;
-  float spotA = 0.;
-  for (int i = 0; i < TRAIL; i++) {
-    float w = trailW[i];
-    if (w <= 0.) continue;
-    vec2 rel = cellP - tp[i];
-    float ang = atan(rel.y, rel.x);
-    float wob = 1.
-      + 0.30 * sin(3. * ang + time * 1.6)
-      + 0.16 * sin(5. * ang - time * 1.1 + 1.3);
-    float reach = spot * 0.8 * wob;
-    spotA = max(spotA, smoothstep(reach, reach * 0.4, length(rel)) * w);
-  }
-  anim = max(anim, spotA * hover);
-
   float tone = 0.5 + 0.5 * sin(time * 2.0 + n * 6.2831)
                    + 0.18 * sin(time * 3.7 + n * 12.566);
   tone = clamp(tone, 0., 1.);
   vec3 cellAccent = mix(accent, accent2, tone);
   vec4 color = vec4(mix(baseCol, cellAccent, anim), 1.) * anim;
 
-  float pull = hover * smoothstep(spot * 1.4, 0., length(cellP - mp));
-  vec2 mag = normalize(mp - cellP + 1e-5) * pull * 0.18;
-  vec2 bp = p - pc - mag;
+  vec2 bp = p - pc;
 
   float sd = sdBox(bp, .38);
   color *= mix(1., clamp(.3 / abs(sd), 0., 10.), edge * pow(anim, 9.));
@@ -142,9 +109,6 @@ void main() {
   vec2 uv = (gl_FragCoord.xy - offset) / resolution;
   vec2 p = uv * 2. - 1.;
   p.y *= resolution.y / resolution.x;
-
-  mp = pxToP(mouse);
-  for (int i = 0; i < TRAIL; i++) tp[i] = pxToP(trail[i]);
 
   float t;
   if (leaveTime > 0.) { dir = -1.; t = clamp(leaveTime * speed, 0., 1.); }
@@ -259,11 +223,6 @@ export function mountOpenDesignLoading(host: HTMLElement): () => void {
     gpu.uniform3f(uniform("accent"), 0.529, 0.918, 0.361);
     gpu.uniform3f(uniform("accent2"), 0.816, 1, 0.71);
     gpu.uniform3f(uniform("baseCol"), 0.184, 0.471, 0.114);
-    gpu.uniform2f(uniform("mouse"), -10000, -10000);
-    gpu.uniform1f(uniform("hover"), 0);
-    gpu.uniform1f(uniform("spot"), 0.28);
-    gpu.uniform2fv(uniform("trail[0]"), new Float32Array(48).fill(-10000));
-    gpu.uniform1fv(uniform("trailW[0]"), new Float32Array(24));
     const word = document.createElement("canvas");
     const ctx = word.getContext("2d");
     if (!ctx) { stop(); return; }
