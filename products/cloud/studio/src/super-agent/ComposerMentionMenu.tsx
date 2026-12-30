@@ -1,6 +1,20 @@
 import { isCloudFeatureEnabled } from '../utils/cloudFeatures';
-import type { MentionMenuCategory } from './mentionCategories';
-export { mapResourceTabToMentionCategory, type MentionMenuCategory } from './mentionCategories';
+import {
+  anchorsToAttachmentButton,
+  type AttachmentView,
+  type ComposerCommandId,
+  type ComposerMentionMenuHandle,
+  type ComposerMentionMenuSource,
+  type MentionMenuCategory,
+} from './mentionCategories';
+export {
+  anchorsToAttachmentButton,
+  mapResourceTabToMentionCategory,
+  type ComposerCommandId,
+  type ComposerMentionMenuHandle,
+  type ComposerMentionMenuSource,
+  type MentionMenuCategory,
+} from './mentionCategories';
 import { embeddedEditors } from '../gameHostBoundary/editor';
 import { useStudioPortalContainer } from '../components/ui/PortalContainer';
 import { Popover as BasePopover } from '@base-ui/react/popover';
@@ -44,21 +58,6 @@ import { isMediaArtifact, mediaArtifactAttachment } from './assetPresentation';
 import type { ComposerSubmenuKind } from './useComposerResources';
 import { ComposerSubmenu } from './ComposerSubmenu';
 import { RiArrowLeftLine, RiArrowRightSLine, RiCheckLine, RiCloseLine, RiSearchLine } from 'open-design-ui/icons';
-
-export type ComposerCommandId = 'compact' | 'export-logs' | 'feedback';
-
-type AttachmentView = 'attachments' | 'workspace' | 'motion-attachments' | 'motion-workspace' | 'brand-kits';
-export type ComposerMentionMenuSource = 'at' | 'plus' | 'slash' | 'design-attachments' | AttachmentView;
-
-export function anchorsToAttachmentButton(source: ComposerMentionMenuSource) {
-  return source === 'design-attachments' || source === 'motion-attachments'
-    || source === 'motion-workspace' || source === 'brand-kits';
-}
-
-export type ComposerMentionMenuHandle = {
-  move: (delta: -1 | 1) => void;
-  confirm: () => boolean;
-};
 
 type MenuActionEntry = {
   entryType: 'action';
@@ -349,6 +348,7 @@ type MentionMenuProps = {
   open: boolean;
   source: ComposerMentionMenuSource;
   hideBrandKit?: boolean;
+  hasUploadTile?: boolean;
   anchorRef: React.RefObject<HTMLElement | null>;
   query: string;
   category?: MentionMenuCategory;
@@ -417,6 +417,7 @@ const MentionPanel = forwardRef<ComposerMentionMenuHandle, MentionMenuProps & {
     open,
     source,
     hideBrandKit = false,
+    hasUploadTile = false,
     anchorRef,
     query: searchQuery,
     category: requestedCategory = 'all',
@@ -595,8 +596,10 @@ const MentionPanel = forwardRef<ComposerMentionMenuHandle, MentionMenuProps & {
     if (!open) return [];
     if (isDesignMenu) {
       const entries: MenuActionEntry[] = [
-        { entryType: 'action', id: 'upload-files', label: t('Local upload'), icon: 'file-add-line' },
-        { entryType: 'action', id: 'asset', label: t('From asset library'), icon: 'image-line' },
+        ...(hasUploadTile ? [] : [
+          { entryType: 'action', id: 'upload-files', label: t('Local upload'), icon: 'file-add-line' },
+          { entryType: 'action', id: 'asset', label: t('From asset library'), icon: 'image-line' },
+        ] as const),
         ...(!hideBrandKit ? [{ entryType: 'action', id: 'brand-kit', label: t('Brand Kit'), icon: 'palette-line' } as const] : []),
         { entryType: 'action', id: 'projects', label: t('Reference other projects'), icon: 'folder-line' },
         { entryType: 'action', id: 'skills', label: t('Skills & Workflows'), icon: 'sparkling-line' },
@@ -852,7 +855,7 @@ const MentionPanel = forwardRef<ComposerMentionMenuHandle, MentionMenuProps & {
     }
 
     return built;
-  }, [open, source, isDesignMenu, hideBrandKit, isAttachmentMenu, category, queryLower, terms, activeArtifacts, workspaceFiles, conversations, currentChatId, catalog, onRunCommand, t]);
+  }, [open, source, isDesignMenu, hideBrandKit, hasUploadTile, isAttachmentMenu, category, queryLower, terms, activeArtifacts, workspaceFiles, conversations, currentChatId, catalog, onRunCommand, t]);
 
   const flatEntries = useMemo(
     () => sections.flatMap(sec => sec.entries),

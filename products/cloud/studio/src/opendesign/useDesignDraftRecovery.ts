@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReadRevokedDraft } from '../../../packages/opendesign-studio/src/components/cloud/draftRecovery';
+import { registerDraftSource } from '../utils/desktopDrafts';
 import { reportEditorSaveFailed } from '../motion/editorStability';
 import { superAgentCacheOwner } from '../super-agent/superAgentClient';
 
@@ -115,7 +116,11 @@ export function useDesignDraftRecovery(owner: string) {
       event.returnValue = true;
     }
     window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
+    const unregister = registerDraftSource({ status: () => 'unsaved' });
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      unregister();
+    };
   }, [pending]);
   return { register, text, dismiss };
 }

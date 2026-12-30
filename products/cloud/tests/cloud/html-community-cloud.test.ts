@@ -721,6 +721,61 @@ test('encoded uploads report the request limit before processing oversized conte
   assert.match((await result.json()).error.message, /69 MiB/);
 });
 
+for (const path of ['feed', 'items/canvas-gauges-dashboard']) {
+  test(`public HTML ${path} treats a rejected session cookie as a guest`, async t => {
+    const h = await createHarness();
+    t.after(h.cleanup);
+    const url = apiUrl(`html-community/${path}`);
+    const signedIn = { cookie: 'om_session=valid', 'x-test-user': owner.userId };
+    const like = await h.app.request(apiUrl('html-community/items/canvas-gauges-dashboard/interact'), {
+      method: 'POST',
+      headers: { ...signedIn, 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'like', on: true }),
+    });
+    assert.equal(like.status, 200);
+    const viewer = async (headers: Record<string, string>) => {
+      const response = await h.app.request(url, { headers });
+      assert.equal(response.status, 200);
+      return (await response.json()).viewer;
+    };
+    const guest = await viewer({});
+    const member = await viewer(signedIn);
+    if (path === 'feed') {
+      assert.equal(guest.viewerId, 'guest');
+      assert.equal(member.viewerId, owner.userId);
+    } else {
+      assert.equal(guest.liked, false);
+      assert.equal(member.liked, true);
+    }
+    const expired = { cookie: 'om_session=expired' };
+    assert.equal((await h.app.request(url, { headers: { ...expired, authorization: 'Bearer invalid' } })).status, 401);
+    assert.deepEqual(await viewer(expired), guest);
+  });
+}
+
+test('public HTML reads preserve session service failures', async t => {
+  const h = await createHarness({ authenticate: async c => c.json({ error: 'Unavailable' }, 503) });
+  t.after(h.cleanup);
+  for (const path of ['feed', 'items/canvas-gauges-dashboard']) {
+    const response = await h.app.request(apiUrl(`html-community/${path}`), { headers: { cookie: 'om_session=test' } });
+    assert.equal(response.status, 503);
+  }
+});
+
+test('rejected HTML sessions cannot access private works, personal routes or writes', async t => {
+  const h = await createHarness();
+  t.after(h.cleanup);
+  const { submission } = await h.service.uploadAndDeploy(owner, { ...bundle, visibility: 'private' });
+  const headers = { cookie: 'om_session=expired' };
+  const request = (path: string, method = 'GET') => h.app.request(apiUrl(`html-community/${path}`), { method, headers });
+  assert.equal((await request('profile')).status, 401);
+  assert.equal((await request(`submissions/${submission.id}/author-preview`)).status, 401);
+  assert.equal((await request('items/canvas-gauges-dashboard/interact', 'POST')).status, 401);
+  assert.equal((await request('submissions', 'POST')).status, 401);
+  assert.equal((await request(`items/${submission.slug}`)).status, 404);
+  assert.equal((await request('items/missing-work')).status, 404);
+});
+
 test('private creation details open only for the signed-in owner', async t => {
   const h = await createHarness();
   t.after(h.cleanup);

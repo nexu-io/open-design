@@ -28,7 +28,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { AttachmentRef, Command, ControlledInputReceipt, InputStatus, ModelSelection, Page, PilotClient } from '@powerformer-internal/pilot-sdk';
 import { canonicalV2TurnId } from '../../../tracking/v2/contract.ts';
 import type { CloudDataOwner } from '../../../shared/cloud-data-dir.ts';
-import { PILOT_MODEL_AUTH_FAILED_MESSAGE } from '../../../shared/pilot-errors.ts';
+import { PILOT_MESSAGES, pilotFailureMessage } from './messages.ts';
 import { SUPER_AGENT_TURN_TIMEOUT_MS, isPaidGenerationPolicy, type PilotMediaPolicy, type SuperAgentChat, type SuperAgentPilotInput } from '../../../shared/super-agent.ts';
 import { pilotTerminalCode, withPilotFailureReason, type PilotTurnFailure } from './failure-reason.ts';
 import { formatTvGuardNotice, isTvGuardStopReason, type TvGuardNoticeKind, type TvGuardStopReason } from './tv-policy.ts';
@@ -40,7 +40,13 @@ import { projectMountPath } from '../../../shared/agent-projects.ts';
 import { attachedProjectTarget, type AttachmentTarget, type PilotHandover } from './attachments.ts';
 import { designCatalog } from '../../../shared/design-catalog.ts';
 import { clampPilotApprovalTimeoutMs, type PilotControlledInputOptions, type PilotSendInputOptions } from './client.ts';
-import { createPilotEventTranslator, pilotMessageId, type PilotEventSink, type PilotTranslatorContext, type PilotTranslatorResume } from './events.ts';
+import {
+  createPilotEventTranslator,
+  type PilotEventSink,
+  type PilotTranslatorContext,
+  type PilotTranslatorResume,
+} from './events.ts';
+import { resumePilotReply } from './reply.ts';
 import { ATTACHMENT_MESSAGES } from '../shelf/attachments.ts';
 import { CloudTurnError, splitModelValue } from './models.ts';
 import { observePilotRequest, trackPilotSseStream, type PilotSseOutcome } from '../../../src/observability/gateway-metrics.ts';
@@ -59,6 +65,7 @@ import { ATTACHMENTS_MOUNT, isPilotModelUnavailableCode, PilotSessionError, type
 import { OUTPUTS_MOUNT } from '../shelf/outputs.ts';
 import { PILOT_PROCESSING_IDLE_TIMEOUT_MS, PilotProcessingTimeout, PilotQueueTimeout, createStreamActivityTracker, waitForPilotInput, type FinalPilotInput } from './wait-input.ts';
 
+export { PILOT_MESSAGES, pilotFailureMessage };
 export type { PilotSession, PilotSessions, PilotTurn };
 
 /** A send step that takes longer than this is treated as having an uncertain result. */
@@ -166,6 +173,8 @@ export type PilotTurnDeps = {
    */
   turnToken?: PilotTurnTokenAccess;
   owner?: CloudDataOwner;
+  /** Only grant-backed turns attest media routing. A local store owner alone is insufficient. */
+  hasAmrGrant?: boolean;
   appOrigin?: string;
   readPublishRevision?: (shelfProjectId: string) => Promise<string | undefined>;
   /** Resolves the current policy at each gateway send attempt; it may tighten but never widen a snapshot. */
@@ -226,32 +235,6 @@ export type PilotInputSettlement =
   /** Pilot could not be asked. */
   | { kind: 'unreachable' };
 
-export const PILOT_MESSAGES = {
-  mediaPolicyChanged: 'Paid media settings changed while retrying. The previous cloud request could not be safely replayed. No new request was sent. Send a new message once it has stopped.',
-  previousTurnRunning: 'The previous message is still running on the cloud Agent. Try again in a moment.',
-  sessionLost: 'The cloud Agent session could not be restored. Try again.',
-  gameNotFound: "Could not find this conversation's game.",
-  emptyMessage: 'A non-empty message is required.',
-  inputTooLarge: 'This message is too long for the cloud Agent. Shorten it and try again.',
-  rejected: 'The cloud Agent could not accept this message. Try again.',
-  attachmentUnsupported: 'The cloud model cannot take these attachments. Choose another model or remove them.',
-  turnFailed: 'The cloud Agent could not finish this message.',
-  turnFailedRetry: 'The cloud Agent could not finish this message. Try again.',
-  turnCancelled: 'The cloud Agent stopped this message.',
-  turnLost: 'The cloud Agent no longer has this message. Send it again.',
-  rateLimited: 'The cloud model is receiving too many requests. Try again in a moment.',
-  temporarilyUnavailable: 'The cloud Agent is temporarily unavailable. Try again in a moment.',
-  queueTimeout: 'The cloud Agent did not start this message in time. Try again in a moment.',
-  stepLimit: 'The cloud Agent reached its step limit for this message. Send another message to continue.',
-  notConfigured: 'The cloud Agent is not configured.',
-  unavailable: 'The cloud Agent is unavailable. Try again later.',
-  modelUnavailable: 'The selected cloud model is unavailable. Choose another model.',
-  modelNotEntitled: 'Your plan does not include the selected cloud model. Choose another model or upgrade your plan.',
-  quotaExceeded: 'Your cloud model balance or plan quota is used up. Top up or upgrade your plan, then try again.',
-  authFailed: PILOT_MODEL_AUTH_FAILED_MESSAGE,
-  noWorkspaceAccess: 'Your account cannot use the cloud Agent in this workspace.',
-} as const;
-
 /** The Pilot input request ID of a turn. */
 export function pilotInputRequestId(chatId: string, turnRequestId: string): string {
   return `og-turn:${chatId}:${turnRequestId}`;
@@ -282,6 +265,10 @@ function failedTurn(error: string, code?: string | null, inputErrorCode?: string
     failure.pilotFailure = { code, canContinue: false, guidance: 'upgrade' };
   }
   return withPilotFailureReason(failure, code);
+}
+
+function failedPilotInput(reason: string | null, inputErrorCode?: string, retryable?: boolean): PilotTurnFailure {
+  return failedTurn(pilotFailureMessage(reason, retryable, inputErrorCode), reason, inputErrorCode);
 }
 
 function sessionErrorMessage(error: unknown): string {
@@ -321,43 +308,6 @@ function rejectionMessage(error: unknown): string {
       return PILOT_MESSAGES.attachmentUnsupported;
     default:
       return PILOT_MESSAGES.rejected;
-  }
-}
-
-/**
- * The message for an input Pilot reports as failed, by Pilot's reason (protocol v1, "input and session failure").
- * Pilot's own `error.message` is a fixed Chinese sentence, so the conversation shows these translated sentences
- * instead. For a reason outside the table, Pilot's `error.retryable` decides whether to suggest trying again;
- * without it the reason counts as retryable, as the protocol says.
- */
-export function pilotFailureMessage(reason: string | null | undefined, retryable?: boolean): string {
-  if (isPilotModelUnavailableCode(reason)) return PILOT_MESSAGES.modelUnavailable;
-  switch (reason) {
-    case 'rate_limited':
-      return PILOT_MESSAGES.rateLimited;
-    case 'upstream_unavailable':
-    case 'timeout':
-    case 'network':
-    case 'stream_error':
-    case 'worker_retry':
-      return PILOT_MESSAGES.temporarilyUnavailable;
-    case 'model_not_entitled':
-      return PILOT_MESSAGES.modelNotEntitled;
-    case 'auth_failed':
-      return PILOT_MESSAGES.authFailed;
-    case 'insufficient_balance':
-    case 'quota_exceeded':
-      return PILOT_MESSAGES.quotaExceeded;
-    case 'turn_limit':
-      return PILOT_MESSAGES.stepLimit;
-    case 'bad_request':
-    case 'task_too_old':
-    case 'migration_failed':
-    case 'nothing_to_answer':
-    case 'restart_limit':
-      return PILOT_MESSAGES.turnFailed;
-    default:
-      return retryable === false ? PILOT_MESSAGES.turnFailed : PILOT_MESSAGES.turnFailedRetry;
   }
 }
 
@@ -885,7 +835,7 @@ async function followToEnd(input: {
   log('Pilot did not complete the input', { chatId: chat.id, requestId: record.requestId, state: final.state, reason: final.reason });
   return final.state === 'cancelled'
     ? failedTurn(PILOT_MESSAGES.turnCancelled)
-    : failedTurn(pilotFailureMessage(final.reason, final.error?.retryable), final.reason, final.error?.code);
+    : failedPilotInput(final.reason, final.error?.code, final.error?.retryable);
 }
 
 function validMediaPolicy(policy: PilotMediaPolicy | undefined): PilotMediaPolicy {
@@ -900,7 +850,7 @@ export async function runPilotTurn(
   turn: PilotTurn,
   input: PilotTurnInput,
   deps: PilotTurnDeps,
-  replacement?: { requestId: string; summarySessionId?: string },
+  replacement?: { requestId: string; summarySessionId?: string; mediaProduct?: SuperAgentPilotInput['mediaProduct'] },
 ): Promise<PilotResumeOutcome> {
   const { chat } = turn;
   const { signal, sessions } = deps;
@@ -974,6 +924,7 @@ export async function runPilotTurn(
       ...(nextTimeout !== undefined ? { approvalTimeoutMs: nextTimeout } : {}),
     }, deps, {
       requestId: next,
+      mediaProduct: record.mediaProduct,
       // An absent first input never delivered the previous conversation to the new session.
       ...(settled.kind === 'absent' && record.needsSessionSummary ? { summarySessionId: record.sessionId } : {}),
     });
@@ -1026,7 +977,7 @@ export async function runPilotTurn(
     { text, attachments, workId }: { text: string; attachments: AttachmentRef[]; workId?: string },
     requestId: string,
     mediaPolicy: PilotMediaPolicy,
-    control: { approvalUiEnabled?: true; failFastOnApproval?: boolean; approvalTimeoutMs?: number },
+    control: Pick<SuperAgentPilotInput, 'approvalUiEnabled' | 'failFastOnApproval' | 'approvalTimeoutMs' | 'mediaProduct'>,
   ): Promise<SendResult> => {
     const { sessionId } = session;
     // Stop may have been requested while the turn got here (OPEND-6671); nothing has reached Pilot yet.
@@ -1042,7 +993,9 @@ export async function runPilotTurn(
     let restrictedByTransport: PilotMediaPolicy | undefined;
     let stoppedByTransport = false;
     let attempted = false;
+    const { mediaProduct } = control;
     const sharedOptions = {
+      ...(mediaProduct ? { mediaProduct } : {}),
       observationContext: {
         chatId: chat.id,
         ...(workId ? { workId } : {}),
@@ -1169,7 +1122,7 @@ export async function runPilotTurn(
       if (settled.kind === 'unreachable') return withPilotFailureReason({ state: 'failed', error: PILOT_MESSAGES.unavailable }, 'pilot_unavailable');
       if (settled.kind === 'running') return { state: 'failed', error: PILOT_MESSAGES.previousTurnRunning };
       if (!sameInput) deps.onEarlierInputSettled?.(settled.kind === 'failed'
-        ? failedTurn(pilotFailureMessage(settled.reason), settled.reason, settled.errorCode)
+        ? failedPilotInput(settled.reason, settled.errorCode)
         : { state: settled.kind === 'completed' ? 'idle' : 'cancelled' });
       // An input Pilot does not hold has no events to step over.
       await clearActiveInput(earlier.requestId, settled.kind === 'absent'
@@ -1471,7 +1424,14 @@ export async function runPilotTurn(
         tvCanvas: context.tvCanvas,
         summary,
       });
-      return { text, attachments: handed?.attachments ?? [], workId: context.workId };
+      const target = current.mediaTarget;
+      const studio = deps.hasAmrGrant && deps.owner?.userId && deps.owner.workspaceId && target
+        && target.studio === context.activeRecord?.studio && target.projectId === context.activeRecord.projectId
+        && target.shelfProjectId && target.shelfProjectId === context.activeRecord.shelfProjectId
+        && context.activeRecord.access === 'rw'
+        ? target.studio : undefined;
+      const mediaProduct: SuperAgentPilotInput['mediaProduct'] = studio === 'design' || studio === 'game' ? studio : undefined;
+      return { text, attachments: handed?.attachments ?? [], workId: context.workId, mediaProduct };
     };
     let built: Awaited<ReturnType<typeof buildInput>>;
     try {
@@ -1506,15 +1466,19 @@ export async function runPilotTurn(
       : undefined;
     const failFastOnApproval = sameInput ? earlier.failFastOnApproval : input.failFastOnApproval;
     const approvalTimeoutMs = sameInput ? earlier.approvalTimeoutMs : input.approvalTimeoutMs;
+    // Replaying a legacy input must not enable a new route. A lost target must never silently switch products.
+    const mediaProduct = sameInput ? earlier.mediaProduct : replacement ? replacement.mediaProduct : built.mediaProduct;
+    if (mediaProduct && mediaProduct !== built.mediaProduct) return failedTurn(PILOT_MESSAGES.mediaPolicyChanged);
     const record: SuperAgentPilotInput = {
       requestId, sessionId: session.sessionId, startedAt, mediaPolicy,
+      ...(mediaProduct ? { mediaProduct } : {}),
       ...(approvalUiEnabled ? { approvalUiEnabled } : {}),
       ...(failFastOnApproval !== undefined ? { failFastOnApproval } : {}),
       ...(approvalTimeoutMs !== undefined ? { approvalTimeoutMs } : {}),
       ...(requestId !== originalRequestId ? { originalRequestId } : {}),
       ...(summarySessionId === session.sessionId ? { needsSessionSummary: true } : {}),
     };
-    const control = { approvalUiEnabled, failFastOnApproval, approvalTimeoutMs };
+    const control = { approvalUiEnabled, failFastOnApproval, approvalTimeoutMs, mediaProduct };
     chat.remote = {
       ...chat.remote,
       activeInput: record,
@@ -1547,6 +1511,7 @@ export async function runPilotTurn(
         return fail(handOverErrorMessage(error), true, errorCode(error));
       }
       checkStopped();
+      if (mediaProduct && mediaProduct !== built.mediaProduct) return fail(PILOT_MESSAGES.mediaPolicyChanged, true);
       result = await deliver(client, session, built, requestId, mediaPolicy, control);
       if (result.kind === 'policy-tightened') return await replaceAndRetry(client, record, result.policy);
       if (result.kind === 'session-missing') return fail(PILOT_MESSAGES.sessionLost, true, 'session_missing');
@@ -1647,8 +1612,6 @@ export async function resumePilotTurn(turn: PilotTurn, deps: PilotTurnDeps): Pro
     // The turn recorded where its events start unless its session was new, whose events start at the beginning.
     const recorded = chat.remote?.cursor;
     const after = recorded?.sessionId === record.sessionId ? recorded.value : null;
-    const replies = record.settledReplies ?? 0;
-    const draft = chat.messages.find(message => message.id === pilotMessageId(record.requestId, replies))?.text ?? '';
     const session = chat.remote?.session;
     return await followToEnd({
       chat,
@@ -1656,7 +1619,7 @@ export async function resumePilotTurn(turn: PilotTurn, deps: PilotTurnDeps): Pro
       client,
       record,
       after,
-      resume: { replies, draft },
+      resume: resumePilotReply(chat, record.requestId, record.settledReplies ?? 0),
       ...(session?.gameId
         ? { game: { gameId: session.gameId, ...(session.shelfProjectId ? { shelfProjectId: session.shelfProjectId } : {}) } }
         : {}),

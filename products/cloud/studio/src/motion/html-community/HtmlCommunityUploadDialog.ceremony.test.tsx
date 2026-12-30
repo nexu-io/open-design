@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, useState } from 'react';
+import { act, useState, type ComponentProps } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl } from '../../../../shared/api-paths';
@@ -8,9 +8,18 @@ import type { HtmlCommunityItem } from '../../../../shared/html-community';
 import { I18nProvider } from '../../i18n/I18n';
 import { HtmlCommunityUploadDialog } from './HtmlCommunityUploadDialog';
 import { HtmlUploadResultPanel } from './HtmlUploadResultPanel';
+import { HtmlCommunityLayout } from './htmlCommunityLayout';
 import { HtmlCommunityApiError, htmlCommunityClient } from './htmlCommunityClient';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+function WorkspaceUploadDialog(props: ComponentProps<typeof HtmlCommunityUploadDialog>) {
+  return (
+    <HtmlCommunityLayout.Provider value="workspace">
+      <HtmlCommunityUploadDialog {...props} />
+    </HtmlCommunityLayout.Provider>
+  );
+}
 
 function makeDeployedItem(): HtmlCommunityItem {
   return {
@@ -92,86 +101,6 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
     vi.restoreAllMocks();
   });
 
-  it.each(['Paste HTML', 'Agent MCP & CLI'])('replaces the file picker with %s and restores it on Back', async source => {
-    await act(async () => {
-      root = createRoot(container);
-      root.render(<I18nProvider locale="en">
-        <HtmlCommunityUploadDialog open onClose={() => {}} onUploaded={() => {}} onOpenProfile={() => {}} />
-      </I18nProvider>);
-    });
-    const button = (label: string) => Array.from(document.querySelectorAll('button')).find(b => b.textContent === label);
-    await act(async () => button(source)!.click());
-    expect(document.querySelector('.om-html-drop-card')).toBeNull();
-    expect(document.querySelector('.om-html-alt-divider')).toBeNull();
-    if (source === 'Agent MCP & CLI') {
-      const code = document.querySelector('pre')!;
-      expect(code.classList.contains('om-html-mcp-code-wrap')).toBe(true);
-      expect(button('Continue to Publish')).toBeUndefined();
-      await act(async () => button('Copy')!.click());
-      expect(clipboardWrite).toHaveBeenCalledWith(code.textContent);
-    } else {
-      expect(document.querySelector('.om-html-paste-preview-stage')).not.toBeNull();
-      expect(button('Continue to Publish')).toBeDefined();
-    }
-    await act(async () => button('Back')!.click());
-    expect(document.querySelector('.om-html-drop-card')).not.toBeNull();
-    expect(document.querySelector('.om-html-alt-panel')).toBeNull();
-  });
-
-  it('stays on the paste step for plain text and accepts the corrected fragment immediately', async () => {
-    await act(async () => {
-      root = createRoot(container);
-      root.render(<I18nProvider initialLocale="zh-CN">
-        <HtmlCommunityUploadDialog open initialHtml="hello world not html"
-          onClose={() => {}} onUploaded={() => {}} onOpenProfile={() => {}} />
-      </I18nProvider>);
-    });
-    const dialog = document.querySelector('.om-html-upload-popup')!;
-    const next = Array.from(dialog.querySelectorAll('button')).find(b => b.textContent === '下一步')!;
-    await act(async () => next.click());
-    expect(dialog.getAttribute('data-step')).toBe('1');
-    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('至少一个有效的 HTML 标签');
-    expect(dialog.querySelector('iframe')).toBeNull();
-    const editor = dialog.querySelector('textarea')!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(editor, '<div></div>');
-      editor.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    expect(dialog.querySelector('[role="alert"]')).toBeNull();
-    await act(async () => next.click());
-    expect(dialog.getAttribute('data-step')).toBe('2');
-    expect(dialog.querySelector('iframe')?.getAttribute('srcdoc')).toContain('<div></div>');
-  });
-
-  it.each([false, true])('refreshes the file title unless manually edited (%s)', async edited => {
-    await act(async () => {
-      root = createRoot(container);
-      root.render(<I18nProvider locale="en">
-        <HtmlCommunityUploadDialog open onClose={() => {}} onUploaded={() => {}} onOpenProfile={() => {}} />
-      </I18nProvider>);
-    });
-    const choose = async (name: string) => {
-      const picker = document.querySelector<HTMLInputElement>('input[type="file"][accept]')!;
-      Object.defineProperty(picker, 'files', { value: [new File(['<!doctype html><main>Orbit</main>'], name, { type: 'text/html' })] });
-      await act(async () => {
-        picker.dispatchEvent(new Event('change', { bubbles: true }));
-        await flushMicrotasks();
-      });
-      return document.querySelector<HTMLInputElement>('input[placeholder="Give your page a friendly title"]')!;
-    };
-    const title = await choose('Sunrise.html');
-    expect(title.value).toBe('Sunrise');
-    if (edited) {
-      await act(async () => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(title, 'My title');
-        title.dispatchEvent(new Event('input', { bubbles: true }));
-      });
-      expect(title.value).toBe('My title');
-    }
-    await act(async () => Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'Switch file')!.click());
-    expect((await choose('Sunset.html')).value).toBe(edited ? 'My title' : 'Sunset');
-  });
-
   it.each([
     ['PUBLIC_LINK_QUOTA_EXCEEDED', 402, { limit: 30 }, '30 个公开链接'],
     ['DAILY_DEPLOY_QUOTA_EXCEEDED', 429, { limit: 10 }, '24 小时内最多新建 10 个作品'],
@@ -198,6 +127,22 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
     expect(alert?.textContent).not.toContain(response.message);
   });
 
+  it('retains the standalone publish and back buttons for pasted HTML', async () => {
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<I18nProvider locale="en">
+        <HtmlCommunityUploadDialog open initialHtml="<!doctype html><title>Sample</title><main>Example</main>"
+          onClose={() => {}} onUploaded={() => {}} onOpenProfile={() => {}} />
+      </I18nProvider>);
+    });
+    const next = Array.from(document.querySelectorAll('button')).find(btn => btn.textContent?.includes('Continue to Publish'));
+    await act(async () => { next!.click(); });
+    const footer = document.querySelector('.om-html-upload-footer');
+    expect(footer?.textContent).toContain('Publish & Get Link');
+    expect(footer?.textContent).toContain('Back');
+    expect(document.querySelector('.om-html-step2-publish-cta')).toBeNull();
+  });
+
   it('creates a separate publication after sharing an updated version', async () => {
     const original = makeDeployedItem();
     const creations = new Map([[original.id, original]]);
@@ -209,7 +154,7 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
     });
     function ProfileUpload() {
       const [target, setTarget] = useState<HtmlCommunityItem | null>(original);
-      return <HtmlCommunityUploadDialog open updatingItem={target} onShareAnother={() => setTarget(null)}
+      return <WorkspaceUploadDialog open updatingItem={target} onShareAnother={() => setTarget(null)}
         onClose={() => {}} onUploaded={() => {}} onOpenProfile={() => {}} />;
     }
     await act(async () => {
@@ -225,13 +170,18 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
       await click('Paste HTML');
       await click('Load sample page');
       await click('Continue to Publish');
-      await click(document.body.textContent?.includes('Publish New Version') ? 'Publish New Version' : 'Publish & Get Link');
+      await click(document.body.textContent?.includes('Publish New Version') ? 'Publish New Version' : 'Publish Now');
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 450)); });
     };
     await publish();
     expect(upload.mock.calls[0]?.[0].updateSubmissionId).toBe(original.id);
     const updated = creations.get(original.id);
+    const header = () => document.body.querySelector('.om-html-upload-header')?.textContent;
+    expect(header()).toContain('Published successfully');
+    expect(header()).not.toContain('Replace the bundle or HTML');
     await click('Share another');
+    expect(header()).toContain('Share Your Creation');
+    expect(header()).toContain('Turn any webpage into a shareable link in seconds');
     await publish();
     expect(upload).toHaveBeenCalledTimes(2);
     expect(upload.mock.calls[1]![0]).not.toHaveProperty('updateSubmissionId');
@@ -243,7 +193,7 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
     await act(async () => {
       root = createRoot(container);
       root.render(<I18nProvider locale="en">
-        <HtmlCommunityUploadDialog open onClose={() => {}} onUploaded={() => {}} onOpenProfile={() => {}} />
+        <WorkspaceUploadDialog open onClose={() => {}} onUploaded={() => {}} onOpenProfile={() => {}} />
       </I18nProvider>);
     });
     const click = async (label: string) => {
@@ -274,7 +224,7 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
       root = createRoot(container);
       root.render(
         <I18nProvider locale="en">
-          <HtmlCommunityUploadDialog open initialHtml="<!doctype html><title>Sample</title><main>Example</main>"
+          <WorkspaceUploadDialog open initialHtml="<!doctype html><title>Sample</title><main>Example</main>"
             onClose={() => {}} onUploaded={() => {}} onOpenProfile={() => {}} />
         </I18nProvider>,
       );
@@ -291,9 +241,11 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
     });
     expect(upload).not.toHaveBeenCalled();
     await act(async () => {
-      button('Publish & Get Link')!.click();
+      button('Publish Now')!.click();
       await new Promise(resolve => setTimeout(resolve, 60));
     });
+    expect(document.body.querySelector('.om-html-step2-error-bar [role="alert"]')?.textContent).toContain('Sign in to publish');
+    expect(document.body.querySelector('.om-html-step2-form [role="alert"]')).toBeNull();
     expect(button('Sign in to Cloud')).toBeDefined();
     expect(button('Save local preview')).toBeUndefined();
     expect(upload).toHaveBeenCalledTimes(1);
@@ -323,30 +275,6 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
     }
   });
 
-  it.each([
-    ['en', 'Copy share link', 'Share link copied'],
-    ['zh-CN', '复制分享链接', '分享链接已复制'],
-  ] as const)('copies the full share URL from the result actions in %s', async (locale, label, feedback) => {
-    const item = { ...makeDeployedItem(), shareUrl: '/share/html/ceremony-orbit-demo/' };
-    await act(async () => {
-      root = createRoot(container);
-      root.render(
-        <I18nProvider initialLocale={locale}>
-          <HtmlUploadResultPanel
-            item={item} nextVersionNum={null} resultPreview={{ src: null, srcDoc: null }}
-            coverTab="desktop" onSelectCoverTab={() => {}} onFireConfetti={() => {}}
-          />
-        </I18nProvider>,
-      );
-    });
-    const action = container.querySelector<HTMLButtonElement>('.om-html-share-actions button')!;
-    const initialLabel = action.textContent;
-    await act(async () => { action.click(); });
-    expect(clipboardWrite).toHaveBeenCalledExactlyOnceWith(new URL(item.shareUrl, window.location.origin).href);
-    expect(initialLabel).toBe(label);
-    expect(container.querySelector('.om-html-share-momentum')?.textContent).toContain(feedback);
-  });
-
   it('offers only the author preview after a private upload', async () => {
     const item = {
       ...makeDeployedItem(), id: 'sub-private', visibility: 'private' as const, snapshotRevision: 'first', entryPath: 'index.html',
@@ -359,7 +287,7 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
     const render = (value: typeof item) => act(async () => root!.render(
       <I18nProvider initialLocale="en">
         <HtmlUploadResultPanel item={value} nextVersionNum={null} resultPreview={{ src: null, srcDoc: null }}
-          coverTab="desktop" onSelectCoverTab={() => {}} onFireConfetti={() => {}} />
+          coverTab="desktop" onSelectCoverTab={() => {}} onFireConfetti={() => {}} onViewProfile={() => {}} />
       </I18nProvider>,
     ));
     root = createRoot(container);
@@ -399,7 +327,40 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
     expect(onNotify).not.toHaveBeenCalled();
   });
 
-  it('animates step connector, launches full-viewport confetti, and activates share momentum on Copy link', async () => {
+  it('surfaces deploy errors in the top Step 2 Alert without firing a duplicate toast', async () => {
+    const onNotify = vi.fn();
+    vi.spyOn(htmlCommunityClient, 'uploadAndDeploy')
+      .mockRejectedValue(new HtmlCommunityApiError('index.html contains a password input field.', 400, 'SAFETY_CHECK_FAILED'));
+    await act(async () => {
+      root = createRoot(container);
+      root.render(
+        <I18nProvider locale="en">
+          <WorkspaceUploadDialog
+            open
+            initialHtml="<!doctype html><title>Sample</title><main>Example</main>"
+            onClose={() => {}}
+            onUploaded={() => {}}
+            onOpenProfile={() => {}}
+            onNotify={onNotify}
+          />
+        </I18nProvider>,
+      );
+    });
+    const button = (label: string) => Array.from(document.body.querySelectorAll('button')).find(btn => btn.textContent?.includes(label));
+    await act(async () => { button('Continue to Publish')!.click(); });
+    await act(async () => {
+      button('Publish Now')!.click();
+      await new Promise(resolve => setTimeout(resolve, 60));
+    });
+    const errorBar = document.body.querySelector('.om-html-step2-error-bar [role="alert"]');
+    expect(errorBar).not.toBeNull();
+    expect(errorBar!.textContent).toContain('password input field');
+    // The popup uses the preceding alert as its positioning anchor on short screens.
+    expect(document.body.querySelector('.om-html-step2-error-bar ~ .om-html-upload-popup')).not.toBeNull();
+    expect(onNotify).not.toHaveBeenCalled();
+  });
+
+  it('animates step connector, launches full-viewport confetti, and fires share confetti on Copy link', async () => {
     vi.spyOn(htmlCommunityClient, 'uploadAndDeploy').mockResolvedValue({
       item: makeDeployedItem(),
       deployment: null,
@@ -423,7 +384,7 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
         root = createRoot(container);
         root.render(
           <I18nProvider locale="en">
-            <HtmlCommunityUploadDialog
+            <WorkspaceUploadDialog
               open
               onClose={() => {}}
               onUploaded={() => {}}
@@ -465,7 +426,7 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
       expect(document.body.querySelector('canvas.om-html-confetti-viewport[data-mode="micro"]')).not.toBeNull();
 
       // Publish & reach Step 3 celebration
-      const publishBtn = Array.from(document.body.querySelectorAll('button')).find(btn => btn.textContent?.includes('Publish & Get Link'));
+      const publishBtn = Array.from(document.body.querySelectorAll('button')).find(btn => btn.textContent?.includes('Publish Now'));
       expect(publishBtn).toBeDefined();
       await act(async () => {
         publishBtn!.click();
@@ -473,21 +434,30 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
         await flushMicrotasks(12);
       });
 
-      // Step 3 celebration renders full-viewport celebrate confetti, sheen, Save QR, and unshared momentum prompt
+      // Step 3 celebration hides the top stepper bar and renders full-viewport celebrate confetti, sheen, and Save QR
+      expect(document.body.querySelector('.om-html-upload-steps')).toBeNull();
+      const header = document.body.querySelector('.om-html-upload-header');
+      expect(header?.querySelector('h2')?.textContent).toBe('Published successfully');
+      expect(header?.textContent).toContain('Free cloud hosting');
+      expect(header?.textContent).not.toContain('Turn any webpage into a shareable link in seconds');
       expect(document.body.querySelector('canvas.om-html-confetti-viewport[data-mode="celebrate"]')).not.toBeNull();
       expect(document.body.querySelector('.om-html-cover-sheen')).not.toBeNull();
       expect(document.body.querySelector('.om-html-live-beacon')).not.toBeNull();
+      expect(document.body.querySelector('.om-html-celebrate-hero button')).toBeNull();
+      expect(document.body.querySelector('.om-html-holo-card .om-html-link-url-row')).not.toBeNull();
 
       const saveQrBtn = Array.from(document.body.querySelectorAll('button')).find(btn => btn.textContent?.includes('Save QR'));
       expect(saveQrBtn).toBeDefined();
 
-      const momentum = document.body.querySelector('.om-html-share-momentum');
-      expect(momentum).not.toBeNull();
-      expect(momentum!.getAttribute('data-shared')).toBeNull();
+      // Profile link sits directly above the QR card; the footer groups Share another before Done
+      const qrCard = document.body.querySelector('.om-html-qr-card');
+      expect(qrCard?.previousElementSibling?.textContent).toContain('View in My Profile');
+      const footerButtons = Array.from(document.body.querySelectorAll('.om-html-upload-footer button'));
+      expect(footerButtons.map(btn => btn.textContent?.trim())).toEqual(['Share another', 'Done']);
 
-      // Clicking Copy link triggers clipboard write, updates momentum banner, and fires share confetti
-      const copyBtn = Array.from(document.body.querySelectorAll('button')).find(btn => btn.textContent?.includes('Copy link'));
-      expect(copyBtn).toBeDefined();
+      // Clicking Copy link triggers clipboard write, confirms on the button, and fires share confetti
+      const copyBtn = document.body.querySelector<HTMLButtonElement>('.om-html-link-url-row button[aria-label="Copy link"]');
+      expect(copyBtn).not.toBeNull();
       expect(document.body.textContent).not.toContain('Copy embed code');
       await act(async () => {
         copyBtn!.click();
@@ -495,21 +465,58 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
       });
 
       expect(clipboardWrite).toHaveBeenCalledWith('https://open-design.app/artifact/proj-1/slug-1');
-      expect(momentum!.getAttribute('data-shared')).toBe('true');
-      expect(momentum!.textContent).toContain('Link copied!');
+      expect(copyBtn!.getAttribute('aria-label')).toBe('Copied');
       expect(document.body.querySelector('canvas.om-html-confetti-viewport[data-mode="share"]')).not.toBeNull();
-
-      // Pop confetti button fires full celebrate burst again
-      const popBtn = Array.from(document.body.querySelectorAll('button')).find(btn => btn.textContent?.includes('Pop confetti'));
-      expect(popBtn).toBeDefined();
-      await act(async () => {
-        popBtn!.click();
-        await flushMicrotasks();
-      });
-      expect(document.body.querySelector('canvas.om-html-confetti-viewport[data-mode="celebrate"]')).not.toBeNull();
     } finally {
       window.matchMedia = originalMatchMedia;
     }
+  });
+
+  async function openWithFile(file: File) {
+    await act(async () => {
+      root = createRoot(container);
+      root.render(
+        <I18nProvider locale="en">
+          <WorkspaceUploadDialog open initialFiles={[file]} onClose={() => {}} onUploaded={() => {}} onOpenProfile={() => {}} />
+        </I18nProvider>,
+      );
+    });
+  }
+
+  it.each([
+    ['index.html', false],
+    ['site.zip', false],
+    ['site/index.html', true],
+  ] as const)('opens the correct replacement picker for a dropped %s', async (path, folder) => {
+    const file = new File(['<!doctype html><title>Demo</title>'], path.split('/').pop()!);
+    Object.defineProperty(file, 'webkitRelativePath', { value: path });
+    await openWithFile(file);
+    const source = document.body.querySelector('.om-html-step2-source')!;
+    const pickFiles = vi.spyOn(source.querySelector<HTMLInputElement>('input[accept]')!, 'click').mockImplementation(() => {});
+    const pickFolder = vi.spyOn(source.querySelector<HTMLInputElement>('input[webkitdirectory]')!, 'click').mockImplementation(() => {});
+    const replace = Array.from(source.querySelectorAll('button')).find(btn => btn.textContent === 'Re-upload')!;
+    await act(async () => { replace.click(); });
+    expect(pickFiles).toHaveBeenCalledTimes(folder ? 0 : 1);
+    expect(pickFolder).toHaveBeenCalledTimes(folder ? 1 : 0);
+  });
+
+  it('waits for file analysis and respects the category selected while it is running', async () => {
+    const file = new File([], 'index.html');
+    let finish!: (bytes: ArrayBuffer) => void;
+    const pending = new Promise<ArrayBuffer>(resolve => { finish = resolve; });
+    const read = vi.spyOn(file, 'arrayBuffer').mockReturnValue(pending);
+    await openWithFile(file);
+    const publish = document.body.querySelector<HTMLButtonElement>('.om-html-step2-publish-cta')!;
+    expect(publish.disabled).toBe(true);
+    const category = document.body.querySelector<HTMLButtonElement>('.om-html-cat-chip[data-category="games"]')!;
+    await act(async () => {
+      category.click();
+      publish.click();
+    });
+    await act(async () => { finish(new TextEncoder().encode('<!doctype html><title>Pitch deck</title>').buffer); });
+    expect(category.getAttribute('aria-pressed')).toBe('true');
+    expect(publish.disabled).toBe(false);
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it('prunes unreferenced folder assets in Step 2 and uploads a deflated ZIP of referenced files only', async () => {
@@ -559,7 +566,7 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
         root = createRoot(container);
         root.render(
           <I18nProvider locale="en">
-            <HtmlCommunityUploadDialog
+            <WorkspaceUploadDialog
               open
               initialFiles={initialFiles}
               onClose={() => {}}
@@ -572,13 +579,16 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
         await flushMicrotasks(12);
       });
 
-      const summaryText = document.body.textContent ?? '';
-      expect(summaryText).toContain('Smart package: kept 2 of 4 files');
-      expect(summaryText).toContain('skipped 2 unused');
+      const readyRows = Array.from(document.body.querySelectorAll('.om-html-ready-banner'));
+      expect(readyRows.length).toBe(4);
+      const summaryText = readyRows.map(el => el.textContent ?? '').join(' ');
+      expect(summaryText).toContain('index.html');
+      expect(summaryText).toContain('app.js');
       expect(summaryText).toContain('unused.png');
       expect(summaryText).toContain('README.md');
+      expect(document.body.querySelector('.om-html-preflight-bar')?.textContent).toContain('Smart package');
 
-      const publishBtn = Array.from(document.body.querySelectorAll('button')).find(btn => btn.textContent?.includes('Publish & Get Link'));
+      const publishBtn = Array.from(document.body.querySelectorAll('button')).find(btn => btn.textContent?.includes('Publish Now'));
       expect(publishBtn).toBeDefined();
       await act(async () => {
         publishBtn!.click();
@@ -597,6 +607,136 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
     } finally {
       window.matchMedia = originalMatchMedia;
     }
+  });
+
+  it('blocks continuing from MCP tab and never deploys stale file A after pasting B', async () => {
+    const deployedItem = makeDeployedItem();
+    const uploadSpy = vi.spyOn(htmlCommunityClient, 'uploadAndDeploy').mockResolvedValue({
+      item: deployedItem,
+      submission: deployedItem,
+      deployment: null,
+      notice: '',
+    });
+    const fileA = new File(['<!doctype html><title>File A</title><main>Payload A</main>'], 'file-a.html', { type: 'text/html' });
+
+    await act(async () => {
+      root = createRoot(container);
+      root.render(
+        <I18nProvider locale="en">
+          <HtmlCommunityUploadDialog
+            open
+            initialFiles={[fileA]}
+            onClose={() => {}}
+            onUploaded={() => {}}
+            onOpenProfile={() => {}}
+          />
+        </I18nProvider>,
+      );
+      await new Promise(resolve => setTimeout(resolve, 40));
+      await flushMicrotasks(12);
+    });
+
+    const findBtn = (label: string) =>
+      Array.from(document.body.querySelectorAll('button')).find(btn => btn.textContent?.includes(label));
+
+    // Step 2 -> Back to Step 1 -> Paste HTML B
+    await act(async () => { findBtn('Back')!.click(); });
+    await act(async () => { findBtn('Paste HTML')!.click(); });
+    const textarea = document.body.querySelector('textarea') as HTMLTextAreaElement | null;
+    expect(textarea).not.toBeNull();
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+      setter?.call(textarea, '<!doctype html><title>Pasted B</title><main>Payload B</main>');
+      textarea!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    // Switch to MCP tab: Continue to Publish must not be available
+    await act(async () => { findBtn('Agent MCP')?.click(); });
+    expect(findBtn('Continue to Publish')).toBeUndefined();
+
+    // Return to Paste HTML tab, continue and publish: must deploy pasted B, never file A
+    await act(async () => { findBtn('Paste HTML')!.click(); });
+    await act(async () => { findBtn('Continue to Publish')!.click(); });
+    await act(async () => {
+      findBtn('Publish & Get Link')!.click();
+      await new Promise(resolve => setTimeout(resolve, 450));
+      await flushMicrotasks(12);
+    });
+
+    expect(uploadSpy).toHaveBeenCalledTimes(1);
+    const payload = uploadSpy.mock.calls[0]![0];
+    expect(payload.mode).toBe('html');
+    expect(payload.htmlContent).toContain('Payload B');
+    expect(payload.htmlContent).not.toContain('Payload A');
+  });
+
+  it('preserves manually entered title and description when replacing an uploaded HTML file', async () => {
+    const deployedItem = makeDeployedItem();
+    const uploadSpy = vi.spyOn(htmlCommunityClient, 'uploadAndDeploy').mockResolvedValue({
+      item: deployedItem,
+      submission: deployedItem,
+      deployment: null,
+      notice: '',
+    });
+    const firstFile = new File(['<!doctype html><title>first</title><main>First</main>'], 'first.html', { type: 'text/html' });
+    const secondFile = new File(['<!doctype html><title>second</title><main>Second</main>'], 'second.html', { type: 'text/html' });
+
+    await act(async () => {
+      root = createRoot(container);
+      root.render(
+        <I18nProvider locale="en">
+          <WorkspaceUploadDialog
+            open
+            initialFiles={[firstFile]}
+            onClose={() => {}}
+            onUploaded={() => {}}
+            onOpenProfile={() => {}}
+          />
+        </I18nProvider>,
+      );
+      await new Promise(resolve => setTimeout(resolve, 40));
+      await flushMicrotasks(12);
+    });
+
+    const moreSummary = document.body.querySelector<HTMLElement>('.om-html-upload-more summary');
+    if (moreSummary) {
+      await act(async () => { moreSummary.click(); });
+    }
+    const titleInput = document.body.querySelector<HTMLInputElement>('input.om-html-warm-input[placeholder*="title"]');
+    const descInput = document.body.querySelector<HTMLInputElement>('input.om-html-warm-input[placeholder*="What does this HTML creation do"]');
+    expect(titleInput).not.toBeNull();
+    expect(descInput).not.toBeNull();
+
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(titleInput, 'Manual Title');
+      titleInput!.dispatchEvent(new Event('input', { bubbles: true }));
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(descInput, 'Manual Description');
+      descInput!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    // Replace the uploaded file via the hidden re-upload input
+    const reuploadInput = document.body.querySelector<HTMLInputElement>('input[type="file"][accept*=".html"]');
+    expect(reuploadInput).not.toBeNull();
+    await act(async () => {
+      Object.defineProperty(reuploadInput!, 'files', { value: [secondFile], configurable: true });
+      reuploadInput!.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise(resolve => setTimeout(resolve, 40));
+      await flushMicrotasks(12);
+    });
+
+    expect(titleInput!.value).toBe('Manual Title');
+    expect(descInput!.value).toBe('Manual Description');
+
+    const publishBtn = Array.from(document.body.querySelectorAll('button')).find(btn => btn.textContent?.includes('Publish Now'));
+    await act(async () => {
+      publishBtn!.click();
+      await new Promise(resolve => setTimeout(resolve, 450));
+      await flushMicrotasks(12);
+    });
+
+    expect(uploadSpy).toHaveBeenCalledTimes(1);
+    expect(uploadSpy.mock.calls[0]![0].title).toBe('Manual Title');
+    expect(uploadSpy.mock.calls[0]![0].description).toBe('Manual Description');
   });
 });
 

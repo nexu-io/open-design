@@ -12,6 +12,7 @@ import { GallerySearchField } from '../components/ui/GallerySearchField';
 import { Popover } from '../components/ui/Popover';
 import { designClient } from '../design/designClient';
 import { useI18n } from '../i18n/I18n';
+import { warmModule } from '../utils/chunkLoadRecovery';
 import { lazyWithChunkReload } from '../utils/chunkReload';
 import styles from './DesignSystemPalettePopover.module.css';
 import { RiArrowDownSLine, RiCheckLine, RiCloseLine, RiPaletteLine } from 'open-design-ui/icons';
@@ -21,7 +22,7 @@ const DesignSystemPreviewPane = lazyWithChunkReload(async () => ({ default: (awa
 const PaletteGallery = lazyWithChunkReload(async () => ({ default: (await loadPanels()).PaletteGallery }));
 
 function warmPanels() {
-  void loadPanels().catch(() => { /* Retry through the lazy boundary on open. */ });
+  void warmModule(loadPanels);
 }
 
 export interface PaletteDesignSystemItem {

@@ -68,3 +68,21 @@ it('renders an already visible slot immediately when the route becomes active', 
   await act(async () => vi.dynamicImportSettled());
   expect(container.textContent).toBe('Templates');
 });
+
+it('loads an offscreen social preview as soon as the route is active', async () => {
+  const original = window.location.href;
+  window.history.replaceState(null, '', '?preview=social');
+  try {
+    vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, this === container ? 0 : 3000, 500, 800);
+    });
+    await act(async () => root.render(<DeferredHomeTemplateGallery {...props} active={false} />));
+    expect(container.textContent).toBe('');
+    await act(async () => root.render(<DeferredHomeTemplateGallery {...props} />));
+    await act(async () => vi.dynamicImportSettled());
+    expect(container.textContent).toBe('Templates');
+  } finally {
+    window.history.replaceState(null, '', original);
+  }
+});

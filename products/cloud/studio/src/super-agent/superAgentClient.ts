@@ -839,7 +839,7 @@ export async function uploadSuperAgentFile(
   });
   const value = await response.json().catch(() => null);
   if (!response.ok || !value?.attachment) {
-    throw new Error(value?.error || `HTTP ${response.status}`);
+    throw Object.assign(new Error(value?.error || `HTTP ${response.status}`), { status: response.status });
   }
   return value.attachment as SuperAgentResourceAttachment;
 }
