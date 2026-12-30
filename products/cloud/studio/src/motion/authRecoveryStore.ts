@@ -1,4 +1,5 @@
 import { GUEST_STUDIO_AUTOSUBMIT_KEY, ODI_LOGIN_INTENT_KEY, PENDING_DRAFT_TTL_MS, STUDIO_DRAFTS_STORAGE_KEY, revokeStudioIntent, studioSessionStorage } from './studioDraftSession';
+import { getPrivateSwrIdentity } from './swrCache';
 import { matchesAuthReturnPath } from './authReturnPath';
 export { matchesAuthReturnPath };
 import { claimGuestAction, revokeGuestAction, takeGuestLoginReturn } from './guestAction';
@@ -56,6 +57,8 @@ export interface AuthReturnVerification {
 export type PendingGameInteractionSource = 'template' | 'mine' | 'community';
 
 export interface AuthPendingDraft {
+  /** An expired submission can only resume in the account and workspace that submitted it. */
+  readonly ownerScope?: string;
   readonly returnTo: string;
   readonly action:
     | 'create_project'
@@ -503,6 +506,7 @@ export function saveAuthPendingDraft(
   const draft: AuthPendingDraft = {
     returnTo: input.returnTo ?? currentReturnToPath(),
     action: input.action,
+    ...(input.ownerScope ? { ownerScope: input.ownerScope } : {}),
     idempotencyKey: input.idempotencyKey ?? (sameIntent ? existing.idempotencyKey : crypto.randomUUID()),
     ...(input.templateId ? { templateId: input.templateId } : {}),
     ...(input.instruction ? { instruction: input.instruction } : {}),
@@ -533,7 +537,9 @@ export function readAuthPendingDraft(nowMs = Date.now()): AuthPendingDraft | nul
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<AuthPendingDraft>;
     if (!parsed || typeof parsed !== 'object' || typeof parsed.idempotencyKey !== 'string') return null;
-    if (typeof parsed.savedAt !== 'number' || nowMs - parsed.savedAt > PENDING_DRAFT_TTL_MS) {
+    const scope = getPrivateSwrIdentity();
+    if ((parsed.ownerScope && scope && parsed.ownerScope !== scope)
+      || typeof parsed.savedAt !== 'number' || nowMs - parsed.savedAt > PENDING_DRAFT_TTL_MS) {
       window.sessionStorage.removeItem(AUTH_PENDING_DRAFT_KEY);
       return null;
     }
@@ -548,6 +554,7 @@ export function readAuthPendingDraft(nowMs = Date.now()): AuthPendingDraft | nul
     return {
       returnTo: typeof parsed.returnTo === 'string' && parsed.returnTo.startsWith('/') ? parsed.returnTo : '/',
       action: parsed.action ?? 'generic',
+      ...(typeof parsed.ownerScope === 'string' ? { ownerScope: parsed.ownerScope } : {}),
       idempotencyKey: parsed.idempotencyKey,
       ...(typeof parsed.templateId === 'string' ? { templateId: parsed.templateId } : {}),
       ...(typeof parsed.instruction === 'string' ? { instruction: parsed.instruction } : {}),

@@ -5,6 +5,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import { beforeEach, afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { observeStudioSavedAt } from '../utils/studioSaveState';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { acceptVerifiedSession, resetAccountSummaryCacheForTest } from './AccountSettings';
+import { AUTH_RECOVERY_EVENT, clearAuthPendingDraft, readAuthPendingDraft } from './authRecoveryStore';
+import { installPrivateSession, readPrivateView, verifyPrivateSession } from './privateSession';
+import { setPrivateSwrIdentity } from './swrCache';
 import { useWorkspace } from './useWorkspace';
 import { notifyProjectActivity } from './workspaceRefresh';
 import { I18nProvider, useI18n } from '../i18n/I18n';
@@ -34,6 +38,41 @@ async function mount(wait: () => Promise<void>, projectId?: string, sessionId?: 
   await act(async () => root.render(<Harness />));
 }
 const writes = () => fetcher.mock.calls.filter(call => call[1]?.method === 'POST');
+
+it.each(['one', 'two'])('recovers an expired submission only for its owner and never retries the POST (login as %s)', async user => {
+  setCachedCloudDisklessMode(true);
+  const identity = (id: string) => Response.json({ authenticated: true, user: { id }, activeWorkspaceId: 'workspace' });
+  const expired = () => Response.json({ errorCode: 'auth_required', error: 'Session expired' }, { status: 401 });
+  const probe = Promise.withResolvers<Response>();
+  const recovery = vi.fn();
+  window.addEventListener(AUTH_RECOVERY_EVENT, recovery);
+  const dispose = installPrivateSession(acceptVerifiedSession);
+  try {
+    fetcher.mockResolvedValueOnce(identity('one'));
+    await fetch('/motion-api/account/summary');
+    await mount(async () => {});
+    fetcher.mockResolvedValueOnce(expired()).mockReturnValueOnce(probe.promise);
+    await act(async () => {
+      const submission = workspace.startSession('Unsent film');
+      await vi.waitFor(() => expect(readPrivateView().masked).toBe(true));
+      await expect(fetch('/motion-api/sessions', { method: 'POST' })).rejects.toMatchObject({ name: 'AbortError' });
+      probe.resolve(expired());
+      expect(await submission).toBe(false);
+    });
+    expect(readPrivateView().guest).toBe(true);
+    expect(readAuthPendingDraft()).toMatchObject({ action: 'start_session', instruction: 'Unsent film' });
+    expect(readAuthPendingDraft()?.autoResume).toBeFalsy();
+    expect(recovery).toHaveBeenCalledWith(expect.objectContaining({ detail: expect.objectContaining({ kind: 'auth_required' }) }));
+    fetcher.mockResolvedValueOnce(identity(user));
+    await act(async () => verifyPrivateSession());
+    expect(readAuthPendingDraft()?.instruction).toBe(user === 'one' ? 'Unsent film' : undefined);
+    expect(writes()).toHaveLength(1);
+  } finally {
+    window.removeEventListener(AUTH_RECOVERY_EVENT, recovery);
+    clearAuthPendingDraft();
+    act(() => { dispose(); setPrivateSwrIdentity(null); resetAccountSummaryCacheForTest(); setCachedCloudDisklessMode(null); });
+  }
+});
 
 it('keeps drafts and mixed sessions in recent conversations but hides sessions with only trashed projects', async () => {
   const live = { id: first, title: 'Live' }, removed = { id: second, title: 'Removed', trashedAt: 10 };

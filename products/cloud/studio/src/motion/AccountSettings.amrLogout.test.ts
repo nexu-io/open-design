@@ -6,11 +6,12 @@ import { amrTestOrigin as origin, resolveUrl, signoutUrl } from '../api/amrSessi
 import { safeLocalStorage } from '../utils/safeStorage';
 import { installMotionLane } from '../utils/motionLaneTestUtils';
 import {
-  getHostedAccountState, readHostedAccountSummary, resetAccountSummaryCacheForTest,
+  acceptVerifiedSession, getHostedAccountState, readHostedAccountSummary, resetAccountSummaryCacheForTest,
   signOutHostedAccount, syncHostedAccountAfterSignIn,
 } from './AccountSettings';
 import { resetOdSessionChannelForTest } from './odSessionChannel';
-import { setPrivateSwrIdentity } from './swrCache';
+import { installPrivateSession, readPrivateView, verifyPrivateSession } from './privateSession';
+import { getPrivateSwrIdentity, setPrivateSwrIdentity } from './swrCache';
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock('./gatewayClient', () => ({ gatewayRequest: request }));
@@ -92,6 +93,35 @@ async function signedInTab() {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   return { amr, site, sessions, signout, fetcher, replace, warn };
 }
+
+it.each(['signed-in', 'guest'])('ignores a late %s probe during the merged-site logout wait', async state => {
+  const { signout, fetcher, replace } = await signedInTab();
+  const identity = () => Response.json({ authenticated: true, user: { id: 'studio-a', appUserId: 'A' }, activeWorkspaceId: 'default' });
+  const late = Promise.withResolvers<Response>();
+  const receipt = Promise.withResolvers<Response>();
+  signout.mockReturnValue(receipt.promise);
+  fetcher.mockResolvedValueOnce(identity()).mockReturnValueOnce(late.promise);
+  const dispose = installPrivateSession(acceptVerifiedSession);
+  try {
+    verifyPrivateSession();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readPrivateView().owner).toBeTruthy();
+    verifyPrivateSession();
+    const logout = signOutHostedAccount();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(signout).toHaveBeenCalledOnce();
+    late.resolve(state === 'signed-in' ? identity() : Response.json({ errorCode: 'auth_required' }, { status: 401 }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect.soft(getHostedAccountState()).toBe('signed-out');
+    expect.soft(getPrivateSwrIdentity()).toBeNull();
+    expect.soft(readPrivateView()).toMatchObject({ guest: true, owner: null });
+    receipt.resolve(Response.json({ success: true }));
+    await logout;
+    expect(replace).toHaveBeenCalledOnce();
+  } finally {
+    dispose();
+  }
+});
 
 it.each([401, 404])('ODSM-136 accepts AMR sign-out %i and rechecks both guest identities', async status => {
   const { amr, sessions, signout, fetcher, replace } = await signedInTab();

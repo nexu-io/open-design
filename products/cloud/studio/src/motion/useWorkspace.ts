@@ -571,6 +571,7 @@ export function useWorkspace(
     if (acting.current) return false;
     syncTemplateAttributionForProject(templateId ? { templateId, hookOrigin: 'start_session' } : null);
     acting.current = true; setBusy(true); setError('');
+    const ownerScope = privateSessionEnabled() ? getPrivateSwrIdentity() : null;
     let createdId: string | undefined;
     const options = { mode, ...(instruction?.trim() ? { instruction: instruction.trim() } : {}), ...(templateId ? { templateId } : {}) };
     const key = JSON.stringify(options);
@@ -613,6 +614,7 @@ export function useWorkspace(
       if (apiErr.status === 401 && (apiErr.errorCode === 'auth_required' || apiErr.code === 'UNAUTHORIZED')) {
         const draft = saveAuthPendingDraft({
           action: templateId ? 'use_template' : 'start_session',
+          ownerScope: ownerScope ?? undefined,
           idempotencyKey: pendingSession.current?.id,
           templateId,
           instruction: instruction?.trim() || undefined,

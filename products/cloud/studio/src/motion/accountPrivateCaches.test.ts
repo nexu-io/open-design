@@ -7,10 +7,11 @@ import {
 import {
   clearPrivateSwrCache, getPrivateCacheEpoch, getPrivateSwrIdentity, readSwrCache, setPrivateSwrIdentity, setSwrCacheEnabledForTests, writeSwrCache,
 } from './swrCache';
-import { armGuestStudioAutoSubmit, hasPendingGuestStudioAutoSubmit, readPersistedStudioDrafts, savePersistedStudioDraft } from './authRecoveryStore';
+import { armGuestStudioAutoSubmit, hadAuthenticatedSession, hasPendingGuestStudioAutoSubmit, readPersistedStudioDrafts, savePersistedStudioDraft } from './authRecoveryStore';
 import { TV_DRAFT_RECORD_KEY } from '../../../shared/tv-draft-storage';
 import { clearPrivateAccountStorage, PRIVATE_SCOPE_STORAGE_KEY } from './privateAccountStorage';
-import { getHostedAccountState, signOutHostedAccount } from './AccountSettings';
+import { installPrivateSession, readPrivateView } from './privateSession';
+import { acceptVerifiedSession, getHostedAccountState, resetAccountSummaryCacheForTest, signOutHostedAccount, syncHostedActiveWorkspace } from './AccountSettings';
 import { loadCoveredTemplates } from './useCoveredTemplates';
 import { motionApi } from './useWorkspace';
 import { loadGateway, peekCachedGateway } from './gatewayClient';
@@ -310,6 +311,60 @@ describe('private account cache invalidation', () => {
     localStorage.setItem(TV_DRAFT_RECORD_KEY, newer);
     sendStorage(PRIVATE_SCOPE_STORAGE_KEY, mode.includes('switch') ? 'user-b:workspace-b' : null, mode.startsWith('queued'));
     expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBe(newer);
+  });
+
+  it.each(['logout', 'account switch'])('keeps both workspaces through a 401 and same-user login until %s', async leave => {
+    const saved = JSON.stringify([
+      ['homeDraft.["user-a","workspace-a"]', 'in A'], ['homeDraft.["user-a","workspace-b"]', 'in B'],
+    ]);
+    const account = (id: string) => Response.json({ authenticated: true, user: { id }, activeWorkspaceId: 'workspace-a' });
+    const dispose = installPrivateSession(acceptVerifiedSession);
+    try {
+      fetchMock.mockResolvedValueOnce(account('user-a'));
+      await fetch('/motion-api/account/summary');
+      localStorage.setItem(TV_DRAFT_RECORD_KEY, saved);
+      expect(hadAuthenticatedSession()).toBe(true);
+      fetchMock.mockResolvedValueOnce(Response.json({ errorCode: 'auth_required' }, { status: 401 }));
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.waitFor(() => expect(readPrivateView().guest).toBe(true));
+      expect(getHostedAccountState()).toBe('signed-out');
+      expect(getPrivateSwrIdentity()).toBeNull();
+      expect(hadAuthenticatedSession()).toBe(false);
+      expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBe(saved);
+      fetchMock.mockResolvedValueOnce(account('user-a'));
+      await fetch('/motion-api/account/summary');
+      expect(getPrivateSwrIdentity()).toBe('user-a:workspace-a');
+      expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBe(saved);
+      if (leave === 'logout') await signOutHostedAccount({ skipProviderRefresh: true });
+      else {
+        fetchMock.mockResolvedValueOnce(account('user-b'));
+        await fetch('/motion-api/account/summary');
+      }
+      expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBeNull();
+    } finally {
+      dispose();
+      resetAccountSummaryCacheForTest();
+    }
+  });
+
+  it('rejects a summary started before a successful workspace switch', async () => {
+    const old = Promise.withResolvers<Response>();
+    const summary = () => Response.json({ authenticated: true, user: { id: 'user-a' }, activeWorkspace: { id: 'workspace-a' } });
+    fetchMock.mockResolvedValueOnce(summary()).mockReturnValueOnce(old.promise);
+    const dispose = installPrivateSession(acceptVerifiedSession);
+    try {
+      await fetch('/motion-api/account/summary');
+      const late = fetch('/motion-api/account/summary?refresh=true').catch(error => error);
+      syncHostedActiveWorkspace({ id: 'workspace-b', slug: 'b', name: 'B', role: 'owner' });
+      expect(getPrivateSwrIdentity()).toBe('user-a:workspace-b');
+      old.resolve(summary());
+      const result = await late;
+      expect(getPrivateSwrIdentity()).toBe('user-a:workspace-b');
+      expect(result).toMatchObject({ name: 'AbortError' });
+    } finally {
+      dispose();
+      resetAccountSummaryCacheForTest();
+    }
   });
 
   it('removes Film & Drama text in the tab that leaves the account', () => {

@@ -26,6 +26,7 @@ vi.mock('../motion/AssetBrowser', async original => ({
 
 let container: HTMLDivElement;
 let root: Root;
+let disposeSession: (() => void) | undefined;
 
 beforeEach(() => {
   clearScenarioListCache();
@@ -40,11 +41,15 @@ afterEach(() => {
   act(() => {
     root.unmount();
   });
+  disposeSession?.();
+  disposeSession = undefined;
+  vi.useRealTimers();
   container.remove();
   setPrivateSwrIdentity(null);
   resetAccountSummaryCacheForTest();
   setCachedCloudDisklessMode(null);
   picker.mockClear();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -59,7 +64,8 @@ describe('manual workspace account changes', () => {
     const savedBriefs: unknown[] = [];
     const created = Promise.withResolvers<void>();
     const added = Promise.withResolvers<void>();
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+    // Keep fetch and window.fetch linked so the installed session guard sees scenario requests.
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async (_input, init) => {
       const args = JSON.parse(String(init?.body ?? '{}')).arguments?.scenario;
       if (!args) return jsonResponse({});
       commands.push(args.command);
@@ -68,9 +74,9 @@ describe('manual workspace account changes', () => {
       if (args.command === 'add_pool' && args.items.length === 50) await added.promise;
       if (args.command === 'list') return jsonResponse({ runs: [], nextOffset: null });
       return jsonResponse({ run: args.runId ? { ...run, id: args.runId } : run, poolItemIds: ['new'] });
-    });
+    }));
     const onRoute = vi.fn();
-    function Shell({ mode }: { mode: 'manual' | 'agent' }) {
+    function Shell({ mode }: { mode: 'manual' | 'agent' | 'studio' }) {
       useAccountSummary({ eager: verified });
       return <I18nProvider initialLocale="en">
         <ScenarioWorkspace scenarioId="black-friday" runId={runId} stepId="brief" mode={mode} active
@@ -79,7 +85,7 @@ describe('manual workspace account changes', () => {
           onOpenTemplateLibrary={vi.fn()} onOpenStudioScene={vi.fn()} onOpenProviders={vi.fn()} onOpenMcp={vi.fn()} />
       </I18nProvider>;
     }
-    const render = (mode: 'manual' | 'agent') => act(async () => root.render(<Shell mode={mode} />));
+    const render = (mode: 'manual' | 'agent' | 'studio') => act(async () => root.render(<Shell mode={mode} />));
     await render('manual');
     expect(getPrivateSwrIdentity()).toBe(verified ? 'first:default' : null);
     const confirm = async (id: string | null, workspace = 'default') => {
@@ -87,7 +93,7 @@ describe('manual workspace account changes', () => {
       await act(async () => { dispatchPrivateAccountChanged(false); });
       expect(getPrivateSwrIdentity()).toBe(id ? id + ':' + workspace : null);
     };
-    const open = (next: string | null) => { runId = next; return render('manual'); };
+    const open = (next: string | null, mode: 'manual' | 'studio' = 'manual') => { runId = next; return render(mode); };
     return { commands, confirm, onRoute, open, render, created, added, savedBriefs };
   }
 
@@ -192,6 +198,129 @@ describe('manual workspace account changes', () => {
     await finish();
     expect(upload).toHaveBeenCalledTimes(1);
     expect(commands).not.toContain('add_pool');
+  });
+
+  async function workspaceSession(mode: 'manual' | 'studio' = 'manual') {
+    const campaign = await mountCampaign();
+    const network = vi.mocked(fetch);
+    const reply = network.getMockImplementation()!;
+    const other = { ...makeRun({ id: 'other-run', title: 'Workspace campaign' }), doneSteps: 1, pendingJobs: 0 };
+    const history = vi.fn(async () => jsonResponse({ runs: [other], nextOffset: 1 }));
+    const writes: Array<{ command: string; owner: string | null; runId?: string; brief?: unknown }> = [];
+    network.mockImplementation((input, init) => {
+      const args = JSON.parse(String(init?.body ?? '{}')).arguments?.scenario;
+      if (args?.command === 'list') return history();
+      if (args?.command === 'create' || args?.command === 'update_brief') {
+        const { command, runId, brief } = args;
+        expect(init?.headers).toBeInstanceOf(Headers);
+        writes.push({ command, runId, brief, owner: new Headers(init?.headers).get('X-Studio-Owner') });
+      }
+      if (args?.command === 'create') return Promise.resolve(jsonResponse({ run: other }));
+      return reply(input, init);
+    });
+    disposeSession = installPrivateSession(acceptVerifiedSession);
+    expect(fetch).not.toBe(network);
+    const verify = async (workspace: string) => {
+      vi.mocked(gateway.gatewayRequest).mockResolvedValue({ authenticated: true, user: { id: 'first' }, activeWorkspace: { id: workspace } });
+      network.mockResolvedValueOnce(Response.json({ authenticated: true, user: { id: 'first' }, activeWorkspaceId: workspace },
+        { headers: { 'X-Studio-Owner': 'first-' + workspace } }));
+      await act(async () => verifyPrivateSession());
+      expect(readPrivateView().owner).toBe('first-' + workspace);
+      expect(getPrivateSwrIdentity()).toBe('first:' + workspace);
+    };
+    await verify('default');
+    if (mode === 'studio') await campaign.render(mode);
+    const click = (selector: string) => act(async () => document.querySelector<HTMLElement>(selector)!.click());
+    const field = () => container.querySelector<HTMLInputElement>('#brief-black-friday-productName')!;
+    const edit = async (value: string) => {
+      const fields = [...container.querySelectorAll('button')].find(item => item.textContent?.includes('All fields'));
+      if (fields) await act(async () => fields.click());
+      await act(async () => setFieldValue(field(), value));
+    };
+    const save = () => act(async () => { await vi.advanceTimersByTimeAsync(800); });
+    vi.useFakeTimers();
+    return { ...campaign, verify, click, edit, field, save, history, other, writes };
+  }
+
+  it('allows a fresh save only after a verified return to the original workspace', async () => {
+    const { verify, edit, field, save, savedBriefs } = await workspaceSession();
+    await edit('Unsent in A');
+    await act(async () => { setPrivateSwrIdentity({ userId: 'first', workspaceId: 'two' }); });
+    await save();
+    expect(savedBriefs).toEqual([]);
+    await verify('two');
+    await save();
+    expect(field().value).toBe('Unsent in A');
+    // A shared marker on its own cannot re-authorize a save.
+    await act(async () => { setPrivateSwrIdentity({ userId: 'first', workspaceId: 'default' }); });
+    await edit('Still unverified');
+    await save();
+    expect(savedBriefs).toEqual([]);
+    await verify('default');
+    await save();
+    expect(savedBriefs).toEqual([]);
+    await edit('Fresh edit in A');
+    await save();
+    expect(savedBriefs).toEqual([{ productName: 'Fresh edit in A' }]);
+  });
+
+  it.each(['clean', 'dirty'])('starts an editable new draft in B from a %s editor in A', async state => {
+    const { verify, click, onRoute, open, edit, save, savedBriefs, other, writes } = await workspaceSession();
+    if (state === 'dirty') await edit('Unsent in A');
+    await verify('two');
+    await click('[data-scenario-run-switcher]');
+    const newDraft = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent?.trim() === 'New draft')!;
+    await act(async () => newDraft.click());
+    expect(onRoute).toHaveBeenCalledWith({ run: other.id }, false);
+    await open(other.id);
+    await edit('New in B');
+    await save();
+    expect(savedBriefs).toEqual([{ productName: 'New in B' }]);
+    expect(writes).toEqual([
+      { command: 'create', owner: 'first-two' },
+      { command: 'update_brief', owner: 'first-two', runId: other.id, brief: { productName: 'New in B' } },
+    ]);
+  });
+
+  it('opens a selected campaign without flushing a different workspace’s dirty Studio brief', async () => {
+    const { verify, click, onRoute, open, save, savedBriefs, other, writes } = await workspaceSession('studio');
+    const idea = () => container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Core idea"]')!;
+    await act(async () => setFieldValue(idea(), 'Unsent in A'));
+    await verify('two');
+    expect(idea().value).toBe('Unsent in A');
+    await click('[data-campaign-switcher]');
+    await click('.om-ads-campaign-item');
+    expect(onRoute).toHaveBeenCalledWith({ run: other.id, step: null }, false);
+    await open(other.id, 'studio');
+    expect(idea().value).not.toBe('Unsent in A');
+    await act(async () => setFieldValue(idea(), 'New in B'));
+    await save();
+    expect(savedBriefs).toEqual([{ idea: 'New in B' }]);
+    expect(writes).toEqual([{ command: 'update_brief', owner: 'first-two', runId: other.id, brief: { idea: 'New in B' } }]);
+  });
+
+  it.each(['menu', 'dialog'])('clears campaign history and pagination in the open %s before a failed workspace refresh', async surface => {
+    const { verify, click, history, edit, field } = await workspaceSession();
+    await edit('Retained draft');
+    await click('[data-scenario-run-switcher]');
+    if (surface === 'dialog') await click('.om-scenario-run-more-item');
+    const panel = () => document.querySelector(surface === 'dialog' ? '[data-scenario-run-history]' : '[aria-label="Switch draft"][data-menu-panel]')!;
+    const more = surface === 'dialog' ? 'Show more' : 'View all run history';
+    expect(panel().textContent).toContain('Workspace campaign');
+    expect(panel().textContent).toContain(more);
+    const refresh = Promise.withResolvers<Response>();
+    history.mockClear().mockReturnValue(refresh.promise);
+    await verify('two');
+    expect(panel().textContent).not.toContain('Workspace campaign');
+    if (surface === 'menu') {
+      await click('[data-scenario-run-switcher]');
+      await click('[data-scenario-run-switcher]');
+    }
+    expect(history).toHaveBeenCalledOnce();
+    await act(async () => refresh.resolve(jsonResponse({ error: 'Unavailable' }, 503)));
+    expect(panel().textContent).not.toContain(more);
+    expect(panel().textContent).not.toContain('Workspace campaign');
+    expect(field().value).toBe('Retained draft');
   });
 
   it.each(['timer', 'unmount'])('keeps a draft visible but never saves it to a sibling workspace on %s', async trigger => {

@@ -3,7 +3,7 @@ import { externalMediaTools } from '../../../shared/external-media-mcp';
 import { readPublicBase } from '../../../shared/public-base';
 import { getCachedCloudDisklessMode, isKnownCloudGuest } from '../utils/cloudRuntime';
 import { IncrementalSha256 } from '../utils/streamingSha256';
-import { getPrivateSwrIdentity } from './swrCache';
+import { getPrivateAccountLeaveEpoch, getPrivateSwrIdentity } from './swrCache';
 import type { CloudSummaryApiResponse } from './cloudAccountTypes';
 
 export type Identity = CloudSummaryApiResponse & { activeWorkspaceId?: string };
@@ -21,6 +21,11 @@ const listeners = new Set<() => void>();
 let view: View = { revision: 0, masked: false, guest: false };
 type Cover = boolean | 'scope';
 let check: ((explicit: boolean, mask: Cover) => void) | undefined;
+
+let logout: (() => void) | undefined;
+let verifiedWorkspaceEpoch: number | undefined;
+export const isVerifiedPrivateWorkspace = () => !view.masked && !!view.owner && verifiedWorkspaceEpoch === getPrivateAccountLeaveEpoch();
+export const confirmPrivateLogout = () => logout?.();
 
 export const privateSessionEnabled = () => Boolean(check);
 export const readPrivateView = () => view;
@@ -104,7 +109,10 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
     confirmed = Math.max(order, confirmed);
     clearTimeout(retry);
     publish({ owner: next, revision: view.revision + Number(leaving), masked: false, guest });
-    return onIdentity(guest ? null : data, changed);
+    const change = onIdentity(guest ? null : data, changed);
+    // A storage notice can advance the workspace epoch before the server confirms it.
+    verifiedWorkspaceEpoch = guest ? undefined : getPrivateAccountLeaveEpoch();
+    return change;
   }
 
   async function probe(attempt: number, probeId: number) {
@@ -141,6 +149,17 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
     if (emptyGuest || scope[1] === userId) return { user: scope[1], workspace: scope[2] };
   }
 
+  logout = () => {
+    accountNotice++;
+    probeGeneration++;
+    controller?.abort();
+    controller = undefined;
+    clearTimeout(retry);
+    userId = undefined;
+    verifiedWorkspaceEpoch = undefined;
+    publish({ owner: null, revision: view.revision + Number(!view.guest), masked: false, guest: true });
+  };
+
   check = (explicit, mask) => {
     if (explicit) accountNotice++;
     if (mask === 'scope') mask = !compatibleScope();
@@ -171,7 +190,15 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
       // fail-open: unrelated conflicts, including non-JSON responses, belong to the caller.
       const failure = await response.clone().json().catch(() => null);
       if (failure?.errorCode === (response.status === 409 ? 'studio_owner_changed' : 'auth_required')) {
-        if (!view.masked && owner === view.owner && revision === view.revision) verifyPrivateSession(true);
+        if (!view.masked && owner === view.owner && revision === view.revision && notice === accountNotice) {
+          verifyPrivateSession(true);
+          if (response.status === 401 && method === 'POST' && path === apiUrl('sessions')) {
+            // Let Motion save the pending submission after expiry retires the old session's storage.
+            // A logout or a replacement login supersedes that intent.
+            await pending;
+            if (view.guest && revision + 1 === view.revision && notice + 1 === accountNotice) return response;
+          }
+        }
         throw cancelled();
       }
     }
@@ -191,6 +218,7 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
     const scope = label !== view.owner && compatibleScope();
     if (scope && label === ownerLabel(scope.user, scope.workspace)
       && !view.masked && notice === accountNotice && revision === view.revision && order > confirmed) {
+      verifiedWorkspaceEpoch = getPrivateAccountLeaveEpoch();
       publish({ ...view, owner: label, guest: false });
       return response;
     }
@@ -251,6 +279,8 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
     document.removeEventListener('visibilitychange', onReturn);
     if (window.fetch === guarded) window.fetch = original;
     check = undefined;
+    logout = undefined;
+    verifiedWorkspaceEpoch = undefined;
     publish({ revision: 0, masked: false, guest: false });
   };
 }

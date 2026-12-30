@@ -1,10 +1,10 @@
 import { getPrivateUserLeaveEpoch, subscribePrivateStorageInvalidation } from '../motion/swrCache';
 import { readPrivateView, subscribePrivateView } from '../motion/privateSession';
-import { PoolUploadScope } from './poolUploadScope';
+import { PoolUploadScope, usePoolOwner } from './poolUploadScope';
 import { buildScenarioRunProgress, type ScenarioLifecycleStatus } from '../../../shared/scenario-delivery';
 import { peekAdsStudioSeed, writeSavedOutputsPanelPref } from './adsStudioSeed';
 import {
-  useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore,
+  useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from 'react';
@@ -121,9 +121,15 @@ function AccountWorkspace({
       : 1280,
   );
   const [highlightedIds, setHighlightedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const workspaceEpoch = usePoolOwner();
   const [scenarioRuns, setScenarioRuns] = useState<ScenarioRunSummary[]>([]);
   const [hasMoreScenarioRuns, setHasMoreScenarioRuns] = useState(false);
   const [runsLoading, setRunsLoading] = useState(false);
+  useLayoutEffect(() => {
+    setScenarioRuns([]);
+    setHasMoreScenarioRuns(false);
+    setRunsLoading(false);
+  }, [workspaceEpoch]);
   const [runHistoryOpen, setRunHistoryOpen] = useState(false);
   const [pickRequest, setPickRequest] = useState<PoolPickRequest | null>(null);
   const [outputHost, setOutputHost] = useState<HTMLDivElement | null>(null);
@@ -339,7 +345,7 @@ function AccountWorkspace({
     onWorkspaceRun,
   });
 
-  const { scenario, run, loading, deferred, error, busy, ensureRun, mutate, refresh, startNewRun, reload } = runState;
+  const { scenario, run, loading, deferred, error, busy, ensureRun, mutate, refresh, startNewRun, isOtherWorkspace, reload } = runState;
 
   const activeStep = useMemo(
     () =>
@@ -439,13 +445,13 @@ function AccountWorkspace({
   }, [scenarioId]);
 
   const handleSelectRun = useCallback(async (selectedRunId: string) => {
-    if (!(await flushStudio())) return;
+    if (!isOtherWorkspace() && !(await flushStudio())) return;
     writeSavedOutputsPanelPref(selectedRunId, true);
     onRoute({ run: selectedRunId, step: null }, false);
-  }, [flushStudio, onRoute]);
+  }, [flushStudio, isOtherWorkspace, onRoute]);
 
   const handleNewRun = useCallback(async () => {
-    if (!(await flushStudio())) return;
+    if (!isOtherWorkspace() && !(await flushStudio())) return;
     try {
       await startNewRun();
       toast.showToast(t('Started a new draft'), 'info', 'feedback');
@@ -458,7 +464,7 @@ function AccountWorkspace({
         );
       }
     }
-  }, [flushStudio, startNewRun, t, toast]);
+  }, [flushStudio, isOtherWorkspace, startNewRun, t, toast]);
 
   const handleRenameRun = useCallback(
     async (title: string) => {
@@ -1644,6 +1650,7 @@ function AccountWorkspace({
       </div>
 
       <ScenarioRunHistoryDialog
+        key={workspaceEpoch}
         scenario={scenario}
         open={runHistoryOpen}
         onOpenChange={setRunHistoryOpen}

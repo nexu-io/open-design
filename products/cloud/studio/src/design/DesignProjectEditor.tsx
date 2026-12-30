@@ -763,7 +763,7 @@ function ProjectEditor({
   }, [showToast, t]);
 
   const commitTitle = async () => {
-    if (!project) return;
+    if (!project || readPrivateView().masked) return;
     const next = titleDraft.trim();
     if (!next || next === project.title) { setTitleDraft(project.title); return; }
     try {

@@ -1,4 +1,4 @@
-import { privateSessionEnabled, summaryChange, verifyPrivateSession, type Identity } from './privateSession';
+import { confirmPrivateLogout, privateSessionEnabled, summaryChange, verifyPrivateSession, type Identity } from './privateSession';
 import { hasOneTapGuestEvidence, isOneTapAccountCheckPending, pauseAutomaticOneTap, probeBrowserSession, publishOneTapAccount } from './oneTapAccountCheck';
 import { confirmCredentialAccount } from './useOneTimeCredential';
 import { type ResolutionTier } from '../../../shared/image-resolution-cap';
@@ -370,6 +370,7 @@ export function syncHostedActiveWorkspace(activeWorkspace: CloudWorkspaceSummary
         }
       : {}),
   };
+  if (workspaceChanged) verifyPrivateSession(true, false);
   const identity = privateAccountIdentity(updated);
   if (identity) setPrivateSwrIdentity(identity);
   // The workspace is current but its billing summary is still in flight.
@@ -388,8 +389,13 @@ export function acceptVerifiedSession(account: Identity | null, changed: boolean
     const cleared = changed && !getPrivateSwrIdentity();
     const returnHome = cleared && !readPublicBase() && getHostedAccountState() === 'signed-in';
     if (cleared) clearPrivateSwrCache();
-    if (changed || hadAuthenticatedSession()) confirmHostedLogout();
-    else if (getHostedAccountState() !== 'signed-out') markHostedAccountSignedOut();
+    if (changed || hadAuthenticatedSession()) {
+      // A guest response proves the session ended, not that the user chose to discard saved drafts.
+      markAuthenticatedSession(false);
+      setCloudAuthHint('guest');
+      markHostedAccountSignedOut();
+      resetMotionTrackingIdentity();
+    } else if (getHostedAccountState() !== 'signed-out') markHostedAccountSignedOut();
     if (returnHome) finishHostedSignoutNavigation();
     return;
   }
@@ -469,6 +475,7 @@ async function performHostedSignout(options?: SignoutOptions): Promise<CloudAcco
   }
   const notice = await deferLogoutNavigation(async () => {
     finishLaneLogout(pending);
+    confirmPrivateLogout();
     confirmHostedLogout();
     change = hostedAccountChange;
     if (!options?.skipProviderRefresh) notifyProvidersChanged();

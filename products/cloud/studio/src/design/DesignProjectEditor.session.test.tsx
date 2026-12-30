@@ -95,7 +95,13 @@ it('drops unsaved editor state when the next account can read the same team proj
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(title(), 'Unpublished title');
       title().dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await act(async () => verifyPrivateSession(true));
+    await act(async () => {
+      title().focus();
+      verifyPrivateSession(true);
+      expect(readPrivateView().masked).toBe(true);
+      // A browser can blur the focused input when the private editor is covered.
+      title().blur();
+    });
     expect(title().value).toBe('Unpublished title');
     user = 'second';
     await act(async () => verifyPrivateSession(true));
