@@ -2,6 +2,7 @@ import { gameShellTarget } from './gameShell';
 import { publicUrl, studioHref } from './publicBase';
 
 export const WORKSPACE_LOCATION_CHANGED = 'motion:workspace-location';
+export const WORKSPACE_NAVIGATION_REJECTED = 'motion:workspace-navigation-rejected';
 const entryKey = 'openmotionHistoryIndex';
 const sessionKey = 'openmotionHistorySession';
 const sourceKey = 'openmotionHistorySource';

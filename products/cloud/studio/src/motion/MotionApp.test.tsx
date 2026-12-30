@@ -306,7 +306,7 @@ it.each(['server error', 'timeout', 'wrong project'])('blocks a new conversation
 
 it.each([
   [null, 'viewer'], ['existing-chat', 'viewer'], ['deleted-chat', 'viewer'],
-  [null, 'new task'], ['existing-chat', 'new task'], [null, 'first send'], [null, 'reload'], [null, 'pending navigation'],
+  [null, 'new task'], ['existing-chat', 'new task'], [null, 'first send'], [null, 'reload'], [null, 'pending navigation'], [null, 'rejected navigation'],
 ] as const)('opens the cloud editor inside Agent with conversation %s and protects edits during %s', async (chatId, scenario) => {
   const sessionId = '22222222-2222-2222-2222-222222222222';
   const project = { id: 'motion:' + id, projectId: id, title: 'Film', kind: 'motion-project', createdAt: 1, updatedAt: 1 };
@@ -369,6 +369,16 @@ it.each([
     if (scenario === 'reload') {
       const initial = frame.src;
       expect(parseStudioUrlStateFromHash(new URL(initial).hash)).toMatchObject(saved);
+      await act(async () => {
+        frame.contentWindow!.history.replaceState(null, '', '#loading');
+        await navigateWorkspaceHistory(buildStudioHash(id, updated));
+        frame.contentWindow!.history.replaceState(null, '', buildStudioHash(id, saved));
+        frame.contentWindow!.dispatchEvent(new Event(WORKSPACE_LOCATION_CHANGED));
+        frame.dispatchEvent(new Event('load'));
+      });
+      expect(frame.contentWindow!.location.hash).toBe(buildStudioHash(id, updated));
+      expect(location.hash).toBe(buildStudioHash(id, updated));
+      await act(async () => { await navigateWorkspaceHistory(buildStudioHash(id, saved)); });
       const change = async (projectId: string) => {
         await act(async () => {
           frame.contentWindow!.history.replaceState(null, '', buildStudioHash(projectId, updated));
@@ -460,9 +470,11 @@ it.each([
       expect(frame.contentDocument?.contains(pendingField)).toBe(true);
       expect(pendingField.value).toBe('Unsaved title');
     };
-    if (scenario === 'pending navigation') {
+    if (scenario === 'pending navigation' || scenario === 'rejected navigation') {
       let finish!: () => void;
-      beforeViewChange.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+      beforeViewChange.mockImplementationOnce(() => new Promise<void>((resolve, reject) => {
+        finish = scenario === 'rejected navigation' ? () => reject(new Error('Save refused')) : resolve;
+      }));
       await act(async () => { await navigateWorkspaceHistory('/assets'); });
       await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalledTimes(1));
       await act(async () => {
@@ -471,6 +483,11 @@ it.each([
       });
       assertPending();
       await act(async () => finish());
+      if (scenario === 'rejected navigation') {
+        await vi.waitFor(() => expect(location.hash).toBe(buildStudioHash(id, updated)));
+        assertPending();
+        return;
+      }
       await vi.waitFor(() => expect(location.pathname).toBe('/assets'));
       return;
     }

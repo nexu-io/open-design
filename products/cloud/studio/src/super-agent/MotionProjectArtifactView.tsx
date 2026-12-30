@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRe
 import type { SuperAgentArtifact, SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { requestedProject } from '../motion/workspaceRouting';
 import { parseProjectIdFromHash } from '../utils/projectRouting';
-import { WORKSPACE_LOCATION_CHANGED, workspaceNavigationPending, writeWorkspaceHistory } from '../utils/workspaceHistory';
+import { WORKSPACE_LOCATION_CHANGED, WORKSPACE_NAVIGATION_REJECTED, workspaceNavigationPending, writeWorkspaceHistory } from '../utils/workspaceHistory';
 import { useI18n } from '../i18n/I18n';
 import {
   SA_MOTION_TOOLBAR_EVENT,
@@ -388,7 +388,15 @@ export const MotionProjectArtifactView = forwardRef<
     // A router replace during a blocked navigation cancels its pending save.
     const linked = () => frame === iframeRef.current && !workspaceNavigationPending()
       && requestedProject(location.search, location.hash, location.pathname) === projectId;
+    let deferredAt: string | undefined;
+    let awaitingFrame = false;
     const sync = () => {
+      if (awaitingFrame) return;
+      if (workspaceNavigationPending()) {
+        deferredAt = location.href;
+        return;
+      }
+      deferredAt = undefined;
       if (!linked()) return;
       const hash = frame.contentWindow?.location.hash;
       if (hash && hash !== location.hash && parseProjectIdFromHash(hash) === projectId) {
@@ -398,22 +406,36 @@ export const MotionProjectArtifactView = forwardRef<
     const followLink = () => {
       const inner = frame.contentWindow;
       const hash = location.hash;
-      if (!inner || !linked() || parseProjectIdFromHash(hash) !== projectId
-          || parseProjectIdFromHash(inner.location.hash) !== projectId || inner.location.hash === hash) return;
+      if (!linked()) return;
+      deferredAt = undefined;
+      awaitingFrame = false;
+      if (parseProjectIdFromHash(hash) !== projectId) return;
+      if (!inner || parseProjectIdFromHash(inner.location.hash) !== projectId) {
+        awaitingFrame = true;
+        return;
+      }
+      if (inner.location.hash === hash) return;
       // Trigger Studio's in-place seek/selection handler without adding a history entry.
       const oldURL = inner.location.href;
       inner.history.replaceState(inner.history.state, '', hash);
       inner.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: inner.location.href }));
     };
+    const resume = () => {
+      // The live frame holds the latest location, including changes during the save.
+      if (deferredAt === location.href) sync();
+    };
+    window.addEventListener(WORKSPACE_NAVIGATION_REJECTED, resume);
     window.addEventListener(WORKSPACE_LOCATION_CHANGED, followLink);
     window.addEventListener('hashchange', followLink);
     const listen = () => {
       frame.contentWindow?.addEventListener(WORKSPACE_LOCATION_CHANGED, sync);
       frame.contentWindow?.addEventListener('hashchange', sync);
+      if (awaitingFrame) followLink();
     };
     frame.addEventListener('load', listen);
     listen();
     return () => {
+      window.removeEventListener(WORKSPACE_NAVIGATION_REJECTED, resume);
       window.removeEventListener(WORKSPACE_LOCATION_CHANGED, followLink);
       window.removeEventListener('hashchange', followLink);
       frame.removeEventListener('load', listen);

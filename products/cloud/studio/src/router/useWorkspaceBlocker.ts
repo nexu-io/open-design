@@ -6,6 +6,7 @@ import { motionLaneEnabled, motionLaneTarget } from '../utils/motionLane';
 import { useI18n } from '../i18n/I18n';
 import { requestedProject } from '../motion/workspaceRouting';
 import { readWorkspacePage } from '../motion/workspacePageRouting';
+import { WORKSPACE_NAVIGATION_REJECTED } from '../utils/workspaceHistory';
 import { publicUrl } from '../utils/publicBase';
 
 export type WorkspaceBlockerOptions = {
@@ -161,6 +162,7 @@ export function useWorkspaceBlocker({
         if (cancelled || attempt !== attemptRef.current) return;
         pendingProceedKey.current = null;
         blocker.reset();
+        window.dispatchEvent(new Event(WORKSPACE_NAVIGATION_REJECTED));
         latestOnError.current(err instanceof Error ? err.message : String(err));
       }
     })();
