@@ -46,6 +46,21 @@ import {
 } from './media-queue-test-helpers.ts';
 
 describe('cloud media concurrency queueing & zero-double-billing invariants', () => {
+  it('keeps account quota codes on 429s and never requeues an uncertain task', () => {
+    for (const rawCode of [
+      'media_concurrency_limit_exceeded',
+      'image_concurrency_limit_exceeded',
+      'audio_concurrency_limit_exceeded',
+      'model_concurrency_limit_exceeded',
+    ]) {
+      const error = classifyGatewayError({ rawCode, status: 429 });
+      assert.equal(error.code, rawCode);
+      assert.equal(classifyPreSubmitBusyError(error).queueReason, 'concurrency_limit');
+      assert.equal(classifyRemoteTerminalBusyError(error).queueReason, 'concurrency_limit');
+      assert.equal(classifyRemoteTerminalBusyError({ ...error, outcomeUnknown: true }).canRequeue, false);
+    }
+  });
+
   it('keeps an explicit unknown outcome ahead of HTTP busy, timeout and expired-reference heuristics', () => {
     for (const rawCode of ['request_state_unknown', 'media_execution_unknown']) {
       for (const status of [404, 408, 410, 429, 504]) {

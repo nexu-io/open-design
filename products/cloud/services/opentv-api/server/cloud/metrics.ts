@@ -63,6 +63,8 @@ const ALLOWED_FAILURE_CODES = new Set<string>([
 ]);
 const CONCURRENCY_LIMIT_CODES = new Set<string>([
   'concurrency_limit_exceeded',
+  'media_concurrency_limit_exceeded',
+  'model_concurrency_limit_exceeded',
   'video_concurrency_limit_exceeded',
   'image_concurrency_limit_exceeded',
   'audio_concurrency_limit_exceeded',
