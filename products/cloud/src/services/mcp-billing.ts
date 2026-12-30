@@ -152,26 +152,18 @@ export const MCP_PLAN_OPTIONS: readonly McpPlanOption[] = [
   },
 ] as const;
 
-export const MCP_BILLING_EXAMPLE: Record<McpBillingLocale, string> = {
-  en: 'General example only. This is not the price for this request.',
-  zh: '通用示例，不是本次请求的价格。',
-  ja: '一般的な例です。今回のリクエストの料金ではありません。',
-  ko: '일반적인 예시이며 이번 요청의 가격이 아닙니다.',
-};
+export const MCP_BILLING_UNKNOWN = { en: 'Unknown', zh: '未知', ja: '不明', ko: '알 수 없음' };
 
-export function mcpBillingExampleInstruction(product: ProductId | undefined, auth: AuthContext) {
-  const example = 'Label the cost and shortfall as a general example.';
-  return product === 'opengame' && auth.authMethod !== 'pilot_turn'
-    ? `${example} Use openmotion_media_use(action=estimate) for request pricing.`
-    : example;
+export function mcpBillingQuoteHint(product: ProductId | undefined, auth: AuthContext, locale: McpBillingLocale) {
+  if (product !== 'opengame' || auth.authMethod === 'pilot_turn') return '';
+  const action = 'openmotion_media_use(action=estimate)';
+  return {
+    en: `Use ${action} with the model and settings for request pricing.`,
+    zh: `请使用 ${action} 按具体模型和规格询价。`,
+    ja: `モデルと設定を指定して ${action} で料金を確認してください。`,
+    ko: `모델과 설정을 지정하고 ${action}로 가격을 확인하세요.`,
+  }[locale];
 }
-
-const ESTIMATED_COST_USD_BY_MODALITY: Readonly<Record<MonetizationModality, number>> = {
-  image: 0.08,
-  audio: 0.15,
-  video: 0.60,
-  all: 0.15,
-};
 
 const VALID_TOPUP_AMOUNTS = new Set<number>(MCP_TOPUP_AMOUNTS);
 const VALID_PLANS = new Set<string>(['plus', 'pro', 'max']);
@@ -202,7 +194,8 @@ export interface McpBillingGuidance {
   readonly currentPlan: string;
   readonly mediaEntitlement: 'included' | 'not-included' | 'unknown';
   readonly currentBalanceUsd: number | null;
-  readonly estimatedCostUsd: number;
+  readonly estimatedCostUsd: number | null;
+  readonly quoteExact: boolean | null;
   readonly shortfallUsd: number | null;
   readonly recommendedKind: McpBillingTargetKind;
   readonly recommendedAmountUsd?: McpTopupAmountUsd;
@@ -364,13 +357,6 @@ export function resolveNextUpgradePlan(
 
 function hasExplicitCost(value?: number): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
-}
-
-export function estimateTaskCostUsd(modality: MonetizationModality, explicitUsd?: number): number {
-  if (hasExplicitCost(explicitUsd)) {
-    return Number(explicitUsd.toFixed(4));
-  }
-  return ESTIMATED_COST_USD_BY_MODALITY[modality] ?? ESTIMATED_COST_USD_BY_MODALITY.all;
 }
 
 export function classifyMcpBillingErrorCode(rawCode?: string | null): McpBillingReason | null {
@@ -619,7 +605,7 @@ export function resolveMcpBillingDestination(
 // ---------------------------------------------------------------------------
 
 function formatUsd(value: number): string {
-  return `$${value.toFixed(2)}`;
+  return `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false })}`;
 }
 
 export interface BuildMcpBillingGuidanceInput {
@@ -631,6 +617,7 @@ export interface BuildMcpBillingGuidanceInput {
   readonly studioId?: string | null;
   readonly modality?: string | null;
   readonly estimatedCostUsd?: number;
+  readonly quoteExact?: boolean;
   readonly preferredKind?: McpBillingTargetKind;
   readonly preferredAmountUsd?: number;
   readonly preferredPlan?: McpBillingPlanTier;
@@ -655,12 +642,10 @@ function prepareMcpBillingContext(input: BuildMcpBillingGuidanceInput) {
       : NaN;
   const currentBalanceUsd = Number.isFinite(parsedBalance) ? Math.max(0, Number(parsedBalance.toFixed(4))) : null;
 
-  const estimatedCostUsd = estimateTaskCostUsd(modality, input.estimatedCostUsd);
-  const shortfallUsd = billingUnavailable
+  const estimatedCostUsd = hasExplicitCost(input.estimatedCostUsd) ? input.estimatedCostUsd : null;
+  const shortfallUsd = estimatedCostUsd === null || currentBalanceUsd === null
     ? null
-    : currentBalanceUsd !== null
-      ? Math.max(0, Number((estimatedCostUsd - currentBalanceUsd).toFixed(4)))
-      : estimatedCostUsd;
+    : Math.max(0, Number((estimatedCostUsd - currentBalanceUsd).toFixed(4)));
 
   const billingInterval: 'month' | 'year' = input.billing?.billingInterval === 'year' ? 'year' : 'month';
   const isYearlyPaid = billingInterval === 'year' && mediaEntitlement !== 'not-included';
@@ -729,8 +714,8 @@ function prepareMcpBillingContext(input: BuildMcpBillingGuidanceInput) {
     canUsePayAsYouGoTopup,
     currentBalanceUsd,
     estimatedCostUsd,
-    isExample: !hasExplicitCost(input.estimatedCostUsd),
-    exampleInstruction: mcpBillingExampleInstruction(input.config.APP_PRODUCT, input.auth),
+    quoteExact: estimatedCostUsd === null ? null : input.quoteExact ?? false,
+    quoteHint: mcpBillingQuoteHint(input.config.APP_PRODUCT, input.auth, locale),
     shortfallUsd,
     recommendedKind,
     recommendedAmountUsd,
@@ -745,13 +730,13 @@ function prepareMcpBillingContext(input: BuildMcpBillingGuidanceInput) {
 }
 
 function renderLocalizedBillingCard(params: {
-  readonly isExample: boolean;
   readonly locale: McpBillingLocale;
   readonly reason: McpBillingReason;
   readonly currentPlan: string;
   readonly modality: MonetizationModality;
   readonly currentBalanceUsd: number | null;
-  readonly estimatedCostUsd: number;
+  readonly estimatedCostUsd: number | null;
+  readonly quoteExact: boolean | null;
   readonly shortfallUsd: number | null;
   readonly recommendedKind: McpBillingTargetKind;
   readonly recommendedAmountUsd: McpTopupAmountUsd;
@@ -774,12 +759,13 @@ function renderLocalizedBillingCard(params: {
           : locale === 'ko'
             ? '확인 불가'
             : 'Unavailable';
-  const estText = `~${formatUsd(params.estimatedCostUsd)}`;
-  const example = params.isExample ? `\n  _${MCP_BILLING_EXAMPLE[locale]}_` : '';
-  const shortText =
-    params.shortfallUsd !== null
-      ? formatUsd(params.shortfallUsd)
-      : estText;
+  const unknown = MCP_BILLING_UNKNOWN[locale];
+  const costLabel = params.quoteExact
+    ? { en: 'Quoted cost', zh: '报价', ja: '提示料金', ko: '견적 금액' }[locale]
+    : { en: 'Est. cost', zh: '预计消耗', ja: '想定消費', ko: '예상 비용' }[locale];
+  const prefix = params.quoteExact === false ? '~' : '';
+  const estText = params.estimatedCostUsd === null ? unknown : prefix + formatUsd(params.estimatedCostUsd);
+  const shortText = params.shortfallUsd === null ? unknown : prefix + formatUsd(params.shortfallUsd);
 
   if (params.billingManagementBlocked) {
     const isTeamNonOwner = params.billingManagementBlocked === 'team_non_owner';
@@ -792,7 +778,7 @@ function renderLocalizedBillingCard(params: {
         : '当前工作空间处于只读/锁定状态，暂时无法发起生成或购买。请联系管理员恢复工作空间状态后再试。';
       return [
         `**${title}**`,
-        `- **当前余额**：${balText}（\`${params.currentPlan}\`）· **预计消耗**：${estText}（\`${params.modality}\`）· **还差**：${shortText}${example}`,
+        `- **当前余额**：${balText}（\`${params.currentPlan}\`）· **${costLabel}**：${estText}（\`${params.modality}\`）· **还差**：${shortText}`,
         `- ${detail}`,
       ].join('\n');
     }
@@ -805,7 +791,7 @@ function renderLocalizedBillingCard(params: {
         : 'このワークスペースは現在読み取り専用またはロック状態です。管理者へご確認ください。';
       return [
         `**${title}**`,
-        `- **残高**: ${balText}（\`${params.currentPlan}\`）· **想定消費**: ${estText}（\`${params.modality}\`）· **不足分**: ${shortText}${example}`,
+        `- **残高**: ${balText}（\`${params.currentPlan}\`）· **${costLabel}**: ${estText}（\`${params.modality}\`）· **不足分**: ${shortText}`,
         `- ${detail}`,
       ].join('\n');
     }
@@ -818,7 +804,7 @@ function renderLocalizedBillingCard(params: {
         : '현재 워크스페이스는 읽기 전용 또는 잠금 상태입니다. 관리자에게 문의해 주세요.';
       return [
         `**${title}**`,
-        `- **잔액**: ${balText} (\`${params.currentPlan}\`) · **예상 비용**: ${estText} (\`${params.modality}\`) · **부족분**: ${shortText}${example}`,
+        `- **잔액**: ${balText} (\`${params.currentPlan}\`) · **${costLabel}**: ${estText} (\`${params.modality}\`) · **부족분**: ${shortText}`,
         `- ${detail}`,
       ].join('\n');
     }
@@ -830,7 +816,7 @@ function renderLocalizedBillingCard(params: {
       : 'This workspace is currently locked or read-only. Contact your workspace administrator to restore write access before billing.';
     return [
       `**${title}**`,
-      `- **Balance**: ${balText} (\`${params.currentPlan}\`) · **Est. cost**: ${estText} (\`${params.modality}\`) · **Shortfall**: ${shortText}${example}`,
+      `- **Balance**: ${balText} (\`${params.currentPlan}\`) · **${costLabel}**: ${estText} (\`${params.modality}\`) · **Shortfall**: ${shortText}`,
       `- ${detail}`,
     ].join('\n');
   }
@@ -858,7 +844,7 @@ function renderLocalizedBillingCard(params: {
           : '';
     return [
       `**${title}**`,
-      `- **当前余额**：${balText}（\`${params.currentPlan}\`）· **预计消耗**：${estText}（\`${params.modality}\`）· **还差**：${shortText}${example}`,
+      `- **当前余额**：${balText}（\`${params.currentPlan}\`）· **${costLabel}**：${estText}（\`${params.modality}\`）· **还差**：${shortText}`,
       `- ${primaryLine}`,
       '',
       `付款后回复我继续生成。`,
@@ -889,7 +875,7 @@ function renderLocalizedBillingCard(params: {
           : '';
     return [
       `**${title}**`,
-      `- **残高**: ${balText}（\`${params.currentPlan}\`）· **想定消費**: ${estText}（\`${params.modality}\`）· **不足分**: ${shortText}${example}`,
+      `- **残高**: ${balText}（\`${params.currentPlan}\`）· **${costLabel}**: ${estText}（\`${params.modality}\`）· **不足分**: ${shortText}`,
       `- ${primaryLine}`,
       '',
       `現在の OpenDesign ワークスペースに直接反映されます。決済完了後に返信してください。`,
@@ -920,7 +906,7 @@ function renderLocalizedBillingCard(params: {
           : '';
     return [
       `**${title}**`,
-      `- **잔액**: ${balText} (\`${params.currentPlan}\`) · **예상 비용**: ${estText} (\`${params.modality}\`) · **부족분**: ${shortText}${example}`,
+      `- **잔액**: ${balText} (\`${params.currentPlan}\`) · **${costLabel}**: ${estText} (\`${params.modality}\`) · **부족분**: ${shortText}`,
       `- ${primaryLine}`,
       '',
       `현재 OpenDesign 워크스페이스에 자동 적용됩니다. 결제 완료 후 답변해 주세요.`,
@@ -952,7 +938,7 @@ function renderLocalizedBillingCard(params: {
 
   return [
     `**${title}**`,
-    `- **Balance**: ${balText} (\`${params.currentPlan}\`) · **Est. cost**: ${estText} (\`${params.modality}\`) · **Shortfall**: ${shortText}${example}`,
+    `- **Balance**: ${balText} (\`${params.currentPlan}\`) · **${costLabel}**: ${estText} (\`${params.modality}\`) · **Shortfall**: ${shortText}`,
     `- ${primaryLine}`,
     '',
     `Reply to continue once paid.`,
@@ -1002,7 +988,7 @@ function assembleMcpBillingGuidance(
 
   const cardText = renderLocalizedBillingCard({
     locale: ctx.locale,
-    isExample: ctx.isExample,
+    quoteExact: ctx.quoteExact,
     reason: ctx.reason,
     currentPlan: ctx.currentPlan,
     modality: ctx.modality,
@@ -1026,6 +1012,7 @@ function assembleMcpBillingGuidance(
     mediaEntitlement: ctx.mediaEntitlement,
     currentBalanceUsd: ctx.currentBalanceUsd,
     estimatedCostUsd: ctx.estimatedCostUsd,
+    quoteExact: ctx.quoteExact,
     shortfallUsd: ctx.shortfallUsd,
     recommendedKind: ctx.recommendedKind,
     ...(ctx.recommendedKind === 'topup' ? { recommendedAmountUsd: ctx.recommendedAmountUsd } : { recommendedPlan: ctx.recommendedPlan }),
@@ -1039,7 +1026,9 @@ function assembleMcpBillingGuidance(
     placementId: primary.placementId,
     mcpClient: primary.mcpClient,
     expiresAt: primary.expiresAt,
-    instruction: ctx.isExample ? `${instruction} ${ctx.exampleInstruction}` : instruction,
+    instruction: ctx.quoteExact === null
+      ? `${instruction} The cost and shortfall are unknown. ${ctx.quoteHint}`.trim()
+      : ctx.quoteExact ? instruction : `${instruction} Label the cost and any known shortfall as estimates.`,
     cardText,
   };
 }

@@ -20,14 +20,13 @@ import { hasScope, resolveAuthClientAppRaw, type AuthContext } from '../contract
 import { CloudError } from '../contracts/errors.ts';
 import type { AppConfig } from '../infra/config.ts';
 import {
-  MCP_BILLING_EXAMPLE,
-  mcpBillingExampleInstruction,
+  MCP_BILLING_UNKNOWN,
+  mcpBillingQuoteHint,
   MCP_BILLING_TOKEN_TTL_SECONDS,
   MCP_PLAN_OPTIONS,
   MCP_TOPUP_PACKS,
   buildMcpBillingGuidanceAsync,
   classifyMcpBillingErrorCode,
-  estimateTaskCostUsd,
   normalizeMcpBillingLocale,
   normalizeMcpClientSegment,
   normalizeModalitySegment,
@@ -60,7 +59,7 @@ export interface McpBillingToolResponse {
   readonly structuredContent?: Record<string, unknown>;
 }
 
-const JOB_GUIDANCE_CACHE_PREFIX = 'om:mcp-billing:job-guidance:';
+const JOB_GUIDANCE_CACHE_PREFIX = 'om:mcp-billing:job-guidance:v2:';
 const JOB_GUIDANCE_MIN_REMAINING_MS = 60_000;
 const LOCAL_JOB_GUIDANCE_LIMIT = 500;
 
@@ -91,7 +90,11 @@ function requireAssetsReadScope(auth: AuthContext): void {
   }
 }
 
+type EstimateMedia = (auth: AuthContext, args: Record<string, unknown>) => Promise<Record<string, unknown>>;
+const BILLING_QUOTE_TIMEOUT_MS = 500;
+
 export class McpBillingHandler {
+  private readonly estimateMedia?: EstimateMedia;
   private readonly config: AppConfig;
   private readonly gateway?: Pick<PlatformModelGateway, 'getBillingSummary'>;
   private readonly cloudTracking?: CloudTrackingHandle;
@@ -100,11 +103,13 @@ export class McpBillingHandler {
 
   constructor(deps: {
     readonly config: AppConfig;
+    readonly estimateMedia?: EstimateMedia;
     readonly gateway?: Pick<PlatformModelGateway, 'getBillingSummary'>;
     readonly cloudTracking?: CloudTrackingHandle;
     readonly authCache?: McpBillingCache;
   }) {
     this.config = deps.config;
+    this.estimateMedia = deps.estimateMedia;
     this.gateway = deps.gateway;
     this.cloudTracking = deps.cloudTracking;
     this.authCache = deps.authCache;
@@ -190,20 +195,13 @@ export class McpBillingHandler {
         ? Number(rawBalance)
         : NaN;
     const balanceUsd = Number.isFinite(parsedBalance) ? Math.max(0, Number(parsedBalance.toFixed(4))) : null;
-    const estimatedCostUsd = estimateTaskCostUsd(modality);
-    const shortfallUsd =
-      !billingUnavailable && balanceUsd !== null
-        ? Math.max(0, Number((estimatedCostUsd - balanceUsd).toFixed(4)))
-        : null;
+    const quoteHint = mcpBillingQuoteHint(this.config.APP_PRODUCT, auth, locale);
     const mediaEntitlement = billing?.mediaEntitlement ?? 'unknown';
     const billingManagementBlocked = resolveMcpBillingManagementBlock(auth);
     const walletDepleted = isWalletBalanceDepleted(billing);
-    const needsTopup =
-      !billingUnavailable && (
-        mediaEntitlement === 'not-included' ||
-        walletDepleted ||
-        (balanceUsd !== null && balanceUsd < estimatedCostUsd)
-      );
+    const needsTopup = !billingUnavailable && (
+      mediaEntitlement === 'not-included' || walletDepleted || parsedBalance === 0
+    );
     const isYearlyPaid = billing?.billingInterval === 'year' && mediaEntitlement !== 'not-included';
     const baseNextPlan = resolveNextUpgradePlan(billing?.plan ?? 'unknown', undefined, mediaEntitlement);
     const nextPlan = isYearlyPaid ? null : baseNextPlan;
@@ -218,7 +216,7 @@ export class McpBillingHandler {
           ? 'This workspace is currently locked or read-only. Inform the user to contact their workspace administrator.'
           : needsTopup
             ? `Reply in the user's current conversation language using USD. If the user wants to proceed with ${recommendation ? `upgrading to ${recommendation.label}` : `a $${DEFAULT_MCP_TOPUP_AMOUNT_USD} pay-as-you-go top-up`}, call create_topup_checkout with matching locale and omit kind.`
-            : 'Account is ready for generation.';
+            : 'No top-up requirement was detected.';
 
     const responseObj = {
       plan: billing?.plan ?? 'unknown',
@@ -229,8 +227,8 @@ export class McpBillingHandler {
       ...(billingUnavailable ? { billingUnavailable: true } : {}),
       estimatedTaskCost: {
         modality,
-        costUsd: estimatedCostUsd,
-        shortfallUsd,
+        costUsd: null,
+        shortfallUsd: null,
       },
       needsTopupOrUpgrade: needsTopup,
       ...(billingManagementBlocked ? { billingManagementBlocked } : {}),
@@ -241,7 +239,7 @@ export class McpBillingHandler {
             recommended: !nextPlan && pack.amountUsd === DEFAULT_MCP_TOPUP_AMOUNT_USD,
           }))
         : [],
-      nextStep: `${nextStep} ${mcpBillingExampleInstruction(this.config.APP_PRODUCT, auth)}`,
+      nextStep: `${nextStep} The cost and shortfall are unknown. ${quoteHint}`.trim(),
     };
 
     const [title, balance, cost, plans, recharge, unavailable, unavailableNotice, teamNotice, lockedNotice] = {
@@ -274,8 +272,8 @@ export class McpBillingHandler {
     const summaryLines = [
       `**OpenDesign — ${title}**`,
       `- **${balance}**: ${balanceUsd !== null ? `$${balanceUsd.toFixed(2)}` : unavailable} (${responseObj.plan} · ${responseObj.mediaEntitlement})`,
-      `- **${cost}** (${modality}): ~$${estimatedCostUsd.toFixed(2)}`,
-      `  _${MCP_BILLING_EXAMPLE[locale]}_`,
+      `- **${cost}** (${modality}): ${MCP_BILLING_UNKNOWN[locale]}`,
+      ...(quoteHint ? [`  _${quoteHint}_`] : []),
       ...(billingUnavailable
         ? [`- ${unavailableNotice}`]
         : billingManagementBlocked
@@ -348,15 +346,36 @@ export class McpBillingHandler {
     };
   }
 
+  private async lookupQuote(auth: AuthContext, request?: Record<string, unknown>) {
+    if (!request || !this.estimateMedia || !hasScope(auth, 'media:generate')) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const quote = await Promise.race([
+        this.estimateMedia(auth, request),
+        new Promise<undefined>(resolve => {
+          timer = setTimeout(() => resolve(undefined), BILLING_QUOTE_TIMEOUT_MS);
+        }),
+      ]);
+      if (typeof quote?.exact !== 'boolean') return;
+      const cost = quote.exact ? quote.totalUsd : quote.estimatedUsd;
+      if (typeof cost === 'number') return { estimatedCostUsd: cost, quoteExact: quote.exact };
+    } catch {
+      // fail-open: pricing must never suppress a billing refusal or its checkout link.
+      return;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async buildAndTrackGuidance(
     ctx: McpBillingDispatchContext,
     reason: McpBillingReason,
-    options: { modality?: string; studioId?: string; jobId?: string },
+    options: { modality?: string; studioId?: string; jobId?: string; request?: Record<string, unknown> },
   ): Promise<McpBillingGuidance | null> {
     // Two grants for the same user and job can have different scopes.
     if (!hasScope(ctx.auth, 'assets:read')) return null;
     const cacheKey = options.jobId
-      ? `${ctx.auth.workspaceId}:${ctx.auth.userId}:${options.jobId}`
+      ? `${ctx.auth.workspaceId}:${ctx.auth.userId}:${hasScope(ctx.auth, 'media:generate')}:${options.jobId}`
       : null;
     if (cacheKey) {
       const cached = await this.readCachedJobGuidance(cacheKey);
@@ -364,13 +383,15 @@ export class McpBillingHandler {
     }
 
     const mcpClient = this.resolveMcpClient(ctx);
-    const billing = this.gateway?.getBillingSummary
-      ? await this.gateway.getBillingSummary(gatewayCallContextFromAuth(ctx.auth), { refresh: true }).catch(() => {
-          // fail-open: still emit actionable billing guidance when live balance lookup is transiently unavailable
-          return null;
-        })
-      : null;
+    const [billing, quote] = await Promise.all([
+      this.gateway?.getBillingSummary?.(gatewayCallContextFromAuth(ctx.auth), { refresh: true }).catch(() => {
+        // fail-open: still emit actionable billing guidance when live balance lookup is transiently unavailable
+        return null;
+      }) ?? null,
+      this.lookupQuote(ctx.auth, options.request),
+    ]);
     const guidance = await buildMcpBillingGuidanceAsync({
+      ...quote,
       config: this.config,
       auth: ctx.auth,
       reason,
@@ -438,6 +459,7 @@ export class McpBillingHandler {
     const guidance = await this.buildAndTrackGuidance(ctx, billingReason, {
       modality,
       studioId: 'assets',
+      request: matchedJob,
       ...(jobId ? { jobId } : {}),
     });
     if (!guidance) return normalized;
@@ -473,7 +495,7 @@ export class McpBillingHandler {
         ...(guidance.recommendedAmountUsd ? { amount_usd: guidance.recommendedAmountUsd } : {}),
         ...(guidance.recommendedPlan ? { plan: guidance.recommendedPlan } : {}),
         current_balance_usd: guidance.currentBalanceUsd,
-        estimated_cost_usd: guidance.estimatedCostUsd,
+        ...(guidance.estimatedCostUsd !== null ? { estimated_cost_usd: guidance.estimatedCostUsd } : {}),
         shortfall_usd: guidance.shortfallUsd,
         ...(extra.modality ? { modality: extra.modality } : {}),
         ...(extra.studio ? { studio: extra.studio } : {}),
