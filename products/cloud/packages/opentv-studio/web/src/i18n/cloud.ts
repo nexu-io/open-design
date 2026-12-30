@@ -1,7 +1,10 @@
 import type { Locale } from './locale.ts';
-import { formatCloudCreditsAsUsd } from '../store/cloudQuotePlan.ts';
+import { formatCloudCreditsAsUsd, formatUsdTwoDecimals } from '../store/cloudQuotePlan.ts';
 
-function formatQuotePrice(raw: string): string {
+function formatQuotePrice(raw: string, directUsd?: number): string {
+  if (typeof directUsd === 'number' && Number.isFinite(directUsd) && directUsd >= 0) {
+    return formatUsdTwoDecimals(directUsd);
+  }
   return formatCloudCreditsAsUsd(raw) || raw;
 }
 
@@ -91,7 +94,7 @@ export const cloudEn = {
       : 'Shot ' + shot + ' needs an unsupported duration of ' + seconds + 's',
     notice: 'Generate video from the script with original audio. Assembly starts when all shots are ready.', draft: 'View script', canvas: 'Open canvas',
     confirm: 'Confirm cost and start', cancel: 'Cancel', wait: 'Working…',
-    price: (n: number, cost: string, model: string) => model + ' · ' + n + ' shot(s) · estimated ' + formatQuotePrice(cost),
+    price: (n: number, cost: string, model: string, costUsd?: number) => model + ' · ' + n + ' shot(s) · estimated ' + formatQuotePrice(cost, costUsd),
     estimate: 'Final cost depends on actual use.', changed: 'The price or shots changed. Request a new quote.',
     unavailable: 'Model or price unavailable. Try another video model.', failed: 'Refresh to check existing jobs before submitting again.',
   },
@@ -100,7 +103,8 @@ export const cloudEn = {
   branches: 'Interactive branches', prompt: 'Describe the scene you want to create', send: 'Add to canvas',
   saved: 'Added the idea to your canvas. The director is unavailable.',
   conflict: 'The canvas changed elsewhere. Refresh and merge your edits? Your draft is kept and your changes take priority. Cancel to leave the draft unsaved.',
-  quote: (cost: string, cap: string) => `Generation estimate • ${formatQuotePrice(cost)}\nRetake limit • ${formatQuotePrice(cap)}\nConfirm to start this batch.`,
+  quote: (cost: string, cap: string, costUsd?: number, capUsd?: number) =>
+    `Generation estimate • ${formatQuotePrice(cost, costUsd)}\nRetake limit • ${formatQuotePrice(cap, capUsd)}\nConfirm to start this batch.`,
   changed: 'The draft or quote changed. Review your canvas and request a new quote.',
   selection: 'Choose one or more nodes (up to 500), or run the whole canvas for a cloud quote.',
   tooManyNodes: (count: number, max: number) =>
@@ -205,7 +209,7 @@ export const cloudZh = {
       : '不支持第 ' + shot + ' 镜所需的 ' + seconds + ' 秒时长',
     notice: '按剧本直接生成视频，保留模型原声。所有镜头完成后自动合成。', draft: '查看剧本', canvas: '打开画布',
     confirm: '确认费用并开拍', cancel: '取消', wait: '正在处理…',
-    price: (n: number, cost: string, model: string) => model + ' · ' + n + ' 镜 · 预计 ' + formatQuotePrice(cost),
+    price: (n: number, cost: string, model: string, costUsd?: number) => model + ' · ' + n + ' 镜 · 预计 ' + formatQuotePrice(cost, costUsd),
     estimate: '最终费用以实际用量为准。', changed: '报价或分镜已变化，请重新查看费用。',
     unavailable: '当前模型或报价不可用，请尝试其他视频模型。', failed: '请刷新查看最新任务状态，避免重复提交。',
   },
@@ -214,7 +218,8 @@ export const cloudZh = {
   branches: '互动剧分支', prompt: '描述你想拍摄的画面', send: '添加到画布',
   saved: '创意已添加到画布，导演服务暂不可用。',
   conflict: '画布已在其他位置更新。要刷新并合并你的编辑吗？将保留草稿，冲突字段以你的修改为准。取消后草稿仍未保存。',
-  quote: (cost: string, cap: string) => `生成报价 · ${formatQuotePrice(cost)}\n重拍上限 · ${formatQuotePrice(cap)}\n确认后将开始本批次生成。`,
+  quote: (cost: string, cap: string, costUsd?: number, capUsd?: number) =>
+    `生成报价 · ${formatQuotePrice(cost, costUsd)}\n重拍上限 · ${formatQuotePrice(cap, capUsd)}\n确认后将开始本批次生成。`,
   changed: '草稿或报价已变化，请检查画布并重新获取报价。',
   selection: '云端支持单节点、框选多节点（最多 500 个）或整张画布报价运行。',
   tooManyNodes: (count: number, max: number) =>
