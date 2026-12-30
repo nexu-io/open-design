@@ -900,7 +900,14 @@ describe('HtmlCommunityDetailModal', () => {
     expect(writeText).toHaveBeenCalledWith('https://open-design.app/artifact/item-1?ref=alice');
     expect(copyBtn!.textContent).toContain('Copied');
 
-    expect(popover!.textContent).not.toContain('Copy embed code');
+    const embedBtn = Array.from(popover!.querySelectorAll<HTMLButtonElement>('button.om-html-detail-share-action-btn'))
+      .find(btn => btn.textContent?.includes('Copy embed code'));
+    expect(embedBtn).not.toBeUndefined();
+    await act(async () => {
+      embedBtn!.click();
+      await flushMicrotasks();
+    });
+    expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining('<iframe src='));
 
     const shareXLink = popover!.querySelector<HTMLAnchorElement>('a.om-html-detail-share-action-btn');
     expect(shareXLink).not.toBeNull();

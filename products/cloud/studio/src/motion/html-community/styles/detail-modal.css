@@ -3,6 +3,11 @@
   display: none;
 }
 
+/* Ensure Popover/Menu positioners (z-200) always outrank open-design-ui's z-50 and the z-60 detail modal (including cross-origin WebGL iframes). */
+body:has(.om-html-detail-popup) .z-200 {
+  z-index: 200;
+}
+
 .om-html-detail-swipe-strip {
   display: none;
 }

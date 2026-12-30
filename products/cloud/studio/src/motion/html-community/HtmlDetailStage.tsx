@@ -115,6 +115,7 @@ export function HtmlDetailSharePopover({
   disabled = false,
   shareUrl,
   shareOnXUrl,
+  embedUrl,
   localizedTitle,
   copied,
   side = 'left',
@@ -129,6 +130,7 @@ export function HtmlDetailSharePopover({
   disabled?: boolean;
   shareUrl: string;
   shareOnXUrl?: string;
+  embedUrl?: string;
   localizedTitle: string;
   copied: boolean;
   side?: 'top' | 'bottom' | 'left' | 'right';
@@ -139,6 +141,13 @@ export function HtmlDetailSharePopover({
   onRecordShare: () => void;
 }) {
   const { t } = useI18n();
+  const [embedCopied, setEmbedCopied] = useState(false);
+  const embedResetTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (embedResetTimerRef.current !== null) window.clearTimeout(embedResetTimerRef.current);
+  }, []);
+
   const resolvedShareOnXUrl = shareOnXUrl || shareUrl;
   const shareOnXHref = resolvedShareOnXUrl && /^https?:\/\//i.test(resolvedShareOnXUrl)
     ? (() => {
@@ -148,6 +157,26 @@ export function HtmlDetailSharePopover({
         return intent.toString();
       })()
     : null;
+  const resolvedEmbedUrl = embedUrl || shareUrl;
+  const canCopyEmbed = Boolean(resolvedEmbedUrl && /^https?:\/\//i.test(resolvedEmbedUrl));
+  const handleCopyEmbedCode = async () => {
+    if (!canCopyEmbed) return;
+    const safeSrc = resolvedEmbedUrl.replace(/"/g, '&quot;');
+    const safeTitle = (localizedTitle || HTML_COMMUNITY_BRAND_NAME).replace(/"/g, '&quot;');
+    const snippet = `<iframe src="${safeSrc}" title="${safeTitle}" width="100%" height="600" style="border:0;border-radius:12px;" loading="lazy"></iframe>`;
+    try {
+      await navigator.clipboard.writeText(snippet);
+    } catch {
+      // fail-open when clipboard is unavailable
+    }
+    setEmbedCopied(true);
+    if (embedResetTimerRef.current !== null) window.clearTimeout(embedResetTimerRef.current);
+    embedResetTimerRef.current = window.setTimeout(() => {
+      embedResetTimerRef.current = null;
+      setEmbedCopied(false);
+    }, 2000);
+    onRecordShare();
+  };
 
   return (
     <Popover
@@ -196,18 +225,33 @@ export function HtmlDetailSharePopover({
             <span>{t(copied ? 'Copied' : 'Copy link')}</span>
           </Button>
         </div>
-        {shareOnXHref && (
+        {(shareOnXHref || canCopyEmbed) && (
           <div className="om-html-detail-share-popover-actions">
-            <a
-              href={shareOnXHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="om-html-detail-share-action-btn om-html-link-anchor"
-              onClick={onRecordShare}
-            >
-              <RemixIcon name="share-forward-line" size={13} />
-              <span>{t('Share on X')}</span>
-            </a>
+            {canCopyEmbed && (
+              <Button
+                type="button"
+                size="sm"
+                variant="plain"
+                className="om-html-detail-share-action-btn"
+                data-copied={embedCopied || undefined}
+                onClick={() => void handleCopyEmbedCode()}
+              >
+                <RemixIcon name={embedCopied ? 'check-line' : 'code-s-slash-line'} size={13} />
+                <span>{t(embedCopied ? 'Embed copied' : 'Copy embed code')}</span>
+              </Button>
+            )}
+            {shareOnXHref && (
+              <a
+                href={shareOnXHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="om-html-detail-share-action-btn om-html-link-anchor"
+                onClick={onRecordShare}
+              >
+                <RemixIcon name="share-forward-line" size={13} />
+                <span>{t('Share on X')}</span>
+              </a>
+            )}
           </div>
         )}
       </div>
@@ -644,6 +688,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
                   disabled={!activeItem || !canCopyShareUrl}
                   shareUrl={shareUrl}
                   shareOnXUrl={shareOnXUrl}
+                  embedUrl={openTabHref || shareUrl}
                   localizedTitle={localizedTitle}
                   copied={copied}
                   side="left"
