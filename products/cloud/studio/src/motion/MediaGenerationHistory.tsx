@@ -414,6 +414,7 @@ export function MediaGenerationHistory({
   active,
   models,
   placeholderJobs,
+  hasReturnedJob = false,
   emptyContent,
   blankCanvas = false,
   alwaysShowHeader = false,
@@ -436,6 +437,7 @@ export function MediaGenerationHistory({
   active: boolean;
   models?: readonly Model[];
   placeholderJobs: GenerationJob[];
+  hasReturnedJob?: boolean;
   emptyContent?: React.ReactNode;
   blankCanvas?: boolean;
   alwaysShowHeader?: boolean;
@@ -594,7 +596,7 @@ export function MediaGenerationHistory({
   }, [visibleJobs, assets, assetsById, data?.total, sort, models, modelFilter, dateFilter, ratioFilter, activeFilterCount]);
 
   const hasJobs = visibleJobs.length > 0;
-  const hasItems = groups.some(group => group.items.length > 0);
+  const hasItems = hasReturnedJob || groups.some(group => group.items.length > 0);
   const hasFilters = Boolean(query || activeFilterCount > 0);
   const canHoverPreview = active && !loading;
   const renderedCount = groups.reduce((sum, g) => sum + g.items.length, 0);

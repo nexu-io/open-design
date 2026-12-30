@@ -91,3 +91,9 @@ export type CloudSummaryEpochStamp = {
   billingEpoch: number;
   isBilling: boolean;
 };
+
+export type PendingCloudSummaryEntry = {
+  promise: Promise<CloudSummaryApiResponse>;
+  accountEpoch: number;
+  billingEpoch: number;
+};

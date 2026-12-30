@@ -1504,7 +1504,7 @@ export class McpToolDispatcher {
         ...buildGatewayStatus(models, defaults, safeBilling),
         references: { opendesign: 'openmotion://workflow/media/opendesign' },
       };
-      return this.billingHandler.enrichInspectResult(auth, args, billing, statusResult, hostContext);
+      return this.billingHandler.enrichInspectResult(auth, args, billing, statusResult, models, hostContext);
     }
 
     if (action === 'reference') {

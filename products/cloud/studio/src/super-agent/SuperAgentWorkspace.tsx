@@ -2408,6 +2408,7 @@ export function SuperAgentWorkspace({
 
   const resumeRequestIds = useRef(new Map<string, string>());
   const handleSend: ChatSend = async (text, meta) => {
+    selectionSourceRef.current = 'auto';
     // A late result can only update its original composer, including a draft materialized in place.
     const submission = meta?.submission ?? captureChatSubmission();
     const outgoingAttachments = meta?.overrideAttachments ?? attachmentsRef.current;
@@ -2416,7 +2417,7 @@ export function SuperAgentWorkspace({
     const scopeStillOwned = () => composerScopeRef.current.key === sendScopeKey;
     beginSending();
     try {
-      const requestId = meta?.requestId ?? (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      const requestId = meta?.requestId ?? meta?.turnRequestId ?? (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `sa-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
       const turnPayload: SuperAgentTurnInput = {
