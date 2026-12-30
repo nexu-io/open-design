@@ -371,6 +371,11 @@
   opacity: 0.92;
 }
 
+.om-sa-chat-icon[data-tone='canvas'] {
+  color: var(--motion-creative-canvas);
+  opacity: 1;
+}
+
 .om-sa-chat-row[data-active] .om-sa-chat-icon {
   opacity: 1;
 }
@@ -9459,6 +9464,62 @@ button.om-sa-stream-title:hover:not(:disabled) {
 
 .om-sa-plan-item[data-status='in_progress'] svg {
   color: var(--motion-accent);
+}
+
+.om-sa-canvas-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--motion-space-6);
+  min-width: 0;
+}
+
+.om-sa-canvas-results .om-sa-canvas-media-chip {
+  display: inline-flex;
+  min-width: 0;
+  max-width: min(100%, 260px);
+  height: 26px;
+  padding: var(--motion-space-4) var(--motion-space-8) var(--motion-space-4) var(--motion-space-4);
+  gap: var(--motion-space-6);
+  border-radius: var(--motion-radius-sm);
+  background: color-mix(in srgb, var(--motion-text) 10%, transparent);
+  color: var(--motion-muted);
+  font-size: var(--motion-text-sm);
+  font-weight: 400;
+}
+
+.om-sa-canvas-media-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.om-sa-canvas-media-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 18px;
+}
+
+.om-sa-canvas-media-icon .om-sa-canvas-locate,
+.om-sa-canvas-media-chip:is(:hover, :focus-visible) .om-sa-canvas-media-icon > :first-child {
+  display: none;
+}
+
+.om-sa-canvas-media-chip:is(:hover, :focus-visible) .om-sa-canvas-locate {
+  display: block;
+}
+
+.om-sa-canvas-results .om-sa-canvas-media-chip:is(:hover, :focus-visible) {
+  color: var(--motion-text);
+  background: color-mix(in srgb, var(--motion-text) 15%, transparent);
+}
+
+.om-sa-canvas-hover-preview {
+  display: block;
+  width: 100%;
+  max-height: min(240px, 45vh);
+  background: var(--motion-panel);
+  object-fit: contain;
+  border-radius: var(--motion-radius-sm);
 }
 
 .om-sa-presented-assets {

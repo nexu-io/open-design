@@ -34,7 +34,8 @@ import { registerWorkspaceMotionDeliverableTests } from './fixtures/workspaceMot
 import { ConversationStream } from './ConversationStream';
 import { ArtifactBrowserPane } from './ArtifactBrowserPane';
 import { gamePublishActions, gamePublishSessionFor, resetGamePublishStore } from './gamePublish/gamePublishStore';
-import { clearSuperAgentCache, peekCachedSuperAgentChat } from './superAgentClient';
+import { clearSuperAgentCache, peekCachedSuperAgentChat, superAgentCacheOwner } from './superAgentClient';
+import { localCanvas } from './canvasSession';
 import { designClient } from '../design/designClient';
 import { setClientCacheOverrideForTest } from '../utils/clientCacheMode';
 import { subscribeEntitlementModal } from '../motion/entitlementModalBus';
@@ -1159,7 +1160,7 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   await flush();
 
   expect(container.querySelector('.om-sa-home-hero')?.textContent).toBe('What would you like to create today?');
-  const homeComposer = container.querySelector<HTMLElement>('.om-sa-home-hero + .om-sa-dock-slot')!;
+  const homeComposer = container.querySelector<HTMLElement>('.om-sa-home-hero + .om-sa-home-switch + .om-sa-dock-slot')!;
   expect(homeComposer?.querySelector('.om-sa-composer-editor')).toBeTruthy();
   expect(homeComposer?.querySelector('.om-sa-example-text')?.textContent).toBeTruthy();
   expect(homeComposer?.querySelector('.om-sa-example-hint kbd')?.textContent).toBe('Tab');
@@ -2597,7 +2598,24 @@ it('enters the requested Coding mode and renders sidebar/header intent icons', a
   const createdId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
   let capturedTurnBody: Record<string, any> | null = null;
 
+  const localCanvasId = '5d763c61-4b91-4ad7-a3bd-ff8dd0d1c94b';
+  localCanvas(superAgentCacheOwner(), localCanvasId, { positions: [], edges: [] });
   const chatsList: SuperAgentChatSummary[] = [
+    summarizeSuperAgentChat({
+      ...sampleChat,
+      id: 'f707d49a-a079-426b-811b-1fcb893865b6',
+      title: 'Canvas video',
+      intent: 'video',
+      canvas: { positions: [], edges: [] },
+      artifacts: [{ id: 'clip', kind: 'asset-video', title: 'Clip', createdAt: 1000, updatedAt: 1000 }],
+    }),
+    summarizeSuperAgentChat({
+      ...sampleChat,
+      id: localCanvasId,
+      title: 'Local canvas game',
+      intent: 'game',
+      artifacts: [],
+    }),
     {
       id: CHAT_ID,
       title: 'Fix parser bug',
@@ -2780,6 +2798,9 @@ it('enters the requested Coding mode and renders sidebar/header intent icons', a
   expect(document.querySelector('.om-sa-chat-status-badge[data-state="waiting"]')?.textContent).toBe('Approval needed');
   expect(iconForTask('Promo Reel')).toBe('movie-line');
   expect(iconForTask('Generated product video')).toBe('clapperboard-line');
+  expect(iconForTask('Canvas video')).toBe('artboard-2-line');
+  expect(iconForTask('Local canvas game')).toBe('artboard-2-line');
+  expect(container.querySelectorAll('.om-sa-chat-icon[data-tone="canvas"] [data-odui-icon="artboard-2-line"]')).toHaveLength(2);
   expect(iconForTask('Video model draft')).toBe('clapperboard-line');
   expect(iconForTask('Exported motion graphics')).toBe('movie-line');
 

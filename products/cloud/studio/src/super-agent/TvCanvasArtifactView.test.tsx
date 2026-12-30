@@ -89,6 +89,82 @@ afterEach(() => {
 describe('TvCanvasArtifactView', () => {
   const canvasUrl = '/opentv-app/projects/proj-1/canvas/canvas-1?cloud=1&embed=studio';
 
+  it('keeps the editor mounted for an empty agent canvas and offers retry until ready', () => {
+    vi.useFakeTimers();
+    try {
+      const retry = vi.fn();
+      const { container, emitMessage } = mountWithMessageCapture(
+        <I18nProvider>
+          <TvCanvasArtifactView url={canvasUrl} title="Canvas" reloadKey={0}
+            agentMedia={[]} onRetryCanvas={retry} />
+        </I18nProvider>,
+      );
+      const frame = container.querySelector('iframe')!;
+      const postMessage = vi.fn();
+      const source = { postMessage } as unknown as Window;
+      Object.defineProperty(frame, 'contentWindow', { configurable: true, value: source });
+      expect(container.querySelector('[role="status"]')).toBeTruthy();
+      act(() => { vi.advanceTimersByTime(15000); });
+      act(() => { container.querySelector<HTMLButtonElement>('[role="status"] button')!.click(); });
+      expect(retry).toHaveBeenCalledOnce();
+      const scope = { projectId: 'proj-1', canvasId: 'canvas-1', workspaceId: 'ws-ext-1' };
+      emitMessage(new MessageEvent('message', {
+        source, origin: location.origin, data: { ...scope, type: 'opentv:agent-canvas-ready' },
+      }));
+      expect(postMessage).toHaveBeenCalledWith({ ...scope, type: 'opentv:agent-media', media: [] }, location.origin);
+      expect(container.querySelector('[role="status"]')).toBeNull();
+      expect(container.querySelector('iframe')).toBe(frame);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('syncs agent results and attachments only with the active workspace and canvas frame', () => {
+    const onAgentAttach = vi.fn();
+    const onAgentFocusResult = vi.fn();
+    const media = [{ key: 'k', alternateKey: 'file', title: 'Still', type: 'image' as const, inputs: [] }];
+    const { container, emitMessage } = mountWithMessageCapture(
+      <I18nProvider>
+        <TvCanvasArtifactView url={canvasUrl} title="Canvas" reloadKey={0}
+          agentMedia={media} onAgentAttach={onAgentAttach}
+          agentFocus={{ key: 'k', nonce: 8 }} onAgentFocusResult={onAgentFocusResult} />
+      </I18nProvider>,
+    );
+    const postMessage = vi.fn();
+    const source = { postMessage } as unknown as Window;
+    Object.defineProperty(container.querySelector('iframe')!, 'contentWindow', { configurable: true, value: source });
+    const scope = { projectId: 'proj-1', canvasId: 'canvas-1', workspaceId: 'ws-ext-1' };
+    const send = (data: object, from = source) => emitMessage(new MessageEvent('message', {
+      source: from, origin: location.origin, data: { ...scope, ...data },
+    }));
+    const ready = { type: 'opentv:agent-canvas-ready' };
+    send({ ...ready, workspaceId: 'other' });
+    send({ ...ready, projectId: 'other' });
+    send(ready, window);
+    expect(postMessage).not.toHaveBeenCalled();
+    send(ready);
+    expect(postMessage).toHaveBeenCalledWith({ ...scope, type: 'opentv:agent-media', media }, location.origin);
+    expect(postMessage).toHaveBeenCalledWith({ ...scope, type: 'opentv:agent-focus', key: 'k', nonce: 8 }, location.origin);
+    send({ type: 'opentv:agent-focus-result', nonce: 8, found: true, workspaceId: 'other' });
+    expect(onAgentFocusResult).not.toHaveBeenCalled();
+    send({ type: 'opentv:agent-focus-result', nonce: 8, found: true });
+    expect(onAgentFocusResult).toHaveBeenCalledWith(8, true);
+    send({ ...ready, savedKeys: ['k'] });
+    expect(postMessage).toHaveBeenLastCalledWith({ ...scope, type: 'opentv:agent-media', media: [] }, location.origin);
+    send({ ...ready, savedKeys: ['file'] });
+    expect(postMessage).toHaveBeenLastCalledWith({ ...scope, type: 'opentv:agent-media', media: [] }, location.origin);
+    send({ ...ready, savedKeys: ['other'] });
+    expect(postMessage).toHaveBeenLastCalledWith({ ...scope, type: 'opentv:agent-media', media }, location.origin);
+    const attach = { type: 'opentv:agent-attach', assets: [{ key: 'k' }] };
+    send({ ...attach, canvasId: 'other' });
+    send({ ...attach, assets: Array(21).fill({ key: 'k' }) });
+    send(attach);
+    expect(onAgentAttach).toHaveBeenCalledTimes(1);
+    expect(onAgentAttach).toHaveBeenCalledWith(attach.assets);
+    send({ ...attach, automatic: true });
+    expect(onAgentAttach).toHaveBeenCalledWith(attach.assets, true);
+  });
+
   it('renders iframe with pane=1 and handles opentv:attach-nodes and opentv:super-agent', () => {
     const onAttachTvContext = vi.fn();
     const onFocusComposer = vi.fn();

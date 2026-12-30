@@ -7,6 +7,7 @@ import { z } from 'zod';
 import type { TvProjectAspectRatio } from '../../../../../../packages/opentv-contracts/canvas-nodes.ts';
 import { BUILTIN_WORKFLOW_TEMPLATES } from '../../../../../../packages/opentv-shared/builtin-workflow-templates.ts';
 import type { WorkspaceActor } from '../../../../../../packages/opentv-shared/cloud-contracts.ts';
+import type { ProjectCreationSource } from '../../../../../../packages/opentv-shared/project-source.ts';
 import { isTemplateMedia } from '../../../../../../packages/opentv-shared/media-refs.ts';
 import { voiceOptionId } from '../../../../../../packages/opentv-shared/speech-selection.ts';
 import {
@@ -36,7 +37,7 @@ import { canvasFields } from './canvases.ts';
 import { createTemplatePreviewService } from './template-preview.ts';
 
 export const projectFields =
-  'project_id AS id, title, title AS name, visibility, owner_member_id AS "ownerMemberId", owner_display_name AS "ownerName", owner_avatar_url AS "ownerAvatarUrl", created_at AS "createdAt", active_canvas_id AS "activeCanvasId", aspect_ratio AS "aspectRatio", kind';
+  'project_id AS id, title, title AS name, visibility, owner_member_id AS "ownerMemberId", owner_display_name AS "ownerName", owner_avatar_url AS "ownerAvatarUrl", created_at AS "createdAt", active_canvas_id AS "activeCanvasId", aspect_ratio AS "aspectRatio", kind, creation_source AS "creationSource"';
 
 const MAX_TEMPLATE_BUNDLE_BYTES = 128 * 1024 * 1024;
 const MAX_IMPORT_ARCHIVE_BYTES = 64 * 1024 * 1024;
@@ -338,6 +339,7 @@ async function uploadBundleBlobs(store: Storage, workspace: string, assets: Extr
 }
 
 export interface CloudProjectMetadataInit {
+  creationSource?: ProjectCreationSource;
   aspectRatio?: TvProjectAspectRatio;
   kind?: string;
   activeCanvasId?: string;
@@ -357,8 +359,8 @@ export async function createProject(
     typeof options === 'string' ? { workspaceType: options } : (options ?? {});
   const visibility = metadata.workspaceType === 'personal' ? 'private' : 'team';
   const { rows } = await client.query(
-    `INSERT INTO tv_projects(workspace_id, project_id, owner_member_id, title, aspect_ratio, kind, active_canvas_id, visibility, owner_display_name, owner_avatar_url)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ${projectFields}`,
+    `INSERT INTO tv_projects(workspace_id, project_id, owner_member_id, title, aspect_ratio, kind, active_canvas_id, visibility, owner_display_name, owner_avatar_url, creation_source)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING ${projectFields}`,
     [
       workspace,
       randomUUID(),
@@ -370,6 +372,7 @@ export async function createProject(
       visibility,
       metadata.ownerDisplayName ?? null,
       metadata.ownerAvatarUrl ?? null,
+      metadata.creationSource ?? 'tv',
     ],
   );
   return rows[0];

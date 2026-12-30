@@ -11,7 +11,7 @@ import type { ShelfFileEntry } from './client.ts';
 export type LibraryIndexInput = {
   projectId: string;
   revision: string;
-  files: readonly ShelfFileEntry[];
+  files: readonly (ShelfFileEntry & { displayName?: string })[];
   checkJobId?: string;
   checkPath?: string;
   /**

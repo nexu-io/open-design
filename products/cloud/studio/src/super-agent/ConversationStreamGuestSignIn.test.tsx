@@ -17,6 +17,7 @@ import { captureGuestComposerEvents, captureGuestEvents } from '../motion/guestC
 import { EntitlementModalHost, preloadEntitlementPromoModal } from '../motion/EntitlementModalHost';
 import { preloadConversationPromptEditor } from './DeferredPromptEditor';
 import { preloadModeResourceShowcase, ConversationStream, type AgentSelection, type DraftStudio } from './ConversationStream';
+import { getCanvasPlaceholderPrompts, getCanvasRandomInspirations, getHomePlaceholderPrompts, getStudioRandomInspirations } from './studioPromptStarters';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { setPrivateSwrIdentity } from '../motion/swrCache';
@@ -1251,4 +1252,98 @@ it.each([
   } finally {
     history.replaceState(null, '', '/');
   }
+});
+
+async function switchHomeMode(label: string) {
+  const tab = Array.from(container!.querySelectorAll<HTMLElement>('[role="tab"]'))
+    .find(item => item.textContent?.includes(label));
+  await act(async () => tab!.click());
+  await flush();
+}
+
+it('hides quick start prompts on canvas and restores them when switching back to chat', async () => {
+  render(undefined, undefined, { mode: null });
+  await flush();
+  const prompts = () => container!.querySelector('.om-sa-home .om-sa-prompt-starters');
+  const placeholder = () => container!.querySelector('.om-sa-example-text')?.textContent;
+  expect(prompts()).toBeTruthy();
+  expect(placeholder()).toBe(getHomePlaceholderPrompts('en')[0]);
+  await switchHomeMode('Create on canvas');
+  expect(prompts()).toBeNull();
+  expect(container!.querySelector('.om-sa-home-projects')).toBeTruthy();
+  expect(placeholder()).toBe(getCanvasPlaceholderPrompts(key => key)[0]);
+  await switchHomeMode('Generate in chat');
+  expect(prompts()).toBeTruthy();
+  expect(placeholder()).toBe(getHomePlaceholderPrompts('en')[0]);
+});
+
+it('rotates media examples, accepts Tab and shuffles only the active mode’s inspirations without sending', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ projects: [], assets: [] })));
+  const trackV2ElementClicked = spyOnComposerClicks();
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  try {
+    const { onSend } = render(undefined, undefined, { mode: null });
+    await flush();
+    await switchHomeMode('Create on canvas');
+    const examples = getCanvasPlaceholderPrompts(key => key);
+    const pool = getCanvasRandomInspirations(key => key);
+    const editor = container!.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+    const shuffle = container!.querySelector<HTMLButtonElement>('.om-sa-inspire-btn')!;
+    for (let i = 0; i < 3; i++) {
+      if (i) await act(async () => { vi.advanceTimersByTime(5500); });
+      expect(container!.querySelector('.om-sa-example-text')?.textContent).toBe(examples[i]);
+    }
+    await act(async () => {
+      editor.focus();
+      editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+    });
+    expect(editor.textContent).toBe(examples[2]);
+    expect(trackV2ElementClicked).toHaveBeenCalledWith(expect.objectContaining({ option_value: 'canvas_placeholder_3' }), expect.anything());
+    await act(async () => shuffle.click());
+    const picked = editor.textContent!;
+    expect(pool).toContain(picked);
+    expect(trackV2ElementClicked).toHaveBeenCalledWith(expect.objectContaining({ option_value: 'canvas_inspiration_' + (pool.indexOf(picked) + 1) }), expect.anything());
+    await act(async () => shuffle.click());
+    expect(pool).toContain(editor.textContent);
+    expect(editor.textContent).not.toBe(picked);
+    await switchHomeMode('Generate in chat');
+    await act(async () => shuffle.click());
+    expect(getStudioRandomInspirations('default', 'en')).toContain(editor.textContent);
+    expect(onSend).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('starts a general canvas without forcing a TV or Motion mode for a plain video request', async () => {
+  cloudState.guest = false;
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ projects: [], assets: [] })));
+  const { onSend } = render('Generate a video', undefined, {
+    mode: null, runtimes: [readyRuntime],
+    selection: { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'default', reasoning: 'default' },
+  });
+  await flush();
+  const canvas = Array.from(container!.querySelectorAll<HTMLElement>('[role="tab"]'))
+    .find(tab => tab.textContent?.includes('Create on canvas'));
+  expect(canvas).toBeTruthy();
+  await act(async () => { canvas!.click(); });
+  await flush();
+  await act(async () => { sendButton()!.click(); });
+  await flush();
+  expect(onSend).toHaveBeenCalledWith('Generate a video', expect.objectContaining({ createCanvas: true }));
+  expect(onSend).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ mode: expect.any(String) }));
+});
+
+it.each([null, 'game', 'design', 'motion'] as const)('keeps non-canvas submissions unchanged for %s', async mode => {
+  cloudState.guest = false;
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ projects: [], assets: [] })));
+  const { onSend } = render('Generate a video', undefined, {
+    mode, runtimes: [readyRuntime],
+    selection: { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'default', reasoning: 'default' },
+  });
+  await flush();
+  await act(async () => { sendButton()!.click(); });
+  await flush();
+  expect(onSend).toHaveBeenCalled();
+  expect(onSend).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ createCanvas: true }));
 });

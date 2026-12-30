@@ -12,6 +12,7 @@
  * a game and the project is no longer mounted.
  */
 import { assetMediaUrl } from '../../../shared/asset-library.ts';
+import { mediaDisplayName, mediaFallback } from '../../agent-naming.ts';
 import { projectMountPath } from '../../../shared/agent-projects.ts';
 import { SUPER_AGENT_API, type SuperAgentArtifact, type SuperAgentChat } from '../../../shared/super-agent.ts';
 import { listShelfFilesAt, type ShelfClient, type ShelfFileEntry } from './client.ts';
@@ -61,12 +62,14 @@ export async function indexChatOutputs(
   index: LibraryIndexer,
   committed?: string,
   onListedFiles?: (files: readonly ShelfFileEntry[], revision: string) => void,
+  chat?: SuperAgentChat,
 ): Promise<ShelfIndexReceipt[]> {
   const { revision, files } = await listShelfFilesAt(shelf, projectId, undefined, committed);
   const visible = files.filter(file => !file.path.split('/').some(part => part.startsWith('.')));
-  onListedFiles?.(visible, revision);
+  const filesToIndex = chat ? namedOutputFiles(chat, visible) : visible;
+  onListedFiles?.(filesToIndex, revision);
   if (!visible.length) return [];
-  const res = await index({ projectId, revision, files: visible, source: 'generated' }) as { receipts?: ShelfIndexReceipt[] } | undefined;
+  const res = await index({ projectId, revision, files: filesToIndex, source: 'generated' }) as { receipts?: ShelfIndexReceipt[] } | undefined;
   return Array.isArray(res?.receipts) ? res.receipts : [];
 }
 
@@ -103,6 +106,32 @@ function isChatOutputsMediaArtifact(chatId: string, artifact: SuperAgentArtifact
   }
 }
 
+/** Match exactly within this chat's outputs mount, never by a shared basename. */
+export function namedOutputFiles(chat: SuperAgentChat, files: readonly ShelfFileEntry[]) {
+  const byPath = new Map<string, string>();
+  const counts = new Map<string, number>();
+  for (const item of chat.artifacts) {
+    if (!item.filePath || !isChatOutputsMediaArtifact(chat.id, item)) continue;
+    const name = mediaDisplayName(item.title, item.filePath, item.prompt);
+    if (name) byPath.set(item.filePath, name);
+    counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
+  }
+  // Use the same stable path order as reconciliation for standalone files
+  // written without a generation event (for example, an assembled MP4).
+  for (const path of files.map(file => file.path).sort()) {
+    const media = classifyOutputAssetMedia(path);
+    if (!media || byPath.has(path)) continue;
+    const ordinal = (counts.get(media.kind) ?? 0) + 1;
+    counts.set(media.kind, ordinal);
+    const fallback = mediaFallback(chat, media.kind, ordinal);
+    if (fallback) byPath.set(path, fallback);
+  }
+  return files.map(file => {
+    const displayName = byPath.get(file.path);
+    return displayName ? { ...file, displayName } : file;
+  });
+}
+
 function classifyOutputAssetMedia(relPath: string): OutputMedia | undefined {
   if (!relPath.startsWith('assets/')) return undefined;
   const parts = relPath.split('/');
@@ -130,7 +159,7 @@ function humanizeOutputAssetTitle(relPath: string): string {
  */
 export function reconcilePilotOutputArtifacts(params: {
   chat: Pick<SuperAgentChat, 'id' | 'artifacts' | 'activeArtifactId'>;
-  listedFiles: readonly ShelfFileEntry[];
+  listedFiles: readonly (ShelfFileEntry & { displayName?: string })[];
   receipts?: readonly ShelfIndexReceipt[];
   committedRevision?: string;
   outputsBeforeTurn?: ReadonlyMap<string, string>;
@@ -149,7 +178,7 @@ export function reconcilePilotOutputArtifacts(params: {
   }
   const libraryDownloadUrl = (assetId: string, versionId: string) =>
     `${assetMediaUrl(assetId, versionId)}?download=1`;
-  const visibleByPath = new Map<string, ShelfFileEntry>();
+  const visibleByPath = new Map<string, ShelfFileEntry & { displayName?: string }>();
   for (const file of listedFiles) {
     if (!file.path || file.path.split('/').some(part => !part || part.startsWith('.'))) continue;
     visibleByPath.set(file.path, file);
@@ -242,7 +271,7 @@ export function reconcilePilotOutputArtifacts(params: {
     const draft: SuperAgentArtifact = {
       id,
       kind: media.kind,
-      title: humanizeOutputAssetTitle(file.path),
+      title: file.displayName ?? humanizeOutputAssetTitle(file.path),
       filePath: file.path,
       rootKey: chatOutputsRootKey(chat.id),
       url,

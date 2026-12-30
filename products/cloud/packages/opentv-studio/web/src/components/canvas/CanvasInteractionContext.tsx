@@ -30,6 +30,7 @@ export interface PortQuickAddPayload {
 }
 
 export interface CanvasInteractionContextValue {
+  attachMediaOnClick?: boolean;
   directorBranches?: ReturnType<typeof getDirectorBranches>;
   activeConnect: ActiveConnectState | null;
   pendingConnect: PendingConnectState | null;

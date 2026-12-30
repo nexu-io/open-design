@@ -5,8 +5,18 @@ import {
   collapseSupersededProjectArtifacts,
   computeMotionExportVersionMeta, filterDuplicateTurnExportAssets,
   dedupeTurnProjectArtifacts,
+  labelPromptArtifacts,
   presentChatArtifacts,
 } from './assetPresentation';
+
+it('only relabels legacy synthetic prompt snippets, leaving named assets intact', () => {
+  const prompt = 'Long audio prompt '.repeat(6);
+  const item = { id: 'pilot-asset:test', kind: 'asset-audio' as const, title: prompt.slice(0, 72),
+    prompt, capabilityId: 'music', createdAt: 1, updatedAt: 2 };
+  const results = labelPromptArtifacts([item, { ...item, capabilityId: 'sound-effects' },
+    { ...item, title: 'Original Score' }, { ...item, id: 'asset:library' }], key => key);
+  expect(results.map(a => a.title)).toEqual(['Music 1', 'SFX 1', 'Original Score', item.title]);
+});
 
 function gameArtifact(
   id: string,

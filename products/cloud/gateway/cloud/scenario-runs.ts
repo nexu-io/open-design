@@ -282,7 +282,7 @@ export async function indexAndWriteBackPilotTurnOutputs(params: {
           receipts = await indexChatOutputs(shelf, projectId, library.index, committed, (files, revision) => {
             listedFiles = files;
             listedRevision = revision;
-          });
+          }, params.chat);
         }
       } catch (error) {
         if (cancelled) params.setCancelledOutputs(undefined);

@@ -12,6 +12,7 @@ import { api } from '@/api/client';
 import { RecentProjectTrack } from '../home/RecentProjects';
 import { PortalContainer } from '../../productRoot';
 import { useI18n } from '../../store/useI18n';
+import { useTvProjects } from '../../store/useTvProjects';
 import { defaultProjectCover, useProjectCovers } from '../home/CardCover';
 import { InteractiveHubComposer } from './InteractiveHubComposer';
 import { ScriptImportDialog, useScriptInput } from './ScriptImportDialog';
@@ -153,7 +154,7 @@ export function InteractiveHubView() {
   const standalone = useAppStore(state => state.standalone);
   const { hub, isZh: zh } = getInteractiveStudioCopy(locale);
   const shareCopy = getInteractiveShareCopy(locale);
-  const projects = useAppStore(state => state.projects);
+  const projects = useTvProjects();
   const createProject = useAppStore(state => state.createProject);
   const deleteProject = useAppStore(state => state.deleteProject);
   const pushToast = useAppStore(state => state.pushToast);

@@ -5,6 +5,7 @@ import RiFolderAddLine from 'open-design-ui/icons/folder-add-line';
 import RiKanbanView from 'open-design-ui/icons/kanban-view';
 import { PortalContainer } from '../../productRoot';
 import { isCloudWorkspaceReadOnly, useAppStore } from '../../store/useAppStore';
+import { useTvProjects } from '../../store/useTvProjects';
 import { useI18n } from '../../store/useI18n';
 import { trackUiClick } from '../../tracking/tracert';
 import {
@@ -27,7 +28,7 @@ export interface SwitcherProps {
 
 export function ProjectSwitcher({ trigger, creating, handleQuickNew, navigateToProject, defaultOpen }: SwitcherProps) {
   const t = useI18n();
-  const projects = useAppStore(s => s.projects);
+  const projects = useTvProjects();
   const workspaceReadOnly = useAppStore(s => isCloudWorkspaceReadOnly(s.accountStatus));
   const openModal = useAppStore(s => s.openModal);
   return (

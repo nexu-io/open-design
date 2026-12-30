@@ -582,6 +582,31 @@ export function getMotionPlaceholderPrompts(t: Translate): readonly string[] {
   return MOTION_PLACEHOLDER_PROMPTS.map(prompt => t(prompt));
 }
 
+export function getCanvasPlaceholderPrompts(t: Translate): readonly string[] {
+  return [
+    t('Draw a watercolor of an orange cat asleep on a windowsill in the afternoon sun.'),
+    t('Generate a 5-second video following a white horse as it splashes through the surf at sunset.'),
+    t('Create a loop of soft rain tapping on a tent, with distant thunder.'),
+    t('Create a close-up photo of a glass perfume bottle casting rainbow reflections on white silk.'),
+    t('Generate a 6-second video of a paper boat drifting through a moonlit city of paper.'),
+    t('Compose a gentle piano and guitar instrumental for a seaside morning.'),
+  ];
+}
+
+export function getCanvasRandomInspirations(t: Translate): readonly string[] {
+  return [
+    t('Draw a square album cover with a blue whale floating above city rooftops at dusk. Use grainy pastels and leave space for the title.'),
+    t('Create a vertical food photo of a sliced blood orange on crushed ice. Light the fruit from behind so the flesh glows.'),
+    t('Illustrate a tiny bakery inside a tree trunk. Show a hedgehog pulling bread from the oven in warm, golden light.'),
+    t('Generate a 5-second macro video of a dewdrop rolling off a leaf in slow motion. Keep the forest softly blurred.'),
+    t('Generate an 8-second vertical video. Follow a red tram around a bend until the sea comes into view.'),
+    t('Create a 6-second stop-motion video of a clay egg cracking open and a tiny green dragon peeking out.'),
+    t('Create a 3-second sound effect of a glass marble rolling across wood and dropping into a ceramic bowl.'),
+    t('Compose a 20-second instrumental loop for a rainy café scene with soft electric piano and brushed drums.'),
+    t('Generate a warm, unhurried voiceover saying “The last train has left. The adventure begins here.”'),
+  ];
+}
+
 export function getHomePlaceholderPrompts(locale: string, translateFn?: Translate): readonly string[] {
   const resolved = resolveStarterLocale(locale);
   const tr = (key: string) => (translateFn ? translateFn(key) : translate(resolved, key));

@@ -469,6 +469,7 @@ export type SuperAgentArtifact = import('./export-spec.ts').MotionExportArtifact
   id: string;
   kind: SuperAgentArtifactKind;
   title: string;
+  canvasGeneration?: { id: string; sourceIds: string[] };
   catalogQuery?: string;
   catalogDimension?: CatalogDimension;
   subtitle?: string;
@@ -502,6 +503,8 @@ export type SuperAgentArtifact = import('./export-spec.ts').MotionExportArtifact
   /** Compact amplitude bars (0..100) for inline supporting audio previews. */
   waveform?: number[];
   audioKind?: AudioKind;
+  capabilityId?: string;
+  prompt?: string;
   /** True when an image asset was generated with an explicit transparent background. */
   transparent?: boolean;
   /** Optional 3D mesh summary extracted from GLB metadata. */
@@ -889,6 +892,7 @@ export type SuperAgentApprovalDisplay = {
 export type SuperAgentProjectKind = 'custom' | 'game' | 'design' | 'motion' | 'workspace';
 
 export type SuperAgentQueuedMessage = {
+  interfaceLocale?: string;
   id: string;
   requestId: string;
   text: string;
@@ -1063,6 +1067,9 @@ export type SuperAgentRemoteState = {
 export const SUPER_AGENT_TURN_TIMEOUT_MS = 30 * 60_000;
 
 export type SuperAgentChat = {
+  /** Stable fallback for naming new work when the brief has no language signal. */
+  initialInterfaceLocale?: string;
+  canvas?: import('./agent-canvas.ts').AgentCanvasLayout;
   id: string;
   title: string;
   titleCustomized?: boolean;
@@ -1140,6 +1147,8 @@ export type SuperAgentChat = {
 };
 
 export type SuperAgentChatSummary = {
+  hasCanvas?: boolean;
+  canvasProjectId?: string;
   id: string;
   title: string;
   intent?: SuperAgentIntent;
@@ -1234,6 +1243,8 @@ export function summarizeSuperAgentChat(chat: SuperAgentChat): SuperAgentChatSum
     id: chat.id,
     title: chat.title,
     ...superAgentChatPresentation(chat),
+    ...(chat.canvas ? { hasCanvas: true } : {}),
+    ...(chat.canvas?.editor ? { canvasProjectId: chat.canvas.editor.projectId } : {}),
     ...(chat.pinned ? { pinned: true } : {}),
     ...(chat.runtimeId ? { runtimeId: chat.runtimeId } : {}),
     engine: chat.engine,
@@ -1251,6 +1262,7 @@ export function summarizeSuperAgentChat(chat: SuperAgentChat): SuperAgentChatSum
 }
 
 export type SuperAgentTurnInput = {
+  interfaceLocale?: string;
   requestId: string;
   text: string;
   hiddenInstructions?: string;

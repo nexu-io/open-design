@@ -160,6 +160,9 @@
           }
         } catch (e) {}
         document.documentElement.setAttribute('data-theme', theme);
+        if (window.parent !== window && new URLSearchParams(window.location.search).get('agentCanvas') === '1') {
+          document.documentElement.setAttribute('data-agent-canvas', '');
+        }
         document.documentElement.style.colorScheme = theme;
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) {
@@ -187,6 +190,10 @@
         html[data-theme="light"] .otv-boot-splash {
           background: #f7f8fa;
           color: #111827;
+        }
+        html[data-agent-canvas] .otv-boot-emblem,
+        html[data-agent-canvas] .otv-boot-caption {
+          display: none;
         }
         .otv-boot-emblem {
           position: relative;

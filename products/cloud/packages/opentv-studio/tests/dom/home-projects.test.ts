@@ -5,7 +5,8 @@ import { expect, it, vi } from 'vitest';
 import { renderPublicBaseMeta, resetPublicBaseCache } from '../../../../shared/public-base.ts';
 import { ProjectActionsProvider } from '../../web/src/components/chrome/ProjectActions';
 import { HomeView } from '../../web/src/components/home/HomeView';
-import { initializeStore } from '../../web/src/store/useAppStore';
+import { initializeStore, useAppStore } from '../../web/src/store/useAppStore';
+import { projectDocument } from '../../web/src/api/cloudCanvas';
 import { resetStudioEmbedCache } from '../../web/src/utils/studioEmbed';
 
 vi.mock('../../web/src/components/home/HomeSeedanceBanner', () => ({ HomeSeedanceBanner: () => null }));
@@ -30,6 +31,16 @@ it.each(['', '/studio'])('opens all recent projects in the parent TV library und
     const link = container.querySelector('.otv-projects-heading a');
     expect(link?.getAttribute('target')).toBe('_parent');
     expect(link?.getAttribute('href')).toBe(prefix + '/assets?tab=tv&view=projects');
+    const project = (id: string, creationSource?: 'home' | 'tv') => projectDocument({
+      id, creationSource, name: id, kind: 'custom', createdAt: '2026-12-01T00:00:00Z',
+    });
+    act(() => useAppStore.setState({
+      projects: [project('from-home', 'home'), project('bound-one'), project('bound-two'), project('drama', 'tv'), project('legacy-tv')],
+      homeCanvasProjectIds: new Set(['bound-one', 'bound-two', 'drama']),
+    }));
+    expect([...container.querySelectorAll('.otv-recent-project')].map(card => card.getAttribute('title')))
+      .toEqual(['drama', 'legacy-tv']);
+    expect(useAppStore.getState().projects).toHaveLength(5);
   } finally {
     act(() => root.unmount());
     vi.unstubAllGlobals();

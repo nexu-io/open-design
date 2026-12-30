@@ -46,6 +46,8 @@ interface TooltipProps {
   description?: string;
   /** Decorative, non-interactive example. The label describes it for assistive technology. */
   preview?: ReactNode;
+  /** Show only the artwork, while keeping the label for assistive technology. */
+  previewOnly?: boolean;
   /** A single element, wrapped in a box-less span so a disabled one still gets hover. */
   children: ReactElement<{ "aria-describedby"?: string }>;
   /** Hover delay in ms. */
@@ -77,6 +79,7 @@ export function Tooltip({
   label,
   description,
   preview,
+  previewOnly = false,
   children,
   delay = 150,
   side,
@@ -146,10 +149,13 @@ export function Tooltip({
                 POPUP_WRAP_CLASS,
                 description && "px-3 py-2",
                 preview && "w-56 max-w-[calc(100vw-16px)] whitespace-normal p-2",
+                preview && previewOnly && "w-50 overflow-hidden border-0 bg-transparent p-0",
               )}
             >
-              {preview && <div aria-hidden="true" className="mb-2">{preview}</div>}
-              {description ? (
+              {preview && <div aria-hidden="true" className={previewOnly ? undefined : "mb-2"}>{preview}</div>}
+              {preview && previewOnly ? (
+                <span className="sr-only">{label}</span>
+              ) : description ? (
                 <>
                   <span className="block font-semibold">{label}</span>
                   <span className="mt-1 block whitespace-pre-line font-normal leading-normal">{description}</span>

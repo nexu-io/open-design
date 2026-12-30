@@ -453,3 +453,24 @@ test('OPEND-7941: createCloudBridge binds per-owner pilot media task observer an
     await rm(tmpDataDir, { recursive: true, force: true });
   }
 });
+
+test('keeps the exact source file on a canvas image-to-video submission', async () => {
+  const jobs: PilotMediaJobUpdate[] = [];
+  const translator = createPilotEventTranslator(() => {}, 'canvas-turn', undefined, {
+    onMediaJobs: updates => { jobs.push(...updates); },
+  });
+  const path = '/workspace/projects/_outputs/assets/puppy.png';
+  await translator.apply({ kind: 'settled', event: assistant('1', '', [{
+    id: 'call', name: 'opendesign_capability_run',
+    arguments: { requestId: 'animate', capabilityId: 'image-to-video', name: '金毛幼犬动起来', reference_images: [path] },
+  }]) });
+  assert.deepEqual(jobs[0].referencePaths, [path]);
+  assert.equal(jobs[0].title, '金毛幼犬动起来');
+  await translator.apply({ kind: 'settled', event: settled('2', {
+    type: 'tool', entryId: 2, callId: 'call', name: 'opendesign_capability_run', outcome: 'ok',
+    text: JSON.stringify({ ok: true, job: { id: 'job', requestId: 'animate', modality: 'video',
+      state: 'completed', title: 'puppy.mp4', targetFilename: 'assets/puppy.mp4' } }),
+  }) });
+  assert.equal(jobs.at(-1)?.state, 'completed');
+  assert.equal(jobs.at(-1)?.title, '金毛幼犬动起来');
+});

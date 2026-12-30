@@ -229,7 +229,10 @@ describe('TvAssetsSection (OPEND-8412)', () => {
       const url = String(input);
       if (url === `${OPENTV_API_PREFIX}/projects`) {
         return new Response(
-          JSON.stringify({ projects: [{ id: 'p-1', title: 'Test Drama', visibility: 'team', createdAt: '2026-12-23T04:00:00Z' }] }),
+          JSON.stringify({ projects: [
+            { id: 'p-1', title: 'Test Drama', visibility: 'team', createdAt: '2026-12-23T04:00:00Z' },
+            { id: 'p-2', title: 'Test Drama', creationSource: 'home' },
+          ] }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
       }
@@ -251,8 +254,8 @@ describe('TvAssetsSection (OPEND-8412)', () => {
     });
 
     let captured: MyTvWorkspace | undefined;
-    function Probe({ workspace }: { workspace?: string }) {
-      captured = useMyTvWorkspace(true, 'ws-internal-1', workspace);
+    function Probe({ workspace, scope }: { workspace?: string; scope?: 'tv' | 'all' }) {
+      captured = useMyTvWorkspace(true, 'ws-internal-1', workspace, scope);
       return null;
     }
 
@@ -273,6 +276,9 @@ describe('TvAssetsSection (OPEND-8412)', () => {
     expect((firstInit.headers as Record<string, string>)[OPENTV_WORKSPACE_HEADER]).toBe('ws_ext_123');
     expect(captured?.projects?.map(p => p.id)).toEqual(['p-1']);
     expect(captured?.assets?.map(a => a.assetId)).toEqual(['a-1']);
+    await act(async () => root.render(<Probe workspace="ws_ext_123" scope="all" />));
+    expect(captured?.projects?.map(p => p.id)).toEqual(['p-1', 'p-2']);
+    expect(browserRequest).toHaveBeenCalledTimes(2);
   });
 
   it('routes TvAssetsGrid empty-state CTA to /studios/tv only when opentvCloud is enabled', async () => {

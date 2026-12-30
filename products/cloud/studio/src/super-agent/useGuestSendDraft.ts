@@ -18,6 +18,7 @@ export { clearMatchingGuestSendDraft, saveGuestSendDraft } from '../utils/guestD
 const GUEST_SEND_DRAFT_TTL_MS = 30 * 60_000;
 
 export type GuestSendDraft = GuestDraft & {
+  createCanvas?: boolean;
   example: boolean;
   gameTemplate: GameCard | null;
   instantHandoffRestore?: boolean;
@@ -37,6 +38,7 @@ export function consumeGuestSendDraft() {
 }
 
 export interface GuestSendDraftBuildInput {
+  createCanvas?: boolean;
   text: string;
   example?: boolean;
   exampleText?: string;
@@ -75,6 +77,7 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
   const draft: GuestSendDraft = {
     composer: 'agent',
     text: input.text,
+    ...(input.createCanvas ? { createCanvas: true } : {}),
     example: input.example ?? (Boolean(input.text.trim()) && input.exampleText === input.text),
     gameTemplate: input.gameTemplate,
     ...(attachments.length ? { attachments } : {}),
@@ -93,7 +96,7 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
     ...(input.autoSend && !selectionOnly ? { autoSend: true } : {}),
     ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
   };
-  const hasSavedDraft = Boolean(hasContent || hasOptions || selectionOnly);
+  const hasSavedDraft = Boolean(draft.createCanvas || hasContent || hasOptions || selectionOnly);
   return { draft, hasSavedDraft, serializedDraft: JSON.stringify(draft) };
 }
 

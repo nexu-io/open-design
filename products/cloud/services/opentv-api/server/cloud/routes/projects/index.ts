@@ -19,6 +19,7 @@ const internalProjectId = 'adapt-studio';
 const aspectRatio = z.enum(TV_PROJECT_ASPECT_RATIOS);
 const projectKind = z.enum(['short-drama', 'comic-drama', 'video', 'commercial', 'music-video', 'custom']);
 const projectCreate = z.object({
+  creationSource: z.enum(['home', 'tv']).optional(),
   title: name.optional(),
   name: name.optional(),
   aspectRatio: aspectRatio.optional(),
@@ -29,6 +30,7 @@ const projectCreate = z.object({
   message: 'title or name is required',
 }).transform(input => ({
   title: (input.title ?? input.name)!,
+  creationSource: input.creationSource,
   aspectRatio: input.aspectRatio,
   kind: input.kind,
   initialPrompt: input.initialPrompt,
@@ -103,6 +105,7 @@ export function projects(
     const value = await body(c, projectCreate);
     return transaction(db, async client => {
       const project = await createProject(client, workspaceId, memberId, value.title, {
+        creationSource: value.creationSource,
         aspectRatio: value.aspectRatio,
         kind: value.kind,
         workspaceType,

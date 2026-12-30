@@ -33,6 +33,7 @@ import { isCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { getCachedCloudDisklessMode, isKnownCloudGuest, subscribeCloudDisklessMode } from '../utils/cloudRuntime';
 import { getPrivateCacheEpoch, getPrivateSwrIdentity, subscribePrivateCacheInvalidation } from '../motion/swrCache';
 import { readV2ShareReferral } from '../motion/trackingV2';
+import { readLocale } from '../i18n/localePreference';
 import {
   ANNOTATION_PNG_MAX_BYTES,
   compressAnnotationPngDataUrl,
@@ -390,7 +391,12 @@ export async function dismissExternalSuperAgentTask(studio: 'game', projectId: s
   return saRequest<{ dismissed: boolean }>(`/external-tasks/${encodeURIComponent(studio)}/${encodeURIComponent(projectId)}/dismiss`, 'POST');
 }
 
+function withInterfaceLocale(input: SuperAgentTurnInput): SuperAgentTurnInput {
+  return input.interfaceLocale ? input : { ...input, interfaceLocale: readLocale() };
+}
+
 export async function createSuperAgentChat(body: {
+  createCanvas?: boolean;
   title?: string;
   intent?: SuperAgentIntent;
   initialArtifact?: Partial<SuperAgentArtifact>;
@@ -413,6 +419,7 @@ export async function createSuperAgentChat(body: {
 } = {}) {
   invalidateChatListCache();
   const resolvedRefShareId = body.refShareId ?? readV2ShareReferral().refShareId;
+  if (body.turn) body = { ...body, turn: withInterfaceLocale(body.turn) };
   const payload = resolvedRefShareId && body.refShareId === undefined
     ? { ...body, refShareId: resolvedRefShareId }
     : body;
@@ -464,6 +471,7 @@ export async function updateSuperAgentChat(
     pinned?: boolean;
     activeArtifactId?: string | null;
     permissionMode?: SuperAgentPermissionMode;
+    canvas?: SuperAgentChat['canvas'];
     addArtifact?: Partial<SuperAgentArtifact>;
     removeArtifactId?: string;
   },
@@ -485,7 +493,7 @@ export async function deleteSuperAgentChat(id: string) {
 
 export async function startSuperAgentTurn(id: string, input: SuperAgentTurnInput) {
   invalidateChatListCache();
-  const res = await saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}/turn`, 'POST', input);
+  const res = await saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}/turn`, 'POST', withInterfaceLocale(input));
   if (res?.conversation) seedCachedSuperAgentChat(res.conversation);
   return res;
 }
@@ -503,7 +511,7 @@ export async function switchSuperAgentChatModel(id: string, model: string, reque
 
 export async function enqueueSuperAgentMessage(id: string, input: SuperAgentTurnInput) {
   invalidateChatListCache();
-  const res = await saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}/queue`, 'POST', input);
+  const res = await saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}/queue`, 'POST', withInterfaceLocale(input));
   if (res?.conversation) seedCachedSuperAgentChat(res.conversation);
   return res;
 }

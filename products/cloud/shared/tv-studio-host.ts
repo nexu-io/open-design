@@ -92,8 +92,9 @@ export function bindTvHostSync(
   locale: string,
   workspaceId?: string | null,
   effectiveWriteAccess?: 'writable' | 'read_only' | 'unknown' | null,
-  { visible, agentModels, guest }: {
+  { visible, agentModels, guest, homeCanvasProjectIds }: {
     visible: boolean;
+    homeCanvasProjectIds?: ReadonlySet<string>;
     agentModels?: TvHostAgentModelsSync | null;
     guest?: boolean;
   } = { visible: true },
@@ -110,6 +111,7 @@ export function bindTvHostSync(
         locale: toTvLocale(locale),
         ...(typeof guest === 'boolean' ? { guest } : {}),
         ...(validWorkspaceId ? { workspaceId: validWorkspaceId } : {}),
+        ...(validWorkspaceId && !guest && homeCanvasProjectIds ? { homeCanvasProjectIds: [...homeCanvasProjectIds] } : {}),
         ...(effectiveWriteAccess ? { effectiveWriteAccess } : {}),
         ...(agentModels?.models.length
           ? {

@@ -47,6 +47,7 @@ export type ComposerSendMeta = {
   mode?: SuperAgentCreationModeId;
   workingDir?: string;
   overrideAttachments?: SuperAgentResourceAttachment[];
+  createCanvas?: boolean;
   initialArtifact?: Partial<SuperAgentArtifact>;
   followUpBehavior?: SuperAgentFollowUpMode;
   /** Reuse a caller-owned requestId so retries of the same logical send are deduplicated by the gateway. */

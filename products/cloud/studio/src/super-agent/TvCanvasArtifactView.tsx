@@ -1,5 +1,7 @@
+import { Button } from 'open-design-ui/button';
 import { toPublic } from '../../../shared/public-base';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import type { AgentCanvasMedia, AgentMediaBatch, AgentMediaFocus } from '../../../packages/opentv-shared/agent-canvas-media';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SuperAgentArtifact, SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import {
   bindTvHostSync,
@@ -35,6 +37,11 @@ type TvCanvasArtifactViewProps = {
   artifact?: SuperAgentArtifact;
   onAttachTvContext?: (attachment: SuperAgentResourceAttachment) => void;
   onFocusComposer?: (prompt?: string) => void;
+  agentMedia?: AgentCanvasMedia[];
+  agentFocus?: Pick<AgentMediaFocus, 'key' | 'nonce'>;
+  onAgentFocusResult?: (nonce: number, found: boolean) => void;
+  onRetryCanvas?: () => void;
+  onAgentAttach?: (items: { key: string; assetId?: string; versionId?: string; title: string; modality: string }[], automatic?: boolean) => void;
   pendingFocus?: PendingTvCanvasFocus | null;
   onConsumePendingFocus?: (nonce: number) => void;
 };
@@ -48,6 +55,11 @@ export function TvCanvasArtifactView({
   artifact,
   onAttachTvContext,
   onFocusComposer,
+  agentMedia,
+  agentFocus,
+  onAgentFocusResult,
+  onRetryCanvas,
+  onAgentAttach,
   pendingFocus,
   onConsumePendingFocus,
 }: TvCanvasArtifactViewProps) {
@@ -112,6 +124,93 @@ export function TvCanvasArtifactView({
   onAttachTvContextRef.current = onAttachTvContext;
   const onFocusComposerRef = useRef(onFocusComposer);
   onFocusComposerRef.current = onFocusComposer;
+  const [canvasStatus, setCanvasStatus] = useState<'loading' | 'slow' | 'ready'>('loading');
+  const readyCanvas = useRef<string | null>(null);
+  const savedMedia = useRef(new Set<string>());
+  const savedAliases = useRef(new Map<string, string>());
+  const legacyMedia = useRef(new Set<string>());
+  const mediaRef = useRef(agentMedia);
+  mediaRef.current = agentMedia;
+  const attachMediaRef = useRef(onAgentAttach);
+  attachMediaRef.current = onAgentAttach;
+  const focusResultRef = useRef(onAgentFocusResult);
+  focusResultRef.current = onAgentFocusResult;
+  const projectId = parsedTarget?.projectId;
+  const canvasId = parsedTarget?.canvasId;
+  const sendMedia = useCallback(() => {
+    if (!projectId || !canvasId || !effectiveWorkspaceId || readyCanvas.current !== canvasId || !mediaRef.current) return;
+    // The editor records every imported key, including removed nodes. A restored
+    // conversation may contain outputs that arrived while its canvas was closed.
+    const saved = savedMedia.current;
+    const aliases = new Map<string, string>();
+    for (const { key, alternateKey } of mediaRef.current) {
+      if (!saved.has(key) && alternateKey && saved.has(alternateKey)) aliases.set(key, alternateKey);
+    }
+    savedAliases.current = aliases;
+    const resolved = (key: string) => aliases.get(key) ?? key;
+    const media = mediaRef.current.filter(item => !saved.has(resolved(item.key)))
+      .map(item => ({ ...item, inputs: item.inputs.map(resolved) }));
+    const legacyLinks = mediaRef.current.flatMap(({ key, inputs }) =>
+      legacyMedia.current.has(resolved(key)) && inputs.length ? [{ key: resolved(key), inputs: inputs.map(resolved) }] : []);
+    const needsLibraryReference = mediaRef.current.filter(item => item.needsLibraryReference).map(item => resolved(item.key));
+    frameRef.current?.contentWindow?.postMessage({
+      type: 'opentv:agent-media', projectId, canvasId, workspaceId: effectiveWorkspaceId, media,
+      ...(needsLibraryReference.length ? { needsLibraryReference } : {}),
+      ...(legacyLinks.length ? { legacyLinks } : {}),
+    } satisfies AgentMediaBatch, window.location.origin);
+  }, [projectId, canvasId, effectiveWorkspaceId]);
+  const mediaSignature = JSON.stringify(agentMedia?.map(item => [item.key, item.inputs, item.alternateKey, item.needsLibraryReference]));
+  useEffect(() => { sendMedia(); }, [sendMedia, mediaSignature]);
+  const focusKey = agentFocus?.key;
+  const focusNonce = agentFocus?.nonce;
+  useEffect(() => {
+    if (!active || focusNonce === undefined || !projectId || !canvasId || !effectiveWorkspaceId
+      || canvasStatus !== 'ready' || readyCanvas.current !== canvasId) return;
+    if (!focusKey) return focusResultRef.current?.(focusNonce, false);
+    frameRef.current?.contentWindow?.postMessage({
+      type: 'opentv:agent-focus', projectId, canvasId, workspaceId: effectiveWorkspaceId,
+      key: savedAliases.current.get(focusKey) ?? focusKey, nonce: focusNonce,
+    } satisfies AgentMediaFocus, window.location.origin);
+  }, [active, focusKey, focusNonce, projectId, canvasId, effectiveWorkspaceId, canvasStatus]);
+  useEffect(() => {
+    if (!projectId || !canvasId || !effectiveWorkspaceId || !mediaRef.current) return;
+    setCanvasStatus('loading');
+    const timeout = window.setTimeout(() => setCanvasStatus('slow'), 15000);
+    const receive = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== frameRef.current?.contentWindow) return;
+      const data = event.data;
+      if (!data || data.projectId !== projectId || data.canvasId !== canvasId || data.workspaceId !== effectiveWorkspaceId) return;
+      if (data.type === 'opentv:agent-canvas-ready') {
+        window.clearTimeout(timeout);
+        setCanvasStatus('ready');
+        savedMedia.current = new Set(Array.isArray(data.savedKeys) ? data.savedKeys : []);
+        legacyMedia.current = new Set(Array.isArray(data.legacyKeys) ? data.legacyKeys : []);
+        readyCanvas.current = canvasId;
+        sendMedia();
+      }
+      if (data.type === 'opentv:agent-media-added' && typeof data.key === 'string') {
+        savedMedia.current.add(data.key);
+        legacyMedia.current.delete(data.key);
+      }
+      if (data.type === 'opentv:agent-attach' && Array.isArray(data.assets) && data.assets.length <= 20) {
+        if (data.automatic === true) attachMediaRef.current?.(data.assets, true);
+        else attachMediaRef.current?.(data.assets);
+      }
+      if (data.type === 'opentv:agent-focus-result' && Number.isSafeInteger(data.nonce) && typeof data.found === 'boolean') {
+        focusResultRef.current?.(data.nonce, data.found);
+      }
+    };
+    window.addEventListener('message', receive);
+    // A preserved editor may have already announced readiness before this host mounted.
+    frameRef.current?.contentWindow?.postMessage({
+      type: 'opentv:agent-canvas-probe', projectId, canvasId, workspaceId: effectiveWorkspaceId,
+    }, window.location.origin);
+    return () => {
+      window.clearTimeout(timeout);
+      readyCanvas.current = null;
+      window.removeEventListener('message', receive);
+    };
+  }, [projectId, canvasId, effectiveWorkspaceId, sendMedia, reloadKey]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || isInteractiveTarget) return;
@@ -156,6 +255,7 @@ export function TvCanvasArtifactView({
     params.set('cloud', '1');
     params.set('embed', 'studio');
     params.set('pane', '1');
+    if (mediaRef.current) params.set('agentCanvas', '1');
     params.set('theme', readTvHostTheme());
     params.set('locale', toTvLocale(locale));
     if (explicitPropWorkspaceId) {
@@ -314,6 +414,14 @@ export function TvCanvasArtifactView({
             }
           }}
         />
+        {agentMedia && canvasStatus !== 'ready' && (
+          <div role="status" className="om-agent-canvas-generating om-agent-canvas-loading">
+            {t('Loading…')}
+            {canvasStatus === 'slow' && onRetryCanvas && (
+              <Button size="sm" onClick={onRetryCanvas}>{t('Retry')}</Button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -244,6 +244,7 @@ export interface OpenedAssetFile {
 
 /** A game file to index into the library (OPEND-6234). */
 export interface ShelfIndexFile {
+  displayName?: string;
   path: string;
   etag: string;
   size: number;
@@ -2957,6 +2958,7 @@ export class AssetLibraryService {
         etag: file.etag,
         size: file.size,
         source: input.source,
+        ...(input.source !== 'upload' && file.displayName ? { displayName: file.displayName } : {}),
         ...(input.game ? { gameId: input.game.id.slice(0, 128), gameTitle: input.game.title.slice(0, 200) || input.game.id.slice(0, 128) } : {}),
       });
       receipts.push({ path: file.path, status: 'pending', jobId });

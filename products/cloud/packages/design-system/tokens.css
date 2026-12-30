@@ -382,6 +382,7 @@
   --motion-creative-video: #7355b8;
   --motion-creative-audio: #936020;
   --motion-creative-agent: #247b86;
+  --motion-creative-canvas: var(--motion-neutral-n11);
   --motion-button-ink: var(--motion-neutral-n9);
   --motion-button-ink-strong: var(--motion-neutral-n11);
   --motion-button-tab-selected: var(--motion-neutral-n3);
@@ -576,6 +577,7 @@
   --motion-creative-video: #c7afff;
   --motion-creative-audio: #ffcb86;
   --motion-creative-agent: #80e3ee;
+  --motion-creative-canvas: var(--motion-neutral-n0);
   --motion-button-ink: var(--motion-neutral-n3);
   --motion-button-ink-strong: var(--motion-neutral-n1);
   --motion-button-tab-selected: var(--motion-chrome-active);
@@ -771,6 +773,7 @@
     --motion-creative-video: #c7afff;
     --motion-creative-audio: #ffcb86;
     --motion-creative-agent: #80e3ee;
+    --motion-creative-canvas: var(--motion-neutral-n0);
     --motion-button-ink: var(--motion-neutral-n3);
     --motion-button-ink-strong: var(--motion-neutral-n1);
     --motion-button-tab-selected: var(--motion-chrome-active);

@@ -208,6 +208,7 @@ export const shelfIndexPayloadSchema = z.object({
   etag: z.string().min(1).max(256),
   size: z.number().int().nonnegative(),
   source: z.enum(['game', 'upload', 'generated']),
+  displayName: z.string().trim().min(1).max(200).regex(/^[^\x00-\x1f\x7f]+$/).optional(),
   gameId: z.string().min(1).max(128).optional(),
   gameTitle: z.string().min(1).max(200).optional(),
 });

@@ -364,3 +364,21 @@ describe('OPEND-6708: SuperAgentConversations read coalescing and lightweight su
     }
   }));
 });
+
+describe('general canvas conversations', () => {
+  it('persists the layout and lists the canvas independently of studio intent', () => fixture(async store => {
+    const service = new SuperAgentConversations(store);
+    const created = await service.create({ engine: 'codex', createCanvas: true });
+    assert.deepEqual(created.canvas, { positions: [], edges: [] });
+    assert.equal(created.artifacts.length, 0);
+    assert.notEqual(created.intent, 'tv');
+    const canvas = { positions: [{ id: 'source', x: 20, y: 40 }], edges: [{ source: 'source', target: 'movie' }] };
+    await service.update(created.id, { canvas });
+    const reloaded = new SuperAgentConversations(store);
+    assert.deepEqual((await reloaded.get(created.id)).canvas, canvas);
+    assert.equal((await reloaded.listWithExternal()).conversations[0].hasCanvas, true);
+    const ordinary = await service.create({ engine: 'codex' });
+    assert.equal(ordinary.canvas, undefined);
+    await assert.rejects(service.update(ordinary.id, { canvas }), /no canvas/);
+  }));
+});

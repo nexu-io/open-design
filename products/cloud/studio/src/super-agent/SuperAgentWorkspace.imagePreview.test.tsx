@@ -13,6 +13,7 @@ import { loadExecutionTimelineComponent } from './executionTimelinePreload';
 import { clearSuperAgentCache } from './superAgentClient';
 import { preloadArtifactBrowserPane, SuperAgentWorkspace } from './SuperAgentWorkspace';
 
+vi.mock('./AgentCanvas', () => ({ default: () => <div>Canvas content</div> }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 class MockEventSource {
@@ -120,6 +121,71 @@ describe('SuperAgentWorkspace standalone image auto-preview readiness (OPEND-862
     ));
     await flush();
   };
+
+  it('keeps the canvas active across follow-ups and project deliveries without a layout', async () => {
+    const id = '86210000-0000-4000-8000-000000000005';
+    const other = '86210000-0000-4000-8000-000000000006';
+    let chat = baseChat(id, { canvas: { positions: [], edges: [] } });
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === `${SUPER_AGENT_API}/chats/${other}`) return Response.json({ conversation: baseChat(other) });
+      if (url === `${SUPER_AGENT_API}/chats/${id}`) return Response.json({ conversation: chat });
+      if (url === `${SUPER_AGENT_API}/chats`) return Response.json({ conversations: [] });
+      return Response.json({ items: [], counts: {} });
+    });
+    await renderWorkspace(id);
+    const selected = () => container.querySelector('.om-sa-canvas-tab [aria-selected="true"]');
+    expect(selected()).not.toBeNull();
+    const kinds = ['asset-image', 'asset-video', 'asset-audio', 'asset-3d', 'game-project', 'design-project', 'motion-project', 'web'] as const;
+    const artifacts: SuperAgentArtifact[] = [];
+    for (const [index, kind] of kinds.entries()) {
+      const updatedAt = 2000 + index;
+      artifacts.push({ id: kind, kind, title: kind, createdAt: updatedAt, updatedAt, projectId: kind,
+        ...(kind === 'web' ? { url: '/opentv-app/projects/tv/canvas/main' } : {}) });
+      await emitChat(baseChat(id, { updatedAt, artifacts: [...artifacts], activeArtifactId: kind }));
+      expect(selected(), kind).not.toBeNull();
+      expect(container.querySelectorAll('.om-sa-viewer-tab'), kind).toHaveLength(1);
+    }
+    await renderWorkspace(other);
+    expect(container.querySelector('.om-sa-canvas-tab')).toBeNull();
+    chat = baseChat(id, { updatedAt: 3000, artifacts, activeArtifactId: 'game-project' });
+    await renderWorkspace(id);
+    expect(selected()).not.toBeNull();
+    expect(container.querySelectorAll('.om-sa-viewer-tab')).toHaveLength(1);
+  });
+
+  it('opens the game tab only on Play game and retains the canvas', async () => {
+    const id = '86210000-0000-4000-8000-000000000007';
+    const projectId = 'b0789372-b520-472b-acc9-ceca1dabeadf';
+    const game: SuperAgentArtifact = {
+      id: 'game:' + projectId, kind: 'game-project', title: 'Drift', projectId,
+      buildPhase: 'ready', createdAt: 1200, updatedAt: 1300,
+    };
+    const chat = baseChat(id, {
+      canvas: { positions: [], edges: [] }, intent: 'game', state: 'idle',
+      artifacts: [game], activeArtifactId: game.id, updatedAt: 1500,
+      messages: [
+        { id: 'u1', role: 'user', text: 'Make a game', createdAt: 1000 },
+        { id: 'a1', role: 'assistant', text: 'Ready', createdAt: 1400, status: 'completed' },
+      ],
+    });
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === `${SUPER_AGENT_API}/chats/${id}`) return Response.json({ conversation: chat });
+      if (url === `${SUPER_AGENT_API}/chats`) return Response.json({ conversations: [] });
+      return Response.json({ items: [], counts: {} });
+    });
+    await renderWorkspace(id);
+    const tabs = () => Array.from(container.querySelectorAll('.om-sa-viewer-tab [role="tab"]'));
+    expect(tabs().map(tab => tab.textContent)).toEqual(['Canvas']);
+    const play = Array.from(container.querySelectorAll<HTMLButtonElement>('.om-sa-deliverable-card button'))
+      .find(button => button.textContent?.includes('Play'));
+    expect(play, container.textContent?.slice(-300)).toBeTruthy();
+    await act(async () => { play!.click(); });
+    await flush();
+    expect(tabs().map(tab => tab.textContent)).toEqual(['Canvas', 'Drift']);
+    expect(tabs()[1].getAttribute('aria-selected')).toBe('true');
+  });
 
   it('defers standalone image auto-preview while the turn is running with an uncommitted pilot-asset URL and opens after Shelf commit', async () => {
     const chatId = '86210000-0000-4000-8000-000000000001';

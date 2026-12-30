@@ -1,4 +1,5 @@
 import type { AssetRef } from './asset-types.ts';
+import type { ProjectCreationSource } from './project-source.ts';
 import type { EditorSubtitleItem, SubtitleStyleKind } from './editor-subtitle.ts';
 export type { EditorSubtitleItem, SubtitleStyleKind } from './editor-subtitle.ts';
 import type { TelemetryPreferences } from './telemetry-consent.ts';
@@ -96,6 +97,7 @@ export interface ProjectAdaptationMeta {
 }
 
 export interface ProjectMetadata {
+  creationSource?: ProjectCreationSource | null;
   videoOrders?: VideoOrder[];
   schemaVersion?: number;
   id: string;
@@ -482,6 +484,8 @@ export interface CanvasViewport {
 }
 
 export interface CanvasDocument {
+  /** Keep import receipts across node deletion so reopening a conversation respects manual edits. */
+  agentMedia?: { key: string; nodeId: string; linked?: boolean; relativePath: string; assetId?: string; versionId?: string }[];
   schemaVersion?: number;
   id: string;
   projectId: string;
