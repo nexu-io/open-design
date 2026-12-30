@@ -981,6 +981,7 @@ body:has(.om-html-step2-error-bar) :is(.om-stage-top-right-bar, .om-home-topnav,
   width: 100%;
   height: 100%;
   overflow: hidden;
+  contain: layout paint;
 }
 
 .om-html-cover-skeleton {
@@ -1000,6 +1001,9 @@ body:has(.om-html-step2-error-bar) :is(.om-stage-top-right-bar, .om-home-topnav,
 }
 
 .om-html-cover-iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
   display: block;
   border: 0;
   pointer-events: none;
@@ -1373,6 +1377,7 @@ body:has(.om-html-step2-error-bar) :is(.om-stage-top-right-bar, .om-home-topnav,
   grid-template-rows: auto minmax(0, 1fr);
   gap: var(--motion-space-6);
   min-width: 0;
+  overflow: hidden;
   padding: var(--motion-space-8);
   border: 0;
   border-radius: var(--motion-radius-lg);

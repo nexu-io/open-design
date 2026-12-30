@@ -669,6 +669,75 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
     expect(payload.htmlContent).toContain('Payload B');
     expect(payload.htmlContent).not.toContain('Payload A');
   });
+
+  it('preserves manually entered title and description when replacing an uploaded HTML file', async () => {
+    const deployedItem = makeDeployedItem();
+    const uploadSpy = vi.spyOn(htmlCommunityClient, 'uploadAndDeploy').mockResolvedValue({
+      item: deployedItem,
+      submission: deployedItem,
+      deployment: null,
+      notice: '',
+    });
+    const firstFile = new File(['<!doctype html><title>first</title><main>First</main>'], 'first.html', { type: 'text/html' });
+    const secondFile = new File(['<!doctype html><title>second</title><main>Second</main>'], 'second.html', { type: 'text/html' });
+
+    await act(async () => {
+      root = createRoot(container);
+      root.render(
+        <I18nProvider locale="en">
+          <WorkspaceUploadDialog
+            open
+            initialFiles={[firstFile]}
+            onClose={() => {}}
+            onUploaded={() => {}}
+            onOpenProfile={() => {}}
+          />
+        </I18nProvider>,
+      );
+      await new Promise(resolve => setTimeout(resolve, 40));
+      await flushMicrotasks(12);
+    });
+
+    const moreSummary = document.body.querySelector<HTMLElement>('.om-html-upload-more summary');
+    if (moreSummary) {
+      await act(async () => { moreSummary.click(); });
+    }
+    const titleInput = document.body.querySelector<HTMLInputElement>('input.om-html-warm-input[placeholder*="title"]');
+    const descInput = document.body.querySelector<HTMLInputElement>('input.om-html-warm-input[placeholder*="What does this HTML creation do"]');
+    expect(titleInput).not.toBeNull();
+    expect(descInput).not.toBeNull();
+
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(titleInput, 'Manual Title');
+      titleInput!.dispatchEvent(new Event('input', { bubbles: true }));
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(descInput, 'Manual Description');
+      descInput!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    // Replace the uploaded file via the hidden re-upload input
+    const reuploadInput = document.body.querySelector<HTMLInputElement>('input[type="file"][accept*=".html"]');
+    expect(reuploadInput).not.toBeNull();
+    await act(async () => {
+      Object.defineProperty(reuploadInput!, 'files', { value: [secondFile], configurable: true });
+      reuploadInput!.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise(resolve => setTimeout(resolve, 40));
+      await flushMicrotasks(12);
+    });
+
+    expect(titleInput!.value).toBe('Manual Title');
+    expect(descInput!.value).toBe('Manual Description');
+
+    const publishBtn = Array.from(document.body.querySelectorAll('button')).find(btn => btn.textContent?.includes('Publish Now'));
+    await act(async () => {
+      publishBtn!.click();
+      await new Promise(resolve => setTimeout(resolve, 450));
+      await flushMicrotasks(12);
+    });
+
+    expect(uploadSpy).toHaveBeenCalledTimes(1);
+    expect(uploadSpy.mock.calls[0]![0].title).toBe('Manual Title');
+    expect(uploadSpy.mock.calls[0]![0].description).toBe('Manual Description');
+  });
 });
 
 it('offers only connection instructions to external clients', async () => {

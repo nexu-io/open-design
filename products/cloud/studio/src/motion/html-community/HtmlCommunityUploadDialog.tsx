@@ -171,6 +171,7 @@ export function HtmlCommunityUploadDialog({
   const stageTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const analysisSeqRef = useRef(0);
   const analysisEdits = useRef<Partial<UploadDraftState>>({});
+  const manualFieldsRef = useRef<Set<'title' | 'description' | 'category'>>(new Set());
   const updatingItemRef = useRef(updatingItem);
   updatingItemRef.current = updatingItem;
   const tRef = useRef(t);
@@ -182,6 +183,13 @@ export function HtmlCommunityUploadDialog({
     setDraft(prev => ({ ...prev, ...patch }));
     if (canPublish && !needsSignInPrompt) setError(null);
   }, [analyzingBundle, canPublish, needsSignInPrompt]);
+
+  const patchDraftFromUser = useCallback((patch: Partial<UploadDraftState>) => {
+    if (patch.title !== undefined) manualFieldsRef.current.add('title');
+    if (patch.description !== undefined) manualFieldsRef.current.add('description');
+    if (patch.category !== undefined) manualFieldsRef.current.add('category');
+    patchDraft(patch);
+  }, [patchDraft]);
 
   const fireConfetti = useCallback((mode: ConfettiMode) => {
     setConfettiBurst(prev => ({ id: (prev?.id ?? 0) + 1, mode }));
@@ -208,6 +216,7 @@ export function HtmlCommunityUploadDialog({
     setDebouncedHtmlCode(html);
     setLocalHtmlPreview(null);
     analysisEdits.current = {};
+    manualFieldsRef.current.clear();
     setDraft(createInitialDraft(nextItem));
     setCoverTab('desktop');
     setError(null);
@@ -262,15 +271,20 @@ export function HtmlCommunityUploadDialog({
       if (!updatingItemRef.current) {
         const nextTitle = prepared.inferredTitle || '';
         const edits = analysisEdits.current;
+        const manual = manualFieldsRef.current;
         setDraft(prev => ({
           ...prev,
-          title: edits.title !== undefined ? prev.title : (options?.replaceDraftMetadata ? (nextTitle || prev.title) : (prev.title || nextTitle)),
-          description: edits.description !== undefined
+          title: edits.title !== undefined || manual.has('title')
+            ? prev.title
+            : (options?.replaceDraftMetadata ? (nextTitle || prev.title) : (prev.title || nextTitle)),
+          description: edits.description !== undefined || manual.has('description')
             ? prev.description
             : options?.replaceDraftMetadata
               ? (prepared.inferredDescription || '')
               : (prev.description || prepared.inferredDescription || ''),
-          category: inferHtmlCategoryFromMetadata({ title: nextTitle, description: prepared.inferredDescription }),
+          category: edits.category !== undefined || manual.has('category')
+            ? prev.category
+            : inferHtmlCategoryFromMetadata({ title: nextTitle, description: prepared.inferredDescription }),
           ...edits,
         }));
       }
@@ -599,7 +613,7 @@ export function HtmlCommunityUploadDialog({
             ) : (
               <HtmlUploadMetadataForm
                 isFileSource={sourceTab === 'files'} selectedFiles={selectedFiles} sourceSummaryLabel={sourceSummaryLabel}
-                draftPreview={draftPreview} coverTab={coverTab} onSelectCoverTab={setCoverTab} draft={draft} onPatchDraft={patchDraft}
+                draftPreview={draftPreview} coverTab={coverTab} onSelectCoverTab={setCoverTab} draft={draft} onPatchDraft={patchDraftFromUser}
                 preparedBundle={preparedBundle} error={error} needsSignInPrompt={needsSignInPrompt}
                 analyzingBundle={analyzingBundle}
                 onReuploadFiles={files => void analyzeAndStageFiles(files, { replaceDraftMetadata: true })}
