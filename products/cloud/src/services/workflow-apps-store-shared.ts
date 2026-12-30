@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { DramaRetrySplit } from '../../shared/drama-ad-video.ts';
 import { dramaShotEditor, type DramaShotEdit } from '../../shared/drama-ad-shot-edit.ts';
 import { compileDramaAdVideoPrompt } from './workflow-app-drama-director.ts';
+import { verifyDramaTargetPlan } from './workflow-app-drama-target.ts';
 import { expandRetryShots } from './workflow-app-retry-split.ts';
+import { checkReviewVersions, updateReviewImage } from './workflow-app-drama-review.ts';
 import { buildSrtFromBeats } from './workflow-app-runner-helpers.ts';
 import type { CloudDataOwner } from '../../shared/cloud-data-dir.ts';
 import {
@@ -12,6 +14,8 @@ import {
   canRecoverDuringRender,
   failedClipKeys,
   type CreateWorkflowAppInput,
+  type DramaReviewImageEdit,
+  type DramaReviewVersions,
   type WorkflowAppConfig,
   type WorkflowAppDefinition,
   type WorkflowAppOrchestratorKind,
@@ -102,6 +106,7 @@ export interface CreateWorkflowRunParams {
 }
 
 export interface UpdateWorkflowRunParams {
+  readonly input?: WorkflowAppRunInput;
   readonly status?: WorkflowAppRunStatus;
   readonly currentStep?: string;
   readonly state?: WorkflowAppRunState;
@@ -130,6 +135,7 @@ export interface WorkflowAppsStore {
 
   createRuns(owner: CloudDataOwner, runs: readonly CreateWorkflowRunParams[]): Promise<WorkflowAppRunRecord[]>;
   listRuns(owner: CloudDataOwner, appSlug: string, options?: ListWorkflowRunsOptions): Promise<WorkflowAppRunRecord[]>;
+  renameRun(owner: CloudDataOwner, appSlug: string, runId: string, title: string): Promise<WorkflowAppRunRecord | null>;
   getRun(owner: CloudDataOwner, appSlug: string, runId: string): Promise<WorkflowAppRunRecord | null>;
   getRunWithActor(workspaceId: string, runId: string): Promise<ClaimedWorkflowAppRun | null>;
   countActiveWorkspaceRuns(workspaceId: string): Promise<number>;
@@ -151,14 +157,19 @@ export interface WorkflowAppsStore {
     appSlug: string,
     runId: string,
     feedback?: string,
+    reviewVersions?: DramaReviewVersions,
   ): Promise<WorkflowAppRunRecord | null>;
   confirmRunsBatch(
     owner: CloudDataOwner,
     appSlug: string,
     runIds?: readonly string[],
     feedback?: string,
-    preflight?: (inputs: readonly WorkflowAppRunInput[]) => Promise<void>,
+    preflight?: (runs: readonly WorkflowAppRunRecord[]) => Promise<void>,
+    reviewVersions?: Readonly<Record<string, DramaReviewVersions>>,
   ): Promise<WorkflowAppRunRecord[]>;
+  reviewImage(
+    owner: CloudDataOwner, appSlug: string, runId: string, edit: DramaReviewImageEdit, mimeType?: string,
+  ): Promise<WorkflowAppRunRecord | null>;
   rerollTurnaround(
     owner: CloudDataOwner,
     appSlug: string,
@@ -242,9 +253,12 @@ export function buildConfirmedState(
   existing: WorkflowAppRunRecord,
   feedback: string | undefined,
   nowIso: string,
+  expected?: DramaReviewVersions,
 ): WorkflowAppRunState {
+  checkReviewVersions(existing, expected);
   return {
     ...existing.state,
+    ...(existing.state.scene && { scene: { ...existing.state.scene, confirmedAt: nowIso } }),
     steps: existing.state.steps.map((step) =>
       step.status === 'awaiting_confirmation'
         ? { ...step, status: 'succeeded', finishedAt: nowIso, summary: feedback?.trim() || 'Confirmed by user' }
@@ -255,7 +269,10 @@ export function buildConfirmedState(
           turnaround: {
             ...existing.state.turnaround,
             confirmedAt: nowIso,
-            ...(feedback?.trim() ? { feedback: feedback.trim() } : {}),
+            // Edits describe photos in the image order, not the later video order.
+            // Keep image-specific notes on their versions, independent of approval.
+            ...(existing.state.scene || existing.state.turnaround.editReferences || feedback?.trim()
+              ? { feedback: feedback?.trim() || undefined } : {}),
           },
         }
       : {}),
@@ -267,6 +284,9 @@ export function buildRerollTurnaroundState(
   adjustPrompt: string | undefined,
   nowIso: string,
 ): WorkflowAppRunState {
+  if (existing.state.scene || existing.input.generateScene) {
+    throw new CloudError('VERSION_CONFLICT', 'Use the versioned review image action for this run.', { status: 409 });
+  }
   const prev = existing.state.turnaround;
   const currentVersion = prev?.version ?? 1;
   const existingVersions = prev?.versions ?? [];
@@ -287,7 +307,7 @@ export function buildRerollTurnaroundState(
         ]
       : [...existingVersions];
 
-  const note = adjustPrompt?.trim() || prev?.feedback;
+  const note = adjustPrompt?.trim();
   return {
     ...existing.state,
     steps: existing.state.steps.map((step) => {
@@ -377,7 +397,7 @@ export function buildRerollShotState(
     try {
       compileDramaAdVideoPrompt({
         plan, shot: { ...target, ...edited, promptEdited: true }, script: existing.input.script,
-        feedback: turnaround.feedback, hasProductReference: Boolean(existing.input.productReference),
+        images: existing.state, feedback: turnaround.feedback, hasProductReference: Boolean(existing.input.productReference),
         aspectRatio: existing.input.aspectRatio,
         sceneReferenceIndex: existing.input.sceneReference ? (existing.input.productReference && !plan.templateId ? 3 : 2) : undefined,
       });
@@ -476,6 +496,13 @@ export function buildRerollShotState(
       if (source) delete nextOutputs[source.slot];
     }
   }
+  if (plan && existing.input.targetDurationSec !== undefined) {
+    try {
+      verifyDramaTargetPlan(existing.input, plan, nextShots);
+    } catch (cause) {
+      throw new CloudError('VERSION_CONFLICT', 'Clip timing changed. Review the retry estimate.', { status: 409, cause });
+    }
+  }
   return {
     ...existing.state,
     plan,
@@ -511,13 +538,17 @@ export type WorkflowRunStepResetter = (
   compute: (
     existing: WorkflowAppRunRecord,
     nowIso: string,
-  ) => { state: WorkflowAppRunState; input?: WorkflowAppRunInput },
+  ) => { state: WorkflowAppRunState; input?: WorkflowAppRunInput; review?: 'ready' | 'pending' },
 ) => Promise<WorkflowAppRunRecord | null>;
 
 export function createWorkflowRunResetMethods(
   resetRunForStep: WorkflowRunStepResetter,
-): Pick<WorkflowAppsStore, 'rerollTurnaround' | 'rerollShot' | 'recoverClips' | 'retryStitch'> {
+): Pick<WorkflowAppsStore, 'reviewImage' | 'rerollTurnaround' | 'rerollShot' | 'recoverClips' | 'retryStitch'> {
   return {
+    reviewImage(owner, appSlug, runId, edit, mimeType) {
+      return resetRunForStep(owner, appSlug, runId, 'edit review image', 'turnaround', (existing, nowIso) =>
+        updateReviewImage(existing, edit, nowIso, mimeType));
+    },
     rerollTurnaround(owner, appSlug, runId, adjustPrompt) {
       return resetRunForStep(owner, appSlug, runId, 'reroll turnaround', 'turnaround', (existing, nowIso) => ({
         state: buildRerollTurnaroundState(existing, adjustPrompt, nowIso),
