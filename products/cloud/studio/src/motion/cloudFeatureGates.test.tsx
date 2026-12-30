@@ -298,6 +298,7 @@ describe('Cloud Phase 1 feature gates', () => {
     expect(container.textContent).toContain('Generate turnarounds & queue');
     expect(document.querySelector('[data-testid="floating-help-widget"]')).toBeNull();
     await act(async () => container.querySelector<HTMLButtonElement>('.od-wa-queue-toggle')!.click());
+    await act(() => vi.dynamicImportSettled());
     expect(container.textContent).toContain('Export for editors');
     if (width !== 390) {
       expect(container.querySelector('.om-app-sidebar-foot')?.textContent).toContain('Help');

@@ -84,6 +84,7 @@ export function InteractiveWaveform({
   const aheadUseRef = useRef<SVGUseElement>(null);
   const motionBlendRef = useRef(0);
   const smoothEnergyRef = useRef(0);
+  const inViewRef = useRef(true);
   const dragStartXRef = useRef<number | null>(null);
   const draggingRef = useRef(false);
   const suppressClickRef = useRef(false);
@@ -158,8 +159,7 @@ export function InteractiveWaveform({
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let rafId = 0;
-    let inView = true;
-    const shouldRun = () => inView && (typeof document === 'undefined' || !document.hidden);
+    const shouldRun = () => inViewRef.current && (typeof document === 'undefined' || !document.hidden);
 
     const tick = (nowMs: number) => {
       rafId = 0;
@@ -269,7 +269,7 @@ export function InteractiveWaveform({
     const host = hostRef.current;
     const observer = host && typeof IntersectionObserver !== 'undefined'
       ? new IntersectionObserver(entries => {
-          inView = Boolean(entries[0]?.isIntersecting);
+          inViewRef.current = Boolean(entries[0]?.isIntersecting);
           syncLoop();
         })
       : null;

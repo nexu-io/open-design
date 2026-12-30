@@ -711,4 +711,61 @@ describe('TvStageQuoteCard (OPEND-8429)', () => {
     expect(container.querySelector('[data-tv-quote-state="confirmed"]')).toBeTruthy();
     expect(fetchSpy.mock.calls.filter(([url, init]) => String(url).includes('/opentv/') && init?.method === 'POST')).toEqual([]);
   });
+
+  it('OPEND-9230: prefers direct USD fields and renders text-only & mixed token-billing notices without misleading $0.00', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('', { status: 404 }));
+
+    // 1. Direct USD fields on standard batch
+    await act(async () => root.render(
+      <I18nProvider key="usd-direct" initialLocale="zh-CN">
+        <TvStageQuoteCard
+          card={makeCard({ baselineCost: '181660', baselineCostUsd: 18.166, retakeCap: '36332', retakeCapUsd: 3.6332 })}
+          isLatest
+        />
+      </I18nProvider>,
+    ));
+    expect(container.querySelector('[data-primary]')?.textContent).toContain('$18.17');
+    expect(container.textContent).toContain('重拍另计，最多 $3.63');
+
+    // 2. Pure text-node batch (even with fullEstimateUsd: 0): never displays $0.00; clarifies actual token usage
+    await act(async () => root.render(
+      <I18nProvider key="text-only-zh" initialLocale="zh-CN">
+        <TvStageQuoteCard
+          card={makeCard({
+            baselineCost: '0',
+            baselineCostUsd: 0,
+            fullEstimate: '0',
+            fullEstimateUsd: 0,
+            retakeCap: '0',
+            retakeCapUsd: 0,
+            usageBilledTextNodeCount: 2,
+            pricedNodeIds: ['txt_1', 'txt_2'],
+          })}
+          isLatest
+        />
+      </I18nProvider>,
+    ));
+    expect(container.textContent).toContain('按实际 token 用量计费');
+    expect(container.querySelector('[data-primary]')?.textContent?.trim()).toBe('确认并生成');
+    expect(container.textContent).not.toContain('$0.00');
+
+    // 3. Mixed media + text batch: displays USD total + separate text token note
+    await act(async () => root.render(
+      <I18nProvider key="mixed-en" initialLocale="en">
+        <TvStageQuoteCard
+          card={makeCard({
+            baselineCost: '12000',
+            baselineCostUsd: 1.2,
+            retakeCap: '2400',
+            retakeCapUsd: 0.24,
+            usageBilledTextNodeCount: 1,
+            pricedNodeIds: ['img_1', 'txt_1'],
+          })}
+          isLatest
+        />
+      </I18nProvider>,
+    ));
+    expect(container.querySelector('[data-primary]')?.textContent).toContain('$1.20');
+    expect(container.textContent).toContain('Includes 1 text node(s) billed separately by actual token usage.');
+  });
 });

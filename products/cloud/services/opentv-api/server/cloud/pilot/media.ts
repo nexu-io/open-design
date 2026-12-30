@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { TV_MAX_BATCH_COUNT } from '../../../../../packages/opentv-contracts/quote-scope.ts';
+import { extractRequiredUsdFromError, replaceRequiredCreditsWithUsd } from '../../../../../packages/opentv-contracts/quote-usd.ts';
 import { sanitizeSafeText } from '../../../../../packages/opentv-contracts/text-sanitize.ts';
+import { mediaSubmissionFailure } from '../../../../../tracking/v2/media-failure.ts';
 import { standaloneApiPrefix } from '../../../../../packages/opentv-shared/api-prefix.ts';
 import type { WorkspaceActor } from '../../../../../packages/opentv-shared/cloud-contracts.ts';
 import {
@@ -80,7 +82,7 @@ function defaultClientStatusAndCode(status: number): { status: DeniedStatus; cod
       // Upstream 401 on an internal-token call is a backend/service auth failure, not an end-user OIDC expiry.
       return { status: 503, code: 'MEDIA_UPSTREAM_AUTH_FAILED', fallbackMessage: 'Media service authentication is temporarily unavailable.' };
     case 402:
-      return { status: 402, code: 'INSUFFICIENT_BALANCE', fallbackMessage: 'Insufficient workspace credits for media generation.' };
+      return { status: 402, code: 'INSUFFICIENT_BALANCE', fallbackMessage: 'Insufficient workspace balance for media generation.' };
     case 403:
       return { status: 403, code: 'MEDIA_FORBIDDEN', fallbackMessage: 'Workspace does not have access to the requested media model.' };
     case 404:
@@ -154,14 +156,14 @@ export async function parseUpstreamErrorBody(response: Response): Promise<{ rawC
   return { rawCode, rawMessage, payload: parsed };
 }
 
-async function parseUpstreamClientError(response: Response): Promise<Denied> {
+async function parseUpstreamClientError(response: Response) {
   const defaults = defaultClientStatusAndCode(response.status);
   if (response.status === 401) {
     // Upstream 401 on an internal-token call is a backend auth failure; never expose raw upstream auth text/code.
     await response.body?.cancel();
-    return new Denied(defaults.status, defaults.code, { detail: defaults.fallbackMessage });
+    return { denied: new Denied(defaults.status, defaults.code, { detail: defaults.fallbackMessage }) };
   }
-  const { rawCode, rawMessage } = await parseUpstreamErrorBody(response);
+  const { rawCode, rawMessage, payload } = await parseUpstreamErrorBody(response);
   const normalizedCode =
     typeof rawCode === 'string' && isContentPolicyCode(rawCode)
       ? normalizeUpstreamCode(rawCode, 'CONTENT_POLICY_VIOLATION')
@@ -170,18 +172,30 @@ async function parseUpstreamClientError(response: Response): Promise<Denied> {
     response.status === 404 && (normalizedCode === 'MODEL_NOT_FOUND' || normalizedCode === 'NOT_FOUND')
       ? defaults.code
       : normalizedCode;
-  const detail = sanitizeSafeText(rawMessage) || defaults.fallbackMessage;
-  return new Denied(defaults.status, code, { detail });
+  const requiredUsd = response.status === 402 ? extractRequiredUsdFromError(rawMessage, payload) : undefined;
+  const cleanedMessage = response.status === 402 && rawMessage ? replaceRequiredCreditsWithUsd(rawMessage) : rawMessage;
+  const detail = sanitizeSafeText(cleanedMessage) || defaults.fallbackMessage;
+  return {
+    denied: new Denied(defaults.status, code, {
+      detail,
+      ...(requiredUsd !== undefined ? { requiredUsd } : {}),
+    }),
+    upstreamCode: mediaSubmissionFailure(rawCode ?? rawMessage)?.failureCode,
+  };
 }
 
-async function parseUpstreamServerError(response: Response): Promise<Denied> {
+async function parseUpstreamServerError(response: Response) {
   const { rawCode, rawMessage } = await parseUpstreamErrorBody(response);
   const safeCode = normalizeUpstreamCode(rawCode, '');
   const safeMessage = sanitizeSafeText(rawMessage);
   const detail = safeCode && safeMessage && !safeMessage.toUpperCase().includes(safeCode)
     ? sanitizeSafeText(`${safeCode}: ${safeMessage}`)
     : safeMessage || safeCode || undefined;
-  return new Denied(503, 'MEDIA_UNAVAILABLE', detail ? { detail } : undefined);
+  // Preserve the public error contract while retaining the upstream code for telemetry.
+  return {
+    denied: new Denied(503, 'MEDIA_UNAVAILABLE', detail ? { detail } : undefined),
+    upstreamCode: mediaSubmissionFailure(rawCode ?? rawMessage)?.failureCode,
+  };
 }
 
 const VIDEO_MODEL_RE = /happywan|seedance|kling|minimax-h3|magi|pixverse|wan\d|wan-/i;
@@ -743,7 +757,7 @@ export function mediaRequest(
     if (!response) throw new Denied(503, 'MEDIA_UNAVAILABLE');
     if (response.status !== 200) {
       if (response.status === 402 && path === 'pricing/estimate') {
-        const { rawCode, rawMessage } = await parseUpstreamErrorBody(response);
+        const { rawCode, rawMessage, payload } = await parseUpstreamErrorBody(response);
         const normalizedCode = normalizeUpstreamCode(rawCode, '');
         if (modality) {
           const failureCode = normalizedCode === 'INSUFFICIENT_BALANCE' ? 'insufficient_balance' : 'service_unavailable';
@@ -764,18 +778,22 @@ export function mediaRequest(
           });
         }
         if (normalizedCode === 'INSUFFICIENT_BALANCE') {
-          const safeMsg = sanitizeSafeText(rawMessage);
-          throw new Denied(402, 'INSUFFICIENT_BALANCE', safeMsg ? { detail: safeMsg } : undefined);
+          const requiredUsd = extractRequiredUsdFromError(rawMessage, payload);
+          const safeMsg = sanitizeSafeText(replaceRequiredCreditsWithUsd(rawMessage));
+          throw new Denied(402, 'INSUFFICIENT_BALANCE', {
+            ...(safeMsg ? { detail: safeMsg } : {}),
+            ...(requiredUsd !== undefined ? { requiredUsd } : {}),
+          });
         }
         const safeMsg = sanitizeSafeText(rawMessage);
         throw new Denied(503, 'MEDIA_UNAVAILABLE', safeMsg ? { detail: safeMsg } : undefined);
       }
-      const denied =
+      const { denied, upstreamCode } =
         response.status >= 400 && response.status < 500
           ? await parseUpstreamClientError(response)
           : await parseUpstreamServerError(response);
       if (modality) {
-        const failureCode = mapStatusToFailureCode(denied.status, denied.message);
+        const failureCode = mapStatusToFailureCode(denied.status, upstreamCode ?? denied.message);
         monitor?.recordMultimodal({
           callerSource,
           modality,
@@ -787,7 +805,7 @@ export function mediaRequest(
           callerSource,
           modality,
           failureCode,
-          upstreamErrorCode: denied.message,
+          upstreamErrorCode: upstreamCode ?? denied.message,
           httpStatus: response.status,
           workspaceId: actor.workspaceId,
         });

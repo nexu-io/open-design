@@ -1,3 +1,4 @@
+import { exportFinishedProps } from '../../shared/design-export-tracking.ts';
 import type { CloudTrackingHandle } from '../cloud-tracking.ts';
 import { sanitizeLogErrorMessage, type Logger } from '../infra/logger.ts';
 import {
@@ -140,22 +141,9 @@ export function forwardCloudBridgeExportFinished(
       workType: event.workType,
       surface: event.caller === 'external_client' ? 'external_mcp' : 'cloud_web',
       traceId: actor.traceId ?? event.exportId,
+      ...(actor.isSynthetic ? { isSynthetic: true } : {}),
     },
-    {
-      export_id: event.exportId,
-      attempt_no: event.attemptNo,
-      work_id: event.workId,
-      format: event.format,
-      ...(event.hasManualEdit !== undefined ? { has_manual_edit: event.hasManualEdit } : {}),
-      ...(event.chatId ? { chat_id: event.chatId } : {}),
-      caller: event.caller,
-      ...(event.clientApp ? { client_app: event.clientApp } : {}),
-      outcome: event.outcome,
-      ...(event.failureStage ? { failure_stage: event.failureStage } : {}),
-      ...(event.failureCode ? { failure_code: event.failureCode } : {}),
-      ...(event.failureCategory ? { failure_category: event.failureCategory } : {}),
-      duration_ms: event.durationMs,
-    },
+    exportFinishedProps(event),
     event.occurredAt ? { occurredAt: event.occurredAt } : undefined,
   );
 }

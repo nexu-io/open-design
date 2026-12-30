@@ -688,6 +688,7 @@ function DesignProjectTile({
       onOpen={() => openDesignProject(project.id)}
       onToggle={() => selection?.onToggle(project.id)}
       onQuickToggle={selection?.onQuickToggle ? () => selection.onQuickToggle!(project.id) : undefined}
+      onQuickCreate={actions?.onCreateWithProject ? () => actions.onCreateWithProject!(project) : undefined}
       preview={
         <span className="om-asset-preview om-media-surface" data-kind="design">
           {previewSrc ? (
@@ -771,6 +772,7 @@ function MotionProjectTile({
       onOpen={() => navigateToMotionProject(project.id)}
       onToggle={() => selection?.onToggle(project.id)}
       onQuickToggle={selection?.onQuickToggle ? () => selection.onQuickToggle!(project.id) : undefined}
+      onQuickCreate={actions?.onCreateWithProject ? () => actions.onCreateWithProject!(project) : undefined}
       preview={<MotionProjectThumb project={project} isTeamWorkspace={isTeamWorkspace} active={active} />}
       caption={
         <span className="om-asset-tile-caption">

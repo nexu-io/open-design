@@ -123,29 +123,17 @@ If you manage the installation, protect and back up `triggers/<id>.hmac` with th
 
 ---
 
-## Cross-Platform Desktop Architecture (`desktop/`)
+## Desktop Client
 
-OpenMotion's desktop wrapper lives in the standalone `desktop/` package so root `package.json` and headless npm/Docker distributions stay clean and free of Electron native binaries.
+The desktop client is not part of this project. It lives at the repository root in `apps/desktop`, `packages/` and `packaging`; start from the root `AGENTS.md`. The earlier Electron wrapper that lived in `desktop/` has been removed.
 
-| OS | Window Titlebar & Safe Area | Window Controls | Packaging Targets |
-| --- | --- | --- | --- |
-| **macOS** | `titleBarStyle: 'hiddenInset'`, `trafficLightPosition: { x: 14, y: 15 }`, header left inset `78px` (collapses to `0px` in fullscreen) | Native macOS traffic lights | `.dmg` + `.zip` (`arm64`, `x64`) |
-| **Windows** | `titleBarStyle: 'hidden'` + dynamic theme-synced `titleBarOverlay`, header right inset `138px` | Native Windows caption overlay | NSIS installer (`.exe`) + Portable (`x64`, `arm64`) |
-| **Linux** | Frameless custom header (`insetRight: 132px`) or native window frame (`APP_LINUX_NATIVE_FRAME=1`) | Shared `IconButton` window controls (`Minimize`, `Maximize/Restore`, `Close`) | `AppImage`, `.deb`, `.rpm` (`x64`, `arm64`) |
-
-### Desktop Lifecycle & Support Features
-
-- **Branded Frameless Splash Screen (`desktop/src/splash.ts`, `desktop/src/splash.html`)**: Displays the OpenMotion mark and status while the local Node sidecar boots, with OS light/dark parity, reduced-motion support, and interactive **Retry** / **Export Logs** actions if startup fails.
-- **Sidecar Supervision (`desktop/src/sidecar.ts`)**: Launches `server.ts` on a free `127.0.0.1` loopback port with isolated `<userData>/workspace` data storage and awaits `/api/health`, terminating cleanly on quit or before auto-update relaunch.
-- **Structured Desktop Logs & Redacted Diagnostics (`desktop/src/logger.ts`, `scripts/diagnostics.mjs`)**: Writes bounded, secret-redacted `main.log`, `renderer.log`, `sidecar.log`, `gpu-info.json`, and crash detection markers (`session-state.json`) under `<userData>/logs/desktop/` and automatically bundles them into `logs/desktop/` when exporting diagnostic ZIPs.
-- **Native Menus & Auto-Updater (`desktop/src/menu.ts`, `desktop/src/updater.ts`)**: Exposes **Check for Updates…** (`electron-updater` over GitHub Releases `stable`/`beta`), **Export Diagnostic Logs…**, **Report an Issue…**, and **Join Community** (Feishu Group / Discord).
+Studio keeps its host detection (`shared/platform-host.ts`, `studio/src/utils/platformHost.ts`) and the server keeps `/auth/desktop/*`, so copies of the earlier wrapper that are already installed continue to load Studio.
 
 ---
 
 ## Deployment Modes & Unified Development
 
 - **Web dev with HMR**: `npm run dev:web` starts `server.ts` + Vite dev server (`studio/vite.dev.config.ts`) with `/mcp`, `/motion-api`, and WS proxies.
-- **Desktop dev with HMR**: `npm run dev:desktop` starts the same backend + Vite dev server and launches Electron against the live Vite URL so frontend edits reload immediately in Desktop.
 - **Cloud / Self-Hosted Docker**: `docker compose -f deploy/docker-compose.cloud.yml up -d` runs OpenMotion in `APP_DEPLOYMENT_MODE=cloud` behind your TLS reverse proxy, exposing `/mcp` with mandatory Bearer token auth and accepting `local-bridge` workers from macOS, Windows, and Linux workstations.
 
 ---

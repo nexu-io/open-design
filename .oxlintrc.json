@@ -3,7 +3,7 @@
   "ignorePatterns": ["products/**"],
   "overrides": [
     {
-      "files": ["scripts/ci-env.ts"],
+      "files": ["scripts/ci-env.ts", "apps/desktop/tests/real-electron.mjs"],
       "rules": { "od/no-process-env": "off" }
     }
   ]
