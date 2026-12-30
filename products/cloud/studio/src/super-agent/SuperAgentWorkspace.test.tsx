@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { seedHomeDraft } from './homeDraft.test-utils';
 import { typeInComposer, isTemplateCatalogRequest, checkSceneFilters, checkTemplateReplacement } from './motionComposer.test-utils';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -769,11 +770,7 @@ it('keeps unedited starter prompt, parked studio drafts, and guest draft across 
 
   const changeChat = vi.fn();
   await renderNewConversation(null, changeChat);
-  // Click an unedited Create starter card ("Product launch film").
-  const launchStarter = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
-    .find(btn => btn.textContent?.includes('Product launch film'))!;
-  expect(launchStarter).toBeDefined();
-  await act(async () => launchStarter.click());
+  await seedHomeDraft('Product launch film');
   const starterText = getComposerEditor(container).textContent ?? '';
   expect(starterText.length).toBeGreaterThan(20);
 
@@ -835,10 +832,7 @@ it('parks vertical studio drafts when opening a feature mode and never resurrect
 
   // 2. Picking a Create starter, switching to Coding, typing an unrelated prompt, then Clear mode must not resurrect the starter.
   await renderWithMode(null);
-  const launchStarter = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
-    .find(btn => btn.textContent?.includes('Product launch film'))!;
-  expect(launchStarter).toBeDefined();
-  await act(async () => launchStarter.click());
+  await seedHomeDraft('Product launch film');
   expect(container.querySelector('.om-sa-template-chip')?.textContent).toContain('Product launch film');
   await renderWithMode('coding');
   await typeInComposer(getComposerEditor(container), 'Explain React hooks');
@@ -874,10 +868,7 @@ it('clears an active Create starter template when the user explicitly attaches a
     return fallback(input, init);
   });
   await renderNewConversation(null, vi.fn());
-  const brandStarter = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
-    .find(btn => btn.textContent?.includes('Interactive brand site'))!;
-  expect(brandStarter).toBeDefined();
-  await act(async () => brandStarter.click());
+  await seedHomeDraft('Interactive brand site');
   expect(container.querySelector('.om-sa-template-chip')?.textContent).toContain('Interactive brand site');
 
   // Open + menu -> Templates -> select custom-saas-kit.
@@ -1123,9 +1114,7 @@ it.each([
     return fallback(input, init);
   };
   await renderNewConversation(null, vi.fn());
-  const card = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
-    .find(item => item.textContent?.includes(label))!;
-  await act(async () => card.click());
+  await seedHomeDraft(label);
   await flush();
   await typeInComposer(getComposerEditor(), brief, { clear: true });
   expect(turns).toHaveLength(0);
@@ -1163,9 +1152,8 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   expect(homeComposer?.querySelector('.om-sa-composer-editor')).toBeTruthy();
   expect(homeComposer?.querySelector('.om-sa-example-text')?.textContent).toBeTruthy();
   expect(homeComposer?.querySelector('.om-sa-example-hint kbd')?.textContent).toBe('Tab');
-  const examples = homeComposer.nextElementSibling!;
-  expect(examples.classList.contains('om-sa-prompt-starters')).toBe(true);
-  expect(examples.nextElementSibling?.classList.contains('om-home-task-row')).toBe(true);
+  expect(homeComposer.nextElementSibling?.classList.contains('om-home-task-row')).toBe(true);
+  expect(container.querySelector('.om-sa-home > .om-sa-prompt-starters, .om-sa-starter-grid')).toBeNull();
   expect(container.querySelector('.om-sa-home')?.textContent).not.toContain('Explore more');
   expect(container.querySelector('.om-sa-stream > .om-sa-stream-head')).toBeTruthy();
   expect(container.querySelector('.om-sa-center-slot [aria-label="Artifact Viewer"]')).toBeNull();
@@ -1209,9 +1197,7 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
 
   // An inline mention stays in the user's paragraph while examples change below it.
   const pick = async (label: string) => {
-    const button = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
-      .find(item => item.textContent?.includes(label))!;
-    await act(async () => button.click());
+    await seedHomeDraft(label);
     await flush();
   };
   const editor = getComposerEditor();

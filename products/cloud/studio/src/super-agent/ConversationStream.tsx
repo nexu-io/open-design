@@ -1146,7 +1146,7 @@ export function ConversationStream({
     return () => window.clearInterval(timer);
   }, [active, showPromptSuggestions, pauseMotionPrompts, pauseHomePrompts, isHomeComposer, placeholderPrompts.length]);
   useEffect(() => {
-    if (!active || !showPromptStarters || routeCtx.suppressed) return;
+    if (!active || isHomeComposer || !showPromptStarters || routeCtx.suppressed) return;
     trackV2ElementViewed(
       {
         page: routeCtx.page,
@@ -1156,7 +1156,7 @@ export function ConversationStream({
       },
       { viewKey: `onboarding_prompt_starters:${starterStudio}`, studio: routeCtx.studio },
     );
-  }, [active, showPromptStarters, starterStudio, routeCtx.suppressed, routeCtx.page, routeCtx.scene, routeCtx.studio]);
+  }, [active, isHomeComposer, showPromptStarters, starterStudio, routeCtx.suppressed, routeCtx.page, routeCtx.scene, routeCtx.studio]);
   const preserveStudioDraft = activeMode?.id === 'motion' || activeMode?.id === 'design';
   // Keep Create on its own landing page and draft. Only Send enters the game remix flow.
   const setHomeGame = useCallback((game: ReturnType<typeof gameStarterOptions>) => {
@@ -3654,24 +3654,6 @@ export function ConversationStream({
               }}
               onHomePrompt={applyHomeExample}
               composer={landingComposer}
-              examples={isHomeComposer && showPromptStarters && (
-                <div className="om-sa-prompt-starters" role="group" aria-label={t('Quick start prompts')} data-composer-source>
-                  {visibleStarters.map((starter, index) => (
-                    <PromptStarterCard
-                      key={starter.id}
-                      coverUrl={starter.coverUrl}
-                      title={starter.hint}
-                      preview={starter.preview}
-                      onClick={() => {
-                    dismissStarterHand();
-                    applyStarterPrompt(starter, index + 1);
-                  }}
-                    >
-                      <span className="om-sa-prompt-starter-title">{starter.label}</span>
-                    </PromptStarterCard>
-                  ))}
-                </div>
-              )}
             />
           )
         ) : (
