@@ -9,7 +9,10 @@ import { createStatefulJobDb, makeJobRow, SILENT_LOGGER, WID } from './media-que
 const funded: GatewayBillingSummary = { plan: 'plus', mediaEntitlement: 'included', hasWalletBalance: true };
 const scope = { workspaceId: WID, actorId: 'member-1', modality: 'video', modelId: 'happywan-lite' } as const;
 
-function setup(summary: GatewayBillingSummary | Error = funded) {
+function setup(
+  summary: GatewayBillingSummary | Error = funded,
+  duringRefresh?: (store: InMemoryMediaQueueCoordinationStore) => Promise<void>,
+) {
   const coordination = new InMemoryMediaQueueCoordinationStore();
   const row = makeJobRow();
   Object.assign(row.inputPayload, {
@@ -22,6 +25,7 @@ function setup(summary: GatewayBillingSummary | Error = funded) {
     async listMediaModels() { return []; },
     async getBillingSummary(ctx, options) {
       calls.push(['billing', ctx.workspaceId, ctx.externalWorkspaceId, ctx.appUserId, options?.refresh]);
+      await duringRefresh?.(coordination);
       if (summary instanceof Error) throw summary;
       return summary;
     },
@@ -55,6 +59,30 @@ it('submits a paid job inside the 45s wallet block after refreshing the same wor
   assert.deepEqual(calls, [refresh, submit]);
 });
 
+for (const route of ['legacy', 'sdk']) {
+  for (const code of ['billing_past_due', 'quota_exceeded']) {
+    it(`honors ${code} recorded during the ${route} wallet refresh before submitting`, async () => {
+      const { block, row, run, calls } = setup(funded, async store => {
+        await store.setBalanceBlock({
+          workspaceId: WID, actorId: scope.actorId, errorCode: code, errorMessage: 'New account restriction', ttlMs: 45_000,
+        });
+      });
+      row.inputPayload.__velaRoute = route;
+      await block();
+      await assert.rejects(run(), { code, status: 402, message: 'New account restriction' });
+      assert.deepEqual(calls, [refresh]);
+    });
+  }
+
+  it(`allows a funded Free workspace to retry on the ${route} route`, async () => {
+    const { block, row, run, calls } = setup({ ...funded, plan: 'free', mediaEntitlement: 'not-included' });
+    row.inputPayload.__velaRoute = route;
+    await block();
+    assert.equal((await run()).state, 'polling');
+    assert.deepEqual(calls, [refresh, submit]);
+  });
+}
+
 it('does not refresh billing on the healthy submission path', async () => {
   const { run, calls } = setup();
   assert.equal((await run()).state, 'polling');
@@ -72,6 +100,9 @@ it('still honors the concurrency cooldown after wallet recovery', async () => {
 });
 
 const blocked: Record<string, GatewayBillingSummary | Error> = {
+  'Free grant without wallet funds': { plan: 'free', mediaEntitlement: 'not-included', hasBalance: true, hasWalletBalance: false },
+  'Free wallet with unknown eligibility': { ...funded, plan: 'free', mediaEntitlement: 'unknown' },
+  'unavailable Free wallet': { ...funded, plan: 'free', mediaEntitlement: 'not-included', unavailable: true },
   'zero wallet with other credits': { ...funded, hasBalance: true, hasWalletBalance: false },
   'unconfirmed wallet': { plan: 'plus', mediaEntitlement: 'included', hasBalance: true },
   'unknown entitlement': { ...funded, mediaEntitlement: 'unknown' },

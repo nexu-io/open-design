@@ -435,6 +435,12 @@ export function createPlatformModelGateway(
   });
 }
 
+export function isFundedFreeWorkspace(billing: GatewayBillingSummary | null | undefined): boolean {
+  return billing?.mediaEntitlement === 'not-included'
+    && billing.plan?.trim().toLowerCase() === 'free'
+    && billing.hasWalletBalance === true;
+}
+
 export function buildGatewayStatus(
   models: readonly Model[],
   defaultModels: WorkspaceDefaultModels,
@@ -447,7 +453,7 @@ export function buildGatewayStatus(
     : billing?.signupGrant?.allowedModels.includes(NB3_LITE_MODEL);
   const grantExpiry = usage ? usage.expiresAt : billing?.signupGrant?.expiresAt;
   const nonIncluded = billing?.mediaEntitlement === 'not-included';
-  const freeWallet = nonIncluded && billing?.plan?.trim().toLowerCase() === 'free' && billing.hasWalletBalance === true;
+  const freeWallet = isFundedFreeWorkspace(billing);
   const entitledModelIds: string[] = [];
   const signupGrantOnlyModelIds: string[] = [];
   const imageIds = new Set<string>();

@@ -20,6 +20,7 @@ import { defaultVisibilityForWorkspace } from '../auth/resource-visibility.ts';
 import {
   GatewayError,
   hasSpendableWalletBalance,
+  isFundedFreeWorkspace,
   type GatewayTaskOutput,
   type GatewayTaskPollResult,
   type GatewayUploadedInput,
@@ -260,13 +261,17 @@ async function delayWithSignal(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+function isModelWalletBlock(block: BalanceCircuitBlock): boolean {
+  // Account-wide quota and past-due blocks can carry a generic 402 code.
+  return !block.accountWide && isWalletInsufficientBalanceCode(block.errorCode);
+}
+
 async function walletBlockResolved(
   { gateway, logger }: Pick<MediaGenerateDeps, 'gateway' | 'logger'>,
   ctx: GatewayCallContext,
   block: BalanceCircuitBlock,
 ): Promise<boolean> {
-  // Account-wide quota and past-due blocks can carry a generic 402 code.
-  if (block.accountWide || !isWalletInsufficientBalanceCode(block.errorCode)) return false;
+  if (!isModelWalletBlock(block)) return false;
   if (!ctx.externalWorkspaceId?.trim() || !gateway.getBillingSummary) return false;
   // A top-up may have cleared the API circuit while this model block is still live.
   // Keep the block for other jobs unless they independently confirm spendable wallet funds.
@@ -275,7 +280,8 @@ async function walletBlockResolved(
     return null;
   });
   ctx.signal.throwIfAborted();
-  return billing?.mediaEntitlement === 'included' && !billing.unavailable && billing.hasWalletBalance === true;
+  if (!billing || billing.unavailable || billing.hasWalletBalance !== true) return false;
+  return billing.mediaEntitlement === 'included' || isFundedFreeWorkspace(billing);
 }
 
 async function writeGatewayOutputToFile(
@@ -867,13 +873,20 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         && !spec.requireSignupGrant
         && deps.coordination
       ) {
-        const balanceBlock = await deps.coordination.getBalanceBlock({
+        const balanceScope = {
           workspaceId,
           actorId: balanceActorId,
           modality: spec.modality,
           modelId: spec.modelId,
-        });
-        if (balanceBlock && !(await walletBlockResolved(deps, callCtx, balanceBlock))) {
+        };
+        let balanceBlock = await deps.coordination.getBalanceBlock(balanceScope);
+        if (balanceBlock && await walletBlockResolved(deps, callCtx, balanceBlock)) {
+          // A concurrent worker can record an account restriction while AMR refreshes the wallet.
+          const latest = await deps.coordination.getBalanceBlock(balanceScope);
+          callCtx.signal.throwIfAborted();
+          balanceBlock = latest && isModelWalletBlock(latest) ? null : latest;
+        }
+        if (balanceBlock) {
           submitRefused = true;
           throw new GatewayError(balanceBlock.errorCode, balanceBlock.errorMessage, {
             status: 402,
