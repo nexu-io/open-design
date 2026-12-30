@@ -1121,7 +1121,12 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       authMode: deps.config.AUTH_MODE, cache: deps.cache,
     });
     const checked = expected !== undefined && rawSession ? await resolveSession(rawSession) : null;
-    if (expected !== undefined && !checked) return c.json({ ok: true, status: 'no_session' });
+    if (expected !== undefined && !checked) {
+      return c.json({ ok: true, status: 'no_session' }, 200, {
+        'cache-control': 'no-store',
+        'clear-site-data': '"cache"',
+      });
+    }
     if (expected !== undefined && (!checked?.auth.appUserId || encodeURIComponent(checked.auth.appUserId) !== expected)) {
       return c.json({ ok: false, code: 'ACCOUNT_MISMATCH' }, 409);
     }

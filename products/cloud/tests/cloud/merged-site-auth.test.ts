@@ -212,6 +212,11 @@ describe('merged-host sign-in routes', () => {
     });
     assert.equal(fromSite.status, 200);
     assert.equal(fromSite.headers.get('clear-site-data'), '"cache"');
+    const idempotentNoSession = await api.request('/auth/logout', {
+      method: 'POST', headers: { ...GATEWAY, origin: MERGED_ORIGIN, 'x-expected-app-user-id': 'usr_expired' },
+    });
+    assert.equal(idempotentNoSession.status, 200);
+    assert.equal(idempotentNoSession.headers.get('clear-site-data'), '"cache"');
     const foreign = await api.request('/auth/logout', { method: 'POST', headers: { ...GATEWAY, origin: 'https://other.example.test' } });
     assert.equal(foreign.status, 403);
     assert.equal(foreign.headers.get('clear-site-data'), null);
