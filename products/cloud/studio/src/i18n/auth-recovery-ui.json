@@ -85,6 +85,7 @@
     "This code has expired. Send a new code.": "验证码已过期，请重新发送",
     "Verification code delivery is temporarily unavailable. Try again later.": "验证码暂时无法发送，请稍后重试。",
     "We couldn’t verify your account. Generation is unavailable.": "暂时无法验证你的账号，无法开始生成。",
+    "Submit manually after you sign in.": "登录后请手动提交。",
     "Draft saved. Generation will start automatically after you sign in.": "草稿已保存，登录后将自动开始生成。",
     "Message saved. It will be sent automatically after you sign in.": "消息已保存，登录后将自动发送。",
     "Check your attachments before sending. Your message was not sent.": "消息未发送，请检查附件后再发送。"
@@ -175,6 +176,7 @@
     "This code has expired. Send a new code.": "このコードは有効期限が切れています。新しいコードを送信してください。",
     "Verification code delivery is temporarily unavailable. Try again later.": "現在、確認コードを送信できません。しばらくしてからもう一度お試しください。",
     "We couldn’t verify your account. Generation is unavailable.": "アカウントを確認できないため、生成を開始できません。",
+    "Submit manually after you sign in.": "ログイン後に手動で送信してください。",
     "Draft saved. Generation will start automatically after you sign in.": "下書きを保存しました。ログイン後に自動で生成を開始します。",
     "Message saved. It will be sent automatically after you sign in.": "メッセージを保存しました。ログイン後に自動で送信します。",
     "Check your attachments before sending. Your message was not sent.": "メッセージは送信されませんでした。添付ファイルを確認してください。"
@@ -265,6 +267,7 @@
     "This code has expired. Send a new code.": "코드가 만료되었습니다. 새 코드를 보내세요.",
     "Verification code delivery is temporarily unavailable. Try again later.": "지금은 인증 코드를 보낼 수 없습니다. 나중에 다시 시도하세요.",
     "We couldn’t verify your account. Generation is unavailable.": "계정을 확인할 수 없어 생성을 시작할 수 없습니다.",
+    "Submit manually after you sign in.": "로그인 후 직접 제출해 주세요.",
     "Draft saved. Generation will start automatically after you sign in.": "초안을 저장했습니다. 로그인하면 자동으로 생성을 시작합니다.",
     "Message saved. It will be sent automatically after you sign in.": "메시지를 저장했습니다. 로그인하면 자동으로 전송됩니다.",
     "Check your attachments before sending. Your message was not sent.": "메시지를 보내지 못했습니다. 첨부 파일을 확인하세요."
@@ -355,6 +358,7 @@
     "This code has expired. Send a new code.": "Dieser Code ist abgelaufen. Fordere einen neuen Code an.",
     "Verification code delivery is temporarily unavailable. Try again later.": "Der Bestätigungscode kann derzeit nicht gesendet werden. Versuche es später erneut.",
     "We couldn’t verify your account. Generation is unavailable.": "Dein Konto konnte für die Generierung nicht bestätigt werden.",
+    "Submit manually after you sign in.": "Nach der Anmeldung bitte manuell absenden.",
     "Draft saved. Generation will start automatically after you sign in.": "Entwurf gespeichert. Die Generierung startet nach der Anmeldung automatisch.",
     "Message saved. It will be sent automatically after you sign in.": "Nachricht gespeichert. Sie wird nach der Anmeldung automatisch gesendet.",
     "Check your attachments before sending. Your message was not sent.": "Nachricht nicht gesendet. Prüfe vor dem Senden die Anhänge."
@@ -445,6 +449,7 @@
     "This code has expired. Send a new code.": "Ce code a expiré. Demandez-en un nouveau.",
     "Verification code delivery is temporarily unavailable. Try again later.": "L’envoi du code est momentanément indisponible. Réessayez plus tard.",
     "We couldn’t verify your account. Generation is unavailable.": "Impossible de vérifier votre compte pour lancer la génération.",
+    "Submit manually after you sign in.": "Envoyez votre demande manuellement après la connexion.",
     "Draft saved. Generation will start automatically after you sign in.": "Brouillon enregistré. La génération démarrera automatiquement après la connexion.",
     "Message saved. It will be sent automatically after you sign in.": "Message enregistré. Il sera envoyé automatiquement après la connexion.",
     "Check your attachments before sending. Your message was not sent.": "Message non envoyé. Vérifiez les pièces jointes avant l’envoi."
@@ -535,6 +540,7 @@
     "This code has expired. Send a new code.": "Срок действия кода истёк. Запросите новый.",
     "Verification code delivery is temporarily unavailable. Try again later.": "Сейчас не удаётся отправить код. Попробуйте позже.",
     "We couldn’t verify your account. Generation is unavailable.": "Не удалось подтвердить ваш аккаунт для генерации.",
+    "Submit manually after you sign in.": "После входа отправьте запрос вручную.",
     "Draft saved. Generation will start automatically after you sign in.": "Черновик сохранён. После входа генерация начнётся автоматически.",
     "Message saved. It will be sent automatically after you sign in.": "Сообщение сохранено. После входа оно отправится автоматически.",
     "Check your attachments before sending. Your message was not sent.": "Сообщение не отправлено. Проверьте вложения перед отправкой."
@@ -625,6 +631,7 @@
     "This code has expired. Send a new code.": "Este código ha caducado. Solicita uno nuevo.",
     "Verification code delivery is temporarily unavailable. Try again later.": "El envío del código no está disponible por ahora. Inténtalo más tarde.",
     "We couldn’t verify your account. Generation is unavailable.": "No pudimos verificar tu cuenta para iniciar la generación.",
+    "Submit manually after you sign in.": "Envía tu solicitud manualmente después de iniciar sesión.",
     "Draft saved. Generation will start automatically after you sign in.": "Borrador guardado. La generación comenzará automáticamente al iniciar sesión.",
     "Message saved. It will be sent automatically after you sign in.": "Mensaje guardado. Se enviará automáticamente al iniciar sesión.",
     "Check your attachments before sending. Your message was not sent.": "El mensaje no se envió. Revisa los archivos adjuntos antes de enviarlo."
@@ -715,6 +722,7 @@
     "This code has expired. Send a new code.": "Este código expirou. Envie um novo.",
     "Verification code delivery is temporarily unavailable. Try again later.": "O envio do código está indisponível no momento. Tente mais tarde.",
     "We couldn’t verify your account. Generation is unavailable.": "Não foi possível verificar sua conta para iniciar a geração.",
+    "Submit manually after you sign in.": "Envie sua solicitação manualmente após fazer login.",
     "Draft saved. Generation will start automatically after you sign in.": "Rascunho salvo. A geração começará automaticamente após o login.",
     "Message saved. It will be sent automatically after you sign in.": "Mensagem salva. Ela será enviada automaticamente após o login.",
     "Check your attachments before sending. Your message was not sent.": "Mensagem não enviada. Confira os anexos antes de enviar."
@@ -805,6 +813,7 @@
     "This code has expired. Send a new code.": "Questo codice è scaduto. Richiedine uno nuovo.",
     "Verification code delivery is temporarily unavailable. Try again later.": "L’invio del codice non è al momento disponibile. Riprova più tardi.",
     "We couldn’t verify your account. Generation is unavailable.": "Non è stato possibile verificare il tuo account per avviare la generazione.",
+    "Submit manually after you sign in.": "Invia la richiesta manualmente dopo aver effettuato l’accesso.",
     "Draft saved. Generation will start automatically after you sign in.": "Bozza salvata. La generazione partirà automaticamente dopo l’accesso.",
     "Message saved. It will be sent automatically after you sign in.": "Messaggio salvato. Verrà inviato automaticamente dopo l’accesso.",
     "Check your attachments before sending. Your message was not sent.": "Messaggio non inviato. Controlla gli allegati prima di inviarlo."
@@ -895,6 +904,7 @@
     "This code has expired. Send a new code.": "Bu kodun süresi doldu. Yeni bir kod gönderin.",
     "Verification code delivery is temporarily unavailable. Try again later.": "Doğrulama kodu şu anda gönderilemiyor. Daha sonra tekrar deneyin.",
     "We couldn’t verify your account. Generation is unavailable.": "Üretimi başlatmak için hesabınızı doğrulayamadık.",
+    "Submit manually after you sign in.": "Oturum açtıktan sonra isteğinizi kendiniz gönderin.",
     "Draft saved. Generation will start automatically after you sign in.": "Taslak kaydedildi. Oturum açtığınızda üretim otomatik olarak başlayacak.",
     "Message saved. It will be sent automatically after you sign in.": "Mesaj kaydedildi. Oturum açtığınızda otomatik olarak gönderilecek.",
     "Check your attachments before sending. Your message was not sent.": "Mesaj gönderilmedi. Göndermeden önce ekleri kontrol edin."

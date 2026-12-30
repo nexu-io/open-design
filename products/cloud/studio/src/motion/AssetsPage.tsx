@@ -73,6 +73,7 @@ import { AssetGenerationPlaceholder } from './AssetGenerationPlaceholder';
 import { MediaGenerationHistory } from './MediaGenerationHistory';
 import { useAssetJobRecovery } from './useAssetJobRecovery';
 import { assetRequest, uploadLibraryAsset } from './assetClient';
+import { requestStudioGeneration } from './studioAssetGeneration';
 import { captureVideoLastFrame } from './videoLastFrame';
 import { getPrivateCacheEpoch, getPrivateStorageEpoch, subscribePrivateCacheInvalidation } from './swrCache';
 import { peekCachedAssetHistory, saveCachedAssetHistory } from './assetCache';
@@ -636,13 +637,14 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       return typeof mod.loadGateway === 'function' ? (await mod.loadGateway()).models : undefined;
     });
     assertRetryEpoch(accountEpoch, getPrivateCacheEpoch);
-    const { job: next } = await assetRequest<{ job: GenerationJob }>({ ...request, draftEpoch, ...(submission ? { [generationSubmission]: submission } : {}) });
+    const { job: next } = await requestStudioGeneration(studio, { ...request, draftEpoch, ...(submission ? { [generationSubmission]: submission } : {}) });
     assertRetryEpoch(accountEpoch, getPrivateCacheEpoch);
     registerGeneratedJob(next);
   };
   const retryFailedSoundJob = async (job: GenerationJob) => {
-    const { job: next } = await assetRequest<{ job: GenerationJob }>({
-      action: 'generate', requestId: crypto.randomUUID(), draftEpoch,
+    const { job: next } = await requestStudioGeneration(studio, {
+      action: 'generate', draftEpoch,
+      requestId: crypto.randomUUID(),
       modality: 'audio',
       prompt: job.prompt,
       model: job.model.id,
@@ -1066,7 +1068,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
         soundReferenceUpload.current?.click();
       } : undefined} />
   ) : <AssetComposer
-    studio={studioForm} dockCardRef={inDock ? dockCardRef : undefined} composerLayout={inDock ? 'dock' : 'sidebar'} dockHeader={inDock ? studio?.dockSceneSwitcher : undefined} dockCollapsed={canCollapseDock && dockCollapsed} canCollapseDock={canCollapseDock} onDockCollapsedChange={setDockCollapsedState} key={taskEpoch} active={active} draft={draft} setDraft={setDraft} promptAppliedToken={promptAppliedToken} agentReferences={agentReferences} setAgentReferences={setAgentReferences} jobs={jobs} showCurrentJob={Boolean(selected) || (!mediaGenerations && !selectedJobInGallery)} mode={mode} onMode={next => { if (next !== mode) tracking.reportAssetsClick('asset_create', 'mode_switch', { task_mode: next }); setMode(next); }} taskIds={taskIds} history={history} selectingTask={selectingTask}
+    studio={studioForm} generationStudio={studio} dockCardRef={inDock ? dockCardRef : undefined} composerLayout={inDock ? 'dock' : 'sidebar'} dockHeader={inDock ? studio?.dockSceneSwitcher : undefined} dockCollapsed={canCollapseDock && dockCollapsed} canCollapseDock={canCollapseDock} onDockCollapsedChange={setDockCollapsedState} key={taskEpoch} active={active} draft={draft} setDraft={setDraft} promptAppliedToken={promptAppliedToken} agentReferences={agentReferences} setAgentReferences={setAgentReferences} jobs={jobs} showCurrentJob={Boolean(selected) || (!mediaGenerations && !selectedJobInGallery)} mode={mode} onMode={next => { if (next !== mode) tracking.reportAssetsClick('asset_create', 'mode_switch', { task_mode: next }); setMode(next); }} taskIds={taskIds} history={history} selectingTask={selectingTask}
     onNew={() => {
       if (!studio) { clearGuestStudioAutoSubmit('assets/create'); clearPersistedStudioDraft('assets/create'); }
       startDraft(mode === 'agent' ? draft : { modality: draft.modality, prompt: '', references: [] }, mode);

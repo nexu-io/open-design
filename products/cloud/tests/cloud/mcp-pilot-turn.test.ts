@@ -185,6 +185,9 @@ describe('Pilot turn tokens on cloud /mcp (OPEND-6188)', () => {
       'opendesign_capability_run',
       'opendesign_job_read',
       'opendesign_job_write',
+      'opendesign_image_search',
+      'opendesign_image_import',
+      'opendesign_web_search',
       'opendesign_automation',
     ]) {
       const body = await callTool(app, token, name, {});

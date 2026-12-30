@@ -345,7 +345,7 @@ export function registerChatSubmissionTests(
       agents: [{ id: 'codex', label: 'Codex', installed: true, auth: 'signed-in', models: [{ id: 'gpt-5', label: 'GPT-5' }] }] }],
   });
 
-  it.each(['account', 'workspace', 'account and back'])('keeps the Send owner across a pending attachment PATCH (%s)', async change => {
+  it.each(['account', 'workspace', 'account and back', 'balance refresh', 'replacement account'])('keeps the Send owner across a pending attachment PATCH (%s)', async change => {
     const harness = setup();
     const chat = harness.handoffChat;
     const path = SUPER_AGENT_API + '/chats/' + chat.id;
@@ -353,8 +353,16 @@ export function registerChatSubmissionTests(
       state: 'signed-in', userId, activeWorkspace: { id },
     } as Parameters<typeof bindChatAccount>[0]);
     setCachedCloudDisklessMode(true);
-    onTestFinished(() => { bindChatAccount(null); setCachedCloudDisklessMode(null); });
-    bind('first', 'shared');
+    onTestFinished(() => { bindChatAccount(null); setPrivateSwrIdentity(null); setCachedCloudDisklessMode(null); });
+    const publishScope = change === 'balance refresh' || change === 'replacement account';
+    let account = 'first';
+    const publish = (userId: string) => {
+      account = userId;
+      bind(userId, 'shared');
+      setPrivateSwrIdentity({ userId, workspaceId: 'shared' });
+    };
+    if (publishScope) publish('first');
+    else bind('first', 'shared');
 
     // A playable template copy is saved as an artifact on the open chat before its turn starts.
     const template = { ...communityGames[0], id: 'starter', external: undefined, multiplayer: false, templatePublicationId: 'test-publication' };
@@ -368,6 +376,9 @@ export function registerChatSubmissionTests(
     globalThis.fetch = async (input, init) => {
       const url = String(input);
       if (url.includes('/agent-runtimes')) return cloudRuntimes();
+      if (publishScope && url.includes('/account/summary')) {
+        return Response.json({ authenticated: true, user: { id: account }, activeWorkspace: { id: 'shared' } });
+      }
       if (url.endsWith('/games/starter/remix')) return Response.json({
         game: { ...template, id: 'copy', source: 'mine', status: 'ready', remixOf: template.id }, agentInstruction: 'Edit this copy.',
       });
@@ -394,14 +405,34 @@ export function registerChatSubmissionTests(
     expect(JSON.parse(String(saving!.body))).toMatchObject({ addArtifact: { projectId: 'copy' } });
     expect(turns).toHaveLength(0);
 
-    // Change the confirmed binding alone so cache invalidation cannot mask a late owner lookup.
     await act(async () => {
-      if (change === 'workspace') bind('first', 'other');
-      else bind('second', 'shared');
-      if (change === 'account and back') bind('first', 'shared');
+      if (change === 'balance refresh') dispatchPrivateAccountChanged(false);
+      else if (change === 'replacement account') publish('second');
+      else {
+        // Change the confirmed binding alone so cache invalidation cannot mask a late owner lookup.
+        if (change === 'workspace') bind('first', 'other');
+        else bind('second', 'shared');
+        if (change === 'account and back') bind('first', 'shared');
+      }
     });
     await act(async () => save.resolve(Response.json({ conversation: chat })));
+    if (change === 'replacement account') {
+      const container = getContainer();
+      expect(turns).toHaveLength(0);
+      expect(getComposerEditor(container).textContent).toBe('');
+      expect(container.textContent).not.toContain('Change the background');
+      expect(container.textContent).not.toContain('source.png');
+      expect(container.querySelector('[aria-label="source.png"]')).toBeNull();
+      // An account switch exits the conversation. Only its original owner can recover it on reopening.
+      await harness.render(null);
+      await act(async () => publish('first'));
+      await harness.render(chat.id);
+      await vi.waitFor(() => expect(getComposerEditor(container).textContent).toBe('Change the background'));
+      expect(turns).toHaveLength(0);
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    }
     await vi.waitFor(() => expect(turns).toHaveLength(1));
+    expect(JSON.parse(String(turns[0].body)).text).toBe('Change the background');
     expect(JSON.parse(String(turns[0].body)).attachments).toEqual([
       expect.objectContaining({ id: 'source' }), expect.objectContaining({ id: 'copy' }),
     ]);
@@ -411,7 +442,7 @@ export function registerChatSubmissionTests(
       expect(headers.get('x-studio-draft-workspace-id')).toBe('shared');
     }
     // A fresh lookup after A → B → A would have the same header values but a different binding.
-    expect(turn.mock.calls[0][2]?.binding).toBe(patch.mock.calls[0][2]?.binding);
+    if (change !== 'replacement account') expect(turn.mock.calls[0][2]?.binding).toBe(patch.mock.calls[0][2]?.binding);
   });
 
   it.each(['returned', 'still away', 'switch during read', 'occupied', 'server switched', 'other workspace', 'stale storage', 'failed read'])(

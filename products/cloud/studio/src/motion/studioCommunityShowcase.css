@@ -7,13 +7,14 @@
 }
 .om-studio-community-learn {
   border-radius: var(--motion-radius-full);
-  background: linear-gradient(110deg, var(--motion-yearend-arcade-violet), var(--motion-yearend-arcade-neon));
-  color: var(--motion-yearend-arcade-white);
+  background: var(--motion-promo-green-cta);
+  color: var(--motion-promo-green-cta-ink);
   font-weight: var(--motion-weight-semibold);
   text-decoration: none;
 }
 .om-studio-community-learn:is(:hover, :focus-visible) {
-  filter: brightness(1.05);
+  background: var(--motion-promo-green-cta-hover);
+  filter: none;
   text-decoration: none;
 }
 .om-studio-community-learn:active {

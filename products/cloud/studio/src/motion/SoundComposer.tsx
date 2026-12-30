@@ -34,7 +34,9 @@ import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
 import { chosenParameterKeys, withCapabilityChoice } from './studioDraftChoices';
 import type { AssetDraft } from './AssetComposer';
-import { assetRequest } from './assetClient';
+import type { ChatSubmission } from '../../../shared/chat-submission';
+import { captureChatSubmission, generationSubmission } from './chatOwner';
+import { requestStudioGeneration } from './studioAssetGeneration';
 import type { StudioCreation } from './CreativeWorkspace';
 import { GenerationModelPickers, CreationModelPicker } from './GenerationModelPickers';
 import { emptyParameters, requestParameters, type ParameterDraft } from './GenerationParameters';
@@ -60,7 +62,6 @@ import { useWorkspaceChrome } from './WorkspaceFrame';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { RiLoader4Line, RiSettings3Line, RiSparklingFill } from 'open-design-ui/icons';
 
-import { getPrivateCacheEpoch } from './swrCache';
 import { INPUT_LABEL, INPUT_PLACEHOLDER, SUBMIT_LABEL, resolveSoundModels } from './soundComposerOptions';
 import { SoundPromptMeta } from './SoundPromptMeta';
 export { resolveSoundModels } from './soundComposerOptions';
@@ -219,13 +220,13 @@ export function SoundComposer({
   const tags = tabId === 'sfx' ? SOUND_SFX_TAGS : SOUND_MUSIC_TAGS;
   const showStarterChips = effectiveTab === 'music' || effectiveTab === 'sfx' || effectiveTab === 'speech';
 
-  const submit = async (autoRetry = false, resumed = false) => {
+  const submit = async (autoRetry?: { submission?: ChatSubmission }, resumed = false): Promise<void> => {
     if (generation.blocked) return;
     if (!selected || accountNotIncluded || !promptReady || promptTooLong || !referencesReady || busy) return;
-    const started = beginGeneration();
+    const started = beginGeneration(Boolean(autoRetry));
     if (!started) return;
-    const { isCurrent, onRecovered, draftEpoch, finish } = started;
-    const submitEpoch = getPrivateCacheEpoch();
+    const { isCurrent, waitForOwner, onRecovered, draftEpoch, finish } = started;
+    const submission = autoRetry ? autoRetry.submission : generation.submission ?? captureChatSubmission();
     // Keep sources for other audio tools without sending unsupported inputs.
     const references = home && maxReferences === 0 ? [] : draft.references;
     const studioContext = { studio: studio.destination.studio.id, scene: effectiveTab, model: selected.id, ...(activeCapability ? { capabilityId: activeCapability.id } : {}) };
@@ -248,7 +249,8 @@ export function SoundComposer({
       const submittedPrompt = activeCapability
         ? buildCapabilityPrompt(activeCapability.id, draft.prompt, effectiveCapabilityOptions, runtimeCapabilities) || activeCapability.title
         : draft.prompt;
-      const result = await assetRequest<{ job: GenerationJob }>({
+      const result = await requestStudioGeneration(studio, {
+        ...(submission ? { [generationSubmission]: submission } : {}),
         action: 'generate', draftEpoch,
         requestId: crypto.randomUUID(),
         modality: 'audio',
@@ -259,22 +261,21 @@ export function SoundComposer({
         ...(activeCapability ? { capabilityId: activeCapability.id } : {}),
         ...(Object.keys(effectiveCapabilityOptions).length ? { capabilityOptions: effectiveCapabilityOptions } : {}),
         references: references.map(item => item.reference),
-      }, ...generation.args);
+      });
+      await waitForOwner();
       if (!isCurrent()) return;
-      if (getPrivateCacheEpoch() === submitEpoch) {
-        // Deliver even when hidden inside React <Activity> so mode switching never drops accepted jobs.
-        const accepted = result.job.state !== 'failed' && result.job.state !== 'cancelled';
-        const clearHomeMedia = Boolean(studio?.homeMediaControls && accepted);
-        setDraft(current => applySubmittedDraft(
-          current,
-          draft,
-          { model: selected.id, parameters: submitParams },
-          clearHomeMedia,
-          clearHomeMedia,
-        ));
-        if (studio?.homeMediaControls?.onJobs) onCreated(result.job, draft);
-        else onCreated(result.job);
-      }
+      // Deliver even when hidden inside React <Activity> so mode switching never drops accepted jobs.
+      const accepted = result.job.state !== 'failed' && result.job.state !== 'cancelled';
+      const clearHomeMedia = Boolean(studio?.homeMediaControls && accepted);
+      setDraft(current => applySubmittedDraft(
+        current,
+        draft,
+        { model: selected.id, parameters: submitParams },
+        clearHomeMedia,
+        clearHomeMedia,
+      ));
+      if (studio?.homeMediaControls?.onJobs) onCreated(result.job, draft);
+      else onCreated(result.job);
       tracking.reportAssetGenerationSubmit('audio', 'success', references.length, false, studioContext);
     } catch (error) {
       if (!isCurrent()) return;
@@ -287,7 +288,7 @@ export function SoundComposer({
           studioId,
           modality: 'audio',
           provider: selected.provider,
-          onRecovered: resumed ? undefined : onRecovered,
+          onRecovered: resumed ? undefined : () => onRecovered(submission),
         },
         { openModal: mounted.current },
       );
@@ -304,7 +305,7 @@ export function SoundComposer({
     modelId: selected?.id,
     onTrack: trackStudioResume('sound', { page: 'studio', scene: 'audio' }, v2SoundCtx),
     onSubmit: () => generation.resume(accountBalanceLow,
-      () => openBalanceGate({ reason: 'insufficient_balance', pageName: 'creative_studio', studioId, modality: 'audio' }), submit),
+      () => openBalanceGate({ reason: 'insufficient_balance', pageName: 'creative_studio', studioId, modality: 'audio' }), resumed => submit(undefined, resumed)),
   });
   const { signInInFlightRef, runGuestSignIn } = useGuestStudioSignIn({
     active, isGuest: cloudGuestSubmit, draftKey: soundDraftKey, cloudWeb, mountedRef: mounted,

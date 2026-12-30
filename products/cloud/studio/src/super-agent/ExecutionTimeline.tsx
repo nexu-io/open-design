@@ -3938,7 +3938,6 @@ export function GateActionCard({
             </span>
             <strong>{topUpTitle}</strong>
           </div>
-          {meta.tag && <span className="om-sa-action-card-tag" data-tone="warn">{t(meta.tag)}</span>}
         </div>
 
         <div className="om-sa-action-card-body om-sa-action-card-copy">
@@ -3999,7 +3998,6 @@ export function GateActionCard({
             </span>
             <strong>{t(meta.title)}</strong>
           </div>
-          {meta.tag && <span className="om-sa-action-card-tag">{t(meta.tag)}</span>}
         </div>
 
         <div className="om-sa-action-card-body om-sa-action-card-copy">
@@ -4081,7 +4079,6 @@ export function GateActionCard({
     const tierDescription = isUltraUpgrade
       ? t('Unlock 4K output, up to 100 parallel builds, highest priority queue, and up to $8,000/mo quota pool. I’ll continue automatically after upgrade.')
       : t(meta.description);
-    const tierTag = isAlreadyUltra ? planDisplay : isUltraUpgrade ? 'Max → Ultra' : (showCampaignPromo ? t('60% OFF') : meta.tag);
     const tierCta = isAlreadyUltra ? t('More plans') : isUltraUpgrade ? t('Upgrade to Ultra') : ctaLabel;
     return (
       <div
@@ -4100,7 +4097,6 @@ export function GateActionCard({
             </span>
             <strong>{tierTitle}</strong>
           </div>
-          <span className="om-sa-action-card-tag">{tierTag}</span>
         </div>
 
         <div className="om-sa-action-card-body om-sa-action-card-copy">
@@ -4230,7 +4226,6 @@ export function GateActionCard({
             </span>
             <strong>{billingTitle}</strong>
           </div>
-          {meta.tag && <span className="om-sa-action-card-tag" data-tone="warn">{t(meta.tag)}</span>}
         </div>
 
         <div className="om-sa-action-card-body om-sa-action-card-copy">

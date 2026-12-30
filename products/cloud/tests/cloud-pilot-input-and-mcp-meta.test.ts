@@ -38,6 +38,38 @@ function baseGuidanceParams(overrides: Partial<Parameters<typeof pilotDesignRunt
   };
 }
 
+describe('Pilot external URL boundaries (OPEND-10196)', () => {
+  it('answers factual and URL questions without creating a project or running sandbox tools', () => {
+    const guidance = pilotDesignRuntimeGuidance(baseGuidanceParams())!;
+    const consultation = guidance.split('\n').find(line => line.includes('Non-creation questions & consultation'));
+    assert.ok(consultation);
+    assert.match(consultation, /factual Q&A or ordinary URL questions, answer directly without creating a project or running sandbox tools/);
+  });
+
+  it('grounds ordinary lookups and gates visual URL probes on current user intent, even with a prior scenario tag', () => {
+    for (const params of [
+      baseGuidanceParams(),
+      baseGuidanceParams({ entryMode: 'image' }),
+      baseGuidanceParams({ entryMode: 'slides', isSlidesDeck: true }),
+      baseGuidanceParams({ entryMode: 'website', designScenario: 'web-clone' }),
+    ]) {
+      const guidance = pilotDesignRuntimeGuidance(params)!;
+      assert.doesNotMatch(guidance, /For external URLs or web-clone briefs/);
+      assert.match(guidance, /web searches, factual Q&A and ordinary URL questions, never use `bash` or scripts to search, fetch or crawl external URLs/);
+      assert.match(guidance, /only `opendesign_web_search`.*at most 2 calls per turn, 0 if absent or web access is forbidden/);
+      assert.match(guidance, /short entity names.*error or unavailability, stop immediately without retrying/);
+      assert.match(guidance, /Answer when evidence suffices.*Only if the first hits are off-topic or just background, refine the short query once, then stop/);
+      assert.match(guidance, /only facts directly supported by this turn's snippets, each with `\[title\]\(url\)`/);
+      assert.match(guidance, /Preserve disagreements.*unverified this turn.*Never fill gaps from memory/);
+      assert.match(guidance, /unread URLs, say you cannot open live pages.*snippets only.*pasted text or a screenshot/);
+      assert.match(guidance, /Never offer to open links or describe, summarize or quote unread content, layout, titles, copy, link labels or policies from memory/);
+      assert.doesNotMatch(guidance, /general purpose if known|known purpose only/);
+      assert.match(guidance, /Only when network access is allowed and the user explicitly supplies a URL this turn for \(a\) or \(b\).*at most ONE quick `bash` probe \(≤ 8s\)/);
+      assert.match(guidance, /never loop retries through proxy services.*\(a\) For web-clone or visual-inspiration URLs.*\(b\) For real-product marketing/);
+    }
+  });
+});
+
 describe('Pilot L4 prompt rules (OPEND-9191 Items #1 & #5)', () => {
   it('fixes CAPABILITY_RUN_SCHEMA_RULE without the broken 12-field enum while keeping required model= and all 4 valid rules', () => {
     assert.doesNotMatch(CAPABILITY_RUN_SCHEMA_RULE, /\bsourcePath\b/);

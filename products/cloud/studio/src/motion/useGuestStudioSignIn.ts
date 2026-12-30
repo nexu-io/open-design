@@ -1,3 +1,4 @@
+import type { GenerationJob } from '../../../shared/gateway';
 import { hostedPopupApi } from '../utils/hostedPopup';
 import { confirmedSubmission } from './chatOwner';
 import { useAccountSummary } from './AccountSettings';
@@ -208,14 +209,20 @@ export function useGuestStudioAutoSubmit(params: {
   }, [approved, params.draftKey, params.ready, params.modelId, params.snapshot]);
 }
 
-// A rejected owner must stop a resumed batch before the next billable request.
-export async function submitGenerationBatch<T>(ids: string[], create: (id: string) => Promise<T>, resumed: boolean) {
+type BatchResult = PromiseSettledResult<{ job: GenerationJob }>;
+
+function batchFailed(result: BatchResult) {
+  return result.status === 'rejected' || result.value.job.state === 'failed' || result.value.job.state === 'cancelled';
+}
+
+// Stop a resumed batch before the next billable request, even on an HTTP 200 failure.
+export async function submitGenerationBatch(ids: string[], create: (id: string) => Promise<{ job: GenerationJob }>, resumed: boolean) {
   if (!resumed) return Promise.allSettled(ids.map(create));
-  const results: PromiseSettledResult<T>[] = [];
+  const results: BatchResult[] = [];
   for (const id of ids) {
     const [result] = await Promise.allSettled([create(id)]);
     results.push(result);
-    if (result.status === 'rejected') break;
+    if (batchFailed(result)) break;
   }
   return results;
 }
@@ -254,22 +261,23 @@ export function useStudioGeneration(cloudWeb: boolean, modality: string) {
     // Include billing so the header can reuse this read when the owner is confirmed.
     retryAccount: hosted && error && !submission ? () => refresh(true, true) : undefined,
     blocked: Boolean(hosted && !submission),
-    args: submission ? [submission] as const : [] as const,
-    async batch<T>(ids: string[], create: (id: string) => Promise<{ job: T }>, resumed: boolean, snapshot: string) {
+    submission,
+    async batch(ids: string[], create: (id: string) => Promise<{ job: GenerationJob }>, resumed: boolean, snapshot: string) {
       const results = await submitGenerationBatch(ids, create, resumed);
       const createdJobs = results.flatMap(item => item.status === 'fulfilled' ? [item.value.job] : []);
       const rejectedReasons = results.flatMap(item => item.status === 'rejected' ? [item.reason] : []);
       // Resumed requests run serially. Only the successful prefix is complete.
-      const pending = resumed && submission && rejectedReasons.length
-        ? { ids: ids.slice(createdJobs.length), snapshot, canDispatch: submission.canDispatch }
+      const stoppedAt = resumed ? results.findIndex(batchFailed) : -1;
+      const pending = submission && stoppedAt >= 0
+        ? { ids: ids.slice(stoppedAt), snapshot, canDispatch: submission.canDispatch }
         : undefined;
       return { createdJobs, rejectedReasons, pending };
     },
-    resume(lowBalance: boolean, showBalance: () => void, submit: (autoRetry?: boolean, resumed?: boolean) => Promise<void>) {
-      if (!hosted) return submit();
+    resume(lowBalance: boolean, showBalance: () => void, submit: (resumed: boolean) => Promise<void>) {
+      if (!hosted) return submit(false);
       if (!submission) return;
       if (account?.hasBalance === false || lowBalance) return showBalance();
-      return submit(false, true);
+      return submit(true);
     },
   };
 }

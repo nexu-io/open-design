@@ -74,9 +74,9 @@ it('keeps the Generate again click owner while preparing the retry', async () =>
       retry.click();
       bind('second');
     });
-    expect(assetRequest).toHaveBeenCalledWith(expect.objectContaining({
+    expect(assetRequest).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       action: 'generate', [generationSubmission]: expect.objectContaining({ binding: { owner: { user: 'first', workspace: 'shared' } } }),
-    }));
+    }), 'design');
   } finally { bindChatAccount(null); }
 });
 
@@ -119,6 +119,25 @@ it('does not send queued thread changes under an unverified session', async () =
   expect(gatewayRequest).not.toHaveBeenCalled();
   await act(async () => { setPrivateSwrIdentity(owner); });
   expect(media.threads.some(thread => thread.id === 'original')).toBe(true);
+});
+
+it('reconciles Generate again once when the result arrives during verification', async () => {
+  const owner = { userId: 'test', workspaceId: 'ws-1' };
+  setPrivateSwrIdentity(owner);
+  await act(async () => root.render(<View />));
+  await act(async () => media.append(undefined, [job('original', 'failed')], tool));
+  const result = Promise.withResolvers<unknown>();
+  vi.mocked(assetRequest).mockReturnValueOnce(result.promise);
+  const retry = Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Generate again')!;
+  await act(async () => retry.click());
+  expect(assetRequest).toHaveBeenCalledOnce();
+  await act(async () => beginPrivateOwnerVerification());
+  await act(async () => result.resolve({ job: job('retry') }));
+  expect(media.active?.turns).toHaveLength(1);
+  await act(async () => { setPrivateSwrIdentity(owner); });
+  expect(media.active?.turns.map(turn => turn.ids)).toEqual([['original'], ['retry']]);
+  expect(assetRequest).toHaveBeenCalledOnce();
+  expect(retry.disabled).toBe(false);
 });
 
 it('drops a Generate again request if verification starts during preparation', async () => {
@@ -590,4 +609,26 @@ it.each([
   expect(host.textContent).toContain('Generation failed');
   expect(host.textContent).not.toContain('Check original task');
   expect(host.textContent).toContain('Generate again');
+});
+
+it.each([
+  ['image', 'text-to-image', 'image', 'design'],
+  ['video', 'text-to-video', 'video', 'cinema'],
+  ['music', 'music', 'audio', 'sound'],
+] as const)('routes Generate again through the original %s workbench', async (kind, scene, modality, workbench) => {
+  await act(async () => root.render(<View />));
+  const original = job('original', 'failed');
+  const failed = {
+    ...original, modality, remoteTerminal: true,
+    model: { ...original.model, id: 'opendesign:sample', modality, nativeOptions: { durations: [5], ratios: ['16:9'] } },
+  };
+  await act(async () => media.append(undefined, [failed], { kind, scene }));
+  const retry = Array.from(host.querySelectorAll<HTMLButtonElement>('.mc-tools button'))
+    .find(button => button.textContent?.includes('Generate again'))!;
+  vi.mocked(assetRequest).mockResolvedValueOnce({ job: { ...job('new'), modality } });
+  setCachedCloudDisklessMode(true);
+  await act(async () => retry.click());
+  expect(assetRequest).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ action: 'generate', modality, prompt: failed.prompt }), workbench,
+  );
 });

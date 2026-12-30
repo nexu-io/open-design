@@ -1,0 +1,574 @@
+/* Shared Studio Filter Rail — unified whisper-quiet pill filter bar across
+   Design Studio, Motion Studio, Game Studio, and Marketing Studio.
+   Borderless & airy at rest; elevates into an opaque floating capsule
+   only when stuck over scrolling cards. Full light/dark theme parity. */
+
+.om-sfr-sentinel {
+  height: 0;
+  margin-block-end: calc(-1 * var(--motion-space-16));
+  pointer-events: none;
+}
+
+.om-sa-showcase-panel[data-design-gallery="true"] .om-sfr-sentinel {
+  margin-block-end: calc(-1 * var(--motion-space-18));
+}
+
+.om-ads-collection > .om-sfr-sentinel {
+  margin-block-end: calc(-1 * var(--motion-space-16));
+}
+
+/* Override studio-specific sticky / full-width bar rules so all 4 studios share one floating pill rail */
+:root [data-studio-filter-rail="true"],
+:root .om-sa-stream[data-mode='game'] .om-sa-showcase-bar[data-studio-filter-rail="true"],
+:root .om-sa-stream[data-mode='motion'] .om-sa-showcase-bar[data-studio-filter-rail="true"],
+:root .om-sa-stream[data-mode='design'] .om-sa-showcase-bar[data-studio-filter-rail="true"],
+:root .om-sume-templates-section [data-studio-filter-rail="true"] {
+  position: sticky;
+  top: var(--motion-space-12);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: var(--motion-space-4) var(--motion-space-5);
+  gap: var(--motion-space-4);
+  border-radius: var(--motion-radius-xl);
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  overflow: visible;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition: box-shadow var(--motion-duration-normal) var(--motion-ease-out),
+              border-color var(--motion-duration-fast) var(--motion-ease-out),
+              background var(--motion-duration-fast) var(--motion-ease-out),
+              opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root [data-studio-filter-rail="true"][data-headroom-hidden="true"],
+:root .om-sa-stream[data-mode='game'] .om-sa-showcase-bar[data-studio-filter-rail="true"][data-headroom-hidden="true"],
+:root .om-sa-stream[data-mode='motion'] .om-sa-showcase-bar[data-studio-filter-rail="true"][data-headroom-hidden="true"],
+:root .om-sa-stream[data-mode='design'] .om-sa-showcase-bar[data-studio-filter-rail="true"][data-headroom-hidden="true"],
+:root .om-sume-templates-section [data-studio-filter-rail="true"][data-headroom-hidden="true"] {
+  opacity: 0;
+  transform: translate3d(0, -18px, 0) scale(0.97);
+  pointer-events: none;
+}
+
+:root .om-sume-templates-section [data-studio-filter-rail="true"] {
+  top: calc(var(--stage-inset, 56px) + var(--motion-space-12));
+}
+
+:root [data-studio-filter-rail="true"]:has(.om-sfr-more-trigger[aria-expanded="true"]) {
+  z-index: 60;
+}
+
+:root [data-studio-filter-rail="true"][data-stuck="true"],
+:root .om-sa-stream[data-mode='game'] .om-sa-showcase-bar[data-studio-filter-rail="true"][data-stuck="true"],
+:root .om-sa-stream[data-mode='motion'] .om-sa-showcase-bar[data-studio-filter-rail="true"][data-stuck="true"],
+:root .om-sa-stream[data-mode='design'] .om-sa-showcase-bar[data-studio-filter-rail="true"][data-stuck="true"],
+:root .om-sume-templates-section [data-studio-filter-rail="true"][data-stuck="true"] {
+  background: var(--motion-floating-surface);
+  border-color: var(--motion-border-subtle);
+  box-shadow: var(--motion-shadow-lg);
+}
+
+/* Tab track (explicitly beat legacy .om-sa-showcase-tabs.om-game-category-tabs / .om-sa-game-showcase-tabs overflow-x:auto so the More popover is never clipped) */
+:root [data-studio-filter-rail="true"] .om-sfr-tabs,
+:root [data-studio-filter-rail="true"] .om-sfr-tabs.om-game-category-tabs,
+:root [data-studio-filter-rail="true"] .om-sfr-tabs.om-sa-game-showcase-tabs {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--motion-space-2);
+  padding: 0;
+  margin: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+  overflow-x: visible;
+  overflow-y: visible;
+  mask-image: none;
+}
+
+/* Strip raw inventory counts visually (DOM stays intact for accessibility & tests) */
+[data-studio-filter-rail="true"] .om-sa-tab-count {
+  display: none;
+}
+
+/* Individual primary filter tab: 14px Regular unselected, Medium active, zero hover grey box */
+:root [data-studio-filter-rail="true"] .om-sfr-tabs > .om-sfr-tab,
+:root [data-studio-filter-rail="true"] .om-game-category-tabs > .om-sa-showcase-tab:not([data-featured]),
+:root [data-studio-filter-rail="true"] .om-sa-game-showcase-tabs > .om-sa-game-showcase-tab,
+:root .om-sume-templates-section [data-studio-filter-rail="true"] .om-sfr-tabs .om-sfr-tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--od-space-6);
+  flex-shrink: 0;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 var(--motion-space-14);
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  font-size: var(--motion-text-body);
+  font-weight: var(--motion-weight-regular);
+  line-height: 1;
+  color: var(--motion-muted);
+  background: transparent;
+  box-shadow: none;
+  white-space: nowrap;
+  transition: color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root [data-studio-filter-rail="true"] .om-sfr-tab::before,
+:root [data-studio-filter-rail="true"] .om-game-category-tabs > .om-sa-showcase-tab[data-featured][data-active]::before {
+  content: none;
+}
+
+/* Hover only brightens text so there is never a second ghost pill colliding with the sliding indicator */
+[data-studio-filter-rail="true"] .om-sfr-tab:not([data-active]):not([aria-selected="true"]):not([aria-current="page"]):hover,
+:root .om-sume-templates-section [data-studio-filter-rail="true"] .om-sfr-tabs .om-sfr-tab:not([data-active]):not([aria-selected="true"]):not([aria-current="page"]):hover {
+  color: var(--motion-text);
+  background: transparent;
+}
+
+/* Fallback active pill when glide is inactive (e.g. reduced motion) */
+:root [data-studio-filter-rail="true"] .om-sfr-tabs > .om-sfr-tab:is([data-active], [aria-selected="true"], [aria-current="page"]),
+:root [data-studio-filter-rail="true"] .om-game-category-tabs > .om-sa-showcase-tab:not([data-featured]):is([data-active], [aria-selected="true"]),
+:root [data-studio-filter-rail="true"] .om-sa-game-showcase-tabs > .om-sa-game-showcase-tab:is([data-active], [aria-selected="true"]),
+:root[data-motion-ui][data-motion-studio] [data-studio-filter-rail="true"] .om-sfr-tab:is([data-active], [aria-selected="true"], [aria-current="page"]):is(:hover, :focus-visible),
+:root .om-sume-templates-section [data-studio-filter-rail="true"] .om-sfr-tabs .om-sfr-tab:is([data-active], [aria-selected="true"], [aria-current="page"]) {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), var(--motion-chrome-active));
+  color: var(--motion-text);
+  font-weight: var(--motion-weight-medium);
+  box-shadow: none;
+}
+
+:root [data-studio-filter-rail="true"] .om-sfr-tabs[data-glide-ready="true"] > .om-sfr-tab:is([data-active], [aria-selected="true"], [aria-current="page"]),
+:root [data-studio-filter-rail="true"] .om-game-category-tabs[data-glide-ready="true"] > .om-sa-showcase-tab:not([data-featured]):is([data-active], [aria-selected="true"]),
+:root [data-studio-filter-rail="true"] .om-sa-game-showcase-tabs[data-glide-ready="true"] > .om-sa-game-showcase-tab:is([data-active], [aria-selected="true"]),
+:root[data-motion-ui][data-motion-studio] [data-studio-filter-rail="true"] .om-sfr-tabs[data-glide-ready="true"] .om-sfr-tab:is([data-active], [aria-selected="true"], [aria-current="page"]):is(:hover, :focus-visible),
+:root .om-sume-templates-section [data-studio-filter-rail="true"] .om-sfr-tabs[data-glide-ready="true"] .om-sfr-tab:is([data-active], [aria-selected="true"], [aria-current="page"]),
+:root .om-sume-templates-section [data-studio-filter-rail="true"] .om-sfr-tabs[data-glide-ready="true"] .om-sfr-tab:is([data-active], [aria-selected="true"], [aria-current="page"]):hover {
+  background: transparent;
+  color: var(--motion-text);
+}
+
+/* Game Studio featured tabs (e.g. Top earning / Community) use the brand green accent with a soft tonal pill */
+:root [data-studio-filter-rail="true"] .om-sfr-tab[data-featured]:not([data-active]):not([aria-selected="true"]),
+:root[data-motion-ui][data-motion-studio] [data-studio-filter-rail="true"] .om-sfr-tab[data-featured]:not([data-active]):not([aria-selected="true"]) {
+  color: var(--motion-accent);
+  background: transparent;
+  box-shadow: none;
+  font-weight: var(--motion-weight-regular);
+}
+
+:root [data-studio-filter-rail="true"] .om-sfr-tab[data-featured]:not([data-active]):not([aria-selected="true"]):is(:hover, :focus-visible),
+:root[data-motion-ui][data-motion-studio] [data-studio-filter-rail="true"] .om-sfr-tab[data-featured]:not([data-active]):not([aria-selected="true"]):is(:hover, :focus-visible) {
+  color: var(--motion-accent-hover, var(--motion-accent));
+  background: transparent;
+  box-shadow: none;
+}
+
+:root [data-studio-filter-rail="true"] .om-sfr-tab[data-featured]:is([data-active], [aria-selected="true"]),
+:root [data-studio-filter-rail="true"] .om-sfr-tab[data-featured]:is([data-active], [aria-selected="true"]):is(:hover, :focus-visible),
+:root[data-motion-ui][data-motion-studio] [data-studio-filter-rail="true"] .om-sfr-tab[data-featured]:is([data-active], [aria-selected="true"]),
+:root[data-motion-ui][data-motion-studio] [data-studio-filter-rail="true"] .om-sfr-tab[data-featured]:is([data-active], [aria-selected="true"]):is(:hover, :focus-visible) {
+  color: var(--motion-accent);
+  background: color-mix(in srgb, var(--motion-accent) 14%, transparent);
+  box-shadow: none;
+  font-weight: var(--motion-weight-medium);
+}
+
+:root [data-studio-filter-rail="true"] .om-sfr-tabs[data-glide-ready="true"] .om-sfr-tab[data-featured]:is([data-active], [aria-selected="true"]),
+:root [data-studio-filter-rail="true"] .om-sfr-tabs[data-glide-ready="true"] .om-sfr-tab[data-featured]:is([data-active], [aria-selected="true"]):is(:hover, :focus-visible),
+:root[data-motion-ui][data-motion-studio] [data-studio-filter-rail="true"] .om-sfr-tabs[data-glide-ready="true"] .om-sfr-tab[data-featured]:is([data-active], [aria-selected="true"]),
+:root[data-motion-ui][data-motion-studio] [data-studio-filter-rail="true"] .om-sfr-tabs[data-glide-ready="true"] .om-sfr-tab[data-featured]:is([data-active], [aria-selected="true"]):is(:hover, :focus-visible) {
+  background: transparent;
+  color: var(--motion-accent);
+  box-shadow: none;
+  font-weight: var(--motion-weight-medium);
+}
+
+/* Soft tonal sliding pill behind the active filter */
+[data-studio-filter-rail="true"] .om-sa-showcase-tab-glide {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), var(--motion-chrome-active));
+  box-shadow: none;
+  will-change: transform, width;
+  transition: transform 220ms cubic-bezier(0.25, 1, 0.5, 1),
+              width 220ms cubic-bezier(0.25, 1, 0.5, 1),
+              background-color 180ms var(--motion-ease-out),
+              opacity 150ms var(--motion-ease-out);
+}
+
+[data-studio-filter-rail="true"] .om-sa-showcase-tab-glide[data-featured="true"] {
+  background: color-mix(in srgb, var(--motion-accent) 14%, transparent);
+}
+
+[data-studio-filter-rail="true"] .om-sa-showcase-tab-glide[data-instant="true"] {
+  transition: none;
+}
+
+/* Compact "More" overflow trigger + shared Popover 2-column grid */
+.om-sfr-more-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+:root [data-studio-filter-rail="true"] .om-sfr-more-trigger {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-4);
+  height: 34px;
+  padding: 0 var(--motion-space-12) 0 var(--motion-space-14);
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  font-size: var(--motion-text-body);
+  font-weight: var(--motion-weight-regular);
+  color: var(--motion-muted);
+  background: transparent;
+  white-space: nowrap;
+  transition: color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sfr-more-trigger svg {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.om-sfr-more-trigger[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.om-sfr-more-trigger:hover,
+.om-sfr-more-trigger:focus-visible,
+.om-sfr-more-trigger[aria-expanded="true"],
+:root[data-motion-ui][data-motion-studio] [data-studio-filter-rail="true"] button.om-sfr-more-trigger:not([data-active="true"]):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  color: var(--motion-text);
+  background: transparent;
+  background-color: transparent;
+}
+
+.om-sfr-more-trigger[data-active="true"] {
+  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), var(--motion-chrome-active));
+  color: var(--motion-text);
+  font-weight: var(--motion-weight-medium);
+}
+
+[data-studio-filter-rail="true"] .om-sfr-tabs[data-glide-ready="true"] .om-sfr-more-trigger[data-active="true"] {
+  background: transparent;
+  color: var(--motion-text);
+}
+
+.om-sfr-more-popover {
+  padding: var(--motion-space-8);
+}
+
+.om-sfr-more-menu {
+  width: 228px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--motion-space-4);
+}
+
+.om-sfr-more-menu .om-sfr-more-item {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--motion-space-6);
+  height: 32px;
+  padding: 0 var(--motion-space-10);
+  border: 0;
+  border-radius: var(--motion-radius-lg);
+  font-size: var(--motion-text-md);
+  font-weight: var(--motion-weight-regular);
+  color: var(--motion-muted);
+  background: transparent;
+  white-space: nowrap;
+  transition: background var(--motion-duration-fast) var(--motion-ease-out),
+              color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sfr-more-menu .om-sfr-more-item .om-sa-tab-count {
+  display: none;
+}
+
+.om-sfr-more-menu .om-sfr-more-item:hover {
+  color: var(--motion-text);
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+}
+
+.om-sfr-more-menu .om-sfr-more-item:is([data-active], [aria-selected="true"], [aria-current="page"]),
+:root[data-motion-ui][data-motion-studio] .om-sfr-more-menu .om-sfr-more-item:is([data-active], [aria-selected="true"], [aria-current="page"]):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--motion-text) 12%, transparent);
+  color: var(--motion-text);
+  font-weight: var(--motion-weight-medium);
+}
+
+/* Tail controls slot (Search + optional quiet ghost dropdowns for Game Sort / Marketing Industry) */
+[data-studio-filter-rail="true"] :is(.om-sa-design-bar-controls, .om-sa-game-bar-controls, .om-ads-collection-tools) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--motion-space-4);
+  padding-inline-start: 0;
+  margin-inline-start: 0;
+  border-inline-start: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Quiet borderless collapsible search across Design, Motion, Game, and Marketing Studios */
+:root [data-studio-filter-rail="true"] :is(.om-sa-design-search, .om-sa-game-search, .om-ads-template-search),
+:root .om-sume-templates-section [data-studio-filter-rail="true"] .om-ads-template-search {
+  width: 34px;
+  min-width: 34px;
+  max-width: 100%;
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 var(--od-space-10);
+  gap: 0;
+  border-radius: var(--motion-radius-full);
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--motion-muted);
+  cursor: pointer;
+  overflow: hidden;
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+              background var(--motion-duration-fast) var(--motion-ease-out),
+              padding var(--motion-duration-fast) var(--motion-ease-out),
+              color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root [data-studio-filter-rail="true"] :is(.om-sa-design-search, .om-sa-game-search, .om-ads-template-search) > svg,
+:root [data-studio-filter-rail="true"] :is(.om-sa-design-search, .om-sa-game-search, .om-ads-template-search) [data-slot="input-prefix"],
+:root [data-studio-filter-rail="true"] :is(.om-sa-design-search, .om-sa-game-search, .om-ads-template-search) [data-slot="input-suffix"] {
+  flex-shrink: 0;
+  padding: 0;
+}
+
+:root [data-studio-filter-rail="true"] :is(.om-sa-design-search, .om-sa-game-search, .om-ads-template-search):hover,
+:root .om-sume-templates-section [data-studio-filter-rail="true"] .om-ads-template-search:hover {
+  background: transparent;
+  color: var(--motion-text);
+}
+
+:root [data-studio-filter-rail="true"] :is(.om-sa-design-search, .om-sa-game-search, .om-ads-template-search):is(:focus-within, [data-has-value="true"], :has([data-has-value="true"])),
+:root .om-sume-templates-section [data-studio-filter-rail="true"] .om-ads-template-search:is(:focus-within, [data-has-value="true"], :has([data-has-value="true"])) {
+  width: min(184px, 100%);
+  max-width: 100%;
+  padding: 0 var(--motion-space-12);
+  gap: var(--motion-space-6);
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  color: var(--motion-text);
+  cursor: text;
+}
+
+:root [data-studio-filter-rail="true"] :is(.om-sa-design-search, .om-sa-game-search, .om-ads-template-search) input {
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  opacity: 0;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root [data-studio-filter-rail="true"] :is(.om-sa-design-search, .om-sa-game-search, .om-ads-template-search):is(:focus-within, [data-has-value="true"], :has([data-has-value="true"])) input {
+  width: 100%;
+  opacity: 1;
+}
+
+/* Compact borderless icon-only Game Sort trigger (low-frequency control yields width to filters & channels) */
+[data-studio-filter-rail="true"] .om-sa-game-sort {
+  width: 34px;
+  min-width: 34px;
+  flex-shrink: 0;
+}
+
+[data-studio-filter-rail="true"] .om-sa-game-sort > [role="combobox"],
+:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] [data-studio-filter-rail="true"] .om-sa-game-sort > [role="combobox"] {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background: transparent;
+  box-shadow: none;
+  color: var(--motion-muted);
+  font-size: var(--motion-text-body);
+  font-weight: var(--motion-weight-regular);
+  white-space: nowrap;
+  transition: color var(--motion-duration-fast) var(--motion-ease-out),
+              background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+[data-studio-filter-rail="true"] .om-sa-game-sort > [role="combobox"] > :not(.om-select-icon) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+[data-studio-filter-rail="true"] .om-sa-game-sort > [role="combobox"] > .om-select-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-studio-filter-rail="true"] .om-sa-game-sort[data-sorted="true"] > [role="combobox"] {
+  color: var(--motion-text);
+}
+
+[data-studio-filter-rail="true"] .om-sa-game-sort[data-sorted="true"] > [role="combobox"]::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  inset-inline-end: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-accent);
+}
+
+[data-studio-filter-rail="true"] .om-sa-game-sort > [role="combobox"]:hover,
+:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] [data-studio-filter-rail="true"] .om-sa-game-sort > [role="combobox"]:hover {
+  color: var(--motion-text);
+  background: transparent;
+}
+
+[data-studio-filter-rail="true"] .om-sa-game-sort > [role="combobox"]:is([data-popup-open], :focus-visible) {
+  color: var(--motion-text);
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+}
+
+.om-sa-game-sort-popup {
+  min-width: 140px;
+}
+
+/* Quiet borderless Random Play action integrated at the tail of the unified Game Studio rail */
+:root [data-studio-filter-rail="true"] .om-sa-game-bar-surprise,
+:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] [data-studio-filter-rail="true"] .om-sa-game-bar-surprise {
+  height: 34px;
+  min-height: 34px;
+  margin-inline-start: 0;
+  padding: 0 var(--motion-space-12);
+  gap: var(--od-space-6);
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background: transparent;
+  color: var(--motion-muted);
+  font-size: var(--motion-text-body);
+  font-weight: var(--motion-weight-regular);
+  white-space: nowrap;
+  transition: color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root [data-studio-filter-rail="true"] .om-sa-game-bar-surprise:enabled:hover,
+:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] [data-studio-filter-rail="true"] .om-sa-game-bar-surprise:is(:hover, :focus-visible) {
+  background: transparent;
+  color: var(--motion-text);
+}
+
+:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"]) [data-studio-filter-rail="true"] .om-ads-industry-select,
+:root[data-motion-ui][data-motion-studio] [data-studio-filter-rail="true"] .om-ads-industry-select,
+:root[data-motion-ui][data-theme="dark"] [data-studio-filter-rail="true"] .om-ads-industry-select,
+[data-studio-filter-rail="true"] .om-ads-industry-select {
+  height: 34px;
+  padding: 0 var(--motion-space-10) 0 var(--motion-space-12);
+  gap: var(--motion-space-4);
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background: transparent;
+  box-shadow: none;
+  color: var(--motion-muted);
+  font-size: var(--motion-text-body);
+  font-weight: var(--motion-weight-regular);
+  transition: color var(--motion-duration-fast) var(--motion-ease-out),
+              background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"]) [data-studio-filter-rail="true"] .om-ads-industry-select:hover,
+:root[data-motion-ui][data-motion-studio] [data-studio-filter-rail="true"] .om-ads-industry-select:hover,
+:root[data-motion-ui][data-theme="dark"] [data-studio-filter-rail="true"] .om-ads-industry-select:hover,
+[data-studio-filter-rail="true"] .om-ads-industry-select:hover {
+  color: var(--motion-text);
+  background: transparent;
+  border: 0;
+}
+
+:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"]) [data-studio-filter-rail="true"] .om-ads-industry-select[data-filtered="true"],
+:root[data-motion-ui][data-motion-studio] [data-studio-filter-rail="true"] .om-ads-industry-select[data-filtered="true"],
+:root[data-motion-ui][data-theme="dark"] [data-studio-filter-rail="true"] .om-ads-industry-select[data-filtered="true"],
+[data-studio-filter-rail="true"] .om-ads-industry-select[data-filtered="true"] {
+  color: var(--motion-text);
+  font-weight: var(--motion-weight-medium);
+  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), var(--motion-chrome-active));
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-studio-filter-rail="true"] .om-sa-showcase-tab-glide {
+    display: block;
+    transition: none;
+  }
+  :root [data-studio-filter-rail="true"],
+  :root .om-sa-stream[data-mode='game'] .om-sa-showcase-bar[data-studio-filter-rail="true"],
+  :root .om-sa-stream[data-mode='motion'] .om-sa-showcase-bar[data-studio-filter-rail="true"],
+  :root .om-sa-stream[data-mode='design'] .om-sa-showcase-bar[data-studio-filter-rail="true"],
+  :root .om-sume-templates-section [data-studio-filter-rail="true"],
+  :root [data-studio-filter-rail="true"] :is(.om-sa-design-search, .om-sa-game-search, .om-ads-template-search),
+  :root .om-sume-templates-section [data-studio-filter-rail="true"] .om-ads-template-search,
+  :root [data-studio-filter-rail="true"] :is(.om-sa-design-search, .om-sa-game-search, .om-ads-template-search) input,
+  :root [data-studio-filter-rail="true"] .om-sfr-more-trigger,
+  :root [data-studio-filter-rail="true"] .om-sfr-more-trigger svg,
+  .om-sfr-more-menu,
+  .om-sfr-more-menu .om-sfr-more-item {
+    transition: none;
+  }
+  :root [data-studio-filter-rail="true"][data-headroom-hidden="true"],
+  :root .om-sa-stream[data-mode='game'] .om-sa-showcase-bar[data-studio-filter-rail="true"][data-headroom-hidden="true"],
+  :root .om-sa-stream[data-mode='motion'] .om-sa-showcase-bar[data-studio-filter-rail="true"][data-headroom-hidden="true"],
+  :root .om-sa-stream[data-mode='design'] .om-sa-showcase-bar[data-studio-filter-rail="true"][data-headroom-hidden="true"],
+  :root .om-sume-templates-section [data-studio-filter-rail="true"][data-headroom-hidden="true"] {
+    transform: none;
+  }
+}
+
+@media (max-width: 720px) {
+  :root [data-studio-filter-rail="true"] {
+    border-radius: var(--motion-radius-step-16);
+  }
+  :root [data-studio-filter-rail="true"] :is(.om-sa-design-search, .om-sa-game-search, .om-ads-template-search):is(:focus-within, [data-has-value="true"], :has([data-has-value="true"])) {
+    width: min(184px, calc(100vw - var(--motion-space-48)));
+  }
+}

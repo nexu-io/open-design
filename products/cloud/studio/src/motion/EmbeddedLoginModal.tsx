@@ -145,6 +145,7 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
   const committed = useRef(false);
   // The signal identifies one email attempt in memory. A restart cannot reclaim a consumed click.
   const interactionOwner = useRef<'guest' | AbortSignal | null>('guest');
+  const [manualSubmit, setManualSubmit] = useState(false);
   const passwordRefused = useRef(false);
   const openingProviderStarted = useRef(false);
   const providerBusy = useRef(false);
@@ -152,6 +153,7 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
   const cancelInteraction = () => {
     if (!props.onOfferContinue && !isResumableAuthAction(props)) return;
     interactionOwner.current = null;
+    if (automatic) setManualSubmit(true);
     cancelAuthPendingIntent();
   };
   const redirectIntent = useRef(false);
@@ -226,7 +228,7 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
     setEmailExpired(false);
     setProviderFailed(false);
     passwordRefused.current = false;
-    if (!props.open) { openingProviderStarted.current = false; interactionOwner.current = 'guest'; setSavedEmail(''); return; }
+    if (!props.open) { openingProviderStarted.current = false; interactionOwner.current = 'guest'; setManualSubmit(false); setSavedEmail(''); return; }
     setConfiguration(null);
     setFailed(recordingBlocked.current);
     setGoogleError(false);
@@ -453,8 +455,6 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
           theme={theme} compact={!showcaseVisible}
           onAuthenticated={direct?.finish ?? authenticated}
           onEmailFailure={automatic ? retryPassword => {
-            // Only the same email flow can accept a corrected password. A restart or
-            // account change retires its signal and cannot re-arm the opening click.
             if (retryPassword) passwordRefused.current = true;
             else cancelInteraction();
           } : undefined}
@@ -464,16 +464,13 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
             if (openingProviderStarted.current) cancelInteraction();
             if (props.onOfferContinue || isResumableAuthAction(props)) {
               if (interactionOwner.current === 'guest') interactionOwner.current = direct.signal;
-              else if (savedEmail.toLowerCase() !== address.toLowerCase()) {
-                interactionOwner.current = null;
-                cancelAuthPendingIntent();
-              }
+              else if (savedEmail.toLowerCase() !== address.toLowerCase()) cancelInteraction();
               if (props.onOfferContinue) cancelAuthPendingIntent();
             }
             setSavedEmail(address);
             reportPrimaryClick();
           } : undefined}
-          onProvider={direct ? provider => {
+          onProvider={direct ? async provider => {
             if (providerBusy.current) return;
             providerBusy.current = true;
             setProviderFailed(false);
@@ -483,11 +480,14 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
             openingProviderStarted.current = Boolean(props.onOfferContinue || automatic);
             reportPrimaryClick();
             setRedirecting(true);
-            void direct.popup(provider);
+            await direct.popup(provider);
+            // A disconnected popup may still complete. Only a settled attempt leaves a manual retry.
+            if (automatic && !direct.signal.aborted) setManualSubmit(true);
           } : hosted}
           onHostedRecovery={direct?.fallback ?? hosted}
-          hostedRecoveryNotice={automatic && interactionOwner.current && props.resumeNotice === 'message' ? t('Message saved. It will be sent automatically after you sign in.')
-            : automatic && interactionOwner.current && props.resumeNotice === 'generation' ? t('Draft saved. Generation will start automatically after you sign in.')
+          hostedRecoveryNotice={automatic && (manualSubmit || emailExpired) ? t('Submit manually after you sign in.')
+            : automatic && props.resumeNotice === 'message' ? t('Message saved. It will be sent automatically after you sign in.')
+            : automatic && props.resumeNotice === 'generation' ? t('Draft saved. Generation will start automatically after you sign in.')
             : !configuration.embeddedEmailEnabled && configuration.providers.includes('email') ? t('Email sign-in continues on OpenDesign.') : undefined}
           onRestart={restart}
           termsUrl="https://open-design.ai/terms" privacyUrl="https://open-design.ai/privacy"

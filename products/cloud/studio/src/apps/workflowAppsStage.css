@@ -1,15 +1,6 @@
 /* OpenDesign Workflow Apps (`/apps/:slug`) — Stage, Storyboard & Modal styling */
 
-/* COL 3: Hero Cinema & Delivery Stage */
-.od-wa-dot-warn {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--wa-warn);
-  display: inline-block;
-  margin-left: 4px;
-}
-
+/* Task stage */
 .od-wa-stage-body {
   flex: 1;
   min-height: 0;
@@ -109,41 +100,6 @@
   align-items: center;
   gap: 12px;
   max-width: 420px;
-}
-
-.od-wa-stage-empty .od-wa-recovery-actions {
-  justify-content: center;
-  max-width: 100%;
-}
-
-.od-wa-recovery-actions button {
-  max-width: 100%;
-  white-space: normal;
-  height: auto;
-  min-height: 28px;
-}
-
-.od-wa-stage[data-ratio="16:9"] .od-wa-stage-phone {
-  width: 104px;
-  height: 66px;
-}
-
-.od-wa-stage-phone {
-  width: 66px;
-  height: 104px;
-  border-radius: 14px;
-  border: 1.5px solid var(--wa-border-strong);
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--wa-strong) 5%, transparent) 0%,
-    color-mix(in srgb, var(--wa-strong) 1%, transparent) 100%
-  );
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  color: var(--wa-muted);
 }
 
 .od-wa-stage-empty-title {
@@ -294,13 +250,6 @@
   border-color: var(--wa-border-strong);
   background: var(--wa-hover);
   color: var(--wa-strong);
-}
-
-.od-wa-chip-opt-active {
-  background: var(--wa-accent-soft);
-  border-color: var(--wa-accent-border);
-  color: var(--wa-accent);
-  font-weight: 600;
 }
 
 .od-wa-inline-row {

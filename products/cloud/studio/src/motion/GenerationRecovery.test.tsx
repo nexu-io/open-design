@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { Activity, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { account, loginRedirect } from '../../tests/guestLoginTestHarness';
+import { account, loginRedirect, signedIn } from '../../tests/guestLoginTestHarness';
 import { GenerationSurface } from '../router/GenerationSurface';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import * as popup from '../utils/hostedPopup';
@@ -11,7 +11,9 @@ import { safeSessionStorage } from '../utils/safeStorage';
 import { resetAccountSummaryCacheForTest } from './AccountSettings';
 import { armGuestStudioAutoSubmit, savePersistedStudioDraft } from './authRecoveryStore';
 import { CreativeWorkspace } from './CreativeWorkspace';
-import { setPrivateSwrIdentity } from './swrCache';
+import { generationSubmission } from './chatOwner';
+import { closeMonetizationGate, getMonetizationGateSnapshot } from './monetization/monetizationGateBus';
+import { beginPrivateOwnerVerification, getPrivateStorageEpoch, setPrivateSwrIdentity } from './swrCache';
 import { useStudioDraftBoundary } from './useStudioDraftBoundary';
 import { readWorkspacePage } from './workspacePageRouting';
 
@@ -93,17 +95,26 @@ it.each([[image, true], [music, true], [image, false], [music, false]] as const)
     await act(async () => submit().click());
     expect(generate).toHaveBeenCalledOnce();
     expect(generate.mock.calls[0][0]).toMatchObject({ prompt, modality: path === image ? 'image' : 'audio' });
-    if (hosted) expect(generate.mock.calls[0][1].binding.owner).toEqual({ user: 'user-1', workspace: 'ws-1' });
+    if (hosted) {
+      const [request, workbench] = generate.mock.calls[0];
+      expect(workbench).toBe(path === image ? 'design' : 'sound');
+      expect(request.draftEpoch).toBe(getPrivateStorageEpoch());
+      expect(request[generationSubmission].binding.owner).toEqual({ user: 'user-1', workspace: 'ws-1' });
+    }
   },
 );
 
-it('retries only the unfinished part of a resumed image batch in order with its original IDs', async () => {
+async function prepareBatch() {
   history.replaceState(null, '', image);
   const key = 'design/text-to-image';
   const model = 'opendesign:image';
   savePersistedStudioDraft(key, { prompt, modality: 'image', model, batchCount: 3, references: [] });
   armGuestStudioAutoSubmit(key, model);
   await loginRedirect(key);
+}
+
+it('retries only the unfinished part of a resumed image batch in order with its original IDs', async () => {
+  await prepareBatch();
   const uuid = vi.spyOn(crypto, 'randomUUID');
   const conflict = Object.assign(new Error('Conflict'), { status: 409 });
   generate.mockRejectedValueOnce(conflict).mockRejectedValueOnce(conflict)
@@ -136,3 +147,56 @@ it('retries only the unfinished part of a resumed image batch in order with its 
   expect(ids()).toHaveLength(9);
   expect(new Set(ids()).size).toBe(6);
 });
+
+const renderBatch = (hidden = false) => act(async () => root.render(
+  <Activity mode={hidden ? 'hidden' : 'visible'}><Workspace /></Activity>,
+));
+
+it.each(['same', 'different'])('resumes a pending batch only for the same workspace (%s)', async workspace => {
+  await prepareBatch();
+  const second = Promise.withResolvers<unknown>();
+  generate.mockResolvedValueOnce({ job: { id: 'first', state: 'queued' } }).mockReturnValueOnce(second.promise);
+  await renderBatch();
+  expect(generate).toHaveBeenCalledTimes(2);
+  await act(async () => beginPrivateOwnerVerification());
+  await renderBatch(true);
+  await act(async () => second.resolve({ job: { id: 'second', state: 'queued' } }));
+  expect(generate).toHaveBeenCalledTimes(2);
+  await act(async () => { setPrivateSwrIdentity(workspace === 'same' ? signedIn : { ...signedIn, workspaceId: 'other' }); });
+  await renderBatch();
+  expect(generate).toHaveBeenCalledTimes(workspace === 'same' ? 3 : 2);
+  if (workspace === 'same') {
+    expect(host.querySelector('textarea')?.value).toBe('');
+    expect(generate.mock.calls[2][0][generationSubmission]).toBe(generate.mock.calls[0][0][generationSubmission]);
+  }
+});
+
+it.each(['verification', 'billing', 'failed', 'cancelled'])(
+  'keeps the unfinished image IDs when Generate follows %s', async interruption => {
+    await prepareBatch();
+    generate.mockResolvedValueOnce({ job: { id: 'first', state: 'queued' } });
+    if (interruption === 'verification') generate.mockRejectedValueOnce(new Error('Response lost'));
+    else if (interruption === 'billing') generate.mockRejectedValueOnce(Object.assign(new Error('Insufficient balance'), { status: 402 }));
+    else generate.mockResolvedValueOnce({ job: { id: 'second', state: interruption } });
+    const uuid = vi.spyOn(crypto, 'randomUUID');
+    await renderBatch();
+    const originalIds = uuid.mock.results.map(result => result.value);
+    expect(generate).toHaveBeenCalledTimes(2);
+    if (interruption === 'verification') {
+      await act(async () => beginPrivateOwnerVerification());
+      await renderBatch(true);
+      await act(async () => { setPrivateSwrIdentity(signedIn); });
+      await renderBatch();
+    } else if (interruption === 'billing') {
+      expect(getMonetizationGateSnapshot()?.kind).toBe('balance');
+      closeMonetizationGate();
+    }
+    expect(host.querySelector('textarea')?.value).toBe(prompt);
+    await act(async () => submit().click());
+    const ids = generate.mock.calls.map(([request]) => request.requestId);
+    expect(ids).toEqual([ids[0], ids[1], ids[1], ids[3]]);
+    expect(new Set(ids).size).toBe(3);
+    expect(originalIds).toEqual(expect.arrayContaining(ids));
+    expect(host.querySelector('textarea')?.value).toBe('');
+  },
+);

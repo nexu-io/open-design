@@ -85,6 +85,7 @@ function render(
   gameTemplate?: GameCard,
   overrides?: {
     scope?: number;
+    requestId?: string;
     draftOwner?: string;
     attachments?: SuperAgentResourceAttachment[];
     suppressed?: boolean;
@@ -128,7 +129,7 @@ function render(
           viewerOpen={false}
           counts={null}
           attachments={overrides?.attachments ?? []}
-          {...(promptText !== undefined ? { draftSeed: { id, text: promptText } } : {})}
+          {...(promptText !== undefined ? { draftSeed: { id, text: promptText, requestId: overrides?.requestId } } : {})}
           {...(gameTemplate ? { gameTemplateSeed: { id, game: gameTemplate } } : {})}
           agents={[]}
           {...(overrides?.runtimes ? { runtimes: overrides.runtimes } : {})}
@@ -1492,7 +1493,7 @@ const cloudSend = {
   selection: { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'vela/claude-haiku-5.5', reasoning: 'default' } satisfies AgentSelection,
 };
 
-it.each(['confirmed', 'insufficient balance', 'dismissed', 'edited', 'workspace', 'account', 'reload', 'attached', 'lost attachment', 'blocked attachment', 'catalog attachment'])(
+it.each(['confirmed', 'saved ID', 'insufficient balance', 'dismissed', 'edited', 'workspace', 'account', 'reload', 'attached', 'lost attachment', 'blocked attachment', 'catalog attachment'])(
   'resumes the original Agent send only after a confirmed popup (%s)', async outcome => {
     const popup = await import('../utils/hostedPopup');
     const api = vi.spyOn(popup, 'hostedPopupApi', 'get').mockReturnValue('https://accounts.example.test');
@@ -1510,7 +1511,10 @@ it.each(['confirmed', 'insufficient balance', 'dismissed', 'edited', 'workspace'
       setCachedCloudDisklessMode(true);
       bindChatAccount(null);
       const attachment = outcome.includes('attach');
-      render('A small garden', undefined, { key: 90, mode: null, attachments: attachment ? attachments : [] });
+      render('A small garden', undefined, {
+        key: 90, mode: null, attachments: attachment ? attachments : [],
+        requestId: outcome === 'saved ID' ? 'original-id' : undefined,
+      });
       await flush();
       await act(async () => sendButton()!.click());
       const request = requests[0];
@@ -1537,6 +1541,14 @@ it.each(['confirmed', 'insufficient balance', 'dismissed', 'edited', 'workspace'
         ...cloudSend,
       };
       const { onSend } = render(undefined, undefined, options);
+      if (outcome === 'saved ID') {
+        onSend.mockResolvedValueOnce(false);
+        await flush();
+        expect(onSend).toHaveBeenCalledOnce();
+        await act(async () => sendButton()!.click());
+        expect(onSend.mock.calls.map(([, options]) => options?.requestId)).toEqual(['original-id', 'original-id']);
+        return;
+      }
       await flush();
       expect(onSend).toHaveBeenCalledTimes(outcome === 'confirmed' || outcome === 'attached' ? 1 : 0);
       expect(balance).toHaveBeenCalledTimes(outcome === 'insufficient balance' ? 1 : 0);

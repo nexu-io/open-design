@@ -1439,12 +1439,12 @@ export function normalizeToolName(raw: string | null | undefined): V2CanonicalTo
   if (lower.startsWith('opendesign_verify') || lower.includes('verify')) return 'opendesign_verify';
   if (lower.startsWith('opendesign_studio_action') || lower === 'openmotion_game_customize') return 'opendesign_studio_action';
   if (lower.startsWith('opendesign_media') || lower.startsWith('openmotion_media') || lower.includes('generate_media') || lower.includes('generate_image') || lower.includes('generate_video') || lower.includes('generate_audio') || lower.includes('generate_3d') || lower.includes('media_gen')) return 'media_generate';
-  if (lower.startsWith('opendesign_assets') || lower.includes('asset')) return 'asset_manage';
+  if (lower === 'opendesign_image_import' || lower.startsWith('opendesign_assets') || lower.includes('asset')) return 'asset_manage';
   if (lower.startsWith('opendesign_templates') || lower.includes('template') || lower.includes('_skill') || lower === 'openmotion_design_catalog') return 'opendesign_templates';
   if (lower.startsWith('opendesign_export') || lower.includes('render') || lower.includes('export')) return 'render_export';
   if (lower.startsWith('opendesign_publish') || lower === 'openmotion_game_wechat' || lower.includes('publish') || lower.includes('share')) return 'web_publish';
   if (lower === 'opendesign_present' || lower.includes('preview') || lower.includes('browser') || lower.includes('screenshot')) return 'browser_preview';
-  if (lower === 'openmotion_game_community') return 'opendesign_search';
+  if (lower === 'opendesign_image_search' || lower === 'openmotion_game_community') return 'opendesign_search';
   if (lower.includes('web_search') || lower.includes('search_web')) return 'web_search';
   if (lower.includes('web_fetch') || lower.includes('fetch_url')) return 'web_fetch';
   if (lower.includes('project')) return 'project_manage';

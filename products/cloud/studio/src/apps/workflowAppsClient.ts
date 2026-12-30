@@ -2,8 +2,9 @@ import type { DramaShotEdit } from '../../../shared/drama-ad-shot-edit';
 import type { DramaRetrySplit } from '../../../shared/drama-ad-video';
 import {
   workflowAppsApiPath,
-  type CloneVariantsInput,
   type DramaSceneResult,
+  type DramaReviewImageEdit,
+  type DramaReviewVersions,
   type CreateWorkflowAppBatchInput,
   type WorkflowAppBootstrapInfo,
   type WorkflowAppDefinition,
@@ -123,10 +124,11 @@ export function readDramaScene({ jobId, requestId }: DramaSceneReceipt, signal: 
   return requestJson<DramaSceneResult>('/drama-ad/scene/' + path, { signal, cache: 'no-store' });
 }
 
-export function stageDramaProductPhoto(file: File, mimeType: string, signal?: AbortSignal) {
+export function stageDramaProductPhoto(file: File, mimeType: string, signal?: AbortSignal, ownerHeaders?: Record<string, string>) {
   return requestJson<{ uploadId: string; requestId: string }>('/drama-ad/product-photo', {
     method: 'POST',
-    headers: { 'Content-Type': mimeType, 'X-File-Name': encodeURIComponent(file.name) },
+    headers: { ...ownerHeaders, 'Content-Type': mimeType, 'X-File-Name': encodeURIComponent(file.name) },
+    redirect: 'error',
     body: file,
     signal,
   });
@@ -168,18 +170,32 @@ export async function submitWorkflowAppBatch(
   });
 }
 
+export async function changeDramaRun(
+  runId: string,
+  change: { title: string } | DramaReviewImageEdit,
+  owner?: WorkflowAppSessionOwner,
+): Promise<WorkflowAppRunRecord> {
+  const action = 'title' in change ? 'rename' : 'review-image';
+  const { run } = await requestJson<{ run: WorkflowAppRunRecord }>(
+    '/drama-ad/runs/' + encodeURIComponent(runId) + '/' + action,
+    { method: 'POST', headers: sessionOwnerHeaders(owner), body: JSON.stringify(change) },
+  );
+  return run;
+}
+
 export async function confirmWorkflowAppRun(
   slug: string,
   runId: string,
   feedback?: string,
   sessionOwner?: WorkflowAppSessionOwner,
+  reviewVersions?: DramaReviewVersions,
 ): Promise<WorkflowAppRunRecord> {
   const data = await requestJson<{ run: WorkflowAppRunRecord }>(
     `/${encodeURIComponent(slug)}/runs/${encodeURIComponent(runId)}/confirm`,
     {
       method: 'POST',
       headers: sessionOwnerHeaders(sessionOwner),
-      body: JSON.stringify(feedback?.trim() ? { feedback: feedback.trim() } : {}),
+      body: JSON.stringify({ feedback: feedback?.trim() || undefined, reviewVersions }),
     },
   );
   return data.run;
@@ -189,13 +205,14 @@ export async function approveWorkflowAppRunsBatch(
   slug: string,
   runIds?: readonly string[],
   sessionOwner?: WorkflowAppSessionOwner,
+  reviewVersions?: Record<string, DramaReviewVersions>,
 ): Promise<{ approvedCount: number; runs: WorkflowAppRunRecord[] }> {
   return requestJson<{ approvedCount: number; runs: WorkflowAppRunRecord[] }>(
     `/${encodeURIComponent(slug)}/runs/approve-batch`,
     {
       method: 'POST',
       headers: sessionOwnerHeaders(sessionOwner),
-      body: JSON.stringify(runIds && runIds.length > 0 ? { runIds } : {}),
+      body: JSON.stringify({ runIds: runIds?.length ? runIds : undefined, reviewVersions }),
     },
   );
 }
@@ -203,7 +220,8 @@ export async function approveWorkflowAppRunsBatch(
 export async function rerollWorkflowAppCast(
   slug: string,
   runId: string,
-  adjustPrompt?: string,
+  adjustPrompt: string,
+  version: number | undefined,
   sessionOwner?: WorkflowAppSessionOwner,
 ): Promise<WorkflowAppRunRecord> {
   const data = await requestJson<{ run: WorkflowAppRunRecord }>(
@@ -211,7 +229,7 @@ export async function rerollWorkflowAppCast(
     {
       method: 'POST',
       headers: sessionOwnerHeaders(sessionOwner),
-      body: JSON.stringify(adjustPrompt?.trim() ? { adjustPrompt: adjustPrompt.trim() } : {}),
+      body: JSON.stringify({ adjustPrompt: adjustPrompt.trim() || undefined, version, confirmed: true }),
     },
   );
   return data.run;
@@ -281,22 +299,6 @@ export async function retryWorkflowAppStitch(
     },
   );
   return data.run;
-}
-
-export async function cloneWorkflowAppVariants(
-  slug: string,
-  runId: string,
-  input: CloneVariantsInput,
-  sessionOwner?: WorkflowAppSessionOwner,
-): Promise<{ batchId: string; runs: WorkflowAppRunRecord[] }> {
-  return requestJson<{ batchId: string; runs: WorkflowAppRunRecord[] }>(
-    `/${encodeURIComponent(slug)}/runs/${encodeURIComponent(runId)}/clone-variants`,
-    {
-      method: 'POST',
-      headers: sessionOwnerHeaders(sessionOwner),
-      body: JSON.stringify(input),
-    },
-  );
 }
 
 export async function cancelWorkflowAppRun(
