@@ -91,7 +91,8 @@ function requireAssetsReadScope(auth: AuthContext): void {
 }
 
 type EstimateMedia = (auth: AuthContext, args: Record<string, unknown>) => Promise<Record<string, unknown>>;
-const BILLING_QUOTE_TIMEOUT_MS = 500;
+// The estimate allows 3 s upstream. The balance refresh runs in parallel, so 1.5 s adds little to the refusal.
+const BILLING_QUOTE_TIMEOUT_MS = 1_500;
 
 export class McpBillingHandler {
   private readonly estimateMedia?: EstimateMedia;

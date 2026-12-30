@@ -1124,7 +1124,7 @@ for (const exact of [true, false]) {
 }
 
 for (const failure of ['unavailable', 'timeout', 'balance']) {
-  test(`MCP billing preserves checkout when lookup fails (${failure})`, { timeout: 2000 }, async () => {
+  test(`MCP billing preserves checkout when lookup fails (${failure})`, { timeout: 5000 }, async () => {
     const tracking = makeTrackingSpy();
     const gateway = makeGatewayStub({ plan: 'plus', mediaEntitlement: 'included', hasBalance: false, balanceUsd: '0' });
     const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
