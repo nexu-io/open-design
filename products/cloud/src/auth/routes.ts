@@ -1,4 +1,4 @@
-import { browserSessionStatus, hostedPopup, hostedPopupError } from './hosted-popup.ts';
+import { browserSessionStatus, hostedPopup, hostedPopupError, HOSTED_POPUP_TTL_SEC } from './hosted-popup.ts';
 import {
   HANDOFF_SILENT_PREFIX, SILENT_SIGNIN_COOKIE_PREFIX, SILENT_SIGNIN_COOKIE_MAX_AGE_SEC,
   parseSilentSignInAttempt, silentSignInCookieName, silentSignInCookie, markHandoffDenial, releaseHandoffGroup, HANDOFF_COOKIE_PREFIX,
@@ -616,10 +616,12 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     if (silent && embeddedAuthConfigured(deps.config) && cookies[EMBEDDED_AUTH_COOKIE]) {
       return c.redirect(silentSignInMissLocation(returnTo), 302);
     }
+    const origin = requestAppOrigin(deps.config, c.req.raw);
+    const hosted = hostedPopup(deps, origin, cookies);
     if (!silent) {
       await revokeEmbeddedAttempt(deps.cache, cookies);
       await cancelPendingSilentSignIns(cookies);
-      if (embeddedAuthConfigured(deps.config) || hostedPopup(deps, requestAppOrigin(deps.config, c.req.raw), cookies).accepts(popupAttemptId)) {
+      if (embeddedAuthConfigured(deps.config) || hosted.accepts(popupAttemptId)) {
         for (const [name, value] of Object.entries(cookies)) {
           if (name === ONETAP_CTX_COOKIE_NAME || name.startsWith(ONETAP_CTX_COOKIE_PREFIX)) await revokeOneTapBinding(sha256Hex(value));
         }
@@ -628,13 +630,15 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     const studioLogin = !silent && !popup && !switchAccount && !parseDesktopStartReturnTo(returnTo)
       && c.req.header('sec-fetch-site') === 'same-origin' && c.req.query('surface') === 'cloud_web'
       && (dntSuppressed || hookId === 'onboarding_signin' || hookId === 'other_hook');
+    // The hosted popup already emitted the OIDC stages. Only its opener establishes the session.
+    const completingPopup = silent && hosted.completionJourneyKey(returnTo) !== undefined;
     let login;
     try {
       login = await deps.oidc.startLogin(returnTo, {
-        ...authJourney.createOidcLoginJourney(
+        ...(!completingPopup && authJourney.createOidcLoginJourney(
           emitJourneyStage, dntSuppressed, c.req.query('journey_id') ?? c.req.header('x-od-journey-id'),
           entryId, hookId, v2Handoff.attempt_id, deviceId, popup ? 'oidc_popup' : silent ? 'oidc_silent' : 'oidc_redirect',
-        ),
+        )),
         journeyMetadata: { hookId, entryId, attemptId: v2Handoff.attempt_id },
         ...(studioLogin ? { statePrefix: 'studio.' } : {}),
         popup, popupAttemptId, trackingSuppressed: dntSuppressed, callbackUrl: mergedSiteCallbackUrl(deps.config, c.req.raw),
@@ -703,8 +707,6 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     } else {
       headers.append('Set-Cookie', clearCookie(AUTH_ATTR_COOKIE_NAME, secureCookie, '/auth'));
     }
-    const origin = requestAppOrigin(deps.config, c.req.raw);
-    const hosted = hostedPopup(deps, origin, cookies);
     const resolveSocialAccount = popup && !switchAccount && prompt === 'none' && hosted.accepts(popupAttemptId);
     if (resolveSocialAccount) await hosted.rememberCancellation(popupAttemptId, txCookieValue, state);
     if (motionLane || resolveSocialAccount || studioLogin) {
@@ -771,6 +773,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     // Script hand-offs navigate the browser directly, so they carry the public page path.
     const publicPage = publicPageFor(deps.config, c.req.raw);
     let journey: ReturnType<typeof authJourney.verifiedJourney>;
+    let popupJourneyKey: string | undefined;
     let verifiedPopupMeta: VerifiedOidcTransaction | null = null;
     const hosted = hostedPopup(deps, canonicalAppOrigin, cookies);
     const dismissed = new Error('Hosted sign-in is no longer enabled');
@@ -782,6 +785,9 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         verifiedPopupMeta = meta;
         // Retire a verified pending popup before token exchange or local user projection.
         if (!oauthError && meta.popup && hosted.dismissOnly(meta.popupAttemptId)) throw dismissed;
+        if (silentSignIn && !meta.trackingSuppressed && !authJourney.suppressed(c)) {
+          popupJourneyKey = hosted.completionJourneyKey(meta.returnTo);
+        }
         journey = authJourney.verifiedJourney(c, meta);
         if (journey) emitJourneyStage({ ...journey, stage: 'callback_received' });
       },
@@ -833,6 +839,9 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       clearAttemptCookies(headers);
       if (popup && hosted.accepts(popupAttemptId)) {
         const ready = await hosted.record(popupAttemptId, membership.user.id);
+        if (ready && journey) {
+          await authJourney.saveJourney(deps.cache, hosted.journeyKey(popupAttemptId), journey, HOSTED_POPUP_TTL_SEC);
+        }
         if (!silentSignIn) {
           recordAuthLoginAttempt({
             flow: 'oidc',
@@ -985,6 +994,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         );
       }
       if (!silentSignIn) recordAuthLoginAttempt({ flow: 'oidc', outcome: 'ok', synthetic: isTrustedSynthetic(c) });
+      if (popupJourneyKey) journey = await authJourney.takeJourney(deps.cache, popupJourneyKey);
       authJourney.established(deps.cache, emitJourneyStage, journey, session.tokenHash, membership);
       if (!desktopTarget) headers.append('Set-Cookie', attempt.probeCookie(deps.config));
       const switchScript = sameAccount ? clearSwitch : accountSwitchScript(state, { phase: 'callback' });
@@ -2306,10 +2316,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     if (oauthCfg.mode !== 'proxy') {
       return c.json({ error: 'unsupported_operation', error_description: 'DCR is delegated to external IdP' }, 404);
     }
-    const clientIp = resolveTrustedClientIp(c.req.raw.headers, {
-      trustProxyHops: deps.config.TRUST_PROXY_HOPS,
-      fallback: 'local',
-    });
+    const clientIp = resolveTrustedClientIp(c, deps.config.TRUST_PROXY_HOPS);
     if (!(await checkDcrRateLimit(clientIp))) {
       c.header('Retry-After', '60');
       return c.json(
@@ -2447,6 +2454,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     if (deps.cache) await storeOAuthConsentToken(deps.cache, consentToken, userId, workspaceId, validated, OAUTH_CONSENT_TTL_SEC);
 
     const html = renderOAuthConsentHtml({
+      language: c.req.header('accept-language'),
       productName: deps.config.APP_PRODUCT === 'opengame' ? 'OpenDesign' : 'OpenMotion',
       clientName: validated.client.clientName,
       redirectUri: validated.redirectUri,

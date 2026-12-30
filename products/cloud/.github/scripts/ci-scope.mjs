@@ -280,6 +280,7 @@ const windowsShimFiles = new Set([
   'shared/localized-html-community-copy.json',
   'shared/localized-html-community.ts',
   'shared/localized-model-hub.ts',
+  'shared/monetization-gate.ts',
   'shared/pilot-errors.ts',
   'shared/registries/types.ts',
   'shared/runtime-env.ts',

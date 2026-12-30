@@ -2,6 +2,7 @@
   "entry": [
     "server.ts",
     "src/cloud-tracking.ts",
+    "src/entrypoints/api.ts",
     "mcp.ts",
     "studio/src/main.tsx",
     "web/{connect,template-gallery}.ts",
@@ -11,6 +12,7 @@
     "packages/observability/{browser,config,index,sanitize,vite}.ts"
   ],
   "project": [
+    "src/{entrypoints/api,routes/archives,services/project-archive-service,services/archive-*}.ts",
     "*.{ts,js,mjs}",
     "{gateway,shared,web,studio/src,tracking,scripts,packages/npm,packages/edit-core,packages/observability}/**/*.{ts,tsx,js,jsx,mjs,cjs}",
     "!**/{dist,fixtures,node_modules}/**",

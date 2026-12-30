@@ -23,7 +23,7 @@ export function prepareRedirect(entry: string) {
 }
 
 export async function completeRedirect(options: {
-  scope?: typeof signedIn; navigation?: NavigationTimingType; wrongId?: boolean;
+  scope?: typeof signedIn; navigation?: NavigationTimingType; wrongId?: boolean; slow?: boolean;
 } = {}) {
   const id = readStorage('session', 'om:studio-login-start');
   expect(id).toBeTruthy();
@@ -37,7 +37,9 @@ export async function completeRedirect(options: {
     takeGuestLoginReturn();
     const scope = options.scope ?? signedIn;
     setPrivateSwrIdentity(scope);
-    await verifyGuestLoginReturn({ state: 'signed-in', userId: scope.userId, activeWorkspace: { id: scope.workspaceId } });
+    // A slow account check opens the page before the owner is known.
+    await verifyGuestLoginReturn(options.slow ? null
+      : { state: 'signed-in', userId: scope.userId, activeWorkspace: { id: scope.workspaceId } });
     expect(readStorage('session', 'om:studio-login-success')).toBeNull();
   } finally {
     timing.mockRestore();

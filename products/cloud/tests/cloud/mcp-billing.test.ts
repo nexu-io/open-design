@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { Modality, Model } from '../../shared/gateway.ts';
 import { createAuthRoutes } from '../../src/auth/routes.ts';
 import { createPat } from '../../src/auth/pat.ts';
 import { issueAuthorizationCode } from '../../src/auth/oauth21.ts';
@@ -626,6 +627,68 @@ test('yearly paid subscribers default to $10 top-up with yearly upgrade interval
   assert.doesNotMatch(yearlyUltra.cardText, /Plus|Pro|Max|\/mo/);
 });
 
+const go = { plan: 'go', mediaEntitlement: 'not-included' } as const;
+const image: Model = {
+  provider: 'opendesign', source: 'live', modality: 'image', mode: 'text-to-image',
+  id: 'opendesign:nano-banana-3-lite', modelId: 'nano-banana-3-lite', label: 'Lite',
+};
+const video: Model = { ...image, modality: 'video', mode: 'text-to-video', id: 'opendesign:video', modelId: 'video' };
+const audio: Model = { ...image, modality: 'audio', mode: 'text-to-audio', id: 'opendesign:audio', modelId: 'audio' };
+
+async function inspectMedia(billing: GatewayBillingSummary, models: Model[], modality?: Modality) {
+  const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
+    gateway: { ...makeGatewayStub(billing), listMediaModels: async () => models },
+  });
+  const result = await dispatcher.dispatch('openmotion_media_use', { action: 'inspect', ...(modality && { modality }) }, {
+    auth: makeMcpAuth(), supportsMcpAppsUi: false,
+  });
+  assert.equal(result.isError, undefined);
+  assert.deepEqual(JSON.parse(firstTextContent(result)), result.structuredContent);
+  const card = result.content[1];
+  return { data: result.structuredContent, card: card?.type === 'text' ? card.text : '' };
+}
+
+test('MCP inspect omits the upgrade action and card for an authorized live model in the requested modality', async () => {
+  for (const [billing, model] of [
+    [go, video], [go, audio], [go, image],
+    [{ ...go, plan: 'free' }, { ...image, imageAccess: 'catalog' }],
+  ] as const) {
+    const { data, card } = await inspectMedia(billing, [model], model.modality);
+    assert.partialDeepStrictEqual(data, {
+      providers: [{ mediaEntitlement: 'not-included', entitledModelIds: [model.id] }],
+    });
+    assert.equal(data?.upgrade, undefined);
+    assert.equal(data?.billing, undefined);
+    assert.equal(card, '');
+  }
+});
+
+test('MCP inspect keeps Plus guidance for unavailable modalities and unscoped requests', async () => {
+  for (const { data, card } of [
+    await inspectMedia(go, [image], 'video'),
+    await inspectMedia(go, [image], 'audio'),
+    await inspectMedia(go, [image, { ...video, id: image.id, source: 'builtin' }], 'video'),
+    await inspectMedia(go, [video]),
+    await inspectMedia({ ...go, plan: 'free' }, [video], 'video'),
+  ]) {
+    assert.partialDeepStrictEqual(data, {
+      billing: { reason: 'tier_model_not_entitled' }, upgrade: { plan: 'plus' },
+    });
+    assert.match(card, /Plan Upgrade Required/);
+  }
+});
+
+test('MCP inspect preserves signed-in unknown and low balance guidance with a live video model', async () => {
+  const unknown = await inspectMedia({ plan: 'unknown', mediaEntitlement: 'unknown' }, [video], 'video');
+  assert.equal(unknown.data?.billing, undefined);
+  assert.equal(unknown.data?.upgrade, undefined);
+  const low = await inspectMedia({ plan: 'plus', mediaEntitlement: 'included', hasBalance: false }, [video], 'video');
+  assert.partialDeepStrictEqual(low.data, {
+    billing: { reason: 'insufficient_balance' }, upgrade: { plan: 'pro' },
+  });
+  assert.match(low.card, /Insufficient Balance/);
+});
+
 test('MCP inspect describes the same checkout as the primary action', async () => {
   for (const plan of ['plus', 'max']) {
     const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
@@ -840,3 +903,42 @@ test('get_balance_and_plans and inspect respect walletBalanceUsd and surface una
   const inspectUnavailable = await unavailableDispatcher.dispatch('openmotion_media_use', { action: 'inspect' }, { auth, supportsMcpAppsUi: false });
   assert.equal((inspectUnavailable.structuredContent as Record<string, unknown>).billing, undefined);
 });
+
+for (const [locale, example] of [
+  ['en', /general example.*not the price for this request/i],
+  ['zh', /通用示例，不是本次请求的价格/],
+  ['ja', /一般的な例.*今回のリクエストの料金ではありません/],
+  ['ko', /일반적인 예시.*이번 요청의 가격이 아닙니다/],
+] as const) {
+  test('fixed MCP billing amounts are labeled as examples in ' + locale, async () => {
+    const auth = makeMcpAuth();
+    const billing = { plan: 'plus', mediaEntitlement: 'included', hasBalance: false, balanceUsd: '0.05' } as const;
+    const dispatcher = new McpToolDispatcher(TEST_CONFIG, { gateway: makeGatewayStub(billing) });
+    const result = await dispatcher.dispatch('get_balance_and_plans', { modality: 'video', locale }, { auth, supportsMcpAppsUi: false });
+    assert.match(firstTextContent(result), example);
+    assert.match(String(result.structuredContent?.nextStep), /general example/i);
+    const guidance = buildMcpBillingGuidance({ config: TEST_CONFIG, auth, billing, reason: 'insufficient_balance', modality: 'video', locale });
+    assert.ok(guidance);
+    assert.match(guidance.cardText, example);
+    assert.match(guidance.instruction, /general example/i);
+  });
+}
+
+for (const [product, authMethod, advertised] of [
+  ['opengame', 'oauth_bearer', true],
+  ['openmotion', 'oauth_bearer', false],
+  ['opengame', 'pilot_turn', false],
+] as const) {
+  test(`billing guidance follows estimate discovery for ${product} ${authMethod}`, async () => {
+    const config = { ...TEST_CONFIG, APP_PRODUCT: product };
+    const auth = makeMcpAuth({ authMethod });
+    const billing = { plan: 'plus', mediaEntitlement: 'included', hasBalance: false, balanceUsd: '0.05' } as const;
+    const dispatcher = new McpToolDispatcher(config, { gateway: makeGatewayStub(billing) });
+    const result = await dispatcher.dispatch('get_balance_and_plans', {}, { auth, supportsMcpAppsUi: false });
+    const guidance = buildMcpBillingGuidance({ config, auth, billing, reason: 'insufficient_balance' });
+    for (const instruction of [String(result.structuredContent?.nextStep), guidance.instruction]) {
+      assert.match(instruction, /general example/i);
+      assert.equal(instruction.includes('openmotion_media_use(action=estimate)'), advertised);
+    }
+  });
+}

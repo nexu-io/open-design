@@ -44,7 +44,7 @@ const SITE_API_SEGMENTS: ReadonlySet<string> = new Set([
 ]);
 
 /** Static build files the server serves from fixed roots. */
-const ASSET_SEGMENTS: ReadonlySet<string> = new Set(['editor-assets', 'guide-assets', 'design-system']);
+const ASSET_SEGMENTS: ReadonlySet<string> = new Set(['editor-assets', 'guide-assets', 'design-system', 'motion-starters', 'motion-hover']);
 
 export function isPublicBasePrefix(value: unknown): value is string {
   return typeof value === 'string' && PREFIX_PATTERN.test(value) && !value.split('/').some(segment => segment === '.' || segment === '..');

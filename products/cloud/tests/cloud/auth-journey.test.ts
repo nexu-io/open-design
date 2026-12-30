@@ -313,7 +313,12 @@ describe('Auth journey instrumentation', () => {
     harness.setLatestNonce(authorize.searchParams.get('nonce')!);
     const state = authorize.searchParams.get('state')!;
     const callback = await harness.app.request(`/auth/callback?code=ok&state=${state}`, { headers: { Cookie: login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ') } });
-    const expected = ['entry_start', 'oidc_begin', 'callback_received', 'code_exchanged', 'session_established'];
+    const probe = await harness.app.request('/auth/session', {
+      headers: { Cookie: callback.headers.getSetCookie().map(value => value.split(';')[0]).join('; ') },
+    });
+    assert.equal(probe.status, 200);
+    const expected = ['entry_start', 'oidc_begin', 'callback_received', 'code_exchanged', 'session_established', 'first_probe_succeeded'];
+    assert.deepEqual(stages.map(event => event.stage), expected);
     const selected = expected.map(stage => stages.find(event => event.stage === stage));
     assert.ok(selected.every(Boolean));
     const journeyId = selected[0]!.journey_id;
@@ -325,6 +330,7 @@ describe('Auth journey instrumentation', () => {
     assert.match(String(attemptId), /^[0-9a-f-]{36}$/);
     for (const event of selected) {
       assert.equal(event!.journey_id, journeyId);
+      assert.equal(event!.transport, 'oidc_silent');
       assert.equal(event!.hook_id, 'other_hook');
       assert.equal(event!.entry_id, entryId);
       assert.equal(event!.attempt_id, attemptId);

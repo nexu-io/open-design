@@ -25,6 +25,7 @@ export const CLOUD_ERROR_CODES = [
   'LIBRARY_STORAGE_LIMIT',
   'LIBRARY_QUOTA_EXCEEDED',
   'EXPORT_BUSY',
+  'EXPORT_FAILURE_COOLDOWN',
   'PROJECT_AGENT_ACTIVE',
   'AGENT_TURN_CHECK_UNAVAILABLE',
   'GAME_LOCKED',
@@ -112,6 +113,7 @@ export function defaultStatusForErrorCode(code: CloudErrorCode): number {
       return 428;
     case 'PAIRING_EXPIRED':
       return 410;
+    case 'EXPORT_FAILURE_COOLDOWN':
     case 'DAILY_QUOTA_EXCEEDED':
       return 429;
     case 'FEATURE_DEFERRED_P2':

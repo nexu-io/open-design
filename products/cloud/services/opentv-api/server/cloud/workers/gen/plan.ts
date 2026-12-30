@@ -3,6 +3,7 @@ import { isRenderableEditorNode } from '../../../../../../packages/opentv-shared
 import {
   reconcileSpeechVoiceForCatalog,
   SEMANTIC_VOICE_KEYWORDS,
+  voiceOptionId,
 } from '../../../../../../packages/opentv-shared/speech-voices.ts';
 import type { CanvasNode, CanvasEdge } from '../../../../../../packages/opentv-shared/types.ts';
 import { TV_MAX_BATCH_COUNT } from '../../../../../../packages/opentv-contracts/quote-scope.ts';
@@ -493,7 +494,10 @@ function speechVoice(
   const voices = entry?.voices;
   const declaredDefault = entry?.defaultVoice?.trim() || undefined;
   if (voices?.length) {
-    return reconcileSpeechVoiceForCatalog(requested, voices, declaredDefault, preferredLanguage) ?? declaredDefault ?? voices[0];
+    const resolved = reconcileSpeechVoiceForCatalog(requested, voices, declaredDefault, preferredLanguage)
+      ?? declaredDefault
+      ?? voiceOptionId(voices[0]);
+    if (resolved) return resolved;
   }
   if (declaredDefault && (!requested || (/^elevenlabs[-/]/i.test(model) && /_bigtts$/i.test(requested)))) {
     return declaredDefault;

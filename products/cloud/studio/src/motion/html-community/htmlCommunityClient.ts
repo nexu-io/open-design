@@ -245,6 +245,10 @@ export const htmlCommunityClient = {
     });
   },
 
+  createAuthorPreview(id: string): Promise<{ url: string }> {
+    return requestJson(`${BASE}/submissions/${encodeURIComponent(id)}/author-preview`, { method: 'POST' });
+  },
+
   withdrawSubmission(id: string): Promise<{ submission: HtmlCommunityItem }> {
     return requestJson(`${BASE}/submissions/${encodeURIComponent(id)}/withdraw`, { method: 'POST' });
   },

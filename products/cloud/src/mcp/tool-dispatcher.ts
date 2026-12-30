@@ -1,5 +1,7 @@
 import { imageToolReferenceRanges } from '../../shared/capability-registry.ts';
 import { compactModelParameterSummary, imageToolModel } from '../../shared/generation-options.ts';
+import { validateMediaQuote } from './media-quote-schema.ts';
+import { imageUploadActions } from '../../shared/mcp-image-upload.ts';
 import { requireToolScopes } from './tool-scopes.ts';
 import { dispatchExternalSocialCatalogTool, type SocialCatalogMcpPort } from './social-template-catalog.ts';
 import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts'; const [externalSocialCatalogTool] = externalCatalogTools;
@@ -169,6 +171,7 @@ export interface McpDomainPorts extends AccountPlanSource {
     listSkills(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
     getSkill(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
   } & SocialCatalogMcpPort);
+  imageUpload?: (auth: AuthContext, args: Record<string, unknown>) => Promise<Record<string, unknown>>;
   assets?: {
     handleAssetsUse(
       auth: AuthContext,
@@ -1012,6 +1015,14 @@ export class McpToolDispatcher {
         requireToolScopes(ctx.auth, ['projects:read']);
         throw featureDeferredP2('openmotion_manage_project.comments');
       }
+      if (name === assetUseTool.name && ctx.auth.entry === 'mcp' && !pilotTurn
+          && this.ports.imageUpload && imageUploadActions.includes(String(argsObj.action))) {
+        accepted = true;
+        const result = await this.ports.imageUpload(ctx.auth, argsObj);
+        emitToolFinished('success', { replayed: result.replayed === true });
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      }
+
       if (isAssetsUseTool && argsObj.action === 'brand_kit') {
         const brandKit = (argsObj.brandKit ?? {}) as Record<string, unknown>;
         const operation = String(brandKit.operation ?? brandKit.command ?? '');
@@ -1047,8 +1058,10 @@ export class McpToolDispatcher {
         throw new CloudError('INVALID_ARGUMENT', instructions, { status: 400, applied: false });
       }
 
-      // Validate input against the cloud phase-one schema.
-      validateInput(definition.inputSchema, argsObj);
+      const estimate = isMediaUseTool && argsObj.action === 'estimate' && ctx.auth.entry === 'mcp'
+        && this.config.APP_PRODUCT === 'opengame' && ctx.auth.authMethod !== 'pilot_turn';
+      if (estimate) validateMediaQuote(argsObj);
+      else validateInput(definition.inputSchema, argsObj);
       accepted = true;
 
       const result = await this.dispatchDomainTool(name, argsObj, ctx);
@@ -1491,7 +1504,7 @@ export class McpToolDispatcher {
         ...buildGatewayStatus(models, defaults, safeBilling),
         references: { opendesign: 'openmotion://workflow/media/opendesign' },
       };
-      return this.billingHandler.enrichInspectResult(auth, args, billing, statusResult, hostContext);
+      return this.billingHandler.enrichInspectResult(auth, args, billing, statusResult, models, hostContext);
     }
 
     if (action === 'reference') {
@@ -1555,11 +1568,8 @@ export class McpToolDispatcher {
       };
     }
 
-    if (['generate', 'cancel', 'resume', 'retry_save'].includes(action)) {
-      requireToolScopes(auth, ['media:generate']);
-    } else {
-      requireToolScopes(auth, ['assets:read']);
-    }
+    const requiresGeneration = ['generate', 'estimate', 'cancel', 'resume', 'retry_save'].includes(action);
+    requireToolScopes(auth, [requiresGeneration ? 'media:generate' : 'assets:read']);
 
     if (!this.ports.mediaJobs) {
       throw new CloudError('SERVICE_UNAVAILABLE', 'Media generation job service is not wired', {

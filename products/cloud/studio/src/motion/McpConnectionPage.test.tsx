@@ -12,7 +12,7 @@ import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { formatMcpAgentPrompt, localizedMcpExample, mcpHeroBeats, mcpShowcaseModules } from './mcpShowcaseData';
 import { mcpGalleryCards } from './mcpGallery';
 import { mcpCapabilities } from './mcpCapabilities';
-import { externalGameTools } from '../../../shared/external-game-mcp';
+import { externalGameTools, hostedDesignImport } from '../../../shared/external-game-mcp';
 import { externalBillingTools, externalMediaTools } from '../../../shared/external-media-mcp';
 import { externalCatalogTools } from '../../../shared/external-social-catalog-mcp';
 import { buildCloudIntegrationInfo, containerIntegration, gameRemixInstruction, manualConnection, setupPrompt, type IntegrationInfo } from '../../../shared/integration';
@@ -34,10 +34,10 @@ let root: Root | undefined;
 afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ''; vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(node => (node.getAttribute('aria-label') || node.textContent?.trim()) === name)!;
 const tab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('[role=tab]')].find(node => node.textContent === name)!;
-async function mount(locale: Locale = 'en', projectId?: string) {
+async function mount(locale: Locale = 'en', projectId?: string, inSettings = false) {
   const host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   const openLibrary = vi.fn(), openProviders = vi.fn();
-  await act(async () => root!.render(<I18nProvider initialLocale={locale}><McpConnectionPage projectId={projectId} openLibrary={openLibrary} openProviders={openProviders} /></I18nProvider>));
+  await act(async () => root!.render(<I18nProvider initialLocale={locale}><McpConnectionPage inSettings={inSettings} projectId={projectId} openLibrary={openLibrary} openProviders={openProviders} /></I18nProvider>));
   return { openLibrary, openProviders };
 }
 
@@ -304,10 +304,15 @@ it('preserves cloud connection, manual download and project-file guidance on the
     const card = document.querySelector('[data-mcp-scenario="project-file"]')!;
     await act(async () => card.querySelector('button')!.click());
     expect(copy.mock.calls[0][0]).toContain('openmotion_get_project({"projectId":"project","file":{"path":"index.html","mode":"sync"');
+    const library = document.querySelector('[data-mcp-scenario="library"]')!;
+    expect(library.textContent).toContain('audio_outcome_unknown');
+    await act(async () => library.querySelector('button')!.click());
+    expect(copy).toHaveBeenLastCalledWith(expect.stringMatching(/do not resume or poll it again.*409.*savePending.*retry_save/i));
     await act(async () => tab('Costs & local permissions').click());
     await act(async () => button('Model settings').click());
     expect(openProviders).toHaveBeenCalledOnce();
     await act(async () => tab('More troubleshooting Q&A').click());
+    expect(document.querySelector('.om-mcp-dev-faq-list')?.textContent).toContain('audio_outcome_unknown');
     expect(document.querySelector('.om-mcp-dev-faq-list')?.textContent).not.toMatch(/open.source/i);
   } finally {
     setCloudFeatureOverridesForTest(null);
@@ -374,9 +379,12 @@ describe('hosted OpenDesign MCP onboarding', () => {
   const origin = 'https://game.example.test';
   const examples = [
     ['Build and preview a design', 'Create a clean product launch landing page in Design Studio. Save it and open its private preview. If you can’t open my browser, give me a clickable Studio link.'],
+    [hostedDesignImport.title, hostedDesignImport.prompt],
     ['Build and preview a playable game', 'Make a game where I catch falling stars. Save it and open its private preview in Game Studio. If you can’t open my browser, give me a clickable Studio link.'],
     ['Share a saved project', 'Publish the saved design or game version I selected and give me a public link anyone can view without signing in.'],
-    ['Generate visual assets', 'List available image models, then generate a clean editorial hero visual and save it to my workspace Assets.'],
+    ['Check the price before generating', 'Use openmotion_media_use action=models to pick a video model. With action=estimate, price a 5-second sunset clip at 720p. Show the settings, quantity, USD total and any expiry. Do not generate.'],
+    ['Upload a local image', 'Upload my local cover.png to workspace Assets and return its assetId and versionId.'],
+    ['Generate visual assets', 'List image models and use action=estimate for one editorial hero image. Show me the price and wait for my approval before generating and saving it to Assets. If it expires or settings change, quote again and ask again. On quote_unavailable, tell me and stop. Never assume it is free.'],
   ] as const;
 
   beforeEach(() => {
@@ -567,12 +575,18 @@ describe('hosted OpenDesign MCP onboarding', () => {
     expect(document.body.textContent).toContain('Start creating in Codex');
     const faq = [...document.querySelectorAll('h2, h3, [role="heading"]')]
       .find(title => /frequently asked questions|\bFAQ\b/i.test(title.textContent ?? ''))?.closest('section, [role="region"]');
+    expect(faq?.textContent).toContain('without spending or reserving quota');
     expect(faq?.textContent).toContain('What if my Agent cannot connect?');
     expect(faq?.textContent).toContain('projects:read and projects:write');
     expect(faq?.textContent).toContain('open your project in OpenDesign Studio and review the current save on the right');
     expect(faq?.textContent).toContain('If your Agent cannot open a browser, it gives you a clickable Studio link');
     expect(faq?.textContent).toContain('Saving and previewing are private');
+    expect(faq?.textContent).toContain('assets:write');
+    expect(faq?.textContent).toContain('16 MiB');
+    expect(faq?.textContent).toContain('confirm_upload');
     expect(faq?.textContent).toContain('check or retrieve saved results in Assets');
+    expect(faq?.textContent).toContain('audio_outcome_unknown');
+    expect(faq?.textContent).toContain(hostedDesignImport.help);
     expect(faq?.textContent).not.toContain('pause the batch');
     expect(faq?.textContent).toContain('anyone with the link can open it without signing in');
     expect(faq?.textContent).toContain('stop sharing to disable the link');
@@ -593,6 +607,27 @@ describe('hosted OpenDesign MCP onboarding', () => {
     await act(async () => button('Copy configuration').click());
     expect(copy).toHaveBeenLastCalledWith(expect.stringContaining('claude mcp add --transport http --scope user opendesign'));
     expect(copy).toHaveBeenLastCalledWith(expect.stringContaining(`${origin}/mcp`));
+    expect(copy.mock.lastCall![0]).toContain('Run claude, enter /mcp, and select opendesign to sign in.');
+    expect(copy.mock.lastCall![0]).not.toContain('claude mcp login');
+  });
+
+  it.each(languages)('shows and copies interactive Claude Code sign-in from Settings in $locale', async ({ locale }) => {
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    await mount(locale, undefined, true);
+    await act(async () => tab('Claude Code').click());
+    await act(async () => button(translate(locale, 'Copy setup instructions for {agent}', { agent: 'Claude Code' })).click());
+    const message = 'Run claude, enter /mcp, and select {server} to sign in.';
+    const hint = translate(locale, message, { server: 'opendesign' });
+    if (locale !== 'en') expect(hint).not.toBe(translate('en', message, { server: 'opendesign' }));
+    expect(hint).toMatch(/claude.*\/mcp.*opendesign/);
+    expect(copy.mock.lastCall![0]).toContain(hint);
+    expect(copy.mock.lastCall![0]).not.toContain('claude mcp login');
+    await act(async () => button(translate(locale, 'Manual setup')).click());
+    const code = document.querySelector('.om-mcp-manual-code')?.textContent;
+    expect(code).toContain(`claude mcp add --transport http --scope user opendesign '${origin}/mcp'\n# ${hint}`);
+    expect(code).not.toContain('claude mcp login');
+    await act(async () => button(translate(locale, 'Copy configuration')).click());
+    expect(copy).toHaveBeenLastCalledWith(code);
   });
 
   it('uses the localized Agent heading above the hosted endpoint', async () => {
@@ -600,6 +635,23 @@ describe('hosted OpenDesign MCP onboarding', () => {
     const heading = document.querySelector('.om-mcp-media-steps li > h2');
     expect(heading?.textContent).toBe('1连接你的 Agent');
     expect(heading?.nextElementSibling?.textContent).toContain('Streamable HTTP');
+  });
+
+  it.each(languages)('copies price and consent instructions for hosted generation in $locale', async ({ locale }) => {
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    await mount(locale);
+    const trigger = [...document.querySelectorAll<HTMLButtonElement>('.om-mcp-media-starter')]
+      .find(node => node.textContent?.includes(translate(locale, 'Generate visual assets')));
+    expect(trigger).toBeDefined();
+    await act(async () => trigger!.click());
+    const text = copy.mock.calls.at(-1)?.[0];
+    const generation = examples.find(([title]) => title === 'Generate visual assets');
+    expect(generation).toBeDefined();
+    const prompt = generation![1];
+    expect(text).toBe(translate(locale, prompt));
+    if (locale !== 'en') expect(text).not.toEqual(prompt);
+    expect(text).toMatch(/action=estimate.*quote_unavailable/);
+    expect(document.querySelector('#mcp-faq')?.textContent).toContain('quote_unavailable');
   });
 
   it.each(examples)('copies the exact prompt for %s and offers it when clipboard access fails', async (label, prompt) => {
