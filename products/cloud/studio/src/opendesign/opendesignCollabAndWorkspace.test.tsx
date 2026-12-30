@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloudLabels } from '../../../packages/opendesign-studio/src/collab/cloud-labels';
 import { PresenceBar } from '../../../packages/opendesign-studio/src/collab/PresenceBar';
 import {
@@ -19,7 +19,7 @@ import { CloudProjectActions } from '../../../packages/opendesign-studio/src/com
 import { CloudStudio } from '../../../packages/opendesign-studio/src/components/cloud/CloudStudio';
 import { projectMoveCopy } from '../../../packages/opendesign-studio/src/components/cloud/project-move-copy';
 import { CloudVisualEditPanel } from '../../../packages/opendesign-studio/src/components/cloud/CloudVisualEditPanel';
-import { CloudWorkspace } from '../../../packages/opendesign-studio/src/components/cloud/CloudWorkspace';
+import { CloudWorkspace, preloadCloudProjectSession } from '../../../packages/opendesign-studio/src/components/cloud/CloudWorkspace';
 import { CloudWorkspaceSwitcher } from '../../../packages/opendesign-studio/src/components/cloud/CloudWorkspaceSwitcher';
 import { useCloudWorkspaceSession } from '../../../packages/opendesign-studio/src/components/cloud/useCloudWorkspaceSession';
 import { workspaceReadOnlyState } from '../../../packages/opendesign-studio/src/components/cloud/workspace-readonly-copy';
@@ -54,13 +54,15 @@ import {
   type WorkbenchHost,
 } from '../../../packages/opendesign-studio/src/platform/hosted-runtime';
 import type { WorkspaceCollabContext } from '../../../packages/opendesign-studio/src/shims/contracts';
-import { OpenDesignToolbarProvider } from './openDesignToolbar';
+import { OpenDesignToolbarProvider, preloadOpenDesignColorField } from './openDesignToolbar';
 import { cloudExportMenuItems } from '../../../packages/opendesign-studio/src/components/FileViewer';
 import { buildSelectedFilesZipBlob } from '../../../packages/opendesign-studio/src/components/cloud/CloudDesignFilesView';
 import JSZip from 'jszip';
 
 const activeRoots: Array<{ root: Root; container: HTMLElement }> = [];
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+
+beforeAll(() => Promise.all([preloadCloudProjectSession(), preloadOpenDesignColorField()]));
 
 afterEach(async () => {
   vi.useRealTimers();

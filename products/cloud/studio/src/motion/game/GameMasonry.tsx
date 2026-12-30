@@ -32,7 +32,7 @@ export const VIEWPORT_STAGGER_STEP_MS = 60;
 /** Snappier than the global 160ms scrollActivity settle so post-scroll preview waves start without feeling sluggish. */
 export const VIEWPORT_PREVIEW_SCROLL_SETTLE_MS = 90;
 export const HOVER_AUTOPLAY_DELAY_MS = 150;
-export const MAX_CONCURRENT_PREVIEWS = 12;
+export const MAX_CONCURRENT_PREVIEWS = 3;
 export const DEFAULT_GAME_MASONRY_VIRTUALIZE_THRESHOLD = 16;
 
 const HOVER_VIDEO_CLASS_NAME = 'pointer-events-none absolute inset-0 block h-full w-full object-cover';

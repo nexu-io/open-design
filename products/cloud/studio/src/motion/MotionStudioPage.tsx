@@ -43,12 +43,36 @@ function MotionHeroVideo({ src, poster, active }: { src: string; poster: string;
   const ref = useRef<HTMLVideoElement>(null);
   const [readySrc, setReadySrc] = useState<string>();
   const [failed, setFailed] = useState(false);
+  const [inView, setInView] = useState(true);
+  const [docVisible, setDocVisible] = useState(() => (typeof document === 'undefined' ? true : document.visibilityState !== 'hidden'));
   const playableSrc = useSkillPreview(src, active && !failed, setFailed);
+  const shouldPlay = active && inView && docVisible;
 
   useEffect(() => {
     setReadySrc(undefined);
     setFailed(false);
   }, [src]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onVisibility = () => setDocVisible(document.visibilityState !== 'hidden');
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      entries => {
+        const entry = entries[entries.length - 1];
+        if (entry) setInView(entry.isIntersecting);
+      },
+      { threshold: 0.05 },
+    );
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, [playableSrc]);
 
   useEffect(() => {
     const video = ref.current;
@@ -64,12 +88,12 @@ function MotionHeroVideo({ src, poster, active }: { src: string; poster: string;
   useEffect(() => {
     const video = ref.current;
     if (!video || !playableSrc || failed) return;
-    if (active) {
+    if (shouldPlay) {
       void video.play().catch(() => { /* Static poster remains visible when autoplay is blocked. */ });
     } else {
       video.pause();
     }
-  }, [active, playableSrc, failed]);
+  }, [shouldPlay, playableSrc, failed]);
 
   if (!playableSrc || failed) return null;
   return (
@@ -82,8 +106,8 @@ function MotionHeroVideo({ src, poster, active }: { src: string; poster: string;
       muted
       loop
       playsInline
-      autoPlay={active}
-      preload="auto"
+      autoPlay={shouldPlay}
+      preload="metadata"
       aria-hidden="true"
       onCanPlay={() => setReadySrc(playableSrc)}
       onPlaying={() => setReadySrc(playableSrc)}

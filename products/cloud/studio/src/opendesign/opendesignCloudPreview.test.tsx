@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   buildInteractivePreviewSrcDoc,
   buildStaticPreviewSrcDoc,
@@ -19,7 +19,7 @@ import {
 } from '../../../packages/opendesign-studio/src/platform/hosted-runtime';
 import { I18nProvider } from '../i18n/I18n';
 import { OpenDesignToolbarProvider } from './openDesignToolbar';
-import { CloudWorkspace } from '../../../packages/opendesign-studio/src/components/cloud/CloudWorkspace';
+import { CloudWorkspace, preloadCloudProjectSession } from '../../../packages/opendesign-studio/src/components/cloud/CloudWorkspace';
 import { OpenDesignLocaleProvider } from '../../../packages/opendesign-studio/src/i18n';
 import { OpenDesignRouterProvider } from '../../../packages/opendesign-studio/src/router';
 import { createDesignCloudClient } from '../../../packages/opendesign-studio/src/providers/design-cloud-client';
@@ -37,6 +37,8 @@ import { rewriteProjectAssetRefsToRawUrls } from '../../../packages/opendesign-s
 
 const activeRoots: Array<{ root: Root; container: HTMLElement }> = [];
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+
+beforeAll(() => preloadCloudProjectSession());
 
 afterEach(async () => {
   vi.unstubAllGlobals();

@@ -1,7 +1,7 @@
 import { OdiGuestLoginModal } from './personal-agent/OdiGuestLoginModal';
 import { type DrawerIntent, type GuestSettings, useOdiGuestLogin } from './personal-agent/useOdiGuestLogin';
 import { RouteBriefsContext, useUnsentContent, type RouteBriefs } from './unsentContent';
-import { useCallback, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
 import { recordPerformanceMetric } from '../../../packages/observability/browser';
 import { odiClipDuration } from '../../../packages/design-system/react/OdiAvatar';
 import type { ChannelPlatform, ChannelSummary } from '../../../shared/channels';
@@ -29,8 +29,22 @@ import {
 import { OdiMaterialProvider } from './personal-agent/OdiMaterial';
 import { PersonalAgentChatStream } from './personal-agent/PersonalAgentChatStream';
 import { PersonalAgentDock } from './personal-agent/PersonalAgentDock';
-import { PersonalAgentDrawer, type DrawerTab } from './personal-agent/PersonalAgentDrawer';
+import type { DrawerTab } from './personal-agent/PersonalAgentDrawer';
 import { PersonalAgentHeader } from './personal-agent/PersonalAgentHeader';
+
+let resolvedPersonalAgentDrawer: typeof import('./personal-agent/PersonalAgentDrawer').PersonalAgentDrawer | null = null;
+let personalAgentDrawerPromise: Promise<{ default: typeof import('./personal-agent/PersonalAgentDrawer').PersonalAgentDrawer }> | null = null;
+function loadPersonalAgentDrawer() {
+  personalAgentDrawerPromise ??= import('./personal-agent/PersonalAgentDrawer').then(module => {
+    resolvedPersonalAgentDrawer = module.PersonalAgentDrawer;
+    return { default: module.PersonalAgentDrawer };
+  });
+  return personalAgentDrawerPromise;
+}
+export function preloadPersonalAgentDrawer(): Promise<void> {
+  return loadPersonalAgentDrawer().then(() => {});
+}
+const LazyPersonalAgentDrawer = lazy(loadPersonalAgentDrawer);
 import {
   navigateInternal,
   normalizeSnapshot,
@@ -782,8 +796,12 @@ function PersonalAgentContent({
             if (e.target === e.currentTarget) closeDrawer();
           }}
         >
-          <PersonalAgentDrawer
-            key={guestDrawer ? 'guest' : drawerDraft ? 'retry' : 'account'}
+          <Suspense fallback={null}>
+            {(() => {
+              const DrawerComponent = resolvedPersonalAgentDrawer ?? LazyPersonalAgentDrawer;
+              return (
+            <DrawerComponent
+              key={guestDrawer ? 'guest' : drawerDraft ? 'retry' : 'account'}
             drawerDraft={drawerDraft}
             savingSettings={savingSettings}
             onGuestView={guestDrawer ? tab => handleSignIn({ tab }) : undefined}
@@ -826,9 +844,12 @@ function PersonalAgentContent({
             onToggleScheduleComposer={setScheduleComposerOpen}
             onCreateSchedule={actions.handleCreateSchedule}
             onUpdateSchedule={actions.handleUpdateSchedule}
-            onRunScheduleNow={actions.handleRunScheduleNow}
-            onDeleteSchedule={actions.handleDeleteSchedule}
-          />
+              onRunScheduleNow={actions.handleRunScheduleNow}
+              onDeleteSchedule={actions.handleDeleteSchedule}
+            />
+              );
+            })()}
+          </Suspense>
         </div>
       )}
       <StudioToastViewport {...toast} />
