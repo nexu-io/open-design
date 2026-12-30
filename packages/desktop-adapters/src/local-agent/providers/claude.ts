@@ -5,7 +5,7 @@ import { tmpdir, userInfo } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import type { LocalAgentCliStatus, NormalizedAgentEvent } from "@open-design/bridge-contract";
 import { findAgent, type Program } from "../../os-security/agent-cli.js";
-import { readLocalAgentEnv } from "../../os-security/local-agent-env.js";
+import { applyProxyEnv, readLocalAgentEnv } from "../../os-security/local-agent-env.js";
 import { redactSensitiveText } from "../../redaction/redact.js";
 
 export interface ClaudeTurnRequest {
@@ -63,6 +63,7 @@ function buildCliEnv(program: Program): NodeJS.ProcessEnv {
   if (snap.xdgRuntimeDir) env.XDG_RUNTIME_DIR = snap.xdgRuntimeDir;
   if (snap.dbusSessionBusAddress) env.DBUS_SESSION_BUS_ADDRESS = snap.dbusSessionBusAddress;
   if (snap.lang) env.LANG = snap.lang;
+  applyProxyEnv(env, snap);
   if (!env.USER) {
     try {
       const info = userInfo();

@@ -13,8 +13,12 @@ import {
   LocalAgentSecretVault,
   LocalAgentStore,
   LocalMcpRelayServer,
+  applyProxyEnv,
   generateByokMedia,
+  mergeCodexConfigToml,
+  mergeLoopbackNoProxy,
   type Electron46AsyncSafeStorage,
+  type LocalAgentEnvSnapshot,
 } from "@open-design/desktop-adapters";
 
 /**
@@ -942,5 +946,148 @@ test("CloudMcpOAuthClient fails closed on DCR failure and supports in-client ope
     store.close();
     await closeServer(mockAuthServer);
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("Codex config merge preserves provider/model settings, strips unrelated MCP servers, and relay speaks Streamable HTTP", async () => {
+  const userToml = [
+    'model = "gpt-6.3-astra"',
+    'approval_policy = "on-request"',
+    'notify = ["/Applications/Example.app/Contents/MacOS/Notify", "turn-ended"]',
+    'openai_base_url = "http://127.0.0.1:3425/backend-api/codex"',
+    'model_catalog_json = "/Users/example/.codex/models.json"',
+    "",
+    "[model_providers.custom_relay]",
+    'base_url = "https://relay.example.com/v1"',
+    "",
+    '[plugins."example@bundled"]',
+    "enabled = true",
+    "",
+    "[marketplaces.example]",
+    'source_type = "local"',
+    "",
+    "[mcp_servers.node_repl]",
+    "startup_timeout_sec = 120",
+    "[mcp_servers.node_repl.env]",
+    'FOO = "bar"',
+    "",
+    "[mcp_servers.opendesign]",
+    'url = "http://127.0.0.1:1/old"',
+    "",
+    "[projects.\"/tmp/demo\"]",
+    'trust_level = "trusted"',
+    "",
+  ].join("\n");
+
+  const merged = mergeCodexConfigToml(userToml, "http://127.0.0.1:43210/mcp", "nonce_abc");
+  assert.match(merged, /^approval_policy = "never"/);
+  assert.equal(merged.includes('approval_policy = "on-request"'), false);
+  assert.equal(merged.includes("Notify"), false);
+  assert.equal(merged.includes("plugins"), false);
+  assert.equal(merged.includes("marketplaces"), false);
+  assert.equal(merged.includes('model = "gpt-6.3-astra"'), true);
+  assert.equal(merged.includes('openai_base_url = "http://127.0.0.1:3425/backend-api/codex"'), true);
+  assert.equal(merged.includes('model_catalog_json = "/Users/example/.codex/models.json"'), true);
+  assert.equal(merged.includes("[model_providers.custom_relay]"), true);
+  assert.equal(merged.includes("[projects.\"/tmp/demo\"]"), true);
+  assert.equal(merged.includes("node_repl"), false);
+  assert.equal(merged.includes("http://127.0.0.1:1/old"), false);
+  assert.equal(merged.includes('url = "http://127.0.0.1:43210/mcp"'), true);
+  assert.equal(merged.includes('"X-Relay-Nonce" = "nonce_abc"'), true);
+
+  // Proxy env forwarding always appends loopback hosts to NO_PROXY/no_proxy
+  assert.equal(mergeLoopbackNoProxy("corp.internal,LOCALHOST"), "corp.internal,LOCALHOST,127.0.0.1,::1");
+  const childEnv: NodeJS.ProcessEnv = {};
+  applyProxyEnv(childEnv, {
+    httpProxy: "http://127.0.0.1:7890",
+    httpsProxy: "http://127.0.0.1:7890",
+    allProxy: "",
+    noProxy: "*.corp.local",
+    sslCertFile: "/etc/ssl/custom.pem",
+    nodeExtraCaCerts: "/etc/ssl/extra.pem",
+  } as LocalAgentEnvSnapshot);
+  assert.equal(childEnv.HTTPS_PROXY, "http://127.0.0.1:7890");
+  assert.equal(childEnv.https_proxy, "http://127.0.0.1:7890");
+  assert.equal(childEnv.NO_PROXY, "*.corp.local,127.0.0.1,localhost,::1");
+  assert.equal(childEnv.no_proxy, "*.corp.local,127.0.0.1,localhost,::1");
+  assert.equal(childEnv.SSL_CERT_FILE, "/etc/ssl/custom.pem");
+  assert.equal(childEnv.NODE_EXTRA_CA_CERTS, "/etc/ssl/extra.pem");
+
+  // Streamable HTTP protocol: initialize sets mcp-session-id; GET /mcp returns 405 Allow: POST; DELETE returns 204
+  const relay = new LocalMcpRelayServer({
+    oauthClient: {
+      getStatus: async () => ({ connected: false }),
+      getValidAccessToken: async () => null,
+      setToolCount: () => undefined,
+      setLastError: () => undefined,
+    } as unknown as ConstructorParameters<typeof LocalMcpRelayServer>[0]["oauthClient"],
+    mediaOutputDir: () => tmpdir(),
+    getMediaRoutingConfig: async () => ({
+      mode: "byok-first",
+      defaultMediaProviders: { image: null, video: null, audio: null },
+      credentials: [],
+      textFallbacks: [],
+    }),
+  });
+  try {
+    const { url } = await relay.start();
+    const nonce = relay.issueRunNonce({ sessionId: "s-http", turnId: "t-http", messageId: "m-http" });
+
+    const initRes = await new Promise<{ status: number; sessionHeader: string | undefined }>((resolve, reject) => {
+      const req = http.request(
+        new URL(url),
+        { method: "POST", headers: { "content-type": "application/json", "x-relay-nonce": nonce } },
+        (res) => {
+          res.resume();
+          res.on("end", () =>
+            resolve({
+              status: res.statusCode ?? 0,
+              sessionHeader: typeof res.headers["mcp-session-id"] === "string" ? res.headers["mcp-session-id"] : undefined,
+            }),
+          );
+        },
+      );
+      req.on("error", reject);
+      req.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }));
+      req.end();
+    });
+    assert.equal(initRes.status, 200);
+    assert.ok(initRes.sessionHeader?.startsWith("od-relay-"));
+
+    const getRes = await new Promise<{ status: number; allow: string | undefined }>((resolve, reject) => {
+      const req = http.request(
+        new URL(url),
+        { method: "GET", headers: { accept: "text/event-stream", "x-relay-nonce": nonce } },
+        (res) => {
+          res.resume();
+          res.on("end", () => resolve({ status: res.statusCode ?? 0, allow: res.headers.allow }));
+        },
+      );
+      req.on("error", reject);
+      req.end();
+    });
+    assert.equal(getRes.status, 405);
+    assert.equal(getRes.allow, "POST");
+
+    const delRes = await new Promise<number>((resolve, reject) => {
+      const req = http.request(new URL(url), { method: "DELETE", headers: { "x-relay-nonce": nonce } }, (res) => {
+        res.resume();
+        res.on("end", () => resolve(res.statusCode ?? 0));
+      });
+      req.on("error", reject);
+      req.end();
+    });
+    assert.equal(delRes, 204);
+
+    // Claude Code's experimental `server/discover` probe returns JSON-RPC -32601 (HTTP 200), not 502
+    const discoverRes = await postRaw(
+      url,
+      { "x-relay-nonce": nonce },
+      JSON.stringify({ jsonrpc: "2.0", id: "probe-1", method: "server/discover", params: {} }),
+    );
+    assert.equal(discoverRes.status, 200);
+    assert.equal((JSON.parse(discoverRes.text) as { error?: { code?: number } }).error?.code, -32601);
+  } finally {
+    await relay.stop();
   }
 });

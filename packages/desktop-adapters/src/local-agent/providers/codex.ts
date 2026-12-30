@@ -1,12 +1,11 @@
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { constants as fsConstants } from "node:fs";
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir, userInfo } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import type { LocalAgentCliStatus, NormalizedAgentEvent } from "@open-design/bridge-contract";
 import { findAgent, type Program } from "../../os-security/agent-cli.js";
-import { readLocalAgentEnv } from "../../os-security/local-agent-env.js";
+import { applyProxyEnv, readLocalAgentEnv } from "../../os-security/local-agent-env.js";
 import { redactSensitiveText } from "../../redaction/redact.js";
 
 export interface CodexTurnRequest {
@@ -43,6 +42,101 @@ function escapeToml(value: string): string {
   return JSON.stringify(value);
 }
 
+const TABLE_HEADER_RE =
+  /^\s*(\[\[?)\s*([A-Za-z0-9_-]+|"[^"]+"|'[^']+')((?:\s*\.\s*(?:[A-Za-z0-9_-]+|"[^"]+"|'[^']+'))*)\s*(\]\]?)\s*(?:#.*)?$/;
+
+function unquoteTomlSegment(raw: string): string {
+  if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) {
+    return raw.slice(1, -1);
+  }
+  return raw;
+}
+
+function parseTomlTableRoot(line: string): string | null {
+  const match = TABLE_HEADER_RE.exec(line);
+  if (!match) return null;
+  const open = match[1] ?? "";
+  const firstRaw = match[2] ?? "";
+  const rest = match[3] ?? "";
+  const close = match[4] ?? "";
+  if (open.length !== close.length) return null;
+  const first = unquoteTomlSegment(firstRaw);
+  // Avoid misclassifying single-element string array lines like `["foo"]` inside multi-line arrays.
+  if (open.length === 1 && !rest && (firstRaw.startsWith('"') || firstRaw.startsWith("'")) && first !== "mcp_servers") {
+    return null;
+  }
+  return first;
+}
+
+const STRIPPED_CODEX_TABLE_ROOTS = new Set([
+  "mcp_servers",
+  "plugins",
+  "marketplaces",
+  "skills",
+  "desktop",
+  "tui",
+]);
+
+/**
+ * Builds an isolated Codex `config.toml` that inherits the user's provider, model,
+ * custom base URL, profile, and catalog settings from `~/.codex/config.toml` (read-only),
+ * enforces non-interactive `approval_policy = "never"`, strips desktop-only plugins,
+ * notify hooks, and unrelated MCP servers (mirroring Claude Code's `--strict-mcp-config`),
+ * and injects the scoped `[mcp_servers.opendesign]` local relay block.
+ */
+export function mergeCodexConfigToml(userConfigToml: string, relayUrl: string, relayNonce: string): string {
+  const keptLines: string[] = [];
+  let inTable = false;
+  let skippingSection = false;
+  let skippingTopLevelMultilineArray = false;
+
+  for (const line of userConfigToml.split(/\r?\n/)) {
+    const tableRoot = parseTomlTableRoot(line);
+    if (tableRoot !== null) {
+      inTable = true;
+      skippingTopLevelMultilineArray = false;
+      skippingSection = STRIPPED_CODEX_TABLE_ROOTS.has(tableRoot);
+      if (!skippingSection) {
+        keptLines.push(line);
+      }
+      continue;
+    }
+    if (skippingSection) {
+      continue;
+    }
+    if (!inTable) {
+      if (skippingTopLevelMultilineArray) {
+        if (line.includes("]")) {
+          skippingTopLevelMultilineArray = false;
+        }
+        continue;
+      }
+      const trimmed = line.trim();
+      // Drop top-level approval_policy, notify hooks, and dotted mcp_servers.* keys; we emit fresh ones below.
+      if (/^(?:approval_policy|notify)\s*=/.test(trimmed) || /^mcp_servers(?:\.|\s*=)/.test(trimmed)) {
+        const afterEq = trimmed.slice(trimmed.indexOf("=") + 1);
+        if (afterEq.includes("[") && !afterEq.includes("]")) {
+          skippingTopLevelMultilineArray = true;
+        }
+        continue;
+      }
+    }
+    keptLines.push(line);
+  }
+
+  const trimmedBase = keptLines.join("\n").trim();
+  const relayBlock = [
+    "[mcp_servers.opendesign]",
+    `url = ${escapeToml(relayUrl)}`,
+    `http_headers = { "X-Relay-Nonce" = ${escapeToml(relayNonce)} }`,
+  ].join("\n");
+
+  const parts = ['approval_policy = "never"'];
+  if (trimmedBase) parts.push(trimmedBase);
+  parts.push(relayBlock);
+  return `${parts.join("\n\n")}\n`;
+}
+
 function buildCodexEnv(program: Program, isolatedCodexHome?: string): NodeJS.ProcessEnv {
   const snap = readLocalAgentEnv();
   const isWin = snap.platform === "win32";
@@ -69,6 +163,7 @@ function buildCodexEnv(program: Program, isolatedCodexHome?: string): NodeJS.Pro
   if (snap.tmp) env.TMP = snap.tmp;
   if (snap.tmpdir) env.TMPDIR = snap.tmpdir;
   if (snap.lang) env.LANG = snap.lang;
+  applyProxyEnv(env, snap);
   if (!env.USER) {
     try {
       const info = userInfo();
@@ -153,22 +248,20 @@ export async function runCodexTurn(req: CodexTurnRequest): Promise<CodexTurnResu
     await mkdir(isolatedHome, { recursive: true, mode: 0o700 });
   }
   const userCodexHome = snap.codexHome || join(snap.home, ".codex");
-  await copyFile(
-    join(userCodexHome, "auth.json"),
-    join(isolatedHome, "auth.json"),
-    fsConstants.COPYFILE_EXCL,
-  ).catch(() => {
-    // fail-open: auth.json may already exist in session home or live in OS Keychain
-    return undefined;
-  });
+  const isolatedAuthPath = join(isolatedHome, "auth.json");
+  await copyFile(join(userCodexHome, "auth.json"), isolatedAuthPath)
+    .then(() => chmod(isolatedAuthPath, 0o600))
+    .catch(() => {
+      // fail-open: auth.json may live in OS Keychain instead of disk
+      return undefined;
+    });
 
+  const userConfigToml = await readFile(join(userCodexHome, "config.toml"), "utf8").catch(() => {
+    // fail-open: fresh Codex installs may not have a ~/.codex/config.toml yet
+    return "";
+  });
   const configTomlPath = join(isolatedHome, "config.toml");
-  const configToml = [
-    "[mcp_servers.opendesign]",
-    `url = ${escapeToml(req.relayUrl)}`,
-    `http_headers = { "X-Relay-Nonce" = ${escapeToml(req.relayNonce)} }`,
-    "",
-  ].join("\n");
+  const configToml = mergeCodexConfigToml(userConfigToml, req.relayUrl, req.relayNonce);
   await writeFile(configTomlPath, configToml, { mode: 0o600 });
 
   const cliArgs: string[] = [
@@ -202,6 +295,16 @@ export async function runCodexTurn(req: CodexTurnRequest): Promise<CodexTurnResu
       let finalText = "";
       let providerThreadId: string | undefined = req.resumeThreadId;
       let stopped = false;
+      let settled = false;
+      let turnCompleted = false;
+      let postTurnGraceTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const clearPostTurnGrace = (): void => {
+        if (postTurnGraceTimer) {
+          clearTimeout(postTurnGraceTimer);
+          postTurnGraceTimer = null;
+        }
+      };
 
       const killTree = (): void => {
         stopped = true;
@@ -249,11 +352,34 @@ export async function runCodexTurn(req: CodexTurnRequest): Promise<CodexTurnResu
           providerThreadId = parsed.thread_id;
           return;
         }
+        if (type === "turn.completed") {
+          turnCompleted = true;
+          clearPostTurnGrace();
+          // Give Codex a brief window to flush session state & DELETE /mcp before exiting naturally;
+          // if background telemetry stalls process exit, resolve cleanly without timing out the UI.
+          postTurnGraceTimer = setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            req.signal.removeEventListener("abort", onAbort);
+            killTree();
+            resolve({ providerThreadId, finalText });
+          }, 3000);
+          return;
+        }
         if (type === "item.completed" && isRecord(parsed.item)) {
           const item = parsed.item;
           if (item.type === "agent_message" && typeof item.text === "string") {
-            const delta = item.text.startsWith(finalText) ? item.text.slice(finalText.length) : item.text;
-            finalText = item.text;
+            let delta: string;
+            if (!finalText) {
+              finalText = item.text;
+              delta = item.text;
+            } else if (item.text.startsWith(finalText)) {
+              delta = item.text.slice(finalText.length);
+              finalText = item.text;
+            } else {
+              delta = `\n\n${item.text}`;
+              finalText = `${finalText}${delta}`;
+            }
             if (delta) {
               req.onEvent({
                 type: "text.delta",
@@ -321,14 +447,24 @@ export async function runCodexTurn(req: CodexTurnRequest): Promise<CodexTurnResu
       });
 
       child.on("error", (err) => {
+        clearPostTurnGrace();
         req.signal.removeEventListener("abort", onAbort);
+        if (settled) return;
+        settled = true;
         reject(new Error(redactSensitiveText(`Codex CLI process error: ${err.message}`)));
       });
 
       child.once("close", (code) => {
+        clearPostTurnGrace();
         req.signal.removeEventListener("abort", onAbort);
         if (lineBuf.trim()) handleLine(lineBuf);
+        if (settled) return;
+        settled = true;
         if (stopped || req.signal.aborted) {
+          if (turnCompleted) {
+            resolve({ providerThreadId, finalText });
+            return;
+          }
           reject(new Error("Codex turn aborted"));
           return;
         }

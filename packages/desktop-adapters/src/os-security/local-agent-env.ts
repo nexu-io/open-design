@@ -28,6 +28,12 @@ export interface LocalAgentEnvSnapshot {
   readonly dbusSessionBusAddress: string;
   readonly lang: string;
   readonly path: string;
+  readonly httpProxy: string;
+  readonly httpsProxy: string;
+  readonly allProxy: string;
+  readonly noProxy: string;
+  readonly sslCertFile: string;
+  readonly nodeExtraCaCerts: string;
   readonly mcpEndpointOverride: string;
   readonly namedKeys: Readonly<Record<string, string>>;
 }
@@ -138,7 +144,57 @@ export function readLocalAgentEnv(): LocalAgentEnvSnapshot {
     dbusSessionBusAddress: trimEnv(process.env.DBUS_SESSION_BUS_ADDRESS),
     lang: trimEnv(process.env.LANG),
     path: trimEnv(process.env.PATH),
+    httpProxy: trimEnv(process.env.HTTP_PROXY) || trimEnv(process.env.http_proxy),
+    httpsProxy: trimEnv(process.env.HTTPS_PROXY) || trimEnv(process.env.https_proxy),
+    allProxy: trimEnv(process.env.ALL_PROXY) || trimEnv(process.env.all_proxy),
+    noProxy: trimEnv(process.env.NO_PROXY) || trimEnv(process.env.no_proxy),
+    sslCertFile: trimEnv(process.env.SSL_CERT_FILE),
+    nodeExtraCaCerts: trimEnv(process.env.NODE_EXTRA_CA_CERTS),
     mcpEndpointOverride: trimEnv(process.env.OD_LOCAL_AGENT_MCP_URL),
     namedKeys,
   };
+}
+
+const LOOPBACK_NO_PROXY_HOSTS = ["127.0.0.1", "localhost", "::1"] as const;
+
+/**
+ * Ensures loopback hosts always bypass HTTP proxies so local CLI agents
+ * (Claude Code / Codex) can reach the loopback LocalMcpRelayServer and
+ * any local model gateway even when HTTP_PROXY / HTTPS_PROXY is configured.
+ */
+export function mergeLoopbackNoProxy(existing: string): string {
+  const entries = existing
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  const seen = new Set(entries.map((entry) => entry.toLowerCase()));
+  for (const host of LOOPBACK_NO_PROXY_HOSTS) {
+    if (!seen.has(host)) {
+      entries.push(host);
+      seen.add(host);
+    }
+  }
+  return entries.join(",");
+}
+
+export function applyProxyEnv(env: NodeJS.ProcessEnv, snap: LocalAgentEnvSnapshot): void {
+  if (snap.httpProxy) {
+    env.HTTP_PROXY = snap.httpProxy;
+    env.http_proxy = snap.httpProxy;
+  }
+  if (snap.httpsProxy) {
+    env.HTTPS_PROXY = snap.httpsProxy;
+    env.https_proxy = snap.httpsProxy;
+  }
+  if (snap.allProxy) {
+    env.ALL_PROXY = snap.allProxy;
+    env.all_proxy = snap.allProxy;
+  }
+  if (snap.httpProxy || snap.httpsProxy || snap.allProxy || snap.noProxy) {
+    const mergedNoProxy = mergeLoopbackNoProxy(snap.noProxy);
+    env.NO_PROXY = mergedNoProxy;
+    env.no_proxy = mergedNoProxy;
+  }
+  if (snap.sslCertFile) env.SSL_CERT_FILE = snap.sslCertFile;
+  if (snap.nodeExtraCaCerts) env.NODE_EXTRA_CA_CERTS = snap.nodeExtraCaCerts;
 }

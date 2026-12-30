@@ -105,7 +105,7 @@ export { changeAgent, drainAgentChanges, hasAgentChanges, inspect, stopAgentClea
 export { agentPaths, checkBackups, recoveryWarning } from "./storage/agent-recovery.js";
 export { mediaObservation, mediaOutcome } from "./os-security/media-outcome.js";
 
-export { readLocalAgentEnv, LEGACY_ENV_KEY_NAMES } from "./os-security/local-agent-env.js";
+export { applyProxyEnv, mergeLoopbackNoProxy, readLocalAgentEnv, LEGACY_ENV_KEY_NAMES } from "./os-security/local-agent-env.js";
 export type { LocalAgentEnvSnapshot } from "./os-security/local-agent-env.js";
 export { buildSecretBinding, createElectronLocalAgentVault, LocalAgentSecretVault, maskSecret } from "./os-security/secret-vault.js";
 export type { SealedSecretValue, SecretVaultKind, UnsealedSecretValue } from "./os-security/secret-vault.js";
@@ -148,5 +148,6 @@ export { CloudMcpOAuthClient } from "./local-agent/oauth-mcp.js";
 export type { CloudMcpAuthorizeRequest, CloudMcpOAuthClientOptions, OAuthMetadata } from "./local-agent/oauth-mcp.js";
 export { LocalMcpRelayServer } from "./local-agent/mcp-relay.js";
 export type { ActiveTurnContext, LocalMcpRelayOptions, LocalMediaCredentialLookup, McpToolSchema } from "./local-agent/mcp-relay.js";
+export { mergeCodexConfigToml } from "./local-agent/providers/codex.js";
 export { LocalAgentRuntime } from "./local-agent/service.js";
 export type { LegacyImportResult, LocalAgentRuntimeOptions, SendMessageInput } from "./local-agent/service.js";

@@ -147,6 +147,7 @@ export class LocalMcpRelayServer {
   private server: http.Server | null = null;
   private port = 0;
   private activeNonce: string | null = null;
+  private relaySessionId: string | null = null;
   private activeTurn: ActiveTurnContext | null = null;
   private activeRunAbort: AbortController | null = null;
   private mcpSessionId: string | null = null;
@@ -196,6 +197,7 @@ export class LocalMcpRelayServer {
     this.activeRunAbort?.abort();
     this.activeRunAbort = new AbortController();
     this.activeNonce = randomBytes(24).toString("hex");
+    this.relaySessionId = `od-relay-${randomUUID().slice(0, 12)}`;
     this.activeTurn = turn;
     return this.activeNonce;
   }
@@ -207,6 +209,7 @@ export class LocalMcpRelayServer {
     this.activeRunAbort?.abort();
     this.activeRunAbort = null;
     this.activeNonce = null;
+    this.relaySessionId = null;
     this.activeTurn = null;
   }
 
@@ -299,7 +302,7 @@ export class LocalMcpRelayServer {
       res.end(JSON.stringify({ ok: true }));
       return;
     }
-    if (req.method !== "POST" || urlPath !== "/mcp") {
+    if (urlPath !== "/mcp") {
       res.writeHead(404, { "content-type": "application/json" });
       res.end(JSON.stringify({ error: "Not found" }));
       return;
@@ -311,8 +314,31 @@ export class LocalMcpRelayServer {
       res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Unauthorized relay nonce" } }));
       return;
     }
+
+    if (req.method === "GET") {
+      // MCP Streamable HTTP spec: servers that do not expose a standalone GET SSE stream
+      // return 405 Method Not Allowed with Allow: POST (required by Codex rmcp client).
+      res.writeHead(405, { allow: "POST", "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "Method not allowed" }));
+      return;
+    }
+
+    if (req.method === "DELETE") {
+      res.writeHead(204).end();
+      return;
+    }
+
+    if (req.method !== "POST") {
+      res.writeHead(405, { allow: "POST, DELETE", "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "Method not allowed" }));
+      return;
+    }
     const runSignal = this.activeRunAbort?.signal;
     const turnSnapshot = this.activeTurn;
+    const relayHeaders: Record<string, string> = {
+      "content-type": "application/json",
+      ...(this.relaySessionId ? { "mcp-session-id": this.relaySessionId } : {}),
+    };
 
     const chunks: Buffer[] = [];
     let total = 0;
@@ -348,7 +374,7 @@ export class LocalMcpRelayServer {
 
     try {
       if (method === "initialize") {
-        res.writeHead(200, { "content-type": "application/json" });
+        res.writeHead(200, relayHeaders);
         res.end(
           JSON.stringify({
             jsonrpc: "2.0",
@@ -368,9 +394,29 @@ export class LocalMcpRelayServer {
         return;
       }
 
+      if (method === "ping") {
+        res.writeHead(200, relayHeaders);
+        res.end(JSON.stringify({ jsonrpc: "2.0", id: rpcId, result: {} }));
+        return;
+      }
+
+      if (method === "server/discover") {
+        // Newer Claude Code CLIs probe `server/discover` before `initialize`;
+        // reply with standard JSON-RPC Method Not Found instead of proxying to Cloud MCP.
+        res.writeHead(200, relayHeaders);
+        res.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: rpcId,
+            error: { code: -32601, message: "Method not found" },
+          }),
+        );
+        return;
+      }
+
       if (method === "tools/list") {
         const tools = await this.listAvailableTools(runSignal);
-        res.writeHead(200, { "content-type": "application/json" });
+        res.writeHead(200, relayHeaders);
         res.end(JSON.stringify({ jsonrpc: "2.0", id: rpcId, result: { tools } }));
         return;
       }
@@ -379,7 +425,7 @@ export class LocalMcpRelayServer {
         const toolName = typeof params.name === "string" ? params.name : "";
         const toolArgs = isRecord(params.arguments) ? params.arguments : {};
         const outcome = await this.handleToolCall(toolName, toolArgs, runSignal, turnSnapshot);
-        res.writeHead(200, { "content-type": "application/json" });
+        res.writeHead(200, relayHeaders);
         if (outcome.error) {
           res.end(JSON.stringify({ jsonrpc: "2.0", id: rpcId, error: outcome.error }));
         } else {
@@ -389,7 +435,7 @@ export class LocalMcpRelayServer {
       }
 
       const forwarded = await this.forwardJsonRpcToCloud(body, runSignal);
-      res.writeHead(200, { "content-type": "application/json" });
+      res.writeHead(200, relayHeaders);
       res.end(JSON.stringify({ jsonrpc: "2.0", id: rpcId, ...forwarded }));
     } catch (error) {
       res.writeHead(502, { "content-type": "application/json" });
