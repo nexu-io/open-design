@@ -27,6 +27,15 @@ let fallbackSessionCounter = 0;
 // Chromium/Electron evicts session history entries past a 50-entry window.
 const BROWSER_HISTORY_ENTRY_LIMIT = 50;
 const liveNewProjectEntries = new Map<number, number>();
+const discardedNewProjectVisits = new Set<number>();
+
+export function discardNewProjectVisit(visit: number): void {
+  discardedNewProjectVisits.add(visit);
+}
+
+export function isNewProjectVisitDiscarded(visit: number): boolean {
+  return discardedNewProjectVisits.has(visit);
+}
 
 export function recordNewProjectHistoryNavigation(
   action: 'PUSH' | 'REPLACE' | 'POP',
@@ -49,6 +58,7 @@ export function recordNewProjectHistoryNavigation(
 
 export function resetNewProjectHistoryTracking(): void {
   liveNewProjectEntries.clear();
+  discardedNewProjectVisits.clear();
 }
 
 export function isNewProjectVisitInHistory(visit: number): boolean {

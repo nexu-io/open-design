@@ -2,7 +2,7 @@ import type { AgentSelection, ComposerDraft, ComposerSendMeta, DraftStudio } fro
 import { resolveStudioEntryMode, useStudioEntryTracking } from './studioEntryTracking';
 export type { AgentSelection, DraftStudio } from './composerDraftTypes';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
-import { isNewProjectVisitInHistory } from '../utils/workspaceHistory';
+import { isNewProjectVisitDiscarded, isNewProjectVisitInHistory } from '../utils/workspaceHistory';
 import { useReportKeepAliveState } from '../hooks/useReportKeepAliveState';
 import { SuspenseMountSignal } from './SuspenseMountSignal';
 import { Input } from 'open-design-ui/input';
@@ -1232,7 +1232,6 @@ export function ConversationStream({
   parkedDraftsRef.current = parkedDrafts;
   const resolvedDraftAccountUserId = resolveDraftAccountUserId(draftOwner, draftAccountUserId);
   const previousDraft = useRef({ draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, homeVisit, attachments });
-  const homeResetFromNewProjectRef = useRef(false);
   const pendingStarter = useRef<HomeStarter | null>(null);
   const applyHomeStarter = ({ mode, designModule, options }: HomeStarter) => {
     enterMode(mode, designModule, options, [
@@ -1270,14 +1269,14 @@ export function ConversationStream({
     const starter = pendingStarter.current;
     pendingStarter.current = null;
     const isSameHomeOrigin = previous.draftKey === 'create' || Boolean(previous.draftKey?.startsWith('create:np:'));
+    const previousNewProjectVisit = previous.draftKey?.startsWith('create:np:')
+      ? Number(previous.draftKey.slice('create:np:'.length))
+      : null;
+    const isDiscardedNewProject = previousNewProjectVisit !== null && isNewProjectVisitDiscarded(previousNewProjectVisit);
     const isHomeNewTaskReset = (previous.homeVisit !== homeVisit && isSameHomeOrigin && (draftKey === 'create' || Boolean(draftKey?.startsWith('create:np:'))))
-      || (homeResetFromNewProjectRef.current && Boolean(previous.draftKey?.startsWith('create:np:')) && draftKey === 'create');
-    homeResetFromNewProjectRef.current = Boolean(
-      previous.homeVisit !== homeVisit && previous.draftKey?.startsWith('create:np:') && draftKey?.startsWith('create:np:'),
-    );
+      || (isDiscardedNewProject && (draftKey === 'create' || Boolean(draftKey?.startsWith('create:np:'))));
     let saved: ReturnType<typeof drafts.get> = undefined;
     if (previous.draftOwner !== draftOwner) {
-      homeResetFromNewProjectRef.current = false;
       resetSelection({ discardPending: true });
       handleDraftOwnerTransition({
         previousUserId: previous.draftAccountUserId,

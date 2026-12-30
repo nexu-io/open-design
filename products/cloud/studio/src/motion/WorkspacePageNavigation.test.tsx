@@ -3417,6 +3417,12 @@ it('keeps desktop New Project drafts recoverable after Back -> Explore -> Home w
     await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'recovered second draft');
     expect(editor().textContent).toBe(secondDraft);
 
+    await typeInComposer(editor(), '', { clear: true });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('.om-sa-composer-chips .om-sa-chip-remove')?.click();
+    });
+    expect(editor().textContent).toBe('');
+
     // 4. Clicking sidebar Create / brand logo from an unsent New Project draft resets to a blank composer.
     await emitNewProject();
     expect(editor().textContent).toBe('');
@@ -3443,10 +3449,15 @@ it('keeps desktop New Project drafts recoverable after Back -> Explore -> Home w
     await uploadDraftAttachment(container);
     await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'fifth upload');
     const sourcesDraft = editor().textContent!;
-    await traverse(-1);
+    // Push `/explore` directly from the New Project entry carrying `newProjectVisit`, then push 50 more entries
+    // so only the original New Project entry ages past the 50-entry window (a leaked `/explore` copy at +1 would remain live).
     await act(async () => {
       await navigateWorkspaceHistory('/explore', false, { page: null, settings: null });
+      for (let i = 0; i < 50; i++) {
+        await navigateWorkspaceHistory(i % 2 === 0 ? '/assets' : '/explore');
+      }
     });
+    expect(location.pathname).toBe('/explore');
     await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
     await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
     expect(location.pathname).toBe('/agent');
@@ -3547,6 +3558,156 @@ it('keeps desktop New Project drafts recoverable after 50-entry browser history 
     expect(location.pathname).toBe('/agent');
     await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'recovered second evicted draft');
     expect(editor().textContent).toBe(secondDraft);
+
+    // 4. An attachment-only New Project draft also stays recoverable after 65-entry eviction without overwriting Home.
+    await emitNewProject();
+    expect(editor().textContent).toBe('');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'attachment-only upload');
+    const attachmentOnlyDraft = editor().textContent!;
+    expect(attachmentOnlyDraft).toContain('notes.txt');
+
+    await pushHistoryEntries(65);
+    await visitExplore();
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    expect(editor().textContent).toBe(secondDraft);
+
+    await typeInComposer(editor(), '', { clear: true });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('.om-sa-composer-chips .om-sa-chip-remove')?.click();
+    });
+    await visitExplore();
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'recovered evicted attachment-only draft');
+    expect(editor().textContent).toBe(attachmentOnlyDraft);
+  } finally {
+    delete window.__OPENMOTION_HOST__;
+  }
+}, 20_000);
+
+it('keeps the original Home draft recoverable via Back and reopening Home after sidebar Create or brand logo resets a desktop New Project', async () => {
+  const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  const bridge: UniversalHostBridge = {
+    info: async () => ({
+      hostKind: 'desktop', shellVersion: '1.0.0', contractVersion: '1.0.0',
+      platform: 'darwin', arch: 'arm64', releaseChannel: 'stable', isPackaged: true,
+    }),
+    capabilities: async () => [{ name: HOST_CAPABILITIES.WINDOW, version: '1.0.0', status: 'available' }],
+    invoke: async () => hostOk({}),
+    subscribe: (capability, event, callback) => {
+      const key = `${capability}:${event}`;
+      let set = listeners.get(key);
+      if (!set) { set = new Set(); listeners.set(key, set); }
+      set.add(callback);
+      return () => { set?.delete(callback); };
+    },
+  };
+  window.__OPENMOTION_HOST__ = bridge;
+  try {
+    history.replaceState(null, '', '/agent');
+    mockDraftUpload(fetcher);
+    await mount();
+    await waitForMount(() => listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`)?.size, 'desktop menu subscription');
+
+    const emitNewProject = async () => {
+      await act(async () => {
+        for (const cb of listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`) ?? []) cb('new-project');
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+    };
+    const clickSidebarBrand = async () => {
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-app-brand')!.click());
+    };
+    const reopenHomeViaExplore = async () => {
+      await visitExplore();
+      await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+      expect(location.pathname).toBe('/agent');
+    };
+    const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+    await waitForMount(editor, 'Home composer');
+
+    // 1. Prompt + attachment Home draft survives New Project -> sidebar Create/brand reset across Back and reopening Home.
+    await typeInComposer(editor(), 'Original Home draft with file');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded Home notes.txt');
+    const homeWithFile = editor().textContent!;
+    expect(homeWithFile).toContain('Original Home draft with file');
+    expect(homeWithFile).toContain('notes.txt');
+
+    await emitNewProject();
+    expect(editor().textContent).toBe('');
+    await typeInComposer(editor(), 'Discarded New Project draft');
+    await openNewTaskFromSidebar();
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+    await traverse(-1);
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'restored Home attachment on Back after Create');
+    expect(editor().textContent).toBe(homeWithFile);
+
+    await emitNewProject();
+    await clickSidebarBrand();
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+    await traverse(-1);
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'restored Home attachment on Back after Brand');
+    expect(editor().textContent).toBe(homeWithFile);
+
+    await emitNewProject();
+    await openNewTaskFromSidebar();
+    expect(editor().textContent).toBe('');
+    await reopenHomeViaExplore();
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'restored Home attachment after reopening Home');
+    expect(editor().textContent).toBe(homeWithFile);
+
+    // 2. Text-only Home draft survives New Project -> sidebar Create/brand reset across Back and reopening Home.
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('.om-sa-composer-chips .om-sa-chip-remove')?.click();
+    });
+    await typeInComposer(editor(), 'Text-only Home draft', { clear: true });
+    expect(editor().textContent).toBe('Text-only Home draft');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+
+    await emitNewProject();
+    await clickSidebarBrand();
+    expect(editor().textContent).toBe('');
+    await traverse(-1);
+    expect(editor().textContent).toBe('Text-only Home draft');
+
+    await emitNewProject();
+    await openNewTaskFromSidebar();
+    expect(editor().textContent).toBe('');
+    await reopenHomeViaExplore();
+    expect(editor().textContent).toBe('Text-only Home draft');
+
+    // 3. Attachment-only Home draft survives New Project -> sidebar Create/brand reset across Back and reopening Home.
+    await typeInComposer(editor(), '', { clear: true });
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'attachment-only Home notes.txt');
+    const attachmentOnlyHome = editor().textContent!;
+    expect(attachmentOnlyHome).toContain('notes.txt');
+
+    await emitNewProject();
+    await openNewTaskFromSidebar();
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+    await traverse(-1);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'restored attachment-only Home draft on Back');
+    expect(editor().textContent).toBe(attachmentOnlyHome);
+
+    await emitNewProject();
+    await clickSidebarBrand();
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+    await reopenHomeViaExplore();
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'restored attachment-only Home draft on reopen');
+    expect(editor().textContent).toBe(attachmentOnlyHome);
   } finally {
     delete window.__OPENMOTION_HOST__;
   }

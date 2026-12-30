@@ -87,7 +87,7 @@ import { useCheckoutReturnRefresh } from './entitlementAttribution';
 import { studioHref } from '../utils/publicBase';
 import { useMediaCatalog } from './useMediaCatalog';
 import type { SoundTabId } from './soundTabs';
-import { WORKSPACE_LOCATION_CHANGED, initializeWorkspaceHistory, navigateWorkspaceHistory, readLocationWorkspaceSource, restoreWorkspaceSource, workspaceHistoryIndex, workspaceHistorySource, workspaceNewProjectVisit, workspaceSelectedAgentMode, workspaceSettingsSource, writeWorkspaceHistory, type WorkspaceLocationState } from '../utils/workspaceHistory';
+import { WORKSPACE_LOCATION_CHANGED, discardNewProjectVisit, initializeWorkspaceHistory, navigateWorkspaceHistory, readLocationWorkspaceSource, restoreWorkspaceSource, workspaceHistoryIndex, workspaceHistorySource, workspaceNewProjectVisit, workspaceSelectedAgentMode, workspaceSettingsSource, writeWorkspaceHistory, type WorkspaceLocationState } from '../utils/workspaceHistory';
 import { useToast } from '../hooks/useToast';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { clickMethod, trackStudioClick } from './editorTracking';
@@ -1230,7 +1230,18 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const navEditorActive = navEditorRoute && !navConnectionsOpen;
 
   const openNewAgentTask = useCallback(() => {
-    navigatePage({ superAgent: true, superAgentChat: null, superAgentMode: null, settings: null, assets: false, skills: false, templates: false, template: null });
+    const activeNewProjectVisit = workspaceNewProjectVisit();
+    if (activeNewProjectVisit !== null) {
+      discardNewProjectVisit(activeNewProjectVisit);
+      navigatePage(
+        { superAgent: true, superAgentChat: null, superAgentMode: null, settings: null, assets: false, skills: false, templates: false, template: null },
+        true,
+        undefined,
+        { newProject: true },
+      );
+    } else {
+      navigatePage({ superAgent: true, superAgentChat: null, superAgentMode: null, settings: null, assets: false, skills: false, templates: false, template: null });
+    }
     // Reset alongside the destination route, never in the studio we're leaving.
     startRouteTransition(() => setAgentHomeVisit(visit => visit + 1));
   }, [navigatePage]);
