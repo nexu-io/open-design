@@ -100,11 +100,16 @@ test('only an authorized cloud web user can resolve their conversation for an ac
     },
   });
   const path = apiUrl(`projects/${PROJECT_ID}/agent-chat`);
+  const before = Date.now();
   const match = await app.request(path);
   assert.equal(match.headers.get('cache-control'), 'private, no-store');
-  assert.deepEqual(await match.json(), { projectId: PROJECT_ID, chatId: 'film' });
+  const { verifiedAt, ...linked } = await match.json();
+  assert.ok(verifiedAt >= before && verifiedAt <= Date.now());
+  assert.deepEqual(linked, { projectId: PROJECT_ID, chatId: 'film' });
   currentAuth = { ...makeAuth(), userId: 'user-2' };
-  assert.deepEqual(await (await app.request(path)).json(), { projectId: PROJECT_ID, chatId: null });
+  const unlinked = await (await app.request(path)).json();
+  assert.equal(unlinked.projectId, PROJECT_ID);
+  assert.equal(unlinked.chatId, null);
   assert.equal((await app.request(apiUrl('projects/gone/agent-chat'))).status, 404);
   for (const method of ['pat', 'oauth_bearer', 'pilot_turn'] as const) {
     currentAuth = makeAuth(method);

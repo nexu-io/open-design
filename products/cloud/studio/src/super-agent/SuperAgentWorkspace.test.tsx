@@ -11169,14 +11169,26 @@ it('keeps parked film drafts across first send and retires them on account chang
   expect(getComposerEditor().textContent).toBe('');
 });
 
-it.each([false, true])('targets the linked film over the saved tab when collapsed=%s', async collapsed => {
+it.each([
+  { collapsed: false, restored: false, single: false, design: false },
+  { collapsed: true, restored: false, single: false, design: false },
+  { collapsed: false, restored: true, single: false, design: false },
+  { collapsed: true, restored: true, single: true, design: false },
+  { collapsed: false, restored: false, single: false, design: true },
+])('targets the linked film until another tab is selected %o', async ({ collapsed, restored, single, design }) => {
   setCachedCloudDisklessMode(true);
   setCloudAuthHint('authenticated');
   onTestFinished(() => { setCloudAuthHint(null); setCachedCloudDisklessMode(null); });
-  const films = ['A', 'B'].map(projectId => ({
+  const films = (single ? ['A'] : ['A', 'B']).map(projectId => ({
     kind: 'motion-project' as const, id: 'motion:' + projectId, projectId, title: 'Film ' + projectId, createdAt: 1, updatedAt: 1,
   }));
-  const chat = { ...sampleChat, state: 'idle', intent: 'video', messages: [], approvals: [], artifacts: films, activeArtifactId: 'motion:B' };
+  if (restored) films[0]!.id = 'stored:A';
+  const messages = restored ? [{
+    id: 'archive', role: 'tool', text: '', createdAt: 3,
+    toolEvent: { callId: 'archive', tool: 'opendesign_project_write', label: 'Archive', status: 'completed',
+      outputPreview: JSON.stringify({ studio: 'motion', projectId: 'A', trashed: true }) },
+  }] : [];
+  const chat = { ...sampleChat, state: 'idle', intent: 'video', messages, approvals: [], artifacts: films, activeArtifactId: films.at(-1)!.id };
   const original = globalThis.fetch;
   const sends: Record<string, unknown>[] = [];
   globalThis.fetch = vi.fn(async (input, init) => {
@@ -11190,23 +11202,40 @@ it.each([false, true])('targets the linked film over the saved tab when collapse
   const open = async (projectId: string) => {
     await act(async () => root.render(<I18nProvider initialLocale="en">
       <SuperAgentWorkspace active chatId={chat.id} onChatIdChange={vi.fn()} requestedMode="motion"
-        motionEntry={{ projectId, chatId: chat.id, sessionId: 'session', title: 'Film ' + projectId }}
+        motionEntry={{ projectId, verifiedAt: 5, chatId: chat.id, sessionId: 'session', title: 'Film ' + projectId }}
         onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
         onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
     </I18nProvider>));
     await flush();
   };
   await open('A');
-  await typeInComposer(getComposerEditor(), 'Edit A');
-  await open('B');
-  expect(getComposerEditor().textContent).not.toContain('Edit A');
-  await typeInComposer(getComposerEditor(), 'Edit B');
-  await open('A');
-  expect(getComposerEditor().textContent).toContain('Edit A');
+  expect(container.querySelector('.om-sa-viewer iframe')?.getAttribute('src')).toContain('project=A');
+  if (design) {
+    const card = { kind: 'design-project', id: 'design:demo', projectId: 'demo', title: 'Demo Design', createdAt: 10, updatedAt: 10 };
+    const next = { ...chat, updatedAt: chat.updatedAt + 1234, artifacts: [...films, card], activeArtifactId: card.id };
+    await act(async () => {
+      for (const listener of MockEventSource.instances.at(-1)!.listeners.get('chat') ?? []) {
+        listener({ data: JSON.stringify(next) } as MessageEvent);
+      }
+    });
+    await flush();
+    const tab = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-viewer-tab-btn')].find(t => t.textContent?.includes(card.title));
+    await act(async () => tab!.click());
+    await flush();
+  }
+  await typeInComposer(getComposerEditor(), design ? 'Edit Design' : 'Edit A');
+  if (!single && !design) {
+    await open('B');
+    expect(getComposerEditor().textContent).not.toContain('Edit A');
+    await typeInComposer(getComposerEditor(), 'Edit B');
+    await open('A');
+    expect(getComposerEditor().textContent).toContain('Edit A');
+  }
   if (collapsed) await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-close-viewer')!.click());
   await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-composer button[type="submit"], .om-sa-composer button[aria-label="Send"]')!.click());
   await flush();
-  expect(sends).toMatchObject([{ activeArtifactId: 'motion:A', text: 'Edit A' }]);
+  expect(sends).toMatchObject([{ activeArtifactId: design ? 'design:demo' : films[0]!.id, text: design ? 'Edit Design' : 'Edit A' }]);
+  if (single || design) return;
   await open('B');
   expect(getComposerEditor().textContent).toContain('Edit B');
   await open('A');

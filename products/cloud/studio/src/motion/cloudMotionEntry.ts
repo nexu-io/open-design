@@ -25,6 +25,7 @@ export type CloudMotionEntry = {
   title: string;
   sessionId: string;
   chatId: string | null;
+  verifiedAt?: number;
   onMissingChat?: () => void;
 };
 
@@ -39,12 +40,12 @@ export function useCloudMotionEntry(route: WorkspaceRoute | null) {
     }
     const { projectId, title } = project;
     const controller = new AbortController();
-    const finish = (chatId: string | null) => {
+    const finish = (chatId: string | null, verifiedAt?: number) => {
       if (controller.signal.aborted) return;
       setResolved({ route, entry: {
-        projectId, title, sessionId: route.sessionId, chatId,
+        projectId, title, sessionId: route.sessionId, chatId, verifiedAt,
         // The conversation can disappear between project resolution and the chat request.
-        onMissingChat: () => finish(null),
+        onMissingChat: () => finish(null, verifiedAt),
       } });
     };
     // The Studio session identifies the project container, not the Agent conversation.
@@ -54,7 +55,7 @@ export function useCloudMotionEntry(route: WorkspaceRoute | null) {
       controller.abort();
     };
     const timeout = window.setTimeout(fail, 5000);
-    void motionApi<{ projectId: string; chatId: string | null }>(
+    void motionApi<{ projectId: string; chatId: string | null; verifiedAt?: number }>(
       `/projects/${encodeURIComponent(projectId)}/agent-chat`,
       { signal: controller.signal, suppressAuthRecovery: true },
     ).then(result => {
@@ -62,7 +63,7 @@ export function useCloudMotionEntry(route: WorkspaceRoute | null) {
         fail();
         return;
       }
-      finish(result.chatId);
+      finish(result.chatId, result.verifiedAt);
     }).catch(fail)
       .finally(() => window.clearTimeout(timeout));
     return () => {

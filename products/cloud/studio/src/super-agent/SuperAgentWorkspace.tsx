@@ -866,6 +866,9 @@ export function SuperAgentWorkspace({
     }
   }, []);
   const editorProjectId = motionEntry?.projectId;
+  const verifiedAt = motionEntry?.verifiedAt;
+  const verifiedFilm = useMemo(() => editorProjectId ? { projectId: editorProjectId, verifiedAt } : undefined,
+    [editorProjectId, verifiedAt]);
   // Only landing pages own studio drafts. A conversation, even one with no messages yet,
   // must never be filed under the studio that happened to open it.
   const studio: DraftStudio | null = !active || chatId || editorProjectId ? null
@@ -1103,13 +1106,13 @@ export function SuperAgentWorkspace({
     lastArtifactStateRef.current = { ...EMPTY_ARTIFACT_TRACKING_STATE };
   }, [releasePreviewWebTabs, resetVisualAutoPreview]);
   const chatArtifacts = useMemo(() => {
-    const result = presentChatArtifacts(availableArtifacts(effectiveActiveChat?.artifacts ?? []), effectiveActiveChat?.messages);
+    const result = presentChatArtifacts(availableArtifacts(effectiveActiveChat?.artifacts ?? []), effectiveActiveChat?.messages, verifiedFilm);
     if (result.artifacts.some(item => item.kind === 'model-catalog')) {
       result.artifacts = result.artifacts.map(item => item.kind === 'model-catalog' && ['3D model catalog', 'Game asset catalog', 'Free 3D models'].includes(item.title)
         ? { ...item, title: t('Game asset catalog') } : item);
     }
     return result;
-  }, [effectiveActiveChat?.artifacts, effectiveActiveChat?.messages, t]);
+  }, [effectiveActiveChat?.artifacts, effectiveActiveChat?.messages, verifiedFilm, t]);
   const presentedChat = useMemo(() => {
     if (!effectiveActiveChat) return effectiveActiveChat;
     const { artifacts } = chatArtifacts;
@@ -1195,12 +1198,12 @@ export function SuperAgentWorkspace({
   const entryArtifact = useMemo<SuperAgentArtifact | undefined>(() => {
     if (!motionEntry || cloudGuest) return;
     const { projectId, title, sessionId } = motionEntry;
-    if (archivedMotionProjectIds(effectiveActiveChat?.messages ?? []).has(projectId)) return;
+    if (archivedMotionProjectIds(effectiveActiveChat?.messages ?? [], verifiedFilm).has(projectId)) return;
     const existing = resolvedChatArtifacts.find(item => item.kind === 'motion-project' && item.projectId === projectId);
     return existing ?? {
       id: `motion:${projectId}`, kind: 'motion-project', projectId, sessionId, title, createdAt: 0, updatedAt: 0,
     };
-  }, [motionEntry, cloudGuest, resolvedChatArtifacts, effectiveActiveChat?.messages]);
+  }, [motionEntry, cloudGuest, resolvedChatArtifacts, effectiveActiveChat?.messages, verifiedFilm]);
   const selectedFilm = choice
     ? resolvedChatArtifacts.find(item => item.kind === 'motion-project' && item.id === choice.artifactId && item.projectId === choice.projectId)
     : entryArtifact;
@@ -1265,6 +1268,9 @@ export function SuperAgentWorkspace({
     () => (activeTabId !== NEW_VIEWER_TAB_ID ? viewerArtifacts.find(item => item.id === activeTabId) ?? null : null),
     [activeTabId, viewerArtifacts],
   );
+  const otherArtifact = selectedFilm && activeChat && currentViewerArtifact && currentViewerArtifact.kind !== 'motion-project'
+    && (viewerOpen || currentViewerArtifact.kind === 'design-project' || isTvStudioArtifact(currentViewerArtifact));
+  const targetProject = otherArtifact ? undefined : selectedFilm;
   const hasOpenGameTab = useMemo(
     () => openTabIds.some(id => viewerArtifacts.find(item => item.id === id)?.kind === 'game-project'),
     [openTabIds, viewerArtifacts],
@@ -1657,9 +1663,9 @@ export function SuperAgentWorkspace({
       cancelPendingVisualPreviewProbe();
     }
 
-    const { artifacts: presented, replaced } = presentChatArtifacts(availableArtifacts(next.artifacts), next.messages);
+    const { artifacts: presented, replaced } = presentChatArtifacts(availableArtifacts(next.artifacts), next.messages, verifiedFilm);
     // Motion opens the catalog on request from the new-tab page, never from chat history.
-    const targetProjectId = editorProjectId && !archivedMotionProjectIds(next.messages).has(editorProjectId)
+    const targetProjectId = editorProjectId && !archivedMotionProjectIds(next.messages, verifiedFilm).has(editorProjectId)
       ? editorProjectId : undefined;
     const motionChat = Boolean(targetProjectId) || hasCloudMotionProject(next, cloud, presented);
     const artifacts = motionChat ? presented.filter(item => item.kind !== 'model-catalog') : presented;
@@ -1701,7 +1707,6 @@ export function SuperAgentWorkspace({
           ? savedArtifact?.id ?? artifacts.findLast(item => item.kind === 'motion-project' && item.projectId)?.id
           : undefined;
       const mergedOpenIds = [...allIds, ...localIds];
-      setOpenTabIds(targetId ? [targetId] : mergedOpenIds);
       const pendingDesignId = pendingDesignOpenRef.current?.chatId === next.id
         && allIds.includes(pendingDesignOpenRef.current.artifactId)
         ? pendingDesignOpenRef.current.artifactId
@@ -1714,7 +1719,9 @@ export function SuperAgentWorkspace({
           : artifacts.find(item => isTvStudioArtifact(item) && parseTvStudioArtifactUrl(item.url)?.projectId === pendingTvTarget.projectId)?.id)
         : undefined;
       if (pendingTvId) pendingTvOpenRef.current = null;
-      const pendingForcedId = targetId ?? pendingDesignId ?? pendingTvId;
+      const companionId = pendingDesignId ?? pendingTvId;
+      const pendingForcedId = companionId ?? targetId;
+      setOpenTabIds(targetId && !companionId ? [targetId] : mergedOpenIds);
       const initialActive = pendingForcedId
         ?? (activeId && allIds.includes(activeId)
           ? activeId
@@ -1838,7 +1845,7 @@ export function SuperAgentWorkspace({
       refreshResources();
     }
     prevBusyRef.current = busy;
-  }, [editorProjectId, cloud, cancelPendingVisualPreviewProbe, refreshResources, resetVisualAutoPreview, scheduleVisualMediaAutoOpen, setConversations, upsertGlobalConversation]);
+  }, [editorProjectId, verifiedFilm, cloud, cancelPendingVisualPreviewProbe, refreshResources, resetVisualAutoPreview, scheduleVisualMediaAutoOpen, setConversations, upsertGlobalConversation]);
 
   const backgroundActiveChatId = !active && activeChat && (activeChat.state === 'running' || activeChat.state === 'waiting')
     ? activeChat.id
@@ -2003,7 +2010,7 @@ export function SuperAgentWorkspace({
       const restore = pendingViewerRestore.current;
       if (restore?.owner === chatOwner && restore.chatId === targetId) {
         pendingViewerRestore.current = null;
-        const { artifacts, replaced } = presentChatArtifacts(availableArtifacts(snapshot.artifacts), snapshot.messages);
+        const { artifacts, replaced } = presentChatArtifacts(availableArtifacts(snapshot.artifacts), snapshot.messages, verifiedFilm);
         const tabId = replaced.get(restore.tabId) ?? restore.tabId;
         if (tabId !== NEW_VIEWER_TAB_ID && artifacts.some(artifact => artifact.id === tabId)) {
           setActiveTabId(tabId);
@@ -2107,7 +2114,7 @@ export function SuperAgentWorkspace({
       document.removeEventListener('visibilitychange', onVisibilityChange);
       unsubscribe();
     };
-  }, [active, subscribedChatId, chatRetry, applyChatSnapshot, resetViewerState, cloudGuest, chatOwner, cancelPendingViewerRestore, cancelPendingVisualPreviewProbe]);
+  }, [active, subscribedChatId, chatRetry, verifiedFilm, applyChatSnapshot, resetViewerState, cloudGuest, chatOwner, cancelPendingViewerRestore, cancelPendingVisualPreviewProbe]);
 
   // Apply once per explicit open, after the subscription initializes the chat's tabs.
   // Subsequent snapshots must leave user-selected tabs and the collapsed state alone.
@@ -2519,7 +2526,7 @@ export function SuperAgentWorkspace({
         ? crypto.randomUUID()
         : `sa-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
       const submitted = meta?.overrideAttachments ?? attachmentsRef.current;
-      const targetProject = selectedFilm;
+      const turnArtifactId = targetProject?.id ?? (otherArtifact || viewerOpen ? activeTabId : undefined);
       const needsProject = targetProject && !activeChat?.artifacts.some(item => item.id === targetProject.id);
       const projectAttachment = needsProject ? artifactToResourceAttachment(targetProject) : null;
       const outgoingAttachments = projectAttachment && !submitted.some(item => resourceKey(item) === resourceKey(projectAttachment))
@@ -2533,7 +2540,7 @@ export function SuperAgentWorkspace({
         ...(meta?.contextTags?.length ? { contextTags: meta.contextTags } : {}),
         ...(meta?.mode ? { mode: meta.mode } : {}),
         ...(meta?.workingDir ? { workingDir: meta.workingDir } : {}),
-        ...(targetProject ? { activeArtifactId: targetProject.id } : viewerOpen && activeTabId ? { activeArtifactId: activeTabId } : {}),
+        ...(turnArtifactId ? { activeArtifactId: turnArtifactId } : {}),
         ...(selection.runtimeId ? { runtimeId: selection.runtimeId } : {}),
         engine: meta?.engine ?? selection.engine,
         model: meta?.model ?? (meta?.engine && meta.engine !== selection.engine ? 'default' : turnModel),
@@ -5266,7 +5273,7 @@ export function SuperAgentWorkspace({
             homeVisit={homeVisit}
             conversations={conversations}
             activeArtifacts={viewerArtifacts}
-            editorProject={selectedFilm} filmDraftId={filmDraftId}
+            editorProject={targetProject} filmDraftId={otherArtifact ? undefined : filmDraftId}
             requestedMode={requestedMode}
             requestedModeExplicit={requestedModeExplicit}
             requestedDesignModule={requestedDesignModule}
