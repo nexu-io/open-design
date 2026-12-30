@@ -73,6 +73,20 @@ describe('canonicalErrorCodeForFailure (OPEND-9028)', () => {
         { currentErrorCode: 'AMR_INSUFFICIENT_BALANCE', agentId: 'byok-opencode' },
       ),
     ).toBe('PROVIDER_PAYMENT_REQUIRED');
+    // Explicit provider_payment_required detail must not be contradicted by agentId='amr' or
+    // an earlier attempt's Vela Key balance event.
+    expect(
+      canonicalErrorCodeForFailure(
+        { failure_category: 'insufficient_balance', failure_detail: 'provider_payment_required' },
+        { currentErrorCode: 'PROVIDER_PAYMENT_REQUIRED', agentId: 'amr' },
+      ),
+    ).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(
+      canonicalErrorCodeForFailure(
+        { failure_category: 'insufficient_balance', failure_detail: 'provider_payment_required' },
+        { currentErrorCode: 'PROVIDER_PAYMENT_REQUIRED', agentId: 'byok-opencode', isVelaKeyBalance: true },
+      ),
+    ).toBe('PROVIDER_PAYMENT_REQUIRED');
     expect(
       canonicalErrorCodeForFailure(
         { failure_category: 'insufficient_balance', failure_detail: 'provider_payment_required' },
