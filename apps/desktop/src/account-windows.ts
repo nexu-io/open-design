@@ -8,6 +8,7 @@ import { deriveAccountKey, fireAndLog, studioProfiles, studioPartition } from "@
 import type { KernelEffect } from "@open-design/desktop-core";
 import type { DesktopShellRuntime } from "./main.js";
 import { attachProjectWindows } from "./project-windows.js";
+import { showNewEditor } from "./editor-visibility.js";
 import { desktopJobs } from "./desktop-jobs.js";
 import { nativeProgress } from "./job-feedback.js";
 import { allDownloads, retainTransfers, type Editors } from "./window-downloads.js";
@@ -243,7 +244,7 @@ export async function openAccountWindows(
           retire();
           next = create(destination);
           for (const editor of decisions.keys()) editor.destroy();
-          next.win.show();
+          showNewEditor(next.win);
         };
         if (destination !== profile && !downloads.directCount && !downloads.pending) replace();
         if (!await hydrate(effects, candidate.accountId, next.win)) return;
@@ -292,7 +293,7 @@ export async function openAccountWindows(
 
   const effects = initial.active ? start(initial.active) : [];
   const first = create(profile);
-  first.win.show();
+  showNewEditor(first.win);
   if (initial.active) {
     try {
       if (await hydrate(effects, initial.active, first.win)) first.open();
