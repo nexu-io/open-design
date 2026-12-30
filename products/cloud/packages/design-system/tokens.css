@@ -171,6 +171,7 @@
   --motion-control-disabled: color-mix(in srgb, var(--motion-strong) 30%, var(--motion-panel));
   --motion-text-step-9: 9px;
   --motion-text-step-10: 10px;
+  --motion-text-step-10-5: 10.5px;
   --motion-text-step-18: 18px;
   --motion-text-step-26: 26px;
   --motion-radius-step-7: 7px;
@@ -450,7 +451,7 @@
   --motion-auth-caption: var(--motion-auth-tile-scrim);
   --motion-auth-guidance: #93a195;
   --motion-auth-guidance-bg: #121914;
-  --motion-auth-error: var(--motion-danger);
+  --motion-auth-error: #f87171;
   --motion-brand: #00ff08;
   --motion-bg: #191a1b;
   --motion-inset: #111213;
@@ -645,7 +646,7 @@
     --motion-auth-caption: var(--motion-auth-tile-scrim);
     --motion-auth-guidance: #93a195;
     --motion-auth-guidance-bg: #121914;
-    --motion-auth-error: var(--motion-danger);
+    --motion-auth-error: #f87171;
     --motion-brand: #00ff08;
     --motion-bg: #191a1b;
     --motion-inset: #111213;

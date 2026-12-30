@@ -424,7 +424,6 @@ test('Embedded email sign-in and registration preserve the document and auto-sen
             assert.equal(await password.getAttribute('aria-invalid'), 'true');
             assert.equal(await password.inputValue(), '');
             const forgot = modal.getByRole('link', { name: 'Forgot password?' });
-            // The existing hosted fallback keeps its label; only the reset link is new.
             const another = modal.getByRole('button', { name: 'Continue on OpenDesign' });
             await forgot.waitFor();
             await another.waitFor();
@@ -448,7 +447,7 @@ test('Embedded email sign-in and registration preserve the document and auto-sen
             }
             if (theme === 'dark') {
               const errorColor = await modal.getByRole('alert').getByText('Incorrect password.', { exact: true }).evaluate(node => getComputedStyle(node).color);
-              assert.equal(errorColor, 'rgb(255, 122, 89)', 'dark auth error uses the shared error color');
+              assert.equal(errorColor, 'rgb(248, 113, 113)', 'dark auth error uses the approved sign-in error color');
               const border = () => password.evaluate(node => getComputedStyle(node.closest('[data-slot="input"]') ?? node).borderTopColor);
               await closeButton.focus();
               await page.mouse.move(0, 0);

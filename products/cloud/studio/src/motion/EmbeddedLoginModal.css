@@ -97,11 +97,19 @@
   font-size: var(--motion-text-body);
   line-height: var(--motion-leading-auth);
 }
+.om-auth-failed { display: grid; gap: var(--motion-space-12); }
 .om-auth-heading { margin-bottom: var(--motion-space-24); }
 .om-auth-heading h1 {
   font-size: var(--motion-text-step-28);
   line-height: var(--motion-leading-auth-title);
   font-weight: var(--motion-weight-bold);
+}
+.om-auth-heading p {
+  margin-top: var(--motion-space-8);
+  color: var(--motion-auth-secondary);
+  font-size: var(--motion-text-heading);
+  line-height: var(--motion-leading-auth);
+  font-weight: var(--motion-weight-medium);
 }
 .om-auth-notice {
   text-align: start;
@@ -161,9 +169,34 @@
   transform: rotate(45deg);
 }
 .om-auth-offer strong { color: var(--motion-auth-ink); font-weight: var(--motion-weight-step-650); }
-.om-auth-account { display: flex; justify-content: space-between; align-items: center; gap: var(--motion-space-8); }
-.om-auth-account span { overflow-wrap: anywhere; }
-.om-auth-password { position: relative; }
+.om-auth-surface form:not([data-auth-step="email"]) { gap: var(--motion-space-20); text-align: start; }
+.om-auth-surface form[data-auth-step="password"] > [data-slot="input"]:has(input[type="email"]) { margin-bottom: var(--motion-space-8); }
+.om-auth-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--motion-space-8); }
+.om-auth-field-row { display: flex; align-items: center; justify-content: space-between; gap: var(--motion-space-12); }
+.om-auth-field label, [data-motion-studio] .om-auth-surface .om-auth-link {
+  font-size: var(--motion-text-md);
+  line-height: var(--motion-leading-auth);
+}
+.om-auth-field label { color: var(--motion-text); font-weight: var(--motion-weight-medium); }
+[data-motion-studio] .om-auth-surface .om-auth-link {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--motion-auth-secondary);
+  font-weight: var(--motion-weight-regular);
+}
+.om-auth-surface form[data-auth-step="email"] > .om-auth-footer { margin-top: var(--motion-space-16); }
+[data-motion-studio] .om-auth-surface .om-auth-password button {
+  margin-inline-end: calc(-1 * var(--motion-space-2) - 1px);
+  color: var(--motion-auth-quiet);
+}
+.om-auth-password svg { width: var(--motion-space-18); height: var(--motion-space-18); }
+.om-auth-surface button[type="submit"] svg { width: 17px; height: 17px; }
+[data-theme="dark"] .om-auth-field label,
+[data-motion-studio] [data-theme="dark"] .om-auth-surface [data-slot="input"].om-auth-control { color: var(--motion-auth-ink); }
+.om-auth-help { color: var(--motion-auth-secondary); font-size: var(--motion-text-sm); }
 [data-motion-studio] .om-auth-surface [data-slot="input"].om-auth-control {
   background: var(--motion-auth-field);
   border-color: var(--motion-auth-field-border);
@@ -200,13 +233,15 @@
   box-shadow: 0 0 0 var(--motion-space-2) var(--motion-auth-ring);
   outline: none;
 }
-.om-auth-surface [data-slot="input"]:has(input[type="email"]) + [role="alert"] {
-  margin-top: calc(-1 * var(--motion-space-4));
+.om-auth-surface form [role="alert"] {
   text-align: start;
   font-size: var(--motion-text-sm);
   line-height: var(--motion-leading-body);
   color: var(--motion-auth-error);
 }
+.om-auth-surface [data-slot="input"]:has(input[type="email"]) + [role="alert"] { margin-top: calc(-1 * var(--motion-space-4)); }
+.om-auth-field > [role="alert"], .om-auth-surface form > [role="alert"]:not([data-slot="input"] + [role="alert"]) { margin-top: var(--motion-space-8); }
+.om-auth-surface form[data-auth-step="email"]:has(> .om-auth-footer) > [role="alert"] { margin-top: var(--motion-space-16); }
 [data-motion-studio] .om-auth-surface button[type="submit"] {
   margin-top: var(--motion-space-8);
   border-radius: var(--motion-radius-auth);
@@ -215,7 +250,8 @@
   font-weight: var(--motion-weight-semibold);
   line-height: var(--motion-leading-auth);
 }
-.om-auth-surface form > [data-slot="input"]:has(input[type="email"]) + div { margin-top: var(--motion-space-8); }
+[data-motion-studio] .om-auth-surface form:not([data-auth-step="email"]) button[type="submit"] { margin-top: 0; }
+.om-auth-surface form[data-auth-step="email"] > [data-slot="input"]:has(input[type="email"]) + div { margin-top: var(--motion-space-8); }
 :root[data-motion-ui][data-motion-studio] .om-auth-surface .om-auth-control:disabled {
   opacity: .5;
   color: var(--motion-auth-ink);
@@ -224,18 +260,12 @@
   opacity: .5;
   color: var(--motion-text);
 }
+.om-auth-surface .om-auth-control input:disabled { color: inherit; }
 :root[data-motion-ui][data-motion-studio] .om-auth-surface button.om-auth-control[type="submit"]:disabled {
   background: var(--motion-auth-ink);
   color: var(--motion-on-action);
 }
-.om-auth-recovery-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: var(--motion-space-8) var(--motion-space-24);
-}
-.om-auth-footer { margin-top: var(--motion-space-8); }
+.om-auth-footer { margin-top: var(--motion-space-8); text-align: center; }
 [data-motion-studio] .om-auth-surface .om-auth-recovery {
   height: auto;
   min-height: 0;
@@ -311,7 +341,7 @@
   padding: min(var(--motion-space-10), 8%) 7%;
   overflow-wrap: anywhere;
   background: var(--motion-auth-caption);
-  font-size: var(--motion-text-step-10);
+  font-size: var(--motion-text-step-10-5);
   line-height: var(--motion-leading-tight);
   font-weight: var(--motion-weight-bold);
 }
