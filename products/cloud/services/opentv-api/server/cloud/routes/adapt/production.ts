@@ -4,6 +4,7 @@ import { Queue } from 'bullmq';
 import type { Context } from 'hono';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
+import { creditsToUsd } from '../../../../../../packages/opentv-contracts/quote-usd.ts';
 import { isUnconfirmedGeneration } from '../../../../../../packages/opentv-shared/generation-outcome.ts';
 import { digest, type Amr } from '../../auth/amr.ts';
 import type { CloudEnv } from '../../auth/session.ts';
@@ -185,13 +186,14 @@ export function production(db: Pool, amr: Amr, env: NodeJS.ProcessEnv, bus?: Tra
       }
       costs.set(step.nodeId, cost);
     }
-    const credits = String([...costs.values()].reduce((a,b) => a + b, 0n));
+    const totalCredits = [...costs.values()].reduce((a,b) => a + b, 0n);
+    const credits = String(totalCredits);
     const run = digest(JSON.stringify(['adapt', key, revision, current.hash, input.batchId, steps, estimated, hash,
       ...(input.retake ? [input.retake] : [])]));
     // The expiry belongs to the signed quote, never to the execution's idempotency key.
     const expiresAt = input.quoteId ? input.expiresAt! : Date.now() + quoteLifetime;
     const quoteId = signQuoteCard(env.SESSION_SECRET!, actor, digest(JSON.stringify([run, expiresAt])), costs);
-    if (!input.quoteId) return c.json({ quoteId, expiresAt, credits, estimated, count: steps.length,
+    if (!input.quoteId) return c.json({ quoteId, expiresAt, credits, costUsd: creditsToUsd(totalCredits), estimated, count: steps.length,
       referencedShots: steps.filter(step => step.staticAssets?.length).length,
       referenceImages: steps.reduce((total, step) => total + (step.staticAssets?.length ?? 0), 0),
     });

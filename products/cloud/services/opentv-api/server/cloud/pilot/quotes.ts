@@ -8,6 +8,7 @@ import {
   canonicalQuoteNodeScope as sharedCanonicalQuoteNodeScope,
   parseQuoteNodeScope as sharedParseQuoteNodeScope,
 } from '../../../../../packages/opentv-contracts/quote-scope.ts';
+import { creditsToUsd } from '../../../../../packages/opentv-contracts/quote-usd.ts';
 import type { WorkspaceActor } from '../../../../../packages/opentv-shared/cloud-contracts.ts';
 import type { CanvasEdge, CanvasNode } from '../../../../../packages/opentv-shared/types.ts';
 import { digest, type Amr } from '../auth/amr.ts';
@@ -1023,11 +1024,19 @@ async function price(
   const signature = signQuoteCard(secret, actor, inputFingerprint, costs);
   const scopedIds = parseQuoteNodeScope(nodeScope);
   const displayMeta = buildQuoteDisplayMetadata(nodes, pricedSelected);
+  const retakeCap = baseline / 5n;
+  let usageBilledTextNodeCount = 0;
+  for (const spec of specs.values()) {
+    if (spec.modality === 'text') usageBilledTextNodeCount += 1;
+  }
   const card = {
     quoteId: inputFingerprint + signature,
     inputFingerprint,
     baselineCost: String(baseline),
-    retakeCap: String(baseline / 5n),
+    baselineCostUsd: creditsToUsd(baseline),
+    retakeCap: String(retakeCap),
+    retakeCapUsd: creditsToUsd(retakeCap),
+    ...(usageBilledTextNodeCount > 0 ? { usageBilledTextNodeCount } : {}),
     canvasId: input.canvasId,
     expectedRevision: input.expectedRevision,
     batchId: input.batchId,

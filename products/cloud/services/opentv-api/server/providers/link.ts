@@ -88,6 +88,7 @@ export const storedLinkBilling = z.object({
   code: billingCode,
   resetAt: resetTime,
   rechargeUrl: z.unknown().optional().transform(value => safeRechargeUrl(value)),
+  requiredUsd: z.number().finite().positive().optional().catch(undefined),
 });
 
 const linkFailure = z.object({
@@ -102,7 +103,7 @@ const linkFailure = z.object({
 
 const messages: Record<number, string> = {
   401: 'Sign in to OpenDesign again. 请重新登录 OpenDesign。',
-  402: 'Insufficient credits or plan allowance. Top up or upgrade your plan. 余额或套餐额度不足，请充值或升级套餐。',
+  402: 'Insufficient balance or plan allowance. Top up or upgrade your plan. 余额或套餐额度不足，请充值或升级套餐。',
   429: 'Rate limit reached. Try again later. 请求过于频繁，请稍后重试。',
   503: 'Service unavailable. Try again later. 服务暂不可用，请稍后重试。',
 };

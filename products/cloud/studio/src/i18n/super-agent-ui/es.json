@@ -107,7 +107,7 @@
   "Auto-approve tool runs": "Auto-approve tool runs",
   "Paid media generation is disabled for this message. No paid media request was sent.": "La generación de medios de pago está desactivada para este mensaje. No se ha enviado ninguna solicitud de medios de pago.",
   "Paid media approval is temporarily unavailable. No paid media request was sent. If you accept charges, enable automatic media generation and choose Auto-approve tool runs (Always allow), or try again later.": "La aprobación de medios de pago no está disponible temporalmente. No se ha enviado ninguna solicitud de medios de pago. Si aceptas los cargos, activa la generación automática de medios y la aprobación automática de herramientas (Permitir siempre) o inténtalo más tarde.",
-  "Estimated cost: {credits} credits": "Costo estimado: {credits} créditos",
+  "Estimated cost: {amount}": "Costo estimado: {amount}",
   "Paid media approval": "Aprobación de medios de pago",
   "Paid media approved.": "Generación de medios de pago aprobada.",
   "Paid media declined.": "Generación de medios de pago rechazada.",
@@ -2005,5 +2005,8 @@
   "Social template": "Plantilla social",
   "Creative notes (optional)": "Notas creativas (opcional)",
   "Leave blank to follow the template, or describe your twist": "Déjalo vacío para seguir la plantilla o describe tu giro",
-  "Create a video using the “{title}” template.": "Crea un video usando la plantilla «{title}»."
+  "Create a video using the “{title}” template.": "Crea un video usando la plantilla «{title}».",
+  "Billed by actual token usage": "Se factura según el consumo real de tokens",
+  "Confirm & run": "Confirmar y ejecutar",
+  "Includes {count} text node(s) billed separately by actual token usage.": "Incluye {count} nodo(s) de texto facturados aparte según el consumo real de tokens."
 }
