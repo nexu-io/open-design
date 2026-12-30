@@ -654,6 +654,8 @@ export function appendV2AuthHandoffParams(
   const entryId = hookId ? sanitizeV2EntityId(options?.entryId) ?? generateRandomUuid() : undefined;
   if (hookId) params.set('hook_id', hookId);
   if (entryId) params.set('entry_id', entryId);
+  const journeyId = sanitizeV2Uuid(entryId);
+  if (journeyId) params.set('journey_id', journeyId);
 
   const testRunId = resolveActiveTestRunId();
   if (testRunId) params.set('test_run_id', testRunId);
@@ -773,15 +775,7 @@ export function buildV2RequestHeaders(options?: {
   return headers;
 }
 
-export function buildV2ShareReturnUrl(
-  baseUrl: string,
-  options: { shareId: string; workId: string; path?: string },
-): string {
-  const url = new URL(options.path ?? '/', baseUrl);
-  url.searchParams.set('od_ref_share', options.shareId);
-  url.searchParams.set('od_ref_work', options.workId);
-  return url.toString();
-}
+export { buildV2ShareReturnUrl } from './trackingV2-links.ts';
 
 export function resolveActiveTestRunId(): string | undefined {
   if (runtimeConfigState?.env !== 'test') return undefined;
@@ -1101,7 +1095,7 @@ export function trackV2ElementViewedWithEntryId(
 
 export function trackV2ElementClicked(
   props: V2ElementClickedProps,
-  ctx?: V2ClientEventContext,
+  ctx?: V2ClientEventContext & { clickId?: string },
 ): V2TrackStatus {
   if (!isTrackingV2Active()) return 'disabled';
   const resolvedScene = props.scene ?? (props.page === activePage ? activePageScene : undefined);
@@ -1129,7 +1123,7 @@ export function trackV2ElementClicked(
   } else if (props.entry_id) {
     clean.entry_id = sanitizeV2EntityId(props.entry_id);
   }
-  return enqueueV2Event('element_clicked', clean, { ctx });
+  return enqueueV2Event('element_clicked', clean, { ctx, eventId: sanitizeV2Uuid(ctx?.clickId) });
 }
 
 export function trackV2SearchFinished(

@@ -52,8 +52,8 @@ class LocalBucket extends StorageService {
     this.reads++;
     return bytes;
   }
-  override async putObject(key: string, data: Buffer) {
-    this.objects.set(key, Buffer.from(data));
+  override async putObject(key: string, data: Buffer | import('node:stream').Readable) {
+    this.objects.set(key, Buffer.isBuffer(data) ? Buffer.from(data) : Buffer.concat(await data.toArray()));
   }
 }
 

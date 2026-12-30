@@ -13,6 +13,7 @@ import type { OidcAttempt } from './oidc-diagnostics.ts';
 import type { AppConfig } from '../infra/config.ts';
 import type { AmrPilotAuthClient, AmrPilotIdentity } from './amr-pilot-auth.ts';
 import type { AmrIdentityClient } from './amr-identity.ts';
+import type { V2AuthJourneyTransport } from '../../tracking/v2/auth-journey-enums.ts';
 import {
   assertSafeReturnTo,
   intersectScopesWithRole,
@@ -115,13 +116,27 @@ export function verifyPkceS256(codeVerifier: string, expectedChallenge: string):
 }
 
 export interface VerifiedOidcTransaction {
+  journeyMetadata?: OidcTransactionRecord['journeyMetadata'];
   popup: boolean;
   trackingSuppressed: boolean;
   popupAttemptId?: string;
   returnTo: string;
   hookId?: string;
   entryId?: string;
+  journeyId?: string;
+  attemptId?: string;
+  transport: V2AuthJourneyTransport;
 }
+
+export type OidcJourneyStage = 'entry_start' | 'oidc_begin' | 'callback_received' | 'code_exchanged' | 'session_established' | 'first_probe_succeeded';
+export type OidcJourneyStageEvent = {
+  journeyId: string;
+  stage: OidcJourneyStage;
+  transport: V2AuthJourneyTransport;
+  hookId?: string;
+  entryId?: string;
+  attemptId?: string;
+};
 
 interface CallbackContext {
   /** When multiple origins share a transaction store, null selects the application's default callback. */
@@ -134,10 +149,13 @@ interface CallbackContext {
 }
 
 interface OidcTransactionRecord {
+  journeyMetadata?: Pick<OidcJourneyStageEvent, 'hookId' | 'entryId' | 'attemptId'>;
   trackingSuppressed?: boolean;
   attemptId?: string;
   hookId?: string;
   entryId?: string;
+  journeyId?: string;
+  transport?: V2AuthJourneyTransport;
   nonce: string;
   codeVerifier: string;
   returnTo: string;
@@ -300,7 +318,11 @@ export class OidcService {
       popupAttemptId?: string;
       previousUserId?: string;
       v2Handoff?: Record<string, string>;
+      journeyMetadata?: { hookId?: string; entryId?: string; attemptId?: string };
       trackingSuppressed?: boolean;
+      journeyId?: string;
+      transport?: V2AuthJourneyTransport;
+      onJourneyStage?: (event: OidcJourneyStageEvent) => void;
       /** Server-chosen redirect URI for this transaction; the configured callback when omitted. */
       callbackUrl?: string;
     } = {},
@@ -325,14 +347,28 @@ export class OidcService {
       ...(options.popup ? { popup: true } : {}),
       ...(options.previousUserId ? { previousUserId: options.previousUserId } : {}),
       ...(options.popup && options.popupAttemptId ? { popupAttemptId: options.popupAttemptId } : {}),
+      journeyMetadata: options.journeyMetadata,
       attemptId: options.v2Handoff?.attempt_id,
       hookId: options.v2Handoff?.hook_id,
       entryId: options.v2Handoff?.entry_id,
+      journeyId: options.journeyId,
+      transport: options.transport ?? 'oidc_redirect',
       trackingSuppressed: options.trackingSuppressed,
       ...(options.callbackUrl && options.callbackUrl !== this.cfg.callbackUrl ? { callbackUrl: options.callbackUrl } : {}),
       createdAt: Date.now(),
     };
     await this.cache.set(oidcTxCacheKey(state), JSON.stringify(txRecord), OIDC_TX_TTL_SEC);
+    if (!options.trackingSuppressed && options.journeyId) {
+      const { hookId, entryId, attemptId } = txRecord.journeyMetadata ?? txRecord;
+      options.onJourneyStage?.({
+        journeyId: options.journeyId,
+        stage: 'oidc_begin',
+        transport: options.transport ?? 'oidc_redirect',
+        ...(hookId ? { hookId } : {}),
+        ...(entryId ? { entryId } : {}),
+        ...(attemptId ? { attemptId } : {}),
+      });
+    }
 
     // A separate, browser-bound bookmark cannot be used for code exchange.
     // Losing this optional cache write only drops the destination on expiry.
@@ -435,6 +471,8 @@ export class OidcService {
     input.onTransactionVerified?.({
       popup: Boolean(tx.popup), popupAttemptId: tx.popupAttemptId, returnTo: tx.returnTo,
       hookId: tx.hookId, entryId: tx.entryId,
+      journeyId: tx.journeyId, attemptId: tx.attemptId, journeyMetadata: tx.journeyMetadata,
+      transport: tx.transport ?? (tx.popup ? 'oidc_popup' : 'oidc_redirect'),
       trackingSuppressed: tx.trackingSuppressed !== false,
     });
     return tx;

@@ -34,10 +34,10 @@ let root: Root | undefined;
 afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ''; vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(node => (node.getAttribute('aria-label') || node.textContent?.trim()) === name)!;
 const tab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('[role=tab]')].find(node => node.textContent === name)!;
-async function mount(locale: Locale = 'en', projectId?: string) {
+async function mount(locale: Locale = 'en', projectId?: string, inSettings = false) {
   const host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   const openLibrary = vi.fn(), openProviders = vi.fn();
-  await act(async () => root!.render(<I18nProvider initialLocale={locale}><McpConnectionPage projectId={projectId} openLibrary={openLibrary} openProviders={openProviders} /></I18nProvider>));
+  await act(async () => root!.render(<I18nProvider initialLocale={locale}><McpConnectionPage inSettings={inSettings} projectId={projectId} openLibrary={openLibrary} openProviders={openProviders} /></I18nProvider>));
   return { openLibrary, openProviders };
 }
 
@@ -607,6 +607,27 @@ describe('hosted OpenDesign MCP onboarding', () => {
     await act(async () => button('Copy configuration').click());
     expect(copy).toHaveBeenLastCalledWith(expect.stringContaining('claude mcp add --transport http --scope user opendesign'));
     expect(copy).toHaveBeenLastCalledWith(expect.stringContaining(`${origin}/mcp`));
+    expect(copy.mock.lastCall![0]).toContain('Run claude, enter /mcp, and select opendesign to sign in.');
+    expect(copy.mock.lastCall![0]).not.toContain('claude mcp login');
+  });
+
+  it.each(languages)('shows and copies interactive Claude Code sign-in from Settings in $locale', async ({ locale }) => {
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    await mount(locale, undefined, true);
+    await act(async () => tab('Claude Code').click());
+    await act(async () => button(translate(locale, 'Copy setup instructions for {agent}', { agent: 'Claude Code' })).click());
+    const message = 'Run claude, enter /mcp, and select {server} to sign in.';
+    const hint = translate(locale, message, { server: 'opendesign' });
+    if (locale !== 'en') expect(hint).not.toBe(translate('en', message, { server: 'opendesign' }));
+    expect(hint).toMatch(/claude.*\/mcp.*opendesign/);
+    expect(copy.mock.lastCall![0]).toContain(hint);
+    expect(copy.mock.lastCall![0]).not.toContain('claude mcp login');
+    await act(async () => button(translate(locale, 'Manual setup')).click());
+    const code = document.querySelector('.om-mcp-manual-code')?.textContent;
+    expect(code).toContain(`claude mcp add --transport http --scope user opendesign '${origin}/mcp'\n# ${hint}`);
+    expect(code).not.toContain('claude mcp login');
+    await act(async () => button(translate(locale, 'Copy configuration')).click());
+    expect(copy).toHaveBeenLastCalledWith(code);
   });
 
   it('uses the localized Agent heading above the hosted endpoint', async () => {
