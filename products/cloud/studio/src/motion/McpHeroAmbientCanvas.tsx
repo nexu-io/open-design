@@ -59,15 +59,90 @@ const centeredCoordinate = (index: number) => index * GRID_STEP + GRID_STEP * 0.
 const alignedCoordinate = (index: number) => Math.round(centeredCoordinate(index)) + 0.5;
 const colorAt = (color: string, opacity: number) => `color-mix(in srgb, ${color} ${opacity * 100}%, transparent)`;
 
-function buildMatrixColors(glyph: string, pulse: string, glow: string): MatrixColors {
+type RgbaTuple = { r: number; g: number; b: number; a: number };
+
+function parseConcreteCssColor(value: string): RgbaTuple | null {
+  const trimmed = value.trim();
+  const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(trimmed);
+  if (hex) {
+    const digits = hex[1];
+    if (digits.length === 3 || digits.length === 4) {
+      const r = parseInt(digits[0] + digits[0], 16);
+      const g = parseInt(digits[1] + digits[1], 16);
+      const b = parseInt(digits[2] + digits[2], 16);
+      const a = digits.length === 4 ? parseInt(digits[3] + digits[3], 16) / 255 : 1;
+      return { r, g, b, a };
+    }
+    const r = parseInt(digits.slice(0, 2), 16);
+    const g = parseInt(digits.slice(2, 4), 16);
+    const b = parseInt(digits.slice(4, 6), 16);
+    const a = digits.length === 8 ? parseInt(digits.slice(6, 8), 16) / 255 : 1;
+    return { r, g, b, a };
+  }
+  const rgb = /^rgba?\(\s*([\d.]+)(?:\s*,\s*|\s+)([\d.]+)(?:\s*,\s*|\s+)([\d.]+)(?:\s*(?:,|\/)\s*([\d.]+%?))?\s*\)$/i.exec(trimmed);
+  if (rgb) {
+    const r = Math.max(0, Math.min(255, Math.round(Number(rgb[1]))));
+    const g = Math.max(0, Math.min(255, Math.round(Number(rgb[2]))));
+    const b = Math.max(0, Math.min(255, Math.round(Number(rgb[3]))));
+    let a = 1;
+    if (rgb[4] !== undefined) {
+      a = rgb[4].endsWith('%') ? Number(rgb[4].slice(0, -1)) / 100 : Number(rgb[4]);
+    }
+    if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b) && Number.isFinite(a)) {
+      return { r, g, b, a: Math.max(0, Math.min(1, a)) };
+    }
+  }
+  return null;
+}
+
+function normalizeCanvasColor(ctx: Pick<CanvasRenderingContext2D, 'fillStyle'> | null, raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed || !ctx) return null;
+  const previous = ctx.fillStyle;
+  try {
+    ctx.fillStyle = '#010203';
+    ctx.fillStyle = trimmed;
+    const first = typeof ctx.fillStyle === 'string' ? ctx.fillStyle : '';
+    ctx.fillStyle = '#040506';
+    ctx.fillStyle = trimmed;
+    const second = typeof ctx.fillStyle === 'string' ? ctx.fillStyle : '';
+    return first && first === second ? first : null;
+  } finally {
+    ctx.fillStyle = previous;
+  }
+}
+
+/**
+ * Resolve a CSS color + opacity into a concrete rgba(...) stop string once per theme change
+ * so drawPulse never asks Canvas addColorStop to evaluate color-mix() on every animation frame.
+ */
+function resolveStopColor(ctx: Pick<CanvasRenderingContext2D, 'fillStyle'> | null, color: string, opacity: number): string {
+  const normalized = normalizeCanvasColor(ctx, color);
+  const parsed = parseConcreteCssColor(color) ?? (normalized ? parseConcreteCssColor(normalized) : null);
+  if (parsed) {
+    const alpha = Math.max(0, Math.min(1, parsed.a * opacity));
+    return `rgba(${parsed.r}, ${parsed.g}, ${parsed.b}, ${Number(alpha.toFixed(4))})`;
+  }
+  const mixed = colorAt(color, opacity);
+  const normalizedMixed = normalizeCanvasColor(ctx, mixed);
+  if (normalizedMixed && parseConcreteCssColor(normalizedMixed)) return normalizedMixed;
+  return 'rgba(0, 0, 0, 0)';
+}
+
+export function buildMatrixColors(
+  glyph: string,
+  pulse: string,
+  glow: string,
+  ctx: Pick<CanvasRenderingContext2D, 'fillStyle'> | null = null,
+): MatrixColors {
   return {
     glyph,
     pulse,
     glow,
-    pulseStop0: colorAt(pulse, 0),
-    pulseStopH: colorAt(pulse, 0.22),
-    pulseStopV: colorAt(pulse, 0.20),
-    glowStop: colorAt(glow, 0.04),
+    pulseStop0: resolveStopColor(ctx, pulse, 0),
+    pulseStopH: resolveStopColor(ctx, pulse, 0.22),
+    pulseStopV: resolveStopColor(ctx, pulse, 0.20),
+    glowStop: resolveStopColor(ctx, glow, 0.04),
   };
 }
 
@@ -170,6 +245,7 @@ export function McpHeroAmbientCanvas({ clientId }: { clientId: string }) {
         style.getPropertyValue('--motion-mcp-matrix-glyph').trim(),
         style.getPropertyValue('--motion-mcp-matrix-pulse').trim(),
         style.getPropertyValue('--motion-mcp-matrix-glow').trim(),
+        ctx,
       );
     };
     let colors = resolveColors();

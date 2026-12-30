@@ -26,26 +26,27 @@ export function useShowcaseTabGlide(
   const measure = useCallback((instant: boolean, preserveTransitionIfUnchanged = false) => {
     const track = trackRef.current;
     if (!track) return;
-    const target = track.querySelector<HTMLElement>(
-      '.om-sa-showcase-tab[aria-selected="true"], .om-sa-showcase-tab[data-active]',
+    const candidates = track.querySelectorAll<HTMLElement>(
+      '.om-sa-showcase-tab:not(.om-sfr-more-item):not(.om-sa-design-more-item)[aria-selected="true"], .om-sa-showcase-tab:not(.om-sfr-more-item):not(.om-sa-design-more-item)[data-active], .om-sfr-tab:not(.om-sfr-more-item)[aria-current="page"], .om-sfr-tab:not(.om-sfr-more-item)[data-active], .om-sfr-more-trigger[data-active="true"], .om-sa-design-more-trigger[data-active="true"]',
     );
-    if (!target || target.offsetWidth === 0 || target.offsetHeight === 0) {
+    let target: HTMLElement | null = null;
+    for (const candidate of candidates) {
+      if (candidate.offsetWidth > 0 && candidate.offsetHeight > 0) {
+        target = candidate;
+        break;
+      }
+    }
+    if (!target) {
       setPill(null);
       return;
     }
-    let x: number;
-    let y: number;
-    if (target.offsetParent === track) {
-      x = target.offsetLeft;
-      y = target.offsetTop;
-    } else {
-      const trackRect = track.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      x = Math.round(targetRect.left - trackRect.left + track.scrollLeft - track.clientLeft);
-      y = Math.round(targetRect.top - trackRect.top + track.scrollTop - track.clientTop);
-    }
-    const width = target.offsetWidth;
-    const height = target.offsetHeight;
+    const trackRect = track.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const useRects = trackRect.width > 0 && targetRect.width > 0;
+    const x = useRects ? Math.round(targetRect.left - trackRect.left + track.scrollLeft - track.clientLeft) : target.offsetLeft;
+    const y = useRects ? Math.round(targetRect.top - trackRect.top + track.scrollTop - track.clientTop) : target.offsetTop;
+    const width = useRects ? Math.round(targetRect.width) : target.offsetWidth;
+    const height = useRects ? Math.round(targetRect.height) : target.offsetHeight;
     const featured = target.hasAttribute('data-featured');
     hasMeasuredRef.current = true;
     setPill(prev => {
@@ -75,12 +76,12 @@ export function useShowcaseTabGlide(
   useLayoutEffect(() => {
     const track = trackRef.current;
     if (!track || typeof ResizeObserver !== 'function') return;
-    let primed = false;
+    let lastRect = track.getBoundingClientRect();
     const observer = new ResizeObserver(() => {
-      if (!primed) {
-        primed = true;
-        return;
-      }
+      const nextRect = track.getBoundingClientRect();
+      // Ignore tiny 1-4px micro-shifts from font-weight changes during tab clicks so an active glide isn't snapped mid-flight.
+      if (Math.abs(nextRect.width - lastRect.width) <= 4 && Math.abs(nextRect.height - lastRect.height) <= 4) return;
+      lastRect = nextRect;
       measure(true, true);
     });
     observer.observe(track);

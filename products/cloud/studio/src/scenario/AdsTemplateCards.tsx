@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import '../components/studioTemplateReveal.css';
 import { useI18n } from '../i18n/I18n';
 import type { CinemaTemplate } from '../motion/cinemaTemplates';
 import { formatKitStyleTitle } from './adsKitStyleCatalog';
@@ -41,6 +42,12 @@ function TemplateMediaCardFrame({
   dataAttrs: Record<string, string | true | undefined>;
   children: ReactNode;
 }) {
+  const pointerHoveredRef = useRef(false);
+  const focusActiveRef = useRef(false);
+  const syncHover = () => {
+    onHoverChange?.(pointerHoveredRef.current || focusActiveRef.current);
+  };
+
   return (
     <article
       ref={articleRef}
@@ -53,10 +60,15 @@ function TemplateMediaCardFrame({
       tabIndex={0}
       aria-label={`${typeLabel} · ${title}`}
       onClick={onSelect}
-      onMouseEnter={onHoverChange ? () => onHoverChange(true) : undefined}
-      onMouseLeave={onHoverChange ? () => onHoverChange(false) : undefined}
-      onFocus={onHoverChange ? () => onHoverChange(true) : undefined}
-      onBlur={onHoverChange ? () => onHoverChange(false) : undefined}
+      onMouseEnter={onHoverChange ? () => { pointerHoveredRef.current = true; syncHover(); } : undefined}
+      onMouseLeave={onHoverChange ? () => { pointerHoveredRef.current = false; syncHover(); } : undefined}
+      onFocus={onHoverChange ? () => { focusActiveRef.current = true; syncHover(); } : undefined}
+      onBlur={onHoverChange ? event => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          focusActiveRef.current = false;
+          syncHover();
+        }
+      } : undefined}
       onKeyDown={event => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
@@ -80,7 +92,7 @@ function TemplateMediaCardFrame({
 
 const MAX_CONCURRENT_ADS_CARD_VIDEOS = 2;
 const MAX_ADS_CARD_VIDEO_NOTIFY_PASSES = 8;
-const adsCardVideoSlots = new Set<string>();
+const adsCardVideoSlots = new Map<string, boolean>();
 const adsCardVideoListeners = new Set<() => void>();
 let notifyingAdsCardVideoSlots = false;
 let adsCardVideoSlotsDirty = false;
@@ -107,13 +119,23 @@ function notifyAdsCardVideoSlots() {
 }
 
 function claimAdsCardVideoSlot(id: string, priority: boolean): boolean {
-  if (adsCardVideoSlots.has(id)) return true;
+  if (adsCardVideoSlots.has(id)) {
+    adsCardVideoSlots.set(id, priority);
+    return true;
+  }
   if (adsCardVideoSlots.size >= MAX_CONCURRENT_ADS_CARD_VIDEOS) {
     if (!priority) return false;
-    const oldest = adsCardVideoSlots.values().next().value;
-    if (oldest) adsCardVideoSlots.delete(oldest);
+    let victim: string | undefined;
+    for (const [slotId, isPriority] of adsCardVideoSlots) {
+      if (!isPriority) {
+        victim = slotId;
+        break;
+      }
+    }
+    victim ??= adsCardVideoSlots.keys().next().value;
+    if (victim) adsCardVideoSlots.delete(victim);
   }
-  adsCardVideoSlots.add(id);
+  adsCardVideoSlots.set(id, priority);
   notifyAdsCardVideoSlots();
   return true;
 }
@@ -142,6 +164,14 @@ export function CollectionCuratedCard({
   const [inView, setInView] = useState(false);
   const [docVisible, setDocVisible] = useState(() => (typeof document === 'undefined' ? true : !document.hidden));
   const [slotGranted, setSlotGranted] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
+
+  useEffect(() => {
+    setImgLoaded(false);
+  }, [item.poster]);
+  const attachImg = useCallback((node: HTMLImageElement | null) => {
+    if (node && node.complete && node.naturalWidth > 0) setImgLoaded(true);
+  }, []);
 
   useEffect(() => {
     if (!isVideoTemplate || typeof document === 'undefined') return;
@@ -222,13 +252,21 @@ export function CollectionCuratedCard({
           aria-hidden="true"
         />
       ) : (
-        <img
-          src={item.poster}
-          alt=""
-          loading={eager ? 'eager' : 'lazy'}
-          decoding="async"
-          draggable={false}
-        />
+        <>
+          <span className="om-sfr-media-shimmer" data-hidden={imgLoaded ? 'true' : undefined} aria-hidden="true" />
+          <img
+            ref={attachImg}
+            src={item.poster}
+            alt=""
+            loading={eager ? 'eager' : 'lazy'}
+            decoding="async"
+            draggable={false}
+            data-media-reveal="true"
+            data-loaded={imgLoaded ? 'true' : 'false'}
+            onLoad={() => setImgLoaded(true)}
+            onError={() => setImgLoaded(true)}
+          />
+        </>
       )}
     </TemplateMediaCardFrame>
   );
@@ -248,6 +286,13 @@ export function CollectionCinemaCard({
   const { t } = useI18n();
   const title = t(cinema.en.title);
   const typeLabel = t('Brand film');
+  const [imgLoaded, setImgLoaded] = useState(false);
+  useEffect(() => {
+    setImgLoaded(false);
+  }, [cinema.poster]);
+  const attachImg = useCallback((node: HTMLImageElement | null) => {
+    if (node && node.complete && node.naturalWidth > 0) setImgLoaded(true);
+  }, []);
 
   return (
     <TemplateMediaCardFrame
@@ -257,12 +302,18 @@ export function CollectionCinemaCard({
       onSelect={onSelect}
       dataAttrs={{ 'data-cinema-template': cinema.id }}
     >
+      <span className="om-sfr-media-shimmer" data-hidden={imgLoaded ? 'true' : undefined} aria-hidden="true" />
       <img
+        ref={attachImg}
         src={cinema.poster}
         alt=""
         loading={eager ? 'eager' : 'lazy'}
         decoding="async"
         draggable={false}
+        data-media-reveal="true"
+        data-loaded={imgLoaded ? 'true' : 'false'}
+        onLoad={() => setImgLoaded(true)}
+        onError={() => setImgLoaded(true)}
       />
     </TemplateMediaCardFrame>
   );

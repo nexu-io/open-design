@@ -1,0 +1,173 @@
+.od-wa-editor > .od-wa-visual,
+.od-wa-duration {
+  padding: var(--od-space-8) var(--od-space-10);
+  border-top: 1px solid var(--motion-border);
+}
+
+.od-wa-editor > .od-wa-visual {
+  background: var(--motion-panel);
+}
+
+.od-wa-visual .od-wa-textarea-sm {
+  box-sizing: border-box;
+  display: block;
+  margin-block: var(--od-space-6);
+  width: 100%;
+  min-height: 72px;
+  padding: var(--od-space-8);
+  resize: vertical;
+  background: var(--motion-inset);
+  color: var(--motion-text);
+  border: 1px solid var(--motion-border);
+  border-radius: var(--od-radius-md);
+  font: inherit;
+}
+
+.od-wa-visual .od-wa-field-lbl {
+  color: var(--motion-strong);
+  font-weight: 500;
+}
+
+.od-wa-duration,
+.od-wa-ref-list,
+.od-wa-review-tools,
+.od-wa-ref-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--od-space-6);
+}
+
+.od-wa-ref-item {
+  padding-inline: var(--od-space-4);
+  background: var(--motion-raised);
+  border-radius: var(--od-radius-md);
+  gap: var(--od-space-2);
+}
+
+.od-wa-ref-item:has([data-slot="select-trigger"]) {
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+
+.od-wa-ref-item > button:has(.od-wa-product-thumb) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--od-space-4);
+  white-space: nowrap;
+  flex: none;
+}
+
+.od-wa-visual .od-wa-product-thumb {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--od-radius-sm);
+  object-fit: contain;
+}
+
+.od-wa-duration > :first-child { margin-inline-end: auto; }
+.od-wa-duration > :not(:first-child) { max-width: 110px; }
+
+.od-wa-review,
+.od-wa-review-upload {
+  display: flex;
+  flex-direction: column;
+  gap: var(--od-space-12);
+}
+
+.od-wa-review-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--od-space-12);
+}
+
+.od-wa-review-image {
+  display: flex;
+  flex-direction: column;
+  gap: var(--od-space-10);
+  min-width: 0;
+  padding: var(--od-space-12);
+  border: 1px solid var(--wa-border);
+  border-radius: var(--od-radius-lg);
+  background: var(--wa-panel);
+}
+
+.od-wa-review-image .od-wa-foot-row > :last-child {
+  max-width: 50%;
+}
+
+.od-wa-review-viewport {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 130px;
+  border-radius: var(--od-radius-md);
+  background: var(--wa-stage-bg);
+  color: var(--wa-muted);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.od-wa-review-viewport .od-wa-cast-img {
+  display: block;
+  width: 100%;
+  max-height: clamp(180px, 32vh, 360px);
+  object-fit: contain;
+}
+
+.od-wa-review-tools { justify-content: flex-end; }
+.od-wa-review-upload { padding-block: var(--od-space-12); }
+
+.od-wa-stage .od-wa-task {
+  padding: var(--od-space-16) var(--od-space-20);
+  background: var(--wa-panel);
+  overflow-wrap: anywhere;
+}
+
+.od-wa-task > .od-wa-stage-empty {
+  margin: auto;
+}
+
+.od-wa-task > * {
+  flex-shrink: 0;
+}
+
+.od-wa-task-progress {
+  display: grid;
+  gap: var(--od-space-8);
+  padding-block: var(--od-space-12);
+}
+
+.od-wa-planned-shot + .od-wa-planned-shot {
+  margin-block-start: var(--od-space-12);
+}
+
+.od-wa-task > .od-wa-review {
+  flex: 1 0 auto;
+}
+
+.od-wa-task:has(.od-wa-review-action) {
+  padding-block-end: 0;
+}
+
+.od-wa-review-action {
+  position: sticky;
+  bottom: 0;
+  margin-block-start: auto;
+  padding-block: var(--od-space-12);
+  background: var(--wa-panel);
+  border-block-start: 1px solid var(--wa-border);
+}
+
+.od-wa-review-action .od-wa-render-label {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--od-space-8);
+}
+
+@container stage (max-width: 440px) {
+  .od-wa-stage .od-wa-task {
+    padding-inline: var(--od-space-12);
+  }
+}

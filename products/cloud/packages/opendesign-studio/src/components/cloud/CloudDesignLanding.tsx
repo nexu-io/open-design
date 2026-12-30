@@ -14,13 +14,26 @@ import { CloudDesignSystemPopover } from './CloudDesignSystemPopover';
 import { catalogCopy } from './catalog-copy';
 import { categories, category, sceneCopy, scenes, type Scene } from './design-landing-catalog';
 import { DesignDeckArtwork } from './DesignDeckArtwork';
-import { DesignProjectCover } from './DesignProjectCover';
 import styles from './CloudDesignLanding.module.css';
-
-const RECENT_LIMIT = 6;
 
 type Tab = typeof categories[number] | 'all' | 'projects' | 'trash' | 'systems';
 type Gallery = { kind: 'templates' | 'systems'; id?: string };
+
+export interface CloudCatalogFilterItem {
+  id: string;
+  label: string;
+  count?: number;
+}
+
+export interface CloudCatalogFilterRailProps {
+  items: readonly CloudCatalogFilterItem[];
+  activeId: string;
+  onSelect(id: string): void;
+  query: string;
+  onQueryChange(value: string): void;
+  searchPlaceholder: string;
+  headerTools?: ReactNode;
+}
 
 interface Props {
   client: DesignCloudClient;
@@ -36,12 +49,12 @@ interface Props {
   catalogOnly?: boolean;
   activeScenario?: string;
   headerTools?: ReactNode;
+  renderCatalogFilterRail?(props: CloudCatalogFilterRailProps): ReactNode;
   onAttachTemplate?(item: DesignTemplate): void;
   onAttachSystem?(item: DesignSystemSummary): void;
   onSelectImageCategory?(): void;
   onSelectScenarioCategory?(scenario: string): void;
   create(input: Omit<DesignTemplateProjectInput, 'requestId'>, prompt?: string): Promise<void>;
-  onOpenProject(project: DesignProjectSummary): void;
   renderProject(project: DesignProjectSummary): ReactNode;
   renderTrashedProject?(project: DesignTrashedProjectSummary): ReactNode;
 }
@@ -273,12 +286,12 @@ export function CloudDesignLanding({
   catalogOnly = false,
   activeScenario,
   headerTools,
+  renderCatalogFilterRail,
   onAttachTemplate,
   onAttachSystem,
   onSelectImageCategory,
   onSelectScenarioCategory,
   create,
-  onOpenProject,
   renderProject,
   renderTrashedProject,
 }: Props) {
@@ -440,13 +453,6 @@ export function CloudDesignLanding({
     for (const item of sorted) (groups[category(item)] ??= []).push(item);
     return { all: sorted, ...groups };
   }, [templates]);
-  const recentProjects = useMemo(() => {
-    if (isGuest || tab === 'projects') return [];
-    return (projects ?? [])
-      .filter(project => project.projectMode === 'editable')
-      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
-      .slice(0, RECENT_LIMIT + 1);
-  }, [isGuest, projects, tab]);
   const visibleProjects = projects?.filter(item => matches(item.title));
   const visibleTrashed = trashedProjects?.filter(item => matches(item.title));
   const visibleSystems = systems.filter(item => matches(item.name, item.category, item.description));
@@ -493,6 +499,39 @@ export function CloudDesignLanding({
     }
     void create(project, text);
   }
+  const useUnifiedCatalogRail = Boolean(catalogOnly && renderCatalogFilterRail);
+  const catalogFilterItems = useMemo<CloudCatalogFilterItem[]>(() => {
+    if (!useUnifiedCatalogRail) return [];
+    const items: CloudCatalogFilterItem[] = [
+      { id: 'all', label: t('pluginsHome.allCategory', { label: t('entry.tabTemplates') }), count: templates.length },
+    ];
+    for (const id of scenes) {
+      if (id === 'image') {
+        if (onSelectImageCategory) items.push({ id: 'image', label: labels.image[0]! });
+        continue;
+      }
+      const count = catalog[id]?.length ?? 0;
+      if (count === 0 && tab !== id) continue;
+      items.push({ id, label: labels[id][0]!, count });
+    }
+    items.push({ id: 'systems', label: t('entry.tabDesignSystems'), count: systems.length });
+    return items;
+  }, [useUnifiedCatalogRail, t, templates.length, onSelectImageCategory, labels, catalog, tab, systems.length]);
+
+  function handleCatalogFilterSelect(id: string) {
+    if (id === 'image') {
+      onSelectImageCategory?.();
+      return;
+    }
+    if (id === 'systems') {
+      if (tab === 'systems') return;
+      lastTemplateTab.current = tab;
+      select('systems');
+      return;
+    }
+    select(id as Tab);
+  }
+
   const modal = { client, workspaceReadOnly, isGuest, creating, onClose: () => setGallery(undefined) };
   return <div className={styles.landing} data-catalog-only={catalogOnly ? 'true' : undefined}>
     {!catalogOnly && <section className={styles.hero}>
@@ -548,78 +587,75 @@ export function CloudDesignLanding({
         </Button>)}
       </div>
     </section>}
-    {recentProjects.length > 0 && (
-      <section className={styles.panel} aria-label={zh ? '最近项目' : 'Recent projects'}>
-        <div className={styles.panelHeader}>
-          <h2>{zh ? '最近项目' : 'Recent projects'}</h2>
-          {recentProjects.length > RECENT_LIMIT && (
-            <a className={styles.viewAll} href="/assets?tab=design">{zh ? '全部' : 'View all'}</a>
-          )}
-        </div>
-        <div className={styles.recentRow}>
-          {recentProjects.slice(0, RECENT_LIMIT).map(project => (
-            <Button key={project.projectId} type="button" variant="plain" className={styles.recentCard}
-              title={project.title} onClick={() => onOpenProject(project)}>
-              <DesignProjectCover client={client} project={project}
-                key={JSON.stringify([client.workspaceId, project.projectId, project.currentVersionId, project.headRevision, project.updatedAt])} />
-              <span className={styles.recentTitle} dir="auto">{project.title}</span>
-            </Button>
-          ))}
-        </div>
-      </section>
-    )}
     <section className={styles.panel}>
-      <div className={styles.panelHeader}>
-        {catalogOnly ? (
-          <div className={styles.resourceSwitch}>
-            <h2>
-              <Button variant="plain" type="button" aria-pressed={tab !== 'systems'}
-                onClick={() => { if (tab === 'systems') select(lastTemplateTab.current); }}>
-                {zh ? '探索模板' : 'Discover templates'}
-              </Button>
-            </h2>
-            <Button variant="plain" type="button" aria-pressed={tab === 'systems'}
-              onClick={() => {
-                if (tab === 'systems') return;
-                lastTemplateTab.current = tab;
-                select('systems');
-              }}>
-              {t('entry.tabDesignSystems')}
-            </Button>
-          </div>
-        ) : <h2>{zh ? '探索模板' : 'Discover templates'}</h2>}
-        <Input
-          type="search"
-          size="default"
-          className={styles.search}
-          prefix={<Search size={14} />}
-          placeholder={filter}
-          aria-label={filter}
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-        />
-        {headerTools && <div className={styles.panelHeaderTools}>{headerTools}</div>}
-      </div>
-      {(!catalogOnly || tab !== 'systems') && <div className={styles.bar}>
-        <CategoryRail active={tab}>
-          {tabButton('all', zh ? '全部' : t('pluginsHome.allCategory', { label: t('entry.tabTemplates') }), templates.length)}
-          {scenes.map(id => {
-            if (id === 'image') {
-              return onSelectImageCategory ? (
-                <Button key="image" type="button" variant="plain" data-variant="plain" aria-pressed={false} onClick={onSelectImageCategory}>
-                  {labels.image[0]}
-                </Button>
-              ) : null;
-            }
-            if ((catalog[id]?.length ?? 0) === 0 && tab !== id) return null;
-            return tabButton(id, labels[id][0]!, catalog[id]?.length ?? 0);
+      {useUnifiedCatalogRail && renderCatalogFilterRail ? (
+        <>
+          <h2 className={styles.srOnly}>{zh ? '探索模板' : 'Discover templates'}</h2>
+          {renderCatalogFilterRail({
+            items: catalogFilterItems,
+            activeId: tab,
+            onSelect: handleCatalogFilterSelect,
+            query,
+            onQueryChange: setQuery,
+            searchPlaceholder: filter,
+            headerTools,
           })}
-        </CategoryRail>
-        {!catalogOnly && tabButton('projects', t('entry.tabDesigns'), projects?.length ?? 0)}
-        {hasTrashTab && tabButton('trash', zh ? '回收站' : 'Trash', trashedProjects?.length ?? 0)}
-        {!catalogOnly && tabButton('systems', t('entry.tabDesignSystems'), systems.length)}
-      </div>}
-      <div className={styles.grid}>
+        </>
+      ) : (
+        <>
+          <div className={styles.panelHeader}>
+            {catalogOnly ? (
+              <div className={styles.resourceSwitch}>
+                <h2>
+                  <Button variant="plain" type="button" aria-pressed={tab !== 'systems'}
+                    onClick={() => { if (tab === 'systems') select(lastTemplateTab.current); }}>
+                    {zh ? '探索模板' : 'Discover templates'}
+                  </Button>
+                </h2>
+                <Button variant="plain" type="button" aria-pressed={tab === 'systems'}
+                  onClick={() => {
+                    if (tab === 'systems') return;
+                    lastTemplateTab.current = tab;
+                    select('systems');
+                  }}>
+                  {t('entry.tabDesignSystems')}
+                </Button>
+              </div>
+            ) : <h2>{zh ? '探索模板' : 'Discover templates'}</h2>}
+            <Input
+              type="search"
+              size="default"
+              className={styles.search}
+              prefix={<Search size={14} />}
+              placeholder={filter}
+              aria-label={filter}
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+            />
+            {headerTools && <div className={styles.panelHeaderTools}>{headerTools}</div>}
+          </div>
+          {(!catalogOnly || tab !== 'systems') && <div className={styles.bar}>
+            <CategoryRail active={tab}>
+              {tabButton('all', zh ? '全部' : t('pluginsHome.allCategory', { label: t('entry.tabTemplates') }), templates.length)}
+              {scenes.map(id => {
+                if (id === 'image') {
+                  return onSelectImageCategory ? (
+                    <Button key="image" type="button" variant="plain" data-variant="plain" aria-pressed={false} onClick={onSelectImageCategory}>
+                      {labels.image[0]}
+                    </Button>
+                  ) : null;
+                }
+                if ((catalog[id]?.length ?? 0) === 0 && tab !== id) return null;
+                return tabButton(id, labels[id][0]!, catalog[id]?.length ?? 0);
+              })}
+            </CategoryRail>
+            {!catalogOnly && tabButton('projects', t('entry.tabDesigns'), projects?.length ?? 0)}
+            {hasTrashTab && tabButton('trash', zh ? '回收站' : 'Trash', trashedProjects?.length ?? 0)}
+            {!catalogOnly && tabButton('systems', t('entry.tabDesignSystems'), systems.length)}
+          </div>}
+        </>
+      )}
+      <div className={styles.grid} data-unified-rail={useUnifiedCatalogRail ? 'true' : undefined}>
         {tab === 'projects' ? visibleProjects?.map(renderProject) : tab === 'trash' ? visibleTrashed?.map(item => renderTrashedProject?.(item)) : tab === 'systems' ? visibleSystems.map(item =>
           <Button key={item.id} type="button" variant="plain" data-variant="plain" className={styles.tile} onClick={() => setGallery({ kind: 'systems', id: item.id })}>
             <span className={styles.thumb}>{item.swatches.map((color, i) => <i key={i} style={{ backgroundColor: color }} />)}</span>

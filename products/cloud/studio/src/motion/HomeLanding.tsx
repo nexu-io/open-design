@@ -300,7 +300,7 @@ export function HomeLanding({ showCampaignHero, modelsFirst = false, exploreConf
   const campaignIndex = hubs.findIndex(hub => isSeedance26(hub.id));
   const modelRail = useSeedanceImpression('rail', active && campaignIndex >= 0, campaignIndex + 1);
   const [allowPreviewPlayback, setAllowPreviewPlayback] = useState(false);
-  const [hoveredHubId, setHoveredHubId] = useState<string | null>(null);
+  const [hoveredHubIndex, setHoveredHubIndex] = useState<number | null>(null);
   useEffect(() => {
     if (typeof IntersectionObserver !== 'function' || typeof window.matchMedia !== 'function') return;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -344,6 +344,17 @@ export function HomeLanding({ showCampaignHero, modelsFirst = false, exploreConf
   const track = (extra: Record<string, string | number>) =>
     send('ui_click', { page_name: 'explore', area: 'explore_featured', element: 'open_studio', ...extra });
 
+  const activePreviewIndices = new Set<number>();
+  const isVideoHub = (hub: ResolvedModelHubCard) =>
+    hub.id === 'nano-banana-3' || hub.id === 'happywan' || hub.id === 'seedance-2-5' || hub.id === 'seedance-2-6' || Boolean(hub.previewVideoUrl);
+  if (hoveredHubIndex !== null && hoveredHubIndex >= 0 && hoveredHubIndex < hubs.length && isVideoHub(hubs[hoveredHubIndex])) {
+    activePreviewIndices.add(hoveredHubIndex);
+  }
+  for (let i = 0; i < hubs.length; i++) {
+    if (activePreviewIndices.size >= 2) break;
+    if (isVideoHub(hubs[i])) activePreviewIndices.add(i);
+  }
+
   return (
     <div className="om-home-landing">
       {!modelsFirst && showAgent && <div className="om-home-row om-home-row-hero">
@@ -369,10 +380,10 @@ export function HomeLanding({ showCampaignHero, modelsFirst = false, exploreConf
           <HorizontalRail label={modelsSectionLabel} className="om-home-row-studios-rail" viewportClassName="om-home-row om-home-row-studios">
             {hubs.map((hub, index) => (
               <ModelHubCard
-                key={hub.id}
+                key={`${hub.id}-${index}`}
                 hub={hub}
-                active={active && allowPreviewPlayback && (index < 2 || hoveredHubId === hub.id)}
-                onHoverChange={hovered => setHoveredHubId(prev => (hovered ? hub.id : (prev === hub.id ? null : prev)))}
+                active={active && allowPreviewPlayback && activePreviewIndices.has(index)}
+                onHoverChange={hovered => setHoveredHubIndex(prev => (hovered ? index : (prev === index ? null : prev)))}
                 onOpen={() => {
                   trackV2ElementClicked({
                     page: 'explore',

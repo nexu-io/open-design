@@ -3,7 +3,6 @@ import {
   compileDramaAdVideoPromptWithSkill,
   detectDramaScriptLanguage,
   dialogueFromBeatLines,
-  estimateNaturalShotDurationSec as estimateNaturalShotDurationSecCore,
   expandChineseSpokenNumbersWithSkill,
   fitBeatLinesToDuration,
   normalizeBeatLines as normalizeBeatLinesCore,
@@ -13,13 +12,14 @@ import {
   type DramaSoftRoleHint,
   type WorkflowAppDramaPlan,
   type WorkflowAppPlanLine,
+  type WorkflowAppRunState,
   type WorkflowAppShotState,
 } from '../../packages/workflow-apps-contracts/src/index.ts';
 import { MAX_GENERATION_PROMPT_LENGTH } from '../../shared/asset-limits.ts';
 import { dramaLineBreak, isDramaDirection, splitDialogueRow } from '../../shared/drama-ad-cues.ts';
-import { fitDramaTimeline } from '../../shared/drama-ad-duration-fit.ts';
+import { fitDramaTimeline, MAX_DRAMA_SPEED } from '../../shared/drama-ad-duration-fit.ts';
 import legacyCommerce from '../../shared/drama-ad-example.json' with { type: 'json' };
-import { speechUnits } from '../../shared/drama-ad-speech.ts';
+import { speechWindows } from '../../shared/drama-ad-shot-timing.ts';
 import { commerceSampleScript, commerceSchedule, templateTimeline } from '../../shared/drama-ad-template.ts';
 import {
   dramaSpeakerName,
@@ -36,7 +36,10 @@ import type { Model } from '../../shared/gateway.ts';
 import { generationOptions, usesInputImageRatio } from '../../shared/generation-options.ts';
 import { extractDramaScriptSpeakers } from '../../shared/workflow-apps.ts';
 import { withDirectorVoices } from './workflow-app-drama-casting.ts';
+import { replayCommerceTimeline } from './workflow-app-drama-legacy-timeline.ts';
 
+export { estimateDramaSpeechSeconds, estimateNaturalShotDurationSec } from '../../shared/drama-ad-shot-timing.ts';
+export { directorScene } from '../../packages/workflow-apps-contracts/src/index.ts';
 export { snapVideoDurationToModel } from '../../shared/drama-ad-video-options.ts';
 export {
   detectDramaScriptLanguage,
@@ -47,12 +50,26 @@ export {
   type DramaSoftRoleHint,
 };
 
-/** Use the same price, punctuation and turn costs for Pilot-authored freeform beats. */
-export function estimateDramaSpeechSeconds(lines: readonly string[]): number {
-  return lines.reduce(
-    (sum, text, i) => sum + (i ? 0.1 : 0) + speechUnits(i, '', text, true).reduce((total, unit) => total + unit.adSeconds, 0),
-    0,
-  );
+/** Only for free-form Pilot cues inside a user-selected slot. Never move a script-owned cue. */
+export function fitDirectorSpeech(lines: readonly WorkflowAppPlanLine[], duration: number): WorkflowAppPlanLine[] {
+  const windows = speechWindows(lines.map((line) => line.text));
+  const total = windows.reduce((sum, seconds) => sum + seconds, 0);
+  if (total > duration * MAX_DRAMA_SPEED) {
+    throw new Error('The dialogue cannot fit the target duration. Increase it or shorten the script.');
+  }
+  if (lines.every((line, i) => windows[i] <= ((lines[i + 1]?.startSec ?? duration) - line.startSec) * MAX_DRAMA_SPEED)) {
+    return [...lines];
+  }
+  // Reserve the remaining speech before honoring each proposed pause. Keep valid leading cues and silence.
+  const speed = Math.max(1, total / duration);
+  let remaining = total;
+  let earliest = 0;
+  return lines.map((line, i) => {
+    const start = Math.max(earliest, Math.min(line.startSec, duration - remaining / speed));
+    remaining -= windows[i];
+    earliest = start + windows[i] / speed;
+    return { ...line, startSec: Number(start.toFixed(2)) };
+  });
 }
 
 let cachedSkillBundle: DramaDirectorSkillBundle | null = null;
@@ -91,26 +108,6 @@ export function extractSoftRoleRoster(script: string): DramaSoftRoleHint[] {
 
 export function expandChineseSpokenNumbers(text: string): string {
   return expandChineseSpokenNumbersWithSkill(text, loadDramaAdDirectorSkill());
-}
-
-/**
- * Estimates a natural clip duration (4–10s) from spoken dialogue density without imposing
- * any rigid validation or rejection on user scripts.
- */
-export function estimateNaturalShotDurationSec(
-  input: {
-    readonly lines?: readonly WorkflowAppPlanLine[];
-    readonly dialogue?: string;
-    readonly requestedDurationSec?: number;
-  },
-  lang: DramaScriptLanguage,
-  timingVersion: 1 | 2 = 2,
-): number {
-  return estimateNaturalShotDurationSecCore(
-    input,
-    lang,
-    timingVersion === 2 ? estimateDramaSpeechSeconds : undefined,
-  );
 }
 
 function buildFallbackLinesFromDialogue(
@@ -160,6 +157,7 @@ export function compileDramaAdVideoPrompt(input: {
   };
   readonly script?: string;
   readonly feedback?: string;
+  readonly images?: Pick<WorkflowAppRunState, 'turnaround' | 'scene'>;
   readonly aspectRatio?: string;
   readonly hasProductReference?: boolean;
   readonly sceneReferenceIndex?: number;
@@ -238,6 +236,7 @@ export function resolveDramaAdVideoTarget(input: {
 
 export function resolveDramaPlanSchedule(input: {
   readonly script: string;
+  readonly targetDurationsSec?: readonly number[];
   readonly shotCount: number;
   readonly timingMode?: 'smart' | 'original';
   readonly adaptationNote?: string;
@@ -248,10 +247,10 @@ export function resolveDramaPlanSchedule(input: {
   readonly aspectRatio: string;
 }) {
   const baseSchedule = input.commerceDirector
-    ? commerceSchedule(input.script, input.shotCount, input.timingMode, input.adaptationNote)
+    ? commerceSchedule(input.script, input.shotCount, input.timingMode, input.adaptationNote, undefined, input.targetDurationsSec)
     : undefined;
-  const usesOriginal =
-    input.timingMode === 'original' ||
+  if (input.targetDurationsSec) return { baseSchedule, schedule: baseSchedule, maxClipSec: undefined };
+  const usesOriginal = input.timingMode === 'original' ||
     (baseSchedule?.timeline ?? planDramaScript(input.script, input.shotCount, input.timingMode)).timingMode === 'original';
   const { matchedVideoModel } = resolveDramaAdVideoTarget({
     liveModels: input.liveModels,
@@ -270,6 +269,21 @@ export function resolveDramaPlanSchedule(input: {
 }
 
 type TimelineShot = Pick<WorkflowAppShotState, 'index' | 'dialogue' | 'lines' | 'durationSec' | 'retryPart'>;
+
+/** The quote and dialogue replay must interpret the same adjacent retry pair. */
+export function dramaRetryCut(
+  shots: readonly Pick<WorkflowAppShotState, 'retryPart'>[], offset: number, sourceIndex: number, durationSec: number,
+): number | undefined {
+  const first = shots[offset]?.retryPart;
+  if (!first) return;
+  const second = shots[offset + 1]?.retryPart;
+  if (first.sourceIndex !== sourceIndex || first.part !== 1 ||
+      second?.sourceIndex !== sourceIndex || second.part !== 2 || second.firstSec !== first.firstSec ||
+      !validDramaRetryCut(first.firstSec, durationSec)) {
+    throw new Error('Invalid retry clip pair. Please recheck the storyboard.');
+  }
+  return first.firstSec;
+}
 
 function matchesTimelineShot(
   shot: TimelineShot,
@@ -333,6 +347,7 @@ export function verifyDramaSourceTimeline(
   savedDurations?: number | readonly number[],
   voiceReadings?: WorkflowAppDramaPlan['voiceReadings'],
   savedBeats?: WorkflowAppDramaPlan['beats'],
+  targetDurationsSec?: readonly number[],
 ): void {
   let sources: DramaScriptPlan['shots'];
   if (templateId === 'commerce-dialogue/yam-v1') {
@@ -358,6 +373,7 @@ export function verifyDramaSourceTimeline(
     // ways to fit the source. Never apply one on top of the other.
     const maxClipSec = typeof savedDurations === 'number' ? savedDurations : undefined;
     if (
+      !targetDurationsSec &&
       templateId === 'commerce-dialogue/locked' &&
       savedBeats &&
       !voiceReadings &&
@@ -378,32 +394,21 @@ export function verifyDramaSourceTimeline(
       }
       script = replaySpeakerChanges(script, savedBeats);
     }
-    const original =
-      templateId === 'commerce-dialogue' ? templateTimeline(script) : planDramaScript(script, maxShots, mode, maxClipSec);
+    const original = templateId === 'commerce-dialogue' ? replayCommerceTimeline(script)
+      : templateId === 'commerce-dialogue/feed' ? templateTimeline(script, maxClipSec)
+      : planDramaScript(script, maxShots, mode, maxClipSec, targetDurationsSec);
     const timeline = Array.isArray(savedDurations) && original ? fitDramaTimeline(original, savedDurations) : original;
     sources = timeline ? withDirectorVoices(timeline, voiceReadings).shots : [];
   }
   const expected: { durationSec: number; lines: readonly WorkflowAppPlanLine[] }[] = [];
   for (const [i, source] of sources.entries()) {
-    const next = shots[expected.length]?.retryPart;
-    if (!next || templateId) {
+    const cut = !templateId && dramaRetryCut(shots, expected.length, i + 1, source.durationSec);
+    if (!cut) {
       expected.push(source);
       continue;
     }
-    const second = shots[expected.length + 1]?.retryPart;
-    const restSec = source.durationSec - next.firstSec;
-    if (
-      next.sourceIndex !== i + 1 ||
-      next.part !== 1 ||
-      second?.sourceIndex !== i + 1 ||
-      second.part !== 2 ||
-      next.firstSec !== second.firstSec ||
-      !validDramaRetryCut(next.firstSec, source.durationSec)
-    ) {
-      throw new Error('Invalid retry clip pair. Please recheck the storyboard.');
-    }
-    const [a, b] = splitDramaDialogue(source.lines, source.durationSec, next.firstSec);
-    expected.push({ durationSec: next.firstSec, lines: a }, { durationSec: restSec, lines: b });
+    const [a, b] = splitDramaDialogue(source.lines, source.durationSec, cut);
+    expected.push({ durationSec: cut, lines: a }, { durationSec: source.durationSec - cut, lines: b });
   }
   if (!expected.length || expected.length !== shots.length) {
     throw new Error('Storyboard no longer matches the script. Please replan before generating.');

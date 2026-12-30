@@ -1,4 +1,5 @@
 import { Button } from 'open-design-ui/button';
+import { ApproveQueueTasks, RenameQueueTask, type QueueActionsProps } from './DramaQueueActions';
 import './workflowAppsStage.css';
 import type { WorkflowAppQueueScope, WorkflowAppRunRecord } from '../../../shared/workflow-apps';
 import { TurnaroundImage, useImageReview } from './TurnaroundImage';
@@ -18,7 +19,7 @@ import {
   type DramaAdQueueFilter,
 } from './dramaAdHelpers';
 
-interface DramaAdQueuePanelProps {
+interface DramaAdQueuePanelProps extends QueueActionsProps {
   readonly queueScope: WorkflowAppQueueScope;
   readonly queueFilter: DramaAdQueueFilter;
   readonly queueCounts: {
@@ -35,7 +36,6 @@ interface DramaAdQueuePanelProps {
   readonly onScopeChange: (scope: WorkflowAppQueueScope) => void;
   readonly onFilterChange: (filter: DramaAdQueueFilter) => void;
   readonly onManualRefresh: () => void;
-  readonly onBatchApprove: () => void;
   readonly onSelectRun: (run: WorkflowAppRunRecord) => void;
   readonly onOpenExport: () => void;
 }
@@ -45,6 +45,10 @@ export function DramaAdQueuePanel({
   queueFilter,
   queueCounts,
   filteredRuns,
+  production,
+  runs,
+  ownerId,
+  onRename,
   selectedRun,
   todayCompleted,
   runVideoModelLabel,
@@ -59,11 +63,11 @@ export function DramaAdQueuePanel({
   const { batchBlocked } = useImageReview();
 
   return (
-    <section id="od-wa-queue" className="od-wa-pane od-wa-pane-queue" aria-label={t('24h Production Queue')}>
+    <section id="od-wa-queue" className="od-wa-pane od-wa-pane-queue" aria-label={t('Production Queue')}>
       <div className="od-wa-pane-head">
         <span className="od-wa-pane-title">
           <span className="od-wa-step-num od-wa-mono">2</span>
-          <span className="od-wa-pane-title-text">{t('24h Queue')}</span>
+          <span className="od-wa-pane-title-text">{t('Production Queue')}</span>
         </span>
         <div className="od-wa-head-actions">
           <Menu
@@ -121,14 +125,9 @@ export function DramaAdQueuePanel({
         ))}
       </div>
 
-      {queueCounts.review > 0 && (
-        <div className="od-wa-review-banner">
-          <span>{t('{count} turnaround(s) awaiting approval', { count: queueCounts.review })}</span>
-          <Button variant="primary" size="sm" type="button" disabled={batchBlocked} onClick={onBatchApprove}>
-            {t('Approve all')}
-          </Button>
-        </div>
-      )}
+      <ApproveQueueTasks
+        runs={runs} ownerId={ownerId} production={production} batchBlocked={batchBlocked} onBatchApprove={onBatchApprove}
+      />
 
       <div className="od-wa-pane-scroll">
         <div className="od-wa-q-list">
@@ -139,7 +138,7 @@ export function DramaAdQueuePanel({
               </div>
               <div className="od-wa-empty-title">{t('No runs in this filter yet')}</div>
               <div className="od-wa-empty-desc">
-                {t('Add or import scripts in Script Intake to queue a 24h cloud batch.')}
+                {t('Add or import scripts in Script Intake, then send them to the production queue.')}
               </div>
             </div>
           ) : (
@@ -150,8 +149,8 @@ export function DramaAdQueuePanel({
               const runShots = run.state.shots ?? [];
               const doneShots = runShots.filter((s) => s.status === 'succeeded').length;
               const stepText = getRunStepLabel(run, t);
-              const stepProgressText =
-                run.currentStep === 'shots' && runShots.length > 0
+              const stepProgressText = run.status === 'awaiting_confirmation' && run.state.scene
+                ? '' : run.currentStep === 'shots' && runShots.length > 0
                   ? isRunActive
                     ? `${stepText} (${doneShots}/${runShots.length}) · ${shotsAggregatePercent(runShots)}%`
                     : `${stepText} (${doneShots}/${runShots.length})`
@@ -166,7 +165,7 @@ export function DramaAdQueuePanel({
                     : run.status === 'failed' || run.status === 'cancelled'
                       ? 'od-wa-q-bar-fill od-wa-q-bar-err'
                       : 'od-wa-q-bar-fill od-wa-q-bar-run';
-              return (
+              const card = (
                 <Button
                   key={run.runId}
                   variant="plain"
@@ -200,6 +199,13 @@ export function DramaAdQueuePanel({
                   </div>
                 </Button>
               );
+              if (!production || !ownerId || run.userId !== ownerId || !onRename) return card;
+              return (
+                <div key={run.runId} className="od-wa-queue-entry">
+                  {card}
+                  <RenameQueueTask key={run.title} run={run} onRename={onRename} />
+                </div>
+              );
             })
           )}
         </div>
@@ -217,7 +223,7 @@ export function DramaAdQueuePanel({
           disabled={!selectedRun || selectedRun.status !== 'succeeded'}
           onClick={onOpenExport}
         >
-          {t('Export for editors ({count})', { count: queueCounts.done })}
+          {t('Choose files for ZIP')}
         </Button>
       </div>
     </section>
