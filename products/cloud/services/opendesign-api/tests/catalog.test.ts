@@ -46,6 +46,17 @@ describe('Bundled design templates & 152 read-only design systems (PRD 3.4)', ()
     assert.match(html, /<!doctype html|<html/i);
   });
 
+  for (const [id, content] of [
+    ['flowai-live-dashboard-template', 'Team Members'],
+    ['trading-analysis-dashboard-template', 'Cumulative PnL'],
+  ] as const) {
+    it(`serves ${id} directly without a nested authenticated request`, () => {
+      const html = readBundledTemplatePreviewHtml(id);
+      assert.doesNotMatch(html, /<iframe\b/i);
+      assert.ok(html.includes(content));
+    });
+  }
+
   it('loads all 152 read-only official design systems with swatches and safe previews', () => {
     const systems = listBundledDesignSystems();
     assert.equal(systems.length, 152);

@@ -587,13 +587,22 @@ export function readBundledTemplatePreviewHtml(
   if (!resolved) throw new CloudError('NOT_FOUND', 'Template not found');
   const entry = resolved.files.find(f => f.path === resolved.entryPath) ?? resolved.files[0];
   if (!entry) throw new CloudError('NOT_FOUND', 'Template preview unavailable');
+  // Only /preview is public. Serve the bundled dashboard inside an iframe-only
+  // example directly, without resolving arbitrary URLs from template markup.
+  let html = entry.content;
+  const dashboardShell = /<body>\s*<iframe\s+src=["']\.\/assets\/template\.html["'][^>]*>\s*<\/iframe>\s*<\/body>/i;
+  if (rootDir && html.includes('./assets/template.html') && dashboardShell.test(html.replace(/<!--[\s\S]*?-->/g, ''))) {
+    const dashboard = readUtf8(path.join(rootDir, templateId, 'assets', 'template.html'));
+    if (dashboard === null) throw new CloudError('NOT_FOUND', 'Template preview unavailable');
+    html = dashboard;
+  }
   // Sandboxed thumbnails cannot run the examples’ IntersectionObserver.
   // Only change preview responses, leaving editable project files untouched.
-  if (entry.content.includes('.reveal')) {
-    return entry.content.replace(/<\/head>/i,
+  if (html.includes('.reveal')) {
+    return html.replace(/<\/head>/i,
       '<noscript><style>.reveal{opacity:1!important;transform:none!important;filter:none!important}</style></noscript></head>');
   }
-  return entry.content;
+  return html;
 }
 
 export function listBundledDesignSystems(
