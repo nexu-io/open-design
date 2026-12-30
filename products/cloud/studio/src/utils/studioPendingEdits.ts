@@ -37,6 +37,10 @@ export function subscribeStudioEditSaving(listener: () => void): () => void {
   return () => { savingListeners.delete(listener); };
 }
 function notifySaving() { for (const listener of savingListeners) listener(); }
+let editFailed = false;
+/** The last settled edit failed to save, and none has succeeded since. */
+export const hasStudioEditFailed = () => editFailed;
+export function forgetStudioEditFailure(): void { editFailed = false; }
 let historyClaims: () => number = () => 0;
 
 export function setStudioPendingEditClaimClock(read: (() => number) | null): void {
@@ -149,8 +153,12 @@ export function trackStudioPendingEdit(
   });
   notifySaving();
   promise.then(
-    () => { pendingEdits.delete(promise); notifySaving(); },
-    () => { pendingEdits.delete(promise); notifySaving(); },
+    () => { pendingEdits.delete(promise); editFailed = false; notifySaving(); },
+    (error: unknown) => {
+      pendingEdits.delete(promise);
+      if (!wasDiscardedStudioEdit(error)) editFailed = true;
+      notifySaving();
+    },
   );
   return promise;
 }

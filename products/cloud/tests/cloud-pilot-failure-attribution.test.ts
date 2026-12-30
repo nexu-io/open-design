@@ -301,7 +301,7 @@ for (const [reason, code, isCommitFailure, message, recovery] of [
       );
       stub.failInput(requestId, reason, { code, message: 'private diagnostic', retryable: false });
       const result = await service.waitForChat(chat.id);
-      assert.equal(result.error, message ?? PILOT_MESSAGES.turnFailed);
+      assert.equal(result.error, message ?? (isCommitFailure ? PILOT_MESSAGES.saveUnconfirmed : PILOT_MESSAGES.turnFailed));
       assert.deepEqual(result.pilotFailure, recovery);
       const expected = isCommitFailure
         ? ['failure', 'delivery', 'shelf_commit_failed', 'infra']

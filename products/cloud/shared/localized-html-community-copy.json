@@ -338,6 +338,69 @@
       "preview": "在线预览与二创",
       "demo": "交互式 HTML 作品在线预览",
       "about": "「{title}」由 {author} 发布在 OpenDesign Explore「{category}」分类，支持在浏览器中免安装直接运行、画面打点评论协作，以及点击「做同款」进入 OpenDesign 进行二次创作与免费云端托管。"
+    },
+    "ja": {
+      "tagTitle": "インタラクティブ HTML 作品・ライブプレビュー",
+      "tagDescription": "OpenDesign Explore で #{tag} タグのインタラクティブ HTML 作品をオンラインプレビュー・リミックスできます。",
+      "preview": "ライブプレビュー＆デモ",
+      "demo": "{category} ライブデモ",
+      "about": "「{title}」（作成者: {author}）は {category} カテゴリのブラウザ実行 HTML 作品です。インストール不要でライブプレビュー・ピン留めレビュー・リミックスができます。"
+    },
+    "ko": {
+      "tagTitle": "인터랙티브 HTML 작품 및 실시간 미리보기",
+      "tagDescription": "OpenDesign Explore에서 #{tag} 태그의 인터랙티브 HTML 작품을 바로 미리보고 리믹스해 보세요.",
+      "preview": "실시간 미리보기 및 데모",
+      "demo": "{category} 라이브 데모",
+      "about": "{author}의 「{title}」은(는) {category} 카테고리의 브라우저 실행 HTML 작품입니다. 별도 설치 없이 실시간 미리보기, 핀 리뷰, 리믹스를 바로 사용할 수 있습니다."
+    },
+    "de": {
+      "tagTitle": "Interaktive HTML-Beispiele & Live-Vorschau",
+      "tagDescription": "Entdecke interaktive HTML-Projekte mit #{tag} als Live-Demo und kostenlose Remix-Vorlage auf OpenDesign Explore.",
+      "preview": "Live-Vorschau & Demo",
+      "demo": "{category} Live-Demo",
+      "about": "„{title}“ von {author} läuft direkt im Browser in der Kategorie {category}. Teste die Live-Vorschau ohne Installation oder erstelle einen Remix."
+    },
+    "fr": {
+      "tagTitle": "Exemples HTML Interactifs & Aperçu en direct",
+      "tagDescription": "Explorez les créations HTML interactives #{tag} avec aperçu en direct et remix gratuit sur OpenDesign Explore.",
+      "preview": "Aperçu en direct & Démo",
+      "demo": "{category} Démo en direct",
+      "about": "« {title} » par {author} s’exécute directement dans votre navigateur dans la catégorie {category}. Prévisualisez-le en direct ou remixez-le."
+    },
+    "ru": {
+      "tagTitle": "Интерактивные HTML-примеры и онлайн-просмотр",
+      "tagDescription": "Изучайте интерактивные HTML-работы по тегу #{tag} с онлайн-просмотром и ремиксом в OpenDesign Explore.",
+      "preview": "Онлайн-просмотр и демо",
+      "demo": "{category} — онлайн-демо",
+      "about": "«{title}» от {author} запускается прямо в браузере в категории «{category}». Смотрите живое превью, оставляйте комментарии и делайте ремикс."
+    },
+    "es": {
+      "tagTitle": "Ejemplos HTML Interactivos y Vista Previa",
+      "tagDescription": "Explora creaciones HTML interactivas #{tag} con vista previa en vivo y remix en OpenDesign Explore.",
+      "preview": "Vista previa y Demo en vivo",
+      "demo": "{category} Demo en vivo",
+      "about": "«{title}» de {author} se ejecuta directamente en tu navegador dentro de {category}. Pruébalo en vivo sin instalación o haz remix."
+    },
+    "pt-BR": {
+      "tagTitle": "Exemplos HTML Interativos e Prévia ao Vivo",
+      "tagDescription": "Explore criações HTML interativas #{tag} com prévia ao vivo e remix gratuito no OpenDesign Explore.",
+      "preview": "Prévia ao Vivo e Demo",
+      "demo": "{category} Demo ao Vivo",
+      "about": "\"{title}\" por {author} roda direto no navegador em {category}. Veja a prévia ao vivo sem instalação ou faça remix no Studio."
+    },
+    "it": {
+      "tagTitle": "Esempi HTML Interattivi e Anteprima Live",
+      "tagDescription": "Esplora creazioni HTML interattive #{tag} con anteprima live e remix gratuito su OpenDesign Explore.",
+      "preview": "Anteprima Live e Demo",
+      "demo": "{category} Demo Live",
+      "about": "«{title}» di {author} gira direttamente nel browser nella categoria {category}. Provalo dal vivo senza installazione o fai remix."
+    },
+    "tr": {
+      "tagTitle": "Etkileşimli HTML Örnekleri ve Canlı Önizleme",
+      "tagDescription": "OpenDesign Explore üzerinde #{tag} etiketli etkileşimli HTML projelerini canlı önizleyin ve remix yapın.",
+      "preview": "Canlı Önizleme ve Demo",
+      "demo": "{category} Canlı Demo",
+      "about": "{author} tarafından oluşturulan \"{title}\", {category} kategorisinde doğrudan tarayıcıda çalışır. Kurulumsuz canlı önizleyin veya remix yapın."
     }
   }
 }

@@ -385,6 +385,7 @@
 .countdownTime {
   display: inline-flex;
   align-items: baseline;
+  contain: layout style paint;
   font-family: var(--motion-font-mono);
   font-size: 13px;
   font-weight: 600;
@@ -399,6 +400,7 @@
   display: inline-flex;
   justify-content: center;
   width: 2ch;
+  contain: layout style;
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
 }

@@ -17,6 +17,14 @@ import { hasSettledAudioOutcome, serializeJob } from './media-job-response.ts';
 export const MAX_ACTIVE_MEDIA_GENERATIONS = 100;
 const ACTIVE_MEDIA_JOB_STATES = ['queued', 'running', 'cancelling'] as const;
 
+export function requireMediaRequestId(value: unknown): string {
+  try {
+    return validateStableRequestId(value);
+  } catch {
+    throw new CloudError('INVALID_ARGUMENT', 'Stable requestId required', { status: 400, applied: false });
+  }
+}
+
 export interface MediaJobLifecycleDeps {
   readonly db: Database;
   readonly queues: Pick<QueueService, 'enqueueMediaGenerate'> & {
@@ -264,7 +272,7 @@ export async function resumeWorkspaceMediaJob(
   jobId: string,
   requestId: string,
 ): Promise<Record<string, unknown>> {
-  validateStableRequestId(requestId);
+  requireMediaRequestId(requestId);
   const existing = await loadWorkspaceMediaJobOrThrow(deps, auth, jobId);
   if (!existing.remoteId || existing.remoteTerminal || hasSettledAudioOutcome(existing) || existing.savePending || existing.state !== 'failed') {
     throw new CloudError(

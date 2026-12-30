@@ -88,12 +88,21 @@ export function savedDockQuote(canvas: CanvasDocument, node: CanvasNode, key = d
 }
 
 export function cloudDockLabel(
-  total: { saved: boolean; credits?: string },
+  total: { saved: boolean; credits?: string; usd?: number },
   unitCredits: number | undefined,
   count: number,
   estimate: string,
+  unitCostUsd?: number,
 ): string {
-  if (total.saved) return total.credits === undefined ? '' : formatCloudCreditsAsUsd(total.credits);
+  if (total.saved) {
+    if (typeof total.usd === 'number' && Number.isFinite(total.usd) && total.usd >= 0) {
+      return formatUsdTwoDecimals(total.usd);
+    }
+    return total.credits === undefined ? '' : formatCloudCreditsAsUsd(total.credits);
+  }
+  if (typeof unitCostUsd === 'number' && Number.isFinite(unitCostUsd) && unitCostUsd >= 0) {
+    return `${estimate} ${formatUsdTwoDecimals(unitCostUsd * count)}`;
+  }
   return unitCredits === undefined ? '' : `${estimate} ${formatCloudCreditsAsUsd(unitCredits * count)}`;
 }
 
@@ -308,13 +317,49 @@ export function formatCloudQuoteSummary(
   );
   const ids = extraEditors.length > 0 ? [...baseIds, ...extraEditors] : baseIds;
 
-  const baselineUsd = formatCloudCreditsAsUsd(card.baselineCost);
-  const retakeCapUsd = formatCloudCreditsAsUsd(card.retakeCap);
+  const baselineUsdValue =
+    typeof card.baselineCostUsd === 'number' && Number.isFinite(card.baselineCostUsd) && card.baselineCostUsd >= 0
+      ? card.baselineCostUsd
+      : Number(card.baselineCost) / TV_CLOUD_CREDITS_PER_USD;
+  const retakeCapUsdValue =
+    typeof card.retakeCapUsd === 'number' && Number.isFinite(card.retakeCapUsd) && card.retakeCapUsd >= 0
+      ? card.retakeCapUsd
+      : Number(card.retakeCap) / TV_CLOUD_CREDITS_PER_USD;
+  const baselineUsd =
+    typeof card.baselineCostUsd === 'number' && Number.isFinite(card.baselineCostUsd) && card.baselineCostUsd >= 0
+      ? formatUsdTwoDecimals(card.baselineCostUsd)
+      : formatCloudCreditsAsUsd(card.baselineCost);
+  const retakeCapUsd =
+    typeof card.retakeCapUsd === 'number' && Number.isFinite(card.retakeCapUsd) && card.retakeCapUsd >= 0
+      ? formatUsdTwoDecimals(card.retakeCapUsd)
+      : formatCloudCreditsAsUsd(card.retakeCap);
+  const usageBilledTextCount =
+    typeof card.usageBilledTextNodeCount === 'number'
+    && Number.isSafeInteger(card.usageBilledTextNodeCount)
+    && card.usageBilledTextNodeCount > 0
+      ? card.usageBilledTextNodeCount
+      : baselineUsdValue === 0
+        && ids.length > 0
+        && ids.every((id) => {
+          const type = nodeById.get(id)?.type;
+          return type === 'text' || type === 'script';
+        })
+        ? ids.length
+        : 0;
+  const isTokenBilledOnly = usageBilledTextCount > 0 && baselineUsdValue === 0;
+  const hasMixedTokenBilledText = usageBilledTextCount > 0 && baselineUsdValue > 0;
   const lines: string[] = [];
   if (isZh) {
-    lines.push(`本次将运行 ${ids.length} 个节点 · 预计消耗 ${baselineUsd}`);
-    if (Number(card.retakeCap) > 0) {
+    lines.push(
+      isTokenBilledOnly
+        ? `本次将运行 ${ids.length} 个节点 · 按实际 token 用量计费`
+        : `本次将运行 ${ids.length} 个节点 · 预计消耗 ${baselineUsd}`,
+    );
+    if (retakeCapUsdValue > 0) {
       lines.push(`重拍上限：${retakeCapUsd}`);
+    }
+    if (hasMixedTokenBilledText) {
+      lines.push(`另含 ${usageBilledTextCount} 个文本节点，将按实际 token 用量单独计费`);
     }
     if (meta.skippedCompletedCount > 0) {
       lines.push(`已自动跳过 ${meta.skippedCompletedCount} 个已完成且未变更节点`);
@@ -324,10 +369,17 @@ export function formatCloudQuoteSummary(
     }
   } else {
     lines.push(
-      `Running ${ids.length} node${ids.length === 1 ? '' : 's'} · Estimated ${baselineUsd}`,
+      isTokenBilledOnly
+        ? `Running ${ids.length} node${ids.length === 1 ? '' : 's'} · Billed by actual token usage`
+        : `Running ${ids.length} node${ids.length === 1 ? '' : 's'} · Estimated ${baselineUsd}`,
     );
-    if (Number(card.retakeCap) > 0) {
+    if (retakeCapUsdValue > 0) {
       lines.push(`Retake cap: ${retakeCapUsd}`);
+    }
+    if (hasMixedTokenBilledText) {
+      lines.push(
+        `Includes ${usageBilledTextCount} text node${usageBilledTextCount === 1 ? '' : 's'} billed separately by actual token usage`,
+      );
     }
     if (meta.skippedCompletedCount > 0) {
       lines.push(`Skipped ${meta.skippedCompletedCount} completed unchanged node(s)`);
@@ -357,7 +409,7 @@ export function formatCloudQuoteSummary(
   return lines.join('\n');
 }
 
-function extractBodyDetail(body: unknown): { code?: string; detail?: string } {
+function extractBodyDetail(body: unknown): { code?: string; detail?: string; requiredUsd?: number } {
   if (!body || typeof body !== 'object') return {};
   const record = body as Record<string, unknown>;
   const code =
@@ -372,7 +424,15 @@ function extractBodyDetail(body: unknown): { code?: string; detail?: string } {
       : typeof record.message === 'string'
         ? record.message
         : undefined;
-  return { code, detail };
+  const billing = record.billing && typeof record.billing === 'object'
+    ? (record.billing as Record<string, unknown>)
+    : undefined;
+  const rawRequired = record.requiredUsd ?? billing?.requiredUsd;
+  const requiredUsd =
+    typeof rawRequired === 'number' && Number.isFinite(rawRequired) && rawRequired > 0
+      ? rawRequired
+      : undefined;
+  return { code, detail, requiredUsd };
 }
 
 export function formatCloudQuoteError(
@@ -382,7 +442,7 @@ export function formatCloudQuoteError(
 ): string {
   const isZh = locale === 'zh-CN';
   if (error instanceof ApiError) {
-    const { code, detail } = extractBodyDetail(error.body);
+    const { code, detail, requiredUsd } = extractBodyDetail(error.body);
     if (error.status === 409) {
       if (code === 'BATCH_ALREADY_CONFIRMED') {
         return isZh ? '该批次已确认提交，请勿重复运行。' : 'This batch was already confirmed.';
@@ -393,6 +453,12 @@ export function formatCloudQuoteError(
       return fallback.changed;
     }
     if (error.status === 402) {
+      const amount = requiredUsd !== undefined ? formatUsdTwoDecimals(requiredUsd) : '';
+      if (amount) {
+        return isZh
+          ? `可用余额不足（本次需 ${amount}），本次未提交生成，请充值后重试。`
+          : `Insufficient balance (${amount} required). No generation was submitted.`;
+      }
       return isZh
         ? '可用余额不足，本次未提交生成，请充值后重试。'
         : 'Insufficient balance. No generation was submitted.';

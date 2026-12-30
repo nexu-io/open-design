@@ -223,6 +223,27 @@ describe('Studio UI layout regressions', () => {
     expect(tsx).toMatch(/extraCss="[^"]*h2[^"]*\{text-wrap:balance;\}"/);
   });
 
+  it('reserves a workspace header row above the Explore cards without a tab bar', () => {
+    const css = readStudioCss('./appSidebar.css');
+    const controls = css.match(/\.om-app-stage-body\[data-workspace-explore\] > :is\(([^{}]+)\)\s*\{([^}]*)\}/);
+    expect(controls?.[1]).toContain('.om-stage-top-right-bar');
+    expect(controls?.[1]).toContain('.om-app-collapsed-bar');
+    expect(controls?.[2]).toContain('position: relative;');
+    const workspace = css.match(/\.om-app-stage-body\[data-workspace-explore\] > \.motion-workspace\s*\{([^}]*)\}/);
+    expect(workspace?.[1]).toContain('--stage-inset: 0px;');
+  });
+
+  it('sizes workspace cards by feed width and keeps the discovery rail beside them', () => {
+    const feed = readStudioCss('./html-community/styles/hero-sidebar.css');
+    const responsive = readStudioCss('./html-community/styles/detail-modal.css');
+    expect(feed).toContain('grid-template-columns: minmax(0, 1fr) var(--om-html-rail-w);');
+    expect(feed).toContain('container: html-feed / inline-size;');
+    expect(feed).toContain('width: calc(100% + var(--motion-space-24) + var(--om-html-rail-w));');
+    expect(responsive).toMatch(/@container \(max-width: 960px\)\s*\{[\s\S]*?:where\(\[data-html-layout="standalone"\]\) \.om-html-rail\s*\{\s*position: static;/);
+    expect(responsive).not.toMatch(/\[data-html-layout="workspace"\]\) \.om-html-rail\s*\{[^}]*position: static/);
+    expect(responsive).not.toMatch(/\.om-html-hub\s*\{[^}]*--om-html-rail-w:/);
+  });
+
   it('keeps outer stage clearance for non-empty video and image-dock studio bars without double-padding the library', () => {
     const assetsCss = readStudioCss('./assets.css');
     const outerRule = assetsCss.match(

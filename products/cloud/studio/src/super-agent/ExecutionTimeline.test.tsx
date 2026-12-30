@@ -153,7 +153,7 @@ it('offers only single-operation decisions for a Pilot media approval', async ()
   const buttons = () => Array.from(container!.querySelectorAll('button'));
   expect(buttons().map(button => button.textContent?.trim())).toEqual(['Approve', 'Decline']);
   expect(container.textContent).toContain('Generate image');
-  expect(container.textContent).toContain('Estimated cost: 91 credits');
+  expect(container.textContent).toContain('Estimated cost: $0.01');
   await act(async () => buttons()[0].click());
   await act(async () => buttons()[1].click());
   expect(onApprove.mock.calls).toEqual([[approval.id, true], [approval.id, false]]);
