@@ -446,11 +446,14 @@ export class LocalAgentRuntime {
           updatedAtMs: row.updatedAtMs,
         };
       }
-      const envKey = readEnvMediaKey(preset.providerId, envKeys);
+      const effectiveBaseUrl = row?.baseUrl || preset.defaultBaseUrl;
+      const envKey = sameUrlOrigin(effectiveBaseUrl, preset.defaultBaseUrl)
+        ? readEnvMediaKey(preset.providerId, envKeys)
+        : "";
       return {
         providerId: preset.providerId,
         label: preset.label,
-        baseUrl: row?.baseUrl || preset.defaultBaseUrl,
+        baseUrl: effectiveBaseUrl,
         defaultModel: row?.defaultModel || preset.defaultModel,
         modalities: preset.modalities,
         hasApiKey: envKey.length > 0,
@@ -484,6 +487,10 @@ export class LocalAgentRuntime {
     } else if (input.preserveExistingKey === false) {
       encryptedKeyB64 = null;
       keyMask = null;
+    } else if (!existing?.encryptedKeyB64 && !sameUrlOrigin(preset.defaultBaseUrl, baseUrl) && readEnvMediaKey(input.providerId)) {
+      throw new Error(
+        `Setting a custom endpoint origin for ${preset.label} requires entering an explicit API key (environment keys are bound to the default origin).`,
+      );
     } else if (existing?.encryptedKeyB64 && existing.baseUrl !== baseUrl) {
       if (!sameUrlOrigin(existing.baseUrl, baseUrl)) {
         throw new Error(
@@ -533,10 +540,10 @@ export class LocalAgentRuntime {
     readonly apiKey?: string | undefined;
   }): Promise<ByokConnectionTestResult> {
     const preset = getMediaPreset(input.providerId);
-    const targetBaseUrl = input.baseUrl?.trim() || preset.defaultBaseUrl;
+    const row = this.store.getMediaProvider(input.providerId);
+    const targetBaseUrl = input.baseUrl?.trim() || row?.baseUrl || preset.defaultBaseUrl;
     let resolvedKey = input.apiKey?.trim() ?? "";
     if (!resolvedKey) {
-      const row = this.store.getMediaProvider(input.providerId);
       if (row) {
         if (!sameUrlOrigin(row.baseUrl || preset.defaultBaseUrl, targetBaseUrl)) {
           return {
@@ -1096,15 +1103,16 @@ export class LocalAgentRuntime {
 
     for (const preset of BYOK_MEDIA_PROVIDER_PRESETS) {
       const row = rows.get(preset.providerId);
+      const effectiveBaseUrl = row?.baseUrl || preset.defaultBaseUrl;
       let resolvedKey = row ? (await this.unsealMediaKey(row)) ?? "" : "";
-      if (!resolvedKey) {
+      if (!resolvedKey && sameUrlOrigin(effectiveBaseUrl, preset.defaultBaseUrl)) {
         resolvedKey = readEnvMediaKey(preset.providerId, envKeys);
       }
       if (resolvedKey) {
         credentials.push({
           providerId: preset.providerId,
           apiKey: resolvedKey,
-          baseUrl: row?.baseUrl || preset.defaultBaseUrl,
+          baseUrl: effectiveBaseUrl,
           defaultModel: row?.defaultModel || preset.defaultModel,
           modalities: preset.modalities,
         });

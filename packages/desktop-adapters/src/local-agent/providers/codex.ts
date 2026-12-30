@@ -249,10 +249,12 @@ export async function runCodexTurn(req: CodexTurnRequest): Promise<CodexTurnResu
   }
   const userCodexHome = snap.codexHome || join(snap.home, ".codex");
   const isolatedAuthPath = join(isolatedHome, "auth.json");
+  // Remove any leftover copied auth.json first so `codex logout` never silently reuses stale credentials.
+  await rm(isolatedAuthPath, { force: true });
   await copyFile(join(userCodexHome, "auth.json"), isolatedAuthPath)
     .then(() => chmod(isolatedAuthPath, 0o600))
     .catch(() => {
-      // fail-open: auth.json may live in OS Keychain instead of disk
+      // fail-open: auth.json may live in OS Keychain instead of disk or user may have signed out
       return undefined;
     });
 
@@ -478,8 +480,8 @@ export async function runCodexTurn(req: CodexTurnRequest): Promise<CodexTurnResu
     });
   } finally {
     if (isPersistentHome) {
-      // Remove per-turn nonce config while keeping session thread state for `codex exec resume`.
-      await rm(configTomlPath, { force: true });
+      // Remove per-turn nonce config and copied plaintext auth.json while keeping session thread state for `codex exec resume`.
+      await Promise.all([rm(configTomlPath, { force: true }), rm(isolatedAuthPath, { force: true })]);
     } else {
       await rm(isolatedHome, { recursive: true, force: true });
     }

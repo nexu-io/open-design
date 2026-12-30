@@ -623,6 +623,7 @@ test("review regressions: corrupt SQLite quarantine, Anthropic parallel tool coa
             delta: { type: "input_json_delta", partial_json: JSON.stringify({ modality: "image", prompt: "cat 2" }) },
           })}\n\n`,
         );
+        res.write(`event: message_stop\ndata: ${JSON.stringify({ type: "message_stop" })}\n\n`);
         res.end();
         return;
       }
@@ -633,6 +634,7 @@ test("review regressions: corrupt SQLite quarantine, Anthropic parallel tool coa
           delta: { type: "text_delta", text: "Both cats generated." },
         })}\n\n`,
       );
+      res.write(`event: message_stop\ndata: ${JSON.stringify({ type: "message_stop" })}\n\n`);
       res.end();
       return;
     }
@@ -1151,6 +1153,10 @@ test("security & reliability regressions: interrupted streaming recovery, BYOK o
   });
   assert.equal((await clientB.getStatus()).connected, false);
   assert.equal(await clientB.getValidAccessToken(), null);
+  // Disconnecting on endpoint B must NOT delete or revoke endpoint A's token
+  await clientB.disconnect();
+  assert.equal((await clientA.getStatus()).connected, true);
+  assert.equal(await clientA.getValidAccessToken(), "tok_endpoint_a");
   oauthStore.close();
 
   // 3. Mock server for BYOK origin lock, truncated SSE tool JSON rejection, MiniMax file_id video, and Veo video URI
@@ -1189,6 +1195,11 @@ test("security & reliability regressions: interrupted streaming recovery, BYOK o
         })}\n\n`,
       );
       res.end();
+      return;
+    }
+    if (req.url === "/v1/models" && req.method === "GET") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: "gpt-image-1" }] }));
       return;
     }
     if (req.url === "/v1/images/generations" && req.method === "POST") {
@@ -1304,6 +1315,10 @@ test("security & reliability regressions: interrupted streaming recovery, BYOK o
     });
     assert.equal(blockedMediaTest.ok, false);
     assert.equal(evilHits, 0);
+
+    // Testing a saved custom-origin media provider without passing baseUrl must use the saved baseUrl and succeed
+    const savedCustomMediaTest = await runtime.testMediaProvider({ providerId: "openai" });
+    assert.equal(savedCustomMediaTest.ok, true);
 
     // Truncated SSE tool JSON must fail the turn WITHOUT invoking the media tool
     const sTrunc = runtime.createSession({

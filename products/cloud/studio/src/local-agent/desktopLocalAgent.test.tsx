@@ -492,10 +492,26 @@ describe('DesktopLocalAgentSettings & LocalAgentStreamPanel', () => {
     const prompt = composeLocalAgentHandoffPrompt('Build a retro game', {
       hiddenInstructions: 'Use 16:9 canvas',
       contextTags: [{ label: 'Game Studio' }],
-      attachments: [{ kind: 'image', name: 'hero.png', url: 'https://cdn.example/hero.png' }],
+      attachments: [
+        {
+          kind: 'image',
+          title: 'hero.png',
+          filePath: '/workspace/assets/hero.png',
+          previewUrl: 'https://cdn.example/hero.png',
+          assetId: 'asset_42',
+        },
+        {
+          kind: 'image',
+          title: 'inline.png',
+          previewUrl: 'data:image/png;base64,AAAA',
+          artifactId: 'art_9',
+        },
+      ],
     });
     expect(prompt).toContain('Build a retro game');
-    expect(prompt).toContain('[image] hero.png (https://cdn.example/hero.png)');
+    expect(prompt).toContain('[image] hero.png (/workspace/assets/hero.png, https://cdn.example/hero.png, asset:asset_42)');
+    expect(prompt).toContain('[image] inline.png (artifact:art_9)');
+    expect(prompt).not.toContain('data:image/png');
     expect(prompt).toContain('Studio context: Game Studio');
     expect(prompt).toContain('Workflow instructions:\nUse 16:9 canvas');
   });

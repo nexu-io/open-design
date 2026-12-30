@@ -89,10 +89,87 @@ export class LocalAgentStore {
       const db = new DatabaseSync(sqlitePath(dbPath));
       try {
         db.exec(`
+          PRAGMA busy_timeout = 5000;
           PRAGMA journal_mode = WAL;
           PRAGMA synchronous = FULL;
           PRAGMA foreign_keys = ON;
-          PRAGMA busy_timeout = 5000;
+
+          CREATE TABLE IF NOT EXISTS local_agent_sessions (
+            session_id TEXT PRIMARY KEY,
+            account_key TEXT NOT NULL,
+            title TEXT NOT NULL,
+            provider_id TEXT NOT NULL,
+            model TEXT NOT NULL,
+            text_provider_config_id TEXT,
+            provider_thread_id TEXT,
+            created_at_ms INTEGER NOT NULL,
+            updated_at_ms INTEGER NOT NULL
+          );
+
+          CREATE INDEX IF NOT EXISTS idx_la_sessions_account_updated
+            ON local_agent_sessions (account_key, updated_at_ms DESC);
+
+          CREATE TABLE IF NOT EXISTS local_agent_messages (
+            message_id TEXT PRIMARY KEY,
+            session_id TEXT NOT NULL REFERENCES local_agent_sessions(session_id) ON DELETE CASCADE,
+            role TEXT NOT NULL,
+            content TEXT NOT NULL,
+            reasoning TEXT,
+            tool_calls_json TEXT,
+            artifacts_json TEXT,
+            status TEXT NOT NULL,
+            error_message TEXT,
+            created_at_ms INTEGER NOT NULL
+          );
+
+          CREATE INDEX IF NOT EXISTS idx_la_messages_session_created
+            ON local_agent_messages (session_id, created_at_ms ASC);
+
+          CREATE TABLE IF NOT EXISTS local_agent_byok_text_providers (
+            id TEXT PRIMARY KEY,
+            label TEXT NOT NULL,
+            protocol TEXT NOT NULL,
+            base_url TEXT NOT NULL,
+            default_model TEXT NOT NULL,
+            api_version TEXT,
+            requires_api_key INTEGER NOT NULL DEFAULT 1,
+            encrypted_key_b64 TEXT,
+            key_mask TEXT,
+            is_default INTEGER NOT NULL DEFAULT 0,
+            updated_at_ms INTEGER NOT NULL
+          );
+
+          CREATE TABLE IF NOT EXISTS local_agent_byok_media_providers (
+            provider_id TEXT PRIMARY KEY,
+            base_url TEXT NOT NULL,
+            default_model TEXT,
+            encrypted_key_b64 TEXT,
+            key_mask TEXT,
+            updated_at_ms INTEGER NOT NULL
+          );
+
+          CREATE TABLE IF NOT EXISTS local_agent_oauth_tokens (
+            account_key TEXT PRIMARY KEY,
+            endpoint TEXT NOT NULL,
+            client_id TEXT NOT NULL,
+            redirect_uri TEXT NOT NULL,
+            scope TEXT,
+            workspace_id TEXT,
+            expires_at_ms INTEGER NOT NULL,
+            encrypted_access_b64 TEXT NOT NULL,
+            encrypted_refresh_b64 TEXT,
+            updated_at_ms INTEGER NOT NULL
+          );
+
+          CREATE TABLE IF NOT EXISTS local_agent_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+          );
+
+          UPDATE local_agent_messages
+          SET status = 'aborted',
+              error_message = COALESCE(error_message, 'Interrupted when desktop app closed')
+          WHERE status = 'streaming';
         `);
         return db;
       } catch (err) {
@@ -111,7 +188,7 @@ export class LocalAgentStore {
       }
       // fail-open: quarantine genuinely corrupt local-agent SQLite so desktop boot is never bricked
       const suffix = `.corrupt-${String(Date.now())}`;
-      for (const candidate of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`]) {
+      for (const candidate of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`, `${dbPath}-journal`]) {
         if (existsSync(candidate)) {
           try {
             renameSync(candidate, `${candidate}${suffix}`);
@@ -122,85 +199,6 @@ export class LocalAgentStore {
       }
       db = openAndInit();
     }
-
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS local_agent_sessions (
-        session_id TEXT PRIMARY KEY,
-        account_key TEXT NOT NULL,
-        title TEXT NOT NULL,
-        provider_id TEXT NOT NULL,
-        model TEXT NOT NULL,
-        text_provider_config_id TEXT,
-        provider_thread_id TEXT,
-        created_at_ms INTEGER NOT NULL,
-        updated_at_ms INTEGER NOT NULL
-      );
-
-      CREATE INDEX IF NOT EXISTS idx_la_sessions_account_updated
-        ON local_agent_sessions (account_key, updated_at_ms DESC);
-
-      CREATE TABLE IF NOT EXISTS local_agent_messages (
-        message_id TEXT PRIMARY KEY,
-        session_id TEXT NOT NULL REFERENCES local_agent_sessions(session_id) ON DELETE CASCADE,
-        role TEXT NOT NULL,
-        content TEXT NOT NULL,
-        reasoning TEXT,
-        tool_calls_json TEXT,
-        artifacts_json TEXT,
-        status TEXT NOT NULL,
-        error_message TEXT,
-        created_at_ms INTEGER NOT NULL
-      );
-
-      CREATE INDEX IF NOT EXISTS idx_la_messages_session_created
-        ON local_agent_messages (session_id, created_at_ms ASC);
-
-      CREATE TABLE IF NOT EXISTS local_agent_byok_text_providers (
-        id TEXT PRIMARY KEY,
-        label TEXT NOT NULL,
-        protocol TEXT NOT NULL,
-        base_url TEXT NOT NULL,
-        default_model TEXT NOT NULL,
-        api_version TEXT,
-        requires_api_key INTEGER NOT NULL DEFAULT 1,
-        encrypted_key_b64 TEXT,
-        key_mask TEXT,
-        is_default INTEGER NOT NULL DEFAULT 0,
-        updated_at_ms INTEGER NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS local_agent_byok_media_providers (
-        provider_id TEXT PRIMARY KEY,
-        base_url TEXT NOT NULL,
-        default_model TEXT,
-        encrypted_key_b64 TEXT,
-        key_mask TEXT,
-        updated_at_ms INTEGER NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS local_agent_oauth_tokens (
-        account_key TEXT PRIMARY KEY,
-        endpoint TEXT NOT NULL,
-        client_id TEXT NOT NULL,
-        redirect_uri TEXT NOT NULL,
-        scope TEXT,
-        workspace_id TEXT,
-        expires_at_ms INTEGER NOT NULL,
-        encrypted_access_b64 TEXT NOT NULL,
-        encrypted_refresh_b64 TEXT,
-        updated_at_ms INTEGER NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS local_agent_settings (
-        key TEXT PRIMARY KEY,
-        value TEXT NOT NULL
-      );
-
-      UPDATE local_agent_messages
-      SET status = 'aborted',
-          error_message = COALESCE(error_message, 'Interrupted when desktop app closed')
-      WHERE status = 'streaming';
-    `);
     return new LocalAgentStore(db, dbPath);
   }
 

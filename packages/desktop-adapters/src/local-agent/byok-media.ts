@@ -87,6 +87,15 @@ function decodeDataUrl(dataUrl: string, modality: ByokMediaModality): RawMediaBi
   return { bytes, mimeType, ext: extFromMime(mimeType, modality) };
 }
 
+function sameUrlOrigin(a: string, b: string): boolean {
+  try {
+    return new URL(a).origin === new URL(b).origin;
+  } catch {
+    // fail-open: invalid URLs never match origins
+    return false;
+  }
+}
+
 async function downloadBinary(
   url: string,
   modality: ByokMediaModality,
@@ -361,7 +370,14 @@ async function resolveGoogleGeminiMedia(
   const opName = typeof submit.data.name === "string" ? submit.data.name : "";
   if (!opName) {
     const direct = extractFirstUrlOrBase64(submit.data);
-    if (direct.url) return downloadBinary(direct.url, "video", signal);
+    if (direct.url) {
+      return downloadBinary(
+        direct.url,
+        "video",
+        signal,
+        sameUrlOrigin(direct.url, base) ? { "x-goog-api-key": apiKey } : undefined,
+      );
+    }
     throw new Error("Google Veo returned no operation name");
   }
   for (let i = 0; i < 60; i++) {
@@ -375,7 +391,14 @@ async function resolveGoogleGeminiMedia(
     });
     if (isRecord(poll.data) && poll.data.done === true) {
       const direct = extractFirstUrlOrBase64(poll.data.response ?? poll.data);
-      if (direct.url) return downloadBinary(direct.url, "video", signal, { "x-goog-api-key": apiKey });
+      if (direct.url) {
+        return downloadBinary(
+          direct.url,
+          "video",
+          signal,
+          sameUrlOrigin(direct.url, base) ? { "x-goog-api-key": apiKey } : undefined,
+        );
+      }
       throw new Error("Google Veo operation completed without video URL");
     }
   }

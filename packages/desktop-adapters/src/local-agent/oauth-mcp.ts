@@ -488,9 +488,9 @@ export class CloudMcpOAuthClient {
   public async disconnect(): Promise<CloudMcpAuthStatus> {
     const accountKey = this.getAccountKey();
     const row = this.store.getOAuthToken(accountKey);
-    if (row) {
+    if (row && row.endpoint === this.mcpEndpoint) {
       const access = await this.unsealAccess(row);
-      const origin = new URL(this.mcpEndpoint).origin;
+      const origin = new URL(row.endpoint).origin;
       if (access) {
         const body = new URLSearchParams({
           token: access,

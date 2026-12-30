@@ -8,18 +8,24 @@ import type {
   LocalAgentProviderId,
 } from './desktopLocalAgentClient';
 
+export interface LocalAgentHandoffAttachment {
+  readonly kind?: string;
+  readonly title?: string;
+  readonly name?: string;
+  readonly filePath?: string;
+  readonly previewUrl?: string;
+  readonly url?: string;
+  readonly assetId?: string;
+  readonly artifactId?: string;
+  readonly id?: string;
+}
+
 export function composeLocalAgentHandoffPrompt(
   promptText: string,
   options?: {
     readonly hiddenInstructions?: string | null;
     readonly contextTags?: readonly { readonly label?: string; readonly value?: string }[] | null;
-    readonly attachments?: readonly {
-      readonly kind?: string;
-      readonly name?: string;
-      readonly title?: string;
-      readonly url?: string;
-      readonly id?: string;
-    }[] | null;
+    readonly attachments?: readonly LocalAgentHandoffAttachment[] | null;
   },
 ): string {
   const sections: string[] = [];
@@ -29,7 +35,17 @@ export function composeLocalAgentHandoffPrompt(
   const attachmentLines: string[] = [];
   for (const item of options?.attachments ?? []) {
     const label = item.title?.trim() || item.name?.trim() || item.id?.trim() || '';
-    const ref = item.url?.trim() || '';
+    const safePreviewUrl =
+      item.previewUrl?.trim() && !item.previewUrl.trim().toLowerCase().startsWith('data:')
+        ? item.previewUrl.trim()
+        : '';
+    const refParts = [
+      item.filePath?.trim(),
+      item.url?.trim() || safePreviewUrl,
+      item.assetId?.trim() ? `asset:${item.assetId.trim()}` : '',
+      item.artifactId?.trim() ? `artifact:${item.artifactId.trim()}` : '',
+    ].filter(Boolean);
+    const ref = refParts.join(', ');
     if (!label && !ref) continue;
     const prefix = item.kind ? `[${item.kind}] ` : '';
     attachmentLines.push(`- ${prefix}${label || ref}${label && ref ? ` (${ref})` : ''}`);

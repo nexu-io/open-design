@@ -151,6 +151,7 @@ export function LocalAgentStreamPanel({
   const [detail, setDetail] = useState<LocalAgentSessionDetail | null>(null);
   const [draft, setDraft] = useState<string>('');
   const [sending, setSending] = useState<boolean>(false);
+  const sendingSessionIdRef = useRef<string | null>(null);
   const [connectingMcp, setConnectingMcp] = useState<boolean>(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const consumedInitialRef = useRef<string | null>(null);
@@ -169,7 +170,11 @@ export function LocalAgentStreamPanel({
   const loadSession = useCallback(async (sessionId: string) => {
     try {
       const loaded = await getDesktopLocalSession(sessionId);
-      if (activeSessionIdRef.current === sessionId) {
+      if (
+        activeSessionIdRef.current === sessionId &&
+        sendingSessionIdRef.current !== sessionId &&
+        !isStreamingRef.current
+      ) {
         setDetail(loaded);
       }
     } catch (error) {
@@ -182,7 +187,7 @@ export function LocalAgentStreamPanel({
 
   // Keep activeSessionId aligned after account switch or session deletion.
   useEffect(() => {
-    if (isStreamingRef.current) return;
+    if (isStreamingRef.current || sendingSessionIdRef.current) return;
     if (activeSessionId && sessions.some(s => s.sessionId === activeSessionId)) return;
     const nextId = sessions[0]?.sessionId ?? null;
     if (nextId !== activeSessionId) {
@@ -197,7 +202,10 @@ export function LocalAgentStreamPanel({
       setDetail(null);
       return;
     }
-    if (detail?.session.sessionId === activeSessionId && isStreamingRef.current) {
+    if (
+      sendingSessionIdRef.current === activeSessionId ||
+      (detail?.session.sessionId === activeSessionId && isStreamingRef.current)
+    ) {
       return;
     }
     void loadSession(activeSessionId);
@@ -336,6 +344,10 @@ export function LocalAgentStreamPanel({
       });
 
       if (event.type === 'turn.completed' || event.type === 'turn.failed') {
+        isStreamingRef.current = false;
+        if (sendingSessionIdRef.current === event.sessionId) {
+          sendingSessionIdRef.current = null;
+        }
         void loadSession(event.sessionId);
       }
     });
@@ -421,8 +433,12 @@ export function LocalAgentStreamPanel({
           });
           targetSessionId = created.sessionId;
           baseSession = created;
+          sendingSessionIdRef.current = targetSessionId;
           activeSessionIdRef.current = targetSessionId;
+          setDetail({ session: created, messages: [] });
           setActiveSessionId(targetSessionId);
+        } else {
+          sendingSessionIdRef.current = targetSessionId;
         }
         setDraft('');
         const result = await sendDesktopLocalTurn({
@@ -471,6 +487,7 @@ export function LocalAgentStreamPanel({
           'error',
         );
       } finally {
+        sendingSessionIdRef.current = null;
         setSending(false);
       }
     },
@@ -496,11 +513,12 @@ export function LocalAgentStreamPanel({
       consumedInitialRef.current = null;
       return;
     }
+    if (sending || isStreaming) return;
     if (consumedInitialRef.current === clean) return;
     consumedInitialRef.current = clean;
     onConsumeInitialPrompt?.();
     void sendPrompt(clean, { forceNewSession: true });
-  }, [initialPrompt, onConsumeInitialPrompt, sendPrompt]);
+  }, [initialPrompt, isStreaming, onConsumeInitialPrompt, sendPrompt, sending]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {

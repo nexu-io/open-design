@@ -259,7 +259,7 @@ export function DesktopLocalAgentSettings() {
       toast.showToast(t('Fill in provider name, base URL, and model'), 'error');
       return;
     }
-    const existingIds = new Set(snapshot.textProviders.map(item => item.id));
+    const existingIds = new Set(configuredTextProviders.map(item => item.id));
     const targetId = editingTextId ?? allocateProviderId(textLabel, presetId, existingIds);
     await runAction(
       'save-text',

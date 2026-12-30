@@ -51,6 +51,9 @@ function createElectronTransportFetch(): HttpTransportFetch {
       ...(init?.headers ? { headers: { ...init.headers } } : {}),
       ...(init?.body !== undefined ? { body: init.body as BodyInit } : {}),
       ...(init?.signal ? { signal: init.signal } : {}),
+      redirect: "manual",
+      credentials: "omit",
+      bypassCustomProtocolHandlers: true,
     });
     return {
       status: response.status,

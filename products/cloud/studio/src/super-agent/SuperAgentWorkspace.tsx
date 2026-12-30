@@ -2433,10 +2433,13 @@ export function SuperAgentWorkspace({
       const outgoingAttachments = meta?.overrideAttachments ?? attachmentsRef.current;
       const handedOff = composeLocalAgentHandoffPrompt(text, {
         hiddenInstructions: meta?.hiddenInstructions,
-        contextTags: meta?.contextTags as readonly { label?: string; value?: string }[] | undefined,
-        attachments: outgoingAttachments as readonly { kind?: string; name?: string; title?: string; url?: string; id?: string }[] | undefined,
+        contextTags: meta?.contextTags,
+        attachments: outgoingAttachments,
       });
       if (!handedOff) return false;
+      if (!meta?.keepDraftAttachments && !meta?.overrideAttachments) {
+        setAttachments([]);
+      }
       setPendingLocalPrompt(handedOff);
       setLocalAgentEngaged(true);
       return true;
@@ -4718,8 +4721,8 @@ export function SuperAgentWorkspace({
       }
       const handedOff = composeLocalAgentHandoffPrompt(payload.prompt ?? '', {
         hiddenInstructions: payload.hiddenInstructions,
-        contextTags: payload.contextTags as readonly { label?: string; value?: string }[] | undefined,
-        attachments: payload.attachments as readonly { kind?: string; name?: string; title?: string; url?: string; id?: string }[] | undefined,
+        contextTags: payload.contextTags,
+        attachments: payload.attachments,
       });
       if (handedOff) {
         setPendingLocalPrompt(handedOff);

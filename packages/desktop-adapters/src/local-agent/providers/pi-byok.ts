@@ -548,12 +548,12 @@ export async function runPiByokTurn(req: PiByokTurnRequest): Promise<PiByokTurnR
       break;
     }
 
-    // Fail-closed: never execute tools from a truncated stream or with invalid JSON arguments.
+    // Fail-closed: never execute tool calls from an incomplete/truncated stream (even if partial args are empty).
+    if (!roundOut.complete) {
+      throw new Error(`BYOK endpoint (${req.provider.label}) terminated mid-stream before completing tool calls`);
+    }
     const parsedCalls: Array<{ readonly tc: PendingToolCall; readonly parsed: ReturnType<typeof parseToolArgumentsStrict> }> =
       roundOut.toolCalls.map((tc) => ({ tc, parsed: parseToolArgumentsStrict(tc.argumentsJson) }));
-    if (!roundOut.complete && parsedCalls.some((entry) => !entry.parsed.ok)) {
-      throw new Error(`BYOK endpoint (${req.provider.label}) terminated mid-stream before completing tool arguments`);
-    }
 
     messages.push({
       role: "assistant",
