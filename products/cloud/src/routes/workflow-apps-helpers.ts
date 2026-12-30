@@ -328,43 +328,51 @@ export async function createStoredZipStream(
       // entries require zero compression CPU while remaining compatible with Java ZipInputStream.
       const flags = ZIP_FLAG_UTF8 | ZIP_FLAG_DATA_DESCRIPTOR;
       const localHeader = makeLocalZipHeader(nameBuf.byteLength, flags, ZIP_METHOD_DEFLATE, 0, 0, 0);
-      const deflater = createDeflateRaw({ level: 0 });
       let runningCrc = 0xffffffff;
       let uncompressedSize = 0;
       let compressedSize = 0;
       let completed = false;
+      let input: Readable | undefined;
+      let deflater: ReturnType<typeof createDeflateRaw> | undefined;
 
-      const input = Readable.from(
-        (async function* () {
-          for await (const rawChunk of source.body) {
-            if (cancelled) return;
-            const chunk = rawChunk instanceof Uint8Array ? rawChunk : Buffer.from(rawChunk);
-            if (chunk.byteLength === 0) continue;
-            runningCrc = crc32Update(runningCrc, chunk);
-            uncompressedSize += chunk.byteLength;
-            if (uncompressedSize > ZIP_MAX_UINT32) {
-              throw new Error(`ZIP entry "${name}" exceeds 4 GiB standard ZIP32 size limit`);
-            }
-            yield chunk;
-          }
-        })(),
-      );
       const destroyPipeline = () => {
-        input.destroy();
-        deflater.destroy();
+        input?.destroy();
+        deflater?.destroy();
         source.destroy?.();
       };
       activeDestroy = destroyPipeline;
-      input.on('error', (err) => {
-        deflater.destroy(err);
-      });
-      input.pipe(deflater);
 
       try {
         yield localHeader;
         yield nameBuf;
+        if (cancelled) return;
 
-        for await (const rawOut of deflater) {
+        // Defer creating and piping the deflate stream until right before `for await` so
+        // the consumer's error listener attaches in the same tick and early source errors
+        // under backpressure can never escape as unhandled EventEmitter errors.
+        deflater = createDeflateRaw({ level: 0 });
+        input = Readable.from(
+          (async function* () {
+            for await (const rawChunk of source.body) {
+              if (cancelled) return;
+              const chunk = rawChunk instanceof Uint8Array ? rawChunk : Buffer.from(rawChunk);
+              if (chunk.byteLength === 0) continue;
+              runningCrc = crc32Update(runningCrc, chunk);
+              uncompressedSize += chunk.byteLength;
+              if (uncompressedSize > ZIP_MAX_UINT32) {
+                throw new Error(`ZIP entry "${name}" exceeds 4 GiB standard ZIP32 size limit`);
+              }
+              yield chunk;
+            }
+          })(),
+        );
+        const activeDeflater = deflater;
+        input.on('error', (err) => {
+          activeDeflater.destroy(err);
+        });
+        input.pipe(activeDeflater);
+
+        for await (const rawOut of activeDeflater) {
           if (cancelled) return;
           const outChunk = rawOut instanceof Uint8Array ? rawOut : Buffer.from(rawOut);
           if (outChunk.byteLength === 0) continue;
