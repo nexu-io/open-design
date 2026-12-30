@@ -18,6 +18,7 @@ import { fetchWorkspaceResources, uploadSuperAgentFile } from './superAgentClien
 import { trackV2ElementClicked } from '../motion/trackingV2';
 import { sanitizeSnakeEnum, sanitizeV2EntityId } from '../../../tracking/v2/contract';
 import { RiCheckLine, RiErrorWarningLine, RiFolderOpenLine, RiLoader4Line, RiSearchLine, RiUpload2Line } from 'open-design-ui/icons';
+import { curatedSkillCoverUrl } from './skillCoverArt';
 
 export type ResourceCategoryTab =
   | 'all'
@@ -59,13 +60,17 @@ export function fileAttachmentIcon(filePath?: string, mimeType?: string): string
 const NON_IMAGE_URL_RE = /\.(?:x?html?|htm)(?:$|[?#])/i;
 
 export function resourceImagePreviewUrl(
-  item: Pick<SuperAgentResourceAttachment, 'kind' | 'modality' | 'mimeType' | 'previewUrl' | 'swatches' | 'annotation'>,
+  item: Pick<SuperAgentResourceAttachment, 'kind' | 'modality' | 'mimeType' | 'previewUrl' | 'swatches' | 'annotation'> & { id?: string },
 ): string | null {
   const annotation = item.annotation;
   if (item.kind === 'browser-annotation' && annotation?.mode === 'design-comment'
     && annotation.projectId && annotation.commentId
     && annotation.screenshotSource !== 'saved-design-comment') {
     return designRoutes.commentPreview(annotation.projectId, annotation.commentId);
+  }
+  if (item.id && (item.kind === 'design-skill' || item.kind === 'workflow' || item.kind === 'skill')) {
+    const curated = curatedSkillCoverUrl(item.id, item.kind);
+    if (curated) return curated;
   }
   const raw = item.previewUrl?.trim();
   if (!raw || NON_IMAGE_URL_RE.test(raw) || /^data:text\/html\b/i.test(raw)) {
@@ -77,6 +82,7 @@ export function resourceImagePreviewUrl(
     case 'game-project':
     case 'design-skill':
     case 'skill':
+    case 'workflow':
     case 'browser-annotation':
       return raw;
     case 'asset':

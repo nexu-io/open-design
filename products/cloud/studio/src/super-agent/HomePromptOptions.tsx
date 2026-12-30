@@ -7,15 +7,15 @@ import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { useI18n } from '../i18n/I18n';
 import { CreationSkillLibrary } from './CreationSkillLibrary';
 import { RemixIcon } from '../icons/RemixIcons';
+import { resourceDisplayTitle } from './ResourcePickerDialog';
 import { skillDisplay } from './skillDisplay';
 
 const recommendations = [
-  ['video-hyperframes', 'Video composition'],
-  ['ui-animation', 'UI animation', 'New'],
-  ['ecommerce-image-workflow', 'Product images', 'Hot'],
-  ['card-xiaohongshu', 'Social posts'],
-  ['brandkit', 'Brand kit'],
-  ['frontend-design', 'Interface design'],
+  ['viral-video-remix', 'Viral video remix', 'Hot'],
+  ['first-last-frame-vfx-transition', 'One-take VFX', 'New'],
+  ['ecommerce-listing-kit', 'E-commerce listing', 'Hot'],
+  ['product-ad-ugc-video', 'Product ad video'],
+  ['remove-ai-slop-realism', 'Remove AI look'],
 ] as const;
 
 export type HomeSkills = ReturnType<typeof useHomeSkills>;
@@ -67,7 +67,7 @@ export function HomePromptOptions({ skills }: { skills: HomeSkills }) {
           return (
             <Button variant="plain" type="button" key={id} disabled={skills.disabled} aria-pressed={skills.selectedId === id}
               onClick={() => skills.onSelect(item)}>
-              <span aria-hidden="true">/</span>{skillDisplay(item, locale).title}
+              <span aria-hidden="true">/</span>{resourceDisplayTitle(skillDisplay(item, locale), t)}
               {badge && <span data-badge={badge}>{badge}</span>}
             </Button>
           );

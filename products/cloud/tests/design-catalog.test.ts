@@ -65,7 +65,7 @@ test('design catalog resolves all scenarios, templates, systems, curated style s
   }
 
   const skills = catalog.skills();
-  assert.equal(skills.length, 72, `expected 72 curated design style & craft skills, got ${skills.length}`);
+  assert.equal(skills.length, 91, `expected 91 curated design style & craft skills, got ${skills.length}`);
   const skillIds = new Set<string>();
   for (const summary of skills) {
     assert(!skillIds.has(summary.id), `duplicate skill id ${summary.id}`);

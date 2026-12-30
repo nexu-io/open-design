@@ -34,6 +34,14 @@
       "examplePrompt": "Use the Magazine Article template to turn my content into a Huashu / huashu-md-html-inspired long-form HTML essay. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
     },
     {
+      "id": "brand-packaging-system",
+      "title": "Brand Identity & Packaging System",
+      "description": "Comprehensive brand identity and packaging visual system unifying mark hierarchy, typography, tactile material finishes, die-line mockups, and cohesive collateral applications.",
+      "scenario": "poster",
+      "category": "general",
+      "examplePrompt": "Create a unified brand identity and packaging visual system for my product line including logo lockups, color and print finishes, box/bottle packaging concepts, and brand applications."
+    },
+    {
       "id": "brandkit",
       "title": "Brand Kit Visual System",
       "description": "Agency-grade brand identity board and visual-system art direction covering logo lockups, semantic color swatches, typographic hierarchy specimens, and cohesive mockups for posters and decks.",
@@ -64,6 +72,22 @@
       "scenario": null,
       "category": "general",
       "examplePrompt": "Use the Xiaohongshu Card template to turn my content into a Xiaohongshu-style swipeable knowledge-card carousel. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "character-turnaround-sheet",
+      "title": "Character Turnaround & Cast Sheet",
+      "description": "Consistent character design sheet workflow locking facial structure, costume details, and proportions into front/side/back turnaround views and expression reference cards for series production.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Create a production-ready character turnaround sheet with front, side, and back views plus four key expressions while locking facial features, hair, and outfit details."
+    },
+    {
+      "id": "cinema-camera-action-director",
+      "title": "Cinema Camera & Action Director",
+      "description": "Cinematography and action choreography guide orchestrating continuous one-take camera paths, dynamic tracking shots, clear spatial blocking, and readable high-impact combat sequences.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Choreograph a tense chase or martial-arts confrontation with clear spatial staging, dynamic orbital and dolly camera moves, and crisp impact beats across 6 shots."
     },
     {
       "id": "data-report",
@@ -130,6 +154,14 @@
       "examplePrompt": "Use the Ecommerce Image Workflow to turn my uploaded product reference photo into a compact ecommerce image set: one main packshot, one feature highlight image, and one lifestyle scene. Preserve the exact product identity, color, material, logo placement, structure, and proportions."
     },
     {
+      "id": "ecommerce-listing-kit",
+      "title": "E-Commerce Listing & A+ Kit",
+      "description": "Product-faithful e-commerce visual suite turning 1-3 product photos into coordinated hero shots, lifestyle scenes, benefit callout cards, and marketplace-ready A+ detail modules.",
+      "scenario": "poster",
+      "category": "general",
+      "examplePrompt": "Using my uploaded product photos, create a cohesive e-commerce listing kit including a clean studio hero shot, two lifestyle scenes, three benefit callout cards, and an A+ banner."
+    },
+    {
       "id": "editorial-burgundy-principles-template",
       "title": "Editorial Burgundy Principles Template",
       "description": "Executive culture and brand-manifesto slide deck in a rich burgundy, soft blush, and muted-gold salon palette with editorial serif headlines, tag clouds, and principle card grids.",
@@ -168,6 +200,22 @@
       "scenario": "document",
       "category": "general",
       "examplePrompt": "Create an editorial Field Notes style report with three insight cards, key metrics blocks, and a retention line chart in one polished single-file HTML page."
+    },
+    {
+      "id": "film-lookbook-style-bible",
+      "title": "Film Lookbook & Lighting Bible",
+      "description": "Visual lookbook and lighting bible workflow locking color grading, time-of-day atmosphere, lens texture, and environment palettes so multi-shot films and series maintain strict visual continuity.",
+      "scenario": "document",
+      "category": "general",
+      "examplePrompt": "Create a unified film lookbook and lighting bible defining core color palettes, time-of-day lighting setups, lens grain, and reference moodboards for my multi-scene story."
+    },
+    {
+      "id": "first-last-frame-vfx-transition",
+      "title": "First-Last Frame & VFX Transitions",
+      "description": "Seamless transition and VFX choreography connecting start and end keyframes through match cuts, continuous camera bridges, sticker/peel reveals, and high-energy visual effects.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Design a seamless visual transition between my start frame and end frame using match-cut geometry, continuous motion momentum, and crisp VFX accent timing."
     },
     {
       "id": "frame-data-chart-nyt",
@@ -232,6 +280,14 @@
       "scenario": "prototype",
       "category": "web-artifacts",
       "examplePrompt": "Design and build a production-quality SaaS analytics dashboard for a finance team, with real interaction states, refined typography, and a distinctive visual direction."
+    },
+    {
+      "id": "game-pv-assets-pack",
+      "title": "Game Art Assets & Promo PV",
+      "description": "Cohesive game asset pack and promotional trailer workflow aligning character sprites, props, UI emblems, and cel-shaded or 3D trailer beats under one unified art bible.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Design a cohesive game art asset pack (hero sprite, key props, HUD badge) and a 15-second promotional PV storyboard matching my game's genre and visual style."
     },
     {
       "id": "gpt-tasteskill",
@@ -322,6 +378,14 @@
       "examplePrompt": null
     },
     {
+      "id": "image-hd-upscale-restore",
+      "title": "HD Image Upscale & Restoration",
+      "description": "Fidelity-preserving image upscaling and restoration guidance recovering fine surface detail, crisp edges, and clean tonal balance while strictly avoiding face drift or hallucinated artifacts.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Restore and upscale my uploaded blurry or low-resolution image to crisp high definition while faithfully preserving the original face, text, product geometry, and natural texture."
+    },
+    {
       "id": "image-to-code-skill",
       "title": "Image to Code Art Direction",
       "description": "Visual-first web art direction workflow that analyzes reference compositions for grid proportions, lighting depth, surface texture, and typography before implementing faithful responsive HTML/CSS.",
@@ -394,12 +458,28 @@
       "examplePrompt": null
     },
     {
+      "id": "multi-angle-relight",
+      "title": "Multi-Angle Reshoot & Relight",
+      "description": "Subject-consistent camera angle reshoot and studio relighting direction shifting viewpoints (top-down, 45-degree, hero low-angle) and light setups without distorting product or character identity.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Keep my uploaded subject identical while generating three new camera angles (45-degree hero, close-up detail, top-down flatlay) with crisp warm studio rim lighting."
+    },
+    {
       "id": "oil-motion",
       "title": "Oil Motion Interactive Media",
       "description": "Scroll-scrubbed, pointer-driven, and state-triggered interactive media choreography combining frame sequences, alpha atlases, and smooth web canvas runtimes.",
       "scenario": null,
       "category": "animation-motion",
       "examplePrompt": null
+    },
+    {
+      "id": "playable-game-builder",
+      "title": "Playable Game Builder",
+      "description": "End-to-end playable web game creation blueprint combining core gameplay loop, responsive game feel, progressive level pacing, cohesive art direction, and legible HUD controls.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Build a polished, instantly playable arcade game with crisp controls, juicy hit feedback, progressive difficulty waves, clear HUD indicators, and cohesive art style."
     },
     {
       "id": "poster-hero",
@@ -426,6 +506,14 @@
       "examplePrompt": null
     },
     {
+      "id": "product-ad-ugc-video",
+      "title": "Product Ad & UGC Video",
+      "description": "Performance-oriented product ad and UGC short-video direction turning product photos or briefs into a scroll-stopping hook, proof-driven storyboard, and conversion-ready ad cut.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Turn my uploaded product photo and three key benefits into a 15-second vertical UGC product ad with a strong problem-solution hook, demo shots, and clear closing CTA."
+    },
+    {
       "id": "redesign-skill",
       "title": "Redesign Existing Projects",
       "description": "Audit-first UI redesign methodology that diagnoses visual clutter, weak hierarchy, and dated styling in existing pages before applying a cohesive modern palette, grid rhythm, and typography upgrade.",
@@ -450,6 +538,14 @@
       "examplePrompt": "Write release notes for v2.3.1 with Added, Fixed, Breaking changes, Known issues, and an Upgrade note."
     },
     {
+      "id": "remove-ai-slop-realism",
+      "title": "Remove AI Look & Realism Polish",
+      "description": "Anti-AI-slop realism direction eliminating plastic skin, lifeless symmetry, over-saturated lighting, and synthetic micro-expressions across portraits, product shots, and video prompts.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Refine my image prompt or visual scene to remove synthetic AI plastic look, adding natural skin texture, authentic micro-expressions, imperfect real-world lighting, and optical depth."
+    },
+    {
       "id": "research-decision-room",
       "title": "Research Decision Room",
       "description": "Evidence-backed single-page HTML product decision board combining executive recommendation callouts, interview/ticket evidence matrices, trade-off tables, and filterable insight cards.",
@@ -472,6 +568,22 @@
       "scenario": null,
       "category": "animation-motion",
       "examplePrompt": "Review the animation and motion code in the current artifact against a high craft bar — check easing, duration, origin, interruptibility, GPU performance, accessibility, and cohesion."
+    },
+    {
+      "id": "script-to-cinema-storyboard",
+      "title": "Script to Cinema Storyboard",
+      "description": "Film-director storyboarding workflow translating a story logline or script excerpt into shot-by-shot framing, lens choices, camera movement, lighting continuity, and visual panels.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Break my short drama scene into an 8-shot cinematic storyboard specifying shot size, lens focal length, camera movement, lighting mood, and character blocking."
+    },
+    {
+      "id": "short-drama-hook-script-doctor",
+      "title": "Short Drama Hook & Script Doctor",
+      "description": "Vertical short-drama script doctor diagnosing pacing bottlenecks, sharpening 3-second opening hooks, tightening character conflict, and rewriting episode beats for retention.",
+      "scenario": "document",
+      "category": "general",
+      "examplePrompt": "Diagnose my short drama outline or Episode 1 draft, strengthen the opening 3-second conflict hook, tighten dialogue rhythm, and output a revised scene-by-scene script."
     },
     {
       "id": "social-reddit-card",
@@ -554,12 +666,52 @@
       "examplePrompt": "Use the VFX Text Cursor template to turn my content into a video-intro quote reveal with cursor light trails, chromatic rays, and directional flares. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
     },
     {
+      "id": "video-dubbing-lipsync",
+      "title": "Multilingual Video Dubbing & Lipsync",
+      "description": "Cross-border video localization workflow adapting spoken scripts for natural syllable timing, matching speaker emotion and cadence, aligning lip-sync cues, and styling bilingual subtitles.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Localize my product or creator video into English and Japanese with natural syllable-matched dubbing scripts, speaker tone guidance, lip-sync pacing notes, and clean bilingual captions."
+    },
+    {
       "id": "video-hyperframes",
       "title": "Video HyperFrames Composition",
       "description": "1920x1080 multi-scene HTML motion-frame composition guide enforcing clean rule-of-thirds / golden-ratio staging, one focal concept per scene, and deterministic timeline pacing.",
       "scenario": null,
       "category": "general",
       "examplePrompt": "Use the Hyperframes Video template to turn my content into a Hyperframes / Remotion-compatible continuous frame animation with autoplay support. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "video-image-reverse-prompt",
+      "title": "Video & Image Reverse Prompt",
+      "description": "Reverse-engineering workflow dissecting reference videos or images into structured subject traits, camera optics, lighting recipes, pacing beats, and reusable generation prompts.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Analyze my uploaded reference image or video and reverse-engineer its composition, lighting setup, lens characteristics, color palette, and a clean reusable prompt."
+    },
+    {
+      "id": "viral-3d-blindbox-portrait",
+      "title": "3D Blind-Box & Stylized Portrait",
+      "description": "Stylized 3D blind-box figurine and editorial portrait direction preserving key subject likeness while applying tactile vinyl/clay shaders, studio rim lighting, and collectible props.",
+      "scenario": "poster",
+      "category": "general",
+      "examplePrompt": "Transform my uploaded portrait or pet photo into a collectible 3D vinyl blind-box figurine with faithful likeness, soft matte-gloss studio materials, and playful themed props."
+    },
+    {
+      "id": "viral-thumbnail-cover-maker",
+      "title": "Viral Thumbnail & Cover Maker",
+      "description": "High-CTR thumbnail and cover design direction applying visual hierarchy, curiosity-gap framing, mobile-safe title placement, and platform-native 3:4, 16:9, or 9:16 ratios.",
+      "scenario": "poster",
+      "category": "general",
+      "examplePrompt": "Design a high-CTR cover for my video or post with a clear focal subject, bold 3-5 word headline hierarchy, high figure-ground contrast, and safe margins for mobile feeds."
+    },
+    {
+      "id": "viral-video-remix",
+      "title": "Viral Video Remix",
+      "description": "Shot-by-shot viral reference video remix workflow extracting hook timing, cut cadence, framing, and caption beats to swap in your product or presenter without copying copyrighted assets.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Analyze my uploaded reference video's 3-second hook, shot rhythm, and transitions, then recreate the same pacing showcasing my product with fresh visuals and captions."
     },
     {
       "id": "web-design-guidelines",

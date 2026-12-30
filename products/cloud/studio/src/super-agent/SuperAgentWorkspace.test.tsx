@@ -1279,7 +1279,7 @@ it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and s
     });
     expect(buttons[index].getAttribute('aria-pressed')).toBe('true');
     const editor = getComposerEditor(container);
-    const hint = ['Describe the scenes', 'Describe the interface', 'Upload a product photo'][index];
+    const hint = ['Upload a reference video', 'Upload 1–3 product photos', 'Paste a story logline'][index];
     expect(editor.getAttribute('data-placeholder')).toContain(hint);
     expect(editor.style.getPropertyValue('--inline-placeholder')).toContain(hint);
     expect(editor.textContent).not.toContain(hint);
@@ -1337,7 +1337,7 @@ it('replaces a recommended skill through @ in the submitted Create turn', async 
   expect(turnBodies[0].segments.filter((segment: { type: string }) => segment.type === 'mention'))
     .toEqual([expect.objectContaining({ label: 'Editorial Layout Skill' })]);
   expect(turnBodies[0].text).toContain('Keep the brief');
-  expect(JSON.stringify(turnBodies[0])).not.toContain('video-hyperframes');
+  expect(JSON.stringify(turnBodies[0])).not.toContain('viral-video-remix');
 });
 
 it('opens the home Skill picker and inserts a selected skill into the Agent draft', async () => {
@@ -1346,7 +1346,7 @@ it('opens the home Skill picker and inserts a selected skill into the Agent draf
   const trigger = container.querySelector<HTMLButtonElement>('.om-sa-composer-tools .om-sa-skill-btn')!;
   expect(trigger.textContent).toBe('Skill');
   await act(async () => trigger.click());
-  await vi.waitFor(() => expect(document.querySelectorAll('.om-skill-scenes button')).toHaveLength(6));
+  await vi.waitFor(() => expect(document.querySelectorAll('.om-skill-scenes button')).toHaveLength(7));
   expect(document.querySelector('[data-skill-scenes] [role="searchbox"]')).toBeNull();
   await act(async () => document.querySelector<HTMLButtonElement>('.om-skill-scenes button')!.click());
   await vi.waitFor(() => expect(document.querySelector('[data-skill-scenes]')?.textContent).toContain('Editorial Layout Skill'));

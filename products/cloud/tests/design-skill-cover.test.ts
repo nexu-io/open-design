@@ -26,6 +26,17 @@ test('designSkillCoverSvg generates valid deterministic 16:10 SVG for every cata
   assert.ok(rendered.size > 20, `expected rich visual variety across catalog, got ${rendered.size} unique SVGs`);
 });
 
+test('designSkillCoverSvg prioritizes domain ID motifs over generic workflow description words', () => {
+  const byId = new Map(designCatalog().skills({}).map(s => [s.id, s]));
+  const dubbing = designSkillCoverSvg(byId.get('video-dubbing-lipsync')!);
+  const lookbook = designSkillCoverSvg(byId.get('film-lookbook-style-bible')!);
+  const turnaround = designSkillCoverSvg(byId.get('character-turnaround-sheet')!);
+  // Diagram motif renders connector curves starting at M126 96; domain motifs must not fall back to it.
+  assert.ok(!dubbing.includes('M126 96'), 'video-dubbing-lipsync should render audio motif, not diagram');
+  assert.ok(!lookbook.includes('M126 96'), 'film-lookbook-style-bible should render document motif, not diagram');
+  assert.ok(!turnaround.includes('M126 96'), 'character-turnaround-sheet should render gallery motif, not diagram');
+});
+
 test('designSkillCoverSvg escapes XML special characters in titles and categories', () => {
   const svg = designSkillCoverSvg({
     id: 'xss-probe',

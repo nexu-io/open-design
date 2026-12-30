@@ -21,6 +21,37 @@
   gap: 12px;
 }
 .om-creation-skills > header > * { min-width: 0; }
+.om-creation-skills-studios {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--od-space-8);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.om-creation-skills-studios button {
+  flex: none;
+  height: 28px;
+  padding: 0 var(--od-space-12);
+  border-radius: var(--r5);
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 10%, transparent);
+  background: transparent;
+  color: var(--motion-dim);
+  font-size: var(--od-text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+.om-creation-skills-studios button:is(:hover, :focus-visible) {
+  color: var(--motion-strong);
+  background: var(--motion-panel);
+}
+.om-creation-skills-studios button[aria-pressed="true"] {
+  background: var(--motion-strong);
+  color: var(--motion-bg);
+  border-color: var(--motion-strong);
+  font-weight: 500;
+}
 .om-creation-skill-info button {
   border-radius: 999px;
   flex: none;

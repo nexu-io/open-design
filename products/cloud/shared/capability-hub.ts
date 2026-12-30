@@ -398,6 +398,42 @@ export function capabilityRefToAttachment(ref: CapabilityResourceRef): SuperAgen
   }
 }
 
+type DesignSkillDeliverable = 'design' | 'brand-visual' | 'text-plan' | 'media' | 'image' | 'game';
+
+const DESIGN_SKILL_DELIVERABLES: Readonly<Record<string, DesignSkillDeliverable>> = {
+  // Analysis, script, storyboard, and style-bible skills (text/spec first; no unsolicited generation)
+  'video-image-reverse-prompt': 'text-plan',
+  'short-drama-hook-script-doctor': 'text-plan',
+  'script-to-cinema-storyboard': 'text-plan',
+  'film-lookbook-style-bible': 'text-plan',
+  // Brand identity & visual collateral (not an interactive web page)
+  'brand-packaging-system': 'brand-visual',
+  brandkit: 'brand-visual',
+  // Video & visual-polish skills stored in the bundled design skill catalog
+  'viral-video-remix': 'media',
+  'product-ad-ugc-video': 'media',
+  'remove-ai-slop-realism': 'media',
+  'cinema-camera-action-director': 'media',
+  'first-last-frame-vfx-transition': 'media',
+  'video-dubbing-lipsync': 'media',
+  // Image-first skills stored in the bundled design skill catalog
+  'ecommerce-listing-kit': 'image',
+  'character-turnaround-sheet': 'image',
+  'viral-thumbnail-cover-maker': 'image',
+  'viral-3d-blindbox-portrait': 'image',
+  'image-hd-upscale-restore': 'image',
+  'multi-angle-relight': 'image',
+  // Game skills stored in the bundled design skill catalog
+  'playable-game-builder': 'game',
+  'game-pv-assets-pack': 'game',
+};
+
+function designSkillDeliverable(ref: { id: string; scenario?: string }): DesignSkillDeliverable {
+  if (Object.hasOwn(DESIGN_SKILL_DELIVERABLES, ref.id)) return DESIGN_SKILL_DELIVERABLES[ref.id]!;
+  if (ref.scenario === 'poster') return 'brand-visual';
+  return 'design';
+}
+
 export function buildResourceMcpPrompt(
   ref: CapabilityResourceRef,
   options: { prompt?: string; locale?: string } = {},
@@ -452,14 +488,27 @@ export function buildResourceMcpPrompt(
         localeLine || null,
       ].filter(Boolean).join('\n');
     }
-    case 'design-skill':
+    case 'design-skill': {
+      const deliverable = designSkillDeliverable(ref);
+      const executeLine = deliverable === 'text-plan'
+        ? '2. Follow the skill rubric to deliver the structured breakdown, prompt specification, storyboard, or script rewrite directly; only run media generation if the user explicitly asks for it.'
+        : deliverable === 'game'
+          ? '2. Follow the skill blueprint to create or update the deliverable in Game Studio (`opendesign_project_write` / `opendesign_file_write` with `studio="game"`) or generate game media via `opendesign_capability_run`, then present the result with `opendesign_present`.'
+          : deliverable === 'media'
+            ? '2. Follow the skill workflow using `opendesign_discover` and `opendesign_capability_run` (or Motion/TV Studio where appropriate) to produce the video/audio deliverable and present it with `opendesign_present`.'
+            : deliverable === 'image'
+              ? '2. Follow the skill workflow using `opendesign_discover` and `opendesign_capability_run(modality="image", ...)` (plus Design Studio layout if composite cards are requested) and present the visual suite with `opendesign_present`.'
+              : deliverable === 'brand-visual'
+                ? `2. Create a visual/brand design project with opendesign_project_write(action="create", studio="design", params={scenario:"${ref.scenario || 'poster'}"}) and apply the brand, packaging, or poster direction via opendesign_file_write(action="write", studio="design", ...).`
+                : `2. Create a design project with opendesign_project_write(action="create", studio="design", params={scenario:"${ref.scenario || 'prototype'}"}) and apply the skill via opendesign_file_write(action="write", studio="design", ...).`;
       return [
-        `Use OpenDesign MCP tools to apply Design Skill "${ref.title}" (${ref.id}).`,
+        `Use OpenDesign MCP tools to apply Skill "${ref.title}" (${ref.id}).`,
         `1. Read the skill with opendesign_catalog(kind="skills", action="get", studio="design", id="${ref.id}").`,
-        `2. Create a design project with opendesign_project_write(action="create", studio="design", params={scenario:"${ref.scenario || 'prototype'}"}) and apply the skill via opendesign_file_write(action="write", studio="design", ...).`,
+        executeLine,
         customPrompt ? `Brief: ${customPrompt}` : null,
         localeLine || null,
       ].filter(Boolean).join('\n');
+    }
     case 'brand-kit': {
       const kitId = ref.catalog && !ref.id.startsWith('catalog:') ? `catalog:${ref.id}` : ref.id;
       return [
@@ -521,8 +570,13 @@ export function buildResourceMcpPrompt(
 function defaultDesignModuleForRef(ref: CapabilityResourceRef): SuperAgentDesignModuleId | undefined {
   switch (ref.kind) {
     case 'design-template':
-    case 'design-skill':
       return isDesignScenario(ref.scenario) ? ref.scenario : 'prototype';
+    case 'design-skill': {
+      const deliverable = designSkillDeliverable(ref);
+      if (deliverable === 'design') return isDesignScenario(ref.scenario) ? ref.scenario : 'prototype';
+      if (deliverable === 'brand-visual') return isDesignScenario(ref.scenario) ? ref.scenario : 'poster';
+      return undefined;
+    }
     case 'brand-kit':
       return 'prototype';
     default:
@@ -558,9 +612,14 @@ function inferWorkflowMode(ref: Extract<CapabilityResourceRef, { kind: 'workflow
 function defaultModeForRef(ref: CapabilityResourceRef): SuperAgentHandoffPayload['mode'] {
   switch (ref.kind) {
     case 'design-template':
-    case 'design-skill':
     case 'brand-kit':
       return 'design';
+    case 'design-skill': {
+      const deliverable = designSkillDeliverable(ref);
+      if (deliverable === 'text-plan') return undefined;
+      if (deliverable === 'brand-visual') return 'design';
+      return deliverable;
+    }
     case 'motion-template':
       return 'motion';
     case 'social-template':
@@ -590,8 +649,26 @@ function buildCompactResourceDirective(ref: CapabilityResourceRef): string {
       const skillStudio = skillCatalogStudio(ref);
       return `Apply OpenDesign library Skill "${ref.title}" (id="${ref.id}") via opendesign_catalog(kind="skills", action="get", studio="${skillStudio}", id="${ref.id}") and present the completed deliverable in the Artifact Viewer.`;
     }
-    case 'design-skill':
+    case 'design-skill': {
+      const deliverable = designSkillDeliverable(ref);
+      if (deliverable === 'text-plan') {
+        return `Apply Skill "${ref.title}" (id="${ref.id}"): read it via opendesign_catalog(kind="skills", action="get", studio="design", id="${ref.id}") first, then deliver the structured analysis, script, storyboard, or reusable prompts directly without unsolicited paid generation or creating an unrelated web page.`;
+      }
+      if (deliverable === 'game') {
+        return `Apply Skill "${ref.title}" (id="${ref.id}"): read it via opendesign_catalog(kind="skills", action="get", studio="design", id="${ref.id}") first, then build the playable game or game art/PV deliverables in Game Studio or media tools and present the result in the Artifact Viewer.`;
+      }
+      if (deliverable === 'media') {
+        return `Apply Skill "${ref.title}" (id="${ref.id}"): read it via opendesign_catalog(kind="skills", action="get", studio="design", id="${ref.id}") first, then follow its video/audio production workflow using opendesign_discover and opendesign_capability_run (without creating an unrelated web page) and present the finished deliverable in the Artifact Viewer.`;
+      }
+      if (deliverable === 'image') {
+        return `Apply Skill "${ref.title}" (id="${ref.id}"): read it via opendesign_catalog(kind="skills", action="get", studio="design", id="${ref.id}") first, then follow its image generation and visual direction workflow via opendesign_discover and opendesign_capability_run and present the resulting visuals in the Artifact Viewer.`;
+      }
+      if (deliverable === 'brand-visual') {
+        const scenario = ref.scenario || 'poster';
+        return `Apply Brand & Visual Skill "${ref.title}" (id="${ref.id}", scenario="${scenario}"): read it via opendesign_catalog(kind="skills", action="get", studio="design", id="${ref.id}") first, then craft the brand identity, packaging, or poster visual board in Design Studio (scenario="${scenario}") and present the finished deliverable.`;
+      }
       return `Apply Design Studio Skill "${ref.title}" (id="${ref.id}"${ref.scenario ? `, scenario="${ref.scenario}"` : ''}): read it via opendesign_catalog(kind="skills", action="get", studio="design", id="${ref.id}") first, then create the design project with opendesign_project_write(action="create", studio="design", requestId=<a new ID>, title${ref.scenario ? `, scenario="${ref.scenario}"` : ''}), edit the project's files, and present the finished design project.`;
+    }
     case 'brand-kit': {
       const kitId = ref.catalog && !ref.id.startsWith('catalog:') ? `catalog:${ref.id}` : ref.id;
       const toolHint = kitId.startsWith('catalog:')
@@ -672,11 +749,35 @@ export function buildSuperAgentHandoff(
           ? `使用「${ref.title}」技能帮我制作一个作品。`
           : `Use the "${ref.title}" skill to create a project.`;
         break;
-      case 'design-skill':
-        prompt = zh
-          ? `使用「${ref.title}」设计技能创建一个交互页面。`
-          : `Use the "${ref.title}" design skill to build an interactive page.`;
+      case 'design-skill': {
+        const deliverable = designSkillDeliverable(ref);
+        if (deliverable === 'text-plan') {
+          prompt = zh
+            ? `使用「${ref.title}」技能完成拆解、分镜规划或提示词优化。`
+            : `Use the "${ref.title}" skill to analyze, plan, or refine the creative specification.`;
+        } else if (deliverable === 'brand-visual') {
+          prompt = zh
+            ? `使用「${ref.title}」技能完成品牌与视觉设计。`
+            : `Use the "${ref.title}" skill to create brand identity and visual design assets.`;
+        } else if (deliverable === 'game') {
+          prompt = zh
+            ? `使用「${ref.title}」技能打造游戏或游戏素材作品。`
+            : `Use the "${ref.title}" skill to create a playable game or game assets.`;
+        } else if (deliverable === 'media') {
+          prompt = zh
+            ? `使用「${ref.title}」技能制作或处理视频内容。`
+            : `Use the "${ref.title}" skill to produce or localize a video.`;
+        } else if (deliverable === 'image') {
+          prompt = zh
+            ? `使用「${ref.title}」技能生成一组视觉图片作品。`
+            : `Use the "${ref.title}" skill to generate a visual image set.`;
+        } else {
+          prompt = zh
+            ? `使用「${ref.title}」设计技能创建一个交互页面。`
+            : `Use the "${ref.title}" design skill to build an interactive page.`;
+        }
         break;
+      }
       case 'brand-kit':
         prompt = zh
           ? `按照「${ref.title}」品牌风格来设计并制作作品。`

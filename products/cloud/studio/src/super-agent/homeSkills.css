@@ -68,7 +68,7 @@
 }
 .om-skill-scenes { flex: none; padding: 12px 16px 0; }
 .om-skill-scenes > div { display:flex; align-items:center; justify-content:space-between; color:var(--motion-text); font-size:14px; }
-.om-skill-scenes > div + div { margin-top: 4px; gap: 12px; overflow-x: auto; scrollbar-width: none; }
+.om-skill-scenes > div + div { margin-top: var(--od-space-4); gap: var(--od-space-8); font-size: var(--od-text-sm); overflow-x: auto; scrollbar-width: none; }
 .om-skill-scenes button {
   display:inline-flex; align-items:center; gap:4px; color:var(--motion-dim);
   background:none; border:0; padding:3px 0; white-space:nowrap; font:inherit; cursor:pointer;

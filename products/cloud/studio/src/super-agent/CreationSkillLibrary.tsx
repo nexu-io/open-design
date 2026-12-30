@@ -7,7 +7,15 @@ import { ChipRail } from '../motion/game/ChipRail';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useI18n } from '../i18n/I18n';
 import { ResourceThumbnail, resourceDisplaySubtitle, resourceDisplayTitle, resourceKey } from './ResourcePickerDialog';
-import { skillDisplay, skillScenes, skillsForScene } from './skillDisplay';
+import titles from '../../../shared/design-mention-titles.zh-CN.json';
+import {
+  availableStudiosForScene,
+  skillDisplay,
+  skillScenes,
+  skillsForScene,
+  visibleLibrarySkills,
+  type SkillStudioKey,
+} from './skillDisplay';
 import { ShowcaseTabGlide } from './ShowcaseTabGlide';
 import { useShowcaseTabGlide } from './useShowcaseTabGlide';
 import { useComposerResources } from './useComposerResources';
@@ -21,26 +29,32 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect, onDetail }
 }) {
   const { locale, t } = useI18n();
   const [scene, setScene] = useState(-1);
+  const [studio, setStudio] = useState<SkillStudioKey>('all');
   const [query, setQuery] = useState('');
   const { result, retry } = useComposerResources('skills', true, locale, '', true);
   const scroll = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => { closeButton.current?.focus({ preventScroll: true }); }, []);
-  useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; }, [scene, query]);
+  useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; }, [scene, studio, query]);
   const terms = query.trim().toLowerCase().split(/\s+/);
+  const skillAliases = titles.skillAliases as Record<string, string[] | undefined>;
+  const visibleItems = visibleLibrarySkills(result?.items ?? []);
   const filters = [
     { id: -1, label: t('All') },
-    { id: -2, label: t('Design skills') },
-    { id: -3, label: 'Motion' },
-    ...(result?.items.some(item => item.kind === 'workflow') ? [{ id: -4, label: t('Workflows') }] : []),
     ...skillScenes.map((option, id) => ({ id, label: t(option.label) })),
+    ...(visibleItems.some(item => item.kind === 'workflow') ? [{ id: -4, label: t('Workflows') }] : []),
   ];
+  const studios = availableStudiosForScene(result?.items ?? [], scene);
+  const activeStudio: SkillStudioKey = studio === 'all' || studios.some(item => item.key === studio) ? studio : 'all';
   const { trackRef, pill } = useShowcaseTabGlide(String(scene), 'creation-skills', filters.map(f => f.label).join('|'));
-  const cards = skillsForScene(result?.items ?? [], scene).map(item => {
+  const cards = skillsForScene(result?.items ?? [], scene, activeStudio).map(item => {
     const display = skillDisplay(item, locale);
     const title = resourceDisplayTitle(display, t);
     const subtitle = resourceDisplaySubtitle(display, t);
-    const text = [title, subtitle, item.id, item.title, item.subtitle, item.kind, ...(item.tags ?? [])].join(' ').toLowerCase();
+    const aliases = item.kind === 'design-skill' && Object.hasOwn(skillAliases, item.id)
+      ? (skillAliases[item.id] ?? [])
+      : [];
+    const text = [title, subtitle, item.id, item.title, item.subtitle, item.kind, ...(item.tags ?? []), ...aliases].join(' ').toLowerCase();
     return { item, title, subtitle, text };
   }).filter(card => terms.every(term => card.text.includes(term)));
 
@@ -57,7 +71,7 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect, onDetail }
           <ShowcaseTabGlide pill={pill} />
           {filters.map(({ label, id }) => (
             <Button key={id} className="om-sa-showcase-tab" data-active={scene === id || undefined} variant="plain" type="button" aria-pressed={scene === id}
-              onClick={() => setScene(id)}>{label}</Button>
+              onClick={() => { setScene(id); setStudio('all'); }}>{label}</Button>
           ))}
         </ChipRail>
         <Input type="search" value={query} onChange={event => setQuery(event.target.value)}
@@ -65,6 +79,16 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect, onDetail }
           prefix={<RiSearchLine size={16} />} />
         <Button ref={closeButton} type="button" variant="ghost" aria-label={t('Close')}
           icon={<RiCloseLine size={18} />} onClick={onClose} />
+        {studios.length > 1 && (
+          <div className="om-creation-skills-studios" role="group" aria-label={t('Filter by studio')}>
+            <Button variant="plain" type="button" aria-pressed={activeStudio === 'all'}
+              onClick={() => setStudio('all')}>{t('All')}</Button>
+            {studios.map(option => (
+              <Button key={option.key} variant="plain" type="button" aria-pressed={activeStudio === option.key}
+                onClick={() => setStudio(option.key)}>{t(option.label)}</Button>
+            ))}
+          </div>
+        )}
       </header>
       {result?.failed && <div role="status">{t('Could not load workspace resources')}
         <Button variant="ghost" onClick={retry}>{t('Retry')}</Button>
