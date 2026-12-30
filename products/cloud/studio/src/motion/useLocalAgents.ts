@@ -22,11 +22,12 @@ export const notifyAgentsChanged = () => {
   window.dispatchEvent(new Event('motion:agents-changed'));
 };
 export const openAgentSettings = () => window.dispatchEvent(new Event('motion:agents-open'));
-export function useLocalAgents() {
+export function useLocalAgents({ enabled = true } = {}) {
   const cloudGuest = useIsKnownCloudGuest();
   const [data, setData] = useState<AgentDirectory | null>(null), [error, setError] = useState(false), [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision(value => value + 1), []);
   useEffect(() => {
+    if (!enabled) return;
     if (cloudGuest) {
       inflightAgents = null;
       setData(null);
@@ -36,8 +37,9 @@ export function useLocalAgents() {
     let active = true; setError(false);
     void loadLocalAgents().then(value => { if (active) setData(value); }).catch(() => { if (active) setError(true); });
     return () => { active = false; };
-  }, [cloudGuest, revision]);
+  }, [cloudGuest, revision, enabled]);
   useEffect(() => {
+    if (!enabled) return;
     const onAccountChanged = () => {
       if (!isKnownCloudGuest()) refresh();
     };
@@ -47,6 +49,6 @@ export function useLocalAgents() {
       window.removeEventListener('motion:agents-changed', refresh);
       window.removeEventListener('motion:account-changed', onAccountChanged);
     };
-  }, [refresh]);
+  }, [refresh, enabled]);
   return { data, error, refresh };
 }

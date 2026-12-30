@@ -20,8 +20,13 @@ export const UnsentContent = createContext<{
   request: RequestSignout;
 } | null>(null);
 
-export function useUnsentContent(check: Check) {
+// Content that reopening the same account restores. Signing out still loses it.
+const restorable = new WeakSet<Check>();
+export const isRestorable = (check: Check) => restorable.has(check);
+
+export function useUnsentContent(check: Check, { restored = false } = {}) {
   const registry = useContext(UnsentContent);
+  if (restored) restorable.add(check);
   // Explore's Activity disconnects layout and passive effects while hidden.
   // Keep the last committed check until the editor actually unmounts.
   useInsertionEffect(() => {

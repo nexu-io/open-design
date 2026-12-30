@@ -5,6 +5,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+// Exercise the private SDK installer with offline fixtures in the public policy suite.
+import './policy/vela-deployment.test.ts';
 import { runtimeEnv } from '../shared/runtime-env.ts';
 import {
   GUARDED_PACKAGES,

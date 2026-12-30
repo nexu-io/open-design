@@ -313,7 +313,7 @@ export function RouteViewport({
   }), [assetLibraryEpoch]);
   useUnsentContent(() => Boolean(homeBriefRef.current.trim()) || Boolean(adsDraft.brief.current?.heroUrl.trim()) || [...skillBriefs.current.values()].some(hasSkillBriefContent));
   // Film & Drama saves its text, which the user can leave behind without opening that page again.
-  useUnsentContent(() => opentvCloudEnabled && hasTvDraft(safeLocalStorage()));
+  useUnsentContent(() => opentvCloudEnabled && hasTvDraft(safeLocalStorage()), { restored: true });
   const designProjectCompanionActive = Boolean(designStudioCloudActive && page.designProject);
   const unifiedSuperAgentActive = superAgentActive || gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive;
   const handleSuperAgentChatIdChange = useStableSuperAgentChatIdChange({

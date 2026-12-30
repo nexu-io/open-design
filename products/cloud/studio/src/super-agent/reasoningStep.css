@@ -1,0 +1,243 @@
+.om-sa-reasoning-row {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.om-sa-reasoning-trigger {
+  display: flex;
+  width: calc(100% + var(--motion-space-6));
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  box-sizing: border-box;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--motion-space-6);
+  padding: var(--motion-space-2) var(--motion-space-6);
+  margin-left: calc(var(--motion-space-6) * -1);
+  border: 0;
+  border-radius: var(--motion-radius-sm);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-size: var(--motion-text-xs);
+  color: var(--motion-muted);
+  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-sa-reasoning-trigger[data-static='true'] {
+  cursor: default;
+}
+
+.om-sa-reasoning-trigger:not([data-static='true']):hover {
+  background: var(--motion-hover);
+}
+
+.om-sa-reasoning-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--motion-accent);
+}
+
+.om-sa-reasoning-label {
+  font-weight: var(--motion-weight-medium);
+  color: var(--motion-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.om-sa-reasoning-row[data-open] .om-sa-reasoning-label,
+.om-sa-reasoning-trigger:not([data-static='true']):hover .om-sa-reasoning-label {
+  color: var(--motion-text);
+}
+
+.om-sa-reasoning-body {
+  margin: 0 0 var(--motion-space-4) var(--motion-space-20);
+  padding: var(--motion-space-2) 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-6);
+  color: var(--motion-muted);
+  font-size: var(--motion-text-xs);
+  line-height: 1.45;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.om-sa-reasoning-row[data-live] {
+  min-width: 0;
+  background: color-mix(in srgb, var(--motion-bg) 20%, var(--motion-panel));
+  border: 1px solid color-mix(in srgb, var(--motion-panel) 20%, var(--motion-border));
+  border-radius: var(--motion-radius-lg);
+}
+
+.om-sa-reasoning-row[data-live] .om-sa-reasoning-trigger {
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: var(--motion-space-8) var(--motion-space-12);
+  border-radius: inherit;
+  font-size: var(--motion-text-sm);
+}
+
+.om-sa-reasoning-row[data-live] .om-sa-reasoning-icon {
+  color: var(--motion-text);
+}
+
+.om-sa-reasoning-row[data-live] .om-sa-step-chevron {
+  color: var(--motion-muted);
+}
+
+.om-sa-reasoning-row[data-live] .om-sa-reasoning-trigger:focus-visible,
+.om-sa-reasoning-body[data-live]:focus-visible {
+  outline: 2px solid var(--motion-accent);
+  outline-offset: -2px;
+}
+
+.om-sa-reasoning-body[data-live] {
+  max-height: 8.6em;
+  margin: 0 var(--motion-space-4) var(--motion-space-12) 0;
+  padding-inline: var(--motion-space-12) var(--motion-space-8);
+  font-size: var(--motion-text-sm);
+  scrollbar-width: thin;
+  overflow-anchor: none;
+}
+
+.om-sa-reasoning-para {
+  margin: 0;
+  flex: none;
+  font-size: var(--motion-text-sm);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.om-sa-reasoning-body .om-sa-markdown[data-compact='true'] {
+  gap: var(--motion-space-4);
+  font-size: var(--motion-text-xs);
+  line-height: 1.48;
+  color: var(--motion-muted);
+}
+
+.om-sa-reasoning-body .om-sa-markdown[data-compact='true'] .om-sa-md-para {
+  margin: 0;
+}
+
+.om-sa-reasoning-body .om-sa-markdown[data-compact='true'] .om-sa-md-heading {
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-semibold);
+  color: var(--motion-text);
+  margin: var(--motion-space-4) 0 0;
+}
+
+.om-sa-reasoning-body .om-sa-markdown[data-compact='true'] .om-sa-md-list {
+  margin: 0;
+  padding-left: var(--motion-space-16);
+}
+
+.om-sa-reasoning-body .om-sa-markdown[data-compact='true'] .om-sa-file-chip {
+  border: 0;
+  font-size: var(--motion-text-xs);
+}
+
+.om-sa-work-log[data-pilot] .om-sa-work-summary-btn {
+  width: fit-content;
+  max-width: 100%;
+  padding-block: var(--motion-space-4);
+  border: 0;
+}
+
+.om-sa-work-log[data-pilot] .om-sa-work-summary-label {
+  font-weight: var(--motion-weight-semibold);
+  color: var(--motion-text);
+}
+
+.om-sa-work-log[data-pilot] .om-sa-work-summary-timer {
+  font-family: inherit;
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-regular);
+  white-space: nowrap;
+}
+
+.om-sa-pilot-result {
+  display: inline-flex;
+  color: var(--motion-muted);
+}
+
+.om-sa-work-log[data-pilot] .om-sa-work-items {
+  max-height: min(240px, 40dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  border: 0;
+  margin: 0;
+  padding-inline-start: var(--motion-space-24);
+  gap: var(--motion-space-6);
+  min-width: 0;
+}
+
+.om-sa-work-log[data-pilot] .om-sa-work-items > * {
+  flex-shrink: 0;
+}
+
+.om-sa-work-log[data-pilot] .om-sa-work-items:focus-visible {
+  outline: 2px solid var(--motion-accent);
+  outline-offset: -2px;
+}
+
+.om-sa-work-log[data-pilot] .om-sa-live-reply-phase,
+.om-sa-work-log[data-pilot] .om-sa-progress-note-row {
+  color: var(--motion-text);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-medium);
+  line-height: 1.65;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.om-sa-reasoning-body[data-live] .om-sa-reasoning-para {
+  line-height: 1.72;
+}
+
+.om-sa-reasoning-body[data-live] .om-sa-reasoning-para::after {
+  display: inline-block;
+  content: '';
+  height: 1em;
+  width: 2px;
+  background-color: var(--motion-accent);
+  vertical-align: text-bottom;
+  margin-inline-start: var(--motion-space-2);
+}
+
+.om-sa-work-log[data-pilot] .om-sa-tool-status[data-category='command'] + .om-sa-tool-label {
+  max-width: none;
+  flex-shrink: 1;
+}
+
+.om-sa-work-log[data-pilot] .om-sa-tool-status[data-status='completed'],
+.om-sa-work-log[data-pilot] .om-sa-reasoning-icon:not([data-streaming]) {
+  color: var(--motion-muted);
+}
+
+@media (max-width: 480px) {
+  .om-sa-work-log[data-pilot] .om-sa-work-summary-main {
+    flex-wrap: wrap;
+    row-gap: var(--motion-space-2);
+  }
+
+  .om-sa-work-log[data-pilot] .om-sa-work-items {
+    padding-inline-start: var(--motion-space-12);
+  }
+
+  .om-sa-work-log[data-pilot] .om-sa-tool-trigger,
+  .om-sa-work-log[data-pilot] .om-sa-reasoning-trigger {
+    min-height: 32px;
+  }
+
+  .om-sa-work-log[data-pilot] .om-sa-reasoning-row[data-live] .om-sa-reasoning-trigger,
+  .om-sa-reasoning-row[data-live] .om-sa-reasoning-trigger {
+    min-height: 44px;
+  }
+}

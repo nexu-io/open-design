@@ -143,6 +143,25 @@ it('rejects raw transport exceptions even when their code looks like an allowed 
   expect(fallback).not.toHaveBeenCalled();
 });
 
+it.each(['password', 'code'])('replaces an unfinished %s step only with another address', async step => {
+  const { fetcher, transport, exchange, finish } = await setup();
+  const other = 'other@example.test';
+  fetcher.mockResolvedValueOnce(Response.json(step === 'password' ? known : register));
+  await transport.start(start);
+  await expect(transport.start({ ...start, email: ' Visitor@example.test' })).rejects.toMatchObject({ code: 'AUTH_UNAVAILABLE' });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  fetcher.mockResolvedValueOnce(Response.json(known));
+  await transport.start({ ...start, email: other });
+  expect(JSON.parse(fetcher.mock.calls[1][1]!.body as string)).toEqual({ email: other, locale: 'en', turnstileToken: 'first' });
+  await expect(transport.verify({ otp: '527183' })).rejects.toMatchObject({ code: 'AUTH_UNAVAILABLE' });
+  await expect(transport.password(password)).rejects.toMatchObject({ code: 'AUTH_UNAVAILABLE' });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  fetcher.mockResolvedValueOnce(Response.json({}));
+  await transport.password({ ...password, email: other });
+  await finish();
+  expect(exchange).toHaveBeenCalledExactlyOnceWith(other);
+});
+
 it('will not replay the password after AMR success, even if exchange fails', async () => {
   const { fetcher, transport, exchange, finish } = await setup();
   fetcher.mockResolvedValueOnce(Response.json(known)).mockResolvedValueOnce(Response.json({}));
@@ -154,6 +173,15 @@ it('will not replay the password after AMR success, even if exchange fails', asy
   await finish();
   expect(fetcher).toHaveBeenCalledTimes(2);
   expect(exchange).toHaveBeenCalledOnce();
+});
+
+it('will not replace an address after its code was verified', async () => {
+  const { fetcher, transport } = await setup();
+  fetcher.mockResolvedValueOnce(Response.json(register)).mockResolvedValueOnce(Response.json(profile));
+  await transport.start(start);
+  await transport.verify({ otp: '527183' });
+  await expect(transport.start({ ...start, email: 'other@example.test' })).rejects.toMatchObject({ code: 'AUTH_UNAVAILABLE' });
+  expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
 it('cannot complete an attempt or repeat credentials when the exchange returns without confirmation', async () => {
