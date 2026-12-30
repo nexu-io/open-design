@@ -1,5 +1,4 @@
 import { apiUrl } from '../../../shared/api-paths.ts';
-import type { HttpBindings } from '@hono/node-server';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
@@ -224,10 +223,7 @@ export function createHtmlCommunityRoutes(deps: {
 
   async function checkLimit(c: Context<AuthEnv>, bucket: string, limit: number): Promise<boolean> {
     const auth = c.get('auth');
-    const ip = resolveTrustedClientIp(c.req.raw.headers, {
-      trustProxyHops: deps.trustProxyHops,
-      fallback: (c.env as Partial<HttpBindings> | undefined)?.incoming?.socket?.remoteAddress ?? 'unknown',
-    });
+    const ip = resolveTrustedClientIp(c, deps.trustProxyHops, 'unknown');
     return deps.limiter.allow(bucket, auth ? `user:${auth.userId}` : `ip:${ip}`, {
       perKeyLimit: limit,
       windowMs: 60_000,

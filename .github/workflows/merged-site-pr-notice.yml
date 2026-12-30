@@ -1,0 +1,73 @@
+name: Merged-site PR guard (cloud)
+
+# Advisory reminder for PRs touching products/cloud/.
+# Merging to next updates the test site (open-design.powerformer.net/studio);
+# production (open-design.ai/studio) is released separately.
+on:
+  pull_request:
+    branches: [next]
+    types: [opened, synchronize, reopened, edited]
+    paths:
+      - "products/cloud/**"
+      - ".github/workflows/merged-site-pr-notice.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: merged-site-pr-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  merged-site-checklist:
+    name: Merged-site verification checklist
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PR_BODY: ${{ github.event.pull_request.body }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check products/cloud impact and emit checklist
+        run: |
+          changed=$(git diff --name-only HEAD^1 HEAD | grep '^products/cloud/' || true)
+          if [ -z "$changed" ]; then
+            echo "### No \`products/cloud/\` changes detected" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          has_css=false
+          has_links=false
+
+          if echo "$changed" | grep -qE '^products/cloud/studio/src/.*\.(css|tsx|ts)$'; then
+            has_css=true
+          fi
+          if echo "$changed" | grep -qE '^products/cloud/.*(channels|personal-agent|super-agent|motion-api)'; then
+            has_links=true
+          fi
+
+          if echo "$PR_BODY" | grep -qiE 'this deploys nothing|nothing deploys'; then
+            echo "::warning::PR description claims nothing deploys, but changes under products/cloud/ update open-design.powerformer.net/studio on merge and ship to open-design.ai/studio on release."
+          fi
+
+          {
+            echo "### Merged-site impact detected (\`products/cloud/\`)"
+            echo ""
+            echo "Automated review and unit tests alone are **not** enough for cloud changes."
+            echo ""
+            echo "**Before merging to \`next\` (test site: \`open-design.powerformer.net/studio\`):**"
+            if [ "$has_css" = "true" ]; then
+              echo "- [ ] **Studio UI/CSS changed**: verify bubble inner padding and Markdown \`<li>\` markers under Tailwind v4 Preflight on both \`/studio/odi\` and \`/studio/agent/...\`."
+            fi
+            if [ "$has_links" = "true" ]; then
+              echo "- [ ] **Channels / Agent / Download paths changed**: verify \`0\` stale standalone-origin links in outbound cards and \`HTTP 200\` same-origin download under \`/studio/...\`."
+            fi
+            echo "- [ ] Confirm the change works end-to-end on \`open-design.powerformer.net/studio\`."
+            echo ""
+            echo "**After releasing to production (\`open-design.ai/studio\`):**"
+            echo "- [ ] 1 real chat turn completes normally (no gateway/auth failure)."
+            echo "- [ ] 1 same-origin \`/studio/...\` download returns \`HTTP 200\` with valid bytes."
+            echo "- [ ] Outbound channel card URLs point to \`open-design.ai/studio/...\`."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -12,6 +12,7 @@ import { HAD_AUTH_SESSION_KEY } from './authRecoveryStore';
 import { PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
 import { isEmbeddedAuthEnabled, isKnownCloudGuest } from '../utils/cloudRuntime';
 import { isBrowserTrackingSuppressed } from './tracking';
+import { isV2AttributionSuppressed } from './trackingV2';
 import { getBrowserTrackingDeviceId } from './trackingDeviceId';
 import { hashMessageKey } from '../../../shared/message-key';
 import { apiPath, readPublicBase } from '../../../shared/public-base';
@@ -84,13 +85,17 @@ export function isOdSilentSignInOptedOut(): boolean {
   return flag === '1' || (motionLaneEnabled() && (flag === undefined || readStorage(LOGOUT_PENDING) !== null));
 }
 
-export function silentSignInFrameUrl(popupId?: string): string {
+export function isSignInTrackingSuppressed(): boolean {
+  return isBrowserTrackingSuppressed() || isV2AttributionSuppressed() ||
+    (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tracking') === 'off');
+}
+
+export function silentSignInFrameUrl(popupId?: string, trackingSuppressed = false): string {
   const params = new URLSearchParams({ returnTo: OD_SILENT_SIGNIN_COMPLETE_PATH, prompt: 'none', hook_id: 'silent_sync' });
   if (popupId) params.set('returnTo', OD_SILENT_SIGNIN_COMPLETE_PATH + '?popup_id=' + encodeURIComponent(popupId));
-  const deviceId = typeof window !== 'undefined' && !isBrowserTrackingSuppressed()
-    ? getBrowserTrackingDeviceId()
-    : undefined;
-  if (deviceId) params.set('device_id', deviceId);
+  // Omitting device_id alone lets the login route recover an existing device cookie.
+  if (trackingSuppressed || isSignInTrackingSuppressed()) params.set('tracking', 'off');
+  else if (typeof window !== 'undefined') params.set('device_id', getBrowserTrackingDeviceId());
   // On the merged host the sign-in routes sit under its sign-in prefix; elsewhere this is the same path.
   return apiPath(`/auth/login?${params.toString()}`);
 }

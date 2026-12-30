@@ -1,5 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono';
-import { cloudMcpPostAuthorizationInstructions } from '../../shared/integration.ts';
+import { claudeSignIn, cloudMcpPostAuthorizationInstructions } from '../../shared/integration.ts';
 import type { PublicBase } from '../../shared/public-base.ts';
 import {
   hasMinRole,
@@ -142,7 +142,7 @@ function buildMcpAuthGuidance(
     resourceMetadataUrl,
     cli: {
       codex: `codex mcp add ${server} --url '${origin}/mcp' && codex mcp login ${server}`,
-      claude: `claude mcp add --transport http --scope user ${server} '${origin}/mcp' && claude mcp login ${server}`,
+      claude: `claude mcp add --transport http --scope user ${server} '${origin}/mcp'\n# ${claudeSignIn(server)}`,
     },
   };
 }

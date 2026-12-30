@@ -49,7 +49,7 @@ function AssetNameEditor({ name, saving, onRename }: { name: string; saving: boo
     catch { /* The update handler owns failure feedback; retain the draft for retry. */ }
     finally { submitting.current = false; setPending(false); }
   };
-  return <div className="om-asset-name" aria-busy={pending}>
+  return <div className="om-asset-name" aria-busy={pending} data-asset-editing={editing}>
     {editing ? <Input ref={input} aria-label={t('Asset name')} maxLength={200} value={draft} readOnly={saving || pending}
       onChange={event => setDraft(event.target.value)} onBlur={() => void save(false)}
       onKeyDown={event => {
@@ -158,7 +158,7 @@ export function AssetDetailWorkspace({ asset, versionId, active, uploading, savi
   const version = assetVersion(asset, versionId) ?? assetVersion(asset)!;
   const number = asset.versions.findIndex(v => v.id === version.id) + 1;
   const update = async (changes: Record<string, unknown>) => { if (!saving && !readOnly && onUpdate) await onUpdate(changes); };
-  return <section className="om-asset-workspace" aria-label={t('Asset preview')} data-editing={editing}>
+  return <section className="om-asset-workspace" aria-label={t('Asset preview')} data-asset-editing={editing}>
     <header className="om-asset-workspace-header">
       <Button variant="plain" className="om-nav-item" onClick={onBack}><RiArrowLeftLine size={16} />{backLabel ?? t('All assets')}</Button>
       <Tooltip label={asset.name} wrap><strong>{asset.name}</strong></Tooltip><span className="om-badge">V{number}</span>
