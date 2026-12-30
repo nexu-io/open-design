@@ -11257,7 +11257,9 @@ it.each([
   { linked: false, collapsed: true, close: '' },
   { linked: true, collapsed: false, close: 'C' },
   { linked: true, collapsed: false, close: 'A' },
-])('targets the linked film or quick-open selection after tab changes %o', async ({ linked, collapsed, close }) => {
+  { linked: false, collapsed: false, close: '', preview: 'asset' },
+  { linked: false, collapsed: false, close: '', preview: 'design-project' },
+])('targets the linked film or quick-open selection after tab changes %o', async ({ linked, collapsed, close, preview }) => {
   setCachedCloudDisklessMode(true);
   setCloudAuthHint('authenticated');
   onTestFinished(() => { setCloudAuthHint(null); setCachedCloudDisklessMode(null); });
@@ -11268,9 +11270,9 @@ it.each([
   const sends: Record<string, unknown>[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
-    if (url.endsWith('/projects')) return Response.json({ projects: [{ id: 'C', title: 'Film C', createdAt: 10 }] });
+    if (!preview && url.endsWith('/projects')) return Response.json({ projects: [{ id: 'C', title: 'Film C', createdAt: 10 }] });
     if (url.startsWith(SUPER_AGENT_API + '/resources')) return Response.json({ ...sampleResources,
-      items: [{ kind: 'motion-project', id: 'C', title: 'Film C', updatedAt: 10 }] });
+      items: [{ kind: preview ?? 'motion-project', id: 'C', title: 'Film C', updatedAt: 10, versionId: 'v1', modality: 'image' }] });
     if (url === SUPER_AGENT_API + '/chats/' + chat.id) return Response.json({ conversation: chat });
     if (init?.method === 'POST' && url === SUPER_AGENT_API + (linked ? '/chats/' + chat.id + '/turn' : '/chats')) {
       sends.push(JSON.parse(String(init.body)));
@@ -11293,6 +11295,19 @@ it.each([
   await flush();
   expect(getComposerEditor().textContent).not.toContain('Draft A');
   await typeInComposer(getComposerEditor(), 'Draft C');
+  if (preview) {
+    const select = async (title: string) => {
+      const tab = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-viewer-tab-btn')].find(t => t.textContent?.includes(title))!;
+      await act(async () => tab.click());
+      await flush();
+    };
+    await select('Film A');
+    expect(getComposerEditor().textContent).toBe('Draft A');
+    await select('Film C');
+    expect(getComposerEditor().textContent).toBe('Draft C');
+    expect(sends).toHaveLength(0);
+    return;
+  }
   if (close) {
     const tab = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-viewer-tab-btn')].find(t => t.textContent?.includes('Film ' + close))!;
     await act(async () => tab.click());

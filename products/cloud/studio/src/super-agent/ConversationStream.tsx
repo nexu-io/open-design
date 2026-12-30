@@ -255,7 +255,7 @@ export function ConversationStream({
   homeVisit = 0,
   conversations = [],
   activeArtifacts = [],
-  editorProject, filmDraftId,
+  editorProject, editorDraftKey,
   requestedMode = null,
   requestedModeExplicit = false,
   requestedDesignModule = null,
@@ -359,7 +359,7 @@ export function ConversationStream({
   conversations?: SuperAgentChatSummary[];
   activeArtifacts?: SuperAgentArtifact[];
   editorProject?: SuperAgentArtifact;
-  filmDraftId?: string;
+  editorDraftKey?: `film:${string}` | `preview:${string}`;
   requestedMode?: SuperAgentCreationModeId | null;
   requestedModeExplicit?: boolean;
   homeVisit?: number;
@@ -1210,9 +1210,9 @@ export function ConversationStream({
   };
 
   // Route IDs survive a round trip. Scope keys only identify a single visit.
-  type DraftKey = DraftStudio | `chat:${string}` | `film:${string}`;
+  type DraftKey = DraftStudio | `chat:${string}` | `film:${string}` | `preview:${string}`;
   // The film survives first-send chat creation. Multiple films can also share one chat.
-  const draftKey: DraftKey | null = filmDraftId ? `film:${filmDraftId}` : activeUploadChatId ? `chat:${activeUploadChatId}` : draftStudio;
+  const draftKey: DraftKey | null = editorDraftKey ?? (activeUploadChatId ? `chat:${activeUploadChatId}` : draftStudio);
   const studioDrafts = useRef(new Map<DraftKey, ComposerDraft & {
     sampleKey: string | null;
     request: typeof pendingDraftRequestIdRef.current;
@@ -1279,7 +1279,7 @@ export function ConversationStream({
     } else if (previous.draftKey && !editingQueuedId) {
       const content = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
       const snapshot = captureComposerDraft(content, previous.attachments);
-      if ((!previous.draftKey.startsWith('chat:') && !previous.draftKey.startsWith('film:')) || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, {
+      if ((!previous.draftKey.startsWith('chat:') && !previous.draftKey.startsWith('film:') && !previous.draftKey.startsWith('preview:')) || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, {
         ...snapshot,
         sampleKey: autoSampleKeyRef.current,
         request: pendingDraftRequestIdRef.current,
@@ -1296,7 +1296,7 @@ export function ConversationStream({
     setMentionMenuOpen(false);
     dismissRemixGlow();
     // A fresh handoff is authoritative, and an existing conversation owns its own editor within the same owner.
-    if ((!draftStudio && !filmDraftId && !saved && previous.draftOwner === draftOwner) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
+    if ((!draftStudio && !editorDraftKey && !saved && previous.draftOwner === draftOwner) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
     restoredStudioRef.current = true;
     pendingDraftRequestIdRef.current = saved?.request ?? null;
     firstSendRef.current = saved?.firstSend ?? null;

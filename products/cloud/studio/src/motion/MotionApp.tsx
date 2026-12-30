@@ -102,7 +102,9 @@ function MotionAppContent() {
   );
   const [ready, setReady] = useState<(WorkspaceRoute & { previewLease?: PreparedPreviewLease }) | null>(null);
   const cloudEditor = isCloudMotionWeb(getCachedCloudDisklessMode(), routerLocation.search);
-  const motionTarget = cloudEditor && !settingsPage && !libraryOnly && ready?.artifact ? ready : null;
+  // Settings temporarily covers the same editor. Keep its resolved entry and iframe alive.
+  const settingsOverlay = settingsPage && Boolean(readWorkspacePage(routerLocation.search, routerLocation.hash, routerLocation.pathname).settings);
+  const motionTarget = cloudEditor && (!settingsPage || settingsOverlay) && !libraryOnly && ready?.artifact ? ready : null;
   const { motionEntry, lookupFailed, retryLookup } = useCloudMotionEntry(motionTarget);
   const previewScope = useMemo(() => {
     if (cloudEditor) return undefined;

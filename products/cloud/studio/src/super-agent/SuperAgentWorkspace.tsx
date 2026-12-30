@@ -1235,14 +1235,17 @@ export function SuperAgentWorkspace({
     && (viewerOpen || tab.kind === 'design-project' || isTvStudioArtifact(tab));
   const targetProject = otherArtifact ? undefined
     : tab?.kind === 'motion-project' && tab.projectId ? tab : entryArtifact;
-  const filmDraftId = otherArtifact ? undefined : targetProject?.projectId ?? editorProjectId;
-  const composerScopeRef = useRef({ chatId, filmDraftId, homeVisit, blankResetSeq, studio, active, draftOwner, key: 0 });
+  const draftProjectId = targetProject?.projectId ?? editorProjectId;
+  const editorDraftKey = otherArtifact
+    ? !chatId && !activeChat ? `preview:${JSON.stringify([editorProjectId, tab.id])}` as const : undefined
+    : draftProjectId ? `film:${draftProjectId}` as const : undefined;
+  const composerScopeRef = useRef({ chatId, editorDraftKey, homeVisit, blankResetSeq, studio, active, draftOwner, key: 0 });
   const prev = composerScopeRef.current;
   // A mode-picker switch or Clear mode within feature modes keeps the current editor.
   // Leaving Create or a vertical studio parks its draft and invalidates uploads.
   const modeSwitch = active && prev.active && prev.studio === null && (studio === null || studio === 'create');
   const reset = prev.homeVisit !== homeVisit || prev.blankResetSeq !== blankResetSeq || prev.draftOwner !== draftOwner;
-  const scopeChanged = reset || prev.chatId !== chatId || prev.filmDraftId !== filmDraftId || (!modeSwitch && prev.studio !== studio);
+  const scopeChanged = reset || prev.chatId !== chatId || prev.editorDraftKey !== editorDraftKey || (!modeSwitch && prev.studio !== studio);
   const pending = pendingMaterializedRef.current;
   const materializedInPlace = !reset && prev.chatId === null && chatId !== null
     && pending?.chatId === chatId && pending.fromScopeKey === prev.key;
@@ -1252,8 +1255,8 @@ export function SuperAgentWorkspace({
   useLayoutEffect(() => {
     if (scopeChanged) pendingMaterializedRef.current = null;
     if (scopeChanged || !active) pendingCreatedChatIdRef.current = null;
-    composerScopeRef.current = { chatId, filmDraftId, homeVisit, blankResetSeq, studio, active, draftOwner, key: composerScopeKey };
-  }, [chatId, filmDraftId, homeVisit, blankResetSeq, studio, active, draftOwner, composerScopeKey, scopeChanged]);
+    composerScopeRef.current = { chatId, editorDraftKey, homeVisit, blankResetSeq, studio, active, draftOwner, key: composerScopeKey };
+  }, [chatId, editorDraftKey, homeVisit, blankResetSeq, studio, active, draftOwner, composerScopeKey, scopeChanged]);
   useEffect(() => {
     setPendingAutoSends(current => {
       const next = current.filter(
@@ -2115,7 +2118,8 @@ export function SuperAgentWorkspace({
   // Apply once per explicit open, after the subscription initializes the chat's tabs.
   // Subsequent snapshots must leave user-selected tabs and the collapsed state alone.
   useEffect(() => {
-    if (!active || !motionEntry || !entryArtifact) {
+    if (!active && motionEntry) return;
+    if (!motionEntry || !entryArtifact) {
       if (openedEntry.current && !chatId && !activeChat) resetViewerState([]);
       openedEntry.current = undefined;
       return;
@@ -3906,7 +3910,7 @@ export function SuperAgentWorkspace({
   }, [viewerOpen, activeTabId, viewerArtifacts]);
 
   const [hasComposerDraft, setHasComposerDraft] = useState(false);
-  useReportKeepAliveState(Boolean(chatId || activeChat || activeChatRunning || sending || pendingAutoSends.length > 0 || stoppingChatIds.size > 0 || openingTvCompanion || openingDesignProject || requestedDesignProjectId || requestedTvCanvas || (viewerOpen && previewArtifacts.length > 0) || playingGameId || hasComposerDraft || attachments.length > 0 || externalPendingSubmission), onKeepAliveStateChange);
+  useReportKeepAliveState(Boolean(motionEntry || chatId || activeChat || activeChatRunning || sending || pendingAutoSends.length > 0 || stoppingChatIds.size > 0 || openingTvCompanion || openingDesignProject || requestedDesignProjectId || requestedTvCanvas || (viewerOpen && previewArtifacts.length > 0) || playingGameId || hasComposerDraft || attachments.length > 0 || externalPendingSubmission), onKeepAliveStateChange);
 
   useEffect(() => { onActiveGameChange?.(active ? playingGameId : null); }, [active, playingGameId, onActiveGameChange]);
   useEffect(() => () => onActiveGameChange?.(null), [onActiveGameChange]);
@@ -5263,7 +5267,7 @@ export function SuperAgentWorkspace({
             homeVisit={homeVisit}
             conversations={conversations}
             activeArtifacts={viewerArtifacts}
-            editorProject={targetProject} filmDraftId={filmDraftId}
+            editorProject={targetProject} editorDraftKey={editorDraftKey}
             requestedMode={requestedMode}
             requestedModeExplicit={requestedModeExplicit}
             requestedDesignModule={requestedDesignModule}
@@ -5550,6 +5554,7 @@ export function SuperAgentWorkspace({
                   openTabIds={openTabIds}
                   activeTabId={activeTabId}
                   onMotionExportPlaybackState={(id, failed) => setFailedExportIds(prev => updateFailedExportIds(prev, id, failed))}
+                  retainMotionEditor={Boolean(motionEntry)}
                   collapseMotionProjectListOnOpen={activeTabId === automaticallyOpenedMotionId}
                   expanded={viewerExpanded}
                   workspaceItems={resourcesCatalog?.items ?? []}

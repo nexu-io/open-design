@@ -1541,7 +1541,7 @@ function WorkspaceFrameInner({ children, motionEntry, waitForSaves, projectId, s
       {checkingLogin ? <RouteLoadingFallback /> : <RouteViewport
         page={settings && lastAgentChat.current ? { ...page, superAgentChat: lastAgentChat.current } : page}
         routeTransitionPending={routeTransitionPending}
-        motionEntry={page !== routePage ? motionEntry : undefined}
+        motionEntry={page !== routePage || settings ? motionEntry : undefined}
         projectId={projectId}
         source={source}
         fromExplore={Boolean(fromExplore)}

@@ -2873,12 +2873,13 @@ export function ArtifactBrowserPane({
   openTabIds,
   activeTabId,
   collapseMotionProjectListOnOpen,
+  retainMotionEditor,
   expanded,
   workspaceItems,
-  onSelectTab,
+  onSelectTab: requestSelectTab,
   onMotionExportPlaybackState,
-  onCloseTab,
-  onNewTab,
+  onCloseTab: requestCloseTab,
+  onNewTab: requestNewTab,
   onOpenWebUrl,
   onOpenFilePath,
   onOpenArtifact,
@@ -2887,7 +2888,7 @@ export function ArtifactBrowserPane({
   onFocusComposer,
   onOpenResource,
   onToggleExpand,
-  onClosePane,
+  onClosePane: requestClosePane,
   onAttachArtifact,
   onUseGameInAgent,
   onSendGamePrompt,
@@ -2924,6 +2925,7 @@ export function ArtifactBrowserPane({
   openTabIds: string[];
   activeTabId: string;
   collapseMotionProjectListOnOpen?: boolean;
+  retainMotionEditor?: boolean;
   expanded: boolean;
   workspaceItems: SuperAgentResourceAttachment[];
   onSelectTab: (tabId: string) => void;
@@ -4002,6 +4004,26 @@ export function ArtifactBrowserPane({
   onToggleExpandRef.current = onToggleExpand;
   const onOpenInDesignStudioRef = useRef(onOpenInDesignStudio);
   onOpenInDesignStudioRef.current = onOpenInDesignStudio;
+  // Pane navigation does not go through the workspace router's save guard.
+  // Cancel a pending navigation if its editor disappears or another action supersedes it.
+  const motionNavigation = useRef(0);
+  useLayoutEffect(() => () => { motionNavigation.current++; }, [active, activeTabId, activeArtifact?.projectId]);
+  const leaveMotion = async (navigate: () => void) => {
+    const sequence = ++motionNavigation.current;
+    if (activeArtifact?.kind === 'motion-project' && motionToolbarHost?.beforeViewChange) {
+      try {
+        await motionToolbarHost.beforeViewChange();
+      } catch (error) {
+        if (motionNavigation.current === sequence) onNotify?.(error instanceof Error ? error.message : t('Could not save changes'), 'error');
+        return;
+      }
+    }
+    if (motionNavigation.current === sequence) navigate();
+  };
+  const onClosePane = () => void leaveMotion(requestClosePane);
+  const onNewTab = () => void leaveMotion(requestNewTab);
+  const onSelectTab = (id: string) => id === activeTabId ? requestSelectTab(id) : void leaveMotion(() => requestSelectTab(id));
+  const onCloseTab = (id: string) => id !== activeTabId ? requestCloseTab(id) : void leaveMotion(() => requestCloseTab(id));
   const onClosePaneRef = useRef(onClosePane);
   onClosePaneRef.current = onClosePane;
   const onAttachBrowserAnnotationRef = useRef(onAttachBrowserAnnotation);
@@ -5757,7 +5779,7 @@ export function ArtifactBrowserPane({
               </p>
             )}
           </div>
-        ) : !active ? (
+        ) : !active && !(retainMotionEditor && cloudMotion) ? (
           <div className="om-sa-viewer-loading" aria-hidden="true">
             <Skeleton style={{ width: '48%', height: 24 }} />
             <Skeleton style={{ width: '100%', height: 220 }} />
