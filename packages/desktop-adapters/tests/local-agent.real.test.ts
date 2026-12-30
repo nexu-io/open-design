@@ -1,0 +1,748 @@
+import assert from "node:assert/strict";
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import type { NormalizedAgentEvent } from "@open-design/bridge-contract";
+import {
+  LocalAgentRuntime,
+  LocalAgentSecretVault,
+  LocalAgentStore,
+  generateByokMedia,
+  type Electron46AsyncSafeStorage,
+} from "@open-design/desktop-adapters";
+
+/**
+ * Real AES-256-GCM encryption backend implementing Electron46AsyncSafeStorage
+ * (zero plaintext fallback, real ciphertext written to SQLite).
+ */
+function createTestAesSafeStorage(): Electron46AsyncSafeStorage {
+  const key = randomBytes(32);
+  return {
+    async isAsyncEncryptionAvailable(): Promise<boolean> {
+      return true;
+    },
+    async encryptStringAsync(plainText: string): Promise<Buffer> {
+      const iv = randomBytes(12);
+      const cipher = createCipheriv("aes-256-gcm", key, iv);
+      const enc = Buffer.concat([cipher.update(plainText, "utf8"), cipher.final()]);
+      const tag = cipher.getAuthTag();
+      return Buffer.concat([iv, tag, enc]);
+    },
+    async decryptStringAsync(encrypted: Buffer): Promise<{ readonly shouldReEncrypt: boolean; readonly result: string }> {
+      const iv = encrypted.subarray(0, 12);
+      const tag = encrypted.subarray(12, 28);
+      const data = encrypted.subarray(28);
+      const decipher = createDecipheriv("aes-256-gcm", key, iv);
+      decipher.setAuthTag(tag);
+      const plain = Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
+      return { shouldReEncrypt: false, result: plain };
+    },
+  };
+}
+
+function listenServer(server: http.Server): Promise<number> {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address() as AddressInfo;
+      resolve(addr.port);
+    });
+  });
+}
+
+function closeServer(server: http.Server): Promise<void> {
+  return new Promise((resolve) => server.close(() => resolve()));
+}
+
+function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => chunks.push(c));
+    req.on("end", () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>);
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function postRaw(url: string, headers: Record<string, string>, body: string): Promise<{ status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const req = http.request(
+      u,
+      { method: "POST", headers: { "content-type": "application/json", ...headers } },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString("utf8") }));
+      },
+    );
+    req.on("error", reject);
+    req.write(body);
+    req.end();
+  });
+}
+
+test("real SQLite Keychain encryption, read-only legacy 0.27.x migration, and zero plaintext on disk", async () => {
+  const root = mkdtempSync(join(tmpdir(), "od-la-real-"));
+  const legacyDir = join(root, "legacy-027");
+  mkdirSync(legacyDir, { recursive: true });
+
+  const mediaConfigPath = join(legacyDir, "media-config.json");
+  const mediaJsonOriginal = JSON.stringify({
+    providers: {
+      volcengine: {
+        apiKey: "ark-secret-legacy-99998888",
+        baseUrl: "https://ark.cn-beijing.volces.com/api/v3",
+        model: "doubao-seedream-3-0-t2i-250415",
+      },
+      elevenlabs: {
+        apiKey: "el-secret-legacy-77776666",
+      },
+    },
+  });
+  writeFileSync(mediaConfigPath, mediaJsonOriginal, "utf8");
+
+  const appConfigPath = join(legacyDir, "app-config.json");
+  writeFileSync(
+    appConfigPath,
+    JSON.stringify({
+      agentId: "claude",
+      agentCliEnv: {
+        claude: {
+          ANTHROPIC_API_KEY: "sk-ant-legacy-55554444",
+          ANTHROPIC_BASE_URL: "https://api.anthropic.com",
+        },
+      },
+    }),
+    "utf8",
+  );
+  const mtimeBefore = statSync(mediaConfigPath).mtimeMs;
+
+  const vault = new LocalAgentSecretVault(createTestAesSafeStorage());
+  const runtime = new LocalAgentRuntime({
+    dataRoot: join(root, "data"),
+    secretVault: vault,
+    openExternalUrl: () => undefined,
+    getMode: () => "local",
+    getAccountContext: () => ({ accountKey: "acct_hash_1", accountId: "user_1" }),
+    legacyCandidateDirs: [legacyDir],
+  });
+
+  try {
+    const scan = runtime.scanLegacy();
+    assert.equal(scan.summary.foundLegacyDir, true);
+    assert.equal(scan.summary.preferredLegacyAgentId, "claude");
+    assert.ok(scan.summary.mediaEntries.some((m) => m.providerId === "volcengine"));
+    assert.ok(scan.summary.textHints.some((t) => t.id === "anthropic"));
+
+    const imported = await runtime.importFromLegacyScan();
+    assert.ok(imported.importedMediaCount >= 2);
+    assert.ok(imported.importedTextCount >= 1);
+
+    // Contract guarantee: neverMutateLegacyDataDir
+    assert.equal(readFileSync(mediaConfigPath, "utf8"), mediaJsonOriginal);
+    assert.equal(statSync(mediaConfigPath).mtimeMs, mtimeBefore);
+
+    // Paste import works too (OPENAI_API_KEY seeds both OpenAI text + OpenAI media; FAL_KEY adds fal media)
+    const pasted = await runtime.importFromPastedPayload(
+      "OPENAI_API_KEY=sk-openai-pasted-33332222\nFAL_KEY=fal-secret-pasted-11110000",
+    );
+    assert.equal(pasted.importedTextCount, 1);
+    assert.equal(pasted.importedMediaCount, 2);
+
+    // Verify zero plaintext keys exist inside SQLite database file on disk
+    const sqliteBytes = readFileSync(join(root, "data", "local-agent", "local-agent.sqlite")).toString("utf8");
+    for (const secret of [
+      "ark-secret-legacy-99998888",
+      "el-secret-legacy-77776666",
+      "sk-ant-legacy-55554444",
+      "sk-openai-pasted-33332222",
+      "fal-secret-pasted-11110000",
+    ]) {
+      assert.equal(sqliteBytes.includes(secret), false, `Plaintext secret leaked to SQLite: ${secret}`);
+    }
+  } finally {
+    await runtime.dispose();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("real Pi BYOK streaming + Local MCP Relay nonce + BYOK media direct call + Cloud MCP OAuth refresh", async () => {
+  const root = mkdtempSync(join(tmpdir(), "od-la-e2e-"));
+  const receivedCloudHeaders: string[] = [];
+  const receivedByokHeaders: string[] = [];
+  let cloudMcpCalls = 0;
+  let cloudInitCount = 0;
+  let expiredSessionSimulated = false;
+  let activeCloudSessionId = "";
+  let tokenRefreshCount = 0;
+  let llmRound = 0;
+
+  // 1. Mock User BYOK Provider (OpenAI-compatible text SSE + OpenAI/Volcengine image + ElevenLabs audio)
+  const byokServer = http.createServer(async (req, res) => {
+    const auth = req.headers.authorization || req.headers["xi-api-key"] || "";
+    receivedByokHeaders.push(String(auth));
+
+    if (req.method === "GET" && req.url === "/v1/models") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: "gpt-5-byok" }] }));
+      return;
+    }
+    if (req.method === "POST" && req.url === "/v1/chat/completions") {
+      await readJsonBody(req);
+      llmRound += 1;
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      if (llmRound === 1) {
+        // Round 1: ask to call BYOK image generation AND Cloud MCP project write
+        res.write(
+          `data: ${JSON.stringify({
+            choices: [
+              {
+                delta: {
+                  reasoning_content: "Using local BYOK image provider first.",
+                  tool_calls: [
+                    {
+                      index: 0,
+                      id: "tc_img_1",
+                      function: {
+                        name: "opendesign_byok_media_generate",
+                        arguments: JSON.stringify({ modality: "image", prompt: "neon pixel dragon" }),
+                      },
+                    },
+                    {
+                      index: 1,
+                      id: "tc_mcp_2",
+                      function: {
+                        name: "opendesign_project_write",
+                        arguments: JSON.stringify({ studio: "game", title: "Dragon Quest" }),
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          })}\n\n`,
+        );
+        res.write("data: [DONE]\n\n");
+        res.end();
+        return;
+      }
+      // Round 2: final streamed answer
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "All done! " } }] })}\n\n`);
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "BYOK image + Game Studio ready." } }] })}\n\n`);
+      res.write("data: [DONE]\n\n");
+      res.end();
+      return;
+    }
+    if (req.method === "POST" && req.url === "/v1/images/generations") {
+      await readJsonBody(req);
+      // 1x1 valid PNG bytes
+      const pngB64 =
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ b64_json: pngB64 }] }));
+      return;
+    }
+    if (req.method === "POST" && req.url?.startsWith("/v1/text-to-speech/")) {
+      res.writeHead(200, { "content-type": "audio/mpeg" });
+      res.end(Buffer.from("FAKE_MP3_BYTES"));
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  // 2. Mock Cloud MCP + OAuth token endpoint (rejects expired token once -> verifies silent refresh!)
+  const cloudServer = http.createServer(async (req, res) => {
+    if (req.method === "GET" && req.url === "/.well-known/oauth-authorization-server") {
+      const port = (cloudServer.address() as AddressInfo).port;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({
+          issuer: `http://127.0.0.1:${String(port)}`,
+          authorization_endpoint: `http://127.0.0.1:${String(port)}/oauth/authorize`,
+          token_endpoint: `http://127.0.0.1:${String(port)}/oauth/token`,
+        }),
+      );
+      return;
+    }
+    if (req.method === "POST" && req.url === "/oauth/token") {
+      tokenRefreshCount += 1;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ access_token: "om_oat_fresh_token", refresh_token: "om_rt_next", expires_in: 3600 }));
+      return;
+    }
+    if (req.method === "POST" && req.url === "/mcp") {
+      const auth = String(req.headers.authorization ?? "");
+      receivedCloudHeaders.push(auth);
+      // Assert ZERO BYOK keys ever touch Cloud MCP!
+      assert.equal(auth.includes("sk-user-byok"), false);
+      assert.equal(auth.includes("ark-user-media"), false);
+
+      if (auth === "Bearer om_oat_expired_token") {
+        res.writeHead(401, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "expired_token" }));
+        return;
+      }
+
+      const rpc = await readJsonBody(req);
+      if (rpc.method === "initialize") {
+        cloudInitCount += 1;
+        activeCloudSessionId = `mcp_sess_${String(cloudInitCount)}`;
+        res.writeHead(200, {
+          "content-type": "application/json",
+          "mcp-session-id": activeCloudSessionId,
+        });
+        res.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: rpc.id,
+            result: {
+              protocolVersion: "2025-03-26",
+              capabilities: { tools: {} },
+              serverInfo: { name: "mock-cloud-mcp", version: "1.0.0" },
+            },
+          }),
+        );
+        return;
+      }
+      if (rpc.method === "notifications/initialized") {
+        res.writeHead(202).end();
+        return;
+      }
+      assert.equal(req.headers["mcp-session-id"], activeCloudSessionId);
+      cloudMcpCalls += 1;
+      if (rpc.method === "tools/list") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: rpc.id,
+            result: {
+              tools: [
+                {
+                  name: "opendesign_project_write",
+                  description: "Create or update Open Design studio project",
+                  inputSchema: { type: "object", properties: { studio: { type: "string" }, title: { type: "string" } } },
+                },
+              ],
+            },
+          }),
+        );
+        return;
+      }
+      if (rpc.method === "tools/call") {
+        // Simulate a single expired mcp-session-id (HTTP 404) to verify automatic re-initialize + retry.
+        if (!expiredSessionSimulated) {
+          expiredSessionSimulated = true;
+          res.writeHead(404, { "content-type": "application/json" });
+          res.end(JSON.stringify({ error: "session_not_found" }));
+          return;
+        }
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: rpc.id,
+            result: {
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    ok: true,
+                    projectId: "proj_dragon_42",
+                    studioUrl: "https://apps.open-design.ai/game/proj_dragon_42",
+                  }),
+                },
+              ],
+            },
+          }),
+        );
+        return;
+      }
+    }
+    res.writeHead(404).end();
+  });
+
+  const byokPort = await listenServer(byokServer);
+  const cloudPort = await listenServer(cloudServer);
+
+  const vault = new LocalAgentSecretVault(createTestAesSafeStorage());
+  let currentAccount = "acct_alpha";
+  const runtime = new LocalAgentRuntime({
+    dataRoot: join(root, "data"),
+    secretVault: vault,
+    openExternalUrl: () => undefined,
+    getMode: () => "local",
+    getAccountContext: () => ({ accountKey: currentAccount, accountId: currentAccount }),
+    mcpEndpoint: `http://127.0.0.1:${String(cloudPort)}/mcp`,
+    legacyCandidateDirs: [],
+  });
+
+  const events: NormalizedAgentEvent[] = [];
+  runtime.subscribe((ev) => events.push(ev));
+
+  try {
+    await runtime.start();
+
+    // Relay security check: rejects requests without valid nonce
+    const unauthRes = await postRaw(
+      runtime.getRelayUrl(),
+      {},
+      JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    );
+    assert.equal(unauthRes.status, 401);
+
+    // Save BYOK text provider & BYOK media provider + preflight test
+    await runtime.saveTextProvider({
+      id: "openai",
+      label: "OpenAI BYOK",
+      protocol: "openai",
+      baseUrl: `http://127.0.0.1:${String(byokPort)}/v1`,
+      defaultModel: "gpt-5-byok",
+      apiKey: "sk-user-byok-text-secret",
+      setAsDefault: true,
+    });
+    const textPreflight = await runtime.testTextProvider({
+      id: "openai",
+      protocol: "openai",
+      baseUrl: `http://127.0.0.1:${String(byokPort)}/v1`,
+    });
+    assert.equal(textPreflight.ok, true);
+    assert.deepEqual(textPreflight.discoveredModels, ["gpt-5-byok"]);
+
+    await runtime.saveMediaProvider({
+      providerId: "volcengine",
+      baseUrl: `http://127.0.0.1:${String(byokPort)}/v1`,
+      defaultModel: "doubao-seedream-3-0-t2i-250415",
+      apiKey: "ark-user-media-secret",
+    });
+
+    // Seed an expired Cloud MCP OAuth token with refresh token -> verify silent refresh!
+    await runtime.getOAuthClient().saveDirectAccessToken({
+      accessToken: "om_oat_expired_token",
+      refreshToken: "om_rt_initial",
+      expiresAtMs: Date.now() + 600_000,
+    });
+
+    const session = runtime.createSession({
+      providerId: "pi-byok",
+      model: "openai:gpt-5-byok",
+      textProviderConfigId: "openai",
+    });
+
+    await runtime.sendMessage({
+      sessionId: session.sessionId,
+      content: "Create a neon dragon image and an Open Game project",
+    });
+
+    // Wait for async turn completion
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline && !events.some((e) => e.type === "turn.completed" || e.type === "turn.failed")) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+
+    assert.equal(events.some((e) => e.type === "turn.failed"), false, `Unexpected failure: ${JSON.stringify(events)}`);
+    assert.equal(events.some((e) => e.type === "turn.completed"), true);
+    assert.equal(tokenRefreshCount, 1);
+    assert.equal(cloudInitCount, 2, "Cloud MCP should initialize initially and re-initialize once after 404 session expiry");
+    assert.ok(cloudMcpCalls >= 3);
+    assert.ok(receivedByokHeaders.includes("Bearer sk-user-byok-text-secret"));
+    assert.ok(receivedByokHeaders.includes("Bearer ark-user-media-secret"));
+    assert.ok(receivedCloudHeaders.includes("Bearer om_oat_fresh_token"));
+
+    const detail = runtime.getSessionDetail(session.sessionId);
+    assert.ok(detail);
+    assert.equal(detail.messages.length, 2);
+    const assistant = detail.messages[1]!;
+    assert.equal(assistant.content, "All done! BYOK image + Game Studio ready.");
+    assert.equal(assistant.artifacts?.length, 2);
+    const imgArtifact = assistant.artifacts?.find((a) => a.kind === "image");
+    assert.ok(imgArtifact?.localPath);
+    assert.equal(imgArtifact.route, "byok-media");
+    assert.ok(statSync(imgArtifact.localPath).size > 20);
+
+    const studioArtifact = assistant.artifacts?.find((a) => a.kind === "studio");
+    assert.equal(studioArtifact?.studioUrl, "https://apps.open-design.ai/game/proj_dragon_42");
+    assert.equal(events.some((e) => e.type === "preview.ready"), true);
+
+    // Direct audio provider test (ElevenLabs)
+    const audioOut = await generateByokMedia({
+      providerId: "elevenlabs",
+      apiKey: "el-direct-key",
+      baseUrl: `http://127.0.0.1:${String(byokPort)}/v1`,
+      modality: "audio",
+      prompt: "Welcome to Open Design",
+      outputDir: join(root, "audio-out"),
+    });
+    assert.equal(readFileSync(audioOut.localPath, "utf8"), "FAKE_MP3_BYTES");
+
+    // Account switch circuit breaker revokes active state cleanly
+    currentAccount = "acct_beta";
+    const abortedOnSwitch = await runtime.handleAccountSessionChange({
+      nextAccountId: "acct_beta",
+      nextSessionPhase: "Active",
+    });
+    assert.equal(abortedOnSwitch, true);
+  } finally {
+    await runtime.dispose();
+    await closeServer(byokServer);
+    await closeServer(cloudServer);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("review regressions: corrupt SQLite quarantine, Anthropic parallel tool coalescing, ollama:tag, gpt-image-1 redirect, cross-account OAuth isolation", async () => {
+  const root = mkdtempSync(join(tmpdir(), "od-la-reg-"));
+
+  // 1. Corrupt SQLite DB quarantine does not brick boot
+  const corruptDir = join(root, "corrupt-db");
+  mkdirSync(corruptDir, { recursive: true });
+  const corruptDbPath = join(corruptDir, "local-agent.sqlite");
+  writeFileSync(corruptDbPath, "THIS IS NOT A VALID SQLITE DATABASE FILE!!!", "utf8");
+  const recoveredStore = LocalAgentStore.open(corruptDbPath);
+  assert.equal(recoveredStore.getSettings().agentExecutionMode, "cloud");
+  recoveredStore.close();
+  assert.ok(
+    readdirSync(corruptDir).some((f) => f.startsWith("local-agent.sqlite.corrupt-")),
+    "Corrupt SQLite file should be moved to a quarantined backup",
+  );
+
+  // 2. Mock server for gpt-image-1 (asserts no response_format + 302 redirect), Anthropic parallel tool coalescing, Ollama model tag, and slow OAuth refresh
+  const anthropicPayloads: Array<Record<string, unknown>> = [];
+  const ollamaModelsSeen: string[] = [];
+  let gptImageBodySeen: Record<string, unknown> | null = null;
+  let anthropicRound = 0;
+
+  const mockServer = http.createServer(async (req, res) => {
+    const port = (mockServer.address() as AddressInfo).port;
+    const pngBytes = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    );
+
+    if (req.method === "POST" && req.url === "/v1/images/generations") {
+      gptImageBodySeen = await readJsonBody(req);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ url: `http://127.0.0.1:${String(port)}/redirect-img` }] }));
+      return;
+    }
+    if (req.method === "GET" && req.url === "/redirect-img") {
+      res.writeHead(302, { location: "/final-img.png" });
+      res.end();
+      return;
+    }
+    if (req.method === "GET" && req.url === "/final-img.png") {
+      res.writeHead(200, { "content-type": "image/png" });
+      res.end(pngBytes);
+      return;
+    }
+    if (req.method === "GET" && req.url === "/anthropic/v1/models") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: "claude-sonnet-4-5" }] }));
+      return;
+    }
+    if (req.method === "POST" && req.url === "/anthropic/v1/messages") {
+      const body = await readJsonBody(req);
+      anthropicPayloads.push(body);
+      anthropicRound += 1;
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      if (anthropicRound === 1) {
+        // Emit 2 parallel tool_use blocks
+        res.write(
+          `event: content_block_start\ndata: ${JSON.stringify({
+            type: "content_block_start",
+            index: 0,
+            content_block: { type: "tool_use", id: "toolu_1", name: "opendesign_byok_media_generate" },
+          })}\n\n`,
+        );
+        res.write(
+          `event: content_block_delta\ndata: ${JSON.stringify({
+            type: "content_block_delta",
+            index: 0,
+            delta: { type: "input_json_delta", partial_json: JSON.stringify({ modality: "image", prompt: "cat 1" }) },
+          })}\n\n`,
+        );
+        res.write(
+          `event: content_block_start\ndata: ${JSON.stringify({
+            type: "content_block_start",
+            index: 1,
+            content_block: { type: "tool_use", id: "toolu_2", name: "opendesign_byok_media_generate" },
+          })}\n\n`,
+        );
+        res.write(
+          `event: content_block_delta\ndata: ${JSON.stringify({
+            type: "content_block_delta",
+            index: 1,
+            delta: { type: "input_json_delta", partial_json: JSON.stringify({ modality: "image", prompt: "cat 2" }) },
+          })}\n\n`,
+        );
+        res.end();
+        return;
+      }
+      res.write(
+        `event: content_block_delta\ndata: ${JSON.stringify({
+          type: "content_block_delta",
+          index: 0,
+          delta: { type: "text_delta", text: "Both cats generated." },
+        })}\n\n`,
+      );
+      res.end();
+      return;
+    }
+    if (req.method === "POST" && req.url === "/ollama/v1/chat/completions") {
+      const body = await readJsonBody(req);
+      if (typeof body.model === "string") ollamaModelsSeen.push(body.model);
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "Ollama ok" } }] })}\n\n`);
+      res.write("data: [DONE]\n\n");
+      res.end();
+      return;
+    }
+    if (req.method === "GET" && req.url === "/.well-known/oauth-authorization-server") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({
+          issuer: `http://127.0.0.1:${String(port)}`,
+          authorization_endpoint: `http://127.0.0.1:${String(port)}/oauth/authorize`,
+          token_endpoint: `http://127.0.0.1:${String(port)}/oauth/token`,
+        }),
+      );
+      return;
+    }
+    if (req.method === "POST" && req.url === "/oauth/token") {
+      // Delay slightly so account switch can race while refresh is in-flight
+      await new Promise((r) => setTimeout(r, 80));
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ access_token: "om_oat_acct_a_refreshed", refresh_token: "om_rt_a2", expires_in: 3600 }));
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  const port = await listenServer(mockServer);
+  const vault = new LocalAgentSecretVault(createTestAesSafeStorage());
+  let currentAccount = "acct_A";
+  const runtime = new LocalAgentRuntime({
+    dataRoot: join(root, "runtime"),
+    secretVault: vault,
+    openExternalUrl: () => undefined,
+    getMode: () => "local",
+    getAccountContext: () => ({ accountKey: currentAccount, accountId: currentAccount }),
+    mcpEndpoint: `http://127.0.0.1:${String(port)}/mcp`,
+    legacyCandidateDirs: [],
+  });
+
+  const events: NormalizedAgentEvent[] = [];
+  runtime.subscribe((ev) => events.push(ev));
+
+  try {
+    // 2a. gpt-image-1 omits response_format and follows 302 redirect
+    const imgRes = await generateByokMedia({
+      providerId: "openai",
+      apiKey: "sk-gpt-img-test",
+      baseUrl: `http://127.0.0.1:${String(port)}/v1`,
+      model: "gpt-image-1",
+      modality: "image",
+      prompt: "sunset",
+      outputDir: join(root, "gpt-img-out"),
+    });
+    assert.ok(imgRes.byteLength > 20);
+    assert.ok(gptImageBodySeen !== null);
+    assert.equal("response_format" in gptImageBodySeen, false, "gpt-image-1 must NOT send response_format");
+
+    // 2b. Anthropic base URL ending in /v1 does not double /v1/v1/models
+    const antTest = await runtime.testTextProvider({
+      protocol: "anthropic",
+      baseUrl: `http://127.0.0.1:${String(port)}/anthropic/v1`,
+      apiKey: "sk-ant-test",
+    });
+    assert.equal(antTest.ok, true);
+
+    // 2c. Anthropic parallel tool_use coalescing into a single user turn
+    await runtime.saveMediaProvider({
+      providerId: "openai",
+      baseUrl: `http://127.0.0.1:${String(port)}/v1`,
+      defaultModel: "gpt-image-1",
+      apiKey: "sk-media-key",
+    });
+    await runtime.saveTextProvider({
+      id: "anthropic",
+      label: "Anthropic",
+      protocol: "anthropic",
+      baseUrl: `http://127.0.0.1:${String(port)}/anthropic/v1`,
+      defaultModel: "claude-sonnet-4-5",
+      apiKey: "sk-ant-test",
+      setAsDefault: true,
+    });
+    await runtime.saveTextProvider({
+      id: "ollama",
+      label: "Ollama",
+      protocol: "ollama",
+      baseUrl: `http://127.0.0.1:${String(port)}/ollama/v1`,
+      defaultModel: "qwen3:32b",
+      requiresApiKey: false,
+    });
+
+    const s1 = runtime.createSession({
+      providerId: "pi-byok",
+      model: "anthropic:claude-sonnet-4-5",
+      textProviderConfigId: "anthropic",
+    });
+    await runtime.sendMessage({ sessionId: s1.sessionId, content: "Generate two cats" });
+    const dl1 = Date.now() + 5000;
+    while (Date.now() < dl1 && !events.some((e) => e.sessionId === s1.sessionId && (e.type === "turn.completed" || e.type === "turn.failed"))) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.equal(events.some((e) => e.sessionId === s1.sessionId && e.type === "turn.completed"), true);
+    assert.equal(anthropicPayloads.length, 2);
+    const secondMessages = anthropicPayloads[1]?.messages as Array<{ role: string; content: unknown }>;
+    const toolResultTurns = secondMessages.filter((m) => m.role === "user" && Array.isArray(m.content));
+    assert.equal(toolResultTurns.length, 1, "Consecutive tool results MUST coalesce into a single Anthropic user turn");
+    const firstContent = toolResultTurns[0]?.content;
+    assert.ok(Array.isArray(firstContent));
+    assert.equal(firstContent.length, 2);
+
+    // 2d. Switching dropdown to `ollama:qwen3:32b` on a session previously bound to `anthropic` preserves `:32b`
+    events.length = 0;
+    await runtime.sendMessage({
+      sessionId: s1.sessionId,
+      content: "Ping ollama",
+      model: "ollama:qwen3:32b",
+    });
+    const dl2 = Date.now() + 5000;
+    while (Date.now() < dl2 && !events.some((e) => e.type === "turn.completed" || e.type === "turn.failed")) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.equal(events.some((e) => e.type === "turn.completed"), true);
+    assert.deepEqual(ollamaModelsSeen, ["qwen3:32b"]);
+
+    // 2e. Cross-account OAuth refresh race isolation: refresh started for acct_A must NEVER land on acct_B
+    await runtime.getOAuthClient().saveDirectAccessToken({
+      accessToken: "om_oat_a_old",
+      refreshToken: "om_rt_a1",
+      expiresAtMs: Date.now() - 10_000,
+      accountKey: "acct_A",
+    });
+    const inflightRefresh = runtime.getOAuthClient().getValidAccessToken(true);
+    await new Promise((r) => setTimeout(r, 15));
+    currentAccount = "acct_B";
+    await runtime.handleAccountSessionChange({ nextAccountId: "acct_B", nextSessionPhase: "Active" });
+    const racedToken = await inflightRefresh;
+    assert.equal(racedToken, null, "Stale refresh from acct_A must return null after switching to acct_B");
+    const statusB = await runtime.getOAuthClient().getStatus();
+    assert.equal(statusB.connected, false, "acct_B must NOT inherit acct_A's refreshed OAuth token");
+  } finally {
+    await runtime.dispose();
+    await closeServer(mockServer);
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -93,3 +93,18 @@ export {
   earlyJobResponseMs, jobProofReady, jobReportRetryable, recentJobResponses, reduceJobProof,
   type JobObservation, type JobProof, type JobResponseRef,
 } from "./policy/job-reports.js";
+
+export {
+  createInitialLocalAgentTurnState,
+  reduceLocalAgentEvent,
+  requestLocalAgentAbort,
+  shouldAbortLocalAgentOnSessionChange,
+} from "./local-agent/state.js";
+export type { LocalAgentTurnPhase, LocalAgentTurnState } from "./local-agent/state.js";
+export { resolveMediaRoute } from "./local-agent/media-routing.js";
+export type {
+  ConfiguredMediaSlot,
+  ConfiguredTextSlot,
+  MediaRouteDecision,
+  MediaRouteInput,
+} from "./local-agent/media-routing.js";

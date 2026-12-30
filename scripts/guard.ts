@@ -56,7 +56,7 @@ const testFile = /\.test\.[cm]?[jt]sx?$/;
 const roots = ["packages/bridge-contract", "packages/desktop-core", "packages/desktop-adapters", "apps/desktop"];
 const bands = new Map<string, number>([
   ["os-security", 0], ["redaction", 0], ["storage", 1],
-  ["transfer", 2], ["updater", 2], ["legacy", 2], ["telemetry", 2], ["observability", 2],
+  ["transfer", 2], ["updater", 2], ["legacy", 2], ["telemetry", 2], ["observability", 2], ["local-agent", 2],
 ]);
 const slice = /^packages\/desktop-core\/src\/reducer\/(boot|session|quit|outbox|updater)(?:\.|$)/;
 const pureBuiltins = new Set(["crypto", "async_hooks"]);

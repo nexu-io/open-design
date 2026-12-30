@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const VIEW_ROLES = [
   "studio-main",
+  "local-agent-workbench",
   "tv-isolated",
   "recovery-workbench",
   "dev-env-switcher",

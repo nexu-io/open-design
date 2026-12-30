@@ -40,7 +40,14 @@ export function hardwareAccelerationEnabled(): boolean {
   return read().hardwareAcceleration;
 }
 
-export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: boolean, reports?: HealthReports, jobs = false): MenuItemConstructorOptions {
+export function preferencesMenu(
+  win: BrowserWindow,
+  zh: boolean,
+  forcedOff: boolean,
+  reports?: HealthReports,
+  jobs = false,
+  localAgentMenu?: { readonly item: MenuItemConstructorOptions; readonly isLocalMode: () => boolean },
+): MenuItemConstructorOptions {
   const login = loginItem(app, process.platform, process.execPath, process.env.LOCALAPPDATA);
   let showing = false;
   const available = () => !win.isDestroyed() && win.isEnabled() && !showing;
@@ -150,8 +157,15 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
     }),
   });
   items.push(...nativeOptions(win, zh, available, notice));
+  if (localAgentMenu) {
+    items.push({ type: "separator" }, localAgentMenu.item);
+  }
   const submenu = Menu.buildFromTemplate(items);
   function refresh(): void {
+    if (localAgentMenu) {
+      const toggleItem = submenu.items.find((entry) => entry.id === "local-agent-mode-toggle");
+      if (toggleItem) toggleItem.checked = localAgentMenu.isLocalMode();
+    }
     if (reports) {
       const item = submenu.items[3]!;
       item.checked = reports.status === "on";
