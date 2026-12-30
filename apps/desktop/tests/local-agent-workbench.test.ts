@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -218,6 +218,13 @@ test("loopback local agent daemon enforces Host/Origin, single-use nonce handsha
   try {
     const port = await daemon.start();
     const origin = "https://open-design.ai";
+    const ownSession = runtime.createSession({ providerId: "pi-byok", model: "openai:gpt-5" });
+    const otherSession = runtime.createSession({ providerId: "pi-byok", model: "openai:gpt-5" });
+    const mediaRoot = runtime.getMediaRootDir();
+    mkdirSync(join(mediaRoot, ownSession.sessionId), { recursive: true });
+    mkdirSync(join(mediaRoot, otherSession.sessionId), { recursive: true });
+    writeFileSync(join(mediaRoot, ownSession.sessionId, "own.png"), "own-media");
+    writeFileSync(join(mediaRoot, otherSession.sessionId, "secret.png"), "other-media");
 
     // 1. DNS-rebinding Host header spoofing is rejected with 403
     const badHost = await loopbackRequest({
@@ -314,6 +321,37 @@ test("loopback local agent daemon enforces Host/Origin, single-use nonce handsha
       },
     });
     assert.equal(traversal.status, 403);
+    const ownedMedia = await loopbackRequest({
+      port,
+      method: "GET",
+      path: `/v1/media/${ownSession.sessionId}/own.png`,
+      headers: {
+        Origin: origin,
+        "X-OD-Local-Agent-Token": hsData.sessionToken,
+      },
+    });
+    assert.equal(ownedMedia.status, 200);
+    assert.equal(ownedMedia.text, "own-media");
+    const crossSessionTraversal = await loopbackRequest({
+      port,
+      method: "GET",
+      path: `/v1/media/${ownSession.sessionId}/..%2F${otherSession.sessionId}/secret.png`,
+      headers: {
+        Origin: origin,
+        "X-OD-Local-Agent-Token": hsData.sessionToken,
+      },
+    });
+    assert.equal(crossSessionTraversal.status, 403);
+    const encodedSessionTraversal = await loopbackRequest({
+      port,
+      method: "GET",
+      path: `/v1/media/${ownSession.sessionId}%2F..%2F${otherSession.sessionId}%2Fsecret.png`,
+      headers: {
+        Origin: origin,
+        "X-OD-Local-Agent-Token": hsData.sessionToken,
+      },
+    });
+    assert.equal(encodedSessionTraversal.status, 403);
 
     // 8. Non-localAgent.* capabilities are rejected with 403
     const forbiddenCap = await loopbackRequest({

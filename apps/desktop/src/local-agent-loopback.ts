@@ -63,18 +63,31 @@ export function isAllowedStudioOrigin(rawOrigin: string | undefined, allowLoopba
   }
 }
 
-function safeResolveUnder(rootDir: string, rawPath: string): string | null {
+function decodeMediaPath(rawRelPath: string): { readonly sessionId: string; readonly relativeFile: string } | null {
   let decoded: string;
   try {
-    decoded = decodeURIComponent(rawPath).replace(/^\/+/, "");
+    decoded = decodeURIComponent(rawRelPath);
   } catch {
     // fail-open: reject malformed percent-encoded paths
     return null;
   }
-  if (!decoded) return null;
+  if (!decoded || decoded.startsWith("/") || decoded.includes("\0")) return null;
+  const segments = decoded.split("/");
+  const sessionId = segments.shift() ?? "";
+  if (!sessionId || sessionId === "." || sessionId === ".." || sessionId === "shared" || sessionId.includes("\\")) {
+    return null;
+  }
+  if (segments.length === 0) return null;
+  for (const segment of segments) {
+    if (!segment || segment === "." || segment === ".." || segment.includes("\\")) return null;
+  }
+  return { sessionId, relativeFile: segments.join("/") };
+}
+
+function safeResolveUnder(rootDir: string, relativeFile: string): string | null {
   try {
     const canonicalRoot = realpathSync(rootDir);
-    return resolveSafeFilePath(resolve(canonicalRoot, decoded), canonicalRoot);
+    return resolveSafeFilePath(resolve(canonicalRoot, relativeFile), canonicalRoot);
   } catch {
     // fail-open: deny missing or escaping paths
     return null;
@@ -280,13 +293,16 @@ export function createLoopbackLocalAgentServer(options: LoopbackDaemonServerOpti
 
     if (parsed.pathname.startsWith("/v1/media/") && req.method === "GET") {
       const relPath = parsed.pathname.slice("/v1/media/".length);
-      const firstSegment = relPath.split("/")[0]?.trim() ?? "";
+      const mediaPath = decodeMediaPath(relPath);
       // Enforce per-account ownership: session media directories must belong to the active account.
-      if (!firstSegment || firstSegment === "shared" || !runtime.getSessionDetail(firstSegment)) {
+      if (!mediaPath || !runtime.getSessionDetail(mediaPath.sessionId)) {
         writeJson(res, 403, { ok: false, error: { code: "FORBIDDEN", message: "Forbidden media path" } }, origin);
         return;
       }
-      const filePath = safeResolveUnder(runtime.getMediaRootDir(), relPath);
+      const filePath = safeResolveUnder(
+        resolve(runtime.getMediaRootDir(), mediaPath.sessionId),
+        mediaPath.relativeFile,
+      );
       if (!filePath) {
         writeJson(res, 403, { ok: false, error: { code: "FORBIDDEN", message: "Forbidden media path" } }, origin);
         return;
