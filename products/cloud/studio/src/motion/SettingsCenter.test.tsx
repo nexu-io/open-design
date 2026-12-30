@@ -226,6 +226,35 @@ it.each([
   expect(html).toContain(`aria-label="${product}"`);
 });
 
+it('uses OpenDesign About identity inside the desktop client even when cloud diskless mode is false', () => {
+  setCachedCloudDisklessMode(false);
+  window.__OPENMOTION_HOST__ = {
+    info: async () => ({
+      hostKind: 'desktop',
+      shellVersion: '1.0.0',
+      contractVersion: '1.0.0',
+      platform: 'darwin',
+      arch: 'arm64',
+      releaseChannel: 'stable',
+      isPackaged: true,
+    }),
+    capabilities: async () => [],
+    invoke: vi.fn(),
+    subscribe: () => () => {},
+  };
+  try {
+    const html = renderToStaticMarkup(
+      <I18nProvider initialLocale="zh-CN">
+        <SettingsCenter section="about" onSection={() => {}} openConnections={() => {}} />
+      </I18nProvider>,
+    );
+    expect(html).toContain('关于 OpenDesign');
+    expect(html).not.toContain('关于 OpenMotion');
+  } finally {
+    delete window.__OPENMOTION_HOST__;
+  }
+});
+
 it('falls back to the liveness probe version when the readiness health check fails in cloud mode (OPEND-6661)', async () => {
   setCachedCloudDisklessMode(true);
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {

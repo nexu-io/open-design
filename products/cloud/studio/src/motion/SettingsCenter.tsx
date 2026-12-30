@@ -52,11 +52,13 @@ const cloudModelKinds = ['image', 'video', 'audio'] as const;
 export function SettingsCenter({ openFreeImages, section: requestedSection, onSection: onSectionRaw, onBack, onHome, openConnections, providerId, onProviderChange, mcp, hasProject = false }: { openFreeImages?: (modelId: string) => void; hasProject?: boolean; section: SettingsSection; onSection: (section: SettingsSection) => void; onBack?: () => void; onHome?: () => void; openConnections: (entry: McpEntry) => void; providerId?: string | null; onProviderChange?: (id: string | null) => void; mcp?: ReactNode }) {
   const localAgentsEnabled = useCloudFeatureEnabled('localAgents');
   const desktopLocalAgent = useDesktopLocalAgent();
-  const showLocalAgents = localAgentsEnabled || desktopLocalAgent.available || desktopLocalAgent.connecting;
+  const desktopLocalActive = desktopLocalAgent.available || desktopLocalAgent.connecting;
+  const showLocalAgents = localAgentsEnabled || desktopLocalActive;
   const modelProvidersEnabled = useCloudFeatureEnabled('modelProviders');
   const cloudDiskless = useCloudDisklessMode();
+  const openDesignBrand = cloudDiskless || isDesktopApp() || desktopLocalActive;
   const section = cloudDiskless && requestedSection === 'privacy' ? 'general' : requestedSection;
-  const sections = visibleSettingsCenterSections(showLocalAgents, modelProvidersEnabled, cloudDiskless);
+  const sections = visibleSettingsCenterSections(showLocalAgents, modelProvidersEnabled, cloudDiskless, openDesignBrand);
   const { t } = useI18n();
   const [search, setSearch] = useState('');
   const filtered = rankSearchResults(sections, search, item => ({
@@ -105,7 +107,7 @@ export function SettingsCenter({ openFreeImages, section: requestedSection, onSe
       />
       <nav aria-label={t('Settings')} className="om-settings-sections">{filtered.map((item, index) => <div key={item.id}>{index > 0 && filtered[index - 1]?.group !== item.group && <Divider hairline="faint" className="my-1" />}{filtered[index - 1]?.group !== item.group && <p className="om-eyebrow">{t(item.group)}</p>}<Button variant="plain" className="om-nav-item" aria-current={section === item.id ? 'page' : undefined} onClick={event => { if (item.id === 'privacy' && section !== 'privacy') trackStudioClick('settings', 'privacy_settings', undefined, clickMethod(event)); onSection(item.id); }}><RemixIcon name={item.icon} size={16} /><span>{t(item.label)}</span></Button></div>)}{!filtered.length && <p className="om-muted">{t('No matching settings')}</p>}</nav>
     </aside></div></div>
-    <main key={section} className="om-settings-main" aria-label={t(settingsSectionLabel(section, showLocalAgents, modelProvidersEnabled, cloudDiskless))}>
+    <main key={section} className="om-settings-main" aria-label={t(settingsSectionLabel(section, showLocalAgents, modelProvidersEnabled, cloudDiskless, openDesignBrand))}>
       <SettingsSurfaceBoundary surface={`settings:${section}`}>
       {section === 'channels' ? <ChannelSettings /> : section === 'mcp' ? mcp : section === 'local' ? (desktopLocalAgent.available || desktopLocalAgent.connecting ? <DesktopLocalAgentSettings /> : <AgentSettings />) : section === 'providers' ? <ModelSettings key={section} openAccount={() => onSection('account')} providerId={providerId} onProviderChange={onProviderChange} />
         : section === 'account' || section === 'subscription' ? <AccountSettings openFreeImages={openFreeImages} key={section} subscription={section === 'subscription'} openProviders={() => onSection('providers')} onHome={onHome} />
@@ -114,7 +116,7 @@ export function SettingsCenter({ openFreeImages, section: requestedSection, onSe
         : section === 'appearance' ? <AppearanceSettings />
         : section === 'privacy' ? <div className="om-settings-page"><h1 className="om-title">{t('Privacy & data')}</h1><PrivacySettings embedded onClose={() => {}} /></div>
         : section === 'general' ? <GeneralSettings openConnections={() => openConnections('settings_general')} />
-        : <ResourceSettings about={section === 'about'} openConnections={() => openConnections('settings_resources')} />}
+        : <ResourceSettings about={section === 'about'} openConnections={() => openConnections('settings_resources')} openDesignBrand={openDesignBrand} />}
       </SettingsSurfaceBoundary>
     </main>
   </div>;
@@ -275,7 +277,7 @@ async function readDesktopVersion() {
   return version || (await getDesktopBridge()?.getAppInfo())?.appVersion?.trim();
 }
 
-function ResourceSettings({ about, openConnections }: { about: boolean; openConnections?: () => void }) {
+function ResourceSettings({ about, openConnections, openDesignBrand = false }: { about: boolean; openConnections?: () => void; openDesignBrand?: boolean }) {
   const { t, locale } = useI18n();
   const desktopApp = isDesktopApp();
   const cloud = useCloudDisklessMode();
@@ -341,12 +343,13 @@ function ResourceSettings({ about, openConnections }: { about: boolean; openConn
                 ? t('Auto-update applies to packaged desktop releases.')
                 : updater.state?.status === 'error'
                   ? updater.state.message || t('Update check failed')
-                  : t('Desktop updates keep OpenMotion and local MCP tools current.');
+                  : t('Desktop updates keep OpenDesign current.');
+  const useOpenDesignBrand = cloud || desktopApp || openDesignBrand;
   return <div className="om-settings-page">
-    <h1 className="om-title">{t(settingsSectionLabel(about ? 'about' : 'help', undefined, undefined, cloud))}</h1>
+    <h1 className="om-title">{t(settingsSectionLabel(about ? 'about' : 'help', undefined, undefined, cloud, useOpenDesignBrand))}</h1>
     {about && (
       <section className="om-card om-about-identity">
-        {cloud ? <BrandLogo variant="editor" /> : (
+        {useOpenDesignBrand ? <BrandLogo variant="editor" /> : (
           <>
             <h2 className="om-product-brand" aria-label="OpenMotion" />
             <p className="om-muted">{t('An editable workspace for AI video and motion.')}</p>
