@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
-import type { CloudDataOwner } from '../../shared/cloud-data-dir.ts';
 import {
   BUILTIN_WORKFLOW_APPS,
-  type WorkflowAppRunInput,
+  type DramaReviewVersions,
   type WorkflowAppRunRecord,
-  type WorkflowAppRunState,
 } from '../../shared/workflow-apps.ts';
 import { CloudError } from '../contracts/errors.ts';
-import type { Database } from '../db/client.ts';
+import { checkReviewBatch } from './workflow-app-drama-review.ts';
+import type { Database, DbExecutor } from '../db/client.ts';
 import { asInsert, asUpdate } from '../db/helpers.ts';
 import { workflowAppRuns, workflowApps } from '../db/schema/workflow-apps.ts';
 import {
@@ -21,17 +20,53 @@ import {
   toAppDefinition,
   toRunRecord,
   type WorkflowAppsStore,
+  type WorkflowRunStepResetter,
 } from './workflow-apps-store-shared.ts';
 
+async function approveRun(
+  executor: DbExecutor, existing: WorkflowAppRunRecord, feedback?: string, reviewVersions?: DramaReviewVersions,
+) {
+  const { runId } = existing;
+  if (existing.status !== 'awaiting_confirmation') {
+    throw new CloudError(
+      'VERSION_CONFLICT',
+      `Run ${runId} is not awaiting confirmation (status=${existing.status})`,
+      { status: 409 },
+    );
+  }
+  const nowIso = new Date().toISOString();
+  const nextState = buildConfirmedState(existing, feedback, nowIso, reviewVersions);
+  const [row] = await executor
+    .update(workflowAppRuns)
+    .set(
+      asUpdate(workflowAppRuns, {
+        status: 'running',
+        currentStep: 'shots',
+        state: nextState,
+        leaseOwner: null,
+        leaseUntil: null,
+        updatedAtMs: Date.now(),
+        updatedAt: sql`now()`,
+      }),
+    )
+    .where(
+      and(
+        eq(workflowAppRuns.workspaceId, existing.workspaceId),
+        eq(workflowAppRuns.appSlug, existing.appSlug),
+        eq(workflowAppRuns.runId, runId),
+        eq(workflowAppRuns.status, 'awaiting_confirmation'),
+        eq(workflowAppRuns.updatedAtMs, existing.updatedAtMs),
+      ),
+    )
+    .returning();
+  if (!row) throw new CloudError('VERSION_CONFLICT', 'The run changed before approval.', { status: 409 });
+  return toRunRecord(row);
+}
+
 export function createPgWorkflowAppsStore(db: Database): WorkflowAppsStore {
-  async function resetRunForStep(
-    owner: CloudDataOwner,
-    appSlug: string,
-    runId: string,
-    actionLabel: string,
-    currentStep: string,
-    compute: (existing: WorkflowAppRunRecord, nowIso: string) => { state: WorkflowAppRunState; input?: WorkflowAppRunInput },
-  ): Promise<WorkflowAppRunRecord | null> {
+  const resetRunForStep: WorkflowRunStepResetter = async (
+    owner, appSlug, runId, actionLabel, currentStep, compute,
+  ) => {
     const [existingRow] = await db
       .select()
       .from(workflowAppRuns)
@@ -55,14 +90,15 @@ export function createPgWorkflowAppsStore(db: Database): WorkflowAppsStore {
       .update(workflowAppRuns)
       .set(
         asUpdate(workflowAppRuns, {
-          status: 'running',
-          currentStep,
+          ...(next.review ? { mode: 'confirm_turnaround' as const } : {}),
+          status: next.review === 'ready' ? 'awaiting_confirmation' : 'running',
+          currentStep: next.review === 'ready' ? 'confirm_turnaround' : currentStep,
           ...(next.input ? { input: next.input } : {}),
           state: next.state,
           errorMessage: null,
           leaseOwner: null,
           leaseUntil: null,
-          updatedAtMs: Date.now(),
+          updatedAtMs: Math.max(existing.updatedAtMs + 1, Date.now()),
           updatedAt: sql`now()`,
         }),
       )
@@ -82,7 +118,7 @@ export function createPgWorkflowAppsStore(db: Database): WorkflowAppsStore {
       throw new CloudError('VERSION_CONFLICT', `Run ${runId} changed before ${actionLabel}`, { status: 409 });
     }
     return toRunRecord(row);
-  }
+  };
 
   return {
     async listApps(workspaceId) {
@@ -215,6 +251,15 @@ export function createPgWorkflowAppsStore(db: Database): WorkflowAppsStore {
       return row ? toRunRecord(row) : null;
     },
 
+    async renameRun(owner, appSlug, runId, title) {
+      // A display name change must not renew leases or change completion statistics.
+      const [row] = await db.update(workflowAppRuns).set({ title }).where(and(
+        eq(workflowAppRuns.workspaceId, owner.workspaceId), eq(workflowAppRuns.userId, owner.userId),
+        eq(workflowAppRuns.appSlug, appSlug), eq(workflowAppRuns.runId, runId),
+      )).returning();
+      return row ? toRunRecord(row) : null;
+    },
+
     async getRunWithActor(workspaceId, runId) {
       const [row] = await db
         .select()
@@ -322,6 +367,7 @@ export function createPgWorkflowAppsStore(db: Database): WorkflowAppsStore {
       if (patch.status !== undefined) updateFields.status = patch.status;
       if (patch.currentStep !== undefined) updateFields.currentStep = patch.currentStep;
       if (patch.state !== undefined) updateFields.state = patch.state;
+      if (patch.input !== undefined) updateFields.input = patch.input;
       if (patch.errorMessage !== undefined) updateFields.errorMessage = patch.errorMessage;
       if (patch.creditsCharged !== undefined) updateFields.creditsCharged = patch.creditsCharged;
       if (patch.releaseLease) {
@@ -345,44 +391,13 @@ export function createPgWorkflowAppsStore(db: Database): WorkflowAppsStore {
       return row ? toRunRecord(row) : null;
     },
 
-    async confirmRunCheckpoint(owner, appSlug, runId, feedback) {
+    async confirmRunCheckpoint(owner, appSlug, runId, feedback, reviewVersions) {
       const existing = await this.getRun(owner, appSlug, runId);
       if (!existing) return null;
-      if (existing.status !== 'awaiting_confirmation') {
-        throw new CloudError(
-          'VERSION_CONFLICT',
-          `Run ${runId} is not awaiting confirmation (status=${existing.status})`,
-          { status: 409 },
-        );
-      }
-      const nowIso = new Date().toISOString();
-      const nextState = buildConfirmedState(existing, feedback, nowIso);
-      const [row] = await db
-        .update(workflowAppRuns)
-        .set(
-          asUpdate(workflowAppRuns, {
-            status: 'running',
-            currentStep: 'shots',
-            state: nextState,
-            leaseOwner: null,
-            leaseUntil: null,
-            updatedAtMs: Date.now(),
-            updatedAt: sql`now()`,
-          }),
-        )
-        .where(
-          and(
-            eq(workflowAppRuns.workspaceId, owner.workspaceId),
-            eq(workflowAppRuns.appSlug, appSlug),
-            eq(workflowAppRuns.runId, runId),
-            eq(workflowAppRuns.status, 'awaiting_confirmation'),
-          ),
-        )
-        .returning();
-      return row ? toRunRecord(row) : null;
+      return approveRun(db, existing, feedback, reviewVersions);
     },
 
-    async confirmRunsBatch(owner, appSlug, runIds, feedback, preflight) {
+    async confirmRunsBatch(owner, appSlug, runIds, feedback, preflight, reviewVersions) {
       const rows = await db
         .select()
         .from(workflowAppRuns)
@@ -394,13 +409,19 @@ export function createPgWorkflowAppsStore(db: Database): WorkflowAppsStore {
             ...(runIds && runIds.length > 0 ? [inArray(workflowAppRuns.runId, [...runIds])] : []),
           ),
         );
-      if (preflight) await preflight(rows.map(row => toRunRecord(row).input));
-      const updated: WorkflowAppRunRecord[] = [];
-      for (const row of rows) {
-        const res = await this.confirmRunCheckpoint(owner, appSlug, row.runId, feedback);
-        if (res) updated.push(res);
-      }
-      return updated;
+      const targets = rows.map(toRunRecord);
+      checkReviewBatch(targets, reviewVersions);
+      if (preflight) await preflight(targets);
+      if (!targets.length) return [];
+      // The preflight can race a replacement. Roll the entire approval back if
+      // a single snapshot is stale so a retry cannot accidentally spend twice.
+      return db.transaction(async tx => {
+        const updated: WorkflowAppRunRecord[] = [];
+        for (const run of targets.sort((a, b) => a.runId.localeCompare(b.runId))) {
+          updated.push(await approveRun(tx, run, feedback, reviewVersions?.[run.runId]));
+        }
+        return updated;
+      });
     },
 
     ...createWorkflowRunResetMethods(resetRunForStep),

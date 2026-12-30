@@ -141,6 +141,7 @@ export function forwardCloudBridgeExportFinished(
       workType: event.workType,
       surface: event.caller === 'external_client' ? 'external_mcp' : 'cloud_web',
       traceId: actor.traceId ?? event.exportId,
+      ...(actor.isSynthetic ? { isSynthetic: true } : {}),
     },
     exportFinishedProps(event),
     event.occurredAt ? { occurredAt: event.occurredAt } : undefined,

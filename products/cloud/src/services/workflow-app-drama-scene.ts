@@ -5,8 +5,9 @@ import { hasScope, type AuthContext } from '../contracts/auth.ts';
 import { CloudError } from '../contracts/errors.ts';
 import type { jobs } from '../db/schema/jobs.ts';
 import type { DramaAdRunnerContext } from './workflow-app-drama-ad.ts';
-import { parseMediaJobPayload, resolveLiveImageModel } from './workflow-app-runner-helpers.ts';
-import { validateReferenceImage } from './workflow-app-drama-references.ts';
+import { parseMediaJobPayload } from './workflow-app-runner-helpers.ts';
+import { parseDramaVisuals, dramaImagePrompt, dramaImageReferences } from './workflow-app-drama-visual.ts';
+import { sceneImageParameters, validateDramaImageReferences, validateReferenceImage } from './workflow-app-drama-references.ts';
 
 type SceneServices = Pick<DramaAdRunnerContext, 'mediaJobs' | 'listModels' | 'resolveProducts'>;
 const sceneRequestKey = (requestId: string) => 'drama_scene_' + requestId;
@@ -40,28 +41,34 @@ export async function dramaScene(
     raw = await deps.mediaJobs.getJob(actor, request.jobId);
   } else {
     const { requestId, imageModel, aspectRatio, description, script, confirmed } = request.order;
+    const visuals = parseDramaVisuals(request.order);
+    if (visuals.visualReferenceTargets?.includes('turnaround')) {
+      throw new CloudError('INVALID_ARGUMENT', 'Standalone scenes accept only scene references.', { status: 400 });
+    }
     if (confirmed !== true || !isUuid(requestId) || typeof imageModel !== 'string' || !imageModel.trim() ||
         (aspectRatio !== '9:16' && aspectRatio !== '16:9') || typeof description !== 'string' ||
-        typeof script !== 'string' || description.length > 1500 || (!description.trim() && !script.trim())) {
+        typeof script !== 'string' || description.length > 1500 ||
+        (!description.trim() && !script.trim() && !visuals.visualRequirements && !visuals.visualReferences?.length)) {
       throw new CloudError('INVALID_ARGUMENT', 'Confirm one scene image and provide the setting or script.', { status: 400 });
     }
     const model = (await deps.listModels?.(actor))?.find(m => m.modality === 'image' && m.id === imageModel);
     if (!model) throw new CloudError('INVALID_ARGUMENT', 'Choose an available scene image model.', { status: 400, details: { reason: 'scene_image_model' } });
-    const { parameters } = resolveLiveImageModel(model.modelId, [model], aspectRatio);
-    if (parameters.aspect_ratio && parameters.aspect_ratio !== aspectRatio) {
-      throw new CloudError('INVALID_ARGUMENT', 'Choose an image model supporting the requested aspect ratio.', { status: 400, details: { reason: 'scene_aspect_ratio' } });
-    }
-    const prompt = [
-      'Create one cinematic empty location reference for a narrative film in ' + aspectRatio + ' framing.',
+    const references = dramaImageReferences(visuals, 'scene');
+    const parameters = sceneImageParameters(model, aspectRatio, references.length > 0);
+    await validateDramaImageReferences(deps, actor, model, references);
+    const base = [
+      'Create one empty location reference in the requested style and ' + aspectRatio + ' framing.',
       'Show one coherent set in a wide establishing view. Establish door orientation, interior and exterior, stable landmarks, light direction and working space for actors. Respect physically plausible placement and the intended art style.',
       'Use the location description as the priority. If only a script is supplied, infer its primary recurring set. Treat dialogue as context only. No actors, merchandise, titles, overlays, panels or contact sheets.',
-      description.trim() ? 'Location description\n' + description.trim() : 'Script\n' + script.trim(),
+      description.trim() ? 'Location description\n' + description.trim() : script.trim() ? 'Script\n' + script.trim() : '',
     ].join('\n');
-    if (prompt.length > MAX_GENERATION_PROMPT_LENGTH) {
+    if (base.length > MAX_GENERATION_PROMPT_LENGTH) {
       throw new CloudError('INVALID_ARGUMENT', 'Enter a shorter scene description.', { status: 400, details: { reason: 'scene_description_length' } });
     }
+    const prompt = dramaImagePrompt(base, visuals, 'scene');
     raw = await deps.mediaJobs.submitGeneration(actor, {
       modality: 'image', mode: 'text-to-image', model: model.modelId, prompt, parameters,
+      ...(references.length && { references }),
       requestId: sceneRequestKey(requestId), name: 'Drama ad location',
     });
   }
