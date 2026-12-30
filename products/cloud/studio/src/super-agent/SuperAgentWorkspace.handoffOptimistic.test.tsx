@@ -411,7 +411,7 @@ it('restores draft and attachments when no local agent is ready for an auto-send
 
   await vi.waitFor(() => {
     expect(noAgentHarness.container.querySelector('.om-sa-home')).not.toBeNull();
-    expect(noAgentHarness.container.textContent).toContain('hero.png');
+    expect(noAgentHarness.container.querySelector('.om-sa-motion-media-thumb[aria-label="hero.png"]')).toBeTruthy();
   });
   expect(noAgentHarness.createBodies.length).toBe(0);
 });
@@ -434,7 +434,7 @@ it('restores draft and attachments when an auto-send chat creation fails', async
   });
   await vi.waitFor(() => {
     expect(failHarness.container.querySelector('.om-sa-home')).not.toBeNull();
-    expect(failHarness.container.textContent).toContain('bottle.png');
+    expect(failHarness.container.querySelector('.om-sa-motion-media-thumb[aria-label="bottle.png"]')).toBeTruthy();
   });
 });
 

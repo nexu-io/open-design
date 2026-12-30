@@ -3129,8 +3129,8 @@ button.om-sa-stream-title:hover:not(:disabled) {
   opacity: 0.68;
 }
 
-/* Prominent circular submit / stop button */
-.om-sa-send-btn {
+/* Home uses the shared PromptInput button styles. */
+.om-sa-send-btn:not(:where(.om-home-prompt *)) {
   width: var(--motion-control);
   height: var(--motion-control);
   min-width: var(--motion-control);
@@ -13728,7 +13728,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   }
 
   /* A transformed ancestor would anchor the floating composer to the gallery. */
-  .om-sa-stream-transition:has(.om-sa-dock-slot) {
+  .om-sa-stream-transition:has(.om-sa-home, .om-sa-dock-slot) {
     animation-name: om-sa-fade-in;
   }
 }
