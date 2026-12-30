@@ -476,6 +476,7 @@ type CloudDesignCreateCall = Parameters<NonNullable<PilotGamesPort['createDesign
 import { createArchivesRouter, emitMotionArchiveExportFinished } from '../routes/archives.ts';
 import { mountCloudBridgeRoutes } from '../routes/cloud-bridge.ts';
 import { mountAssetRoutes } from '../routes/assets.ts';
+import { mountMediaThreadRoutes } from '../routes/media-threads.ts';
 import { injectServerProductLibraryMeta, mountStudioProductRoutes } from '../routes/studio-products.ts';
 import { mountWorkflowAppsApi } from '../services/workflow-app-runtime.ts';
 import { createCatalogRoutes } from '../routes/catalog.ts';
@@ -1324,6 +1325,7 @@ function createCloudMediaJobsPort(deps: {
 
     const rawRefs = Array.isArray(input.references) ? input.references : [];
     const capabilityId = typeof input.capabilityId === 'string' ? input.capabilityId.trim() : '';
+    let capabilityOptions: Record<string, unknown> | undefined;
     if (capabilityId) {
       // Same static rules as the local gateway; model choice stays with the cloud catalog.
       const capability = findCapability(capabilityId);
@@ -1348,6 +1350,9 @@ function createCloudMediaJobsPort(deps: {
           applied: false,
           details: { reason: /^([A-Z_]+):/.exec(message)?.[1] ?? 'CAPABILITY_INPUT_INVALID' },
         });
+      }
+      if (Object.keys(options).length > 0) {
+        capabilityOptions = options;
       }
       if (capability.executor.kind === 'dedicated-model' || capability.executor.kind === 'prompt-preset') {
         parameters = buildCapabilityParameters(capability, options, parameters);
@@ -1519,6 +1524,7 @@ function createCloudMediaJobsPort(deps: {
       modelId,
       modelProvider: modelProvider || 'opendesign_gateway',
       ...(capabilityId ? { capabilityId } : {}),
+      ...(capabilityOptions ? { capabilityOptions } : {}),
       billingRoute: 'platform',
       attemptNo: 1,
       caller,
@@ -5533,6 +5539,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   app.route('/', createArchivesRouter({ archives, cloudTracking, workUsableMilestones, logger, lens }));
   if (imageUpload) app.put(imageUploadPath, c => imageUpload.put(c.req.raw));
   mountAssetRoutes(app, { auth: authWithWelcome, assetService: assets });
+  mountMediaThreadRoutes(app, { auth: authWithWelcome, db });
   mountStudioProductRoutes(app, { config, authenticate: authWithWelcome, db });
   const workflowAppsRuntime = mountWorkflowAppsApi(app, { config, authenticate: authWithWelcome, db, assets, mediaJobs, listModels: (auth) => gateway.listMediaModels(gatewayCallContextFromAuth(auth)), storage, logger, startBackgroundLoop: Boolean(deps.startWorkflowAppRunner) });
   app.route('/', createLibraryUsageRoutes({ db, guard: assets.libraryQuota, auth: authWithWelcome }));

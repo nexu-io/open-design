@@ -55,6 +55,7 @@ export function gatewayCallContextFromAuth(
 
 export interface GatewayUploadedInput {
   readonly remoteAssetId: string;
+  readonly isVideo?: boolean;
   readonly role?: 'first_frame' | 'last_frame' | 'reference';
 }
 

@@ -18,12 +18,15 @@ export function buildMediaSubmitRequest(
     if (hasInputs && input.parameters.images !== undefined) {
       throw new Error('Cannot combine uploaded images with parameters.images.');
     }
+    const clips = input.modality === 'video' ? input.inputs.filter(entry => entry.isVideo) : [];
     if (useSdk) {
       resolved = input.parameters;
     } else {
       resolved = resolveGenerationParameters(
         modelForValidation,
-        normalizeImageParameters(modelForValidation, input.parameters, hasInputs),
+        clips.length
+          ? { ...input.parameters, videos: clips.map(entry => ({ asset_id: entry.remoteAssetId })) }
+          : normalizeImageParameters(modelForValidation, input.parameters, hasInputs),
         input.inputs,
       );
       validateGenerationOptions(modelForValidation, resolved, hasInputs);

@@ -114,3 +114,24 @@ test('OPEND-8654: video generation promotes text-to-video mode to image-to-video
     assert.ok(modeEnum.includes('image-to-video'), `${tool.name} mode enum must allow image-to-video`);
   }
 });
+
+test('media history returns ordered frame IDs without storage details or non-image inputs', () => {
+  const frames = [
+    { assetId: 'a', versionId: '1', role: 'first_frame' },
+    { assetId: 'b', versionId: '2', role: 'last_frame' },
+  ];
+  const references = [
+    ...frames.map(frame => ({ ...frame, modality: 'image', s3Key: 'private-key', filename: 'private-file' })),
+    { assetId: 'music', versionId: '3', modality: 'audio' },
+  ];
+  const job = serializeJob({ ...failure, inputPayload: { modality: 'video', references } });
+  assert.deepEqual(job.imageReferences, frames);
+  assert.ok(!JSON.stringify(job).includes('private-'));
+});
+
+test('video conversation history includes the reference clip without internal storage metadata', () => {
+  const ref = { assetId: 'clip', versionId: '1', role: 'reference' };
+  const references = [{ ...ref, modality: 'video', s3Key: 'private-key' }];
+  const job = serializeJob({ ...failure, inputPayload: { modality: 'video', references } });
+  assert.deepEqual(job.imageReferences, [{ ...ref, isVideo: true }]);
+});

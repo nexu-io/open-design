@@ -7510,9 +7510,6 @@
     }
   },
   "studio/src/motion/SoundComposer.tsx": {
-    "no-unused-vars": {
-      "count": 1
-    },
     "od/no-shell-imports-product": {
       "count": 1
     },
@@ -10573,11 +10570,6 @@
     }
   },
   "studio/src/super-agent/DesignModuleDeck.tsx": {
-    "od/no-swallowed-catch": {
-      "count": 1
-    }
-  },
-  "studio/src/super-agent/DockableModeComposer.tsx": {
     "od/no-swallowed-catch": {
       "count": 1
     }

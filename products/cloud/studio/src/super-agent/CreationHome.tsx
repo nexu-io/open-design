@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { MediaThreadSkeleton } from './MediaThreadSkeleton';
+import { Activity, Suspense, useEffect, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { Button } from 'open-design-ui/button';
 import type { SuperAgentDesignModuleId } from '../../../shared/super-agent';
 import { prioritizeVisibleCovers } from './prioritizeVisibleCovers';
@@ -16,8 +17,19 @@ import seedanceWordmark from '../motion/model-hubs/seedance-2-6/wordmark.svg';
 import seedanceArt from './art/home-seedance-2-6.webp';
 import seedanceVideo from './art/home-seedance-2-6.mp4?no-inline';
 import remakeArt from './art/home-recreate.webp';
+import { ensureActiveLocaleNamespaces } from '../i18n/messages';
+import { preloadableLazyWithChunkReload } from '../utils/chunkReload';
+import type { CreationType } from './CreationTypeMenu';
+import { useGuestAction } from '../motion/useStudioDraftBoundary';
+import { hasPendingGuestStudioAutoSubmit, readPersistedStudioDrafts } from '../motion/authRecoveryStore';
 import './creationHome.css';
 import { RiArrowRightUpLine } from 'open-design-ui/icons';
+
+// Only the creation home uses asset studios. The standalone Game host supplies its own home.
+const HomeMediaComposer = preloadableLazyWithChunkReload(async () => {
+  const [module] = await Promise.all([import('./HomeMediaComposer'), ensureActiveLocaleNamespaces(['assets'])]);
+  return module;
+});
 
 type Starter = {
   key: string;
@@ -49,9 +61,30 @@ const FEATURED_STARTERS: (Starter & { art: string; description: string })[] = [
   { key: 'prototype', id: 'design', designModule: 'prototype', art: prototypeArt, title: 'Interactive Prototype', description: 'Create clickable prototypes' },
 ];
 
-export function CreationHome({ active, composer, examples, templates, onModeIntent, onHomePrompt, onEnterMode, onOpenModelHub }: {
+const MediaConversation = preloadableLazyWithChunkReload(async () => {
+  const [module] = await Promise.all([import('./MediaConversation'), ensureActiveLocaleNamespaces(['assets'])]);
+  return module;
+});
+
+export function CreationHome(props: ComponentProps<typeof CreationLanding> | { conversation: ComponentProps<typeof MediaConversation> }) {
+  if ('conversation' in props) {
+    return <Suspense fallback={<MediaThreadSkeleton />}><MediaConversation key={props.conversation.thread.id} {...props.conversation} /></Suspense>;
+  }
+  return <CreationLanding {...props} />;
+}
+
+function CreationLanding({ active, composer, media, examples, templates, onModeIntent, onHomePrompt, onEnterMode, onOpenModelHub }: {
   active: boolean;
   composer: ReactNode;
+  media?: {
+    visited: Exclude<CreationType, 'agent'>[];
+    owner?: string;
+    type: CreationType;
+    scrollRef: RefObject<HTMLDivElement | null>;
+    guest: boolean;
+    onJobs?: ComponentProps<typeof HomeMediaComposer>['onJobs'];
+    onChange: (type: CreationType) => void;
+  };
   examples: ReactNode;
   templates: ReactNode;
   onModeIntent?: () => void;
@@ -87,6 +120,16 @@ export function CreationHome({ active, composer, examples, templates, onModeInte
       cancel();
     };
   }, [active, previewReady]);
+  const approved = useGuestAction();
+  // A full-page login starts with an empty visit list. Reopen the approved tool
+  // and leave the one-shot claim and model checks to the existing studio form.
+  useEffect(() => {
+    if (!active || !media || media.guest || media.visited.length || !approved) return;
+    const kind = (['image', 'video', 'music'] as const).find(type => approved.startsWith(`home-${type}/`));
+    if (kind && hasPendingGuestStudioAutoSubmit(approved) && readPersistedStudioDrafts()[approved]) {
+      media.onChange(kind);
+    }
+  }, [active, approved, media]);
   const [gameTitleStart, gameTitleAccent, gameTitleEnd] = t('One sentence.\n{highlightStart}One mini-game.{highlightEnd}')
     .split(/\{highlightStart\}|\{highlightEnd\}/);
   useEffect(() => {
@@ -118,7 +161,15 @@ export function CreationHome({ active, composer, examples, templates, onModeInte
   return (
     <div className="om-sa-home">
       <h1 className="om-sa-home-hero">{t('What would you like to create today?')}</h1>
-      {composer}
+      <Suspense fallback={composer}>
+        {(!media || media.type === 'agent') && composer}
+        {media?.visited.map(kind => (
+          <Activity key={`${media.owner}:${kind}`} mode={media.type === kind ? 'visible' : 'hidden'}>
+            <HomeMediaComposer kind={kind} scrollRef={media.scrollRef} active={active && media.type === kind}
+              guest={media.guest} onJobs={media.onJobs} returnKey={approved} onChange={media.onChange} />
+          </Activity>
+        ))}
+      </Suspense>
       {examples}
       <div ref={prioritizeVisibleCovers} className="om-sa-starter-grid">
         <Button type="button" variant="plain" className="om-sa-starter-card om-sa-game-feature" aria-label={t(GAME_STARTER.title)} onPointerEnter={onModeIntent} onClick={() => openStarter(GAME_STARTER, 1)}>
