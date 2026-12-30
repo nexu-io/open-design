@@ -28,6 +28,8 @@ import { useProviderDirectory } from './useProviderDirectory';
 import { gatewayRequest } from './gatewayClient';
 import { SettingsError, SettingsLoading, Toggle } from './settingsPrimitives';
 import { AgentSettings, DefaultAgentCard } from './AgentSettings';
+import { DesktopLocalAgentSettings } from '../local-agent/DesktopLocalAgentSettings';
+import { useDesktopLocalAgent } from '../local-agent/desktopLocalAgentClient';
 import { DiagnosticExport } from './DiagnosticExport';
 import { discord, feishu } from './CommunityLink';
 import { GITHUB_REPOSITORY, repositorySupportLinks } from './githubRepository';
@@ -49,10 +51,12 @@ const cloudModelKinds = ['image', 'video', 'audio'] as const;
 
 export function SettingsCenter({ openFreeImages, section: requestedSection, onSection: onSectionRaw, onBack, onHome, openConnections, providerId, onProviderChange, mcp, hasProject = false }: { openFreeImages?: (modelId: string) => void; hasProject?: boolean; section: SettingsSection; onSection: (section: SettingsSection) => void; onBack?: () => void; onHome?: () => void; openConnections: (entry: McpEntry) => void; providerId?: string | null; onProviderChange?: (id: string | null) => void; mcp?: ReactNode }) {
   const localAgentsEnabled = useCloudFeatureEnabled('localAgents');
+  const desktopLocalAgent = useDesktopLocalAgent();
+  const showLocalAgents = localAgentsEnabled || desktopLocalAgent.available || desktopLocalAgent.connecting;
   const modelProvidersEnabled = useCloudFeatureEnabled('modelProviders');
   const cloudDiskless = useCloudDisklessMode();
   const section = cloudDiskless && requestedSection === 'privacy' ? 'general' : requestedSection;
-  const sections = visibleSettingsCenterSections(localAgentsEnabled, modelProvidersEnabled, cloudDiskless);
+  const sections = visibleSettingsCenterSections(showLocalAgents, modelProvidersEnabled, cloudDiskless);
   const { t } = useI18n();
   const [search, setSearch] = useState('');
   const filtered = rankSearchResults(sections, search, item => ({
@@ -101,9 +105,9 @@ export function SettingsCenter({ openFreeImages, section: requestedSection, onSe
       />
       <nav aria-label={t('Settings')} className="om-settings-sections">{filtered.map((item, index) => <div key={item.id}>{index > 0 && filtered[index - 1]?.group !== item.group && <Divider hairline="faint" className="my-1" />}{filtered[index - 1]?.group !== item.group && <p className="om-eyebrow">{t(item.group)}</p>}<Button variant="plain" className="om-nav-item" aria-current={section === item.id ? 'page' : undefined} onClick={event => { if (item.id === 'privacy' && section !== 'privacy') trackStudioClick('settings', 'privacy_settings', undefined, clickMethod(event)); onSection(item.id); }}><RemixIcon name={item.icon} size={16} /><span>{t(item.label)}</span></Button></div>)}{!filtered.length && <p className="om-muted">{t('No matching settings')}</p>}</nav>
     </aside></div></div>
-    <main key={section} className="om-settings-main" aria-label={t(settingsSectionLabel(section, localAgentsEnabled, modelProvidersEnabled, cloudDiskless))}>
+    <main key={section} className="om-settings-main" aria-label={t(settingsSectionLabel(section, showLocalAgents, modelProvidersEnabled, cloudDiskless))}>
       <SettingsSurfaceBoundary surface={`settings:${section}`}>
-      {section === 'channels' ? <ChannelSettings /> : section === 'mcp' ? mcp : section === 'local' ? <AgentSettings /> : section === 'providers' ? <ModelSettings key={section} openAccount={() => onSection('account')} providerId={providerId} onProviderChange={onProviderChange} />
+      {section === 'channels' ? <ChannelSettings /> : section === 'mcp' ? mcp : section === 'local' ? (desktopLocalAgent.available || desktopLocalAgent.connecting ? <DesktopLocalAgentSettings /> : <AgentSettings />) : section === 'providers' ? <ModelSettings key={section} openAccount={() => onSection('account')} providerId={providerId} onProviderChange={onProviderChange} />
         : section === 'account' || section === 'subscription' ? <AccountSettings openFreeImages={openFreeImages} key={section} subscription={section === 'subscription'} openProviders={() => onSection('providers')} onHome={onHome} />
         : section === 'models' && !localAgentsEnabled ? <CloudDefaultModels openProviders={modelProvidersEnabled ? () => onSection('providers') : undefined} openAccount={() => onSection('subscription')} openSignIn={() => onSection('account')} />
         : section === 'models' ? <DefaultModels openProviders={modelProvidersEnabled ? () => onSection('providers') : undefined} />

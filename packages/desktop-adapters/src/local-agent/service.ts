@@ -47,7 +47,12 @@ import {
   type LocalMediaCredentialLookup,
   type LocalTextMediaFallbackLookup,
 } from "./mcp-relay.js";
-import { CloudMcpOAuthClient } from "./oauth-mcp.js";
+import { CloudMcpOAuthClient, type CloudMcpAuthorizeRequest } from "./oauth-mcp.js";
+import {
+  getDefaultHttpTransportFetch,
+  setDefaultHttpTransportFetch,
+  type HttpTransportFetch,
+} from "./http-client.js";
 import {
   BYOK_MEDIA_PROVIDER_PRESETS,
   BYOK_TEXT_PRESET_MAP,
@@ -62,6 +67,8 @@ export interface LocalAgentRuntimeOptions {
   readonly dataRoot: string;
   readonly secretVault: LocalAgentSecretVault;
   readonly openExternalUrl: (url: string) => Promise<void> | void;
+  readonly openAuthorizeUrl?: ((request: CloudMcpAuthorizeRequest) => Promise<void> | void) | undefined;
+  readonly transportFetch?: HttpTransportFetch | undefined;
   readonly getMode: () => AgentExecutionMode;
   readonly setMode?: ((mode: AgentExecutionMode) => Promise<void> | void) | undefined;
   readonly getAccountContext: () => { readonly accountKey: string; readonly accountId: string | null };
@@ -95,6 +102,7 @@ export class LocalAgentRuntime {
   private readonly setModeCallback?: ((mode: AgentExecutionMode) => Promise<void> | void) | undefined;
   private readonly getAccountContext: () => { readonly accountKey: string; readonly accountId: string | null };
   private readonly legacyCandidateDirs?: readonly string[] | undefined;
+  private readonly transportFetch?: HttpTransportFetch | undefined;
   private readonly cwd: string;
   private readonly now: () => number;
 
@@ -111,6 +119,10 @@ export class LocalAgentRuntime {
     this.setModeCallback = options.setMode;
     this.getAccountContext = options.getAccountContext;
     this.legacyCandidateDirs = options.legacyCandidateDirs;
+    this.transportFetch = options.transportFetch;
+    if (options.transportFetch) {
+      setDefaultHttpTransportFetch(options.transportFetch);
+    }
     this.cwd = options.cwd ?? readLocalAgentEnv().home;
     this.now = options.now ?? (() => Date.now());
     this.lastAccountId = options.getAccountContext().accountId;
@@ -126,6 +138,8 @@ export class LocalAgentRuntime {
       accountId: () => this.getAccountContext().accountId,
       mcpEndpoint: options.mcpEndpoint ?? (envEndpoint || undefined),
       openExternalUrl: options.openExternalUrl,
+      openAuthorizeUrl: options.openAuthorizeUrl,
+      transportFetch: options.transportFetch,
       now: this.now,
     });
 
@@ -147,6 +161,9 @@ export class LocalAgentRuntime {
     this.abortActiveTurn();
     await this.relay.stop();
     this.store.close();
+    if (this.transportFetch && getDefaultHttpTransportFetch() === this.transportFetch) {
+      setDefaultHttpTransportFetch(null);
+    }
   }
 
   public subscribe(listener: (event: NormalizedAgentEvent) => void): () => void {
@@ -633,8 +650,14 @@ export class LocalAgentRuntime {
     };
   }
 
-  public async connectCloudMcp(signal?: AbortSignal): Promise<CloudMcpAuthStatus> {
-    await this.oauthClient.connectInteractive(signal);
+  public async connectCloudMcp(
+    signalOrOptions?: AbortSignal | { readonly signal?: AbortSignal | undefined; readonly forceSystemBrowser?: boolean | undefined },
+  ): Promise<CloudMcpAuthStatus> {
+    const signal =
+      signalOrOptions && "aborted" in signalOrOptions
+        ? signalOrOptions
+        : signalOrOptions?.signal;
+    await this.oauthClient.connectInteractive(signalOrOptions);
     await this.relay.listAvailableTools(signal);
     return this.oauthClient.getStatus();
   }

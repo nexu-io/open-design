@@ -13,7 +13,7 @@ import { attachLinks } from "./deep-links.js";
 import { armStartup, configureDesktopPaths } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
 import { attachLocalAgents } from "./agent-connect.js";
-import { createLocalAgentWorkbenchController, registerLocalAgentScheme } from "./local-agent-workbench.js";
+import { createLocalAgentDaemonController } from "./local-agent-daemon.js";
 import { app, BrowserWindow, dialog, net, shell } from "electron";
 import { processFault } from "@open-design/desktop-core";
 import { TelemetryGate, activationRequest, checkBackups, fireAndLog, locateUpdateBackup, sanitizeProcessArgv } from "@open-design/desktop-adapters";
@@ -25,7 +25,6 @@ import { attachStudio, installStudioPermissions } from "./studio.js";
 import { attachContextMenu, configureSpelling } from "./context-menu.js";
 import { createWindowState } from "./window-state.js";
 
-registerLocalAgentScheme();
 startDesktop(launchDesktop);
 function launchDesktop(): void {
   const { protocols, distributionId } = loadDistributionManifest();
@@ -52,7 +51,7 @@ function launchDesktop(): void {
   const startup = armStartup(root, app.getVersion());
   const attachWindowState = createWindowState(root);
   const runtime = bootstrapDesktopShell(root, undefined, { reports, startup });
-  const localWorkbench = createLocalAgentWorkbenchController(root, runtime);
+  const localDaemon = createLocalAgentDaemonController(root, runtime);
   const baseDispatch = runtime.dispatch.bind(runtime);
   runtime.dispatch = (input) => {
     const effects = baseDispatch(input);
@@ -61,7 +60,7 @@ function launchDesktop(): void {
       input.type === "SESSION_DRAIN_COMPLETE" ||
       input.type === "SESSION_HYDRATED"
     ) {
-      localWorkbench.notifySessionChanged();
+      localDaemon.notifySessionChanged();
     }
     return effects;
   };
@@ -150,12 +149,9 @@ function launchDesktop(): void {
     });
     attachContextMenu(win, zh, cloud === "production" ? runtime.manifest.storageOrigins : []);
     const jobs = cloud === "production" && !!bundledReportSource && !safeMode;
-    const localAgentMenuItem = localWorkbench.attachWindow(win, zh);
+    localDaemon.attachWindow(win, zh);
     installMenu(win, login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime, ready)],
-      ready, [...cloudMenu(win, zh, selection), preferencesMenu(win, zh, forcedOff, reports, jobs, {
-        item: localAgentMenuItem,
-        isLocalMode: () => localWorkbench.getMode() === "local",
-      })], runtime);
+      ready, [...cloudMenu(win, zh, selection), preferencesMenu(win, zh, forcedOff, reports, jobs)], runtime);
     const open = attachStudio(win, zh, login, safeMode, reports, launch, ready);
     win.once("ready-to-show", () => {
       // A recovery page can paint after the original renderer has crashed.

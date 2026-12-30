@@ -28,38 +28,13 @@ export function indexScripts(root, app, output) {
       if (script === 'dist/cloud-build.js' || script === catalog || script === adapter + 'build-destination.js') continue;
       if (!/^[a-zA-Z0-9_@./-]+$/.test(script)) throw Error('Unexpected script name');
       const file = join(root, owner, 'dist', rel);
+      const source = join(root, owner, 'src', rel.slice(0, -3) + '.ts');
       const js = readFileSync(file, 'utf8');
       const map = JSON.parse(readFileSync(file + '.map', 'utf8'));
-      const bundle = owner === 'apps/desktop' && rel.split(sep).join('/') === 'ui/workbench.js';
-      if (map.version !== 3 || !map.mappings) throw Error('Unexpected compiler map');
-      if (bundle) {
-        // The renderer workbench is an esbuild bundle with many sources; keep its
-        // compiler-supplied sourcesContent but normalize paths to the repository.
-        if ((map.file !== undefined && map.file !== basename(file)) || !Array.isArray(map.sources) ||
-            !Array.isArray(map.sourcesContent) || map.sources.length === 0 ||
-            map.sources.length !== map.sourcesContent.length) {
-          throw Error('Unexpected compiler map');
-        }
-        let entry = false;
-        map.sources = map.sources.map((item, index) => {
-          if (typeof item !== 'string' || typeof map.sourcesContent[index] !== 'string') {
-            throw Error('Unexpected compiler map');
-          }
-          const source = relative(root, resolve(dirname(file), item)).split(sep).join('/');
-          if (source === '..' || source.startsWith('../')) throw Error('Unexpected compiler map');
-          if (source === 'apps/desktop/ui/main.tsx') entry = true;
-          return source;
-        });
-        if (!entry) throw Error('Unexpected compiler map');
-      } else {
-        const source = join(root, owner, 'src', rel.slice(0, -3) + '.ts');
-        if (map.file !== basename(file) || map.sources.length !== 1 ||
-            resolve(dirname(file), map.sources[0]) !== source) {
-          throw Error('Unexpected compiler map');
-        }
-        map.sources = [relative(root, source).split(sep).join('/')];
-        map.sourcesContent = [readFileSync(source, 'utf8')];
-      }
+      if (map.version !== 3 || map.file !== basename(file) || map.sources.length !== 1 ||
+          resolve(dirname(file), map.sources[0]) !== source || !map.mappings) throw Error('Unexpected compiler map');
+      map.sources = [relative(root, source).split(sep).join('/')];
+      map.sourcesContent = [readFileSync(source, 'utf8')];
       const id = debugId(script, js, map);
       const stamped = js + '\n//# debugId=' + id + '\n';
       const staged = join(app, script);

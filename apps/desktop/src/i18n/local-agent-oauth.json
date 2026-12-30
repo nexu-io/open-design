@@ -1,0 +1,10 @@
+{
+  "en": {
+    "title": "Authorize Cloud MCP",
+    "cancelled": "Cloud MCP authorization window closed"
+  },
+  "zh": {
+    "title": "授权连接云端 MCP",
+    "cancelled": "已取消云端 MCP 授权窗口"
+  }
+}

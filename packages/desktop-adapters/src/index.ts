@@ -143,8 +143,9 @@ export {
   testByokTextConnection,
 } from "./local-agent/byok-media.js";
 export type { ByokMediaGenerateRequest, ByokMediaGenerateResult } from "./local-agent/byok-media.js";
+export type { HttpTransportFetch } from "./local-agent/http-client.js";
 export { CloudMcpOAuthClient } from "./local-agent/oauth-mcp.js";
-export type { CloudMcpOAuthClientOptions, OAuthMetadata } from "./local-agent/oauth-mcp.js";
+export type { CloudMcpAuthorizeRequest, CloudMcpOAuthClientOptions, OAuthMetadata } from "./local-agent/oauth-mcp.js";
 export { LocalMcpRelayServer } from "./local-agent/mcp-relay.js";
 export type { ActiveTurnContext, LocalMcpRelayOptions, LocalMediaCredentialLookup, McpToolSchema } from "./local-agent/mcp-relay.js";
 export { LocalAgentRuntime } from "./local-agent/service.js";

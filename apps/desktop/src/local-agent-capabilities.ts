@@ -204,13 +204,20 @@ export function registerLocalAgentCapabilities(
   );
 
   transport.register(
-    defineCapability<Record<string, never>, CloudMcpAuthStatus, AuthorizedCall<Record<string, never>>>({
+    defineCapability<
+      { readonly forceSystemBrowser?: boolean | undefined },
+      CloudMcpAuthStatus,
+      AuthorizedCall<{ readonly forceSystemBrowser?: boolean | undefined }>
+    >({
       name: "localAgent.cloudMcp.connect",
       allowedRoles: ["local-agent-workbench"],
       rateLimitClass: "external-navigation",
-      inputSchema: EmptyInputSchema,
+      inputSchema: z.strictObject({
+        forceSystemBrowser: z.boolean().optional(),
+      }),
       outputSchema: CloudMcpAuthStatusSchema,
-      handle: async () => runtime.connectCloudMcp(),
+      handle: async ({ input }) =>
+        runtime.connectCloudMcp({ forceSystemBrowser: input.forceSystemBrowser }),
     }, consumeAuthorizedCall),
   );
 

@@ -25,6 +25,7 @@ import { Button } from 'open-design-ui/button';
 import { RiAddLine, RiArrowDownSLine, RiArrowLeftLine, RiArrowRightLine, RiArrowUpLine, RiCheckboxBlankFill, RiClapperboardLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiEyeLine, RiFileCopyLine, RiFolderLine, RiGitForkLine, RiLayoutColumnLine, RiLayoutLine, RiLoader4Line, RiLockLine, RiMovieLine, RiPlugLine, RiRefreshLine, RiShieldCheckLine, RiSideBarLine, RiSparklingLine, RiUpload2Line } from 'open-design-ui/icons';
 import { Suspense, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { PILOT_AGENT_ID, PILOT_RUNTIME_ID, type AgentRuntimeInfo } from '../../../shared/agent-runtimes';
+import { isDesktopLocalRuntimeId } from '../local-agent/desktopLocalAgentRuntime';
 import { designRoutes, findDesignScenario } from '../../../shared/design-project';
 import { isTvStudioArtifact } from '../../../shared/tv-studio-host';
 import { designClient } from '../design/designClient';
@@ -1041,7 +1042,8 @@ export function ConversationStream({
       ?? runtimes[0];
   }, [runtimes, selection.runtimeId]);
 
-  const cloud = useCloudDisklessMode() || activeRuntime?.id === PILOT_RUNTIME_ID;
+  const cloudDisklessMode = useCloudDisklessMode();
+  const cloud = !isDesktopLocalRuntimeId(activeRuntime?.id) && (cloudDisklessMode || activeRuntime?.id === PILOT_RUNTIME_ID);
   const effectiveAgents = activeRuntime ? activeRuntime.agents : agents;
   const runtimeOnline = !activeRuntime || (activeRuntime.status !== 'offline' && activeRuntime.status !== 'disabled');
 
@@ -1591,6 +1593,14 @@ export function ConversationStream({
   const codingConversation = activeMode?.id === 'coding' || chat?.intent === 'coding';
 
   const engineChoices = useMemo(() => {
+    if (isDesktopLocalRuntimeId(activeRuntime?.id)) {
+      return effectiveAgents.map(agent => ({
+        id: agent.id as SuperAgentEngine,
+        label: agent.label,
+        agent: agent as LocalAgent | undefined,
+        ready: Boolean(runtimeOnline && agent.installed && agent.auth !== 'signed-out'),
+      }));
+    }
     if (activeRuntime?.kind === 'remote-service' || cloud) {
       if (effectiveAgents.length === 0) {
         return [{
@@ -1623,7 +1633,7 @@ export function ConversationStream({
       agent: agent as LocalAgent | undefined,
       ready: Boolean(runtimeOnline && agent.installed && agent.auth !== 'signed-out'),
     }));
-  }, [activeRuntime?.kind, cloud, effectiveAgents, runtimeOnline, selection.engine, t]);
+  }, [activeRuntime?.id, activeRuntime?.kind, cloud, effectiveAgents, runtimeOnline, selection.engine, t]);
 
   const browsingChoice = engineChoices.find(item => item.id === browsingEngine) ?? engineChoices[0];
 
@@ -1631,7 +1641,7 @@ export function ConversationStream({
   // in the background when Super Agent becomes active so switching agents in the picker is instant.
   useEffect(() => {
     if (!active) return;
-    if (activeRuntime?.kind === 'remote-service') return;
+    if (activeRuntime?.kind === 'remote-service' || isDesktopLocalRuntimeId(activeRuntime?.id)) return;
     if (activeRuntime?.kind === 'local-bridge' && activeRuntime.status !== 'online') return;
     const runtimeKey = activeRuntime?.id ?? 'local';
     const candidates = engineChoices
@@ -1660,7 +1670,7 @@ export function ConversationStream({
 
   useEffect(() => {
     if (!modelMenuOpen) return;
-    if (activeRuntime?.kind === 'remote-service') return;
+    if (activeRuntime?.kind === 'remote-service' || isDesktopLocalRuntimeId(activeRuntime?.id)) return;
     if (activeRuntime?.kind === 'local-bridge' && activeRuntime.status !== 'online') return;
     const target = browsingChoice?.agent;
     const inspectKey = `${activeRuntime?.id ?? 'local'}:${browsingChoice?.id ?? ''}`;

@@ -1,0 +1,1029 @@
+import { Badge } from 'open-design-ui/badge';
+import { Button } from 'open-design-ui/button';
+import { Input } from 'open-design-ui/input';
+import {
+  RiAddLine,
+  RiCheckLine,
+  RiCloudLine,
+  RiComputerLine,
+  RiDeleteBinLine,
+  RiDownload2Line,
+  RiExternalLinkLine,
+  RiPlugLine,
+  RiRefreshLine,
+  RiShieldCheckLine,
+  RiTerminalBoxLine,
+} from 'open-design-ui/icons';
+import { useState } from 'react';
+import { Select } from '../components/ui/Select';
+import { Tab, TabPanel, Tabs, TabsIndicator, TabsList } from '../components/ui/Tabs';
+import { StudioToastViewport } from '../components/StudioToastViewport';
+import { useToast } from '../hooks/useToast';
+import { useLocalAgentCopy } from './useLocalAgentCopy';
+import { ProviderAvatar, SettingsLoading } from '../motion/settingsPrimitives';
+import {
+  connectDesktopCloudMcp,
+  deleteDesktopByokMediaProvider,
+  deleteDesktopByokTextProvider,
+  disconnectDesktopCloudMcp,
+  dismissDesktopLegacyScan,
+  importDesktopLegacyPaste,
+  importDesktopLegacyScan,
+  refreshDesktopLocalAgentSnapshot,
+  refreshDesktopLocalProviders,
+  saveDesktopByokMediaProvider,
+  saveDesktopByokTextProvider,
+  testDesktopByokMediaProvider,
+  testDesktopByokTextProvider,
+  updateDesktopMediaRouting,
+  useDesktopLocalAgent,
+  type ByokMediaModality,
+  type ByokMediaProviderId,
+  type ByokMediaProviderSummary,
+  type ByokTextProtocol,
+  type ByokTextProviderSummary,
+  type MediaRoutingMode,
+} from './desktopLocalAgentClient';
+import { DESKTOP_TEXT_PROVIDER_PRESETS, isConfiguredTextProvider } from './desktopLocalAgentRuntime';
+import './desktopLocalAgent.css';
+
+type SettingsTab = 'agents' | 'text' | 'media' | 'legacy';
+
+function providerStatusTone(
+  authStatus: 'ready' | 'login-required' | 'needs-key' | 'not-installed' | 'unknown',
+): 'success' | 'warning' | 'neutral' {
+  if (authStatus === 'ready') return 'success';
+  if (authStatus === 'login-required' || authStatus === 'needs-key') return 'warning';
+  return 'neutral';
+}
+
+function providerStatusLabel(
+  authStatus: 'ready' | 'login-required' | 'needs-key' | 'not-installed' | 'unknown',
+): string {
+  switch (authStatus) {
+    case 'ready':
+      return 'Ready';
+    case 'login-required':
+      return 'Sign-in required';
+    case 'needs-key':
+      return 'Configure API key';
+    case 'not-installed':
+      return 'Not installed';
+    case 'unknown':
+      return 'Check CLI';
+  }
+}
+
+function slugifyProviderId(label: string, fallback: string): string {
+  const clean = label
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  return clean || fallback || 'custom-provider';
+}
+
+export function DesktopLocalAgentSettings() {
+  const { t } = useLocalAgentCopy();
+  const toast = useToast();
+  const localAgent = useDesktopLocalAgent();
+  const snapshot = localAgent.snapshot;
+
+  const [activeTab, setActiveTab] = useState<SettingsTab>('agents');
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  // Text BYOK editor state (Pi Agent)
+  const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  const [presetId, setPresetId] = useState<string>('openai');
+  const [textLabel, setTextLabel] = useState<string>('OpenAI');
+  const [textProtocol, setTextProtocol] = useState<ByokTextProtocol>('openai');
+  const [textBaseUrl, setTextBaseUrl] = useState<string>('https://api.openai.com/v1');
+  const [textModel, setTextModel] = useState<string>('gpt-5');
+  const [textApiKey, setTextApiKey] = useState<string>('');
+  const [textRequiresKey, setTextRequiresKey] = useState<boolean>(true);
+
+  // Media BYOK inline editor state
+  const [editingMediaId, setEditingMediaId] = useState<ByokMediaProviderId | null>(null);
+  const [mediaBaseUrl, setMediaBaseUrl] = useState<string>('');
+  const [mediaModel, setMediaModel] = useState<string>('');
+  const [mediaApiKey, setMediaApiKey] = useState<string>('');
+
+  // Legacy paste payload
+  const [legacyPayload, setLegacyPayload] = useState<string>('');
+
+  if (!snapshot) {
+    return (
+      <div className="om-settings-page">
+        <h1 className="om-title">{t('Local Agents')}</h1>
+        <SettingsLoading />
+      </div>
+    );
+  }
+
+  const runAction = async (
+    key: string,
+    fn: () => Promise<unknown>,
+    successMsg?: string,
+  ): Promise<void> => {
+    setBusyKey(key);
+    try {
+      await fn();
+      if (successMsg) toast.showToast(successMsg, 'info');
+    } catch (error) {
+      toast.showToast(error instanceof Error ? error.message : t('Operation failed'), 'error');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const applyTextPreset = (nextPresetId: string) => {
+    setPresetId(nextPresetId);
+    const preset = DESKTOP_TEXT_PROVIDER_PRESETS.find(item => item.id === nextPresetId);
+    if (!preset) return;
+    setEditingTextId(null);
+    setTextLabel(preset.label);
+    setTextProtocol(preset.protocol);
+    setTextBaseUrl(preset.baseUrl);
+    setTextModel(preset.defaultModel);
+    setTextRequiresKey(preset.requiresApiKey);
+    setTextApiKey('');
+  };
+
+  const beginEditTextProvider = (row: ByokTextProviderSummary) => {
+    setEditingTextId(row.id);
+    setTextLabel(row.label);
+    setTextProtocol(row.protocol);
+    setTextBaseUrl(row.baseUrl);
+    setTextModel(row.defaultModel);
+    setTextRequiresKey(row.requiresApiKey);
+    setTextApiKey('');
+  };
+
+  const beginEditMediaProvider = (row: ByokMediaProviderSummary) => {
+    setEditingMediaId(row.providerId);
+    setMediaBaseUrl(row.baseUrl ?? '');
+    setMediaModel(row.defaultModel ?? '');
+    setMediaApiKey('');
+  };
+
+  const configuredTextProviders = snapshot.textProviders.filter(isConfiguredTextProvider);
+
+  const handleSaveText = async () => {
+    if (!textLabel.trim() || !textBaseUrl.trim() || !textModel.trim()) {
+      toast.showToast(t('Fill in provider name, base URL, and model'), 'error');
+      return;
+    }
+    const targetId = editingTextId ?? slugifyProviderId(textLabel, presetId);
+    await runAction(
+      'save-text',
+      async () => {
+        await saveDesktopByokTextProvider({
+          id: targetId,
+          label: textLabel.trim(),
+          protocol: textProtocol,
+          baseUrl: textBaseUrl.trim(),
+          defaultModel: textModel.trim(),
+          ...(textApiKey.trim() ? { apiKey: textApiKey.trim() } : { preserveExistingKey: true }),
+          requiresApiKey: textRequiresKey,
+          setAsDefault: configuredTextProviders.length === 0,
+        });
+        setTextApiKey('');
+        setEditingTextId(null);
+      },
+      t('Text provider saved to OS Keychain'),
+    );
+  };
+
+  const handleTestText = async () => {
+    await runAction('test-text', async () => {
+      const result = await testDesktopByokTextProvider({
+        ...(editingTextId ? { id: editingTextId } : {}),
+        protocol: textProtocol,
+        baseUrl: textBaseUrl.trim(),
+        model: textModel.trim(),
+        ...(textApiKey.trim() ? { apiKey: textApiKey.trim() } : {}),
+      });
+      toast.showToast(
+        result.ok
+          ? t('Connection succeeded ({ms}ms)', { ms: result.latencyMs })
+          : result.message,
+        result.ok ? 'info' : 'error',
+      );
+    });
+  };
+
+  const handleSaveMedia = async (providerId: ByokMediaProviderId) => {
+    await runAction(
+      `save-media-${providerId}`,
+      async () => {
+        await saveDesktopByokMediaProvider({
+          providerId,
+          baseUrl: mediaBaseUrl.trim() || undefined,
+          defaultModel: mediaModel.trim() || undefined,
+          ...(mediaApiKey.trim() ? { apiKey: mediaApiKey.trim() } : { preserveExistingKey: true }),
+        });
+        setEditingMediaId(null);
+        setMediaApiKey('');
+      },
+      t('Multimodal provider saved to OS Keychain'),
+    );
+  };
+
+  const handleTestMedia = async (providerId: ByokMediaProviderId) => {
+    await runAction(`test-media-${providerId}`, async () => {
+      const result = await testDesktopByokMediaProvider({
+        providerId,
+        baseUrl: editingMediaId === providerId ? mediaBaseUrl.trim() || undefined : undefined,
+        apiKey: editingMediaId === providerId ? mediaApiKey.trim() || undefined : undefined,
+      });
+      toast.showToast(
+        result.ok
+          ? t('Connection succeeded ({ms}ms)', { ms: result.latencyMs })
+          : result.message,
+        result.ok ? 'info' : 'error',
+      );
+    });
+  };
+
+  const handleModalityDefault = async (modality: ByokMediaModality, rawValue: string) => {
+    const providerId = rawValue === '__auto__' ? null : (rawValue as ByokMediaProviderId);
+    await runAction(
+      `route-${modality}`,
+      () =>
+        updateDesktopMediaRouting({
+          defaultMediaProviders: { [modality]: providerId },
+        }),
+      t('Media routing updated'),
+    );
+  };
+
+  const configuredMediaCount = snapshot.mediaProviders.filter(item => item.hasApiKey).length;
+  const readyProvidersCount = snapshot.providers.filter(
+    item => item.installed && item.authStatus === 'ready',
+  ).length;
+
+  return (
+    <div className="om-settings-page om-dla-page">
+      <header className="om-dla-head">
+        <div className="om-dla-head-copy">
+          <h1 className="om-title">{t('Local Agents')}</h1>
+          <p className="om-muted">
+            {t(
+              'Connect your local CLI agents (Claude Code, Codex) or configure local BYOK keys for the built-in Pi Agent. Keys stay in your OS Keychain and never upload to OpenDesign.',
+            )}
+          </p>
+        </div>
+        <div className="om-dla-head-actions">
+          <Badge variant={readyProvidersCount > 0 ? 'success' : 'neutral'} size="sm">
+            {t('{count} ready', { count: readyProvidersCount })}
+          </Badge>
+          <Button
+            variant="plain"
+            type="button"
+            className="om-dla-btn-tonal"
+            disabled={busyKey === 'rescan'}
+            onClick={() =>
+              void runAction(
+                'rescan',
+                async () => {
+                  await refreshDesktopLocalProviders();
+                  await refreshDesktopLocalAgentSnapshot();
+                },
+                t('Local agents rescanned'),
+              )
+            }
+          >
+            <RiRefreshLine size={14} />
+            <span>{t('Rescan')}</span>
+          </Button>
+        </div>
+      </header>
+
+      <Tabs value={activeTab} onValueChange={value => setActiveTab(value as SettingsTab)}>
+        <TabsList aria-label={t('Local Agent configuration sections')}>
+          <Tab value="agents">{t('CLI Agents & MCP')}</Tab>
+          <Tab value="text">
+            {t('Pi Agent Text BYOK')} ({configuredTextProviders.length})
+          </Tab>
+          <Tab value="media">
+            {t('Multimodal BYOK')} ({configuredMediaCount}/{snapshot.mediaProviders.length})
+          </Tab>
+          <Tab value="legacy">{t('Migrate 0.27.x')}</Tab>
+          <TabsIndicator />
+        </TabsList>
+
+        <TabPanel value="agents">
+          <div className="om-dla-tab-stack">
+            {/* Local CLI Agents (T3 Code-style detection list) */}
+            <section className="om-dla-section">
+              <div className="om-dla-section-head">
+                <div className="om-dla-section-copy">
+                  <h2 className="om-subtitle">{t('Detected Local Agents')}</h2>
+                  <p className="om-muted">
+                    {t(
+                      'Once ready, pick "Local Agent" directly in the Studio composer to run turns inside the Super Agent sidebar.',
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="om-dla-provider-list">
+                {snapshot.providers.map(provider => {
+                  const iconId =
+                    provider.id === 'claude'
+                      ? 'claude'
+                      : provider.id === 'codex'
+                        ? 'codex'
+                        : 'opendesign';
+                  return (
+                    <div key={provider.id} className="om-dla-provider-row">
+                      <div className="om-dla-provider-lead">
+                        <ProviderAvatar
+                          name={provider.label}
+                          provider={{ id: iconId, custom: false }}
+                        />
+                        <div className="om-dla-provider-meta">
+                          <div className="om-dla-provider-title">
+                            <span>{provider.label}</span>
+                            {provider.version && (
+                              <span className="om-muted">
+                                {/^\d/.test(provider.version) ? `v${provider.version}` : provider.version}
+                              </span>
+                            )}
+                            <Badge variant={providerStatusTone(provider.authStatus)} size="sm">
+                              {t(providerStatusLabel(provider.authStatus))}
+                            </Badge>
+                          </div>
+                          <span className="om-dla-provider-sub">
+                            {provider.detail || t('Install locally and sign in via terminal')}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="om-dla-row-actions">
+                        {provider.id === 'pi-byok' ? (
+                          <Button
+                            variant="plain"
+                            type="button"
+                            className="om-dla-btn-tonal"
+                            onClick={() => setActiveTab('text')}
+                          >
+                            <RiShieldCheckLine size={14} />
+                            <span>{t('Configure BYOK')}</span>
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="plain"
+                            type="button"
+                            className="om-dla-btn-tonal"
+                            disabled={busyKey === `probe-${provider.id}`}
+                            onClick={() =>
+                              void runAction(
+                                `probe-${provider.id}`,
+                                () => refreshDesktopLocalProviders(),
+                                t('Agent status refreshed'),
+                              )
+                            }
+                          >
+                            <RiTerminalBoxLine size={14} />
+                            <span>{t('Check status')}</span>
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Cloud MCP In-Client Authorization */}
+            <section className="om-dla-section">
+              <div className="om-dla-section-head">
+                <div className="om-dla-section-copy">
+                  <h2 className="om-subtitle">{t('OpenDesign Cloud MCP')}</h2>
+                  <p className="om-muted">
+                    {t(
+                      'Authorize once inside the desktop client so your local agents can invoke OpenDesign Studio tools (Game, Motion, Design, TV). Auto-refreshes for 30 days.',
+                    )}
+                  </p>
+                </div>
+                <Badge variant={snapshot.cloudMcp.connected ? 'success' : 'neutral'} size="sm">
+                  {snapshot.cloudMcp.connected
+                    ? t('Connected{tools}', {
+                        tools: snapshot.cloudMcp.toolCount
+                          ? ` · ${snapshot.cloudMcp.toolCount} tools`
+                          : '',
+                      })
+                    : t('Not connected')}
+                </Badge>
+              </div>
+
+              <div className="om-dla-provider-row">
+                <div className="om-dla-provider-lead">
+                  <RiCloudLine size={18} />
+                  <div className="om-dla-provider-meta">
+                    <div className="om-dla-provider-title">
+                      <code>{snapshot.cloudMcp.endpoint}</code>
+                    </div>
+                    <span className="om-dla-provider-sub">
+                      {snapshot.cloudMcp.lastError
+                        ? snapshot.cloudMcp.lastError
+                        : snapshot.cloudMcp.connected
+                          ? t('Active via local MCP relay across Claude Code, Codex, and Pi Agent')
+                          : t('Opens an in-client authorization window using your active desktop session')}
+                    </span>
+                  </div>
+                </div>
+                <div className="om-dla-row-actions">
+                  {snapshot.cloudMcp.connected ? (
+                    <Button
+                      variant="plain"
+                      type="button"
+                      className="om-dla-btn-danger"
+                      disabled={busyKey === 'mcp-disconnect'}
+                      onClick={() =>
+                        void runAction(
+                          'mcp-disconnect',
+                          () => disconnectDesktopCloudMcp(),
+                          t('Cloud MCP disconnected'),
+                        )
+                      }
+                    >
+                      <span>{t('Disconnect')}</span>
+                    </Button>
+                  ) : (
+                    <>
+                      <Button
+                        variant="plain"
+                        type="button"
+                        className="om-dla-btn-primary"
+                        disabled={busyKey === 'mcp-connect'}
+                        onClick={() =>
+                          void runAction(
+                            'mcp-connect',
+                            () => connectDesktopCloudMcp({ forceSystemBrowser: false }),
+                            t('Cloud MCP connected'),
+                          )
+                        }
+                      >
+                        <RiPlugLine size={14} />
+                        <span>
+                          {busyKey === 'mcp-connect' ? t('Authorizing…') : t('Connect Cloud MCP')}
+                        </span>
+                      </Button>
+                      <Button
+                        variant="plain"
+                        type="button"
+                        className="om-dla-btn-tonal"
+                        disabled={busyKey === 'mcp-connect-browser'}
+                        onClick={() =>
+                          void runAction(
+                            'mcp-connect-browser',
+                            () => connectDesktopCloudMcp({ forceSystemBrowser: true }),
+                            t('Cloud MCP connected'),
+                          )
+                        }
+                      >
+                        <RiExternalLinkLine size={14} />
+                        <span>{t('Use browser (Google/Apple)')}</span>
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </section>
+          </div>
+        </TabPanel>
+
+        <TabPanel value="text">
+          <div className="om-dla-tab-stack">
+            <section className="om-dla-section">
+              <div className="om-dla-section-head">
+                <div className="om-dla-section-copy">
+                  <h2 className="om-subtitle">
+                    {editingTextId ? t('Edit Text Provider') : t('Add Text Provider for Pi Agent')}
+                  </h2>
+                  <p className="om-muted">
+                    {t('Encrypted in OS Keychain. Sent directly from your device to your provider endpoint.')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="om-dla-form-grid">
+                <div className="om-dla-field">
+                  <span className="om-dla-field-label">{t('Provider preset')}</span>
+                  <Select
+                    label={t('Provider preset')}
+                    value={presetId}
+                    onCommit={applyTextPreset}
+                    options={DESKTOP_TEXT_PROVIDER_PRESETS.map(p => ({
+                      value: p.id,
+                      label: p.label,
+                    }))}
+                  />
+                </div>
+                <div className="om-dla-field">
+                  <span className="om-dla-field-label">{t('Protocol')}</span>
+                  <Select
+                    label={t('Protocol')}
+                    value={textProtocol}
+                    onCommit={value => setTextProtocol(value as ByokTextProtocol)}
+                    options={[
+                      { value: 'openai', label: 'OpenAI-Compatible' },
+                      { value: 'anthropic', label: 'Anthropic Messages' },
+                      { value: 'google', label: 'Google Gemini' },
+                      { value: 'azure', label: 'Azure OpenAI' },
+                      { value: 'ollama', label: 'Ollama (Local)' },
+                      { value: 'aihubmix', label: 'AiHubMix' },
+                      { value: 'senseaudio', label: 'SenseAudio' },
+                    ]}
+                  />
+                </div>
+                <div className="om-dla-field">
+                  <span className="om-dla-field-label">{t('Display name')}</span>
+                  <Input
+                    size="small"
+                    value={textLabel}
+                    onValueChange={setTextLabel}
+                    placeholder="OpenAI"
+                  />
+                </div>
+                <div className="om-dla-field">
+                  <span className="om-dla-field-label">{t('Default model')}</span>
+                  <Input
+                    size="small"
+                    value={textModel}
+                    onValueChange={setTextModel}
+                    placeholder="gpt-5"
+                  />
+                </div>
+                <div className="om-dla-field">
+                  <span className="om-dla-field-label">{t('Base URL')}</span>
+                  <Input
+                    size="small"
+                    value={textBaseUrl}
+                    onValueChange={setTextBaseUrl}
+                    placeholder="https://api.openai.com/v1"
+                  />
+                </div>
+                <div className="om-dla-field">
+                  <span className="om-dla-field-label">{t('API key (local Keychain)')}</span>
+                  <Input
+                    size="small"
+                    type="password"
+                    value={textApiKey}
+                    onValueChange={setTextApiKey}
+                    placeholder={
+                      editingTextId
+                        ? t('Leave blank to keep existing key')
+                        : textRequiresKey
+                          ? 'sk-...'
+                          : t('Optional for Ollama')
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="om-dla-form-footer">
+                <span className="om-muted">
+                  {t('Pi Agent runs in-process locally and calls your endpoint directly.')}
+                </span>
+                <div className="om-dla-row-actions">
+                  {editingTextId && (
+                    <Button
+                      variant="plain"
+                      type="button"
+                      className="om-dla-btn-tonal"
+                      onClick={() => applyTextPreset(presetId)}
+                    >
+                      <span>{t('Cancel')}</span>
+                    </Button>
+                  )}
+                  <Button
+                    variant="plain"
+                    type="button"
+                    className="om-dla-btn-tonal"
+                    disabled={busyKey === 'test-text'}
+                    onClick={() => void handleTestText()}
+                  >
+                    <span>{busyKey === 'test-text' ? t('Testing…') : t('Test connection')}</span>
+                  </Button>
+                  <Button
+                    variant="plain"
+                    type="button"
+                    className="om-dla-btn-primary"
+                    disabled={busyKey === 'save-text'}
+                    onClick={() => void handleSaveText()}
+                  >
+                    <RiAddLine size={14} />
+                    <span>{editingTextId ? t('Update provider') : t('Save provider')}</span>
+                  </Button>
+                </div>
+              </div>
+            </section>
+
+            {configuredTextProviders.length > 0 && (
+              <section className="om-dla-section">
+                <h2 className="om-subtitle">{t('Saved Text Providers')}</h2>
+                <div className="om-dla-provider-list">
+                  {configuredTextProviders.map(row => (
+                    <div key={row.id} className="om-dla-provider-row">
+                      <div className="om-dla-provider-lead">
+                        <RiComputerLine size={16} />
+                        <div className="om-dla-provider-meta">
+                          <div className="om-dla-provider-title">
+                            <span>{row.label}</span>
+                            <code>{row.defaultModel}</code>
+                            {row.isDefault && (
+                              <Badge variant="success" size="sm">
+                                {t('Default')}
+                              </Badge>
+                            )}
+                          </div>
+                          <span className="om-dla-provider-sub">
+                            {row.baseUrl} · {row.keyMask ? row.keyMask : t('No API key')}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="om-dla-row-actions">
+                        {!row.isDefault && (
+                          <Button
+                            variant="plain"
+                            type="button"
+                            className="om-dla-btn-tonal"
+                            disabled={busyKey === `default-${row.id}`}
+                            onClick={() =>
+                              void runAction(
+                                `default-${row.id}`,
+                                () =>
+                                  saveDesktopByokTextProvider({
+                                    id: row.id,
+                                    label: row.label,
+                                    protocol: row.protocol,
+                                    baseUrl: row.baseUrl,
+                                    defaultModel: row.defaultModel,
+                                    preserveExistingKey: true,
+                                    requiresApiKey: row.requiresApiKey,
+                                    setAsDefault: true,
+                                  }),
+                                t('Default provider updated'),
+                              )
+                            }
+                          >
+                            <RiCheckLine size={14} />
+                            <span>{t('Set default')}</span>
+                          </Button>
+                        )}
+                        <Button
+                          variant="plain"
+                          type="button"
+                          className="om-dla-btn-tonal"
+                          onClick={() => beginEditTextProvider(row)}
+                        >
+                          <span>{t('Edit')}</span>
+                        </Button>
+                        <Button
+                          variant="plain"
+                          type="button"
+                          className="om-dla-btn-danger"
+                          disabled={busyKey === `del-${row.id}`}
+                          onClick={() =>
+                            void runAction(
+                              `del-${row.id}`,
+                              () => deleteDesktopByokTextProvider(row.id),
+                              t('Provider removed'),
+                            )
+                          }
+                        >
+                          <RiDeleteBinLine size={14} />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        </TabPanel>
+
+        <TabPanel value="media">
+          <div className="om-dla-tab-stack">
+            <section className="om-dla-section">
+              <div className="om-dla-section-head">
+                <div className="om-dla-section-copy">
+                  <h2 className="om-subtitle">{t('Multimodal Routing')}</h2>
+                  <p className="om-muted">
+                    {t(
+                      'When you configure multimodal provider keys below, image/video/audio generation calls your provider endpoint directly.',
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="om-dla-routing-stack">
+                <div className="om-dla-field">
+                  <span className="om-dla-field-label">{t('Routing strategy')}</span>
+                  <Select
+                    label={t('Routing strategy')}
+                    value={snapshot.mediaRoutingMode}
+                    onCommit={value =>
+                      void runAction(
+                        'routing-mode',
+                        () => updateDesktopMediaRouting({ mediaRoutingMode: value as MediaRoutingMode }),
+                        t('Routing strategy updated'),
+                      )
+                    }
+                    options={[
+                      { value: 'byok-first', label: t('BYOK first (fall back to Cloud MCP)') },
+                      { value: 'cloud-only', label: t('Cloud MCP only') },
+                    ]}
+                  />
+                </div>
+                <div className="om-dla-form-grid om-dla-form-grid--three">
+                  {(['image', 'video', 'audio'] as const).map(modality => {
+                    const eligible = snapshot.mediaProviders.filter(p => p.modalities.includes(modality));
+                    return (
+                      <div key={modality} className="om-dla-field">
+                        <span className="om-dla-field-label">
+                          {modality === 'image'
+                            ? t('Image default')
+                            : modality === 'video'
+                              ? t('Video default')
+                              : t('Audio default')}
+                        </span>
+                        <Select
+                          label={modality}
+                          value={snapshot.defaultMediaProviders[modality] ?? '__auto__'}
+                          onCommit={value => void handleModalityDefault(modality, value)}
+                          options={[
+                            { value: '__auto__', label: t('Auto') },
+                            ...eligible.map(item => ({
+                              value: item.providerId,
+                              label: item.hasApiKey ? `${item.label} ✓` : item.label,
+                            })),
+                          ]}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+
+            <section className="om-dla-section">
+              <h2 className="om-subtitle">
+                {t('Multimodal Providers')} ({configuredMediaCount}/{snapshot.mediaProviders.length})
+              </h2>
+              <div className="om-dla-media-grid">
+                {snapshot.mediaProviders.map(row => {
+                  const isEditing = editingMediaId === row.providerId;
+                  return (
+                    <div key={row.providerId} className="om-dla-media-card">
+                      <div className="om-dla-media-card-head">
+                        <strong>{row.label}</strong>
+                        <Badge variant={row.hasApiKey ? 'success' : 'neutral'} size="sm">
+                          {row.hasApiKey
+                            ? row.source === 'env'
+                              ? t('Env key')
+                              : row.keyMask || t('Configured')
+                            : t('Not set')}
+                        </Badge>
+                      </div>
+                      <div className="om-dla-modalities">
+                        {row.modalities.map(mod => (
+                          <span key={mod} className="om-badge">
+                            {mod}
+                          </span>
+                        ))}
+                      </div>
+                      {isEditing ? (
+                        <>
+                          <Input
+                            size="small"
+                            value={mediaBaseUrl}
+                            onValueChange={setMediaBaseUrl}
+                            placeholder={row.baseUrl}
+                            aria-label={`${row.label} Base URL`}
+                          />
+                          <Input
+                            size="small"
+                            value={mediaModel}
+                            onValueChange={setMediaModel}
+                            placeholder={row.defaultModel || t('Default model')}
+                            aria-label={`${row.label} Default Model`}
+                          />
+                          <Input
+                            size="small"
+                            type="password"
+                            value={mediaApiKey}
+                            onValueChange={setMediaApiKey}
+                            placeholder={row.hasApiKey ? t('Leave blank to keep key') : t('Paste API key')}
+                            aria-label={`${row.label} API Key`}
+                          />
+                          <div className="om-dla-row-actions">
+                            <Button
+                              variant="plain"
+                              type="button"
+                              className="om-dla-btn-primary"
+                              disabled={busyKey === `save-media-${row.providerId}`}
+                              onClick={() => void handleSaveMedia(row.providerId)}
+                            >
+                              <span>{t('Save')}</span>
+                            </Button>
+                            <Button
+                              variant="plain"
+                              type="button"
+                              className="om-dla-btn-tonal"
+                              disabled={busyKey === `test-media-${row.providerId}`}
+                              onClick={() => void handleTestMedia(row.providerId)}
+                            >
+                              <span>{t('Test')}</span>
+                            </Button>
+                            <Button
+                              variant="plain"
+                              type="button"
+                              className="om-dla-btn-tonal"
+                              onClick={() => setEditingMediaId(null)}
+                            >
+                              <span>{t('Cancel')}</span>
+                            </Button>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="om-dla-row-actions">
+                          <Button
+                            variant="plain"
+                            type="button"
+                            className="om-dla-btn-tonal"
+                            onClick={() => beginEditMediaProvider(row)}
+                          >
+                            <span>{row.hasApiKey ? t('Edit') : t('Configure')}</span>
+                          </Button>
+                          {row.hasApiKey && (
+                            <>
+                              <Button
+                                variant="plain"
+                                type="button"
+                                className="om-dla-btn-tonal"
+                                disabled={busyKey === `test-media-${row.providerId}`}
+                                onClick={() => void handleTestMedia(row.providerId)}
+                              >
+                                <span>{t('Test')}</span>
+                              </Button>
+                              <Button
+                                variant="plain"
+                                type="button"
+                                className="om-dla-btn-danger"
+                                disabled={busyKey === `clear-media-${row.providerId}`}
+                                onClick={() =>
+                                  void runAction(
+                                    `clear-media-${row.providerId}`,
+                                    () => deleteDesktopByokMediaProvider(row.providerId),
+                                    t('Key removed'),
+                                  )
+                                }
+                              >
+                                <RiDeleteBinLine size={14} />
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+        </TabPanel>
+
+        <TabPanel value="legacy">
+          <div className="om-dla-tab-stack">
+            <section className="om-dla-section">
+              <div className="om-dla-section-head">
+                <div className="om-dla-section-copy">
+                  <h2 className="om-subtitle">{t('Migrate from Open Design 0.27.x')}</h2>
+                  <p className="om-muted">
+                    {t(
+                      'Read-only import of provider endpoints and API keys from your previous Open Design desktop installation into the new OS Keychain store.',
+                    )}
+                  </p>
+                </div>
+                <Badge
+                  variant={
+                    snapshot.legacyScan.foundLegacyDir ||
+                    snapshot.legacyScan.mediaEntries.length > 0 ||
+                    snapshot.legacyScan.textHints.length > 0
+                      ? 'success'
+                      : 'neutral'
+                  }
+                  size="sm"
+                >
+                  {snapshot.legacyScan.foundLegacyDir ||
+                  snapshot.legacyScan.mediaEntries.length > 0 ||
+                  snapshot.legacyScan.textHints.length > 0
+                    ? t('Config detected')
+                    : t('No legacy config found')}
+                </Badge>
+              </div>
+
+              {(snapshot.legacyScan.foundLegacyDir ||
+                snapshot.legacyScan.mediaEntries.length > 0 ||
+                snapshot.legacyScan.textHints.length > 0) && (
+                <div className="om-dla-provider-row">
+                  <div className="om-dla-provider-lead">
+                    <RiDownload2Line size={16} />
+                    <div className="om-dla-provider-meta">
+                      <div className="om-dla-provider-title">
+                        <span>
+                          {t('{text} text + {media} multimodal provider(s)', {
+                            text: snapshot.legacyScan.textHints.length,
+                            media: snapshot.legacyScan.mediaEntries.length,
+                          })}
+                        </span>
+                      </div>
+                      <span className="om-dla-provider-sub">
+                        {snapshot.legacyScan.legacyDirLabel || snapshot.legacyScan.localStorageNote}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="om-dla-row-actions">
+                    <Button
+                      variant="plain"
+                      type="button"
+                      className="om-dla-btn-primary"
+                      disabled={busyKey === 'legacy-import'}
+                      onClick={() =>
+                        void runAction('legacy-import', async () => {
+                          const res = await importDesktopLegacyScan();
+                          toast.showToast(
+                            t('Imported {text} text and {media} media provider(s)', {
+                              text: res.importedTextCount,
+                              media: res.importedMediaCount,
+                            }),
+                            'info',
+                          );
+                        })
+                      }
+                    >
+                      <RiDownload2Line size={14} />
+                      <span>{t('One-click import')}</span>
+                    </Button>
+                    {!snapshot.legacyScan.dismissed && (
+                      <Button
+                        variant="plain"
+                        type="button"
+                        className="om-dla-btn-tonal"
+                        onClick={() =>
+                          void runAction('legacy-dismiss', () => dismissDesktopLegacyScan())
+                        }
+                      >
+                        <span>{t('Dismiss')}</span>
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="om-dla-field">
+                <span className="om-dla-field-label">
+                  {t('Manual fallback · paste models.json / provider JSON')}
+                </span>
+                <textarea
+                  className="om-dla-textarea"
+                  value={legacyPayload}
+                  onChange={event => setLegacyPayload(event.target.value)}
+                  placeholder='{"providers": {...}}'
+                />
+              </div>
+              <div className="om-dla-row-actions">
+                <Button
+                  variant="plain"
+                  type="button"
+                  className="om-dla-btn-primary"
+                  disabled={!legacyPayload.trim() || busyKey === 'legacy-paste'}
+                  onClick={() =>
+                    void runAction('legacy-paste', async () => {
+                      const res = await importDesktopLegacyPaste(legacyPayload);
+                      setLegacyPayload('');
+                      toast.showToast(
+                        t('Imported {text} text and {media} media provider(s)', {
+                          text: res.importedTextCount,
+                          media: res.importedMediaCount,
+                        }),
+                        'info',
+                      );
+                    })
+                  }
+                >
+                  <span>{t('Import pasted JSON')}</span>
+                </Button>
+              </div>
+            </section>
+          </div>
+        </TabPanel>
+      </Tabs>
+
+      <StudioToastViewport {...toast} />
+    </div>
+  );
+}

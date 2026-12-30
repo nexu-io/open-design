@@ -18,6 +18,7 @@ import { navigateToHostedLogin } from './accountLogin';
 import { buildLoginUrl, useAccountSummary } from './AccountSettings';
 import { ArtifactViewActive } from './ArtifactViewState';
 import { isCloudFeatureEnabled, useCloudFeatureEnabled } from '../utils/cloudFeatures';
+import { isDesktopLocalAgentAvailable, useDesktopLocalAgent } from '../local-agent/desktopLocalAgentClient';
 import { gameShellEnabled } from '../utils/gameShell';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { parseProjectIdFromHash } from '../utils/projectRouting';
@@ -145,7 +146,8 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
 function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blocked = false, message = '', saveState = '', onLibraryClose, onNavigate, onInvalidProject }: WorkspaceFrameProps) {
   const { t, locale } = useI18n();
   const cloudDiskless = useCloudDisklessMode();
-  const localAgentsEnabled = useCloudFeatureEnabled('localAgents');
+  const desktopLocalAgent = useDesktopLocalAgent();
+  const localAgentsEnabled = useCloudFeatureEnabled('localAgents') || desktopLocalAgent.available || desktopLocalAgent.connecting;
   const modelProvidersEnabled = useCloudFeatureEnabled('modelProviders');
   const gameStudioEnabled = useCloudFeatureEnabled('gameStudio');
   const opentvCloudEnabled = useCloudFeatureEnabled('opentvCloud');
@@ -418,7 +420,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   }, [navigatePage]);
   const openSettings = useCallback((section: SettingsSection, entry?: McpEntry) => {
     if (entry) connectionEntry.current = entry;
-    const localEnabled = isCloudFeatureEnabled('localAgents');
+    const localEnabled = isCloudFeatureEnabled('localAgents') || isDesktopLocalAgentAvailable();
     const providersEnabled = isCloudFeatureEnabled('modelProviders');
     const resolvedSection: SettingsSection =
       section === 'providers' && !providersEnabled
@@ -444,7 +446,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   };
   useEffect(() => {
     const open = () => openSettings(
-      isCloudFeatureEnabled('localAgents')
+      isCloudFeatureEnabled('localAgents') || isDesktopLocalAgentAvailable()
         ? 'local'
         : isCloudFeatureEnabled('modelProviders')
           ? 'providers'

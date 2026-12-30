@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { CloudMcpAuthStatus } from "@open-design/bridge-contract";
@@ -8,7 +8,7 @@ import {
   type LocalAgentSecretVault,
 } from "../os-security/secret-vault.js";
 import type { LocalAgentStore, StoredOAuthTokenRow } from "../storage/local-agent-store.js";
-import { httpJson, trimTrailingSlash } from "./http-client.js";
+import { httpJson, trimTrailingSlash, type HttpTransportFetch } from "./http-client.js";
 
 export interface OAuthMetadata {
   readonly issuer: string;
@@ -18,6 +18,14 @@ export interface OAuthMetadata {
   readonly revocationEndpoint?: string | undefined;
 }
 
+export interface CloudMcpAuthorizeRequest {
+  readonly url: string;
+  readonly redirectUri: string;
+  readonly signal: AbortSignal;
+  readonly cancel: (reason?: string) => void;
+  readonly fallbackToSystemBrowser: () => Promise<void>;
+}
+
 export interface CloudMcpOAuthClientOptions {
   readonly store: LocalAgentStore;
   readonly vault: LocalAgentSecretVault;
@@ -25,6 +33,8 @@ export interface CloudMcpOAuthClientOptions {
   readonly accountId: () => string | null;
   readonly mcpEndpoint?: string | undefined;
   readonly openExternalUrl: (url: string) => Promise<void> | void;
+  readonly openAuthorizeUrl?: ((request: CloudMcpAuthorizeRequest) => Promise<void> | void) | undefined;
+  readonly transportFetch?: HttpTransportFetch | undefined;
   readonly now?: (() => number) | undefined;
 }
 
@@ -43,6 +53,8 @@ export class CloudMcpOAuthClient {
   private readonly getAccountId: () => string | null;
   private readonly mcpEndpoint: string;
   private readonly openExternalUrl: (url: string) => Promise<void> | void;
+  private readonly openAuthorizeUrl?: ((request: CloudMcpAuthorizeRequest) => Promise<void> | void) | undefined;
+  private readonly transportFetch?: HttpTransportFetch | undefined;
   private readonly now: () => number;
   private cachedToolCount: number | null = null;
   private lastError: string | null = null;
@@ -56,6 +68,8 @@ export class CloudMcpOAuthClient {
     this.getAccountId = options.accountId;
     this.mcpEndpoint = options.mcpEndpoint ?? DEFAULT_MCP_ENDPOINT;
     this.openExternalUrl = options.openExternalUrl;
+    this.openAuthorizeUrl = options.openAuthorizeUrl;
+    this.transportFetch = options.transportFetch;
     this.now = options.now ?? (() => Date.now());
   }
 
@@ -97,8 +111,9 @@ export class CloudMcpOAuthClient {
       };
     }
     const access = await this.unsealAccess(row);
+    const expiredWithoutRefresh = !row.encryptedRefreshB64 && row.expiresAtMs <= this.now();
     return {
-      connected: access !== null && access.length > 0,
+      connected: access !== null && access.length > 0 && !expiredWithoutRefresh,
       endpoint: this.mcpEndpoint,
       accountId: this.getAccountId(),
       workspaceId: row.workspaceId,
@@ -170,6 +185,7 @@ export class CloudMcpOAuthClient {
       method: "GET",
       url: `${origin}/.well-known/oauth-protected-resource`,
       timeoutMs: 12_000,
+      transportFetch: this.transportFetch,
     }).catch(() => {
       // fail-open: fall back to authorization server metadata when RFC 9728 endpoint is absent
       return null;
@@ -187,6 +203,7 @@ export class CloudMcpOAuthClient {
       method: "GET",
       url: `${authIssuer}/.well-known/oauth-authorization-server`,
       timeoutMs: 12_000,
+      transportFetch: this.transportFetch,
     }).catch(() => {
       // fail-open: fall back to standard /oauth/* endpoints when discovery metadata is absent
       return null;
@@ -223,7 +240,17 @@ export class CloudMcpOAuthClient {
     };
   }
 
-  public async connectInteractive(signal?: AbortSignal): Promise<CloudMcpAuthStatus> {
+  public async connectInteractive(
+    signalOrOptions?: AbortSignal | { readonly signal?: AbortSignal | undefined; readonly forceSystemBrowser?: boolean | undefined },
+  ): Promise<CloudMcpAuthStatus> {
+    const signal =
+      signalOrOptions && "aborted" in signalOrOptions
+        ? signalOrOptions
+        : signalOrOptions?.signal;
+    const forceSystemBrowser =
+      signalOrOptions && !("aborted" in signalOrOptions)
+        ? Boolean(signalOrOptions.forceSystemBrowser)
+        : false;
     const targetAccountKey = this.getAccountKey();
     const internalAbort = new AbortController();
     this.activeInteractiveAbort?.abort();
@@ -264,11 +291,22 @@ export class CloudMcpOAuthClient {
           }),
           timeoutMs: 15_000,
           signal: combinedSignal,
+          transportFetch: this.transportFetch,
         });
-        if (regRes.statusCode >= 200 && regRes.statusCode < 300 && isRecord(regRes.data)) {
-          if (typeof regRes.data.client_id === "string" && regRes.data.client_id.trim()) {
-            clientId = regRes.data.client_id.trim();
-          }
+        if (
+          regRes.statusCode >= 200 &&
+          regRes.statusCode < 300 &&
+          isRecord(regRes.data) &&
+          typeof regRes.data.client_id === "string" &&
+          regRes.data.client_id.trim()
+        ) {
+          clientId = regRes.data.client_id.trim();
+        } else {
+          const detail =
+            isRecord(regRes.data) && typeof regRes.data.error_description === "string"
+              ? regRes.data.error_description
+              : `HTTP ${String(regRes.statusCode)}`;
+          throw new Error(`OAuth dynamic client registration failed (${detail})`);
         }
       }
 
@@ -281,6 +319,7 @@ export class CloudMcpOAuthClient {
       authUrl.searchParams.set("code_challenge_method", "S256");
       authUrl.searchParams.set("resource", this.mcpEndpoint);
 
+      let rejectInteractive: ((err: Error) => void) | null = null;
       const authCodePromise = new Promise<string>((resolve, reject) => {
         const timer = setTimeout(() => {
           reject(new Error("OAuth authorization timed out after 180s"));
@@ -289,6 +328,11 @@ export class CloudMcpOAuthClient {
           clearTimeout(timer);
           reject(new Error("OAuth authorization cancelled"));
         };
+        rejectInteractive = (err: Error) => {
+          clearTimeout(timer);
+          combinedSignal.removeEventListener("abort", onAbort);
+          reject(err);
+        };
         if (combinedSignal.aborted) {
           onAbort();
           return;
@@ -296,7 +340,14 @@ export class CloudMcpOAuthClient {
         combinedSignal.addEventListener("abort", onAbort, { once: true });
 
         callbackServer.on("request", (req, res) => {
-          const reqUrl = new URL(req.url ?? "/", redirectUri);
+          let reqUrl: URL;
+          try {
+            reqUrl = new URL(req.url ?? "/", redirectUri);
+          } catch {
+            // fail-open: reject malformed callback request paths cleanly
+            res.writeHead(400).end("Bad request");
+            return;
+          }
           if (reqUrl.pathname !== "/callback") {
             res.writeHead(404).end("Not found");
             return;
@@ -312,7 +363,11 @@ export class CloudMcpOAuthClient {
             reject(new Error(`OAuth authorization error: ${err}`));
             return;
           }
-          if (!code || returnedState !== state) {
+          const stateMatches =
+            typeof returnedState === "string" &&
+            Buffer.byteLength(returnedState, "utf8") === Buffer.byteLength(state, "utf8") &&
+            timingSafeEqual(Buffer.from(returnedState, "utf8"), Buffer.from(state, "utf8"));
+          if (!code || !stateMatches) {
             res.writeHead(400, { "content-type": "text/html; charset=utf-8" });
             res.end("<html><body><h3>Invalid OAuth state. Please retry from Open Design Desktop.</h3></body></html>");
             return;
@@ -325,7 +380,22 @@ export class CloudMcpOAuthClient {
         });
       });
 
-      await this.openExternalUrl(authUrl.toString());
+      const authHref = authUrl.toString();
+      if (!forceSystemBrowser && this.openAuthorizeUrl) {
+        await this.openAuthorizeUrl({
+          url: authHref,
+          redirectUri,
+          signal: combinedSignal,
+          cancel: (reason) => {
+            rejectInteractive?.(new Error(reason ?? "OAuth authorization cancelled"));
+          },
+          fallbackToSystemBrowser: async () => {
+            await this.openExternalUrl(authHref);
+          },
+        });
+      } else {
+        await this.openExternalUrl(authHref);
+      }
       const code = await authCodePromise;
 
       const form = new URLSearchParams({
@@ -343,6 +413,7 @@ export class CloudMcpOAuthClient {
         body: form.toString(),
         timeoutMs: 20_000,
         signal: combinedSignal,
+        transportFetch: this.transportFetch,
       });
 
       if (tokenRes.statusCode < 200 || tokenRes.statusCode >= 300 || !isRecord(tokenRes.data)) {
@@ -398,7 +469,8 @@ export class CloudMcpOAuthClient {
       return access;
     }
     if (!row.encryptedRefreshB64) {
-      return forceRefresh ? null : access;
+      if (forceRefresh || row.expiresAtMs <= nowMs) return null;
+      return access;
     }
 
     const existing = this.inflightRefreshByAccount.get(accountKey);
@@ -430,6 +502,7 @@ export class CloudMcpOAuthClient {
           headers: { "content-type": "application/x-www-form-urlencoded" },
           body,
           timeoutMs: 8_000,
+          transportFetch: this.transportFetch,
         }).catch(() => {
           // fail-open: still delete local encrypted token even if upstream revocation is unreachable
           return null;
@@ -460,6 +533,7 @@ export class CloudMcpOAuthClient {
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: form.toString(),
         timeoutMs: 15_000,
+        transportFetch: this.transportFetch,
       });
       if (res.statusCode < 200 || res.statusCode >= 300 || !isRecord(res.data)) {
         this.lastError = `Token refresh failed (${String(res.statusCode)})`;

@@ -2,6 +2,31 @@ import http from "node:http";
 import https from "node:https";
 import { redactSensitiveText } from "../redaction/redact.js";
 
+export type HttpTransportFetch = (
+  input: string,
+  init?: {
+    readonly method?: string;
+    readonly headers?: Readonly<Record<string, string>>;
+    readonly body?: string | Uint8Array;
+    readonly signal?: AbortSignal;
+  },
+) => Promise<{
+  readonly status: number;
+  readonly headers: { forEach(callback: (value: string, key: string) => void): void };
+  readonly body?: ReadableStream<Uint8Array> | null | undefined;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}>;
+
+let defaultTransportFetch: HttpTransportFetch | null = null;
+
+export function setDefaultHttpTransportFetch(fetchImpl: HttpTransportFetch | null): void {
+  defaultTransportFetch = fetchImpl;
+}
+
+export function getDefaultHttpTransportFetch(): HttpTransportFetch | null {
+  return defaultTransportFetch;
+}
+
 export interface HttpRequestOptions {
   readonly method: "GET" | "POST" | "PUT" | "DELETE";
   readonly url: string;
@@ -10,6 +35,7 @@ export interface HttpRequestOptions {
   readonly timeoutMs?: number | undefined;
   readonly maxResponseBytes?: number | undefined;
   readonly signal?: AbortSignal | undefined;
+  readonly transportFetch?: HttpTransportFetch | undefined;
 }
 
 export interface HttpResponseResult {
@@ -75,13 +101,61 @@ export function httpRequest(options: HttpRequestOptions): Promise<HttpResponseRe
   const parsed = parseHttpUrl(options.url);
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxBytes = options.maxResponseBytes ?? DEFAULT_MAX_BYTES;
-  const transport = parsed.protocol === "https:" ? https : http;
   const bodyBuf =
     options.body === undefined
       ? undefined
       : typeof options.body === "string"
         ? Buffer.from(options.body, "utf8")
         : options.body;
+
+  const effectiveTransportFetch = options.transportFetch ?? defaultTransportFetch;
+  if (effectiveTransportFetch) {
+    const transportFetch = effectiveTransportFetch;
+    return (async (): Promise<HttpResponseResult> => {
+      if (options.signal?.aborted) {
+        throw new LocalAgentHttpError("HTTP_ABORTED", "Request aborted");
+      }
+      const timeoutController = new AbortController();
+      const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
+      const combined = options.signal
+        ? AbortSignal.any([options.signal, timeoutController.signal])
+        : timeoutController.signal;
+      try {
+        const res = await transportFetch(parsed.toString(), {
+          method: options.method,
+          ...(options.headers ? { headers: options.headers } : {}),
+          ...(bodyBuf ? { body: new Uint8Array(bodyBuf.buffer, bodyBuf.byteOffset, bodyBuf.byteLength) } : {}),
+          signal: combined,
+        });
+        const buf = Buffer.from(await res.arrayBuffer());
+        if (buf.byteLength > maxBytes) {
+          throw new LocalAgentHttpError("HTTP_TOO_LARGE", `Response exceeded ${String(maxBytes)} bytes`);
+        }
+        const headers: Record<string, string> = {};
+        res.headers.forEach((value, key) => {
+          headers[key.toLowerCase()] = value;
+        });
+        return {
+          statusCode: res.status,
+          headers,
+          body: buf,
+        };
+      } catch (err) {
+        if (err instanceof LocalAgentHttpError) throw err;
+        if (options.signal?.aborted) {
+          throw new LocalAgentHttpError("HTTP_ABORTED", "Request aborted");
+        }
+        if (timeoutController.signal.aborted) {
+          throw new LocalAgentHttpError("HTTP_TIMEOUT", `Request timed out after ${String(timeoutMs)}ms`);
+        }
+        throw new LocalAgentHttpError("HTTP_NETWORK", err instanceof Error ? err.message : "Network request failed");
+      } finally {
+        clearTimeout(timer);
+      }
+    })();
+  }
+
+  const transport = parsed.protocol === "https:" ? https : http;
 
   return new Promise((resolve, reject) => {
     if (options.signal?.aborted) {
@@ -183,13 +257,105 @@ export function httpStreamSse(
 ): Promise<{ readonly statusCode: number; readonly headers: Readonly<Record<string, string>>; readonly rawErrorBody: string }> {
   const parsed = parseHttpUrl(options.url);
   const timeoutMs = options.timeoutMs ?? 180_000;
-  const transport = parsed.protocol === "https:" ? https : http;
   const bodyBuf =
     options.body === undefined
       ? undefined
       : typeof options.body === "string"
         ? Buffer.from(options.body, "utf8")
         : options.body;
+
+  const effectiveTransportFetch = options.transportFetch ?? defaultTransportFetch;
+  if (effectiveTransportFetch) {
+    const transportFetch = effectiveTransportFetch;
+    return (async () => {
+      if (options.signal?.aborted) {
+        throw new LocalAgentHttpError("HTTP_ABORTED", "Stream request aborted");
+      }
+      const timeoutController = new AbortController();
+      const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
+      const combined = options.signal
+        ? AbortSignal.any([options.signal, timeoutController.signal])
+        : timeoutController.signal;
+      try {
+        const res = await transportFetch(parsed.toString(), {
+          method: options.method,
+          headers: { accept: "text/event-stream", ...options.headers },
+          ...(bodyBuf ? { body: new Uint8Array(bodyBuf.buffer, bodyBuf.byteOffset, bodyBuf.byteLength) } : {}),
+          signal: combined,
+        });
+        const headers: Record<string, string> = {};
+        res.headers.forEach((value, key) => {
+          headers[key.toLowerCase()] = value;
+        });
+        if (res.status < 200 || res.status >= 300) {
+          const rawErrorBody = Buffer.from(await res.arrayBuffer()).subarray(0, 65536).toString("utf8");
+          return { statusCode: res.status, headers, rawErrorBody };
+        }
+        let buffer = "";
+        let currentEvent = "message";
+        let dataLines: string[] = [];
+        const flushFrame = (): void => {
+          if (dataLines.length === 0) {
+            currentEvent = "message";
+            return;
+          }
+          const payload = dataLines.join("\n");
+          const evName = currentEvent;
+          currentEvent = "message";
+          dataLines = [];
+          onEvent({ event: evName, data: payload });
+        };
+        const feedChunk = (chunkText: string): void => {
+          buffer += chunkText;
+          let idx = buffer.indexOf("\n");
+          while (idx !== -1) {
+            const line = buffer.slice(0, idx).replace(/\r$/, "");
+            buffer = buffer.slice(idx + 1);
+            if (line === "") {
+              flushFrame();
+            } else if (line.startsWith("event:")) {
+              currentEvent = line.slice(6).trim() || "message";
+            } else if (line.startsWith("data:")) {
+              dataLines.push(line.slice(5).trimStart());
+            }
+            idx = buffer.indexOf("\n");
+          }
+        };
+        if (res.body) {
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            if (value) feedChunk(decoder.decode(value, { stream: true }));
+          }
+          const tail = decoder.decode();
+          if (tail) feedChunk(tail);
+        } else {
+          feedChunk(Buffer.from(await res.arrayBuffer()).toString("utf8"));
+        }
+        if (buffer.trim().length > 0) {
+          const line = buffer.replace(/\r$/, "");
+          if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart());
+        }
+        flushFrame();
+        return { statusCode: res.status, headers, rawErrorBody: "" };
+      } catch (err) {
+        if (err instanceof LocalAgentHttpError) throw err;
+        if (options.signal?.aborted) {
+          throw new LocalAgentHttpError("HTTP_ABORTED", "Stream request aborted");
+        }
+        if (timeoutController.signal.aborted) {
+          throw new LocalAgentHttpError("HTTP_TIMEOUT", `Stream timed out after ${String(timeoutMs)}ms`);
+        }
+        throw new LocalAgentHttpError("HTTP_NETWORK", err instanceof Error ? err.message : "Stream request failed");
+      } finally {
+        clearTimeout(timer);
+      }
+    })();
+  }
+
+  const transport = parsed.protocol === "https:" ? https : http;
 
   return new Promise((resolve, reject) => {
     if (options.signal?.aborted) {

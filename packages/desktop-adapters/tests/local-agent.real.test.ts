@@ -8,6 +8,7 @@ import { join } from "node:path";
 import test from "node:test";
 import type { NormalizedAgentEvent } from "@open-design/bridge-contract";
 import {
+  CloudMcpOAuthClient,
   LocalAgentRuntime,
   LocalAgentSecretVault,
   LocalAgentStore,
@@ -842,6 +843,104 @@ test("MCP BYOK media results omit base64 previews while artifacts retain them", 
   } finally {
     await relay.stop();
     await closeServer(provider);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("CloudMcpOAuthClient fails closed on DCR failure and supports in-client openAuthorizeUrl", async () => {
+  const root = mkdtempSync(join(tmpdir(), "od-oauth-dcr-"));
+  const store = LocalAgentStore.open(join(root, "local-agent.sqlite"));
+  const vault = new LocalAgentSecretVault(createTestAesSafeStorage());
+  let dcrFail = true;
+  let openedInClient = false;
+  let openedExternally = false;
+
+  const mockAuthServer = http.createServer(async (req, res) => {
+    const base = `http://127.0.0.1:${String((mockAuthServer.address() as AddressInfo).port)}`;
+    if (req.url === "/.well-known/oauth-protected-resource") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ authorization_servers: [base] }));
+      return;
+    }
+    if (req.url === "/.well-known/oauth-authorization-server") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({
+          issuer: base,
+          authorization_endpoint: `${base}/oauth/authorize`,
+          token_endpoint: `${base}/oauth/token`,
+          registration_endpoint: `${base}/oauth/register`,
+        }),
+      );
+      return;
+    }
+    if (req.url === "/oauth/register" && req.method === "POST") {
+      await readJsonBody(req);
+      if (dcrFail) {
+        res.writeHead(429, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "too_many_requests", error_description: "rate limited" }));
+        return;
+      }
+      res.writeHead(201, { "content-type": "application/json" });
+      res.end(JSON.stringify({ client_id: "om_client_real_test" }));
+      return;
+    }
+    if (req.url === "/oauth/token" && req.method === "POST") {
+      await new Promise<void>((resolveBody) => {
+        req.resume();
+        req.on("end", resolveBody);
+      });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ access_token: "om_oat_inclient_ok", refresh_token: "om_ort_inclient_ok", expires_in: 3600 }));
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  const port = await listenServer(mockAuthServer);
+  const endpoint = `http://127.0.0.1:${String(port)}/mcp`;
+
+  const client = new CloudMcpOAuthClient({
+    store,
+    vault,
+    accountKey: () => "acct_oauth_test",
+    accountId: () => "user_oauth_test",
+    mcpEndpoint: endpoint,
+    openExternalUrl: () => {
+      openedExternally = true;
+    },
+    openAuthorizeUrl: async (request) => {
+      openedInClient = true;
+      const parsed = new URL(request.url);
+      assert.equal(parsed.searchParams.get("client_id"), "om_client_real_test");
+      const cb = new URL(request.redirectUri);
+      cb.searchParams.set("code", "code_inclient_123");
+      cb.searchParams.set("state", parsed.searchParams.get("state") ?? "");
+      await new Promise<void>((resolveReq, rejectReq) => {
+        http.get(cb, (r) => {
+          r.resume();
+          r.on("end", resolveReq);
+        }).on("error", rejectReq);
+      });
+    },
+  });
+
+  try {
+    // 1. Failed DCR must throw immediately and NEVER open browser or window with an unregistered fallback client_id
+    await assert.rejects(() => client.connectInteractive(), /OAuth dynamic client registration failed \(rate limited\)/);
+    assert.equal(openedInClient, false);
+    assert.equal(openedExternally, false);
+
+    // 2. Successful DCR completes via in-client openAuthorizeUrl without launching system browser
+    dcrFail = false;
+    const status = await client.connectInteractive();
+    assert.equal(status.connected, true);
+    assert.equal(openedInClient, true);
+    assert.equal(openedExternally, false);
+    assert.equal(await client.getValidAccessToken(), "om_oat_inclient_ok");
+  } finally {
+    store.close();
+    await closeServer(mockAuthServer);
     rmSync(root, { recursive: true, force: true });
   }
 });

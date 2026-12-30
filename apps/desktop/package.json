@@ -22,13 +22,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@base-ui/react": "1.10.0",
-    "@types/react": "19.3.4",
-    "@types/react-dom": "19.3.0",
-    "electron": "46.0.0-beta.7",
-    "esbuild": "0.28.2",
-    "open-design-ui": "0.4.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "electron": "46.0.0-beta.7"
   }
 }

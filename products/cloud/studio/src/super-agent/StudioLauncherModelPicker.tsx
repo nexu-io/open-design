@@ -14,6 +14,8 @@ import { useExternalAgentSetupAvailable } from '../utils/cloudFeatures';
 import { useCloudAccountEpoch, useIsKnownCloudGuest } from '../utils/cloudRuntime';
 import { loadLastCloudModel, saveLastCloudModel } from '../utils/superAgentPreferences';
 import { AgentModelPicker, type EngineChoice } from './AgentModelPicker';
+import { useDesktopLocalAgent } from '../local-agent/desktopLocalAgentClient';
+import { buildDesktopLocalRuntime, isDesktopLocalRuntimeId } from '../local-agent/desktopLocalAgentRuntime';
 import type { AgentSelection } from './ConversationStream';
 import { buildAvailableRuntimes, resolveRuntimeSelectionUpdate } from './runtimeDefaultEngine';
 import './superAgent.css';
@@ -42,6 +44,7 @@ export function StudioLauncherModelPicker({
 
   const { data: runtimesDir, loading: runtimesLoading, refresh: refreshRuntimes } = useAgentRuntimes();
   const { data: agentDir } = useLocalAgents();
+  const desktopLocal = useDesktopLocalAgent();
   const agents = useMemo(() => agentDir?.agents ?? [], [agentDir]);
 
   const [open, setOpen] = useState(false);
@@ -57,8 +60,8 @@ export function StudioLauncherModelPicker({
   const lastCloudModelRequestedRef = useRef(false);
   const lastCloudModelEpochRef = useRef(cloudAccountEpoch);
 
-  const availableRuntimes = useMemo<AgentRuntimeInfo[]>(
-    () => buildAvailableRuntimes({
+  const availableRuntimes = useMemo<AgentRuntimeInfo[]>(() => {
+    const base = buildAvailableRuntimes({
       runtimes: runtimesDir?.runtimes,
       agents,
       isCloudOnly,
@@ -67,9 +70,12 @@ export function StudioLauncherModelPicker({
         installed: false,
         auth: 'unknown',
       },
-    }),
-    [runtimesDir, agents, isCloudOnly],
-  );
+    });
+    if (desktopLocal.available && desktopLocal.snapshot) {
+      return [...base, buildDesktopLocalRuntime(desktopLocal.snapshot)];
+    }
+    return base;
+  }, [runtimesDir, agents, isCloudOnly, desktopLocal.available, desktopLocal.snapshot]);
 
   const pilotOnline = availableRuntimes.some(item => item.id === PILOT_RUNTIME_ID && item.status === 'online');
 
@@ -109,7 +115,7 @@ export function StudioLauncherModelPicker({
     const def = agentDir.default;
     if (def && agents.some(item => item.id === def.agent && item.installed && item.auth !== 'signed-out')) {
       setSelection(prev => (
-        prev.runtimeId === PILOT_RUNTIME_ID
+        prev.runtimeId === PILOT_RUNTIME_ID || isDesktopLocalRuntimeId(prev.runtimeId)
           ? prev
           : {
               ...prev,
@@ -123,7 +129,7 @@ export function StudioLauncherModelPicker({
     const preferred = pickDefaultAgent(agents, null, null)?.agent;
     if (preferred) {
       setSelection(prev => (
-        prev.runtimeId === PILOT_RUNTIME_ID || (prev.engine === preferred.id && prev.model === 'default')
+        prev.runtimeId === PILOT_RUNTIME_ID || isDesktopLocalRuntimeId(prev.runtimeId) || (prev.engine === preferred.id && prev.model === 'default')
           ? prev
           : { ...prev, engine: preferred.id, model: 'default', reasoning: 'default' }
       ));
@@ -132,7 +138,7 @@ export function StudioLauncherModelPicker({
 
   // Resolve preferred online runtime + cloud model once runtimes load.
   useEffect(() => {
-    if (!runtimesDir) return;
+    if (!runtimesDir || isDesktopLocalRuntimeId(selection.runtimeId)) return;
     const update = resolveRuntimeSelectionUpdate({
       runtimesDir,
       runtimesLoading,
@@ -182,9 +188,17 @@ export function StudioLauncherModelPicker({
   );
 
   const runtimeOnline = activeRuntime ? activeRuntime.status === 'online' : agents.some(item => item.installed && item.auth !== 'signed-out');
-  const cloud = activeRuntime?.kind === 'remote-service' || isCloudOnly;
+  const cloud = !isDesktopLocalRuntimeId(activeRuntime?.id) && (activeRuntime?.kind === 'remote-service' || isCloudOnly);
 
   const engineChoices = useMemo<EngineChoice[]>(() => {
+    if (isDesktopLocalRuntimeId(activeRuntime?.id)) {
+      return effectiveAgents.map(agent => ({
+        id: agent.id as SuperAgentEngine,
+        label: agent.label,
+        agent,
+        ready: Boolean(runtimeOnline && agent.installed && agent.auth !== 'signed-out'),
+      }));
+    }
     if (cloud) {
       if (effectiveAgents.length === 0) {
         return [{
@@ -217,7 +231,7 @@ export function StudioLauncherModelPicker({
       agent,
       ready: Boolean(runtimeOnline && agent.installed && agent.auth !== 'signed-out'),
     }));
-  }, [cloud, effectiveAgents, runtimeOnline, selection.engine, t]);
+  }, [activeRuntime?.id, cloud, effectiveAgents, runtimeOnline, selection.engine, t]);
 
   const runnableCount = engineChoices.filter(item => item.ready).length;
   const noRunnableAgent = !cloud && Boolean(agentDir) && runnableCount === 0;

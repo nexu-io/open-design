@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
+import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -10,8 +11,10 @@ import {
   LocalAgentSecretVault,
   type Electron46AsyncSafeStorage,
 } from "@open-design/desktop-adapters";
+import { bootstrapDesktopShell } from "../dist/main.js";
 import { CapabilityIpcTransport } from "../dist/ipc-transport.js";
 import { registerLocalAgentCapabilities } from "../dist/local-agent-capabilities.js";
+import { createLoopbackLocalAgentServer, isAllowedStudioOrigin } from "../dist/local-agent-loopback.js";
 
 function createTestSafeStorage(): Electron46AsyncSafeStorage {
   const key = randomBytes(32);
@@ -138,6 +141,216 @@ test("registerLocalAgentCapabilities enforces workbench origin and executes full
     assert.equal(mode, "cloud");
   } finally {
     await runtime.dispose();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+function loopbackRequest(options: {
+  readonly port: number;
+  readonly method: "GET" | "POST";
+  readonly path: string;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly body?: string;
+}): Promise<{ readonly status: number; readonly text: string }> {
+  return new Promise((resolveReq, rejectReq) => {
+    const req = http.request(
+      {
+        hostname: "127.0.0.1",
+        port: options.port,
+        method: options.method,
+        path: options.path,
+        headers: options.headers,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("end", () =>
+          resolveReq({
+            status: res.statusCode ?? 0,
+            text: Buffer.concat(chunks).toString("utf8"),
+          }),
+        );
+      },
+    );
+    req.on("error", rejectReq);
+    if (options.body) req.write(options.body);
+    req.end();
+  });
+}
+
+test("loopback local agent daemon enforces Host/Origin, single-use nonce handshake, and RPC auth", async () => {
+  assert.equal(isAllowedStudioOrigin("https://open-design.ai", false), true);
+  assert.equal(isAllowedStudioOrigin("https://apps.open-design.ai", false), true);
+  assert.equal(isAllowedStudioOrigin("https://evil.example", false), false);
+  assert.equal(isAllowedStudioOrigin("http://127.0.0.1:5173", false), false);
+  assert.equal(isAllowedStudioOrigin("http://127.0.0.1:5173", true), true);
+
+  const root = mkdtempSync(join(tmpdir(), "od-desktop-daemon-"));
+  const shellRuntime = bootstrapDesktopShell(root);
+  let mode: AgentExecutionMode = "cloud";
+  const runtime = new LocalAgentRuntime({
+    dataRoot: root,
+    secretVault: new LocalAgentSecretVault(createTestSafeStorage()),
+    openExternalUrl: () => undefined,
+    getMode: () => mode,
+    setMode: (next) => {
+      mode = next;
+    },
+    getAccountContext: () => ({ accountKey: "acct_daemon", accountId: "user_daemon" }),
+    legacyCandidateDirs: [],
+  });
+  registerLocalAgentCapabilities(shellRuntime.transport, runtime, {
+    requestModeSwitch: async (next) => {
+      mode = next;
+      return mode;
+    },
+    openStudioPreview: async (url) => ({ opened: true, url }),
+    closeStudioPreview: async () => ({ closed: true }),
+    openExternalUrl: async () => ({ opened: true }),
+  });
+
+  const daemon = createLoopbackLocalAgentServer({
+    runtime,
+    shellRuntime,
+    allowLoopbackDevOrigins: false,
+  });
+
+  try {
+    const port = await daemon.start();
+    const origin = "https://open-design.ai";
+
+    // 1. DNS-rebinding Host header spoofing is rejected with 403
+    const badHost = await loopbackRequest({
+      port,
+      method: "GET",
+      path: "/v1/health",
+      headers: { Host: "evil.local:1234", Origin: origin },
+    });
+    assert.equal(badHost.status, 403);
+
+    // 2. Disallowed origin is rejected with 403
+    const badOrigin = await loopbackRequest({
+      port,
+      method: "GET",
+      path: "/v1/health",
+      headers: { Origin: "https://attacker.example" },
+    });
+    assert.equal(badOrigin.status, 403);
+
+    // 3. Unauthenticated RPC is rejected with 401
+    const unauthRpc = await loopbackRequest({
+      port,
+      method: "POST",
+      path: "/v1/rpc",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ capability: "localAgent.bootstrap", input: {} }),
+    });
+    assert.equal(unauthRpc.status, 401);
+
+    // 4. Single-use nonce handshake succeeds once and rejects replay
+    const minted = daemon.mintNonce(origin);
+    assert.ok(minted);
+    const hs1 = await loopbackRequest({
+      port,
+      method: "POST",
+      path: "/v1/handshake",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ nonce: minted.nonce }),
+    });
+    assert.equal(hs1.status, 200);
+    const hsData = JSON.parse(hs1.text) as { ok: boolean; sessionToken: string };
+    assert.equal(hsData.ok, true);
+    assert.ok(hsData.sessionToken.length >= 32);
+
+    const hsReplay = await loopbackRequest({
+      port,
+      method: "POST",
+      path: "/v1/handshake",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ nonce: minted.nonce }),
+    });
+    assert.equal(hsReplay.status, 401);
+
+    // 5. Authenticated RPC executes localAgent.bootstrap cleanly
+    const rpcRes = await loopbackRequest({
+      port,
+      method: "POST",
+      path: "/v1/rpc",
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        "X-OD-Local-Agent-Token": hsData.sessionToken,
+      },
+      body: JSON.stringify({ capability: "localAgent.bootstrap", input: {} }),
+    });
+    assert.equal(rpcRes.status, 200);
+    const rpcJson = JSON.parse(rpcRes.text) as { ok: boolean; data?: { mode: string; mediaProviders: unknown[] } };
+    assert.equal(rpcJson.ok, true);
+    assert.equal(rpcJson.data?.mode, "cloud");
+    assert.equal(rpcJson.data?.mediaProviders.length, 14);
+
+    // 6. Cross-origin session token reuse fails closed
+    const wrongOriginToken = await loopbackRequest({
+      port,
+      method: "POST",
+      path: "/v1/rpc",
+      headers: {
+        Origin: "https://apps.open-design.ai",
+        "Content-Type": "application/json",
+        "X-OD-Local-Agent-Token": hsData.sessionToken,
+      },
+      body: JSON.stringify({ capability: "localAgent.bootstrap", input: {} }),
+    });
+    assert.equal(wrongOriginToken.status, 401);
+
+    // 7. Media path traversal is rejected with 403
+    const traversal = await loopbackRequest({
+      port,
+      method: "GET",
+      path: "/v1/media/..%2F..%2Fetc%2Fpasswd",
+      headers: {
+        Origin: origin,
+        "X-OD-Local-Agent-Token": hsData.sessionToken,
+      },
+    });
+    assert.equal(traversal.status, 403);
+
+    // 8. Non-localAgent.* capabilities are rejected with 403
+    const forbiddenCap = await loopbackRequest({
+      port,
+      method: "POST",
+      path: "/v1/rpc",
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        "X-OD-Local-Agent-Token": hsData.sessionToken,
+      },
+      body: JSON.stringify({ capability: "updater.checkForUpdates", input: {} }),
+    });
+    assert.equal(forbiddenCap.status, 403);
+
+    // 9. Staging origin is permitted in non-production mode and rejected in production mode
+    assert.equal(isAllowedStudioOrigin("https://open-design.powerformer.net", true), true);
+    assert.equal(isAllowedStudioOrigin("https://open-design.powerformer.net", false), false);
+
+    // 10. Revoking all sessions invalidates previously issued tokens immediately
+    daemon.revokeAllSessions();
+    const revokedRpc = await loopbackRequest({
+      port,
+      method: "POST",
+      path: "/v1/rpc",
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        "X-OD-Local-Agent-Token": hsData.sessionToken,
+      },
+      body: JSON.stringify({ capability: "localAgent.bootstrap", input: {} }),
+    });
+    assert.equal(revokedRpc.status, 401);
+  } finally {
+    await daemon.stop();
+    await runtime.dispose();
+    shellRuntime.appScope.dispose();
     rmSync(root, { recursive: true, force: true });
   }
 });

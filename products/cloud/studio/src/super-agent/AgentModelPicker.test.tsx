@@ -16,6 +16,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { AgentModelPicker } from './AgentModelPicker';
+import { DESKTOP_LOCAL_RUNTIME_ID } from '../local-agent/desktopLocalAgentRuntime';
+import { PILOT_AGENT_ID, PILOT_RUNTIME_ID, type AgentRuntimeInfo } from '../../../shared/agent-runtimes';
 import { I18nProvider } from '../i18n/I18n';
 import type { AgentPreviewModel } from '../../../shared/agent-runtimes';
 import type { LocalAgent } from '../../../shared/local-agents';
@@ -570,4 +572,88 @@ it('hides the campaign and skips exposure when Pilot grants are unavailable', as
   expect(footer()).toBeNull();
   expect(view).not.toHaveBeenCalled();
   expect(viewV2).not.toHaveBeenCalled();
+});
+
+it('shows the desktop Local Agent runtime pill alongside Cloud Super Agent in cloud diskless mode', () => {
+  setCachedCloudDisklessMode(true);
+  const cloudRuntime: AgentRuntimeInfo = {
+    id: PILOT_RUNTIME_ID,
+    kind: 'remote-service',
+    name: 'OpenDesign Cloud',
+    status: 'online',
+    agents: [
+      {
+        id: PILOT_AGENT_ID,
+        label: 'Super Agent',
+        bin: 'pilot',
+        icon: 'opendesign',
+        website: 'https://open-design.ai',
+        installed: true,
+        auth: 'signed-in',
+        models: [{ id: 'anthropic/claude-sonnet-4', label: 'Claude Sonnet 4', source: 'cli' }],
+      },
+    ],
+    runnableAgentIds: [PILOT_AGENT_ID],
+  };
+  const localRuntime: AgentRuntimeInfo = {
+    id: DESKTOP_LOCAL_RUNTIME_ID,
+    kind: 'local-direct',
+    name: 'Local Agent',
+    status: 'online',
+    agents: [
+      {
+        id: 'claude',
+        label: 'Claude Code',
+        bin: 'claude',
+        icon: 'claude',
+        website: 'https://docs.anthropic.com/en/docs/claude-code',
+        installed: true,
+        auth: 'signed-in',
+        models: [{ id: 'claude-sonnet-4-5', label: 'claude-sonnet-4-5', source: 'cli', default: true }],
+      },
+    ],
+    runnableAgentIds: ['claude'],
+  };
+
+  const onChangeSelection = vi.fn();
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+  act(() => {
+    root.render(
+      <I18nProvider>
+        <AgentModelPicker
+          open
+          onOpenChange={() => {}}
+          selection={{ runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'anthropic/claude-sonnet-4', reasoning: 'default' }}
+          activeRuntime={cloudRuntime}
+          activeAgent={cloudRuntime.agents[0]}
+          runtimes={[cloudRuntime, localRuntime]}
+          runtimeOnline
+          engineChoices={[{ id: PILOT_AGENT_ID, label: 'Super Agent', agent: cloudRuntime.agents[0], ready: true }]}
+          browsingEngine={PILOT_AGENT_ID}
+          inspectingEngine={null}
+          onBrowseEngine={() => {}}
+          onChangeSelection={onChangeSelection}
+          onOpenAgentSettings={() => {}}
+        />
+      </I18nProvider>,
+    );
+  });
+
+  const localPill = Array.from(document.querySelectorAll('button')).find(btn =>
+    btn.textContent?.includes('Local Agent'),
+  );
+  expect(localPill).toBeTruthy();
+
+  act(() => {
+    localPill!.click();
+  });
+
+  expect(onChangeSelection).toHaveBeenCalledWith({
+    runtimeId: DESKTOP_LOCAL_RUNTIME_ID,
+    engine: 'claude',
+    model: 'default',
+    reasoning: 'default',
+  });
 });
