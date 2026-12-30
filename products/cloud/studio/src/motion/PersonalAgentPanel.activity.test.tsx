@@ -30,6 +30,38 @@ afterEach(() => {
 });
 
 describe('Odi sidebar and activity updates', () => {
+  it('starts the first send immediately and replaces the waiting row as soon as a reply arrives', async () => {
+    const snapshot = makeSnapshot();
+    const sample = snapshot.messages[0]!;
+    snapshot.messages = [];
+    const turn = Promise.withResolvers<Response>();
+    const submit = vi.fn(() => turn.promise);
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes(apiUrl('personal-agent/turns')) ? submit() : jsonResponse(snapshot),
+    ));
+    await act(async () => {
+      root.render(<I18nProvider initialLocale="en"><PersonalAgentPanel channels={[]} /></I18nProvider>);
+    });
+    await flushMicrotasks();
+    const editor = container.querySelector<HTMLTextAreaElement>('.om-pa-composer textarea')!;
+    await act(async () => setNativeValue(editor, 'Hello'));
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-pa-send-circle')!.click());
+    expect(submit).toHaveBeenCalledOnce();
+    expect(container.querySelector('.om-pa-msg-pending')?.textContent).toBe('Hello');
+    expect(container.querySelector('.om-pa-time-divider[aria-hidden="true"]')).not.toBeNull();
+    expect(container.querySelector('.om-pa-typing-row[data-first-turn]')).not.toBeNull();
+
+    snapshot.messages.push(
+      { ...sample, id: 'question', role: 'user', text: 'Hello' },
+      { ...sample, id: 'answer', role: 'assistant', text: 'Welcome' },
+    );
+    await act(async () => turn.resolve(jsonResponse({ state: snapshot })));
+    await flushMicrotasks();
+    expect(container.querySelector('.om-pa-typing-row, .om-pa-msg-pending')).toBeNull();
+    expect(container.querySelectorAll('.om-pa-time-divider')).toHaveLength(1);
+    expect(container.querySelector('[data-message-id="answer"]')?.textContent).toContain('Welcome');
+  });
+
   it('keeps the avatar in the header across grouped replies and typing', async () => {
     const snapshot = makeSnapshot();
     const first = snapshot.messages[0]!;
@@ -54,7 +86,9 @@ describe('Odi sidebar and activity updates', () => {
     const editor = container.querySelector<HTMLTextAreaElement>('.om-pa-composer textarea')!;
     await act(async () => setNativeValue(editor, 'Continue'));
     await act(async () => container.querySelector<HTMLButtonElement>('.om-pa-send-circle')!.click());
+    expect(container.querySelector('.om-pa-msg-pending')?.textContent).toBe('Continue');
     expect(container.querySelector('.om-pa-typing-row .om-pa-thinking-dots')).not.toBeNull();
+    expect(container.querySelector('.om-pa-typing-row[data-first-turn]')).toBeNull();
     expect(container.querySelector('.om-pa-msg-avatar-slot')).toBeNull();
     expect(container.querySelector('.om-pa-topbar .om-pa-dot-orb')).toBe(logo);
 

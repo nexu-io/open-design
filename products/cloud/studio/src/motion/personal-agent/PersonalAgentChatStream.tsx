@@ -238,6 +238,8 @@ export function PersonalAgentChatStream({
         )}
         {showTyping && (
           <>
+            {/* Reserve the first timestamp so confirmation does not move the sent bubble. */}
+            {messages.length === 0 && <div className="om-pa-time-divider" aria-hidden="true" />}
             {!pendingAlreadyPersisted && (
               <div className="om-pa-msg-row om-pa-msg-pending" data-role="user">
                 <div className="om-pa-msg-stage" data-role="user">
@@ -258,12 +260,11 @@ export function PersonalAgentChatStream({
                     </article>
                   </div>
                 </div>
-                <div className="om-pa-msg-meta-bar om-pa-msg-meta-visible" data-role="user">
-                  <span className="om-pa-msg-time">{t('Sending…')}</span>
-                </div>
+                {/* Match the confirmed message's timestamp slot without a second progress label. */}
+                <div className="om-pa-msg-meta-bar" data-role="user" aria-hidden="true" />
               </div>
             )}
-            <div className="om-pa-msg-row om-pa-typing-row" data-role="assistant">
+            <div className="om-pa-msg-row om-pa-typing-row" data-role="assistant" data-first-turn={messages.length === 0 || undefined}>
               <div className="om-pa-msg-stage" data-role="assistant">
                 <div className="om-pa-msg-bubble-wrap" data-role="assistant">
                   <article
