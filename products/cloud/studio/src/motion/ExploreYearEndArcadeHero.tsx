@@ -2,7 +2,6 @@ import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { createPortal } from 'react-dom';
 import {
-  lazy,
   memo,
   Fragment,
   Suspense,
@@ -23,8 +22,9 @@ import arcadeCleanPlate from './scene-art/yearend-arcade-clean-plate.webp';
 import arcadeLeftRig from './scene-art/yearend-arcade-left-rig.webp';
 import arcadeRightHand from './scene-art/yearend-arcade-right-hand.webp';
 import type { ArcadeDirection } from './ArcadeNeonChompGame';
+import { lazyWithChunkReload } from '../utils/chunkReload';
 
-const LazyArcadeNeonChompGame = lazy(() =>
+const LazyArcadeNeonChompGame = lazyWithChunkReload(() =>
   import('./ArcadeNeonChompGame').then(module => ({ default: module.ArcadeNeonChompGame })),
 );
 import {

@@ -79,17 +79,30 @@ function TemplateMediaCardFrame({
 }
 
 const MAX_CONCURRENT_ADS_CARD_VIDEOS = 2;
+const MAX_ADS_CARD_VIDEO_NOTIFY_PASSES = 8;
 const adsCardVideoSlots = new Set<string>();
 const adsCardVideoListeners = new Set<() => void>();
 let notifyingAdsCardVideoSlots = false;
+let adsCardVideoSlotsDirty = false;
 
 function notifyAdsCardVideoSlots() {
-  if (notifyingAdsCardVideoSlots) return;
+  if (notifyingAdsCardVideoSlots) {
+    // A priority claim can evict another card while listeners are running; re-run the
+    // pass so the evicted card observes its revoked slot instead of keeping a third video.
+    adsCardVideoSlotsDirty = true;
+    return;
+  }
   notifyingAdsCardVideoSlots = true;
   try {
-    for (const listener of [...adsCardVideoListeners]) listener();
+    let passes = 0;
+    do {
+      adsCardVideoSlotsDirty = false;
+      for (const listener of [...adsCardVideoListeners]) listener();
+      passes += 1;
+    } while (adsCardVideoSlotsDirty && passes < MAX_ADS_CARD_VIDEO_NOTIFY_PASSES);
   } finally {
     notifyingAdsCardVideoSlots = false;
+    adsCardVideoSlotsDirty = false;
   }
 }
 

@@ -173,6 +173,12 @@ export function useAgentRuntimes({ enabled = true }: { enabled?: boolean } = {})
 
   useEffect(() => {
     if (!enabled) {
+      // Drop the previous account's catalog so consumers cannot forward stale runtimes
+      // (for example to a signed-out guest iframe) while fetching is disabled.
+      hasDataRef.current = false;
+      dataRef.current = null;
+      pendingPromiseRef.current = null;
+      setData(null);
       setError(false);
       setLoading(false);
       return;
