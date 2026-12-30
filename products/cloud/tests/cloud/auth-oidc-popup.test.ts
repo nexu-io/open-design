@@ -1151,7 +1151,23 @@ it('keeps the hosted window sessionless and only lets the same account complete 
   }
 });
 
-for (const scenario of ['attributed', 'malformed ids', 'tracking off', 'cache failure']) {
+const deviceCookie = 'od_device_id=22222222-2222-4222-8222-222222222222';
+
+it('honors tracking=off from a silent frame through an authenticated probe without privacy headers', async () => {
+  const stages: V2AuthJourneyStageProps[] = [];
+  const { authorizeLogin, complete, cookiePair, probe } = await createHostedPopupHarness({
+    trackAuthJourneyStage(_actor, props) { stages.push(props); return true; },
+  });
+  const frame = '/auth/login?prompt=none&hook_id=silent_sync&returnTo=/auth/silent-complete&tracking=off';
+  const silent = await authorizeLogin(frame, undefined, deviceCookie);
+  const result = await complete(silent.state, deviceCookie + '; ' + cookiePair(silent.res, 'om_oidc_silent_'));
+  assert.equal(result.headers.get('location'), '/auth/silent-complete');
+  const cookie = deviceCookie + '; ' + cookiePair(result, 'om_sso_session=');
+  assert.equal((await probe('', cookie)).authenticated, true);
+  assert.deepEqual(stages, []);
+});
+
+for (const scenario of ['attributed', 'malformed ids', 'tracking off', 'opt out at confirmation', 'cache failure']) {
   it(`keeps hosted popup completion on one journey (${scenario})`, async t => {
     const stages: V2AuthJourneyStageProps[] = [];
     const { authorizeLogin, resolveAccount, complete, cookiePair, probe, cache } = await createHostedPopupHarness({
@@ -1172,14 +1188,15 @@ for (const scenario of ['attributed', 'malformed ids', 'tracking off', 'cache fa
       entry_id: scenario === 'malformed ids' ? 'bad entry' : 'campaign_entry',
     });
     if (scenario === 'tracking off') params.set('tracking', 'off');
-    const popup = await authorizeLogin('/auth/login?' + params, resolveAccount);
-    const intent = cookiePair(popup.res, 'om_oidc_intent=');
+    const popup = await authorizeLogin('/auth/login?' + params, resolveAccount, deviceCookie);
+    const intent = deviceCookie + '; ' + cookiePair(popup.res, 'om_oidc_intent=');
     const response = await complete(popup.state, intent + '; ' + cookiePair(popup.res, 'om_oidc_tx='));
     assert.equal(response.status, 200);
     assert.equal((await probe(id, intent)).popupReady, true);
 
     const returnTo = '/auth/silent-complete?popup_id=' + id;
     const frame = new URLSearchParams({ prompt: 'none', hook_id: 'silent_sync', returnTo });
+    if (scenario === 'opt out at confirmation') frame.set('tracking', 'off');
     const silent = await authorizeLogin('/auth/login?' + frame, undefined, intent);
     const result = await complete(silent.state, intent + '; ' + cookiePair(silent.res, 'om_oidc_silent_'));
     assert.equal(result.headers.get('location'), returnTo);
@@ -1189,7 +1206,7 @@ for (const scenario of ['attributed', 'malformed ids', 'tracking off', 'cache fa
 
     const expected = ['entry_start', 'oidc_begin', 'callback_received', 'code_exchanged'];
     if (scenario === 'tracking off') return assert.deepEqual(stages, []);
-    if (scenario !== 'cache failure') expected.push('session_established', 'first_probe_succeeded');
+    if (scenario !== 'cache failure' && scenario !== 'opt out at confirmation') expected.push('session_established', 'first_probe_succeeded');
     assert.deepEqual(stages.map(event => event.stage), expected);
     const first = stages[0];
     if (scenario === 'malformed ids') {

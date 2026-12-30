@@ -149,7 +149,7 @@ export function htmlProbe(
 }
 
 export function loginHandoff(c: Context, cookies: Record<string, string>) {
-  const dntSuppressed = c.req.header('dnt') === '1' || c.req.header('sec-gpc') === '1' || c.req.query('tracking') === 'off';
+  const dntSuppressed = suppressed(c);
   // A query entry must not borrow the other half of a pair from a different source.
   const queryEntry = c.req.query('hook_id') !== undefined || c.req.query('entry_id') !== undefined;
   const hookId = dntSuppressed ? undefined : sanitizeHookId(
