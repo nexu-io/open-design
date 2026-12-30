@@ -1,0 +1,98 @@
+name: cloud-tests
+
+on:
+  pull_request:
+    branches: [next]
+    paths: ["products/cloud/**", ".github/workflows/cloud-tests.yml"]
+
+permissions: {}
+
+concurrency:
+  group: cloud-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: products/cloud
+
+env:
+  APP_TELEMETRY: "0"
+  HYPERFRAMES_BROWSER_PATH: /usr/bin/google-chrome
+
+jobs:
+  studio:
+    name: Studio ${{ matrix.shard }}/5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: { contents: read }
+    strategy: { fail-fast: false, matrix: { shard: [1, 2, 3, 4, 5] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: products/cloud/.node-version, package-manager-cache: false }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run test:studio -- --maxWorkers=4 --shard=${{ matrix.shard }}/5
+
+  types:
+    name: Types
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: products/cloud/.node-version, package-manager-cache: false }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck:studio
+      - if: always()
+        run: npm run typecheck:backend
+      - if: always()
+        run: npm run typecheck:cloud
+      - if: always()
+        run: npm run typecheck:template-cards
+
+  node:
+    name: Node ${{ matrix.shard }}/3 build=${{ matrix.build }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions: { contents: read }
+    strategy: { fail-fast: false, matrix: { shard: [1, 2, 3], build: [true, false] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: products/cloud/.node-version, package-manager-cache: false }
+      - run: npm ci --no-audit --no-fund
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg)
+      - if: matrix.build
+        run: npm run build:studio && npm run build:tracking
+      - run: node --experimental-strip-types --test --test-concurrency=4 --test-shard=${{ matrix.shard }}/3 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=$RUNNER_TEMP/r.xml tests/*.test.ts tests/*.test.mjs
+      - if: always()
+        run: grep -aE '<testsuite|<failure|<testcase' "$RUNNER_TEMP/r.xml" | grep -aoE 'file="[^"]*"|time="[^"]*"|<failure' | head -0; grep -ac '<failure' "$RUNNER_TEMP/r.xml"
+
+  cloud:
+    name: Cloud
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions: { contents: read }
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: opengame_test }
+        ports: ["5432:5432"]
+        options: --health-cmd="pg_isready -U postgres" --health-interval=2s --health-timeout=5s --health-retries=20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/opengame_test
+      OPENMOTION_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/opengame_test
+      TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/opengame_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: products/cloud/.node-version, package-manager-cache: false }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run db:migrate
+      - run: npm run test:cloud -- --test-concurrency=4
