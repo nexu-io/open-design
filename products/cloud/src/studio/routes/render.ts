@@ -524,6 +524,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
             workType: 'motion',
             surface: 'cloud_web',
             traceId,
+            ...(synthetic ? { isSynthetic: true } : {}),
           },
           {
             export_id: jobId,

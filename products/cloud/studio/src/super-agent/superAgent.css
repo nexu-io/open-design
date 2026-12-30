@@ -1,3 +1,4 @@
+@import './reasoningStep.css';
 @import './composerInput.css';
 @import './motionComposer.css';
 @import './gameComposer.css';
@@ -3108,8 +3109,8 @@ button.om-sa-stream-title:hover:not(:disabled) {
   opacity: 0.68;
 }
 
-/* Prominent circular submit / stop button */
-.om-sa-send-btn {
+/* Home uses the shared PromptInput button styles. */
+.om-sa-send-btn:not(:where(.om-home-prompt *)) {
   width: var(--motion-control);
   height: var(--motion-control);
   min-width: var(--motion-control);
@@ -8617,108 +8618,6 @@ button.om-sa-stream-title:hover:not(:disabled) {
   color: var(--motion-muted);
 }
 
-.om-sa-reasoning-row {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  overflow: visible;
-}
-
-.om-sa-reasoning-trigger {
-  display: flex;
-  width: calc(100% + var(--motion-space-6));
-  min-width: 0;
-  height: auto;
-  min-height: 0;
-  box-sizing: border-box;
-  justify-content: flex-start;
-  align-items: center;
-  gap: var(--motion-space-6);
-  padding: 3px var(--motion-space-6);
-  margin-left: calc(var(--motion-space-6) * -1);
-  border: 0;
-  border-radius: var(--motion-radius-sm);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  font-size: var(--motion-text-xs);
-  color: var(--motion-muted);
-  transition: background var(--motion-duration-fast) var(--motion-ease-out);
-}
-
-.om-sa-reasoning-trigger[data-static='true'] {
-  cursor: default;
-}
-
-.om-sa-reasoning-trigger:not([data-static='true']):hover {
-  background: var(--motion-hover);
-}
-
-.om-sa-reasoning-icon {
-  display: inline-flex;
-  flex-shrink: 0;
-  color: var(--motion-accent);
-}
-
-.om-sa-reasoning-label {
-  font-weight: var(--motion-weight-medium);
-  color: var(--motion-muted);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.om-sa-reasoning-row[data-open] .om-sa-reasoning-label,
-.om-sa-reasoning-trigger:not([data-static='true']):hover .om-sa-reasoning-label {
-  color: var(--motion-text);
-}
-
-.om-sa-reasoning-body {
-  margin: 0 0 var(--motion-space-4) 20px;
-  padding: 2px 0;
-  border: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--motion-space-6);
-  color: var(--motion-muted);
-  font-size: var(--motion-text-xs);
-  line-height: 1.45;
-  max-height: 220px;
-  overflow-y: auto;
-}
-
-.om-sa-reasoning-para {
-  margin: 0;
-  white-space: pre-wrap;
-}
-
-.om-sa-reasoning-body .om-sa-markdown[data-compact='true'] {
-  gap: var(--motion-space-4);
-  font-size: var(--motion-text-xs);
-  line-height: 1.48;
-  color: var(--motion-muted);
-}
-
-.om-sa-reasoning-body .om-sa-markdown[data-compact='true'] .om-sa-md-para {
-  margin: 0;
-}
-
-.om-sa-reasoning-body .om-sa-markdown[data-compact='true'] .om-sa-md-heading {
-  font-size: var(--motion-text-xs);
-  font-weight: var(--motion-weight-semibold);
-  color: var(--motion-text);
-  margin: var(--motion-space-4) 0 0;
-}
-
-.om-sa-reasoning-body .om-sa-markdown[data-compact='true'] .om-sa-md-list {
-  margin: 0;
-  padding-left: 16px;
-}
-
-.om-sa-reasoning-body .om-sa-markdown[data-compact='true'] .om-sa-file-chip {
-  border: 0;
-  font-size: 0.92em;
-}
-
 .om-sa-tool-status[data-status='running'] svg,
 .om-sa-reasoning-icon[data-streaming] svg,
 .om-sa-plan-item[data-status='in_progress'] svg {
@@ -13812,7 +13711,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   }
 
   /* A transformed ancestor would anchor the floating composer to the gallery. */
-  .om-sa-stream-transition:has(.om-sa-dock-slot) {
+  .om-sa-stream-transition:has(.om-sa-home, .om-sa-dock-slot) {
     animation-name: om-sa-fade-in;
   }
 }

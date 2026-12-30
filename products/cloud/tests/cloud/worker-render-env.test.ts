@@ -1623,7 +1623,7 @@ describe('Sub-scene (<template>) Export Expectation, Parity Injection & Settings
 
       // 1. Even with browser telemetryOptOut=true, server business facts (export_finished + work_usable_reached) still emit.
       const optedOutOkDb = createFakeRenderDb(snapshotRows, () => [
-        { id: JID_OK, inputPayload: { telemetryOptOut: true }, workId: null },
+        { id: JID_OK, inputPayload: { telemetryOptOut: true, isSynthetic: true }, workId: null },
       ]);
       const optedOutOk = await processExportRenderJob(
         {
@@ -1668,6 +1668,8 @@ describe('Sub-scene (<template>) Export Expectation, Parity Injection & Settings
         ['export_finished', 'work_usable_reached'],
       );
       assert.equal(recorded[0].actor.accountId, 'amr_user_optout');
+      // The persisted synthetic marker applies to both events even if the queue payload lacked it.
+      assert.ok(recorded.every(entry => entry.actor.isSynthetic === true));
       assert.equal(recorded[0].props.outcome, 'success');
       assert.equal(recorded[1].props.verification, 'export_completed');
 
@@ -1774,6 +1776,7 @@ describe('Sub-scene (<template>) Export Expectation, Parity Injection & Settings
         ['export_finished', 'work_usable_reached'],
       );
       assert.equal(recorded[0].actor.accountId, 'amr_normal_user');
+      assert.ok(recorded.every(entry => !entry.actor.isSynthetic));
       assert.equal(recorded[0].props.format, 'mp4');
       assert.equal(recorded[1].props.work_id, PID_A);
       assert.equal(recorded[1].props.verification, 'export_completed');
