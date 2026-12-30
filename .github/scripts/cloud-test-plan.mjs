@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const root = 'products/cloud/';
-const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1e9 }).split('\n').filter(Boolean);
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1e9 }).split('\0').filter(Boolean);
 /** The first match counts. A small change has few files per suite, so it starts few jobs. */
 const suites = {
   // These read the Studio bundle, or check less without it. Only their job spends a minute building it.
@@ -18,11 +18,16 @@ const suites = {
 // These change how every test runs.
 const everything = /^(\.github\/(workflows|scripts)\/(cloud-test|exit-after|split-node)[^/]*|products\/cloud\/(package(-lock)?\.json|tsconfig[^/]*\.json|\.node-version|studio\/([^/]*\.(ts|json)|src\/test-setup\.ts)|services\/opendesign-api\/[^/]*\.json)$)/;
 
-const files = new Set(git('ls-files', root).map(file => file.slice(root.length)));
-const folders = new Set([...files].flatMap(file => { const all = []; for (let dir = path.dirname(file); dir !== '.'; dir = path.dirname(dir)) all.push(dir); return all; }));
+const changed = process.argv[2] ? git('diff', '-z', '--name-only', '--no-renames', process.argv[2]) : ['.github/workflows/cloud-tests.yml'];
+const inProduct = names => names.filter(file => file.startsWith(root)).map(file => file.slice(root.length));
+const files = new Set(inProduct(git('ls-files', '-z', root)));
+// Includes deleted files, because a test may still import one.
+const targets = new Set([...files, ...inProduct(changed)]);
+const foldersOf = file => { const all = []; for (let dir = path.dirname(file); dir !== '.'; dir = path.dirname(dir)) all.push(dir); return all; };
+const folders = new Set([...targets].flatMap(foldersOf));
 
-/** Imports that lead back into the product: Studio's aliases (vite.config.ts) and the local packages. */
-const packages = { '@hyperframes/studio': 'studio/src', '@openmotion/observability': 'packages/observability' };
+/** Imports that lead back into the product: Studio's aliases (vite.config.ts), its generated dictionaries and the local packages. */
+const packages = { '@hyperframes/studio': 'studio/src', '@openmotion/observability': 'packages/observability', 'virtual:openmotion-i18n': 'studio/src/i18n' };
 for (const file of files) if (/^packages\/[^/]+\/package\.json$/.test(file)) packages[JSON.parse(readFileSync(root + file, 'utf8')).name] = path.dirname(file);
 
 const importPath = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*|\bnew URL\(\s*|\bvi\.\w+(?:<[^>]*>)?\(\s*|\bimport\.meta\.glob(?:<[^>]*>)?\(\s*\[?\s*|@import\s+)['"`]([^'"`\n?]+)/g;
@@ -34,13 +39,14 @@ function uses(file) {
   for (const [, name] of text.matchAll(importPath)) {
     const owner = Object.keys(packages).find(key => name === key || name.startsWith(`${key}/`));
     if (!owner && !name.startsWith('.')) continue;
-    const base = owner ? packages[owner] + name.slice(owner.length) : path.join(folder, name.replace(/\/[^/]*\*.*/, ''));
-    found.push([base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`, base.replace(/\.js$/, '.ts')].find(target => files.has(target))
+    const base = owner ? packages[owner] + name.slice(owner.length) : path.join(folder, name.replace(/\/[^/]*(\*|\$\{).*/, ''));
+    found.push([base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`, base.replace(/\.js$/, '.ts'), base.replace(/\.js$/, '.tsx')].find(target => targets.has(target))
       ?? (folders.has(base) ? `${base}/` : owner && `${packages[owner]}/`));
   }
+  if (file === 'tests/cloud/studio-first-screen.test.ts') found.push('studio/'); // It reads the whole bundle.
   if (/\.test\.\w+$/.test(file)) for (const [, name] of text.matchAll(quotedPath)) for (const base of [folder, '', 'studio']) {
     const target = path.join(base, name);
-    if (/\.\w+$/.test(name) && files.has(target)) found.push(target);
+    if (/\.\w+$/.test(name) && targets.has(target)) found.push(target);
     else if (/\w\/\w/.test(name) && folders.has(target)) found.push(`${target}/`);
   }
   return found.filter(Boolean);
@@ -55,15 +61,14 @@ function related(changed) {
   const seen = new Set(changed), queue = [...changed];
   while (queue.length) {
     const file = queue.pop(), names = [file];
-    for (let dir = path.dirname(file); dir !== '.'; dir = path.dirname(dir)) names.push(`${dir}/`);
+    names.push(...foldersOf(file).map(dir => `${dir}/`));
     for (const user of names.flatMap(name => users.get(name) ?? [])) if (!seen.has(user)) { seen.add(user); queue.push(user); }
   }
   return seen;
 }
 
-const changed = process.argv[2] ? git('diff', '--name-only', '--no-renames', process.argv[2]) : ['.github/workflows/cloud-tests.yml'];
 const wanted = changed.some(file => everything.test(file)) ? files
-  : related(changed.filter(file => file.startsWith(root)).map(file => file.slice(root.length)));
+  : related(inProduct(changed));
 const jobs = [], tests = {}, taken = new Set();
 for (const [suite, { match, perJob }] of Object.entries(suites)) {
   const all = [...files].filter(file => match.test(file) && !taken.has(file)), chosen = all.filter(file => wanted.has(file));

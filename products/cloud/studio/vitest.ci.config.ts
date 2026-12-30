@@ -34,7 +34,7 @@ for (const [name, titles] of Object.entries(cuts)) {
 
 export default mergeConfig(base, {
   test: {
-    env: { TEST_PARTS: JSON.stringify(parts) },
+    env: { TEST_CUTS: JSON.stringify(cuts), TEST_PARTS: JSON.stringify(parts) },
     runner: path.join(import.meta.dirname, 'vitest.ci.runner.ts'),
     sequence: {
       sequencer: class extends BaseSequencer {
