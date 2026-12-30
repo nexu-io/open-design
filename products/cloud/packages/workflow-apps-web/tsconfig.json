@@ -5,6 +5,7 @@
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
     "strict": true,
+    "types": ["vite/client"],
     "isolatedModules": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,

@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "noEmit": true,
+    "strict": false,
     "erasableSyntaxOnly": true,
     "target": "es2024",
     "module": "nodenext",

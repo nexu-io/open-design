@@ -39,7 +39,7 @@ const PROFILE_A_DECODE = {
   start_pad_bias: -2.0,
 } as const;
 
-export function resampleToInt16(chunks: Float32Array[], sourceRate: number): Int16Array {
+export function resampleToInt16(chunks: Float32Array[], sourceRate: number): Int16Array<ArrayBuffer> {
   let totalLength = 0;
   for (const c of chunks) totalLength += c.length;
   if (totalLength === 0) return new Int16Array(0);
@@ -52,7 +52,7 @@ export function resampleToInt16(chunks: Float32Array[], sourceRate: number): Int
   return resampleFloatToInt16(merged, sourceRate);
 }
 
-function resampleFloatToInt16(input: Float32Array, fromRate: number): Int16Array {
+function resampleFloatToInt16(input: Float32Array, fromRate: number): Int16Array<ArrayBuffer> {
   if (input.length === 0) return new Int16Array(0);
   if (fromRate === TARGET_SAMPLE_RATE) {
     const out = new Int16Array(input.length);

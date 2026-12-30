@@ -3,6 +3,7 @@ import selectorParser from "postcss-selector-parser";
 import valueParser from "postcss-value-parser";
 import tokens from "../../design-system/tokens.json" with { type: "json" };
 
+// @ts-ignore TypeScript 7 calls the Selector type in postcss-selector-parser circular (TS5115); 5.9 accepts it.
 const scope = selectorParser().astSync(':where([data-od-product="game"])').first.first;
 const host = selectorParser().astSync("[data-motion-ui]").first.first;
 
