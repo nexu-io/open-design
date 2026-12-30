@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { it } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
@@ -250,8 +249,10 @@ it("covers the Windows content area with the Studio wordmark without taking focu
   assert.match(hint.page, /role="status" aria-label="Loading Studio…"/);
   assert.match(opening(t, "win32", true).hint.page, /aria-label="正在加载 Studio…"/);
   assert.match(hint.page, /width:min\(192px,68vw\);height:32px/);
-  const svg = readFileSync(new URL("../../../products/cloud/packages/design-system/brand/loading-wordmark.svg", import.meta.url), "utf8");
-  assert.ok(hint.page.includes(svg.trim().replaceAll("\r\n", "\n")));
+  const svg = hint.page.match(/<svg\b[^>]*>.*?<\/svg>/s)?.[0];
+  assert.ok(svg);
+  assert.match(svg, /^<svg width="1705" height="291" viewBox="0 0 1705 291"/);
+  assert.equal(svg.match(/<path\b[^>]* d="M[^"]+"/g)?.length, 12);
 });
 
 it("waits through slow loads and removes the wordmark on buffered first contentful paint", async t => {

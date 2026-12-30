@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { wordmark } from "../../../../../../apps/desktop/src/loading-wordmark";
 import { brandPlayerLoading, mountOpenDesignLoading } from "./openDesignLoading";
 
 const disposers: (() => void)[] = [];
@@ -79,12 +80,13 @@ describe("OpenDesign loading", () => {
     expect(host.childElementCount).toBe(0);
   });
 
-  it("uses the OpenDesign loading-wordmark geometry without spaces", () => {
+  it("uses the same OpenDesign wordmark geometry as the desktop loading screen", () => {
     const svgPath = path.resolve(
       __dirname,
       "../../../../packages/design-system/brand/loading-wordmark.svg",
     );
     const svg = readFileSync(svgPath, "utf8");
+    expect(wordmark).toBe(svg.trim().replaceAll("\r\n", "\n"));
     expect(svg).toContain('viewBox="0 0 1705 291"');
     expect(svg).toContain("OpenDesign");
     expect(svg).not.toContain("141.625");

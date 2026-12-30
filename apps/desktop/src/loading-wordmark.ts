@@ -1,4 +1,4 @@
-// Mirror of products/cloud/packages/design-system/brand/loading-wordmark.svg, checked in studio-document.test.ts.
+// Mirror of products/cloud/packages/design-system/brand/loading-wordmark.svg, checked in openDesignLoading.test.ts.
 export const wordmark = `<!-- Copyright 2026 Open Design contributors. Apache-2.0. OpenDesign logo-scan.svg; fallback ink changed to brand green. -->
 <svg width="1705" height="291" viewBox="0 0 1705 291" fill="none" xmlns="http://www.w3.org/2000/svg">
 <g clip-path="url(#clip0_1389_574)">
