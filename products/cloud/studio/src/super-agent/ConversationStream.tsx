@@ -1,4 +1,4 @@
-import type { AgentSelection, ComposerDraft, DraftStudio } from './composerDraftTypes';
+import type { AgentSelection, ComposerDraft, ComposerSendMeta, DraftStudio } from './composerDraftTypes';
 import { resolveStudioEntryMode, useStudioEntryTracking } from './studioEntryTracking';
 export type { AgentSelection, ComposerDraft, DraftStudio } from './composerDraftTypes';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
@@ -132,6 +132,8 @@ import { findSuperAgentMode } from './creationModes';
 import { WorkspaceBack } from '../motion/WorkspaceBack';
 import { resolvePickerStudioId } from './chatStudioId';
 import { AgentModelPicker } from './AgentModelPicker';
+import type { MotionSource } from './motionComposerTracking';
+import { useMotionPreviewTracking, useMotionSelection } from './useMotionPreviewTracking';
 import { isMotionMedia, MotionMediaPicker } from './MotionMediaPicker';
 import { PromptStarterCard } from './PromptStarterCard';
 import { designModuleExamplePrompt } from './DesignModuleDeck';
@@ -1078,16 +1080,19 @@ export function ConversationStream({
   const initialStarterIndex = isHomeComposer || motionTabs || starterStudio === 'game' ? 0 : -1;
   const [starterPlaceholderIndex, setStarterPlaceholderIndex] = useState(initialStarterIndex);
   const [homeComposerFocused, setHomeComposerFocused] = useState(false);
-  const [motionTabIndex, setMotionTabIndex] = useState(-1);
+  const { motionSelection, motionTracking, resetSelection, restoreSelection, selectScene } =
+    useMotionSelection(Boolean(active && motionTabs && !routeCtx.suppressed), starterStudio === 'motion');
+  const motionTabIndex = motionTabs?.findIndex(tab => tab.scene === motionSelection.category) ?? -1;
   const [motionSweepDismissed, setMotionSweepDismissed] = useState(false);
   const motionTab = motionTabs?.[motionTabIndex];
   const defaultMotionPrompt = motionTabs && !motionTab;
   const aspectBeforeSocial = useRef<ModeComposerOptions['motionAspect'] | null>(null);
   // Keep the full list for resolving a draft's attached project when browsing other scenes.
   const activeScene = motionTab?.scene;
-  const visibleStarters = !motionTabs
+  const visibleStarters = useMemo(() => !motionTabs
     ? promptStarters.slice(0, 4)
-    : activeScene ? promptStarters.filter(card => card.motionScene === activeScene) : [];
+    : activeScene ? promptStarters.filter(card => card.motionScene === activeScene) : [],
+  [motionTabs, activeScene, promptStarters]);
   const STARTER_HAND_SEEN_KEY = 'om:starter-hand-seen';
   const [starterHandDismissed, setStarterHandDismissed] = useState(() => readStorage('local', STARTER_HAND_SEEN_KEY) === '1');
   const dismissStarterHand = useCallback(() => {
@@ -1100,11 +1105,11 @@ export function ConversationStream({
   const showPromptStarters = showPromptSuggestions && starterStudio !== 'game' && visibleStarters.length > 0;
   useEffect(() => {
     aspectBeforeSocial.current = null;
-    setMotionTabIndex(-1);
+    resetSelection();
     setMotionSweepDismissed(false);
     setStarterPlaceholderIndex(initialStarterIndex);
     lastRandomPromptRef.current = null;
-  }, [starterStudio, designScenarioKey, chat?.id, homeVisit, initialStarterIndex]);
+  }, [starterStudio, designScenarioKey, chat?.id, homeVisit, initialStarterIndex, resetSelection]);
   useEffect(() => {
     if (!active || !showPromptStarters || isHomeComposer || starterHandDismissed) return;
     const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -1244,6 +1249,7 @@ export function ConversationStream({
     const starter = pendingStarter.current;
     pendingStarter.current = null;
     if (previous.draftOwner !== draftOwner) {
+      resetSelection({ discardPending: true });
       handleDraftOwnerTransition({
         previousUserId: previous.draftAccountUserId,
         nextUserId: resolvedDraftAccountUserId,
@@ -1312,8 +1318,9 @@ export function ConversationStream({
       area: 'onboarding',
       element: 'prompt',
       option_value: sanitizeSnakeEnum(starter.id) ?? 'other',
+      ...(motionTabs && starter.projectTemplate?.kind === 'motion-template' ? { template_id: starter.projectTemplate.id } : {}),
       ...(position !== undefined ? { position } : {}),
-    }, { studio: routeCtx.studio });
+    }, motionTabs ? motionTracking.ctx : { studio: routeCtx.studio });
 
     setStarterHandDismissed(true);
     if (isHomeComposer) {
@@ -1333,14 +1340,14 @@ export function ConversationStream({
     if (starter.motionOptions) updateModeOptions(starter.motionOptions);
     fillStudioStarter(starter.prompt);
   }, [applyDraftExample, applyHomeExample, clearExampleContext, fillStudioStarter, focusModeComposer,
-    entries, isHomeComposer, routeCtx.page, routeCtx.scene, routeCtx.studio, routeCtx.suppressed, sending, scaffoldingGame, triggerRemixAttention, updateModeOptions]);
+    entries, isHomeComposer, motionTabs, motionTracking, routeCtx.page, routeCtx.scene, routeCtx.studio, routeCtx.suppressed, sending, scaffoldingGame, triggerRemixAttention, updateModeOptions]);
   const handlePickRandomStarter = useCallback(() => {
     if (sending || scaffoldingGame || submittingRef.current) return;
     const picked = pickNextRandomInspiration(randomInspirations, text, lastRandomPromptRef.current);
     if (!picked) return;
     entries.pick('random_inspiration');
     trackRandomInspirationPick({
-      picked, pickedIndex: randomInspirations.indexOf(picked), starterStudio, activeModeId: activeMode?.id, isHomeComposer, routeCtx, locale, t,
+      picked, pickedIndex: randomInspirations.indexOf(picked), starterStudio, activeModeId: activeMode?.id, isHomeComposer, routeCtx, trackingCtx: motionTabs ? motionTracking.ctx : undefined, locale, t,
     });
     setStarterHandDismissed(true);
     lastRandomPromptRef.current = picked;
@@ -1350,7 +1357,7 @@ export function ConversationStream({
     }
     setSelectedStarter(null);
     fillStudioStarter(picked);
-  }, [activeMode?.id, applyHomeExample, fillStudioStarter, entries, isHomeComposer, locale, randomInspirations, routeCtx.page, routeCtx.scene, routeCtx.studio, routeCtx.suppressed, scaffoldingGame, sending, starterStudio, t, text]);
+  }, [activeMode?.id, applyHomeExample, fillStudioStarter, entries, isHomeComposer, locale, motionTabs, motionTracking, randomInspirations, routeCtx.page, routeCtx.scene, routeCtx.studio, routeCtx.suppressed, scaffoldingGame, sending, starterStudio, t, text]);
   const queuedMessages = chat?.queuedMessages ?? [];
 
   useEffect(() => {
@@ -1423,6 +1430,7 @@ export function ConversationStream({
   const trackSend = (method: 'send_button' | 'send_enter') => {
     if (!canSubmit && !(signInToSend && hasDraft && !startingSignIn)) return;
     entries.send(method, modeOptions.designFormat === 'image' ? 'image' : modeOptions.designScenario ?? 'prototype');
+    if (showMotionMedia && canSubmit && !submittingRef.current) return motionTracking.submit(Boolean(hasMotionMedia));
   };
   const guestDraftContent = chat?.messages.length && !isInstantPreviewMode ? '' : JSON.stringify([
     effectiveScopeKey, draftSeed?.id ?? appliedDraftSeedRef.current, text, activeMode?.id, modeOptions, selectedStarter, starterTemplate?.id, cloneUrl, permissionMode,
@@ -1431,7 +1439,8 @@ export function ConversationStream({
   const awaitingCloudIdentity = getCachedCloudDisklessMode() && !cloudGuest && !getPrivateSwrIdentity();
   const buildGuestDraftSnapshot = (options?: Partial<GuestSendDraftBuildInput>) => buildGuestSendDraftSnapshot({
     text, attachments, exampleText: exampleDraftRef.current?.text, gameTemplate, templateAttachment: findSocialTemplateAttachment(attachments), projectStarterId: projectStarter?.id,
-    motionGallery, modeId: activeMode?.id ?? null, modeOptions,
+    hasLocalMotionFiles: localMotionFiles.length > 0,
+    motionGallery, motionSelection: motionTabs ? motionSelection : undefined, modeId: activeMode?.id ?? null, modeOptions,
     appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl, ...options,
   });
   const guestOwner = useGuestChatOwner(effectiveScopeKey, hasDraft, cloudGuest, draftSubmission.current, onNotify ?? onError);
@@ -1442,11 +1451,11 @@ export function ConversationStream({
     canSubmit, submittingRef, content: guestDraftContent, localMotionFiles, activeModeId: activeMode?.id, gameTemplateId: modeOptionsRef.current.gameTemplate?.id,
     routeCtx, getPageHideSnapshot: () => guestOwner.privateDraft ? { hasSavedDraft: false, serializedDraft: '' } : buildGuestDraftSnapshot({ autoSend: false }),
     onAutoSubmit: requestId => guestOwner.submit(async owner => {
-      if (!hosted || !isHomeComposer || gameTemplate) return handleSubmit(undefined, true, owner);
+      if (!hosted || !isHomeComposer || gameTemplate) return handleSubmit(undefined, undefined, true, owner);
       if (incompleteUploads()) return reportIncomplete();
       const submission = hosted.confirmedSubmission(owner);
       if (!submission || !hosted.checkBalance()) return;
-      return handleSubmit(undefined, true, submission, requestId);
+      return handleSubmit(undefined, undefined, true, submission, requestId);
     }),
   });
   const pickerStudioId = resolvePickerStudioId(requestedMode, chat);
@@ -1454,6 +1463,7 @@ export function ConversationStream({
     const restoredHidden = saved.hiddenInstructions?.trim();
     if (restoredHidden) pendingHiddenInstructionsRef.current = restoredHidden;
     pendingHiddenDraftRef.current = restoredHidden ? { text: saved.text, supportsChoiceCard: saved.supportsChoiceCard === true } : undefined;
+    if (saved.modeId === 'motion' && !(saved.gameTemplate && !saved.gameTemplate.multiplayer)) restoreSelection(saved.motionSelection);
     restoreSavedGuestDraft(saved, {
       isHomeComposer, replaceModeOptions, setAppliedMoneyDefaultPortrait: v => { appliedMoneyDefaultPortraitRef.current = v; },
       setActiveModeId, updateModeOptions, clearFirstSend: () => { firstSendRef.current = null; },
@@ -2125,6 +2135,7 @@ export function ConversationStream({
   };
 
   const restoreComposerDraft = useComposerDraftRestore(mountedRef, effectiveScopeKeyRef, snapshot => {
+    if (previousDraft.current.draftOwner !== draftOwner) return;
     const currentSnap = composerRef.current?.getSnapshot();
     if (
       (currentSnap && (currentSnap.text.trim() || currentSnap.mentions.length > 0))
@@ -2135,10 +2146,13 @@ export function ConversationStream({
     if (snapshot.editingQueuedId !== undefined) {
       setEditingQueuedId(snapshot.editingQueuedId);
     }
+    if (motionTabs) restoreSelection(motionSelection);
     applyComposerDraft(snapshot);
   });
 
-  const handleSubmit = async (overrideBehavior?: SuperAgentFollowUpMode, automatic = false, guestSubmission?: ChatSubmission, resumedId?: string) => {
+  const handleSubmit = async (
+    overrideBehavior?: SuperAgentFollowUpMode, turnRequestId?: string, automatic = false, guestSubmission?: ChatSubmission, resumedId?: string,
+  ) => {
     if (!canSubmit || submittingRef.current || isVerifyingPrivateOwner()) return;
     submittingRef.current = true;
     const scopeAtStart = effectiveScopeKeyRef.current;
@@ -2894,7 +2908,7 @@ export function ConversationStream({
             : {}),
           ...(initialArtifact ? { initialArtifact } : {}),
           ...(effectiveFollowUp ? { followUpBehavior: effectiveFollowUp } : {}),
-          ...(effectiveRequestId ? { requestId: effectiveRequestId } : {}),
+          ...(effectiveRequestId ? { requestId: effectiveRequestId } : turnRequestId ? { turnRequestId } : {}),
           ...(mergedChoiceCardResponse ? { choiceCardResponse: mergedChoiceCardResponse } : {}),
           interactionTrack: enableCreativeAlign ? 'creative-align' : 'direct',
           supportsChoiceCard: enableCreativeAlign,
@@ -2934,11 +2948,11 @@ export function ConversationStream({
     upload: files => runUploads({ files, submission: handoff?.submission }, 'handoff'),
     submit: () => {
       draftSubmission.current = handoff?.submission;
-      return signInToSend ? startSignInToSend() : handleSubmit(undefined, true);
+      return signInToSend ? startSignInToSend() : handleSubmit(undefined, undefined, true);
     },
   });
   const handleSubmitRef = useRef<() => Promise<void>>(async () => {});
-  handleSubmitRef.current = () => handleSubmit(undefined, true);
+  handleSubmitRef.current = () => handleSubmit(undefined, undefined, true);
   useEffect(() => {
     if (!active || chat) pendingGameBrief.current = null;
     const brief = pendingGameBrief.current;
@@ -2954,13 +2968,15 @@ export function ConversationStream({
   }, [autoSendPromptTick, canSubmit]);
 
   const { stageGuestFiles, clearStagedGuestFiles } = usePendingGuestUploads(cloudGuest, awaitingCloudIdentity, files => void runUploads({ files }, 'picker')); clearStagedGuestFilesRef.current = clearStagedGuestFiles;
-  const runUploads = async (request: UploadRequest, source: 'picker' | 'handoff' | 'draft' = 'picker') => {
+  const runUploads = async (request: UploadRequest, source: 'picker' | 'handoff' | 'draft' | 'drop' | 'paste' = 'picker') => {
     if (activeUploadIdRef.current !== null) return;
     const all = selectUploads(request);
     const retry = 'retry' in request;
     const skippedNames = retry ? [] : request.dropped?.skippedNames ?? [];
     if (!all.length && !skippedNames.length) return;
     const sessionAtStart = uploadSessionRef.current;
+    const mediaSource: MotionSource = retry ? 'retry' : source === 'drop' || source === 'paste' ? source : 'local_upload';
+    const trackMedia = showMotionMedia && source !== 'draft' && source !== 'handoff';
     const id = ++uploadSeqRef.current;
     const localCount = showMotionMedia && source !== 'draft' ? localMotionFiles.length : 0;
     const room = Math.max(0, MAX_TURN_ATTACHMENTS - attachmentsRef.current.length - localCount);
@@ -2972,6 +2988,7 @@ export function ConversationStream({
         return;
       }
       const selected = all.slice(0, room).map(({ upload }) => upload.file);
+      if (trackMedia && selected.length) rememberFile(selected[0], mediaSource);
       setLocalMotionFiles(previous => [...previous, ...selected]);
       setUploadBatchItems(initialUploadReport(id, [], [], omitted, t));
       if (selected.length) {
@@ -3002,6 +3019,7 @@ export function ConversationStream({
         if (!next.some(existing => resourceKey(existing) === resourceKey(item))) next.push(item);
       }
       if (added.length) {
+        if (trackMedia) rememberPreview(attachmentsRef.current, next.slice(0, MAX_TURN_ATTACHMENTS), mediaSource);
         attachmentsRef.current = next.slice(0, MAX_TURN_ATTACHMENTS);
         onAttachmentsChange(attachmentsRef.current);
       }
@@ -3100,6 +3118,10 @@ export function ConversationStream({
   const inlineKeySet = new Set(inlineMentions.map(resourceKey));
   const detached = attachments.filter(item => !inlineKeySet.has(resourceKey(item)));
   const motionMedia = showMotionMedia ? detached.filter(isMotionMedia) : [];
+  const { rememberFile, rememberPreview } = useMotionPreviewTracking({
+    visible: showMotionMedia, active, tracking: motionTracking,
+    starters: showPromptStarters ? visibleStarters : null, media: motionMedia, localFiles: localMotionFiles,
+  });
   const trayAttachments = showMotionMedia ? detached.filter(item => !isMotionMedia(item)) : detached;
   const composerPlacement = <div className="om-sa-composer-placement" ref={mountComposer} />;
   const hasGameLanding = activeMode?.id === 'game' && hasModeLanding;
@@ -3161,8 +3183,8 @@ export function ConversationStream({
         : isRunning ? t(followUpBehavior === 'queue' ? 'Queue message' : 'Steer') : t('Send')}
       disabled={signInToSend ? startingSignIn : !canSubmit}
       onClick={() => {
-        trackSend('send_button');
-        void (signInToSend ? startSignInToSend() : handleSubmit());
+        const clickId = trackSend('send_button');
+        void (signInToSend ? startSignInToSend() : handleSubmit(undefined, clickId));
       }}
       icon={<RemixIcon size={(showDesignLandingTabs || showMotionMedia || showGameLandingTabs) && !sending && !effectivePendingSubmission && !scaffoldingGame && !startingSignIn && !editingQueuedId ? 16 : 18} className={showDesignLandingTabs || showMotionMedia || showGameLandingTabs ? 'om-sa-send-arrow' : undefined} name={
         (sending || Boolean(effectivePendingSubmission) || scaffoldingGame || startingSignIn) ? 'loader-4-line'
@@ -3292,7 +3314,8 @@ export function ConversationStream({
     const nextIndex = index === motionTabIndex ? -1 : index;
     const nextScene = motionTabs?.[nextIndex]?.scene;
     const tab = motionTabs?.[index];
-    if (tab) entries.scene(tab.scene, index + 1, nextIndex < 0);
+    const traceId = selectScene(nextScene);
+    if (tab) entries.scene(tab.scene, index + 1, nextIndex < 0, traceId);
     if (!starterTemplate && !text.trim()) {
       if (nextScene === 'social') {
         aspectBeforeSocial.current = modeOptions.motionAspect;
@@ -3302,7 +3325,6 @@ export function ConversationStream({
       }
     }
     if (nextScene !== 'social') aspectBeforeSocial.current = null;
-    setMotionTabIndex(nextIndex);
   };
 
   const stream = (
@@ -3334,7 +3356,7 @@ export function ConversationStream({
         const sessionAtDrop = uploadSessionRef.current;
         void collectDroppedFiles(event.dataTransfer).then(dropped => {
           if (uploadSessionRef.current !== sessionAtDrop) return;
-          void runUploads({ files: null, dropped });
+          void runUploads({ files: null, dropped }, 'drop');
         });
       }}
     >
@@ -4470,6 +4492,7 @@ export function ConversationStream({
           <div className="om-sa-prompt-layout" data-motion-media={showMotionMedia || undefined}>
             {showMotionMedia && (
               <MotionMediaPicker
+                tracking={motionTracking}
                 scene={activeScene}
                 items={motionMedia}
                 attachments={attachments}
@@ -4479,7 +4502,8 @@ export function ConversationStream({
                 disabled={uploading || loading || hasPendingApproval}
                 onUpload={files => void runUploads({ files })}
                 onAddAssets={items => {
-                  updatePickedResources([...attachmentsRef.current, ...items]);
+                  const previous = attachmentsRef.current;
+                  rememberPreview(previous, updatePickedResources([...previous, ...items]), 'asset_library');
                   requestAnimationFrame(() => composerRef.current?.focus());
                 }}
                 onPreview={onPreviewAttachment}
@@ -4532,7 +4556,7 @@ export function ConversationStream({
                       placeholderCount: placeholderPrompts.length, defaultMotionPrompt, showDesignLandingTabs,
                       showGameLandingTabs, designFormat: modeOptions.designFormat, designScenario: modeOptions.designScenario,
                       starterStudio, activeModeId: activeMode?.id, gameGenre: showGameLandingTabs ? modeOptions.gameGenre : null,
-                      isHomeComposer, routeCtx, locale, t,
+                      isHomeComposer, routeCtx, trackingCtx: motionTabs ? motionTracking.ctx : undefined, locale, t,
                     });
                     setStarterHandDismissed(true);
                     setSelectedStarter(null);
@@ -4550,7 +4574,7 @@ export function ConversationStream({
                 onChange={handleComposerSnapshotChange}
                 onTriggerChange={handleComposerTriggerChange}
                 onSubmit={oppositeMeta => {
-                  trackSend('send_enter');
+                  const clickId = trackSend('send_enter');
                   if (signInToSend) {
                     if (!startingSignIn) void startSignInToSend();
                     return;
@@ -4559,11 +4583,11 @@ export function ConversationStream({
                     oppositeMeta && isRunning && !editingQueuedId
                       ? (followUpBehavior === 'queue' ? 'steer' : 'queue')
                       : undefined;
-                  void handleSubmit(oppositeBehavior);
+                  void handleSubmit(oppositeBehavior, clickId);
                 }}
                 onCancelEdit={editingQueuedId ? handleCancelEditQueued : undefined}
                 onPasteFiles={files => {
-                  if (!loading && !hasPendingApproval) void runUploads({ files });
+                  if (!loading && !hasPendingApproval) void runUploads({ files }, 'paste');
                 }}
                 onRestoreMentions={restored => {
                   clearStarterForTemplate(restored);

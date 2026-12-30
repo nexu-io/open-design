@@ -191,7 +191,7 @@ export const V2_PAGE_SCENES = [
   'other',
   'image', 'audio', 'website', 'deck', 'document',
   'prototype', 'mobile_app', 'poster', 'web_clone', 'live_artifact', 'webgl',
-  'coding', 'research', 'visualization', 'workflows', 'model_hub', 'plugins',
+  'coding', 'research', 'visualization', 'workflows', 'short_drama', 'model_hub', 'plugins',
   'odi', 'channels',
 ] as const;
 export type V2PageScene = (typeof V2_PAGE_SCENES)[number];
@@ -265,6 +265,8 @@ export const V2_AREAS = [
   'explore_seedance',
   'explore_fable',
   'prompt_starters',
+  'motion_media_local_upload', 'motion_media_asset_library', 'motion_media_drop', 'motion_media_paste',
+  'motion_media_retry', 'motion_with_media', 'motion_without_media',
   'agent_approval',
   'chat_action_card',
   'free_asset_library',
@@ -365,6 +367,8 @@ export const V2_ELEMENTS = [
   'download_package',
   'open_platform_link',
   'category_select',
+  'motion_scene_tabs', 'motion_media_add',
+  'motion_media_source', 'motion_media_preview', 'motion_submit',
   'open_detail',
   'close_detail',
   'open_command',
@@ -455,6 +459,7 @@ export const V2_NAV_TARGETS = [
 export type V2NavTarget = string;
 
 export const V2_OPTION_VALUES = [
+  'none', 'local_upload', 'asset_library',
   'all', 'game', 'motion', 'video', 'design', 'ppt', 'prototype', 'website',
   'image', 'html', 'mobile_app', 'deck', 'document', 'poster', 'web_clone', 'live_artifact', 'webgl',
   'text_to_image', 'image_edit', 'remove_background', 'relight', 'image_blend',
@@ -503,6 +508,7 @@ export const V2_OPTION_VALUES = [
   'invite_teammates', 'invite_teammates_header', 'invite_teammates_presence', 'invite_teammates_publish', 'invite_teammates_publish_copied', 'invite_teammates_export', 'invite_teammates_comments', 'invite_teammates_assets', 'invite_teammates_card', 'manage_members', 'create_workspace',
   'feishu', 'discord', 'slack', 'odi', 'channels', 'source_all', 'source_template', 'source_blank', 'source_import', 'source_duplicate', 'updated_desc', 'created_desc', 'updated_asc', 'title_asc', 'title_desc',
   'explain', 'launch', 'social', 'logo', 'type', 'prompt', 'prompt_edited', 'random_inspiration', 'random_inspiration_edited', 'starter_prompt', 'starter_prompt_edited', 'use_template', 'use_template_edited', 'paste', 'unknown',
+  'asset_image', 'asset_video', 'asset_audio', 'asset_3d', 'motion_export', 'game_zip', 'brand_kit_zip', 'workspace_file', 'kit_zip', 'zip', 'pdf', 'png', 'pptx', 'open_design',
 ] as const;
 export type V2OptionValue = string;
 

@@ -97,7 +97,7 @@ async function requireAuth(
   return auth;
 }
 
-function handleError(c: Context, error: unknown): Response {
+export function handleProjectRouteError(error: Error, c: Context): Response {
   if (isCloudError(error)) {
     return c.json(error.toJSON(), error.status as 400);
   }
@@ -120,7 +120,7 @@ const WRITE_REQ = { scope: 'projects:write', minRole: 'editor' } as const;
 
 export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables: ProductRouteVariables }> {
   const app = new Hono<{ Variables: ProductRouteVariables }>();
-  app.onError((err, c) => handleError(c, err));
+  app.onError(handleProjectRouteError);
 
   // GET /motion-api/projects — List workspace projects & sessions.
   // Avoid HTTP disk caching and conditional 304 revalidation for private workspace JSON:
