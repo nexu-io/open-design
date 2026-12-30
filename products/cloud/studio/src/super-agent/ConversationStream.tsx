@@ -828,6 +828,7 @@ export function ConversationStream({
       setSegments([]);
       setInlineMentions([]);
       prevInlineKeysRef.current = new Set();
+      pendingComposerRestoreRef.current = null;
       composerRef.current?.clear();
       attachmentsRef.current = [];
       onAttachmentsChange([]);
@@ -854,6 +855,23 @@ export function ConversationStream({
   const folderInputRef = useRef<HTMLInputElement>(null);
   const mentionMenuRef = useRef<ComposerMentionMenuHandle>(null);
   const composerRef = useRef<ConversationPromptEditorHandle>(null);
+  // Media conversations lazily mount the Agent editor only when the user switches to Agent.
+  // Queue draft restoration until the editor ref attaches so switching between media threads
+  // restores each thread's parked Agent prompt without losing it to an empty initial mount.
+  const pendingComposerRestoreRef = useRef<{
+    text: string;
+    segments: SuperAgentPromptSegment[];
+    attachments: SuperAgentResourceAttachment[];
+    resetHistory: boolean;
+  } | null>(null);
+  const attachComposerRef = useCallback((handle: ConversationPromptEditorHandle | null) => {
+    composerRef.current = handle;
+    if (handle && pendingComposerRestoreRef.current) {
+      const pending = pendingComposerRestoreRef.current;
+      pendingComposerRestoreRef.current = null;
+      handle.setStructuredContent(pending.text, pending.segments, pending.attachments, { resetHistory: pending.resetHistory });
+    }
+  }, []);
   const dockRef = useRef<DockableComposerHandle>(null);
   // A single portal keeps the Lexical editor, mentions and undo history alive as its placement changes.
   const [composerHost] = useState(() => {
@@ -1191,7 +1209,19 @@ export function ConversationStream({
     prevInlineKeysRef.current = new Set(snapshot.mentions.map(resourceKey));
     attachmentsRef.current = snapshot.attachments;
     onAttachmentsChange(snapshot.attachments);
-    composerRef.current?.setStructuredContent(snapshot.text, snapshot.segments, snapshot.attachments, { resetHistory });
+    if (composerRef.current) {
+      pendingComposerRestoreRef.current = null;
+      composerRef.current.setStructuredContent(snapshot.text, snapshot.segments, snapshot.attachments, { resetHistory });
+    } else if (snapshot.text || snapshot.segments.length || snapshot.attachments.length) {
+      pendingComposerRestoreRef.current = {
+        text: snapshot.text,
+        segments: snapshot.segments,
+        attachments: snapshot.attachments,
+        resetHistory,
+      };
+    } else {
+      pendingComposerRestoreRef.current = null;
+    }
     pendingHiddenInstructionsRef.current = snapshot.hiddenInstructions;
     pendingContextTagsRef.current = snapshot.contextTags;
     setActiveModeId(snapshot.modeId);
@@ -1670,6 +1700,7 @@ export function ConversationStream({
       setSegments([]);
       setInlineMentions([]);
       prevInlineKeysRef.current = new Set();
+      pendingComposerRestoreRef.current = null;
       composerRef.current?.clear();
     }
     if (requestedMode && !chat?.messages.length && !(seededThisCommitRef.current && draftSeed?.mode)) {
@@ -4497,7 +4528,7 @@ export function ConversationStream({
             <div className="om-sa-prompt-row">
               {starterTemplateLabel && templateChip}
               <DeferredPromptEditor
-                ref={composerRef}
+                ref={attachComposerRef}
                 eager={!isHomeComposer || attachments.length > 0 || dragging}
                 ariaLabel={t('Message Super Agent')}
                 placeholder={(() => {

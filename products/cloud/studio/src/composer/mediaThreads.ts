@@ -120,6 +120,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
   let legacyMigrationAttempted = false;
   const deletedIds = new Set<string>();
   const pendingCloudSyncIds = new Set<string>();
+  const failedSaveIds = new Set<string>();
   const unsyncedAppends = new Map<string, Array<{ id?: string; turn: MediaTurn; updatedAt?: number }>>();
   const syncChains = new Map<string, Promise<void>>();
   const confirmedTurnCounts = new Map<string, number>();
@@ -179,11 +180,14 @@ function createStore(storageKey: string, cloudMode: boolean) {
       if (deletedIds.has(item.id)) continue;
       byId.set(item.id, item as MediaThread);
     }
-    // Keep optimistic/pending local threads and newer confirmed turns if a delayed GET snapshot lags behind.
+    // Keep optimistic/pending local threads, non-retryable failed local turns, and newer confirmed turns
+    // if a delayed GET snapshot lags behind.
     for (const local of threads) {
       if (deletedIds.has(local.id)) continue;
       const remote = byId.get(local.id);
-      const hasPending = pendingCloudSyncIds.has(local.id) || (unsyncedAppends.get(local.id)?.length ?? 0) > 0;
+      const hasPending = pendingCloudSyncIds.has(local.id)
+        || failedSaveIds.has(local.id)
+        || (unsyncedAppends.get(local.id)?.length ?? 0) > 0;
       const confirmedTurns = confirmedTurnCounts.get(local.id) ?? 0;
       if (hasPending) {
         if (!remote || local.turns.length >= remote.turns.length) {
@@ -227,17 +231,21 @@ function createStore(storageKey: string, cloudMode: boolean) {
             });
             queue.shift();
             if (!queue.length) unsyncedAppends.delete(threadId);
-            if (!unsyncedAppends.size) saveError = false;
+            failedSaveIds.delete(threadId);
+            if (!unsyncedAppends.size && !failedSaveIds.size) saveError = false;
             const normalized = normalizeMediaThreadRecord(res?.thread);
             if (normalized) reconcileSingleThread(normalized);
           } catch (err) {
             if ((err as CloudApiError | undefined)?.status === 404 && item.id) {
               unsyncedAppends.delete(threadId);
+              failedSaveIds.delete(threadId);
               save(threads.filter(existing => existing.id !== item.id));
               merge([]);
             } else if (isPermanentClientError(err)) {
-              // Stop auto-retrying permanent 4xx validation/permission errors while keeping the alert visible.
+              // Stop auto-retrying permanent 4xx validation/permission errors while retaining the local
+              // thread/turn and keeping the save error visible across refreshes.
               unsyncedAppends.delete(threadId);
+              failedSaveIds.add(threadId);
               saveError = true;
               publish();
             } else {
@@ -335,14 +343,20 @@ function createStore(storageKey: string, cloudMode: boolean) {
     if (!thread) return;
     deletedIds.add(id);
     pendingCloudSyncIds.delete(id);
+    failedSaveIds.delete(id);
     unsyncedAppends.delete(id);
+    if (!unsyncedAppends.size && !failedSaveIds.size) saveError = false;
     save(threads.filter(item => item !== thread));
     for (const turn of thread.turns) for (const jobId of turn.ids) unavailable.delete(jobId);
     if (location.hash === mediaHash(id)) history.replaceState(history.state, '', location.pathname + location.search);
     merge([]);
     if (cloudMode && storageKey) {
-      void gatewayRequest(`media-threads/${encodeURIComponent(id)}`, 'DELETE')
-        .catch(err => {
+      // Wait for any in-flight create/append POST on this thread before sending DELETE so a delayed
+      // create cannot land after DELETE and resurrect the conversation on reload.
+      const prev = syncChains.get(id) ?? Promise.resolve();
+      const del = prev.then(async () => {
+        await gatewayRequest(`media-threads/${encodeURIComponent(id)}`, 'DELETE');
+      }).catch(err => {
           if (isPermanentMissingJobError(err)) return;
           // Restore the thread and surface an error if server deletion failed.
           deletedIds.delete(id);
@@ -352,6 +366,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
           saveError = true;
           publish();
         });
+      syncChains.set(id, del);
     }
   }
   function append(id: string | undefined, batch: GenerationJob[], tool: MediaTool, options?: { navigate?: boolean }) {

@@ -383,6 +383,8 @@ it('records background jobs without navigating away when navigate is false and r
   await act(async () => media.refresh());
   expect(permAttempts).toBe(1);
   expect(media.error).toBe(true);
+  // Retaining the failed local thread prevents silent data loss across subsequent refreshes
+  expect(media.threads.some(t => t.id === 'perm-403')).toBe(true);
 });
 
 it('preserves an unsent follow-up prompt when delayed history arrives or Generate again adds a new turn', async () => {
