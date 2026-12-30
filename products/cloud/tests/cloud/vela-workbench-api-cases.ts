@@ -8,6 +8,7 @@ import { assetUseTool } from '../../shared/cloud-asset-tools.ts';
 import { SESSION_COOKIE_NAME, createBrowserSession } from '../../src/auth/index.ts';
 import { AmrIdentityClient } from '../../src/auth/amr-identity.ts';
 import { OpenDesignModelGateway } from '../../src/services/opendesign-adapter.ts';
+import { makeAuth } from './workflow-apps-fixtures.ts';
 import type { createApiFixture as createFixture } from './api-integration.test.ts';
 
 export function registerVelaWorkbenchCases(createApiFixture: typeof createFixture, product: string) {
@@ -82,7 +83,11 @@ export function registerVelaWorkbenchCases(createApiFixture: typeof createFixtur
       assert.ok(job);
       return (job.input_payload as Record<string, unknown>).__velaRoute;
     }
-    return { call, request, submit, reads, expectedRead, rollout, enqueued, pgClient, queues, services, membership };
+    const actor = makeAuth({
+      userId: membership.user.id, workspaceId: membership.workspace.id, authMode: 'oidc',
+      externalWorkspaceId, authUserId, appUserId, amrWorkspaceMemberId: workspaceMemberId, amrWorkspaceRole: 'owner',
+    });
+    return { actor, call, request, submit, reads, expectedRead, rollout, enqueued, pgClient, queues, services, membership };
   }
 
   describe('Design media admission', () => {
@@ -99,6 +104,53 @@ export function registerVelaWorkbenchCases(createApiFixture: typeof createFixtur
         });
       }
     }
+
+    it('pins drama image and video admission to Design across rollback and rejects client impersonation', async () => {
+      const { actor, services, pgClient, reads, rollout, expectedRead, submit, enqueued } = await fixture();
+      const generate = async (args: Record<string, unknown>, requestId = randomUUID()) => {
+        const { job } = await services.mediaJobs.submitGeneration(actor, {
+          ...args, prompt: 'A sunny courtyard', parameters: {}, requestId,
+        }, { workflowApp: 'drama-ad' });
+        const row = pgClient.rows('jobs').find(r => r.id === (job as { id: string }).id);
+        assert.ok(row);
+        return (row.input_payload as Record<string, unknown>).__velaRoute;
+      };
+      const image = composers[0][1], video = composers[1][1];
+      assert.equal(await generate(image), 'legacy'); // Only Game is enabled.
+      rollout.enabled = false;
+      rollout.designEnabled = true;
+      assert.equal(await submit('drama-ad', {}, { workflowApp: 'drama-ad' }), 'legacy');
+      assert.equal(await generate(image), 'sdk');
+      const id = randomUUID();
+      assert.equal(await generate(video, id), 'sdk');
+      rollout.allowed.clear();
+      assert.equal(await generate(image), 'legacy');
+      rollout.designEnabled = false;
+      assert.equal(await generate(video, id), 'sdk');
+      assert.equal(await generate(video), 'legacy');
+      assert.deepEqual(reads, Array(5).fill(expectedRead));
+      assert.equal(enqueued.filter(item => item.queue === 'media-generate').length, 6);
+    });
+
+    it('skips both SDK rollouts for standalone, unidentified, audio or project-bound drama submissions', async () => {
+      for (const scenario of ['standalone Game', 'missing member', 'audio', 'owned Game project', 'unresolved project']) {
+        const { actor, services, pgClient, reads, rollout } = await fixture({ unified: scenario !== 'standalone Game' });
+        rollout.designEnabled = true;
+        const projectId = scenario === 'owned Game project' ? randomUUID() : undefined;
+        if (projectId) {
+          pgClient.seed('games', { game_id: projectId, workspace_id: actor.workspaceId, user_id: actor.userId });
+        }
+        const auth = scenario === 'missing member' ? { ...actor, amrWorkspaceMemberId: undefined } : actor;
+        const { job } = await services.mediaJobs.submitGeneration(auth, {
+          ...composers[scenario === 'audio' ? 2 : 1][1], prompt: 'A sunny courtyard', parameters: {},
+          requestId: randomUUID(), projectId: scenario === 'unresolved project' ? 'unknown-work' : projectId,
+        }, { workflowApp: 'drama-ad' });
+        const row = pgClient.rows('jobs').find(r => r.id === (job as { id: string }).id);
+        assert.ok(row, scenario);
+        assert.equal((row.input_payload as Record<string, unknown>).__velaRoute, 'legacy', scenario);
+        assert.deepEqual(reads, [], scenario);
+      }
+    });
 
     it('uses the authenticated workspace for every Design composer despite forged rollout hints', async () => {
       const { submit, reads, expectedRead, rollout } = await fixture();

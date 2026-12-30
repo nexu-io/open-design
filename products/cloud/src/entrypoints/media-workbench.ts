@@ -55,6 +55,14 @@ export function mediaWorkbenchRoute(auth: AuthContext, body: WorkbenchRequest): 
   return hint === 'design' || hint === 'cinema' || hint === 'sound' ? 'legacy' : undefined;
 }
 
+export function dramaAdSdkProduct(
+  unifiedCloud: boolean,
+  projectId: string | null,
+  modality: string,
+): MediaSdkProduct | undefined {
+  return unifiedCloud && !projectId && (modality === 'image' || modality === 'video') ? 'design' : undefined;
+}
+
 export function mediaSdkProduct(
   unifiedCloud: boolean,
   project: MediaProjectAttribution | null,

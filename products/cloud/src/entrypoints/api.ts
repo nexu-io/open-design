@@ -13,7 +13,7 @@ import {
   retrySaveWorkspaceMediaJob,
 } from './media-job-lifecycle.ts';
 import type { MediaWorkbenchRoute } from '../../shared/media-workbench.ts';
-import { mediaSdkProduct, mediaWorkbenchRoute } from './media-workbench.ts';
+import { dramaAdSdkProduct, mediaSdkProduct, mediaWorkbenchRoute } from './media-workbench.ts';
 import { mediaGenerationIdentity, splitCloudModelIdentity } from './media-job-request.ts';
 import { serializeJob, serializeListedJob } from './media-job-response.ts';
 import { sanitizeTelemetryIdentifier } from '../services/media-job-telemetry.ts';
@@ -1470,7 +1470,10 @@ function createCloudMediaJobsPort(deps: {
     // Only projectless requests from older standalone Game clients lack an explicit workbench.
     const workbench = context?.mediaWorkbench ??
       (!deps.unifiedCloud && deps.gameProduct && !rawProjectId ? 'game' : undefined);
-    const product = mediaSdkProduct(deps.unifiedCloud, resolvedProjectAttribution, workbench);
+    // A workflow is not a standalone Game composer, even when it has no project.
+    const product = context?.workflowApp === 'drama-ad'
+      ? dramaAdSdkProduct(deps.unifiedCloud, rawProjectId, modality)
+      : mediaSdkProduct(deps.unifiedCloud, resolvedProjectAttribution, workbench);
     const mediaSdkEnabled = product !== undefined
       && await deps.gateway.resolveMediaSdk?.(gatewayCallContextFromAuth(auth), product) === true;
     parameters = runMediaGenerationPreflight({
