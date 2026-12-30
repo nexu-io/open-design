@@ -149,6 +149,8 @@ export function LocalAgentStreamPanel({
   const activeSessionIdRef = useRef<string | null>(activeSessionId);
   activeSessionIdRef.current = activeSessionId;
   const [detail, setDetail] = useState<LocalAgentSessionDetail | null>(null);
+  const [streamingSessionId, setStreamingSessionId] = useState<string | null>(null);
+  const streamingSessionIdRef = useRef<string | null>(null);
   const [draft, setDraft] = useState<string>('');
   const [sending, setSending] = useState<boolean>(false);
   const sendingSessionIdRef = useRef<string | null>(null);
@@ -160,23 +162,25 @@ export function LocalAgentStreamPanel({
   const activeProviderMeta = snapshot?.providers.find(p => p.id === resolvedProviderId);
   const isProviderReady = Boolean(activeProviderMeta?.installed && activeProviderMeta.authStatus === 'ready');
 
-  const isStreaming = useMemo(
-    () => Boolean(detail?.messages.some(m => m.status === 'streaming')),
-    [detail],
-  );
-  const isStreamingRef = useRef<boolean>(isStreaming);
-  isStreamingRef.current = isStreaming;
+  const markStreamingSession = useCallback((sessionId: string | null) => {
+    if (streamingSessionIdRef.current === sessionId) return;
+    streamingSessionIdRef.current = sessionId;
+    setStreamingSessionId(sessionId);
+  }, []);
+  const activeDetail = detail?.session.sessionId === activeSessionId ? detail : null;
+  const activeDetailStreaming = Boolean(activeDetail?.messages.some(m => m.status === 'streaming'));
+  const isStreaming = streamingSessionId !== null || activeDetailStreaming;
 
-  const loadSession = useCallback(async (sessionId: string) => {
+  const loadSession = useCallback(async (sessionId: string, force = false) => {
     try {
       const loaded = await getDesktopLocalSession(sessionId);
-      if (
-        activeSessionIdRef.current === sessionId &&
-        sendingSessionIdRef.current !== sessionId &&
-        !isStreamingRef.current
-      ) {
-        setDetail(loaded);
-      }
+      if (activeSessionIdRef.current !== sessionId || sendingSessionIdRef.current === sessionId) return;
+      setDetail(prev => {
+        if (!force && prev?.session.sessionId === sessionId && prev.messages.some(m => m.status === 'streaming')) {
+          return prev;
+        }
+        return loaded;
+      });
     } catch (error) {
       onNotify?.(
         error instanceof Error ? error.message : t('Could not load local session'),
@@ -187,34 +191,42 @@ export function LocalAgentStreamPanel({
 
   // Keep activeSessionId aligned after account switch or session deletion.
   useEffect(() => {
-    if (isStreamingRef.current || sendingSessionIdRef.current) return;
     if (activeSessionId && sessions.some(s => s.sessionId === activeSessionId)) return;
+    if (sendingSessionIdRef.current) return;
     const nextId = sessions[0]?.sessionId ?? null;
     if (nextId !== activeSessionId) {
       activeSessionIdRef.current = nextId;
       setActiveSessionId(nextId);
+      markStreamingSession(null);
       if (!nextId) setDetail(null);
     }
-  }, [activeSessionId, sessions]);
+  }, [activeSessionId, markStreamingSession, sessions]);
 
+  const detailSessionId = detail?.session.sessionId ?? null;
   useEffect(() => {
     if (!activeSessionId) {
       setDetail(null);
       return;
     }
-    if (
-      sendingSessionIdRef.current === activeSessionId ||
-      (detail?.session.sessionId === activeSessionId && isStreamingRef.current)
-    ) {
-      return;
-    }
+    if (sendingSessionIdRef.current === activeSessionId) return;
+    if (detailSessionId === activeSessionId) return;
     void loadSession(activeSessionId);
-  }, [activeSessionId, detail?.session.sessionId, loadSession]);
+  }, [activeSessionId, detailSessionId, loadSession]);
 
   // Subscribe to live daemon SSE events and patch the active message stream in place.
   useEffect(() => {
     return subscribeDesktopLocalAgentEvents((event: NormalizedAgentEvent) => {
       const currentSessionId = activeSessionIdRef.current;
+      const terminal = event.type === 'turn.completed' || event.type === 'turn.failed';
+      if (terminal) {
+        if (streamingSessionIdRef.current === event.sessionId) {
+          markStreamingSession(null);
+        }
+        if (sendingSessionIdRef.current === event.sessionId) {
+          sendingSessionIdRef.current = null;
+          setSending(false);
+        }
+      }
       if (!currentSessionId || event.sessionId !== currentSessionId) return;
 
       if (event.type === 'preview.ready') {
@@ -343,23 +355,19 @@ export function LocalAgentStreamPanel({
         return { ...prev, messages };
       });
 
-      if (event.type === 'turn.completed' || event.type === 'turn.failed') {
-        isStreamingRef.current = false;
-        if (sendingSessionIdRef.current === event.sessionId) {
-          sendingSessionIdRef.current = null;
-        }
-        void loadSession(event.sessionId);
+      if (terminal) {
+        void loadSession(event.sessionId, true);
       }
     });
-  }, [loadSession, onNotify]);
+  }, [loadSession, markStreamingSession, onNotify]);
 
-  const lastMessageContent = detail?.messages[detail.messages.length - 1]?.content;
+  const lastMessageContent = activeDetail?.messages[activeDetail.messages.length - 1]?.content;
   useEffect(() => {
     const el = scrollRef.current;
     if (el) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [detail?.messages.length, lastMessageContent]);
+  }, [activeDetail?.messages.length, lastMessageContent]);
 
   const knownTextProviderIds = useMemo(
     () => new Set((snapshot?.textProviders ?? []).map(tp => tp.id)),
@@ -420,10 +428,12 @@ export function LocalAgentStreamPanel({
         return;
       }
       setSending(true);
+      let launchedSessionId: string | null = null;
       try {
         const { model, textProviderConfigId } = resolveModelAndConfig(activeModel);
         let targetSessionId = options?.forceNewSession ? null : activeSessionIdRef.current;
-        let baseSession = options?.forceNewSession ? null : (detail?.session ?? null);
+        let baseSession = options?.forceNewSession ? null :
+          (detail?.session.sessionId === activeSessionIdRef.current ? detail.session : null);
         if (!targetSessionId) {
           const created = await createDesktopLocalSession({
             title: clean.slice(0, 60),
@@ -440,6 +450,8 @@ export function LocalAgentStreamPanel({
         } else {
           sendingSessionIdRef.current = targetSessionId;
         }
+        launchedSessionId = targetSessionId;
+        markStreamingSession(targetSessionId);
         setDraft('');
         const result = await sendDesktopLocalTurn({
           sessionId: targetSessionId,
@@ -469,6 +481,7 @@ export function LocalAgentStreamPanel({
         };
         // Merge with any SSE deltas that may have already arrived instead of clobbering via loadSession().
         setDetail(prev => {
+          if (activeSessionIdRef.current !== targetSessionId) return prev;
           const session = prev?.session.sessionId === targetSessionId ? prev.session : baseSession;
           if (!session) return prev;
           const existing = prev?.session.sessionId === targetSessionId ? [...prev.messages] : [];
@@ -481,6 +494,9 @@ export function LocalAgentStreamPanel({
           return { session, messages: existing };
         });
       } catch (error) {
+        if (launchedSessionId && streamingSessionIdRef.current === launchedSessionId) {
+          markStreamingSession(null);
+        }
         setDraft(clean);
         onNotify?.(
           error instanceof Error ? error.message : t('Failed to send local agent turn'),
@@ -496,6 +512,7 @@ export function LocalAgentStreamPanel({
       detail?.session,
       isProviderReady,
       isStreaming,
+      markStreamingSession,
       onNotify,
       onOpenLocalSettings,
       resolveModelAndConfig,
@@ -623,7 +640,7 @@ export function LocalAgentStreamPanel({
 
       <div ref={scrollRef} className="om-dla-stream-body">
         <div className="om-dla-stream-inner">
-          {!detail || detail.messages.length === 0 ? (
+          {!activeDetail || activeDetail.messages.length === 0 ? (
             <div className="om-dla-empty">
               <h2 className="om-dla-empty-title">
                 {activeProviderMeta?.label ?? t('Local Agent')}
@@ -650,7 +667,7 @@ export function LocalAgentStreamPanel({
               )}
             </div>
           ) : (
-            detail.messages.map(msg => {
+            activeDetail.messages.map(msg => {
               const toolCalls = msg.toolCalls ?? [];
               const artifacts = msg.artifacts ?? [];
               return msg.role === 'user' ? (
@@ -662,8 +679,8 @@ export function LocalAgentStreamPanel({
                   <div className="om-dla-msg-assistant">
                     <div className="om-dla-msg-meta">
                       <span>{activeProviderMeta?.label ?? resolvedProviderId}</span>
-                      {detail.session.model && detail.session.model !== 'default' && (
-                        <code>{detail.session.model}</code>
+                      {activeDetail.session.model && activeDetail.session.model !== 'default' && (
+                        <code>{activeDetail.session.model}</code>
                       )}
                       {msg.status === 'streaming' && (
                         <span className="om-badge">{t('Working…')}</span>

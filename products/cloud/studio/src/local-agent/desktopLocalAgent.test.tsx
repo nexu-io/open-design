@@ -11,6 +11,7 @@ import {
   resetDesktopLocalAgentForTest,
   setDesktopLocalAgentStateForTest,
   type LocalAgentBootstrapSnapshot,
+  type LocalAgentSessionDetail,
 } from './desktopLocalAgentClient';
 import {
   buildDesktopLocalRuntime,
@@ -480,6 +481,170 @@ describe('DesktopLocalAgentSettings & LocalAgentStreamPanel', () => {
       switchBtn!.click();
     });
     expect(onSwitchToCloud).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps streaming state scoped to its session when switching and reconciles on completion', async () => {
+    const sessionA = {
+      sessionId: 'sess-a',
+      accountKey: 'acc-1',
+      title: 'Session A',
+      providerId: 'pi-byok' as const,
+      model: 'gpt-5',
+      createdAtMs: 1700000001000,
+      updatedAtMs: 1700000001000,
+    };
+    const sessionB = {
+      sessionId: 'sess-b',
+      accountKey: 'acc-1',
+      title: 'Session B',
+      providerId: 'pi-byok' as const,
+      model: 'gpt-5',
+      createdAtMs: 1700000002000,
+      updatedAtMs: 1700000002000,
+    };
+    const snapshot = createWireContractSnapshot({ sessions: [sessionA, sessionB] });
+    let detailA: LocalAgentSessionDetail = {
+      session: sessionA,
+      messages: [
+        { messageId: 'u-a-old', sessionId: 'sess-a', role: 'user', content: 'Earlier A message', status: 'completed', createdAtMs: 1 },
+      ],
+    };
+    const detailB: LocalAgentSessionDetail = {
+      session: sessionB,
+      messages: [
+        { messageId: 'u-b', sessionId: 'sess-b', role: 'user', content: 'Saved B question', status: 'completed', createdAtMs: 1 },
+        { messageId: 'a-b', sessionId: 'sess-b', role: 'assistant', content: 'Saved B answer', status: 'completed', createdAtMs: 2 },
+      ],
+    };
+    let resolveTurn!: (response: Response) => void;
+    const turnResponse = new Promise<Response>(resolve => {
+      resolveTurn = resolve;
+    });
+    const encoder = new TextEncoder();
+    let sseController!: ReadableStreamDefaultController<Uint8Array>;
+    const sseBody = new ReadableStream<Uint8Array>({
+      start(controller) {
+        sseController = controller;
+      },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/v1/events')) {
+          return new Response(sseBody, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+        }
+        if (url.endsWith('/v1/handshake')) {
+          return new Response(JSON.stringify({ ok: true, sessionToken: 'tok-switch' }), { status: 200 });
+        }
+        if (url.endsWith('/v1/rpc')) {
+          const body = JSON.parse(String(init?.body ?? '{}')) as { capability: string; input: { sessionId?: string } };
+          if (body.capability === 'localAgent.bootstrap') {
+            return new Response(JSON.stringify({ ok: true, data: snapshot }), { status: 200 });
+          }
+          if (body.capability === 'localAgent.sessions.get') {
+            const detail = body.input.sessionId === 'sess-b' ? detailB : detailA;
+            return new Response(JSON.stringify({ ok: true, data: detail }), { status: 200 });
+          }
+          if (body.capability === 'localAgent.turn.send') {
+            return await turnResponse;
+          }
+        }
+        return new Response('', { status: 200 });
+      }),
+    );
+    await connectDesktopLocalAgentHandshake({ port: 45335, nonce: 'switch-nonce' });
+    setDesktopLocalAgentStateForTest({ available: true, connecting: false, error: null, snapshot });
+    const host = mount(
+      <LocalAgentStreamPanel
+        activeProviderId="pi-byok"
+        activeModel="openai:gpt-5"
+        composerAgentPicker={<span />}
+        onSwitchToCloud={() => {}}
+        onOpenLocalSettings={() => {}}
+      />,
+    );
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('Earlier A message');
+    });
+    const textarea = host.querySelector('textarea')!;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+      setter.call(textarea, 'Long A turn');
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const sendButton = host.querySelector<HTMLButtonElement>('button[aria-label="Send"], button[aria-label="发送"]');
+    expect(sendButton).toBeTruthy();
+    await act(async () => {
+      sendButton!.click();
+    });
+    await vi.waitFor(() => {
+      expect(host.querySelector('button[aria-label="Stop"], button[aria-label="停止"]')).toBeTruthy();
+    });
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('[role="combobox"]')!.click();
+    });
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('[role="option"]').length).toBeGreaterThan(0);
+    });
+    const optionB = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(option =>
+      option.textContent?.includes('Session B'),
+    );
+    expect(optionB).toBeTruthy();
+    await act(async () => {
+      optionB!.click();
+    });
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('Saved B answer');
+      expect(host.textContent).not.toContain('Earlier A message');
+    });
+    await act(async () => {
+      resolveTurn(
+        new Response(
+          JSON.stringify({ ok: true, data: { turnId: 't-a', userMessageId: 'u-a-new', assistantMessageId: 'a-a-new' } }),
+          { status: 200 },
+        ),
+      );
+      await Promise.resolve();
+    });
+    expect(host.textContent).toContain('Saved B answer');
+    expect(host.textContent).not.toContain('Long A turn');
+    detailA = {
+      session: sessionA,
+      messages: [
+        { messageId: 'u-a-old', sessionId: 'sess-a', role: 'user', content: 'Earlier A message', status: 'completed', createdAtMs: 1 },
+        { messageId: 'u-a-new', sessionId: 'sess-a', role: 'user', content: 'Long A turn', status: 'completed', createdAtMs: 2 },
+        { messageId: 'a-a-new', sessionId: 'sess-a', role: 'assistant', content: 'A final answer', status: 'completed', createdAtMs: 3 },
+      ],
+    };
+    await act(async () => {
+      sseController.enqueue(
+        encoder.encode(
+          `data: ${JSON.stringify({ type: 'turn.completed', sessionId: 'sess-a', turnId: 't-a', messageId: 'a-a-new' })}\n\n`,
+        ),
+      );
+    });
+    await vi.waitFor(() => {
+      expect(host.querySelector('button[aria-label="Stop"], button[aria-label="停止"]')).toBeNull();
+      expect(host.textContent).toContain('Saved B answer');
+    });
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('[role="combobox"]')!.click();
+    });
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('[role="option"]').length).toBeGreaterThan(0);
+    });
+    const optionA = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(option =>
+      option.textContent?.includes('Session A'),
+    );
+    expect(optionA).toBeTruthy();
+    await act(async () => {
+      optionA!.click();
+    });
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('A final answer');
+    });
+    expect(host.querySelector('button[aria-label="Stop"], button[aria-label="停止"]')).toBeNull();
   });
 
   it('allocates distinct provider IDs for duplicate and non-Latin labels and composes handoff context', () => {
