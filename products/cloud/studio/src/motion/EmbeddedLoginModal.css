@@ -219,7 +219,8 @@
   border-right: inherit;
   border-bottom: inherit;
 }
-.om-auth-surface [role="alert"] { color: var(--motion-danger); }
+/* Shared Alerts carry their own colors on a filled background. */
+.om-auth-surface p[role="alert"] { color: var(--motion-danger); }
 :root[data-motion-ui][data-motion-studio] .om-auth-surface [data-slot="input"][data-status="error"].om-auth-control {
   border-color: var(--motion-auth-error);
   outline: none;

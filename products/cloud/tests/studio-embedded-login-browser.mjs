@@ -56,6 +56,8 @@ test('Embedded email sign-in and registration preserve the document and auto-sen
       ['google', '/agent', 'light', { width: 1366, height: 768 }],
       ['google', '/agent', 'dark', { width: 390, height: 844 }],
       ['restart', '/agent', 'dark', { width: 1366, height: 960 }],
+      ['begin-failed', '/agent', 'light', { width: 1366, height: 768 }],
+      ['begin-failed', '/agent', 'dark', { width: 390, height: 844 }],
       ['turnstile-missing', '/studios/game', 'light', { width: 390, height: 844 }],
       ['turnstile-password', '/studios/game', 'light', { width: 390, height: 844 }],
       ['turnstile-password', '/agent', 'dark', { width: 1366, height: 960 }],
@@ -101,6 +103,7 @@ test('Embedded email sign-in and registration preserve the document and auto-sen
               return send(await readFile(new URL(relative, dir)), types[path.extname(pathname)] || 'application/octet-stream');
             } catch { return send('', 'text/plain', 404); }
           }
+          if (pathname === '/auth/embedded/begin' && method === 'begin-failed') return json({ code: 'AUTH_UNAVAILABLE' }, 503);
           if (pathname === '/auth/embedded/begin') return json({
             providers: method === 'apple' ? ['email', 'github', 'apple'] : ['github', 'email', 'google'], attemptId: 'fixture-' + ++beginAttempts,
             forgotPasswordUrl: idp + '/cloud/forgot-password',
@@ -237,6 +240,29 @@ test('Embedded email sign-in and registration preserve the document and auto-sen
         assert.ok(Math.abs(geometry.x + geometry.width / 2 - geometry.viewportWidth / 2) < 2, 'modal is horizontally centered');
         assert.ok(Math.abs(geometry.y + geometry.height / 2 - geometry.viewportHeight / 2) < 2, 'modal is vertically centered');
         assert.match(geometry.background, /^rgb\(/, 'modal uses a solid theme surface');
+        if (method === 'begin-failed') {
+          const alert = modal.getByRole('alert');
+          await alert.getByText('Sign-in failed. Please try again or choose another sign-in method.').waitFor();
+          const colors = await alert.evaluate(node => {
+            const text = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+            while (text.nextNode() && !text.currentNode.data.trim());
+            let surface = text.currentNode.parentElement;
+            while (getComputedStyle(surface).backgroundColor === 'rgba(0, 0, 0, 0)') surface = surface.parentElement;
+            return [getComputedStyle(text.currentNode.parentElement).color, getComputedStyle(surface).backgroundColor].map(color => {
+              const context = document.createElement('canvas').getContext('2d');
+              context.fillStyle = color;
+              context.fillRect(0, 0, 1, 1);
+              const [red, green, blue] = [...context.getImageData(0, 0, 1, 1).data].slice(0, 3)
+                .map(value => value / 255).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+              return red * 0.2126 + green * 0.7152 + blue * 0.0722;
+            });
+          });
+          const contrast = (Math.max(...colors) + 0.05) / (Math.min(...colors) + 0.05);
+          assert.ok(contrast > 3, `the failure notice is readable (contrast ${contrast.toFixed(2)})`);
+          await modal.getByRole('button', { name: 'Continue on OpenDesign' }).click();
+          await page.waitForURL(idp + '/login');
+          continue;
+        }
         const wide = viewport.width >= 960;
         const showcase = modal.locator('.om-embedded-auth-showcase');
         assert.equal(await showcase.count(), wide ? 1 : 0, 'showcase only mounts on wide screens');
