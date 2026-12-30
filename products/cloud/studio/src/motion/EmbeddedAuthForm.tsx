@@ -60,6 +60,8 @@ const messages: Record<string, string> = {
 
 const providerNames = { google: 'Google', github: 'GitHub', apple: 'Apple' };
 
+// These describe the request rate, not the value in a field.
+const throttled = new Set(['OTP_RATE_LIMITED', 'RATE_LIMITED', 'TOO_MANY_ATTEMPTS']);
 const consumed = new Set(['RESULT_UNKNOWN', 'EMAIL_FLOW_EXPIRED', 'EMAIL_FLOW_INVALID', 'AUTH_UNAVAILABLE', 'ACCOUNT_CHANGED',
   'PASSWORD_ALREADY_SET', 'ACCOUNT_BANNED', 'ACCOUNT_FROZEN', 'REGISTRATION_REQUIRED']);
 
@@ -97,7 +99,7 @@ export function EmbeddedAuthForm(props: EmbeddedAuthFormProps) {
   const emailEnabled = providers.includes('email');
   const social = providers.filter(provider => provider !== 'email');
   const direct = Boolean(props.onEmailStart);
-  // A different address starts a new flow instead of continuing the current one.
+  // A different address starts a new flow, so the current step's code or password no longer applies.
   const changed = !initial && email.trim().toLowerCase() !== flowEmail;
   const starting = initial || changed;
   const paused = errorCode === 'CHALLENGE_UNAVAILABLE';
@@ -114,7 +116,7 @@ export function EmbeddedAuthForm(props: EmbeddedAuthFormProps) {
   const [retrySeconds, setRetrySeconds] = useState(0);
   const locked = busy || restart || paused || retrySeconds > 0;
   // Show a rejected value beside its field. Other failures belong to the whole form.
-  const field = !error || restart || paused || errorCode === 'NETWORK_ERROR' ? null
+  const field = !error || restart || paused || errorCode === 'NETWORK_ERROR' || throttled.has(errorCode) ? null
     : initial ? 'email' : verifying ? 'otp' : step === 'password' ? 'password' : null;
   const invalid = (name: typeof field) => ({
     'aria-invalid': field === name, 'aria-describedby': field === name ? errorId : undefined,
@@ -212,7 +214,7 @@ export function EmbeddedAuthForm(props: EmbeddedAuthFormProps) {
   return <div className="om-auth-surface" {...authCaptureAttributes}>
     <header className="om-auth-heading">
       <h1>{t(title)}</h1>
-      {step === 'password' && <p>{t('Enter your password to continue.')}</p>}
+      {step === 'password' && !changed && <p>{t('Enter your password to continue.')}</p>}
     </header>
     {props.hostedRecoveryNotice && <p className="om-auth-notice">{props.hostedRecoveryNotice}</p>}
     {(initial || paused) && social.length > 0 && <>
@@ -238,15 +240,15 @@ export function EmbeddedAuthForm(props: EmbeddedAuthFormProps) {
         aria-label={t(english ? 'Email address' : 'Email')} placeholder={t(!initial || props.compact ? 'Enter your email address' : 'Enter your email address (work email recommended)')}
         value={email} onChange={event => { setErrorCode(''); setPassword(''); setOtp(''); setEmail(event.target.value); }} disabled={locked} />
       {field === 'email' && alert}
-      {verifying && <div className="om-auth-field">
+      {verifying && !changed && <div className="om-auth-field">
         <div className="om-auth-field-row">
           <label htmlFor={id + 'otp'}>{t('Verification code')}</label>
-          <Button size="sm" type="button" variant="ghost" className="om-auth-link" disabled={locked || changed || remaining > 0 || missingToken} onClick={() => void submit(true)}>
+          <Button size="sm" type="button" variant="ghost" className="om-auth-link" disabled={locked || remaining > 0 || missingToken} onClick={() => void submit(true)}>
             {remaining ? t('Resend in {seconds}s', { seconds: String(remaining) }) : t(english ? 'Resend' : 'Resend code')}
           </Button>
         </div>
         <Input id={id + 'otp'} className="om-auth-control" inputMode="numeric" placeholder="123456" {...invalid('otp')}
-          required={!changed} autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} disabled={locked}
+          required autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} disabled={locked}
           value={otp} onChange={event => { setErrorCode(''); setOtp(event.target.value); }} />
         {field === 'otp' && alert}
         <p className="om-auth-help">{t('No code? Check your email address and spam folder.')}</p>
@@ -256,7 +258,7 @@ export function EmbeddedAuthForm(props: EmbeddedAuthFormProps) {
         <Input id={id + 'name'} className="om-auth-control" placeholder={t('How should we call you?')}
           autoComplete="nickname" required pattern=".*\S.*" maxLength={direct ? 100 : 128} value={name} disabled={locked} onChange={event => setName(event.target.value)} />
       </div>}
-      {(profile || step === 'password') && <div className="om-auth-field">
+      {(profile || step === 'password') && !changed && <div className="om-auth-field">
         <div className="om-auth-field-row">
           <label htmlFor={id + 'password'}>{t('Password')}</label>
           {!profile && props.providers.forgotPasswordUrl && <a className="om-auth-link" href={props.providers.forgotPasswordUrl}
@@ -267,7 +269,7 @@ export function EmbeddedAuthForm(props: EmbeddedAuthFormProps) {
         </div>
         <Input id={id + 'password'} className="om-auth-control om-auth-password" placeholder={t(profile ? 'Use at least 8 characters.' : 'Enter your password')}
           type={visible ? 'text' : 'password'} autoComplete={profile ? 'new-password' : 'current-password'}
-          required={!changed} minLength={profile ? 8 : 1} maxLength={128} disabled={locked} {...invalid('password')}
+          required minLength={profile ? 8 : 1} maxLength={128} disabled={locked} {...invalid('password')}
           value={password} onChange={event => { setErrorCode(''); setPassword(event.target.value); }}
           suffix={<Button size="xs" type="button" variant="ghost" disabled={locked} aria-label={t(visible ? 'Hide password' : 'Show password')}
             icon={visible ? <RiEyeOffLine size={18} /> : <RiEyeLine size={18} />} onClick={() => setVisible(!visible)} />} />

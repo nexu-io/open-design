@@ -244,6 +244,8 @@ it('clears a password error on edit and keeps rate limits distinct from credenti
   fetcher.mockResolvedValueOnce(Response.json({ code: 'RATE_LIMITED', retryAfterSeconds: 60 }, { status: 429 }));
   await submit();
   expect(host.textContent).toContain('Too many attempts. Try again later.');
+  expect(host.querySelector('[aria-invalid="true"]')).toBeNull();
+  expect(host.querySelector('.om-auth-field [role="alert"]')).toBeNull();
 });
 
 it('starts a new flow when the address changes on a later step', async () => {
@@ -256,9 +258,10 @@ it('starts a new flow when the address changes on a later step', async () => {
   expect([title(), action()]).toEqual(['Welcome back', 'Log in']);
   await fill('password', 'first-password');
   await fill('email', 'second@example.test');
-  expect(host.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe('');
+  expect(host.querySelector('input[type="password"]')).toBeNull();
   expect(action()).toBe('Continue');
   await fill('email', 'First@example.test');
+  expect(host.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe('');
   expect(action()).toBe('Log in');
   await fill('email', 'second@example.test');
   fetcher.mockResolvedValueOnce(Response.json({ kind: 'register' }));
@@ -298,6 +301,7 @@ it('keeps the modal open for an invalid code, supports registration and displays
   expect(resend().disabled).toBe(false);
   await act(async () => { resend().click(); });
   expect(host.textContent).toContain('Too many requests. Please wait and try again.');
+  expect(host.querySelector('[aria-invalid="true"]')).toBeNull();
   expect(resend().disabled).toBe(true);
   await fill('otp', '000000');
   await submit();
