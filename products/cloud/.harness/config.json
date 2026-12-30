@@ -48,6 +48,20 @@
         "run": "od-harness init --check",
         "when": [".agents/**", ".claude/**", ".codex/**", ".gitattributes", "package.json", ".harness/config.json"],
         "quick": true
+      },
+      {
+        "id": "odui-lint",
+        "run": "node --input-type=module -e \"try { const { formatTextReport, runUiLint } = await import('open-design-ui-lint/cli'); const report = await runUiLint({ base: process.env.HARNESS_BASE_REF }); console.log(formatTextReport(report)); if (!report.ok) process.exit(1); } catch (err) { console.error(err); process.exit(2); }\"",
+        "when": [
+          "studio/src/**",
+          "packages/game/src/**",
+          "packages/game-model-preview/**",
+          "packages/opendesign-studio/src/**",
+          "packages/opendesign-share-web/src/**",
+          "odui-lint.config.mjs"
+        ],
+        "quick": true,
+        "findingExitCodes": [1]
       }
     ]
   }

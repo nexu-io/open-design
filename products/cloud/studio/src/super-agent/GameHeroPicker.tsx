@@ -13,6 +13,8 @@ import { reportGameRemixClick, reportGameRemixResult } from '../motion/game/game
 import { detectMonetizationGateFromError } from '../motion/monetization/monetizationGateBus';
 import { newCampaignEntryId } from '../motion/campaignAttribution';
 import { openEntitlementModal, useCloudWebMode } from '../motion/entitlementModalBus';
+import { captureChatSubmission } from '../motion/chatOwner';
+import { subscribePrivateStorageInvalidation } from '../motion/swrCache';
 import type { GameCard } from '../../../shared/game-contract';
 import type { SuperAgentActionCard } from '../../../shared/super-agent';
 import { RemixGateCard, remixDrawGate, type RemixGate } from './GameRemixGate';
@@ -92,9 +94,7 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     setDrawing('idle');
   }, []);
   const shownGameRef = useRef(gameId);
-  useEffect(() => {
-    if (shownGameRef.current === gameId) return;
-    shownGameRef.current = gameId;
+  const stopRun = useCallback(() => {
     runRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
@@ -103,7 +103,14 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     setFailure(null);
     setMissed(false);
     setJustDrawn(false);
-  }, [gameId]);
+  }, []);
+  useEffect(() => {
+    if (shownGameRef.current === gameId) return;
+    shownGameRef.current = gameId;
+    stopRun();
+  }, [gameId, stopRun]);
+  // A drawing belongs to the account that asked for it.
+  useEffect(() => subscribePrivateStorageInvalidation(stopRun), [stopRun]);
   // Once a drawing is under way the popover gets out of the way by itself; progress and the result show in the panel.
   useEffect(() => {
     if (drawing !== 'busy' || !aiOpen) return;
@@ -143,6 +150,7 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     setMissed(false);
     autoClosedRef.current = false;
     setDrawing('checking');
+    const submission = captureChatSubmission();
     // A result for a game the player has since left (even if they came back) is dropped, and only the current
     // run may change the drawing state: an old run ending must not clear a newer one's progress.
     const askedFor = gameId;
@@ -175,7 +183,7 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     setNow(Date.now());
     setDrawing('busy');
     try {
-      const result = await drawHero(model, heroPrompt(sentence, lookName, { view: template.heroAi?.view, subject: template.heroAi?.subject }), { signal: controller.signal, title: sentence.slice(0, 60) });
+      const result = await drawHero(model, heroPrompt(sentence, lookName, { view: template.heroAi?.view, subject: template.heroAi?.subject }), { signal: controller.signal, title: sentence.slice(0, 60), submission });
       // Stopped, or the player moved to another game: the drawing is not used.
       if (controller.signal.aborted || stale()) return;
       addHeroToLibrary(template.id, result.hero, 'ai');
